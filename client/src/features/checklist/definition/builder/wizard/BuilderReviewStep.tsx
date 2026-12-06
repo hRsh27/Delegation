@@ -17,6 +17,7 @@ import { pickedLabel } from '../scheduleSummary';
 import { formatRangeDays, rosterRunDays, type ExhibitionDraft } from '../exhibitionRange';
 import { ChecklistPreviewSheet } from '../ChecklistPhonePreview';
 import { RECURRENCE_REGISTRY } from '../../../recurrenceRegistry';
+import { STEPS } from '../builderModel';
 import type { ItemDraft } from '../../itemDraft';
 import type { ChecklistRecurrence, ChecklistResponseMode } from '../../../../../api/checklistDefinitions';
 
@@ -51,13 +52,7 @@ interface BuilderReviewStepProps {
   onReloadLatest?: () => void;
 }
 
-const SECTIONS: { label: string; icon: LucideIcon }[] = [
-  { label: 'Basics', icon: Type },
-  { label: 'Schedule', icon: CalendarClock },
-  { label: 'Questions', icon: ListChecks },
-  { label: 'Reviewers', icon: ShieldCheck },
-  { label: 'Assign', icon: Users },
-];
+const SECTIONS = STEPS.slice(0, -1);
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const unitLabel = (n: number, one: string, many: string) => (n === 1 ? one : many);
@@ -125,7 +120,7 @@ const ReviewCard = ({ label, icon: Icon, valid, onEdit, summary, aside, children
             size="sm"
             onClick={onEdit}
             aria-label={`Edit ${label}`}
-            className="gap-1.5 border-primary-300/60 text-primary-400 transition-colors duration-200 hover:border-primary-300 hover:bg-primary-300/15 dark:text-primary-300 max-sm:size-11 max-sm:min-w-11 max-sm:px-0 pointer-coarse:h-11"
+            className="gap-1.5 border-primary-500/40 text-primary-700 transition-colors duration-200 hover:border-primary-500/70 hover:bg-primary-500/10 dark:text-primary-300 max-sm:size-11 max-sm:min-w-11 max-sm:px-0 pointer-coarse:h-11"
           >
             <Pencil size={13} aria-hidden />
             <span className="max-sm:sr-only">Edit</span>
@@ -148,6 +143,12 @@ const PILL_TONE = {
   warning: 'bg-warning/10 text-warning',
   success: 'bg-success/10 text-success',
   neutral: 'bg-surface-hover text-text-secondary',
+} as const;
+
+const OUTCOME_TONE = {
+  warning: { border: 'border-warning/50', icon: 'bg-warning' },
+  success: { border: 'border-success/40', icon: 'bg-success-strong' },
+  neutral: { border: 'border-border/60', icon: 'bg-primary-600' },
 } as const;
 
 export const BuilderReviewStep = ({
@@ -218,18 +219,13 @@ export const BuilderReviewStep = ({
         aria-label="Readiness"
         className={cn(
           embedded ? 'flex flex-col gap-3 rounded-xl border bg-surface p-3.5' : 'flex flex-col gap-4 rounded-2xl border bg-surface p-4 sm:p-5',
-          outcome.tone === 'warning' && 'border-warning/50',
-          outcome.tone === 'success' && 'border-success/40',
-          outcome.tone === 'neutral' && 'border-border/60',
+          OUTCOME_TONE[outcome.tone].border,
         )}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className={cn(
-                'flex size-8 shrink-0 items-center justify-center rounded-lg text-white',
-                outcome.tone === 'warning' ? 'bg-warning' : outcome.tone === 'success' ? 'bg-success-strong' : 'bg-primary-600',
-              )}
+              className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg text-white', OUTCOME_TONE[outcome.tone].icon)}
               aria-hidden="true"
             >
               <Outcome size={16} strokeWidth={2.25} />
@@ -269,7 +265,7 @@ export const BuilderReviewStep = ({
         </dl>
 
         {effects.length > 0 && (
-          <div className="flex flex-col gap-2.5 border-t border-border/60 pt-4">
+          <div className="flex flex-col gap-2 border-t border-border/60 pt-4">
             <span className="t-meta font-display font-semibold text-text-secondary">What happens when you save</span>
             <ul className="flex flex-col gap-2">
               {effects.map((effect) => (

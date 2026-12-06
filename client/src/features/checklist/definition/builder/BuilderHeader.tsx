@@ -11,44 +11,58 @@ interface Props {
   onBack: () => void;
 }
 
-export const BuilderHeader = ({ isEditing, isCopying, existing, copySource, onBack }: Props) => (
-  <>
-    <div className="hidden sm:block">
+const storesText = (n: number) => `Live in ${n} store${n === 1 ? '' : 's'}`;
+
+const headingOf = ({ isEditing, isCopying, existing, copySource }: Omit<Props, 'onBack'>) => {
+  if (isEditing && existing) {
+    return {
+      crumb: existing.name,
+      title: `Editing: ${existing.name}`,
+      subtitle: `Version ${existing.version} · ${existing.isActive ? storesText(existing.storeIds.length) : STATE_LABEL[definitionState(existing)]}`,
+    };
+  }
+  if (isCopying) {
+    return {
+      crumb: 'Duplicate Checklist',
+      title: 'Duplicate Checklist',
+      subtitle: copySource
+        ? `Copied from "${copySource.name}" with its stores, people, schedule and every question. Give it a new name, then save.`
+        : 'Build a recurring checklist your team runs on a schedule.',
+    };
+  }
+  return { crumb: 'New Checklist', title: 'New Checklist', subtitle: 'Build a recurring checklist your team runs on a schedule.' };
+};
+
+export const BuilderHeader = ({ onBack, ...rest }: Props) => {
+  const heading = headingOf(rest);
+  return (
+    <div className="hidden flex-col gap-3 sm:flex">
       <Breadcrumbs
         items={[
           { label: 'Dashboard', to: '/' },
           { label: 'Admin', to: '/admin' },
           { label: 'Recurring Checklists', to: '/admin/scheduled-checklists' },
-          { label: isEditing && existing ? existing.name : isCopying ? 'Duplicate Checklist' : 'New Checklist' },
+          { label: heading.crumb },
         ]}
       />
-    </div>
-
-    <div className="hidden sm:block">
       <PageHeader
         icon={ListChecks}
-        title={isEditing ? `Editing: ${existing?.name}` : isCopying ? 'Duplicate Checklist' : 'New Checklist'}
-        subtitle={
-          isEditing && existing
-            ? `Version ${existing.version} · ${existing.isActive ? `Live in ${existing.storeIds.length} store${existing.storeIds.length !== 1 ? 's' : ''}` : STATE_LABEL[definitionState(existing)]}`
-            : isCopying && copySource
-              ? `Copied from "${copySource.name}" with its stores, people, schedule and every question. Give it a new name, then save.`
-              : 'Build a recurring checklist your team runs on a schedule.'
-        }
+        title={heading.title}
+        subtitle={heading.subtitle}
         actions={
           <Button
             type="button"
             variant="secondary"
             size="sm"
             onClick={onBack}
-            className="font-display pointer-coarse:min-w-11"
+            className="font-display"
             aria-label="Back to Recurring Checklists"
           >
-            <ArrowLeft size={13} />
-            <span className="hidden sm:inline">Back to Recurring Checklists</span>
+            <ArrowLeft size={14} aria-hidden />
+            Back to Recurring Checklists
           </Button>
         }
       />
     </div>
-  </>
-);
+  );
+};

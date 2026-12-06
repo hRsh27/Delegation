@@ -104,6 +104,21 @@ export const STEPS = [
   { key: 'review', label: 'Review', icon: ClipboardCheck, description: 'Check everything, then save.' },
 ] as const;
 
+export type StepKey = typeof STEPS[number]['key'];
+
+type StepHeading = { title: string; description: string };
+
+export const STEP_HEADING: Record<StepKey, StepHeading> = {
+  basics: { title: 'Basics', description: 'Give this checklist a name your team will recognize.' },
+  schedule: { title: 'Schedule', description: 'Choose which stores run this checklist and how often.' },
+  items: { title: 'Questions', description: 'Add the questions your team needs to answer or complete, in order.' },
+  reviewers: { title: 'Reviewers', description: 'Pick who reviews a filled-in run and approves or sends it back, usually the department head or a PC.' },
+  assign: { title: 'Assign', description: 'Pick who fills it in. Their account not ready yet? Leave it empty and save as a draft. Add them later and it goes live.' },
+  review: { title: 'Review & Create', description: 'Double-check everything below, then create the checklist.' },
+};
+
+export const EDIT_REVIEW_HEADING: StepHeading = { title: 'Review & Save changes', description: 'Double-check everything below, then save your changes.' };
+
 export const STEP_BLOCK_REASON: Record<number, string> = {
   0: 'Give this checklist a name to continue.',
 };
