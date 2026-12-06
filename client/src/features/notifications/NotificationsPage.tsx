@@ -5,7 +5,7 @@ import { Button, EmptyState, InlineError, PageHeader, PANEL_CLASS, Skeleton, Sli
 import { cn } from '@/lib/utils';
 import type { Notification } from '../../api/notifications';
 import { haptic } from '../../lib/haptics';
-import { useMarkAllNotificationsReadMutation, useMarkNotificationReadMutation, useNotificationPages, useNotificationsQuery } from './hooks';
+import { useMarkAllNotificationsReadMutation, useMarkNotificationReadMutation, useNotificationPages, useUnreadCountQuery } from './hooks';
 import { groupNotifications, KIND_FILTERS, matchesKind, notificationPath, type KindFilter } from './notificationDisplay';
 import { NotificationItem } from './NotificationItem';
 import { EnableAlertsBanner } from './EnableAlertsBanner';
@@ -28,11 +28,10 @@ export const NotificationsPage = () => {
   const [kind, setKind] = useState<KindFilter>('all');
   const navigate = useNavigate();
   const pages = useNotificationPages(readFilter === 'unread');
-  const { data: latest = [] } = useNotificationsQuery();
+  const { data: unreadCount = 0 } = useUnreadCountQuery();
   const markRead = useMarkNotificationReadMutation();
   const markAllRead = useMarkAllNotificationsReadMutation();
 
-  const unreadCount = latest.filter((n) => !n.isRead).length;
   const shown = useMemo(() => (pages.data?.pages.flat() ?? []).filter((n) => matchesKind(n.type, kind)), [pages.data, kind]);
 
   const open = (n: Notification) => {

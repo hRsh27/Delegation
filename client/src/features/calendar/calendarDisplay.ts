@@ -71,11 +71,10 @@ export const defaultDueFor = (day: Date, nowMs: number): Date | undefined => {
   return isSameCalendarDay(soon, day) ? soon : undefined;
 };
 
+const NEAR_DAY_LABEL: Record<number, string> = { [-1]: 'Yesterday', 0: 'Today', 1: 'Tomorrow' };
+
 export const relativeDayLabel = (day: Date, today: Date): string => {
   const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const diff = Math.round((start(day) - start(today)) / 86_400_000);
-  if (diff === 0) return 'Today';
-  if (diff === 1) return 'Tomorrow';
-  if (diff === -1) return 'Yesterday';
-  return day.toLocaleDateString(undefined, { weekday: 'long' });
+  return NEAR_DAY_LABEL[diff] ?? day.toLocaleDateString(undefined, { weekday: 'long' });
 };

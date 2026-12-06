@@ -3,10 +3,7 @@ import { useAuth } from '@/context/AuthContext';
 import { eventApi, type CreateEventPayload, type UpdateEventPayload } from '@/api/events';
 import { useEntityMutation, handleQueryRetry } from '../../lib/queryHelpers';
 
-const EVENT_KEY = {
-  all: ['events'] as const,
-  upcoming: (limit: number) => ['events', 'upcoming', limit] as const,
-};
+const EVENT_KEY = { all: ['events'] as const };
 
 export const eventsQueryOptions = () => ({
   queryKey: EVENT_KEY.all,

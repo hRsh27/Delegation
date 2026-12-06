@@ -103,7 +103,7 @@ export const CalendarAgenda = ({ day, today, items, isPending, onOpenItem, onCre
         ) : (
           <ul className="flex flex-col divide-y divide-border/50">
             {items.map((item) => {
-              const state = calendarItemState(item);
+              const look = STATE_LOOK[calendarItemState(item)];
               return (
                 <li key={item.id}>
                   <button
@@ -120,7 +120,7 @@ export const CalendarAgenda = ({ day, today, items, isPending, onOpenItem, onCre
                       <span className="flex flex-wrap items-center gap-1.5">
                         <IconChip icon={CALENDAR_ITEM_ICON[item.type]} tone={CALENDAR_ITEM_DOT_CLASS[item.type]} label={CALENDAR_ITEM_LABEL[item.type]} />
                         {hasCalendarStatus(item.type) && (
-                          <IconChip icon={STATE_LOOK[state].icon} tone={STATE_LOOK[state].tone} label={STATE_LOOK[state].label} labelClassName={STATE_LOOK[state].text} />
+                          <IconChip icon={look.icon} tone={look.tone} label={look.label} labelClassName={look.text} />
                         )}
                       </span>
                     </span>

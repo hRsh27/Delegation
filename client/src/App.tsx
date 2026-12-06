@@ -47,6 +47,7 @@ const AdminTaskList = lazy(() => import('./features/admin/AdminTaskList').then(m
 const SettingsLayout = lazy(() => import('./features/settings/SettingsLayout').then(m => ({ default: m.SettingsLayout })));
 const AccountSettings = lazy(() => import('./features/settings/AccountSettings').then(m => ({ default: m.AccountSettings })));
 const AppearanceSettings = lazy(() => import('./features/settings/AppearanceSettings').then(m => ({ default: m.AppearanceSettings })));
+const NotificationSettings = lazy(() => import('./features/settings/NotificationSettings').then(m => ({ default: m.NotificationSettings })));
 const LabelsPage = lazy(() => import('./features/admin/labels').then(m => ({ default: m.LabelsPage })));
 const DirectoryPage = lazy(() => import('./features/admin/directory').then(m => ({ default: m.DirectoryPage })));
 const ReportsPage = lazy(() => import('./features/reports').then(m => ({ default: m.ReportsPage })));
@@ -245,6 +246,7 @@ const router = createBrowserRouter([
               { index : true, element : <Navigate to="/settings/account" replace />},
               { path : "account", element : <AccountSettings/>},
               { path : "appearance", element : <AppearanceSettings/>},
+              { path : "alerts", element : <NotificationSettings/>},
               { path : "categories", element : <Navigate to="/admin/directory?tab=categories" replace /> },
 
           ] },

@@ -13,12 +13,11 @@ type StatKey = keyof CalendarStatValues;
 interface CalendarStatsProps {
   stats: CalendarStatValues;
   isPending: boolean;
-  isError?: boolean;
   monthLabel: string;
   todayWeekday: string;
 }
 
-export const CalendarStats = ({ stats, isPending, isError = false, monthLabel, todayWeekday }: CalendarStatsProps) => {
+export const CalendarStats = ({ stats, isPending, monthLabel, todayWeekday }: CalendarStatsProps) => {
   const items = useMemo<StatusFigureItem<StatKey>[]>(() => [
     { key: 'inMonth', kind: 'total', label: 'This month', short: 'Month', help: `Everything dated in ${monthLabel}`, note: monthLabel },
     { key: 'overdueInMonth', kind: 'late', label: 'Overdue', short: 'Overdue', help: 'Past its date and still open, this month', note: 'This month' },
@@ -26,5 +25,5 @@ export const CalendarStats = ({ stats, isPending, isError = false, monthLabel, t
     { key: 'dueThisWeek', kind: 'pending', label: 'Due this week', short: 'Week', help: 'Everything dated Sunday to Saturday this week', note: 'Sun to Sat' },
   ], [monthLabel, todayWeekday]);
 
-  return <StatusFigureStats label="Calendar summary" items={items} counts={stats} isLoading={isPending} error={isError} />;
+  return <StatusFigureStats label="Calendar summary" items={items} counts={stats} isLoading={isPending} />;
 };

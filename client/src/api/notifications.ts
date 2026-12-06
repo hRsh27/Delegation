@@ -28,6 +28,7 @@ export const notificationApi = {
         if (unreadOnly) params.set("unread", "1")
         return apiFetch<ApiResponse<Notification[]>>(`/notifications?${params.toString()}`)
     },
+    unreadCount : () => apiFetch<ApiResponse<{ unread : number }>>("/notifications/unread-count"),
     markRead : (id : string) => apiFetch<ApiResponse<Notification>>(`/notifications/${id}/read`, { method : "PATCH"}),
     markAllRead : () => apiFetch<{success : boolean}>('/notifications/read-all', { method : "PATCH"}),
     markUnread : (ids : string[]) => apiFetch<{success : boolean}>('/notifications/unread', { method : "PATCH", body : JSON.stringify({ ids })}),

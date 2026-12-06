@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { UPLOADS_BASE } from '../../lib/uploadsBase';
-import { AlarmClock, RotateCcw, ShieldCheck, Flag, Building2, CalendarDays, User, Store as StoreIcon, Layers, ListTree, ChevronDown, AlertCircle, ArrowRightLeft, Ban } from 'lucide-react';
+import { AlarmClock, RotateCcw, ShieldCheck, Flag, Building2, CalendarDays, User, Store as StoreIcon, Layers, AlertCircle, ArrowRightLeft, Ban } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import {
   useStoresQuery,
   useTicketQuery,
@@ -13,7 +14,8 @@ import {
   useDeclineTicketMutation,
   useReopenDeclinedMutation,
 } from './hook';
-import { Button, IconChip, ImageLightbox, PriorityChip } from '../../components';
+import { Button, ImageLightbox, PriorityChip } from '../../components';
+import { DetailRow, DETAIL_ROWS_CLASS, DETAIL_VALUE_CLASS } from '../../components/detailRow';
 import { isViewableKind, mediaKindFromMime, type LightboxItem } from '../../components/imageLightbox';
 import { DeclineTicketDialog } from './detail/DeclineTicketDialog';
 import { RedirectTicketDialog } from './detail/RedirectTicketDialog';
@@ -38,7 +40,6 @@ import { PRIORITY_CONFIG, formatDueLabel, ticketTat } from './ticketDisplay';
 import { TatChip } from '../../components/tatChip';
 import { useSharedNow } from '../../lib/useSharedNow';
 import { TicketDetailHeader } from './detail/TicketDetailHeader';
-import { TicketPropertyRow } from './detail/TicketPropertyRow';
 import { PROPERTY_TRIGGER_CLASS, dueTone } from './detail/propertyStyles';
 import { TicketPriorityChipPicker } from './form/TicketPriorityChipPicker';
 import { VerificationNoteBanner } from '../../components/verificationBanner';
@@ -80,6 +81,7 @@ const formatRaised = (iso: string) => {
   const day = d.toLocaleDateString(undefined, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
   return `${day}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
 };
+const dueText = (text: string) => text.replace(/^Due\s+/i, '').replace(/^./, (c) => c.toUpperCase());
 const ROUTING_ROLES: readonly Role[] = ['ADMIN', 'PC', 'MANAGER', 'SENIOR'];
 const MOVABLE_STATUSES: readonly TicketStatus[] = ['OPEN', 'IN_PROGRESS', 'ON_HOLD'];
 
@@ -120,6 +122,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
   const { data: categories } = useCategoriesQuery();
   const storeName = ticket.storeId ? stores?.find(s => s.id === ticket.storeId)?.name : undefined;
   const categoryName = ticket.categoryId ? categories?.find(c => c.id === ticket.categoryId)?.name : undefined;
+  const categoryLine = [categoryName, ticket.subcategory?.name].filter(Boolean).join(' › ');
   const raisedByUser = assignableUsers?.find(u => u.id === ticket.userId);
   const raisedByName = ticket.userId === currentUser?.id
     ? 'You'
@@ -141,7 +144,6 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
   const sheetRef = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
   const [editDirty, setEditDirty] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [movingDepartment, setMovingDepartment] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const statusUpdateMut = useAddTicketStatusUpdateMutation(ticket.id);
@@ -251,7 +253,6 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
 
   return (
     <Sheet open onOpenChange={v => { if (!v) return requestClose(); }}>
-     
       <SheetContent
         showCloseButton={false}
         onInteractOutside={(e) => { if (editing && editDirty) e.preventDefault(); }}
@@ -275,126 +276,86 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
           isDeleting={deleteMut.isPending}
         />
 
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 sm:px-6 sm:pt-1.5 sm:pb-5 lg:pt-2 lg:pb-6 custom-scrollbar">
-      
+        <div className="flex flex-1 flex-col gap-5 min-h-0 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 sm:px-6 sm:pt-1.5 sm:pb-5 lg:pt-2 lg:pb-6 custom-scrollbar">
           <div className="flex flex-col gap-4 sm:gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_16rem] lg:items-start lg:gap-x-6">
             <aside
               aria-label="Ticket properties"
-              className="flex flex-col gap-4 min-w-0 max-lg:order-2 max-lg:rounded-xl max-lg:border max-lg:border-border/60 max-lg:bg-surface-hover/30 max-lg:p-3 sm:max-lg:p-4 lg:order-2 lg:sticky lg:top-0 lg:rounded-xl lg:border lg:border-border/60 lg:bg-surface lg:p-4"
+              className="flex flex-col gap-3 min-w-0 max-lg:order-2 lg:order-2 lg:sticky lg:top-0 lg:rounded-xl lg:border lg:border-border/60 lg:bg-surface lg:p-4"
             >
-              
-              <section className="flex flex-col gap-2 lg:gap-3">
-                <dl className="grid grid-cols-2 gap-2 lg:flex lg:flex-col lg:gap-0 lg:divide-y lg:divide-border/60">
-                  <TicketPropertyRow label="Priority" wide icon={Flag} tone={PRIORITY_CONFIG[ticket.priority].solid}>
-                    {canEdit && !ownScope ? (
-                      <TicketPriorityChipPicker
-                        value={ticket.priority}
-                        onChange={(priority) => updateMut.mutate({ id: ticket.id, payload: { priority } })}
-                        fullWidth
-                        triggerClassName={PROPERTY_TRIGGER_CLASS}
+              <dl className={DETAIL_ROWS_CLASS}>
+                <DetailRow label="Assignee" icon={User} tone="bg-primary-800">
+                  {canRoute ? (
+                    <div className="w-full min-w-0">
+                      <AssigneeField
+                        single
+                        hideLabel
+                        selectedIds={ticket.assigneeId ? [ticket.assigneeId] : []}
+                        onChange={ids => updateMut.mutate({ id: ticket.id, payload: { assigneeId: ids[0] ?? null } })}
+                        users={assigneeOptions}
                       />
-                    ) : (
-                      <PriorityChip meta={PRIORITY_CONFIG[ticket.priority]} />
-                    )}
-                  </TicketPropertyRow>
-
-                  {(departmentName || canMoveDepartment) && (
-                    <TicketPropertyRow label="Department" wide phoneHidden={!moreOpen && !canMoveDepartment}>
-                      <span className="flex w-full min-w-0 items-center justify-between gap-2">
-                        {departmentName
-                          ? <IconChip icon={Building2} tone="bg-coral-500" label={departmentName} className="h-8 sm:h-8 pr-3" labelClassName="text-sm" />
-                          : <span className="t-meta font-medium text-text-muted">No department</span>}
-                        {canMoveDepartment && (
-                          <button
-                            type="button"
-                            onClick={() => setMovingDepartment(true)}
-                            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 t-meta font-display font-semibold text-primary-700 outline-none transition-colors duration-150 hover:bg-primary-500/10 focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300 pointer-coarse:h-11"
-                          >
-                            <ArrowRightLeft className="size-3.5" aria-hidden="true" />
-                            {departmentName ? 'Change' : 'Set'}
-                          </button>
-                        )}
+                    </div>
+                  ) : (
+                    <span className="inline-flex min-w-0 items-center gap-2 rounded-full border border-border/60 py-1 pl-1 pr-3 t-card font-display font-semibold text-text">
+                      <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full t-meta font-bold', assigneeName ? cn('text-white', avatarColorClass(assigneeName)) : 'bg-surface-hover text-text-light')}>
+                        {assigneeName ? getInitials(assigneeName) : <User size={13} />}
                       </span>
-                    </TicketPropertyRow>
+                      <span className={cn('truncate', !assigneeName && 'text-text-muted')}>{assigneeName ?? 'Nobody yet'}</span>
+                    </span>
                   )}
+                </DetailRow>
 
-                  {storeName && (
-                    <TicketPropertyRow label="Store" wide phoneHidden={!moreOpen}>
-                      <IconChip icon={StoreIcon} tone="bg-info" label={storeName} className="h-8 sm:h-8 pr-3" labelClassName="text-sm" />
-                    </TicketPropertyRow>
+                <DetailRow label="Priority" icon={Flag} tone={PRIORITY_CONFIG[ticket.priority].solid}>
+                  {canEdit && !ownScope ? (
+                    <TicketPriorityChipPicker
+                      value={ticket.priority}
+                      onChange={(priority) => updateMut.mutate({ id: ticket.id, payload: { priority } })}
+                      fullWidth
+                      triggerClassName={PROPERTY_TRIGGER_CLASS}
+                    />
+                  ) : (
+                    <PriorityChip meta={PRIORITY_CONFIG[ticket.priority]} />
                   )}
+                </DetailRow>
 
-                  {categoryName && (
-                    <TicketPropertyRow label="Category" wide phoneHidden={!moreOpen}>
-                      <IconChip icon={Layers} tone="bg-success" label={categoryName} className="h-8 sm:h-8 pr-3" labelClassName="text-sm" />
-                    </TicketPropertyRow>
-                  )}
+                {due && (
+                  <DetailRow label="Due" icon={due.overdue ? AlarmClock : CalendarDays} tone={dueTone(due.overdue)}>
+                    <span className={cn(DETAIL_VALUE_CLASS, due.overdue && 'text-danger')}>{dueText(due.text)}</span>
+                    <TatChip tat={tat} className="ml-auto h-7 px-2" />
+                  </DetailRow>
+                )}
 
-                  {ticket.subcategory?.name && (
-                    <TicketPropertyRow label="Subcategory" wide phoneHidden={!moreOpen}>
-                      <IconChip icon={ListTree} tone="bg-primary-600" label={ticket.subcategory.name} className="h-8 sm:h-8 pr-3" labelClassName="text-sm" />
-                    </TicketPropertyRow>
-                  )}
-
-                  <TicketPropertyRow label="Assignee" icon={User} tone="bg-primary-800" wide first>
-                    {canRoute ? (
-                      <div title="Assignee" className="w-full min-w-0">
-                        <AssigneeField
-                          single
-                          hideLabel
-                          selectedIds={ticket.assigneeId ? [ticket.assigneeId] : []}
-                          onChange={ids => updateMut.mutate({ id: ticket.id, payload: { assigneeId: ids[0] ?? null } })}
-                          users={assigneeOptions}
-                        />
-                      </div>
-                    ) : (
-                      <span title="Assignee" className="flex w-full min-w-0 items-center gap-2 h-10 pl-1.5 pr-2.5 rounded-lg border border-border/60 bg-surface t-meta font-display font-semibold text-text">
-                        {assigneeName ? (
-                          <span className={`flex items-center justify-center size-7 rounded-full text-white t-meta font-bold shrink-0 ${avatarColorClass(assigneeName)}`}>
-                            {getInitials(assigneeName)}
-                          </span>
-                        ) : (
-                          <span className="flex items-center justify-center size-7 rounded-full bg-surface-hover text-text-light shrink-0">
-                            <User size={13} />
-                          </span>
-                        )}
-                        <span className={`truncate ${assigneeName ? '' : 'text-text-muted'}`}>{assigneeName ?? 'Nobody yet'}</span>
-                      </span>
+                {(departmentName || canMoveDepartment) && (
+                  <DetailRow label="Team" icon={Building2} tone="bg-coral-500">
+                    <span className={departmentName ? DETAIL_VALUE_CLASS : 't-meta text-text-muted'}>{departmentName ?? 'No department'}</span>
+                    {canMoveDepartment && (
+                      <button
+                        type="button"
+                        onClick={() => setMovingDepartment(true)}
+                        className="ml-auto inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 t-meta font-display font-semibold text-primary-700 outline-none transition-colors duration-150 hover:bg-primary-500/10 focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300 pointer-coarse:h-11"
+                      >
+                        <ArrowRightLeft className="size-3.5" aria-hidden="true" />
+                        {departmentName ? 'Change' : 'Set'}
+                      </button>
                     )}
-                  </TicketPropertyRow>
+                  </DetailRow>
+                )}
 
-                  {due ? (
-                    <TicketPropertyRow label="Due" wide>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <IconChip
-                          icon={due.overdue ? AlarmClock : CalendarDays}
-                          tone={dueTone(due.overdue)}
-                          label={due.text.replace(/^Due\s+/i, '').replace(/^./, (c) => c.toUpperCase())}
-                          className={`h-8 sm:h-8 pr-3 ${due.overdue ? 'border-danger/30 bg-danger/10' : ''}`}
-                          labelClassName={`text-sm ${due.overdue ? 'text-danger' : ''}`}
-                        />
-                        <TatChip tat={tat} className="h-8 px-2" />
-                      </div>
-                    </TicketPropertyRow>
-                  ) : null}
+                {storeName && (
+                  <DetailRow label="Store" icon={StoreIcon} tone="bg-info">
+                    <span className={DETAIL_VALUE_CLASS}>{storeName}</span>
+                  </DetailRow>
+                )}
 
-                  {(departmentName || storeName || categoryName) && (
-                    <button
-                      type="button"
-                      onClick={() => setMoreOpen(o => !o)}
-                      aria-expanded={moreOpen}
-                      className="lg:hidden order-last col-span-2 inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-surface-hover/40 t-meta font-display font-semibold text-text-secondary hover:text-text hover:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
-                    >
-                      {moreOpen ? 'Fewer details' : 'More details'}
-                      <ChevronDown size={14} strokeWidth={2.5} className={`transition-transform duration-200 ${moreOpen ? 'rotate-180' : ''}`} />
-                    </button>
-                  )}
-                </dl>
-              </section>
+                {categoryLine && (
+                  <DetailRow label="Category" icon={Layers} tone="bg-success">
+                    <span className={DETAIL_VALUE_CLASS}>{categoryLine}</span>
+                  </DetailRow>
+                )}
+              </dl>
 
               {!ticket.declinedAt && <ItemScoreCard scoreAt={(now) => ticketScore(ticket, now)} noun="ticket" />}
 
-              <div className="min-w-0 rounded-xl bg-surface-hover/40 px-2.5 py-2 lg:rounded-none lg:bg-transparent lg:px-0 lg:py-0 lg:border-t lg:border-border/50 lg:pt-4 empty:hidden">
+              <div className="min-w-0 max-lg:rounded-2xl max-lg:border max-lg:border-border/60 max-lg:bg-surface max-lg:px-3 max-lg:py-2.5 lg:border-t lg:border-border/50 lg:pt-4 empty:hidden">
                 <DetailLabelsField
                   current={ticket.tags ?? []}
                   onSave={(tagIds) => labelsMut.mutate({ id: ticket.id, payload: { tagIds } })}
@@ -453,11 +414,11 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-danger text-white" aria-hidden="true">
                       <Ban size={16} strokeWidth={2.4} />
                     </span>
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 flex-col gap-0.5">
                       <p className="t-card font-display font-bold text-danger">
                         Declined{ticket.decliner ? ` by ${ticket.decliner.firstName}` : ''}
                       </p>
-                      {ticket.declineReason && <p className="mt-0.5 text-sm font-medium text-text-secondary leading-relaxed break-words">{ticket.declineReason}</p>}
+                      {ticket.declineReason && <p className="text-sm font-medium text-text-secondary leading-relaxed break-words">{ticket.declineReason}</p>}
                     </div>
                   </div>
                 )}
@@ -494,7 +455,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
             </div>
           </div>
 
-          <p className="mt-5 flex items-center gap-1.5 border-t border-border/50 pt-3 t-meta font-medium text-text-muted">
+          <p className="flex items-center gap-1.5 border-t border-border/50 pt-3 t-meta font-medium text-text-muted">
             <CalendarDays size={12} className="shrink-0 text-text-light" strokeWidth={2.25} aria-hidden="true" />
             {raisedByName ? `Sent by ${raisedByName}` : 'Sent'}, {formatRaised(ticket.createdAt)}
           </p>

@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { notificationApi, type Notification } from "../../api/notifications";
 
 const KEY = ["notifications"] as const;
+const COUNT_KEY = [...KEY, "unread-count"] as const;
 const PAGE_KEY = ["notifications", "page"] as const;
 const PAGE_SIZE = 30;
 
@@ -33,6 +34,15 @@ export const useNotificationsQuery = () => {
     })
 }
 
+export const useUnreadCountQuery = () => {
+    const { token } = useAuth()
+    return useQuery({
+        queryKey : COUNT_KEY,
+        queryFn : () => notificationApi.unreadCount().then(r => r.data.unread),
+        enabled : !!token
+    })
+}
+
 export const useMarkNotificationReadMutation = () => {
     const queryClient = useQueryClient();
     return useMutation({
@@ -40,12 +50,16 @@ export const useMarkNotificationReadMutation = () => {
         onMutate : async (id: string) => {
             await queryClient.cancelQueries({ queryKey : KEY });
             const previous = queryClient.getQueryData<Notification[]>(KEY);
+            const previousCount = queryClient.getQueryData<number>(COUNT_KEY);
+            const wasUnread = previous?.some((n) => n.id === id && !n.isRead) ?? false;
             queryClient.setQueryData<Notification[]>(KEY, (old) => old?.map((n) => (n.id === id ? { ...n, isRead : true } : n)));
             patchPages(queryClient, (n) => (n.id === id ? { ...n, isRead : true } : n));
-            return { previous };
+            if (wasUnread) queryClient.setQueryData<number>(COUNT_KEY, (c) => c === undefined ? c : Math.max(0, c - 1));
+            return { previous, previousCount };
         },
         onError : (_err, _id, context) => {
             if (context?.previous) queryClient.setQueryData(KEY, context.previous);
+            if (context?.previousCount !== undefined) queryClient.setQueryData(COUNT_KEY, context.previousCount);
             toast.error("Couldn't mark that as read. Try again.");
         },
         onSettled : () => queryClient.invalidateQueries({ queryKey : KEY })
@@ -59,9 +73,11 @@ export const useMarkAllNotificationsReadMutation = () => {
         onMutate : async () => {
             await queryClient.cancelQueries({ queryKey : KEY });
             const previous = queryClient.getQueryData<Notification[]>(KEY);
+            const previousCount = queryClient.getQueryData<number>(COUNT_KEY);
             queryClient.setQueryData<Notification[]>(KEY, (old) => old?.map((n) => ({ ...n, isRead : true })));
             patchPages(queryClient, (n) => ({ ...n, isRead : true }));
-            return { previous };
+            queryClient.setQueryData<number>(COUNT_KEY, 0);
+            return { previous, previousCount };
         },
         onSuccess : (_data, _vars, context) => {
             const ids = (context?.previous ?? []).filter((n) => !n.isRead).map((n) => n.id);
@@ -80,6 +96,7 @@ export const useMarkAllNotificationsReadMutation = () => {
         },
         onError : (_err, _vars, context) => {
             if (context?.previous) queryClient.setQueryData(KEY, context.previous);
+            if (context?.previousCount !== undefined) queryClient.setQueryData(COUNT_KEY, context.previousCount);
             toast.error("Couldn't mark everything as read. Try again.");
         },
         onSettled : () => queryClient.invalidateQueries({ queryKey : KEY })
