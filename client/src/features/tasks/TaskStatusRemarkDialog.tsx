@@ -1,7 +1,7 @@
 import { StatusRemarkDialog } from '../../components/statusRemarkDialog';
 import { StatusChip, type StatusChipStatus } from '../../components';
 import { STATUS_LABEL } from './taskDisplay';
-import { BACK_STATUS, confirmLabelFor } from './taskStatusModel';
+import { confirmLabelFor, moveKindOf, type MoveKind } from './taskStatusModel';
 import type { Task } from '../../api/task';
 
 interface TaskStatusRemarkDialogProps {
@@ -26,6 +26,14 @@ const StatusPill = ({ status }: { status: Task['status'] }) => (
   <StatusChip status={STATUS_CHIP_KEY[status]} label={STATUS_LABEL[status]} />
 );
 
+const MOVE_COPY: Record<MoveKind, { title?: string; line: string }> = {
+  review: { title: 'What was done?', line: 'Your head checks it next, then PC.' },
+  hold: { title: 'Why is it on hold?', line: 'The due date keeps running.' },
+  reopen: { title: 'Why reopen it?', line: 'It needs approval again.' },
+  back: { title: 'Why move it back?', line: 'Everyone on it sees the note.' },
+  quick: { line: 'Saved on the timeline.' },
+};
+
 const REMARK_SUGGESTIONS: Record<Task['status'], string[]> = {
   draft: ['Saving as a draft for now'],
   todo: ['Moving back, needs more detail', 'Not started yet'],
@@ -39,27 +47,23 @@ const REOPEN_SUGGESTIONS = ['Found a problem after approval', 'More work needed'
 
 export const TaskStatusRemarkDialog = ({
   task, toStatus, onCancel, onConfirm, isSubmitting, nested,
-}: TaskStatusRemarkDialogProps) => (
-  <StatusRemarkDialog
-    itemTitle={task.title}
-    from={<StatusPill status={task.status} />}
-    to={<StatusPill status={toStatus} />}
-    confirmLabel={confirmLabelFor(task.status, toStatus, STATUS_LABEL[toStatus])}
-    title={toStatus === 'pending_approval' ? 'What was done?' : toStatus === 'on_hold' ? 'Why is it on hold?' : task.status === 'done' ? 'Why reopen it?' : undefined}
-    description={toStatus === 'pending_approval'
-      ? 'Write what you did, so your head can check it fast. It goes to your department head for approval, then to PC.'
-      : toStatus === 'on_hold'
-        ? 'Everyone working on this delegation will see the reason. The due date keeps running while it is on hold.'
-        : task.status === 'done'
-        ? `It goes back to ${toStatus === 'todo' ? 'To do' : 'In progress'} and needs approval again. Everyone on it will see the reason.`
-        : BACK_STATUS[task.status] === toStatus
-        ? 'Say why it is moving back. Everyone working on this delegation will see the note.'
-        : "Status changes are recorded on this delegation's timeline for everyone working on it."}
-    phoneNote={toStatus === 'on_hold' ? 'The due date keeps running while it is on hold.' : toStatus === 'pending_approval' ? 'Say what was done. Your head approves it next.' : undefined}
-    suggestions={task.status === 'done' ? REOPEN_SUGGESTIONS : REMARK_SUGGESTIONS[toStatus]}
-    onCancel={onCancel}
-    onConfirm={onConfirm}
-    isSubmitting={isSubmitting}
-    nested={nested}
-  />
-);
+}: TaskStatusRemarkDialogProps) => {
+  const kind = moveKindOf(task.status, toStatus);
+  const copy = MOVE_COPY[kind];
+  return (
+    <StatusRemarkDialog
+      itemTitle={task.title}
+      from={<StatusPill status={task.status} />}
+      to={<StatusPill status={toStatus} />}
+      confirmLabel={confirmLabelFor(task.status, toStatus, STATUS_LABEL[toStatus])}
+      title={copy.title}
+      description={copy.line}
+      phoneNote={copy.line}
+      suggestions={kind === 'reopen' ? REOPEN_SUGGESTIONS : REMARK_SUGGESTIONS[toStatus]}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+      isSubmitting={isSubmitting}
+      nested={nested}
+    />
+  );
+};

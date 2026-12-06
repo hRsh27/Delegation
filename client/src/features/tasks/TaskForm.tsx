@@ -165,8 +165,10 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
 
   const departmentId = useWatch({ control, name: 'departmentId' });
   const selectedDepartmentIds = [departmentId, ...extraDepartmentIds].filter((id): id is string => !!id);
+  const canName = !!departmentId && (!ownScopeOnly || departmentId === user?.departmentId);
+  const namedPeople = canName ? assigneeIds : [];
   const departmentPeople = useQueries({
-    queries: selectedDepartmentIds.map((id) => ({ ...assignableUsersQueryOptions(id), enabled: !ownScopeOnly })),
+    queries: selectedDepartmentIds.map((id) => ({ ...assignableUsersQueryOptions(id), enabled: canName })),
     combine: (results) => ({
       users: [...new Map(results.flatMap((r) => r.data ?? []).map((u) => [u.id, u])).values()] as AssignableUser[],
       isLoading: results.some((r) => r.isLoading),
@@ -250,8 +252,8 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
           priority:              data.priority,
           startDate:             dateRange.from ? dateRange.from.toISOString() : undefined,
           dueDate:               dueIso,
-          assigneeId:            assigneeIds[0],
-          additionalAssigneeIds: assigneeIds.slice(1),
+          assigneeId:            namedPeople[0],
+          additionalAssigneeIds: namedPeople.slice(1),
           departmentId:          data.departmentId !== '' ? data.departmentId : undefined,
           tagIds:                tagIds.length ? tagIds : undefined,
           recurrence:            repeatOn && 'rule' in repeatResult ? repeatResult.rule : undefined,
@@ -292,7 +294,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
   ) : (
     <TaskFormProgress
       control={control}
-      hasPerson={ownScopeOnly || assigneeIds.length > 0}
+      hasPerson={ownScopeOnly || namedPeople.length > 0}
       hasDates={!!dateRange.to}
       needsDepartment={ownScopeOnly}
       attempted={submitCount > 0}
@@ -307,7 +309,6 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
       size="2xl"
       icon={<CheckSquare className="w-5 h-5" />}
       title="New delegation"
-      description={<span className="hidden sm:inline">Say what needs doing, then choose the team, the person and the due day. The person sees it in their Delegation list.</span>}
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
       headerClassName="border-b-0"
       footerClassName="border-t-0"
@@ -360,14 +361,13 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
         aria-busy={isBusy}
       >
         <div className="flex flex-col gap-5 min-w-0">
-          <StepHeading step={1} title="What needs to be done" subtitle="Say what the work is. Attach anything that helps." />
+          <StepHeading step={1} title="What needs to be done" />
 
           <FormField
             label="Title"
             htmlFor="title"
             icon={<Type size={14} className="text-text-light" />}
             required
-            hint="A short line that names the job, so it is easy to spot in a list."
             error={errors.title?.message}
           >
             <Input
@@ -384,7 +384,6 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
             label="Description"
             icon={<AlignLeft size={14} className="text-text-light" />}
             optional
-            hint="What to do, any steps or links, and what done looks like. You can add files or photos below."
           >
             <Controller
               control={control}
@@ -408,7 +407,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
         </div>
 
         <div className="flex flex-col gap-5 min-w-0 lg:self-start lg:p-4 lg:rounded-lg lg:border lg:border-border/60 lg:bg-surface-hover/30">
-          <StepHeading step={2} title="Who and when" subtitle={ownScopeOnly ? 'Pick the team. Its manager chooses who does it.' : 'Pick the team first, then the people.'} />
+          <StepHeading step={2} title="Who and when" />
 
           {needsHeadOk && (
             <NoticeBanner tone="warning" icon={ShieldQuestion}>
@@ -427,7 +426,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
               icon={<Building2 size={14} className="text-text-light" />}
               required={ownScopeOnly}
               optional={!ownScopeOnly}
-              hint={ownScopeOnly ? 'Which team should do this? A manager will assign the person.' : 'Tap to pick one or more departments. The first one is the main team.'}
+              hint={ownScopeOnly ? 'For another team, its manager picks the person.' : undefined}
               error={errors.departmentId?.message}
             >
               <Controller
@@ -452,26 +451,20 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
             </FormField>
           </div>
 
-          {!ownScopeOnly && (
+          {canName && (
             <FormField
               label="Assign to"
               icon={<UserCheck size={14} className="text-text-light" />}
               optional
-              hint={departmentId ? (extraDepartmentIds.length ? 'Pick people from each department. The first one is the main owner.' : 'Pick one or more people. The first one is the main owner.') : 'Choose a department first.'}
+              hint="The first person is the main owner."
             >
-              {departmentId ? (
-                <AssigneeField
-                  hideLabel
-                  selectedIds={assigneeIds}
-                  onChange={setAssigneeIds}
-                  users={assignableUsers}
-                  isLoading={isLoadingUsers}
-                />
-              ) : (
-                <span className="inline-flex h-8 w-fit items-center rounded-full border border-border px-3 t-meta font-display text-text-light">
-                  Pick a department first
-                </span>
-              )}
+              <AssigneeField
+                hideLabel
+                selectedIds={assigneeIds}
+                onChange={setAssigneeIds}
+                users={assignableUsers}
+                isLoading={isLoadingUsers}
+              />
             </FormField>
           )}
 
@@ -479,7 +472,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
             label="Due"
             icon={<CalendarDays size={14} className="text-text-light" />}
             optional
-            hint="Pick a quick day or choose a date. Without a due date, the delegation does not count in the scores."
+            hint="No due date, no score."
           >
             <TaskQuickDue
               value={dateRange}
@@ -502,7 +495,6 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
             label="Repeat"
             icon={<Repeat size={14} className="text-text-light" />}
             optional
-            hint="Make it come back weekly or monthly, on the days you choose, at the due time above."
           >
             <RepeatPicker
               enabled={repeatOn}
@@ -518,7 +510,6 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
           <FormField
             label="Priority"
             icon={<Flag size={14} className="text-text-light" />}
-            hint="High is for work that cannot wait. Medium is the usual choice."
           >
             <Controller
               control={control}

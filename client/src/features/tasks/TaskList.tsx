@@ -5,7 +5,7 @@ import { TaskTeamStrip } from './TaskTeamStrip';
 import { useSearchParams } from "react-router";
 import { readKept, writeKept } from "../../lib/keptForm";
 import { toast } from "sonner";
-import { Wand2, Save, Inbox, X, Plus, Upload, UserCheck, PenLine, Layers } from "lucide-react";
+import { Wand2, Save, Inbox, X, Plus, Upload } from "lucide-react";
 import { Skeleton, Fab, ViewToggle, EmptyState, InlineError, Button, SearchField, type ViewTab } from "../../components";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { TableSkeleton } from "../../components/dataTable";
@@ -29,7 +29,7 @@ import { useIsMobile } from "../../lib/useMediaQuery";
 import { SmartTaskModal } from "./SmartTaskModal";
 import { TaskBulkImportModal } from "./bulkImport/TaskBulkImportModal";
 import { TaskOptionsDialog, type TaskScopeKey } from "./TaskOptionsDialog";
-import { PhoneScopeSwitch } from "../../components/phoneScopeSwitch/PhoneScopeSwitch";
+import { SlidingTabs } from "../../components";
 import { TaskQuickStats, type QuickFilterKey } from "./TaskQuickStats";
 import { type BoardGroupBy } from "./taskBoardGroups";
 import { CATEGORY_PREDICATES, SORT_COMPARATORS, TASK_STATUS_FILTER_KEYS, isOverdueTask, type CategoryFilterKey, type TaskSortKey, type TaskFilters } from "./taskFilters";
@@ -675,11 +675,15 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
 
         
           {scope && (
-            <PhoneScopeSwitch
-              options={[user && (user.role === 'ADMIN' || user.role === 'PC') ? { value: 'all', label: 'Overall', shortLabel: 'Ovr', icon: Layers } : { value: 'all', label: 'All', shortLabel: 'All', icon: Layers }, { value: 'mine', label: 'Mine', shortLabel: 'Mine', icon: UserCheck }, { value: 'byMe', label: 'By me', shortLabel: 'By me', icon: PenLine }]}
+            <SlidingTabs
+              label="Show"
+              pressed
+              size="sm"
+              fill="phone"
+              className="order-3 max-sm:basis-full sm:w-auto sm:flex-none sm:shrink-0"
+              options={[{ value: 'all', label: user && (user.role === 'ADMIN' || user.role === 'PC') ? 'Overall' : 'All' }, { value: 'mine', label: 'My own' }, { value: 'byMe', label: 'By me' }]}
               value={scope.value}
-              allValue="all"
-              onChange={scope.onChange}
+              onChange={(next) => scope.onChange(next === scope.value ? 'all' : next)}
             />
           )}
           <div className="order-2 sm:order-none flex items-center gap-2 shrink-0 ml-auto">
