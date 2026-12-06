@@ -8,12 +8,12 @@ import { MODULE_LABEL, SCORE_LABEL, type ScoreModule } from '../../lib/scoreLabe
 import { HowCalculated } from './HowCalculated';
 import { ModuleFigures } from './ModuleFigures';
 import { CountsLine, ScorePct } from './ScorePct';
+import { ScoresMobileTotals } from './ScoresMobileTotals';
 
 interface ScoresTotalCardProps {
   total: ExplorerRow;
   modules: readonly ScoreModule[];
   title: string;
-  windowLabel: string;
   capped: boolean;
 }
 
@@ -37,15 +37,15 @@ const ModuleBlock = ({ module, row }: { module: ScoreModule; row: ExplorerRow })
   );
 };
 
-export const ScoresTotalCard = ({ total, modules, title, windowLabel, capped }: ScoresTotalCardProps) => (
-  <section aria-label={`${title}, totals`} className={cn(PANEL_CLASS, '@container flex flex-col gap-4', CARD_PAD)}>
+export const ScoresTotalCard = ({ total, modules, title, capped }: ScoresTotalCardProps) => (
+  <>
+  {/* Phones get module tabs and the combined score below them; the full card is for sm and up. */}
+  <ScoresMobileTotals total={total} modules={modules} title={title} capped={capped} />
+  <section aria-label={`${title}, totals`} className={cn(PANEL_CLASS, '@container hidden flex-col gap-4 sm:flex', CARD_PAD)}>
     <div className="flex items-start justify-between gap-3">
       <div className="flex min-w-0 flex-col gap-0.5">
         <h2 className="t-section font-display font-bold text-text line-clamp-2">{title}</h2>
-        <p className="t-meta text-text-muted">
-          <span className="sm:hidden">{windowLabel}{capped ? '. ' : ''}</span>
-          {capped && 'Counted up to today'}
-        </p>
+        {capped && <p className="t-meta text-text-muted">Counted up to today</p>}
       </div>
       <div className="flex shrink-0 flex-col items-end">
         <span className="t-stat font-display"><ScorePct value={total.overall} strong /></span>
@@ -60,6 +60,7 @@ export const ScoresTotalCard = ({ total, modules, title, windowLabel, capped }: 
       {modules.map((m) => <ModuleBlock key={m} module={m} row={total} />)}
     </div>
   </section>
+  </>
 );
 
 export const ScoresTotalSkeleton = () => (

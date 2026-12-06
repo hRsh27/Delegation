@@ -153,7 +153,7 @@ export const ScoresPage = () => {
 
       {/* The totals lead the page, as in Checklist Fill. They follow the period and filters below. */}
       {data ? (
-        <ScoresTotalCard total={data.total} modules={modulesForFilter(module)} title={totalTitle} windowLabel={win.label} capped={data.window.capped} />
+        <ScoresTotalCard total={data.total} modules={modulesForFilter(module)} title={totalTitle} capped={data.window.capped} />
       ) : !query.isError && <ScoresTotalSkeleton />}
 
       <ScoresToolbar
