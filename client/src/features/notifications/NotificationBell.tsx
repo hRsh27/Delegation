@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, CheckCheck, BellRing, AlertCircle, X } from 'lucide-react';
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 import { useNavigate } from 'react-router';
+import { cn } from '@/lib/utils';
 import type { Notification } from '@/api/notifications';
-import { useNotificationsQuery, useMarkNotificationReadMutation, useMarkAllNotificationsReadMutation } from './hooks';
+import { useNotificationsQuery, useUnreadCountQuery, useMarkNotificationReadMutation, useMarkAllNotificationsReadMutation } from './hooks';
 import { useNotificationSocket } from './useNotificationSocket';
 import { clusterNotifications, groupNotifications, notificationPath } from './notificationDisplay';
 import { NotificationItem } from './NotificationItem';
@@ -13,10 +12,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetCl
 import { haptic } from '../../lib/haptics';
 import { setAppBadge } from '../../lib/push';
 import { AttentionStrip } from './AttentionStrip';
-
-function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+import { PushOffer } from './PushOffer';
 
 interface NotificationBellProps {
   tone?: 'light' | 'dark';
@@ -37,12 +33,14 @@ interface NotificationListProps {
 }
 
 const NotificationEmpty = ({ icon: Icon, title, hint, tone = 'neutral' }: { icon: typeof BellRing; title: string; hint: string; tone?: 'neutral' | 'danger' }) => (
-  <div className="flex flex-col items-center justify-center gap-1 py-12 px-6 text-center">
-    <span className={cn('flex items-center justify-center size-14 rounded-2xl mb-2', tone === 'danger' ? 'bg-danger/10 text-danger' : 'bg-primary-500/10 text-primary-600 dark:text-primary-300')}>
+  <div className="flex flex-col items-center justify-center gap-3 py-12 px-6 text-center">
+    <span className={cn('flex items-center justify-center size-14 rounded-2xl', tone === 'danger' ? 'bg-danger/10 text-danger' : 'bg-primary-500/10 text-primary-600 dark:text-primary-300')}>
       <Icon className="size-6" strokeWidth={1.75} />
     </span>
-    <p className="t-meta font-display font-semibold text-text">{title}</p>
-    <p className="t-meta text-text-muted max-w-[16rem]">{hint}</p>
+    <div className="flex flex-col gap-1">
+      <p className="t-meta font-display font-semibold text-text">{title}</p>
+      <p className="t-meta text-text-muted max-w-[16rem]">{hint}</p>
+    </div>
   </div>
 );
 
@@ -120,7 +118,7 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
   });
   useEffect(() => () => { if (arrivalTimer.current) clearTimeout(arrivalTimer.current); }, []);
 
-  const unreadCount = notifications.filter(n => !n.isRead).length;
+  const { data: unreadCount = 0 } = useUnreadCountQuery();
   useEffect(() => { setAppBadge(unreadCount); }, [unreadCount]);
 
   const handleClick = (n: Notification) => {
@@ -161,7 +159,7 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
       {unreadCount > 0 && (
         <span className={cn(
           "absolute -top-1.5 -right-1.5 flex items-center justify-center min-w-5 h-5 px-1.5",
-          "rounded-full bg-danger text-white text-[11px] font-display font-extrabold leading-none tabular-nums",
+          "rounded-full bg-danger text-white t-meta font-display font-extrabold leading-none tabular-nums",
           badgeRing ? "ring-2 ring-surface" : "ring-2 ring-surface/80",
           "animate-in zoom-in duration-300",
           justArrived && "animate-pulse"
@@ -179,7 +177,7 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
       disabled={markAllRead.isPending}
       className={cn(
         "flex items-center gap-1.5 min-h-8 pointer-coarse:min-h-11 t-meta font-display font-semibold text-primary-700 dark:text-primary-300 hover:text-primary-600",
-        "transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-md px-1.5 -mx-1.5 cursor-pointer touch-manipulation disabled:opacity-50"
+        "transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-md px-1.5 cursor-pointer touch-manipulation disabled:opacity-50"
       )}
     >
       <CheckCheck className="w-3.5 h-3.5" />
@@ -217,6 +215,7 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
           </div>
         </SheetHeader>
 
+        <PushOffer />
         <AttentionStrip onNavigate={() => setOpen(false)} />
 
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar pb-[max(0.5rem,env(safe-area-inset-bottom))]">

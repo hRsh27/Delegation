@@ -1,14 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { BellRing, X } from 'lucide-react';
-import { toast } from 'sonner';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components';
 import { useAuth } from '../../context/AuthContext';
-import { notificationApi } from '../../api/notifications';
-import { enablePush, isPushOnThisDevice, pushSupported } from '../../lib/push';
-import { handleQueryRetry } from '../../lib/queryHelpers';
+import { usePushDevice } from './usePushDevice';
 
-const PUSH_KEY = ['notifications', 'push-status'] as const;
 const DISMISS_KEY = 'tm-alerts-prompt-dismissed-at';
 const DISMISS_DAYS = 2;
 
@@ -22,41 +17,14 @@ const recentlyDismissed = () => {
 };
 
 export const EnableAlertsBanner = () => {
-  const queryClient = useQueryClient();
   const { isPreviewing } = useAuth();
-  const [onDevice, setOnDevice] = useState<boolean | null>(null);
   const [hidden, setHidden] = useState(recentlyDismissed);
-  const [busy, setBusy] = useState(false);
-  const status = useQuery({ queryKey: PUSH_KEY, queryFn: () => notificationApi.pushStatus().then((r) => r.data), retry: handleQueryRetry });
-
-  useEffect(() => {
-    void isPushOnThisDevice().then(setOnDevice);
-  }, [status.data?.devices]);
-
-  const blocked = typeof Notification !== 'undefined' && Notification.permission === 'denied';
-  if (isPreviewing || hidden || onDevice !== false || blocked || !pushSupported() || !status.data?.configured) return null;
+  const push = usePushDevice();
+  if (isPreviewing || hidden || !push.canOffer) return null;
 
   const dismiss = () => {
     try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { void 0; }
     setHidden(true);
-  };
-
-  const turnOn = async () => {
-    setBusy(true);
-    try {
-      const result = await enablePush(status.data?.publicKey ?? null);
-      if (result === 'ok') {
-        setOnDevice(true);
-        toast.success('Alerts are on. You will see them like WhatsApp messages.');
-        await queryClient.invalidateQueries({ queryKey: PUSH_KEY });
-      } else if (result === 'denied') {
-        toast.error('Alerts are blocked. Allow notifications for this site in your phone settings, then try again.');
-      } else {
-        toast.error("This browser can't show alerts. On iPhone, add KaryaOS to the Home Screen first.");
-      }
-    } finally {
-      setBusy(false);
-    }
   };
 
   return (
@@ -68,7 +36,7 @@ export const EnableAlertsBanner = () => {
         <p className="line-clamp-2 t-card font-display font-bold text-text">Get alerts on your phone</p>
         <p className="line-clamp-2 t-meta text-text-muted">Due tickets, delegations and checklists show up on your screen, even when the app is closed.</p>
       </div>
-      <Button size="sm" onClick={() => void turnOn()} isLoading={busy} className="shrink-0 justify-self-start pointer-coarse:h-11 max-sm:col-start-2 max-sm:row-start-2">Turn on</Button>
+      <Button size="sm" onClick={() => void push.toggle(true)} isLoading={push.busy} className="shrink-0 justify-self-start pointer-coarse:h-11 max-sm:col-start-2 max-sm:row-start-2">Turn on</Button>
       <button
         type="button"
         onClick={dismiss}
