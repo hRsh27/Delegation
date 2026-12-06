@@ -10,15 +10,17 @@ import {
   EVENT_STATUS_ITEMS,
   EVENT_STATUS_KEYS,
   EVENT_STATUS_MATCH,
+  EVENT_GRID_CLASS,
+  EVENT_TYPE_FILTER_KEYS,
   EVENT_TYPE_FILTER_OPTIONS,
   EVENT_TYPE_LABELS,
   EVENT_VIEW_KEYS,
   EVENT_VIEW_TABS,
   buildEventClock,
   type EventStatus,
-  type EventTypeFilter,
   type EventView,
 } from './eventDisplay';
+import { readOneOf } from '../../lib/useUrlSync';
 import { EventCards, EventRows, EventTable, type EventViewProps } from './EventViews';
 import { StatusFigureStats } from '../dashboard/StatusFigureStats';
 import type { Event } from '@/api/events';
@@ -28,22 +30,11 @@ const EventForm = lazy(() =>
   loadEventForm().then(module => ({ default: module.EventForm }))
 );
 
-const GRID = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
-
 const VIEW_COMPONENT: Record<EventView, ComponentType<EventViewProps>> = {
   cards: EventCards,
   list: EventRows,
   table: EventTable,
 };
-
-const TYPE_KEYS: Record<EventTypeFilter, true> = { ALL: true, DEADLINE: true, ANNOUNCEMENT: true, BROADCAST: true };
-
-const readStatus = (raw: string | null): EventStatus | null =>
-  raw && (EVENT_STATUS_KEYS as string[]).includes(raw) ? (raw as EventStatus) : null;
-
-const readView = (raw: string | null): EventView => (raw && raw in EVENT_VIEW_KEYS ? (raw as EventView) : 'cards');
-
-const readType = (raw: string | null): EventTypeFilter => (raw && raw in TYPE_KEYS ? (raw as EventTypeFilter) : 'ALL');
 
 export const EventList = () => {
   useEffect(() => preloadWhenIdle(loadEventForm), []);
@@ -52,9 +43,9 @@ export const EventList = () => {
   const confirm = useConfirm();
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const status = readStatus(searchParams.get('status'));
-  const view = readView(searchParams.get('view'));
-  const typeFilter = readType(searchParams.get('type'));
+  const status = readOneOf(searchParams, 'status', EVENT_STATUS_KEYS);
+  const view = readOneOf(searchParams, 'view', EVENT_VIEW_KEYS) ?? 'cards';
+  const typeFilter = readOneOf(searchParams, 'type', EVENT_TYPE_FILTER_KEYS) ?? 'ALL';
   const search = searchParams.get('q') ?? '';
 
   const setParam = useCallback((key: string, value: string | null) => {
@@ -152,7 +143,7 @@ export const EventList = () => {
     }
 
     if (upcoming.length === 0 && past.length === 0) {
-      const title = status ? EVENT_STATUS_EMPTY[status] : typeFilter !== 'ALL' ? `No ${EVENT_TYPE_LABELS[typeFilter].toLowerCase()}s` : 'No matching events';
+      const title = (status && EVENT_STATUS_EMPTY[status]) || (typeFilter !== 'ALL' && `No ${EVENT_TYPE_LABELS[typeFilter].toLowerCase()}s`) || 'No matching events';
       return (
         <EmptyState
           icon={CalendarClock}
@@ -213,7 +204,6 @@ export const EventList = () => {
             onChange={(v) => setParam('type', v === 'ALL' ? null : v)}
             options={EVENT_TYPE_FILTER_OPTIONS}
             aria-label="Filter events by type"
-            /* Phones: the view toggle beside it is 52px tall (44px touch targets in a padded track), so match it. */
             triggerClassName="h-13 sm:h-11"
           />
         </div>
@@ -237,7 +227,7 @@ export const EventList = () => {
 };
 
 const EventListSkeleton = () => (
-  <div className={GRID} role="status" aria-label="Loading events">
+  <div className={EVENT_GRID_CLASS} role="status" aria-label="Loading events">
     {Array.from({ length: 3 }).map((_, i) => (
       <div key={i} className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-4">
         <Skeleton className="size-10 shrink-0 rounded-xl" />

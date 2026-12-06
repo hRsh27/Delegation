@@ -73,9 +73,10 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
     });
   }, [kept, keptKey]);
 
+  const dueIso = dueDate?.toISOString() ?? null;
   const savedDue = todo?.dueDate ? new Date(todo.dueDate).toISOString() : null;
   const isDirty = todo
-    ? text.trim() !== todo.text || priority !== todo.priority || completed !== todo.completed || (dueDate?.toISOString() ?? null) !== savedDue
+    ? text.trim() !== todo.text || priority !== todo.priority || completed !== todo.completed || dueIso !== savedDue
     : text.trim().length > 0 || dueDate !== null;
 
   const handleDelete = () => {
@@ -94,12 +95,12 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
     }
     if (todo) {
       updateMut.mutate(
-        { id: todo.id, payload: { text: trimmed, priority, completed, dueDate: dueDate ? dueDate.toISOString() : null } },
+        { id: todo.id, payload: { text: trimmed, priority, completed, dueDate: dueIso } },
         { onSuccess: finish },
       );
     } else {
       createMut.mutate(
-        { text: trimmed, priority, dueDate: dueDate ? dueDate.toISOString() : undefined },
+        { text: trimmed, priority, dueDate: dueIso ?? undefined },
         { onSuccess: () => { haptic('success'); finish(); } },
       );
     }
@@ -217,7 +218,7 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
                   aria-checked={on}
                   onClick={() => setPriority(p)}
                   disabled={isBusy}
-                  className={cn('flex items-center justify-center gap-1.5 h-9 pointer-coarse:h-10 rounded-lg border t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40', on ? PILL_ON : PILL_OFF)}
+                  className={cn('flex items-center justify-center gap-1.5 h-9 pointer-coarse:h-11 rounded-lg border t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40', on ? PILL_ON : PILL_OFF)}
                 >
                   <span className={cn('flex size-5 items-center justify-center rounded-full text-white', meta.solid)} aria-hidden="true">
                     <Icon className="size-3" strokeWidth={2.75} />
