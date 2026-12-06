@@ -21,7 +21,9 @@ import { MAINTENANCE_ALL, usePublicSettingsQuery } from './lib/maintenance';
 const AdminLayout = lazy(() => import('./features/admin/AdminLayout').then(m => ({ default: m.AdminLayout })));
 const ForcePasswordChange = lazy(() => import('./features/auth/ForcePasswordChange').then(m => ({ default: m.ForcePasswordChange })));
 const LoginForm = lazy(() => import('./features/auth/LoginForm').then(m => ({ default: m.LoginForm })));
+const NotificationsPage = lazy(() => import('./features/notifications/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 const ForgotPasswordForm = lazy(() => import('./features/auth/ForgotPasswordForm').then(m => ({ default: m.ForgotPasswordForm })));
+const RequestAccessForm = lazy(() => import('./features/auth/RequestAccessForm').then(m => ({ default: m.RequestAccessForm })));
 const GetAppPage = lazy(() => import('./features/getApp').then(m => ({ default: m.GetAppPage })));
 const ResetPasswordForm = lazy(() => import('./features/auth/ResetPasswordForm').then(m => ({ default: m.ResetPasswordForm })));
 const HomePage = lazy(() => import('./features/dashboard/HomePage').then(m => ({ default: m.HomePage })));
@@ -209,6 +211,7 @@ const router = createBrowserRouter([
         children: [
           { path: '/login', element: <LoginForm /> },
           { path: '/forgot-password', element: <ForgotPasswordForm /> },
+          { path: '/request-access', element: <RequestAccessForm /> },
           { path: '/reset-password', element: <ResetPasswordForm /> },
         ],
       },
@@ -321,6 +324,7 @@ const router = createBrowserRouter([
             ],
           },
           { path: '/leave', element: <LeavePage /> },
+          { path: '/notifications', element: <NotificationsPage /> },
         ],
       },
       {

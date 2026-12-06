@@ -36,6 +36,7 @@ const KIND: Array<{ match: string; icon: LucideIcon; tile: string; label: string
   { match: 'TASK', icon: CheckSquare, tile: 'bg-linear-to-br from-info to-info/70 text-white', label: 'Delegation' },
   { match: 'CHECKLIST', icon: ClipboardCheck, tile: 'bg-linear-to-br from-coral-500 to-coral-600 text-white', label: 'Checklist' },
   { match: 'LEAVE', icon: CalendarOff, tile: 'bg-linear-to-br from-success to-success/70 text-white', label: 'Leave' },
+  { match: 'ACCESS', icon: UserPlus, tile: 'bg-linear-to-br from-primary-500 to-primary-600 text-white', label: 'Access' },
 ];
 
 export const notificationLook = (type: string) => {
@@ -52,6 +53,7 @@ export const notificationPath = (n: Pick<Notification, 'ticketId' | 'taskId' | '
   if (n.type?.startsWith('SYSTEM_')) return '/admin/system-health';
   if (n.type === 'WORK_HANDED_OVER') return '/';
   if (n.type?.startsWith('LEAVE_')) return '/leave';
+  if (n.type?.startsWith('ACCESS_')) return '/admin/directory?tab=users';
   if (n.ticketId) return `/tickets?open=${n.ticketId}`;
   if (n.taskId) return `/tasks?open=${n.taskId}`;
   if (n.checklistInstanceId) return `/checklists/${n.checklistInstanceId}`;
@@ -97,11 +99,8 @@ export const groupNotifications = (list: Notification[]): NotificationGroup[] =>
     { label: 'Yesterday', items: [] },
     { label: 'Earlier', items: [] },
   ];
-  for (const n of list) {
-    const day = new Date(n.createdAt).toDateString();
-    const bucket = day === now.toDateString() ? buckets[0] : day === yesterday.toDateString() ? buckets[1] : buckets[2];
-    bucket.items.push(n);
-  }
+  const bucketOf: Record<string, NotificationGroup> = { [now.toDateString()]: buckets[0], [yesterday.toDateString()]: buckets[1] };
+  for (const n of list) (bucketOf[new Date(n.createdAt).toDateString()] ?? buckets[2]).items.push(n);
   return buckets.filter((b) => b.items.length > 0);
 };
 
@@ -131,3 +130,27 @@ export const clusterNotifications = (list: Notification[]): NotificationEntry[] 
 
 export const clusterSubjects = (list: Notification[]): string[] =>
   list.map((n) => /"([^"]+)"/.exec(n.message)?.[1] ?? n.title);
+
+export type KindFilter = 'all' | 'tickets' | 'delegations' | 'checklists' | 'other';
+
+const KIND_FILTER_LABELS: Record<Exclude<KindFilter, 'all' | 'other'>, string> = {
+  tickets: 'Ticket',
+  delegations: 'Delegation',
+  checklists: 'Checklist',
+};
+
+const MAIN_KIND_LABELS = new Set(Object.values(KIND_FILTER_LABELS));
+
+export const matchesKind = (type: string, filter: KindFilter) => {
+  if (filter === 'all') return true;
+  const label = notificationLook(type).kindLabel;
+  return filter === 'other' ? !MAIN_KIND_LABELS.has(label) : label === KIND_FILTER_LABELS[filter];
+};
+
+export const KIND_FILTERS: { value: KindFilter; label: string }[] = [
+  { value: 'all', label: 'Everything' },
+  { value: 'tickets', label: 'Tickets' },
+  { value: 'delegations', label: 'Delegations' },
+  { value: 'checklists', label: 'Checklists' },
+  { value: 'other', label: 'Other' },
+];

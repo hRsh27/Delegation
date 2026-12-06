@@ -1,12 +1,19 @@
 import { db } from '../../config/db.js';
 import { notifications } from '../../db/schema/core.js';
 import { checklistInstances } from '../../db/schema/index.js';
-import { eq, and, desc, inArray, sql } from 'drizzle-orm';
+import { eq, and, desc, inArray, lt, or, sql } from 'drizzle-orm';
 import { closedFromPastDayExpr, missedInstanceIds } from '../checklistInstances/checklistMissedRun.js';
 import { AppError } from '../../utils/AppError.js';
 import { FILLABLE_NOTICE_TYPES } from './notificationCore.js';
 
-export const listForUser = async (userId: string, role?: string) => {
+export type InboxPage = { before?: { at: Date; id: string }; unreadOnly?: boolean; limit?: number };
+
+const DEFAULT_LIMIT = 50;
+
+const olderThan = (before: InboxPage['before']) =>
+  before && or(lt(notifications.createdAt, before.at), and(eq(notifications.createdAt, before.at), lt(notifications.id, before.id)));
+
+export const listForUser = async (userId: string, role?: string, page: InboxPage = {}) => {
   const canWorkClosed = role === 'ADMIN' || role === 'PC';
   const stillFillable = canWorkClosed
     ? undefined
@@ -14,9 +21,9 @@ export const listForUser = async (userId: string, role?: string) => {
   const rows = await db
     .select()
     .from(notifications)
-    .where(and(eq(notifications.recipientId, userId), stillFillable))
-    .orderBy(desc(notifications.createdAt))
-    .limit(50);
+    .where(and(eq(notifications.recipientId, userId), stillFillable, olderThan(page.before), page.unreadOnly ? eq(notifications.isRead, false) : undefined))
+    .orderBy(desc(notifications.createdAt), desc(notifications.id))
+    .limit(page.limit ?? DEFAULT_LIMIT);
   const missed = await missedInstanceIds(rows.map((r) => r.checklistInstanceId).filter((id): id is string => !!id));
   return rows.map((r) => ({ ...r, checklistMissed: !!r.checklistInstanceId && missed.has(r.checklistInstanceId) }));
 }

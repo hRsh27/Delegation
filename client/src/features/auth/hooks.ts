@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { authApi, homeFor } from '../../api/auth';
 import { useAuth } from '../../context/AuthContext';
-import type { AuthResponse, LoginPayload, ForgotPasswordPayload, ResetPasswordPayload, ResetPasswordCodePayload } from '../../api/auth';
+import type { AuthResponse, LoginPayload, ForgotPasswordPayload, RequestAccessPayload, ResetPasswordPayload, ResetPasswordCodePayload } from '../../api/auth';
 import { saveDeviceToken } from '../../lib/adminDevice';
 
 const errorMessage = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
@@ -55,6 +55,11 @@ export const useResendLoginCodeMutation = () =>
     mutationFn: (challenge: string) => authApi.resendLoginCode({ challenge }),
     onSuccess: () => toast.success('A new code is on its way.'),
     onError: (err) => toast.error(errorMessage(err, "Couldn't send a new code. Try again.")),
+  });
+
+export const useRequestAccessMutation = () =>
+  useMutation({
+    mutationFn: (payload: RequestAccessPayload) => authApi.requestAccess(payload),
   });
 
 export const useForgotPasswordMutation = () => {

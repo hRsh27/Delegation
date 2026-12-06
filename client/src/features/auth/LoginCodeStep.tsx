@@ -3,6 +3,8 @@ import { MailCheck } from 'lucide-react';
 import { Button, Input, Switch } from '../../components';
 import { useResendLoginCodeMutation, useVerifyLoginCodeMutation } from './hooks';
 
+const CODE_LENGTH = 6;
+
 interface LoginCodeStepProps {
   challenge: string;
   emailHint: string;
@@ -14,15 +16,25 @@ export const LoginCodeStep = ({ challenge, emailHint, onBack }: LoginCodeStepPro
   const [remember, setRemember] = useState(true);
   const verify = useVerifyLoginCodeMutation();
   const resend = useResendLoginCodeMutation();
-  const ready = /^[0-9]{6}$/.test(code);
+  const ready = code.length === CODE_LENGTH;
+
+  const send = (value: string) => {
+    if (!verify.isPending) verify.mutate({ challenge, code: value, rememberDevice: remember });
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (ready && !verify.isPending) verify.mutate({ challenge, code, rememberDevice: remember });
+    if (ready) send(code);
+  };
+
+  const type = (raw: string) => {
+    const next = raw.replace(/\D/g, '').slice(0, CODE_LENGTH);
+    setCode(next);
+    if (next.length === CODE_LENGTH && next !== code) send(next);
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3.5" noValidate>
+    <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
       <div className="flex items-start gap-3 rounded-xl border border-primary-500/30 bg-primary-500/10 p-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-800 text-white" aria-hidden="true">
           <MailCheck size={18} strokeWidth={2.25} />
@@ -40,7 +52,7 @@ export const LoginCodeStep = ({ challenge, emailHint, onBack }: LoginCodeStepPro
         maxLength={6}
         placeholder="123456"
         value={code}
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        onChange={(e) => type(e.target.value)}
         autoFocus
       />
 

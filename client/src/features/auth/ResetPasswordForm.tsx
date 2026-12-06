@@ -2,25 +2,19 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useSearchParams } from "react-router";
-import { Eye, EyeOff } from "lucide-react";
 import { Input, Button } from "../../components";
 import { resetPasswordCodeSchema, resetPasswordSchema, type ResetPasswordCodeFields, type ResetPasswordFields } from "./Schemas";
 import { useForgotPasswordMutation, useResetPasswordMutation, useResetPasswordWithCodeMutation } from "./hooks";
-import { AuthBackground } from "./AuthBackground";
+import { AuthShell } from "./AuthShell";
+import { PasswordToggle } from "./PasswordToggle";
+import { AUTH_LINK_CLASS, AUTH_SUBMIT_CLASS } from "./authStyles";
 
-const SUBMIT_CLASS = "mt-1 w-full font-medium bg-gradient-to-r from-primary-800 via-primary-600 to-primary-700 hover:from-primary-700 hover:via-primary-500 hover:to-primary-600 text-white transition-all duration-300 py-2 text-sm";
+const resetSubtitle = (token: string | null, email: string) => {
+  if (token) return "Enter a new password for your account.";
+  return email ? `We sent a 6-digit code to ${email}. Enter it with your new password.` : "Enter your email, the 6-digit code we emailed you, and your new password.";
+};
+
 const RESEND_SECONDS = 30;
-
-const EyeToggle = ({ shown, onToggle }: { shown: boolean; onToggle: () => void }) => (
-  <button
-    type="button"
-    onClick={onToggle}
-    className="text-text-light hover:text-text transition-colors cursor-pointer"
-    aria-label={shown ? "Hide password" : "Show password"}
-  >
-    {shown ? <EyeOff size={15} /> : <Eye size={15} />}
-  </button>
-);
 
 const CodeForm = ({ initialEmail }: { initialEmail: string }) => {
   const [showPassword, setShowPassword] = useState(false);
@@ -53,7 +47,7 @@ const CodeForm = ({ initialEmail }: { initialEmail: string }) => {
   return (
     <form
       onSubmit={handleSubmit((d) => mutation.mutate({ email: d.email.trim().toLowerCase(), code: d.code.trim(), password: d.password }))}
-      className="flex flex-col gap-3.5"
+      className="flex flex-col gap-3"
       noValidate
     >
       <Input
@@ -95,7 +89,7 @@ const CodeForm = ({ initialEmail }: { initialEmail: string }) => {
         placeholder="••••••••"
         autoComplete="new-password"
         error={errors.password?.message}
-        suffix={<EyeToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
+        suffix={<PasswordToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
         {...register("password")}
       />
 
@@ -106,7 +100,7 @@ const CodeForm = ({ initialEmail }: { initialEmail: string }) => {
         placeholder="••••••••"
         autoComplete="new-password"
         error={errors.confirmPassword?.message}
-        suffix={<EyeToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
+        suffix={<PasswordToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
         {...register("confirmPassword")}
       />
 
@@ -116,11 +110,11 @@ const CodeForm = ({ initialEmail }: { initialEmail: string }) => {
         </p>
       )}
 
-      <Button type="submit" variant="primary" size="md" isLoading={mutation.isPending} className={SUBMIT_CLASS}>
+      <Button type="submit" variant="primary" size="md" isLoading={mutation.isPending} className={AUTH_SUBMIT_CLASS}>
         Set password
       </Button>
 
-      <Link to="/login" className="font-display t-meta text-text-muted hover:text-text transition-colors text-center">
+      <Link to="/login" className={`${AUTH_LINK_CLASS} text-text-muted hover:text-text`}>
         Back to sign in
       </Link>
     </form>
@@ -139,7 +133,7 @@ const LinkForm = ({ token }: { token: string }) => {
   });
 
   return (
-    <form onSubmit={handleSubmit((d) => mutation.mutate({ token, password: d.password }))} className="flex flex-col gap-3.5" noValidate>
+    <form onSubmit={handleSubmit((d) => mutation.mutate({ token, password: d.password }))} className="flex flex-col gap-3" noValidate>
       <Input
         id="password"
         label="New password"
@@ -147,7 +141,7 @@ const LinkForm = ({ token }: { token: string }) => {
         placeholder="••••••••"
         autoComplete="new-password"
         error={errors.password?.message}
-        suffix={<EyeToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
+        suffix={<PasswordToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
         {...register("password")}
       />
       <Input
@@ -157,7 +151,7 @@ const LinkForm = ({ token }: { token: string }) => {
         placeholder="••••••••"
         autoComplete="new-password"
         error={errors.confirmPassword?.message}
-        suffix={<EyeToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
+        suffix={<PasswordToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
         {...register("confirmPassword")}
       />
       {mutation.isError && (
@@ -165,7 +159,7 @@ const LinkForm = ({ token }: { token: string }) => {
           {mutation.error instanceof Error ? mutation.error.message : "Failed to reset password."}
         </p>
       )}
-      <Button type="submit" variant="primary" size="md" isLoading={mutation.isPending} className={SUBMIT_CLASS}>
+      <Button type="submit" variant="primary" size="md" isLoading={mutation.isPending} className={AUTH_SUBMIT_CLASS}>
         Reset password
       </Button>
     </form>
@@ -178,37 +172,8 @@ export const ResetPasswordForm = () => {
   const email = searchParams.get("email") ?? "";
 
   return (
-    <div className="w-full h-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-12 py-2">
-      <div className="hidden lg:flex lg:w-1/2 flex-col justify-center items-start text-left relative">
-        <AuthBackground tagline="Built for teams that move fast and never miss what matters." />
-      </div>
-
-      <div className="w-full lg:w-1/2 max-w-sm sm:max-w-md flex justify-center">
-        <div
-          className="relative z-10 w-full border rounded-2xl flex flex-col gap-4 p-5 sm:p-6"
-          style={{
-            background:           "var(--glass-bg)",
-            borderColor:          "var(--glass-border)",
-            backdropFilter:       "var(--glass-blur)",
-            WebkitBackdropFilter: "var(--glass-blur)",
-          }}
-        >
-          <div className="flex flex-col gap-1 pb-2.5 border-b border-primary-500/30">
-            <h2 className="t-section font-display font-bold text-text">
-              {token ? "Choose a new password" : "Set your password"}
-            </h2>
-            <p className="t-meta text-text-secondary font-display">
-              {token
-                ? "Enter a new password for your account."
-                : email
-                  ? `We sent a 6-digit code to ${email}. Enter it with your new password.`
-                  : "Enter your email, the 6-digit code we emailed you, and your new password."}
-            </p>
-          </div>
-
-          {token ? <LinkForm token={token} /> : <CodeForm initialEmail={email} />}
-        </div>
-      </div>
-    </div>
+    <AuthShell title={token ? "Choose a new password" : "Set your password"} subtitle={resetSubtitle(token, email)}>
+      {token ? <LinkForm token={token} /> : <CodeForm initialEmail={email} />}
+    </AuthShell>
   );
 };

@@ -394,6 +394,33 @@ export const notifications = mysqlTable(
   ],
 );
 
+export const ACCESS_REQUEST_STATUSES = ['PENDING', 'APPROVED', 'DECLINED'] as const;
+export type AccessRequestStatus = (typeof ACCESS_REQUEST_STATUSES)[number];
+
+export const accessRequests = mysqlTable(
+  'AccessRequest',
+  {
+    id: varchar('id', { length: 191 }).primaryKey().$defaultFn(() => createId()),
+    email: varchar('email', { length: 191 }).notNull(),
+    firstName: varchar('firstName', { length: 191 }).notNull(),
+    lastName: varchar('lastName', { length: 191 }),
+    phone: varchar('phone', { length: 191 }),
+    note: varchar('note', { length: 500 }),
+    passwordHash: varchar('passwordHash', { length: 191 }),
+    status: mysqlEnum('status', ACCESS_REQUEST_STATUSES).notNull().default('PENDING'),
+    reviewedById: varchar('reviewedById', { length: 191 }).references(() => users.id, { onDelete: 'set null' }),
+    reviewedAt: datetime('reviewedAt', { mode: 'date' }),
+    reviewNote: varchar('reviewNote', { length: 191 }),
+    userId: varchar('userId', { length: 191 }).references(() => users.id, { onDelete: 'set null' }),
+    createdAt: datetime('createdAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
+    updatedAt: datetime('updatedAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index('AccessRequest_status_createdAt_idx').on(table.status, table.createdAt),
+    index('AccessRequest_email_status_idx').on(table.email, table.status),
+  ],
+);
+
 export const DRAFT_KINDS = ['TICKET', 'CHECKLIST'] as const;
 
 export const drafts = mysqlTable(

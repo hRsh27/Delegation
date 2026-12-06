@@ -1,9 +1,28 @@
-import { useMutation , useQuery , useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation , useQuery , useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "../../context/AuthContext";
 import { notificationApi, type Notification } from "../../api/notifications";
 
 const KEY = ["notifications"] as const;
+const PAGE_KEY = ["notifications", "page"] as const;
+const PAGE_SIZE = 30;
+
+const cursorOf = (n : Notification) => `${n.createdAt}|${n.id}`;
+
+const patchPages = (queryClient : QueryClient, patch : (n : Notification) => Notification) =>
+    queryClient.setQueriesData<InfiniteData<Notification[], string | undefined>>({ queryKey : PAGE_KEY }, (old) =>
+        old && { ...old, pages : old.pages.map((page) => page.map(patch)) });
+
+export const useNotificationPages = (unreadOnly : boolean) => {
+    const { token } = useAuth()
+    return useInfiniteQuery({
+        queryKey : [...PAGE_KEY, unreadOnly ? "unread" : "all"],
+        queryFn : ({ pageParam }) => notificationApi.getPage({ before : pageParam, unreadOnly, limit : PAGE_SIZE }).then(r => r.data),
+        initialPageParam : undefined as string | undefined,
+        getNextPageParam : (last) => (last.length < PAGE_SIZE ? undefined : cursorOf(last[last.length - 1])),
+        enabled : !!token,
+    })
+}
 
 export const useNotificationsQuery = () => {
     const { token } = useAuth()
@@ -22,6 +41,7 @@ export const useMarkNotificationReadMutation = () => {
             await queryClient.cancelQueries({ queryKey : KEY });
             const previous = queryClient.getQueryData<Notification[]>(KEY);
             queryClient.setQueryData<Notification[]>(KEY, (old) => old?.map((n) => (n.id === id ? { ...n, isRead : true } : n)));
+            patchPages(queryClient, (n) => (n.id === id ? { ...n, isRead : true } : n));
             return { previous };
         },
         onError : (_err, _id, context) => {
@@ -40,6 +60,7 @@ export const useMarkAllNotificationsReadMutation = () => {
             await queryClient.cancelQueries({ queryKey : KEY });
             const previous = queryClient.getQueryData<Notification[]>(KEY);
             queryClient.setQueryData<Notification[]>(KEY, (old) => old?.map((n) => ({ ...n, isRead : true })));
+            patchPages(queryClient, (n) => ({ ...n, isRead : true }));
             return { previous };
         },
         onSuccess : (_data, _vars, context) => {

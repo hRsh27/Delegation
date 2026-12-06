@@ -18,6 +18,19 @@ const isPushServiceUrl = (value: string) => {
 const subscribeSchema = z.object({ endpoint: z.string().url().max(2048).refine(isPushServiceUrl, "That is not a supported push service address."), keys: z.object({ p256dh: z.string().min(1).max(255), auth: z.string().min(1).max(255) }) })
 const unsubscribeSchema = z.object({ endpoint: z.string().url().max(2048) })
 const unreadSchema = z.object({ ids: z.array(z.string().min(1).max(191)).min(1).max(500) })
+const listSchema = z.object({
+    before: z.string().max(400).optional(),
+    unread: z.enum(["1"]).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+})
+
+const parseCursor = (cursor?: string) => {
+    if (!cursor) return undefined
+    const [iso, id] = cursor.split("|")
+    const at = new Date(iso ?? "")
+    return Number.isNaN(at.getTime()) || !id ? undefined : { at, id }
+}
+
 const prefsSchema = z.object({ quietStart: HHMM.nullable(), quietEnd: HHMM.nullable(), morningDigest: z.boolean() })
 
 export const notificationController = {
@@ -51,7 +64,12 @@ export const notificationController = {
     }),
 
     list : asyncHandler( async (req : Request , res : Response) => {
-        const notifications = await notificationService.listForUser(req.user!.sub, req.user!.role)
+        const query = listSchema.parse(req.query)
+        const notifications = await notificationService.listForUser(req.user!.sub, req.user!.role, {
+            before: parseCursor(query.before),
+            unreadOnly: query.unread === "1",
+            limit: query.limit,
+        })
         res.json({ success : true , data : notifications })
     }),
 

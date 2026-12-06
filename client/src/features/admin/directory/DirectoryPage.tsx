@@ -5,6 +5,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { PageHeader, Skeleton } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { UserList } from '../users';
+import { AccessRequestsPanel } from '../accessRequests/AccessRequestsPanel';
 import { DirectoryStats } from './DirectoryStats';
 import { DepartmentList } from '../department';
 import { StoreList } from '../store';
@@ -63,7 +64,8 @@ export const DirectoryPage = () => {
           ))}
         </TabsList>
 
-        <TabsContent value="users">
+        <TabsContent value="users" className="flex flex-col gap-4">
+          <AccessRequestsPanel />
           <UserList />
         </TabsContent>
         <TabsContent value="departments">

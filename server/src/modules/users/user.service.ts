@@ -185,6 +185,11 @@ export const userService = {
     },
 
     async create(input: CreateUserInput, actorId: string) {
+        const { password, ...profile } = input;
+        return userService.createWithHash(profile, await hashPassword(password), actorId, true);
+    },
+
+    async createWithHash(input: Omit<CreateUserInput, 'password'>, passwordHash: string, actorId: string, mustChangePassword: boolean) {
         const email = input.email.trim().toLowerCase();
         const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
         if (existing) throw AppError.conflict('Email already registered');
@@ -200,7 +205,6 @@ export const userService = {
             customRoleId = customRole.id;
         }
 
-        const passwordHash = await hashPassword(input.password);
         const rank = deriveDefaultRank(role);
         const id = createId();
 
@@ -209,7 +213,7 @@ export const userService = {
                 id,
                 email,
                 passwordHash,
-                mustChangePassword: true,
+                mustChangePassword,
                 firstName: input.firstName,
                 lastName: input.lastName ?? null,
                 role,
