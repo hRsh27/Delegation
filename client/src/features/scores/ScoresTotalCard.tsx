@@ -8,7 +8,6 @@ import { MODULE_LABEL, SCORE_LABEL, type ScoreModule } from '../../lib/scoreLabe
 import { HowCalculated } from './HowCalculated';
 import { ModuleFigures } from './ModuleFigures';
 import { CountsLine, ScorePct } from './ScorePct';
-import { ScoresMobileTotals } from './ScoresMobileTotals';
 
 interface ScoresTotalCardProps {
   total: ExplorerRow;
@@ -38,9 +37,7 @@ const ModuleBlock = ({ module, row }: { module: ScoreModule; row: ExplorerRow })
 };
 
 export const ScoresTotalCard = ({ total, modules, title, capped }: ScoresTotalCardProps) => (
-  <>
-  {/* Phones get module tabs and the combined score below them; the full card is for sm and up. */}
-  <ScoresMobileTotals total={total} modules={modules} title={title} capped={capped} />
+  // Phones use ScoresMobileTotals instead; this full card is for sm and up.
   <section aria-label={`${title}, totals`} className={cn(PANEL_CLASS, '@container hidden flex-col gap-4 sm:flex', CARD_PAD)}>
     <div className="flex items-start justify-between gap-3">
       <div className="flex min-w-0 flex-col gap-0.5">
@@ -60,7 +57,6 @@ export const ScoresTotalCard = ({ total, modules, title, capped }: ScoresTotalCa
       {modules.map((m) => <ModuleBlock key={m} module={m} row={total} />)}
     </div>
   </section>
-  </>
 );
 
 export const ScoresTotalSkeleton = () => (
