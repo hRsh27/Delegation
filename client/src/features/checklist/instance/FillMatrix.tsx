@@ -1,13 +1,12 @@
 import { memo, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { CalendarOff, ChevronRight, Download, Minus } from 'lucide-react';
+import { CalendarOff, ChevronRight, Minus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PANEL_CLASS } from '../../../components';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { formatWholePct } from '../../../lib/percent';
-import { downloadCsvNow } from '../../../lib/exportTable';
 import type { WeeklyCell, WeeklyCellState, WeeklyReport } from '../../../api/checklistInstances';
-import { STATE, fillMatrixRows, groupByChecklist } from './fillMatrixState';
+import { STATE, groupByChecklist } from './fillMatrixState';
 import { FillCountCell } from './FillCountCell';
 import { COUNT_CELL_CLASS, COUNT_HEAD_CLASS, fillTone, formatCount } from './fillCount';
 
@@ -25,7 +24,7 @@ const Ring = ({ percent, tone, dashed, size = 28, children }: { percent: number;
   return (
     <span className={cn('relative inline-flex items-center justify-center shrink-0', tone)} style={{ width: size, height: size }}>
       <svg viewBox="0 0 36 36" className="size-full -rotate-90" aria-hidden>
-        <circle cx="18" cy="18" r={r} fill="none" strokeWidth="4" className="stroke-border" strokeDasharray={dashed ? '3 4' : undefined} />
+        <circle cx="18" cy="18" r={r} fill="none" strokeWidth="4" className="stroke-border-hover" strokeDasharray={dashed ? '3 4' : undefined} />
         {!dashed && percent > 0 && (
           <circle cx="18" cy="18" r={r} fill="none" strokeWidth="4" strokeLinecap="round" stroke="currentColor" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(percent, 100) / 100)} />
         )}
@@ -37,11 +36,7 @@ const Ring = ({ percent, tone, dashed, size = 28, children }: { percent: number;
 
 const CELL_BOX = 'inline-flex items-center justify-center size-11 sm:size-10';
 
-const BADGE_TONE: Partial<Record<WeeklyCellState, string>> = {
-  done: 'border-vivid-green text-vivid-green',
-  missed: 'border-vivid-red text-vivid-red',
-  partial: 'border-vivid-sky text-vivid-sky',
-};
+const FULL_RING: ReadonlySet<WeeklyCellState> = new Set<WeeklyCellState>(['done', 'late', 'missed']);
 
 const DUE_STATES: ReadonlySet<WeeklyCellState> = new Set<WeeklyCellState>(['done', 'late', 'missed', 'open', 'partial']);
 
@@ -91,15 +86,7 @@ export const FillCell = memo(({ cell, name }: { cell: WeeklyCell; name: string }
       </span>
     );
   }
-  const full = cell.state === 'done' || cell.state === 'late';
-  const badge = BADGE_TONE[cell.state];
-  const mark = badge && Icon ? (
-    <span className={cn('flex size-7 items-center justify-center rounded-full border-2', badge)}>
-      <Icon size={14} strokeWidth={3} aria-hidden />
-    </span>
-  ) : (
-    <Ring percent={full ? 100 : percent} tone={s.tone}>{Icon && <Icon size={12} strokeWidth={3} />}</Ring>
-  );
+  const mark = <Ring percent={FULL_RING.has(cell.state) ? 100 : percent} tone={s.tone}>{Icon && <Icon size={12} strokeWidth={3} aria-hidden />}</Ring>;
   if (!cell.runId) {
     return <span role="img" title={label} aria-label={label} className={CELL_BOX}>{mark}</span>;
   }
@@ -120,16 +107,15 @@ const openNote = (open: number) => (open ? `+${open} open` : undefined);
 
 interface MatrixRowProps {
   row: WeeklyReportRow;
-  onDownload?: () => void;
   expandable?: boolean;
   expanded?: boolean;
   onToggle?: () => void;
   nested?: boolean;
 }
 
-const MatrixRow = memo(({ row, onDownload, expandable = false, expanded = false, onToggle, nested = false }: MatrixRowProps) => (
+const MatrixRow = memo(({ row, expandable = false, expanded = false, onToggle, nested = false }: MatrixRowProps) => (
   <tr className={cn('group border-b border-border/60 transition-colors duration-150 last:border-0 hover:bg-surface-hover/40', nested && 'bg-surface-hover/30')}>
-    <th scope="row" className={cn('sticky left-0 z-10 bg-surface py-2.5 pr-3 font-normal transition-colors duration-150 group-hover:bg-surface-hover sm:pr-4', nested ? 'pl-8 sm:pl-10' : 'pl-3 sm:pl-4')}>
+    <th scope="row" className={cn('sticky left-0 z-10 bg-surface py-2.5 pr-3 font-normal transition-colors duration-150 group-hover:bg-surface-hover sm:pr-4', nested ? 'bg-linear-to-r from-surface-hover/30 to-surface-hover/30 pl-6 sm:pl-10' : 'pl-3 sm:pl-4')}>
       <span className="flex items-start gap-1">
         {expandable && (
           <button
@@ -143,30 +129,18 @@ const MatrixRow = memo(({ row, onDownload, expandable = false, expanded = false,
           </button>
         )}
         <span className="flex flex-col">
-          <span className={cn('block w-36 sm:w-56 font-display font-semibold text-text leading-snug line-clamp-2 break-words', nested ? 't-meta' : 't-card')}>{row.name}</span>
-          <span className="block t-meta text-text-muted line-clamp-1">{row.storeName}</span>
+          <span className={cn('block w-28 sm:w-56 font-display font-semibold text-text leading-snug line-clamp-2 break-words', nested ? 't-meta' : 't-card')}>{row.name}</span>
+          <span className="hidden t-meta text-text-muted line-clamp-1 sm:block">{row.storeName}</span>
         </span>
       </span>
     </th>
     {row.cells.map(cell => (
       <td key={cell.date} className="px-1 py-1 text-center align-middle"><FillCell cell={cell} name={row.name} /></td>
     ))}
-    <td className={cn(COUNT_CELL_CLASS, onDownload && 'p-0')}>
-      {onDownload ? (
-        <button
-          type="button"
-          onClick={onDownload}
-          title={`Download ${row.name}'s fill as CSV`}
-          aria-label="Download the fill table as CSV"
-          className="flex w-full cursor-pointer justify-end rounded-lg px-3 py-2.5 outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40"
-        >
-          <FillCountCell done={row.completed} due={row.due} pct={row.completion} note={openNote(row.open)} unit={row.due === 1 ? 'day' : 'days'} />
-        </button>
-      ) : (
-        <FillCountCell done={row.completed} due={row.due} pct={row.completion} note={openNote(row.open)} unit={row.due === 1 ? 'day' : 'days'} />
-      )}
+    <td className={COUNT_CELL_CLASS}>
+      <FillCountCell done={row.completed} due={row.due} pct={row.completion} note={openNote(row.open)} unit={row.due === 1 ? 'day' : 'days'} />
     </td>
-    <td className={cn(COUNT_CELL_CLASS, 'border-l border-border/60')}>
+    <td className={cn(COUNT_CELL_CLASS, 'hidden border-l border-border/60 sm:table-cell')}>
       <FillCountCell done={row.answersGood} due={row.answersChecked} pct={row.compliance} emptyTitle="No answers were checked in this period" />
     </td>
   </tr>
@@ -177,11 +151,11 @@ interface FillMatrixProps {
   data: WeeklyReport;
   today: string;
   label: string;
-  csvTitle?: string | readonly string[];
+  framed?: boolean;
   people?: readonly WeeklyReportRow[];
 }
 
-export const FillMatrix = ({ data, today, label, csvTitle, people }: FillMatrixProps) => {
+export const FillMatrix = ({ data, today, label, framed = true, people }: FillMatrixProps) => {
   const isMonthView = data.kind === 'month';
   const peopleByChecklist = useMemo(() => groupByChecklist(people), [people]);
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -190,10 +164,9 @@ export const FillMatrix = ({ data, today, label, csvTitle, people }: FillMatrixP
     if (!next.delete(id)) next.add(id);
     return next;
   });
-  const downloadCsv = csvTitle ? () => downloadCsvNow('checklist-fill', fillMatrixRows(data), csvTitle) : undefined;
   return (
     <>
-      <div role="region" aria-label="Fill matrix, scrolls sideways" tabIndex={0} className={cn(PANEL_CLASS, 'max-h-[min(72svh,56rem)] overflow-auto overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40')}>
+      <div role="region" aria-label="Fill matrix, scrolls sideways" tabIndex={0} className={cn(framed ? PANEL_CLASS : 'rounded-lg border border-border/40', 'max-h-[min(72svh,56rem)] overflow-auto overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40')}>
         <table className="w-full border-collapse text-left">
           <caption className="sr-only">Daily checklist fill status, {label}</caption>
           <thead>
@@ -212,20 +185,8 @@ export const FillMatrix = ({ data, today, label, csvTitle, people }: FillMatrixP
                   )}
                 </th>
               ))}
-              <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-b border-border bg-surface', downloadCsv && 'p-0')} title="Checklists filled out of checklists due">
-                {downloadCsv ? (
-                  <button
-                    type="button"
-                    onClick={downloadCsv}
-                    title="Checklists filled out of checklists due. Click to download as CSV"
-                    className="group flex h-full w-full cursor-pointer items-center justify-end gap-1 px-3 py-2.5 outline-none transition-colors duration-150 hover:text-primary-700 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 dark:hover:text-primary-300"
-                  >
-                    Completion
-                    <Download className="size-3.5 shrink-0 opacity-0 transition-opacity duration-150 group-hover:opacity-100" aria-hidden="true" />
-                  </button>
-                ) : 'Completion'}
-              </th>
-              <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-l border-b border-border bg-surface')} title="Good answers out of checked answers. Critical questions count twice">Compliance</th>
+              <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-b border-border bg-surface')} title="Checklists filled out of checklists due">Completion</th>
+              <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 hidden border-l border-b border-border bg-surface sm:table-cell')} title="Good answers out of checked answers. Critical questions count twice">Compliance</th>
             </tr>
           </thead>
           <tbody>
@@ -234,8 +195,8 @@ export const FillMatrix = ({ data, today, label, csvTitle, people }: FillMatrixP
               const expandable = !!kids && kids.length > 1;
               const expanded = expandable && expandedIds.has(row.definitionId);
               return [
-                <MatrixRow key={`${row.definitionId}-${row.storeId}-${row.scopeKey}`} row={row} onDownload={downloadCsv} expandable={expandable} expanded={expanded} onToggle={() => toggle(row.definitionId)} />,
-                ...(kids && expanded ? kids.map((kid) => <MatrixRow key={`${kid.definitionId}-${kid.storeId}-${kid.scopeKey}`} row={kid} onDownload={downloadCsv} nested />) : []),
+                <MatrixRow key={`${row.definitionId}-${row.storeId}-${row.scopeKey}`} row={row} expandable={expandable} expanded={expanded} onToggle={() => toggle(row.definitionId)} />,
+                ...(kids && expanded ? kids.map((kid) => <MatrixRow key={`${kid.definitionId}-${kid.storeId}-${kid.scopeKey}`} row={kid} nested />) : []),
               ];
             })}
           </tbody>
@@ -268,7 +229,7 @@ export const FillLegend = ({ data }: { data: WeeklyReport }) => {
             const Icon = s.icon;
             return (
               <li key={k} className="inline-flex items-center gap-1.5">
-                <Ring percent={k === 'open' ? 50 : k === 'missed' ? 40 : 100} tone={s.tone} dashed={k === 'holiday'} size={18}>
+                <Ring percent={k === 'open' ? 50 : k === 'partial' ? 60 : 100} tone={s.tone} dashed={k === 'holiday'} size={18}>
                   {Icon && <Icon size={8} strokeWidth={3.5} />}
                 </Ring>
                 {s.label}
