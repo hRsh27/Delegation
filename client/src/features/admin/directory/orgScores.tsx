@@ -64,7 +64,6 @@ interface StatBlockProps {
   loading?: boolean;
 }
 
-/** One figure in a card's stat strip: the number on top, its label under it. */
 export const StatBlock = ({ label, value, caption, tone = 'primary', loading = false }: StatBlockProps) => (
   <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
     {loading ? (
@@ -76,7 +75,6 @@ export const StatBlock = ({ label, value, caption, tone = 'primary', loading = f
   </div>
 );
 
-/** The strip that holds a card's StatBlocks. */
 export const STAT_STRIP = 'grid grid-cols-2 divide-x divide-border/60 rounded-xl bg-surface-hover/50 py-2';
 
 const TONE_TEXT = { success: 'text-success', warning: 'text-warning', danger: 'text-danger', neutral: 'text-text' } as const;

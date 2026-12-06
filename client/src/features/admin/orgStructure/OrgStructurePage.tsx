@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { MotionConfig } from 'framer-motion';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 import { countOrg } from '../directory/orgCounts';
 import { Network, Search, Maximize2, Minimize2, Inbox, Layers, TriangleAlert, CircleCheck } from 'lucide-react';
 import { Button, EmptyState, IconChip, InlineError, Input, PANEL_CLASS, PageHeader, Skeleton, ToggleChip, ViewToggle, useConfirm, type ViewTab } from '../../../components';
@@ -20,6 +21,7 @@ import { OrgScoresContext, useAllMonthScores } from '../directory/orgScoreData';
 import {
   buildOrgTree,
   filterOrgTree,
+  isDepartmentHead,
   isLeavingDropTarget,
   needsDepartment,
   readDraggedUser,
@@ -103,7 +105,7 @@ export const OrgStructurePage = ({ embedded = false }: OrgStructurePageProps) =>
   const attention = useMemo(() => {
     const activeDepartments = (departments ?? []).filter((d) => d.isActive);
     const headedDepartmentIds = new Set(
-      (users ?? []).filter((u) => u.isActive && u.departmentId && (u.role === 'MANAGER' || u.role === 'SENIOR')).map((u) => u.departmentId)
+      (users ?? []).filter((u) => u.departmentId && isDepartmentHead(u)).map((u) => u.departmentId)
     );
     return [
       { key: 'no-store', label: 'Departments without a store', count: activeDepartments.filter((d) => !d.storeId).length },
@@ -297,11 +299,10 @@ export const OrgStructurePage = ({ embedded = false }: OrgStructurePageProps) =>
               if (!dragged || (dragged.departmentId === null && dragged.storeId === null)) return;
               moveUser(dragged.id, { departmentId: null, storeId: null });
             }}
-            className={`flex flex-col gap-4 rounded-2xl border p-4 sm:p-5 transition-colors duration-200 ${
-              isUnassignDropTarget
-                ? 'border-warning bg-warning/15 outline outline-2 -outline-offset-2 outline-warning/40'
-                : 'border-warning/40 bg-warning/5'
-            }`}
+            className={cn(
+              'flex flex-col gap-4 rounded-2xl border p-4 sm:p-5 transition-colors duration-200',
+              isUnassignDropTarget ? 'border-warning bg-warning/15 outline outline-2 -outline-offset-2 outline-warning/40' : 'border-warning/40 bg-warning/5',
+            )}
           >
             <BucketHeader
               title={isUnassignDropTarget ? 'Drop to unassign' : 'People without a department or store'}
@@ -351,7 +352,7 @@ export const OrgStructurePage = ({ embedded = false }: OrgStructurePageProps) =>
           )}
 
           {(isPending || hasAllData) && (
-            <section aria-label="Needs attention" className={`${PANEL_CLASS} flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3`}>
+            <section aria-label="Needs attention" className={cn(PANEL_CLASS, 'flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3')}>
               <h2 className="flex items-center gap-2 t-card font-display font-bold text-text shrink-0">
                 {attention.length === 0 && !isPending ? (
                   <CircleCheck className="size-4 text-success" aria-hidden />

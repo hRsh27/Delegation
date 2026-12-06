@@ -70,40 +70,49 @@ const SORT_ICON: Record<UserSortKey, LucideIcon> = {
   lastActive: Activity,
 };
 
+type FlagKey = 'heads' | 'noDepartment' | 'noStore' | 'invited';
+
+const QUICK_FILTERS: { key: FlagKey; label: string; icon: LucideIcon; tone: string; clears?: 'department' | 'store' }[] = [
+  { key: 'heads', label: 'Department heads', icon: Crown, tone: 'bg-primary-700' },
+  { key: 'noDepartment', label: 'No department', icon: MapPinOff, tone: 'bg-primary-600', clears: 'department' },
+  { key: 'noStore', label: 'No store', icon: MapPinOff, tone: 'bg-primary-600', clears: 'store' },
+  { key: 'invited', label: 'Not signed in yet', icon: MailCheck, tone: 'bg-primary-600' },
+];
+
+const STATUS_TABS: { value: EntityStatusFilterValue; label: string; count: keyof UserToolbarProps['counts'] }[] = [
+  { value: 'all', label: 'All', count: 'all' },
+  { value: 'active', label: 'Active', count: 'active' },
+  { value: 'inactive', label: 'Deactivated', count: 'inactive' },
+];
+
 export const UserToolbar = ({
   searchText, onSearchText, filters, onFilters, counts, sort, onSort, view, onView, hasFilters, onClear,
   departmentOptions, storeOptions, shownCount, totalPeople, resultText, onNew, onImport, onPreloadForm, exportMenu,
 }: UserToolbarProps) => {
   const [showOptions, setShowOptions] = useState(false);
 
-  const activeCount =
-    Number(!!filters.role) + Number(!!filters.department) + Number(!!filters.store) +
-    Number(filters.noDepartment) + Number(filters.noStore) + Number(filters.heads) + Number(filters.invited);
-
   const departments = departmentOptions.filter((o) => o.value !== '');
   const stores = storeOptions.filter((o) => o.value !== '');
+  const places = [
+    { key: 'department', flag: 'noDepartment', label: 'Department', icon: Building2, options: departments },
+    { key: 'store', flag: 'noStore', label: 'Store', icon: Store, options: stores },
+  ] as const;
 
-  const roleKey = filters.role as keyof typeof ROLE_META | '';
   const filterChips: { key: string; label: string; icon: LucideIcon; clear: () => void }[] = [
-    ...(roleKey ? [{ key: 'role', label: ROLE_META[roleKey].label, icon: ShieldCheck, clear: () => onFilters({ role: '' }) }] : []),
-    ...(filters.department ? [{ key: 'department', label: departments.find((d) => d.value === filters.department)?.label ?? 'Department', icon: Building2, clear: () => onFilters({ department: '' }) }] : []),
-    ...(filters.store ? [{ key: 'store', label: stores.find((o) => o.value === filters.store)?.label ?? 'Store', icon: Store, clear: () => onFilters({ store: '' }) }] : []),
-    ...(filters.heads ? [{ key: 'heads', label: 'Department heads', icon: Crown, clear: () => onFilters({ heads: false }) }] : []),
-    ...(filters.noDepartment ? [{ key: 'noDepartment', label: 'No department', icon: MapPinOff, clear: () => onFilters({ noDepartment: false }) }] : []),
-    ...(filters.noStore ? [{ key: 'noStore', label: 'No store', icon: MapPinOff, clear: () => onFilters({ noStore: false }) }] : []),
-    ...(filters.invited ? [{ key: 'invited', label: 'Not signed in yet', icon: MailCheck, clear: () => onFilters({ invited: false }) }] : []),
+    ...(filters.role ? [{ key: 'role', label: ROLE_META[filters.role].label, icon: ShieldCheck, clear: () => onFilters({ role: '' }) }] : []),
+    ...places.filter((p) => filters[p.key]).map((p) => ({
+      key: p.key,
+      label: p.options.find((o) => o.value === filters[p.key])?.label ?? p.label,
+      icon: p.icon,
+      clear: () => onFilters({ [p.key]: '' }),
+    })),
+    ...QUICK_FILTERS.filter((q) => filters[q.key]).map((q) => ({ key: q.key, label: q.label, icon: q.icon, clear: () => onFilters({ [q.key]: false }) })),
   ];
 
   const resetOptions = () => {
     onClear();
     onSort('name');
   };
-
-  const statusTabs: { value: EntityStatusFilterValue; label: string; count: number }[] = [
-    { value: 'all', label: 'All', count: counts.all },
-    { value: 'active', label: 'Active', count: counts.active },
-    { value: 'inactive', label: 'Deactivated', count: counts.inactive },
-  ];
 
   return (
     <div className="flex flex-col gap-2">
@@ -123,7 +132,7 @@ export const UserToolbar = ({
         <OptionsSheet
           isOpen={showOptions}
           setIsOpen={setShowOptions}
-          activeCount={activeCount}
+          activeCount={filterChips.length}
           subtitle={`${shownCount} of ${totalPeople} people`}
           onReset={resetOptions}
           canReset={hasFilters || sort !== 'name'}
@@ -149,70 +158,35 @@ export const UserToolbar = ({
             </ChoiceWrap>
           </OptionSection>
 
-          {departments.length > 0 && (
-            <OptionSection icon={Building2} label="Department" aside={!!filters.department && <ChoiceClear onClick={() => onFilters({ department: '' })} />}>
+          {places.map(({ key, flag, label, icon, options }) => options.length > 0 && (
+            <OptionSection key={key} icon={icon} label={label} aside={!!filters[key] && <ChoiceClear onClick={() => onFilters({ [key]: '' })} />}>
               <ChoiceWrap>
-                {departments.map((d) => (
+                {options.map((o) => (
                   <ChoiceChip
-                    key={d.value}
-                    active={filters.department === d.value}
-                    onClick={() => onFilters({ department: filters.department === d.value ? '' : d.value, noDepartment: false })}
-                    lead={<ChoiceIcon icon={Building2} tone="bg-primary-600" />}
+                    key={o.value}
+                    active={filters[key] === o.value}
+                    onClick={() => onFilters({ [key]: filters[key] === o.value ? '' : o.value, [flag]: false })}
+                    lead={<ChoiceIcon icon={icon} tone="bg-primary-600" />}
                   >
-                    {d.label}
+                    {o.label}
                   </ChoiceChip>
                 ))}
               </ChoiceWrap>
             </OptionSection>
-          )}
-
-          {stores.length > 0 && (
-            <OptionSection icon={Store} label="Store" aside={!!filters.store && <ChoiceClear onClick={() => onFilters({ store: '' })} />}>
-              <ChoiceWrap>
-                {stores.map((s) => (
-                  <ChoiceChip
-                    key={s.value}
-                    active={filters.store === s.value}
-                    onClick={() => onFilters({ store: filters.store === s.value ? '' : s.value, noStore: false })}
-                    lead={<ChoiceIcon icon={Store} tone="bg-primary-600" />}
-                  >
-                    {s.label}
-                  </ChoiceChip>
-                ))}
-              </ChoiceWrap>
-            </OptionSection>
-          )}
+          ))}
 
           <OptionSection icon={Layers} label="Quick filters">
             <ChoiceWrap>
-              <ChoiceChip
-                active={filters.heads}
-                onClick={() => onFilters({ heads: !filters.heads })}
-                lead={<ChoiceIcon icon={Crown} tone="bg-primary-700" />}
-              >
-                Department heads
-              </ChoiceChip>
-              <ChoiceChip
-                active={filters.noDepartment}
-                onClick={() => onFilters({ noDepartment: !filters.noDepartment, department: '' })}
-                lead={<ChoiceIcon icon={MapPinOff} tone="bg-primary-600" />}
-              >
-                No department
-              </ChoiceChip>
-              <ChoiceChip
-                active={filters.noStore}
-                onClick={() => onFilters({ noStore: !filters.noStore, store: '' })}
-                lead={<ChoiceIcon icon={MapPinOff} tone="bg-primary-600" />}
-              >
-                No store
-              </ChoiceChip>
-              <ChoiceChip
-                active={filters.invited}
-                onClick={() => onFilters({ invited: !filters.invited })}
-                lead={<ChoiceIcon icon={MailCheck} tone="bg-primary-600" />}
-              >
-                Not signed in yet
-              </ChoiceChip>
+              {QUICK_FILTERS.map(({ key, label, icon, tone, clears }) => (
+                <ChoiceChip
+                  key={key}
+                  active={filters[key]}
+                  onClick={() => onFilters({ [key]: !filters[key], ...(clears && { [clears]: '' }) })}
+                  lead={<ChoiceIcon icon={icon} tone={tone} />}
+                >
+                  {label}
+                </ChoiceChip>
+              ))}
             </ChoiceWrap>
           </OptionSection>
         </OptionsSheet>
@@ -232,7 +206,7 @@ export const UserToolbar = ({
       <span className="sr-only" aria-live="polite">{resultText ?? ''}</span>
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Show people" className="grid w-full grid-cols-3 gap-0.5 rounded-full border border-border/60 bg-surface-hover/50 p-0.5 sm:inline-flex sm:w-auto sm:items-center">
-          {statusTabs.map(({ value, label, count }) => {
+          {STATUS_TABS.map(({ value, label, count }) => {
             const active = filters.status === value;
             return (
               <button
@@ -247,7 +221,7 @@ export const UserToolbar = ({
                 )}
               >
                 <span className="truncate">{label}</span>
-                <span className={cn('min-w-5 rounded-full px-1.5 text-center tabular-nums', active ? 'bg-primary-500/10 text-primary-700 dark:text-primary-300' : 'bg-text/8')}>{count}</span>
+                <span className={cn('min-w-5 rounded-full px-1.5 text-center tabular-nums', active ? 'bg-primary-500/10 text-primary-700 dark:text-primary-300' : 'bg-text/8')}>{counts[count]}</span>
               </button>
             );
           })}
