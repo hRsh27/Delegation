@@ -89,7 +89,6 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
   const [step, setStep] = useState<Step>('upload');
   const [dragOver, setDragOver] = useState(false);
   const [groups, setGroups] = useState<EditableGroup[]>([]);
-  // Question ids picked in the review step. A Set keeps every pick and un-pick O(1).
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [rawRows, setRawRows] = useState<CreateImportMatchedRow[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -186,8 +185,6 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
   const updateGroup = (key: string, patch: Partial<EditableGroup>) =>
     setGroups((prev) => prev.map((g) => (g.key === key ? { ...g, ...patch } : g)));
 
-  // One pass over the affected questions. Scope narrows by checklist, by picked questions, or both;
-  // no scope means every question in the batch.
   const applyAnswer = (answer: AnswerMode, scope: { groupKey?: string; itemIds?: ReadonlySet<string> }) =>
     setGroups((prev) => prev.map((g) => {
       if (scope.groupKey !== undefined && g.key !== scope.groupKey) return g;

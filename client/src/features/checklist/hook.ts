@@ -165,15 +165,12 @@ export const useSetChecklistDefinitionActiveMutation = () => {
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
       checklistDefinitionApi.setActive(id, isActive).then(r => r.data),
     onMutate: async ({ id, isActive }) => {
-      // 1. Cancel in-flight queries to prevent stale data race-conditions
       await queryClient.cancelQueries({ queryKey: ['checklist-definitions'] });
       await queryClient.cancelQueries({ queryKey: KEYS.definitionDetail(id) });
 
-      // 2. Snapshot previous state for rollback
       const previousDetail = queryClient.getQueryData<ChecklistDefinition>(KEYS.definitionDetail(id));
       const previousLists = queryClient.getQueriesData<{ pages: Array<{ data: ChecklistDefinition[] }> }>({ queryKey: ['checklist-definitions'] });
 
-      // 3. Optimistically update single definition cache
       if (previousDetail) {
         queryClient.setQueryData(KEYS.definitionDetail(id), {
           ...previousDetail,
@@ -181,7 +178,6 @@ export const useSetChecklistDefinitionActiveMutation = () => {
         });
       }
 
-      // 4. Optimistically update all loaded definition lists
       queryClient.setQueriesData<{ pages: Array<{ data: ChecklistDefinition[] }> }>(
         { queryKey: ['checklist-definitions'] },
         (old) => {
@@ -199,7 +195,6 @@ export const useSetChecklistDefinitionActiveMutation = () => {
       return { previousDetail, previousLists };
     },
     onError: (err, { id }, context) => {
-      // Rollback to snapshot on network / authorization error
       if (context?.previousDetail) {
         queryClient.setQueryData(KEYS.definitionDetail(id), context.previousDetail);
       }
@@ -626,8 +621,6 @@ const showUploadedPhotos = (queryClient: QueryClient, instanceId: string, itemId
   }));
 };
 
-// Picks the next run of files from `from`. The upload card passes its own picker so that photos
-// the user removed before their batch is sent are skipped.
 export type PhotoBatchPicker = (files: File[], from: number, size: number) => { batch: File[]; next: number };
 
 const nextSequentialBatch: PhotoBatchPicker = (files, from, size) => {
@@ -689,8 +682,6 @@ export const useReviewChecklistInstanceImageMutation = (instanceId: string) =>
     retryable: true,
   });
 
-// Drops one photo from whichever item holds it. Only that item gets a new object, so the other
-// item cards keep their references and skip re-rendering.
 const withoutImage = (instance: ChecklistInstance | undefined, imageId: string): ChecklistInstance | undefined => {
   if (!instance) return instance;
   return {

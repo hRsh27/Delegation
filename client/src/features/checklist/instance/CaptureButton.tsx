@@ -14,9 +14,7 @@ interface CaptureButtonProps {
   ariaLabel?: string;
   burst?: boolean;
   limit?: number;
-  /** Use the neutral surface look (matches the answer buttons) instead of the brand fill. */
   surface?: boolean;
-  /** Fill the grid cell (half of a two-button row). */
   block?: boolean;
 }
 

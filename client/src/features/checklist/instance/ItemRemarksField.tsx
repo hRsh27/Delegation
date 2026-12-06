@@ -150,8 +150,6 @@ export const RemarkDialog = ({ item, instanceId, mode, saved, missing, onClose }
   );
 };
 
-// The icon-only add button. Yes/No questions render it beside their ⓘ, so it is exported on its
-// own; the footer keeps the saved remark and Not applicable.
 export const RemarkAddControl = ({ item, instanceId, required, canEdit }: ItemRemarksFieldProps) => {
   const [mode, setMode] = useState<Mode | null>(null);
   const closeDialog = useCallback(() => setMode(null), []);

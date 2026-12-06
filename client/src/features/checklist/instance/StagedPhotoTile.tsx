@@ -8,8 +8,6 @@ interface StagedPhotoTileProps {
   onRemove: (file: File) => void;
 }
 
-// A photo the user just picked, shown before the server has it. The × is a 44px target around a
-// smaller visible dot, and it disappears once the photo's batch is on its way.
 export const StagedPhotoTile = ({ photo, onRemove }: StagedPhotoTileProps) => (
   <div className="relative size-24 overflow-hidden rounded-xl border border-border bg-surface-hover sm:size-28">
     <img src={photo.url} alt="" className={cn('size-full object-cover transition-opacity duration-150', photo.sending && 'opacity-60')} />

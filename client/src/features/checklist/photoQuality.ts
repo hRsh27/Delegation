@@ -2,8 +2,6 @@ export type PhotoQualityFlag = 'BLURRY' | 'DARK' | 'BRIGHT' | 'TEXT_UNREADABLE' 
 
 const FLAGS: readonly PhotoQualityFlag[] = ['BLURRY', 'DARK', 'BRIGHT', 'TEXT_UNREADABLE', 'CROPPED'];
 
-// Flags are for the reviewer only. They never fail a photo or warn the person who took it;
-// only an approver's rejection does.
 const LABEL: Record<PhotoQualityFlag, string> = {
   BLURRY: 'Blurry',
   DARK: 'Too dark',

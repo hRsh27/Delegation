@@ -22,7 +22,6 @@ export const canCompleteAllRun = (user: Viewer, instance: ClosableRun, optedIn: 
   return optedIn && (instance.reviewerIds.includes(user.id) || user.role === 'MANAGER' || user.role === 'SENIOR');
 };
 
-/** The person filling the checklist, closing their own remaining questions right at submit time. */
 export const canSelfCompleteAllRun = (user: Viewer, instance: Pick<ChecklistInstance, 'assigneeIds' | 'verificationStatus'>): boolean => {
   if (!user) return false;
   if (user.role !== 'ADMIN' && user.role !== 'PC') return false;

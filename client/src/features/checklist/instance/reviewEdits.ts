@@ -12,17 +12,10 @@ export interface AnswerSnapshot {
 }
 
 export interface ReviewEdits {
-  /**
-   * True while a reviewer is answering someone else's run. A No then saves in one tap, where
-   * the person filling their own checklist still has to say why.
-   */
   reviewing: boolean;
-  /** Called with the item as it still stands, right before a changed answer is saved. */
   record: (item: ChecklistInstanceItem) => void;
-  /** The newest recorded answer that can be put back, or null when there is nothing to undo. */
   undoable: AnswerSnapshot | null;
   undo: () => void;
-  /** What the question held the first time this run was opened, when that differs from now. */
   original: (item: ChecklistInstanceItem) => AnswerSnapshot | null;
   reset: (item: ChecklistInstanceItem) => void;
   saving: boolean;
@@ -38,7 +31,6 @@ export const snapshotOf = (item: ChecklistInstanceItem): AnswerSnapshot => ({
   remarks: item.remarks ?? null,
 });
 
-/** How an answer reads on an Undo or Reset button, so both say the same thing. */
 export const describeAnswer = (snap: AnswerSnapshot, itemType?: string): string => {
   if (!snap.isDone) return 'unanswered';
   if (snap.isNotApplicable) return 'N/A';

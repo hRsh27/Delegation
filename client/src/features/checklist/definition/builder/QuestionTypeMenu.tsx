@@ -3,7 +3,7 @@ import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { QUESTION_TYPES, QUESTION_GROUPS, GROUP_TILE, questionTypeOf, type QuestionTypeEntry } from './questionTypes';
-import type { ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../itemDraft';
 
 interface QuestionTypeMenuProps {
   draft: ItemDraft;
@@ -29,7 +29,6 @@ export const QuestionTypeMenu = ({ draft, onPick }: QuestionTypeMenuProps) => {
           <ChevronDown size={13} strokeWidth={2.5} className="text-text-light" />
         </button>
       </DropdownMenuTrigger>
-      {/* collisionPadding keeps the menu inside the 16px phone gutter when the trigger sits near the left edge. */}
       <DropdownMenuContent align="end" collisionPadding={16} className="w-[min(16rem,calc(100vw-2rem))] max-h-[min(70vh,28rem,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto">
         {QUESTION_GROUPS.map((group, gi) => (
           <div key={group.id}>

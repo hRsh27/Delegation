@@ -20,12 +20,6 @@ const Figure = ({ earned, max, pct }: { earned: number; max: number; pct: number
   </span>
 );
 
-/**
- * What the audit scored, floor by floor and section by section.
- *
- * Only shown on a run that is judged on points. A rule-scored checklist has no maximum to
- * measure against, so there is no percentage of this kind to show.
- */
 export const AuditScorePanel = memo(function AuditScorePanel({ items, className }: AuditScorePanelProps) {
   const { data: people = [] } = useAssignableUsersQuery();
   const nameById = useMemo(

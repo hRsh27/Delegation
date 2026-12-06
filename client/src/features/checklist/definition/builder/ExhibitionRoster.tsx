@@ -12,7 +12,6 @@ interface ExhibitionRosterProps {
   activeWeekdays: number[];
 }
 
-// One line per exhibition from sm up, three short lines on a phone. Column titles sit above the list, not in every row.
 const ROW_GRID = 'grid grid-cols-[1.75rem_minmax(0,1fr)_4rem_2rem] items-center gap-x-2 gap-y-2 sm:grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1.4fr)_4rem_9rem_9rem_2rem]';
 const FIELD = 'h-9 w-full min-w-0 rounded-lg border border-border/70 bg-surface px-2.5 text-sm font-medium text-text outline-none transition-[border-color,box-shadow] duration-200 ease-out placeholder:text-text-light hover:border-border-hover focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:h-11';
 const DATE_TRIGGER = 'h-9 rounded-lg px-2 pointer-coarse:h-11';
@@ -23,7 +22,6 @@ const Heading = ({ children, className }: { children: string; className?: string
   <span className={cn('t-meta font-display font-semibold text-text-secondary', className)}>{children}</span>
 );
 
-/** The roster of exhibitions one checklist runs on: where, which class, and which days. */
 export const ExhibitionRoster = ({ rows, onChange, activeWeekdays }: ExhibitionRosterProps) => {
   const [pasting, setPasting] = useState(false);
   const [pasted, setPasted] = useState('');

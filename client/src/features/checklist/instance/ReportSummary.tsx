@@ -4,8 +4,6 @@ import { SCORE_LABEL, complianceLabel } from '../../../lib/scoreLabels';
 import { fillTone } from './fillCount';
 import type { FillSummary } from './fillSummary';
 
-// The four headline rates in one strip, with the counts they come from on a single line beneath.
-// Replaces eight large tiles, so the figures the table below depends on fit above the fold.
 export const ReportSummary = ({ summary }: { summary: FillSummary }) => {
   const rates = [
     { label: SCORE_LABEL.completion, value: summary.completion },

@@ -37,14 +37,12 @@ const Ring = ({ percent, tone, dashed, size = 28, children }: { percent: number;
 
 const CELL_BOX = 'inline-flex items-center justify-center size-11 sm:size-10';
 
-// Right and wrong answers read as rounded badges: green tick for filled on time, red cross for not filled.
 const BADGE_TONE: Partial<Record<WeeklyCellState, string>> = {
   done: 'border-vivid-green text-vivid-green',
   missed: 'border-vivid-red text-vivid-red',
   partial: 'border-vivid-sky text-vivid-sky',
 };
 
-// States that mean a checklist was due that day, as opposed to a holiday, a day off or one still to come.
 const DUE_STATES: ReadonlySet<WeeklyCellState> = new Set<WeeklyCellState>(['done', 'late', 'missed', 'open', 'partial']);
 
 export const FillCell = memo(({ cell, name }: { cell: WeeklyCell; name: string }) => {
@@ -75,10 +73,12 @@ export const FillCell = memo(({ cell, name }: { cell: WeeklyCell; name: string }
               : <span className={cn('t-card font-display font-bold tabular-nums', fillTone(cell.completion).text)}>{formatWholePct(cell.completion)}</span>}
           </button>
         </PopoverTrigger>
-        <PopoverContent className="w-64 p-3">
-          <p className="t-card font-display font-bold text-text">{name}</p>
-          <p className="t-meta font-display font-medium text-text-muted">{monthName}</p>
-          <p className="mt-2 t-meta font-display text-text-secondary">{detail}</p>
+        <PopoverContent className="flex w-64 flex-col gap-2 p-3">
+          <div className="flex flex-col">
+            <p className="t-card font-display font-bold text-text">{name}</p>
+            <p className="t-meta font-display font-medium text-text-muted">{monthName}</p>
+          </div>
+          <p className="t-meta font-display text-text-secondary">{detail}</p>
         </PopoverContent>
       </Popover>
     );
@@ -100,7 +100,6 @@ export const FillCell = memo(({ cell, name }: { cell: WeeklyCell; name: string }
   ) : (
     <Ring percent={full ? 100 : percent} tone={s.tone}>{Icon && <Icon size={12} strokeWidth={3} />}</Ring>
   );
-  // A folded checklist day covers several runs, so there is no single run to open.
   if (!cell.runId) {
     return <span role="img" title={label} aria-label={label} className={CELL_BOX}>{mark}</span>;
   }
@@ -121,13 +120,10 @@ const openNote = (open: number) => (open ? `+${open} open` : undefined);
 
 interface MatrixRowProps {
   row: WeeklyReportRow;
-  /** Only the Scores page offers a CSV from the table. Elsewhere the page's Export is the one way out. */
   onDownload?: () => void;
-  /** A folded checklist that has people to show underneath. */
   expandable?: boolean;
   expanded?: boolean;
   onToggle?: () => void;
-  /** A person's row shown under its checklist. */
   nested?: boolean;
 }
 
@@ -181,9 +177,7 @@ interface FillMatrixProps {
   data: WeeklyReport;
   today: string;
   label: string;
-  /** Give a title to turn on the Completion header's CSV download. */
   csvTitle?: string | readonly string[];
-  /** One row per person's copy of a checklist. When given, a checklist with several people can expand to show them. */
   people?: readonly WeeklyReportRow[];
 }
 

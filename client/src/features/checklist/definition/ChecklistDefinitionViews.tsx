@@ -16,7 +16,6 @@ export interface DefinitionViewProps {
   selectionMode: boolean;
   selection: ReadonlySet<string>;
   onToggleSelected: (id: string) => void;
-  /** Opens the checklist's editor. Called with the id of the row that was clicked. */
   onOpen: (id: string) => void;
 }
 
@@ -41,7 +40,6 @@ const RateText = ({ value }: { value: number | null }) =>
     ? <span className="text-text-muted">No runs</span>
     : <span className={cn('font-bold tabular-nums', value === 100 ? 'text-success' : smallRateToneClass(value))}>{value}%</span>;
 
-/** The same pill the cards use, so the table and the cards always agree. */
 export const StatusDot = ({ definition }: { definition: ChecklistDefinition }) => (
   <DefinitionStatePill state={definitionState(definition)} />
 );
@@ -52,7 +50,6 @@ const NameCell = ({ definition, selectionMode, selected, onToggle, onOpen, stret
   selected: boolean;
   onToggle: () => void;
   onOpen: () => void;
-  /** Cards stretch the name over the whole card, so any part of it opens the checklist. */
   stretch?: boolean;
 }) => (
   <div className="flex min-w-0 items-start gap-3">
@@ -78,7 +75,7 @@ const TableRow = memo(({ definition, selectionMode, selected, onToggle, onOpen }
   const firstDepartment = definition.departmentNames[0];
   const moreDepartments = definition.departmentNames.length - 1;
   return (
-    <tr className={cn(TR_CLASS, 'cursor-default transition-colors duration-150 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 even:bg-slate-50/40 dark:even:bg-slate-800/20', selected && 'bg-primary-500/5 hover:bg-primary-500/8', isDeleting && 'pointer-events-none opacity-50')}>
+    <tr className={cn(TR_CLASS, 'cursor-default transition-colors duration-150 hover:bg-surface-hover/60 even:bg-surface-hover/30', selected && 'bg-primary-500/5 hover:bg-primary-500/8', isDeleting && 'pointer-events-none opacity-50')}>
       <td className={cn(TD_CLASS, TD_STICKY_CLASS, FIRST_COL_WIDTH_CLASS)}>
         <NameCell definition={definition} selectionMode={selectionMode} selected={selected} onToggle={() => onToggle(definition.id)} onOpen={() => onOpen(definition.id)} />
       </td>
@@ -157,7 +154,6 @@ const ListRow = memo(({ definition, selectionMode, selected, onToggle, onOpen }:
             onOpen={() => onOpen(definition.id)}
             stretch
           />
-          {/* Wraps instead of cutting off, so "Monday to Saturday" is always readable. */}
           <p className="line-clamp-2 break-words t-meta font-display text-text-muted" title={schedule}>{schedule}</p>
         </div>
         {selectionMode ? null : <DefinitionActions definition={definition} onDelete={() => { void remove(); }} deleting={isDeleting} compact />}
@@ -171,7 +167,6 @@ const ListRow = memo(({ definition, selectionMode, selected, onToggle, onOpen }:
 
       <div className="flex items-center justify-between gap-2">
         <DefinitionStatePill state={state} />
-        {/* The whole card opens the editor, so on phones the card needs only a chevron, not a second button. */}
         {!selectionMode && (
           <>
             <Button

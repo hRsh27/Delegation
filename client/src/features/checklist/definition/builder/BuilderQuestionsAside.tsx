@@ -6,7 +6,7 @@ import { PANEL_CLASS } from '../../../../components';
 import { QuestionTypePalette } from './QuestionTypePalette';
 import { useEmbeddedBuilder } from './embeddedBuilder';
 import { ChecklistPhonePreview } from './ChecklistPhonePreview';
-import type { ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../itemDraft';
 
 interface BuilderQuestionsAsideProps {
   onAdd: (patch: Partial<ItemDraft>) => boolean;
@@ -20,7 +20,6 @@ const TRIGGER = 'flex-1 gap-1.5 rounded-full t-meta font-display font-semibold m
 
 export const BuilderQuestionsAside = ({ onAdd, storeIds, name, itemDrafts, activeKey }: BuilderQuestionsAsideProps) => {
   const [tab, setTab] = useState<'add' | 'preview'>('add');
-  // Inside the dialog the body is the only scroll area, so the aside stays in the flow.
   const embedded = useEmbeddedBuilder();
 
   return (

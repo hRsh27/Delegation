@@ -515,14 +515,14 @@ export const BuilderSchedulePanel = ({
         </Section>
       )}
 
-      <section aria-label="Schedule summary" className="rounded-2xl border border-primary-500/25 bg-primary-500/[0.06] p-4 sm:p-5">
+      <section aria-label="Schedule summary" className="flex flex-col gap-3 rounded-2xl border border-primary-500/25 bg-primary-500/[0.06] p-4 sm:p-5">
         <div className="flex items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-brand text-sky-brand-ink" aria-hidden="true">
             <CalendarCheck size={18} strokeWidth={2.25} />
           </span>
           <span className="t-card font-display font-bold text-text">How it will run</span>
         </div>
-        <ul className="mt-3 flex flex-col gap-2">
+        <ul className="flex flex-col gap-2">
           <li className="flex items-start gap-2 t-card font-display font-semibold text-text">
             <Repeat size={15} className="mt-0.5 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden="true" />
             {hasRoster ? 'One run per exhibition' : repeatSentence(recurrence, startDate, formatWeekdays(activeWeekdays))}

@@ -22,6 +22,7 @@ import { ChecklistCreateImportModal } from './bulkImport/ChecklistCreateImportMo
 import { ExportDialog } from '../../reports';
 import { plural } from '../checklistDisplay';
 import { RECURRENCE_LABEL, RECURRENCE_ORDER } from '../recurrenceRegistry';
+import { readOneOf } from '../../../lib/useUrlSync';
 import { ChecklistDefinitionRows, ChecklistDefinitionTable } from './ChecklistDefinitionViews';
 import { checklistDefinitionApi, type ChecklistRecurrence, type DefinitionSort } from '../../../api/checklistDefinitions';
 
@@ -55,11 +56,20 @@ const VIEW_TABS: readonly SlidingTabOption<DefinitionView>[] = [
   { value: 'list', label: 'List' },
   { value: 'table', label: 'Table' },
 ];
-const VIEW_KEYS: readonly string[] = VIEW_TABS.map((t) => t.value);
+const VIEW_KEYS = VIEW_TABS.map((t) => t.value);
+const SORT_KEYS = SORT_OPTIONS.map((o) => o.value);
 
 type StatusFilter = 'all' | 'active' | 'draft' | 'paused';
 
-// Same four-card look as the Team checklists page: colour sits only in the icon square.
+const STATUS_KEYS: readonly StatusFilter[] = ['all', 'active', 'draft', 'paused'];
+
+const STATUS_QUERY: Record<StatusFilter, { isActive?: boolean; draft?: boolean }> = {
+  all: {},
+  active: { isActive: true },
+  draft: { isActive: false, draft: true },
+  paused: { isActive: false, draft: false },
+};
+
 const STATUS_ITEMS: readonly StatusFigureItem<StatusFilter>[] = [
   { key: 'all', kind: 'total', label: 'All', help: 'Every checklist', tone: { icon: ListChecks, tile: 'bg-primary-600', selected: 'border-primary-500/50 bg-primary-500/[0.06]' } },
   { key: 'active', kind: 'completed', label: 'Active', help: 'Running on its schedule', tone: { icon: CheckCircle2, tile: 'bg-success-strong', selected: 'border-success/50 bg-success/[0.07]' } },
@@ -75,16 +85,16 @@ const PERIOD_OPTIONS: readonly SlidingTabOption<Period>[] = [
   { value: 'year', label: 'Year', shortLabel: 'Year' },
 ];
 
-const periodStartIso = (period: Period): string | undefined => {
-  if (period === 'all') return undefined;
-  const now = new Date();
-  if (period === 'week') {
-    const mondayOffset = (now.getDay() + 6) % 7;
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - mondayOffset).toISOString();
-  }
-  if (period === 'month') return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-  return new Date(now.getFullYear(), 0, 1).toISOString();
+const PERIOD_KEYS = PERIOD_OPTIONS.map((o) => o.value);
+
+const PERIOD_START: Record<Period, ((now: Date) => Date) | null> = {
+  all: null,
+  week: (now) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)),
+  month: (now) => new Date(now.getFullYear(), now.getMonth(), 1),
+  year: (now) => new Date(now.getFullYear(), 0, 1),
 };
+
+const periodStartIso = (period: Period) => PERIOD_START[period]?.(new Date()).toISOString();
 
 const BUILDER_PATH = '/admin/scheduled-checklists/builder';
 
@@ -121,18 +131,14 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const { data: checklistDrafts } = useDraftsQuery('CHECKLIST', canManage);
   const recurrenceParam = searchParams.get('recurrence')?.toLowerCase();
   const recurrence = RECURRENCE_TABS.find((r) => r.toLowerCase() === recurrenceParam) ?? 'all';
-  const statusParam = searchParams.get('status');
-  const status: StatusFilter = statusParam === 'active' || statusParam === 'draft' || statusParam === 'paused' ? statusParam : 'all';
+  const status = readOneOf(searchParams, 'status', STATUS_KEYS) ?? 'all';
   const storeId = searchParams.get('store') ?? '';
   const departmentId = searchParams.get('department') ?? '';
   const assigneeId = searchParams.get('user') ?? '';
-  const viewParam = searchParams.get('view');
-  const view: DefinitionView = VIEW_KEYS.includes(viewParam ?? '') ? (viewParam as DefinitionView) : 'list';
-  const periodParam = searchParams.get('period');
-  const period: Period = periodParam === 'week' || periodParam === 'month' || periodParam === 'year' ? periodParam : 'all';
+  const view = readOneOf(searchParams, 'view', VIEW_KEYS) ?? 'list';
+  const period = readOneOf(searchParams, 'period', PERIOD_KEYS) ?? 'all';
   const groupByStore = searchParams.get('group') === 'store';
-  const sortParam = searchParams.get('sort');
-  const sort: DefinitionSort = SORT_OPTIONS.find((o) => o.value === sortParam)?.value ?? 'name';
+  const sort = readOneOf(searchParams, 'sort', SORT_KEYS) ?? 'name';
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 200);
@@ -153,42 +159,39 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const departmentNames = useMemo(() => new Map(departmentOptions.map((o) => [o.value, o.label])), [departmentOptions]);
   const peopleNames = useMemo(() => new Map(peopleOptions.map((o) => [o.value, o.label])), [peopleOptions]);
 
-  // The sheet's own search narrows the option lists in memory: no request, so it answers on each keystroke.
   const sheetNeedle = sheetQuery.trim().toLowerCase();
-  const shownStores = useMemo(() => (sheetNeedle ? storeOptions.filter((o) => o.label.toLowerCase().includes(sheetNeedle)) : storeOptions), [storeOptions, sheetNeedle]);
-  const shownDepartments = useMemo(() => (sheetNeedle ? departmentOptions.filter((o) => o.label.toLowerCase().includes(sheetNeedle)) : departmentOptions), [departmentOptions, sheetNeedle]);
-  const shownPeople = useMemo(() => (sheetNeedle ? peopleOptions.filter((o) => o.label.toLowerCase().includes(sheetNeedle)) : peopleOptions), [peopleOptions, sheetNeedle]);
-  const noSheetMatch = sheetNeedle !== '' && shownStores.length + shownDepartments.length + shownPeople.length === 0;
+  const pickers = useMemo(() => ([
+    { param: 'store', label: 'Store', icon: Store, tone: 'bg-primary-600', value: storeId, options: storeOptions },
+    { param: 'department', label: 'Department', icon: Building2, tone: 'bg-coral-400', value: departmentId, options: departmentOptions },
+    { param: 'user', label: 'Person', icon: User, tone: 'bg-success', value: assigneeId, options: peopleOptions },
+  ] as const).map((p) => ({ ...p, options: p.options.filter((o) => !sheetNeedle || o.label.toLowerCase().includes(sheetNeedle)) })),
+  [storeId, departmentId, assigneeId, storeOptions, departmentOptions, peopleOptions, sheetNeedle]);
+  const noSheetMatch = sheetNeedle !== '' && pickers.every((p) => p.options.length === 0);
 
   const createdFrom = useMemo(() => periodStartIso(period), [period]);
 
-  const { data, isPending, isError, isPlaceholderData, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useChecklistDefinitionsQuery({
+  const scope = {
     ...(recurrence === 'all' ? {} : { recurrence }),
-    ...(status === 'all' ? {} : status === 'active' ? { isActive: true } : { isActive: false, draft: status === 'draft' }),
     ...(storeId ? { storeId } : {}),
     ...(departmentId ? { departmentId } : {}),
     ...(assigneeId ? { assigneeId } : {}),
     ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
     ...(createdFrom ? { createdFrom } : {}),
+  };
+  const { data, isPending, isError, isPlaceholderData, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useChecklistDefinitionsQuery({
+    ...scope,
+    ...STATUS_QUERY[status],
     ...(sort === 'name' ? {} : { sort }),
   });
   const definitions = useMemo(() => data?.pages.flatMap((p) => p.data) ?? [], [data]);
   const total = data?.pages[0]?.meta?.total ?? definitions.length;
   const isRefreshing = isPlaceholderData;
-  // Rows open on the editor; the quick view's Scores tab is opened from its own button.
   const [quick, setQuick] = useState<{ id: string; tab: 'scores' | 'edit' } | null>(null);
   const openEditor = useCallback((id: string) => setQuick({ id, tab: 'edit' }), []);
   const quickDefinition = useMemo(() => (quick ? definitions.find((d) => d.id === quick.id) ?? null : null), [definitions, quick]);
-  const activeFilterCount = (period !== 'all' ? 1 : 0) + (recurrence !== 'all' ? 1 : 0) + (storeId ? 1 : 0) + (departmentId ? 1 : 0) + (assigneeId ? 1 : 0);
+  const activeFilterCount = [period !== 'all', recurrence !== 'all', storeId, departmentId, assigneeId].filter(Boolean).length;
 
-  const { data: statusSummary } = useChecklistDefinitionsSummaryQuery({
-    ...(recurrence === 'all' ? {} : { recurrence }),
-    ...(storeId ? { storeId } : {}),
-    ...(departmentId ? { departmentId } : {}),
-    ...(assigneeId ? { assigneeId } : {}),
-    ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
-    ...(createdFrom ? { createdFrom } : {}),
-  });
+  const { data: statusSummary } = useChecklistDefinitionsSummaryQuery(scope);
 
   const statusCounts = useMemo<Record<StatusFilter, number>>(() => ({
     all: statusSummary?.total ?? 0,
@@ -357,8 +360,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
         title="Recurring Checklists"
       />
 
-      {/* Toolbar: stats, then search, filter and actions, then period, grouping and view. Sort lives in the filter sheet. */}
-      <div className="flex flex-col gap-3 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 shadow-xs p-3.5 sm:p-4">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3 sm:p-4">
         <StatusFigureStats items={STATUS_ITEMS} counts={statusCounts} active={status} onToggle={(key) => setFilter('status', key)} label="Checklists by status" phoneCompact />
         <div className="flex flex-wrap items-center gap-2">
           <SearchField
@@ -436,59 +438,26 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
             placeholder="Find a store, department or person"
             className="w-full"
           />
-          {shownStores.length > 0 && (
-            <OptionSection icon={Store} label="Store" aside={!!storeId && <ChoiceClear onClick={() => setFilter('store', '')} />}>
+          {pickers.map(({ param, label, icon, tone, value, options }) => options.length > 0 && (
+            <OptionSection key={param} icon={icon} label={label} aside={!!value && <ChoiceClear onClick={() => setFilter(param, '')} />}>
               <ChoiceWrap>
-                {shownStores.map((o) => (
+                {options.map((o) => (
                   <ChoiceChip
                     key={o.value}
-                    active={storeId === o.value}
-                    onClick={() => setFilter('store', storeId === o.value ? '' : o.value)}
-                    lead={<ChoiceIcon icon={Store} tone="bg-primary-600" />}
+                    active={value === o.value}
+                    onClick={() => setFilter(param, value === o.value ? '' : o.value)}
+                    lead={<ChoiceIcon icon={icon} tone={tone} />}
                   >
                     {o.label}
                   </ChoiceChip>
                 ))}
               </ChoiceWrap>
             </OptionSection>
-          )}
-          {shownDepartments.length > 0 && (
-            <OptionSection icon={Building2} label="Department" aside={!!departmentId && <ChoiceClear onClick={() => setFilter('department', '')} />}>
-              <ChoiceWrap>
-                {shownDepartments.map((o) => (
-                  <ChoiceChip
-                    key={o.value}
-                    active={departmentId === o.value}
-                    onClick={() => setFilter('department', departmentId === o.value ? '' : o.value)}
-                    lead={<ChoiceIcon icon={Building2} tone="bg-coral-400" />}
-                  >
-                    {o.label}
-                  </ChoiceChip>
-                ))}
-              </ChoiceWrap>
-            </OptionSection>
-          )}
-          {shownPeople.length > 0 && (
-            <OptionSection icon={User} label="Person" aside={!!assigneeId && <ChoiceClear onClick={() => setFilter('user', '')} />}>
-              <ChoiceWrap>
-                {shownPeople.map((o) => (
-                  <ChoiceChip
-                    key={o.value}
-                    active={assigneeId === o.value}
-                    onClick={() => setFilter('user', assigneeId === o.value ? '' : o.value)}
-                    lead={<ChoiceIcon icon={User} tone="bg-success" />}
-                  >
-                    {o.label}
-                  </ChoiceChip>
-                ))}
-              </ChoiceWrap>
-            </OptionSection>
-          )}
+          ))}
           {noSheetMatch && <p className="t-meta text-text-muted">No store, department or person matches “{sheetQuery.trim()}”.</p>}
         </OptionsSheet>
           <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>
         </div>
-        {/* From sm up only. On phones Period and By store live in the filter sheet, so the toolbar stays one search row. */}
         <div className="hidden items-center justify-between gap-2 border-t border-border/60 pt-3 sm:flex">
           <SlidingTabs label="Period" value={period} options={PERIOD_TABS} onChange={(next) => setFilter('period', next)} size="sm" />
           <div className="flex items-center gap-2">
@@ -498,7 +467,6 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
                 <span className="max-sm:sr-only">By store</span>
               </ToggleChip>
             )}
-            {/* Phones get the list only: a checklist table scrolls sideways there. */}
             <div className="hidden sm:block">
               <SlidingTabs label="View" value={view} options={VIEW_TABS} onChange={(next) => setFilter('view', next)} size="sm" />
             </div>
@@ -542,7 +510,6 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
         )
       )}
 
-      {/* A saved table view still shows the list on phones: the table scrolls sideways there. */}
       {definitions.length > 0 && view === 'table' && (
         <div className={cn('hidden transition-opacity sm:block', isRefreshing && 'opacity-60')}>
           <ChecklistDefinitionTable definitions={definitions} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
@@ -567,7 +534,6 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
           )}
         </div>
       )}
-
 
       {!isPending && !isError && hasNextPage && (
         <Button

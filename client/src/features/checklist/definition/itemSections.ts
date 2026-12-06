@@ -1,4 +1,4 @@
-import type { ItemDraft } from './ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from './itemDraft';
 
 export const UNGROUPED = '__ungrouped__';
 export type SectionId = string;

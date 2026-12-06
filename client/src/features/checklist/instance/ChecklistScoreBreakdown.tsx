@@ -21,7 +21,6 @@ const PERIOD_TABS: { key: PeriodKey; label: string; period: ScorePeriod; offset:
   { key: 'prev', label: 'Previous month', period: 'month', offset: -1 },
 ];
 
-// One checklist's row for one window. Ignores placeholder data so a switched tab never shows the old period's figures.
 const useChecklistRow = (definitionId: string, from: string, to: string, enabled: boolean) => {
   const explorer = useScoreExplorer({ from, to, view: 'checklist' }, enabled);
   const row = explorer.updating ? undefined : explorer.data?.rows.find((r) => r.id === definitionId);
@@ -33,8 +32,6 @@ interface ChecklistScoreBreakdownProps {
   title: string;
 }
 
-// The overall score as a button. Opens the checklist's score across Daily, Weekly, Monthly and Previous month.
-// Shown only to people who can already open the score tables (managers, heads and admins).
 export const ChecklistScoreBreakdown = ({ definitionId, title }: ChecklistScoreBreakdownProps) => {
   const { user } = useAuth();
   const today = useOrgToday();

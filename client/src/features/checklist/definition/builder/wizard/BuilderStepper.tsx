@@ -16,10 +16,6 @@ interface BuilderStepperProps {
   allUnlocked: boolean;
   isStepValid: (index: number) => boolean;
   onSelect: (index: number) => void;
-  /**
-   * `list`: the numbered step card for wide screens. `timeline`: the compact vertical timeline for phones.
-   * `strip`: one row of progress bars, for the edit dialog, where the dialog header is the only sticky part.
-   */
   variant: 'list' | 'timeline' | 'strip';
   className?: string;
 }
@@ -42,7 +38,6 @@ const stateOf = (index: number, current: number, maxReached: number, allUnlocked
   return 'upcoming';
 };
 
-/** The small numbered circle of the step card: filled green when done, outlined when current. */
 const NumberDot = ({ index, state }: { index: number; state: StepState }) => (
   <span
     aria-hidden="true"
@@ -69,7 +64,6 @@ const SMALL_LABEL_TONE: Partial<Record<StepState, string>> = {
   attention: 'text-warning',
 };
 
-/** Wide screens: one soft card listing every step, numbered, with the current one lightly highlighted. */
 const StepList = ({ steps, states, onSelect, className }: { steps: readonly StepItem[]; states: StepState[]; onSelect: (i: number) => void; className?: string }) => (
   <nav aria-label="Checklist builder progress" className={cn('rounded-2xl border border-border/60 bg-surface p-4 shadow-sm', className)}>
     <ol className="flex flex-col gap-1">
@@ -93,7 +87,7 @@ const StepList = ({ steps, states, onSelect, className }: { steps: readonly Step
             >
               <NumberDot index={index} state={state} />
               <span className="flex min-w-0 flex-col gap-0.5">
-                {small && <span className={cn('text-[11px] font-display font-semibold uppercase leading-none tracking-wide', SMALL_LABEL_TONE[state])}>{small}</span>}
+                {small && <span className={cn('t-meta font-display font-semibold uppercase leading-none tracking-wide', SMALL_LABEL_TONE[state])}>{small}</span>}
                 <span className={cn('truncate font-display text-sm leading-5', state === 'current' ? 'font-semibold text-text' : state === 'done' ? 'font-medium text-text' : 'font-medium text-text-muted')}>
                   {step.label}
                 </span>
@@ -107,14 +101,9 @@ const StepList = ({ steps, states, onSelect, className }: { steps: readonly Step
   </nav>
 );
 
-/**
- * Phones: a vertical timeline. The current step is a soft raised card with its description; the
- * other steps are quiet lines. It starts collapsed to just that card so the form stays in view.
- */
 const StepTimeline = ({ steps, current, states, onSelect, className }: { steps: readonly StepItem[]; current: number; states: StepState[]; onSelect: (i: number) => void; className?: string }) => {
   const [open, setOpen] = useState(false);
   const progress = steps.length > 1 ? (current / (steps.length - 1)) * 100 : 0;
-  // The step column starts at the page edge, so the card lines up with the title. The rail indent only exists while the list is open.
   return (
     <nav aria-label="Checklist builder progress" className={cn('flex min-w-0 flex-col', className)}>
       <ol className="relative flex min-w-0 flex-col gap-1">
@@ -194,11 +183,6 @@ const BAR_TONE: Record<StepState, string> = {
   upcoming: 'bg-border',
 };
 
-/**
- * Edit dialog: one row of progress bars that scrolls with the form, so the dialog keeps a single
- * sticky header. Each bar is a 44px tap target. The step name shows above the bars on phones and
- * under each bar from sm up.
- */
 const StepStrip = ({ steps, current, states, onSelect, className }: { steps: readonly StepItem[]; current: number; states: StepState[]; onSelect: (i: number) => void; className?: string }) => (
   <nav aria-label="Checklist builder progress" className={cn('flex min-w-0 flex-col gap-1', className)}>
     <p className="t-meta font-display text-text-muted sm:hidden">

@@ -104,7 +104,6 @@ export interface DetailItemRowProps {
   onTogglePhotoOnly?: (itemId: string) => void;
   looksRight?: boolean;
   onToggleLooksRight?: (itemId: string) => void;
-  /** 1-based position in the checklist, shown on phones in place of the type icon. */
   number?: number;
 }
 
@@ -115,7 +114,6 @@ export const DetailItemRow = memo(({
   item, instanceId, canWork, isLocked, currentUserId, overdue, selecting, picked, onTogglePicked, canWaive, canRaiseTicket = false, note = '', onNoteChange, photoOnly = false, onTogglePhotoOnly, looksRight = false, onToggleLooksRight, number,
 }: DetailItemRowProps) => {
   const canEdit = canWork && !isLocked;
-  // Yes/No questions show the add-remark icon beside their ⓘ instead of in the footer.
   const inlineRemark = (item.itemType === 'YES_NO' || item.itemType === 'PASS_FAIL') && !item.isNotApplicable;
   const remarkControl = <RemarkAddControl item={item} instanceId={instanceId} required={overdue} canEdit={canEdit} />;
   const reason = complianceReason(item);

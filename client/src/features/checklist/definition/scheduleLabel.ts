@@ -26,7 +26,6 @@ const endNote = (d: Schedule): string | null => {
 export const scheduleLabel = (d: Schedule): string => [RECURRENCE_REGISTRY[d.recurrence].label, detailOf(d), endNote(d)].filter(Boolean).join(' · ');
 
 const FULL_WEEKDAY: Record<number, string> = { 0: 'Sunday', 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday' };
-// Monday first, the order a working week reads in, so a run of days reads as "Monday to Saturday".
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 const longWeekdays = (days: number[] | null | undefined): string | null => {
@@ -39,7 +38,6 @@ const longWeekdays = (days: number[] | null | undefined): string | null => {
   return ordered.map((d) => FULL_WEEKDAY[d]).join(', ');
 };
 
-/** The schedule in full words: "Daily · Monday to Saturday". Used where there is room for it. */
 export const longScheduleLabel = (d: Schedule): string => {
   const { label, picker } = RECURRENCE_REGISTRY[d.recurrence];
   const detail = picker ? detailOf(d) : d.recurrence === 'DAILY' ? longWeekdays(d.activeWeekdays) : null;

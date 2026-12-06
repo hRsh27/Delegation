@@ -6,7 +6,6 @@ import { rosterFromPayload, rosterProblem, rosterToPayload, rosterSentence, type
 
 interface RosterShareProps {
   storeIds: string[];
-  /** The checklist being edited. It is left out: it saves with its own Save button. */
   definitionId?: string;
   rows: ExhibitionDraft[];
   activeWeekdays: number[];
@@ -15,7 +14,6 @@ interface RosterShareProps {
 
 const SHOWN_NAMES = 2;
 
-/** One monthly roster for every daily checklist on the same stores: copy it in, or push this one out to the rest. */
 export const RosterShare = ({ storeIds, definitionId, rows, activeWeekdays, onUse }: RosterShareProps) => {
   const confirm = useConfirm();
   const { data } = useExhibitionSiblingsQuery(storeIds, definitionId, true);

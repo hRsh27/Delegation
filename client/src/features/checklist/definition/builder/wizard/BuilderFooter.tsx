@@ -27,8 +27,6 @@ interface Props {
   onReloadLatest: () => void;
 }
 
-/** Plain status text for the edit state, so it never reads as a button. The editor saves on request, so it says so rather than claiming auto-save. */
-/** In the dialog on phones the status is only its dot, so the footer keeps Back, Save and Next on one row. */
 const SaveStatus = ({ saving, dirty, compact }: { saving: boolean; dirty: boolean; compact: boolean }) => (
   <span role="status" className="inline-flex items-center gap-1.5 px-1 t-meta font-display font-medium text-text-muted">
     <span
@@ -44,7 +42,6 @@ export const BuilderFooter = ({
   isSaving, isSavingDraft, hasError, errorMessage, isConflict,
   onBack, onNext, onSaveDraft, onSaveStay, onSubmit, onReloadLatest,
 }: Props) => {
-  // Inside the dialog the body is the only scroll area, so the bar sits flush at its bottom edge.
   const embedded = useEmbeddedBuilder();
   const saving = isSaving || isSavingDraft;
   const isLast = step === stepCount - 1;

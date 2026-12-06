@@ -1,21 +1,11 @@
 import type { ChecklistInstanceItem } from '../../api/checklistInstances';
 
-/**
- * Points scoring, as an audit means it: what a rating actually scored out of the most it could.
- *
- * This mirrors the server's pointsScore module so a run shows the same percentage before the
- * server has been asked, the way auditScore is mirrored already. The rules are deliberately the
- * same on both sides: only a rating carries points, a waived or not-applicable question carries
- * none at all, and a question left unanswered still counts towards the maximum.
- */
-
 export type PointScorable = Pick<ChecklistInstanceItem, 'itemType' | 'isDone' | 'isNotApplicable' | 'numericValue' | 'ratingScale' | 'floor' | 'section' | 'sectionOwnerId'>
   & { waivedAt?: string | null };
 
 export interface PointsTally {
   earned: number;
   max: number;
-  /** Null when nothing here can be scored, which is not the same as scoring zero. */
   pct: number | null;
 }
 
@@ -84,7 +74,6 @@ export const sectionPoints = (items: readonly PointScorable[]): SectionTally[] =
   return [...byKey.values()];
 };
 
-/** Rolls the sections up into their floors, keeping both levels for the report. */
 export const floorPoints = (items: readonly PointScorable[]): FloorTally[] => {
   const byFloor = new Map<string, FloorTally>();
   for (const section of sectionPoints(items)) {
@@ -99,5 +88,4 @@ export const floorPoints = (items: readonly PointScorable[]): FloorTally[] => {
   return [...byFloor.values()];
 };
 
-/** True when this run is judged on points rather than on acceptable answers. */
 export const isPointsScored = (run: { scoringMode?: string | null }): boolean => run.scoringMode === 'POINTS';

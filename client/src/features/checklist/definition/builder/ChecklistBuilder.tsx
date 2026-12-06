@@ -49,20 +49,16 @@ import {
 import { todayPeriodBoundIso, RECURRENCE_LABEL } from '../../checklistDisplay';
 
 const orgTodayKey = () => todayPeriodBoundIso().slice(0, 10);
-import { emptyItemDraft, type ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import { emptyItemDraft, type ItemDraft } from '../itemDraft';
 import { normalizeItemOrder, cloneItemDraft, MAX_CHECKLIST_ITEMS } from '../itemSections';
 import { BuilderItemsList } from './BuilderItemsList';
 import type { ChecklistDefinition, ChecklistRecurrence, ChecklistScoringMode, ChecklistIcon, ChecklistResponseMode } from '../../../../api/checklistDefinitions';
 
-/** Quick, decelerating: the shared 150-200ms curve for step changes. */
 const STEP_EASE: [number, number, number, number] = [0.2, 0, 0, 1];
 
 interface ChecklistBuilderProps {
-  /** Set when the builder opens inside a dialog on the list page. The route supplies it otherwise. */
   definitionId?: string;
-  /** Set when embedded: called instead of navigating away, once the builder saves or leaves. */
   onDone?: () => void;
-  /** Inside a dialog: the dialog body scrolls, so the header and footer stick to it instead of the page. */
   embedded?: boolean;
 }
 
@@ -121,7 +117,6 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const [direction, setDirection] = useState<1 | -1>(1);
   const stepTopRef = useRef<HTMLDivElement>(null);
   const stepMountedRef = useRef(false);
-  // Inside the dialog the body is the scroll container, so a new step opens at its top.
   useEffect(() => {
     if (!stepMountedRef.current) { stepMountedRef.current = true; return; }
     if (!embedded) return;
@@ -403,7 +398,6 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     }
   };
 
-  // A roster decides the checklist's own first and last day, so keep both in step as its rows change.
   const changeExhibitions = (rows: ExhibitionDraft[]) => {
     setExhibitions(rows);
     const envelope = rosterEnvelope(rows);
@@ -427,7 +421,6 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const visibleAssigneeCount = splitByVisible(assigneeIds, storePersonIds).shown.length;
   const hasPeople = visibleAssigneeCount > 0;
   const countOf = (n: number, one: string, many: string) => (n === 0 ? '' : `${n} ${n === 1 ? one : many}`);
-  // Only questions with text get saved, so every count on screen uses the same number.
   const namedItemCount = itemDrafts.reduce((n, d) => (d.label.trim() ? n + 1 : n), 0);
   const stepItems = STEPS.map((st) => ({
     ...st,
@@ -646,17 +639,13 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
               onIncludeOnLeaveChange={setIncludeOnLeave}
               definitionId={definitionId}
             />
-            <div className="mt-4">
-              <BuilderQuickAdd kinds={['store']} onStoreCreated={(store) => setStoreIds((prev) => (prev.includes(store.id) ? prev : [...prev, store.id]))} />
-            </div>
+            <BuilderQuickAdd kinds={['store']} onStoreCreated={(store) => setStoreIds((prev) => (prev.includes(store.id) ? prev : [...prev, store.id]))} />
           </BuilderStepFrame>
         );
       case 2:
         return (
           <BuilderStepFrame stepIndex={step} stepCount={STEPS.length} icon={STEPS[step].icon} title="Questions" description="Add the questions your team needs to answer or complete, in order.">
             <div className="flex flex-col gap-6">
-              {/* How the answers are judged. An audit needs a distance, not a verdict, so its
-                  ratings are added up instead of being called acceptable or not. */}
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border/60 bg-surface-hover/30 p-3">
                 <span className="flex min-w-0 flex-col">
                   <span className="t-card font-display font-bold text-text">How this scores</span>
@@ -672,7 +661,6 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
                   onChange={setScoringMode}
                   options={[
                     { value: 'RULE', label: 'Acceptable answers' },
-                    // Phones: "Points /100" keeps both options on one line.
                     { value: 'POINTS', label: 'Points out of 100', shortLabel: 'Points /100' },
                   ]}
                 />
@@ -809,7 +797,6 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
               : 'flex flex-col gap-3 px-4 sm:px-6 pt-2 sm:pt-5 pb-2 sm:pb-4 border-b border-border/60 bg-muted/20 rounded-t-2xl lg:hidden',
           )}
         >
-          {/* Phones: the back control and the name share one row, so the step list below starts on the same edge as the name. */}
           {!embedded && (
             <div className="flex items-center gap-2 sm:hidden min-w-0">
               <button
@@ -844,8 +831,6 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
             initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: direction * 24 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: shouldReduceMotion ? 0.05 : 0.2, ease: STEP_EASE }}
-            /* The footer below is sticky and floats over whatever precedes it, so the step keeps
-               a footer's worth of room underneath and never ends beneath it. */
             className={embedded ? 'scroll-mt-36 pb-6' : 'pb-28'}
           >
             {renderStep()}
