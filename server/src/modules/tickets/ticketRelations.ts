@@ -16,7 +16,8 @@ import {
   categorySubcategories,
 } from "../../db/schema/index.js"
 import { eq, and, inArray, desc, asc } from "drizzle-orm"
-import { type TicketRow, NOT_DELETED, userCols, groupBy, type Executor } from "./ticketShared.js"
+import { type TicketRow, NOT_DELETED, userCols, type Executor } from "./ticketShared.js"
+import { groupBy } from "../../utils/groupBy.js"
 
 export const tagsByTicket = async (ticketIds: string[]) => {
   const byTicket = new Map<string, { id: string; name: string; color: string | null }[]>()

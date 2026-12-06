@@ -9,6 +9,7 @@ import { notifyMany } from "../notifications/notificationCore.js"
 import { ALARM_TYPE } from "../notifications/urgentEmail.js"
 import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from "./checklistInstanceShared.js"
 import { runDeadlineMs } from "./checklistRunEnd.js"
+import { groupBy } from "../../utils/groupBy.js"
 
 export const ALARM_LEAD_MINUTES = 30
 export const ALARM_REPEAT_MINUTES = 10
@@ -56,8 +57,7 @@ export const ringDueAlarms = async (now = new Date()) => {
     )).limit(ALARM_BATCH_SIZE)
     if (!due.length) return 0
 
-    const byInstance = new Map<string, typeof due>()
-    for (const row of due) byInstance.set(row.instanceId, [...(byInstance.get(row.instanceId) ?? []), row])
+    const byInstance = groupBy(due, (row) => row.instanceId)
 
     const rungRowIds: string[] = []
     for (const rows of byInstance.values()) {

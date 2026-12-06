@@ -6,6 +6,7 @@ import { notificationService } from "../modules/notifications/notification.servi
 import { env } from "../config/env.js"
 import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from "../modules/checklistInstances/checklistInstance.service.js"
 import { missedFromPastDayExpr } from "../modules/checklistInstances/checklistMissedRun.js"
+import { groupValues } from "../utils/groupBy.js"
 
 const REMINDER_BATCH_SIZE = 500;
 
@@ -149,11 +150,8 @@ export const findStaleApprovals = async (now: Date = new Date()): Promise<{ remi
     return { reminders, escalations }
 }
 
-const groupUserIds = <T extends { instanceId: string; userId: string }>(links: T[]) => {
-    const map = new Map<string, string[]>()
-    for (const link of links) map.set(link.instanceId, [...(map.get(link.instanceId) ?? []), link.userId])
-    return map
-}
+const groupUserIds = <T extends { instanceId: string; userId: string }>(links: T[]) =>
+    groupValues(links, (link) => link.instanceId, (link) => link.userId)
 
 export const notifyStaleApprovals = async (now: Date = new Date()) => {
     const { reminders, escalations } = await findStaleApprovals(now)

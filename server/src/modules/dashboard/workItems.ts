@@ -9,6 +9,7 @@ import { ticketScopeWhere } from "../tickets/ticketReports.js"
 import { runFlagsInWindow } from "../checklistInstances/checklistInstanceQueries.js"
 import type { InstanceListFilter } from "../checklistInstances/checklistInstanceShared.js"
 import { runMatchesMetric, type WorkKind, type WorkMetric } from "./workMetric.js"
+import { groupValues } from "../../utils/groupBy.js"
 
 export const WORK_ROW_LIMIT = 50
 
@@ -129,8 +130,7 @@ const checklistGroup = async (user: AccessTokenPayload, query: WorkQuery, now: D
             : Promise.resolve([]),
     ])
     const storeName = new Map(storeRows.map((s) => [s.id, s.name]))
-    const people = new Map<string, string[]>()
-    for (const a of assigneeRows) people.set(a.instanceId, [...(people.get(a.instanceId) ?? []), a.first])
+    const people = groupValues(assigneeRows, (a) => a.instanceId, (a) => a.first)
     return {
         kind: "checklist",
         total: matching.length,
