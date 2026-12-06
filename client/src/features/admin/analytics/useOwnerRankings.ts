@@ -40,7 +40,10 @@ export interface RankedTable {
 }
 
 export const rankRows = (rows: RankedRow[]): RankedTable => {
-  const tier = (r: RankedRow) => (r.overall == null ? 2 : r.volume >= MIN_RANK_VOLUME ? 0 : 1);
+  const tier = (r: RankedRow) => {
+    if (r.overall == null) return 2;
+    return r.volume >= MIN_RANK_VOLUME ? 0 : 1;
+  };
   const sorted = [...rows].sort((a, b) => {
     if (tier(a) !== tier(b)) return tier(a) - tier(b);
     if (a.overall == null || b.overall == null) return a.name.localeCompare(b.name);

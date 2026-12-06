@@ -55,8 +55,13 @@ export const GROUP_META: Record<GroupKey, { title: string; hint?: string }> = {
   recent: { title: 'Last 30 days' },
 };
 
+const PHASE_RULES: [Phase, (entry: Span, today: string) => boolean][] = [
+  ['coming', (entry, today) => entry.startDate > today],
+  ['recent', (entry, today) => entry.endDate < today],
+];
+
 export const phaseOf = (entry: Span, today: string): Phase =>
-  entry.startDate > today ? 'coming' : entry.endDate < today ? 'recent' : 'now';
+  PHASE_RULES.find(([, applies]) => applies(entry, today))?.[0] ?? 'now';
 
 const REQUEST_KEY: Record<Exclude<LeaveStatus, 'APPROVED'>, StatusKey> = { PENDING: 'pending', DECLINED: 'declined' };
 

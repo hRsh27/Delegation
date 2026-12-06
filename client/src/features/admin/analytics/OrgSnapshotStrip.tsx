@@ -31,7 +31,6 @@ const ICON_TEXT: Record<string, string> = {
   'bg-vivid-red': 'text-vivid-red-text',
 };
 
-// Phones stack each tile (icon, figure, label) so four fit in one row; the caption and chevron show from 640px up.
 const TILE_CLASS = cn(STAT_SURFACE, 'group flex min-h-16 min-w-0 items-center gap-3 p-3 text-left max-sm:flex-col max-sm:items-start max-sm:gap-1.5 max-sm:p-2');
 
 const OrgTile = ({ icon: Icon, label, value, caption, solid, captionClass, to }: OrgTileProps) => {

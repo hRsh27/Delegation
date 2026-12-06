@@ -1,5 +1,6 @@
 import { SectionExport } from './ExportRegistry';
 import { lazy, Suspense, useId } from 'react';
+import { cn } from '@/lib/utils';
 import type { LucideIcon } from 'lucide-react';
 import { StatCard, type Trend } from '../../dashboard';
 import { InlineError, PANEL_CLASS, Skeleton } from '../../../components';
@@ -58,6 +59,13 @@ interface KpiSectionShellProps {
 
 const GROUP_WORD: Record<ReportTrendChartProps['groupBy'], string> = { day: 'Day', week: 'Week', month: 'Month', year: 'Year', none: 'Whole period' };
 
+const UNIT_SUFFIX: Record<NonNullable<KpiCardConfig['unit']>, string> = { '%': ' %', hours: ' (hours)' };
+
+const rawOf = (card: KpiCardConfig) => {
+  if (card.raw !== undefined) return card.raw;
+  return typeof card.value === 'number' ? card.value : null;
+};
+
 const exportNumber = (value: number | null | undefined, unit: KpiCardConfig['unit']) => {
   if (value == null || !Number.isFinite(value)) return null;
   return unit === 'hours' ? Math.round(value * 10) / 10 : Math.round(value);
@@ -65,13 +73,13 @@ const exportNumber = (value: number | null | undefined, unit: KpiCardConfig['uni
 
 export const KpiSectionShell = ({ title, description, isPending, isError, errorMessage, error, onRetry, cards, chart, summaryRows, from, to, updating = false }: KpiSectionShellProps) => {
   const headingId = useId();
+  const badRequest = error instanceof ApiError && error.status === 400;
   const { label: periodCaption, isWholeRange } = describeLatestPeriod(summaryRows ?? (chart.data as { bucket: string }[]), chart.groupBy);
 
   const exportRows = () => {
     const figures: TableRows = cards.map((c) => {
-      const raw = c.raw !== undefined ? c.raw : typeof c.value === 'number' ? c.value : null;
       const showTrend = c.hasData && !isWholeRange && c.trend.label !== NO_TREND.label;
-      return [`${c.label}${c.unit === '%' ? ' %' : c.unit === 'hours' ? ' (hours)' : ''}`, c.hasData ? exportNumber(raw, c.unit) : null, c.caption ?? periodCaption, showTrend ? c.trend.label : ''];
+      return [`${c.label}${c.unit ? UNIT_SUFFIX[c.unit] : ''}`, c.hasData ? exportNumber(rawOf(c), c.unit) : null, c.caption ?? periodCaption, showTrend ? c.trend.label : ''];
     });
     const points = visibleTrendPoints(chart.data, chart.series.map((x) => x.key), chart.groupBy);
     const percent = chart.valueSuffix === '%';
@@ -120,10 +128,10 @@ export const KpiSectionShell = ({ title, description, isPending, isError, errorM
       />
 
       {isError ? (
-        <InlineError message={error instanceof ApiError && error.status === 400 ? error.message : errorMessage} onRetry={error instanceof ApiError && error.status === 400 ? undefined : onRetry} />
+        <InlineError message={badRequest ? error.message : errorMessage} onRetry={badRequest ? undefined : onRetry} />
       ) : (
         <div className="flex flex-col gap-4">
-          <div className={`grid grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1 ${cards.length >= 3 ? 'lg:grid-cols-3' : ''} ${cards.length >= 4 && cards.length % 4 === 0 ? 'xl:grid-cols-4' : ''}`}>
+          <div className={cn('grid grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1', cards.length >= 3 && 'lg:grid-cols-3', cards.length >= 4 && cards.length % 4 === 0 && 'xl:grid-cols-4')}>
             {cards.map(({ hasData, noDataText, caption, trend, how, ...card }) => {
               const needsStatus = isPending || !hasData;
               return (

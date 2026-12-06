@@ -30,6 +30,8 @@ const WEEKDAY_SHORT = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const WEEKDAY_ABBR = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ARROWS = new Set(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp']);
+const ROW_STEP: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
+const COL_STEP: Partial<Record<string, number>> = { ArrowRight: 1, ArrowLeft: -1 };
 
 const weekdayIndex = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
 
@@ -221,13 +223,11 @@ export const HeatGrid = ({ matrix, module, measure, lowestFirst, totalLabel, max
     const el = target(e.target);
     if (!el || !ARROWS.has(e.key)) return;
     const { r, c } = position(el);
-    const col = c === null ? (el.closest('th') ? -1 : buckets.length) : c;
-    const nr = r + (e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0);
-    const nc = col + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
-    const key = nc < 0 ? `th` : nc >= buckets.length ? 'last' : String(nc);
-    const next = e.currentTarget.querySelector<HTMLElement>(
-      key === 'th' ? `th [data-r="${nr}"]` : key === 'last' ? `td:last-child [data-r="${nr}"]` : `[data-r="${nr}"][data-c="${nc}"]`,
-    );
+    const col = c ?? (el.closest('th') ? -1 : buckets.length);
+    const nr = r + (ROW_STEP[e.key] ?? 0);
+    const nc = col + (COL_STEP[e.key] ?? 0);
+    const selector = [nc < 0 && `th [data-r="${nr}"]`, nc >= buckets.length && `td:last-child [data-r="${nr}"]`, `[data-r="${nr}"][data-c="${nc}"]`].find(Boolean) as string;
+    const next = e.currentTarget.querySelector<HTMLElement>(selector);
     if (next) {
       e.preventDefault();
       next.focus();

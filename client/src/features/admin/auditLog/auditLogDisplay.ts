@@ -330,11 +330,11 @@ export type FactRow = { key: string; label: string; value: string };
 export const buildFacts = (rows: DiffRow[]): FactRow[] => {
   const valueOf = (r: DiffRow) => (r.after !== EMPTY_MARK ? r.after : r.before);
   const usable = rows.filter((r) => !FACT_SKIP_KEYS.has(r.key));
-  const ranked = [...usable].sort((a, b) => {
-    const ai = FACT_KEY_ORDER.indexOf(a.key);
-    const bi = FACT_KEY_ORDER.indexOf(b.key);
-    return (ai === -1 ? FACT_KEY_ORDER.length : ai) - (bi === -1 ? FACT_KEY_ORDER.length : bi);
-  });
+  const rankOf = (key: string) => {
+    const index = FACT_KEY_ORDER.indexOf(key);
+    return index === -1 ? FACT_KEY_ORDER.length : index;
+  };
+  const ranked = [...usable].sort((a, b) => rankOf(a.key) - rankOf(b.key));
   return ranked.slice(0, MAX_FACTS).map((r) => ({ key: r.key, label: r.label, value: valueOf(r) }));
 };
 

@@ -11,7 +11,7 @@ import { DashCardHeader, DashCardLink } from '../../dashboard/DashCardHeader';
 import { FigureCard } from '../../dashboard/FigureCard';
 import { orgDayWindow } from '../../dashboard/scoreDrill';
 import { ANALYTICS_QUERY_KEY } from './useAnalyticsQueries';
-import { formatDuration } from './analyticsDisplay';
+import { formatDuration, overTone } from './analyticsDisplay';
 import { useOverviewScoreWindow } from './useOverviewScores';
 
 interface ApprovalWaitingStripProps {
@@ -125,7 +125,7 @@ const ApprovalWaitingStripBase = ({ from: rawFrom, to: rawTo }: ApprovalWaitingS
                 short="Over 24 hours"
                 help={data ? breakdown((k) => data.waiting[k].over24h, 'None past the 24 hour promise') : undefined}
                 value={over24}
-                tone={over24 == null ? 'plain' : over24 > 0 ? 'bad' : 'good'}
+                tone={overTone(over24)}
                 loading={loading}
                 caption={WINDOW_LABEL.live}
                 to={openHref}

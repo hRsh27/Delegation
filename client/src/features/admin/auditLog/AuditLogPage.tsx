@@ -22,6 +22,8 @@ const TABS: { value: AuditGroup | ''; label: string }[] = [
 
 const ALL = 'all';
 
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
+
 type DayGroup = { key: string; heading: string; logs: AuditLog[] };
 
 const groupByDay = (logs: AuditLog[]): DayGroup[] => {
@@ -37,8 +39,10 @@ const groupByDay = (logs: AuditLog[]): DayGroup[] => {
 
 const RowSkeleton = () => (
   <div className="flex items-stretch gap-3">
-    <Skeleton className="size-8 rounded-full shrink-0 mt-3" />
-    <div className={cn(PANEL_CLASS, 'flex flex-col gap-2.5 flex-1 min-w-0 p-3.5')}>
+    <div className="shrink-0 pt-3">
+      <Skeleton className="size-8 rounded-full" />
+    </div>
+    <div className={cn(PANEL_CLASS, 'flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4')}>
       <div className="flex items-start justify-between gap-3">
         <Skeleton className="h-4 w-3/4 max-w-md" />
         <Skeleton className="h-4 w-20 shrink-0" />
@@ -73,7 +77,7 @@ export const AuditLogPage = () => {
   const shown = data?.data.length ?? 0;
 
   return (
-    <div className="flex flex-col gap-6 w-full">
+    <div className="flex w-full flex-col gap-6 pt-2.5">
       <PageHeader
         icon={History}
         title="Audit Log"
@@ -88,7 +92,7 @@ export const AuditLogPage = () => {
           >
             <TabsList aria-label="Section" className="max-w-none">
               {TABS.map(tab => (
-                <TabsTrigger key={tab.value || ALL} value={tab.value || ALL} className="shrink-0 min-h-11 sm:min-h-8">
+                <TabsTrigger key={tab.value || ALL} value={tab.value || ALL} className="min-h-11 shrink-0 sm:min-h-8">
                   {tab.label}
                 </TabsTrigger>
               ))}
@@ -98,7 +102,7 @@ export const AuditLogPage = () => {
 
         {data && (
           <span aria-live="polite" className="w-fit">
-            <IconChip icon={ListTree} tone="bg-primary-600" label={`${shown} of ${data.meta.total.toLocaleString('en-IN')} ${data.meta.total === 1 ? 'change' : 'changes'}`} labelClassName="tabular-nums" />
+            <IconChip icon={ListTree} tone="bg-primary-600" label={`${shown} of ${plural(data.meta.total, 'change', 'changes')}`} labelClassName="tabular-nums" />
           </span>
         )}
       </div>
@@ -108,7 +112,7 @@ export const AuditLogPage = () => {
       {isError && <InlineError message="We couldn't load the audit log. Check your connection and try again." onRetry={() => refetch()} />}
 
       {isPending && (
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2">
           {Array.from({ length: 5 }).map((_, i) => <RowSkeleton key={i} />)}
         </div>
       )}
@@ -129,11 +133,11 @@ export const AuditLogPage = () => {
           <div className={cn('flex flex-col gap-6 transition-opacity duration-200', isFetching && 'opacity-60')} aria-busy={isFetching}>
             {groups.map((group) => (
               <section key={group.key} aria-label={group.heading} className="flex flex-col gap-3">
-                <h2 className="sticky top-0 z-10 -mx-1 px-1 py-1 w-fit">
+                <h2 className="sticky top-0 z-10 w-fit py-1">
                   <IconChip
                     icon={CalendarDays}
                     tone="bg-primary-800 dark:bg-primary-400"
-                    label={`${group.heading}, ${group.logs.length} ${group.logs.length === 1 ? 'change' : 'changes'}`}
+                    label={`${group.heading}, ${plural(group.logs.length, 'change', 'changes')}`}
                     labelClassName="font-bold tabular-nums"
                   />
                 </h2>

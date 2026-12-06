@@ -8,7 +8,7 @@ import { DashCardHeader, DashCardLink } from '../dashboard/DashCardHeader';
 import { FigureCard } from '../dashboard/FigureCard';
 import { orgDayWindow } from '../dashboard/scoreDrill';
 import { ANALYTICS_QUERY_KEY } from '../admin/analytics/useAnalyticsQueries';
-import { formatDuration } from '../admin/analytics/analyticsDisplay';
+import { formatDuration, overTone } from '../admin/analytics/analyticsDisplay';
 import { useCanOpen } from './useReadOnlyViewer';
 
 const KINDS: readonly ApprovalKind[] = ['checklist', 'ticket', 'delegation'];
@@ -69,7 +69,7 @@ export const OwnerApprovalsCard = ({ from: dayFrom, to: dayTo }: OwnerApprovalsC
             <FigureCard
               label="Over 24h"
               value={over}
-              tone={over === null ? 'plain' : over > 0 ? 'bad' : 'good'}
+              tone={overTone(over)}
               loading={loading}
               help={data ? breakdown(data, (w) => w.over24h, 'None past the 24 hour promise') : undefined}
             />

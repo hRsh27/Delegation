@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
-import { Activity, ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
+import { Activity } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { DotItemDotProps } from 'recharts';
 import { cn } from '@/lib/utils';
 import { EmptyState, IconChip } from '../../../components';
 import { useIsMobile } from '../../../lib/useMediaQuery';
-import { formatPercent, trendBucketLabel, trendTrimNote, visibleTrendPoints } from './analyticsDisplay';
+import { formatPercent, signOf, TREND_ICON, trendBucketLabel, trendTrimNote, VERDICT_FILL, verdictOf, visibleTrendPoints } from './analyticsDisplay';
 
 export interface TrendSeries {
   key: string;
@@ -94,7 +94,6 @@ export interface ReportTrendChartProps {
   groupBy: TrendGroupBy;
   valueSuffix?: string;
   yDomain?: [number | 'auto' | ((value: number) => number), number | 'auto' | ((value: number) => number)];
-  /** Phone: a plain line with no figures header or footnote, so only the chart shows. */
   compact?: boolean;
 }
 
@@ -207,9 +206,8 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
       {!compact && (
       <div className="flex flex-wrap gap-x-8 gap-y-3" aria-label="Latest figures">
         {figures.map(({ series: s, latest, delta, average }, i) => {
-          const good = isPercent ? (delta ?? 0) > 0 : null;
-          const bad = isPercent ? (delta ?? 0) < 0 : null;
-          const Arrow = delta === null || delta === 0 ? Minus : delta > 0 ? ArrowUpRight : ArrowDownRight;
+          const sign = signOf(delta);
+          const deltaTone = isPercent ? VERDICT_FILL[verdictOf(sign)] : 'bg-text-muted';
           return (
             <div key={s.key} className="flex min-w-0 flex-col gap-1">
               <span className="flex items-center gap-2 t-meta font-display font-semibold text-text-secondary">
@@ -222,8 +220,8 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                 <span className="t-stat font-display font-extrabold leading-none tabular-nums text-text">{formatValue(latest, valueSuffix)}</span>
                 {delta !== null && (
                   <IconChip
-                    icon={Arrow}
-                    tone={good ? 'bg-success' : bad ? 'bg-danger' : 'bg-text-muted'}
+                    icon={TREND_ICON[sign]}
+                    tone={deltaTone}
                     label={formatDelta(delta, valueSuffix)}
                     labelClassName="tabular-nums"
                     title="Compared with the previous period"

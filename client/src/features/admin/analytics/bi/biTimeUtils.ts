@@ -7,9 +7,15 @@ const MAX_DAY_SPAN = 31;
 const MAX_WEEK_SPAN = 162;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+const AUTO_PERIOD: [number, MatrixPeriod][] = [
+  [MAX_DAY_SPAN, 'day'],
+  [MAX_WEEK_SPAN, 'week'],
+  [Infinity, 'month'],
+];
+
 export const autoPeriod = (from: string, to: string): MatrixPeriod => {
   const span = spanDays(from, to);
-  return span <= MAX_DAY_SPAN ? 'day' : span <= MAX_WEEK_SPAN ? 'week' : 'month';
+  return AUTO_PERIOD.find(([maxSpan]) => span <= maxSpan)![1];
 };
 
 export const periodAllowed = (period: MatrixPeriod, from: string, to: string): boolean => {
@@ -38,6 +44,11 @@ export const bucketLabel = (period: MatrixPeriod, b: MatrixBucket): string => {
     return `${MONTHS[m] ?? ''} ${String(y).slice(2)}`;
   }
   return dayLabel(b.from);
+};
+
+export const bucketText = (period: MatrixPeriod, b: MatrixBucket | undefined): string => {
+  if (!b) return '';
+  return period === 'day' ? b.from : bucketLabel(period, b);
 };
 
 export const bucketShortLabel = (period: MatrixPeriod, b: MatrixBucket): string => {

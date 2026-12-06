@@ -98,7 +98,8 @@ export const AnalyticsControlBar = ({ groupBy, onGroupByChange, range, onRangeCh
   const longLabel = hideGroupBy ? 'Last 12 weeks' : defaultWindowLabel(groupBy);
   const longViewRepeatsPreset = longLabel === PERIOD_TAB_LABEL.last30;
   const tabs = hideLongView || longViewRepeatsPreset ? PERIOD_TABS.filter((key) => key !== 'all') : PERIOD_TABS;
-  const periodValue: PeriodTab = preset ?? (hasRange ? 'custom' : longViewRepeatsPreset && !hideLongView ? 'last30' : 'all');
+  const fallbackTab: PeriodTab = longViewRepeatsPreset && !hideLongView ? 'last30' : 'all';
+  const periodValue: PeriodTab = preset ?? (hasRange ? 'custom' : fallbackTab);
   const labels = { ...PERIOD_TAB_LABEL, all: longLabel };
 
   const choosePeriod = (key: PeriodTab) => {
@@ -173,7 +174,7 @@ export const AnalyticsControlBar = ({ groupBy, onGroupByChange, range, onRangeCh
         </span>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span aria-live="polite" className="hidden min-w-24 text-right sm:inline t-meta text-text-muted tabular-nums">
-            {isRefreshing ? 'Updating' : updatedAt ? `Updated ${formatUpdated(updatedAt)}` : ''}
+            {[isRefreshing && 'Updating', updatedAt && `Updated ${formatUpdated(updatedAt)}`].find(Boolean)}
           </span>
           <Button variant="outline" size="sm" onClick={onRefresh} disabled={isRefreshing} aria-label="Refresh numbers" className="pointer-coarse:min-h-11 pointer-coarse:min-w-11">
             <RefreshCw size={14} aria-hidden="true" className={isRefreshing ? 'animate-spin motion-reduce:animate-none' : undefined} />
