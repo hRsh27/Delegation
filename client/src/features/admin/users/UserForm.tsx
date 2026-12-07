@@ -533,7 +533,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                   />
                 )}
 
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                <div className="grid grid-cols-2 items-end gap-2.5 sm:gap-3">
                   <Input id="firstName" label="First name" icon={User} autoComplete="off" error={errors.firstName?.message} {...register('firstName')} />
                   <Input id="lastName" label="Last name (optional)" icon={User} autoComplete="off" error={errors.lastName?.message} {...register('lastName')} />
                 </div>

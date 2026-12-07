@@ -53,17 +53,17 @@ const UserCardComponent = ({
   const customRoleNames = useCustomRoleNames();
 
   return (
-    <article className={cn(ENTITY_CARD_CLASS, 'justify-start gap-4 overflow-hidden', muted && 'bg-surface-hover/30', busy && 'pointer-events-none')}>
+    <article className={cn(ENTITY_CARD_CLASS, 'justify-start gap-3 overflow-hidden sm:gap-4', muted && 'bg-surface-hover/30', busy && 'pointer-events-none')}>
       {strip && <span aria-hidden className={cn('absolute inset-x-0 top-0 h-1', strip)} />}
 
       <header className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-3.5 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 sm:gap-3.5">
           <Avatar
             name={name}
             src={resolveAvatarUrl(user.avatarUrl)}
             size="lg"
             online={online}
-            className={muted ? 'opacity-60 grayscale' : undefined}
+            className={cn('max-sm:size-11', muted && 'opacity-60 grayscale')}
           />
           <div className="flex flex-col gap-0.5 min-w-0">
             <h3 className="min-w-0">
@@ -88,15 +88,10 @@ const UserCardComponent = ({
         <UserActionsMenu user={user} isBusy={busy} isSelf={isSelf} {...actions} />
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <RoleChip compact role={user.role} label={user.customRoleId ? customRoleNames.get(user.customRoleId) : undefined} />
-          {isDepartmentHead(user.role) && <DepartmentHeadChip />}
-        </div>
-        <PresenceChip compact online={online} text={presenceText} deactivated={!user.isActive} deactivatedLabel={deactivatedLabel(user)} />
-      </div>
-
+      {/* Role, department and store share one wrapping row so the card stays short on a phone. */}
       <div className="flex flex-wrap items-center gap-1.5">
+        <RoleChip compact role={user.role} label={user.customRoleId ? customRoleNames.get(user.customRoleId) : undefined} />
+        {isDepartmentHead(user.role) && <DepartmentHeadChip />}
         {user.departmentId && departmentName ? (
           <Link
             viewTransition
@@ -110,11 +105,12 @@ const UserCardComponent = ({
           <CardChip icon={false} label="No department" />
         )}
         <CardChip icon={false} tone={storeName ? 'coral' : 'neutral'} label={storeName ?? 'No store'} />
+        <PresenceChip compact online={online} text={presenceText} deactivated={!user.isActive} deactivatedLabel={deactivatedLabel(user)} className="ml-auto" />
       </div>
 
       <ScoreStrip kind="person" id={user.id} name={name} row={score} from={scoreWindow.from} to={scoreWindow.to} failed={scoreWindow.failed} />
 
-      <div className="flex items-center justify-between gap-3 pt-3 mt-auto border-t border-border/60">
+      <div className="flex items-center justify-between gap-3 pt-2.5 mt-auto border-t border-border/60 sm:pt-3">
         <div className="flex flex-col gap-0.5 min-w-0 t-meta font-display font-medium text-text-light">
           {user.phone && (
             <span className="inline-flex items-center gap-1 text-text-muted tabular-nums truncate">

@@ -16,6 +16,7 @@ import {
   OptionsSheet, OptionSection, OptionSelect, ChoiceChip, ChoiceIcon, ChoiceWrap, ChoiceClear,
 } from '../../../components/optionsSheet';
 import { cn } from '@/lib/utils';
+import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { ROLE_META, ROLE_ORDER } from '../roleBadge';
 import type { SortDir, UserFilters, UserSortKey, UserView } from './useFilteredUsers';
 
@@ -89,6 +90,8 @@ export const UserToolbar = ({
   searchText, onSearchText, filters, onFilters, counts, sort, onSort, view, onView, hasFilters, onClear,
   departmentOptions, storeOptions, shownCount, totalPeople, resultText, onNew, onImport, onPreloadForm, exportMenu,
 }: UserToolbarProps) => {
+  // Phones fit the toolbar on one row only with an icon-only Filter button.
+  const phone = useMediaQuery('(max-width: 639px)');
   const [showOptions, setShowOptions] = useState(false);
 
   const departments = departmentOptions.filter((o) => o.value !== '');
@@ -138,6 +141,7 @@ export const UserToolbar = ({
           canReset={hasFilters || sort !== 'name'}
           showLabel={`Show ${shownCount} ${shownCount === 1 ? 'person' : 'people'}`}
           triggerLabel="Filter"
+          iconOnly={phone}
         >
           <OptionSection icon={ArrowUpDown} label="Sort by">
             <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={sort} onChange={onSort} />
