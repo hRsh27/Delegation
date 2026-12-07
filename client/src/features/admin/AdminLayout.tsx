@@ -61,6 +61,7 @@ const CHECKLIST_CHILDREN: AdminNavChild[] = [
   { to: '/admin/scheduled-checklists', label: 'Recurring Checklists' },
   { to: '/admin/holidays', label: 'Holidays' },
   { to: '/admin/dress-types', label: 'Dress Types' },
+  { to: '/admin/checklist-na', label: 'N/A rules' },
   { to: '/admin/checklist-former', label: 'Former People' },
   { to: '/admin/checklist-templates', label: 'Task Templates' },
   { to: '/admin/checklist-recycle', label: 'Recycle bin', adminOnly: true },

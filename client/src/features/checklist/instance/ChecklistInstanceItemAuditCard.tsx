@@ -279,6 +279,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   const isNa = submission.isNotApplicable;
   const [naOpen, setNaOpen] = useState(false);
   const [naReason, setNaReason] = useState('');
+  const naReasonOptional = item.naCommentRequired === false;
   const [accessoriesDraft, setAccessoriesDraft] = useState(submission.accessories);
 
   const name = personName(submission);
@@ -345,9 +346,9 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   };
   const markNotApplicable = () => {
     const reason = naReason.trim();
-    if (!reason) return;
+    if (!reason && !naReasonOptional) return;
     setDone.mutate(
-      { id: submission.id, isDone: true, notApplicable: true, remarks: reason },
+      { id: submission.id, isDone: true, notApplicable: true, remarks: reason || undefined },
       { onSuccess: () => { setNaOpen(false); onSubmitted(submission.id); } },
     );
   };
@@ -588,7 +589,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
           <div className="flex flex-col gap-1.5">
             <Textarea
               id={`na-reason-${submission.id}`}
-              label="Say why they can't be checked today. They count as done and the reviewer sees your reason."
+              label={`${naReasonOptional ? 'Optional. ' : ''}Say why they can't be checked today. They count as done and the reviewer sees your reason.`}
               labelClassName="font-medium"
               autoFocus
               value={naReason}
@@ -604,7 +605,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
             <DialogClose asChild>
               <Button type="button" variant="outline" size="sm">Cancel</Button>
             </DialogClose>
-            <Button type="button" variant="primary" size="sm" onClick={markNotApplicable} disabled={!naReason.trim()} isLoading={setDone.isPending}>
+            <Button type="button" variant="primary" size="sm" onClick={markNotApplicable} disabled={!naReasonOptional && !naReason.trim()} isLoading={setDone.isPending}>
               Mark not applicable
             </Button>
           </DialogFooter>

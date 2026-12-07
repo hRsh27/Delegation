@@ -41,6 +41,10 @@ export const stores = mysqlTable(
     address: varchar('address', { length: 500 }),
     isActive: boolean('isActive').notNull().default(true),
     weekOffDays: json('weekOffDays').$type<number[]>(),
+    /** Every question on checklists filled by people at this store may be marked not applicable. */
+    checklistNaAllowed: boolean('checklistNaAllowed').notNull().default(false),
+    /** Marking a question not applicable needs a written reason (only matters while N/A is allowed). */
+    checklistNaCommentRequired: boolean('checklistNaCommentRequired').notNull().default(true),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
     updatedAt: datetime('updatedAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
   },
@@ -102,6 +106,8 @@ export const departments = mysqlTable(
     alarmReminders: boolean('alarmReminders').notNull().default(false),
     /** Every question on this team's checklists may be marked not applicable. */
     checklistNaAllowed: boolean('checklistNaAllowed').notNull().default(false),
+    /** Marking a question not applicable needs a written reason (only matters while N/A is allowed). */
+    checklistNaCommentRequired: boolean('checklistNaCommentRequired').notNull().default(true),
     /** This team's checklists may take existing photos from the gallery, not only the camera. */
     checklistGalleryAllowed: boolean('checklistGalleryAllowed').notNull().default(false),
     weekOffDays: json('weekOffDays').$type<number[]>(),

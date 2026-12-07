@@ -194,7 +194,7 @@ export const checklistInstanceItemSubmissionService = {
         if (markingNotApplicable) {
             if (submission.isDone) throw AppError.badRequest("This person is already submitted.")
             reason = (options.remarks ?? submission.remarks)?.trim() || null
-            if (!reason) throw AppError.badRequest("Say why this person can't be checked before marking them not applicable.")
+            if (!reason && item.naCommentRequired) throw AppError.badRequest("Say why this person can't be checked before marking them not applicable.")
         }
 
         if (isDone) {

@@ -143,6 +143,8 @@ export const checklistInstanceItems = mysqlTable(
     referenceImageUrl: varchar('referenceImageUrl', { length: 2048 }),
     isCritical: boolean('isCritical').notNull().default(false),
     allowNotApplicable: boolean('allowNotApplicable').notNull().default(true),
+    /** Marking this question N/A needs a reason. Stamped from the department and store N/A rules. */
+    naCommentRequired: boolean('naCommentRequired').notNull().default(true),
     auditPhotoOnlyOnMiss: boolean('auditPhotoOnlyOnMiss').notNull().default(false),
     itemType: mysqlEnum('itemType', CHECKLIST_ITEM_TYPES).notNull().default('STANDARD'),
     accessories: json('accessories').$type<string[]>(),

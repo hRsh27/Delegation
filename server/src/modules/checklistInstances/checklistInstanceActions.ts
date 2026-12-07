@@ -68,7 +68,7 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
         && Object.values(answerValues).every((v) => v === undefined)
     if (isRemarkOnly) {
         const nextRemarks = remarkInput?.trim() ? remarkInput.trim() : null
-        if (item.isNotApplicable && !nextRemarks) {
+        if (item.isNotApplicable && item.naCommentRequired && !nextRemarks) {
             throw AppError.badRequest("A not-applicable item needs a reason. Edit it instead of clearing it.")
         }
         await db.update(checklistInstanceItems).set({ remarks: nextRemarks, updatedAt: new Date() }).where(eq(checklistInstanceItems.id, itemId))
@@ -107,7 +107,7 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
         throw AppError.badRequest("Not applicable isn't allowed on this question.")
     }
 
-    if (markingNotApplicable) {
+    if (markingNotApplicable && item.naCommentRequired) {
         const reason = (remarkInput ?? item.remarks)?.trim()
         if (!reason) throw AppError.badRequest("Say why this step doesn't apply before marking it not applicable.")
     }
