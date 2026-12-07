@@ -3,7 +3,7 @@ import webpush from "web-push"
 import { and, count, eq, inArray } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
-import { notificationPreferences, notifications, pushSubscriptions } from "../../db/schema/core.js"
+import { notificationPreferences, notifications, pushKeys, pushSubscriptions } from "../../db/schema/core.js"
 import { ALARM_TYPE, URGENT_TYPE, emailUrgentWithoutPush } from "./urgentEmail.js"
 import { signAlarmSnoozeToken } from "../checklistInstances/checklistAlarmToken.js"
 
@@ -13,8 +13,47 @@ export type PushSubscriptionInput = { endpoint: string; keys: { p256dh: string; 
 export type NotificationPrefs = { quietStart: string | null; quietEnd: string | null; morningDigest: boolean }
 type PushRow = { recipientId: string; type: string; title: string; message: string; ticketId: string | null; taskId: string | null; checklistInstanceId: string | null }
 
-const configured = !!env.VAPID_PUBLIC_KEY && !!env.VAPID_PRIVATE_KEY
-if (configured) webpush.setVapidDetails(env.VAPID_SUBJECT || "mailto:admin@karyaos.in", env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY)
+type VapidKeys = { publicKey: string; privateKey: string }
+
+const KEY_ROW = "vapid"
+const VAPID_SUBJECT = env.VAPID_SUBJECT || "mailto:admin@karyaos.in"
+const ENV_KEYS: VapidKeys | null = env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY ? { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY } : null
+
+const readStoredKeys = async (): Promise<VapidKeys | null> => {
+    const [row] = await db.select({ publicKey: pushKeys.publicKey, privateKey: pushKeys.privateKey }).from(pushKeys).where(eq(pushKeys.id, KEY_ROW)).limit(1)
+    return row ?? null
+}
+
+// Keys in .env win. Otherwise the server makes its own pair once and keeps it in the database,
+// so push works without anyone editing the server's environment. Insert-ignore then re-read means
+// two processes starting together still settle on one pair.
+const resolveKeys = async (): Promise<VapidKeys | null> => {
+    if (ENV_KEYS) return ENV_KEYS
+    const stored = await readStoredKeys()
+    if (stored) return stored
+    const fresh = webpush.generateVAPIDKeys()
+    await db.insert(pushKeys).values({ id: KEY_ROW, ...fresh, createdAt: new Date() }).onDuplicateKeyUpdate({ set: { id: KEY_ROW } })
+    const saved = await readStoredKeys()
+    if (saved) console.log("Push: created this server's Web Push keys")
+    return saved
+}
+
+let keysPromise: Promise<VapidKeys | null> | null = null
+
+const vapidKeys = () => {
+    keysPromise ??= resolveKeys()
+        .then((keys) => {
+            if (keys) webpush.setVapidDetails(VAPID_SUBJECT, keys.publicKey, keys.privateKey)
+            return keys
+        })
+        .catch((err) => {
+            // Try again on the next call rather than leaving push off until a restart.
+            keysPromise = null
+            console.error("Push: could not load the Web Push keys", err)
+            return null
+        })
+    return keysPromise
+}
 
 const hashEndpoint = (endpoint: string) => createHash("sha256").update(endpoint).digest("hex")
 const URGENT = URGENT_TYPE
@@ -59,8 +98,13 @@ const sendOne = async (sub: typeof pushSubscriptions.$inferSelect, payload: Reco
 }
 
 export const pushService = {
-    isConfigured: () => configured,
-    publicKey: () => (configured ? env.VAPID_PUBLIC_KEY : null),
+    async isConfigured() {
+        return !!(await vapidKeys())
+    },
+
+    async publicKey() {
+        return (await vapidKeys())?.publicKey ?? null
+    },
 
     async subscribe(userId: string, input: PushSubscriptionInput, userAgent: string | undefined) {
         const values = {
@@ -97,6 +141,7 @@ export const pushService = {
 
     async deliver(rows: PushRow[]) {
         if (!rows.length) return
+        const configured = !!(await vapidKeys())
         await emailUrgentWithoutPush(rows, configured).catch((err) => console.error("Urgent email fallback failed", err))
         if (!configured) return
         const userIds = [...new Set(rows.map((r) => r.recipientId))]
@@ -123,7 +168,7 @@ export const pushService = {
     },
 
     async sendMorningDigest(now = new Date()) {
-        if (!configured) return 0
+        if (!(await vapidKeys())) return 0
         const today = new Date(now.getTime() + env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10)
         const wanted = await db.select().from(notificationPreferences).where(eq(notificationPreferences.morningDigest, true))
         const due = wanted.filter((p) => p.lastDigestOn !== today)

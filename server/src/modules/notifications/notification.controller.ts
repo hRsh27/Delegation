@@ -41,11 +41,12 @@ export const notificationController = {
     }),
 
     pushStatus : asyncHandler(async (req : Request , res : Response) => {
-        res.json({ success : true, data : { configured : pushService.isConfigured(), publicKey : pushService.publicKey(), devices : await pushService.deviceCount(req.user!.sub) } })
+        const [configured, publicKey, devices] = await Promise.all([pushService.isConfigured(), pushService.publicKey(), pushService.deviceCount(req.user!.sub)])
+        res.json({ success : true, data : { configured, publicKey, devices } })
     }),
 
     pushSubscribe : asyncHandler(async (req : Request , res : Response) => {
-        if (!pushService.isConfigured()) { res.status(503).json({ success : false, message : "Push notifications are not set up on this server yet." }); return }
+        if (!(await pushService.isConfigured())) { res.status(503).json({ success : false, message : "Push notifications are not set up on this server yet." }); return }
         await pushService.subscribe(req.user!.sub, subscribeSchema.parse(req.body), req.get("user-agent") ?? undefined)
         res.json({ success : true })
     }),
