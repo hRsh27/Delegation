@@ -13,6 +13,7 @@ import { clockParts } from "../utils/clock.js"
 import { activeDepartmentHeadIds } from '../modules/tickets/ticketApproval.js';
 import { leaveUserIdsOn } from '../modules/leave/leaveLookup.js';
 import { orgLocalDate } from '../modules/checklistInstances/checklistReportRange.js';
+import { groupInto, groupValues } from '../utils/groupBy.js';
 
 const BATCH = 300;
 const MINUTE_MS = 60_000;
@@ -78,10 +79,8 @@ const assigneesOfTasks = async (taskIds: string[], primary: Map<string, string |
   const extra = taskIds.length
     ? await db.select({ taskId: taskAdditionalAssignees.taskId, userId: taskAdditionalAssignees.userId }).from(taskAdditionalAssignees).where(inArray(taskAdditionalAssignees.taskId, taskIds))
     : [];
-  const byTask = new Map<string, string[]>();
-  for (const id of taskIds) byTask.set(id, primary.get(id) ? [primary.get(id) as string] : []);
-  for (const row of extra) byTask.set(row.taskId, [...(byTask.get(row.taskId) ?? []), row.userId]);
-  return byTask;
+  const byTask = new Map(taskIds.map((id) => [id, [primary.get(id)].filter((u): u is string => !!u)]));
+  return groupInto(byTask, extra, (row) => row.taskId, (row) => row.userId);
 };
 
 const tasksDueSoon = async (now: Date) => {
@@ -117,9 +116,7 @@ const unfinishedRun = sql`(
 
 const assigneesOfRuns = async (ids: string[]) => {
   const links = ids.length ? await db.select().from(checklistInstanceAssignees).where(inArray(checklistInstanceAssignees.instanceId, ids)) : [];
-  const byRun = new Map<string, string[]>();
-  for (const l of links) byRun.set(l.instanceId, [...(byRun.get(l.instanceId) ?? []), l.userId]);
-  return byRun;
+  return groupValues(links, (l) => l.instanceId, (l) => l.userId);
 };
 
 const runDeadlineAt = (r: typeof checklistInstances.$inferSelect) => {
@@ -251,8 +248,7 @@ const taskHeadDecisionChasers = async (now: Date) => {
     ? await db.select({ taskId: taskDepartmentApprovals.taskId, departmentId: taskDepartmentApprovals.departmentId }).from(taskDepartmentApprovals)
       .where(and(inArray(taskDepartmentApprovals.taskId, waiting.map((t) => t.id)), eq(taskDepartmentApprovals.status, 'pending')))
     : [];
-  const pendingByTask = new Map<string, string[]>();
-  for (const row of pendingRows) pendingByTask.set(row.taskId, [...(pendingByTask.get(row.taskId) ?? []), row.departmentId]);
+  const pendingByTask = groupValues(pendingRows, (row) => row.taskId, (row) => row.departmentId);
   const headsAway = headsAllOnLeaveCheck(now);
   for (const t of waiting) {
     const hours = (now.getTime() - t.createdAt.getTime()) / HOUR_MS;
@@ -295,8 +291,7 @@ const taskApprovalChasers = async (now: Date) => {
     ? await db.select({ taskId: taskDepartmentApprovals.taskId, departmentId: taskDepartmentApprovals.departmentId }).from(taskDepartmentApprovals)
       .where(and(inArray(taskDepartmentApprovals.taskId, pending.map((t) => t.id)), eq(taskDepartmentApprovals.completionStatus, 'pending')))
     : [];
-  const completionByTask = new Map<string, string[]>();
-  for (const row of completionRows) completionByTask.set(row.taskId, [...(completionByTask.get(row.taskId) ?? []), row.departmentId]);
+  const completionByTask = groupValues(completionRows, (row) => row.taskId, (row) => row.departmentId);
   for (const t of pending) {
     const hours = (now.getTime() - waitingSince(t)) / HOUR_MS;
     if (hours >= ESCALATE_HOURS && !t.approvalEscalatedAt) {

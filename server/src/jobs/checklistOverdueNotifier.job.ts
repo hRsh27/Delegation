@@ -9,6 +9,7 @@ import { missedInstanceIds } from "../modules/checklistInstances/checklistMissed
 import { hasRunClosingPassed, runClosingMs } from "../modules/checklistInstances/checklistRunEnd.js"
 import { formatClock } from "../modules/checklistDefinitions/lateWindow.js"
 import { env } from "../config/env.js"
+import { groupValues } from "../utils/groupBy.js"
 
 const NOTIFIER_BATCH_SIZE = 500;
 
@@ -140,8 +141,7 @@ const remindLateWindowClosing = async () => {
     if (!closing.length) return
 
     const links = await db.select().from(checklistInstanceAssignees).where(inArray(checklistInstanceAssignees.instanceId, closing.map((r) => r.id)))
-    const assigneesByInstance = new Map<string, string[]>()
-    for (const link of links) assigneesByInstance.set(link.instanceId, [...(assigneesByInstance.get(link.instanceId) ?? []), link.userId])
+    const assigneesByInstance = groupValues(links, (link) => link.instanceId, (link) => link.userId)
 
     const notifiedIds: string[] = []
     for (const row of closing) {

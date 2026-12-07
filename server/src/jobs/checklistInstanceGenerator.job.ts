@@ -36,6 +36,7 @@ import { leaveUserIdsOn } from "../modules/leave/leaveLookup.js"
 import { exhibitionTitle, firstWorkingDate, holidayApplies, isInExhibitions, isPastEndDate, isScheduledDay, missingIds, storesWithoutAssigneesOn, workingPeople, type ExhibitionRange } from "../modules/scores/workingDayRules.js"
 import { isOvernightWindow, windowTimesFor } from "../modules/checklistDefinitions/lateWindow.js"
 import { runDeadlineMs } from "../modules/checklistInstances/checklistRunEnd.js"
+import { groupBy, groupValues } from "../utils/groupBy.js"
 
 const timeWindowFor = (recurrence: ChecklistRecurrence, opensTime: string | null, cutoffTime: string | null, lateUntilTime: string | null) =>
     windowTimesFor(recurrence, { opensTime, cutoffTime, lateUntilTime })
@@ -383,11 +384,7 @@ export const buildScopeResolver = async (definition: GenerationDefinition): Prom
                 title: scopedTitle(definition.name, `${p.firstName}${p.lastName ? ` ${p.lastName}` : ""}`),
             }))
         }
-        const byDepartment = new Map<string, string[]>()
-        for (const p of here) {
-            const key = p.departmentId ?? "none"
-            byDepartment.set(key, [...(byDepartment.get(key) ?? []), p.id])
-        }
+        const byDepartment = groupValues(here, (p) => p.departmentId ?? "none", (p) => p.id)
         return [...byDepartment].map(([key, ids]) => ({
             key: `dept:${key}`,
             assigneeIds: ids,
@@ -436,6 +433,11 @@ const isHoliday = async (dateStr: string): Promise<boolean> => {
     return !!row
 }
 
+const extrasOn = async (dateStr: string) =>
+    (await db.select({ scope: extraWorkingDays.scope, targetIds: extraWorkingDays.targetIds })
+        .from(extraWorkingDays).where(eq(extraWorkingDays.date, dateStr)))
+        .map((e) => ({ scope: e.scope, targetIds: e.targetIds ?? [] }))
+
 const MAX_HOLIDAY_LOOKAHEAD_DAYS = 60
 
 const firstWorkingDateInPeriod = async (periodStart: Date, periodEnd: Date): Promise<string | null> => {
@@ -446,11 +448,36 @@ const firstWorkingDateInPeriod = async (periodStart: Date, periodEnd: Date): Pro
     return firstWorkingDate(periodStart, periodEnd, new Set(rows.map((r) => r.date)))
 }
 
+const memoize = <A extends unknown[], R>(keyOf: (...args: A) => string, load: (...args: A) => Promise<R>) => {
+    const cache = new Map<string, Promise<R>>()
+    return (...args: A): Promise<R> => {
+        const key = keyOf(...args)
+        const cached = cache.get(key)
+        if (cached) return cached
+        const pending = load(...args)
+        cache.set(key, pending)
+        pending.catch(() => cache.delete(key))
+        return pending
+    }
+}
+
+export type WorkCalendar = {
+    isHoliday: (dateStr: string) => Promise<boolean>
+    firstWorkingDate: (periodStart: Date, periodEnd: Date) => Promise<string | null>
+    extrasOn: (dateStr: string) => Promise<Awaited<ReturnType<typeof extrasOn>>>
+}
+
+export const createWorkCalendar = (): WorkCalendar => ({
+    isHoliday: memoize((dateStr) => dateStr, isHoliday),
+    firstWorkingDate: memoize((start, end) => `${start.toISOString()}|${end.toISOString()}`, firstWorkingDateInPeriod),
+    extrasOn: memoize((dateStr) => dateStr, extrasOn),
+})
+
 // A daily checklist that falls on a holiday is simply skipped that day. A weekly, monthly or other
 // multi-day checklist instead moves to the first working day inside its own period (its periodStart/
 // periodEnd stay the same, so scores and reports still treat it as that week's/month's run); if every
 // day of the period is a holiday it falls back to the old fully-blocked behaviour below.
-const applyWorkingDayRules = async (definition: GenerationDefinition, period: Period): Promise<GenerationDefinition | null> => {
+const applyWorkingDayRules = async (definition: GenerationDefinition, period: Period, calendar: WorkCalendar = createWorkCalendar()): Promise<GenerationDefinition | null> => {
     if (isPastEndDate(period.periodStart, definition.endDate)) return null
     if (!isInExhibitions(period.periodStart, definition.exhibitionRanges)) return null
     // An exhibition runs through holidays, weekly offs and each person's own days off: its one run goes to everyone assigned.
@@ -458,14 +485,12 @@ const applyWorkingDayRules = async (definition: GenerationDefinition, period: Pe
     if (!holidayApplies(definition.recurrence)) return definition
     const daily = definition.recurrence === "DAILY"
     const periodStartStr = period.periodStart.toISOString().slice(0, 10)
-    const firstWorking = daily ? null : await firstWorkingDateInPeriod(period.periodStart, period.periodEnd)
+    const firstWorking = daily ? null : await calendar.firstWorkingDate(period.periodStart, period.periodEnd)
     const dateStr = daily ? periodStartStr : (firstWorking ?? periodStartStr)
-    const holiday = daily ? await isHoliday(dateStr) : firstWorking === null
+    const holiday = daily ? await calendar.isHoliday(dateStr) : firstWorking === null
     if (!daily && !holiday) return definition
     const weekday = period.periodStart.getUTCDay()
-    const extras = (await db.select({ scope: extraWorkingDays.scope, targetIds: extraWorkingDays.targetIds })
-        .from(extraWorkingDays).where(eq(extraWorkingDays.date, dateStr)))
-        .map((e) => ({ scope: e.scope, targetIds: e.targetIds ?? [] }))
+    const extras = await calendar.extrasOn(dateStr)
     const day = { daily, holiday, weekday, activeWeekdays: definition.activeWeekdays }
 
     if (!definition.assigneeIds.length) {
@@ -512,12 +537,13 @@ export const dropRunsNoLongerWorkingOn = async (dateStr: string): Promise<number
     const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
     const fakePeriod = { periodKey: dateStr, periodStart: dayStart, periodEnd: dayStart } as Period
     const liveByDef = new Map<string, { storeIds: Set<string>; scopesAt: (storeId: string) => RunScope[] }>()
+    const calendar = createWorkCalendar()
     for (const [id, def] of definitions) {
         // Use the definition's real period (not just this one day) so a weekly/monthly run isn't
         // dropped just because the holiday landed on its periodStart day — applyWorkingDayRules can
         // still find a later working day inside that same real period.
         const realPeriod = getCurrentPeriod(def.recurrence, def.startDate, dayStart, offset, def.occurrenceDays, def.exhibitionRanges) ?? fakePeriod
-        const working = await applyWorkingDayRules(def, realPeriod)
+        const working = await applyWorkingDayRules(def, realPeriod, calendar)
         if (working) liveByDef.set(id, { storeIds: new Set(working.storeIds), scopesAt: await buildScopeResolver(working) })
     }
 
@@ -560,7 +586,7 @@ export const previousOvernightPeriod = (
     return deadline > now.getTime() ? previous : null
 }
 
-export const generateInstanceForDefinition = async (definition: GenerationDefinition, now: Date): Promise<{ id: string }[]> => {
+export const generateInstanceForDefinition = async (definition: GenerationDefinition, now: Date, calendar: WorkCalendar = createWorkCalendar()): Promise<{ id: string }[]> => {
     const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
     const current = getCurrentPeriod(definition.recurrence, definition.startDate, now, offset, definition.occurrenceDays, definition.exhibitionRanges)
     const previous = previousOvernightPeriod(definition, now, offset)
@@ -570,14 +596,14 @@ export const generateInstanceForDefinition = async (definition: GenerationDefini
         previous && previous.periodKey !== current?.periodKey ? previous : null,
     ].filter((p): p is Period => p !== null)
     const created: { id: string }[] = []
-    for (const period of periods) created.push(...await generateForPeriod(definition, period, now))
+    for (const period of periods) created.push(...await generateForPeriod(definition, period, now, calendar))
     return created
 }
 
-const generateForPeriod = async (definition: GenerationDefinition, period: Period, now: Date): Promise<{ id: string }[]> => {
+const generateForPeriod = async (definition: GenerationDefinition, period: Period, now: Date, calendar: WorkCalendar): Promise<{ id: string }[]> => {
     if (!definition.storeIds.length) return []
 
-    const working = await applyWorkingDayRules(definition, period)
+    const working = await applyWorkingDayRules(definition, period, calendar)
     if (!working) return []
     definition = working
 
@@ -808,10 +834,8 @@ const mergeIntoStartedRun = async (tx: Tx, run: RunRow, working: GenerationDefin
             .where(inArray(checklistInstanceItemSubmissionImages.submissionId, submissionIds))
         : []
 
-    const submissionsByItem = new Map<string, SubmissionRow[]>()
-    for (const s of submissions) submissionsByItem.set(s.itemId, [...(submissionsByItem.get(s.itemId) ?? []), s])
-    const accessoriesBySubmission = new Map<string, { id: string; name: string; checked: boolean; isCritical: boolean; points: number }[]>()
-    for (const a of accessoryRows) accessoriesBySubmission.set(a.submissionId, [...(accessoriesBySubmission.get(a.submissionId) ?? []), a])
+    const submissionsByItem: Map<string, SubmissionRow[]> = groupBy(submissions, (s) => s.itemId)
+    const accessoriesBySubmission = groupBy(accessoryRows, (a) => a.submissionId)
     const submissionsWithImages = new Set(submissionImages.map((r) => r.submissionId))
 
     const submissionHasWork = (s: SubmissionRow) =>
@@ -1087,6 +1111,7 @@ export const generateDueInstances = async () => {
     const localNow = new Date(now.getTime() + env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000)
     const leadHorizon = new Date(localNow.getTime() + UPCOMING_LEAD_DAYS * 24 * 60 * 60_000)
     const failures: string[] = []
+    const calendar = createWorkCalendar()
     let cursor = ""
     for (;;) {
         const definitionRows = await db.select({ id: checklistDefinitions.id }).from(checklistDefinitions)
@@ -1108,7 +1133,7 @@ export const generateDueInstances = async () => {
         for (const { id } of definitionRows) {
             try {
                 const definition = definitionsById.get(id)
-                if (definition) await generateInstanceForDefinition(definition, now)
+                if (definition) await generateInstanceForDefinition(definition, now, calendar)
             } catch (err) {
                 console.error(`Checklist instance generation failed for definition ${id}:`, err)
                 failures.push(id)

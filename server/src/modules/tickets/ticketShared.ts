@@ -55,15 +55,4 @@ export const round1 = (n: number) => Math.round(n * 10) / 10
 
 export const userCols = { id: users.id, email: users.email, firstName: users.firstName, lastName: users.lastName, role: users.role } as const
 
-export const groupBy = <T, K>(rows: T[], keyFn: (row: T) => K): Map<K, T[]> => {
-  const map = new Map<K, T[]>()
-  for (const row of rows) {
-    const key = keyFn(row)
-    const list = map.get(key)
-    if (list) list.push(row)
-    else map.set(key, [row])
-  }
-  return map
-}
-
 export type Executor = typeof db | DbTransaction
