@@ -1,9 +1,8 @@
 import { Ban, Camera, Flag, Target, Zap, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { isScorableType } from '../../questionTypes/model';
-import type { ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../itemDraft';
 
-/** Solid fills for the answer states, so Critical and N/A read at a glance and match the staff screen. */
 const SOLID = {
   critical: 'bg-danger text-white',
   na: 'bg-vivid-blue text-white',
@@ -13,7 +12,6 @@ const SOLID = {
 
 interface BadgeProps { icon?: LucideIcon; label: string; tone: keyof typeof SOLID; className?: string }
 
-/** A small rounded pill: solid for flags, soft outline for plain facts. */
 export const QuestionBadge = ({ icon: Icon, label, tone, className }: BadgeProps) => (
   <span className={cn('inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 t-meta font-display font-bold leading-none whitespace-nowrap', SOLID[tone], className)}>
     {Icon && <Icon className="size-3" strokeWidth={2.5} aria-hidden />}
@@ -21,7 +19,6 @@ export const QuestionBadge = ({ icon: Icon, label, tone, className }: BadgeProps
   </span>
 );
 
-/** Critical, or N/A turned off: the exceptions only, so a plain question shows no flag. */
 export const QuestionFlagBadges = ({ draft, className }: { draft: Pick<ItemDraft, 'isCritical' | 'allowNotApplicable'>; className?: string }) => {
   if (!draft.isCritical && draft.allowNotApplicable) return null;
   return (

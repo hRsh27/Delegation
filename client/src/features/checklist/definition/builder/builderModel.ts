@@ -1,7 +1,7 @@
 import type { ExhibitionDraft } from './exhibitionRange';
 import { Type, CalendarClock, ListChecks, ShieldCheck, Users, ClipboardCheck } from 'lucide-react';
 import { draftPayload, draftProblem } from '../../questionTypes/model';
-import type { ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../itemDraft';
 import { normalizeItemOrder } from '../itemSections';
 import type {
   ChecklistRecurrence, ChecklistScoringMode, ChecklistIcon, ChecklistResponseMode,

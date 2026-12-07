@@ -11,7 +11,6 @@ interface DefinitionActionsProps {
   definition: ChecklistDefinition;
   onDelete: () => void;
   deleting: boolean;
-  /** Cards: the switch alone, with the state in its tooltip, so a long title keeps its room. */
   compact?: boolean;
 }
 

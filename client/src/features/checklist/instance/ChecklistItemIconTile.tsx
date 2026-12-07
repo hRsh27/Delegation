@@ -4,16 +4,10 @@ import { cn } from '@/lib/utils';
 
 interface ChecklistItemIconTileProps {
   icon: LucideIcon;
-  /** Green pill when the question is answered, red while it still needs an answer. */
   done?: boolean;
-  /** The question's position. Shown as a small red pill; without it the question type icon stands alone. */
   number?: number;
 }
 
-/**
- * The question's leading mark: a small red pill with its number, plus the question-type icon beside
- * it on larger screens. A question without a number just shows the muted type icon.
- */
 export const ChecklistItemIconTile = memo(function ChecklistItemIconTile({ icon: Icon, done = false, number }: ChecklistItemIconTileProps) {
   if (number === undefined) {
     return (

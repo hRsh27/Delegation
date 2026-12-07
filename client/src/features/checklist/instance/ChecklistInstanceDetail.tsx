@@ -195,7 +195,6 @@ export const ChecklistInstanceDetail = () => {
     !!user && (user.role === 'ADMIN' || !instance.assigneeIds.includes(user.id)) && (isAdminOrPC || user.role === 'MANAGER' || user.role === 'SENIOR' || instance.reviewerIds.includes(user.id));
   const rights = answerRightsOf(user?.role);
   const canWork = canWorkRaw && (rights.liveWhileReviewing || !canReview || editAnswers);
-  // An approved run is locked for everyone the server locks it for, which is everyone but an admin.
   const answersLocked = isLocked && !rights.whenApproved;
   const notYetOpen = isInstanceNotYetOpen(instance);
   const photosMissing = photosMissingOf(instance.items);
@@ -282,7 +281,6 @@ export const ChecklistInstanceDetail = () => {
 
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
         <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">
-      {/* Frozen while the questions scroll beneath it. The card is opaque, so the questions do not show through. */}
       <div className={cn(PANEL_CLASS, 'sticky top-0 z-20 flex flex-col gap-3 p-3.5 sm:p-5')}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">

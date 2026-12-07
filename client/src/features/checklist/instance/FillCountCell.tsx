@@ -11,7 +11,6 @@ interface FillCountCellProps {
   emptyTitle?: string;
 }
 
-// Two lines: the rate, then its count and any open note. The rate's colour carries the band, so no bar is needed.
 export const FillCountCell = ({ done, due, pct, unit, note, emptyTitle }: FillCountCellProps) => {
   if (done === undefined || due === undefined || due === 0 || pct == null) {
     return (

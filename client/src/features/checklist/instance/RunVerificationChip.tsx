@@ -10,7 +10,6 @@ export const RunVerificationChip = memo(function RunVerificationChip({
 }: {
   instance: ChecklistInstance;
   className?: string;
-  /** On phones the status icon stands in for the words. */
   compactOnMobile?: boolean;
 }) {
   const { verification, isComplete } = getInstanceView(instance);

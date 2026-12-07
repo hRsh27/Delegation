@@ -1,7 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, lazy, Suspense } from "react";
 import { preloadWhenIdle } from "../../../lib/preloadWhenIdle";
 import { Plus, Inbox, ArrowDownAZ, Users, type LucideIcon } from "lucide-react";
-
 import type { Department } from "../../../api/departments";
 import { DepartmentCard, DepartmentCardSkeleton } from "./DepartmentCard";
 import { DepartmentTable } from "./DepartmentTable";
@@ -16,7 +15,8 @@ import { OptionSection, OptionSelect } from "../../../components/optionsSheet";
 import { useMediaQuery } from "../../../lib/useMediaQuery";
 import { OrgStatusSection, OrgTableSkeleton, OrgToolbar } from "../directory/OrgToolbar";
 import { useDirectoryView } from "../directory/useDirectoryView";
-import { useUrlStatus } from "../useUrlStatus";
+import { useOrgList } from "../directory/useOrgList";
+import { isDepartmentHead } from "../orgStructure/orgStructureDisplay";
 import { useMonthScores } from "../directory/orgScoreData";
 import { useAuth } from "../../../context/AuthContext";
 import {
@@ -26,16 +26,15 @@ import {
   InlineError,
   PageNav,
   useConfirm,
-  type EntityStatusFilterValue,
 } from "../../../components";
 
 type SortKey = "name" | "members";
 const SORT_LABEL: Record<SortKey, string> = { name: "Name A-Z", members: "Members, most first" };
 const SORT_ICON: Record<SortKey, LucideIcon> = { name: ArrowDownAZ, members: Users };
 
-const PAGE_SIZE = 24;
 const SKELETON_COUNT = 6;
-const GRID_CLASS = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3";
+const GRID_CLASS = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3";
+const NOUN = ["department", "departments"] as const;
 
 const loadDepartmentForm = () => import("./DepartmentForm");
 
@@ -49,10 +48,6 @@ export const DepartmentList = () => {
   useEffect(() => preloadWhenIdle(loadDepartmentForm), []);
   const [showForm, setShowForm] = useState(false);
   const [editingDepartment, setEditingDepartment] = useState<Department | null>(null);
-  const [page, setPage] = useState(1);
-  const [statusFilter, setStatusFilter] = useUrlStatus();
-  const [searchText, setSearchText] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '');
-  const [sort, setSort] = useState<SortKey>('name');
   const [view, setView] = useDirectoryView();
   const isNarrow = useMediaQuery('(max-width: 639px)');
   const showTable = view === 'table' && !isNarrow;
@@ -69,19 +64,13 @@ export const DepartmentList = () => {
   const { user } = useAuth();
   const canDelete = user?.role === "ADMIN";
 
-  const statusCounts = useMemo(() => ({
-    all: departments.length,
-    active: departments.filter(d => d.isActive).length,
-    inactive: departments.filter(d => !d.isActive).length,
-  }), [departments]);
-
   const memberCounts = useMemo(() => (users ? countPeopleBy(users, 'departmentId') : undefined), [users]);
 
   const headByDepartment = useMemo(() => {
     if (!users) return undefined;
     const heads = new Map<string, string>();
     users
-      .filter(u => u.isActive && u.departmentId && (u.role === 'MANAGER' || u.role === 'SENIOR'))
+      .filter(u => u.departmentId && isDepartmentHead(u))
       .sort((a, b) => a.firstName.localeCompare(b.firstName))
       .forEach(u => { if (!heads.has(u.departmentId as string)) heads.set(u.departmentId as string, `${u.firstName} ${u.lastName ?? ''}`.trim()); });
     return heads;
@@ -96,51 +85,16 @@ export const DepartmentList = () => {
     return names;
   }, [stores]);
 
-  const filteredDepartments = useMemo(() => {
-    const q = searchText.trim().toLowerCase();
-    const matched = departments.filter(d => {
-      if (statusFilter !== 'all' && d.isActive !== (statusFilter === 'active')) return false;
-      if (!q) return true;
-      return d.name.toLowerCase().includes(q) || (d.storeId ? (storeNameById.get(d.storeId) ?? '').toLowerCase().includes(q) : false);
-    });
-    return matched.sort((a, b) => {
-      if (sort === 'members' && memberCounts) {
-        const diff = (memberCounts.get(b.id)?.active ?? 0) - (memberCounts.get(a.id)?.active ?? 0);
-        if (diff !== 0) return diff;
-      }
-      return a.name.localeCompare(b.name);
-    });
-  }, [departments, statusFilter, searchText, sort, memberCounts, storeNameById]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredDepartments.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pageDepartments = filteredDepartments.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-
-  const changeStatusFilter = (value: EntityStatusFilterValue) => {
-    setStatusFilter(value);
-    setPage(1);
-  };
-  const changeSearch = (value: string) => {
-    setSearchText(value);
-    setPage(1);
-  };
-  const changeSort = (value: SortKey) => {
-    setSort(value);
-    setPage(1);
-  };
-  const clearFilters = () => {
-    setSearchText('');
-    setStatusFilter('all');
-    setPage(1);
-  };
-  const resetOptions = () => {
-    setStatusFilter('all');
-    setSort('name');
-    setPage(1);
-  };
-
-  const narrowed = searchText.trim() !== '' || statusFilter !== 'all';
-  const resultText = narrowed ? `${filteredDepartments.length} of ${departments.length} departments` : null;
+  const sorters = useMemo<Record<SortKey, ((a: Department, b: Department) => number) | null>>(() => ({
+    name: null,
+    members: (a, b) => (memberCounts?.get(b.id)?.active ?? 0) - (memberCounts?.get(a.id)?.active ?? 0),
+  }), [memberCounts]);
+  const matches = useCallback(
+    (d: Department, needle: string) => d.name.toLowerCase().includes(needle) || (!!d.storeId && (storeNameById.get(d.storeId) ?? '').toLowerCase().includes(needle)),
+    [storeNameById],
+  );
+  const list = useOrgList({ items: departments, matches, sorters, noun: NOUN });
+  const { pageItems: pageDepartments } = list;
 
   const toggleActive = useCallback(async (department: Department) => {
     if (department.isActive) {
@@ -210,7 +164,7 @@ export const DepartmentList = () => {
       return <InlineError message="Couldn't load departments. Check your connection and try again." onRetry={() => refetch()} />;
     }
 
-    if (filteredDepartments.length === 0) {
+    if (list.filtered.length === 0) {
       return departments.length === 0 ? (
         <EmptyState
           icon={Inbox}
@@ -223,7 +177,7 @@ export const DepartmentList = () => {
           icon={Inbox}
           title="No departments match"
           description="Try a different search or clear the filters."
-          action={{ label: 'Clear filters', onClick: clearFilters }}
+          action={{ label: 'Clear filters', onClick: list.toolbar.onClearFilters }}
         />
       );
     }
@@ -280,24 +234,16 @@ export const DepartmentList = () => {
       <OrgToolbar
         searchLabel="Search departments"
         searchPlaceholder="Search departments"
-        searchText={searchText}
-        onSearchText={changeSearch}
+        {...list.toolbar}
         view={view}
         onView={setView}
         newLabel="New department"
         onNew={() => setShowForm(true)}
         onPreloadForm={loadDepartmentForm}
-        activeCount={statusFilter === 'all' ? 0 : 1}
-        subtitle={`${filteredDepartments.length} of ${departments.length} departments`}
-        showLabel={`Show ${filteredDepartments.length} ${filteredDepartments.length === 1 ? 'department' : 'departments'}`}
-        canReset={statusFilter !== 'all' || sort !== 'name'}
-        onReset={resetOptions}
-        resultText={resultText}
-        onClearFilters={clearFilters}
       >
-        <OrgStatusSection value={statusFilter} onChange={changeStatusFilter} counts={statusCounts} />
+        <OrgStatusSection value={list.status} onChange={list.changeStatus} counts={list.statusCounts} />
         <OptionSection icon={ArrowDownAZ} label="Sort by">
-          <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={sort} onChange={changeSort} />
+          <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={list.sort} onChange={list.changeSort} />
         </OptionSection>
       </OrgToolbar>
 
@@ -310,9 +256,7 @@ export const DepartmentList = () => {
 
       {renderContent()}
 
-      {totalPages > 1 && (
-        <PageNav page={safePage} totalPages={totalPages} onPageChange={setPage} className="pt-1" />
-      )}
+      {list.pageNav.totalPages > 1 && <PageNav {...list.pageNav} className="pt-1" />}
 
       {activeModal && (
         <Suspense fallback={<FormChunkFallback />}>

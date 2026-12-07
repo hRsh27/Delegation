@@ -12,8 +12,6 @@ interface AnswerGuideProps {
   lines: AnswerGuideLine[];
 }
 
-// Replaces the helper lines that used to sit under the answer buttons. The full guidance lives
-// behind this ⓘ trigger, so the card stays quiet until someone asks for it.
 export const AnswerGuide = ({ label, lines }: AnswerGuideProps) => (
   <Popover>
     <PopoverTrigger asChild>

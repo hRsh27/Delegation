@@ -17,7 +17,7 @@ import { pickedLabel } from '../scheduleSummary';
 import { formatRangeDays, rosterRunDays, type ExhibitionDraft } from '../exhibitionRange';
 import { ChecklistPreviewSheet } from '../ChecklistPhonePreview';
 import { RECURRENCE_REGISTRY } from '../../../recurrenceRegistry';
-import type { ItemDraft } from '../../ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../../itemDraft';
 import type { ChecklistRecurrence, ChecklistResponseMode } from '../../../../../api/checklistDefinitions';
 
 interface BuilderReviewStepProps {
@@ -74,10 +74,6 @@ const clock = (value: string) => {
   return Number.isFinite(h) && Number.isFinite(m) ? `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}` : value;
 };
 
-/**
- * A review section. On phones it folds to its header and a one-line summary, and opens by itself when it
- * needs attention. From sm up every section is open and the fold control is hidden.
- */
 const ReviewCard = ({ label, icon: Icon, valid, onEdit, summary, aside, children }: {
   label: string;
   icon: LucideIcon;
@@ -141,7 +137,6 @@ const ReviewCard = ({ label, icon: Icon, valid, onEdit, summary, aside, children
   );
 };
 
-/** One label/value line. Stacks on phones, sits in a fixed label column from sm up so every card lines up. */
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="flex flex-col gap-1.5 border-b border-border/40 py-2.5 first:pt-0 last:border-0 last:pb-0 sm:grid sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:items-start sm:gap-4">
     <dt className="flex min-h-7 items-center t-meta font-display font-medium text-text-muted">{label}</dt>
@@ -245,7 +240,6 @@ export const BuilderReviewStep = ({
             {outcome.pill}
           </span>
         </div>
-        {/* In the dialog the readiness row is a status line; the explanation only shows when something needs fixing. */}
         {(!embedded || !ready) && <p className="text-sm font-display leading-relaxed text-text-secondary">{outcome.text}</p>}
 
         {!ready && (
@@ -290,7 +284,6 @@ export const BuilderReviewStep = ({
       </section>
 
       <div className="flex flex-col gap-4">
-        {/* Row 1: Basics & Schedule */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <ReviewCard label="Basics" icon={Type} valid={sectionValidity[0]} onEdit={() => onEditSection(0)} summary={name.trim() || 'Untitled checklist'}>
             <dl className="flex flex-col">
@@ -375,7 +368,6 @@ export const BuilderReviewStep = ({
           </ReviewCard>
         </div>
 
-        {/* Row 2: Reviewers & Assign */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <ReviewCard
             label="Reviewers"
@@ -439,7 +431,6 @@ export const BuilderReviewStep = ({
           </ReviewCard>
         </div>
 
-        {/* Row 3: Questions */}
         <ReviewCard
           label="Questions"
           icon={ListChecks}
@@ -471,7 +462,6 @@ export const BuilderReviewStep = ({
                 <Smartphone size={13} aria-hidden />
                 See it as staff do
               </Button>
-              {/* Inside the edit dialog the dialog body scrolls, so the list is never capped in its own box. */}
               <ol aria-label="Questions in order" className={cn('flex flex-col', !embedded && 'max-h-72 overflow-y-auto pr-1')}>
                 {named.map((item, index) => {
                   const type = questionTypeOf(item);

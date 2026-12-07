@@ -151,6 +151,8 @@ const PageSkeleton = () => (
   </div>
 );
 
+const STATUS_BADGE = { COMPLETED: 'success', IN_PROGRESS: 'info', TODO: 'neutral' } as const;
+
 export const ChecklistDefinitionDetail = () => {
   const { definitionId = '' } = useParams();
   const navigate = useNavigate();
@@ -378,11 +380,7 @@ export const ChecklistDefinitionDetail = () => {
             {groups.map((group) => (
               <div key={group.status} className="flex flex-col gap-2.5">
                 <div className="flex items-center gap-2">
-                  <Badge
-                    variant={
-                      group.status === 'COMPLETED' ? 'success' : group.status === 'IN_PROGRESS' ? 'info' : 'neutral'
-                    }
-                  >
+                  <Badge variant={STATUS_BADGE[group.status]}>
                     {INSTANCE_STATUS_LABEL[group.status]}
                   </Badge>
                   <Badge variant="neutral" className="font-mono bg-muted/70">

@@ -11,8 +11,6 @@ export interface PhotoBatch {
   next:  number;
 }
 
-// Pure core of `takeBatch`: walks `files` once from `from`, skipping files no longer staged, and
-// marks what it takes as sending. `next` is where the caller resumes, so a full pass is O(n).
 export const takeStagedBatch = (entries: Map<File, StagedPhoto>, files: File[], from: number, size: number): PhotoBatch => {
   const batch: File[] = [];
   let i = from;
@@ -25,9 +23,6 @@ export const takeStagedBatch = (entries: Map<File, StagedPhoto>, files: File[], 
   return { batch, next: i };
 };
 
-// Photos picked on one question before the server has them. Entries are keyed by File, so a
-// tile's × and the upload loop each find theirs in O(1). A photo can be removed only until its
-// batch is sent; after that the tile shows a spinner instead of ×.
 export const useStagedPhotos = () => {
   const entries = useRef(new Map<File, StagedPhoto>());
   const [list, setList] = useState<StagedPhoto[]>([]);
@@ -47,7 +42,6 @@ export const useStagedPhotos = () => {
     publish();
   }, [publish]);
 
-  // Takes up to `size` still-staged files starting at `from`, marking them as sending.
   const takeBatch = useCallback((files: File[], from: number, size: number): PhotoBatch => {
     const taken = takeStagedBatch(entries.current, files, from, size);
     if (taken.batch.length) publish();

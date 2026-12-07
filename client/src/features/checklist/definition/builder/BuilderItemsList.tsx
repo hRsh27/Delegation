@@ -21,7 +21,8 @@ import { toast } from 'sonner';
 import { useConfirm } from '@/components/confirmDialog';
 import { cn } from '@/lib/utils';
 import { Button, Dropdown, IconChip, Input, type DropdownAction } from '../../../../components';
-import { ChecklistDefinitionItemDraftRow, type ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import { ChecklistDefinitionItemDraftRow } from '../ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../itemDraft';
 import {
   UNGROUPED, MAX_CHECKLIST_ITEMS, MAX_SECTION_NAME_LENGTH, type SectionId,
   groupBySection, containerOrderFor, normalizeItemOrder, cloneItemDraft, copiedSectionName,
@@ -30,7 +31,6 @@ import { DRAG_SLOP_PX } from '../../../../lib/dragSlop';
 import { revealAfterRender, questionFieldOf } from './reveal';
 import { SectionSettingsDialog, type SectionSettings } from './SectionSettingsDialog';
 
-/** A section's floor and owner live on its questions, so the first one speaks for the section. */
 const sectionSettingsOf = (drafts: ItemDraft[], name: string): SectionSettings => {
   const first = drafts.find((d) => d.section === name);
   return { floor: first?.floor ?? null, sectionOwnerId: first?.sectionOwnerId ?? null };
@@ -379,12 +379,9 @@ export const BuilderItemsList = ({
   const confirm = useConfirm();
   const [newSectionName, setNewSectionName] = useState('');
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  // A short checklist opens in full, a long one starts as a list you can read and drag. Either way
-  // a question you just added opens on its own, because you are about to type into it.
   const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(() => new Set(itemDrafts.length <= OPEN_ON_LOAD_UP_TO ? itemDrafts.map((d) => d.key) : []));
   const knownKeys = useRef<ReadonlySet<string>>(new Set(itemDrafts.map((d) => d.key)));
   const loaded = useRef(itemDrafts.length > 0);
-  // Only a freshly added question animates in; the rest must not replay on every edit.
   const [enteringKeys, setEnteringKeys] = useState<ReadonlySet<string>>(() => new Set());
   const currentKeys = itemDrafts.map((d) => d.key).join('|');
   useEffect(() => {
@@ -392,7 +389,6 @@ export const BuilderItemsList = ({
     const added = keys.filter((key) => !knownKeys.current.has(key));
     knownKeys.current = new Set(keys);
     if (!added.length) return;
-    // The first batch is the saved checklist arriving, not questions somebody just added.
     if (!loaded.current) {
       loaded.current = true;
       setOpenKeys(new Set(keys.length <= OPEN_ON_LOAD_UP_TO ? keys : []));
@@ -570,7 +566,6 @@ export const BuilderItemsList = ({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* One toolbar row for every phone size: the page-level preview and the open/close toggle sit side by side. */}
       <div className="flex items-center justify-between gap-2">
         {itemDrafts.length > 1 && <span className="hidden t-meta font-display text-text-muted sm:inline">Drag to reorder</span>}
         <div className="ml-auto flex items-center gap-2">

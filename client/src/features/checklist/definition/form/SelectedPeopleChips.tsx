@@ -38,7 +38,7 @@ export const SelectedPeopleChips = ({ ids, onRemove, label, groupByDepartment = 
           {groupByDepartment && (
             <span className="flex items-center gap-1.5 t-meta font-display font-semibold text-text-muted">
               {group}
-              <span className="rounded-full bg-surface-hover px-1.5 text-[10px] font-bold leading-4 tabular-nums text-text-secondary">{people.length}</span>
+              <span className="rounded-full bg-surface-hover px-1.5 t-meta font-bold leading-4 tabular-nums text-text-secondary">{people.length}</span>
             </span>
           )}
           <ul className="flex flex-wrap gap-1.5">
@@ -48,7 +48,7 @@ export const SelectedPeopleChips = ({ ids, onRemove, label, groupByDepartment = 
                 className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary-500/30 bg-primary-500/10 pl-3 pr-1 t-meta font-display font-semibold text-primary-700 dark:text-primary-300"
               >
                 {p.name}
-                {p.role === 'PC' && <span className="rounded-full bg-primary-600 px-1.5 py-px text-[10px] font-bold leading-4 text-white">PC</span>}
+                {p.role === 'PC' && <span className="rounded-full bg-primary-600 px-1.5 py-px t-meta font-bold leading-4 text-white">PC</span>}
                 {onRemove && <button
                   type="button"
                   onClick={() => onRemove(p.id)}

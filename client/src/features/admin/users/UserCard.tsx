@@ -45,8 +45,7 @@ const whatsAppAppLink = (phone: string, firstName: string) => {
 };
 
 const UserCardComponent = ({
-  user, departmentName, storeName, online, presenceText, busy, isSelf, score, scoreWindow,
-  onEdit, onResetPassword, onDeactivate, onReactivate, onDelete,
+  user, departmentName, storeName, online, presenceText, busy, isSelf, score, scoreWindow, ...actions
 }: UserCardProps) => {
   const name = fullName(user);
   const muted = !user.isActive;
@@ -70,7 +69,7 @@ const UserCardComponent = ({
             <h3 className="min-w-0">
               <button
                 type="button"
-                onClick={() => onEdit(user)}
+                onClick={() => actions.onEdit(user)}
                 title={name}
                 className={cn(
                   'text-left t-card font-display font-bold tracking-tight line-clamp-2 leading-snug break-words max-w-full cursor-pointer outline-none transition-colors duration-200',
@@ -86,16 +85,7 @@ const UserCardComponent = ({
           </div>
         </div>
 
-        <UserActionsMenu
-          user={user}
-          isBusy={busy}
-          isSelf={isSelf}
-          onEdit={onEdit}
-          onResetPassword={onResetPassword}
-          onDeactivate={onDeactivate}
-          onReactivate={onReactivate}
-          onDelete={onDelete}
-        />
+        <UserActionsMenu user={user} isBusy={busy} isSelf={isSelf} {...actions} />
       </header>
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">

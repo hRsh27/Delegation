@@ -20,10 +20,6 @@ interface SectionSettingsDialogProps {
 
 const FLOOR_MAX = 120;
 
-/**
- * The floor a section sits on, and the person answerable for it. Both belong to the whole
- * section, so they are set once here and written onto every question inside it.
- */
 export const SectionSettingsDialog = ({ open, section, value, storeIds, onClose, onSave }: SectionSettingsDialogProps) => {
   const [floor, setFloor] = useState(value.floor ?? '');
   const [ownerId, setOwnerId] = useState(value.sectionOwnerId ?? '');

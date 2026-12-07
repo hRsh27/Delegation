@@ -25,7 +25,6 @@ interface Shot {
   url: string;
 }
 
-/** Torch isn't in TS's MediaTrack types yet, though Chromium and most Android browsers support it. */
 type TorchCapabilities = MediaTrackCapabilities & { torch?: boolean };
 type TorchConstraintSet = MediaTrackConstraintSet & { torch?: boolean };
 
@@ -117,15 +116,9 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
       await track.applyConstraints({ advanced: [{ torch: next } as TorchConstraintSet] });
       setTorchOn(next);
     } catch {
-      // Some browsers report torch as a capability but refuse the constraint mid-stream; leave the toggle as it was.
     }
   };
 
-  /**
-   * The front preview is flipped so framing yourself feels like a mirror, but the canvas draws
-   * the frame as the camera sees it. What gets saved is the real scene, so text in a selfie
-   * reads the right way round.
-   */
   const snap = () => {
     const video = videoRef.current;
     if (!video || !video.videoWidth || capturing || full) return;
@@ -134,7 +127,6 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
-    // Temporary diagnostic, opt-in with ?captureDebug: shows what the browser reports at capture time.
     if (new URLSearchParams(window.location.search).has('captureDebug')) {
       const orientation = window.screen.orientation;
       window.alert(JSON.stringify({

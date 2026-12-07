@@ -17,7 +17,6 @@ export const STATE: Record<WeeklyCellState, { label: string; tone: string; icon:
 
 type ReportRow = WeeklyReport['rows'][number];
 
-// People rows (one per person's copy of a checklist) grouped under their checklist.
 export const groupByChecklist = (rows: readonly ReportRow[] | undefined): Map<string, ReportRow[]> => {
   const byChecklist = new Map<string, ReportRow[]>();
   for (const row of rows ?? []) {

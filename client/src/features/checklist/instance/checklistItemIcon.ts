@@ -32,9 +32,6 @@ export interface ItemRequirementBadge {
 
 type RequirementSource = Pick<ChecklistInstanceItem, 'requiredImageCount' | 'maxImageCount' | 'allowNotApplicable'>;
 
-/** What a question asks for, independent of whether it's been answered yet: a mandatory or
- * optional photo, and whether it can be marked not applicable. Shown so staff can scan what's
- * expected before they open the question. */
 export const itemRequirementBadges = (item: RequirementSource): ItemRequirementBadge[] => {
   const badges: ItemRequirementBadge[] = [];
   if (item.requiredImageCount > 0) {

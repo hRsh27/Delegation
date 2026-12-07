@@ -3,19 +3,17 @@ import { Layers, ListTodo } from 'lucide-react';
 import { Modal } from '../../../../components';
 import { cn } from '@/lib/utils';
 import { PhoneFrame, QuestionPreviewCard } from './QuestionPhonePreview';
-import type { ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../itemDraft';
 
 interface ChecklistPhonePreviewProps {
   name: string;
   itemDrafts: ItemDraft[];
-  /** Key of the question being edited. It is outlined and scrolled to as you type. */
   activeKey?: string | null;
   className?: string;
 }
 
 type PreviewGroup = { section: string | null; items: { draft: ItemDraft; index: number }[] };
 
-/** Walks the drafts once, in their saved order, starting a new block each time the section changes. */
 const groupInOrder = (drafts: ItemDraft[]): PreviewGroup[] =>
   drafts.reduce<PreviewGroup[]>((groups, draft, index) => {
     const section = draft.section ?? null;
@@ -26,8 +24,6 @@ const groupInOrder = (drafts: ItemDraft[]): PreviewGroup[] =>
   }, []);
 
 export const ChecklistPhonePreview = ({ name, itemDrafts, activeKey, className }: ChecklistPhonePreviewProps) => {
-  // The question being edited stays visible even while blank, but only named ones are counted,
-  // so this header matches the step summary and what actually gets saved.
   const visible = useMemo(() => itemDrafts.filter((d) => d.label.trim() || d.key === activeKey), [itemDrafts, activeKey]);
   const savedCount = useMemo(() => itemDrafts.reduce((n, d) => (d.label.trim() ? n + 1 : n), 0), [itemDrafts]);
   const groups = useMemo(() => groupInOrder(visible), [visible]);
@@ -42,7 +38,7 @@ export const ChecklistPhonePreview = ({ name, itemDrafts, activeKey, className }
 
   return (
     <PhoneFrame className={className}>
-      <div className="flex shrink-0 flex-col gap-2.5 rounded-2xl border border-border/60 bg-gradient-to-br from-primary-50/80 to-white px-3.5 py-3.5 dark:from-primary-950/40 dark:to-slate-900">
+      <div className="flex shrink-0 flex-col gap-2.5 rounded-2xl border border-border/60 bg-primary-500/8 px-3.5 py-3.5 dark:bg-primary-500/12">
         <p className="text-sm font-display font-bold leading-snug text-text break-words">
           {name.trim() || <span className="font-semibold italic text-text-light">Untitled checklist</span>}
         </p>
@@ -87,8 +83,6 @@ export const ChecklistPhonePreview = ({ name, itemDrafts, activeKey, className }
 export const ChecklistPreviewSheet = ({
   open, onClose, name, itemDrafts,
 }: { open: boolean; onClose: () => void; name: string; itemDrafts: ItemDraft[] }) => (
-  // The phone owns the scrolling. Without holding the body still the modal scrolls too, and two
-  // bars sit side by side with no way to tell which one moves the questions.
   <Modal
     open={open}
     onClose={onClose}
