@@ -24,8 +24,9 @@ const DAY_LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DAY_ABBR = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dayNumber = (date: string) => Number(date.slice(8, 10));
 
-const MET_LOOK = 'bg-success/15 text-success ring-1 ring-inset ring-success/30 dark:bg-success/20';
-const MISSED_LOOK = 'bg-danger/10 text-danger ring-1 ring-inset ring-danger/25';
+// Met and missed days are solid fills with white text and a white tick or cross, not a tinted overlay.
+const MET_LOOK = 'bg-success text-white shadow-sm';
+const MISSED_LOOK = 'bg-danger text-white shadow-sm';
 // Today gets its own solid colour so it never blends in with a met or missed day; its icon still says which.
 const TODAY_LOOK = 'bg-primary-600 text-white shadow-sm';
 
