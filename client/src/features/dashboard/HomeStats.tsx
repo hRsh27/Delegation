@@ -9,6 +9,7 @@ import {
 import type { ApprovalFigure } from './approvalFigures';
 import { useAuth } from '../../context/AuthContext';
 import type { DashboardSummaries } from './useDashboardSummaries';
+import { useUpcomingChecklistHint } from './useUpcomingChecklistHint';
 
 export type StatScope = 'overall' | 'mine';
 
@@ -63,6 +64,8 @@ export const HomeStats = memo(({ kpi, scope, teamLabel, view = 'work', approval 
   const canSeeTeam = user?.role === 'ADMIN' || user?.role === 'PC' || user?.role === 'MANAGER' || user?.role === 'SENIOR';
   const overall = scope === 'overall';
   const workScope: StatScopeKey = overall ? 'visible' : 'mine';
+  // Only the user's own runs feed the hint, so it is left off a team view.
+  const checklistHint = useUpcomingChecklistHint(!overall || !canSeeTeam);
   const viewSchema = STATS_VIEW_SCHEMA[view];
 
   const metricsByModule = useMemo<Record<ModuleKey, ModuleState>>(() => {
@@ -116,11 +119,12 @@ export const HomeStats = memo(({ kpi, scope, teamLabel, view = 'work', approval 
         href: route(totalStatus),
         rows,
         pills,
+        hint: key === 'checklist' ? checklistHint : undefined,
         loading,
         failed,
       };
     });
-  }, [scope, metricsByModule, approval, ctx, viewSchema]);
+  }, [scope, metricsByModule, approval, ctx, viewSchema, checklistHint]);
 
   const summary = useMemo<BoardSummary>(() => {
     const modules = SUMMARY_MODULES.filter((k) => metricsByModule[k].present);

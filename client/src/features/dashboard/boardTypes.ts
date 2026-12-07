@@ -50,6 +50,8 @@ export interface BoardColumn {
   href: string;
   rows: readonly BoardRow[];
   pills?: readonly BoardApprovalPart[];
+  /** A short note under the figure, e.g. a checklist that is given but opens on a later day. */
+  hint?: string;
   loading?: boolean;
   failed?: boolean;
 }
