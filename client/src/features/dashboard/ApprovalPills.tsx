@@ -7,7 +7,7 @@ interface ApprovalPillsProps {
   parts: readonly BoardApprovalPart[];
   missing?: boolean;
   tone?: 'light' | 'dark';
-  /** One chip per row, label left and count right, so the numbers line up in a column. */
+  /** From sm up, one chip per row, label left and count right, so the numbers line up. Phones keep one row of round chips. */
   stacked?: boolean;
 }
 
@@ -22,18 +22,18 @@ const LINK = {
 } as const;
 
 const ApprovalPillsComponent = ({ parts, missing = false, tone = 'light', stacked = false }: ApprovalPillsProps) => (
-  <span className={stacked ? 'flex flex-col gap-0.5' : 'flex flex-wrap items-center gap-1'}>
+  <span className={stacked ? 'flex flex-wrap items-center gap-2 sm:flex-col sm:flex-nowrap sm:items-stretch sm:gap-0.5' : 'flex flex-wrap items-center gap-1'}>
     {parts.map((p) => {
       const shownValue = missing ? '-' : p.value;
       const content = (
         <>
           {p.label}
-          <span className={cn('font-bold tabular-nums', tone === 'light' && !missing && p.value > 0 && 'text-text', stacked && 'ml-auto')}>{shownValue}</span>
+          <span className={cn('font-bold tabular-nums', tone === 'light' && !missing && p.value > 0 && 'text-text', stacked && 'sm:ml-auto')}>{shownValue}</span>
         </>
       );
       const base = cn(
         'min-h-11 items-center gap-1 rounded-md px-1.5 py-0.5 t-meta font-medium leading-none sm:min-h-6',
-        stacked ? 'flex w-full' : 'inline-flex',
+        stacked ? 'inline-flex max-sm:gap-2 max-sm:rounded-full max-sm:px-3.5 max-sm:t-card max-sm:font-semibold sm:flex sm:w-full' : 'inline-flex',
         PILL[tone],
       );
       return p.href ? (
