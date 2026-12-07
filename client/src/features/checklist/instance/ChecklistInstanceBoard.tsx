@@ -1,12 +1,12 @@
 import { memo, useMemo } from 'react';
-import { Clock, AlarmClock, CheckCircle2, Inbox } from 'lucide-react';
+import { Clock, AlarmClock, CalendarClock, CheckCircle2, Inbox } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { EmptyState } from '../../../components';
 import { ChecklistInstanceCard } from './ChecklistInstanceCard';
 import { getInstanceView } from '../checklistDisplay';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
-type BoardStatus = 'due' | 'overdue' | 'completed';
+type BoardStatus = 'due' | 'overdue' | 'completed' | 'upcoming';
 
 interface ColumnConfig {
   key: BoardStatus;
@@ -21,8 +21,11 @@ interface ColumnConfig {
 const COLUMNS: ColumnConfig[] = [
   { key: 'due', label: 'Due', icon: Clock, dot: 'bg-warning', containerClass: 'border-warning/20 bg-warning/[0.04]', headerText: 'text-warning', mobileOrder: 'order-2' },
   { key: 'overdue', label: 'Overdue', icon: AlarmClock, dot: 'bg-danger', containerClass: 'border-danger/20 bg-danger/[0.04]', headerText: 'text-danger', mobileOrder: 'order-1' },
-  { key: 'completed', label: 'Completed', icon: CheckCircle2, dot: 'bg-success', containerClass: 'border-success/20 bg-success/[0.04]', headerText: 'text-success', mobileOrder: 'order-3' },
+  { key: 'completed', label: 'Completed', icon: CheckCircle2, dot: 'bg-success', containerClass: 'border-success/20 bg-success/[0.04]', headerText: 'text-success', mobileOrder: 'order-4' },
 ];
+
+// Runs that open on a later day (an upcoming exhibition) are not due yet, so they get their own column, shown only when there are some.
+const UPCOMING: ColumnConfig = { key: 'upcoming', label: 'Opens later', icon: CalendarClock, dot: 'bg-primary-500', containerClass: 'border-primary-500/20 bg-primary-500/[0.04]', headerText: 'text-primary-700 dark:text-primary-300', mobileOrder: 'order-3' };
 
 interface BoardColumnProps {
   col: ColumnConfig;
@@ -64,18 +67,21 @@ interface ChecklistInstanceBoardProps {
 
 export const ChecklistInstanceBoard = ({ instances }: ChecklistInstanceBoardProps) => {
   const byStatus = useMemo(() => {
-    const buckets: Record<BoardStatus, ChecklistInstance[]> = { due: [], overdue: [], completed: [] };
+    const buckets: Record<BoardStatus, ChecklistInstance[]> = { due: [], overdue: [], completed: [], upcoming: [] };
     for (const instance of instances) {
-      buckets[getInstanceView(instance).chipStatus].push(instance);
+      const view = getInstanceView(instance);
+      const notOpenYet = !!view.opensOn && view.dueInDays === null && !view.isComplete;
+      buckets[notOpenYet ? 'upcoming' : view.chipStatus].push(instance);
     }
     return buckets;
   }, [instances]);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-4 items-start animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out motion-reduce:animate-none">
+    <div className={`grid grid-cols-1 ${byStatus.upcoming.length ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-6 lg:gap-4 items-start animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out motion-reduce:animate-none`}>
       {COLUMNS.map((col) => (
         <BoardColumn key={col.key} col={col} items={byStatus[col.key]} />
       ))}
+      {byStatus.upcoming.length > 0 && <BoardColumn col={UPCOMING} items={byStatus.upcoming} />}
     </div>
   );
 };

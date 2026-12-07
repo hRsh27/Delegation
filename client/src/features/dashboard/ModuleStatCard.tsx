@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { CalendarClock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStatCountFormat } from '../../lib/statCount';
 import { Skeleton } from '../../components/skeleton';
@@ -59,7 +60,7 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
     >
       <StatLink
         to={column.href}
-        aria-label={`${column.label}: ${column.failed ? 'could not load' : column.loading ? 'loading' : column.total}. ${column.totalLabel}${fresh ? `. ${fresh} new for you` : ''}`}
+        aria-label={`${column.label}: ${column.failed ? 'could not load' : column.loading ? 'loading' : column.total}. ${column.totalLabel}${column.hint ? `. ${column.hint}` : ''}${fresh ? `. ${fresh} new for you` : ''}`}
         className="absolute inset-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/50"
       />
 
@@ -78,6 +79,12 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
               ? <Skeleton className="h-7 w-10" />
               : <span className={cn('t-figure max-sm:text-3xl sm:t-stat', STAT_FIGURE, column.total > 0 ? tone.value : 'text-text-light')}>{column.failed ? '-' : formatCount(column.total)}</span>}
             <span className="t-meta text-text-muted line-clamp-2 max-sm:hidden">{column.totalLabel}</span>
+            {column.hint && (
+              <span className="inline-flex min-w-0 items-center gap-1.5 t-meta font-semibold text-primary-700 dark:text-primary-300">
+                <CalendarClock size={13} strokeWidth={2.25} className="shrink-0" aria-hidden="true" />
+                <span className="min-w-0 truncate">{column.hint}</span>
+              </span>
+            )}
           </span>
           {fresh > 0 && <NewChip items={newItems} label={column.label} moreHref={column.href} />}
         </span>
