@@ -1,20 +1,28 @@
 import { db } from '../../config/db.js';
 import { notifications } from '../../db/schema/core.js';
 import { checklistInstances } from '../../db/schema/index.js';
-import { eq, and, desc, inArray, sql } from 'drizzle-orm';
+import { eq, and, count, desc, inArray, sql } from 'drizzle-orm';
 import { closedFromPastDayExpr, missedInstanceIds } from '../checklistInstances/checklistMissedRun.js';
 import { AppError } from '../../utils/AppError.js';
 import { FILLABLE_NOTICE_TYPES } from './notificationCore.js';
 
+const stillFillableFor = (role?: string) => (role === 'ADMIN' || role === 'PC')
+  ? undefined
+  : sql`NOT (${notifications.type} IN (${sql.join(FILLABLE_NOTICE_TYPES.map((t) => sql`${t}`), sql`, `)}) AND IFNULL(${notifications.checklistInstanceId} IN (SELECT ${checklistInstances.id} FROM ${checklistInstances} WHERE ${closedFromPastDayExpr}), 0))`;
+
+export const unreadCountForUser = async (userId: string, role?: string): Promise<number> => {
+  const [row] = await db
+    .select({ unread: count() })
+    .from(notifications)
+    .where(and(eq(notifications.recipientId, userId), eq(notifications.isRead, false), stillFillableFor(role)));
+  return row?.unread ?? 0;
+};
+
 export const listForUser = async (userId: string, role?: string) => {
-  const canWorkClosed = role === 'ADMIN' || role === 'PC';
-  const stillFillable = canWorkClosed
-    ? undefined
-    : sql`NOT (${notifications.type} IN (${sql.join(FILLABLE_NOTICE_TYPES.map((t) => sql`${t}`), sql`, `)}) AND IFNULL(${notifications.checklistInstanceId} IN (SELECT ${checklistInstances.id} FROM ${checklistInstances} WHERE ${closedFromPastDayExpr}), 0))`;
   const rows = await db
     .select()
     .from(notifications)
-    .where(and(eq(notifications.recipientId, userId), stillFillable))
+    .where(and(eq(notifications.recipientId, userId), stillFillableFor(role)))
     .orderBy(desc(notifications.createdAt))
     .limit(50);
   const missed = await missedInstanceIds(rows.map((r) => r.checklistInstanceId).filter((id): id is string => !!id));

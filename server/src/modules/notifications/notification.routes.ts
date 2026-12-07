@@ -12,5 +12,6 @@ notificationRouter.get("/preferences", notificationController.getPreferences)
 notificationRouter.put("/preferences", notificationController.savePreferences)
 notificationRouter.patch("/unread", notificationController.markUnread)
 notificationRouter.get("/", notificationController.list);
+notificationRouter.get("/unread-count", notificationController.unreadCount)
 notificationRouter.patch("/:id/read", notificationController.markRead)
 notificationRouter.patch("/read-all", notificationController.markAllRead)

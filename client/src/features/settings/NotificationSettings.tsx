@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react';
 import { BellRing, MoonStar, Sunrise } from 'lucide-react';
-import { toast } from 'sonner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SettingsCard } from './SettingsCard';
 import { Switch } from '../../components/switch';
@@ -8,26 +6,15 @@ import { TimePicker } from '../../components/timePicker';
 import { InlineError } from '../../components/inlineError';
 import { Skeleton } from '../../components/skeleton';
 import { notificationApi, type NotificationPrefs } from '../../api/notifications';
-import { disablePush, enablePush, isPushOnThisDevice, pushSupported } from '../../lib/push';
+import { usePushDevice } from '../notifications/usePushDevice';
 import { handleQueryRetry, notifyError } from '../../lib/queryHelpers';
 
-const PUSH_KEY = ['notifications', 'push-status'] as const;
 const PREFS_KEY = ['notifications', 'preferences'] as const;
-
-const DENIED_HELP = 'Notifications are blocked for this site. Allow them in your browser or phone settings, then try again.';
 
 export const NotificationSettings = () => {
   const queryClient = useQueryClient();
-  const [onThisDevice, setOnThisDevice] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const supported = pushSupported();
-
-  const status = useQuery({ queryKey: PUSH_KEY, queryFn: () => notificationApi.pushStatus().then((r) => r.data), retry: handleQueryRetry });
+  const { status, onDevice, busy, supported, configured: serverReady, toggle } = usePushDevice();
   const prefs = useQuery({ queryKey: PREFS_KEY, queryFn: () => notificationApi.getPreferences().then((r) => r.data), retry: handleQueryRetry });
-
-  useEffect(() => {
-    void isPushOnThisDevice().then(setOnThisDevice);
-  }, [status.data?.devices]);
 
   const save = useMutation({
     mutationFn: (next: NotificationPrefs) => notificationApi.savePreferences(next).then((r) => r.data),
@@ -44,36 +31,13 @@ export const NotificationSettings = () => {
     onSettled: () => queryClient.invalidateQueries({ queryKey: PREFS_KEY }),
   });
 
-  const togglePush = async (on: boolean) => {
-    setBusy(true);
-    try {
-      if (on) {
-        const result = await enablePush(status.data?.publicKey ?? null);
-        if (result === 'ok') { setOnThisDevice(true); toast.success('Notifications are on for this device'); }
-        else if (result === 'denied') toast.error(DENIED_HELP);
-        else if (result === 'not-configured') toast.error('Push is not switched on for this server yet. Ask an admin.');
-        else toast.error("This browser can't receive push notifications. On iPhone, add KaryaOS to the Home Screen first.");
-      } else {
-        await disablePush();
-        setOnThisDevice(false);
-        toast.success('Notifications are off for this device');
-      }
-      await queryClient.invalidateQueries({ queryKey: PUSH_KEY });
-    } catch (err) {
-      notifyError(err, "Couldn't change that. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const p = prefs.data;
   const update = (patch: Partial<NotificationPrefs>) => { if (p) save.mutate({ ...p, ...patch }); };
   const quietOn = !!p?.quietStart && !!p?.quietEnd;
-  const serverReady = status.data?.configured ?? false;
   const pushDisabled = busy || !supported || status.isPending || !serverReady;
 
   return (
-    <>
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start w-full max-w-5xl">
       <SettingsCard
         icon={BellRing}
         title="Phone notifications"
@@ -92,7 +56,7 @@ export const NotificationSettings = () => {
             <label htmlFor="push-switch" className="t-card font-display font-semibold text-text">
               Notify me on this device
             </label>
-            <Switch id="push-switch" checked={onThisDevice} disabled={pushDisabled} onChange={(on) => void togglePush(on)} />
+            <Switch id="push-switch" checked={onDevice ?? false} disabled={pushDisabled} onChange={(on) => void toggle(on)} />
           </div>
         )}
       </SettingsCard>
@@ -142,6 +106,6 @@ export const NotificationSettings = () => {
           </div>
         )}
       </SettingsCard>
-    </>
+    </div>
   );
 };

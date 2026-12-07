@@ -55,6 +55,10 @@ export const notificationController = {
         res.json({ success : true , data : notifications })
     }),
 
+    unreadCount : asyncHandler(async (req : Request , res : Response) => {
+        res.json({ success : true, data : { unread : await notificationService.unreadCountForUser(req.user!.sub, req.user!.role) } })
+    }),
+
     markRead : asyncHandler(async (req : Request , res : Response) => {
         const notification = await notificationService.markRead(routeParam(req, "id") , req.user!.sub);
         res.json({ success : true, data : notification})

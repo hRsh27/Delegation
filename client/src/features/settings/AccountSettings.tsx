@@ -39,7 +39,7 @@ const PasswordToggle = ({ shown, onToggle }: { shown: boolean; onToggle: () => v
   <button
     type="button"
     onClick={onToggle}
-    className="text-text-light hover:text-text transition-colors cursor-pointer"
+    className="flex items-center justify-center rounded-md text-text-light hover:text-text transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
     aria-label={shown ? 'Hide password' : 'Show password'}
   >
     {shown ? <EyeOff size={15} /> : <Eye size={15} />}
@@ -117,14 +117,6 @@ export const AccountSettings = () => {
       { onSuccess: () => resetPasswordForm() },
     );
 
-  const summary = profile
-    ? [
-        { key: 'email', label: 'Email', value: profile.email, icon: Mail },
-        { key: 'phone', label: 'Phone', value: profile.phone || 'Not set', icon: Phone },
-        { key: 'off', label: 'Week off', value: (profile.weekOffDays ?? []).length ? (profile.weekOffDays ?? []).map(weekdayShortName).join(', ') : 'None', icon: CalendarOff },
-      ]
-    : [];
-
   if (isError && !profile) {
     return (
       <div className="w-full max-w-5xl">
@@ -141,6 +133,13 @@ export const AccountSettings = () => {
       </div>
     );
   }
+
+  const weekOff = profile.weekOffDays ?? [];
+  const summary = [
+    { key: 'email', label: 'Email', value: profile.email, icon: Mail },
+    { key: 'phone', label: 'Phone', value: profile.phone || 'Not set', icon: Phone },
+    { key: 'off', label: 'Week off', value: weekOff.length ? weekOff.map(weekdayShortName).join(', ') : 'None', icon: CalendarOff },
+  ];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start w-full max-w-5xl">
@@ -175,94 +174,76 @@ export const AccountSettings = () => {
       </section>
 
       <div className="flex flex-col gap-6">
-      <form onSubmit={handleProfileSubmit(onProfileSubmit)} noValidate>
-       <SettingsCard icon={UserIcon} title="Personal details" hint="Your name and phone show up next to your work across the app.">
+        <form onSubmit={handleProfileSubmit(onProfileSubmit)} noValidate>
+          <SettingsCard icon={UserIcon} title="Personal details" hint="Your name and phone show up next to your work across the app.">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input id="firstName" label="First name" icon={UserIcon} error={profileErrors.firstName?.message} {...registerProfile('firstName')} />
+              <Input id="lastName" label="Last name (optional)" icon={UserIcon} error={profileErrors.lastName?.message} {...registerProfile('lastName')} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Input id="email" label="Email address" icon={Mail} value={profile.email} readOnly disabled />
+              <p className="t-meta text-text-muted px-1">Contact an admin to change your email address.</p>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Input id="phone" label={canEditHrFields ? 'Phone (optional)' : 'Phone'} icon={Phone} error={profileErrors.phone?.message} disabled={!canEditHrFields} {...registerProfile('phone')} />
+              {!canEditHrFields && <p className="t-meta text-text-muted px-1">Your phone links your WhatsApp account. Contact an admin or PC to change it.</p>}
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" variant="primary" size="sm" isLoading={updateProfileMut.isPending} disabled={!profileDirty}>Save changes</Button>
+            </div>
+          </SettingsCard>
+        </form>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Input id="firstName" label="First name" icon={UserIcon} error={profileErrors.firstName?.message} {...registerProfile('firstName')} />
-          <Input id="lastName" label="Last name (optional)" icon={UserIcon} error={profileErrors.lastName?.message} {...registerProfile('lastName')} />
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <Input id="email" label="Email address" icon={Mail} value={profile.email} readOnly disabled />
-          <p className="t-meta text-text-muted px-1">Contact an admin to change your email address.</p>
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <Input id="phone" label={canEditHrFields ? 'Phone (optional)' : 'Phone'} icon={Phone} error={profileErrors.phone?.message} disabled={!canEditHrFields} {...registerProfile('phone')} />
-          {!canEditHrFields && <p className="t-meta text-text-muted px-1">Your phone links your WhatsApp account. Contact an admin or PC to change it.</p>}
-        </div>
-
-        <div className="flex justify-end pt-1">
-          <Button type="submit" variant="primary" size="sm" isLoading={updateProfileMut.isPending} disabled={!profileDirty}>
-            Save changes
-          </Button>
-        </div>
-       </SettingsCard>
-      </form>
-
-      <SettingsCard icon={Smartphone} title="Get the app" hint="The app is the same KaryaOS, just faster to open and with alerts on your phone.">
-        <GetAppOptions />
-      </SettingsCard>
+        <SettingsCard icon={Smartphone} title="Get the app" hint="The app is the same KaryaOS, just faster to open and with alerts on your phone.">
+          <GetAppOptions />
+        </SettingsCard>
       </div>
 
       <div className="flex flex-col gap-6">
-      <WeekOffCard
-        key={(profile.weekOffDays ?? []).join(',')}
-        initial={profile.weekOffDays ?? []}
-        readOnly={!canEditHrFields}
-        isSaving={updateProfileMut.isPending}
-        onSave={(weekOffDays) => updateProfileMut.mutate({ weekOffDays })}
-      />
-
-      <form onSubmit={handlePasswordSubmit(onPasswordSubmit)} noValidate>
-       <SettingsCard icon={KeyRound} title="Password" hint="Changing your password signs you out of every device. You will need to sign back in with the new one.">
-
-        <Input
-          id="currentPassword"
-          label="Current password"
-          type={showCurrent ? 'text' : 'password'}
-          autoComplete="current-password"
-          error={passwordErrors.currentPassword?.message}
-          suffix={<PasswordToggle shown={showCurrent} onToggle={() => setShowCurrent((v) => !v)} />}
-          {...registerPassword('currentPassword')}
+        <WeekOffCard
+          key={weekOff.join(',')}
+          initial={weekOff}
+          readOnly={!canEditHrFields}
+          isSaving={updateProfileMut.isPending}
+          onSave={(weekOffDays) => updateProfileMut.mutate({ weekOffDays })}
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Input
-            id="newPassword"
-            label="New password"
-            type={showNew ? 'text' : 'password'}
-            placeholder="Min. 8 characters"
-            autoComplete="new-password"
-            error={passwordErrors.newPassword?.message}
-            suffix={<PasswordToggle shown={showNew} onToggle={() => setShowNew((v) => !v)} />}
-            {...registerPassword('newPassword')}
-          />
-          <Input
-            id="confirmPassword"
-            label="Confirm new password"
-            type={showNew ? 'text' : 'password'}
-            autoComplete="new-password"
-            error={passwordErrors.confirmPassword?.message}
-            suffix={<PasswordToggle shown={showNew} onToggle={() => setShowNew((v) => !v)} />}
-            {...registerPassword('confirmPassword')}
-          />
-        </div>
-
-        {changePasswordMut.isError && (
-          <p className="t-meta text-danger text-center">
-            {changePasswordMut.error instanceof Error ? changePasswordMut.error.message : 'Failed to change password.'}
-          </p>
-        )}
-
-        <div className="flex justify-end pt-1">
-          <Button type="submit" variant="primary" size="sm" isLoading={changePasswordMut.isPending}>
-            Change password
-          </Button>
-        </div>
-       </SettingsCard>
-      </form>
+        <form onSubmit={handlePasswordSubmit(onPasswordSubmit)} noValidate>
+          <SettingsCard icon={KeyRound} title="Password" hint="Changing your password signs you out of every device. You will need to sign back in with the new one.">
+            <Input
+              id="currentPassword"
+              label="Current password"
+              type={showCurrent ? 'text' : 'password'}
+              autoComplete="current-password"
+              error={passwordErrors.currentPassword?.message}
+              suffix={<PasswordToggle shown={showCurrent} onToggle={() => setShowCurrent((v) => !v)} />}
+              {...registerPassword('currentPassword')}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {(['newPassword', 'confirmPassword'] as const).map((field) => (
+                <Input
+                  key={field}
+                  id={field}
+                  label={field === 'newPassword' ? 'New password' : 'Confirm new password'}
+                  placeholder={field === 'newPassword' ? 'Min. 8 characters' : undefined}
+                  type={showNew ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  error={passwordErrors[field]?.message}
+                  suffix={<PasswordToggle shown={showNew} onToggle={() => setShowNew((v) => !v)} />}
+                  {...registerPassword(field)}
+                />
+              ))}
+            </div>
+            {changePasswordMut.isError && (
+              <p role="alert" className="t-meta text-danger text-center">
+                {changePasswordMut.error instanceof Error ? changePasswordMut.error.message : 'Failed to change password.'}
+              </p>
+            )}
+            <div className="flex justify-end">
+              <Button type="submit" variant="primary" size="sm" isLoading={changePasswordMut.isPending}>Change password</Button>
+            </div>
+          </SettingsCard>
+        </form>
       </div>
     </div>
   );

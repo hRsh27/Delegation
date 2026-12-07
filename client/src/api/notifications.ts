@@ -20,6 +20,7 @@ export type NotificationPrefs = { quietStart : string | null; quietEnd : string 
 
 export const notificationApi = {
     getAll : () => apiFetch<ApiResponse<Notification[]>>("/notifications"),
+    unreadCount : () => apiFetch<ApiResponse<{ unread : number }>>("/notifications/unread-count"),
     markRead : (id : string) => apiFetch<ApiResponse<Notification>>(`/notifications/${id}/read`, { method : "PATCH"}),
     markAllRead : () => apiFetch<{success : boolean}>('/notifications/read-all', { method : "PATCH"}),
     markUnread : (ids : string[]) => apiFetch<{success : boolean}>('/notifications/unread', { method : "PATCH", body : JSON.stringify({ ids })}),

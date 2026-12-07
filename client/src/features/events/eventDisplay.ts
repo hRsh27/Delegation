@@ -1,5 +1,4 @@
-import { CalendarClock, Megaphone, Radio } from 'lucide-react';
-import { LayoutGrid, LayoutList, Table2 } from 'lucide-react';
+import { CalendarClock, LayoutGrid, LayoutList, Megaphone, Radio, Table2 } from 'lucide-react';
 import type { ViewTab } from '../../components';
 import type { StatusFigureItem } from '../dashboard/StatusFigureStats';
 import type { EventType } from '../../api/events';
@@ -75,7 +74,7 @@ export const EVENT_STATUS_EMPTY: Record<EventStatus, string> = {
   past: 'No past events',
 };
 
-export const EVENT_VIEW_KEYS: Record<EventView, true> = { cards: true, list: true, table: true };
+export const EVENT_GRID_CLASS = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
 
 export const EVENT_VIEW_TABS: ViewTab<EventView>[] = [
   { key: 'cards', label: 'Cards', icon: LayoutGrid },
@@ -83,12 +82,14 @@ export const EVENT_VIEW_TABS: ViewTab<EventView>[] = [
   { key: 'table', label: 'Table', icon: Table2, mobileHidden: true },
 ];
 
+export const EVENT_VIEW_KEYS = EVENT_VIEW_TABS.map((t) => t.key);
+
 export const EVENT_TYPE_FILTER_OPTIONS: { value: EventTypeFilter; label: string }[] = [
   { value: 'ALL', label: 'All types' },
-  { value: 'DEADLINE', label: EVENT_TYPE_LABELS.DEADLINE },
-  { value: 'ANNOUNCEMENT', label: EVENT_TYPE_LABELS.ANNOUNCEMENT },
-  { value: 'BROADCAST', label: EVENT_TYPE_LABELS.BROADCAST },
+  ...(Object.keys(EVENT_TYPE_LABELS) as EventType[]).map((value) => ({ value, label: EVENT_TYPE_LABELS[value] })),
 ];
+
+export const EVENT_TYPE_FILTER_KEYS = EVENT_TYPE_FILTER_OPTIONS.map((o) => o.value);
 
 export const whenLabel = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });

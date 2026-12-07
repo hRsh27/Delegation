@@ -10,7 +10,6 @@ const STEP_BUTTON =
 
 interface CalendarMonthPickerProps {
   label: string;
-  /** Phones show this shorter name, so "December 2026" fits beside the arrows at 320px. */
   shortLabel?: string;
   year: number;
   month: number;

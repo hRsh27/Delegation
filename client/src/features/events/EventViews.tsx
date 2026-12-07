@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { ENTITY_CARD_CLASS, EntityCardActions, IconChip } from '../../components';
 import { TABLE_FRAME_CLASS, TH_CLASS, TH_CORNER_CLASS, TD_CLASS, TR_CLASS, TD_STICKY_CLASS, FIRST_COL_WIDTH_CLASS, activateOnKey } from '../../components/dataTable';
 import type { Event } from '@/api/events';
-import { EVENT_TYPE_GRADIENT, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, EVENT_TYPE_SOLID, whenLabel } from './eventDisplay';
+import { EVENT_GRID_CLASS, EVENT_TYPE_GRADIENT, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, EVENT_TYPE_SOLID, whenLabel } from './eventDisplay';
 
 export interface EventViewProps {
   items: readonly Event[];
@@ -32,6 +32,25 @@ const Actions = ({ event, deleting, onEdit, onDelete }: ActionsProps) => (
   />
 );
 
+const TILE_SIZE = {
+  lg: { box: 'size-10 rounded-xl', icon: 18 },
+  md: { box: 'size-9 rounded-lg', icon: 16 },
+  sm: { box: 'size-8 rounded-lg', icon: 15 },
+} as const;
+
+const TypeTile = ({ event, size, faded }: { event: Event; size: keyof typeof TILE_SIZE; faded?: boolean }) => {
+  const Icon = EVENT_TYPE_ICONS[event.type];
+  return (
+    <span
+      className={cn('flex shrink-0 items-center justify-center text-white ring-1 ring-inset ring-white/20', TILE_SIZE[size].box, faded && 'opacity-70')}
+      style={{ background: EVENT_TYPE_GRADIENT[event.type] }}
+      aria-hidden="true"
+    >
+      <Icon size={TILE_SIZE[size].icon} strokeWidth={2.25} />
+    </span>
+  );
+};
+
 const WhenChip = ({ iso, isPast }: { iso: string; isPast: boolean }) => (
   <IconChip
     icon={isPast ? History : Clock3}
@@ -42,7 +61,7 @@ const WhenChip = ({ iso, isPast }: { iso: string; isPast: boolean }) => (
 );
 
 export const EventCards = memo(({ items, isPast, canManage, deletingId, onEdit, onDelete }: EventViewProps) => (
-  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+  <div className={EVENT_GRID_CLASS}>
     {items.map((event) => {
       const Icon = EVENT_TYPE_ICONS[event.type];
       const deleting = deletingId === event.id;
@@ -53,13 +72,7 @@ export const EventCards = memo(({ items, isPast, canManage, deletingId, onEdit, 
           className={cn(ENTITY_CARD_CLASS, 'min-w-0 gap-3', isPast && 'bg-surface-hover/30', deleting && 'pointer-events-none opacity-40')}
         >
           <div className="flex items-start justify-between gap-2">
-            <span
-              className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl text-white ring-1 ring-inset ring-white/20', isPast && 'opacity-70')}
-              style={{ background: EVENT_TYPE_GRADIENT[event.type] }}
-              aria-hidden="true"
-            >
-              <Icon size={18} strokeWidth={2.25} />
-            </span>
+            <TypeTile event={event} size="lg" faded={isPast} />
             {canManage && (
               <div className="-mr-2 -mt-2 shrink-0">
                 <Actions event={event} deleting={deleting} onEdit={onEdit} onDelete={onDelete} />
@@ -92,13 +105,7 @@ export const EventRows = memo(({ items, isPast, canManage, deletingId, onEdit, o
           aria-busy={deleting || undefined}
           className={cn('flex items-center gap-3 rounded-lg border border-border/60 bg-surface p-2.5 transition-colors duration-150 hover:border-border-hover sm:px-3', isPast && 'bg-surface-hover/30', deleting && 'pointer-events-none opacity-40')}
         >
-          <span
-            className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg text-white ring-1 ring-inset ring-white/20', isPast && 'opacity-70')}
-            style={{ background: EVENT_TYPE_GRADIENT[event.type] }}
-            aria-hidden="true"
-          >
-            <Icon size={16} strokeWidth={2.25} />
-          </span>
+          <TypeTile event={event} size="md" faded={isPast} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className={cn('line-clamp-2 t-card font-display font-bold leading-snug', isPast ? 'text-text-secondary' : 'text-text')}>{event.title}</span>
             <span className="truncate t-meta text-text-muted sm:hidden">{EVENT_TYPE_LABELS[event.type]} · <span className="tabular-nums">{whenLabel(event.eventDate)}</span></span>
@@ -138,13 +145,7 @@ export const EventTable = memo(({ items, isPast, canManage, deletingId, onEdit, 
             <tr key={event.id} {...rowProps} className={cn(TR_CLASS, isPast && 'bg-surface-hover/30', deleting && 'pointer-events-none opacity-40')}>
               <td className={cn(TD_CLASS, TD_STICKY_CLASS, FIRST_COL_WIDTH_CLASS)}>
                 <div className="flex min-w-0 items-center gap-2">
-                  <span
-                    className="flex size-8 shrink-0 items-center justify-center rounded-lg text-white ring-1 ring-inset ring-white/20"
-                    style={{ background: EVENT_TYPE_GRADIENT[event.type] }}
-                    aria-hidden="true"
-                  >
-                    <Icon size={15} strokeWidth={2.25} />
-                  </span>
+                  <TypeTile event={event} size="sm" />
                   <span className={cn('line-clamp-2 min-w-0 break-words text-sm font-display font-bold leading-snug', isPast ? 'text-text-secondary' : 'text-text')} title={event.title}>{event.title}</span>
                 </div>
               </td>

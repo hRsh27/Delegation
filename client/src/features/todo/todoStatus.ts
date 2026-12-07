@@ -28,7 +28,6 @@ const STATUS_RULES: readonly (readonly [TodoStatusKey, (t: Todo) => boolean])[] 
 
 export const todoStatusOf = (todo: Todo): TodoStatusKey => STATUS_RULES.find(([, matches]) => matches(todo))?.[0] ?? 'open';
 
-/** The colour of the stripe down the left edge of a to-do: how urgent it is at a glance. */
 export const TODO_STRIPE: Record<TodoStatusKey, string> = {
   done: 'bg-vivid-green/60',
   overdue: 'bg-danger',

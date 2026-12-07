@@ -21,7 +21,6 @@ interface TodoQuickStatsProps {
   total: number;
   active: TodoQuickFilterKey | null;
   onToggle: (key: TodoQuickFilterKey) => void;
-  onClear?: () => void;
   isLoading?: boolean;
   error?: boolean;
   onRetry?: () => void;

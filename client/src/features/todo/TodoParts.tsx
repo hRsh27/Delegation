@@ -1,4 +1,4 @@
-import { AlarmClock, CalendarClock, CalendarDays, Check, CheckCircle2, Clock3, MoreVertical, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { AlarmClock, CalendarClock, CalendarDays, Check, CheckCircle2, Clock3, MoreVertical, Pencil, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
 import { IconChip, PriorityChip } from '../../components';
 import { PRIORITY_MAP } from '../tasks/taskDisplay';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -16,6 +16,12 @@ const RING_CLASS: Record<TodoPriority, string> = {
 };
 
 const ACTION_CLASS = 'flex size-8 items-center justify-center rounded-lg text-text-muted outline-none transition-colors duration-150 cursor-pointer hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:size-11';
+
+const DUE_CHIP: Record<Exclude<TodoStatusKey, 'done'>, { icon: LucideIcon; tone: string; text?: string; title: string }> = {
+  overdue: { icon: AlarmClock, tone: 'bg-danger', text: 'text-danger', title: 'Overdue' },
+  today: { icon: CalendarDays, tone: 'bg-warning', text: 'text-warning', title: 'Due today' },
+  open: { icon: CalendarDays, tone: 'bg-text-muted', title: 'Due' },
+};
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
@@ -110,14 +116,12 @@ export const TodoRowActions = ({ todo, actions, className }: TodoRowActionsProps
 interface TodoMetaProps {
   todo: Todo;
   status: TodoStatusKey;
-  /** Hide the "added" time on phones when a due date already fills the line. */
   className?: string;
 }
 
-/** Priority, due date and time, and when it was added: the same chips Tickets and Delegation use. */
 export const TodoMeta = ({ todo, status, className }: TodoMetaProps) => {
-  const due = !todo.completed && todo.dueDate ? todo.dueDate : null;
-  const overdue = status === 'overdue';
+  const due = status !== 'done' && todo.dueDate ? todo.dueDate : null;
+  const chip = status === 'done' ? null : DUE_CHIP[status];
   return (
     <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
       {todo.completed ? (
@@ -125,15 +129,7 @@ export const TodoMeta = ({ todo, status, className }: TodoMetaProps) => {
       ) : (
         <PriorityChip meta={PRIORITY_MAP[todo.priority]} />
       )}
-      {due && (
-        <IconChip
-          icon={overdue ? AlarmClock : CalendarDays}
-          tone={overdue ? 'bg-danger' : status === 'today' ? 'bg-warning' : 'bg-text-muted'}
-          label={dueLabel(due)}
-          labelClassName={overdue ? 'text-danger' : status === 'today' ? 'text-warning' : undefined}
-          title={overdue ? 'Overdue' : status === 'today' ? 'Due today' : 'Due'}
-        />
-      )}
+      {due && chip && <IconChip icon={chip.icon} tone={chip.tone} label={dueLabel(due)} labelClassName={chip.text} title={chip.title} />}
       <span
         className={cn('inline-flex shrink-0 items-center gap-1 t-meta font-medium tabular-nums text-text-light', due && 'max-sm:hidden')}
         title={`Added ${new Date(todo.createdAt).toLocaleString()}`}

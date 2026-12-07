@@ -41,67 +41,21 @@ export const CalendarPage = () => {
   const isError = tasksFailed || ticketsFailed;
 
   const items = useMemo<CalendarItem[]>(() => {
-    const out: CalendarItem[] = [];
-
-    const tasks = allTasks ?? [];
-    for (const t of tasks) {
-      if (!t.dueDate) continue;
-      if (!isOrgWideRole && t.userId !== user?.id && t.assigneeId !== user?.id && !t.additionalAssigneeIds?.includes(user?.id ?? '')) continue;
-      const d = new Date(t.dueDate);
-      out.push({
-        id: `task-${t.id}`,
-        title: t.title,
-        type: 'delegation',
-        date: d,
-        completed: t.status === 'done',
-        overdue: t.status !== 'done' && d.getTime() < now,
-        link: '/tasks',
-      });
-    }
-
-    const tickets = allTickets ?? [];
-    for (const tk of tickets) {
-      if (!tk.tatDueAt) continue;
-      if (!isOrgWideRole && tk.userId !== user?.id && tk.assigneeId !== user?.id) continue;
-      const d = new Date(tk.tatDueAt);
-      out.push({
-        id: `ticket-${tk.id}`,
-        title: tk.title,
-        type: 'ticket',
-        date: d,
-        completed: tk.status === 'CLOSED',
-        overdue: tk.status !== 'CLOSED' && d.getTime() < now,
-        link: '/tickets',
-      });
-    }
-
-    for (const inst of instances) {
-      const deadlineMs = instanceDeadline(inst);
-      const d = new Date(deadlineMs);
-      out.push({
-        id: `checklist-${inst.id}`,
-        title: inst.title,
-        type: 'checklist',
-        date: d,
-        completed: inst.verificationStatus === 'APPROVED',
-        overdue: inst.verificationStatus !== 'APPROVED' && deadlineMs < now,
-        link: `/checklists/${inst.id}`,
-      });
-    }
-
-    for (const e of events ?? []) {
-      out.push({
-        id: `event-${e.id}`,
-        title: e.title,
-        type: e.type,
-        date: new Date(e.eventDate),
-        completed: false,
-        overdue: false,
-        link: '/events',
-      });
-    }
-
-    return out;
+    const mine = (...ids: (string | null | undefined)[]) => isOrgWideRole || ids.includes(user?.id);
+    const due = (at: string | number, completed: boolean) => {
+      const date = new Date(at);
+      return { date, completed, overdue: !completed && date.getTime() < now };
+    };
+    return [
+      ...(allTasks ?? []).flatMap((t) => t.dueDate && mine(t.userId, t.assigneeId, ...(t.additionalAssigneeIds ?? []))
+        ? [{ id: `task-${t.id}`, title: t.title, type: 'delegation' as const, link: '/tasks', ...due(t.dueDate, t.status === 'done') }]
+        : []),
+      ...(allTickets ?? []).flatMap((tk) => tk.tatDueAt && mine(tk.userId, tk.assigneeId)
+        ? [{ id: `ticket-${tk.id}`, title: tk.title, type: 'ticket' as const, link: '/tickets', ...due(tk.tatDueAt, tk.status === 'CLOSED') }]
+        : []),
+      ...instances.map((inst) => ({ id: `checklist-${inst.id}`, title: inst.title, type: 'checklist' as const, link: `/checklists/${inst.id}`, ...due(instanceDeadline(inst), inst.verificationStatus === 'APPROVED') })),
+      ...(events ?? []).map((e) => ({ id: `event-${e.id}`, title: e.title, type: e.type, link: '/events', date: new Date(e.eventDate), completed: false, overdue: false })),
+    ];
   }, [allTasks, allTickets, instances, events, isOrgWideRole, user?.id, now]);
 
   const itemsByDay = useMemo(() => {
@@ -174,7 +128,7 @@ export const CalendarPage = () => {
   const closeForm = () => setCreating(null);
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-3 pt-2.5 animate-in fade-in duration-200 ease-out motion-reduce:animate-none sm:gap-6">
+    <div className="flex w-full min-w-0 flex-col gap-3 pt-2.5 sm:gap-6">
       <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
         <div className="hidden min-w-0 items-center gap-3 sm:flex">
           <EntityIconTile icon={CalendarIcon} />
