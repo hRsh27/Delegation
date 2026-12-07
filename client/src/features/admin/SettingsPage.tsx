@@ -11,6 +11,8 @@ import { GeneralSection, TicketsSection, NotificationsSection, SecuritySection, 
 
 interface SectionDef {
   label: string;
+  /** Phone tab label when the full one won't fit. */
+  short?: string;
   icon: LucideIcon;
   adminOnly?: boolean;
   render: (isAdmin: boolean) => ReactNode;
@@ -19,9 +21,9 @@ interface SectionDef {
 const SECTIONS: Record<SectionKey, SectionDef> = {
   general: { label: 'General', icon: Building2, render: () => <GeneralSection /> },
   tickets: { label: 'Tickets', icon: Upload, render: (isAdmin) => <TicketsSection isAdmin={isAdmin} /> },
-  notifications: { label: 'Notifications', icon: Bell, render: (isAdmin) => <NotificationsSection isAdmin={isAdmin} /> },
+  notifications: { label: 'Notifications', short: 'Alerts', icon: Bell, render: (isAdmin) => <NotificationsSection isAdmin={isAdmin} /> },
   security: { label: 'Security', icon: KeyRound, adminOnly: true, render: () => <SecuritySection /> },
-  system: { label: 'Data and maintenance', icon: Database, adminOnly: true, render: () => <SystemSection /> },
+  system: { label: 'Data and maintenance', short: 'Data', icon: Database, adminOnly: true, render: () => <SystemSection /> },
 };
 
 const SECTION_KEYS = Object.keys(SECTIONS) as SectionKey[];
@@ -179,8 +181,8 @@ export const SettingsPage = () => {
         label="Settings sections"
         value={active}
         onChange={selectSection}
-        options={visibleKeys.map((key) => ({ value: key, label: SECTIONS[key].label, icon: SECTIONS[key].icon }))}
-        fill="phone"
+        options={visibleKeys.map((key) => ({ value: key, label: SECTIONS[key].label, shortLabel: SECTIONS[key].short, icon: SECTIONS[key].icon }))}
+        fill="stack"
       />
 
       <FormProvider {...methods}>

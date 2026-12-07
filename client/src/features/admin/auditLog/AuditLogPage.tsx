@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { CalendarDays, History, ListTree } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, ClipboardList, History, Layers, ListTree, Settings2, TicketCheck, Users, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageNav, EmptyState, IconChip, InlineError, PageHeader, PANEL_CLASS, Skeleton } from '../../../components';
@@ -11,13 +11,13 @@ import { useAuditIdResolvers } from './useAuditIdResolvers';
 import { dayKey, dayHeading, countActiveFilters } from './auditLogDisplay';
 import type { AuditGroup, AuditLog, AuditLogFilter } from '../../../api/auditLogs';
 
-const TABS: { value: AuditGroup | ''; label: string }[] = [
-  { value: '', label: 'Everything' },
-  { value: 'checklists', label: 'Checklists' },
-  { value: 'tickets', label: 'Tickets' },
-  { value: 'tasks', label: 'Delegations' },
-  { value: 'people', label: 'People' },
-  { value: 'settings', label: 'Settings' },
+const TABS: { value: AuditGroup | ''; label: string; short?: string; icon: LucideIcon }[] = [
+  { value: '', label: 'Everything', short: 'All', icon: Layers },
+  { value: 'checklists', label: 'Checklists', icon: ClipboardCheck },
+  { value: 'tickets', label: 'Tickets', icon: TicketCheck },
+  { value: 'tasks', label: 'Delegations', icon: ClipboardList },
+  { value: 'people', label: 'People', icon: Users },
+  { value: 'settings', label: 'Settings', icon: Settings2 },
 ];
 
 const ALL = 'all';
@@ -85,15 +85,22 @@ export const AuditLogPage = () => {
       />
 
       <div className="flex flex-col gap-2">
-        <div className="overflow-x-auto">
+        <div className="sm:overflow-x-auto">
           <Tabs
             value={filter.group || ALL}
             onValueChange={(value) => patchFilter({ group: value === ALL ? undefined : (value as AuditGroup), entityType: undefined })}
           >
-            <TabsList aria-label="Section" className="max-w-none">
-              {TABS.map(tab => (
-                <TabsTrigger key={tab.value || ALL} value={tab.value || ALL} className="min-h-11 shrink-0 sm:min-h-8">
-                  {tab.label}
+            {/* Phones: a 3 by 2 grid with the icon above a short label, so no tab is cut off at the edge. */}
+            <TabsList aria-label="Section" className="max-w-none max-sm:grid max-sm:h-auto max-sm:w-full max-sm:grid-cols-3 max-sm:gap-1 max-sm:rounded-xl max-sm:p-1">
+              {TABS.map(({ value, label, short, icon: Icon }) => (
+                <TabsTrigger key={value || ALL} value={value || ALL} className="min-h-11 shrink-0 sm:min-h-8 max-sm:h-auto max-sm:flex-col max-sm:gap-0.5 max-sm:rounded-lg max-sm:py-1.5 max-sm:t-meta">
+                  <Icon className="size-4 sm:hidden" aria-hidden="true" />
+                  {short ? (
+                    <>
+                      <span className="sm:hidden">{short}</span>
+                      <span className="max-sm:hidden">{label}</span>
+                    </>
+                  ) : label}
                 </TabsTrigger>
               ))}
             </TabsList>

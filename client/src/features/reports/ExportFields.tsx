@@ -23,13 +23,13 @@ interface PeriodFieldProps {
 
 export const PeriodField = ({ presets, mode, onMode, customRange, onCustomRange }: PeriodFieldProps) => (
   <ExportField label="Period">
-    <div role="group" aria-label="Period" className="flex flex-wrap gap-1.5">
+    <div role="group" aria-label="Period" className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
       {presets.map((preset) => (
-        <ToggleChip key={preset} on={mode === preset} onClick={() => onMode(preset)}>
+        <ToggleChip key={preset} on={mode === preset} onClick={() => onMode(preset)} className="justify-center">
           {PRESET_LABELS[preset]}
         </ToggleChip>
       ))}
-      <ToggleChip on={mode === 'custom'} onClick={() => onMode('custom')}>
+      <ToggleChip on={mode === 'custom'} onClick={() => onMode('custom')} className="justify-center max-sm:col-span-full">
         Custom range
       </ToggleChip>
     </div>
@@ -45,7 +45,7 @@ const FORMAT_OPTIONS = [
 
 export const FormatField = ({ value, onChange }: { value: ReportFormat; onChange: (format: ReportFormat) => void }) => (
   <ExportField label="Format">
-    <Segmented label="File format" options={FORMAT_OPTIONS} value={value} onChange={onChange} className="w-fit" />
+    <Segmented label="File format" options={FORMAT_OPTIONS} value={value} onChange={onChange} className="flex w-full sm:inline-flex sm:w-fit [&>button]:flex-1 sm:[&>button]:flex-none" />
   </ExportField>
 );
 

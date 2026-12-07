@@ -21,7 +21,8 @@ interface SlidingTabsProps<T extends string> {
   options: readonly SlidingTabOption<T>[];
   onChange: (value: T) => void;
   size?: 'md' | 'sm';
-  fill?: boolean | 'phone';
+  /** true: always fill the row; 'phone': fill below sm; 'stack': below sm, an even grid with the icon above a short label. */
+  fill?: boolean | 'phone' | 'stack';
   pressed?: boolean;
   className?: string;
 }
@@ -32,7 +33,7 @@ export function SlidingTabs<T extends string>({ label, value, options, onChange,
   const [shown, choose] = useInstantChoice(value, onChange);
 
   return (
-    <div role={pressed ? 'group' : 'tablist'} aria-label={label} className={cn(TOGGLE_TRACK, fill === true && 'flex w-full', fill === 'phone' && 'max-sm:flex max-sm:w-full', className)}>
+    <div role={pressed ? 'group' : 'tablist'} aria-label={label} className={cn(TOGGLE_TRACK, fill === true && 'flex w-full', fill === 'phone' && 'max-sm:flex max-sm:w-full', fill === 'stack' && 'max-sm:grid max-sm:w-full max-sm:auto-cols-fr max-sm:grid-flow-col max-sm:rounded-2xl', className)}>
       {options.map((option) => {
         const active = option.value === shown;
         const Icon = option.icon;
@@ -47,10 +48,10 @@ export function SlidingTabs<T extends string>({ label, value, options, onChange,
             aria-label={option.ariaLabel}
             tabIndex={pressed || active ? 0 : -1}
             onClick={() => choose(option.value)}
-            className={cn(TOGGLE_ITEM, small ? TOGGLE_SIZE_SM : TOGGLE_SIZE_MD, fill === true && 'flex-[1_0_auto]', fill === 'phone' && 'max-sm:flex-[1_0_auto]', active ? TOGGLE_ON : TOGGLE_OFF)}
+            className={cn(TOGGLE_ITEM, small ? TOGGLE_SIZE_SM : TOGGLE_SIZE_MD, fill === true && 'flex-[1_0_auto]', fill === 'phone' && 'max-sm:flex-[1_0_auto]', fill === 'stack' && 'max-sm:min-w-0 max-sm:rounded-xl max-sm:px-1 max-sm:py-1.5', active ? TOGGLE_ON : TOGGLE_OFF)}
           >
             {active && <TogglePill id={`${groupId}-pill`} />}
-            <span className="relative z-10 flex min-w-0 items-center gap-2">
+            <span className={cn('relative z-10 flex min-w-0 items-center gap-2', fill === 'stack' && 'max-sm:flex-col max-sm:gap-0.5 max-sm:t-meta')}>
               {Icon && <Icon className={cn('shrink-0', small ? 'size-3.5' : 'size-4', active && 'text-primary-700 dark:text-primary-300')} strokeWidth={2.4} aria-hidden="true" />}
               <span className="whitespace-nowrap">
                 {option.shortLabel ? (

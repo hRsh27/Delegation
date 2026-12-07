@@ -78,10 +78,11 @@ export const TemplateBlock = ({ template, departmentName }: TemplateBlockProps) 
               {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
             </div>
 
-            <div className="flex items-center gap-2 min-w-0 flex-wrap">
-              <span className="text-sm font-display font-medium text-text break-words">{template.name}</span>
+            {/* Name on its own line; chips and the step count wrap below it, so nothing overlaps on a phone. */}
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span className="t-card font-display font-semibold leading-snug text-text break-words">{template.name}</span>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className={`t-meta font-display font-medium px-2 py-0.5 rounded-md flex items-center gap-1 ${
                   template.appliesTo === 'TASK'
                     ? 'bg-primary-500/10 text-primary-700 dark:text-primary-300 ring-1 ring-primary-500/20'
@@ -97,12 +98,12 @@ export const TemplateBlock = ({ template, departmentName }: TemplateBlockProps) 
                     {departmentName}
                   </span>
                 )}
+
+                <span className="t-meta font-medium tabular-nums text-text-muted">
+                  {plural(template.items.length, 'step')}
+                </span>
               </div>
             </div>
-
-            <span className="t-meta text-text-muted font-mono tabular-nums shrink-0 ml-auto">
-              {plural(template.items.length, 'step')}
-            </span>
           </button>
         )}
 

@@ -39,7 +39,8 @@ export const Breadcrumbs = ({ items, className }: BreadcrumbsProps) => {
                   <BreadcrumbPage aria-current="page">{label}</BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink asChild>
-                    <Link to={to}>{label}</Link>
+                    {/* Touch screens get a 44px-tall hit area around the small text without moving the layout. */}
+                    <Link to={to} className="relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1.5 pointer-coarse:after:-inset-y-3.5">{label}</Link>
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>

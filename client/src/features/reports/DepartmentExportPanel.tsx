@@ -102,7 +102,7 @@ export const DepartmentExportPanel = ({ reportModule, description, filters }: De
       </ExportField>
 
       <ExportField label="Group by" hint="Auto uses weeks for short periods and months for longer ones.">
-        <Segmented label="Group by" options={GRANULARITY_OPTIONS} value={granularity} onChange={setGranularity} className="w-fit" />
+        <Segmented label="Group by" options={GRANULARITY_OPTIONS} value={granularity} onChange={setGranularity} className="flex w-full sm:inline-flex sm:w-fit [&>button]:flex-1 sm:[&>button]:flex-none" />
       </ExportField>
 
       <FormatField value={format} onChange={setFormat} />
