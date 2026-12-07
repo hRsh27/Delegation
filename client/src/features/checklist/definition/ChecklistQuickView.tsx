@@ -95,7 +95,7 @@ const QuickBody = ({ definition, initialTab, onClose }: { definition: ChecklistD
 
 export const ChecklistQuickView = ({ definition, initialTab = 'scores', onClose }: ChecklistQuickViewProps) => (
   <Dialog open={definition !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent className="flex h-[92dvh] w-[calc(100vw-1.5rem)] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:h-[min(86dvh,48rem)] sm:max-w-4xl">
+    <DialogContent className="flex h-[92dvh] w-full min-w-0 sm:w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:h-[min(86dvh,48rem)] sm:max-w-4xl">
       {definition && <QuickBody key={definition.id} definition={definition} initialTab={initialTab} onClose={onClose} />}
     </DialogContent>
   </Dialog>
