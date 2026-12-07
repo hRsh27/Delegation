@@ -7,16 +7,16 @@ interface DetailRowProps {
   icon: LucideIcon;
   tone: string;
   children: ReactNode;
+  className?: string;
 }
 
-/** One labelled property line in a detail sheet: icon, label, value. The label hides on desktop, where the side panel is narrow. */
-export const DetailRow = ({ label, icon: Icon, tone, children }: DetailRowProps) => (
-  <div className="flex min-h-14 min-w-0 items-center gap-3 py-2.5">
-    <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg text-white', tone)} aria-hidden="true">
+/** One labelled property in a detail sheet: icon, small label, value under it. */
+export const DetailRow = ({ label, icon: Icon, tone, children, className }: DetailRowProps) => (
+  <div className={cn('grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 py-2.5', className)}>
+    <span className={cn('row-span-2 flex size-8 shrink-0 items-center justify-center self-center rounded-lg text-white', tone)} aria-hidden="true">
       <Icon className="size-4" strokeWidth={2.25} />
     </span>
-    <dt className="w-20 shrink-0 t-card font-display font-semibold text-text-secondary lg:sr-only">{label}</dt>
-    <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</dd>
+    <dt className="t-meta font-display font-semibold text-text-muted">{label}</dt>
+    <dd className="flex min-w-0 flex-wrap items-center gap-2">{children}</dd>
   </div>
 );
-

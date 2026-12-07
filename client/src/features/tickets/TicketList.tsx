@@ -227,7 +227,7 @@ export const TicketList = () => {
           />
           <PhoneScopeSwitch
             options={[
-              user && (user.role === 'ADMIN' || user.role === 'PC') ? { value: 'ALL', label: 'Overall', shortLabel: 'Ovr', icon: Layers } : { value: 'ALL', label: 'All', shortLabel: 'All', icon: Layers },
+              user && (user.role === 'ADMIN' || user.role === 'PC') ? { value: 'ALL', label: 'Overall', shortLabel: 'All', icon: Layers } : { value: 'ALL', label: 'All', shortLabel: 'All', icon: Layers },
               { value: 'ASSIGNED_TO_ME', label: 'Mine', shortLabel: 'Mine', icon: UserCheck },
               { value: 'CREATED_BY_ME', label: 'By me', shortLabel: 'By me', icon: PenLine },
               { value: 'TO_CLAIM', label: 'To claim', shortLabel: 'Claim', icon: Hand },
