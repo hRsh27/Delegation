@@ -44,7 +44,6 @@ export const NewChip = ({ items, label, moreHref }: { items: NewItem[]; label: s
         size="md"
         title={`New in ${label}`}
         description={`${items.length} waiting for you. Tap one to open it.`}
-        contentClassName="gap-0 sm:p-0"
         bodyClassName="gap-2 pt-3"
       >
         <ol className="flex flex-col gap-2">
