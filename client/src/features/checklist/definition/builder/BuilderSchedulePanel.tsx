@@ -86,8 +86,27 @@ interface BuilderSchedulePanelProps {
   className?: string;
 }
 
-const Note = ({ tone, icon: Icon, children }: { tone: 'muted' | 'danger'; icon?: LucideIcon; children: ReactNode }) => (
-  <p className={cn('flex items-start gap-1.5 t-meta font-display', tone === 'danger' ? 'font-medium text-danger' : 'text-text-muted')}>
+const NOTE_TONE = {
+  muted: 'text-text-muted',
+  danger: 'font-medium text-danger',
+} as const;
+
+const PICKER_COPY = {
+  weekdays: { icon: CalendarDays, title: 'Two days a week', hint: 'Pick the two weekdays it runs. Picking a third replaces the oldest.' },
+  monthDays: { icon: CalendarCheck, title: 'Two dates a month', hint: 'Pick the two dates it runs. On shorter months the 29th to 31st use the last day.' },
+} as const;
+
+const COUNT_PILL = 'shrink-0 rounded-full border border-border/60 bg-surface px-2.5 py-1 t-meta font-display font-semibold tabular-nums text-text-secondary';
+
+const SummaryLine = ({ icon: Icon, strong, children }: { icon: LucideIcon; strong?: boolean; children: ReactNode }) => (
+  <li className={cn('flex items-start gap-2 t-card font-display', strong ? 'font-semibold text-text' : 'font-medium text-text-secondary')}>
+    <Icon size={15} className="mt-0.5 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden="true" />
+    <span className="min-w-0">{children}</span>
+  </li>
+);
+
+const Note = ({ tone, icon: Icon, children }: { tone: keyof typeof NOTE_TONE; icon?: LucideIcon; children: ReactNode }) => (
+  <p className={cn('flex items-start gap-1.5 t-meta font-display', NOTE_TONE[tone])}>
     {Icon && <Icon size={13} className="mt-0.5 shrink-0" aria-hidden="true" />}
     <span className="min-w-0">{children}</span>
   </p>
@@ -153,6 +172,12 @@ export const BuilderSchedulePanel = ({
     onExhibitionsChange([{ ...BLANK_EXHIBITION, start: endDate ? startDate : '', end: endDate }]);
   };
 
+  const runWindowText = [
+    hasRoster && 'Open from the first to the last day of each exhibition',
+    timed && windowSentence(opensTime, cutoffTime, isOvernight),
+    'Due at the end of the day',
+  ].find(Boolean) as string;
+  const whenTitle = [isOneTime && 'When', timed && 'Starts & open hours', 'Starts'].find(Boolean) as string;
   const [storeQuery, setStoreQuery] = useState('');
   const showStoreSearch = chipStores.length > 6;
   const visibleStores = useMemo(() => {
@@ -165,7 +190,7 @@ export const BuilderSchedulePanel = ({
   const allSelected = activeStores.length > 0 && activeStores.every((s) => storeIds.includes(s.id));
 
   return (
-    <div className={`flex flex-col gap-4 sm:gap-5 ${className}`}>
+    <div className={cn('flex flex-col gap-4 sm:gap-5', className)}>
       <Section
         icon={Store}
         title="Stores"
@@ -173,9 +198,7 @@ export const BuilderSchedulePanel = ({
         aside={
           <span className="flex shrink-0 items-center gap-2">
             {activeStores.length > 0 && (
-              <span className="rounded-full border border-border/60 bg-surface px-2.5 py-1 t-meta font-display font-semibold tabular-nums text-text-secondary">
-                {storeIds.length} of {activeStores.length}
-              </span>
+              <span className={COUNT_PILL}>{storeIds.length} of {activeStores.length}</span>
             )}
             {activeStores.length > 1 && (
               <Button
@@ -213,7 +236,7 @@ export const BuilderSchedulePanel = ({
             {visibleStores.length === 0 ? (
               <Note tone="muted">No store matches “{storeQuery.trim()}”.</Note>
             ) : (
-              <div role="group" aria-label="Stores that run this checklist" className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <div role="group" aria-label="Stores that run this checklist" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {visibleStores.map((store) => {
                   const on = storeIds.includes(store.id);
                   return (
@@ -277,7 +300,7 @@ export const BuilderSchedulePanel = ({
                 aria-checked={on}
                 onClick={() => onRecurrenceChange(opt.value)}
                 className={cn(
-                  'relative flex min-h-24 cursor-pointer flex-col items-start gap-2.5 rounded-xl border p-3 text-left outline-none transition-colors duration-150 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
+                  'relative flex min-h-24 cursor-pointer flex-col items-start gap-2 rounded-xl border p-3 text-left outline-none transition-colors duration-150 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
                   on ? 'border-primary-500/60 bg-primary-500/8' : 'border-border/60 bg-surface hover:border-border-hover',
                 )}
               >
@@ -311,7 +334,7 @@ export const BuilderSchedulePanel = ({
             icon={CalendarDays}
             title="Days it runs each week"
             hint="Leave a weekday off and no checklist is created that day."
-            aside={<span className="shrink-0 rounded-full border border-border/60 bg-surface px-2.5 py-1 t-meta font-display font-semibold text-text-secondary">{formatWeekdays(activeWeekdays)}</span>}
+            aside={<span className={COUNT_PILL}>{formatWeekdays(activeWeekdays)}</span>}
           >
             <div role="group" aria-label="Quick day sets" className="flex flex-wrap gap-1.5">
               {WEEKDAY_PRESETS.map((preset) => (
@@ -347,10 +370,9 @@ export const BuilderSchedulePanel = ({
               </>
             ) : (
               <>
-              <RosterShare storeIds={storeIds} definitionId={definitionId} rows={[]} activeWeekdays={activeWeekdays} onUse={onExhibitionsChange} />
-              <div className="grid grid-cols-1 gap-3 sm:max-w-sm">
-                <Field label="Last day">
-                  <div>
+                <RosterShare storeIds={storeIds} definitionId={definitionId} rows={[]} activeWeekdays={activeWeekdays} onUse={onExhibitionsChange} />
+                <div className="sm:max-w-sm">
+                  <Field label="Last day">
                     <DatePicker
                       value={parseDateStr(endDate)}
                       onChange={(d) => onEndDateChange(d ? toDateStr(d) : '')}
@@ -359,21 +381,20 @@ export const BuilderSchedulePanel = ({
                       className="w-full"
                       triggerClassName="w-full"
                     />
-                  </div>
-                </Field>
-              </div>
-              <div role="group" aria-label="Exhibition quick setup" className="flex flex-wrap gap-1.5">
-                {[3, 4, 5].map((n) => (
-                  <ToggleChip
-                    key={n}
-                    on={!!startDate && endDate === addDays(startDate, n - 1)}
-                    disabled={!startDate}
-                    onClick={() => { onEndDateChange(addDays(startDate, n - 1)); onActiveWeekdaysChange([0, 1, 2, 3, 4, 5, 6]); onIncludeOnLeaveChange(true); }}
-                  >
-                    {n}-day exhibition
-                  </ToggleChip>
-                ))}
-              </div>
+                  </Field>
+                </div>
+                <div role="group" aria-label="Exhibition quick setup" className="flex flex-wrap gap-1.5">
+                  {[3, 4, 5].map((n) => (
+                    <ToggleChip
+                      key={n}
+                      on={!!startDate && endDate === addDays(startDate, n - 1)}
+                      disabled={!startDate}
+                      onClick={() => { onEndDateChange(addDays(startDate, n - 1)); onActiveWeekdaysChange([0, 1, 2, 3, 4, 5, 6]); onIncludeOnLeaveChange(true); }}
+                    >
+                      {n}-day exhibition
+                    </ToggleChip>
+                  ))}
+                </div>
                 <div className="w-fit">
                   <Button variant="outline" size="sm" onClick={startRoster}>
                     <ListPlus size={14} aria-hidden="true" />
@@ -418,10 +439,8 @@ export const BuilderSchedulePanel = ({
 
       {picker && (
         <Section
-          icon={picker === 'weekdays' ? CalendarDays : CalendarCheck}
-          title={picker === 'weekdays' ? 'Two days a week' : 'Two dates a month'}
-          hint={picker === 'weekdays' ? 'Pick the two weekdays it runs. Picking a third replaces the oldest.' : 'Pick the two dates it runs. On shorter months the 29th to 31st use the last day.'}
-          aside={<span className="shrink-0 rounded-full border border-border/60 bg-surface px-2.5 py-1 t-meta font-display font-semibold text-text-secondary">{pickedChip(recurrence, occurrenceDays)}</span>}
+          {...PICKER_COPY[picker]}
+          aside={<span className={COUNT_PILL}>{pickedChip(recurrence, occurrenceDays)}</span>}
         >
           {picker === 'weekdays' ? (
             <WeekdayPicker value={occurrenceDays} onChange={onOccurrenceDaysChange} maxSelected={PICKER_SIZE} aria-label="The two weekdays this checklist runs" />
@@ -435,32 +454,32 @@ export const BuilderSchedulePanel = ({
       {!hasRoster && (
         <Section
           icon={Clock}
-          title={isOneTime ? 'When' : timed ? 'Starts & open hours' : 'Starts'}
+          title={whenTitle}
           hint={timed ? 'Pick a start date, then set when staff can fill it in.' : 'Pick the date the first run begins.'}
         >
           {timed && (
-          <div className="flex flex-col gap-2">
-            <span className="t-meta font-display font-semibold text-text-secondary">Quick windows</span>
-            <div role="group" aria-label="Quick time windows" className="flex flex-wrap gap-1.5">
-              {QUICK_WINDOWS.map((w) => {
-                const wantedLate = recurrence === 'DAILY' ? w.late : '';
-                const on = opensTime === w.opens && cutoffTime === w.closes && (lateUntilTime === wantedLate || (wantedLate === '' && !offerLate));
-                return (
-                  <ToggleChip
-                    key={w.label}
-                    on={on}
-                    onClick={() => { onOpensTimeChange(w.opens); onCutoffTimeChange(w.closes); onLateUntilTimeChange(wantedLate); }}
-                  >
-                    {on ? <Check size={14} strokeWidth={2.75} /> : <w.icon size={14} className="text-text-light" />}
-                    {w.label}
-                  </ToggleChip>
-                );
-              })}
+            <div className="flex flex-col gap-2">
+              <span className="t-meta font-display font-semibold text-text-secondary">Quick windows</span>
+              <div role="group" aria-label="Quick time windows" className="flex flex-wrap gap-1.5">
+                {QUICK_WINDOWS.map((w) => {
+                  const wantedLate = recurrence === 'DAILY' ? w.late : '';
+                  const on = opensTime === w.opens && cutoffTime === w.closes && (lateUntilTime === wantedLate || (wantedLate === '' && !offerLate));
+                  return (
+                    <ToggleChip
+                      key={w.label}
+                      on={on}
+                      onClick={() => { onOpensTimeChange(w.opens); onCutoffTimeChange(w.closes); onLateUntilTimeChange(wantedLate); }}
+                    >
+                      {on ? <Check size={14} strokeWidth={2.75} /> : <w.icon size={14} className="text-text-light" />}
+                      {w.label}
+                    </ToggleChip>
+                  );
+                })}
+              </div>
             </div>
-          </div>
           )}
 
-          <div className={cn('grid grid-cols-1 gap-3', timed ? cn('sm:grid-cols-2', offerLate ? 'lg:grid-cols-4' : 'lg:grid-cols-3') : 'sm:max-w-sm')}>
+          <div className={cn('grid grid-cols-1 gap-3', timed ? 'sm:grid-cols-2' : 'sm:max-w-sm', timed && (offerLate ? 'lg:grid-cols-4' : 'lg:grid-cols-3'))}>
             <Field label={isOneTime ? 'Due date' : 'Start date'} hint={hasRoster ? 'Set by the first exhibition' : startDateHint(recurrence, startDate)}>
               <DatePicker
                 value={parseDateStr(startDate)}
@@ -507,15 +526,12 @@ export const BuilderSchedulePanel = ({
           )}
           {timed && lateProblem && <Note tone="danger" icon={AlertCircle}>{lateProblem}</Note>}
           {!startDate && <Note tone="muted">Pick a start date to continue.</Note>}
-          {!timed ? null : hasTimeMismatch ? (
-            <Note tone="danger" icon={AlertCircle}>Opening and closing can’t be the same time.</Note>
-          ) : isOvernight ? (
-            <Note tone="muted" icon={Moon}>Overnight: closes at {cutoffTime} the next morning.</Note>
-          ) : null}
+          {timed && hasTimeMismatch && <Note tone="danger" icon={AlertCircle}>Opening and closing can’t be the same time.</Note>}
+          {timed && !hasTimeMismatch && isOvernight && <Note tone="muted" icon={Moon}>Overnight: closes at {cutoffTime} the next morning.</Note>}
         </Section>
       )}
 
-      <section aria-label="Schedule summary" className="flex flex-col gap-3 rounded-2xl border border-primary-500/25 bg-primary-500/[0.06] p-4 sm:p-5">
+      <section aria-label="Schedule summary" className="flex flex-col gap-3 rounded-2xl border border-primary-500/25 bg-primary-500/6 p-4 sm:p-5">
         <div className="flex items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-brand text-sky-brand-ink" aria-hidden="true">
             <CalendarCheck size={18} strokeWidth={2.25} />
@@ -523,42 +539,15 @@ export const BuilderSchedulePanel = ({
           <span className="t-card font-display font-bold text-text">How it will run</span>
         </div>
         <ul className="flex flex-col gap-2">
-          <li className="flex items-start gap-2 t-card font-display font-semibold text-text">
-            <Repeat size={15} className="mt-0.5 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden="true" />
-            {hasRoster ? 'One run per exhibition' : repeatSentence(recurrence, startDate, formatWeekdays(activeWeekdays))}
-          </li>
-          {recurrence === 'DAILY' && hasRoster && (
-            <li className="flex items-start gap-2 t-card font-display font-medium text-text-secondary">
-              <CalendarRange size={15} className="mt-0.5 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden="true" />
-              {rosterSentence(exhibitions, activeWeekdays)}
-            </li>
-          )}
+          <SummaryLine icon={Repeat} strong>{hasRoster ? 'One run per exhibition' : repeatSentence(recurrence, startDate, formatWeekdays(activeWeekdays))}</SummaryLine>
+          {recurrence === 'DAILY' && hasRoster && <SummaryLine icon={CalendarRange}>{rosterSentence(exhibitions, activeWeekdays)}</SummaryLine>}
           {recurrence === 'DAILY' && !hasRoster && endDate && (
-            <li className="flex items-start gap-2 t-card font-display font-medium text-text-secondary">
-              <CalendarRange size={15} className="mt-0.5 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden="true" />
-              Stops after {parseDateStr(endDate)?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
-            </li>
+            <SummaryLine icon={CalendarRange}>Stops after {parseDateStr(endDate)?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</SummaryLine>
           )}
-          <li className="flex items-start gap-2 t-card font-display font-medium text-text-secondary">
-            <Clock size={15} className="mt-0.5 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden="true" />
-            {hasRoster ? 'Open from the first to the last day of each exhibition' : timed ? windowSentence(opensTime, cutoffTime, isOvernight) : 'Due at the end of the day'}
-          </li>
-          <li className="flex items-start gap-2 t-card font-display font-medium text-text-secondary">
-            <Store size={15} className="mt-0.5 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden="true" />
-            {storeIds.length === 0 ? 'No store picked yet' : `${storeIds.length} ${storeIds.length === 1 ? 'store' : 'stores'}, one run each`}
-          </li>
-          {includeOnLeave && (
-            <li className="flex items-start gap-2 t-card font-display font-medium text-text-secondary">
-              <Plane size={15} className="mt-0.5 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden="true" />
-              People on leave or travel still fill it
-            </li>
-          )}
-          {early && (
-            <li className="flex items-start gap-2 t-card font-display font-medium text-text-secondary">
-              <Eye size={15} className="mt-0.5 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden="true" />
-              {early}
-            </li>
-          )}
+          <SummaryLine icon={Clock}>{runWindowText}</SummaryLine>
+          <SummaryLine icon={Store}>{storeIds.length === 0 ? 'No store picked yet' : `${storeIds.length} ${storeIds.length === 1 ? 'store' : 'stores'}, one run each`}</SummaryLine>
+          {includeOnLeave && <SummaryLine icon={Plane}>People on leave or travel still fill it</SummaryLine>}
+          {early && <SummaryLine icon={Eye}>{early}</SummaryLine>}
         </ul>
       </section>
     </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Lock, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -20,6 +20,14 @@ interface BuilderStepperProps {
   className?: string;
 }
 
+interface VariantProps {
+  steps: readonly StepItem[];
+  current: number;
+  states: StepState[];
+  onSelect: (index: number) => void;
+  className?: string;
+}
+
 type StepState = 'current' | 'done' | 'attention' | 'locked' | 'upcoming';
 
 const STATE_LABEL: Record<StepState, string> = {
@@ -30,6 +38,40 @@ const STATE_LABEL: Record<StepState, string> = {
   upcoming: 'Not started',
 };
 
+const DOT_TONE: Record<StepState, string> = {
+  current: 'bg-sky-brand text-sky-brand-ink',
+  done: 'bg-success-strong text-white',
+  attention: 'border-2 border-warning bg-warning/10 text-warning',
+  locked: 'border border-border bg-surface-hover text-text-light',
+  upcoming: 'border border-border bg-surface text-text-muted',
+};
+
+const LABEL_TONE: Record<StepState, string> = {
+  current: 'font-bold text-text',
+  done: 'font-semibold text-text',
+  attention: 'font-semibold text-warning',
+  locked: 'font-medium text-text-light',
+  upcoming: 'font-medium text-text-muted',
+};
+
+const BAR_TONE: Record<StepState, string> = {
+  current: 'bg-sky-brand',
+  done: 'bg-success-strong',
+  attention: 'bg-warning',
+  locked: 'bg-border',
+  upcoming: 'bg-border',
+};
+
+const ROW_TONE: Record<StepState, string> = {
+  current: 'bg-sky-brand/10',
+  done: 'cursor-pointer hover:bg-surface-hover',
+  attention: 'cursor-pointer hover:bg-warning/8',
+  locked: 'cursor-not-allowed opacity-60',
+  upcoming: 'cursor-pointer hover:bg-surface-hover',
+};
+
+const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-sky-brand/40';
+
 const stateOf = (index: number, current: number, maxReached: number, allUnlocked: boolean, valid: boolean): StepState => {
   if (index === current) return 'current';
   if (index < current) return valid ? 'done' : 'attention';
@@ -38,152 +80,121 @@ const stateOf = (index: number, current: number, maxReached: number, allUnlocked
   return 'upcoming';
 };
 
-const NumberDot = ({ index, state }: { index: number; state: StepState }) => (
+const stepAria = (index: number, step: StepItem, state: StepState) => `Step ${index + 1}: ${step.label}. ${STATE_LABEL[state]}`;
+
+const doneCount = (states: StepState[]) => states.filter((s) => s === 'done').length;
+
+const ProgressNote = ({ states }: { states: StepState[] }) => (
+  <p className="sr-only" aria-live="polite">{doneCount(states)} of {states.length} steps complete</p>
+);
+
+const DOT_MARK: Partial<Record<StepState, ReactNode>> = {
+  done: <Check size={13} strokeWidth={3} />,
+  locked: <Lock size={11} strokeWidth={2.5} />,
+};
+
+const StepDot = ({ index, state }: { index: number; state: StepState }) => (
   <span
     aria-hidden="true"
-    className={cn(
-      'flex size-6 shrink-0 items-center justify-center rounded-full t-meta font-display font-bold tabular-nums transition-colors duration-200 ease-out',
-      state === 'done' && 'bg-success text-white',
-      state === 'current' && 'border-2 border-text bg-surface text-text',
-      state === 'attention' && 'border-2 border-warning bg-warning/10 text-warning',
-      state === 'locked' && 'border border-border bg-surface-hover text-text-light',
-      state === 'upcoming' && 'border border-border bg-surface text-text-muted',
-    )}
+    className={cn('flex size-7 shrink-0 items-center justify-center rounded-full t-meta font-display font-bold tabular-nums transition-colors duration-200 ease-out', DOT_TONE[state])}
   >
-    {state === 'locked' ? <Lock size={11} strokeWidth={2.5} /> : index + 1}
+    {DOT_MARK[state] ?? index + 1}
   </span>
 );
 
-const SMALL_LABEL: Partial<Record<StepState, string>> = {
-  done: 'Completed',
-  attention: 'Needs attention',
-};
-
-const SMALL_LABEL_TONE: Partial<Record<StepState, string>> = {
-  done: 'text-success',
-  attention: 'text-warning',
-};
-
-const StepList = ({ steps, states, onSelect, className }: { steps: readonly StepItem[]; states: StepState[]; onSelect: (i: number) => void; className?: string }) => (
-  <nav aria-label="Checklist builder progress" className={cn('rounded-2xl border border-border/60 bg-surface p-4 shadow-sm', className)}>
-    <ol className="flex flex-col gap-1">
-      {steps.map((step, index) => {
-        const state = states[index];
-        const locked = state === 'locked';
-        const small = SMALL_LABEL[state];
-        return (
-          <li key={step.label}>
-            <button
-              type="button"
-              onClick={() => !locked && onSelect(index)}
-              disabled={locked}
-              aria-current={state === 'current' ? 'step' : undefined}
-              aria-label={`Step ${index + 1}: ${step.label}. ${STATE_LABEL[state]}`}
-              title={step.summary}
-              className={cn(
-                'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-sky-brand/40',
-                state === 'current' ? 'bg-surface-hover' : locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-surface-hover/60',
-              )}
-            >
-              <NumberDot index={index} state={state} />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                {small && <span className={cn('t-meta font-display font-semibold uppercase leading-none tracking-wide', SMALL_LABEL_TONE[state])}>{small}</span>}
-                <span className={cn('truncate font-display text-sm leading-5', state === 'current' ? 'font-semibold text-text' : state === 'done' ? 'font-medium text-text' : 'font-medium text-text-muted')}>
-                  {step.label}
-                </span>
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-    <p className="sr-only" aria-live="polite">{states.filter((s) => s === 'done').length} of {steps.length} steps complete</p>
-  </nav>
-);
-
-const StepTimeline = ({ steps, current, states, onSelect, className }: { steps: readonly StepItem[]; current: number; states: StepState[]; onSelect: (i: number) => void; className?: string }) => {
-  const [open, setOpen] = useState(false);
-  const progress = steps.length > 1 ? (current / (steps.length - 1)) * 100 : 0;
+const StepRow = ({ index, step, state, onSelect, className }: { index: number; step: StepItem; state: StepState; onSelect: (index: number) => void; className: string }) => {
+  const locked = state === 'locked';
+  const attention = state === 'attention';
+  const note = attention ? 'Needs attention' : step.summary;
   return (
-    <nav aria-label="Checklist builder progress" className={cn('flex min-w-0 flex-col', className)}>
-      <ol className="relative flex min-w-0 flex-col gap-1">
-        {open && (
-          <>
-            <span aria-hidden="true" className="absolute bottom-3 left-[5px] top-3 w-0.5 rounded-full bg-border/70" />
-            <span aria-hidden="true" className="absolute left-[5px] top-3 w-0.5 rounded-full bg-sky-brand transition-[height] duration-300 ease-out" style={{ height: `calc((100% - 1.5rem) * ${progress / 100})` }} />
-          </>
-        )}
-        {steps.map((step, index) => {
-          const state = states[index];
-          const isCurrent = state === 'current';
-          if (!open && !isCurrent) return null;
-          const locked = state === 'locked';
-          return (
-            <li key={step.label} className={cn('relative', open && 'pl-6')}>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'absolute left-0 top-1/2 flex size-3 -translate-y-1/2 items-center justify-center rounded-full ring-4 ring-surface transition-colors duration-200',
-                  isCurrent && 'bg-sky-brand',
-                  state === 'done' && 'bg-sky-brand/70 text-white',
-                  state === 'attention' && 'bg-warning',
-                  (state === 'upcoming' || locked) && 'border-2 border-border bg-surface',
-                  !open && 'hidden',
-                )}
-              >
-                {state === 'done' && <Check size={8} strokeWidth={4} />}
-              </span>
-              {isCurrent ? (
-                <button
-                  type="button"
-                  onClick={() => setOpen((v) => !v)}
-                  aria-expanded={open}
-                  aria-label={`Step ${index + 1} of ${steps.length}: ${step.label}. ${open ? 'Hide' : 'Show'} all steps`}
-                  className="flex w-full items-center gap-3 rounded-xl border border-border/40 bg-surface px-3.5 py-2.5 text-left shadow-[0_6px_20px_-8px_rgb(15_23_42/0.22)] outline-none transition-shadow duration-200 focus-visible:ring-2 focus-visible:ring-sky-brand/40 cursor-pointer"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="font-display text-sm font-bold leading-5 text-text">{step.label}</span>
-                    {step.description && <span className="text-xs leading-4 text-text-muted">{step.description}</span>}
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-sky-brand/10 px-2 py-1 t-meta font-display font-semibold tabular-nums text-sky-brand-text">
-                    {index + 1}/{steps.length}
-                    <ChevronDown size={12} strokeWidth={3} aria-hidden="true" className={cn('transition-transform duration-200', open && 'rotate-180')} />
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => { if (!locked) { onSelect(index); setOpen(false); } }}
-                  disabled={locked}
-                  aria-label={`Step ${index + 1}: ${step.label}. ${STATE_LABEL[state]}`}
-                  className={cn(
-                    'flex min-h-9 w-full items-center gap-2 rounded-lg px-1 text-left font-display text-sm outline-none focus-visible:ring-2 focus-visible:ring-sky-brand/40',
-                    locked ? 'cursor-not-allowed text-text-light' : 'cursor-pointer text-text-muted hover:text-text',
-                    state === 'attention' && 'text-warning',
-                  )}
-                >
-                  {step.label}
-                  {state === 'attention' && <span className="t-meta font-semibold">· Needs attention</span>}
-                </button>
-              )}
-            </li>
-          );
-        })}
+    <button
+      type="button"
+      onClick={() => !locked && onSelect(index)}
+      disabled={locked}
+      aria-current={state === 'current' ? 'step' : undefined}
+      aria-label={stepAria(index, step, state)}
+      className={cn('flex w-full items-center gap-3 text-left transition-colors duration-200 ease-out', FOCUS, ROW_TONE[state], className)}
+    >
+      <StepDot index={index} state={state} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className={cn('truncate t-card font-display', LABEL_TONE[state])}>{step.label}</span>
+        {note && <span className={cn('truncate t-meta font-display', attention ? 'font-semibold text-warning' : 'text-text-muted')}>{note}</span>}
+      </span>
+    </button>
+  );
+};
+
+const StepList = ({ steps, states, onSelect, className }: VariantProps) => {
+  const done = doneCount(states);
+  return (
+    <nav aria-label="Checklist builder progress" className={cn('flex flex-col gap-4', className)}>
+      <div className="flex flex-col gap-2 px-1">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="t-card font-display font-bold text-text">Your progress</span>
+          <span className="t-meta font-display font-semibold tabular-nums text-text-muted">{done} of {steps.length}</span>
+        </span>
+        <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-border/70">
+          <span className="block h-full rounded-full bg-success-strong transition-[width] duration-300 ease-out" style={{ width: `${(done / steps.length) * 100}%` }} />
+        </span>
+      </div>
+      <ol className="flex flex-col gap-1">
+        {steps.map((step, index) => (
+          <li key={step.label}>
+            <StepRow index={index} step={step} state={states[index]} onSelect={onSelect} className="min-h-12 rounded-xl px-3 py-2" />
+          </li>
+        ))}
       </ol>
-      <p className="sr-only" aria-live="polite">{states.filter((s) => s === 'done').length} of {steps.length} steps complete</p>
+      <ProgressNote states={states} />
     </nav>
   );
 };
 
-const BAR_TONE: Record<StepState, string> = {
-  current: 'bg-sky-brand',
-  done: 'bg-sky-brand/70',
-  attention: 'bg-warning',
-  locked: 'bg-border',
-  upcoming: 'bg-border',
+const StepTimeline = ({ steps, current, states, onSelect, className }: VariantProps) => {
+  const [open, setOpen] = useState(false);
+  const step = steps[current];
+  const pick = (index: number) => {
+    onSelect(index);
+    setOpen(false);
+  };
+  return (
+    <nav aria-label="Checklist builder progress" className={cn('flex min-w-0 flex-col gap-2', className)}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label={`Step ${current + 1} of ${steps.length}: ${step.label}. ${open ? 'Hide' : 'Show'} all steps`}
+        className={cn('flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border/60 bg-surface px-3 py-2.5 text-left transition-colors duration-200 ease-out hover:border-border-hover', FOCUS)}
+      >
+        <StepDot index={current} state="current" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="t-card font-display font-bold text-text">{step.label}</span>
+          {step.description && <span className="t-meta text-text-muted">{step.description}</span>}
+        </span>
+        <span className="flex shrink-0 items-center gap-1 rounded-full bg-sky-brand/10 px-2 py-1 t-meta font-display font-semibold tabular-nums text-sky-brand-text">
+          {current + 1}/{steps.length}
+          <ChevronDown size={12} strokeWidth={3} aria-hidden="true" className={cn('transition-transform duration-200', open && 'rotate-180')} />
+        </span>
+      </button>
+      <ol aria-hidden="true" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+        {states.map((state, index) => (
+          <li key={steps[index].label} className={cn('h-1 rounded-full transition-colors duration-200', BAR_TONE[state])} />
+        ))}
+      </ol>
+      {open && (
+        <ol className="flex flex-col gap-1 rounded-xl border border-border/60 bg-surface p-1">
+          {steps.map((item, index) => (
+            <li key={item.label}>
+              <StepRow index={index} step={item} state={states[index]} onSelect={pick} className="min-h-11 rounded-lg px-2 py-1.5" />
+            </li>
+          ))}
+        </ol>
+      )}
+      <ProgressNote states={states} />
+    </nav>
+  );
 };
 
-const StepStrip = ({ steps, current, states, onSelect, className }: { steps: readonly StepItem[]; current: number; states: StepState[]; onSelect: (i: number) => void; className?: string }) => (
+const StepStrip = ({ steps, current, states, onSelect, className }: VariantProps) => (
   <nav aria-label="Checklist builder progress" className={cn('flex min-w-0 flex-col gap-1', className)}>
     <p className="t-meta font-display text-text-muted sm:hidden">
       Step {current + 1} of {steps.length} · <span className="font-bold text-text">{steps[current]?.label}</span>
@@ -192,29 +203,19 @@ const StepStrip = ({ steps, current, states, onSelect, className }: { steps: rea
       {steps.map((step, index) => {
         const state = states[index];
         const locked = state === 'locked';
-        const isCurrent = state === 'current';
         return (
           <li key={step.label} className="min-w-0">
             <button
               type="button"
               onClick={() => !locked && onSelect(index)}
               disabled={locked}
-              aria-current={isCurrent ? 'step' : undefined}
-              aria-label={`Step ${index + 1}: ${step.label}. ${STATE_LABEL[state]}`}
+              aria-current={state === 'current' ? 'step' : undefined}
+              aria-label={stepAria(index, step, state)}
               title={step.summary}
-              className={cn(
-                'flex h-11 w-full flex-col justify-center gap-1.5 rounded-lg outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-sky-brand/40',
-                locked ? 'cursor-not-allowed' : 'cursor-pointer',
-              )}
+              className={cn('flex h-11 w-full flex-col justify-center gap-1.5 rounded-lg transition-colors duration-200', FOCUS, locked ? 'cursor-not-allowed' : 'cursor-pointer')}
             >
               <span aria-hidden="true" className={cn('block h-1 w-full rounded-full transition-colors duration-200', BAR_TONE[state])} />
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'hidden truncate t-meta font-display sm:block',
-                  isCurrent ? 'font-bold text-text' : state === 'attention' ? 'font-semibold text-warning' : 'text-text-muted',
-                )}
-              >
+              <span aria-hidden="true" className={cn('hidden truncate t-meta font-display sm:block', LABEL_TONE[state])}>
                 {step.label}
               </span>
             </button>
@@ -222,15 +223,16 @@ const StepStrip = ({ steps, current, states, onSelect, className }: { steps: rea
         );
       })}
     </ol>
-    <p className="sr-only" aria-live="polite">{states.filter((s) => s === 'done').length} of {steps.length} steps complete</p>
+    <ProgressNote states={states} />
   </nav>
 );
+
+const VARIANT = { list: StepList, timeline: StepTimeline, strip: StepStrip } as const;
 
 export const BuilderStepper = ({
   steps, current, maxReached, allUnlocked, isStepValid, onSelect, variant, className,
 }: BuilderStepperProps) => {
   const states = steps.map((_, index) => stateOf(index, current, maxReached, allUnlocked, isStepValid(index)));
-  if (variant === 'list') return <StepList steps={steps} states={states} onSelect={onSelect} className={className} />;
-  if (variant === 'strip') return <StepStrip steps={steps} current={current} states={states} onSelect={onSelect} className={className} />;
-  return <StepTimeline steps={steps} current={current} states={states} onSelect={onSelect} className={className} />;
+  const Variant = VARIANT[variant];
+  return <Variant steps={steps} current={current} states={states} onSelect={onSelect} className={className} />;
 };
