@@ -26,6 +26,7 @@ import { NOT_DELETED, additionalAssigneeTaskIds, buildVisibilityCondition, asser
 import { peopleByIds, approverNames, tagsByTask, syncTaskTags, taskTagIds, syncTaskReviewers, reviewersByTask, replaceAdditionalAssignees, loadStatusUpdates } from "./taskRelations.js"
 import { dropTaskSummaries, complianceReport, ownerStats, summary, pendingApproval } from "./taskReports.js"
 import { FRONT_LINE_BACK_MESSAGE, isBackwardMove } from "./taskStatusRules.js"
+import { resolvePeerReviewers } from "./peerDelegation.js"
 export type { TaskOwnerStatsRow, TaskPendingApprovalRow, TaskSummaryRow, TaskSummaryScope } from "./taskReports.js"
 
 const DAY_MS = 86_400_000;
@@ -313,6 +314,8 @@ export const taskService = {
         const { additionalAssigneeIds, tagIds, reviewerIds, startDate, dueDate, ...rest } = input;
         assertCanSetReviewers(reviewerIds, user);
         assertDatesInOrder(startDate, dueDate);
+        const peerReviewerIds = await resolvePeerReviewers(user, [rest.assigneeId, ...(additionalAssigneeIds ?? [])], rest.departmentId);
+        const allReviewerIds = [...new Set([...(reviewerIds ?? []), ...peerReviewerIds])];
         const id = createId();
         const departmentId = rest.departmentId ?? (await departmentOfUser(rest.assigneeId)) ?? undefined;
         const involvedDepartments = await involvedDepartmentIds({ departmentId: departmentId ?? null, assigneeId: rest.assigneeId ?? null }, additionalAssigneeIds ?? []);
@@ -339,7 +342,7 @@ export const taskService = {
 
             if (needsHead) await applyApprovalPlan(tx, id, planApprovalRows([], involvedDepartments, requiredDepartments, true));
             if (tagIds) await syncTaskTags(tx, id, tagIds);
-            if (reviewerIds?.length) await syncTaskReviewers(tx, id, reviewerIds);
+            if (allReviewerIds.length) await syncTaskReviewers(tx, id, allReviewerIds);
 
             const [created] = await tx.select().from(tasks).where(eq(tasks.id, id)).limit(1);
             return created!;
