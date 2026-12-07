@@ -365,6 +365,12 @@ export const MyChecklists = () => {
       </div>
 
       <div className="flex items-center gap-3 flex-wrap">
+        {/* Phones have no view toggle here, so the row says how many are listed instead of leaving the filter alone. */}
+        {!isPending && (
+          <p className="t-card font-display font-semibold text-text-secondary sm:hidden">
+            {instances.length} {instances.length === 1 ? 'checklist' : 'checklists'}
+          </p>
+        )}
         <div className="shrink-0">
           <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey={`view:checklists:${user?.id ?? "anon"}`} />
         </div>
