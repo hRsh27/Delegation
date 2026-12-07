@@ -30,7 +30,7 @@ import { TaskPriorityChipPicker } from './TaskPriorityChipPicker';
 import { TaskQuickDue } from './form/TaskQuickDue';
 import { TaskFormProgress } from './form/TaskFormProgress';
 import { FormField, StepHeading } from '../tickets/form/FormField';
-import { FIELD_TRIGGER_CLASS } from '../tickets/form/formConstants';
+import { FIELD_TRIGGER_CLASS, FORM_GRID_CLASS, FORM_PANEL_CLASS, QUIET_BOX_CLASS, QUIET_FIELD_CLASS } from '../tickets/form/formConstants';
 import { FIELD_CARD_CLASS } from './taskFormFieldStyles';
 import { errorMessage } from '../../lib/queryHelpers';
 import { RepeatPicker } from './recurrence/RepeatPicker';
@@ -54,7 +54,6 @@ const focusDepartmentField = () => {
   field?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true });
 };
 
-const QUIET_FIELD_CLASS = 'font-display border-transparent bg-surface-hover/50 hover:bg-surface-hover focus:bg-surface';
 
 /** A day picked with no time means the end of that day, as the delegation form has always done. */
 const dueMomentOf = (day: Date | null): Date | undefined =>
@@ -355,7 +354,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
       <form
         id="task-form"
         onSubmit={handleSubmit(onSubmit, () => haptic('error'))}
-        className="grid gap-6 px-5 pb-4 pt-0 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-8"
+        className={FORM_GRID_CLASS}
         noValidate
         aria-busy={isBusy}
       >
@@ -396,7 +395,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
                   rows={5}
                   placeholder="e.g. Check every counter's hallmark records against the register, note any gaps, and send the list to the manager by Friday."
                   toolbar={<AttachFilesToolbar onFiles={(list) => setFiles((prev) => [...prev, ...Array.from(list)])} disabled={isBusy} />}
-                  containerClassName="border-transparent bg-surface-hover/50 focus-within:bg-surface"
+                  containerClassName={QUIET_BOX_CLASS}
                 >
                   {files.length > 0 && (
                     <StagedFileChips files={files} onRemove={(i) => setFiles((prev) => prev.filter((_, idx) => idx !== i))} />
@@ -407,7 +406,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
           </FormField>
         </div>
 
-        <div className="flex flex-col gap-5 min-w-0 lg:self-start lg:p-4 lg:rounded-lg lg:border lg:border-border/60 lg:bg-surface-hover/30">
+        <div className={FORM_PANEL_CLASS}>
           <StepHeading step={2} title="Who and when" subtitle={ownScopeOnly ? 'Pick the team. Its manager chooses who does it.' : 'Pick the team first, then the people.'} />
 
           {needsHeadOk && (

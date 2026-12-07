@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Check, CornerUpLeft, Store } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '../../components';
@@ -7,6 +7,7 @@ import { complianceToneClass } from '../checklist/checklistDisplay';
 import { stageLabel } from '../checklist/approvalStage';
 import { formatDateTime } from '../checklist/checklistDisplay';
 import { GROUP_LOOK } from './checklistQueueLayout';
+import type { ChecklistSection } from './checklistSections';
 import { formatWaiting, groupOf, type ChecklistRow } from './verificationModel';
 import { useSharedNow } from '../../lib/useSharedNow';
 
@@ -19,7 +20,10 @@ const STICKY_CELL = 'sticky z-10 bg-surface transition-colors group-hover:bg-sur
 const CELL_TIGHT = 'py-1.5 pointer-coarse:py-2 border-t border-border/60';
 
 interface ChecklistQueueTableProps {
-  rows: ChecklistRow[];
+  sections: ChecklistSection[];
+  collapsed: ReadonlySet<string>;
+  renderHeader: (section: ChecklistSection) => ReactNode;
+  showDates?: boolean;
   activeId: string | null;
   showDepartment?: boolean;
   onOpen: (id: string) => void;
@@ -28,8 +32,8 @@ interface ChecklistQueueTableProps {
 }
 
 const TableRow = memo(function TableRow({
-  row, active, showDepartment, onOpen, onApprove, onSendBack,
-}: { row: ChecklistRow; active: boolean; showDepartment: boolean; onOpen: (id: string) => void; onApprove: (id: string) => void; onSendBack: (id: string) => void }) {
+  row, active, showDepartment, showDate, onOpen, onApprove, onSendBack,
+}: { row: ChecklistRow; active: boolean; showDepartment: boolean; showDate: boolean; onOpen: (id: string) => void; onApprove: (id: string) => void; onSendBack: (id: string) => void }) {
   const now = useSharedNow();
   const { id, instance, risk } = row;
   const group = groupOf(row);
@@ -48,6 +52,7 @@ const TableRow = memo(function TableRow({
       </td>
       <th scope="row" style={{ left: `${STICKY_LEFT[1]}rem` }} className={cn(TD_CLASS, CELL_TIGHT, STICKY_CELL, 'font-normal text-left align-middle')}>
         <span title={instance.title} className={cn('block t-card font-display leading-snug truncate text-nowrap!', active ? 'font-bold' : 'font-semibold', 'text-text')}>{instance.title}</span>
+        {showDate && <span className="block t-meta font-display text-text-muted">{row.periodText}</span>}
       </th>
       <td className={cn(TD_CLASS, CELL_TIGHT, 'border-l border-border/40')}>
         <span className="flex min-w-0 items-center gap-1 t-meta text-text-muted" title={[row.storeName, showDepartment ? row.deptName : null].filter(Boolean).join(' · ')}>
@@ -86,7 +91,7 @@ const TableRow = memo(function TableRow({
 });
 
 export const ChecklistQueueTable = memo(function ChecklistQueueTable({
-  rows, activeId, showDepartment = true, onOpen, onApprove, onSendBack,
+  sections, collapsed, renderHeader, showDates = false, activeId, showDepartment = true, onOpen, onApprove, onSendBack,
 }: ChecklistQueueTableProps) {
   return (
     <div className={cn(TABLE_FRAME_CLASS, 'max-h-[min(70svh,40rem)]')}>
@@ -107,19 +112,27 @@ export const ChecklistQueueTable = memo(function ChecklistQueueTable({
             <th scope="col" className={cn(TH_CLASS, 'border-l border-primary-700/40 text-right')}>Actions</th>
           </tr>
         </thead>
-        <tbody>
-          {rows.map((row) => (
-            <TableRow
-              key={row.id}
-              row={row}
-              active={row.id === activeId}
-              showDepartment={showDepartment}
-              onOpen={onOpen}
-              onApprove={onApprove}
-              onSendBack={onSendBack}
-            />
-          ))}
-        </tbody>
+        {sections.map((section) => (
+          <tbody key={section.key}>
+            <tr>
+              <th scope="rowgroup" colSpan={COL_WIDTHS.length} className="border-t border-border/60 bg-surface-hover p-0 text-left font-normal">
+                <div className="sticky left-0 w-fit px-3 py-1.5">{renderHeader(section)}</div>
+              </th>
+            </tr>
+            {!collapsed.has(section.key) && section.rows.map((row) => (
+              <TableRow
+                key={row.id}
+                row={row}
+                active={row.id === activeId}
+                showDepartment={showDepartment}
+                showDate={showDates || row.multiDay}
+                onOpen={onOpen}
+                onApprove={onApprove}
+                onSendBack={onSendBack}
+              />
+            ))}
+          </tbody>
+        ))}
       </table>
     </div>
   );

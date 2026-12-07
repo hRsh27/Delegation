@@ -41,7 +41,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           <label
             htmlFor={id}
             className={cn(
-              "flex items-center gap-1.5 t-meta font-bold tracking-wide text-text-muted transition-colors duration-150 group-focus-within/input:text-primary-600 px-1",
+              "flex items-center gap-1.5 t-meta font-display font-semibold text-text-secondary",
               labelClassName
             )}
           >
@@ -64,11 +64,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             className={cn(
               "w-full h-12 rounded-xl border px-4 text-sm font-medium transition-colors duration-150",
               "bg-surface text-text placeholder:text-text-light",
-              "focus:outline-none",
+              "outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20",
               "disabled:bg-muted disabled:text-text-light disabled:cursor-not-allowed disabled:border-border",
               suffix && "pr-11",
               error
-                ? "border-danger focus:border-danger bg-danger/5"
+                ? "border-danger focus:border-danger focus-visible:ring-danger/20 bg-danger/5"
                 : "border-border hover:border-border-hover focus:border-primary-500",
               className
             )}

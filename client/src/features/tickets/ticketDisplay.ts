@@ -12,6 +12,9 @@ export const formatAge = (iso: string): string => {
   return `${Math.floor(days / 30)}mo`;
 };
 
+export const ticketCategoryText = (ticket: Pick<Ticket, 'category' | 'subcategory'>): string | null =>
+  [ticket.category?.name, ticket.category && ticket.subcategory?.name].filter(Boolean).join(' / ') || null;
+
 export const ticketCode = (id: string) => `TICK-${id ? id.slice(0, 6).toUpperCase() : '------'}`;
 
 export const formatShortDateTime = (iso: string) => {

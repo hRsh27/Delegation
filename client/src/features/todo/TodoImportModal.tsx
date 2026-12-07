@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from 'react';
-import { AlertCircle, CalendarDays, Check, CheckCircle2, Download, FileSpreadsheet, UploadCloud } from 'lucide-react';
-import { Button, Modal, PriorityChip, StatusBadge } from '../../components';
+import { AlertCircle, CalendarDays, Check, Download, FileSpreadsheet, UploadCloud } from 'lucide-react';
+import { Button, IconChip, Modal, PriorityChip, StatusChip } from '../../components';
 import { cn } from '@/lib/utils';
 import { downloadBlob, xlsxBlob } from '../../lib/exportTable';
 import { PRIORITY_MAP } from '../tasks/taskDisplay';
@@ -215,10 +215,10 @@ export const TodoImportModal = ({ onClose }: TodoImportModalProps) => {
                       <span className="t-card font-display font-semibold leading-snug text-text line-clamp-2 break-words">{row.text}</span>
                       <span className="flex flex-wrap items-center gap-1.5">
                         {row.completed
-                          ? <StatusBadge variant="success" icon={CheckCircle2} label="Done" />
+                          ? <StatusChip status="completed" label="Done" />
                           : <PriorityChip meta={PRIORITY_MAP[row.priority]} />}
                         {row.dueDate && (
-                          <StatusBadge variant={past ? 'critical' : 'neutral'} icon={CalendarDays} label={past ? `Past, ${dueLabel(row.dueDate)}` : dueLabel(row.dueDate)} />
+                          <IconChip icon={CalendarDays} tone={past ? 'bg-danger' : 'bg-primary-700'} label={past ? `Past, ${dueLabel(row.dueDate)}` : dueLabel(row.dueDate)} className={past ? 'border-danger/30' : undefined} labelClassName={past ? 'text-danger' : undefined} />
                         )}
                       </span>
                       {warnings.map((w) => (

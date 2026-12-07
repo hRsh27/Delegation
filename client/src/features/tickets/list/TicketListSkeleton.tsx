@@ -1,24 +1,23 @@
 import { Skeleton } from '../../../components';
-import { TICKET_GRID_CLASS } from './ticketLayout';
+import { BOARD_COLUMN_CLASS, BOARD_COLUMN_IDLE, boardRowClass } from '../../../components/boardColumn';
+import { WORK_GRID_CLASS } from '../../../components/workCard';
+import { cn } from '@/lib/utils';
 import { TableSkeleton } from '../../../components/dataTable';
 
 type SkeletonView = 'list' | 'board' | 'table' | 'timeline';
 
 const CardSkeleton = ({ className }: { className?: string }) => (
-  <div className={`flex flex-col gap-2 p-3.5 rounded-2xl bg-surface border border-border/60 ${className ?? ''}`}>
-    <div className="flex items-start gap-2">
-      <div className="flex-1 flex flex-col gap-1 sm:gap-2">
-        <Skeleton className="h-4 w-4/5 rounded-md" />
-        <Skeleton className="h-4 w-1/2 rounded-md" />
-      </div>
-      <Skeleton className="size-5 sm:size-6 rounded-full shrink-0" />
+  <div className={cn('flex flex-col gap-1.5 p-2.5 rounded-2xl bg-surface border border-border/60 dark:border-white/[0.06]', className)}>
+    <div className="flex items-center justify-between gap-1.5">
+      <Skeleton className="h-4 w-12 rounded-md" />
+      <Skeleton className="size-6 rounded-full shrink-0" />
     </div>
-    <Skeleton className="h-4 w-24 rounded-md" />
+    <Skeleton className="h-4 w-4/5 rounded-md" />
+    <Skeleton className="h-3.5 w-1/2 rounded-md" />
     <div className="flex items-center gap-1.5 flex-wrap">
-      <Skeleton className="h-6 sm:h-7 w-20 rounded-full" />
-      <Skeleton className="h-6 sm:h-7 w-16 rounded-full" />
-      <Skeleton className="h-6 sm:h-7 w-20 rounded-full" />
-      <Skeleton className="hidden sm:block h-7 w-24 rounded-full" />
+      <Skeleton className="h-7 w-20 rounded-lg" />
+      <Skeleton className="h-7 w-16 rounded-lg" />
+      <Skeleton className="h-7 w-24 rounded-lg" />
     </div>
   </div>
 );
@@ -29,7 +28,7 @@ const ListSkeleton = () => (
       <Skeleton className="size-6 sm:size-7 rounded-md shrink-0" />
       <Skeleton className="h-4 w-32 rounded-md" />
     </div>
-    <div className={TICKET_GRID_CLASS}>
+    <div className={WORK_GRID_CLASS}>
       {Array.from({ length: 8 }).map((_, i) => (
         <CardSkeleton
           key={i}
@@ -41,12 +40,12 @@ const ListSkeleton = () => (
 );
 
 const BoardSkeleton = () => (
-  <div className="grid grid-flow-col auto-cols-[17.5rem] sm:auto-cols-[minmax(18rem,1fr)] lg:auto-cols-[minmax(15rem,1fr)] gap-3 sm:gap-4 overflow-hidden">
+  <div className={cn(boardRowClass(5), 'overflow-hidden')}>
     {Array.from({ length: 5 }).map((_, i) => (
-      <div key={i} className="flex flex-col gap-3 p-2.5 rounded-2xl border border-border/40 bg-surface-hover/30">
-        <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+      <div key={i} className={cn(BOARD_COLUMN_CLASS, BOARD_COLUMN_IDLE, 'xl:min-w-0')}>
+        <div className="flex items-center gap-2 px-2 py-2">
+          <Skeleton className="size-7 rounded-lg" />
           <Skeleton className="h-4 w-24 rounded-md" />
-          <Skeleton className="h-6 w-7 rounded-full" />
         </div>
         <CardSkeleton />
         <CardSkeleton className={i % 2 === 0 ? undefined : 'hidden sm:flex'} />

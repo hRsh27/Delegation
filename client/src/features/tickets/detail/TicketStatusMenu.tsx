@@ -1,4 +1,4 @@
-import { ChevronUp, MoreHorizontal } from 'lucide-react';
+import { ChevronRight, ChevronUp, MoreHorizontal } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
 import { Button } from '../../../components';
 import { getStatusChipMeta, type StatusChipStatus } from '../../../components/statusChip';
@@ -33,13 +33,14 @@ export const TicketStatusMenu = ({ options, current, onPick, isBusy = false }: T
       {primary && (
         <Button
           variant="primary"
-          size="md"
+          size="sm"
           isLoading={isBusy}
           disabled={isBusy}
           onClick={() => onPick(primary.value)}
-          className="max-sm:flex-1 max-sm:h-11 font-display font-semibold"
+          className="max-sm:flex-1 max-sm:min-w-0 font-display"
         >
-          {primary.label}
+          {!isBusy && <ChevronRight size={14} className="shrink-0" aria-hidden />}
+          <span className="truncate">{primary.label}</span>
         </Button>
       )}
       {rest.length > 0 && (
@@ -47,14 +48,13 @@ export const TicketStatusMenu = ({ options, current, onPick, isBusy = false }: T
           <DropdownMenuTrigger asChild>
             <Button
               variant="outline"
-              size="md"
+              size="sm"
+              aria-label={primary ? 'More status actions' : undefined}
               disabled={isBusy}
               isLoading={!primary && isBusy}
-              className={`max-sm:h-11 gap-1.5 font-display font-semibold ${primary ? 'max-sm:px-4' : 'max-sm:flex-1'}`}
+              className={`font-display ${primary ? 'shrink-0 px-2.5 pointer-coarse:min-w-11' : 'max-sm:flex-1'}`}
             >
-              {primary ? <MoreHorizontal size={16} strokeWidth={2.5} aria-hidden /> : null}
-              {primary ? 'More' : 'Change status'}
-              {!primary && <ChevronUp size={16} strokeWidth={2.5} className="opacity-70" aria-hidden />}
+              {primary ? <MoreHorizontal size={16} aria-hidden /> : <>Change status<ChevronUp size={14} className="opacity-70" aria-hidden /></>}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent

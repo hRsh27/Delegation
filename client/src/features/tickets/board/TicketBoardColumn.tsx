@@ -2,24 +2,25 @@ import { memo, useMemo, useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { Inbox } from 'lucide-react';
 import { EmptyState } from '../../../components';
-import { TicketCard } from '../TicketCard';
-import { STATUS_CONFIG } from '../ticketDisplay';
+import { BoardColumn } from '../../../components/boardColumn';
+import { getStatusChipMeta, type StatusChipStatus } from '../../../components/statusChip';
+import { STATUS_CONFIG, formatDueLabel } from '../ticketDisplay';
 import type { Ticket } from '../../../api/ticket';
 import { DraggableTicketCard } from './DraggableTicketCard';
 
 export interface TicketBoardColumnProps {
   status: Ticket['status'];
   tickets: Ticket[];
-  draggable: boolean;
+  fillsRow: boolean;
   onOpen: (ticket: Ticket) => void;
   departmentNames?: Map<string, string>;
 }
 
 const CLOSED_WINDOW_MS = 14 * 86_400_000;
 
-export const TicketBoardColumn = memo(({ status, tickets, draggable, onOpen, departmentNames }: TicketBoardColumnProps) => {
-  const { setNodeRef, isOver } = useDroppable({ id: status, disabled: !draggable });
-  const config = STATUS_CONFIG[status];
+export const TicketBoardColumn = memo(({ status, tickets, fillsRow, onOpen, departmentNames }: TicketBoardColumnProps) => {
+  const { setNodeRef, isOver } = useDroppable({ id: status });
+  const StatusIcon = getStatusChipMeta(status.toLowerCase() as StatusChipStatus).icon;
   const [showOlder, setShowOlder] = useState(false);
   const visible = useMemo(() => {
     if (status !== 'CLOSED' || showOlder) return tickets;
@@ -29,65 +30,36 @@ export const TicketBoardColumn = memo(({ status, tickets, draggable, onOpen, dep
   const hiddenCount = tickets.length - visible.length;
 
   return (
-    <div
-      ref={setNodeRef}
-      className={`flex flex-col gap-3 rounded-2xl border min-w-0 p-2 sm:p-2.5 transition-colors duration-300 h-full ${
-        isOver
-          ? 'border-primary-400/60 bg-primary-500/5 ring-2 ring-primary-400/25'
-          : 'border-border/40 bg-surface-hover/30 hover:bg-surface-hover/50'
-      }`}
+    <BoardColumn
+      nodeRef={setNodeRef}
+      label={STATUS_CONFIG[status].label}
+      noun="ticket"
+      count={tickets.length}
+      overdueCount={tickets.filter((ticket) => formatDueLabel(ticket)?.overdue).length}
+      icon={<StatusIcon size={16} strokeWidth={2.5} />}
+      isOver={isOver}
+      fillsRow={fillsRow}
     >
-      <div className="flex items-center justify-between gap-2 px-2 py-1.5">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="relative flex items-center justify-center size-2.5">
-            <span className={`absolute inset-0 rounded-full blur-sm opacity-60 ${config.dot}`} />
-            <span className={`relative size-2 rounded-full shrink-0 ${config.dot}`} aria-hidden="true" />
-          </div>
-          <h3 className="t-card font-display font-semibold text-text tracking-tight leading-tight break-words">
-            {config.label}
-          </h3>
-        </div>
-
-        <span className="flex items-center justify-center shrink-0 min-w-7 h-6 px-2 t-meta font-bold text-text-secondary rounded-full bg-surface border border-border/50 tabular-nums">
-          {tickets.length}
-        </span>
-      </div>
-
-      <div className="flex flex-col gap-3 min-h-40">
-        {visible.length === 0 && hiddenCount === 0 ? (
-          <EmptyState size="compact" icon={Inbox} title="No tickets here" />
-        ) : draggable ? (
-          visible.map((ticket) => (
-            <DraggableTicketCard
-              key={ticket.id}
-              ticket={ticket}
-              onOpen={onOpen}
-              departmentName={ticket.departmentId ? departmentNames?.get(ticket.departmentId) : undefined}
-            />
-          ))
-        ) : (
-          visible.map((ticket) => (
-            <div key={ticket.id} className="transition-transform duration-300 hover:-translate-y-0.5">
-              <TicketCard
-                ticket={ticket}
-                onClick={onOpen}
-                variant="board"
-                departmentName={ticket.departmentId ? departmentNames?.get(ticket.departmentId) : undefined}
-              />
-            </div>
-          ))
-        )}
-
+      <div className="flex flex-col gap-2 flex-1 min-h-36">
+        {tickets.length === 0 && <EmptyState size="compact" icon={Inbox} title="No tickets here" />}
+        {visible.map((ticket) => (
+          <DraggableTicketCard
+            key={ticket.id}
+            ticket={ticket}
+            onOpen={onOpen}
+            departmentName={ticket.departmentId ? departmentNames?.get(ticket.departmentId) : undefined}
+          />
+        ))}
         {hiddenCount > 0 && (
           <button
             type="button"
             onClick={() => setShowOlder(true)}
-            className="h-10 pointer-coarse:h-11 rounded-lg border border-border t-meta font-display font-semibold text-text-muted hover:border-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+            className="h-10 pointer-coarse:h-11 rounded-md t-meta font-semibold text-text-muted hover:text-text hover:bg-surface-hover transition-all duration-200 ease-in-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
           >
             Show {hiddenCount} older closed
           </button>
         )}
       </div>
-    </div>
+    </BoardColumn>
   );
 });

@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Check, CornerUpLeft, Store } from 'lucide-react';
+import { CalendarDays, Check, CornerUpLeft, Store } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { complianceToneClass } from '../checklist/checklistDisplay';
 import { WaitingTag } from './ChecklistQueueRow';
@@ -11,13 +11,14 @@ interface ChecklistQueueListRowProps {
   row: ChecklistRow;
   active: boolean;
   showDepartment?: boolean;
+  showDate?: boolean;
   onOpen: (id: string) => void;
   onApprove: (id: string) => void;
   onSendBack: (id: string) => void;
 }
 
 export const ChecklistQueueListRow = memo(function ChecklistQueueListRow({
-  row, active, showDepartment = true, onOpen, onApprove, onSendBack,
+  row, active, showDepartment = true, showDate = false, onOpen, onApprove, onSendBack,
 }: ChecklistQueueListRowProps) {
   const now = useSharedNow();
   const { id, instance, risk } = row;
@@ -53,6 +54,7 @@ export const ChecklistQueueListRow = memo(function ChecklistQueueListRow({
                 </span>
               )}
               {showDepartment && <span className="truncate">{row.deptName}</span>}
+              {showDate && <span className="inline-flex items-center gap-1 font-semibold text-text-secondary"><CalendarDays size={11} aria-hidden /> {row.periodText}</span>}
             </span>
             <span className="flex items-center gap-1.5 t-meta font-display font-semibold tabular-nums sm:hidden">
               <look.icon size={12} aria-hidden className={look.text} />

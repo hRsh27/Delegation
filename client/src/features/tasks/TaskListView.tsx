@@ -3,6 +3,7 @@ import { CalendarDays } from 'lucide-react';
 import { DepartmentChip, TagChip, PriorityChip, IconChip } from '../../components';
 import { TaskStatusChip } from './TaskStatusChip';
 import { TatChip } from '../../components/tatChip';
+import { CardProgress, WORK_CARD_CLASS, WORK_GRID_CLASS, WORK_NUMBER_CLASS, WORK_TITLE_CLASS, workNumber } from '../../components/workCard';
 import { useSharedNow } from '../../lib/useSharedNow';
 import { taskTat } from './taskTat';
 import { avatarColorClass } from '../../lib/avatarColors';
@@ -48,7 +49,7 @@ const TaskListViewComponent = ({
   fields,
   newlyAssignedTaskIds,
 }: TaskListViewProps) => (
-  <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20.5rem),20.5rem))] justify-center gap-2 sm:justify-start">
+  <ul className={WORK_GRID_CLASS}>
     {tasks.map((task, index) => {
       const priority = PRIORITY_MAP[task.priority];
       const overdue = isOverdueTask(task);
@@ -72,12 +73,12 @@ const TaskListViewComponent = ({
                 onOpen(task);
               }
             }}
-            className="h-full flex flex-col gap-1.5 p-2.5 rounded-2xl border border-border/60 dark:border-white/[0.06] bg-surface hover:border-primary-500/50 focus-visible:border-primary-500/50 focus-visible:outline-none active:scale-[0.985] active:bg-surface-hover/50 transition-all duration-200 ease-out cursor-pointer [-webkit-tap-highlight-color:transparent]"
+            className={WORK_CARD_CLASS}
           >
             <div className="flex flex-col gap-1 min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="shrink-0 t-meta font-display font-bold tabular-nums text-success" title={`Number ${index + 1}`}>
-                  {String(index + 1).padStart(2, '0')}
+                <span className={WORK_NUMBER_CLASS} title={`Number ${index + 1}`}>
+                  {workNumber(index)}
                 </span>
                 {isNew && (
                   <span className="inline-flex h-5 shrink-0 items-center rounded-md bg-success px-1.5 t-meta font-display font-bold uppercase leading-none tracking-wide text-white" title="Newly assigned to you">
@@ -105,7 +106,7 @@ const TaskListViewComponent = ({
                   </span>
                 )}
               </div>
-              <span className="min-w-0 t-card font-display font-semibold text-text tracking-tight leading-snug line-clamp-2 break-words">
+              <span className={WORK_TITLE_CLASS}>
                 {task.title}
               </span>
               {(task.category !== 'delegation' || progress || (fields.department && department)) && (
@@ -155,19 +156,7 @@ const TaskListViewComponent = ({
                 </span>
               )}
 
-              {fields.subtasks && checklist.progress !== null && (
-                <span className="flex items-center gap-1.5 ml-auto shrink-0">
-                  <span className="w-12 h-1.5 rounded-full bg-surface-hover overflow-hidden">
-                    <span
-                      className="block h-full rounded-full bg-primary-600 transition-all duration-300 ease-in-out"
-                      style={{ width: `${checklist.progress}%` }}
-                    />
-                  </span>
-                  <span className="t-meta font-semibold text-text-muted tabular-nums">
-                    {checklist.progress}%
-                  </span>
-                </span>
-              )}
+              {fields.subtasks && checklist.progress !== null && <CardProgress percent={checklist.progress} />}
             </div>
           </div>
         </li>

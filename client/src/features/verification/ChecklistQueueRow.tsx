@@ -1,6 +1,6 @@
 import { memo, useRef, useState, type TouchEvent } from 'react';
 import { stageLabel } from '../checklist/approvalStage';
-import { Check, ChevronDown, Clock3, CornerUpLeft, Repeat, Send, Store } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Clock3, CornerUpLeft, Repeat, Send, Store } from 'lucide-react';
 import { Button } from '../../components';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../context/AuthContext';
@@ -61,6 +61,7 @@ interface ChecklistQueueRowProps {
   row: ChecklistRow;
   active: boolean;
   showDepartment?: boolean;
+  showDate?: boolean;
   inlineActions?: 'below-lg' | 'always';
   onOpen: (id: string) => void;
   onApprove: (id: string) => void;
@@ -69,7 +70,7 @@ interface ChecklistQueueRowProps {
 }
 
 export const ChecklistQueueRow = memo(function ChecklistQueueRow({
-  row, active, showDepartment = true, inlineActions = 'below-lg', onOpen, onApprove, onSendBack, onSendBackItem,
+  row, active, showDepartment = true, showDate = false, inlineActions = 'below-lg', onOpen, onApprove, onSendBack, onSendBackItem,
 }: ChecklistQueueRowProps) {
   const { id, instance, risk } = row;
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -164,6 +165,7 @@ export const ChecklistQueueRow = memo(function ChecklistQueueRow({
                 </span>
               )}
               {showDepartment && <span>{row.deptName}</span>}
+              {showDate && <span className="inline-flex items-center gap-1 font-semibold text-text-secondary"><CalendarDays size={11} aria-hidden /> {row.periodText}</span>}
             </span>
             <span className={cn('inline-flex items-center gap-1 t-meta font-display font-medium', instance.submittedAt ? 'text-text-secondary' : 'text-text-light')}>
               <Send size={11} aria-hidden />

@@ -7,8 +7,11 @@ import { ChecklistList } from '../../verification/ChecklistList';
 import { ReviewSheet, type SendBackPayload } from '../../verification/ReviewPane';
 import { approveRun, rejectRun, sendBackRun, type ItemRemark } from '../../verification/decisionRequests';
 import {
-  useChecklistQueueQuery, useChecklistRows, useNow, useQueueLookups, useVisibleChecklistRows, type ChecklistFilters,
+  useAutoLoadPages, useChecklistQueueQuery, useChecklistRows, useNow, useQueueLookups, useVisibleChecklistRows, type ChecklistFilters,
 } from '../../verification/useChecklistQueue';
+import type { ChecklistSection } from '../../verification/checklistSections';
+import { useBulkApprove } from '../../verification/useBulkApprove';
+import { useChecklistSections } from '../../verification/useChecklistSections';
 import { useDeferredDecisions } from '../../verification/useDeferredDecisions';
 import { useRefreshAfterDecision } from '../../verification/useRefreshAfterDecision';
 import { useReviewDraft } from '../../verification/useReviewDraft';
@@ -17,7 +20,7 @@ import type { ChecklistInstance } from '../../../api/checklistInstances';
 
 const NO_INSTANCES: ChecklistInstance[] = [];
 
-const OLDEST_FIRST: ChecklistFilters = { q: '', store: null, dept: null, person: null, age: 'any', attention: false, sort: 'oldest' };
+const OLDEST_FIRST: ChecklistFilters = { q: '', store: null, dept: null, person: null, age: 'any', attention: false, sort: 'oldest', group: 'date' };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -26,13 +29,14 @@ const isStatKey = (value: string | null): value is ApprovalStatKey => value === 
 export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean }) => {
   const now = useNow();
   const query = useChecklistQueueQuery();
+  useAutoLoadPages(query);
   const instances = useMemo(() => query.data?.pages.flatMap((p) => p.data) ?? NO_INSTANCES, [query.data]);
   const total = query.data?.pages[0]?.meta?.total ?? instances.length;
   const lookups = useQueueLookups();
   const allRows = useChecklistRows(instances, lookups);
 
   const refresh = useRefreshAfterDecision();
-  const { heldIds, schedule } = useDeferredDecisions({ afterSaved: refresh });
+  const { heldIds, schedule, hold, release } = useDeferredDecisions({ afterSaved: refresh });
 
   const [params, setParams] = useSearchParams();
   const search = params.get('q') ?? '';
@@ -48,6 +52,10 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
     [search, stat],
   );
   const rows = useVisibleChecklistRows(allRows, filters, heldIds, now);
+  const { sections, collapsed, toggleSection } = useChecklistSections(rows, 'date');
+  const filtersActive = !!search || !!stat;
+  const { bulk, approveClean } = useBulkApprove({ hold, release, refresh });
+  const approveSectionClean = useCallback((section: ChecklistSection) => approveClean(section.cleanIds, filtersActive, section), [approveClean, filtersActive]);
   const queueRows = useMemo(() => allRows.filter((row) => !heldIds.has(row.id)), [allRows, heldIds]);
   const counts = useMemo(() => ({
     waiting: queueRows.length,
@@ -62,7 +70,7 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
 
   const heldInLoaded = allRows.reduce((n, r) => n + (heldIds.has(r.id) ? 1 : 0), 0);
   const waiting = Math.max(0, total - heldInLoaded);
-  const oldest = rows.length ? rows[0].waitingSince : null;
+  const oldest = rows.length ? Math.min(...rows.map((r) => r.waitingSince)) : null;
 
   const approve = useCallback((id: string, itemRemarks?: ItemRemark[]) => {
     const row = rows.find((r) => r.id === id);
@@ -118,11 +126,16 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
 
       <ChecklistList
         rows={rows}
+        sections={sections}
+        collapsed={collapsed}
+        onToggleSection={toggleSection}
+        onApproveClean={approveSectionClean}
+        bulk={bulk}
         activeId={openId}
         isPending={query.isPending}
         loadFailed={query.isError && !query.data}
         onRetry={() => { void query.refetch(); }}
-        filtersActive={!!search || !!stat}
+        filtersActive={filtersActive}
         onClearFilters={() => setParams((prev) => {
           const next = new URLSearchParams(prev);
           next.delete('q');

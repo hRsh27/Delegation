@@ -3,6 +3,7 @@ import { Activity, ChevronDown, History, MessageSquarePlus, Send } from 'lucide-
 import { PhotoTile } from '../../../components/thumbImage';
 import { Button, IconChip } from '../../../components';
 import { Avatar } from '../../../components/avatar';
+import { NOTE_FIELD_CLASS } from '../../../components/textarea';
 import { CountBadge } from '../../../components/countBadge';
 import { useNow } from '../../verification/useChecklistQueue';
 import { FRESHNESS_LOOK, freshnessOf, lastWorkTouchOf, progressUpdatesOf, timeAgo } from '../../../lib/ticketProgress';
@@ -168,7 +169,7 @@ export const ProgressUpdatesPanel = ({ ticket, canPost, onPreview }: ProgressUpd
                 key={q}
                 type="button"
                 onClick={() => addQuick(q)}
-                className="h-8 cursor-pointer rounded-full border border-border/60 bg-surface px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:h-10"
+                className="h-8 cursor-pointer rounded-full border border-border/60 bg-surface px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:h-11"
               >
                 {q}
               </button>
@@ -182,13 +183,13 @@ export const ProgressUpdatesPanel = ({ ticket, canPost, onPreview }: ProgressUpd
             rows={3}
             maxLength={MAX_LENGTH}
             placeholder="e.g. Replaced the cable. Testing it with the printer now."
-            className="w-full resize-none rounded-lg border border-border bg-surface px-3 py-2 text-base text-text outline-none transition-colors duration-150 focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/30 sm:text-sm"
+            className={NOTE_FIELD_CLASS}
           />
           <PhotoAttachments photos={photos} onAddPhotos={addPhotos} onRemovePhoto={(i) => setPhotos((prev) => prev.filter((_, idx) => idx !== i))} />
           <div className="flex items-center justify-between gap-3">
             <span className="t-meta font-medium text-text-muted tabular-nums">{trimmed.length} of {MAX_LENGTH}</span>
-            <Button variant="primary" onClick={send} isLoading={postMut.isPending} disabled={!canSend} className="h-11 gap-1.5 font-display font-semibold sm:h-10">
-              <Send size={15} aria-hidden="true" />
+            <Button variant="primary" size="sm" onClick={send} isLoading={postMut.isPending} disabled={!canSend} className="font-display">
+              <Send size={14} aria-hidden="true" />
               Post update
             </Button>
           </div>

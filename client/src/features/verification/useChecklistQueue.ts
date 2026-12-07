@@ -3,15 +3,17 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { checklistInstanceApi, type ChecklistInstance } from '../../api/checklistInstances';
 import { handleQueryRetry } from '../../lib/queryHelpers';
-import { instanceDeadline } from '../checklist/checklistDisplay';
+import { formatPeriodSpan, instanceDeadline } from '../checklist/checklistDisplay';
 import { useDepartmentsQuery, useStoresQuery, useAssignableUsersQuery } from '../tickets/hook';
+import { isMultiDay, reviewDayOf } from './checklistSections';
 import {
   ALL, DAY_MS, UNASSIGNED, computeRisk, sortChecklistRows, waitingSinceOf,
-  type ChecklistRow, type SortKey, type AgeFilter,
+  type AgeFilter, type ChecklistRow, type GroupBy, type SortKey,
 } from './verificationModel';
 
 const CHECKLIST_PAGE_SIZE = 50;
 const STALE_MS = 30_000;
+const AUTO_LOAD_PAGES = 10;
 
 export const useNow = (): number => {
   const [now, setNow] = useState(() => Date.now());
@@ -35,6 +37,13 @@ export const useChecklistQueueQuery = () => {
     refetchOnWindowFocus: false,
     placeholderData: keepPreviousData,
   });
+};
+
+export const useAutoLoadPages = ({ data, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage }: ReturnType<typeof useChecklistQueueQuery>) => {
+  const loadedPages = data?.pages.length ?? 0;
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError && loadedPages < AUTO_LOAD_PAGES) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, loadedPages, fetchNextPage]);
 };
 
 export interface QueueLookups {
@@ -82,6 +91,9 @@ export const useChecklistRows = (instances: ChecklistInstance[], lookups: QueueL
         instance,
         risk: computeRisk(instance),
         waitingSince: waitingSinceOf(instance),
+        dayKey: reviewDayOf(instance),
+        periodText: formatPeriodSpan(instance, true),
+        multiDay: isMultiDay(instance),
         deadline: instanceDeadline(instance),
         deptIds: deptIds.length ? deptIds : [UNASSIGNED],
         deptName,
@@ -100,6 +112,7 @@ export interface ChecklistFilters {
   age: AgeFilter;
   attention: boolean;
   sort: SortKey;
+  group: GroupBy;
 }
 
 export const useVisibleChecklistRows = (
@@ -108,7 +121,7 @@ export const useVisibleChecklistRows = (
   hiddenIds: ReadonlySet<string>,
   now: number,
 ): ChecklistRow[] => {
-  const { q, store, dept, person, age, attention, sort } = filters;
+  const { q, store, dept, person, age, attention, sort, group } = filters;
   return useMemo(() => {
     const needle = q.trim().toLowerCase();
     const cutoff = age === 'any' ? null : now - Number(age) * DAY_MS;
@@ -121,6 +134,6 @@ export const useVisibleChecklistRows = (
       (!attention || r.risk.needsAttention) &&
       (!needle || r.haystack.includes(needle)),
     );
-    return sortChecklistRows(kept, sort);
-  }, [rows, hiddenIds, q, store, dept, person, age, attention, sort, now]);
+    return sortChecklistRows(kept, sort, group);
+  }, [rows, hiddenIds, q, store, dept, person, age, attention, sort, group, now]);
 };

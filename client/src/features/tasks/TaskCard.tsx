@@ -35,6 +35,7 @@ import { IconChip } from "../../components/iconChip";
 import { getInitials } from "../../lib/getInitials";
 import { getTaskChecklistProgress } from "../../lib/checklistProgress";
 import { ChecklistProgressBar } from "../../components/progress";
+import { DeclinedNote, WORK_BOARD_CARD_CLASS } from "../../components/workCard";
 import { CATEGORY_CONFIG, formatShortDate, formatShortDateTime, type CardFieldVisibility } from "./cardFields";
 import { STATUS_LABEL, STATUS_ICON, MOVABLE_STATUSES } from "./taskDisplay";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
@@ -106,7 +107,7 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
       }}
       role="button"
       tabIndex={0}
-      className="group relative flex flex-col gap-2 sm:gap-2 p-3 sm:p-3.5 rounded-2xl border border-border/60 dark:border-white/[0.06] bg-surface hover:border-primary-500/50 transition-all duration-200 ease-in-out cursor-pointer select-none active:bg-surface-hover/50 outline-none focus-visible:border-primary-500/50 focus-visible:ring-2 focus-visible:ring-primary-500/30 [-webkit-tap-highlight-color:transparent]"
+      className={WORK_BOARD_CARD_CLASS}
     >
 
       {isNewlyAssigned && raisedByName && (
@@ -208,9 +209,7 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
       {showChecklistBar && <ChecklistProgressBar done={doneItems} total={totalItems} />}
 
       {flow.declined && task.declineReason && (
-        <p className="rounded-lg bg-danger/10 px-2.5 py-1.5 t-meta text-danger line-clamp-2 break-words">
-          <span className="font-semibold">Declined{task.decliner ? ` by ${task.decliner.firstName}` : ''}:</span> {task.declineReason}
-        </p>
+        <DeclinedNote reason={task.declineReason} by={task.decliner?.firstName} />
       )}
 
       {(fields.department || fields.priority || showCategory || showScoreBadge || flow.awaiting || flow.headApproved) && (

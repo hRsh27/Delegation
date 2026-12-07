@@ -1,10 +1,10 @@
-import { PriorityChip, StatusBadge } from '../../components';
+import { PriorityChip, StatusChip } from '../../components';
 import { TABLE_FRAME_CLASS, TH_CLASS, TD_CLASS, TR_CLASS, activateOnKey } from '../../components/dataTable';
 import { cn } from '@/lib/utils';
 import { PRIORITY_MAP } from '../tasks/taskDisplay';
 import { addedLabel, dueLabel } from './todoDate';
 import { TODO_STATUS_META, todoStatusOf } from './todoStatus';
-import { TodoCheck, TodoRowActions } from './TodoParts';
+import { TodoCheck, TodoRowActions, TodoTitle } from './TodoParts';
 import type { TodoBodyProps } from './todoActions';
 
 export const TodoTableBody = ({ todos, actions }: TodoBodyProps) => (
@@ -31,15 +31,10 @@ export const TodoTableBody = ({ todos, actions }: TodoBodyProps) => (
                 <TodoCheck todo={todo} onToggle={actions.onToggle} />
               </td>
               <td className={cn(TD_CLASS, 'min-w-56 max-w-md')}>
-                <span
-                  title={todo.text}
-                  className={cn('block break-words line-clamp-2 t-card font-display leading-snug', todo.completed ? 'font-medium text-text-muted line-through decoration-text-muted/60' : 'font-semibold text-text')}
-                >
-                  {todo.text}
-                </span>
+                <TodoTitle todo={todo} />
               </td>
               <td className={TD_CLASS}><PriorityChip meta={PRIORITY_MAP[todo.priority]} /></td>
-              <td className={TD_CLASS}><StatusBadge variant={meta.variant} icon={meta.icon} label={meta.label} /></td>
+              <td className={TD_CLASS}><StatusChip status={meta.chip} label={meta.label} /></td>
               <td className={cn(TD_CLASS, 'whitespace-nowrap tabular-nums')}>{todo.dueDate ? dueLabel(todo.dueDate) : <span className="text-text-muted">No due date</span>}</td>
               <td className={cn(TD_CLASS, 'whitespace-nowrap')} title={new Date(todo.createdAt).toLocaleString()}>{addedLabel(todo.createdAt)}</td>
               <td className={TD_CLASS} onClick={(e) => e.stopPropagation()}>

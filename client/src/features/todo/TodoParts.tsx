@@ -1,5 +1,6 @@
-import { AlarmClock, CalendarClock, CalendarDays, Check, CheckCircle2, Clock3, MoreVertical, Pencil, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
-import { IconChip, PriorityChip } from '../../components';
+import { AlarmClock, CalendarClock, CalendarDays, Check, Clock3, MoreVertical, Pencil, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
+import { IconChip, PriorityChip, StatusChip } from '../../components';
+import { WORK_TITLE_CLASS } from '../../components/workCard';
 import { PRIORITY_MAP } from '../tasks/taskDisplay';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -7,20 +8,14 @@ import { TodoDueMenu } from './TodoMenus';
 import { addedLabel, dueLabel } from './todoDate';
 import type { TodoStatusKey } from './todoStatus';
 import type { TodoActions } from './todoActions';
-import type { Todo, TodoPriority } from '../../api/todos';
-
-const RING_CLASS: Record<TodoPriority, string> = {
-  high: 'border-vivid-red',
-  medium: 'border-vivid-sky',
-  low: 'border-vivid-blue',
-};
+import type { Todo } from '../../api/todos';
 
 const ACTION_CLASS = 'flex size-8 items-center justify-center rounded-lg text-text-muted outline-none transition-colors duration-150 cursor-pointer hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:size-11';
 
-const DUE_CHIP: Record<Exclude<TodoStatusKey, 'done'>, { icon: LucideIcon; tone: string; text?: string; title: string }> = {
-  overdue: { icon: AlarmClock, tone: 'bg-danger', text: 'text-danger', title: 'Overdue' },
+const DUE_CHIP: Record<Exclude<TodoStatusKey, 'done'>, { icon: LucideIcon; tone: string; frame?: string; text?: string; title: string }> = {
+  overdue: { icon: AlarmClock, tone: 'bg-danger', frame: 'border-danger/30', text: 'text-danger', title: 'Overdue' },
   today: { icon: CalendarDays, tone: 'bg-warning', text: 'text-warning', title: 'Due today' },
-  open: { icon: CalendarDays, tone: 'bg-text-muted', title: 'Due' },
+  open: { icon: CalendarDays, tone: 'bg-primary-700', title: 'Due date' },
 };
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
@@ -36,12 +31,25 @@ export const TodoCheck = ({ todo, onToggle, className }: { todo: Todo; onToggle:
     <span
       className={cn(
         'flex items-center justify-center size-6 rounded-full border-2 transition-all duration-200 ease-in-out active:scale-90',
-        todo.completed ? 'bg-vivid-green border-vivid-green text-white' : `${RING_CLASS[todo.priority]} text-transparent hover:text-text-muted`,
+        todo.completed ? 'bg-success border-success text-white' : 'border-border-hover text-transparent hover:border-success hover:text-success',
       )}
     >
       <Check key={todo.completed ? 'done' : 'undone'} size={13} strokeWidth={3.25} className="animate-in zoom-in-50 duration-200 motion-reduce:animate-none" />
     </span>
   </button>
+);
+
+export const TodoTitle = ({ todo }: { todo: Todo }) => (
+  <p
+    title={todo.text}
+    className={cn(
+      WORK_TITLE_CLASS,
+      'transition-colors duration-200',
+      todo.completed && 'font-medium text-text-muted line-through decoration-text-muted/60',
+    )}
+  >
+    {todo.text}
+  </p>
 );
 
 interface TodoRowActionsProps {
@@ -90,7 +98,7 @@ export const TodoRowActions = ({ todo, actions, className }: TodoRowActionsProps
           type="button"
           onClick={stop}
           aria-label={`More actions for "${todo.text}"`}
-          className="sm:hidden shrink-0 flex items-center justify-center size-9 -my-1 -mr-1.5 rounded-full text-text-muted hover:text-text hover:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
+          className="sm:hidden shrink-0 flex items-center justify-center size-11 -my-2 -mr-1.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
         >
           <MoreVertical size={17} />
         </button>
@@ -125,13 +133,13 @@ export const TodoMeta = ({ todo, status, className }: TodoMetaProps) => {
   return (
     <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
       {todo.completed ? (
-        <IconChip icon={CheckCircle2} tone="bg-success" label="Done" labelClassName="text-success" />
+        <StatusChip status="completed" label="Done" />
       ) : (
         <PriorityChip meta={PRIORITY_MAP[todo.priority]} />
       )}
-      {due && chip && <IconChip icon={chip.icon} tone={chip.tone} label={dueLabel(due)} labelClassName={chip.text} title={chip.title} />}
+      {due && chip && <IconChip icon={chip.icon} tone={chip.tone} label={dueLabel(due)} className={chip.frame} labelClassName={chip.text} title={chip.title} />}
       <span
-        className={cn('inline-flex shrink-0 items-center gap-1 t-meta font-medium tabular-nums text-text-light', due && 'max-sm:hidden')}
+        className={cn('inline-flex shrink-0 items-center gap-1 t-meta font-medium tabular-nums text-text-muted', due && 'max-sm:hidden')}
         title={`Added ${new Date(todo.createdAt).toLocaleString()}`}
       >
         <Clock3 className="size-3" aria-hidden="true" />

@@ -15,7 +15,9 @@ import {
   useReopenDeclinedMutation,
 } from './hook';
 import { Button, ImageLightbox, PriorityChip } from '../../components';
-import { DetailRow, DETAIL_ROWS_CLASS, DETAIL_VALUE_CLASS } from '../../components/detailRow';
+import {
+  DETAIL_ASIDE_CLASS, DETAIL_BODY_CLASS, DETAIL_FOOTER_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_PROPERTIES_CLASS, DETAIL_SENT_CLASS, DETAIL_SHEET_CLASS, DETAIL_TITLE_CLASS,
+} from '../../components/detailLayout';
 import { isViewableKind, mediaKindFromMime, type LightboxItem } from '../../components/imageLightbox';
 import { DeclineTicketDialog } from './detail/DeclineTicketDialog';
 import { RedirectTicketDialog } from './detail/RedirectTicketDialog';
@@ -40,7 +42,8 @@ import { PRIORITY_CONFIG, formatDueLabel, ticketTat } from './ticketDisplay';
 import { TatChip } from '../../components/tatChip';
 import { useSharedNow } from '../../lib/useSharedNow';
 import { TicketDetailHeader } from './detail/TicketDetailHeader';
-import { PROPERTY_TRIGGER_CLASS, dueTone } from './detail/propertyStyles';
+import { TicketPropertyRow } from './detail/TicketPropertyRow';
+import { PROPERTY_TRIGGER_CLASS, PROPERTY_VALUE_CLASS, dueTone } from './detail/propertyStyles';
 import { TicketPriorityChipPicker } from './form/TicketPriorityChipPicker';
 import { VerificationNoteBanner } from '../../components/verificationBanner';
 import { TicketDescription } from './detail/TicketDescription';
@@ -248,6 +251,10 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
   const canReopenDeclined = !!ticket.declinedAt && (isAdmin || coverLeadership || isDepartmentHead);
   const canSendAgain = !!ticket.declinedAt && ticket.userId === currentUser?.id;
   const canMoveDepartment = isAdmin && canEdit && !editing && !ticket.declinedAt && MOVABLE_STATUSES.includes(ticket.status);
+  const canChangeDue = !ownScope && ticket.status !== 'PENDING_APPROVAL';
+  const formOpen = editing && canEdit;
+  const showPriorityRow = !(formOpen && !ownScope);
+  const showDueRow = !(formOpen && canChangeDue);
   const showFooter = editing || showVerify || statusOptions.length > 0 || canWithdraw || canDecline || canReopenDeclined || canSendAgain;
   const showLoadingBar = isPending && initialTicket.statusUpdates === undefined;
 
@@ -258,7 +265,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
         onInteractOutside={(e) => { if (editing && editDirty) e.preventDefault(); }}
         ref={sheetRef}
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
-        className="w-full sm:max-w-[560px] md:max-w-[640px] lg:max-w-[780px] xl:max-w-[860px] p-0 flex flex-col h-full overflow-hidden font-sans shadow-none"
+        className={DETAIL_SHEET_CLASS}
       >
         {showLoadingBar && (
           <div className="absolute top-0 left-0 right-0 z-50 h-[3px] w-full bg-primary-500/15 overflow-hidden" aria-hidden>
@@ -276,109 +283,42 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
           isDeleting={deleteMut.isPending}
         />
 
-        <div className="flex flex-1 flex-col gap-5 min-h-0 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 sm:px-6 sm:pt-1.5 sm:pb-5 lg:pt-2 lg:pb-6 custom-scrollbar">
-          <div className="flex flex-col gap-4 sm:gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_16rem] lg:items-start lg:gap-x-6">
-            <aside
-              aria-label="Ticket properties"
-              className="flex flex-col gap-3 min-w-0 max-lg:order-2 lg:order-2 lg:sticky lg:top-0 lg:rounded-xl lg:border lg:border-border/60 lg:bg-surface lg:p-4"
-            >
-              <dl className={DETAIL_ROWS_CLASS}>
-                <DetailRow label="Assignee" icon={User} tone="bg-primary-800">
-                  {canRoute ? (
-                    <div className="w-full min-w-0">
-                      <AssigneeField
-                        single
-                        hideLabel
-                        selectedIds={ticket.assigneeId ? [ticket.assigneeId] : []}
-                        onChange={ids => updateMut.mutate({ id: ticket.id, payload: { assigneeId: ids[0] ?? null } })}
-                        users={assigneeOptions}
-                      />
-                    </div>
-                  ) : (
-                    <span className="inline-flex min-w-0 items-center gap-2 rounded-full border border-border/60 py-1 pl-1 pr-3 t-card font-display font-semibold text-text">
-                      <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full t-meta font-bold', assigneeName ? cn('text-white', avatarColorClass(assigneeName)) : 'bg-surface-hover text-text-light')}>
-                        {assigneeName ? getInitials(assigneeName) : <User size={13} />}
-                      </span>
-                      <span className={cn('truncate', !assigneeName && 'text-text-muted')}>{assigneeName ?? 'Nobody yet'}</span>
-                    </span>
-                  )}
-                </DetailRow>
-
-                <DetailRow label="Priority" icon={Flag} tone={PRIORITY_CONFIG[ticket.priority].solid}>
-                  {canEdit && !ownScope ? (
-                    <TicketPriorityChipPicker
-                      value={ticket.priority}
-                      onChange={(priority) => updateMut.mutate({ id: ticket.id, payload: { priority } })}
-                      fullWidth
-                      triggerClassName={PROPERTY_TRIGGER_CLASS}
-                    />
-                  ) : (
-                    <PriorityChip meta={PRIORITY_CONFIG[ticket.priority]} />
-                  )}
-                </DetailRow>
-
-                {due && (
-                  <DetailRow label="Due" icon={due.overdue ? AlarmClock : CalendarDays} tone={dueTone(due.overdue)}>
-                    <span className={cn(DETAIL_VALUE_CLASS, due.overdue && 'text-danger')}>{dueText(due.text)}</span>
-                    <TatChip tat={tat} className="ml-auto h-7 px-2" />
-                  </DetailRow>
-                )}
-
-                {(departmentName || canMoveDepartment) && (
-                  <DetailRow label="Team" icon={Building2} tone="bg-coral-500">
-                    <span className={departmentName ? DETAIL_VALUE_CLASS : 't-meta text-text-muted'}>{departmentName ?? 'No department'}</span>
-                    {canMoveDepartment && (
-                      <button
-                        type="button"
-                        onClick={() => setMovingDepartment(true)}
-                        className="ml-auto inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 t-meta font-display font-semibold text-primary-700 outline-none transition-colors duration-150 hover:bg-primary-500/10 focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300 pointer-coarse:h-11"
-                      >
-                        <ArrowRightLeft className="size-3.5" aria-hidden="true" />
-                        {departmentName ? 'Change' : 'Set'}
-                      </button>
-                    )}
-                  </DetailRow>
-                )}
-
-                {storeName && (
-                  <DetailRow label="Store" icon={StoreIcon} tone="bg-info">
-                    <span className={DETAIL_VALUE_CLASS}>{storeName}</span>
-                  </DetailRow>
-                )}
-
-                {categoryLine && (
-                  <DetailRow label="Category" icon={Layers} tone="bg-success">
-                    <span className={DETAIL_VALUE_CLASS}>{categoryLine}</span>
-                  </DetailRow>
-                )}
-              </dl>
-
-              {!ticket.declinedAt && <ItemScoreCard scoreAt={(now) => ticketScore(ticket, now)} noun="ticket" />}
-
-              <div className="min-w-0 max-lg:rounded-2xl max-lg:border max-lg:border-border/60 max-lg:bg-surface max-lg:px-3 max-lg:py-2.5 lg:border-t lg:border-border/50 lg:pt-4 empty:hidden">
-                <DetailLabelsField
-                  current={ticket.tags ?? []}
-                  onSave={(tagIds) => labelsMut.mutate({ id: ticket.id, payload: { tagIds } })}
-                  canCreate={isVerifier}
-                  readOnly={!canEdit}
-                  iconOnly
-                  lockApplied
-                  headingClassName={DETAIL_HEADING_CLASS}
+        <div className={DETAIL_BODY_CLASS}>
+          <div className={DETAIL_GRID_CLASS}>
+            <div className={DETAIL_MAIN_CLASS}>
+              {formOpen ? (
+                <TicketEditForm
+                  ticket={ticket}
+                  formId={EDIT_FORM_ID}
+                  canChangeDue={canChangeDue}
+                  canChangePriority={!ownScope}
+                  onDirtyChange={setEditDirty}
+                  onSave={(payload) => editMut.mutate({ id: ticket.id, payload }, { onSuccess: () => { setEditing(false); setEditDirty(false); } })}
+                  onCancel={() => { setEditing(false); setEditDirty(false); }}
                 />
-              </div>
-            </aside>
-
-            <div className="max-lg:contents lg:flex lg:flex-col lg:gap-6 min-w-0 lg:order-1">
-              <div className="flex flex-col gap-4 sm:gap-5 min-w-0 max-lg:order-1">
-              {ticket.reviewers.length > 0 && (
-                <div className="flex items-start gap-2 text-sm">
-                  <ShieldCheck size={16} className="mt-0.5 text-text-light shrink-0" />
-                  <span className="min-w-0 break-words text-text-secondary">
-                    Reviewers: {ticket.reviewers.map((r) => `${r.firstName}${r.lastName ? ` ${r.lastName}` : ''}`).join(', ')}
-                  </span>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  <h2 className={DETAIL_TITLE_CLASS}>{ticket.title}</h2>
+                  <TicketDescription description={ticket.description} />
                 </div>
               )}
 
+              {ticket.declinedAt && !editing && (
+                <div className="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-3" role="status">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-danger text-white" aria-hidden="true">
+                    <Ban size={16} strokeWidth={2.4} />
+                  </span>
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <p className="t-card font-display font-bold text-danger">
+                      Declined{ticket.decliner ? ` by ${ticket.decliner.firstName}` : ''}
+                    </p>
+                    {ticket.declineReason && <p className="text-sm font-medium text-text-secondary leading-relaxed break-words">{ticket.declineReason}</p>}
+                  </div>
+                </div>
+              )}
+              {due?.overdue && !ticket.declinedAt && !editing && (
+                <OverdueBanner since={due.text} canPost={workerCanMove && ticket.status === 'IN_PROGRESS'} composerId={`progress-${ticket.id}`} />
+              )}
               {!awaitingHead && !ticket.declinedAt && !!ticket.assignmentApprovedAt && (
                 <HeadApprovedBanner approver={ticket.assignmentApprover} approvedAt={ticket.assignmentApprovedAt} departmentName={departmentName} />
               )}
@@ -396,40 +336,108 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
               <TicketTatStages ticket={ticket} />
               {!ticket.declinedAt && <TicketApprovalTrail ticket={ticket} />}
               {!ticket.declinedAt && <VerificationNoteBanner note={ticket.verificationNote} approved={ticket.status === 'CLOSED'} verifiedBy={ticket.verifiedBy} title={ticket.autoClosedAt ? 'Closed automatically' : undefined} />}
+            </div>
 
-              {editing && canEdit ? (
-                <TicketEditForm
-                  ticket={ticket}
-                  formId={EDIT_FORM_ID}
-                  canChangeDue={!ownScope && ticket.status !== 'PENDING_APPROVAL'}
-                  canChangePriority={!ownScope}
-                  onDirtyChange={setEditDirty}
-                  onSave={(payload) => editMut.mutate({ id: ticket.id, payload }, { onSuccess: () => { setEditing(false); setEditDirty(false); } })}
-                  onCancel={() => { setEditing(false); setEditDirty(false); }}
-                />
-              ) : (
-                <>
-                {ticket.declinedAt && (
-                  <div className="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-3" role="status">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-danger text-white" aria-hidden="true">
-                      <Ban size={16} strokeWidth={2.4} />
-                    </span>
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <p className="t-card font-display font-bold text-danger">
-                        Declined{ticket.decliner ? ` by ${ticket.decliner.firstName}` : ''}
-                      </p>
-                      {ticket.declineReason && <p className="text-sm font-medium text-text-secondary leading-relaxed break-words">{ticket.declineReason}</p>}
+            <aside
+              aria-label="Ticket properties"
+              className={DETAIL_ASIDE_CLASS}
+            >
+              <dl className={DETAIL_PROPERTIES_CLASS}>
+                <TicketPropertyRow wide label="Assignee" icon={User} tone="bg-primary-800">
+                  {canRoute ? (
+                    <div className="w-full min-w-0">
+                      <AssigneeField
+                        single
+                        hideLabel
+                        selectedIds={ticket.assigneeId ? [ticket.assigneeId] : []}
+                        onChange={ids => updateMut.mutate({ id: ticket.id, payload: { assigneeId: ids[0] ?? null } })}
+                        users={assigneeOptions}
+                      />
                     </div>
-                  </div>
+                  ) : (
+                    <span className={cn('inline-flex min-w-0 items-center gap-1.5', PROPERTY_VALUE_CLASS)}>
+                      <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full t-meta font-bold', assigneeName ? cn('text-white', avatarColorClass(assigneeName)) : 'bg-surface-hover text-text-light')}>
+                        {assigneeName ? getInitials(assigneeName) : <User size={13} />}
+                      </span>
+                      <span className={cn('truncate', !assigneeName && 'text-text-muted')}>{assigneeName ?? 'Nobody yet'}</span>
+                    </span>
+                  )}
+                </TicketPropertyRow>
+
+                {showPriorityRow && (
+                  <TicketPropertyRow wide label="Priority" icon={Flag} tone={PRIORITY_CONFIG[ticket.priority].solid}>
+                    {canEdit && !ownScope ? (
+                      <TicketPriorityChipPicker
+                        value={ticket.priority}
+                        onChange={(priority) => updateMut.mutate({ id: ticket.id, payload: { priority } })}
+                        fullWidth
+                        triggerClassName={PROPERTY_TRIGGER_CLASS}
+                      />
+                    ) : (
+                      <PriorityChip meta={PRIORITY_CONFIG[ticket.priority]} />
+                    )}
+                  </TicketPropertyRow>
                 )}
-                <TicketDescription description={ticket.description} />
-                </>
+
+                {(departmentName || canMoveDepartment) && (
+                  <TicketPropertyRow wide label="Team" icon={Building2} tone="bg-coral-500">
+                    <span className={departmentName ? PROPERTY_VALUE_CLASS : 't-meta text-text-muted'}>{departmentName ?? 'No department'}</span>
+                    {canMoveDepartment && (
+                      <button
+                        type="button"
+                        onClick={() => setMovingDepartment(true)}
+                        className="ml-auto inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 t-meta font-display font-semibold text-primary-700 outline-none transition-colors duration-150 hover:bg-primary-500/10 focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300 pointer-coarse:h-11"
+                      >
+                        <ArrowRightLeft className="size-3.5" aria-hidden="true" />
+                        {departmentName ? 'Change' : 'Set'}
+                      </button>
+                    )}
+                  </TicketPropertyRow>
+                )}
+
+                {due && showDueRow && (
+                  <TicketPropertyRow wide label="Due" icon={due.overdue ? AlarmClock : CalendarDays} tone={dueTone(due.overdue)}>
+                    <span className={cn(PROPERTY_VALUE_CLASS, due.overdue && 'text-danger')}>{dueText(due.text)}</span>
+                    <TatChip tat={tat} className="ml-1.5" />
+                  </TicketPropertyRow>
+                )}
+
+                {storeName && (
+                  <TicketPropertyRow wide label="Store" icon={StoreIcon} tone="bg-info">
+                    <span className={PROPERTY_VALUE_CLASS}>{storeName}</span>
+                  </TicketPropertyRow>
+                )}
+
+                {categoryLine && (
+                  <TicketPropertyRow wide label="Category" icon={Layers} tone="bg-success">
+                    <span className={PROPERTY_VALUE_CLASS}>{categoryLine}</span>
+                  </TicketPropertyRow>
+                )}
+              </dl>
+
+              {ticket.reviewers.length > 0 && (
+                <div className="flex items-center gap-2 t-meta text-text-secondary">
+                  <ShieldCheck size={14} className="text-text-light shrink-0" />
+                  <span className="min-w-0 break-words">
+                    Reviewers: {ticket.reviewers.map((r) => `${r.firstName}${r.lastName ? ` ${r.lastName}` : ''}`).join(', ')}
+                  </span>
+                </div>
               )}
 
-              {due?.overdue && !ticket.declinedAt && !editing && (
-                <OverdueBanner since={due.text} canPost={workerCanMove && ticket.status === 'IN_PROGRESS'} composerId={`progress-${ticket.id}`} />
-              )}
+              {!ticket.declinedAt && <ItemScoreCard scoreAt={(now) => ticketScore(ticket, now)} noun="ticket" />}
 
+              <DetailLabelsField
+                current={ticket.tags ?? []}
+                onSave={(tagIds) => labelsMut.mutate({ id: ticket.id, payload: { tagIds } })}
+                canCreate={isVerifier}
+                readOnly={!canEdit}
+                iconOnly
+                lockApplied
+                headingClassName={DETAIL_HEADING_CLASS}
+              />
+            </aside>
+
+            <div className={DETAIL_MAIN_CLASS}>
               {ticket.status === 'IN_PROGRESS' && !ticket.declinedAt && !awaitingHead && !editing && (
                 <ProgressUpdatesPanel ticket={ticket} canPost={workerCanMove} onPreview={openPreview} />
               )}
@@ -447,40 +455,37 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
                   <ChecklistPanel ticketId={ticket.id} checklists={ticket.checklists} workerIds={ticket.assignee ? [ticket.assignee.id] : []} />
                 </PhotoReviewContext.Provider>
               )}
-              </div>
 
-              <div className="flex flex-col gap-4 sm:gap-5 min-w-0 max-lg:order-3">
               <TicketStatusHistory ticket={ticket} departmentName={departmentName} onPreview={openPreview} />
-              </div>
+
+              <p className={DETAIL_SENT_CLASS}>
+                <CalendarDays size={12} className="shrink-0 text-text-light" strokeWidth={2.25} aria-hidden="true" />
+                {raisedByName ? `Sent by ${raisedByName}` : 'Sent'}, {formatRaised(ticket.createdAt)}
+              </p>
             </div>
           </div>
-
-          <p className="flex items-center gap-1.5 border-t border-border/50 pt-3 t-meta font-medium text-text-muted">
-            <CalendarDays size={12} className="shrink-0 text-text-light" strokeWidth={2.25} aria-hidden="true" />
-            {raisedByName ? `Sent by ${raisedByName}` : 'Sent'}, {formatRaised(ticket.createdAt)}
-          </p>
         </div>
 
         {showFooter && (
           editing ? (
-            <div className="shrink-0 flex flex-col gap-2 border-t border-border/60 bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-end sm:gap-3 sm:px-6 sm:py-3.5">
+            <div className={cn(DETAIL_FOOTER_CLASS, 'flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end')}>
               {editMut.isError && (
                 <p role="alert" className="flex items-start gap-1.5 t-meta font-medium font-display text-danger min-w-0 sm:mr-auto">
                   <AlertCircle size={14} className="shrink-0 mt-0.5" aria-hidden />
                   <span className="min-w-0 break-words">{errorMessage(editMut.error, "Couldn't save the ticket. Try again.")}</span>
                 </p>
               )}
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
-                <Button variant="outline" onClick={cancelEditing} disabled={editMut.isPending} className="h-11 sm:h-10 font-display">
+              <div className="grid grid-cols-2 gap-2 sm:flex">
+                <Button variant="outline" size="sm" onClick={cancelEditing} disabled={editMut.isPending} className="font-display">
                   Cancel
                 </Button>
-                <Button type="submit" form={EDIT_FORM_ID} variant="primary" isLoading={editMut.isPending} className="h-11 sm:h-10 font-display">
+                <Button type="submit" form={EDIT_FORM_ID} variant="primary" size="sm" isLoading={editMut.isPending} className="font-display">
                   Save
                 </Button>
               </div>
             </div>
           ) : (
-            <div className="shrink-0 flex flex-col gap-2 border-t border-border/60 bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3 sm:px-6 sm:py-3.5">
+            <div className={cn(DETAIL_FOOTER_CLASS, 'flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end')}>
               {showVerify && (
                 <div className="min-w-0 sm:flex-1 sm:basis-72 sm:max-w-md">
                   <TicketVerificationActions
@@ -495,24 +500,24 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
               {canSendAgain && (
                 <Button
                   variant="primary"
-                  size="md"
+                  size="sm"
                   onClick={() => setSendingAgain(true)}
-                  className="h-12 min-w-40 gap-2 px-6 font-display font-semibold max-sm:flex-1 sm:h-11"
+                  className="font-display"
                 >
-                  <RotateCcw size={17} aria-hidden />
+                  <RotateCcw size={14} aria-hidden />
                   Edit and send again
                 </Button>
               )}
               {canReopenDeclined && (
                 <Button
                   variant="primary"
-                  size="md"
+                  size="sm"
                   isLoading={reopenMut.isPending}
                   disabled={reopenMut.isPending}
                   onClick={() => reopenMut.mutate({ id: ticket.id })}
-                  className="h-12 min-w-40 gap-2 px-6 font-display font-semibold max-sm:flex-1 sm:h-11"
+                  className="font-display"
                 >
-                  <RotateCcw size={17} aria-hidden />
+                  <RotateCcw size={14} aria-hidden />
                   Reopen ticket
                 </Button>
               )}

@@ -1,8 +1,8 @@
 import { memo } from 'react';
-import { TicketCard } from '../TicketCard';
+import { WORK_GRID_CLASS } from '../../../components/workCard';
+import { TicketListCard } from '../card/TicketListCard';
 import { TicketGroupHeader } from './TicketGroupHeader';
 import { groupChecklistStats } from './ticketGrouping';
-import { TICKET_GRID_CLASS } from './ticketLayout';
 import type { Ticket } from '../../../api/ticket';
 
 interface TicketGroup {
@@ -38,19 +38,21 @@ const TicketGroupedListComponent = ({
               stats={stats}
             />
 
-            <div className={TICKET_GRID_CLASS}>
-              {group.tickets.map((ticket) => (
-                <TicketCard
-                  key={ticket.id}
-                  ticket={ticket}
-                  onClick={onSelectTicket}
-                  departmentName={
-                    groupBy === 'department' ? undefined : departmentNames.get(ticket.departmentId ?? '')
-                  }
-                  hideAssignee={groupBy === 'assignee'}
-                />
+            <ul className={WORK_GRID_CLASS}>
+              {group.tickets.map((ticket, index) => (
+                <li key={ticket.id}>
+                  <TicketListCard
+                    ticket={ticket}
+                    index={index}
+                    onOpen={onSelectTicket}
+                    departmentName={
+                      groupBy === 'department' ? undefined : departmentNames.get(ticket.departmentId ?? '')
+                    }
+                    hideAssignee={groupBy === 'assignee'}
+                  />
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         );
       })}

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useDraggable } from '@dnd-kit/core';
-import { TicketCard } from '../TicketCard';
+import { TicketBoardCard } from '../card/TicketBoardCard';
 import { DRAG_SLOP_PX } from '../../../lib/dragSlop';
 import type { Ticket } from '../../../api/ticket';
 import { useAuth } from '../../../context/AuthContext';
@@ -33,13 +33,11 @@ export const DraggableTicketCard = ({ ticket, onOpen, departmentName }: Draggabl
           e.stopPropagation();
         }
       }}
-      className={`relative group touch-manipulation transition-all duration-200 ease-in-out ${
-        isDragging
-          ? 'opacity-30 cursor-grabbing z-50 scale-95'
-          : movable ? 'cursor-grab' : ''
+      className={`touch-manipulation rounded-2xl transition-opacity duration-200 ease-out outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 ${
+        isDragging ? 'opacity-40 cursor-grabbing' : movable ? 'cursor-grab' : ''
       }`}
     >
-      <TicketCard ticket={ticket} onClick={onOpen} departmentName={departmentName} variant="board" />
+      <TicketBoardCard ticket={ticket} onOpen={onOpen} departmentName={departmentName} />
     </div>
   );
 };
