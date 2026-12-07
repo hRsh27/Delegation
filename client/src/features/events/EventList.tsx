@@ -198,13 +198,13 @@ export const EventList = () => {
           placeholder="Search events"
           className="min-w-0 flex-1 basis-48"
         />
-        <div className="w-40 shrink-0">
+        <div className="min-w-0 flex-1 basis-36 sm:w-40 sm:flex-none sm:basis-auto">
           <SelectDropdown
             value={typeFilter}
             onChange={(v) => setParam('type', v === 'ALL' ? null : v)}
             options={EVENT_TYPE_FILTER_OPTIONS}
             aria-label="Filter events by type"
-            triggerClassName="h-13 sm:h-11"
+            triggerClassName="h-11"
           />
         </div>
         <ViewToggle tabs={EVENT_VIEW_TABS} value={view} onChange={(v) => setParam('view', v === 'cards' ? null : v)} storageKey={`view:events:${user?.id ?? 'anon'}`} />
