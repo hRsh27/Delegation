@@ -54,7 +54,7 @@ export const TodoQuickAdd = () => {
           maxLength={MAX_LENGTH}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Add a to-do and press Enter"
+          placeholder="Add a to-do"
           className="min-w-0 flex-1 bg-transparent text-sm font-display font-medium text-text placeholder:text-text-muted outline-none"
         />
         {trimmed && (

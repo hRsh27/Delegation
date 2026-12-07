@@ -7,6 +7,7 @@ import { useConfirm } from '@/components/confirmDialog';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 import { hasInlineNa } from './fill/inlineNa';
 import { useReviewEdits } from './reviewEdits';
+import { cn } from '@/lib/utils';
 
 interface ItemRemarksFieldProps {
   item: ChecklistInstanceItem;
@@ -150,7 +151,7 @@ export const RemarkDialog = ({ item, instanceId, mode, saved, missing, onClose }
   );
 };
 
-export const RemarkAddControl = ({ item, instanceId, required, canEdit }: ItemRemarksFieldProps) => {
+export const RemarkAddControl = ({ item, instanceId, required, canEdit, className }: ItemRemarksFieldProps & { className?: string }) => {
   const [mode, setMode] = useState<Mode | null>(null);
   const closeDialog = useCallback(() => setMode(null), []);
   const saved = item.remarks?.trim() ?? '';
@@ -164,11 +165,13 @@ export const RemarkAddControl = ({ item, instanceId, required, canEdit }: ItemRe
         onClick={() => setMode('remark')}
         aria-label={missing ? 'Add reason (overdue)' : 'Add remark'}
         title={missing ? 'Add reason (overdue)' : 'Add remark'}
-        className={`inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:size-8 pointer-coarse:size-11 [-webkit-tap-highlight-color:transparent] ${
+        className={cn(
+          'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:size-8 pointer-coarse:size-11 [-webkit-tap-highlight-color:transparent]',
           missing
             ? 'border-danger/25 bg-danger/10 text-danger hover:bg-danger/15'
-            : 'border-transparent bg-surface-hover/70 text-text-muted hover:bg-surface-hover hover:text-text'
-        }`}
+            : 'border-transparent bg-surface-hover/70 text-text-muted hover:bg-surface-hover hover:text-text',
+          className,
+        )}
       >
         {missing ? <MessageSquareWarning size={16} aria-hidden /> : <MessageSquare size={16} aria-hidden />}
       </button>

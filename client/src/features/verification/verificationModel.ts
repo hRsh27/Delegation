@@ -120,6 +120,9 @@ export interface ChecklistRow {
   haystack: string;
 }
 
+/** Who a run belongs to: the person who submitted it, else its first assignee. */
+export const personKeyOf = (row: ChecklistRow): string => row.instance.submittedBy ?? row.instance.assigneeIds[0] ?? '';
+
 export const waitingSinceOf = (instance: Pick<ChecklistInstance, 'submittedAt' | 'periodStart'>): number =>
   new Date(instance.submittedAt ?? instance.periodStart).getTime();
 

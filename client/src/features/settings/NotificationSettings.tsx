@@ -37,7 +37,7 @@ export const NotificationSettings = () => {
   const pushDisabled = busy || !supported || status.isPending || !serverReady;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start w-full max-w-5xl">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start w-full">
       <SettingsCard
         icon={BellRing}
         title="Phone notifications"

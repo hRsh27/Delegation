@@ -38,7 +38,7 @@ export const ReviewScoreStrip = memo(function ReviewScoreStrip({ scores, reviewe
           )}
         </p>
         <span className="t-meta font-display font-medium text-text-muted tabular-nums">
-          {reviewed} of {total} checked{compact ? '' : ` · ${now.completion}% filled`}
+          {reviewed} of {total} checked{!compact && <span className="max-sm:hidden"> · {now.completion}% filled</span>}
         </span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">

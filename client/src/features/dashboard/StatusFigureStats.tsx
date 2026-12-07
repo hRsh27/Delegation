@@ -65,7 +65,7 @@ const CARD = cn(
   'transition-[background-color,border-color] duration-150 ease-out sm:gap-3 sm:p-3.5',
 );
 
-const PHONE_CARD = 'max-sm:flex-col max-sm:justify-center max-sm:gap-1 max-sm:px-1 max-sm:py-2 max-sm:text-center';
+const PHONE_CARD = 'max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-sm:px-1 max-sm:py-2 sm:max-lg:px-2 sm:max-lg:py-2.5 max-lg:text-center';
 
 const CARD_ACTION = 'cursor-pointer touch-manipulation outline-none hover:border-border-hover hover:bg-surface-hover active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40';
 
@@ -109,7 +109,7 @@ export const StatusFigureStats = <K extends string>({
             <span className={cn('flex shrink-0 items-center justify-center rounded-lg text-white', phoneDense || oneRowPhone ? 'size-7 sm:size-9' : 'size-8 sm:size-9', phoneNoIcon && 'max-sm:hidden', look.tile, alert && 'live-dot')} aria-hidden="true">
               <Icon size={15} strokeWidth={2.5} />
             </span>
-            <span className={cn('flex min-w-0 flex-col gap-0.5', oneRowPhone && 'max-sm:flex-col-reverse max-sm:items-center max-sm:gap-0')}>
+            <span className={cn('flex min-w-0 flex-col gap-0.5', oneRowPhone && 'max-lg:flex-col-reverse max-lg:items-center max-lg:gap-0 max-lg:max-w-full')}>
               <span className="min-w-0 truncate t-meta font-display font-semibold text-text-secondary">
                 <span className="sm:hidden">{item.short ?? item.label}</span>
                 <span className="hidden sm:inline">{item.label}</span>
@@ -121,7 +121,7 @@ export const StatusFigureStats = <K extends string>({
                   {failed ? '-' : shown}
                 </span>
               )}
-              {item.note && <span className={cn('truncate t-meta text-text-light', (item.noteOnPhone === false || phoneDense || oneRowPhone) && 'hidden sm:block')}>{item.note}</span>}
+              {item.note && <span className={cn('truncate t-meta text-text-light', oneRowPhone ? 'hidden lg:block' : (item.noteOnPhone === false || phoneDense) && 'hidden sm:block')}>{item.note}</span>}
             </span>
           </>
         );

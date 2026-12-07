@@ -258,7 +258,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
         onInteractOutside={(e) => { if (editing && editDirty) e.preventDefault(); }}
         ref={sheetRef}
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
-        className="w-full sm:max-w-[560px] md:max-w-[640px] lg:max-w-[780px] xl:max-w-[860px] p-0 flex flex-col h-full overflow-hidden font-sans shadow-none"
+        className="w-full sm:max-w-[560px] md:max-w-[640px] lg:max-w-[820px] xl:max-w-[920px] 2xl:max-w-[1040px] p-0 flex flex-col h-full overflow-hidden font-sans shadow-none"
       >
         {showLoadingBar && (
           <div className="absolute top-0 left-0 right-0 z-50 h-[3px] w-full bg-primary-500/15 overflow-hidden" aria-hidden>
@@ -277,13 +277,13 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
         />
 
         <div className="flex flex-1 flex-col gap-5 min-h-0 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 sm:px-6 sm:pt-1.5 sm:pb-5 lg:pt-2 lg:pb-6 custom-scrollbar">
-          <div className="flex flex-col gap-4 sm:gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_16rem] lg:items-start lg:gap-x-6">
+          <div className="flex flex-col gap-4 sm:gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_18.5rem] lg:items-start lg:gap-x-6">
             <aside
               aria-label="Ticket properties"
-              className="flex flex-col gap-3 min-w-0 max-lg:order-2 lg:order-2 lg:sticky lg:top-0 lg:rounded-xl lg:border lg:border-border/60 lg:bg-surface lg:p-4"
+              className="flex flex-col gap-3 min-w-0 max-lg:contents lg:order-2 lg:sticky lg:top-0 lg:rounded-xl lg:border lg:border-border/60 lg:bg-surface lg:p-4"
             >
-              <dl className={DETAIL_ROWS_CLASS}>
-                <DetailRow label="Assignee" icon={User} tone="bg-primary-800">
+              <dl className={cn(DETAIL_ROWS_CLASS, 'max-lg:order-1')}>
+                <DetailRow label="Assignee" icon={User} tone="bg-primary-800" className="max-lg:col-span-2">
                   {canRoute ? (
                     <div className="w-full min-w-0">
                       <AssigneeField
@@ -304,7 +304,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
                   )}
                 </DetailRow>
 
-                <DetailRow label="Priority" icon={Flag} tone={PRIORITY_CONFIG[ticket.priority].solid}>
+                <DetailRow label="Priority" icon={Flag} tone={PRIORITY_CONFIG[ticket.priority].solid} className="max-lg:col-span-2">
                   {canEdit && !ownScope ? (
                     <TicketPriorityChipPicker
                       value={ticket.priority}
@@ -318,14 +318,14 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
                 </DetailRow>
 
                 {due && (
-                  <DetailRow label="Due" icon={due.overdue ? AlarmClock : CalendarDays} tone={dueTone(due.overdue)}>
+                  <DetailRow label="Due" icon={due.overdue ? AlarmClock : CalendarDays} tone={dueTone(due.overdue)} className="max-lg:col-span-2">
                     <span className={cn(DETAIL_VALUE_CLASS, due.overdue && 'text-danger')}>{dueText(due.text)}</span>
                     <TatChip tat={tat} className="ml-auto h-7 px-2" />
                   </DetailRow>
                 )}
 
                 {(departmentName || canMoveDepartment) && (
-                  <DetailRow label="Team" icon={Building2} tone="bg-coral-500">
+                  <DetailRow label="Team" icon={Building2} tone="bg-coral-500" className={canMoveDepartment ? 'max-lg:col-span-2' : undefined}>
                     <span className={departmentName ? DETAIL_VALUE_CLASS : 't-meta text-text-muted'}>{departmentName ?? 'No department'}</span>
                     {canMoveDepartment && (
                       <button
@@ -353,9 +353,13 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
                 )}
               </dl>
 
-              {!ticket.declinedAt && <ItemScoreCard scoreAt={(now) => ticketScore(ticket, now)} noun="ticket" />}
+              {!ticket.declinedAt && (
+                <div className="min-w-0 max-lg:order-3">
+                  <ItemScoreCard scoreAt={(now) => ticketScore(ticket, now)} noun="ticket" />
+                </div>
+              )}
 
-              <div className="min-w-0 max-lg:rounded-2xl max-lg:border max-lg:border-border/60 max-lg:bg-surface max-lg:px-3 max-lg:py-2.5 lg:border-t lg:border-border/50 lg:pt-4 empty:hidden">
+              <div className="min-w-0 max-lg:order-3 max-lg:rounded-2xl max-lg:border max-lg:border-border/60 max-lg:bg-surface max-lg:px-3 max-lg:py-2.5 lg:border-t lg:border-border/50 lg:pt-4 empty:hidden">
                 <DetailLabelsField
                   current={ticket.tags ?? []}
                   onSave={(tagIds) => labelsMut.mutate({ id: ticket.id, payload: { tagIds } })}
@@ -369,7 +373,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
             </aside>
 
             <div className="max-lg:contents lg:flex lg:flex-col lg:gap-6 min-w-0 lg:order-1">
-              <div className="flex flex-col gap-4 sm:gap-5 min-w-0 max-lg:order-1">
+              <div className="flex flex-col gap-4 sm:gap-5 min-w-0 max-lg:order-2">
               {ticket.reviewers.length > 0 && (
                 <div className="flex items-start gap-2 text-sm">
                   <ShieldCheck size={16} className="mt-0.5 text-text-light shrink-0" />
@@ -449,7 +453,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
               )}
               </div>
 
-              <div className="flex flex-col gap-4 sm:gap-5 min-w-0 max-lg:order-3">
+              <div className="flex flex-col gap-4 sm:gap-5 min-w-0 max-lg:order-4">
               <TicketStatusHistory ticket={ticket} departmentName={departmentName} onPreview={openPreview} />
               </div>
             </div>

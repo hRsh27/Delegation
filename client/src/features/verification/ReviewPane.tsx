@@ -3,11 +3,11 @@ import { Flag, CornerUpLeft, CheckCircle2, Ticket, ChevronDown, ArrowDownToLine 
 import { FigureCard, type FigureTone } from '../dashboard/FigureCard';
 import { itemFlags } from '../checklist/instance/reviewFlags';
 import { GOOD_FROM, FAIR_FROM } from '../../lib/scoreBands';
-import { ActionLabel, Collapse, IconChip, Modal, NoticeBanner, PANEL_CLASS } from '../../components';
+import { Collapse, IconChip, Modal, NoticeBanner, PANEL_CLASS } from '../../components';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../context/AuthContext';
 import { useMediaQuery } from '../../lib/useMediaQuery';
-import { formatPeriodSpan, formatDateTime } from '../checklist/checklistDisplay';
+import { formatPeriodSpan, formatDateLocal, formatTimeOnly } from '../checklist/checklistDisplay';
 import { DetailItemRow } from '../checklist/instance/ChecklistDetailItemRow';
 import { PhotoReviewContext } from '../checklist/instance/photoReviewContext';
 import { canWaiveRun } from '../checklist/instance/canWaive';
@@ -34,6 +34,15 @@ export type { SendBackPayload } from './correctionItems';
 const rateTone = (rate: number): FigureTone => (rate >= GOOD_FROM ? 'good' : rate >= FAIR_FROM ? 'fair' : 'bad');
 
 const CHECKED_OPEN_MS = 280;
+
+const FIGURE_TONE: Readonly<Record<FigureTone, string>> = { good: 'text-success', fair: 'text-warning', bad: 'text-danger', plain: 'text-text' };
+
+const SummaryFigure = ({ label, value, tone }: { label: string; value: string; tone: string }) => (
+  <span className="flex min-w-0 flex-col items-center gap-0.5 px-1 text-center">
+    <span className="t-meta font-display font-semibold text-text-muted">{label}</span>
+    <span className={cn('t-stat font-display font-bold tabular-nums leading-none', tone)}>{value}</span>
+  </span>
+);
 
 const useReviewProgress = (row: ChecklistRow, draft: ReviewDraft) => {
   const items = row.instance.items;
@@ -80,6 +89,8 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
   const leftToCheck = useMemo(() => items.filter((i) => !isDecided(i)), [items, isDecided]);
   const checkedItems = useMemo(() => items.filter(isDecided), [items, isDecided]);
   const criticalItems = useMemo(() => items.filter((i) => itemFlags(i).criticalFailed), [items]);
+  const period = formatPeriodSpan(instance);
+  const submittedDay = instance.submittedAt ? formatDateLocal(instance.submittedAt) : null;
   const photos = risk.photosNeeded > 0 ? `${risk.photosHave}/${risk.photosNeeded}` : risk.photosTaken > 0 ? `${risk.photosTaken} taken` : 'Not needed';
 
   const goTo = useCallback((id: string) => {
@@ -134,22 +145,36 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
   return (
     <PhotoReviewContext.Provider value={instance.verificationStatus === 'PENDING_APPROVAL' ? { kind: 'run', ownerId: instance.id } : null}>
       <ReviewEditsProvider instanceId={instance.id} items={items} enabled={canSetAnswers} canUnanswer={rights.unanswer}>
-      <div className="flex flex-col gap-4">
-        <header className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-col gap-2 border-b border-border/60 bg-surface px-4 pb-3 pt-4 sm:-mx-5 sm:-mt-5 sm:px-5 sm:pt-5">
-          {!hideTitle && (
-            <h2 className="t-section font-display font-bold text-text leading-snug">{instance.title}</h2>
-          )}
-          <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 t-meta font-display text-text-muted">
-            {row.storeName && <span>{row.storeName}</span>}
-            <span>{formatPeriodSpan(instance)}</span>
+      <div className="flex flex-col gap-3 sm:gap-4">
+        <header className="sticky top-0 z-10 -mx-3 -mt-3 flex flex-col gap-1 border-b border-border/60 bg-surface px-3 pb-2 pt-3 sm:-mx-5 sm:-mt-5 sm:gap-2 sm:px-5 sm:pb-3 sm:pt-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              {!hideTitle && (
+                <h2 className="t-section font-display font-bold text-text leading-snug line-clamp-2">{instance.title}</h2>
+              )}
+              {(row.storeName || instance.submittedByName) && (
+                <p className="flex min-w-0 items-center gap-1.5 t-meta font-display font-medium text-text-secondary">
+                  {row.storeName && <span className="shrink-0">{row.storeName}</span>}
+                  {row.storeName && instance.submittedByName && <span aria-hidden className="text-text-light">·</span>}
+                  {instance.submittedByName && <span className="min-w-0 truncate" title={`Filled by ${instance.submittedByName}`}>{instance.submittedByName}</span>}
+                </p>
+              )}
+              {period !== submittedDay && (
+                <p className="t-meta font-display text-text-muted">For {period}</p>
+              )}
+            </div>
             {instance.submittedAt && (
-              <span>
-                {instance.submittedByName ? `Submitted by ${instance.submittedByName}, ` : 'Submitted '}
-                {formatDateTime(instance.submittedAt)}
-              </span>
+              <time
+                dateTime={instance.submittedAt}
+                title={`Submitted ${submittedDay}, ${formatTimeOnly(instance.submittedAt)}`}
+                className="flex shrink-0 flex-col items-end t-meta font-display font-medium tabular-nums text-text-muted"
+              >
+                <span>{submittedDay}</span>
+                <span className="font-semibold text-text-secondary">{formatTimeOnly(instance.submittedAt)}</span>
+              </time>
             )}
-          </p>
-          <div className="flex flex-wrap items-center gap-1.5">
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
             {risk.sentBackTimes > 0 && (
               <IconChip
                 icon={CornerUpLeft}
@@ -166,7 +191,7 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
         </header>
 
         {canSetAnswers && (
-          <ReviewEditBar locked={false} className="rounded-xl border border-border/60 bg-surface-hover/30 px-3 py-2" />
+          <ReviewEditBar locked={false} className="rounded-xl border border-border/60 bg-surface-hover/30 px-3 py-2 max-sm:hidden" />
         )}
 
         {criticalItems.length > 0 && (
@@ -180,7 +205,7 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
                   const isPicked = pickedSet.has(item.id);
                   return (
                     <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="min-w-0 flex-1 line-clamp-2 leading-snug text-text-secondary">{item.label}</span>
+                      <span className="min-w-0 flex-1 leading-snug text-text-secondary max-sm:basis-full sm:line-clamp-2">{item.label}</span>
                       <span className="flex shrink-0 items-center gap-2">
                         <button
                           type="button"
@@ -190,7 +215,7 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
                           className="inline-flex min-h-11 min-w-11 md:min-w-0 sm:min-h-8 sm:pointer-coarse:min-h-11 items-center justify-center gap-1 rounded-full border border-border bg-surface px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 ease-out hover:border-border-hover hover:text-text active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
                         >
                           <ArrowDownToLine size={13} aria-hidden />
-                          <ActionLabel>Go to</ActionLabel>
+                          <span className="sm:hidden md:inline">Go to</span>
                         </button>
                         <button
                           type="button"
@@ -204,7 +229,7 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
                           )}
                         >
                           <CornerUpLeft size={13} aria-hidden />
-                          <ActionLabel>{isPicked ? 'Sending back' : 'Send back'}</ActionLabel>
+                          <span className="sm:hidden md:inline">{isPicked ? 'Sending back' : 'Send back'}</span>
                         </button>
                       </span>
                     </li>
@@ -223,18 +248,20 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
             onClick={() => setSummaryOpen((v) => !v)}
             aria-expanded={summaryOpen}
             aria-controls={summaryId}
-            className="flex min-h-11 items-center gap-2 rounded-xl border border-border/60 bg-surface-hover/30 px-3 text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:hidden"
+            className="flex min-h-11 items-center gap-2 rounded-xl border border-border/60 bg-surface px-1 pr-3 text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:hidden"
           >
-            <span className="min-w-0 flex-1 t-meta font-display font-semibold tabular-nums text-text-secondary">
-              {Math.round(risk.completion)}% done
-              <span className="text-text-muted"> · </span>
-              {risk.photosNeeded > 0 ? `${risk.photosHave}/${risk.photosNeeded} photos` : 'No photos'}
-              {risk.compliance !== null && (
-                <>
-                  <span className="text-text-muted"> · </span>
-                  {Math.round(risk.compliance)}% right
-                </>
-              )}
+            <span className="grid min-w-0 flex-1 grid-cols-3 divide-x divide-border/60 py-2">
+              <SummaryFigure label="Done" value={`${Math.round(risk.completion)}%`} tone={FIGURE_TONE[rateTone(risk.completion)]} />
+              <SummaryFigure
+                label="Photos"
+                value={risk.photosNeeded > 0 ? `${risk.photosHave}/${risk.photosNeeded}` : 'None'}
+                tone={risk.photosNeeded === 0 ? 'text-text-muted' : risk.photosHave < risk.photosNeeded ? 'text-danger' : 'text-success'}
+              />
+              <SummaryFigure
+                label="Right"
+                value={risk.compliance === null ? '-' : `${Math.round(risk.compliance)}%`}
+                tone={risk.compliance === null ? 'text-text-muted' : FIGURE_TONE[rateTone(risk.compliance)]}
+              />
             </span>
             <ChevronDown
               size={16}
@@ -275,7 +302,7 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <p className="min-w-0 flex-1 t-meta font-display text-text-muted leading-relaxed">
+          <p className="min-w-0 flex-1 t-meta font-display text-text-muted leading-relaxed max-sm:hidden">
             {leftToCheck.length === 0 ? (
               'Every question is checked. Approve it, or send the picked ones back.'
             ) : (
@@ -285,12 +312,12 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
               </>
             )}
           </p>
-          <span className="shrink-0 rounded-full bg-surface px-2.5 py-0.5 t-meta font-display font-semibold tabular-nums text-text-secondary ring-1 ring-inset ring-border/60" role="status">
+          <span className="shrink-0 rounded-full bg-surface px-2.5 py-0.5 t-meta font-display font-semibold tabular-nums text-text-secondary ring-1 ring-inset ring-border/60 max-sm:ml-auto" role="status">
             {leftToCheck.length} of {items.length} left
           </span>
         </div>
 
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2 sm:gap-3">
           {leftToCheck.map((item) => renderRow(item))}
         </div>
 
@@ -302,7 +329,7 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
             hint="Questions you have already marked. Open it to change your mind."
             open={checkedOpen}
             onToggle={() => setCheckedOpen((v) => !v)}
-            bodyClassName="flex flex-col gap-3"
+            bodyClassName="flex flex-col gap-2 sm:gap-3"
           >
             {checkedItems.map((item) => renderRow(item))}
           </CompletedGroup>
@@ -389,13 +416,13 @@ const bodyProps = (row: ChecklistRow, draft: ReviewDraft) => ({
 
 export const ReviewPane = ({ row, draft, onApprove, onSendBack, pageScroll = false }: PaneProps) => (
   <section aria-label={`Review ${row.instance.title}`} className={cn(PANEL_CLASS, 'flex flex-col min-h-0', !pageScroll && 'lg:max-h-[calc(100dvh_-_7rem)]')}>
-    <div className="shrink-0 border-b border-border/60 px-4 py-3 sm:px-5">
+    <div className="shrink-0 border-b border-border/60 px-3 py-2.5 sm:px-5 sm:py-3">
       <PaneScore row={row} draft={draft} />
     </div>
-    <div className={cn('flex-1 min-h-0 p-4 sm:p-5 custom-scrollbar', !pageScroll && 'lg:overflow-y-auto')}>
+    <div className={cn('flex-1 min-h-0 p-3 sm:p-5 custom-scrollbar', !pageScroll && 'lg:overflow-y-auto')}>
       <ReviewPaneBody {...bodyProps(row, draft)} />
     </div>
-    <div className="shrink-0 flex border-t border-border/60 p-3.5 sm:p-4">
+    <div className="shrink-0 flex border-t border-border/60 p-3 sm:p-4">
       <ReviewPaneFooter row={row} draft={draft} onApprove={onApprove} onSendBack={onSendBack} />
     </div>
   </section>

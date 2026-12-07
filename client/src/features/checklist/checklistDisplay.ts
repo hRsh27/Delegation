@@ -36,6 +36,9 @@ export const formatDateTime = (iso: string) => {
 
 export const formatTimeOnly = (iso: string) => TIME_LOCAL_FMT.format(new Date(iso));
 
+/** The calendar date in the viewer's own time zone. */
+export const formatDateLocal = (iso: string) => DATE_LOCAL_FMT.format(new Date(iso));
+
 export type InstanceProgressStatus = 'TODO' | 'IN_PROGRESS' | 'COMPLETED';
 
 export const instanceProgressStatus = (done: number, total: number): InstanceProgressStatus => {

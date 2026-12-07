@@ -74,7 +74,7 @@ export const QueueToolbar = ({ params, patch, lookups, attentionAvailable, filte
             type="search"
             value={params.q}
             onChange={(e) => patch({ q: e.target.value })}
-            placeholder="Search department or person..."
+            placeholder="Search"
             className="h-full w-full min-w-0 bg-transparent pl-9 pr-9 text-sm font-display text-text placeholder:text-text-light outline-none [&::-webkit-search-cancel-button]:appearance-none"
           />
           {params.q && (

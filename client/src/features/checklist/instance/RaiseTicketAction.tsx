@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Ticket, TicketPlus } from 'lucide-react';
+import { TicketCheck, TicketPlus } from 'lucide-react';
 import { ActionLabel, Button, Modal } from '../../../components';
 import { cn } from '@/lib/utils';
+import { ROW_PILL } from './rowPill';
 import { TicketPriorityChipPicker } from '../../tickets/form/TicketPriorityChipPicker';
 import type { TicketPriority } from '../../tickets/form/formConstants';
 import { useRaiseChecklistTicketMutation } from '../hook';
@@ -38,9 +39,9 @@ export const RaiseTicketAction = ({ item, canRaise }: { item: Item; canRaise: bo
         to={`/tickets?open=${item.reviewTicketId}`}
         aria-label={`Open the ticket raised for: ${item.label}`}
         title="Open ticket"
-        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 t-meta font-display font-semibold text-primary-700 transition-colors duration-150 outline-none hover:bg-primary-500/10 focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300 sm:min-h-8 md:min-w-0"
+        className={cn(ROW_PILL, 'border-primary-500/40 bg-primary-500/15 text-primary-700 hover:bg-primary-500/20 dark:text-primary-300')}
       >
-        <Ticket size={13} aria-hidden />
+        <TicketCheck size={14} aria-hidden />
         <ActionLabel>Open ticket</ActionLabel>
       </Link>
     );
@@ -63,17 +64,16 @@ export const RaiseTicketAction = ({ item, canRaise }: { item: Item; canRaise: bo
 
   return (
     <>
-      <Button
-        variant="ghost"
-        size="sm"
+      <button
+        type="button"
         onClick={() => setOpen(true)}
         aria-label={`Raise a ticket for: ${item.label}`}
         title="Raise ticket"
-        className="min-w-11 justify-center pointer-coarse:min-h-11 md:min-w-0"
+        className={cn(ROW_PILL, 'border-primary-500/30 bg-primary-500/[0.06] text-primary-700 hover:border-primary-500/50 hover:bg-primary-500/10 dark:text-primary-300')}
       >
         <TicketPlus size={14} aria-hidden />
         <ActionLabel>Raise ticket</ActionLabel>
-      </Button>
+      </button>
       <Modal
         open={open}
         onClose={close}

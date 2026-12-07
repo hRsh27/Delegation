@@ -22,6 +22,7 @@ import { QueueTabBar } from './QueueTabBar';
 import { taskWaitingSince, ticketWaitingSince } from './sectionStats';
 import { ReviewPane, type SendBackPayload } from './ReviewPane';
 import { ShortcutsHelp } from './ShortcutsHelp';
+import { ReviewRail } from './ReviewRail';
 import { TicketTaskQueue } from './TicketTaskQueue';
 import { approveRun, rejectRun, sendBackRun, type ItemRemark } from './decisionRequests';
 import { runPaced } from './pacedRun';
@@ -35,7 +36,7 @@ import { useQueueParams, type QueueParamsPatch } from './useQueueParams';
 import { useQueueShortcuts } from './useQueueShortcuts';
 import { useRefreshAfterDecision } from './useRefreshAfterDecision';
 import { useReviewDraft, type ReviewDraft } from './useReviewDraft';
-import { DAY_MS, UNASSIGNED, type ChecklistRow, type QueueTab } from './verificationModel';
+import { DAY_MS, UNASSIGNED, personKeyOf, type ChecklistRow, type QueueTab } from './verificationModel';
 
 // The empty-state message follows the tile the user tapped.
 const CAUGHT_UP_COPY: Record<QueueTab, string> = {
@@ -171,9 +172,13 @@ export const VerificationQueue = () => {
   }, [openRowId]);
 
   const advanceFrom = useCallback((id: string) => {
-    const { rows, activeId: current, openId, patch: update } = latest.current;
+    const { rows, activeId: current, openId, isDesktop: wide, patch: update } = latest.current;
     const idx = rows.findIndex((r) => r.id === id);
     const next = idx < 0 ? null : (rows[idx + 1] ?? rows[idx - 1] ?? null);
+    // On a wide screen the side list stays in view, so the next run from the same person opens in place.
+    const decided = idx < 0 ? null : rows[idx];
+    const samePerson = decided ? rows.filter((r) => r.id !== id && personKeyOf(r) === personKeyOf(decided)) : [];
+    const nextOfPerson = samePerson.find((r) => rows.indexOf(r) > idx) ?? samePerson[0] ?? null;
     const rowEl = document.querySelector(`[data-queue-row="${CSS.escape(id)}"]`)?.closest('li');
     const hadFocus = !!rowEl && rowEl.contains(document.activeElement);
     if (current !== id && !hadFocus && openId !== id) return;
@@ -181,7 +186,7 @@ export const VerificationQueue = () => {
     // Deciding a checklist from its full detail view goes back to the list rather than
     // straight into the next one's detail — jumping into the next run felt like it opened
     // mid-way through, with no chance to see it land in the list first.
-    if (openId === id) update({ open: null });
+    if (openId === id) update({ open: wide && nextOfPerson ? nextOfPerson.id : null });
     focusRow(next?.id ?? null);
   }, []);
 
@@ -359,8 +364,8 @@ export const VerificationQueue = () => {
   if (openRow && params.view === 'waiting') {
     const position = visibleRows.findIndex((r) => r.id === openRow.id) + 1;
     return (
-      <div key={openRow.id} className="view-enter flex flex-col gap-4 pt-2.5 w-full max-w-4xl mx-auto">
-        <div className="flex items-center justify-between gap-3">
+      <div className="view-enter flex flex-col gap-3 sm:gap-4 pt-2.5 w-full max-w-4xl lg:max-w-none mx-auto">
+        <div className="flex items-center justify-between gap-3 max-sm:hidden">
           <button type="button" onClick={closeRun} className={cn(BACK_BUTTON, 'max-md:hidden')}>
             <ArrowLeft size={15} aria-hidden />
             Back to list
@@ -371,14 +376,19 @@ export const VerificationQueue = () => {
             </span>
           )}
         </div>
-        <ReviewPane key={openRow.id} row={openRow} draft={draft} onApprove={approveFromPane} onSendBack={sendBack} pageScroll />
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start xl:grid-cols-[19rem_minmax(0,1fr)]">
+          <ReviewRail rows={visibleRows} openRow={openRow} onOpen={openRun} />
+          <div key={openRow.id} className="view-enter min-w-0">
+            <ReviewPane row={openRow} draft={draft} onApprove={approveFromPane} onSendBack={sendBack} pageScroll />
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="view-enter flex flex-col gap-3 sm:gap-4 pt-2.5 w-full max-w-(--container-width) mx-auto">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 max-sm:hidden">
         <button type="button" onClick={goBack} className={cn(BACK_BUTTON, 'max-md:hidden')}>
           <ArrowLeft size={15} aria-hidden />
           Back

@@ -24,7 +24,7 @@ export const OverdueBanner = ({ since, canPost, composerId }: OverdueBannerProps
       <p className="t-meta font-medium text-text-secondary">{since}. Post an update so everyone knows where it stands.</p>
     </div>
     {canPost && (
-      <Button type="button" variant="outline" size="sm" onClick={() => scrollToComposer(composerId)} className="h-11 gap-1.5 font-display font-semibold sm:h-9">
+      <Button type="button" variant="outline" size="sm" onClick={() => scrollToComposer(composerId)} className="h-11 gap-1.5 font-display font-semibold max-sm:w-full sm:h-9">
         <MessageSquarePlus size={15} aria-hidden="true" />
         Add update
       </Button>
