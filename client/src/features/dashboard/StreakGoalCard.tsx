@@ -26,6 +26,8 @@ const dayNumber = (date: string) => Number(date.slice(8, 10));
 
 const MET_LOOK = 'bg-success/15 text-success ring-1 ring-inset ring-success/30 dark:bg-success/20';
 const MISSED_LOOK = 'bg-danger/10 text-danger ring-1 ring-inset ring-danger/25';
+// Today gets its own solid colour so it never blends in with a met or missed day; its icon still says which.
+const TODAY_LOOK = 'bg-primary-600 text-white shadow-sm';
 
 const CELL_LOOK: Record<DayState, string> = {
   met: MET_LOOK,
@@ -216,8 +218,7 @@ export const StreakGoalCard = () => {
                       'flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg t-meta font-display font-bold tabular-nums leading-none sm:aspect-auto sm:h-9 sm:flex-row sm:gap-1',
                       'transition-[transform,box-shadow,filter] duration-150 ease-out hover:brightness-105 hover:ring-2 hover:ring-primary-500/40 active:scale-95',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/60',
-                      CELL_LOOK[state],
-                      isToday && 'outline-2 outline-offset-1 outline-primary-500',
+                      isToday ? TODAY_LOOK : CELL_LOOK[state],
                       openIndex === i && 'ring-2 ring-primary-500/70',
                     )}
                   >
@@ -238,7 +239,7 @@ export const StreakGoalCard = () => {
               <X size={9} strokeWidth={3} />
             </LegendSwatch>
             <LegendSwatch className="bg-surface-hover/60" label="Nothing due" short="Free" />
-            <LegendSwatch className="outline-2 outline-offset-1 outline-primary-500" label="Today" short="Today" />
+            <LegendSwatch className={TODAY_LOOK} label="Today" short="Today" />
           </div>
           <p className="t-meta text-text-muted max-sm:hidden">A day with nothing due won&apos;t break your streak.</p>
         </div>
