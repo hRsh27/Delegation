@@ -7,7 +7,7 @@ import { Collapse, IconChip, Modal, NoticeBanner, PANEL_CLASS } from '../../comp
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../context/AuthContext';
 import { useMediaQuery } from '../../lib/useMediaQuery';
-import { formatPeriodSpan, formatDateTime } from '../checklist/checklistDisplay';
+import { formatPeriodSpan, formatDateLocal, formatTimeOnly } from '../checklist/checklistDisplay';
 import { DetailItemRow } from '../checklist/instance/ChecklistDetailItemRow';
 import { PhotoReviewContext } from '../checklist/instance/photoReviewContext';
 import { canWaiveRun } from '../checklist/instance/canWaive';
@@ -89,6 +89,8 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
   const leftToCheck = useMemo(() => items.filter((i) => !isDecided(i)), [items, isDecided]);
   const checkedItems = useMemo(() => items.filter(isDecided), [items, isDecided]);
   const criticalItems = useMemo(() => items.filter((i) => itemFlags(i).criticalFailed), [items]);
+  const period = formatPeriodSpan(instance);
+  const submittedDay = instance.submittedAt ? formatDateLocal(instance.submittedAt) : null;
   const photos = risk.photosNeeded > 0 ? `${risk.photosHave}/${risk.photosNeeded}` : risk.photosTaken > 0 ? `${risk.photosTaken} taken` : 'Not needed';
 
   const goTo = useCallback((id: string) => {
@@ -145,19 +147,33 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
       <ReviewEditsProvider instanceId={instance.id} items={items} enabled={canSetAnswers} canUnanswer={rights.unanswer}>
       <div className="flex flex-col gap-3 sm:gap-4">
         <header className="sticky top-0 z-10 -mx-3 -mt-3 flex flex-col gap-1 border-b border-border/60 bg-surface px-3 pb-2 pt-3 sm:-mx-5 sm:-mt-5 sm:gap-2 sm:px-5 sm:pb-3 sm:pt-5">
-          {!hideTitle && (
-            <h2 className="t-section font-display font-bold text-text leading-snug">{instance.title}</h2>
-          )}
-          <p className="flex min-w-0 items-center gap-x-2 gap-y-0.5 t-meta font-display text-text-muted max-sm:overflow-hidden sm:flex-wrap">
-            {row.storeName && <span className="shrink-0">{row.storeName}</span>}
-            <span className="shrink-0">{formatPeriodSpan(instance)}</span>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              {!hideTitle && (
+                <h2 className="t-section font-display font-bold text-text leading-snug line-clamp-2">{instance.title}</h2>
+              )}
+              {(row.storeName || instance.submittedByName) && (
+                <p className="flex min-w-0 items-center gap-1.5 t-meta font-display font-medium text-text-secondary">
+                  {row.storeName && <span className="shrink-0">{row.storeName}</span>}
+                  {row.storeName && instance.submittedByName && <span aria-hidden className="text-text-light">·</span>}
+                  {instance.submittedByName && <span className="min-w-0 truncate" title={`Filled by ${instance.submittedByName}`}>{instance.submittedByName}</span>}
+                </p>
+              )}
+              {period !== submittedDay && (
+                <p className="t-meta font-display text-text-muted">For {period}</p>
+              )}
+            </div>
             {instance.submittedAt && (
-              <span className="min-w-0 max-sm:truncate" title={`${instance.submittedByName ? `Submitted by ${instance.submittedByName}, ` : 'Submitted '}${formatDateTime(instance.submittedAt)}`}>
-                {instance.submittedByName ? `Submitted by ${instance.submittedByName}, ` : 'Submitted '}
-                {formatDateTime(instance.submittedAt)}
-              </span>
+              <time
+                dateTime={instance.submittedAt}
+                title={`Submitted ${submittedDay}, ${formatTimeOnly(instance.submittedAt)}`}
+                className="flex shrink-0 flex-col items-end t-meta font-display font-medium tabular-nums text-text-muted"
+              >
+                <span>{submittedDay}</span>
+                <span className="font-semibold text-text-secondary">{formatTimeOnly(instance.submittedAt)}</span>
+              </time>
             )}
-          </p>
+          </div>
           <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
             {risk.sentBackTimes > 0 && (
               <IconChip

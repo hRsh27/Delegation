@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { memo, type ReactElement } from 'react';
 import { AlertTriangle, Camera, Check, Copy, CornerUpLeft, History, ImageOff, MessageSquareText, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { IconChip, NoticeBanner, ToggleChip } from '../../../components';
+import { ROW_PILL, ROW_PILL_NEUTRAL } from './rowPill';
+import { ActionLabel, IconChip, NoticeBanner, ToggleChip } from '../../../components';
 import { Switch } from '../../../components/switch';
 import { RetakePhotoPanel } from './RetakePhotoPanel';
 import { itemFlags, photoBreakdown } from './reviewFlags';
@@ -107,9 +108,6 @@ export interface DetailItemRowProps {
   number?: number;
 }
 
-const DECISION_PILL =
-  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 max-sm:px-2.5 t-meta font-display font-semibold outline-none transition-colors duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:min-h-8 md:min-w-0 sm:pointer-coarse:min-h-11';
-
 export const DetailItemRow = memo(({
   item, instanceId, canWork, isLocked, currentUserId, overdue, selecting, picked, onTogglePicked, canWaive, canRaiseTicket = false, note = '', onNoteChange, photoOnly = false, onTogglePhotoOnly, looksRight = false, onToggleLooksRight, number,
 }: DetailItemRowProps) => {
@@ -126,6 +124,10 @@ export const DetailItemRow = memo(({
   const showPhotoRule = item.requiredImageCount > 0 && !item.isNotApplicable && (!canEdit || item.isDone);
   const suggestedReasons = itemProblems(item);
   const showPickedPanel = selecting && picked && !!onNoteChange;
+  const showActionRow = selecting || canRaiseTicket || !!item.reviewTicketId;
+  const showWaive = canWaive && (!!item.waivedAt || countsAgainstCompliance(item));
+  // While reviewing, the add-remark button joins the action row instead of taking a row of its own.
+  const remarkInRow = showActionRow && !inlineRemark;
   return (
     <ItemNumberContext.Provider value={number}>
       <div id={`item-${item.id}`} data-row-id={item.id} tabIndex={-1} role="group" aria-label={item.label} className={cn('flex flex-col gap-1.5 scroll-mt-4 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background', sentBack && 'relative border border-danger/35 bg-danger/[0.04] p-2 pl-3 sm:p-2.5 sm:pl-3.5 before:absolute before:inset-y-3 before:left-0 before:w-1 before:rounded-r-full before:bg-danger')}>
@@ -195,7 +197,7 @@ export const DetailItemRow = memo(({
             </div>
           </div>
         )}
-        {canWaive && (item.waivedAt || countsAgainstCompliance(item)) && (
+        {showWaive && !showActionRow && (
           <div className="flex justify-end">
             <WaiveAction instanceId={instanceId} item={item} />
           </div>
@@ -208,22 +210,22 @@ export const DetailItemRow = memo(({
           )}
           {retaking && <RetakePhotoPanel item={item} instanceId={instanceId} />}
           <div className="border-t border-border/50 px-3 py-1.5 sm:px-4 sm:py-2 empty:hidden">
-            <ItemRemarksField item={item} instanceId={instanceId} required={overdue} canEdit={canEdit} addInline={inlineRemark} />
+            <ItemRemarksField item={item} instanceId={instanceId} required={overdue} canEdit={canEdit} addInline={inlineRemark || remarkInRow} />
           </div>
-          {(selecting || canRaiseTicket || item.reviewTicketId) && (
+          {showActionRow && (
             <div className="flex items-center justify-between gap-2 border-t border-border/50 px-3 py-1.5 sm:px-4">
               {selecting && onToggleLooksRight ? (
-                <div className="flex items-center gap-2 max-sm:min-w-0 max-sm:flex-1 sm:flex-wrap" role="group" aria-label={`Your check of: ${item.label}`}>
+                <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Your check of: ${item.label}`}>
                   <button
                     type="button"
                     aria-pressed={looksRight}
                     onClick={() => onToggleLooksRight(item.id)}
                     aria-label={`Looks right: ${item.label}`}
                     title="Looks right"
-                    className={cn(DECISION_PILL, 'max-sm:flex-1', looksRight ? 'border-success/40 bg-success/10 text-success' : 'border-border text-text-secondary hover:border-border-hover hover:text-text')}
+                    className={cn(ROW_PILL, looksRight ? 'border-success/40 bg-success/10 text-success' : ROW_PILL_NEUTRAL)}
                   >
                     <Check size={13} strokeWidth={2.75} aria-hidden />
-                    <span className="sm:hidden md:inline">Looks right</span>
+                    <ActionLabel>Looks right</ActionLabel>
                   </button>
                   <button
                     type="button"
@@ -231,10 +233,10 @@ export const DetailItemRow = memo(({
                     onClick={() => onTogglePicked(item.id)}
                     aria-label={picked ? `Sending back: ${item.label}` : `Send back: ${item.label}`}
                     title={picked ? 'Sending back' : 'Send back'}
-                    className={cn(DECISION_PILL, 'max-sm:flex-1', picked ? 'border-danger/40 bg-danger/10 text-danger' : 'border-border text-text-secondary hover:border-border-hover hover:text-text')}
+                    className={cn(ROW_PILL, picked ? 'border-danger/40 bg-danger/10 text-danger' : ROW_PILL_NEUTRAL)}
                   >
                     <CornerUpLeft size={13} strokeWidth={2.5} aria-hidden />
-                    <span className="sm:hidden md:inline">{picked ? 'Sending back' : 'Send back'}</span>
+                    <ActionLabel>{picked ? 'Sending back' : 'Send back'}</ActionLabel>
                   </button>
                 </div>
               ) : selecting ? (
@@ -244,13 +246,17 @@ export const DetailItemRow = memo(({
                   onClick={() => onTogglePicked(item.id)}
                   aria-label={picked ? `Sending back: ${item.label}` : `Send back: ${item.label}`}
                   title={picked ? 'Sending back' : 'Send back'}
-                  className={cn(DECISION_PILL, picked ? 'border-danger/40 bg-danger/10 text-danger' : 'border-border text-text-secondary hover:border-border-hover hover:text-text')}
+                  className={cn(ROW_PILL, picked ? 'border-danger/40 bg-danger/10 text-danger' : ROW_PILL_NEUTRAL)}
                 >
                   <CornerUpLeft size={13} strokeWidth={2.5} aria-hidden />
-                  <span className="sm:hidden md:inline">{picked ? 'Sending back' : 'Send back'}</span>
+                  <ActionLabel>{picked ? 'Sending back' : 'Send back'}</ActionLabel>
                 </button>
               ) : <span />}
-              {(canRaiseTicket || item.reviewTicketId) && <RaiseTicketAction item={item} canRaise={canRaiseTicket} />}
+              <div className="flex items-center gap-2">
+                {remarkInRow && <RemarkAddControl item={item} instanceId={instanceId} required={overdue} canEdit={canEdit} className="rounded-full border-border bg-transparent" />}
+                {showWaive && <WaiveAction instanceId={instanceId} item={item} inRow />}
+                {(canRaiseTicket || item.reviewTicketId) && <RaiseTicketAction item={item} canRaise={canRaiseTicket} />}
+              </div>
             </div>
           )}
           {selecting && onNoteChange && (
