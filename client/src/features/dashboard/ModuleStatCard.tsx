@@ -50,6 +50,8 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
       className={cn(
         'relative flex min-w-0 flex-col justify-start gap-1.5 overflow-hidden rounded-2xl bg-surface p-4 text-left ring-1 ring-inset ring-border/60 transition-[box-shadow,ring-color] duration-150 ease-out hover:ring-primary-500/40 active:scale-[0.985] max-sm:gap-2 sm:min-h-44 2xl:p-5',
         // Approvals on a phone: title and total on the left, its figures beside them, chips underneath.
+        // On a PC the approvals card leads the row, since it is the one that needs action.
+        isApprovals && 'lg:order-first',
         isApprovals && 'min-[360px]:max-sm:grid min-[360px]:max-sm:grid-cols-[auto_minmax(0,1fr)] min-[360px]:max-sm:items-center min-[360px]:max-sm:gap-x-4 min-[360px]:max-sm:gap-y-3',
         className,
       )}
