@@ -8,12 +8,10 @@ interface ChecklistHeadlineProps {
   progress:   number;
   overdue:    boolean;
   isComplete: boolean;
-  /** Compliance is secondary: it sits on the same line as the one headline number. */
   compliance: number | null;
   className?: string;
 }
 
-// One headline per checklist. Completion is the number people act on; compliance is a tag beside it.
 export const ChecklistHeadline = ({ done, total, progress, overdue, isComplete, compliance, className }: ChecklistHeadlineProps) => (
   <div className={cn('flex flex-col gap-2 tabular-nums', className)}>
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

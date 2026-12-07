@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, Minus, type LucideIcon } from 'lucide-react';
 import { trendFrom, type Trend } from '../../dashboard';
 import { ORG_TZ_OFFSET_MS } from '../../checklist/checklistDisplay';
 import type { TatReportRow } from '../../../api/ticket';
@@ -20,7 +21,6 @@ const RANGE_BUCKET = 'range';
 export const formatPercent = (value: number | null | undefined): string =>
   formatPct(value, NO_DATA);
 
-// Points use the same one decimal as the scores they compare, so "+5.6 pts" matches 79.5% against 73.9%.
 const formatPoints = (delta: number | null | undefined): string => {
   if (delta == null || !Number.isFinite(delta)) return NO_DATA;
   const rounded = Math.round(delta * 10) / 10;
@@ -171,9 +171,11 @@ export const visibleTrendPoints = <T extends Record<string, unknown>>(data: T[],
   return recent.slice(Math.min(firstWithData, Math.max(0, recent.length - MIN_CONTEXT_POINTS)));
 };
 
+const GROUP_UNIT: Record<DisplayGroupBy, string> = { day: 'day', week: 'week', month: 'month', year: 'year', none: 'period' };
+
 export const trendTrimNote = (total: number, shown: number, groupBy: DisplayGroupBy): string | null => {
   if (shown >= total) return null;
-  const unit = groupBy === 'day' ? 'day' : groupBy === 'week' ? 'week' : groupBy === 'month' ? 'month' : groupBy === 'year' ? 'year' : 'period';
+  const unit = GROUP_UNIT[groupBy];
   const max = groupBy === 'day' ? MAX_POINTS_DAY : MAX_POINTS_OTHER;
   return total > max
     ? `Showing the latest ${shown} of ${total} ${unit}s. Pick a shorter period to see the rest.`
@@ -182,10 +184,46 @@ export const trendTrimNote = (total: number, shown: number, groupBy: DisplayGrou
 
 export type ValueTone = 'success' | 'warning' | 'danger';
 
-export const pctTone = (value: number | null | undefined): ValueTone | undefined =>
-  value == null || !Number.isFinite(value) ? undefined : value >= GOOD_FROM ? 'success' : value >= FAIR_FROM ? 'warning' : 'danger';
+export const overTone = (over: number | null | undefined): 'plain' | 'bad' | 'good' => {
+  if (over == null) return 'plain';
+  return over > 0 ? 'bad' : 'good';
+};
 
-export const countTone = (count: number | null | undefined): ValueTone | undefined => (count == null ? undefined : count > 0 ? 'danger' : 'success');
+const PCT_BANDS: [number, ValueTone][] = [
+  [GOOD_FROM, 'success'],
+  [FAIR_FROM, 'warning'],
+  [-Infinity, 'danger'],
+];
+
+export const pctTone = (value: number | null | undefined): ValueTone | undefined => {
+  if (value == null || !Number.isFinite(value)) return undefined;
+  return PCT_BANDS.find(([from]) => value >= from)?.[1];
+};
+
+export const countTone = (count: number | null | undefined): ValueTone | undefined => {
+  if (count == null) return undefined;
+  return count > 0 ? 'danger' : 'success';
+};
+
+export type Sign = 'up' | 'down' | 'flat';
+export type Verdict = 'good' | 'bad' | 'flat';
+
+export const signOf = (n: number | null | undefined): Sign => {
+  if (!n) return 'flat';
+  return n > 0 ? 'up' : 'down';
+};
+
+export const verdictOf = (sign: Sign, lowerIsBetter = false): Verdict => {
+  if (sign === 'flat') return 'flat';
+  return (sign === 'up') !== lowerIsBetter ? 'good' : 'bad';
+};
+
+export const ARROW_ICON: Record<Sign, LucideIcon> = { up: ArrowUp, down: ArrowDown, flat: Minus };
+export const TREND_ICON: Record<Sign, LucideIcon> = { up: ArrowUpRight, down: ArrowDownRight, flat: Minus };
+export const VERDICT_TEXT: Record<Verdict, string> = { good: 'text-success', bad: 'text-danger', flat: 'text-text-muted' };
+export const VERDICT_FILL: Record<Verdict, string> = { good: 'bg-success', bad: 'bg-danger', flat: 'bg-text-muted' };
+
+const SIGN_PREFIX: Record<Sign, string> = { up: '+', down: '-', flat: '' };
 
 export const NO_TREND: Trend = { direction: 'up', label: '—' };
 
@@ -199,11 +237,10 @@ export const shiftDay = (day: string, n: number) => {
 
 export const countTrend = (current: number, previous: number): Trend => {
   const delta = current - previous;
-  return { direction: delta >= 0 ? 'up' : 'down', label: delta === 0 ? '0' : `${delta > 0 ? '+' : '-'}${Math.abs(delta)}` };
+  return { direction: delta >= 0 ? 'up' : 'down', label: `${SIGN_PREFIX[signOf(delta)]}${Math.abs(delta)}` };
 };
 
 export const rateTrend = (current: number, previous: number): Trend => {
-  // Compare the figures as shown (one decimal), so the change always equals the difference of the two numbers on screen.
   const delta = Math.round((Math.round(current * 10) / 10 - Math.round(previous * 10) / 10) * 10) / 10;
   return { direction: delta >= 0 ? 'up' : 'down', label: formatPoints(delta) };
 };

@@ -53,7 +53,6 @@ const PERSON_TONE: Record<'flag' | 'done' | 'started' | 'idle' | 'covered', { ic
   idle: { icon: Minus, tone: 'bg-text-light' },
 };
 
-/** Enough faces to recognise the run, without a long roster making one card twice as tall. */
 const PEOPLE_SHOWN = 3;
 
 const ComplianceRow = memo(({ instance, storeName, nameById, namesLoading }: ComplianceRowProps) => {
@@ -121,7 +120,12 @@ const ComplianceRow = memo(({ instance, storeName, nameById, namesLoading }: Com
             const completedByThem = theirs?.completed ?? 0;
             const flaggedByThem = theirs?.flagged ?? 0;
             const covered = complete && completedByThem === 0;
-            const look = PERSON_TONE[flaggedByThem > 0 ? 'flag' : covered ? 'covered' : total > 0 && completedByThem === total ? 'done' : completedByThem > 0 ? 'started' : 'idle'];
+            const look = PERSON_TONE[([
+              ['flag', flaggedByThem > 0],
+              ['covered', covered],
+              ['done', total > 0 && completedByThem === total],
+              ['started', completedByThem > 0],
+            ] as const).find(([, on]) => on)?.[0] ?? 'idle'];
             const name = nameById.get(id) ?? (namesLoading ? '...' : 'Unknown');
             return (
               <IconChip

@@ -140,7 +140,7 @@ export const BiPanel = ({ route, prefs, query, win, orgWide, storeOptions, depar
   const title = `${VIEW_LABEL[shownView]}${parent ? ` in ${parent.name}` : ''}`;
   const showTiles = module !== 'all' && !!data;
   const sharing = data ? sharingLine(shownView, data.sharing) : null;
-  const totalLabel = parent ? parent.name : orgWide ? 'Whole organisation' : 'Your department';
+  const totalLabel = parent?.name ?? (orgWide ? 'Whole organisation' : 'Your department');
   const priorWindow = prefs.compare && (chart === 'bars' || chart === 'rings') ? previousWindow(win.from, win.to) : null;
 
   const periodOptions: { value: BiPeriodChoice; label: string; disabled?: boolean; hint?: string }[] = [

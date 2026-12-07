@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import { PlusCircle, type LucideIcon } from 'lucide-react';
 import { AddQuestionModal } from './AddQuestionModal';
 import { QUESTION_TYPES, QUESTION_GROUPS, GROUP_TILE, type QuestionTypeEntry } from './questionTypes';
-import type { ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../itemDraft';
 
 export interface PaletteEntry {
   label: string;
@@ -13,7 +13,6 @@ export interface PaletteEntry {
 interface QuestionTypePaletteProps {
   onAdd: (patch: Partial<ItemDraft>) => boolean;
   storeIds?: string[];
-  /** Drops the heading when the palette already sits under an "Add" tab. */
   compact?: boolean;
 }
 

@@ -1,6 +1,6 @@
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Radio, Users, Search } from 'lucide-react';
+import { Radio, Users, Search, UserX } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { Input, Avatar, Skeleton, EmptyState, InlineError, PANEL_CLASS, SelectDropdown, ToggleChip, DepartmentChip, StoreChip, RoleChip, PresenceChip } from '../../../components';
@@ -195,8 +195,8 @@ export const PresenceOverview = () => {
 
   return (
     <div className="flex flex-col gap-5 w-full">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex-1 basis-64">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div className="flex-1 basis-full sm:basis-64">
           <Input
             id="presence-search"
             type="search"
@@ -207,15 +207,19 @@ export const PresenceOverview = () => {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <div className="w-full sm:w-52">
+        <div className="min-w-0 flex-1 basis-32 sm:w-52 sm:flex-none">
           <SelectDropdown aria-label="Filter by store" value={storeFilter} options={[{ value: '', label: 'All stores' }, ...(stores ?? []).filter((st) => st.isActive).map((st) => ({ value: st.id, label: st.name }))]} onChange={setStoreFilter} />
         </div>
         <ToggleChip on={onlineOnly} onClick={() => setOnlineOnly((v) => !v)}>
-          Online only
+          <Radio className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="max-sm:hidden">Online only</span>
+          <span className="sm:hidden">Online</span>
         </ToggleChip>
         {(deactivatedCount > 0 || showDeactivated) && (
           <ToggleChip on={showDeactivated} onClick={() => setShowDeactivated((v) => !v)}>
-            Show deactivated{deactivatedCount > 0 ? ` (${deactivatedCount})` : ''}
+            <UserX className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="max-sm:sr-only">Show deactivated</span>
+            {deactivatedCount > 0 ? ` (${deactivatedCount})` : ''}
           </ToggleChip>
         )}
       </div>

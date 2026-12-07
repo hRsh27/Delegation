@@ -5,15 +5,30 @@ import { useUpdateTaskMutation } from './hook';
 import { STATUS_LABEL } from './taskDisplay';
 import { useAuth } from '../../context/AuthContext';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
-import { FRONT_LINE_BACK_MESSAGE, isBackwardMove } from './taskStatusModel';
+import { FRONT_LINE_BACK_MESSAGE, isBackwardMove, quickMoveRemark } from './taskStatusModel';
 import type { Task } from '../../api/task';
+
+type Move = { task: Task; toStatus: Task['status'] };
 
 export const useTaskStatusMove = () => {
   const updateMutation = useUpdateTaskMutation({ silent: true });
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
   const frontLine = !!user && OWN_SCOPE_ROLES.includes(user.role);
-  const [pendingMove, setPendingMove] = useState<{ task: Task; toStatus: Task['status'] } | null>(null);
+  const [pendingMove, setPendingMove] = useState<Move | null>(null);
+  const { mutate } = updateMutation;
+
+  const commitMove = useCallback(({ task, toStatus }: Move, statusRemark: string) => {
+    mutate(
+      { id: task.id, payload: { status: toStatus, statusRemark: statusRemark || undefined } },
+      {
+        onSuccess: () => {
+          setPendingMove(null);
+          toast.success(toStatus === 'pending_approval' ? 'Marked completed, waiting for approval' : `Moved to ${STATUS_LABEL[toStatus]}`);
+        },
+      },
+    );
+  }, [mutate]);
 
   const requestMove = useCallback((task: Task, toStatus: Task['status']) => {
     if (task.status === toStatus) return;
@@ -47,8 +62,9 @@ export const useTaskStatusMove = () => {
       return;
     }
 
-    setPendingMove({ task, toStatus });
-  }, [isAdmin, frontLine]);
+    const quickRemark = quickMoveRemark(task.status, toStatus);
+    return quickRemark ? commitMove({ task, toStatus }, quickRemark) : setPendingMove({ task, toStatus });
+  }, [isAdmin, frontLine, commitMove]);
 
   const statusRemarkDialog: ReactNode = pendingMove && (
     <TaskStatusRemarkDialog
@@ -56,18 +72,7 @@ export const useTaskStatusMove = () => {
       toStatus={pendingMove.toStatus}
       isSubmitting={updateMutation.isPending}
       onCancel={() => setPendingMove(null)}
-      onConfirm={(statusRemark) => {
-        const toStatus = pendingMove.toStatus;
-        updateMutation.mutate(
-          { id: pendingMove.task.id, payload: { status: toStatus, statusRemark: statusRemark || undefined } },
-          {
-            onSuccess: () => {
-              setPendingMove(null);
-              toast.success(toStatus === 'pending_approval' ? 'Marked completed, waiting for approval' : `Moved to ${STATUS_LABEL[toStatus]}`);
-            },
-          },
-        );
-      }}
+      onConfirm={(statusRemark) => commitMove(pendingMove, statusRemark)}
     />
   );
 

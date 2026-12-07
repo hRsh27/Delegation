@@ -4,7 +4,7 @@ import { activateOnKey } from '../../components/dataTable';
 import { WORK_CARD_CLASS } from '../../components/workCard';
 import { cn } from '@/lib/utils';
 import { todoStatusOf } from './todoStatus';
-import { TodoCheck, TodoMeta, TodoRowActions, TodoTitle } from './TodoParts';
+import { TodoCheck, TodoFacts, TodoMeta, TodoRowActions, TodoTitle } from './TodoParts';
 import type { TodoActions, TodoBodyProps } from './todoActions';
 import type { Todo } from '../../api/todos';
 
@@ -27,13 +27,14 @@ const TodoRow = ({ todo, index, actions }: TodoRowProps) => (
       aria-label={`Edit "${todo.text}"`}
       className={cn(
         WORK_CARD_CLASS,
-        'group flex-row items-start gap-2 sm:px-3 animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none',
+        'group flex-row items-start animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none',
       )}
       style={{ animationFillMode: 'backwards', animationDelay: `${Math.min(index, 8) * 40}ms` }}
     >
       <TodoCheck todo={todo} onToggle={actions.onToggle} className="-mx-2 -my-2.5" />
       <div className="flex flex-1 min-w-0 flex-col gap-1.5">
-        <TodoTitle todo={todo} />
+        <TodoTitle todo={todo} card />
+        <TodoFacts todo={todo} />
         <TodoMeta todo={todo} status={todoStatusOf(todo)} />
       </div>
       <TodoRowActions todo={todo} actions={actions} className="-my-1" />

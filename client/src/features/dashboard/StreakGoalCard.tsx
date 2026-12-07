@@ -11,8 +11,11 @@ import { StreakDaySheet } from './StreakDaySheet';
 import { dayState, type DayState } from './streakDay';
 import {
   GOAL_MAX, GOAL_MIN, GOAL_STEP, STREAK_KINDS, STREAK_LABEL, STREAK_TITLE,
-  daysFor, summariseStreak, useStreakDays, useStreakGoal, useStreakKind,
+  daysFor, summariseStreak, useStreakDays, useStreakGoal, useStreakKind, type StreakKind,
 } from './useStreak';
+
+// Phones use short tab words so all four tabs fit on a 320px screen.
+const STREAK_SHORT: Partial<Record<StreakKind, string>> = { checklist: 'Chk', ticket: 'Tkt', delegation: 'Del' };
 
 const HISTORY_ROLES = new Set(['ADMIN', 'PC', 'MANAGER', 'SENIOR', 'OWNER']);
 
@@ -21,14 +24,20 @@ const DAY_LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DAY_ABBR = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dayNumber = (date: string) => Number(date.slice(8, 10));
 
+// Met and missed days are solid fills with white text and a white tick or cross, not a tinted overlay.
+const MET_LOOK = 'bg-success text-white shadow-sm';
+const MISSED_LOOK = 'bg-danger text-white shadow-sm';
+// Today gets its own solid colour so it never blends in with a met or missed day; its icon still says which.
+const TODAY_LOOK = 'bg-primary-600 text-white shadow-sm';
+
 const CELL_LOOK: Record<DayState, string> = {
-  met: 'stat-navy text-white [--stat-accent:var(--stat-accent-completed)]',
-  missed: 'bg-danger/10 text-danger ring-1 ring-inset ring-danger/25',
+  met: MET_LOOK,
+  missed: MISSED_LOOK,
   open: 'bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300',
   none: 'bg-surface-hover/60 text-text-light',
 };
 
-const STATE_WORD: Record<DayState, string> = { met: 'goal hit', missed: 'below goal', open: 'in progress', none: 'nothing due' };
+const STATE_WORD: Record<DayState, string> = { met: 'goal met', missed: 'goal missed', open: 'still going', none: 'nothing due' };
 
 const StepButton = ({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled: boolean; children: ReactNode }) => (
   <button
@@ -99,7 +108,7 @@ export const StreakGoalCard = () => {
     );
   }
   if (!hasData) {
-    return shell(<p className="px-4 py-6 text-center t-card font-medium text-text-muted sm:px-5">Your streak starts once work comes due.</p>);
+    return shell(<p className="px-4 py-6 text-center t-card font-medium text-text-muted sm:px-5">Nothing has come due yet. Your streak starts with your first task.</p>);
   }
 
   const current = summary.current;
@@ -115,7 +124,7 @@ export const StreakGoalCard = () => {
           label="Streak type"
           value={activeKind}
           onChange={setKind}
-          options={available.map((k) => ({ value: k, label: STREAK_LABEL[k] }))}
+          options={available.map((k) => ({ value: k, label: STREAK_LABEL[k], shortLabel: STREAK_SHORT[k] }))}
           size="sm"
           fill="phone"
           className="max-sm:w-full sm:self-start"
@@ -123,8 +132,8 @@ export const StreakGoalCard = () => {
       )}
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-8">
-        <div className="flex flex-wrap items-center justify-between gap-3 lg:w-72 lg:shrink-0 lg:flex-col lg:items-stretch lg:gap-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 lg:w-64 lg:shrink-0 lg:flex-col lg:items-stretch lg:gap-4">
+          <div className="flex min-w-0 items-center gap-3">
             <span
               className={cn(
                 'flex size-12 shrink-0 items-center justify-center rounded-xl sm:size-14 sm:rounded-2xl',
@@ -135,52 +144,54 @@ export const StreakGoalCard = () => {
               <Flame size={24} strokeWidth={2} className={cn(hot && 'live-dot')} />
             </span>
             <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="flex items-baseline gap-1.5">
-                <span className="t-figure font-figure font-extrabold leading-none tabular-nums text-text">{current}</span>
-                <span className="t-card font-display font-semibold text-text-secondary">
-                  <span className="sm:hidden">{current === 1 ? 'day' : 'days'} streak</span>
-                  <span className="max-sm:hidden">{current === 1 ? 'day' : 'days'} in a row</span>
+              {current > 0 ? (
+                <span className="flex items-baseline gap-1.5">
+                  <span className="t-figure font-figure font-extrabold leading-none tabular-nums text-text">{current}</span>
+                  <span className="t-card font-display font-semibold text-text-secondary">{current === 1 ? 'day' : 'days'} in a row</span>
                 </span>
-              </span>
+              ) : (
+                <span className="t-card font-display font-bold text-text">No streak yet</span>
+              )}
               <span className="t-meta font-medium text-text-muted">
-                {current > 0 ? (
-                  <>
-                    <span title={`Best streak ${summary.best} days. Goal hit on ${met} of ${counted} days.`}>
-                      <span className="sm:hidden">Best {summary.best}</span>
-                      <span className="max-sm:hidden">Best {summary.best} · Hit {met}/{counted}</span>
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="sm:hidden">Hit goal to start</span>
-                    <span className="max-sm:hidden">Hit your goal on your next working day to start one.</span>
-                  </>
-                )}
+                {current > 0
+                  ? (hot ? 'Keep it going!' : 'Nice start. Keep going.')
+                  : 'Meet your goal on your next working day.'}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-0.5 rounded-full border border-border/60 p-0.5 lg:self-start" role="group" aria-label="Daily goal">
-            <StepButton label={`Lower the goal to ${goal - GOAL_STEP} percent`} onClick={() => setGoal(goal - GOAL_STEP)} disabled={goal <= GOAL_MIN}>
-              <Minus size={14} aria-hidden="true" />
-            </StepButton>
-            <span className="flex min-w-12 flex-col items-center leading-none" aria-live="polite">
-              <span className="t-card font-display font-bold tabular-nums text-text">{goal}%</span>
-              <span className="t-meta text-text-muted max-sm:hidden">goal</span>
-            </span>
-            <StepButton label={`Raise the goal to ${goal + GOAL_STEP} percent`} onClick={() => setGoal(goal + GOAL_STEP)} disabled={goal >= GOAL_MAX}>
-              <Plus size={14} aria-hidden="true" />
-            </StepButton>
+          <dl className="grid grid-cols-2 gap-2 max-lg:hidden">
+            <div className="flex flex-col gap-0.5 rounded-xl bg-surface-hover/60 px-3 py-2">
+              <dt className="t-meta font-medium text-text-muted">Best run</dt>
+              <dd className="t-card font-display font-bold tabular-nums text-text">{summary.best} {summary.best === 1 ? 'day' : 'days'}</dd>
+            </div>
+            <div className="flex flex-col gap-0.5 rounded-xl bg-surface-hover/60 px-3 py-2">
+              <dt className="t-meta font-medium text-text-muted">Goal met</dt>
+              <dd className="t-card font-display font-bold tabular-nums text-text">{met} of {counted} days</dd>
+            </div>
+          </dl>
+
+          <div className="flex items-center gap-2 lg:justify-between">
+            <span className="t-meta font-display font-semibold text-text-secondary max-sm:hidden" aria-hidden="true">Daily goal</span>
+            <div className="flex items-center gap-0.5 rounded-full border border-border/60 p-0.5" role="group" aria-label="Daily goal">
+              <StepButton label={`Lower the goal to ${goal - GOAL_STEP} percent`} onClick={() => setGoal(goal - GOAL_STEP)} disabled={goal <= GOAL_MIN}>
+                <Minus size={14} aria-hidden="true" />
+              </StepButton>
+              <span className="min-w-12 text-center t-card font-display font-bold tabular-nums text-text" aria-live="polite">{goal}%</span>
+              <StepButton label={`Raise the goal to ${goal + GOAL_STEP} percent`} onClick={() => setGoal(goal + GOAL_STEP)} disabled={goal >= GOAL_MAX}>
+                <Plus size={14} aria-hidden="true" />
+              </StepButton>
+            </div>
           </div>
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5 lg:max-w-2xl lg:flex-1">
           <div className="flex items-center justify-between gap-2">
             <h3 className="t-meta font-display font-semibold text-text-secondary">
-              <span className="sm:hidden">{days.length} days</span>
-              <span className="max-sm:hidden">Last {days.length} days</span>
+              Last {days.length / 7} weeks
+              <span className="font-medium text-text-muted lg:hidden"> · met {met} of {counted}, best {summary.best}</span>
             </h3>
-            <span className="t-meta text-text-muted max-sm:hidden">Tap a day for details</span>
+            <span className="t-meta text-text-muted max-sm:hidden">Tap a day to see what was done</span>
           </div>
 
           <div className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-hidden="true">
@@ -205,11 +216,10 @@ export const StreakGoalCard = () => {
                     aria-label={`${d.label} ${dayNumber(d.date)}${isToday ? ', today' : ''}: ${d.value === null ? 'nothing due' : `${formatPct(d.value)}, ${STATE_WORD[state]}`}. Open details`}
                     title={d.value === null ? 'Nothing due' : formatPct(d.value)}
                     className={cn(
-                      'flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg t-meta font-display font-bold tabular-nums leading-none sm:aspect-auto sm:h-10 sm:flex-row sm:gap-1',
+                      'flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg t-meta font-display font-bold tabular-nums leading-none sm:aspect-auto sm:h-9 sm:flex-row sm:gap-1',
                       'transition-[transform,box-shadow,filter] duration-150 ease-out hover:brightness-105 hover:ring-2 hover:ring-primary-500/40 active:scale-95',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/60',
-                      CELL_LOOK[state],
-                      isToday && 'outline-2 outline-offset-1 outline-primary-500',
+                      isToday ? TODAY_LOOK : CELL_LOOK[state],
                       openIndex === i && 'ring-2 ring-primary-500/70',
                     )}
                   >
@@ -223,16 +233,16 @@ export const StreakGoalCard = () => {
           </ol>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 t-meta font-medium text-text-muted">
-            <LegendSwatch className="stat-navy text-white [--stat-accent:var(--stat-accent-completed)]" label="Goal hit" short="Hit">
+            <LegendSwatch className={MET_LOOK} label="Goal met" short="Met">
               <Check size={9} strokeWidth={3} />
             </LegendSwatch>
-            <LegendSwatch className="bg-danger/10 text-danger ring-1 ring-inset ring-danger/25" label="Below goal" short="Below">
+            <LegendSwatch className={MISSED_LOOK} label="Goal missed" short="Missed">
               <X size={9} strokeWidth={3} />
             </LegendSwatch>
-            <LegendSwatch className="bg-surface-hover/60" label="Nothing due" short="None" />
-            <LegendSwatch className="outline-2 outline-offset-1 outline-primary-500" label="Today" short="Today" />
+            <LegendSwatch className="bg-surface-hover/60" label="Nothing due" short="Free" />
+            <LegendSwatch className={TODAY_LOOK} label="Today" short="Today" />
           </div>
-          <p className="t-meta text-text-muted max-sm:hidden">Days with nothing due don&apos;t break the streak.</p>
+          <p className="t-meta text-text-muted max-sm:hidden">A day with nothing due won&apos;t break your streak.</p>
         </div>
       </div>
 

@@ -66,7 +66,8 @@ export const AuditLogFilters = ({ filter, onChange, onClearAll, users }: AuditLo
   if (filter.action) applied.push({ key: 'action', label: actionConfig(filter.action).label, onRemove: () => onChange({ action: undefined }) });
   if (filter.actorId) applied.push({ key: 'actor', label: actor ? `By ${personName(actor)}` : 'By one person', onRemove: () => onChange({ actorId: undefined }) });
   if (filter.source) applied.push({ key: 'source', label: `From ${SOURCE_OPTIONS.find((o) => o.value === filter.source)?.label ?? filter.source}`, onRemove: () => onChange({ source: undefined }) });
-  if (from || to) applied.push({ key: 'when', label: from && to ? `${shortDay(from)} to ${shortDay(to)}` : from ? `From ${shortDay(from)}` : `Until ${shortDay(to!)}`, onRemove: () => onChange({ from: undefined, to: undefined }) });
+  const whenLabel = [from && to && `${shortDay(from)} to ${shortDay(to)}`, from && `From ${shortDay(from)}`, to && `Until ${shortDay(to)}`].find(Boolean);
+  if (whenLabel) applied.push({ key: 'when', label: whenLabel, onRemove: () => onChange({ from: undefined, to: undefined }) });
 
   return (
     <section aria-label="Filters" className="flex flex-col gap-3">

@@ -8,6 +8,7 @@ import { drillTargets, type DrillTarget } from '../../../scores/scoresDisplay';
 import { deltaOf, rowDue, rowValue, type BiMeasure, type BiModule } from './biMetrics';
 import { DeltaChip } from './DeltaChip';
 import { ScoreRing } from './ScoreRing';
+import { nextFocusIndex } from './keyStep';
 
 const rowKey = (row: ExplorerRow) => `${row.kind}:${row.id}`;
 
@@ -24,15 +25,13 @@ export const RingGrid = ({ rows, module, measure, onOpen, onIntent, previous }: 
   const listRef = useRef<HTMLUListElement>(null);
 
   const move = (e: KeyboardEvent<HTMLUListElement>) => {
-    const keys = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
-    if (!keys.includes(e.key)) return;
     const buttons = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-ring]') ?? []);
     const at = buttons.findIndex((b) => b === document.activeElement);
     if (at === -1) return;
-    e.preventDefault();
     const columns = Math.max(1, Math.round((listRef.current?.clientWidth ?? 1) / (buttons[0]?.offsetWidth ?? 1)));
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? columns : e.key === 'ArrowUp' ? -columns : 0;
-    const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : Math.min(buttons.length - 1, Math.max(0, at + step));
+    const next = nextFocusIndex(e.key, at, buttons.length, { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns });
+    if (next === undefined) return;
+    e.preventDefault();
     buttons[next]?.focus();
   };
 

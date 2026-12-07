@@ -22,6 +22,13 @@ interface HeatGridProps {
   totalLabel: string;
   maxRows?: number;
   showTotal?: boolean;
+  /** Whole numbers in the boxes (glance views); the tooltip and details keep the exact figure. */
+  rounded?: boolean;
+  /** Header over the name column, e.g. "Department"; phones show `nameShort` when given. */
+  nameLabel?: string;
+  nameShort?: string;
+  /** Header over the last column, e.g. "Week". */
+  overallLabel?: string;
   onOpen: (row: DetailRow, bucketIndex: number | null) => void;
 }
 
@@ -30,6 +37,8 @@ const WEEKDAY_SHORT = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const WEEKDAY_ABBR = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ARROWS = new Set(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp']);
+const ROW_STEP: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
+const COL_STEP: Partial<Record<string, number>> = { ArrowRight: 1, ArrowLeft: -1 };
 
 const weekdayIndex = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
 
@@ -56,9 +65,12 @@ interface RowViewProps {
   period: MatrixPeriod;
   buckets: MatrixBucket[];
   todayIndex: number;
+  rounded: boolean;
 }
 
-const HeatRowView = memo(function HeatRowView({ row, r, module, measure, period, buckets, todayIndex }: RowViewProps) {
+const roundedLabel = (value: number) => String(Math.round(value));
+
+const HeatRowView = memo(function HeatRowView({ row, r, module, measure, period, buckets, todayIndex, rounded }: RowViewProps) {
   const isTotal = row.id === 'total';
   const overall = cellValue(row.whole, module, measure);
   const rule = isTotal ? 'border-b-2 border-b-border/70' : 'border-b border-b-border/30';
@@ -96,7 +108,7 @@ const HeatRowView = memo(function HeatRowView({ row, r, module, measure, period,
                 value === null && 'bg-surface-hover/40 text-text-light',
               )}
             >
-              {value === null ? <span className="size-1 rounded-full bg-current" aria-hidden="true" /> : heatLabel(value)}
+              {value === null ? <span className="size-1 rounded-full bg-current" aria-hidden="true" /> : rounded ? roundedLabel(value) : heatLabel(value)}
             </button>
           </td>
         );
@@ -115,14 +127,14 @@ const HeatRowView = memo(function HeatRowView({ row, r, module, measure, period,
             overall === null && 'text-text-light',
           )}
         >
-          {formatPctFixed(overall)}
+          {rounded && overall !== null ? `${roundedLabel(overall)}%` : formatPctFixed(overall)}
         </button>
       </td>
     </tr>
   );
 });
 
-export const HeatGrid = ({ matrix, module, measure, lowestFirst, totalLabel, maxRows, showTotal = true, onOpen }: HeatGridProps) => {
+export const HeatGrid = ({ matrix, module, measure, lowestFirst, totalLabel, maxRows, showTotal = true, rounded = false, nameLabel = 'Name', nameShort, overallLabel, onOpen }: HeatGridProps) => {
   const { period, buckets } = matrix;
   const today = useOrgToday();
   const tipRef = useRef<HeatTooltipHandle>(null);
@@ -221,13 +233,11 @@ export const HeatGrid = ({ matrix, module, measure, lowestFirst, totalLabel, max
     const el = target(e.target);
     if (!el || !ARROWS.has(e.key)) return;
     const { r, c } = position(el);
-    const col = c === null ? (el.closest('th') ? -1 : buckets.length) : c;
-    const nr = r + (e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0);
-    const nc = col + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
-    const key = nc < 0 ? `th` : nc >= buckets.length ? 'last' : String(nc);
-    const next = e.currentTarget.querySelector<HTMLElement>(
-      key === 'th' ? `th [data-r="${nr}"]` : key === 'last' ? `td:last-child [data-r="${nr}"]` : `[data-r="${nr}"][data-c="${nc}"]`,
-    );
+    const col = c ?? (el.closest('th') ? -1 : buckets.length);
+    const nr = r + (ROW_STEP[e.key] ?? 0);
+    const nc = col + (COL_STEP[e.key] ?? 0);
+    const selector = [nc < 0 && `th [data-r="${nr}"]`, nc >= buckets.length && `td:last-child [data-r="${nr}"]`, `[data-r="${nr}"][data-c="${nc}"]`].find(Boolean) as string;
+    const next = e.currentTarget.querySelector<HTMLElement>(selector);
     if (next) {
       e.preventDefault();
       next.focus();
@@ -249,7 +259,7 @@ export const HeatGrid = ({ matrix, module, measure, lowestFirst, totalLabel, max
           <caption className="sr-only">{moduleTitle(module)} {measureText.toLowerCase()} by {noun}, one row per name. Pick a name or a box to open its details. Use the arrow keys to move between boxes.</caption>
           <thead>
             <tr>
-              <th scope="col" className="sticky left-0 z-10 w-[4.5rem] min-w-[4.5rem] border-b border-border/40 bg-surface px-1.5 py-1.5 text-left t-meta font-display font-semibold text-text-muted sm:w-44 sm:min-w-36 sm:px-3">Name</th>
+              <th scope="col" className="sticky left-0 z-10 w-[4.5rem] min-w-[4.5rem] border-b border-border/40 bg-surface px-1.5 py-1.5 text-left t-meta font-display font-semibold text-text-muted sm:w-44 sm:min-w-36 sm:px-3">{nameShort ? <><span className="sm:hidden" aria-hidden="true">{nameShort}</span><span className="max-sm:sr-only">{nameLabel}</span></> : nameLabel}</th>
               {buckets.map((b, i) => {
                 const isToday = i === todayIndex;
                 return (
@@ -284,12 +294,12 @@ export const HeatGrid = ({ matrix, module, measure, lowestFirst, totalLabel, max
                   </th>
                 );
               })}
-              <th scope="col" title="Whole period" className="border-b border-l border-border/40 px-1 py-1.5 text-center t-meta font-display font-semibold text-text-secondary sm:px-2"><span className="sm:hidden" aria-hidden="true">Ovr</span><span className="max-sm:hidden">Overall</span><span className="sr-only sm:hidden">Overall</span></th>
+              <th scope="col" title="Whole period" className="border-b border-l border-border/40 px-1 py-1.5 text-center t-meta font-display font-semibold text-text-secondary sm:px-2">{overallLabel ?? <><span className="sm:hidden" aria-hidden="true">Ovr</span><span className="max-sm:hidden">Overall</span><span className="sr-only sm:hidden">Overall</span></>}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row, r) => (
-              <HeatRowView key={row.id} row={row} r={r} module={module} measure={measure} period={period} buckets={buckets} todayIndex={todayIndex} />
+              <HeatRowView key={row.id} row={row} r={r} module={module} measure={measure} period={period} buckets={buckets} todayIndex={todayIndex} rounded={rounded} />
             ))}
           </tbody>
         </table>
@@ -311,9 +321,9 @@ export const HeatGrid = ({ matrix, module, measure, lowestFirst, totalLabel, max
         </span>
         {matrix.truncated && <span>Top 30 rows.</span>}
         <span className="basis-full">
-          <span className="sm:hidden">1 box = 1 {noun}. Tap for details.</span>
+          <span className="sm:hidden">{rounded ? `Each box is one ${noun}'s score out of 100. Tap for details.` : `1 box = 1 ${noun}. Tap for details.`}</span>
           <span className="max-sm:hidden">
-            Each box is one {noun}, shown to one decimal.
+            {rounded ? `Each box is one ${noun}'s score out of 100.` : `Each box is one ${noun}, shown to one decimal.`}
             <span className="pointer-coarse:hidden"> Hover it for the exact figure, click it for details.</span>
             <span className="pointer-fine:hidden"> Tap it for details.</span>
           </span>

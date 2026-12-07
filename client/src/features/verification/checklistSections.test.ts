@@ -25,8 +25,8 @@ const ROWS = [
   row('yesterday', '2026-12-06', { needsAttention: true }),
 ];
 
-const layout = (sort: 'oldest' | 'newest', groupBy: 'date' | 'status') =>
-  buildSections(sortChecklistRows(ROWS, sort, groupBy), groupBy, TODAY).map((s) => [s.key, s.rows.map((r) => r.id)]);
+const layout = (sort: 'oldest' | 'newest') =>
+  buildSections(sortChecklistRows(ROWS, sort, 'date'), TODAY).map((s) => [s.key, s.rows.map((r) => r.id)]);
 
 describe('reviewDayOf', () => {
   it('files a daily run under its own day, even when it was sent the next day', () => {
@@ -44,7 +44,7 @@ describe('reviewDayOf', () => {
 
 describe('buildSections', () => {
   it('puts the oldest day first, with the riskiest checklist on top of each day', () => {
-    expect(layout('oldest', 'date')).toEqual([
+    expect(layout('oldest')).toEqual([
       ['2026-12-05', ['sat-critical', 'sat-clean']],
       ['2026-12-06', ['yesterday']],
       ['2026-12-07', ['today']],
@@ -52,15 +52,15 @@ describe('buildSections', () => {
   });
 
   it('puts the newest day first when sorting by newest', () => {
-    expect(layout('newest', 'date').map(([key]) => key)).toEqual(['2026-12-07', '2026-12-06', '2026-12-05']);
+    expect(layout('newest').map(([key]) => key)).toEqual(['2026-12-07', '2026-12-06', '2026-12-05']);
   });
 
-  it('keeps the status order across days', () => {
-    expect(layout('oldest', 'status').map(([key]) => key)).toEqual(['critical', 'attention', 'ready']);
+  it('puts the riskiest checklist first across days when grouping by department', () => {
+    expect(sortChecklistRows(ROWS, 'oldest', 'department').map((r) => r.id)).toEqual(['sat-critical', 'yesterday', 'today', 'sat-clean']);
   });
 
   it('names near days and only offers clean checklists of that day for bulk approval', () => {
-    const [saturday, yesterday, today] = buildSections(sortChecklistRows(ROWS, 'oldest', 'date'), 'date', TODAY);
+    const [saturday, yesterday, today] = buildSections(sortChecklistRows(ROWS, 'oldest', 'date'), TODAY);
     expect([saturday?.label, yesterday?.label, today?.label]).toEqual(['Saturday', 'Yesterday', 'Today']);
     expect(saturday?.cleanIds).toEqual(['sat-clean']);
     expect(saturday?.issues).toEqual({ critical: 1, attention: 0 });

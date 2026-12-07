@@ -7,16 +7,15 @@ import { TableSkeleton } from '../../../components/dataTable';
 type SkeletonView = 'list' | 'board' | 'table' | 'timeline';
 
 const CardSkeleton = ({ className }: { className?: string }) => (
-  <div className={cn('flex flex-col gap-1.5 p-2.5 rounded-2xl bg-surface border border-border/60 dark:border-white/[0.06]', className)}>
-    <div className="flex items-center justify-between gap-1.5">
-      <Skeleton className="h-4 w-12 rounded-md" />
-      <Skeleton className="size-6 rounded-full shrink-0" />
+  <div className={cn('flex flex-col gap-2 rounded-2xl border border-border/60 bg-surface p-4', className)}>
+    <div className="flex items-center justify-between gap-2">
+      <Skeleton className="h-5 w-28 rounded-md" />
+      <Skeleton className="h-7 w-20 shrink-0 rounded-full" />
     </div>
-    <Skeleton className="h-4 w-4/5 rounded-md" />
+    <Skeleton className="h-5 w-4/5 rounded-md" />
     <Skeleton className="h-3.5 w-1/2 rounded-md" />
-    <div className="flex items-center gap-1.5 flex-wrap">
-      <Skeleton className="h-7 w-20 rounded-lg" />
-      <Skeleton className="h-7 w-16 rounded-lg" />
+    <div className="flex flex-wrap items-center gap-2 pt-1">
+      <Skeleton className="h-7 w-20 rounded-full" />
       <Skeleton className="h-7 w-24 rounded-lg" />
     </div>
   </div>

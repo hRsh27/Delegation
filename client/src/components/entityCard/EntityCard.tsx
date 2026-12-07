@@ -47,7 +47,8 @@ interface StatusPillProps {
 
 export const StatusPill = ({ active, isUpdating, onToggle, ariaLabel, inactiveLabel = 'Inactive' }: StatusPillProps) => (
   <label className="flex items-center gap-2 min-h-11 sm:min-h-9 pointer-coarse:min-h-11 shrink-0 cursor-pointer">
-    <StateChip active={active} label={active ? 'Active' : inactiveLabel} />
+    {/* Phones: the switch alone shows the state; the word chip is a second copy of it. */}
+    <StateChip active={active} label={active ? 'Active' : inactiveLabel} className="max-sm:hidden" />
     {isUpdating ? (
       <span className="flex h-6 w-11 items-center justify-center">
         <Loader size="sm" variant="slate" className="size-4" />

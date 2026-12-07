@@ -37,8 +37,6 @@ const SERVER_STATUS: Record<Tab, ChecklistInstanceStatus | undefined> = {
 const isTab = (value: string | null): value is Tab => !!value && (TABS as readonly string[]).includes(value);
 
 type View = 'list' | 'card' | 'board' | 'table';
-// A phone gets cards only. A board needs columns and a table needs width, and neither survives
-// a 360px screen, so the toggle hides itself there and the view falls back to cards.
 const VIEW_TABS: ViewTab<View>[] = [
   { key: 'list', label: 'List', icon: LayoutList, mobileHidden: true },
   { key: 'card', label: 'Cards', icon: LayoutGrid },
@@ -191,7 +189,7 @@ export const TeamChecklists = () => {
     patch({ started: null });
   };
 
-  const activeFilterCount = (storeId ? 1 : 0) + (onlyNotStarted ? 1 : 0);
+  const activeFilterCount = [storeId, onlyNotStarted].filter(Boolean).length;
   const clearFilters = () => {
     setSearch('');
     patch({ store: null, started: null });
@@ -337,9 +335,10 @@ export const TeamChecklists = () => {
               const reviewed = instance.verificationStatus !== 'NOT_SUBMITTED' || view.isComplete;
               const store = storeNames.get(instance.storeId);
               const late = view.overdue && !view.isComplete;
+              const barTone = (late && 'bg-vivid-red') || (view.isComplete && 'bg-vivid-green') || 'bg-primary-600 dark:bg-primary-400';
               return (
                 <li key={instance.id} className="relative">
-                  <span className={cn('absolute inset-y-2.5 left-0 w-1 rounded-r-full', late ? 'bg-vivid-red' : view.isComplete ? 'bg-vivid-green' : 'bg-primary-600 dark:bg-primary-400')} aria-hidden="true" />
+                  <span className={cn('absolute inset-y-2.5 left-0 w-1 rounded-r-full', barTone)} aria-hidden="true" />
                   <Link
                     to={`/checklists/${instance.id}`}
                     viewTransition
@@ -366,7 +365,7 @@ export const TeamChecklists = () => {
                     <span className="flex w-24 shrink-0 flex-col items-end gap-1 max-sm:hidden">
                       <span className="t-meta font-display font-bold tabular-nums text-text">{view.progress}%</span>
                       <span className="h-1.5 w-full overflow-hidden rounded-full bg-border/60" aria-hidden="true">
-                        <span className={cn('block h-full rounded-full', late ? 'bg-vivid-red' : view.isComplete ? 'bg-vivid-green' : 'bg-primary-600 dark:bg-primary-400')} style={{ width: `${Math.max(0, Math.min(100, view.progress))}%` }} />
+                        <span className={cn('block h-full rounded-full', barTone)} style={{ width: `${Math.max(0, Math.min(100, view.progress))}%` }} />
                       </span>
                     </span>
                     <Eye className="size-4 shrink-0 text-text-light" aria-hidden="true" />

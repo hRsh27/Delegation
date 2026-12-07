@@ -1,6 +1,6 @@
 import type { ChecklistItemType } from '../../../api/checklistDefinitions';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
-import type { ItemDraft } from '../definition/ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../definition/itemDraft';
 import { splitByVisible } from '../definition/builder/peopleSplit';
 import { formatDateTime } from '../checklistDisplay';
 

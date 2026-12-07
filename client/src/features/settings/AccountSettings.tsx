@@ -119,7 +119,7 @@ export const AccountSettings = () => {
 
   if (isError && !profile) {
     return (
-      <div className="w-full max-w-5xl">
+      <div className="w-full">
         <InlineError message="Couldn't load your profile." onRetry={() => void refetch()} />
       </div>
     );
@@ -127,7 +127,7 @@ export const AccountSettings = () => {
 
   if (isPending || !profile) {
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full max-w-5xl">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
         <Skeleton className="h-96 w-full rounded-2xl" />
         <Skeleton className="h-72 w-full rounded-2xl" />
       </div>
@@ -142,7 +142,7 @@ export const AccountSettings = () => {
   ];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start w-full max-w-5xl">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start w-full">
       <section aria-label="Your profile" className="flex flex-col gap-4 p-4 sm:p-5 rounded-2xl border border-border/60 bg-surface sm:flex-row sm:items-center sm:gap-6 lg:col-span-2">
         <AvatarUpload
           name={`${profile.firstName} ${profile.lastName ?? ''}`}

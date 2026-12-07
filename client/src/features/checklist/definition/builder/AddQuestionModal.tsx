@@ -9,7 +9,7 @@ import { draftProblem } from '../../questionTypes/model';
 import { QuestionTypeMenu } from './QuestionTypeMenu';
 import { PhoneFrame, QuestionPreviewCard } from './QuestionPhonePreview';
 import { questionTypeOf } from './questionTypes';
-import { emptyItemDraft, patchForEntry, type ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import { emptyItemDraft, patchForEntry, type ItemDraft } from '../itemDraft';
 import type { PaletteEntry } from './QuestionTypePalette';
 
 const SUGGESTIONS: Partial<Record<string, string[]>> = {
@@ -95,7 +95,6 @@ export const AddQuestionModal = ({
       <form onSubmit={handleSubmit} className="@container grid grid-cols-1 gap-4 py-1 @[46rem]:grid-cols-[minmax(0,1fr)_17rem] @[46rem]:items-start">
         <div className="flex min-w-0 flex-col gap-4 @[46rem]:col-start-1">
         <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-surface-hover/50 p-3">
-          {/* Phones already show this type in the header, so the tile is desktop-only. */}
           <span className="hidden size-12 shrink-0 items-center justify-center rounded-2xl bg-sky-brand text-sky-brand-ink sm:flex" aria-hidden="true">
             <Icon size={22} strokeWidth={2.25} />
           </span>
@@ -119,7 +118,6 @@ export const AddQuestionModal = ({
             placeholder="e.g. Is the cash drawer counted and locked?"
             className="h-12 rounded-xl px-3.5 t-card font-display font-medium border-transparent bg-surface-hover/50 placeholder:font-normal hover:bg-surface-hover focus:bg-surface"
           />
-          {/* Phones show two ideas, so the form stays above the fold. Wider screens show them all. */}
           {!hasLabel && (SUGGESTIONS[type.id]?.length ?? 0) > 0 && (
             <div role="group" aria-label="Question ideas" className="grid grid-cols-1 gap-1.5 sm:flex sm:flex-wrap max-sm:[&>*:nth-child(n+3)]:hidden">
               {SUGGESTIONS[type.id]?.map((idea) => (

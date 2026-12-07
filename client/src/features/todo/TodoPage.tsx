@@ -135,7 +135,7 @@ export const TodoPage = () => {
           />
         </div>
 
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:min-w-80">
           <SearchField
             value={search}
             onChange={setSearch}

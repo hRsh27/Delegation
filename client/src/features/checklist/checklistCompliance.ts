@@ -11,8 +11,6 @@ type Scorable = Pick<
 
 const auditScoreOf = (item: Scorable): number | null => (item.itemType === 'AUDIT' ? auditItemScore(item.submissions) : null);
 
-// Matches the server report: a question a reviewer sent back is a failed check for the person
-// who did it, even when it was redone and accepted.
 export const wasSentBack = (item: Pick<Scorable, 'sendBackCount'>): boolean => item.sendBackCount > 0;
 
 export const answerVerdict = (item: Scorable): AnswerVerdict | null => {

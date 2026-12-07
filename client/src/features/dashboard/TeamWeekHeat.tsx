@@ -46,6 +46,7 @@ export const TeamWeekHeat = () => {
   const scoredRows = matrix ? matrix.rows.filter((r) => r.whole.totalDue > 0).length : 0;
   const hiddenRows = Math.max(0, scoredRows - MAX_ROWS);
   const subject = view === 'person' ? 'people' : 'departments';
+  const noun = view === 'person' ? 'person' : 'department';
   const scoresHref = `/admin/scores?${new URLSearchParams({ view, from: win.from, to: win.to }).toString()}`;
   const dialogWin = { from: win.from, to: win.to, label: windowLabel(win.from, win.to) };
 
@@ -59,18 +60,18 @@ export const TeamWeekHeat = () => {
     <section aria-labelledby="team-week-heading" className={`${PANEL_CLASS} flex h-full flex-col overflow-hidden`}>
       <DashCardHeader
         id="team-week-heading"
-        title="Team this week"
-        subtitle={`Daily score for your ${subject}. Tap a name or box for details.`}
+        title="How the team did this week"
+        subtitle={`Each ${noun}'s daily score, weakest first. Tap a name or box to see why.`}
         action={<DashCardLink to={scoresHref} label="All scores, last 7 days">All scores</DashCardLink>}
       />
 
       <div className="flex flex-col gap-2 p-2 pt-1 sm:p-5 sm:pt-2">
         {query.isError && !matrix ? (
-          <InlineError message="Couldn't load the team week." onRetry={() => void query.refetch()} />
+          <InlineError message="Couldn't load this week's team scores." onRetry={() => void query.refetch()} />
         ) : !matrix ? (
           <HeatSkeleton />
         ) : scoredRows === 0 ? (
-          <p className="rounded-xl border border-border px-4 py-8 text-center t-card font-medium text-text-muted">Nothing was due for your {subject} this week.</p>
+          <p className="rounded-xl border border-border px-4 py-8 text-center t-card font-medium text-text-muted">Nothing was due for your {subject} this week, so there is nothing to score yet.</p>
         ) : (
           <>
           <HeatGrid
@@ -78,9 +79,13 @@ export const TeamWeekHeat = () => {
             module="all"
             measure="score"
             lowestFirst
-            totalLabel={view === 'person' ? 'Your department' : 'Whole organisation'}
+            totalLabel={view === 'person' ? 'Your department' : 'Everyone'}
             showTotal={view !== 'person'}
             maxRows={MAX_ROWS}
+            rounded
+            nameLabel={view === 'person' ? 'Person' : 'Department'}
+            nameShort={view === 'person' ? 'Name' : 'Dept'}
+            overallLabel="Week"
             onOpen={(row, bucketIndex) => setDetail({ row, bucketIndex })}
           />
           {hiddenRows > 0 && (

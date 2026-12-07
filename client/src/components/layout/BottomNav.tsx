@@ -118,7 +118,7 @@ export const BottomNav = () => {
       style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
       aria-label="Mobile navigation bar"
     >
-      <div className={`relative h-16 max-w-lg mx-auto grid ${GRID_COLS[items.length] ?? 'grid-cols-5'} gap-1 rounded-3xl border border-border bg-surface px-1.5`}>
+      <div className={`relative h-16 max-w-lg mx-auto grid ${GRID_COLS[items.length] ?? 'grid-cols-5'} gap-1 rounded-3xl border border-border bg-surface px-1.5 max-[359px]:gap-0 max-[359px]:px-0.5`}>
         {items.map(({ to, label, icon: Icon, exact, tint }) => {
           const look = TINTS[tint] ?? TINTS.primary;
           const isActive = matchesTab(location.pathname, to, exact);
@@ -172,7 +172,7 @@ export const BottomNav = () => {
                 {showsQueue && <VerifyQueueBadge compact className="-top-1.5 left-1/2 ml-1.5" />}
               </span>
               <span
-                className={`relative max-w-full truncate text-xs leading-none font-display transition-colors duration-200 ${
+                className={`relative max-w-full truncate text-xs leading-none font-display transition-colors duration-200 max-[359px]:tracking-tighter ${
                   isActive ? `${look.text} font-bold` : 'text-text-muted font-medium group-hover:text-text'
                 }`}
               >

@@ -24,9 +24,8 @@ import { STATUS_LABEL, NEXT_STATUS, endOfDay, PRIORITY_MAP, taskCode } from './t
 import { TaskDetailHeader } from './TaskDetailHeader';
 import { TaskStatusCard } from './TaskStatusCard';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
-import { FORWARD_LABEL, BACK_STATUS, BACK_LABEL, CAN_HOLD, PUBLISH_REMARK, draftPublishProblem } from './taskStatusModel';
+import { FORWARD_LABEL, BACK_STATUS, BACK_LABEL, CAN_HOLD, PUBLISH_REMARK, draftPublishProblem, quickMoveRemark } from './taskStatusModel';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { TaskPriorityChipPicker } from './TaskPriorityChipPicker';
 import { DETAIL_HEADING_CLASS } from './taskFormFieldStyles';
 import { TaskStatusRemarkDialog } from './TaskStatusRemarkDialog';
 import { TaskAttachments } from './TaskAttachments';
@@ -43,8 +42,8 @@ import { useApprovers } from '../checklist/useApprovalCover';
 import { TaskApprovalTrail } from './TaskApprovalTrail';
 import { TaskHeadDecision } from './TaskHeadDecision';
 import { canAssignTask, canEditTaskContent, canMoveTask, viewOnlyReason } from './taskPermissions';
-import { DETAIL_SHEET_CLASS, DETAIL_BODY_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_ASIDE_CLASS, DETAIL_PROPERTIES_CLASS, DETAIL_TITLE_CLASS, DETAIL_SENT_CLASS, DETAIL_FOOTER_CLASS } from '../../components/detailLayout';
-import { TicketPropertyRow } from '../tickets/detail/TicketPropertyRow';
+import { DETAIL_SHEET_CLASS, DETAIL_BODY_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_ASIDE_CLASS, DETAIL_TITLE_CLASS, DETAIL_SENT_CLASS, DETAIL_FOOTER_CLASS } from '../../components/detailLayout';
+import { TaskDetailRow, TaskPrioritySegment } from './TaskDetailRow';
 import { PROPERTY_TRIGGER_CLASS, PROPERTY_VALUE_CLASS, dueTone } from '../tickets/detail/propertyStyles';
 import { cn } from '@/lib/utils';
 import { DETAIL_SECTION_HEADING, DETAIL_SECTION_TILE } from '../tickets/detail/detailConstants';
@@ -431,12 +430,7 @@ const TaskDueRow = ({ task, onUpdate, isViewOnly }: { task: Task; onUpdate: (pay
   const late = taskIsLate(task);
   const tat = taskTat(task, useSharedNow());
   return (
-    <TicketPropertyRow
-      wide
-      label="Due"
-      icon={CalendarDays}
-      tone={dueTone(late)}
-    >
+    <TaskDetailRow label="Due" icon={CalendarDays} tone={dueTone(late)}>
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       {isViewOnly ? (
         task.dueDate ? (
@@ -447,9 +441,9 @@ const TaskDueRow = ({ task, onUpdate, isViewOnly }: { task: Task; onUpdate: (pay
       ) : (
         <TaskTimelineField task={task} onUpdate={onUpdate} />
       )}
-      <TatChip tat={tat} hideNone />
+      <TatChip tat={tat} hideNone className="ml-auto" />
       </div>
-    </TicketPropertyRow>
+    </TaskDetailRow>
   );
 };
 
@@ -584,8 +578,8 @@ const TaskEditLayout = ({
       className={DETAIL_ASIDE_CLASS}
     >
       <div className="flex flex-col gap-2">
-        <dl className={DETAIL_PROPERTIES_CLASS}>
-          <TicketPropertyRow wide label="Assigned to" icon={UserRound} tone="bg-primary-800">
+        <dl className="flex flex-col divide-y divide-border/60 max-lg:rounded-2xl max-lg:border max-lg:border-border/60 max-lg:bg-surface max-lg:px-3">
+          <TaskDetailRow label="Assignee" icon={UserRound} tone="bg-primary-800">
             <AssigneeField
               hideLabel
               selectedIds={selectedIds}
@@ -594,13 +588,13 @@ const TaskEditLayout = ({
               isLoading={isLoadingUsers}
               disabled={!canAssign}
             />
-          </TicketPropertyRow>
+          </TaskDetailRow>
 
-          <TicketPropertyRow wide label="Priority" icon={Flag} tone={PRIORITY_MAP[task.priority].solid}>
-            <TaskPriorityChipPicker value={task.priority} onChange={(v) => onUpdate({ priority: v })} disabled={isViewOnly} fullWidth triggerClassName={PROPERTY_TRIGGER_CLASS} />
-          </TicketPropertyRow>
+          <TaskDetailRow label="Priority" icon={Flag} tone={PRIORITY_MAP[task.priority].solid}>
+            <TaskPrioritySegment value={task.priority} onChange={(v) => onUpdate({ priority: v })} disabled={isViewOnly} />
+          </TaskDetailRow>
 
-          <TicketPropertyRow wide label="Department" icon={Building2} tone="bg-coral-500">
+          <TaskDetailRow label="Team" icon={Building2} tone="bg-coral-500">
             {isViewOnly || !canReassign ? (
               departmentName ? <span className={PROPERTY_VALUE_CLASS}>{departmentName}</span> : <span className="t-meta text-text-light">None</span>
             ) : (
@@ -619,7 +613,7 @@ const TaskEditLayout = ({
                 />
               </div>
             )}
-          </TicketPropertyRow>
+          </TaskDetailRow>
 
           <TaskDueRow task={task} onUpdate={onUpdate} isViewOnly={isViewOnly} />
         </dl>
@@ -767,6 +761,21 @@ export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
   const fieldMutation = useUpdateTaskMutation({ silent: true });
   const textMutation = useUpdateTaskMutation({ silent: true, quietErrors: true });
   const statusMutation = useUpdateTaskMutation({ silent: true });
+  const commitMove = (toStatus: Task['status'], statusRemark: string) => statusMutation.mutate(
+    { id: task.id, payload: { status: toStatus, statusRemark: statusRemark || undefined } },
+    {
+      onSuccess: () => {
+        setAdvanceTo(null);
+        toast.success(task.status === 'done' ? 'Delegation reopened'
+          : toStatus === 'pending_approval' ? 'Marked completed, waiting for approval'
+          : `Moved to ${STATUS_LABEL[toStatus]}`);
+      },
+    },
+  );
+  const startMove = (toStatus: Task['status']) => {
+    const quickRemark = quickMoveRemark(task.status, toStatus);
+    return quickRemark ? commitMove(toStatus, quickRemark) : setAdvanceTo(toStatus);
+  };
   const deleteMutation = useDeleteTaskMutation();
   const stopRepeatMutation = useStopRepeatMutation();
   const confirm = useConfirm();
@@ -915,7 +924,7 @@ export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
             nextStatus={nextStatus}
             onAdvance={() => {
               if (task.status === 'draft') publish();
-              else if (nextStatus) setAdvanceTo(nextStatus);
+              else if (nextStatus) startMove(nextStatus);
             }}
             onHold={CAN_HOLD.includes(task.status) ? () => setAdvanceTo('on_hold') : null}
             onBack={BACK_STATUS[task.status] && !frontLine ? () => setAdvanceTo(BACK_STATUS[task.status] as Task['status']) : null}
@@ -942,20 +951,7 @@ export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
           toStatus={advanceTo}
           isSubmitting={statusMutation.isPending}
           onCancel={() => setAdvanceTo(null)}
-          onConfirm={(statusRemark) => {
-            const toStatus = advanceTo;
-            statusMutation.mutate(
-              { id: task.id, payload: { status: toStatus, statusRemark: statusRemark || undefined } },
-              {
-                onSuccess: () => {
-                  setAdvanceTo(null);
-                  toast.success(task.status === 'done' ? 'Delegation reopened'
-                    : toStatus === 'pending_approval' ? 'Marked completed, waiting for approval'
-                    : `Moved to ${STATUS_LABEL[toStatus]}`);
-                },
-              },
-            );
-          }}
+          onConfirm={(statusRemark) => commitMove(advanceTo, statusRemark)}
         />
       )}
 

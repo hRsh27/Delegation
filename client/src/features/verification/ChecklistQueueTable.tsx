@@ -23,7 +23,6 @@ interface ChecklistQueueTableProps {
   sections: ChecklistSection[];
   collapsed: ReadonlySet<string>;
   renderHeader: (section: ChecklistSection) => ReactNode;
-  showDates?: boolean;
   activeId: string | null;
   showDepartment?: boolean;
   onOpen: (id: string) => void;
@@ -91,7 +90,7 @@ const TableRow = memo(function TableRow({
 });
 
 export const ChecklistQueueTable = memo(function ChecklistQueueTable({
-  sections, collapsed, renderHeader, showDates = false, activeId, showDepartment = true, onOpen, onApprove, onSendBack,
+  sections, collapsed, renderHeader, activeId, showDepartment = true, onOpen, onApprove, onSendBack,
 }: ChecklistQueueTableProps) {
   return (
     <div className={cn(TABLE_FRAME_CLASS, 'max-h-[min(70svh,40rem)]')}>
@@ -125,7 +124,7 @@ export const ChecklistQueueTable = memo(function ChecklistQueueTable({
                 row={row}
                 active={row.id === activeId}
                 showDepartment={showDepartment}
-                showDate={showDates || row.multiDay}
+                showDate={row.multiDay}
                 onOpen={onOpen}
                 onApprove={onApprove}
                 onSendBack={onSendBack}

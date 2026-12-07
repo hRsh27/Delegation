@@ -3,7 +3,7 @@ import {
   Camera, Video, PenLine, Users2, ScanLine, MapPin, Wallet, ClipboardCheck, SquareCheck,
   type LucideIcon,
 } from 'lucide-react';
-import type { ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../itemDraft';
 
 export type QuestionGroup = 'basic' | 'media' | 'verify';
 
@@ -36,7 +36,6 @@ export const QUESTION_TYPES: QuestionTypeEntry[] = [
   { id: 'AUDIT', label: 'Audit', hint: 'Check a named list of people, one by one', icon: ClipboardCheck, group: 'verify', patch: { itemType: 'AUDIT' } },
 ];
 
-/** Short names for dense lists on phones. The full label stays as the tooltip. */
 const SHORT_LABEL: Record<string, string> = {
   YES_NO: 'Y/N', PASS_FAIL: 'Pass/Fail', MULTIPLE_CHOICE: 'Choice', DROPDOWN: 'Dropdown', TEXT_BOX: 'Text',
   NUMBER_ENTRY: 'Number', DATE_TIME: 'Date', RATING: 'Rating', CHECKBOX: 'Tick', PHOTO: 'Photo',

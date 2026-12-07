@@ -78,11 +78,14 @@ export const StoreCard = memo(({
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <StatePill tone={store.isActive ? 'live' : 'off'} label={store.isActive ? 'Active' : 'Inactive'} />
-        {store.code && <CardChip icon={Hash} label={store.code} title={`Store code ${store.code}`} />}
-        {!!store.weekOffDays?.length && <CardChip icon={CalendarOff} label={`Off ${formatWeekdays(store.weekOffDays)}`} title="Weekly day off for this store" />}
-      </div>
+      {/* Active is the normal state, so only an inactive one earns a pill. */}
+      {(!store.isActive || !!store.code || !!store.weekOffDays?.length) && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {!store.isActive && <StatePill tone="off" label="Inactive" />}
+          {store.code && <CardChip icon={Hash} label={store.code} title={`Store code ${store.code}`} />}
+          {!!store.weekOffDays?.length && <CardChip icon={CalendarOff} label={`Off ${formatWeekdays(store.weekOffDays)}`} title="Weekly day off for this store" />}
+        </div>
+      )}
 
       <div className="mt-auto">
         <ScoreStrip kind="store" id={store.id} name={store.name} row={score} from={scoreWindow.from} to={scoreWindow.to} failed={scoreWindow.failed} />

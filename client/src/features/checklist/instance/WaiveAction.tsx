@@ -1,17 +1,42 @@
 import { useState } from 'react';
 import { ShieldCheck, Undo2 } from 'lucide-react';
-import { Button, Modal } from '../../../components';
+import { ActionLabel, Button, Modal } from '../../../components';
+import { cn } from '@/lib/utils';
+import { ROW_PILL, ROW_PILL_NEUTRAL } from './rowPill';
 import { useUnwaiveChecklistItemMutation, useWaiveChecklistItemMutation } from '../hook';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 
 const MIN_REASON = 5;
 
-export const WaiveAction = ({ instanceId, item }: { instanceId: string; item: Pick<ChecklistInstanceItem, 'id' | 'label' | 'waivedAt'> }) => {
+interface WaiveActionProps {
+  instanceId: string;
+  item: Pick<ChecklistInstanceItem, 'id' | 'label' | 'waivedAt'>;
+  /** Sits in a question's review row: a round pill, icon-only below md. */
+  inRow?: boolean;
+}
+
+export const WaiveAction = ({ instanceId, item, inRow = false }: WaiveActionProps) => {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const waive = useWaiveChecklistItemMutation();
   const unwaive = useUnwaiveChecklistItemMutation();
   const trimmed = reason.trim();
+
+  if (item.waivedAt && inRow) {
+    return (
+      <button
+        type="button"
+        onClick={() => unwaive.mutate({ id: instanceId, itemId: item.id })}
+        disabled={unwaive.isPending}
+        aria-label={`Take the waiver back: ${item.label}`}
+        title="Take the waiver back"
+        className={cn(ROW_PILL, 'border-primary-500/30 bg-primary-500/10 text-primary-700 hover:bg-primary-500/15 dark:text-primary-300')}
+      >
+        <Undo2 size={13} aria-hidden="true" />
+        <ActionLabel>{unwaive.isPending ? 'Taking back' : 'Undo waiver'}</ActionLabel>
+      </button>
+    );
+  }
 
   if (item.waivedAt) {
     return (
@@ -30,10 +55,17 @@ export const WaiveAction = ({ instanceId, item }: { instanceId: string; item: Pi
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="pointer-coarse:min-h-11">
-        <ShieldCheck size={14} aria-hidden="true" />
-        Waive
-      </Button>
+      {inRow ? (
+        <button type="button" onClick={() => setOpen(true)} aria-label={`Waive: ${item.label}`} title="Waive" className={cn(ROW_PILL, ROW_PILL_NEUTRAL)}>
+          <ShieldCheck size={13} aria-hidden="true" />
+          <ActionLabel>Waive</ActionLabel>
+        </button>
+      ) : (
+        <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="pointer-coarse:min-h-11">
+          <ShieldCheck size={14} aria-hidden="true" />
+          Waive
+        </Button>
+      )}
       <Modal
         open={open}
         onClose={close}

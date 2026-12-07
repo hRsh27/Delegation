@@ -41,6 +41,22 @@ export const isMoveBlocked = (from: Status, to: Status, frontLine = false): bool
   || (to === 'on_hold' && !CAN_HOLD.includes(from))
   || (from === 'on_hold' && to !== 'in_progress');
 
+export type MoveKind = 'review' | 'hold' | 'reopen' | 'back' | 'quick';
+
+export const moveKindOf = (from: Status, to: Status): MoveKind =>
+  (from === 'done' && 'reopen')
+  || (to === 'pending_approval' && 'review')
+  || (to === 'on_hold' && 'hold')
+  || (BACK_STATUS[from] === to && 'back')
+  || 'quick';
+
+const QUICK_MOVE_REMARK: Partial<Record<`${Status}>${Status}`, string>> = {
+  'todo>in_progress': 'Started work.',
+  'on_hold>in_progress': 'Resumed work.',
+};
+
+export const quickMoveRemark = (from: Status, to: Status): string | undefined => QUICK_MOVE_REMARK[`${from}>${to}`];
+
 export const confirmLabelFor = (from: Status, to: Status, toLabel: string): string => {
   if (to === 'on_hold') return 'Put on hold';
   if (from === 'done') return 'Reopen';

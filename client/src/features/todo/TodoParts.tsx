@@ -1,6 +1,6 @@
-import { AlarmClock, CalendarClock, CalendarDays, Check, Clock3, MoreVertical, Pencil, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
-import { IconChip, PriorityChip, StatusChip } from '../../components';
-import { WORK_TITLE_CLASS } from '../../components/workCard';
+import { CalendarClock, Check, MoreVertical, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import type { TatState } from '../../lib/tat';
+import { TatText, WORK_CARD_TITLE_CLASS, WORK_META_CLASS, WORK_TITLE_CLASS, WorkPill, type WorkPillTone } from '../../components/workCard';
 import { PRIORITY_MAP } from '../tasks/taskDisplay';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -12,11 +12,9 @@ import type { Todo } from '../../api/todos';
 
 const ACTION_CLASS = 'flex size-8 items-center justify-center rounded-lg text-text-muted outline-none transition-colors duration-150 cursor-pointer hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:size-11';
 
-const DUE_CHIP: Record<Exclude<TodoStatusKey, 'done'>, { icon: LucideIcon; tone: string; frame?: string; text?: string; title: string }> = {
-  overdue: { icon: AlarmClock, tone: 'bg-danger', frame: 'border-danger/30', text: 'text-danger', title: 'Overdue' },
-  today: { icon: CalendarDays, tone: 'bg-warning', text: 'text-warning', title: 'Due today' },
-  open: { icon: CalendarDays, tone: 'bg-primary-700', title: 'Due date' },
-};
+const PRIORITY_PILL: Record<Todo['priority'], WorkPillTone> = { low: 'neutral', medium: 'warning', high: 'urgent' };
+
+const TAT_OF: Record<TodoStatusKey, TatState> = { done: 'none', overdue: 'late', today: 'due_today', open: 'on_track' };
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
@@ -39,11 +37,11 @@ export const TodoCheck = ({ todo, onToggle, className }: { todo: Todo; onToggle:
   </button>
 );
 
-export const TodoTitle = ({ todo }: { todo: Todo }) => (
+export const TodoTitle = ({ todo, card = false }: { todo: Todo; card?: boolean }) => (
   <p
     title={todo.text}
     className={cn(
-      WORK_TITLE_CLASS,
+      card ? WORK_CARD_TITLE_CLASS : WORK_TITLE_CLASS,
       'transition-colors duration-200',
       todo.completed && 'font-medium text-text-muted line-through decoration-text-muted/60',
     )}
@@ -121,30 +119,17 @@ export const TodoRowActions = ({ todo, actions, className }: TodoRowActionsProps
   </>
 );
 
-interface TodoMetaProps {
-  todo: Todo;
-  status: TodoStatusKey;
-  className?: string;
-}
+export const TodoFacts = ({ todo }: { todo: Todo }) => (
+  <span className={WORK_META_CLASS} title={`Added ${new Date(todo.createdAt).toLocaleString()}`}>
+    {[!todo.completed && todo.dueDate && `Due ${dueLabel(todo.dueDate).replace(/^(Today|Tomorrow|Yesterday)/, (day) => day.toLowerCase())}`, addedLabel(todo.createdAt)].filter(Boolean).join(' • ')}
+  </span>
+);
 
-export const TodoMeta = ({ todo, status, className }: TodoMetaProps) => {
-  const due = status !== 'done' && todo.dueDate ? todo.dueDate : null;
-  const chip = status === 'done' ? null : DUE_CHIP[status];
-  return (
-    <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
-      {todo.completed ? (
-        <StatusChip status="completed" label="Done" />
-      ) : (
-        <PriorityChip meta={PRIORITY_MAP[todo.priority]} />
-      )}
-      {due && chip && <IconChip icon={chip.icon} tone={chip.tone} label={dueLabel(due)} className={chip.frame} labelClassName={chip.text} title={chip.title} />}
-      <span
-        className={cn('inline-flex shrink-0 items-center gap-1 t-meta font-medium tabular-nums text-text-muted', due && 'max-sm:hidden')}
-        title={`Added ${new Date(todo.createdAt).toLocaleString()}`}
-      >
-        <Clock3 className="size-3" aria-hidden="true" />
-        {addedLabel(todo.createdAt)}
-      </span>
-    </div>
-  );
-};
+export const TodoMeta = ({ todo, status, className }: { todo: Todo; status: TodoStatusKey; className?: string }) => (
+  <div className={cn('flex min-w-0 flex-wrap items-center gap-2 pt-1', className)}>
+    {todo.completed
+      ? <WorkPill label="Done" tone="success" />
+      : <WorkPill label={PRIORITY_MAP[todo.priority].label} tone={PRIORITY_PILL[todo.priority]} />}
+    {todo.dueDate && <TatText state={TAT_OF[status]} />}
+  </div>
+);

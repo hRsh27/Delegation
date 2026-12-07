@@ -43,12 +43,10 @@ interface ScoreRingProps {
   className?: string;
   label: string;
   showValue?: boolean;
-  /** Overrides the colour the value would pick, so a ring can match the card it sits in. */
   color?: string;
 }
 
 export const ScoreRing = ({ value, size = 64, stroke = 7, className, label, showValue = true, color }: ScoreRingProps) => {
-  // The number grows with the ring, so a bigger ring is a clearer one rather than a roomier one.
   const figure = size >= 64 ? 't-card' : 't-meta';
   return (
     <span

@@ -31,6 +31,22 @@ const MODES: { value: ChecklistResponseMode; hint: string; example: string }[] =
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+type Counts = { people: number; departments: number; stores: number };
+
+const COPIES: Record<ChecklistResponseMode, (c: Counts) => number> = {
+  SHARED: (c) => Math.max(1, c.stores),
+  PER_DEPARTMENT: (c) => c.departments,
+  PER_USER: (c) => c.people,
+};
+
+const COPIES_TEXT: Record<ChecklistResponseMode, (copies: number, people: number) => string> = {
+  SHARED: (copies, people) => `${plural(copies, 'copy', 'copies')} each time it comes round, one per store. ${plural(people, 'person', 'people')} can fill it, and the first to finish completes it for everyone.`,
+  PER_DEPARTMENT: (copies) => `${plural(copies, 'copy', 'copies')} each time it comes round, one per department. People in a department share theirs.`,
+  PER_USER: (copies) => `${plural(copies, 'copy', 'copies')} each time it comes round. Every person fills, submits and is reviewed on their own.`,
+};
+
+const orNone = (n: number, caption: string, none: string) => (n === 0 ? none : caption);
+
 export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange, responseMode, onResponseModeChange, people }: BuilderAssignPanelProps) => {
   const storeUsers = useAssignableUsersQuery(undefined, undefined, storeIds);
   const { data: departments = [] } = useDepartmentsQuery();
@@ -56,23 +72,18 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
 
   const peopleTotal = shown.length;
   const departmentTotal = byDepartment.length;
-  const copies = peopleTotal === 0 ? 0 : responseMode === 'PER_USER' ? peopleTotal : responseMode === 'PER_DEPARTMENT' ? departmentTotal : Math.max(1, storeIds.length);
-
-  const copiesText = (() => {
-    if (peopleTotal === 0) return 'Pick people to see how many copies this makes.';
-    if (responseMode === 'SHARED') return `${plural(copies, 'copy', 'copies')} each time it comes round, one per store. ${plural(peopleTotal, 'person', 'people')} can fill it, and the first to finish completes it for everyone.`;
-    if (responseMode === 'PER_USER') return `${plural(copies, 'copy', 'copies')} each time it comes round. Every person fills, submits and is reviewed on their own.`;
-    return `${plural(copies, 'copy', 'copies')} each time it comes round, one per department. People in a department share theirs.`;
-  })();
+  const copies = peopleTotal === 0 ? 0 : COPIES[responseMode]({ people: peopleTotal, departments: departmentTotal, stores: storeIds.length });
+  const copiesText = peopleTotal === 0 ? 'Pick people to see how many copies this makes.' : COPIES_TEXT[responseMode](copies, peopleTotal);
+  const tiles = [
+    { label: 'People', value: peopleTotal, caption: orNone(peopleTotal, 'to fill it in', 'nobody yet') },
+    { label: 'Departments', value: departmentTotal, caption: orNone(departmentTotal, departmentTotal === 1 ? 'department' : 'departments', 'none yet') },
+    { label: 'Copies', value: copies, caption: orNone(copies, 'per run', 'none yet') },
+  ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <dl aria-label="Assignment summary" className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-border/60 bg-border/60">
-        {[
-          { label: 'People', value: peopleTotal, caption: peopleTotal === 0 ? 'nobody yet' : 'to fill it in' },
-          { label: 'Departments', value: departmentTotal, caption: departmentTotal === 0 ? 'none yet' : departmentTotal === 1 ? 'department' : 'departments' },
-          { label: 'Copies', value: copies, caption: copies === 0 ? 'none yet' : 'per run' },
-        ].map((tile) => (
+    <div className="flex flex-col gap-4 sm:gap-5">
+      <dl aria-label="Assignment summary" className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-border/60 bg-border/60">
+        {tiles.map((tile) => (
           <div key={tile.label} className="flex min-w-0 flex-col gap-1.5 bg-surface p-3 sm:p-4">
             <dt className="truncate t-meta font-display font-medium text-text-muted">{tile.label}</dt>
             <dd className="t-stat font-display leading-none tabular-nums text-text">{tile.value}</dd>
@@ -104,7 +115,6 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
           </span>
         }
       >
-
         {storeUsers.isPending && peopleTotal > 0 ? (
           <div className="flex flex-wrap gap-1.5" aria-busy="true">
             {['w-28', 'w-32', 'w-24'].map((w, i) => <Skeleton key={i} className={cn('h-8 rounded-full', w)} />)}
@@ -137,7 +147,7 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
       </BuilderSection>
 
       <BuilderSection icon={Copy} title="How many copies" hint="Choose who shares a copy and who gets their own.">
-        <div role="radiogroup" aria-label="How many copies" className="grid gap-2.5 sm:grid-cols-3">
+        <div role="radiogroup" aria-label="How many copies" className="grid gap-3 sm:grid-cols-3">
           {MODES.map((m, index) => {
             const on = responseMode === m.value;
             const Icon = RESPONSE_MODE_ICON[m.value];

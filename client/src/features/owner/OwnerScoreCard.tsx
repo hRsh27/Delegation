@@ -23,7 +23,6 @@ interface Compare {
 
 const ChangeCaption = ({ now, before, compare }: { now: number | null; before: number | null; compare: Compare }) => {
   if (now === null || compare.failed || compare.loading || before === null) return null;
-  // Difference of the two figures as shown (one decimal), so the caption always matches the tiles.
   const diff = Math.round((Math.round(now * 10) / 10 - Math.round(before * 10) / 10) * 10) / 10;
   if (diff === 0) return <span className="font-semibold text-text-muted">0%</span>;
   return (

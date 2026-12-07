@@ -16,7 +16,7 @@ import {
 } from './hook';
 import { Button, ImageLightbox, PriorityChip } from '../../components';
 import {
-  DETAIL_ASIDE_CLASS, DETAIL_BODY_CLASS, DETAIL_FOOTER_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_PROPERTIES_CLASS, DETAIL_SENT_CLASS, DETAIL_SHEET_CLASS, DETAIL_TITLE_CLASS,
+  DETAIL_ASIDE_CLASS, DETAIL_BODY_CLASS, DETAIL_FOOTER_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_SENT_CLASS, DETAIL_SHEET_CLASS, DETAIL_TITLE_CLASS,
 } from '../../components/detailLayout';
 import { isViewableKind, mediaKindFromMime, type LightboxItem } from '../../components/imageLightbox';
 import { DeclineTicketDialog } from './detail/DeclineTicketDialog';
@@ -42,8 +42,8 @@ import { PRIORITY_CONFIG, formatDueLabel, ticketTat } from './ticketDisplay';
 import { TatChip } from '../../components/tatChip';
 import { useSharedNow } from '../../lib/useSharedNow';
 import { TicketDetailHeader } from './detail/TicketDetailHeader';
-import { TicketPropertyRow } from './detail/TicketPropertyRow';
-import { PROPERTY_TRIGGER_CLASS, PROPERTY_VALUE_CLASS, dueTone } from './detail/propertyStyles';
+import { DETAIL_ROWS_CLASS, DETAIL_VALUE_CLASS, DetailRow } from '../../components/detailRow';
+import { PROPERTY_TRIGGER_CLASS, dueTone } from './detail/propertyStyles';
 import { TicketPriorityChipPicker } from './form/TicketPriorityChipPicker';
 import { VerificationNoteBanner } from '../../components/verificationBanner';
 import { TicketDescription } from './detail/TicketDescription';
@@ -342,8 +342,8 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
               aria-label="Ticket properties"
               className={DETAIL_ASIDE_CLASS}
             >
-              <dl className={DETAIL_PROPERTIES_CLASS}>
-                <TicketPropertyRow wide label="Assignee" icon={User} tone="bg-primary-800">
+              <dl className={DETAIL_ROWS_CLASS}>
+                <DetailRow label="Assignee" icon={User} tone="bg-primary-800" className="max-lg:col-span-2">
                   {canRoute ? (
                     <div className="w-full min-w-0">
                       <AssigneeField
@@ -355,17 +355,17 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
                       />
                     </div>
                   ) : (
-                    <span className={cn('inline-flex min-w-0 items-center gap-1.5', PROPERTY_VALUE_CLASS)}>
+                    <span className={cn('inline-flex min-w-0 items-center gap-1.5', DETAIL_VALUE_CLASS)}>
                       <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full t-meta font-bold', assigneeName ? cn('text-white', avatarColorClass(assigneeName)) : 'bg-surface-hover text-text-light')}>
                         {assigneeName ? getInitials(assigneeName) : <User size={13} />}
                       </span>
                       <span className={cn('truncate', !assigneeName && 'text-text-muted')}>{assigneeName ?? 'Nobody yet'}</span>
                     </span>
                   )}
-                </TicketPropertyRow>
+                </DetailRow>
 
                 {showPriorityRow && (
-                  <TicketPropertyRow wide label="Priority" icon={Flag} tone={PRIORITY_CONFIG[ticket.priority].solid}>
+                  <DetailRow label="Priority" icon={Flag} tone={PRIORITY_CONFIG[ticket.priority].solid} className="max-lg:col-span-2">
                     {canEdit && !ownScope ? (
                       <TicketPriorityChipPicker
                         value={ticket.priority}
@@ -376,12 +376,12 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
                     ) : (
                       <PriorityChip meta={PRIORITY_CONFIG[ticket.priority]} />
                     )}
-                  </TicketPropertyRow>
+                  </DetailRow>
                 )}
 
                 {(departmentName || canMoveDepartment) && (
-                  <TicketPropertyRow wide label="Team" icon={Building2} tone="bg-coral-500">
-                    <span className={departmentName ? PROPERTY_VALUE_CLASS : 't-meta text-text-muted'}>{departmentName ?? 'No department'}</span>
+                  <DetailRow label="Team" icon={Building2} tone="bg-coral-500" className={canMoveDepartment ? 'max-lg:col-span-2' : undefined}>
+                    <span className={departmentName ? DETAIL_VALUE_CLASS : 't-meta text-text-muted'}>{departmentName ?? 'No department'}</span>
                     {canMoveDepartment && (
                       <button
                         type="button"
@@ -392,26 +392,26 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
                         {departmentName ? 'Change' : 'Set'}
                       </button>
                     )}
-                  </TicketPropertyRow>
+                  </DetailRow>
                 )}
 
                 {due && showDueRow && (
-                  <TicketPropertyRow wide label="Due" icon={due.overdue ? AlarmClock : CalendarDays} tone={dueTone(due.overdue)}>
-                    <span className={cn(PROPERTY_VALUE_CLASS, due.overdue && 'text-danger')}>{dueText(due.text)}</span>
-                    <TatChip tat={tat} className="ml-1.5" />
-                  </TicketPropertyRow>
+                  <DetailRow label="Due" icon={due.overdue ? AlarmClock : CalendarDays} tone={dueTone(due.overdue)} className="max-lg:col-span-2">
+                    <span className={cn(DETAIL_VALUE_CLASS, due.overdue && 'text-danger')}>{dueText(due.text)}</span>
+                    <TatChip tat={tat} className="ml-auto" />
+                  </DetailRow>
                 )}
 
                 {storeName && (
-                  <TicketPropertyRow wide label="Store" icon={StoreIcon} tone="bg-info">
-                    <span className={PROPERTY_VALUE_CLASS}>{storeName}</span>
-                  </TicketPropertyRow>
+                  <DetailRow label="Store" icon={StoreIcon} tone="bg-info">
+                    <span className={DETAIL_VALUE_CLASS}>{storeName}</span>
+                  </DetailRow>
                 )}
 
                 {categoryLine && (
-                  <TicketPropertyRow wide label="Category" icon={Layers} tone="bg-success">
-                    <span className={PROPERTY_VALUE_CLASS}>{categoryLine}</span>
-                  </TicketPropertyRow>
+                  <DetailRow label="Category" icon={Layers} tone="bg-success">
+                    <span className={DETAIL_VALUE_CLASS}>{categoryLine}</span>
+                  </DetailRow>
                 )}
               </dl>
 

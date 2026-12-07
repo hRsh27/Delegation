@@ -4,7 +4,7 @@ import { useGoBack } from '../../lib/historyBack';
 import { setHeaderBack } from '../../components/layout/headerBack';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { EmptyState } from '../../components';
+import { Button, EmptyState } from '../../components';
 import { Breadcrumbs } from '../../components/breadcrumbs';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useTicketsByStatusQuery } from '../tickets/hook';
@@ -14,22 +14,22 @@ import { usePendingTasksQuery } from './usePendingTasksQuery';
 import type { Ticket } from '../../api/ticket';
 import type { Task } from '../../api/task';
 import type { ChecklistInstance } from '../../api/checklistInstances';
-import { ChecklistList } from './ChecklistList';
-import { useChecklistQueueLayout } from './checklistQueueLayout';
+import { ChecklistGroupSwitch } from './ChecklistGroupSwitch';
+import type { ChecklistSection } from './checklistSections';
+import { DepartmentCards } from './DepartmentCards';
+import type { DepartmentGroup } from './departmentGroups';
 import { DecidedToday } from './DecidedToday';
 import { QueueToolbar } from './QueueToolbar';
-import { QueueSections } from './QueueSections';
-import { ChecklistGroupSwitch } from './ChecklistGroupSwitch';
-import { ChecklistLayoutSwitch } from './ChecklistLayoutSwitch';
-import type { ChecklistSection } from './checklistSections';
-import { useBulkApprove } from './useBulkApprove';
-import { useChecklistSections } from './useChecklistSections';
-import { summarize, taskWaitingSince, ticketWaitingSince } from './sectionStats';
+import { QueueTabBar } from './QueueTabBar';
+import { taskWaitingSince, ticketWaitingSince } from './sectionStats';
 import { ReviewPane, type SendBackPayload } from './ReviewPane';
 import { ShortcutsHelp } from './ShortcutsHelp';
+import { ReviewRail } from './ReviewRail';
 import { TicketTaskQueue } from './TicketTaskQueue';
 import { approveRun, rejectRun, sendBackRun, type ItemRemark } from './decisionRequests';
 import { filterTasks, filterTickets, sortByWaiting, type TicketTaskFilter } from './ticketTaskFilters';
+import { useBulkApprove } from './useBulkApprove';
+import { useChecklistSections } from './useChecklistSections';
 import { useChecklistDecisionsQuery } from './useChecklistDecisions';
 import {
   useAutoLoadPages, useChecklistQueueQuery, useChecklistRows, useNow, useQueueLookups, useVisibleChecklistRows,
@@ -39,7 +39,7 @@ import { useQueueParams, type QueueParamsPatch } from './useQueueParams';
 import { useQueueShortcuts } from './useQueueShortcuts';
 import { useRefreshAfterDecision } from './useRefreshAfterDecision';
 import { useReviewDraft, type ReviewDraft } from './useReviewDraft';
-import { DAY_MS, UNASSIGNED, type ChecklistRow, type QueueTab } from './verificationModel';
+import { DAY_MS, UNASSIGNED, personKeyOf, type ChecklistRow, type QueueTab } from './verificationModel';
 
 // The empty-state message follows the tile the user tapped.
 const CAUGHT_UP_COPY: Record<QueueTab, string> = {
@@ -76,7 +76,6 @@ interface Latest {
 
 export const VerificationQueue = () => {
   const { params, patch, searchParams } = useQueueParams();
-  const [checklistLayout, setChecklistLayout] = useChecklistQueueLayout();
   const now = useNow();
   const isDesktop = useMediaQuery('(min-width: 1024px)');
 
@@ -148,16 +147,6 @@ export const VerificationQueue = () => {
     [countsPending, checklistCount, ticketCount, taskCount],
   );
 
-  const sectionStats = useMemo(() => {
-    const inDepartment = <T extends { departmentId: string | null }>(list: T[]) =>
-      params.dept ? list.filter((i) => (i.departmentId ?? UNASSIGNED) === params.dept) : list;
-    return {
-      checklists: { ...summarize(visibleRows.map((r) => r.waitingSince), now), count: counts?.checklists ?? visibleRows.length },
-      tickets: { ...summarize(inDepartment(filteredTickets.filter((t) => !heldIds.has(t.id))).map(ticketWaitingSince), now), count: counts?.tickets ?? 0 },
-      delegations: { ...summarize(inDepartment(filteredTasks.filter((t) => !heldIds.has(t.id))).map(taskWaitingSince), now), count: counts?.delegations ?? 0 },
-    };
-  }, [visibleRows, filteredTickets, filteredTasks, heldIds, params.dept, counts, now]);
-
   const [cursor, setCursor] = useState<string | null>(null);
   const rowById = useMemo(() => new Map(visibleRows.map((r) => [r.id, r])), [visibleRows]);
   const openRow = params.open ? (rowById.get(params.open) ?? null) : null;
@@ -182,9 +171,14 @@ export const VerificationQueue = () => {
   }, [openRowId]);
 
   const advanceFrom = useCallback((id: string) => {
-    const { openRows: rows, activeId: current, openId, patch: update } = latest.current;
+    const { rows: allVisible, openRows: shown, activeId: current, openId, isDesktop: wide, patch: update } = latest.current;
+    const rows = shown.some((r) => r.id === id) ? shown : allVisible;
     const idx = rows.findIndex((r) => r.id === id);
     const next = idx < 0 ? null : (rows[idx + 1] ?? rows[idx - 1] ?? null);
+    // On a wide screen the side list stays in view, so the next run from the same person opens in place.
+    const decided = idx < 0 ? null : rows[idx];
+    const samePerson = decided ? rows.filter((r) => r.id !== id && personKeyOf(r) === personKeyOf(decided)) : [];
+    const nextOfPerson = samePerson.find((r) => rows.indexOf(r) > idx) ?? samePerson[0] ?? null;
     const rowEl = document.querySelector(`[data-queue-row="${CSS.escape(id)}"]`)?.closest('li');
     const hadFocus = !!rowEl && rowEl.contains(document.activeElement);
     if (current !== id && !hadFocus && openId !== id) return;
@@ -192,7 +186,7 @@ export const VerificationQueue = () => {
     // Deciding a checklist from its full detail view goes back to the list rather than
     // straight into the next one's detail — jumping into the next run felt like it opened
     // mid-way through, with no chance to see it land in the list first.
-    if (openId === id) update({ open: null });
+    if (openId === id) update({ open: wide && nextOfPerson ? nextOfPerson.id : null });
     focusRow(next?.id ?? null);
   }, []);
 
@@ -247,16 +241,6 @@ export const VerificationQueue = () => {
     }
   }, []);
 
-  const sendBackItem = useCallback((id: string, itemId: string) => {
-    const { openId, draft: current, patch: update } = latest.current;
-    setCursor(id);
-    current?.startPickFor(id, itemId);
-    if (openId !== id) {
-      setPendingSend({ id, itemId });
-      update({ open: id });
-    }
-  }, []);
-
   const move = useCallback((delta: number) => {
     const { openRows: rows, activeId: current } = latest.current;
     if (rows.length === 0) return;
@@ -294,6 +278,11 @@ export const VerificationQueue = () => {
     description: `${filtersActive ? 'Every checklist in your current view' : 'Every checklist waiting here'} is approved right away, including ones with failed answers or missing photos. Use this only when you have already checked them.`,
   }), [approveMany, visibleRows, filtersActive]);
 
+  const approveGroup = useCallback((group: DepartmentGroup, section?: ChecklistSection) => approveMany(group.rows.map((r) => r.id), {
+    title: `Approve ${group.rows.length} ${group.rows.length === 1 ? 'checklist' : 'checklists'} from ${[group.department, section?.label, section?.detail].filter(Boolean).join(', ')}?`,
+    description: 'Each one is fully compliant, has its photos and was never sent back. They are approved right away.',
+  }), [approveMany]);
+
   const checklistsWaiting = Math.max(0, checklistTotal - heldInLoaded);
   const reviewedCount = decidedToday === null ? null : decidedToday + heldInLoaded;
   const dayTotal = reviewedCount === null ? 0 : reviewedCount + checklistsWaiting;
@@ -306,12 +295,24 @@ export const VerificationQueue = () => {
   const counter = reviewedCount !== null && dayTotal > 0 ? (
     <span role="status" className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-border/60 bg-surface t-meta font-display font-medium text-text-secondary tabular-nums">
       <CheckCheck size={13} aria-hidden className="text-success" />
-      {reviewedCount} of {dayTotal}<span className="max-sm:hidden">{' '}checklists</span> reviewed today
+      {reviewedCount}/{dayTotal} reviewed
     </span>
   ) : null;
 
   const showChecklists = params.tab === 'all' || params.tab === 'checklists';
   const showTicketTask = params.tab !== 'checklists';
+  const approvesEverything = viewer?.role === 'ADMIN';
+  const bulkCount = approvesEverything ? visibleRows.length : cleanRows.length;
+  const approveAction = showChecklists && bulkCount > 0 ? (
+    <Button
+      className="shrink-0 bg-success text-white hover:bg-success/90 hover:text-white h-10 pointer-coarse:h-12"
+      disabled={!!bulk}
+      isLoading={!!bulk}
+      onClick={() => void (approvesEverything ? approveEverything() : approveAllClean())}
+    >
+      {bulk ? `Approving ${Math.min(bulk.done + 1, bulk.total)} of ${bulk.total}` : <>{approvesEverything ? 'Approve all' : 'Approve ready'}<span className="max-sm:hidden tabular-nums"> ({bulkCount})</span></>}
+    </Button>
+  ) : null;
   const ticketTaskFailed = useMemo(() => ({ tickets: ticketsQuery.isError, tasks: tasksQuery.isError }), [ticketsQuery.isError, tasksQuery.isError]);
 
   // The count for the tile the user is on. One empty state covers the whole page, so the lists stay quiet.
@@ -350,8 +351,8 @@ export const VerificationQueue = () => {
   if (openRow && params.view === 'waiting') {
     const position = visibleRows.findIndex((r) => r.id === openRow.id) + 1;
     return (
-      <div key={openRow.id} className="view-enter flex flex-col gap-4 pt-2.5 w-full max-w-4xl mx-auto">
-        <div className="flex items-center justify-between gap-3">
+      <div className="view-enter flex flex-col gap-3 sm:gap-4 pt-2.5 w-full max-w-4xl lg:max-w-none mx-auto">
+        <div className="flex items-center justify-between gap-3 max-sm:hidden">
           <button type="button" onClick={closeRun} className={cn(BACK_BUTTON, 'max-md:hidden')}>
             <ArrowLeft size={15} aria-hidden />
             Back to list
@@ -362,32 +363,25 @@ export const VerificationQueue = () => {
             </span>
           )}
         </div>
-        <ReviewPane key={openRow.id} row={openRow} draft={draft} onApprove={approveFromPane} onSendBack={sendBack} pageScroll />
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start xl:grid-cols-[19rem_minmax(0,1fr)]">
+          <ReviewRail rows={visibleRows} openRow={openRow} onOpen={openRun} />
+          <div key={openRow.id} className="view-enter min-w-0">
+            <ReviewPane row={openRow} draft={draft} onApprove={approveFromPane} onSendBack={sendBack} pageScroll />
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="view-enter flex flex-col gap-3 sm:gap-4 pt-2.5 w-full max-w-(--container-width) mx-auto">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 max-sm:hidden">
         <button type="button" onClick={goBack} className={cn(BACK_BUTTON, 'max-md:hidden')}>
           <ArrowLeft size={15} aria-hidden />
           Back
         </button>
         {counter}
       </div>
-
-      {params.view === 'waiting' && (
-        <QueueSections
-          tab={params.tab}
-          loading={loadingTotals}
-          stats={sectionStats}
-          total={counts?.all ?? 0}
-          failed={{ checklists: checklistsFailed, tickets: ticketsFailed, delegations: tasksFailed }}
-          onRetry={retryEverything}
-          onChange={(tab) => patch({ tab, open: null })}
-        />
-      )}
 
       <QueueToolbar
         params={params}
@@ -397,7 +391,15 @@ export const VerificationQueue = () => {
         filtersActive={filtersActive}
         onClear={clearFilters}
         shownCount={shownCount}
+        leading={params.view === 'waiting' ? <QueueTabBar tab={params.tab} counts={counts} onChange={(tab) => patch({ tab, open: null })} /> : undefined}
+        trailing={approveAction}
       />
+
+      {(checklistsFailed || ticketsFailed || tasksFailed) && !checklistQuery.isPending && (
+        <button type="button" onClick={retryEverything} className="self-start t-meta font-display font-semibold text-danger underline-offset-2 hover:underline cursor-pointer">
+          Some sections did not load. Try again
+        </button>
+      )}
 
       {nothingHere && (filtersActive ? (
         <EmptyState
@@ -420,47 +422,33 @@ export const VerificationQueue = () => {
         <Breadcrumbs items={[{ label: 'Verification', to: rootHref }, { label: departmentNameOf(params.dept) }]} />
       )}
 
-      {showChecklists && (
-        <div className={cn('grid grid-cols-1 gap-4 items-start', )}>
-          <ChecklistList
-            rows={visibleRows}
-            sections={sections}
-            collapsed={collapsed}
-            onToggleSection={toggleSection}
-            onApproveClean={approveSectionClean}
-            showDates={params.group === 'status'}
-            activeId={activeId}
-            isPending={checklistQuery.isPending}
-            loadFailed={checklistQuery.isError && !checklistQuery.data}
-            onRetry={() => { void checklistQuery.refetch(); }}
-            filtersActive={filtersActive}
-            onClearFilters={clearFilters}
-            cleanCount={cleanRows.length}
-            bulk={bulk}
-            onApproveAllClean={approveAllClean}
-            onApproveAll={viewer?.role === 'ADMIN' ? approveEverything : undefined}
-            hasMore={hasMore}
-            remaining={Math.max(0, checklistTotal - instances.length)}
-            isFetchingMore={checklistQuery.isFetchingNextPage}
-            onLoadMore={() => { void checklistQuery.fetchNextPage(); }}
-            onShowShortcuts={() => setHelpOpen(true)}
-            hideEmpty={nothingHere}
-            heading="Pending approval"
-            titleSlot={<h2 className="sr-only">Pending approval</h2>}
-            layoutControl={(
-              <>
-                <ChecklistGroupSwitch value={params.group} onChange={(group) => patch({ group })} />
-                <ChecklistLayoutSwitch layout={checklistLayout} onChange={setChecklistLayout} attentionAvailable={showChecklists} />
-              </>
-            )}
-            layout={checklistLayout}
-            onOpen={openRun}
-            onApprove={approve}
-            onSendBack={startSendBack}
-            onSendBackItem={sendBackItem}
-          />
-
+      {showChecklists && visibleRows.length > 0 && (
+        <div className="flex">
+          <ChecklistGroupSwitch value={params.group} onChange={(group) => patch({ group })} />
         </div>
+      )}
+
+      {showChecklists && (
+        <DepartmentCards
+          rows={visibleRows}
+          byDate={params.group === 'date'}
+          sections={sections}
+          collapsed={collapsed}
+          onToggleSection={toggleSection}
+          onApproveClean={approveSectionClean}
+          now={now}
+          isPending={checklistQuery.isPending}
+          loadFailed={checklistsFailed}
+          onRetry={() => { void checklistQuery.refetch(); }}
+          hasMore={hasMore}
+          remaining={Math.max(0, checklistTotal - instances.length)}
+          isFetchingMore={checklistQuery.isFetchingNextPage}
+          onLoadMore={() => { void checklistQuery.fetchNextPage(); }}
+          busy={!!bulk}
+          onOpen={openRun}
+          onApprove={approve}
+          onApproveGroup={approveGroup}
+        />
       )}
 
       {showTicketTask && (
@@ -483,7 +471,7 @@ export const VerificationQueue = () => {
           personNameById={personNameById}
           decisions={{ heldIds, schedule, hold, release }}
           refresh={refresh}
-          layout={checklistLayout}
+          layout="cards"
         />
       )}
 

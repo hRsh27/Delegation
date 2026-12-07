@@ -1,3 +1,5 @@
 export * from './workCard';
-export { CardProgress } from './CardProgress';
 export { DeclinedNote } from './DeclinedNote';
+export { TatText } from './TatText';
+export { WorkPill } from './WorkPill';
+export type { WorkPillTone } from './workPillTone';

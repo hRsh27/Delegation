@@ -20,7 +20,6 @@ describe('summariseRange', () => {
   });
 
   it('keeps only the picked weekdays', () => {
-    // 5 Dec 2026 is a Saturday: Sat, Sun are picked, Mon to Wed are not.
     const r = summariseRange('2026-12-05', '2026-12-09', [6, 0]);
     expect(r.months[0].days).toEqual([5, 6]);
     expect(r.runDays).toBe(2);

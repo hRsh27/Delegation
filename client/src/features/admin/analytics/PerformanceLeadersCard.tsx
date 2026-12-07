@@ -1,7 +1,7 @@
 import { SectionExport } from './ExportRegistry';
-import { memo, useId, useMemo } from 'react';
+import { memo, useId, useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Trophy, AlertTriangle, Building2, Store, ArrowRight } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Building2, Store, Trophy, type LucideIcon } from 'lucide-react';
 import { Button, IconChip, InlineError, PANEL_CLASS, Skeleton } from '../../../components';
 import { cn } from '@/lib/utils';
 import { ScoreRing } from './bi/ScoreRing';
@@ -20,7 +20,6 @@ interface PerformanceLeadersCardProps {
   from?: string;
   to?: string;
   onViewFull: () => void;
-  /** Short title, no method hint, for the owner view. */
   compact?: boolean;
 }
 
@@ -85,6 +84,28 @@ interface DimensionColumnProps {
   className?: string;
 }
 
+type LeaderLayout = 'failed' | 'loading' | 'single' | 'preview' | 'unranked' | 'tooFew' | 'pair';
+
+interface LayoutFacts {
+  isError: boolean;
+  isPending: boolean;
+  single: boolean;
+  noLeaders: boolean;
+  hasEligible: boolean;
+  hasPreview: boolean;
+}
+
+const LAYOUT_RULES: [LeaderLayout, (f: LayoutFacts) => boolean][] = [
+  ['failed', (f) => f.isError],
+  ['loading', (f) => f.isPending],
+  ['single', (f) => f.single],
+  ['preview', (f) => f.noLeaders && !f.hasEligible && f.hasPreview],
+  ['unranked', (f) => f.noLeaders && !f.hasEligible],
+  ['tooFew', (f) => f.noLeaders],
+];
+
+const TONE_ICON: Record<LeaderTone, LucideIcon> = { success: Trophy, danger: AlertTriangle };
+
 const DimensionColumn = ({ icon: Icon, title, rows, untagged, noun, isPending, isError, onRetry, hrefFor, className = '' }: DimensionColumnProps) => {
   const headingId = useId();
   const { top, low, hasEligible, preview } = useMemo(() => {
@@ -97,67 +118,72 @@ const DimensionColumn = ({ icon: Icon, title, rows, untagged, noun, isPending, i
     };
   }, [rows]);
 
+  const single = (top && low && top.id === low.id) || (!top && low) ? (top ?? low) : null;
+  const singleTone: LeaderTone = (single?.overall ?? 100) < NEEDS_ATTENTION_BELOW ? 'danger' : 'success';
+  const noLeaders = !top && !low;
+  const layout = LAYOUT_RULES.find(([, applies]) => applies({ isError, isPending, single: single !== null, noLeaders, hasEligible, hasPreview: preview.length > 0 }))?.[0] ?? 'pair';
+  const unrankedText =
+    untagged.length > 0 && untagged[0].volume > 0
+      ? `${untagged[0].volume} items this period are not linked to any ${noun}, so there is nothing to compare. Link people and checklists to a ${noun} to see them here.`
+      : 'Nothing was due in this period';
+
+  const content: Record<Exclude<LeaderLayout, 'failed' | 'loading'>, () => ReactNode> = {
+    single: () => (
+      <div className="@xl:col-span-2">
+        <LeaderEntry icon={TONE_ICON[singleTone]} tone={singleTone} label="Only one ranked" row={single} emptyText="" hrefFor={hrefFor} />
+      </div>
+    ),
+    preview: () => (
+      <div className="flex flex-col gap-2 @xl:col-span-2">
+        <p className="t-meta text-text-muted">{`Not ranked yet. Each has fewer than ${MIN_RANK_VOLUME} items in this period. Lowest first.`}</p>
+        <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
+          {preview.map((r) => (
+            <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2">
+              <Link viewTransition to={hrefFor(r.id)} className="flex min-h-11 min-w-0 items-center t-card font-display font-semibold text-text outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-fine:min-h-8"><span className="truncate">{r.name}</span></Link>
+              <span className="flex shrink-0 items-center gap-2">
+                <IconChip icon={false} label={`${r.volume} items`} labelClassName="tabular-nums" />
+                <span className="t-card font-display font-bold tabular-nums text-text">{formatPercent(r.overall)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ),
+    unranked: () => <p className="rounded-lg border border-border px-3 py-3 t-meta text-text-muted @xl:col-span-2">{unrankedText}</p>,
+    tooFew: () => (
+      <p className="rounded-lg border border-border px-3 py-2.5 t-meta text-text-muted @xl:col-span-2">
+        {hasEligible ? `Needs at least two ${noun}s to compare. None is below ${NEEDS_ATTENTION_BELOW}%.` : 'Not enough data to compare yet.'}
+      </p>
+    ),
+    pair: () => (
+      <>
+        <LeaderEntry icon={Trophy} tone="success" label="Top" row={top} emptyText="Needs at least two to compare" hrefFor={hrefFor} />
+        <LeaderEntry
+          icon={AlertTriangle}
+          tone="danger"
+          label="Needs attention"
+          row={low}
+          emptyText={hasEligible ? `None below ${NEEDS_ATTENTION_BELOW}%` : 'Not enough data yet'}
+          hrefFor={hrefFor}
+        />
+      </>
+    ),
+  };
+
   return (
     <div role="group" aria-labelledby={headingId} className={`flex min-w-0 flex-1 flex-col gap-3 ${className}`}>
       <div className="flex items-center gap-1.5">
         <Icon size={18} className="text-vivid-blue-text" aria-hidden="true" />
         <h3 id={headingId} className="t-section font-display font-bold text-text">{title}</h3>
       </div>
-      {isError ? (
-        <InlineError message="Could not load this ranking." onRetry={onRetry} />
-      ) : isPending ? (
+      {layout === 'failed' && <InlineError message="Could not load this ranking." onRetry={onRetry} />}
+      {layout === 'loading' && (
         <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2" role="status" aria-label="Loading the ranking">
           <Skeleton className="h-20 rounded-lg" />
           <Skeleton className="h-20 rounded-lg" />
         </div>
-      ) : (
-        <div className="grid flex-1 grid-cols-1 gap-3 @xl:grid-cols-2">
-          {(top && low && top.id === low.id) || (!top && low) ? (
-            <div className="@xl:col-span-2">
-              <LeaderEntry icon={((top ?? low)?.overall ?? 100) < NEEDS_ATTENTION_BELOW ? AlertTriangle : Trophy} tone={((top ?? low)?.overall ?? 100) < NEEDS_ATTENTION_BELOW ? 'danger' : 'success'} label="Only one ranked" row={top ?? low} emptyText="" hrefFor={hrefFor} />
-            </div>
-          ) : !top && !low && !hasEligible ? (
-            preview.length > 0 ? (
-              <div className="flex flex-col gap-2 @xl:col-span-2">
-                <p className="t-meta text-text-muted">{`Not ranked yet. Each has fewer than ${MIN_RANK_VOLUME} items in this period. Lowest first.`}</p>
-                <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
-                  {preview.map((r) => (
-                    <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                      <Link viewTransition to={hrefFor(r.id)} className="flex min-h-11 min-w-0 items-center t-card font-display font-semibold text-text outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-fine:min-h-8"><span className="truncate">{r.name}</span></Link>
-                      <span className="flex shrink-0 items-center gap-2">
-                        <IconChip icon={false} label={`${r.volume} items`} labelClassName="tabular-nums" />
-                        <span className="t-card font-display font-bold tabular-nums text-text">{formatPercent(r.overall)}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <p className="rounded-lg border border-border px-3 py-3 t-meta text-text-muted @xl:col-span-2">
-                {untagged.length > 0 && untagged[0].volume > 0
-                  ? `${untagged[0].volume} items this period are not linked to any ${noun}, so there is nothing to compare. Link people and checklists to a ${noun} to see them here.`
-                  : 'Nothing was due in this period'}
-              </p>
-            )
-          ) : !top && !low ? (
-            <p className="rounded-lg border border-border px-3 py-2.5 t-meta text-text-muted @xl:col-span-2">
-              {hasEligible ? `Needs at least two ${noun}s to compare. None is below ${NEEDS_ATTENTION_BELOW}%.` : 'Not enough data to compare yet.'}
-            </p>
-          ) : (
-            <>
-              <LeaderEntry icon={Trophy} tone="success" label="Top" row={top} emptyText="Needs at least two to compare" hrefFor={hrefFor} />
-              <LeaderEntry
-                icon={AlertTriangle}
-                tone="danger"
-                label="Needs attention"
-                row={low}
-                emptyText={hasEligible ? `None below ${NEEDS_ATTENTION_BELOW}%` : 'Not enough data yet'}
-                hrefFor={hrefFor}
-              />
-            </>
-          )}
-        </div>
       )}
+      {layout !== 'failed' && layout !== 'loading' && <div className="grid flex-1 grid-cols-1 gap-3 @xl:grid-cols-2">{content[layout]()}</div>}
     </div>
   );
 };

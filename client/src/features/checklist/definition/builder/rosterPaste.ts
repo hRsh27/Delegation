@@ -2,7 +2,6 @@ import { BLANK_EXHIBITION, MAX_EXHIBITIONS, type ExhibitionDraft } from './exhib
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
-/** 1-12 for "Dec", "december" and the like; 0 when the word is not a month. */
 const monthOf = (word: string | undefined): number => (word ? MONTHS.indexOf(word.slice(0, 3).toLowerCase()) + 1 : 0);
 
 const isMonthWord = (cell: string): boolean => /^[A-Za-z]{3,9}$/.test(cell) && monthOf(cell) > 0 && MONTHS.some((m) => cell.toLowerCase().startsWith(m));
@@ -16,11 +15,6 @@ const key = (year: number, month: number, day: number): string | null => {
 const SPAN = /^(\d{1,2})\s*([A-Za-z]{3,9})?\s*(\d{4})?\s*(?:-|–|—|to)\s*(\d{1,2})\s*([A-Za-z]{3,9})?\s*(\d{4})?$/i;
 const SINGLE = /^(\d{1,2})\s*([A-Za-z]{3,9})\s*(\d{4})?$/i;
 
-/**
- * "2-5 Dec", "30 Dec - 2 Jan", "8 Dec" or "25 Dec 2026 - 2 Jan 2027" as real days, or null when the text is not a date
- * range. A missing month comes from `fallbackMonth`; a missing year is `year`, rolling to the next one when the range
- * runs past December.
- */
 export const parseDaySpan = (text: string, year: number, fallbackMonth = 0): { start: string; end: string } | null => {
   const cell = text.trim();
   const span = SPAN.exec(cell);
@@ -41,18 +35,12 @@ export const parseDaySpan = (text: string, year: number, fallbackMonth = 0): { s
 
 export interface RosterPaste {
   rows: ExhibitionDraft[];
-  /** Lines that could not be read, with the line's number and why. */
   skipped: { line: number; reason: string }[];
 }
 
 const isHeader = (cells: string[]): boolean => cells.some((c) => /^(location|venue|dates?|class)$/i.test(c));
 const isClass = (cell: string): boolean => /^[A-Za-z0-9]{1,3}$/.test(cell) && !isMonthWord(cell) && !/^\d+$/.test(cell);
 
-/**
- * Reads a roster copied from a sheet: one exhibition per line, columns separated by a tab or a "|".
- * Columns are found by what they hold, so Location, Venue, Month, Class and Dates may come in any order after
- * Location and Venue, and Month may be left out. Linear in the pasted text, capped at MAX_EXHIBITIONS rows.
- */
 export const parseRosterText = (text: string, year: number): RosterPaste => {
   const rows: ExhibitionDraft[] = [];
   const skipped: RosterPaste['skipped'] = [];

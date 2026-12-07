@@ -5,7 +5,7 @@ import { countText } from './fillCount';
 
 export const STATE: Record<WeeklyCellState, { label: string; tone: string; icon: typeof Check | null }> = {
   done: { label: 'Filled on time', tone: 'text-success', icon: Check },
-  late: { label: 'Filled late', tone: 'text-warning', icon: Clock },
+  late: { label: 'Filled late', tone: 'text-late', icon: Clock },
   missed: { label: 'Not filled', tone: 'text-danger', icon: X },
   open: { label: 'In progress', tone: 'text-primary-500', icon: null },
   partial: { label: 'Some not filled', tone: 'text-vivid-sky', icon: Minus },
@@ -17,7 +17,6 @@ export const STATE: Record<WeeklyCellState, { label: string; tone: string; icon:
 
 type ReportRow = WeeklyReport['rows'][number];
 
-// People rows (one per person's copy of a checklist) grouped under their checklist.
 export const groupByChecklist = (rows: readonly ReportRow[] | undefined): Map<string, ReportRow[]> => {
   const byChecklist = new Map<string, ReportRow[]>();
   for (const row of rows ?? []) {

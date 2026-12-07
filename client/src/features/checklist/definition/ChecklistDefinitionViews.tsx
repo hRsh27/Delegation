@@ -1,7 +1,7 @@
-import { memo, type ReactNode } from 'react';
-import { ArrowRight, Check, ChevronRight } from 'lucide-react';
+import { memo } from 'react';
+import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, DepartmentChip } from '../../../components';
+import { DepartmentChip } from '../../../components';
 import { TABLE_FRAME_CLASS, TH_CLASS, TH_CORNER_CLASS, TD_CLASS, TR_CLASS, TD_STICKY_CLASS, NUM_CLASS, FIRST_COL_WIDTH_CLASS } from '../../../components/dataTable';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 import { smallRateToneClass } from '../checklistDisplay';
@@ -10,13 +10,14 @@ import { useDefinitionDelete } from './useDefinitionDelete';
 import { longScheduleLabel } from './scheduleLabel';
 import { definitionState } from './definitionState';
 import { DefinitionStatePill } from './DefinitionStatePill';
+import { ChecklistIconTile } from './ChecklistIconTile';
+import { CHECKLIST_ICON_MAP } from './checklistIconMap';
 
 export interface DefinitionViewProps {
   definitions: readonly ChecklistDefinition[];
   selectionMode: boolean;
   selection: ReadonlySet<string>;
   onToggleSelected: (id: string) => void;
-  /** Opens the checklist's editor. Called with the id of the row that was clicked. */
   onOpen: (id: string) => void;
 }
 
@@ -41,7 +42,6 @@ const RateText = ({ value }: { value: number | null }) =>
     ? <span className="text-text-muted">No runs</span>
     : <span className={cn('font-bold tabular-nums', value === 100 ? 'text-success' : smallRateToneClass(value))}>{value}%</span>;
 
-/** The same pill the cards use, so the table and the cards always agree. */
 export const StatusDot = ({ definition }: { definition: ChecklistDefinition }) => (
   <DefinitionStatePill state={definitionState(definition)} />
 );
@@ -52,7 +52,6 @@ const NameCell = ({ definition, selectionMode, selected, onToggle, onOpen, stret
   selected: boolean;
   onToggle: () => void;
   onOpen: () => void;
-  /** Cards stretch the name over the whole card, so any part of it opens the checklist. */
   stretch?: boolean;
 }) => (
   <div className="flex min-w-0 items-start gap-3">
@@ -78,7 +77,7 @@ const TableRow = memo(({ definition, selectionMode, selected, onToggle, onOpen }
   const firstDepartment = definition.departmentNames[0];
   const moreDepartments = definition.departmentNames.length - 1;
   return (
-    <tr className={cn(TR_CLASS, 'cursor-default transition-colors duration-150 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 even:bg-slate-50/40 dark:even:bg-slate-800/20', selected && 'bg-primary-500/5 hover:bg-primary-500/8', isDeleting && 'pointer-events-none opacity-50')}>
+    <tr className={cn(TR_CLASS, 'cursor-default transition-colors duration-150 hover:bg-surface-hover/60 even:bg-surface-hover/30', selected && 'bg-primary-500/5 hover:bg-primary-500/8', isDeleting && 'pointer-events-none opacity-50')}>
       <td className={cn(TD_CLASS, TD_STICKY_CLASS, FIRST_COL_WIDTH_CLASS)}>
         <NameCell definition={definition} selectionMode={selectionMode} selected={selected} onToggle={() => onToggle(definition.id)} onOpen={() => onOpen(definition.id)} />
       </td>
@@ -129,25 +128,32 @@ export const ChecklistDefinitionTable = memo(({ definitions, selectionMode, sele
 ));
 ChecklistDefinitionTable.displayName = 'ChecklistDefinitionTable';
 
-const Figure = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
-    <dd className="t-card font-display font-bold tabular-nums text-text">{children}</dd>
-    <dt className="t-meta font-display text-text-muted">{label}</dt>
-  </div>
+const CompletionMeter = ({ value }: { value: number | null }) => (
+  <span className="flex shrink-0 items-center gap-2" title={value === null ? 'No runs yet' : `${value}% done on the latest run`}>
+    {value !== null && (
+      <span className="h-1.5 w-12 overflow-hidden rounded-full bg-border/70 sm:w-16" aria-hidden="true">
+        <span className={cn('block h-full rounded-full', value === 100 ? 'bg-success' : value >= 40 ? 'bg-primary-500' : 'bg-danger')} style={{ width: `${value}%` }} />
+      </span>
+    )}
+    <span className="t-meta font-display"><RateText value={value} />{value !== null && <span className="text-text-muted"> done</span>}</span>
+  </span>
 );
 
 const ListRow = memo(({ definition, selectionMode, selected, onToggle, onOpen }: { definition: ChecklistDefinition; selectionMode: boolean; selected: boolean; onToggle: (id: string) => void; onOpen: (id: string) => void }) => {
   const { remove, isDeleting } = useDefinitionDelete(definition);
   const state = definitionState(definition);
   const schedule = longScheduleLabel(definition);
+  const stores = definition.storeIds.length;
+  const questions = definition.items.length;
   return (
     <li className={cn(
-      'relative flex h-full flex-col gap-3 rounded-2xl border border-border bg-surface p-3 sm:p-4',
-      'transition-[border-color,background-color,transform] duration-200 ease-out hover:border-border-hover active:scale-[0.99]',
+      'relative flex h-full flex-col gap-3 rounded-2xl border border-border bg-surface p-3.5 sm:p-4',
+      'transition-[border-color,background-color,transform] duration-200 ease-out hover:border-primary-500/40 active:scale-[0.99]',
       selected && 'border-primary-500 bg-primary-500/5',
       isDeleting && 'pointer-events-none opacity-50',
     )}>
-      <div className="flex items-start gap-2">
+      <div className="flex items-start gap-3">
+        <ChecklistIconTile icon={CHECKLIST_ICON_MAP[definition.icon]} name={definition.name} size="sm" className="max-sm:hidden" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <NameCell
             definition={definition}
@@ -157,36 +163,21 @@ const ListRow = memo(({ definition, selectionMode, selected, onToggle, onOpen }:
             onOpen={() => onOpen(definition.id)}
             stretch
           />
-          {/* Wraps instead of cutting off, so "Monday to Saturday" is always readable. */}
           <p className="line-clamp-2 break-words t-meta font-display text-text-muted" title={schedule}>{schedule}</p>
         </div>
         {selectionMode ? null : <DefinitionActions definition={definition} onDelete={() => { void remove(); }} deleting={isDeleting} compact />}
       </div>
 
-      <dl className="mt-auto grid grid-cols-3 divide-x divide-border/60 rounded-xl bg-surface-hover/50 py-2">
-        <Figure label={definition.storeIds.length === 1 ? 'Store' : 'Stores'}>{definition.storeIds.length}</Figure>
-        <Figure label={definition.items.length === 1 ? 'Question' : 'Questions'}>{definition.items.length}</Figure>
-        <Figure label="Completion"><RateText value={rateOf(definition)} /></Figure>
-      </dl>
-
-      <div className="flex items-center justify-between gap-2">
-        <DefinitionStatePill state={state} />
-        {/* The whole card opens the editor, so on phones the card needs only a chevron, not a second button. */}
-        {!selectionMode && (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onOpen(definition.id)}
-              className="group/edit relative z-10 max-sm:hidden rounded-full px-4 font-display font-semibold hover:border-primary-400 hover:bg-primary-500/5 hover:text-text"
-            >
-              Edit
-              <ArrowRight size={13} aria-hidden className="transition-transform duration-200 ease-out group-hover/edit:translate-x-0.5" />
-            </Button>
-            <ChevronRight size={18} strokeWidth={2.25} aria-hidden className="shrink-0 text-text-light sm:hidden" />
-          </>
-        )}
+      {/* One footer line: size of the checklist on the left, how the latest run is going on the right. The toggle above
+          already says active or paused, so only a draft gets a pill. */}
+      <div className="mt-auto flex min-w-0 items-center gap-3 border-t border-border/50 pt-2.5">
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          {state === 'draft' && <DefinitionStatePill state={state} />}
+          <span className="truncate t-meta font-display font-medium text-text-secondary">
+            {stores} {stores === 1 ? 'store' : 'stores'} · {questions} {questions === 1 ? 'question' : 'questions'}
+          </span>
+        </span>
+        <CompletionMeter value={rateOf(definition)} />
       </div>
     </li>
   );

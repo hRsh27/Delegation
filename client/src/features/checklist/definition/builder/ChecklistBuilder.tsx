@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, type ReactNode } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router';
 import { motion, useReducedMotion } from 'framer-motion';
 import { toast } from 'sonner';
@@ -43,26 +43,32 @@ import { rangeProblem, rosterEnvelope, rosterFromPayload, rosterProblem, rosterT
 import { BuilderSkeleton } from './BuilderSkeleton';
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard';
 import {
-  ALL_WEEKDAYS, DEFAULT_WORKING_WEEKDAYS, STEPS, STEP_BLOCK_REASON, BLANK_SNAPSHOT, snapshotKey, DEFAULT_OPENS_TIME, DEFAULT_CUTOFF_TIME, DEFAULT_LATE_UNTIL_TIME,
+  ALL_WEEKDAYS, DEFAULT_WORKING_WEEKDAYS, STEPS, STEP_BLOCK_REASON, STEP_HEADING, EDIT_REVIEW_HEADING, type StepKey, BLANK_SNAPSHOT, snapshotKey, DEFAULT_OPENS_TIME, DEFAULT_CUTOFF_TIME, DEFAULT_LATE_UNTIL_TIME,
   toItemDraft, copiedChecklistName, buildItemPayloads, firstItemProblem, type BuilderSnapshot,
 } from './builderModel';
 import { todayPeriodBoundIso, RECURRENCE_LABEL } from '../../checklistDisplay';
 
 const orgTodayKey = () => todayPeriodBoundIso().slice(0, 10);
-import { emptyItemDraft, type ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import { emptyItemDraft, type ItemDraft } from '../itemDraft';
 import { normalizeItemOrder, cloneItemDraft, MAX_CHECKLIST_ITEMS } from '../itemSections';
 import { BuilderItemsList } from './BuilderItemsList';
 import type { ChecklistDefinition, ChecklistRecurrence, ChecklistScoringMode, ChecklistIcon, ChecklistResponseMode } from '../../../../api/checklistDefinitions';
 
-/** Quick, decelerating: the shared 150-200ms curve for step changes. */
 const STEP_EASE: [number, number, number, number] = [0.2, 0, 0, 1];
 
+const SCORING_HINT: Record<ChecklistScoringMode, string> = {
+  RULE: 'Each answer is judged against what you marked acceptable.',
+  POINTS: 'Ratings are added up, so the checklist reaches a percentage out of the points on offer.',
+};
+
+const SCORING_OPTIONS: { value: ChecklistScoringMode; label: string; shortLabel?: string }[] = [
+  { value: 'RULE', label: 'Acceptable answers' },
+  { value: 'POINTS', label: 'Points out of 100', shortLabel: 'Points /100' },
+];
+
 interface ChecklistBuilderProps {
-  /** Set when the builder opens inside a dialog on the list page. The route supplies it otherwise. */
   definitionId?: string;
-  /** Set when embedded: called instead of navigating away, once the builder saves or leaves. */
   onDone?: () => void;
-  /** Inside a dialog: the dialog body scrolls, so the header and footer stick to it instead of the page. */
   embedded?: boolean;
 }
 
@@ -121,7 +127,6 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const [direction, setDirection] = useState<1 | -1>(1);
   const stepTopRef = useRef<HTMLDivElement>(null);
   const stepMountedRef = useRef(false);
-  // Inside the dialog the body is the scroll container, so a new step opens at its top.
   useEffect(() => {
     if (!stepMountedRef.current) { stepMountedRef.current = true; return; }
     if (!embedded) return;
@@ -403,7 +408,6 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     }
   };
 
-  // A roster decides the checklist's own first and last day, so keep both in step as its rows change.
   const changeExhibitions = (rows: ExhibitionDraft[]) => {
     setExhibitions(rows);
     const envelope = rosterEnvelope(rows);
@@ -427,19 +431,16 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const visibleAssigneeCount = splitByVisible(assigneeIds, storePersonIds).shown.length;
   const hasPeople = visibleAssigneeCount > 0;
   const countOf = (n: number, one: string, many: string) => (n === 0 ? '' : `${n} ${n === 1 ? one : many}`);
-  // Only questions with text get saved, so every count on screen uses the same number.
   const namedItemCount = itemDrafts.reduce((n, d) => (d.label.trim() ? n + 1 : n), 0);
-  const stepItems = STEPS.map((st) => ({
-    ...st,
-    summary: {
-      basics: name.trim(),
-      schedule: [countOf(storeIds.length, 'store', 'stores'), exhibitions.length > 0 ? countOf(exhibitions.length, 'exhibition', 'exhibitions') : RECURRENCE_LABEL[recurrence] ?? recurrence].filter(Boolean).join(' · '),
-      items: countOf(namedItemCount, 'question', 'questions'),
-      reviewers: countOf(reviewerIds.length, 'reviewer', 'reviewers'),
-      assign: countOf(visibleAssigneeCount, 'person', 'people'),
-      review: '',
-    }[st.key],
-  }));
+  const stepSummary: Record<StepKey, string> = {
+    basics: name.trim(),
+    schedule: [countOf(storeIds.length, 'store', 'stores'), exhibitions.length > 0 ? countOf(exhibitions.length, 'exhibition', 'exhibitions') : RECURRENCE_LABEL[recurrence] ?? recurrence].filter(Boolean).join(' · '),
+    items: countOf(namedItemCount, 'question', 'questions'),
+    reviewers: countOf(reviewerIds.length, 'reviewer', 'reviewers'),
+    assign: countOf(visibleAssigneeCount, 'person', 'people'),
+    review: '',
+  };
+  const stepItems = STEPS.map((st) => ({ ...st, summary: stepSummary[st.key] }));
   const sectionValidity = useMemo(
     () => [basicsValid, scheduleValid, itemsValid, true, true] as const,
     [basicsValid, scheduleValid, itemsValid],
@@ -601,190 +602,162 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     );
   }
 
-  const renderStep = () => {
-    switch (step) {
-      case 0:
-        return (
-          <BuilderStepFrame stepIndex={step} stepCount={STEPS.length} icon={STEPS[step].icon} title="Basics" description="Give this checklist a name your team will recognize.">
-            <div className="flex flex-col gap-5">
-              <ChecklistDetailsFields
-                name={name}
-                onNameChange={setName}
-                description={description}
-                onDescriptionChange={setDescription}
-                icon={icon}
-                onIconChange={setIcon}
-              />
-            </div>
-          </BuilderStepFrame>
-        );
-      case 1:
-        return (
-          <BuilderStepFrame stepIndex={step} stepCount={STEPS.length} icon={STEPS[step].icon} title="Schedule" description="Choose which stores run this checklist and how often.">
-            <BuilderSchedulePanel
-              storeIds={storeIds}
-              onStoreIdsChange={handleStoreIdsChange}
-              recurrence={recurrence}
-              onRecurrenceChange={handleRecurrenceChange}
-              startDate={startDate}
-              onStartDateChange={setStartDate}
-              opensTime={opensTime}
-              onOpensTimeChange={setOpensTime}
-              cutoffTime={cutoffTime}
-              onCutoffTimeChange={setCutoffTime}
-              lateUntilTime={lateUntilTime}
-              onLateUntilTimeChange={setLateUntilTime}
-              activeWeekdays={activeWeekdays}
-              onActiveWeekdaysChange={setActiveWeekdays}
-              occurrenceDays={occurrenceDays}
-              onOccurrenceDaysChange={setOccurrenceDays}
-              endDate={endDate}
-              onEndDateChange={setEndDate}
-              exhibitions={exhibitions}
-              onExhibitionsChange={changeExhibitions}
-              includeOnLeave={includeOnLeave}
-              onIncludeOnLeaveChange={setIncludeOnLeave}
-              definitionId={definitionId}
-            />
-            <div className="mt-4">
-              <BuilderQuickAdd kinds={['store']} onStoreCreated={(store) => setStoreIds((prev) => (prev.includes(store.id) ? prev : [...prev, store.id]))} />
-            </div>
-          </BuilderStepFrame>
-        );
-      case 2:
-        return (
-          <BuilderStepFrame stepIndex={step} stepCount={STEPS.length} icon={STEPS[step].icon} title="Questions" description="Add the questions your team needs to answer or complete, in order.">
-            <div className="flex flex-col gap-6">
-              {/* How the answers are judged. An audit needs a distance, not a verdict, so its
-                  ratings are added up instead of being called acceptable or not. */}
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border/60 bg-surface-hover/30 p-3">
-                <span className="flex min-w-0 flex-col">
-                  <span className="t-card font-display font-bold text-text">How this scores</span>
-                  <span className="t-meta text-text-muted">
-                    {scoringMode === 'POINTS'
-                      ? 'Ratings are added up, so the checklist reaches a percentage out of the points on offer.'
-                      : 'Each answer is judged against what you marked acceptable.'}
-                  </span>
-                </span>
-                <Segmented
-                  label="How this scores"
-                  value={scoringMode}
-                  onChange={setScoringMode}
-                  options={[
-                    { value: 'RULE', label: 'Acceptable answers' },
-                    // Phones: "Points /100" keeps both options on one line.
-                    { value: 'POINTS', label: 'Points out of 100', shortLabel: 'Points /100' },
-                  ]}
-                />
-              </div>
+  const stepperProps = {
+    steps: stepItems,
+    current: step,
+    maxReached: maxStepReached,
+    allUnlocked: isEditing || isCopying,
+    isStepValid,
+    onSelect: goToStep,
+  };
+  const stepKey = STEPS[step].key;
+  const heading = isEditing && stepKey === 'review' ? EDIT_REVIEW_HEADING : STEP_HEADING[stepKey];
+  const stepBody: Record<StepKey, () => ReactNode> = {
+    basics: () => (
+      <ChecklistDetailsFields
+        name={name}
+        onNameChange={setName}
+        description={description}
+        onDescriptionChange={setDescription}
+        icon={icon}
+        onIconChange={setIcon}
+      />
+    ),
+    schedule: () => (
+      <>
+        <BuilderSchedulePanel
+          storeIds={storeIds}
+          onStoreIdsChange={handleStoreIdsChange}
+          recurrence={recurrence}
+          onRecurrenceChange={handleRecurrenceChange}
+          startDate={startDate}
+          onStartDateChange={setStartDate}
+          opensTime={opensTime}
+          onOpensTimeChange={setOpensTime}
+          cutoffTime={cutoffTime}
+          onCutoffTimeChange={setCutoffTime}
+          lateUntilTime={lateUntilTime}
+          onLateUntilTimeChange={setLateUntilTime}
+          activeWeekdays={activeWeekdays}
+          onActiveWeekdaysChange={setActiveWeekdays}
+          occurrenceDays={occurrenceDays}
+          onOccurrenceDaysChange={setOccurrenceDays}
+          endDate={endDate}
+          onEndDateChange={setEndDate}
+          exhibitions={exhibitions}
+          onExhibitionsChange={changeExhibitions}
+          includeOnLeave={includeOnLeave}
+          onIncludeOnLeaveChange={setIncludeOnLeave}
+          definitionId={definitionId}
+        />
+        <BuilderQuickAdd kinds={['store']} onStoreCreated={(store) => setStoreIds((prev) => (prev.includes(store.id) ? prev : [...prev, store.id]))} />
+      </>
+    ),
+    items: () => (
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl border border-border/60 bg-surface p-4">
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="t-card font-display font-bold text-text">How this scores</span>
+            <span className="t-meta text-text-muted">{SCORING_HINT[scoringMode]}</span>
+          </span>
+          <Segmented label="How this scores" value={scoringMode} onChange={setScoringMode} options={SCORING_OPTIONS} />
+        </div>
 
-              <ImportFromTemplateField templates={templates} onImport={handleImportTemplate} />
-              <div className="grid grid-cols-1 xl:grid-cols-[19rem_1fr] gap-5 xl:gap-6 items-start">
-                <BuilderQuestionsAside
-                  onAdd={addItem}
-                  storeIds={storeIds}
-                  name={name}
-                  itemDrafts={itemDrafts}
-                  activeKey={activeQuestionKey}
-                />
+        <ImportFromTemplateField templates={templates} onImport={handleImportTemplate} />
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[19rem_1fr]">
+          <BuilderQuestionsAside
+            onAdd={addItem}
+            storeIds={storeIds}
+            name={name}
+            itemDrafts={itemDrafts}
+            activeKey={activeQuestionKey}
+          />
 
-                <div
-                  className="flex flex-col gap-3 min-w-0"
-                  onFocusCapture={(e) => {
-                    const row = (e.target as HTMLElement).closest<HTMLElement>('[data-question-key]');
-                    if (row?.dataset.questionKey) setActiveQuestionKey(row.dataset.questionKey);
-                  }}
-                >
-                  <h3 className="t-card font-display font-semibold text-text">
-                    Questions <span className="font-normal text-text-muted tabular-nums">· {namedItemCount}</span>
-                    {itemDrafts.length > namedItemCount && (
-                      <span className="font-normal text-text-light"> · {itemDrafts.length - namedItemCount} unnamed</span>
-                    )}
-                  </h3>
-
-                  <BuilderItemsList
-                    itemDrafts={itemDrafts}
-                    setItemDrafts={setItemDrafts}
-                    onUpdateDraft={updateDraft}
-                    onRemoveItem={removeItem}
-                    sections={sections}
-                    setSections={setSections}
-                    activeSection={activeSection}
-                    setActiveSection={setActiveSection}
-                    storeIds={storeIds}
-                    validPersonIds={storePersonIds}
-                    onPreviewAll={() => setPreviewingAll(true)}
-                  />
-                </div>
-              </div>
-              {previewingAll && (
-                <ChecklistPreviewSheet open onClose={() => setPreviewingAll(false)} name={name} itemDrafts={itemDrafts} />
+          <div
+            className="flex min-w-0 flex-col gap-3"
+            onFocusCapture={(e) => {
+              const row = (e.target as HTMLElement).closest<HTMLElement>('[data-question-key]');
+              if (row?.dataset.questionKey) setActiveQuestionKey(row.dataset.questionKey);
+            }}
+          >
+            <h3 className="t-card font-display font-semibold text-text">
+              Questions <span className="font-normal text-text-muted tabular-nums">· {namedItemCount}</span>
+              {itemDrafts.length > namedItemCount && (
+                <span className="font-normal text-text-light"> · {itemDrafts.length - namedItemCount} unnamed</span>
               )}
-            </div>
-          </BuilderStepFrame>
-        );
-      case 3:
-        return (
-          <BuilderStepFrame stepIndex={step} stepCount={STEPS.length} icon={STEPS[step].icon} title="Reviewers" description="Pick who reviews a filled-in run and approves or sends it back, usually the department head or a PC.">
-            <BuilderReviewersPanel
-              storeIds={storeIds}
-              reviewerIds={reviewerIds}
-              onReviewerIdsChange={setReviewerIds}
-              people={people}
-              isNew={!isEditing && !isCopying}
-            />
-          </BuilderStepFrame>
-        );
-      case 4:
-        return (
-          <BuilderStepFrame stepIndex={step} stepCount={STEPS.length} icon={STEPS[step].icon} title="Assign" description="Pick who fills it in. Their account not ready yet? Leave it empty and save as a draft. Add them later and it goes live.">
-            <BuilderAssignPanel
-              storeIds={storeIds}
-              assigneeIds={assigneeIds}
-              onAssigneeIdsChange={setAssigneeIds}
-              responseMode={responseMode}
-              onResponseModeChange={setResponseMode}
-              people={people}
-            />
-          </BuilderStepFrame>
-        );
-      default:
-        return (
-          <BuilderStepFrame stepIndex={step} stepCount={STEPS.length} icon={STEPS[step].icon} title={isEditing ? 'Review & Save changes' : 'Review & Create'}
-            description={isEditing ? 'Double-check everything below, then save your changes.' : 'Double-check everything below, then create the checklist.'}>
-            <BuilderReviewStep
-              name={name}
-              description={description}
-              storeIds={storeIds}
-              recurrence={recurrence}
-              startDate={startDate}
-              opensTime={timed ? opensTime : ''}
-              cutoffTime={timed ? cutoffTime : ''}
-              lateUntilTime={lateWindowOn ? lateUntilTime : ''}
-              activeWeekdays={activeWeekdays}
-              occurrenceDays={occurrenceDays}
-              endDate={endDate}
-              exhibitions={hasRoster ? exhibitions : []}
-              includeOnLeave={includeOnLeave}
-              responseMode={responseMode}
+            </h3>
+
+            <BuilderItemsList
               itemDrafts={itemDrafts}
-              assigneeIds={assigneeIds}
-              reviewerIds={reviewerIds}
-              sectionValidity={sectionValidity}
-              onEditSection={goToStep}
-              canSubmit={canSubmit}
-              hasPeople={hasPeople}
-              hideSubmit
-              isSubmitting={mutation.isPending}
-              isEditing={isEditing}
-              isActive={isEditing ? existing?.isActive : undefined}
-              onSubmit={() => void handleSubmit()}
-              onReloadLatest={isConflict ? reloadLatest : undefined}
-              submitError={mutation.isError ? (mutation.error instanceof Error ? mutation.error.message : "Couldn't save this checklist. Try again.") : undefined}
+              setItemDrafts={setItemDrafts}
+              onUpdateDraft={updateDraft}
+              onRemoveItem={removeItem}
+              sections={sections}
+              setSections={setSections}
+              activeSection={activeSection}
+              setActiveSection={setActiveSection}
+              storeIds={storeIds}
+              validPersonIds={storePersonIds}
+              onPreviewAll={() => setPreviewingAll(true)}
             />
-          </BuilderStepFrame>
-        );
-    }
+          </div>
+        </div>
+        {previewingAll && (
+          <ChecklistPreviewSheet open onClose={() => setPreviewingAll(false)} name={name} itemDrafts={itemDrafts} />
+        )}
+      </div>
+    ),
+    reviewers: () => (
+      <BuilderReviewersPanel
+        storeIds={storeIds}
+        reviewerIds={reviewerIds}
+        onReviewerIdsChange={setReviewerIds}
+        people={people}
+        isNew={!isEditing && !isCopying}
+      />
+    ),
+    assign: () => (
+      <BuilderAssignPanel
+        storeIds={storeIds}
+        assigneeIds={assigneeIds}
+        onAssigneeIdsChange={setAssigneeIds}
+        responseMode={responseMode}
+        onResponseModeChange={setResponseMode}
+        people={people}
+      />
+    ),
+    review: () => (
+      <BuilderReviewStep
+        name={name}
+        description={description}
+        storeIds={storeIds}
+        recurrence={recurrence}
+        startDate={startDate}
+        opensTime={timed ? opensTime : ''}
+        cutoffTime={timed ? cutoffTime : ''}
+        lateUntilTime={lateWindowOn ? lateUntilTime : ''}
+        activeWeekdays={activeWeekdays}
+        occurrenceDays={occurrenceDays}
+        endDate={endDate}
+        exhibitions={hasRoster ? exhibitions : []}
+        includeOnLeave={includeOnLeave}
+        responseMode={responseMode}
+        itemDrafts={itemDrafts}
+        assigneeIds={assigneeIds}
+        reviewerIds={reviewerIds}
+        sectionValidity={sectionValidity}
+        onEditSection={goToStep}
+        canSubmit={canSubmit}
+        hasPeople={hasPeople}
+        hideSubmit
+        isSubmitting={mutation.isPending}
+        isEditing={isEditing}
+        isActive={isEditing ? existing?.isActive : undefined}
+        onSubmit={() => void handleSubmit()}
+        onReloadLatest={isConflict ? reloadLatest : undefined}
+        submitError={mutation.isError ? (mutation.error instanceof Error ? mutation.error.message : "Couldn't save this checklist. Try again.") : undefined}
+      />
+    ),
   };
 
   return (
@@ -806,17 +779,16 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
           className={cn(
             embedded
               ? 'sticky top-0 z-20 flex flex-col gap-3 border-b border-border/60 bg-surface px-4 py-3 sm:px-5'
-              : 'flex flex-col gap-3 px-4 sm:px-6 pt-2 sm:pt-5 pb-2 sm:pb-4 border-b border-border/60 bg-muted/20 rounded-t-2xl lg:hidden',
+              : 'flex flex-col gap-3 rounded-t-2xl border-b border-border/60 bg-muted/20 px-4 py-3 sm:px-6 sm:py-5 lg:hidden',
           )}
         >
-          {/* Phones: the back control and the name share one row, so the step list below starts on the same edge as the name. */}
           {!embedded && (
-            <div className="flex items-center gap-2 sm:hidden min-w-0">
+            <div className="flex min-w-0 items-center gap-2 sm:hidden">
               <button
                 type="button"
                 onClick={() => leave('/admin/scheduled-checklists')}
                 aria-label="Back to Recurring Checklists"
-                className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40"
               >
                 <ArrowLeft size={18} aria-hidden="true" />
               </button>
@@ -826,29 +798,21 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
               )}
             </div>
           )}
-          <BuilderStepper
-            steps={stepItems}
-            current={step}
-            maxReached={maxStepReached}
-            allUnlocked={isEditing || isCopying}
-            isStepValid={isStepValid}
-            onSelect={goToStep}
-            variant={embedded ? 'strip' : 'timeline'}
-          />
+          <BuilderStepper {...stepperProps} variant={embedded ? 'strip' : 'timeline'} />
         </div>
 
-        <div className={embedded ? 'flex flex-col gap-6 px-4 pt-4 sm:px-5 sm:pt-5' : 'flex flex-col gap-6 sm:gap-8 px-4 pt-4 pb-0 sm:px-8 sm:pt-8'}>
+        <div className={embedded ? 'flex flex-col gap-6 px-4 pt-4 sm:px-5 sm:pt-5' : 'flex flex-col gap-6 px-4 pt-4 sm:gap-8 sm:px-8 sm:pt-8'}>
           <motion.div
             key={step}
             ref={stepTopRef}
             initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: direction * 24 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: shouldReduceMotion ? 0.05 : 0.2, ease: STEP_EASE }}
-            /* The footer below is sticky and floats over whatever precedes it, so the step keeps
-               a footer's worth of room underneath and never ends beneath it. */
             className={embedded ? 'scroll-mt-36 pb-6' : 'pb-28'}
           >
-            {renderStep()}
+            <BuilderStepFrame stepIndex={step} stepCount={STEPS.length} icon={STEPS[step].icon} title={heading.title} description={heading.description}>
+              {stepBody[stepKey]()}
+            </BuilderStepFrame>
           </motion.div>
 
           <BuilderFooter
@@ -878,16 +842,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
         </div>
         {!embedded && (
           <aside className="max-lg:hidden w-72 shrink-0 border-l border-border/60 bg-muted/20 rounded-r-2xl p-5">
-            <BuilderStepper
-              className="sticky top-24"
-              steps={stepItems}
-              current={step}
-              maxReached={maxStepReached}
-              allUnlocked={isEditing || isCopying}
-              isStepValid={isStepValid}
-              onSelect={goToStep}
-              variant="list"
-            />
+            <BuilderStepper {...stepperProps} variant="list" className="sticky top-24" />
           </aside>
         )}
       </div>

@@ -24,6 +24,7 @@ import { useStagedPhotos } from './stagedPhotos';
 import { MAX_LIVE_PHOTOS } from './cameraSupport';
 import { isFlaggedAnswer } from '../checklistDisplay';
 import { RemarkDialog } from './ItemRemarksField';
+import { useMarkNotApplicable } from './useMarkNotApplicable';
 import { isEarlierPhoto, photosInRound, useRoundStart } from './correctionRound';
 import { describeAnswer, useReviewEdits } from './reviewEdits';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
@@ -52,7 +53,6 @@ const FOLLOW_UP: Record<ChecklistConditionalAction, { label: string; icon: Lucid
   NOTIFY_AREA_MANAGER: { label: 'Area manager is told', icon: BellRing },
 };
 
-// 44px is the smallest comfortable touch target, and a phone has no room to spare above it.
 const ANSWER_BASE =
   'group relative flex min-w-0 items-center justify-center gap-2 min-h-11 px-2 sm:px-3 rounded-xl border text-sm sm:t-card font-display font-semibold tracking-tight transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.97] [-webkit-tap-highlight-color:transparent]';
 
@@ -77,11 +77,8 @@ const TONE_LOOK: Record<Tone, { saved: string; picked: string; idle: string }> =
   muted: { saved: '', picked: '', idle: 'border-border/60 bg-surface-hover/40 text-text-secondary hover:border-border-hover hover:bg-surface-hover hover:text-text' },
 };
 
-
-
 const toneFor = (accepted: readonly string[], value: Answer): Tone =>
   accepted.length ? (accepted.includes(value) ? 'good' : 'bad') : 'plain';
-
 
 export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceItemBooleanCard({ item, instanceId, canWork, isLocked, remarkControl }: ChecklistInstanceItemBooleanCardProps) {
   const reasonId = useId();
@@ -96,24 +93,18 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
   const yesActions = item.yesActions ?? [];
   const noActions = item.noActions ?? [];
   const actionsFor = (value: Answer) => (value === 'YES' ? yesActions : noActions);
-  // A photo required on No also applies to Yes, so staff can't dodge it by picking the answer
-  // nobody configured a rule for. No already always has to explain itself either way.
   const photoRequiredOnYesAnyway = noActions.includes('REQUIRE_PHOTO');
   const isTriggering = (value: Answer) => actionsFor(value).length > 0 || (value === 'YES' && photoRequiredOnYesAnyway);
-  // A mandatory photo is a separate, later step: the tap saves and Submit holds the run shut
-  // until the photo turns up (fillProgress.ts), same as an unconditional required photo. Only a
-  // reason still has to be given before the tap commits.
   const requiresReasonToSave = (value: Answer) => actionsFor(value).includes('ASK_REASON');
 
   const [pendingAnswer, setPendingAnswer] = useState<Answer | null>(null);
-  // The tapped answer lights up in the same commit as the tap. Without it the highlight waits
-  // for the mutation's optimistic write, which lands a tick later and reads as lag on a phone.
   const [justPicked, setJustPicked] = useState<Answer | null>(null);
   const [editingSaved, setEditingSaved] = useState(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const baselinePhotos = useRef<ReadonlySet<string>>(new Set());
   const [reasonDraft, setReasonDraft] = useState(item.conditionalReasonValue ?? '');
   const [naOpen, setNaOpen] = useState(false);
+  const na = useMarkNotApplicable(item, instanceId);
   const [noOpen, setNoOpen] = useState(false);
   const accepted = item.acceptableAnswers ?? [];
 
@@ -125,8 +116,6 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
     : shownAnswer ? actionsFor(shownAnswer) : [];
   const needsPhoto = activeActions.includes('REQUIRE_PHOTO') || (shownAnswer === 'YES' && photoRequiredOnYesAnyway);
   const needsReason = activeActions.includes('ASK_REASON');
-  // Before an answer is picked, the photo icon still shows if either answer needs a photo, so the
-  // person can see at a glance that this question needs one.
   const photoOnSomeAnswer = yesActions.includes('REQUIRE_PHOTO') || noActions.includes('REQUIRE_PHOTO') || photoRequiredOnYesAnyway;
   const showPhotoIcon = needsPhoto || (interactive && !shownAnswer && photoOnSomeAnswer);
   const conditionalPurpose = shownAnswer ? (`CONDITIONAL_${shownAnswer}` as const) : null;
@@ -193,8 +182,6 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
       return;
     }
     if (!pendingAnswer && item.isDone && item.booleanAnswer === value) return;
-    // Staff saying No have to say why. A reviewer marking someone else's answer wrong does not:
-    // their reason belongs on the correction they send back, not on every tap.
     if (value === 'NO' && !isTriggering('NO') && !edits.reviewing) {
       if (pendingAnswer !== null) {
         discardSession();
@@ -394,7 +381,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
           {canMarkNa && (
             <button
               type="button"
-              onClick={() => { haptic('tap'); setNaOpen(true); }}
+              onClick={() => { haptic('tap'); if (na.needsReason) setNaOpen(true); else na.markNow(); }}
               aria-label={`Mark not applicable: ${item.label}`}
               title="Not applicable"
               className="group flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-surface-hover/50 px-3 font-display text-sm font-semibold text-text-secondary outline-none transition-colors duration-150 ease-out hover:border-border-hover hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.97] sm:t-card pointer-coarse:min-h-11 [-webkit-tap-highlight-color:transparent]"

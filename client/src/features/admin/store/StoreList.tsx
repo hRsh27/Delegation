@@ -6,7 +6,7 @@ import { OptionSection, OptionSelect } from '../../../components/optionsSheet';
 import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { OrgStatusSection, OrgTableSkeleton, OrgToolbar } from '../directory/OrgToolbar';
 import { useDirectoryView } from '../directory/useDirectoryView';
-import { useUrlStatus } from '../useUrlStatus';
+import { useOrgList } from '../directory/useOrgList';
 import { useMonthScores } from '../directory/orgScoreData';
 import {
   EmptyState,
@@ -15,7 +15,6 @@ import {
   InlineError,
   PageNav,
   useConfirm,
-  type EntityStatusFilterValue,
 } from '../../../components';
 import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
 import { useUsersQuery, useUpdateStoreMutation, useDeleteStoreMutation } from '../hook';
@@ -28,9 +27,10 @@ type SortKey = 'name' | 'staff' | 'departments';
 const SORT_LABEL: Record<SortKey, string> = { name: 'Name A-Z', staff: 'Staff, most first', departments: 'Departments, most first' };
 const SORT_ICON: Record<SortKey, LucideIcon> = { name: ArrowDownAZ, staff: Users, departments: Building2 };
 
-const PAGE_SIZE = 24;
 const SKELETON_COUNT = 6;
-const GRID_CLASS = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3';
+const GRID_CLASS = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3';
+const NOUN = ['store', 'stores'] as const;
+const matches = (st: Store, needle: string) => [st.name, st.code, st.address].some((v) => (v ?? '').toLowerCase().includes(needle));
 
 const loadStoreForm = () => import('./StoreForm');
 
@@ -44,10 +44,6 @@ export const StoreList = () => {
   useEffect(() => preloadWhenIdle(loadStoreForm), []);
   const [showForm, setShowForm] = useState(false);
   const [editingStore, setEditingStore] = useState<Store | null>(null);
-  const [page, setPage] = useState(1);
-  const [statusFilter, setStatusFilter] = useUrlStatus();
-  const [searchText, setSearchText] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '');
-  const [sort, setSort] = useState<SortKey>('name');
   const [view, setView] = useDirectoryView();
   const isNarrow = useMediaQuery('(max-width: 639px)');
   const showTable = view === 'table' && !isNarrow;
@@ -77,61 +73,13 @@ export const StoreList = () => {
   const scores = useMonthScores('store');
   const scoreWindow = useMemo(() => ({ from: scores.from, to: scores.to, failed: scores.failed }), [scores.from, scores.to, scores.failed]);
 
-  const statusCounts = useMemo(() => ({
-    all: stores.length,
-    active: stores.filter(s => s.isActive).length,
-    inactive: stores.filter(s => !s.isActive).length,
-  }), [stores]);
-
-  const filteredStores = useMemo(() => {
-    const q = searchText.trim().toLowerCase();
-    const matched = stores.filter(st => {
-      if (statusFilter !== 'all' && st.isActive !== (statusFilter === 'active')) return false;
-      if (!q) return true;
-      return [st.name, st.code, st.address].some(v => (v ?? '').toLowerCase().includes(q));
-    });
-    return matched.sort((a, b) => {
-      if (sort === 'staff' && memberCounts) {
-        const diff = (memberCounts.get(b.id)?.active ?? 0) - (memberCounts.get(a.id)?.active ?? 0);
-        if (diff !== 0) return diff;
-      }
-      if (sort === 'departments' && departmentCountByStore) {
-        const diff = (departmentCountByStore.get(b.id) ?? 0) - (departmentCountByStore.get(a.id) ?? 0);
-        if (diff !== 0) return diff;
-      }
-      return a.name.localeCompare(b.name);
-    });
-  }, [stores, statusFilter, searchText, sort, memberCounts, departmentCountByStore]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredStores.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pageStores = filteredStores.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-
-  const changeStatusFilter = (value: EntityStatusFilterValue) => {
-    setStatusFilter(value);
-    setPage(1);
-  };
-  const changeSearch = (value: string) => {
-    setSearchText(value);
-    setPage(1);
-  };
-  const changeSort = (value: SortKey) => {
-    setSort(value);
-    setPage(1);
-  };
-  const clearFilters = () => {
-    setSearchText('');
-    setStatusFilter('all');
-    setPage(1);
-  };
-  const resetOptions = () => {
-    setStatusFilter('all');
-    setSort('name');
-    setPage(1);
-  };
-
-  const narrowed = searchText.trim() !== '' || statusFilter !== 'all';
-  const resultText = narrowed ? `${filteredStores.length} of ${stores.length} stores` : null;
+  const sorters = useMemo<Record<SortKey, ((a: Store, b: Store) => number) | null>>(() => ({
+    name: null,
+    staff: (a, b) => (memberCounts?.get(b.id)?.active ?? 0) - (memberCounts?.get(a.id)?.active ?? 0),
+    departments: (a, b) => (departmentCountByStore?.get(b.id) ?? 0) - (departmentCountByStore?.get(a.id) ?? 0),
+  }), [memberCounts, departmentCountByStore]);
+  const list = useOrgList({ items: stores, matches, sorters, noun: NOUN });
+  const { pageItems: pageStores } = list;
 
   const toggleActive = useCallback(async (store: Store) => {
     if (store.isActive) {
@@ -204,7 +152,7 @@ export const StoreList = () => {
       <InlineError message="Couldn't load stores. Check your connection and try again." onRetry={() => refetch()} />
     );
 
-    if (filteredStores.length === 0) {
+    if (list.filtered.length === 0) {
       return stores.length === 0 ? (
         <EmptyState
           icon={StoreIcon}
@@ -217,7 +165,7 @@ export const StoreList = () => {
           icon={StoreIcon}
           title="No stores match"
           description="Try a different search or clear the filters."
-          action={{ label: 'Clear filters', onClick: clearFilters }}
+          action={{ label: 'Clear filters', onClick: list.toolbar.onClearFilters }}
         />
       );
     }
@@ -270,24 +218,16 @@ export const StoreList = () => {
       <OrgToolbar
         searchLabel="Search stores"
         searchPlaceholder="Search stores"
-        searchText={searchText}
-        onSearchText={changeSearch}
+        {...list.toolbar}
         view={view}
         onView={setView}
         newLabel="New store"
         onNew={() => setShowForm(true)}
         onPreloadForm={loadStoreForm}
-        activeCount={statusFilter === 'all' ? 0 : 1}
-        subtitle={`${filteredStores.length} of ${stores.length} stores`}
-        showLabel={`Show ${filteredStores.length} ${filteredStores.length === 1 ? 'store' : 'stores'}`}
-        canReset={statusFilter !== 'all' || sort !== 'name'}
-        onReset={resetOptions}
-        resultText={resultText}
-        onClearFilters={clearFilters}
       >
-        <OrgStatusSection value={statusFilter} onChange={changeStatusFilter} counts={statusCounts} />
+        <OrgStatusSection value={list.status} onChange={list.changeStatus} counts={list.statusCounts} />
         <OptionSection icon={ArrowDownAZ} label="Sort by">
-          <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={sort} onChange={changeSort} />
+          <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={list.sort} onChange={list.changeSort} />
         </OptionSection>
       </OrgToolbar>
 
@@ -300,9 +240,7 @@ export const StoreList = () => {
 
       {renderContent()}
 
-      {totalPages > 1 && (
-        <PageNav page={safePage} totalPages={totalPages} onPageChange={setPage} className="pt-1" />
-      )}
+      {list.pageNav.totalPages > 1 && <PageNav {...list.pageNav} className="pt-1" />}
 
       {activeModal && (
         <Suspense fallback={<FormChunkFallback />}>

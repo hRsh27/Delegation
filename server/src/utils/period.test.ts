@@ -104,6 +104,21 @@ describe("an exhibition roster", () => {
     expect(on("2026-12-12T06:00:00.000Z")).toBeNull()
   })
 
+  it("shows the next exhibition's run up to a week before its first day", () => {
+    const ahead = (iso: string) => getUpcomingPeriod("DAILY", anchor, at(iso), 330, undefined, null, roster)
+    expect(ahead("2026-11-25T06:00:00.000Z")?.periodKey).toBe("2026-12-02")
+    expect(ahead("2026-11-25T06:00:00.000Z")?.periodEnd.toISOString()).toBe("2026-12-06T00:00:00.000Z")
+    expect(ahead("2026-11-24T06:00:00.000Z")).toBeNull()
+    expect(ahead("2026-12-03T06:00:00.000Z")?.periodKey).toBe("2026-12-08")
+    expect(ahead("2026-12-08T06:00:00.000Z")).toBeNull()
+    expect(ahead("2026-11-24T19:00:00.000Z")?.periodKey).toBe("2026-12-02")
+  })
+
+  it("keeps an ordinary daily checklist with no upcoming run", () => {
+    expect(getUpcomingPeriod("DAILY", anchor, at("2026-11-30T06:00:00.000Z"), 330)).toBeNull()
+    expect(getUpcomingPeriod("DAILY", anchor, at("2026-11-30T06:00:00.000Z"), 330, undefined, null, [])).toBeNull()
+  })
+
   it("starts a fresh run for the next exhibition", () => {
     const next = on("2026-12-08T06:00:00.000Z")
     expect(next?.periodKey).toBe("2026-12-08")

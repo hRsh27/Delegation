@@ -120,13 +120,13 @@ export const OrgTreeView = ({ stores, departments, users, presence, query, showD
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Tree controls">
-        <Button variant="outline" size="sm" onClick={() => setExpanded(allBranchKeys(tree))} className="max-sm:h-11">
-          <Maximize2 className="size-3.5" aria-hidden /> Expand all
+        <Button variant="outline" size="sm" onClick={() => setExpanded(allBranchKeys(tree))} aria-label="Expand all" className="max-sm:size-11 max-sm:px-0">
+          <Maximize2 className="size-4 sm:size-3.5" aria-hidden /> <span className="max-sm:sr-only">Expand all</span>
         </Button>
-        <Button variant="outline" size="sm" onClick={() => setExpanded(new Set())} className="max-sm:h-11">
-          <Minimize2 className="size-3.5" aria-hidden /> Collapse all
+        <Button variant="outline" size="sm" onClick={() => setExpanded(new Set())} aria-label="Collapse all" className="max-sm:size-11 max-sm:px-0">
+          <Minimize2 className="size-4 sm:size-3.5" aria-hidden /> <span className="max-sm:sr-only">Collapse all</span>
         </Button>
-        <span className="flex items-center gap-1 sm:ml-auto" role="group" aria-label="Zoom">
+        <span className="ml-auto flex items-center gap-1" role="group" aria-label="Zoom">
           <Button variant="outline" size="sm" aria-label="Zoom out" disabled={zoomIndex === 0} onClick={() => setZoomIndex((i) => Math.max(0, i - 1))} className="size-11 px-0 sm:size-8">
             <Minus className="size-3.5" aria-hidden />
           </Button>
@@ -134,8 +134,8 @@ export const OrgTreeView = ({ stores, departments, users, presence, query, showD
           <Button variant="outline" size="sm" aria-label="Zoom in" disabled={zoomIndex === ZOOM_STEPS.length - 1} onClick={() => setZoomIndex((i) => Math.min(ZOOM_STEPS.length - 1, i + 1))} className="size-11 px-0 sm:size-8">
             <Plus className="size-3.5" aria-hidden />
           </Button>
-          <Button variant="outline" size="sm" onClick={fit} aria-label="Fit to screen" className="max-sm:h-11">
-            <ScanLine className="size-3.5" aria-hidden /> Fit
+          <Button variant="outline" size="sm" onClick={fit} aria-label="Fit to screen" className="max-sm:size-11 max-sm:px-0">
+            <ScanLine className="size-4 sm:size-3.5" aria-hidden /> <span className="max-sm:sr-only">Fit</span>
           </Button>
         </span>
       </div>

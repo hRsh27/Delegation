@@ -10,7 +10,7 @@ import {
   dueTooltip,
   getInstanceView,
   instanceProgressToneClass,
-  RECURRENCE_LABEL, formatPeriodSpan, displayTitle } from '../checklistDisplay';
+  RECURRENCE_LABEL, formatPeriodSpan, splitRunTitle } from '../checklistDisplay';
 import { useAuth } from '../../../context/AuthContext';
 import { useSharedNow } from '../../../lib/useSharedNow';
 import { LateWindowOverlay } from './LateWindowOverlay';
@@ -45,6 +45,10 @@ export const ChecklistInstanceCard = memo(({ instance }: ChecklistInstanceCardPr
   const now = useSharedNow();
   const { done, total, progress, isComplete, overdue, chipStatus, compliance, deadlineTime, doneLate, inLateWindow, closed, closedAt, opensOn, dueInDays } = getInstanceView(instance, now);
   const showVerification = isComplete || instance.verificationStatus !== 'NOT_SUBMITTED';
+  // Not open yet (an upcoming exhibition, say): no due or overdue signal, just when it opens.
+  const notOpenYet = !!opensOn && dueInDays === null;
+  const titleParts = splitRunTitle(instance.title);
+  const opensText = dueInDays !== null ? `Opens early · Due in ${dueInDays}d` : opensOn ? `Opens ${opensOn}` : null;
   const { user } = useAuth();
   const [previewOpen, setPreviewOpen] = useState(false);
   const isAdmin = user?.role === 'ADMIN';
@@ -73,17 +77,22 @@ export const ChecklistInstanceCard = memo(({ instance }: ChecklistInstanceCardPr
     >
       {inLateWindow && <LateWindowOverlay instance={instance} now={now} />}
       <div className="flex flex-col gap-1 min-w-0">
-        <p className={cn('t-meta sm:t-card font-display font-semibold text-text leading-snug line-clamp-2 max-sm:pr-20', canPreview && 'pr-11')}>{displayTitle(instance.title)}</p>
+        <p className={cn('flex flex-col max-sm:pr-20', canPreview && 'pr-11')}>
+          <span className="t-meta sm:t-card font-display font-semibold text-text leading-snug line-clamp-2">{titleParts.name}</span>
+          {titleParts.place && <span className="t-meta font-medium text-text-secondary leading-snug line-clamp-1" title={titleParts.place}>{titleParts.place}</span>}
+        </p>
         <p className="t-meta font-medium text-text-muted">
           {RECURRENCE_LABEL[instance.recurrence]} · {formatPeriodSpan(instance, true)}
-          {!isComplete && deadlineTime && <> · Due {deadlineTime}</>}
+          {!isComplete && deadlineTime && !notOpenYet && <> · Due {deadlineTime}</>}
+          {/* Phones keep the corner for small icons, so the opening day reads here instead of in a wide chip. */}
+          {opensText && <span className="font-semibold text-primary-700 dark:text-primary-300 sm:hidden"> · {opensText}</span>}
         </p>
       </div>
 
       <div className="flex items-center gap-1.5 flex-wrap max-sm:absolute max-sm:top-3 max-sm:right-3 max-sm:z-[1]">
-        {!closed && <StatusChip status={chipStatus} title={dueTooltip(instance, chipStatus, now)} iconOnlyOnMobile className={ICON_WINDOW_CLASS} />}
-<OpensChip opensOn={opensOn} dueInDays={dueInDays} />
-{closed && <IconChip icon={AlarmClockOff} tone="bg-danger" label={closedAt ? `Missed, closed ${closedAt}` : 'Missed'} iconOnlyOnMobile className={ICON_WINDOW_CLASS} />}
+        {!closed && !notOpenYet && <StatusChip status={chipStatus} title={dueTooltip(instance, chipStatus, now)} iconOnlyOnMobile className={ICON_WINDOW_CLASS} />}
+        <span className="max-sm:hidden"><OpensChip opensOn={opensOn} dueInDays={dueInDays} /></span>
+        {closed && <IconChip icon={AlarmClockOff} tone="bg-danger" label={closedAt ? `Missed, closed ${closedAt}` : 'Missed'} iconOnlyOnMobile className={ICON_WINDOW_CLASS} />}
         {doneLate && <IconChip icon={Clock} tone="bg-warning" label="Done late" iconOnlyOnMobile className={ICON_WINDOW_CLASS} />}
         {showVerification && <RunVerificationChip instance={instance} compactOnMobile className={ICON_WINDOW_CLASS} />}
         {instance.verificationStatus === 'APPROVED' && instance.verifiedAt && isAdminOrPC && (
@@ -95,6 +104,11 @@ export const ChecklistInstanceCard = memo(({ instance }: ChecklistInstanceCardPr
         <p className="t-meta font-medium text-text-muted">Done by {doneByOthers}. You do not need to fill it.</p>
       )}
 
+      {notOpenYet ? (
+        <p className="mt-auto border-t border-border/50 pt-2.5 t-meta font-medium text-text-muted">
+          {total} {total === 1 ? 'question' : 'questions'} · not open yet
+        </p>
+      ) : (
       <div className="mt-auto grid grid-cols-2 gap-3 border-t border-border/50 pt-2.5">
         <Metric
           label="Done"
@@ -113,6 +127,7 @@ export const ChecklistInstanceCard = memo(({ instance }: ChecklistInstanceCardPr
           text={compliance === null ? 'text-text-light' : complianceToneClass(compliance)}
         />
       </div>
+      )}
     </Link>
     {canPreview && (
       <button

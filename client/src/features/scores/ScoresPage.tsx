@@ -1,8 +1,8 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowLeft, ChevronRight, SearchX } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Globe2, SearchX, User, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { EmptyState, ExportMenu, InlineError, PANEL_CLASS, Skeleton } from '../../components';
+import { EmptyState, ExportMenu, InlineError, PANEL_CLASS, Skeleton, type SlidingTabOption } from '../../components';
 import { Button } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import type { ExplorerRow, ExplorerView } from '../../api/scores';
@@ -19,6 +19,7 @@ import { ScoresTable } from './ScoresTable';
 import { ScoresFillMatrix } from './ScoresFillMatrix';
 import { DepartmentStanding } from './DepartmentStanding';
 import { ScoresTotalCard, ScoresTotalSkeleton } from './ScoresTotalCard';
+import { ScoresMobileTotals, type ScoresWho } from './ScoresMobileTotals';
 import {
   RECURRENCE_OPTIONS, VIEW_LABEL, asTrailItem, exportRowsFor, modulesForFilter, parseModule, parseRecurrence, parseTrail, parseView,
   periodOf, rankById, serializeTrail, sharingLine, sortRows, viewsFor, type SortKey,
@@ -65,6 +66,17 @@ export const ScoresPage = () => {
     parentId: parent?.id,
   });
   const data = query.data;
+
+  // Phones can switch the totals to the viewer's own work. That needs the person view, fetched only when asked.
+  const who: ScoresWho = params.get('who') === 'mine' ? 'mine' : 'overall';
+  const mineQuery = useScoreExplorer({ from: win.from, to: win.to, view: 'person', module, recurrence }, who === 'mine');
+  const mineData = mineQuery.data?.view === 'person' ? mineQuery.data : undefined;
+  // Undefined while loading; null when the viewer has no row of their own (or it failed), which shows the empty state.
+  const mineRow = mineData ? mineData.rows.find((r) => r.id === user?.id) ?? null : mineQuery.isError ? null : undefined;
+  const whoOptions: readonly SlidingTabOption<ScoresWho>[] = [
+    { value: 'overall', label: orgWide ? 'Overall' : 'My team', icon: orgWide ? Globe2 : Users },
+    { value: 'mine', label: 'My own', icon: User },
+  ];
 
   const { data: stores } = useStoresQuery(orgWide);
   const { data: departments } = useDepartmentsQuery(orgWide);
@@ -153,7 +165,18 @@ export const ScoresPage = () => {
 
       {/* The totals lead the page, as in Checklist Fill. They follow the period and filters below. */}
       {data ? (
-        <ScoresTotalCard total={data.total} modules={modulesForFilter(module)} title={totalTitle} windowLabel={win.label} capped={data.window.capped} />
+        <>
+          <ScoresMobileTotals
+            row={who === 'mine' ? mineRow : data.total}
+            modules={modulesForFilter(module)}
+            title={who === 'mine' ? 'Your score' : totalTitle}
+            capped={data.window.capped}
+            who={who}
+            whoOptions={whoOptions}
+            onWho={(next) => patch({ who: next === 'mine' ? 'mine' : null })}
+          />
+          <ScoresTotalCard total={data.total} modules={modulesForFilter(module)} title={totalTitle} capped={data.window.capped} />
+        </>
       ) : !query.isError && <ScoresTotalSkeleton />}
 
       <ScoresToolbar
@@ -287,7 +310,7 @@ export const ScoresPage = () => {
           {user?.role === 'ADMIN' && (
             <p className="t-meta text-text-muted">
               Numbers don&apos;t add up?{' '}
-              <Link viewTransition to={`/admin/data-check?from=${win.from}&to=${win.to}`} className="font-display font-semibold text-text underline-offset-2 hover:underline">Open data check</Link>
+              <Link viewTransition to={`/admin/data-check?from=${win.from}&to=${win.to}`} className="font-display font-semibold text-text underline-offset-2 hover:underline relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1.5 pointer-coarse:after:-inset-y-3.5">Open data check</Link>
             </p>
           )}
         </>

@@ -85,7 +85,7 @@ const TicketBoardCardComponent = ({ ticket, onOpen, departmentName }: TicketBoar
 
       <div className="flex items-center justify-between gap-2 pt-2 sm:pt-2.5 border-t border-border/50 dark:border-white/[0.06]">
         <div className="flex items-center gap-1.5 min-w-0">
-          <TicketCardAvatar name={assigneeName} size="md" />
+          <TicketCardAvatar name={assigneeName} />
           <span className={cn('t-meta font-semibold truncate', assigneeName ? 'text-text-secondary' : 'text-text-light')}>
             {assigneeName ?? (isClaimable(ticket) ? 'Open to claim' : 'Nobody yet')}
           </span>

@@ -179,7 +179,7 @@ export const Modal = ({
           if (content && active && active !== content && content.contains(active)) return;
           content?.focus({ preventScroll: true });
         }}
-        className={cn('w-full sm:w-[95vw]', SIZE_CLASS[size], 'p-0 flex flex-col overflow-hidden outline-none rounded-t-2xl rounded-b-none sm:rounded max-h-[90dvh]', isDragging && 'select-none', contentClassName)}
+        className={cn('w-full sm:w-[95vw]', SIZE_CLASS[size], 'p-0 sm:p-0 pb-0 sm:pb-0 gap-0 flex flex-col overflow-hidden outline-none rounded-t-2xl rounded-b-none sm:rounded max-h-[90dvh]', isDragging && 'select-none', contentClassName)}
       >
         {draggable && (
           <span aria-hidden="true" className="hidden sm:block absolute top-2 left-1/2 -translate-x-1/2 w-8 h-1 rounded-full bg-border-hover" />

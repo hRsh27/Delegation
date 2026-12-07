@@ -5,8 +5,6 @@ interface PhotoStatusIconProps {
   count: number;
 }
 
-// One icon says whether this answer's photo is in or still needed. The text lives in the label
-// for screen readers and the tooltip, not on the card.
 export const PhotoStatusIcon = ({ count }: PhotoStatusIconProps) => {
   const done = count > 0;
   const label = done ? `Photo added${count > 1 ? ` (${count})` : ''}` : 'Photo needed';

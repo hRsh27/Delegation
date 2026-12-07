@@ -4,7 +4,7 @@ import { AccessoriesListEditor, Button, Combobox, Dropdown, IconChip, InlineErro
 import { useDressTypesQuery } from '../../../admin/dressTypes/hook';
 import { DressTypeFormDialog } from '../../../admin/dressTypes/DressTypeFormDialog';
 import type { DressType } from '../../../../api/dressTypes';
-import type { ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../itemDraft';
 
 interface AuditUniformListsProps {
   draft: ItemDraft;

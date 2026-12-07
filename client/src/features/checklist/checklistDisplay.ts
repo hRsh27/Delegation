@@ -17,6 +17,13 @@ const DEADLINE_FMT = new Intl.DateTimeFormat(undefined, { month: 'short', day: '
 
 export const displayTitle = (title: string): string => title.trim().replace(/\.+$/, '');
 
+/** A run title is "Checklist · Place"; split off the place so it can sit on its own line instead of wrapping mid-title. */
+export const splitRunTitle = (title: string): { name: string; place: string | null } => {
+  const clean = displayTitle(title);
+  const at = clean.lastIndexOf(' · ');
+  return at > 0 ? { name: clean.slice(0, at), place: clean.slice(at + 3) } : { name: clean, place: null };
+};
+
 export const formatDate = (iso: string) => DATE_LONG_FMT.format(new Date(iso));
 
 export const formatPeriodSpan = (instance: { periodStart: string; periodEnd: string }, short = false): string => {
@@ -35,6 +42,9 @@ export const formatDateTime = (iso: string) => {
 };
 
 export const formatTimeOnly = (iso: string) => TIME_LOCAL_FMT.format(new Date(iso));
+
+/** The calendar date in the viewer's own time zone. */
+export const formatDateLocal = (iso: string) => DATE_LOCAL_FMT.format(new Date(iso));
 
 export type InstanceProgressStatus = 'TODO' | 'IN_PROGRESS' | 'COMPLETED';
 

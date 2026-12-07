@@ -7,14 +7,12 @@ const ANSWER_MODE_OPTIONS: readonly { value: AnswerMode; short: string; full: st
 ];
 
 interface AnswerModeSwitchProps {
-  /** The answer in effect. Omit it for a switch that only acts, such as "set all", so no option looks chosen. */
   value?: AnswerMode;
   onChange: (next: AnswerMode) => void;
   label: string;
   disabled?: boolean;
 }
 
-// Two-option segmented control. The same look serves a row's answer and the bulk actions.
 export const AnswerModeSwitch = ({ value, onChange, label, disabled = false }: AnswerModeSwitchProps) => (
   <div role="group" aria-label={label} className="inline-flex shrink-0 rounded-lg border border-border bg-surface p-0.5">
     {ANSWER_MODE_OPTIONS.map((opt) => {

@@ -17,10 +17,6 @@ interface FillBottomBarProps {
   selfCompleteAll?: ReactNode;
 }
 
-/**
- * How many questions are answered but still owe their photo, and a way straight to the first of
- * them. Submit stays shut while this reads anything above zero, so it has to be reachable.
- */
 export const PhotosMissingBadge = ({ progress, onGoTo, className }: { progress: FillProgress; onGoTo?: (id: string) => void; className?: string }) => {
   const { count, firstId } = progress.photosMissing;
   if (count === 0) return null;

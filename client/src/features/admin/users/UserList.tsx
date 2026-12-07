@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, lazy, Suspense } from 'react';
+import { useCallback, useEffect, useMemo, useState, lazy, Suspense, type ReactNode } from 'react';
 import { preloadWhenIdle } from '../../../lib/preloadWhenIdle';
 import { toast } from 'sonner';
 import { Plus, SearchX, Users } from 'lucide-react';
@@ -17,11 +17,11 @@ import { UserCard, UserCardSkeleton } from './UserCard';
 import { UserTable } from './UserTable';
 import { UserRows } from './UserRows';
 import { UserDepartmentGroups } from './UserDepartmentGroups';
-
 import { UserToolbar } from './UserToolbar';
 import { UserImportModal } from './UserImportModal';
 import { BulkBar } from './BulkBar';
 import { OffboardDialog } from './OffboardDialog';
+import type { UserActionHandlers } from './UserActionsMenu';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
 import { useFilteredUsers } from './useFilteredUsers';
 import { fullName, peopleCount } from './userDisplay';
@@ -43,6 +43,11 @@ import {
 
 const PAGE_SIZE = 24;
 const BULK_LIMIT = 100;
+const CARD_GRID = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3';
+
+type Place = 'department' | 'store';
+
+const PLACE_FIELD = { department: 'departmentId', store: 'storeId' } as const;
 
 const loadUserForm = () => import('./UserForm');
 const UserForm = lazy(() =>
@@ -52,7 +57,7 @@ const UserForm = lazy(() =>
 );
 
 const UserGridSkeleton = () => (
-  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3" role="status" aria-label="Loading people">
+  <div className={CARD_GRID} role="status" aria-label="Loading people">
     {Array.from({ length: 6 }).map((_, i) => <UserCardSkeleton key={i} />)}
   </div>
 );
@@ -121,11 +126,15 @@ export const UserList = () => {
     if (ok) deleteUser(user.id);
   }, [confirm, deleteUser]);
 
-  const busyId = reactivateMut.isPending
-    ? (reactivateMut.variables?.id ?? null)
-    : deleteMut.isPending
-      ? (deleteMut.variables ?? null)
-      : null;
+  const actions = useMemo<UserActionHandlers>(() => ({
+    onEdit: handleEdit,
+    onResetPassword: handleResetPassword,
+    onDeactivate: handleDeactivate,
+    onReactivate: handleReactivate,
+    onDelete: handleDelete,
+  }), [handleEdit, handleResetPassword, handleDeactivate, handleReactivate, handleDelete]);
+
+  const busyId = (reactivateMut.isPending && reactivateMut.variables?.id) || (deleteMut.isPending && deleteMut.variables) || null;
 
   const peopleById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
   const exportRowsBy = (order: PeopleExportOrder): TableRows => peopleRosterRows(filtered, order, { departmentNames, storeNames, peopleById });
@@ -165,25 +174,14 @@ export const UserList = () => {
     bulkMut.mutate({ ids, ...change, successMessage: copy.done }, { onSuccess: clearSelection });
   };
 
-  const moveDepartment = (departmentId: string) => {
-    const n = selectedPeople.length;
-    const name = departmentId ? departmentNames.get(departmentId) ?? 'this department' : null;
+  const moveTo = (place: Place, id: string) => {
+    const who = peopleCount(selectedPeople.length);
+    const name = id ? ({ department: departmentNames, store: storeNames }[place].get(id) ?? `this ${place}`) : null;
     runBulk(
-      { departmentId: departmentId || null },
+      { [PLACE_FIELD[place]]: id || null },
       name
-        ? { title: `Move ${peopleCount(n)} to ${name}?`, description: 'Their department changes right away. You can move them again any time.', confirmLabel: 'Move', done: `Moved ${peopleCount(n)} to ${name}` }
-        : { title: `Take ${peopleCount(n)} out of their department?`, description: 'They will have no department until you move them again.', confirmLabel: 'Remove', done: `Removed ${peopleCount(n)} from their department` },
-    );
-  };
-
-  const moveStore = (storeId: string) => {
-    const n = selectedPeople.length;
-    const name = storeId ? storeNames.get(storeId) ?? 'this store' : null;
-    runBulk(
-      { storeId: storeId || null },
-      name
-        ? { title: `Move ${peopleCount(n)} to ${name}?`, description: 'Their store changes right away. You can move them again any time.', confirmLabel: 'Move', done: `Moved ${peopleCount(n)} to ${name}` }
-        : { title: `Take ${peopleCount(n)} out of their store?`, description: 'They will have no store until you move them again.', confirmLabel: 'Remove', done: `Removed ${peopleCount(n)} from their store` },
+        ? { title: `Move ${who} to ${name}?`, description: `Their ${place} changes right away. You can move them again any time.`, confirmLabel: 'Move', done: `Moved ${who} to ${name}` }
+        : { title: `Take ${who} out of their ${place}?`, description: `They will have no ${place} until you move them again.`, confirmLabel: 'Remove', done: `Removed ${who} from their ${place}` },
     );
   };
 
@@ -226,19 +224,13 @@ export const UserList = () => {
         scoreWindow={scoreWindow}
         busy={busyId === u.id}
         isSelf={u.id === me?.id}
-        onEdit={handleEdit}
-        onResetPassword={handleResetPassword}
-        onDeactivate={handleDeactivate}
-        onReactivate={handleReactivate}
-        onDelete={handleDelete}
+        {...actions}
       />
     );
   };
 
   const renderContent = () => {
     if (isPending) return view === 'table' ? <UserTableSkeleton /> : <UserGridSkeleton />;
-
-
     if (!hasData) {
       return <InlineError message="We couldn’t load your people just now. Check your connection and try again." onRetry={() => refetch()} />;
     }
@@ -261,51 +253,44 @@ export const UserList = () => {
       );
     }
 
+    const VIEW_BODY: Record<typeof view, () => ReactNode> = {
+      table: () => (
+        <UserTable
+          users={pageRows}
+          departmentNames={departmentNames}
+          storeNames={storeNames}
+          presenceById={presenceById}
+          selectedIds={selectedIds}
+          canSelect={canSelect}
+          busyId={busyId}
+          selfId={me?.id}
+          sort={list.sort}
+          dir={list.dir}
+          onSort={list.toggleSort}
+          onToggleSelect={toggleSelect}
+          onTogglePage={togglePage}
+          {...actions}
+        />
+      ),
+      group: () => <UserDepartmentGroups users={filtered} departmentNames={departmentNames} renderCard={renderCard} />,
+      list: () => (
+        <UserRows
+          users={pageRows}
+          departmentNames={departmentNames}
+          storeNames={storeNames}
+          presenceById={presenceById}
+          busyId={busyId ?? undefined}
+          selfId={me?.id}
+          {...actions}
+        />
+      ),
+      cards: () => <div className={CARD_GRID}>{pageRows.map(renderCard)}</div>,
+    };
+
     return (
       <>
         {isError && <InlineError message="We couldn’t refresh the list. You are seeing the last version we loaded." onRetry={() => refetch()} />}
-        {view === 'table' ? (
-          <UserTable
-            users={pageRows}
-            departmentNames={departmentNames}
-            storeNames={storeNames}
-            presenceById={presenceById}
-            selectedIds={selectedIds}
-            canSelect={canSelect}
-            busyId={busyId}
-            selfId={me?.id}
-            sort={list.sort}
-            dir={list.dir}
-            onSort={list.toggleSort}
-            onToggleSelect={toggleSelect}
-            onTogglePage={togglePage}
-            onEdit={handleEdit}
-            onResetPassword={handleResetPassword}
-            onDeactivate={handleDeactivate}
-            onReactivate={handleReactivate}
-            onDelete={handleDelete}
-          />
-        ) : view === 'group' ? (
-          <UserDepartmentGroups users={filtered} departmentNames={departmentNames} renderCard={renderCard} />
-        ) : view === 'list' ? (
-          <UserRows
-            users={pageRows}
-            departmentNames={departmentNames}
-            storeNames={storeNames}
-            presenceById={presenceById}
-            busyId={busyId ?? undefined}
-            selfId={me?.id}
-            onEdit={handleEdit}
-            onResetPassword={handleResetPassword}
-            onDeactivate={handleDeactivate}
-            onReactivate={handleReactivate}
-            onDelete={handleDelete}
-          />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
-            {pageRows.map(renderCard)}
-          </div>
-        )}
+        {VIEW_BODY[view]()}
       </>
     );
   };
@@ -369,8 +354,8 @@ export const UserList = () => {
           departments={departments ?? []}
           stores={stores ?? []}
           disabled={bulkMut.isPending}
-          onMoveDepartment={moveDepartment}
-          onMoveStore={moveStore}
+          onMoveDepartment={(id) => moveTo('department', id)}
+          onMoveStore={(id) => moveTo('store', id)}
           onChangeRole={isPc ? undefined : changeRole}
           onClear={clearSelection}
         />

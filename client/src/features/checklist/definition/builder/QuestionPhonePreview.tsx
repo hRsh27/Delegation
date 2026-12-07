@@ -4,7 +4,7 @@ import { Modal, ThumbImage } from '../../../../components';
 import { UPLOADS_BASE } from '../../../../lib/uploadsBase';
 import { cn } from '@/lib/utils';
 import { hasInlineNa } from '../../instance/fill/inlineNa';
-import type { ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../itemDraft';
 
 const FIELD = 'flex min-h-11 items-center rounded-xl border border-border bg-surface px-3 t-meta font-display text-text-muted';
 const ANSWER = 'flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border t-card font-display font-semibold';
@@ -47,7 +47,6 @@ const PhotoButtons = ({ draft }: { draft: ItemDraft }) => {
   );
 };
 
-/** The photo counter staff see above the capture buttons, worded exactly like the fill screen. */
 const PhotoLine = ({ draft }: { draft: ItemDraft }) => {
   const need = Number(draft.requiredImageCount) || 0;
   if (need <= 0) return null;
@@ -73,7 +72,6 @@ const ExamplePhoto = ({ url }: { url: string }) => (
   </div>
 );
 
-/** Mirrors the remark and not-applicable row at the bottom of every question on the fill screen. */
 const StaffFooter = ({ draft }: { draft: ItemDraft }) => {
   const showNa = draft.allowNotApplicable && !hasInlineNa(draft);
   return (
@@ -183,7 +181,6 @@ const Body = ({ draft }: { draft: ItemDraft }) => {
   }
 };
 
-/** YES_NO and PASS_FAIL draw their own photo buttons inside the answer flow. */
 const handlesPhotosInBody = (draft: ItemDraft) => draft.itemType === 'YES_NO' || draft.itemType === 'PASS_FAIL';
 
 const QuestionPreviewCardImpl = ({ draft, index, highlighted = false }: { draft: ItemDraft; index?: number; highlighted?: boolean }) => {
@@ -200,7 +197,7 @@ const QuestionPreviewCardImpl = ({ draft, index, highlighted = false }: { draft:
     >
       <div className="flex items-start gap-2.5">
         {index !== undefined && (
-          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">{index + 1}</span>
+          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-hover text-xs font-bold tabular-nums text-text-secondary">{index + 1}</span>
         )}
         <p className="min-w-0 flex-1 t-card font-display font-semibold leading-snug text-text break-words">
           {draft.label.trim() || <span className="font-medium italic text-text-light">Your question shows here</span>}
@@ -225,7 +222,6 @@ const QuestionPreviewCardImpl = ({ draft, index, highlighted = false }: { draft:
   );
 };
 
-/** Memoized so typing in one question doesn't redraw every other card in the live preview. */
 export const QuestionPreviewCard = memo(QuestionPreviewCardImpl);
 
 export const PhoneFrame = ({ children, className }: { children: ReactNode; className?: string }) => (

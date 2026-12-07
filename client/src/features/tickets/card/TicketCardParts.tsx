@@ -1,9 +1,8 @@
 import type { SyntheticEvent } from 'react';
-import { AlarmClock, CalendarDays, Hand, User } from 'lucide-react';
+import { Hand, User } from 'lucide-react';
 import { IconChip } from '../../../components/iconChip';
 import { StatusChip, type StatusChipStatus } from '../../../components/statusChip';
-import { TatChip } from '../../../components/tatChip';
-import { DeclinedNote } from '../../../components/workCard';
+import { DeclinedNote, TatText, WorkPill, type WorkPillTone } from '../../../components/workCard';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { avatarColorClass } from '../../../lib/avatarColors';
@@ -13,16 +12,27 @@ import { getTicketStatusLabel } from '../../../lib/ticketStatusLabel';
 import { useSharedNow } from '../../../lib/useSharedNow';
 import { CardClaimAction } from '../claim/CardClaimAction';
 import { isAwaitingAssigneeClaim, isClaimable, tatText } from '../claim/ticketClaim';
-import { formatDueLabel, ticketTat } from '../ticketDisplay';
+import { ticketTat } from '../ticketDisplay';
 import type { Ticket } from '../../../api/ticket';
 
 interface TicketProps {
   ticket: Ticket;
 }
 
-export const TicketCardStatus = ({ ticket }: TicketProps) => {
+const STATUS_PILL: Record<Ticket['status'], WorkPillTone> = {
+  OPEN: 'neutral',
+  IN_PROGRESS: 'active',
+  ON_HOLD: 'warning',
+  PENDING_APPROVAL: 'review',
+  CLOSED: 'success',
+};
+
+export const TicketCardStatus = ({ ticket, pill = false }: TicketProps & { pill?: boolean }) => {
+  const label = ticket.declinedAt ? 'Declined' : getTicketStatusLabel(ticket.status);
   const status = (ticket.declinedAt ? 'declined' : ticket.status.toLowerCase()) as StatusChipStatus;
-  const chip = <StatusChip status={status} label={ticket.declinedAt ? 'Declined' : getTicketStatusLabel(ticket.status)} />;
+  const chip = pill
+    ? <WorkPill label={label} tone={ticket.declinedAt ? 'danger' : STATUS_PILL[ticket.status]} />
+    : <StatusChip status={status} label={label} />;
   const holdRemark = ticket.status === 'ON_HOLD'
     ? ticket.statusUpdates?.find((update) => update.toStatus === 'ON_HOLD')?.remark
     : null;
@@ -57,23 +67,7 @@ export const TicketCardClaimChips = ({ ticket }: TicketProps) => {
   );
 };
 
-const DUE_LOOK = {
-  overdue: { icon: AlarmClock, tone: 'bg-danger', frame: 'border-danger/30', text: 'text-danger', title: 'Overdue' },
-  today: { icon: CalendarDays, tone: 'bg-warning', frame: undefined, text: 'text-warning', title: 'Due today' },
-  later: { icon: CalendarDays, tone: 'bg-primary-700', frame: undefined, text: undefined, title: 'Due date' },
-};
-
-export const TicketCardTime = ({ ticket }: TicketProps) => {
-  const now = useSharedNow();
-  const due = formatDueLabel(ticket);
-  const look = DUE_LOOK[due?.overdue ? 'overdue' : due?.today ? 'today' : 'later'];
-  return (
-    <>
-      {due && <IconChip icon={look.icon} tone={look.tone} label={due.text} title={look.title} className={look.frame} labelClassName={look.text} />}
-      <TatChip tat={ticketTat(ticket, now)} compact hideNone />
-    </>
-  );
-};
+export const TicketCardTat = ({ ticket }: TicketProps) => <TatText state={ticketTat(ticket, useSharedNow()).state} />;
 
 export const TicketCardNote = ({ ticket, oneLine = false }: TicketProps & { oneLine?: boolean }) => {
   if (ticket.declinedAt && ticket.declineReason) {
@@ -88,14 +82,11 @@ export const TicketCardNote = ({ ticket, oneLine = false }: TicketProps & { oneL
   );
 };
 
-const AVATAR_SIZE = { sm: 'size-6', md: 'size-7' };
-
-export const TicketCardAvatar = ({ name, size }: { name: string | null; size: keyof typeof AVATAR_SIZE }) => (
+export const TicketCardAvatar = ({ name }: { name: string | null }) => (
   <span
     title={name ? `Assigned to ${name}` : 'Nobody yet'}
     className={cn(
-      'flex shrink-0 items-center justify-center rounded-full t-meta font-bold ring-2 ring-surface',
-      AVATAR_SIZE[size],
+      'flex size-7 shrink-0 items-center justify-center rounded-full t-meta font-bold ring-2 ring-surface',
       name ? cn('text-white', avatarColorClass(name)) : 'bg-surface-hover text-text-light',
     )}
   >

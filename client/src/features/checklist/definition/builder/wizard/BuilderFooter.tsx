@@ -27,27 +27,35 @@ interface Props {
   onReloadLatest: () => void;
 }
 
-/** Plain status text for the edit state, so it never reads as a button. The editor saves on request, so it says so rather than claiming auto-save. */
-/** In the dialog on phones the status is only its dot, so the footer keeps Back, Save and Next on one row. */
-const SaveStatus = ({ saving, dirty, compact }: { saving: boolean; dirty: boolean; compact: boolean }) => (
+type SaveState = 'saving' | 'dirty' | 'saved';
+
+const SAVE_STATE: Record<SaveState, { dot: string; label: string }> = {
+  saving: { dot: 'animate-pulse bg-primary-500', label: 'Saving…' },
+  dirty: { dot: 'bg-warning', label: 'Unsaved changes' },
+  saved: { dot: 'bg-success', label: 'Saved' },
+};
+
+const SaveStatus = ({ state, compact }: { state: SaveState; compact: boolean }) => (
   <span role="status" className="inline-flex items-center gap-1.5 px-1 t-meta font-display font-medium text-text-muted">
-    <span
-      aria-hidden="true"
-      className={cn('size-2 rounded-full sm:size-1.5', saving ? 'animate-pulse bg-primary-500' : dirty ? 'bg-warning' : 'bg-success')}
-    />
-    <span className={compact ? 'sr-only sm:not-sr-only' : undefined}>{saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}</span>
+    <span aria-hidden="true" className={cn('size-2 rounded-full sm:size-1.5', SAVE_STATE[state].dot)} />
+    <span className={cn(compact && 'sr-only sm:not-sr-only')}>{SAVE_STATE[state].label}</span>
   </span>
 );
+
+const submitLabel = ({ saving, hasPeople, isEditing }: { saving: boolean; hasPeople: boolean; isEditing: boolean }) =>
+  [saving && 'Saving…', !hasPeople && 'Save as draft', isEditing && 'Save changes', 'Create checklist'].find(Boolean);
+
+const TOUCH = 'font-display pointer-coarse:h-11';
 
 export const BuilderFooter = ({
   step, stepCount, stepValid, blockReason, isEditing, isDirty, canSubmit, hasPeople, hasName, savedDraftId,
   isSaving, isSavingDraft, hasError, errorMessage, isConflict,
   onBack, onNext, onSaveDraft, onSaveStay, onSubmit, onReloadLatest,
 }: Props) => {
-  // Inside the dialog the body is the only scroll area, so the bar sits flush at its bottom edge.
   const embedded = useEmbeddedBuilder();
   const saving = isSaving || isSavingDraft;
   const isLast = step === stepCount - 1;
+  const saveState: SaveState = saving ? 'saving' : isDirty ? 'dirty' : 'saved';
   return (
     <div
       className={cn(
@@ -60,11 +68,11 @@ export const BuilderFooter = ({
       {hasError && (
         <div role="alert" className="order-first flex w-full flex-wrap items-start gap-x-3 gap-y-1.5 t-meta font-display font-medium text-danger">
           <p className="flex min-w-0 flex-1 items-start gap-1.5">
-            <AlertCircle size={13} className="shrink-0 mt-0.5" aria-hidden />
+            <AlertCircle size={14} className="mt-px shrink-0" aria-hidden />
             <span className="min-w-0 break-words">{errorMessage}</span>
           </p>
           {isEditing && isConflict && (
-            <Button type="button" variant="outline" size="sm" onClick={onReloadLatest} className="font-display pointer-coarse:h-11">
+            <Button type="button" variant="outline" size="sm" onClick={onReloadLatest} className={TOUCH}>
               Load latest version
             </Button>
           )}
@@ -83,15 +91,15 @@ export const BuilderFooter = ({
           variant="secondary"
           size="sm"
           onClick={onBack}
-          className={cn('font-display pointer-coarse:h-11', embedded && 'max-sm:px-3')}
+          className={cn(TOUCH, embedded && 'max-sm:px-3')}
         >
           <ChevronLeft size={15} />
-          <span className={embedded ? 'max-sm:sr-only' : undefined}>Back</span>
+          <span className={cn(embedded && 'max-sm:sr-only')}>Back</span>
         </Button>
       ) : <span />}
 
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {isEditing && <SaveStatus saving={saving} dirty={isDirty} compact={embedded} />}
+        {isEditing && <SaveStatus state={saveState} compact={embedded} />}
 
         {!isLast && !isEditing && (
           <Button
@@ -102,7 +110,7 @@ export const BuilderFooter = ({
             isLoading={isSavingDraft}
             disabled={!hasName}
             title={!hasName ? 'Give it a name first' : 'Save what you have and finish later'}
-            className="font-display pointer-coarse:h-11"
+            className={TOUCH}
           >
             <Save size={15} aria-hidden />
             <span>{savedDraftId ? 'Update draft' : 'Save draft'}</span>
@@ -117,7 +125,7 @@ export const BuilderFooter = ({
             isLoading={isSaving}
             disabled={!canSubmit}
             title={canSubmit ? 'Save now and keep editing' : 'Fix the step that needs attention first'}
-            className="font-display pointer-coarse:h-11"
+            className={TOUCH}
           >
             <Save size={15} aria-hidden />
             <span>Save</span>
@@ -130,7 +138,7 @@ export const BuilderFooter = ({
             size="md"
             onClick={onNext}
             aria-disabled={!stepValid}
-            className={cn('border-sky-brand bg-sky-brand font-display text-sky-brand-ink hover:bg-sky-brand/90 focus-visible:ring-sky-brand/40 pointer-coarse:h-11', !stepValid && 'opacity-60')}
+            className={cn(TOUCH, 'border-sky-brand bg-sky-brand text-sky-brand-ink hover:bg-sky-brand/90 focus-visible:ring-sky-brand/40', !stepValid && 'opacity-60')}
           >
             <span>Next</span>
             <ChevronRight size={15} />
@@ -145,7 +153,7 @@ export const BuilderFooter = ({
             onClick={onSaveDraft}
             isLoading={isSavingDraft}
             disabled={!hasName}
-            className="font-display pointer-coarse:h-11"
+            className={TOUCH}
           >
             <Save size={15} aria-hidden />
             <span>{savedDraftId ? 'Update draft' : 'Save draft'}</span>
@@ -159,9 +167,9 @@ export const BuilderFooter = ({
             onClick={onSubmit}
             isLoading={isSaving}
             disabled={!canSubmit}
-            className="font-display pointer-coarse:h-11"
+            className={TOUCH}
           >
-            {isSaving ? 'Saving…' : !hasPeople ? 'Save as draft' : isEditing ? 'Save changes' : 'Create checklist'}
+            {submitLabel({ saving: isSaving, hasPeople, isEditing })}
           </Button>
         )}
       </div>

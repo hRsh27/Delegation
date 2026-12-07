@@ -79,7 +79,7 @@ export const OverviewRanking = memo(({ scoreWindow, fixedGroup, limit }: Overvie
     });
   }, [data, sort]);
 
-  const toggleSort = (key: SortKey) => setSort((cur) => (cur.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'name' ? 'asc' : 'asc' }));
+  const toggleSort = (key: SortKey) => setSort((cur) => (cur.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
 
   const open = (row: ExplorerRow) => {
     const item = asTrailItem(row);

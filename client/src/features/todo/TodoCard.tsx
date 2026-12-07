@@ -2,7 +2,7 @@ import { activateOnKey } from '../../components/dataTable';
 import { WORK_CARD_CLASS, WORK_GRID_CLASS } from '../../components/workCard';
 import { cn } from '@/lib/utils';
 import { todoStatusOf } from './todoStatus';
-import { TodoCheck, TodoMeta, TodoRowActions, TodoTitle } from './TodoParts';
+import { TodoCheck, TodoFacts, TodoMeta, TodoRowActions, TodoTitle } from './TodoParts';
 import type { TodoActions, TodoBodyProps } from './todoActions';
 import type { Todo } from '../../api/todos';
 
@@ -19,7 +19,8 @@ const TodoCard = ({ todo, actions }: { todo: Todo; actions: TodoActions }) => (
       <TodoCheck todo={todo} onToggle={actions.onToggle} className="-mx-2.5 -my-2" />
       <TodoRowActions todo={todo} actions={actions} className="-my-1" />
     </div>
-    <TodoTitle todo={todo} />
+    <TodoTitle todo={todo} card />
+    <TodoFacts todo={todo} />
     <TodoMeta todo={todo} status={todoStatusOf(todo)} className="mt-auto" />
   </div>
 );

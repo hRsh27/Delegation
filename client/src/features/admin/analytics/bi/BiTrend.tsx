@@ -3,7 +3,7 @@ import type { MatrixCell, MatrixResponse } from '../../../../api/scores';
 import { Skeleton } from '../../../../components';
 import { MODULE_LABEL } from '../../../../lib/scoreLabels';
 import type { TrendSeries } from '../ReportTrendChart';
-import { bucketLabel } from './biTimeUtils';
+import { bucketText } from './biTimeUtils';
 import { BI_MODULES, cellValue, measureLabel, moduleTitle, type BiMeasure, type BiModule } from './biMetrics';
 
 const ReportTrendChart = lazy(() => import('../ReportTrendChart'));
@@ -32,7 +32,7 @@ export const BiTrend = ({ matrix, module, measure }: BiTrendProps) => {
   const data = useMemo(
     () => matrix.total.cells.map((cell, i) => {
       const b = buckets[i];
-      return rowFor(cell, period === 'day' ? b?.from ?? '' : b ? bucketLabel(period, b) : '', module, measure);
+      return rowFor(cell, bucketText(period, b), module, measure);
     }),
     [matrix.total.cells, buckets, period, module, measure],
   );

@@ -17,8 +17,6 @@ interface ChecklistItemCardHeaderProps {
   onReopen?: () => void;
   reopenPending?: boolean;
   subtitle?: ReactNode;
-  /** The caller already shows its own photo-progress chip (e.g. "2/3 photos"), so skip the
-   * generic "Photo required" badge here to avoid saying the same thing twice. */
   hidePhotoBadge?: boolean;
 }
 

@@ -99,7 +99,7 @@ export const useChecklistRows = (instances: ChecklistInstance[], lookups: QueueL
         deptName,
         storeName,
         assigneeNames,
-        haystack: [instance.title, storeName, instance.submittedByName, ...assigneeNames].filter(Boolean).join(' ').toLowerCase(),
+        haystack: [instance.title, deptName, storeName, instance.submittedByName, ...assigneeNames].filter(Boolean).join(' ').toLowerCase(),
       };
     });
   }, [instances, lookups]);

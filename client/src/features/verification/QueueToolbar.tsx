@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AlarmClock, Building2, CalendarClock, CalendarPlus, Clock, ShieldAlert, ShieldCheck, Store, Search, User, X, ArrowUpDown } from 'lucide-react';
 import { Combobox } from '../../components';
 import { OptionsSheet, OptionSection, OptionSelect, OptionSegmented, ChoiceChip, ChoiceIcon, ChoiceWrap, ChoiceClear } from '../../components/optionsSheet';
@@ -15,6 +15,10 @@ interface QueueToolbarProps {
   filtersActive: boolean;
   onClear: () => void;
   shownCount?: number | null;
+  /** The section pill bar, first in the row on desktop and on its own row on phones. */
+  leading?: ReactNode;
+  /** The bulk approve action at the end of the row. */
+  trailing?: ReactNode;
 }
 
 const SORT_LABEL = Object.fromEntries(SORT_OPTIONS.map((o) => [o.value, o.label])) as Record<SortKey, string>;
@@ -40,7 +44,7 @@ const AppliedChip = ({ label, onRemove }: { label: string; onRemove: () => void 
   </span>
 );
 
-export const QueueToolbar = ({ params, patch, lookups, attentionAvailable, filtersActive, onClear, shownCount }: QueueToolbarProps) => {
+export const QueueToolbar = ({ params, patch, lookups, attentionAvailable, filtersActive, onClear, shownCount, leading, trailing }: QueueToolbarProps) => {
   const [open, setOpen] = useState(false);
 
   const attention = params.attention && attentionAvailable;
@@ -54,12 +58,13 @@ export const QueueToolbar = ({ params, patch, lookups, attentionAvailable, filte
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {/* Same height and radius as the filter button beside it, so the row reads as one bar. */}
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3">
+        {leading}
+        <div className="flex min-w-0 flex-1 items-center gap-2">
         <label
           className={cn(
             'relative flex h-10 pointer-coarse:h-12 min-w-0 flex-1 items-center rounded-xl border border-border/60 bg-surface-hover cursor-text transition-colors duration-150 ease-out',
-            'hover:border-border-hover sm:max-w-sm',
+            'hover:border-border-hover',
             'focus-within:bg-surface focus-within:border-primary-400 focus-within:ring-2 focus-within:ring-primary-500/30',
           )}
         >
@@ -69,7 +74,7 @@ export const QueueToolbar = ({ params, patch, lookups, attentionAvailable, filte
             type="search"
             value={params.q}
             onChange={(e) => patch({ q: e.target.value })}
-            placeholder="Search name or store"
+            placeholder="Search"
             className="h-full w-full min-w-0 bg-transparent pl-9 pr-9 text-sm font-display text-text placeholder:text-text-light outline-none [&::-webkit-search-cancel-button]:appearance-none"
           />
           {params.q && (
@@ -168,7 +173,8 @@ export const QueueToolbar = ({ params, patch, lookups, attentionAvailable, filte
             )}
           </OptionSection>
         </OptionsSheet>
-
+        {trailing}
+        </div>
       </div>
 
       {filtersActive && (

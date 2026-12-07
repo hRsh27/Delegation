@@ -18,9 +18,7 @@ export const DETAIL_GRID_CLASS =
 export const DETAIL_MAIN_CLASS = 'flex flex-col gap-3 sm:gap-4 min-w-0 lg:col-start-1';
 
 export const DETAIL_ASIDE_CLASS =
-  'flex flex-col gap-3 min-w-0 max-lg:rounded-xl max-lg:border max-lg:border-border/60 max-lg:bg-surface-hover/30 max-lg:p-2.5 lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-0 lg:rounded-xl lg:border lg:border-border lg:bg-surface lg:p-5';
-
-export const DETAIL_PROPERTIES_CLASS = 'grid grid-cols-2 gap-1.5 lg:flex lg:flex-col lg:gap-0 lg:divide-y lg:divide-border/60';
+  'flex flex-col gap-3 min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-0 lg:rounded-xl lg:border lg:border-border lg:bg-surface lg:p-5';
 
 export const DETAIL_TITLE_CLASS = 't-title font-display font-bold text-text leading-snug break-words select-text';
 

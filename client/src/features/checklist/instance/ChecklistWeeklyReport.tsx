@@ -29,7 +29,6 @@ const VIEW_OPTIONS: SlidingTabOption<ReportView>[] = [
 const VIEW_CHOICES = VIEW_OPTIONS.map(({ value, label }) => ({ value, label }));
 const PERIOD_OPTIONS = PERIODS.map((value) => ({ value, label: PERIOD_LABEL[value] }));
 
-// Every filter lives in the URL, so Back from a checklist or a person lands on the same view.
 const URL_DEFAULTS = { period: 'week', offset: '0', storeId: '', departmentId: '', report: 'checklists', rshow: 'all', rsort: 'name', q: '' };
 
 const parseOffset = (v: string): number => {
@@ -85,7 +84,6 @@ export const ChecklistWeeklyReport = ({ leading }: { leading?: ReactNode } = {})
   const setStoreId = (id: string) => patch({ storeId: id });
   const setDepartmentId = (id: string) => patch({ departmentId: id });
   const setView = (next: ReportView) => patch({ report: next });
-  // Typing stays local and reaches the URL after a short pause, so the list reacts at once and Back still remembers the search.
   const [query, setQuery] = useState(f.q);
   useEffect(() => {
     const next = query.trim();
@@ -100,7 +98,6 @@ export const ChecklistWeeklyReport = ({ leading }: { leading?: ReactNode } = {})
   const range = windowFor(period, offset, today);
   const appliedStoreId = view === 'stores' ? undefined : storeId || undefined;
   const appliedDepartmentId = canPickDepartment ? departmentId || undefined : undefined;
-  // One row per checklist, everyone's runs counted together. The per-person rows load alongside so each checklist can expand.
   const { data, isPending, isError, isPlaceholderData, refetch } = usePeriodReportQuery(range.from, range.to, appliedStoreId, appliedDepartmentId, view !== 'periods', 'checklist');
   const peopleReport = usePeriodReportQuery(range.from, range.to, appliedStoreId, appliedDepartmentId, view === 'checklists', 'scope');
   const people = peopleReport.isPlaceholderData ? undefined : peopleReport.data?.rows;
@@ -121,7 +118,6 @@ export const ChecklistWeeklyReport = ({ leading }: { leading?: ReactNode } = {})
   const departmentOptions = useMemo(() => departments.map(d => ({ value: d.id, label: d.name })), [departments]);
 
   const rows = data?.rows;
-  // The list, its cards and the stats all read the same rows, so a search or the Show filter updates every figure at once.
   const needle = query.trim().toLowerCase();
   const matchedRows = useMemo(
     () => (rows ?? []).filter((r) => !needle || r.name.toLowerCase().includes(needle) || r.storeName.toLowerCase().includes(needle)),
@@ -137,7 +133,6 @@ export const ChecklistWeeklyReport = ({ leading }: { leading?: ReactNode } = {})
     () => (data ? { ...data, rows: sortByScore(visibleRows, (r) => r.completion, (r) => `${r.name} ${r.storeName}`, sort) } : undefined),
     [data, visibleRows, sort],
   );
-  // With nothing narrowed the server's own totals are shown, so the headline never drifts from the Scores page.
   const summary = useMemo<FillSummary | undefined>(
     () => (!data ? undefined : visibleRows.length === data.rows.length ? data.summary : summarizeRows(visibleRows)),
     [data, visibleRows],
@@ -180,7 +175,6 @@ export const ChecklistWeeklyReport = ({ leading }: { leading?: ReactNode } = {})
 
   return (
     <div className="flex w-full flex-col gap-4">
-      {/* The stats lead the page. They are worked out from the rows below, so search and Show change them too. */}
       {view === 'checklists' && isPending && <StatsSkeleton />}
       {view === 'checklists' && data && !!rows?.length && summary && (
         <div className="flex flex-col gap-2" aria-busy={isPlaceholderData}>

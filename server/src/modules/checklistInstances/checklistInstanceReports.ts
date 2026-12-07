@@ -33,6 +33,7 @@ import { clockParts } from "../../utils/clock.js"
 import { parentNotDeletedExpr, paginate, buildMeta, isHod, instanceInDepartmentCondition, dayStartUtc } from "./checklistInstanceShared.js"
 import { addRunQuestions, emptyQuestionTally, fillCountsOf, type FillCounts, type QuestionTally } from "./fillCounts.js"
 import { foldDayStates } from "./foldDayStates.js"
+import { groupBy as groupRows } from "../../utils/groupBy.js"
 
 export const auditHistory = async (user: AccessTokenPayload, filter: { from?: string; to?: string; storeId?: string; personId?: string; page?: number; limit?: number }) => {
     const p = paginate(filter.page, filter.limit)
@@ -393,11 +394,11 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
     const storeTotals = new Map<string, Tally>()
     const rows = [...grouped.values()].map((g) => {
         const acc = newTally()
-        const byDay = new Map<string, Run[]>()
+        const dayOf = (r: Run) => r.periodStart.toISOString().slice(0, 10)
+        const byDay = groupRows(g.runs, dayOf)
         const byMonth = new Map<string, Tally>()
         for (const r of g.runs) {
-            const date = r.periodStart.toISOString().slice(0, 10)
-            byDay.set(date, [...(byDay.get(date) ?? []), r])
+            const date = dayOf(r)
             const month = byMonth.get(date.slice(0, 7)) ?? newTally()
             byMonth.set(date.slice(0, 7), month)
             const store = storeTotals.get(r.storeId) ?? newTally()

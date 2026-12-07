@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { CalendarDays, History, ListTree } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, ClipboardList, History, Layers, ListTree, Settings2, TicketCheck, Users, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageNav, EmptyState, IconChip, InlineError, PageHeader, PANEL_CLASS, Skeleton } from '../../../components';
@@ -11,16 +11,18 @@ import { useAuditIdResolvers } from './useAuditIdResolvers';
 import { dayKey, dayHeading, countActiveFilters } from './auditLogDisplay';
 import type { AuditGroup, AuditLog, AuditLogFilter } from '../../../api/auditLogs';
 
-const TABS: { value: AuditGroup | ''; label: string }[] = [
-  { value: '', label: 'Everything' },
-  { value: 'checklists', label: 'Checklists' },
-  { value: 'tickets', label: 'Tickets' },
-  { value: 'tasks', label: 'Delegations' },
-  { value: 'people', label: 'People' },
-  { value: 'settings', label: 'Settings' },
+const TABS: { value: AuditGroup | ''; label: string; short?: string; icon: LucideIcon }[] = [
+  { value: '', label: 'Everything', short: 'All', icon: Layers },
+  { value: 'checklists', label: 'Checklists', icon: ClipboardCheck },
+  { value: 'tickets', label: 'Tickets', icon: TicketCheck },
+  { value: 'tasks', label: 'Delegations', icon: ClipboardList },
+  { value: 'people', label: 'People', icon: Users },
+  { value: 'settings', label: 'Settings', icon: Settings2 },
 ];
 
 const ALL = 'all';
+
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
 
 type DayGroup = { key: string; heading: string; logs: AuditLog[] };
 
@@ -37,8 +39,10 @@ const groupByDay = (logs: AuditLog[]): DayGroup[] => {
 
 const RowSkeleton = () => (
   <div className="flex items-stretch gap-3">
-    <Skeleton className="size-8 rounded-full shrink-0 mt-3" />
-    <div className={cn(PANEL_CLASS, 'flex flex-col gap-2.5 flex-1 min-w-0 p-3.5')}>
+    <div className="shrink-0 pt-3">
+      <Skeleton className="size-8 rounded-full" />
+    </div>
+    <div className={cn(PANEL_CLASS, 'flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4')}>
       <div className="flex items-start justify-between gap-3">
         <Skeleton className="h-4 w-3/4 max-w-md" />
         <Skeleton className="h-4 w-20 shrink-0" />
@@ -73,7 +77,7 @@ export const AuditLogPage = () => {
   const shown = data?.data.length ?? 0;
 
   return (
-    <div className="flex flex-col gap-6 w-full">
+    <div className="flex w-full flex-col gap-6 pt-2.5">
       <PageHeader
         icon={History}
         title="Audit Log"
@@ -81,15 +85,22 @@ export const AuditLogPage = () => {
       />
 
       <div className="flex flex-col gap-2">
-        <div className="overflow-x-auto">
+        <div className="sm:overflow-x-auto">
           <Tabs
             value={filter.group || ALL}
             onValueChange={(value) => patchFilter({ group: value === ALL ? undefined : (value as AuditGroup), entityType: undefined })}
           >
-            <TabsList aria-label="Section" className="max-w-none">
-              {TABS.map(tab => (
-                <TabsTrigger key={tab.value || ALL} value={tab.value || ALL} className="shrink-0 min-h-11 sm:min-h-8">
-                  {tab.label}
+            {/* Phones: a 3 by 2 grid with the icon above a short label, so no tab is cut off at the edge. */}
+            <TabsList aria-label="Section" className="max-w-none max-sm:grid max-sm:h-auto max-sm:w-full max-sm:grid-cols-3 max-sm:gap-1 max-sm:rounded-xl max-sm:p-1">
+              {TABS.map(({ value, label, short, icon: Icon }) => (
+                <TabsTrigger key={value || ALL} value={value || ALL} className="min-h-11 shrink-0 sm:min-h-8 max-sm:h-auto max-sm:flex-col max-sm:gap-0.5 max-sm:rounded-lg max-sm:py-1.5 max-sm:t-meta">
+                  <Icon className="size-4 sm:hidden" aria-hidden="true" />
+                  {short ? (
+                    <>
+                      <span className="sm:hidden">{short}</span>
+                      <span className="max-sm:hidden">{label}</span>
+                    </>
+                  ) : label}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -98,7 +109,7 @@ export const AuditLogPage = () => {
 
         {data && (
           <span aria-live="polite" className="w-fit">
-            <IconChip icon={ListTree} tone="bg-primary-600" label={`${shown} of ${data.meta.total.toLocaleString('en-IN')} ${data.meta.total === 1 ? 'change' : 'changes'}`} labelClassName="tabular-nums" />
+            <IconChip icon={ListTree} tone="bg-primary-600" label={`${shown} of ${plural(data.meta.total, 'change', 'changes')}`} labelClassName="tabular-nums" />
           </span>
         )}
       </div>
@@ -108,7 +119,7 @@ export const AuditLogPage = () => {
       {isError && <InlineError message="We couldn't load the audit log. Check your connection and try again." onRetry={() => refetch()} />}
 
       {isPending && (
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2">
           {Array.from({ length: 5 }).map((_, i) => <RowSkeleton key={i} />)}
         </div>
       )}
@@ -129,11 +140,11 @@ export const AuditLogPage = () => {
           <div className={cn('flex flex-col gap-6 transition-opacity duration-200', isFetching && 'opacity-60')} aria-busy={isFetching}>
             {groups.map((group) => (
               <section key={group.key} aria-label={group.heading} className="flex flex-col gap-3">
-                <h2 className="sticky top-0 z-10 -mx-1 px-1 py-1 w-fit">
+                <h2 className="sticky top-0 z-10 w-fit py-1">
                   <IconChip
                     icon={CalendarDays}
                     tone="bg-primary-800 dark:bg-primary-400"
-                    label={`${group.heading}, ${group.logs.length} ${group.logs.length === 1 ? 'change' : 'changes'}`}
+                    label={`${group.heading}, ${plural(group.logs.length, 'change', 'changes')}`}
                     labelClassName="font-bold tabular-nums"
                   />
                 </h2>

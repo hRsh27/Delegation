@@ -6,8 +6,11 @@ import type { ChecklistRow, GroupBy } from './verificationModel';
 export const useChecklistSections = (rows: ChecklistRow[], groupBy: GroupBy) => {
   const today = useOrgToday();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
-  const sections = useMemo(() => buildSections(rows, groupBy, today), [rows, groupBy, today]);
-  const openRows = useMemo(() => sections.filter((s) => !collapsed.has(s.key)).flatMap((s) => s.rows), [sections, collapsed]);
+  const sections = useMemo(() => (groupBy === 'date' ? buildSections(rows, today) : []), [rows, groupBy, today]);
+  const openRows = useMemo(
+    () => (groupBy === 'date' ? sections.filter((s) => !collapsed.has(s.key)).flatMap((s) => s.rows) : rows),
+    [groupBy, sections, collapsed, rows],
+  );
 
   const toggleSection = useCallback((key: string) => {
     setCollapsed((prev) => {

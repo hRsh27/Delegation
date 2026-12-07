@@ -11,7 +11,7 @@ import { HiddenPeopleNotice } from './HiddenPeopleNotice';
 import { peopleCount, splitByVisible } from './useStorePeople';
 import { isScorableType } from '../../questionTypes/model';
 import type { ChecklistItemType } from '../../../../api/checklistDefinitions';
-import type { ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../itemDraft';
 
 export interface ItemTypeFieldsProps {
   draft: ItemDraft;

@@ -7,7 +7,7 @@ interface ApprovalPillsProps {
   parts: readonly BoardApprovalPart[];
   missing?: boolean;
   tone?: 'light' | 'dark';
-  /** One chip per row, label left and count right, so the numbers line up in a column. */
+  /** From sm up, three equal small tiles in one row (short label over count). Phones keep one row of round chips. */
   stacked?: boolean;
 }
 
@@ -22,31 +22,34 @@ const LINK = {
 } as const;
 
 const ApprovalPillsComponent = ({ parts, missing = false, tone = 'light', stacked = false }: ApprovalPillsProps) => (
-  <span className={stacked ? 'flex flex-col gap-0.5' : 'flex flex-wrap items-center gap-1'}>
+  <span className={stacked ? 'flex flex-wrap items-center gap-2 sm:grid sm:grid-cols-3 sm:gap-1' : 'flex flex-wrap items-center gap-1'}>
     {parts.map((p) => {
       const shownValue = missing ? '-' : p.value;
       const content = (
         <>
-          {p.label}
-          <span className={cn('font-bold tabular-nums', tone === 'light' && !missing && p.value > 0 && 'text-text', stacked && 'ml-auto')}>{shownValue}</span>
+          <span className="max-w-full truncate">{p.short ?? p.label}</span>
+          <span className={cn('font-bold tabular-nums', tone === 'light' && !missing && p.value > 0 && 'text-text')}>{shownValue}</span>
         </>
       );
       const base = cn(
-        'min-h-11 items-center gap-1 rounded-md px-1.5 py-0.5 t-meta font-medium leading-none sm:min-h-6',
-        stacked ? 'flex w-full' : 'inline-flex',
+        'min-h-11 min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 t-meta font-medium leading-none sm:min-h-6',
+        stacked
+          ? 'inline-flex max-sm:gap-2 max-sm:rounded-full max-sm:px-3.5 max-sm:t-card max-sm:font-semibold sm:flex-col sm:justify-center sm:gap-0.5 sm:rounded-lg sm:px-1 sm:py-1.5 sm:text-center sm:text-xs'
+          : 'inline-flex',
         PILL[tone],
       );
       return p.href ? (
         <StatLink
           key={p.key}
           to={p.href}
+          title={p.label}
           aria-label={`${p.label}: ${missing ? 'could not load' : p.value}. Open`}
           className={cn(base, 'relative z-10 outline-none transition-colors duration-150 focus-visible:ring-2', LINK[tone])}
         >
           {content}
         </StatLink>
       ) : (
-        <span key={p.key} className={base} aria-hidden="true">{content}</span>
+        <span key={p.key} title={p.label} className={base} aria-hidden="true">{content}</span>
       );
     })}
   </span>

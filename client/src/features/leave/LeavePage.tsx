@@ -72,7 +72,6 @@ export const LeavePage = () => {
   const status: StatusFilter = isOneOf(STATUS_FILTERS, rawStatus) ? rawStatus : 'all';
   const rawView = params.get('view');
   const chosenView: LeaveView = isOneOf(VIEW_KEYS, rawView) ? rawView : 'cards';
-  // Phones always show the list, so the view switch is desktop-only.
   const phone = useMediaQuery('(max-width: 639px)');
   const view: LeaveView = phone ? 'list' : chosenView;
   const [query, setQueryState] = useState(() => params.get('q') ?? '');
@@ -212,9 +211,9 @@ export const LeavePage = () => {
 
   return (
     <div className="mx-auto flex w-full max-w-(--container-width) flex-col gap-3 pt-2.5 sm:gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h1 className="t-section font-display font-bold text-text">Leave</h1>
+      <div className="flex flex-wrap items-center gap-2 max-sm:contents">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:contents">
+          <h1 className="max-sm:sr-only t-section font-display font-bold text-text">Leave</h1>
           <p className="hidden t-meta font-display text-text-muted sm:block">
             {canRecordOthers ? 'People on leave are skipped for checklists, so their score does not drop.' : 'Ask for days off here. Once your manager approves, your checklists are skipped on those days.'}
           </p>
@@ -241,18 +240,18 @@ export const LeavePage = () => {
       {ready && listed.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex w-full items-center gap-2 sm:contents">
-            <SearchField value={query} onChange={setQuery} label="Search leave by name, department or reason" placeholder="Search name, department or reason" className="min-w-0 flex-[3] sm:w-56 sm:flex-none" />
+            <SearchField value={query} onChange={setQuery} label="Search leave by name, department or reason" placeholder="Search leave" className="min-w-0 flex-1 sm:w-60 sm:flex-none" />
             {departmentOptions.length > 1 && (
-              <div className="min-w-0 flex-[2] sm:w-60 sm:flex-none">
-              <Combobox
-                id="leave-department"
-                label="Department"
-                value={department}
-                onChange={setDepartment}
-                options={departmentOptions}
-                emptyOptionLabel="All departments"
-                placeholder="All departments"
-              />
+              <div className="min-w-0 flex-1 sm:w-60 sm:flex-none">
+                <Combobox
+                  id="leave-department"
+                  label="Department"
+                  value={department}
+                  onChange={setDepartment}
+                  options={departmentOptions}
+                  emptyOptionLabel="All departments"
+                  placeholder="All departments"
+                />
               </div>
             )}
           </div>

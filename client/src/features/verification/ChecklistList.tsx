@@ -32,7 +32,6 @@ interface ChecklistListProps {
   collapsed: ReadonlySet<string>;
   onToggleSection: (key: string) => void;
   onApproveClean?: (section: ChecklistSection) => void;
-  showDates?: boolean;
   activeId: string | null;
   isPending: boolean;
   loadFailed: boolean;
@@ -65,7 +64,7 @@ interface ChecklistListProps {
 }
 
 export const ChecklistList = ({
-  rows, sections, collapsed, onToggleSection, onApproveClean, showDates = false, activeId, isPending, loadFailed, onRetry, filtersActive, onClearFilters, onShowDecided, hideEmpty = false,
+  rows, sections, collapsed, onToggleSection, onApproveClean, activeId, isPending, loadFailed, onRetry, filtersActive, onClearFilters, onShowDecided, hideEmpty = false,
   cleanCount = 0, bulk = null, onApproveAllClean, onApproveAll, hasMore, remaining, isFetchingMore, onLoadMore, onShowShortcuts,
   showDepartment = true, inlineActions = 'below-lg', heading = 'Checklists', titleSlot, layoutControl, layout = 'cards', onOpen, onApprove, onSendBack, onSendBackItem,
 }: ChecklistListProps) => {
@@ -82,7 +81,7 @@ export const ChecklistList = ({
   const renderSections = (kind: RowLayout) => (
     <div className="flex flex-col gap-6">
       {sections.map((section) => (
-        <section key={section.key} aria-label={[section.label, section.detail].filter(Boolean).join(', ')} className="flex min-w-0 flex-col gap-2">
+        <section key={section.key} aria-label={`${section.label}, ${section.detail}`} className="flex min-w-0 flex-col gap-2">
           {headerOf(section)}
           {!collapsed.has(section.key) && (
             <ul className={ROW_GRID[kind]}>
@@ -92,7 +91,7 @@ export const ChecklistList = ({
                   row={row}
                   active={row.id === activeId}
                   showDepartment={showDepartment}
-                  showDate={showDates || row.multiDay}
+                  showDate={row.multiDay}
                   onOpen={onOpen}
                   onApprove={onApprove}
                   onSendBack={onSendBack}
@@ -103,7 +102,7 @@ export const ChecklistList = ({
                   row={row}
                   active={row.id === activeId}
                   showDepartment={showDepartment}
-                  showDate={showDates || row.multiDay}
+                  showDate={row.multiDay}
                   inlineActions={inlineActions}
                   onOpen={onOpen}
                   onApprove={onApprove}
@@ -201,7 +200,6 @@ export const ChecklistList = ({
             renderHeader={headerOf}
             activeId={activeId}
             showDepartment={showDepartment}
-            showDates={showDates}
             onOpen={onOpen}
             onApprove={onApprove}
             onSendBack={onSendBack}

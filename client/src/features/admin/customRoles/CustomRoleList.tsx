@@ -83,7 +83,46 @@ export const CustomRoleList = () => {
           action={{ label: 'New role', icon: Plus, onClick: () => setShowForm(true) }}
         />
       ) : (
-        <div className={TABLE_FRAME_CLASS}>
+        <>
+        {/* Phones: one card per role instead of a table that scrolls sideways. */}
+        <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-surface sm:hidden" aria-label="Custom roles">
+          {roles.map((r) => {
+            const isDeleting = deleteMut.isPending && deleteMut.variables === r.id;
+            return (
+              <li key={r.id} className={cn('flex items-start gap-2 py-2.5 pl-3 pr-1', isDeleting && 'opacity-50 pointer-events-none')}>
+                <button type="button" onClick={() => setEditingRole(r)} className="flex min-h-11 min-w-0 flex-1 flex-col gap-1.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40">
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className={cn('t-card font-display font-bold leading-snug line-clamp-2 break-words', r.isActive ? 'text-text' : 'text-text-secondary')}>{r.name}</span>
+                    {r.description && <span className="t-meta text-text-muted line-clamp-2">{r.description}</span>}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <RoleChip role={r.baseRole} />
+                    <span className="inline-flex items-center gap-1 t-meta font-medium tabular-nums text-text-muted">
+                      <Users size={12} className="text-text-light" aria-hidden />
+                      {r.peopleCount} {r.peopleCount === 1 ? 'person' : 'people'}
+                    </span>
+                  </span>
+                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  <StatusPill
+                    active={r.isActive}
+                    isUpdating={updateMut.isPending && updateMut.variables?.id === r.id}
+                    onToggle={() => toggleActive(r)}
+                    ariaLabel={`${r.isActive ? 'Turn off' : 'Turn on'} ${r.name}`}
+                  />
+                  <EntityCardActions
+                    onEdit={() => setEditingRole(r)}
+                    onDelete={() => handleDelete(r)}
+                    isDeleting={isDeleting}
+                    editLabel={`Edit ${r.name} role`}
+                    deleteLabel={`Delete ${r.name} role`}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className={cn(TABLE_FRAME_CLASS, 'max-sm:hidden')}>
           <table className="w-full min-w-[42rem] border-collapse">
             <caption className="sr-only">Custom roles</caption>
             <thead>
@@ -152,6 +191,7 @@ export const CustomRoleList = () => {
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {activeModal && (

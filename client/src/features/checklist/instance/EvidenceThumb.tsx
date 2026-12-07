@@ -15,8 +15,6 @@ import type { PhotoReviewReason, PhotoReviewStatus } from '../../../api/checklis
 
 type Orientation = 'portrait' | 'landscape' | 'square';
 
-// A fixed square crop hides whether a photo was actually shot portrait or landscape. The box
-// keeps roughly the same footprint either way, it just leans tall or wide to match the photo.
 const THUMB_BOX: Record<Orientation, { small: string; large: string }> = {
   square: { small: 'size-16', large: 'size-24 sm:size-28' },
   portrait: { small: 'h-16 w-12', large: 'h-24 w-18 sm:h-28 sm:w-20' },
@@ -128,7 +126,6 @@ export const EvidenceThumb = memo(function EvidenceThumb({ image, fallbackAlt = 
   const isVideo = image.mimeType.startsWith('video/');
   const alt = image.originalFilename ?? fallbackAlt;
   const isVerifier = user?.role === 'ADMIN' || user?.role === 'PC';
-  // Quality flags are advice for the approver only, so the person taking the photo never sees them.
   const weak = !isVideo && isVerifier ? qualityFlagsOf(image) : [];
   const failed = !isVideo && isFailedPhoto(image);
   const canDeleteFailed = isVerifier;

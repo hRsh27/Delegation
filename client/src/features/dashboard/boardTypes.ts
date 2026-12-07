@@ -16,6 +16,8 @@ export interface BoardPart {
 export interface BoardApprovalPart {
   key: string;
   label: string;
+  /** Short form shown on the chip; the full label stays in the tooltip and screen-reader text. */
+  short?: string;
   value: number;
   href?: string;
 }
@@ -48,6 +50,8 @@ export interface BoardColumn {
   href: string;
   rows: readonly BoardRow[];
   pills?: readonly BoardApprovalPart[];
+  /** A short note under the figure, e.g. a checklist that is given but opens on a later day. */
+  hint?: string;
   loading?: boolean;
   failed?: boolean;
 }

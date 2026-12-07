@@ -8,7 +8,7 @@ export const ALL = 'all';
 export type QueueView = 'waiting' | 'decided';
 export type QueueTab = 'all' | 'checklists' | 'tickets' | 'delegations';
 export type SortKey = 'oldest' | 'overdue' | 'compliance' | 'newest';
-export type GroupBy = 'date' | 'status';
+export type GroupBy = 'date' | 'department';
 export type AgeFilter = 'any' | '1' | '3' | '7';
 
 export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
@@ -123,6 +123,9 @@ export interface ChecklistRow {
   assigneeNames: string[];
   haystack: string;
 }
+
+/** Who a run belongs to: the person who submitted it, else its first assignee. */
+export const personKeyOf = (row: ChecklistRow): string => row.instance.submittedBy ?? row.instance.assigneeIds[0] ?? '';
 
 export const waitingSinceOf = (instance: Pick<ChecklistInstance, 'submittedAt' | 'periodStart'>): number =>
   new Date(instance.submittedAt ?? instance.periodStart).getTime();

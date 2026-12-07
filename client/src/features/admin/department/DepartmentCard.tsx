@@ -83,10 +83,13 @@ export const DepartmentCard = memo(({
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <StatePill tone={department.isActive ? 'live' : 'off'} label={department.isActive ? 'Active' : 'Inactive'} />
-        {!!department.weekOffDays?.length && <CardChip icon={CalendarOff} label={`Off ${formatWeekdays(department.weekOffDays)}`} title="Weekly day off for this department" />}
-      </div>
+      {/* Active is the normal state, so only an inactive one earns a pill. */}
+      {(!department.isActive || !!department.weekOffDays?.length) && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {!department.isActive && <StatePill tone="off" label="Inactive" />}
+          {!!department.weekOffDays?.length && <CardChip icon={CalendarOff} label={`Off ${formatWeekdays(department.weekOffDays)}`} title="Weekly day off for this department" />}
+        </div>
+      )}
 
       <div className="mt-auto">
         <ScoreStrip kind="department" id={department.id} name={department.name} row={score} from={scoreWindow.from} to={scoreWindow.to} failed={scoreWindow.failed} />

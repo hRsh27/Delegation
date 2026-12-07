@@ -8,9 +8,7 @@ const UNDO_DEPTH = 20;
 interface ReviewEditsProviderProps {
   instanceId: string;
   items: readonly ChecklistInstanceItem[];
-  /** Off for everyone who answers their own run the ordinary way, so nothing is recorded. */
   enabled: boolean;
-  /** Only an admin may put a question back to unanswered, so only an admin is offered it. */
   canUnanswer: boolean;
   children: ReactNode;
 }
@@ -20,8 +18,6 @@ export const ReviewEditsProvider = ({ instanceId, items, enabled, canUnanswer, c
   const [stack, setStack] = useState<AnswerSnapshot[]>([]);
   const originals = useRef(new Map<string, AnswerSnapshot>());
 
-  // The first sight of each question is what Put it back restores, so a question changed during
-  // this review is remembered as it arrived, not as it was left a moment ago.
   useEffect(() => {
     if (!enabled) return;
     for (const item of items) if (!originals.current.has(item.id)) originals.current.set(item.id, snapshotOf(item));

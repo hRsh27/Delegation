@@ -1,8 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DateRangePicker, type DateRangeValue } from '../../components';
 import { SelectDropdown } from '../../components/dropdown';
+import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import type { ExplorerModule, ExplorerRecurrence, ExplorerView } from '../../api/scores';
 import { PeriodTabControl } from '../dashboard/PeriodTabControl';
 import { windowFor } from '../dashboard/scorePeriods';
@@ -64,6 +65,7 @@ export const ScoresToolbar = ({
   storeId, departmentId, module, recurrence, onChange, onClear, note, updatedAt, isRefreshing, onRefresh, actions,
 }: ScoresToolbarProps) => {
   const [pickingCustom, setPickingCustom] = useState(false);
+  const [periodOpen, setPeriodOpen] = useState(false);
   const [draft, setDraft] = useState<{ base: DateRangeValue; value: DateRangeValue } | null>(null);
   const shownRange = draft && draft.base === range ? draft.value : range;
 
@@ -105,10 +107,40 @@ export const ScoresToolbar = ({
   ], [module, storeId, storeName, departmentId, departmentName, recurrence, showRecurrence, onChange]);
 
   const stepLabel = scope === 'custom' ? 'dates' : scope;
+  // The same period controls sit in the filter panel and, on phones, behind the date button.
+  const periodControls = (onPicked?: () => void) => (
+    <>
+      <PeriodTabControl value={pickingCustom ? 'custom' : scope} options={SCOPES} labels={SCOPE_LABEL} onChange={(next) => { chooseScope(next); if (next !== 'custom') onPicked?.(); }} className="w-full" fill />
+      {(pickingCustom || scope === 'custom') && (
+        <DateRangePicker value={shownRange} onChange={changeRange} placeholder="Pick dates" placeholderIsValue className="w-full" triggerClassName="min-h-11 w-full" />
+      )}
+      <div className="flex items-center justify-between gap-2 sm:hidden">
+        <button type="button" onClick={() => step(-1)} className={ICON_BUTTON} aria-label={`Previous ${stepLabel}`}><ChevronLeft className="size-4" aria-hidden="true" /></button>
+        <span className="t-meta font-display font-semibold text-text">{buttonLabel}</span>
+        <button type="button" onClick={() => step(1)} disabled={to >= today} className={cn(ICON_BUTTON, 'disabled:cursor-not-allowed disabled:opacity-40')} aria-label={`Next ${stepLabel}`}><ChevronRight className="size-4" aria-hidden="true" /></button>
+      </div>
+    </>
+  );
   const updated = updatedAt ? `Updated ${new Date(updatedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : 'Refresh the scores';
 
   return (
-    <section aria-label="Filters" className="flex flex-wrap items-center gap-2">
+    <section aria-label="Filters" className="flex flex-wrap items-center gap-2 max-sm:order-first">
+      <Popover open={periodOpen} onOpenChange={setPeriodOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label={`Period: ${buttonLabel}`}
+            className="inline-flex h-11 min-w-0 shrink cursor-pointer items-center justify-between gap-2 rounded-xl border border-border/60 bg-surface px-3.5 t-card font-display font-semibold text-text outline-none transition-colors duration-200 ease-out hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 data-[state=open]:border-primary-500/50 sm:hidden"
+          >
+            <span className="truncate">{buttonLabel}</span>
+            <ChevronDown className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-3 p-3">
+          {periodControls(() => setPeriodOpen(false))}
+        </PopoverContent>
+      </Popover>
+      <span className="flex-1 sm:hidden" aria-hidden />
       <FilterPanel
         label={buttonLabel}
         count={count}
@@ -129,15 +161,7 @@ export const ScoresToolbar = ({
           <ClosingTabs value={module ?? 'all'} options={MODULES} labels={MODULE_LABEL} onChange={(next) => onChange({ module: next === 'all' ? '' : next })} />
         </FilterSection>
         <FilterSection title="Period">
-          <PeriodTabControl value={pickingCustom ? 'custom' : scope} options={SCOPES} labels={SCOPE_LABEL} onChange={chooseScope} className="w-full" fill />
-          {(pickingCustom || scope === 'custom') && (
-            <DateRangePicker value={shownRange} onChange={changeRange} placeholder="Pick dates" placeholderIsValue className="w-full" triggerClassName="min-h-11 w-full" />
-          )}
-          <div className="flex items-center justify-between gap-2 sm:hidden">
-            <button type="button" onClick={() => step(-1)} className={ICON_BUTTON} aria-label={`Previous ${stepLabel}`}><ChevronLeft className="size-4" aria-hidden="true" /></button>
-            <span className="t-meta font-display font-semibold text-text">{buttonLabel}</span>
-            <button type="button" onClick={() => step(1)} disabled={to >= today} className={cn(ICON_BUTTON, 'disabled:cursor-not-allowed disabled:opacity-40')} aria-label={`Next ${stepLabel}`}><ChevronRight className="size-4" aria-hidden="true" /></button>
-          </div>
+          {periodControls()}
         </FilterSection>
         {(stores || departments) && (
           <FilterSection title="Where">
@@ -153,7 +177,7 @@ export const ScoresToolbar = ({
           </FilterSection>
         )}
       </FilterPanel>
-      <FilterChips chips={chips} />
+      {chips.length > 0 && <div className="max-sm:order-last max-sm:w-full"><FilterChips chips={chips} /></div>}
       <span className="hidden sm:block sm:flex-1" aria-hidden />
       <button type="button" onClick={onRefresh} aria-label={updated} title={updated} className={ICON_BUTTON}>
         <RefreshCw className={cn('size-4', isRefreshing && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />

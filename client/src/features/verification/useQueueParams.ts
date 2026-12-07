@@ -20,7 +20,7 @@ export type QueueParamsPatch = Partial<QueueParams>;
 
 const TABS: readonly QueueTab[] = ['all', 'checklists', 'tickets', 'delegations'];
 const SORTS: readonly SortKey[] = ['oldest', 'overdue', 'compliance', 'newest'];
-const GROUPS: readonly GroupBy[] = ['date', 'status'];
+const GROUPS: readonly GroupBy[] = ['date', 'department'];
 const AGES: readonly AgeFilter[] = ['any', '1', '3', '7'];
 
 const DEFAULTS: QueueParams = {

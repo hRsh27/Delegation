@@ -53,7 +53,7 @@ export const LogoUpload = ({ src, onUpload, onRemove, isUploading, isRemoving }:
             type="button"
             onClick={pickFile}
             disabled={busy}
-            className="t-meta font-display font-medium text-primary-600 dark:text-primary-400 hover:underline disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline cursor-pointer"
+            className="t-meta font-display font-medium text-primary-600 dark:text-primary-400 hover:underline relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1.5 pointer-coarse:after:-inset-y-3.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline cursor-pointer"
           >
             {src ? 'Change logo' : 'Upload logo'}
           </button>
@@ -64,7 +64,7 @@ export const LogoUpload = ({ src, onUpload, onRemove, isUploading, isRemoving }:
                 type="button"
                 onClick={onRemove}
                 disabled={busy}
-                className="t-meta font-display font-medium text-danger hover:underline disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline cursor-pointer"
+                className="t-meta font-display font-medium text-danger hover:underline relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1.5 pointer-coarse:after:-inset-y-3.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline cursor-pointer"
               >
                 {isRemoving ? 'Removing' : 'Remove'}
               </button>

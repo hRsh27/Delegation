@@ -1,3 +1,5 @@
+import { groupValues } from "../../utils/groupBy.js"
+
 export interface TagLike {
     id: string
     name: string
@@ -22,12 +24,8 @@ const betterKeeper = (a: TagLike, b: TagLike): TagLike => {
 }
 
 export const duplicateGroups = (tags: readonly TagLike[]): DuplicateGroup[] => {
-    const byKey = new Map<string, TagLike[]>()
-    for (const tag of tags) {
-        const key = labelKey(tag.name)
-        if (!key) continue
-        byKey.set(key, [...(byKey.get(key) ?? []), tag])
-    }
+    const keyed = tags.map((tag) => ({ tag, key: labelKey(tag.name) })).filter((entry) => entry.key)
+    const byKey = groupValues(keyed, (entry) => entry.key, (entry) => entry.tag)
     const groups: DuplicateGroup[] = []
     for (const [key, members] of byKey) {
         if (members.length < 2) continue

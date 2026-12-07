@@ -20,7 +20,8 @@ export const useBiRoute = (orgWide: boolean) => {
   const allowedViews = useMemo<ExplorerView[]>(() => viewsFor(parent?.kind ?? null, orgWide).filter((v) => v !== 'module'), [parent?.kind, orgWide]);
   const defaultView: ExplorerView = orgWide ? 'department' : 'person';
   const requested = parseView(params.get('view'));
-  const view: ExplorerView = requested && allowedViews.includes(requested) ? requested : allowedViews.includes(defaultView) ? defaultView : allowedViews[0];
+  const fallbackView = allowedViews.includes(defaultView) ? defaultView : allowedViews[0];
+  const view: ExplorerView = requested && allowedViews.includes(requested) ? requested : fallbackView;
 
   const setModule = useCallback((next: BiModule) => patch({ module: next === 'all' ? null : next }), [patch]);
   const setView = useCallback((next: ExplorerView) => patch({ view: next }), [patch]);

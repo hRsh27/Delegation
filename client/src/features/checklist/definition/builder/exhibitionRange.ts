@@ -3,7 +3,6 @@ export const MAX_EVENT_DAYS = 366;
 const DAY_MS = 86_400_000;
 const KEY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** A YYYY-MM-DD key as UTC midnight, or null for anything that is not a real calendar day. No local time zone is involved. */
 const parseKey = (key: string): number | null => {
   const m = KEY.exec(key);
   if (!m) return null;
@@ -14,7 +13,6 @@ const parseKey = (key: string): number | null => {
 };
 
 export interface MonthRuns {
-  /** First day of the month as YYYY-MM, used as a stable React key. */
   key: string;
   label: string;
   days: number[];
@@ -24,9 +22,7 @@ export type RangeStatus = 'ok' | 'empty' | 'invalid' | 'backwards' | 'too-long' 
 
 export interface RangeSummary {
   status: RangeStatus;
-  /** Calendar days from start to end inclusive. */
   span: number;
-  /** Days that fall on a picked weekday, grouped by month. */
   months: MonthRuns[];
   runDays: number;
 }
@@ -35,10 +31,6 @@ const monthLabel = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'n
 
 const none = (status: RangeStatus, span = 0): RangeSummary => ({ status, span, months: [], runDays: 0 });
 
-/**
- * The run days of an exhibition. One pass over at most MAX_EVENT_DAYS days, so the cost is O(n) in the
- * length of the range and never unbounded, whatever dates the user types.
- */
 export const summariseRange = (start: string, end: string, weekdays: readonly number[]): RangeSummary => {
   if (!start || !end) return none('empty');
   const from = parseKey(start);
@@ -78,7 +70,6 @@ export const rangeProblem = (summary: RangeSummary): string | null => {
 
 export const MAX_EXHIBITIONS = 60;
 
-/** One roster row as the form holds it. Text fields are plain strings, empty when blank. */
 export interface ExhibitionDraft {
   start: string;
   end: string;
@@ -99,10 +90,6 @@ const rowProblem = (row: ExhibitionDraft): string | null => {
   return null;
 };
 
-/**
- * A problem per row, in row order, or null for a sound row. A row that overlaps an earlier one is flagged.
- * One sort and one pass: O(n log n), n capped at MAX_EXHIBITIONS.
- */
 export const rosterRowProblems = (rows: readonly ExhibitionDraft[]): (string | null)[] => {
   const problems = rows.map(rowProblem);
   const order = rows.map((_, i) => i).filter((i) => problems[i] === null).sort((a, b) => (rows[a].start < rows[b].start ? -1 : rows[a].start > rows[b].start ? 1 : 0));
@@ -114,13 +101,11 @@ export const rosterRowProblems = (rows: readonly ExhibitionDraft[]): (string | n
   return problems;
 };
 
-/** The first problem in the roster, or null when it is sound. */
 export const rosterProblem = (rows: readonly ExhibitionDraft[]): string | null => {
   if (rows.length > MAX_EXHIBITIONS) return `A roster can hold at most ${MAX_EXHIBITIONS} exhibitions.`;
   return rosterRowProblems(rows).find((p) => p !== null) ?? null;
 };
 
-/** The first and last day a sound roster covers, or null when it has no sound rows. */
 export const rosterEnvelope = (rows: readonly ExhibitionDraft[]): { start: string; end: string } | null => {
   const sound = rows.filter((r) => rowProblem(r) === null);
   if (sound.length === 0) return null;
@@ -130,11 +115,9 @@ export const rosterEnvelope = (rows: readonly ExhibitionDraft[]): { start: strin
   };
 };
 
-/** Days across the whole roster that fall on a picked weekday. */
 export const rosterRunDays = (rows: readonly ExhibitionDraft[], weekdays: readonly number[]): number =>
   rows.reduce((total, r) => total + (rowProblem(r) === null ? summariseRange(r.start, r.end, weekdays).runDays : 0), 0);
 
-/** Rows ready to send: in date order, text trimmed, blank text left out. */
 export const rosterToPayload = (rows: readonly ExhibitionDraft[]) =>
   [...rows]
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))
@@ -149,7 +132,6 @@ export const rosterToPayload = (rows: readonly ExhibitionDraft[]) =>
 export const rosterFromPayload = (ranges: readonly { start: string; end: string; location?: string; venue?: string; venueClass?: string }[] | null | undefined): ExhibitionDraft[] =>
   (ranges ?? []).map((r) => ({ start: r.start.slice(0, 10), end: r.end.slice(0, 10), location: r.location ?? '', venue: r.venue ?? '', venueClass: r.venueClass ?? '' }));
 
-/** "2-5 Dec", "30 Dec - 2 Jan" or "2 Dec 2026 - 5 Jan 2027": a short label for one exhibition's days. */
 export const formatRangeDays = (start: string, end: string): string => {
   const from = parseKey(start);
   const to = parseKey(end);
@@ -162,7 +144,6 @@ export const formatRangeDays = (start: string, end: string): string => {
   return a.getUTCDate() === b.getUTCDate() ? `${a.getUTCDate()} ${month(a)}` : `${a.getUTCDate()}-${b.getUTCDate()} ${month(a)}`;
 };
 
-/** "5 exhibitions, 2 Dec to 28 Dec, 20 run days" for the schedule summary. */
 export const rosterSentence = (rows: readonly ExhibitionDraft[], weekdays: readonly number[]): string => {
   const envelope = rosterEnvelope(rows);
   const runs = rosterRunDays(rows, weekdays);

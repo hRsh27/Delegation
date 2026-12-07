@@ -2,7 +2,7 @@ import { Camera, Check, ImageUp, Video, X } from 'lucide-react';
 import { Button, IconChip, ToggleChip } from '../../../../components';
 import { CountStepper } from './CountStepper';
 import { ReferencePhotoField } from './ReferencePhotoField';
-import type { ItemDraft } from '../ChecklistDefinitionItemDraftRow';
+import type { ItemDraft } from '../itemDraft';
 
 interface PhotoRulesPanelProps {
   draft: ItemDraft;
