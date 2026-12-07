@@ -11,11 +11,12 @@ import { TONE } from './boardLook';
 import type { RowTone } from './work/statsRegistry';
 import type { BoardColumn, BoardRow } from './boardTypes';
 
-// On phones each row becomes one cell of a figure strip: label on top, count under it.
-const ROW_BASE = 'relative z-10 -mx-1 flex min-h-10 min-w-0 items-center justify-between gap-2 rounded-md px-1 t-meta outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/50 pointer-fine:min-h-7 max-sm:mx-0 max-sm:min-h-11 max-sm:flex-col max-sm:items-start max-sm:justify-center max-sm:gap-0.5 max-sm:rounded-none max-sm:px-2 max-sm:first:pl-0 max-sm:last:pr-0';
+// Each row is a small figure cell: label on top, count under it.
+// Phones: one strip split by hairlines. From sm up: centred tiles, two per row.
+const ROW_BASE = 'relative z-10 flex min-h-11 min-w-0 flex-col items-start justify-center gap-0.5 px-2 outline-none transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985] first:pl-0 last:pr-0 sm:items-center sm:rounded-lg sm:bg-surface-hover/60 sm:px-1.5 sm:py-1.5 sm:text-center sm:first:pl-1.5 sm:last:pr-1.5 sm:pointer-fine:min-h-12';
 
-// Phones use a short word where the full one would crowd the four-across figure strip.
-const PHONE_LABEL: Partial<Record<string, string>> = { completed: 'Done' };
+// Short words keep every cell on one line.
+const SHORT_LABEL: Partial<Record<string, string>> = { completed: 'Done' };
 
 const COUNT_BY_TONE: Record<RowTone, string> = {
   neutral: 'text-text',
@@ -29,7 +30,7 @@ const countClass = (row: BoardRow) => (row.missing || row.value === 0 ? 'text-te
 const RowCount = ({ row }: { row: BoardRow }) =>
   row.loading
     ? <Skeleton className="h-3.5 w-5 shrink-0" />
-    : <span className={cn('shrink-0 font-bold tabular-nums max-sm:t-stat max-sm:leading-none', countClass(row))}>{row.missing ? '-' : row.value}</span>;
+    : <span className={cn('shrink-0 font-bold tabular-nums leading-none t-stat sm:t-card sm:font-display sm:font-bold', countClass(row))}>{row.missing ? '-' : row.value}</span>;
 
 interface ModuleStatCardProps {
   column: BoardColumn;
@@ -82,7 +83,7 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
         </span>
       </span>
 
-      <span className="flex min-w-0 flex-col gap-0.5 max-sm:grid max-sm:auto-cols-fr max-sm:grid-flow-col max-sm:gap-0 max-sm:divide-x max-sm:divide-border/60">
+      <span className="grid min-w-0 auto-cols-fr grid-flow-col divide-x divide-border/60 sm:grid-flow-row sm:grid-cols-2 sm:gap-1.5 sm:divide-x-0 sm:[&>:last-child:nth-child(odd)]:col-span-2">
         {column.rows.map((row) => (
           <StatLink
             key={row.key}
@@ -90,13 +91,8 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
             aria-label={`${column.label}, ${row.label}: ${row.loading ? 'loading' : row.missing ? 'could not load' : row.value}. Open`}
             className={ROW_BASE}
           >
-            <span className="min-w-0 max-w-full truncate text-text-muted max-sm:t-card max-sm:font-medium max-sm:text-text-secondary">
-              {PHONE_LABEL[row.key] ? (
-                <>
-                  <span className="max-sm:hidden">{row.label}</span>
-                  <span className="sm:hidden">{PHONE_LABEL[row.key]}</span>
-                </>
-              ) : row.label}
+            <span className="min-w-0 max-w-full truncate t-card font-medium text-text-secondary sm:t-meta sm:text-text-muted" title={row.label}>
+              {SHORT_LABEL[row.key] ?? row.label}
             </span>
             <RowCount row={row} />
           </StatLink>

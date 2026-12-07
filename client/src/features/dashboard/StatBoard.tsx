@@ -11,7 +11,8 @@ export type { BoardApprovalPart, BoardApprovals, BoardColumn, BoardPart, BoardRo
 const COLS: Record<number, string> = {
   2: 'sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2',
   3: 'sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3',
-  4: 'sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4',
+  // Four across only from 1440px; narrower, each card would be too thin for its figure tiles.
+  4: 'sm:grid-cols-2 min-[90rem]:grid-cols-4',
 };
 
 interface StatBoardProps {
