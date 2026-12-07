@@ -52,10 +52,10 @@ type ApprovalField = 'pending' | 'old' | 'fresh';
 
 export const APPROVAL_STATUS_FIELD: Partial<Record<StatusKey, ApprovalField>> = { pending: 'pending', delayed: 'old', due: 'fresh', total: 'pending' };
 
-export const APPROVAL_PARAMS: readonly { key: ApprovalParam; label: string }[] = [
-  { key: 'delegation', label: 'Delegation' },
-  { key: 'tickets', label: 'Tickets' },
-  { key: 'checklist', label: 'Checklists' },
+export const APPROVAL_PARAMS: readonly { key: ApprovalParam; label: string; short: string }[] = [
+  { key: 'delegation', label: 'Delegation', short: 'Del' },
+  { key: 'tickets', label: 'Tickets', short: 'Tkt' },
+  { key: 'checklist', label: 'Checklists', short: 'Chk' },
 ];
 
 export const VIEWER = 'viewer';

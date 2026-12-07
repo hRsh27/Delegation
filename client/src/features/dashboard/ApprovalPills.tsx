@@ -7,7 +7,7 @@ interface ApprovalPillsProps {
   parts: readonly BoardApprovalPart[];
   missing?: boolean;
   tone?: 'light' | 'dark';
-  /** From sm up, one chip per row, label left and count right, so the numbers line up. Phones keep one row of round chips. */
+  /** From sm up, three equal small chips in one row (short label left, count right). Phones keep one row of round chips. */
   stacked?: boolean;
 }
 
@@ -22,31 +22,34 @@ const LINK = {
 } as const;
 
 const ApprovalPillsComponent = ({ parts, missing = false, tone = 'light', stacked = false }: ApprovalPillsProps) => (
-  <span className={stacked ? 'flex flex-wrap items-center gap-2 sm:flex-col sm:flex-nowrap sm:items-stretch sm:gap-0.5' : 'flex flex-wrap items-center gap-1'}>
+  <span className={stacked ? 'flex flex-wrap items-center gap-2 sm:grid sm:grid-cols-3 sm:gap-1' : 'flex flex-wrap items-center gap-1'}>
     {parts.map((p) => {
       const shownValue = missing ? '-' : p.value;
       const content = (
         <>
-          {p.label}
-          <span className={cn('font-bold tabular-nums', tone === 'light' && !missing && p.value > 0 && 'text-text', stacked && 'sm:ml-auto')}>{shownValue}</span>
+          <span className="truncate">{p.short ?? p.label}</span>
+          <span className={cn('font-bold tabular-nums', tone === 'light' && !missing && p.value > 0 && 'text-text')}>{shownValue}</span>
         </>
       );
       const base = cn(
-        'min-h-11 items-center gap-1 rounded-md px-1.5 py-0.5 t-meta font-medium leading-none sm:min-h-6',
-        stacked ? 'inline-flex max-sm:gap-2 max-sm:rounded-full max-sm:px-3.5 max-sm:t-card max-sm:font-semibold sm:flex sm:w-full' : 'inline-flex',
+        'min-h-11 min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 t-meta font-medium leading-none sm:min-h-6',
+        stacked
+          ? 'inline-flex max-sm:gap-2 max-sm:rounded-full max-sm:px-3.5 max-sm:t-card max-sm:font-semibold sm:justify-between sm:text-xs'
+          : 'inline-flex',
         PILL[tone],
       );
       return p.href ? (
         <StatLink
           key={p.key}
           to={p.href}
+          title={p.label}
           aria-label={`${p.label}: ${missing ? 'could not load' : p.value}. Open`}
           className={cn(base, 'relative z-10 outline-none transition-colors duration-150 focus-visible:ring-2', LINK[tone])}
         >
           {content}
         </StatLink>
       ) : (
-        <span key={p.key} className={base} aria-hidden="true">{content}</span>
+        <span key={p.key} title={p.label} className={base} aria-hidden="true">{content}</span>
       );
     })}
   </span>

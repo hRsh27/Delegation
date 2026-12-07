@@ -104,7 +104,7 @@ export const HomeStats = memo(({ kpi, scope, teamLabel, view = 'work', approval 
         missing: failed,
       }));
       const pills: BoardApprovalPart[] | undefined = isApprovals
-        ? APPROVAL_PARAMS.map((p) => ({ key: p.key, label: p.label, value: approval.kinds?.[p.key].pending ?? 0, href: route('pending', p.key) }))
+        ? APPROVAL_PARAMS.map((p) => ({ key: p.key, label: p.label, short: p.short, value: approval.kinds?.[p.key].pending ?? 0, href: route('pending', p.key) }))
         : undefined;
       return {
         key,

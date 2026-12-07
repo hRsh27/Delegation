@@ -16,6 +16,8 @@ export interface BoardPart {
 export interface BoardApprovalPart {
   key: string;
   label: string;
+  /** Short form shown on the chip; the full label stays in the tooltip and screen-reader text. */
+  short?: string;
   value: number;
   href?: string;
 }
