@@ -64,8 +64,8 @@ export const HomeStats = memo(({ kpi, scope, teamLabel, view = 'work', approval 
   const canSeeTeam = user?.role === 'ADMIN' || user?.role === 'PC' || user?.role === 'MANAGER' || user?.role === 'SENIOR';
   const overall = scope === 'overall';
   const workScope: StatScopeKey = overall ? 'visible' : 'mine';
-  // Only the user's own runs feed the hint, so it is left off a team view.
-  const checklistHint = useUpcomingChecklistHint(!overall || !canSeeTeam);
+  // The user's own runs feed the hint; a manager is part of their team, so it shows on both views.
+  const checklistHint = useUpcomingChecklistHint();
   const viewSchema = STATS_VIEW_SCHEMA[view];
 
   const metricsByModule = useMemo<Record<ModuleKey, ModuleState>>(() => {
