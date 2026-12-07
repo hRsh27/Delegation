@@ -3,6 +3,7 @@ import { useNotificationsQuery } from '../notifications/hooks';
 import { useTodosQuery } from '../todo/hook';
 import { notificationPath } from '../notifications/notificationDisplay';
 import { useSharedNow } from '../../lib/useSharedNow';
+import { readNotice } from './noticeText';
 
 /** Unread notification types that mean "something new needs you", by dashboard module key. */
 const GIVEN_TYPES: Record<string, ReadonlySet<string>> = {
@@ -19,6 +20,10 @@ export interface NewItem {
   title: string;
   detail: string;
   href: string;
+  /** When the notice was raised, ISO. */
+  at?: string;
+  /** The checklist run it is about, so the popup can show its score. */
+  runId?: string;
 }
 
 const MODULE_HREF: Record<string, string> = { delegation: '/tasks', tickets: '/tickets', checklist: '/checklists', approvals: '/approvals' };
@@ -34,14 +39,20 @@ export const useNewItems = (moduleKey: string): NewItem[] => {
       return (todos ?? [])
         .filter((t) => !t.completed && new Date(t.createdAt).getTime() >= since)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .map((t) => ({ id: t.id, title: t.text, detail: 'To-do added today', href: '/todo' }));
+        .map((t) => ({ id: t.id, title: t.text, detail: 'To-do added today', href: '/todo', at: t.createdAt }));
     }
     const types = GIVEN_TYPES[moduleKey];
     if (!types) return [];
     return (data ?? [])
       .filter((n) => !n.isRead && types.has(n.type))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .map((n) => ({ id: n.id, title: n.title, detail: n.message, href: notificationPath(n) ?? MODULE_HREF[moduleKey] ?? '/' }));
+      .map((n) => ({
+        id: n.id,
+        ...readNotice(n.title, n.message),
+        href: notificationPath(n) ?? MODULE_HREF[moduleKey] ?? '/',
+        at: n.createdAt,
+        runId: n.checklistInstanceId ?? undefined,
+      }));
   }, [data, todos, moduleKey, now]);
 };
 
