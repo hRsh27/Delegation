@@ -2,7 +2,7 @@ import { SectionExport } from './ExportRegistry';
 import { memo, useId, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ClipboardCheck, ClipboardX, Hourglass, ListChecks, ShieldCheck, type LucideIcon, Minus, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, ClipboardCheck, ClipboardX, Hourglass, ListChecks, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { StatCard, type Trend } from '../../dashboard';
 import { tintGradient } from '../../dashboard/tintGradient';
 import { IconChip } from '../../../components';
@@ -20,7 +20,7 @@ import { useOverviewScores } from './useOverviewScores';
 import { UpdatingNote } from './UpdatingNote';
 import { handleQueryRetry } from '../../../lib/queryHelpers';
 import { useTicketOwnerStatsQuery, useTaskOwnerStatsQuery } from './useAnalyticsQueries';
-import { countTone, countTrend, formatPercent, NO_TREND, pctTone, periodHeading, rateTrend, shiftDay, spanDays, statCaption, type ValueTone } from './analyticsDisplay';
+import { countTone, countTrend, formatPercent, NO_TREND, pctTone, periodHeading, rateTrend, shiftDay, spanDays, statCaption, TREND_ICON, VERDICT_FILL, verdictOf, type Sign, type ValueTone } from './analyticsDisplay';
 import type { GroupBy } from './GroupByControl';
 import type { Ticket } from '../../../api/ticket';
 import { useCanOpen } from '../../owner/useReadOnlyViewer';
@@ -58,6 +58,12 @@ const VALUE_TONE: Record<ValueTone, string> = { success: 'text-success', warning
 const NO_DATA_VALUE = 'No data';
 const LOADING_VALUE = 'Loading';
 const UNAVAILABLE_VALUE = 'Unavailable';
+const PLACEHOLDERS = new Set<number | string>([NO_DATA_VALUE, LOADING_VALUE, UNAVAILABLE_VALUE, '—']);
+
+const liveValue = (state: { failed: boolean; loading: boolean }, value: number | string) => {
+  if (state.failed) return UNAVAILABLE_VALUE;
+  return state.loading ? LOADING_VALUE : value;
+};
 
 const MOBILE_TILE_BASE = `${PANEL_CLASS} relative flex h-full flex-col gap-1 p-3 text-left min-w-0`;
 const MOBILE_TILE_INTERACTIVE =
@@ -65,9 +71,9 @@ const MOBILE_TILE_INTERACTIVE =
 
 const MobileStatTile = ({ icon: Icon, iconTint, label, value, caption, trend, lowerIsBetter = false, isLoading, onClick, labelAdornment, valueTone }: StatTileProps) => {
   const hasTrend = trend != null && trend.label !== '—';
-  const isFlat = hasTrend && Number.parseFloat(trend.label) === 0;
-  const isGood = trend ? (trend.direction === 'up') !== lowerIsBetter : true;
-  const isPlaceholder = value === NO_DATA_VALUE || value === LOADING_VALUE || value === UNAVAILABLE_VALUE || value === '—';
+  const sign: Sign = hasTrend && Number.parseFloat(trend.label) !== 0 ? trend.direction : 'flat';
+  const isPlaceholder = PLACEHOLDERS.has(value);
+  const valueClass = [isPlaceholder && 't-card text-text-muted', valueTone && `t-stat ${VALUE_TONE[valueTone]}`, 't-stat text-text'].find(Boolean);
   const body = (
     <>
       <span className="flex items-start justify-between gap-2">
@@ -89,7 +95,7 @@ const MobileStatTile = ({ icon: Icon, iconTint, label, value, caption, trend, lo
         <Skeleton className="h-7 w-14 rounded-md" />
       ) : (
         <span
-          className={`${isPlaceholder ? 't-card' : 't-stat'} font-display font-bold leading-none tabular-nums ${isPlaceholder ? 'text-text-muted' : valueTone ? VALUE_TONE[valueTone] : 'text-text'}`}
+          className={`${valueClass} font-display font-bold leading-none tabular-nums`}
         >
           {typeof value === 'number' ? value.toLocaleString('en-IN') : value}
         </span>
@@ -97,8 +103,8 @@ const MobileStatTile = ({ icon: Icon, iconTint, label, value, caption, trend, lo
       {hasTrend && (
         <IconChip
           className="w-fit"
-          icon={isFlat ? Minus : trend.direction === 'up' ? ArrowUpRight : ArrowDownRight}
-          tone={isFlat ? 'bg-text-muted' : isGood ? 'bg-success' : 'bg-danger'}
+          icon={TREND_ICON[sign]}
+          tone={VERDICT_FILL[verdictOf(sign, lowerIsBetter)]}
           label={trend.label}
           labelClassName="tabular-nums"
         />
@@ -211,14 +217,20 @@ const AnalyticsSummaryStripBase = ({ groupBy, from, to, onViewSection, isOrgWide
   const overdueTicketsTrend = overdueCount != null && snapshot.data?.tickets != null ? countTrend(overdueCount, snapshot.data.tickets) : NO_TREND;
   const overdueDelegationsTrend = overdueDelegationCount != null && snapshot.data?.delegations != null ? countTrend(overdueDelegationCount, snapshot.data.delegations) : NO_TREND;
 
-  const percentValue = (value: number | null | undefined, count: number | undefined) =>
-    scoresFailed ? UNAVAILABLE_VALUE : scoresLoading || !scores.total ? LOADING_VALUE : !count || value == null ? NO_DATA_VALUE : formatPercent(value);
+  const percentValue = (value: number | null | undefined, count: number | undefined) => {
+    if (scoresFailed) return UNAVAILABLE_VALUE;
+    if (scoresLoading || !scores.total) return LOADING_VALUE;
+    return !count || value == null ? NO_DATA_VALUE : formatPercent(value);
+  };
   const percentCaption = (value: number | null | undefined, count: number | undefined, noDataText: string, okText: string) =>
     scoresLoading || scoresFailed || !count || value == null
       ? statCaption({ isPending: scoresLoading, isError: scoresFailed, hasData: !!count && value != null, noDataText })
       : okText;
 
-  const onTimeWindow = useMemo(() => (windowFrom && windowTo ? { from: windowFrom, to: windowTo } : from && to ? { from, to } : null), [windowFrom, windowTo, from, to]);
+  const onTimeWindow = useMemo(() => {
+    if (windowFrom && windowTo) return { from: windowFrom, to: windowTo };
+    return from && to ? { from, to } : null;
+  }, [windowFrom, windowTo, from, to]);
 
   const isOnTime = drilldownKind === 'on-time';
   const drilldown = useQuery({
@@ -278,7 +290,7 @@ const AnalyticsSummaryStripBase = ({ groupBy, from, to, onViewSection, isOrgWide
             icon={AlertTriangle}
             iconTint="text-warning"
             label="Overdue tickets"
-            value={overdue.isError ? UNAVAILABLE_VALUE : overdue.isPending ? LOADING_VALUE : (overdueCount ?? 0)}
+            value={liveValue({ failed: overdue.isError, loading: overdue.isPending }, overdueCount ?? 0)}
             isLoading={overdue.isPending}
             caption={overdue.isPending || overdue.isError ? statCaption({ isPending: overdue.isPending, isError: overdue.isError, hasData: false, noDataText: '' }) : 'Right now: open tickets past their deadline'}
             trend={overdueTicketsTrend}
@@ -290,7 +302,7 @@ const AnalyticsSummaryStripBase = ({ groupBy, from, to, onViewSection, isOrgWide
             icon={Hourglass}
             iconTint="text-warning"
             label="Overdue delegations"
-            value={overdueDelegations.isError ? UNAVAILABLE_VALUE : overdueDelegations.isPending ? LOADING_VALUE : (overdueDelegationCount ?? 0)}
+            value={liveValue({ failed: overdueDelegations.isError, loading: overdueDelegations.isPending }, overdueDelegationCount ?? 0)}
             isLoading={overdueDelegations.isPending}
             caption={overdueDelegations.isPending || overdueDelegations.isError ? statCaption({ isPending: overdueDelegations.isPending, isError: overdueDelegations.isError, hasData: false, noDataText: '' }) : 'Right now: past their due date, not done'}
             trend={overdueDelegationsTrend}
@@ -303,7 +315,7 @@ const AnalyticsSummaryStripBase = ({ groupBy, from, to, onViewSection, isOrgWide
               icon={ClipboardX}
               iconTint="text-warning"
               label={CHECKLISTS_NOT_DONE}
-              value={scoresFailed ? UNAVAILABLE_VALUE : !checklist ? LOADING_VALUE : missedCount}
+              value={liveValue({ failed: scoresFailed, loading: !checklist }, missedCount)}
               isLoading={scoresLoading}
               caption={scoresLoading || scoresFailed ? statCaption({ isPending: scoresLoading, isError: scoresFailed, hasData: false, noDataText: '' }) : lateChecklists > 0 ? `Not finished, plus ${lateChecklists} finished late` : 'Came due and not finished'}
               trend={notDoneTrend}

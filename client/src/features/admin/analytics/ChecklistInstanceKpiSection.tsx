@@ -18,7 +18,6 @@ interface ChecklistInstanceKpiSectionProps {
   scopeLabel?: string;
   windowFrom?: string;
   windowTo?: string;
-  /** Show only Completion and Compliance, instead of the full six-card breakdown. */
   simplified?: boolean;
 }
 
@@ -44,7 +43,8 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
   const issues = latestWithTrend(rows, 'issueRate', 'rate');
   const dueRuns = latestWithTrend(rows, 'dueRuns', 'count');
 
-  const href = !linkCards ? undefined : isOrgWideRole ? '/team/fill/compliance' : '/checklists/history';
+  const cardHref = isOrgWideRole ? '/team/fill/compliance' : '/checklists/history';
+  const href = linkCards ? cardHref : undefined;
 
   const itemsDoneCard = {
     icon: Repeat,

@@ -72,7 +72,6 @@ export const LeavePage = () => {
   const status: StatusFilter = isOneOf(STATUS_FILTERS, rawStatus) ? rawStatus : 'all';
   const rawView = params.get('view');
   const chosenView: LeaveView = isOneOf(VIEW_KEYS, rawView) ? rawView : 'cards';
-  // Phones always show the list, so the view switch is desktop-only.
   const phone = useMediaQuery('(max-width: 639px)');
   const view: LeaveView = phone ? 'list' : chosenView;
   const [query, setQueryState] = useState(() => params.get('q') ?? '');
@@ -244,15 +243,15 @@ export const LeavePage = () => {
             <SearchField value={query} onChange={setQuery} label="Search leave by name, department or reason" placeholder="Search name, department or reason" className="min-w-0 flex-[3] sm:w-56 sm:flex-none" />
             {departmentOptions.length > 1 && (
               <div className="min-w-0 flex-[2] sm:w-60 sm:flex-none">
-              <Combobox
-                id="leave-department"
-                label="Department"
-                value={department}
-                onChange={setDepartment}
-                options={departmentOptions}
-                emptyOptionLabel="All departments"
-                placeholder="All departments"
-              />
+                <Combobox
+                  id="leave-department"
+                  label="Department"
+                  value={department}
+                  onChange={setDepartment}
+                  options={departmentOptions}
+                  emptyOptionLabel="All departments"
+                  placeholder="All departments"
+                />
               </div>
             )}
           </div>

@@ -35,8 +35,10 @@ interface ModuleCarouselProps {
 const titleOf = (key: BiModule) => (key === 'all' ? SCORE_LABEL.overall : MODULE_LABEL[key]);
 const pctText = (value: number | null) => (roundPct(value) === null ? 'N/A' : formatPctFixed(value));
 
+const itemCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
+
 const detailOf = (total: ExplorerRow, key: BiModule) => {
-  if (key === 'all') return total.totalDue === 0 ? 'Nothing due' : `${total.totalDue} ${total.totalDue === 1 ? 'item' : 'items'} due`;
+  if (key === 'all') return total.totalDue === 0 ? 'Nothing due' : `${itemCount(total.totalDue)} due`;
   const block = total[key];
   if (block.due === 0) return 'Nothing due';
   return `${block.done} of ${block.due} done${block.late > 0 ? `, ${block.late} late` : ''}`;

@@ -6,6 +6,7 @@ import { useBulkDeleteTagsMutation, useMergeTagsMutation, useTagCleanupQuery } f
 import type { TagDuplicateGroup, TagUsage } from '../../../api/tags';
 import { DuplicateGroups } from './DuplicateGroups';
 import { LabelRow } from './LabelRow';
+import { isUnused, plural } from './labelUsage';
 
 const matches = (tag: TagUsage, needle: string) => !needle || tag.name.toLowerCase().includes(needle);
 
@@ -26,8 +27,9 @@ export const LabelsPage = () => {
     return tags.filter((tag) => matches(tag, needle));
   }, [tags, search]);
   const selected = useMemo(() => shown.filter((tag) => picked.has(tag.id)), [shown, picked]);
-  const removable = selected.filter((tag) => tag.tickets + tag.tasks === 0);
-  const unusedShown = shown.filter((tag) => tag.tickets + tag.tasks === 0);
+  const removable = selected.filter(isUnused);
+  const unusedShown = shown.filter(isUnused);
+  const keptCount = selected.length - removable.length;
 
   const toggle = (id: string) => setPicked((prev) => {
     const next = new Set(prev);
@@ -38,10 +40,9 @@ export const LabelsPage = () => {
 
   const removeSelected = async () => {
     if (!removable.length) return;
-    const inUse = selected.length - removable.length;
     const ok = await confirm({
-      title: `Delete ${removable.length} ${removable.length === 1 ? 'label' : 'labels'}?`,
-      description: `${removable.map((tag) => tag.name).join(', ')}. ${inUse > 0 ? `${inUse} more stay, because tickets or delegations still use them. ` : ''}This can't be undone.`,
+      title: `Delete ${plural(removable.length, 'label', 'labels')}?`,
+      description: `${removable.map((tag) => tag.name).join(', ')}. ${keptCount > 0 ? `${keptCount} more stay, because tickets or delegations still use them. ` : ''}This can't be undone.`,
       confirmLabel: 'Delete',
       variant: 'danger',
     });
@@ -64,44 +65,39 @@ export const LabelsPage = () => {
     );
   };
 
-  const header = (
-    <>
+  const failed = isError && !data;
+  const loading = !failed && isPending;
+  const loaded = !failed && !isPending && !!data;
+
+  return (
+    <div className="flex w-full flex-col gap-6 pt-2.5">
       <PageHeader
         icon={Tags}
         title="Labels"
         subtitle="Every label people can put on a ticket or a delegation. Merge the ones written more than one way, and clear out the ones nothing uses."
       />
-    </>
-  );
 
-  if (isError && !data) {
-    return (
-      <div className="flex w-full flex-col gap-5">
-        {header}
-        <InlineError message="Could not load the labels. Check your connection and try again." onRetry={() => void refetch()} />
-      </div>
-    );
-  }
+      {failed && <InlineError message="Could not load the labels. Check your connection and try again." onRetry={() => void refetch()} />}
 
-  return (
-    <div className="flex w-full flex-col gap-5">
-      {header}
-
-      {isPending ? (
+      {loading && (
         <div className="flex flex-col gap-2" aria-busy="true">
-          {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-14 rounded-lg" />)}
+          {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-14 rounded-xl" />)}
         </div>
-      ) : tags.length === 0 ? (
+      )}
+
+      {loaded && tags.length === 0 && (
         <EmptyState icon={Tags} title="No labels yet" description="Labels are created while raising a ticket or a delegation. They will show up here once someone adds one." />
-      ) : (
+      )}
+
+      {loaded && tags.length > 0 && (
         <>
-          <DuplicateGroups groups={data!.duplicates} busyKey={mergingKey} canMerge={isAdmin} onMerge={(group) => { void mergeGroup(group); }} />
+          <DuplicateGroups groups={data.duplicates} busyKey={mergingKey} canMerge={isAdmin} onMerge={(group) => { void mergeGroup(group); }} />
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-44 flex-1 sm:max-w-64">
               <SearchField value={search} onChange={setSearch} label="Search labels" placeholder="Search labels..." />
             </div>
-            <span className="t-meta font-display text-text-muted tabular-nums">
+            <span className="t-meta font-display tabular-nums text-text-muted">
               {shown.length} of {tags.length} shown, {unusedShown.length} unused
             </span>
             {isAdmin && (
@@ -137,9 +133,9 @@ export const LabelsPage = () => {
             )}
           </div>
 
-          {picked.size > 0 && removable.length < selected.length && (
+          {picked.size > 0 && keptCount > 0 && (
             <p className="t-meta font-display text-text-muted" role="status">
-              {selected.length - removable.length} of the ones you picked stay. A label on a ticket or a delegation is kept on purpose, so the history stays true. Merge it instead.
+              {keptCount} of the ones you picked stay. A label on a ticket or a delegation is kept on purpose, so the history stays true. Merge it instead.
             </p>
           )}
 
@@ -148,7 +144,7 @@ export const LabelsPage = () => {
           ) : (
             <ul className="flex flex-col gap-2">
               {shown.map((tag) => (
-                <LabelRow key={tag.id} tag={tag} selected={picked.has(tag.id)} onToggle={toggle} note={tag.tickets + tag.tasks === 0 ? 'Unused' : undefined} />
+                <LabelRow key={tag.id} tag={tag} selected={picked.has(tag.id)} onToggle={toggle} />
               ))}
             </ul>
           )}

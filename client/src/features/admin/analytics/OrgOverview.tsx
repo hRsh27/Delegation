@@ -144,7 +144,6 @@ export const OrgOverview = () => {
   const { params, patch, groupBy, range, from, to, windowFrom, windowTo, handleGroupBy, handleRange } = useAnalyticsWindow();
   const classic = params.get('classic') === '1';
   const isPhone = useMediaQuery('(max-width: 639px)');
-  // Phones with org-wide numbers get one focused layout; desktop and the classic view are unchanged.
   const phoneOverview = isPhone && !classic && orgWide;
 
   const jumpToSection = useCallback(
@@ -166,7 +165,6 @@ export const OrgOverview = () => {
   );
   const openRankings = useCallback(() => navigate(scoresHref('department')), [navigate, scoresHref]);
   const isOwner = user?.role === 'OWNER';
-  // PC reviews approvals rather than ranks people, so the people leaderboard stays off their overview.
   const isPc = user?.role === 'PC';
   const reportsButton = orgWide && !isOwner ? (
     <Button variant="ghost" size="sm" onClick={() => navigate('/admin/reports')} className="pointer-coarse:min-h-11">
@@ -204,7 +202,7 @@ export const OrgOverview = () => {
 
   return (
     <ExportRegistryProvider>
-    <div className="flex w-full flex-col gap-3">
+    <div className="flex w-full flex-col gap-3 pt-2.5">
       <h1 className="sr-only">Overview and analytics</h1>
       <ScopeNotice
         role={user?.role}

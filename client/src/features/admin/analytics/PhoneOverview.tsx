@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowDownUp, ArrowRight, ArrowUp, Building2, Minus, RefreshCw, ShieldQuestion, Store } from 'lucide-react';
+import { ArrowDownUp, ArrowRight, Building2, RefreshCw, ShieldQuestion, Store } from 'lucide-react';
 import { Button, DateRangePicker, EmptyState, InlineError, PANEL_CLASS, Skeleton, type DateRangeValue } from '../../../components';
 import { cn } from '@/lib/utils';
 import type { ExplorerRow } from '../../../api/scores';
@@ -10,7 +10,8 @@ import { activePreset, presetRange, type PresetKey } from './presetRanges';
 import type { TrendSeries } from './ReportTrendChart';
 import type { OverviewScoreWindow } from './useOverviewScores';
 import { useBiMatrix } from './bi/useBiMatrix';
-import { autoPeriod, bucketLabel, previousWindow } from './bi/biTimeUtils';
+import { autoPeriod, bucketText, previousWindow } from './bi/biTimeUtils';
+import { ARROW_ICON, VERDICT_TEXT, signOf, verdictOf } from './analyticsDisplay';
 import { cellValue, deltaOf, sortBiRows } from './bi/biMetrics';
 
 const ReportTrendChart = lazy(() => import('./ReportTrendChart'));
@@ -29,12 +30,13 @@ const CHIPS: { key: PresetKey; label: string }[] = [
 const SERIES: TrendSeries[] = [{ key: 'overall', label: 'Overall score', color: 'var(--color-vivid-blue)' }];
 const BREAKDOWN_PREVIEW = 6;
 
-/** Percent change from the previous period. Null when there is nothing to compare against. */
 const pctChange = (cur: number | null, prev: number | null | undefined): number | null => {
   if (cur === null || prev === null || prev === undefined) return null;
   if (prev === 0) return cur === 0 ? 0 : null;
   return Math.round(((cur - prev) / prev) * 100);
 };
+
+const asDelta = (value: number | null, unit: string): Delta | null => (value === null ? null : { value, unit });
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
@@ -46,12 +48,11 @@ interface Delta { value: number; unit: string }
 
 const DeltaBadge = ({ delta, lowerIsBetter = false }: { delta: Delta | null; lowerIsBetter?: boolean }) => {
   if (!delta) return null;
-  const Icon = delta.value > 0 ? ArrowUp : delta.value < 0 ? ArrowDown : Minus;
-  const good = delta.value === 0 ? null : (delta.value > 0) !== lowerIsBetter;
-  const tone = good === null ? 'text-text-muted' : good ? 'text-success' : 'text-danger';
-  const text = `${delta.value > 0 ? '+' : ''}${delta.value}${delta.unit}`;
+  const sign = signOf(delta.value);
+  const Icon = ARROW_ICON[sign];
+  const text = `${sign === 'up' ? '+' : ''}${delta.value}${delta.unit}`;
   return (
-    <span className={cn('inline-flex items-center gap-1 t-meta font-display font-semibold tabular-nums', tone)}>
+    <span className={cn('inline-flex items-center gap-1 t-meta font-display font-semibold tabular-nums', VERDICT_TEXT[verdictOf(sign, lowerIsBetter)])}>
       <Icon size={12} strokeWidth={2.5} aria-hidden="true" />
       {text}
     </span>
@@ -68,7 +69,6 @@ interface KpiTileProps {
 }
 
 const KpiTile = ({ label, value, valueClass, delta = null, lowerIsBetter, icon }: KpiTileProps) => (
-  // Phones show the four figures in one row: the change badge is desktop-only so each tile stays clean.
   <div className={cn(PANEL_CLASS, 'flex min-w-0 flex-col gap-1.5 p-2 sm:gap-2 sm:p-3.5')}>
     <div className="flex min-w-0 items-center gap-1.5">
       <span className="hidden sm:inline-flex">{icon}</span>
@@ -126,7 +126,7 @@ export const PhoneOverview = ({ scoreWindow: win, range, onRangeChange, isRefres
     return data.total.cells.map((cell, i) => {
       const b = data.buckets[i];
       return {
-        bucket: data.period === 'day' ? b?.from ?? '' : b ? bucketLabel(data.period, b) : '',
+        bucket: bucketText(data.period, b),
         overall: cellValue(cell, 'all', 'score'),
       };
     });
@@ -189,19 +189,19 @@ export const PhoneOverview = ({ scoreWindow: win, range, onRangeChange, isRefres
               label="Score"
               value={overall === null ? '–' : `${round1(overall)}%`}
               valueClass={TONE_TEXT[toneOf(overall)]}
-              delta={overall !== null && overallPrev !== null && overallPrev !== undefined ? { value: deltaOf(overall, overallPrev) ?? 0, unit: '%' } : null}
+              delta={asDelta(deltaOf(overall, overallPrev), '%')}
             />
             <KpiTile
               label="Checklists"
               value={completion === null ? '–' : `${Math.round(completion)}%`}
               valueClass={TONE_TEXT[toneOf(completion)]}
-              delta={completion !== null && completionPrev !== null && completionPrev !== undefined ? { value: deltaOf(completion, completionPrev) ?? 0, unit: '%' } : null}
+              delta={asDelta(deltaOf(completion, completionPrev), '%')}
             />
             <KpiTile
               label="Late"
               value={late === null ? '–' : String(late)}
               valueClass={late ? 'text-danger' : 'text-text'}
-              delta={pctChange(late, latePrev) === null ? null : { value: pctChange(late, latePrev) ?? 0, unit: '%' }}
+              delta={asDelta(pctChange(late, latePrev), '%')}
               lowerIsBetter
             />
             <KpiTile

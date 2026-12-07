@@ -9,6 +9,7 @@ import { TONE_BAR, TONE_TEXT, toneOf } from './vivid';
 import { drillTargets, type DrillTarget } from '../../../scores/scoresDisplay';
 import { deltaOf, rowDue, rowValue, type BiMeasure, type BiModule } from './biMetrics';
 import { DeltaChip } from './DeltaChip';
+import { nextFocusIndex, type KeySteps } from './keyStep';
 
 const rowKey = (row: ExplorerRow) => `${row.kind}:${row.id}`;
 
@@ -29,16 +30,18 @@ interface BarRowsProps {
   previous?: ReadonlyMap<string, number | null>;
 }
 
+const ROW_STEPS: KeySteps = { ArrowDown: 1, ArrowUp: -1 };
+
 export const BarRows = ({ rows, module, measure, onOpen, onIntent, previous }: BarRowsProps) => {
   const listRef = useRef<HTMLUListElement>(null);
 
   const move = (e: KeyboardEvent<HTMLUListElement>) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
     const buttons = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-bar-row]') ?? []);
     const at = buttons.findIndex((b) => b === document.activeElement);
     if (at === -1) return;
+    const next = nextFocusIndex(e.key, at, buttons.length, ROW_STEPS);
+    if (next === undefined) return;
     e.preventDefault();
-    const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : Math.min(buttons.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)));
     buttons[next]?.focus();
   };
 
@@ -71,7 +74,7 @@ export const BarRows = ({ rows, module, measure, onOpen, onIntent, previous }: B
                 <span className="flex min-w-0 items-baseline justify-between gap-3">
                   <span className="min-w-0 line-clamp-2 t-card font-display font-bold leading-snug text-text">
                     {row.name}
-                    {row.left && <span className="ml-1.5 t-meta font-medium text-text-muted">(left)</span>}
+                    {row.left && <span className="t-meta font-medium text-text-muted"> (left)</span>}
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
                     <DeltaChip delta={delta} />
