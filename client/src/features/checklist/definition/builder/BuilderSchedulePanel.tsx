@@ -357,7 +357,7 @@ export const BuilderSchedulePanel = ({
             {hasRoster ? (
               <>
                 <Note tone="muted" icon={Info}>
-                  Staff get one checklist for each exhibition, open from its first to its last day. Answers stay as they are across the run. The next exhibition starts a fresh one, and earlier ones stay in history. Plan one month at a time: when next month's roster is out, change the rows and apply them to every checklist.
+                  Staff get one checklist for each exhibition, open from its first to its last day. It shows on their phones a week before, so they can see it while preparing. Answers stay as they are across the run. The next exhibition starts a fresh one, and earlier ones stay in history. Plan one month at a time: when next month's roster is out, change the rows and apply them to every checklist.
                 </Note>
                 <ExhibitionRoster rows={exhibitions} onChange={onExhibitionsChange} activeWeekdays={activeWeekdays} />
                 <RosterShare storeIds={storeIds} definitionId={definitionId} rows={exhibitions} activeWeekdays={activeWeekdays} onUse={onExhibitionsChange} />

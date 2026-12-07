@@ -592,7 +592,7 @@ export const generateInstanceForDefinition = async (definition: GenerationDefini
     const previous = previousOvernightPeriod(definition, now, offset)
     const periods = [
         current,
-        getUpcomingPeriod(definition.recurrence, definition.startDate, now, offset, undefined, definition.occurrenceDays),
+        getUpcomingPeriod(definition.recurrence, definition.startDate, now, offset, undefined, definition.occurrenceDays, definition.exhibitionRanges),
         previous && previous.periodKey !== current?.periodKey ? previous : null,
     ].filter((p): p is Period => p !== null)
     const created: { id: string }[] = []
@@ -888,7 +888,7 @@ const mergeIntoStartedRun = async (tx: Tx, run: RunRow, working: GenerationDefin
 export const syncLiveInstances = async (definition: GenerationDefinition, now: Date): Promise<LiveRunsSummary> => {
     const summary: LiveRunsSummary = { refreshed: 0, updated: 0, kept: 0 }
     const period = getCurrentPeriod(definition.recurrence, definition.startDate, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES, definition.occurrenceDays, definition.exhibitionRanges)
-    const upcoming = getUpcomingPeriod(definition.recurrence, definition.startDate, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES, undefined, definition.occurrenceDays)
+    const upcoming = getUpcomingPeriod(definition.recurrence, definition.startDate, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES, undefined, definition.occurrenceDays, definition.exhibitionRanges)
 
     const periods = [period, upcoming].filter((p): p is Period => p !== null)
     const previous = previousOvernightPeriod(definition, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
