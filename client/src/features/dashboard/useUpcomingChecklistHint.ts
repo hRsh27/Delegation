@@ -9,11 +9,11 @@ import { useSharedNow } from '../../lib/useSharedNow';
  * (an exhibition run shows a week early). Today's counts leave them out, so without it the Home card
  * reads 0 next to a NEW chip for the same run.
  */
-export const useUpcomingChecklistHint = (enabled: boolean): string | undefined => {
+export const useUpcomingChecklistHint = (): string | undefined => {
   const { data } = useMyFocusChecklistsQuery(DASHBOARD_QUERY_OPTIONS);
   const now = useSharedNow();
   return useMemo(() => {
-    if (!enabled || !data) return undefined;
+    if (!data) return undefined;
     const upcoming = data
       .filter((run) => instanceDueInDays(run, now) === null && !!instanceOpensOnLaterDay(run, now))
       .sort((a, b) => a.periodStart.localeCompare(b.periodStart));
@@ -21,5 +21,5 @@ export const useUpcomingChecklistHint = (enabled: boolean): string | undefined =
     if (!first) return undefined;
     const day = instanceOpensOnLaterDay(first, now);
     return upcoming.length === 1 ? `1 opens ${day}` : `${upcoming.length} open from ${day}`;
-  }, [enabled, data, now]);
+  }, [data, now]);
 };
