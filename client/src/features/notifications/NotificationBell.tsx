@@ -218,8 +218,18 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
         <PushOffer />
         <AttentionStrip onNavigate={() => setOpen(false)} />
 
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar">
           <NotificationList notifications={notifications} isError={isError} filter={filter} onOpen={handleClick} onSwipeRead={(n) => { haptic('tap'); markRead.mutate(n.id); }} onMarkAllRead={(items) => { haptic('tap'); items.forEach((n) => markRead.mutate(n.id)); }} roomy />
+        </div>
+
+        <div className="shrink-0 border-t border-border/60 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          <button
+            type="button"
+            onClick={() => { setOpen(false); navigate('/notifications'); }}
+            className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg t-meta font-display font-semibold text-primary-700 outline-none transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300 pointer-fine:min-h-9"
+          >
+            See all notifications
+          </button>
         </div>
       </SheetContent>
     </Sheet>

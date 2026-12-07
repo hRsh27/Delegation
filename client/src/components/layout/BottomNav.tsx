@@ -4,6 +4,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router';
 import type { LucideIcon } from 'lucide-react';
 import { NavCountBadge } from './NavCountBadge';
 import { VerifyQueueBadge } from './VerifyQueueBadge';
+import { ReminderPill } from './ReminderPill';
 import { usePrefetchRoute } from '../../lib/routePrefetch';
 import { badgeSummary, useNavBadges, type NavBadgeMap } from './useNavBadges';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../ui/sheet';
@@ -111,6 +112,7 @@ export const BottomNav = () => {
 
   return (
     <>
+    {role !== 'OWNER' && <ReminderPill badges={badges} />}
     <nav
       className="app-bottom-chrome md:hidden fixed inset-x-0 bottom-0 z-40 px-3 pt-2 bg-background"
       style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}

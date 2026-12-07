@@ -7,7 +7,7 @@ export const ADMIN_AREA_ROLES: readonly Role[] = ['ADMIN', 'PC'];
 export const OWNER_HOME = '/admin/owner';
 
 const OWNER_EXACT_PATHS = ['/admin', OWNER_HOME];
-const OWNER_PATH_PREFIXES = ['/admin/scores', '/team/fill', '/settings', '/get-app', '/leave'];
+const OWNER_PATH_PREFIXES = ['/admin/scores', '/team/fill', '/settings', '/get-app', '/leave', '/notifications'];
 
 export const LEAVE_RECORDER_ROLES: readonly Role[] = ['ADMIN', 'PC', 'MANAGER', 'SENIOR'];
 
@@ -42,6 +42,7 @@ export type LoginResult = AuthResponse | LoginCodeRequired;
 export type LoginCodeResponse = AuthResponse & { deviceToken?: string };
 
 export type ForgotPasswordPayload = { email: string };
+export type RequestAccessPayload = { firstName: string; lastName?: string; email: string; phone?: string; password: string; note?: string };
 export type ResetPasswordPayload  = { token: string; password: string };
 export type ResetPasswordCodePayload = { email: string; code: string; password: string };
 
@@ -53,6 +54,9 @@ export const authApi = {
     apiFetch<{ success: boolean }>('/auth/login/resend', { method: 'POST', body: JSON.stringify(p) }),
   refresh: ()                => apiFetch<AuthResponse>('/auth/refresh', { method: 'POST' }),
   logout:  ()                => apiFetch<{ success: boolean }>('/auth/logout', { method: 'POST' }),
+
+  requestAccess: (p: RequestAccessPayload) =>
+    apiFetch<{ success: boolean }>('/auth/request-access', { method: 'POST', body: JSON.stringify(p) }),
 
   forgotPassword: (p: ForgotPasswordPayload) =>
     apiFetch<{ success: boolean; message: string }>('/auth/forgot-password', { method: 'POST', body: JSON.stringify(p) }),

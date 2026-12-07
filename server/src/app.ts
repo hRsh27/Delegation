@@ -18,6 +18,7 @@ import { departmentRouter } from "./modules/departments/department.routes.js"
 import { customRoleRouter } from "./modules/customRoles/customRole.routes.js"
 import { holidayRouter } from "./modules/holidays/holiday.routes.js"
 import { leaveRouter } from "./modules/leave/leave.routes.js"
+import { accessRequestRouter } from "./modules/accessRequests/accessRequest.routes.js"
 import { approvalCoverRouter } from "./modules/approvalCover/approvalCover.routes.js"
 import { extraWorkingDayRouter } from "./modules/extraWorkingDays/extraWorkingDay.routes.js"
 import { dressTypeRouter } from "./modules/dressTypes/dressType.routes.js"
@@ -154,6 +155,7 @@ class App {
         this.app.use('/custom-roles', customRoleRouter);
         this.app.use('/holidays', dropScoresOnWrite, holidayRouter);
         this.app.use('/leave', dropScoresOnWrite, leaveRouter);
+        this.app.use('/access-requests', dropScoresOnWrite, accessRequestRouter);
         this.app.use('/approval-cover', approvalCoverRouter);
         this.app.use('/extra-working-days', dropScoresOnWrite, extraWorkingDayRouter);
         this.app.use('/dress-types', dressTypeRouter);
