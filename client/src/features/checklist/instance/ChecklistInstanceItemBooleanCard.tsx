@@ -24,6 +24,7 @@ import { useStagedPhotos } from './stagedPhotos';
 import { MAX_LIVE_PHOTOS } from './cameraSupport';
 import { isFlaggedAnswer } from '../checklistDisplay';
 import { RemarkDialog } from './ItemRemarksField';
+import { useMarkNotApplicable } from './useMarkNotApplicable';
 import { isEarlierPhoto, photosInRound, useRoundStart } from './correctionRound';
 import { describeAnswer, useReviewEdits } from './reviewEdits';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
@@ -103,6 +104,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
   const baselinePhotos = useRef<ReadonlySet<string>>(new Set());
   const [reasonDraft, setReasonDraft] = useState(item.conditionalReasonValue ?? '');
   const [naOpen, setNaOpen] = useState(false);
+  const na = useMarkNotApplicable(item, instanceId);
   const [noOpen, setNoOpen] = useState(false);
   const accepted = item.acceptableAnswers ?? [];
 
@@ -379,7 +381,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
           {canMarkNa && (
             <button
               type="button"
-              onClick={() => { haptic('tap'); setNaOpen(true); }}
+              onClick={() => { haptic('tap'); if (na.needsReason) setNaOpen(true); else na.markNow(); }}
               aria-label={`Mark not applicable: ${item.label}`}
               title="Not applicable"
               className="group flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-surface-hover/50 px-3 font-display text-sm font-semibold text-text-secondary outline-none transition-colors duration-150 ease-out hover:border-border-hover hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.97] sm:t-card pointer-coarse:min-h-11 [-webkit-tap-highlight-color:transparent]"

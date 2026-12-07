@@ -15,6 +15,7 @@ import { viewAsRouter } from "./modules/viewAs/viewAs.routes.js"
 import { errorHandler } from "./middleware/errorHandler/errorHandler.js"
 import { StoreRouter } from "./modules/stores/store.routes.js"
 import { departmentRouter } from "./modules/departments/department.routes.js"
+import { checklistNaPolicyRouter } from "./modules/checklistNaPolicy/checklistNaPolicy.routes.js"
 import { customRoleRouter } from "./modules/customRoles/customRole.routes.js"
 import { holidayRouter } from "./modules/holidays/holiday.routes.js"
 import { leaveRouter } from "./modules/leave/leave.routes.js"
@@ -152,6 +153,7 @@ class App {
         this.app.use('/view-as', viewAsRouter);
         this.app.use('/stores', dropScoresOnWrite, StoreRouter);
         this.app.use('/departments', dropScoresOnWrite, departmentRouter);
+        this.app.use('/checklist-na-policy', checklistNaPolicyRouter);
         this.app.use('/custom-roles', customRoleRouter);
         this.app.use('/holidays', dropScoresOnWrite, holidayRouter);
         this.app.use('/leave', dropScoresOnWrite, leaveRouter);

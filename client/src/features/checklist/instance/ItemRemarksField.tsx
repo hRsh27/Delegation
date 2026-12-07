@@ -7,6 +7,7 @@ import { useConfirm } from '@/components/confirmDialog';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 import { hasInlineNa } from './fill/inlineNa';
 import { useReviewEdits } from './reviewEdits';
+import { useMarkNotApplicable } from './useMarkNotApplicable';
 import { cn } from '@/lib/utils';
 
 interface ItemRemarksFieldProps {
@@ -81,7 +82,7 @@ export const RemarkDialog = ({ item, instanceId, mode, saved, missing, onClose }
     if (mode === 'na') {
       record(item);
       mutation.mutate(
-        { itemId: item.id, isDone: true, notApplicable: true, remarks: text },
+        { itemId: item.id, isDone: true, notApplicable: true, remarks: text || undefined },
         { onSuccess: onClose },
       );
       return;
@@ -105,7 +106,8 @@ export const RemarkDialog = ({ item, instanceId, mode, saved, missing, onClose }
     ? { ...baseCopy, title: 'Why did it fail?', hint: 'Say why it failed. The reviewer sees your reason.' }
     : baseCopy;
   const copy = mode === 'na' && item.itemType === 'AUDIT' ? { ...baseCopy, ...AUDIT_NA_COPY } : failWording;
-  const saveDisabled = mode === 'na' || mode === 'no' ? !value.trim() : value.trim() === saved;
+  const reasonOptional = mode === 'na' && item.naCommentRequired === false;
+  const saveDisabled = mode === 'na' || mode === 'no' ? !value.trim() && !reasonOptional : value.trim() === saved;
   const removing = mode === 'remark' && !!saved && !value.trim();
 
   return (
@@ -125,7 +127,7 @@ export const RemarkDialog = ({ item, instanceId, mode, saved, missing, onClose }
         <div className="flex flex-col gap-1.5">
           <Textarea
             id={`item-note-${item.id}`}
-            label={mode === 'remark' && missing ? "This item is overdue. Say why it isn't done yet." : copy.hint}
+            label={mode === 'remark' && missing ? "This item is overdue. Say why it isn't done yet." : reasonOptional ? `Optional. ${copy.hint}` : copy.hint}
             labelClassName="font-medium"
             autoFocus
             value={value}
@@ -185,6 +187,7 @@ export const RemarkAddControl = ({ item, instanceId, required, canEdit, classNam
 export const ItemRemarksField = memo(function ItemRemarksField({ item, instanceId, required, canEdit, addInline = false }: ItemRemarksFieldProps & { addInline?: boolean }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const closeDialog = useCallback(() => setMode(null), []);
+  const na = useMarkNotApplicable(item, instanceId);
 
   const saved = item.remarks?.trim() ?? '';
   const auditStarted = item.itemType === 'AUDIT' && item.submissions.some((s) => s.isDone);
@@ -223,8 +226,9 @@ export const ItemRemarksField = memo(function ItemRemarksField({ item, instanceI
             {canMarkNa && (
               <button
                 type="button"
-                onClick={() => setMode('na')}
-                className="inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 pointer-coarse:min-h-11 px-3 rounded-full border border-border-hover t-meta font-display font-semibold text-text-muted hover:text-text hover:border-text-light transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
+                onClick={() => (na.needsReason ? setMode('na') : na.markNow())}
+                disabled={na.pending}
+                className="inline-flex items-center gap-1.5 disabled:opacity-50 min-h-11 sm:min-h-8 pointer-coarse:min-h-11 px-3 rounded-full border border-border-hover t-meta font-display font-semibold text-text-muted hover:text-text hover:border-text-light transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
               >
                 <Ban size={13} />
                 Not applicable

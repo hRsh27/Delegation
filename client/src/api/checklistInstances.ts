@@ -93,6 +93,8 @@ export type ChecklistInstanceItem = {
   requiresLivePhoto:  boolean;
   isCritical:         boolean;
   allowNotApplicable?: boolean;
+  /** False when this run's departments and stores let people mark N/A without writing why. */
+  naCommentRequired?: boolean;
   auditPhotoOnlyOnMiss?: boolean;
   itemType:           ChecklistItemType;
   accessories:        string[];

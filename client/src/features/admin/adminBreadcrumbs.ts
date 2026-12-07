@@ -65,6 +65,9 @@ export function getAdminBreadcrumbs(pathname: string, search = ''): BreadcrumbTr
   if (pathname.startsWith('/admin/holidays')) {
     return [DASHBOARD, ADMIN_ROOT, { label: 'Holidays' }];
   }
+  if (pathname.startsWith('/admin/checklist-na')) {
+    return [DASHBOARD, ADMIN_ROOT, { label: 'N/A rules' }];
+  }
   if (pathname.startsWith('/admin/dress-types')) {
     return [DASHBOARD, ADMIN_ROOT, { label: 'Dress Types' }];
   }

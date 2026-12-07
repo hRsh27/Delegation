@@ -58,6 +58,7 @@ const FormerPeoplePage = lazy(() => import('./features/checklist/former').then(m
 const SystemHealthPage = lazy(() => import('./features/admin/health').then(m => ({ default: m.SystemHealthPage })));
 const AuditLogPage = lazy(() => import('./features/admin/auditLog').then(m => ({ default: m.AuditLogPage })));
 const DressTypesPage = lazy(() => import('./features/admin/dressTypes').then(m => ({ default: m.DressTypesPage })));
+const ChecklistNaPage = lazy(() => import('./features/admin/checklistNa').then(m => ({ default: m.ChecklistNaPage })));
 const HolidaysPage = lazy(() => import('./features/admin/holidays').then(m => ({ default: m.HolidaysPage })));
 const SettingsPage = lazy(() => import('./features/admin/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const ChecklistTemplateList = lazy(() => import('./features/admin/checklistTemplate').then(m => ({ default: m.ChecklistTemplateList })));
@@ -385,6 +386,7 @@ const router = createBrowserRouter([
               },
               { path: '/admin/holidays', element: <HolidaysPage /> },
               { path: '/admin/dress-types', element: <DressTypesPage /> },
+              { path: '/admin/checklist-na', element: <ChecklistNaPage /> },
               { path: '/admin/checklist-former', element: <FormerPeoplePage /> },
               { path: '/admin/checklist-weekly', element: <WeeklyRedirect /> },
               { path: '/admin/presence', element: <Navigate to="/admin/directory?tab=online" replace /> },

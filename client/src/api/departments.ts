@@ -8,6 +8,7 @@ export type Department = {
   headOptional?: boolean;
   alarmReminders?: boolean;
   checklistNaAllowed?: boolean;
+  checklistNaCommentRequired?: boolean;
   checklistGalleryAllowed?: boolean;
   weekOffDays?: number[] | null;
 };

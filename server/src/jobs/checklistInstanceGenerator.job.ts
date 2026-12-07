@@ -26,7 +26,7 @@ import {
 } from "../db/schema/index.js"
 import { effectiveWeekOff } from "../modules/users/orgWeekOff.js"
 import type { ChecklistRecurrence, ChecklistResponseMode, ChecklistScoringMode } from "../db/schema/checklistDefinition.js"
-import { applyDepartmentPolicy } from "../modules/checklistDefinitions/departmentPolicy.js"
+import { applyDepartmentPolicy, naCommentRequiredFor } from "../modules/checklistDefinitions/departmentPolicy.js"
 import type { Gender } from "../db/schema/core.js"
 import { getCurrentPeriod, getUpcomingPeriod, UPCOMING_LEAD_DAYS, type Period } from "../utils/period.js"
 import { env } from "../config/env.js"
@@ -56,6 +56,8 @@ type GenerationItem = {
     referenceImageUrl: string | null
     isCritical: boolean
     allowNotApplicable: boolean
+    /** Set by the department and store N/A rules; a reason is needed when absent. */
+    naCommentRequired?: boolean
     itemType: (typeof checklistDefinitionItems.$inferSelect)["itemType"]
     accessories: string[] | null
     accessoriesFemale: string[] | null
@@ -205,6 +207,7 @@ const definitionConfig = (item: GenerationItem) => ({
     referenceImageUrl: item.referenceImageUrl ?? null,
     isCritical: item.isCritical,
     allowNotApplicable: item.allowNotApplicable,
+    naCommentRequired: item.naCommentRequired ?? true,
     auditPhotoOnlyOnMiss: item.itemType === "AUDIT" && item.auditPhotoOnlyOnMiss,
     accessories: item.accessories ?? [],
     numberEntryUnit: item.numberEntryUnit,
@@ -297,7 +300,7 @@ const stampAuditPeople = async (tx: Tx, itemId: string, userIds: string[], item:
     }
 }
 
-/** Applies the run's departments' N/A and gallery switches to each question. */
+/** Applies the N/A and gallery switches of the run's people's departments and stores to each question. */
 const withDepartmentPolicy = async (
     tx: Tx,
     items: GenerationItem[],
@@ -305,18 +308,28 @@ const withDepartmentPolicy = async (
 ): Promise<GenerationItem[]> => {
     if (!items.length) return items
     const people = assigneeIds.length
-        ? await tx.select({ departmentId: users.departmentId }).from(users).where(inArray(users.id, assigneeIds))
+        ? await tx.select({ departmentId: users.departmentId, storeId: users.storeId }).from(users).where(inArray(users.id, assigneeIds))
         : []
     const departmentIds = [...new Set(people.flatMap((p) => (p.departmentId ? [p.departmentId] : [])))]
+    const storeIds = [...new Set(people.flatMap((p) => (p.storeId ? [p.storeId] : [])))]
     const teams = departmentIds.length
-        ? await tx.select({ checklistNaAllowed: departments.checklistNaAllowed, checklistGalleryAllowed: departments.checklistGalleryAllowed })
-            .from(departments).where(inArray(departments.id, departmentIds))
+        ? await tx.select({
+            naAllowed: departments.checklistNaAllowed,
+            naCommentRequired: departments.checklistNaCommentRequired,
+            galleryAllowed: departments.checklistGalleryAllowed,
+        }).from(departments).where(inArray(departments.id, departmentIds))
         : []
+    const shops = storeIds.length
+        ? await tx.select({ naAllowed: stores.checklistNaAllowed, naCommentRequired: stores.checklistNaCommentRequired })
+            .from(stores).where(inArray(stores.id, storeIds))
+        : []
+    const sources = [...teams, ...shops]
     const policy = {
-        naAllowed: teams.some((t) => t.checklistNaAllowed),
-        galleryAllowed: teams.some((t) => t.checklistGalleryAllowed),
+        naAllowed: sources.some((t) => t.naAllowed),
+        galleryAllowed: teams.some((t) => t.galleryAllowed),
+        naCommentRequired: naCommentRequiredFor(sources),
     }
-    if (!policy.naAllowed && !policy.galleryAllowed) return items
+    if (!policy.naAllowed && !policy.galleryAllowed && policy.naCommentRequired) return items
     return items.map((item) => applyDepartmentPolicy(item, policy))
 }
 

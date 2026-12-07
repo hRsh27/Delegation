@@ -7,6 +7,8 @@ export type Store = {
   address: string | null;
   isActive: boolean;
   weekOffDays?: number[] | null;
+  checklistNaAllowed?: boolean;
+  checklistNaCommentRequired?: boolean;
 };
 
 export type ApiResponse<T> = { success: boolean; data: T };
