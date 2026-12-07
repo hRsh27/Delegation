@@ -28,11 +28,12 @@ export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps
 
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(15rem,1fr)_minmax(0,2fr)]">
-      <section aria-label={`${summary.label} by area`} className="flex min-w-0 flex-col gap-3 rounded-2xl bg-primary-800 p-4 text-white sm:p-5 dark:bg-primary-700">
+      {/* Phones skip the totals here (each card below carries its own) and keep only the note. */}
+      <section aria-label={`${summary.label} by area`} className={cn('flex min-w-0 flex-col gap-3 rounded-2xl bg-primary-800 p-4 text-white sm:p-5 dark:bg-primary-700 max-sm:px-4 max-sm:py-3', !note && 'max-sm:hidden')}>
         <StatLink
           to={summary.href}
           aria-label={`${summary.label}: ${summary.failed ? 'could not load' : summary.loading ? 'loading' : summary.total}. ${summary.caption}. Open the full list`}
-          className="-m-1 flex min-h-11 items-start justify-between gap-3 rounded-lg p-1 outline-none sm:min-h-0 transition-colors duration-150 hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/60"
+          className="-m-1 flex min-h-11 items-start justify-between gap-3 rounded-lg p-1 outline-none max-sm:hidden sm:min-h-0 transition-colors duration-150 hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/60"
         >
           <span className="flex min-w-0 flex-col gap-1">
             <span className="inline-flex items-center gap-2 t-meta font-display font-semibold text-white/80">
@@ -47,7 +48,7 @@ export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps
             : <span className="t-figure font-figure font-extrabold leading-none tabular-nums">{summary.failed ? '-' : summary.total}</span>}
         </StatLink>
 
-        <ul className="flex flex-col divide-y divide-white/10 rounded-xl bg-white/5">
+        <ul className="flex flex-col divide-y divide-white/10 rounded-xl bg-white/5 max-sm:hidden">
           {summary.parts.map((p) => {
             const Icon = p.icon;
             return (
@@ -70,7 +71,7 @@ export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps
         </ul>
 
         {approvals && (
-          <div className="flex flex-col gap-1.5 rounded-xl bg-white/5 px-3 py-2">
+          <div className="flex flex-col gap-1.5 rounded-xl bg-white/5 px-3 py-2 max-sm:hidden">
             <StatLink
               to={approvals.href ?? summary.href}
               aria-label={`${approvals.label}: ${approvals.failed ? 'could not load' : approvals.value}. Open`}
@@ -86,15 +87,15 @@ export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps
           </div>
         )}
 
-        {note && <p className="t-meta text-white/60">{note}</p>}
+        {note && <p className="t-meta text-white/60 max-sm:t-card max-sm:font-medium max-sm:text-white">{note}</p>}
       </section>
 
-      <div className={cn('grid grid-cols-2 gap-2 sm:gap-3', COLS[columns.length] ?? COLS[4])}>
+      <div className={cn('grid grid-cols-1 gap-3', COLS[columns.length] ?? COLS[4])}>
         {columns.map((column, index) => (
           <ModuleStatCard
             key={column.key}
             column={column}
-            className={odd && index === columns.length - 1 ? 'max-sm:col-span-2 lg:col-span-2 xl:col-span-1' : undefined}
+            className={odd && index === columns.length - 1 ? 'lg:col-span-2 xl:col-span-1' : undefined}
           />
         ))}
       </div>

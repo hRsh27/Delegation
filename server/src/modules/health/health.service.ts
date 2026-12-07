@@ -104,7 +104,7 @@ const jobsSection = async () => {
 const MAX_LISTED = 200
 
 const alertsSection = async () => {
-    const configured = pushService.isConfigured()
+    const configured = await pushService.isConfigured()
     try {
         const [people, subscriptions] = await Promise.all([
             db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, role: users.role }).from(users).where(eq(users.isActive, true)),

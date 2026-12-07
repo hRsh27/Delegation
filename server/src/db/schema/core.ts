@@ -473,6 +473,14 @@ export const pushSubscriptions = mysqlTable(
   ],
 );
 
+/** The server's own Web Push key pair, made once when .env has none. Never sent to clients except the public key. */
+export const pushKeys = mysqlTable('PushKey', {
+  id: varchar('id', { length: 32 }).primaryKey(),
+  publicKey: varchar('publicKey', { length: 191 }).notNull(),
+  privateKey: varchar('privateKey', { length: 191 }).notNull(),
+  createdAt: datetime('createdAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
+});
+
 export const notificationPreferences = mysqlTable('NotificationPreference', {
   userId: varchar('userId', { length: 191 }).primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   quietStart: varchar('quietStart', { length: 5 }),
