@@ -1,6 +1,5 @@
 import { memo, useMemo, type CSSProperties } from 'react';
 import { Link } from 'react-router';
-import { Building2, MapPinOff, Radio, Store, Users, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CountUp, PANEL_CLASS, Skeleton } from '../../../components';
 import { useDepartmentsQuery, usePresenceQuery, useUsersQuery } from '../hook';
@@ -22,7 +21,8 @@ interface Part {
 
 interface TileSchema {
   label: string;
-  icon: LucideIcon;
+  /** Phone label, for tiles too narrow for the full one. */
+  short?: string;
   to: string;
   total: (s: OrgSnapshot) => number | null;
   parts: (s: OrgSnapshot) => Part[];
@@ -36,7 +36,6 @@ const rowParts = (rows: readonly SnapshotRow[], to: (row: SnapshotRow) => string
 const TILES: Record<TileKey, TileSchema> = {
   people: {
     label: 'People',
-    icon: Users,
     to: href('users', { status: 'active' }),
     total: (s) => s.counts.activePeople,
     parts: (s) => [
@@ -47,28 +46,27 @@ const TILES: Record<TileKey, TileSchema> = {
   },
   online: {
     label: 'Online now',
-    icon: Radio,
+    short: 'Online',
     to: href('online'),
     total: (s) => s.online,
     parts: (s) => rowParts(s.onlineByStore, (row) => href('online', { store: row.id }), 'live'),
   },
   departments: {
     label: 'Departments',
-    icon: Building2,
+    short: 'Depts',
     to: href('departments', { status: 'active' }),
     total: (s) => s.counts.activeDepartments,
     parts: (s) => rowParts(s.topDepartments, (row) => href('users', { dept: row.id, status: 'active' })),
   },
   stores: {
     label: 'Stores',
-    icon: Store,
     to: href('stores', { status: 'active' }),
     total: (s) => s.counts.activeStores,
     parts: (s) => rowParts(s.storeHeadcounts, (row) => href('users', { store: row.id, status: 'active' })),
   },
   toPlace: {
     label: 'Needs placing',
-    icon: MapPinOff,
+    short: 'To place',
     to: href('users', { status: 'active' }),
     total: (s) => s.counts.unplaced,
     parts: (s) => [
@@ -107,13 +105,12 @@ interface StatTileProps {
 }
 
 const StatTile = memo(({ schema, snapshot, loading, index }: StatTileProps) => {
-  const Icon = schema.icon;
   const total = schema.total(snapshot);
   const parts = schema.parts(snapshot);
   return (
     <div
       style={{ '--stat-delay': `${index * 60}ms` } as CSSProperties}
-      className={cn(PANEL_CLASS, 'stat-rise relative flex min-w-0 flex-col gap-2 p-3 transition-colors duration-150 ease-out hover:border-border-hover')}
+      className={cn(PANEL_CLASS, 'stat-rise relative flex min-w-0 flex-col gap-2 p-3 transition-colors duration-150 ease-out hover:border-border-hover', 'max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-1 max-sm:py-2.5 max-sm:shadow-none max-sm:active:bg-surface-hover')}
     >
       <Link
         to={schema.to}
@@ -121,12 +118,17 @@ const StatTile = memo(({ schema, snapshot, loading, index }: StatTileProps) => {
         aria-label={`${schema.label}${total === null ? '' : `, ${total}`}`}
         className="absolute inset-0 cursor-pointer rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/50"
       />
-      <span className="pointer-events-none flex items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-500/10 text-primary-700 dark:text-primary-300" aria-hidden="true">
-            <Icon className="size-4" strokeWidth={2.25} />
+      {/* Label on top, number below on phones; side by side from sm up. */}
+      <span className="pointer-events-none flex items-center justify-between gap-2 max-sm:flex-col max-sm:justify-start max-sm:gap-1">
+        <span className="flex min-w-0 max-w-full items-center">
+          <span className="min-w-0 truncate t-meta font-display font-semibold text-text-secondary">
+            {schema.short ? (
+              <>
+                <span className="sm:hidden">{schema.short}</span>
+                <span className="max-sm:hidden">{schema.label}</span>
+              </>
+            ) : schema.label}
           </span>
-          <span className="min-w-0 truncate t-meta font-display font-semibold text-text-secondary">{schema.label}</span>
         </span>
         {loading ? (
           <Skeleton className="h-7 w-10" />
@@ -161,7 +163,14 @@ export const DirectoryStats = () => {
   const loading = users.isPending || departments.isPending || stores.isPending;
 
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1" aria-label="Overview">
+    <div
+      aria-label="Overview"
+      className={cn(
+        'grid sm:grid-cols-3 sm:gap-3 xl:grid-cols-5',
+        // Phones: one card, five equal columns.
+        'max-sm:grid-cols-5 max-sm:divide-x max-sm:divide-border/60 max-sm:overflow-hidden max-sm:rounded-xl max-sm:border max-sm:border-border max-sm:bg-surface',
+      )}
+    >
       {TILE_ORDER.map((key, index) => (
         <StatTile key={key} schema={TILES[key]} snapshot={snapshot} loading={loading} index={index} />
       ))}

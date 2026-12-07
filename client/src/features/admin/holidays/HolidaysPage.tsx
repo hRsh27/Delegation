@@ -87,8 +87,8 @@ const HolidayRowSkeleton = () => (
   </div>
 );
 
-const Stat = ({ value, label, icon, tint }: { value: string; label: string; icon: LucideIcon; tint: string }) => (
-  <StatCard modern compact label={label} value={value} icon={icon} iconTint={tint} />
+const Stat = ({ value, label, caption, icon, tint }: { value: string; label: string; caption?: string; icon: LucideIcon; tint: string }) => (
+  <StatCard modern compact label={label} value={value} caption={caption} icon={icon} iconTint={tint} />
 );
 
 export const HolidaysPage = () => {
@@ -214,11 +214,12 @@ export const HolidaysPage = () => {
       />
 
       <div className={cn('grid grid-cols-3 gap-2 transition-opacity duration-200 sm:gap-3', isPlaceholderData && 'opacity-50')} aria-busy={isPlaceholderData}>
-        <Stat value={String(total)} label={`Holidays in ${year}`} icon={CalendarDays} tint="text-primary-600" />
-        <Stat value={String(remaining)} label="Still to come" icon={CalendarClock} tint="text-warning" />
+        <Stat value={String(total)} label={`In ${year}`} icon={CalendarDays} tint="text-primary-600" />
+        <Stat value={String(remaining)} label="To come" icon={CalendarClock} tint="text-warning" />
         <Stat
           value={next && nextDiff !== null ? countdownLabel(nextDiff) : 'None'}
-          label={next ? `Until ${next.name}` : 'Nothing coming up'}
+          label="Next"
+          caption={next?.name}
           icon={Timer}
           tint="text-coral-600"
         />

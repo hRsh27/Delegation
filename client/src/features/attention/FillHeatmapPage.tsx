@@ -250,6 +250,18 @@ export const FillHeatmapPage = ({ leading }: { leading?: ReactNode } = {}) => {
     </>
   );
 
+  const exportMenu = (className?: string) => (
+    <ExportMenu
+      disabled={isDayScope ? !rows.length : !periodRows.length}
+      aria-label="Export the fill chart"
+      filename="fill-by-person"
+      sheetName="Fill"
+      title={exportTitleLines}
+      getRows={isDayScope ? exportRows : exportPeriodRows}
+      className={cn('h-11 rounded-lg shrink-0', className)}
+    />
+  );
+
   return (
     <div className="flex w-full flex-col gap-4 pt-2.5 sm:gap-6">
       {/* The stats lead the page, as in By checklist, so the two views read the same. */}
@@ -325,6 +337,21 @@ export const FillHeatmapPage = ({ leading }: { leading?: ReactNode } = {}) => {
               </FilterSection>
             )}
           </FilterPanel>
+          <div className="flex shrink-0 items-center gap-2 sm:hidden">
+            {!searchShown && (
+              <button
+                type="button"
+                onClick={openSearch}
+                aria-label="Search people"
+                aria-expanded={false}
+                aria-controls="fill-search"
+                className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border/60 bg-surface text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]"
+              >
+                <Search size={16} aria-hidden="true" />
+              </button>
+            )}
+            {exportMenu()}
+          </div>
         </div>
         <FilterChips chips={chips} />
         {scope !== 'all' && offset !== 0 && (
@@ -333,20 +360,9 @@ export const FillHeatmapPage = ({ leading }: { leading?: ReactNode } = {}) => {
           </button>
         )}
         <span className="hidden sm:block sm:flex-1" aria-hidden />
-        <div className="flex w-full items-center gap-2 sm:w-auto">
-          {!searchShown && (
-            <button
-              type="button"
-              onClick={openSearch}
-              aria-label="Search people"
-              aria-expanded={false}
-              aria-controls="fill-search"
-              className="ml-auto inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border/60 bg-surface text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] sm:hidden"
-            >
-              <Search size={16} aria-hidden="true" />
-            </button>
-          )}
-          <div className={cn('flex-1 sm:w-64 sm:flex-none', !searchShown && 'hidden sm:block')}>
+        {/* Phones: this row only opens for the search box; the search and export buttons sit in the stepper row above. */}
+        <div className={cn('items-center gap-2 sm:flex sm:w-auto', searchShown ? 'flex w-full' : 'hidden')}>
+          <div className="flex-1 sm:w-64 sm:flex-none">
             <Input
               id="fill-search"
               icon={Search}
@@ -358,15 +374,7 @@ export const FillHeatmapPage = ({ leading }: { leading?: ReactNode } = {}) => {
               aria-label="Search people"
             />
           </div>
-          <ExportMenu
-            disabled={isDayScope ? !rows.length : !periodRows.length}
-            aria-label="Export the fill chart"
-            filename="fill-by-person"
-            sheetName="Fill"
-            title={exportTitleLines}
-            getRows={isDayScope ? exportRows : exportPeriodRows}
-            className="h-11 rounded-lg shrink-0"
-          />
+          {exportMenu('max-sm:hidden')}
         </div>
       </section>
 

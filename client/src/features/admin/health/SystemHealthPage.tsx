@@ -296,7 +296,7 @@ export const SystemHealthPage = () => {
 
       <p className="t-meta text-text-muted">
         Scores that don&apos;t add up between pages?{' '}
-        <Link viewTransition to="/admin/data-check" className="font-display font-semibold text-text underline-offset-2 hover:underline">Open data check</Link>
+        <Link viewTransition to="/admin/data-check" className="font-display font-semibold text-text underline-offset-2 hover:underline relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1.5 pointer-coarse:after:-inset-y-3.5">Open data check</Link>
       </p>
     </div>
   );

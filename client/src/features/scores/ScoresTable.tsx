@@ -58,8 +58,41 @@ interface ScoresTableProps {
   scope?: ScoreScope;
 }
 
-export const ScoresTable = memo(({ view, rows, ranks, modules, sortKey, ascending, onSort, onOpen, onDrill, caption, scope }: ScoresTableProps) => (
-  <div className={TABLE_FRAME_CLASS}>
+/** Phones: one ranked row per entry (rank, name, overall score, due count); a tap opens the full breakdown. */
+const PhoneList = ({ view, rows, ranks, onOpen, caption, scope }: Pick<ScoresTableProps, 'view' | 'rows' | 'ranks' | 'onOpen' | 'caption' | 'scope'>) => (
+  <ol aria-label={caption} className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-surface sm:hidden">
+    {rows.map((r) => (
+      <li key={`${r.kind}:${r.id}`} className={cn(isHomeDepartment(r, scope) && 'bg-primary-500/5')}>
+        <button
+          type="button"
+          onClick={() => onOpen(r)}
+          className="flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left outline-none transition-colors duration-200 ease-out hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 active:bg-surface-hover"
+        >
+          <span className="w-6 shrink-0 text-center t-meta font-display font-bold tabular-nums text-text-secondary">
+            {ranks.get(r.id) ?? <span className="sr-only">Not ranked</span>}
+          </span>
+          <span className="min-w-0 flex-1"><NameBlock row={r} view={view} scope={scope} /></span>
+          <span className="flex shrink-0 flex-col items-end gap-0.5">
+            {r.totalDue === 0 ? <span className="t-card text-text-light">-</span> : <ScorePct value={r.overall} strong />}
+            <span className="t-meta text-text-muted tabular-nums">{r.totalDue} {SCORE_LABEL.due.toLowerCase()}</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+        </button>
+      </li>
+    ))}
+  </ol>
+);
+
+export const ScoresTable = memo((props: ScoresTableProps) => (
+  <>
+    <PhoneList {...props} />
+    <FullTable {...props} />
+  </>
+));
+ScoresTable.displayName = 'ScoresTable';
+
+const FullTable = ({ view, rows, ranks, modules, sortKey, ascending, onSort, onOpen, onDrill, caption, scope }: ScoresTableProps) => (
+  <div className={cn(TABLE_FRAME_CLASS, 'max-sm:hidden')}>
     <table className="w-full border-collapse text-left">
       <caption className="sr-only">{caption}</caption>
       <thead className="sticky top-0 z-20">
@@ -118,5 +151,4 @@ export const ScoresTable = memo(({ view, rows, ranks, modules, sortKey, ascendin
       </tbody>
     </table>
   </div>
-));
-ScoresTable.displayName = 'ScoresTable';
+);

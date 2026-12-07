@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { countOrg } from '../directory/orgCounts';
-import { Network, Search, Maximize2, Minimize2, Inbox, Layers, TriangleAlert, CircleCheck } from 'lucide-react';
+import { Network, Search, Maximize2, Minimize2, Inbox, Layers, TriangleAlert, CircleCheck, UserX } from 'lucide-react';
 import { Button, EmptyState, IconChip, InlineError, Input, PANEL_CLASS, PageHeader, Skeleton, ToggleChip, ViewToggle, useConfirm, type ViewTab } from '../../../components';
 import { adminApi, type AdminUser } from '../../../api/admin';
 import type { Department } from '../../../api/departments';
@@ -380,7 +380,7 @@ export const OrgStructurePage = ({ embedded = false }: OrgStructurePageProps) =>
           )}
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <div className="flex-1 basis-40 min-w-0 sm:max-w-xl">
+            <div className="min-w-0 flex-1 basis-full sm:basis-40 sm:max-w-xl">
               <Input
                 id="org-search"
                 type="search"
@@ -393,10 +393,12 @@ export const OrgStructurePage = ({ embedded = false }: OrgStructurePageProps) =>
             </div>
             {(people.deactivated > 0 || showDeactivated) && (
               <ToggleChip on={showDeactivated} onClick={() => setShowDeactivated((v) => !v)}>
-                Show deactivated{people.deactivated > 0 ? ` (${people.deactivated})` : ''}
+                <UserX className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="max-sm:sr-only">Show deactivated</span>
+                    {people.deactivated > 0 ? ` (${people.deactivated})` : ''}
               </ToggleChip>
             )}
-            <div className="flex items-center gap-2 sm:ml-auto shrink-0">
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               {embedded && view === 'matrix' && expandCollapse}
               <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} shortcuts={false} storageKey="view:org-structure" />
             </div>

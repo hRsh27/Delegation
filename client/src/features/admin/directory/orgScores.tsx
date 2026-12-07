@@ -1,6 +1,6 @@
 import { useContext, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ChevronRight, Trophy, type LucideIcon } from 'lucide-react';
+import { ChevronRight, ClipboardCheck, ClipboardList, TicketCheck, Trophy, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CountUp, IconChip, Skeleton } from '../../../components';
 import type { ExplorerBlock, ExplorerRow } from '../../../api/scores';
@@ -82,10 +82,10 @@ const TONE_BAR = { success: 'bg-success', warning: 'bg-warning', danger: 'bg-dan
 
 const ZONES = 'linear-gradient(to right, color-mix(in oklab, var(--color-danger) 16%, transparent) 50%, color-mix(in oklab, var(--color-warning) 16%, transparent) 50% 80%, color-mix(in oklab, var(--color-success) 16%, transparent) 80%)';
 
-const MODULES: { key: 'checklist' | 'ticket' | 'delegation'; label: string }[] = [
-  { key: 'checklist', label: 'Checklists' },
-  { key: 'ticket', label: 'Tickets' },
-  { key: 'delegation', label: 'Delegations' },
+const MODULES: { key: 'checklist' | 'ticket' | 'delegation'; label: string; icon: LucideIcon }[] = [
+  { key: 'checklist', label: 'Checklists', icon: ClipboardCheck },
+  { key: 'ticket', label: 'Tickets', icon: TicketCheck },
+  { key: 'delegation', label: 'Delegations', icon: ClipboardList },
 ];
 
 const RangeLine = ({ value, tone, size = 'md', delay = 0 }: { value: number; tone: keyof typeof TONE_BAR; size?: 'sm' | 'md'; delay?: number }) => (
@@ -150,7 +150,7 @@ export const ScoreStrip = ({ kind, id, name, row, from, to, failed }: ScoreStrip
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-800 text-white" aria-hidden="true">
           <Trophy className="size-4" strokeWidth={2.25} />
         </span>
-        <span className="min-w-0 flex-1 t-meta font-display font-semibold text-text-secondary">Score this month</span>
+        <span className="min-w-0 flex-1 t-meta font-display font-semibold text-text-secondary"><span className="max-sm:hidden">Score this month</span><span className="sm:hidden">This month</span></span>
         {loading ? (
           <Skeleton className="h-5 w-12" />
         ) : overall === null ? (
@@ -160,7 +160,7 @@ export const ScoreStrip = ({ kind, id, name, row, from, to, failed }: ScoreStrip
             <span className={cn('t-stat font-display font-extrabold leading-none tabular-nums', TONE_TEXT[tone])}>
               <CountUp value={Math.round(overall)} fromZero format={(n) => `${n}%`} />
             </span>
-            <ToneChip tone={tone} />
+            <span className="max-sm:hidden"><ToneChip tone={tone} /></span>
           </>
         )}
         <ChevronRight className="size-4 shrink-0 text-text-light transition-transform duration-150 group-hover/score:translate-x-0.5" aria-hidden="true" />
@@ -169,7 +169,7 @@ export const ScoreStrip = ({ kind, id, name, row, from, to, failed }: ScoreStrip
       {overall !== null && (
         <span className="flex flex-col gap-1">
           <RangeLine value={overall} tone={tone} />
-          <span className="relative block h-3.5 t-meta font-medium text-text-light" aria-hidden="true">
+          <span className="relative block h-3.5 t-meta font-medium text-text-light max-sm:hidden" aria-hidden="true">
             <span className="absolute left-0">0</span>
             <span className="absolute -translate-x-1/2" style={{ left: '50%' }}>50</span>
             <span className="absolute -translate-x-1/2" style={{ left: '80%' }}>80</span>
@@ -184,8 +184,10 @@ export const ScoreStrip = ({ kind, id, name, row, from, to, failed }: ScoreStrip
             const t = rateTone(m.score, Number.MAX_SAFE_INTEGER);
             return (
               <span key={m.key} className="flex min-w-0 flex-col gap-1">
-                <span className="flex items-baseline justify-between gap-1">
-                  <span className="truncate t-meta font-medium text-text-muted">{m.label}</span>
+                {/* Phones: the module icon stands in for its name so the three columns never truncate. */}
+                <span className="flex items-center justify-between gap-1 sm:items-baseline">
+                  <span className="truncate t-meta font-medium text-text-muted max-sm:hidden">{m.label}</span>
+                  <m.icon className="size-3.5 shrink-0 text-text-muted sm:hidden" strokeWidth={2.25} aria-label={m.label} />
                   <span className={cn('t-meta font-display font-bold tabular-nums', TONE_TEXT[t])}>{Math.round(m.score)}%</span>
                 </span>
                 <RangeLine value={m.score} tone={t} size="sm" delay={120 + i * 70} />

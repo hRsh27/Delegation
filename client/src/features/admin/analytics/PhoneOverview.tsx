@@ -146,7 +146,8 @@ export const PhoneOverview = ({ scoreWindow: win, range, onRangeChange, isRefres
     <div className="flex w-full flex-col gap-6">
       <section aria-label="Period" className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <h2 className="t-section font-display font-bold text-text">Period</h2>
+          <div className="flex shrink-0 items-center gap-2">
             {actions}
             <Button variant="ghost" size="sm" onClick={onRefresh} disabled={isRefreshing} aria-label="Refresh numbers" className="pointer-coarse:min-h-11">
               <RefreshCw size={14} aria-hidden="true" className={cn(isRefreshing && 'animate-spin')} />
@@ -276,12 +277,12 @@ export const PhoneOverview = ({ scoreWindow: win, range, onRangeChange, isRefres
           <EmptyState size="compact" icon={BreakdownIcon} title="No data" />
         ) : (
           <>
-            <ul className="flex flex-col gap-2" aria-label={breakdownView === 'store' ? 'Stores' : 'Departments'}>
+            <ul className={cn(PANEL_CLASS, 'flex flex-col divide-y divide-border/60 overflow-hidden')} aria-label={breakdownView === 'store' ? 'Stores' : 'Departments'}>
               {visibleRows.map((row) => {
                 const value = overallOf(row);
                 const tone = toneOf(value);
                 return (
-                  <li key={row.id} className={cn(PANEL_CLASS, 'flex flex-col gap-2 p-3.5')}>
+                  <li key={row.id} className="flex flex-col gap-2 px-3.5 py-3">
                     <div className="flex items-start justify-between gap-3">
                       <p className="min-w-0 flex-1 t-card font-display font-bold text-text leading-snug">{row.name}</p>
                       <span className={cn('shrink-0 t-card font-display font-bold tabular-nums', TONE_TEXT[tone])}>
@@ -295,15 +296,17 @@ export const PhoneOverview = ({ scoreWindow: win, range, onRangeChange, isRefres
                 );
               })}
             </ul>
-            {rows.length > BREAKDOWN_PREVIEW && (
-              <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)} className="self-center pointer-coarse:min-h-11">
-                {showAll ? 'Less' : `All ${rows.length}`}
+            <div className="flex items-center justify-between gap-2">
+              {rows.length > BREAKDOWN_PREVIEW ? (
+                <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)} className="pointer-coarse:min-h-11">
+                  {showAll ? 'Show less' : `Show all ${rows.length}`}
+                </Button>
+              ) : <span aria-hidden />}
+              <Button variant="ghost" size="sm" onClick={() => onOpenScores(breakdownView)} className="pointer-coarse:min-h-11">
+                Full ranking
+                <ArrowRight size={14} aria-hidden="true" />
               </Button>
-            )}
-            <Button variant="ghost" size="sm" onClick={() => onOpenScores(breakdownView)} className="self-center pointer-coarse:min-h-11">
-              Ranking
-              <ArrowRight size={14} aria-hidden="true" />
-            </Button>
+            </div>
           </>
         )}
       </section>
