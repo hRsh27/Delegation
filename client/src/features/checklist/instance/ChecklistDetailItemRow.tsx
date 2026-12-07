@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { memo, type ReactElement } from 'react';
 import { AlertTriangle, Camera, Check, Copy, CornerUpLeft, History, ImageOff, MessageSquareText, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ActionLabel, IconChip, NoticeBanner, ToggleChip } from '../../../components';
+import { IconChip, NoticeBanner, ToggleChip } from '../../../components';
 import { Switch } from '../../../components/switch';
 import { RetakePhotoPanel } from './RetakePhotoPanel';
 import { itemFlags, photoBreakdown } from './reviewFlags';
@@ -108,7 +108,7 @@ export interface DetailItemRowProps {
 }
 
 const DECISION_PILL =
-  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3.5 t-meta font-display font-semibold outline-none transition-colors duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:min-h-8 md:min-w-0 sm:pointer-coarse:min-h-11';
+  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 max-sm:px-2.5 t-meta font-display font-semibold outline-none transition-colors duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:min-h-8 md:min-w-0 sm:pointer-coarse:min-h-11';
 
 export const DetailItemRow = memo(({
   item, instanceId, canWork, isLocked, currentUserId, overdue, selecting, picked, onTogglePicked, canWaive, canRaiseTicket = false, note = '', onNoteChange, photoOnly = false, onTogglePhotoOnly, looksRight = false, onToggleLooksRight, number,
@@ -200,30 +200,30 @@ export const DetailItemRow = memo(({
             <WaiveAction instanceId={instanceId} item={item} />
           </div>
         )}
-        <div className={cn('overflow-hidden rounded-2xl border bg-surface [&>*:first-child]:rounded-none [&>*:first-child]:border-0', sentBack ? 'border-danger/30' : 'border-border/60')}>
+        <div className={cn('overflow-hidden rounded-2xl border bg-surface [&>*:first-child]:rounded-none [&>*:first-child]:border-0 max-sm:[&>*:first-child]:gap-2.5 max-sm:[&>*:first-child]:p-3', sentBack ? 'border-danger/30' : 'border-border/60')}>
           {item.isNotApplicable ? (
             <NotApplicableItemCard item={item} instanceId={instanceId} canEdit={canEdit} />
           ) : (
             ITEM_CARD_RENDERERS[item.itemType](item, { instanceId, canWork: retaking ? false : canWork, isLocked, currentUserId, remarkControl: inlineRemark ? remarkControl : null })
           )}
           {retaking && <RetakePhotoPanel item={item} instanceId={instanceId} />}
-          <div className="border-t border-border/50 px-3 py-2 sm:px-4 empty:hidden">
+          <div className="border-t border-border/50 px-3 py-1.5 sm:px-4 sm:py-2 empty:hidden">
             <ItemRemarksField item={item} instanceId={instanceId} required={overdue} canEdit={canEdit} addInline={inlineRemark} />
           </div>
           {(selecting || canRaiseTicket || item.reviewTicketId) && (
             <div className="flex items-center justify-between gap-2 border-t border-border/50 px-3 py-1.5 sm:px-4">
               {selecting && onToggleLooksRight ? (
-                <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Your check of: ${item.label}`}>
+                <div className="flex items-center gap-2 max-sm:min-w-0 max-sm:flex-1 sm:flex-wrap" role="group" aria-label={`Your check of: ${item.label}`}>
                   <button
                     type="button"
                     aria-pressed={looksRight}
                     onClick={() => onToggleLooksRight(item.id)}
                     aria-label={`Looks right: ${item.label}`}
                     title="Looks right"
-                    className={cn(DECISION_PILL, looksRight ? 'border-success/40 bg-success/10 text-success' : 'border-border text-text-secondary hover:border-border-hover hover:text-text')}
+                    className={cn(DECISION_PILL, 'max-sm:flex-1', looksRight ? 'border-success/40 bg-success/10 text-success' : 'border-border text-text-secondary hover:border-border-hover hover:text-text')}
                   >
                     <Check size={13} strokeWidth={2.75} aria-hidden />
-                    <ActionLabel>Looks right</ActionLabel>
+                    <span className="sm:hidden md:inline">Looks right</span>
                   </button>
                   <button
                     type="button"
@@ -231,10 +231,10 @@ export const DetailItemRow = memo(({
                     onClick={() => onTogglePicked(item.id)}
                     aria-label={picked ? `Sending back: ${item.label}` : `Send back: ${item.label}`}
                     title={picked ? 'Sending back' : 'Send back'}
-                    className={cn(DECISION_PILL, picked ? 'border-danger/40 bg-danger/10 text-danger' : 'border-border text-text-secondary hover:border-border-hover hover:text-text')}
+                    className={cn(DECISION_PILL, 'max-sm:flex-1', picked ? 'border-danger/40 bg-danger/10 text-danger' : 'border-border text-text-secondary hover:border-border-hover hover:text-text')}
                   >
                     <CornerUpLeft size={13} strokeWidth={2.5} aria-hidden />
-                    <ActionLabel>{picked ? 'Sending back' : 'Send back'}</ActionLabel>
+                    <span className="sm:hidden md:inline">{picked ? 'Sending back' : 'Send back'}</span>
                   </button>
                 </div>
               ) : selecting ? (
@@ -247,7 +247,7 @@ export const DetailItemRow = memo(({
                   className={cn(DECISION_PILL, picked ? 'border-danger/40 bg-danger/10 text-danger' : 'border-border text-text-secondary hover:border-border-hover hover:text-text')}
                 >
                   <CornerUpLeft size={13} strokeWidth={2.5} aria-hidden />
-                  <ActionLabel>{picked ? 'Sending back' : 'Send back'}</ActionLabel>
+                  <span className="sm:hidden md:inline">{picked ? 'Sending back' : 'Send back'}</span>
                 </button>
               ) : <span />}
               {(canRaiseTicket || item.reviewTicketId) && <RaiseTicketAction item={item} canRaise={canRaiseTicket} />}

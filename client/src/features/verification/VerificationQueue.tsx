@@ -359,8 +359,8 @@ export const VerificationQueue = () => {
   if (openRow && params.view === 'waiting') {
     const position = visibleRows.findIndex((r) => r.id === openRow.id) + 1;
     return (
-      <div key={openRow.id} className="view-enter flex flex-col gap-4 pt-2.5 w-full max-w-4xl mx-auto">
-        <div className="flex items-center justify-between gap-3">
+      <div key={openRow.id} className="view-enter flex flex-col gap-3 sm:gap-4 pt-2.5 w-full max-w-4xl mx-auto">
+        <div className="flex items-center justify-between gap-3 max-sm:hidden">
           <button type="button" onClick={closeRun} className={cn(BACK_BUTTON, 'max-md:hidden')}>
             <ArrowLeft size={15} aria-hidden />
             Back to list
@@ -378,7 +378,7 @@ export const VerificationQueue = () => {
 
   return (
     <div className="view-enter flex flex-col gap-3 sm:gap-4 pt-2.5 w-full max-w-(--container-width) mx-auto">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 max-sm:hidden">
         <button type="button" onClick={goBack} className={cn(BACK_BUTTON, 'max-md:hidden')}>
           <ArrowLeft size={15} aria-hidden />
           Back
