@@ -350,7 +350,7 @@ export const BuilderReviewStep = ({
               <Row label="Reviewers">
                 <div className="flex flex-col gap-2">
                   {reviewerIds.length === 0 ? (
-                    <span className="text-text-muted">No one extra picked. PC and Admin, and each assignee’s department head, can still review.</span>
+                    <span className="text-text-muted">No one extra picked. Only PC and Admin can review.</span>
                   ) : everyone.isPending ? (
                     <Skeleton className="h-8 w-48 rounded-full" />
                   ) : everyone.isError ? (

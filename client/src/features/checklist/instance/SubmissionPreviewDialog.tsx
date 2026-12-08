@@ -88,7 +88,7 @@ export const SubmissionPreviewDialog = ({ instance, now, canRevoke, onClose }: S
         )}
       </div>
       {open && <p className="t-meta text-text-muted">Tap Correct on a question to reopen just that one. The rest stays as it is. This doesn't count against compliance.</p>}
-      {canRevoke && !open && <p className="t-meta text-text-muted">An admin, PC, or your department head can still send questions back if something needs fixing.</p>}
+      {canRevoke && !open && <p className="t-meta text-text-muted">An admin, PC, or a reviewer can still send questions back if something needs fixing.</p>}
 
       <ul className="flex flex-col gap-2" aria-label="Submitted answers">
         {instance.items.map((item) => {

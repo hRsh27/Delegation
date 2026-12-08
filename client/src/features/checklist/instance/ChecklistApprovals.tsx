@@ -99,8 +99,8 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
     : query.isError && !query.data
       ? 'The queue could not be loaded.'
       : waiting === 0
-        ? 'Your department is completely clear'
-        : `${waiting} checklist${waiting !== 1 ? 's' : ''} from your department waiting on review${oldest ? `. Oldest waiting: ${formatWaiting(oldest, now)}` : ''}`;
+        ? 'Nothing waiting on your review'
+        : `${waiting} checklist${waiting !== 1 ? 's' : ''} waiting on your review${oldest ? `. Oldest waiting: ${formatWaiting(oldest, now)}` : ''}`;
 
   return (
     <div className="flex flex-col gap-6 w-full">

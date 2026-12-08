@@ -329,11 +329,8 @@ export const getDepartmentIdsForUserIds = async (userIds: string[]): Promise<Set
 
 export const assertCanView = async (instance: { assigneeIds: string[]; reviewerIds: string[] }, user: AccessTokenPayload) => {
     const isAssignee = instance.assigneeIds.some((id) => id === user.sub)
+    // A department head sees a run only when picked on it (person or reviewer), not every run of their department.
     if (isAdminOrPc(user.role) || user.role === "APPROVAL_MANAGER" || isAssignee || instance.reviewerIds.includes(user.sub)) return
-    if (isHod(user) && user.departmentId) {
-        const departmentIds = await getDepartmentIdsForUserIds(instance.assigneeIds)
-        if (departmentIds.has(user.departmentId)) return
-    }
     const covers = await approvalCoverService.activeCoversFor(user.sub)
     if (covers.length > 0) {
         const departmentIds = await getDepartmentIdsForUserIds(instance.assigneeIds)
@@ -521,10 +518,17 @@ export type InstanceListFilter = {
     userId?: string
     hideEnded?: boolean
     departmentId?: string
+    reviewerId?: string
     excludeUserId?: string
     from?: string
     to?: string
 }
+
+/** Runs this person is picked on as a reviewer. */
+export const instanceReviewedByCondition = (userId: string): SQL => sql`EXISTS (
+    SELECT 1 FROM ${checklistInstanceReviewers} r
+    WHERE r.instanceId = ${checklistInstances.id} AND r.userId = ${userId}
+)`
 
 export const instanceInDepartmentCondition = (departmentId: string): SQL => sql`EXISTS (
     SELECT 1 FROM ${checklistInstanceAssignees} a
@@ -578,6 +582,7 @@ export const instanceConditions = (filter: InstanceListFilter): SQL | undefined 
     }
 
     if (filter.departmentId) conditions.push(instanceInDepartmentCondition(filter.departmentId))
+    if (filter.reviewerId) conditions.push(instanceReviewedByCondition(filter.reviewerId))
 
     if (filter.userId && filter.hideEnded !== false) conditions.push(sql`NOT ${closedBeforeTodayExpr}`)
 
@@ -601,11 +606,7 @@ export const pendingApprovalScope = async (user: AccessTokenPayload): Promise<SQ
         SELECT 1 FROM ${checklistInstanceReviewers} r
         WHERE r.instanceId = ${checklistInstances.id} AND r.userId IN (${sql.join(reviewerIds.map((id) => sql`${id}`), sql`, `)})
     )`]
-    const departmentIds = new Set<string>()
-    if (isHod(user) && user.departmentId) departmentIds.add(user.departmentId)
-    for (const cover of covers) if (isHod(cover) && cover.departmentId) departmentIds.add(cover.departmentId)
-    const withHead = sql`(${checklistInstances.approvalStage} IS NULL OR ${checklistInstances.approvalStage} = 'HOD')`
-    for (const departmentId of departmentIds) parts.push(sql`(${instanceInDepartmentCondition(departmentId)} AND ${withHead})`)
+    // Department heads approve only runs they are picked on as a reviewer, so there is no department-wide part here.
     return and(notOwnRun, sql`(${sql.join(parts, sql` OR `)})`)
 }
 

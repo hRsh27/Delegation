@@ -32,6 +32,7 @@ checklistInstanceRouter.get("/:id/items/:itemId/previous", checklistInstanceCont
 checklistInstanceRouter.get("/:id", checklistInstanceController.getOne)
 checklistInstanceRouter.patch("/:id/submit", checklistInstanceController.submit)
 checklistInstanceRouter.post("/:id/revoke", checklistInstanceController.revoke)
+checklistInstanceRouter.post("/:id/reset", requireRole("ADMIN", "PC"), checklistInstanceController.resetResponses)
 checklistInstanceRouter.get("/admin/test-runs/checklists", requireRole("ADMIN"), checklistInstanceController.cleanupChecklists)
 checklistInstanceRouter.get("/admin/test-runs/people", requireRole("ADMIN"), checklistInstanceController.cleanupPeople)
 checklistInstanceRouter.post("/admin/test-runs/preview", requireRole("ADMIN"), checklistInstanceController.previewTestRuns)

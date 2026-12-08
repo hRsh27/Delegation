@@ -30,7 +30,7 @@ export const BuilderReviewersPanel = ({ storeIds, reviewerIds, onReviewerIdsChan
             <ArrowRight size={14} className="text-text-muted" aria-hidden />
             <IconChip icon={false} label="PC" />
           </span>
-          <span className="t-meta text-text-muted">Every run goes here first. With no head, it goes straight to PC.</span>
+          <span className="t-meta text-text-muted">A department head sees and approves a run only when picked below. With no head picked, it goes straight to PC.</span>
         </div>
         <ChecklistReviewersField
           hideTitle

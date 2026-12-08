@@ -243,7 +243,7 @@ export const ChecklistHistory = () => {
         title="History"
         subtitle={orgWide
           ? 'Past audits and checklists across every store.'
-          : 'Past audits and checklists for the people who are in your department today.'}
+          : 'Past audits and checklists you are picked to review.'}
       />
 
       <Tabs value={tab} onValueChange={changeTab} className="gap-6">

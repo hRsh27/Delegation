@@ -1,0 +1,28 @@
+import { useConfirm } from '@/components/confirmDialog';
+import { useResetChecklistRunMutation } from '../hook';
+import type { ChecklistInstance } from '../../../api/checklistInstances';
+
+/** Anything to wipe: an answer, N/A, remark or photo on a question, or the run was already submitted. */
+export const runHasResponses = (instance: ChecklistInstance): boolean =>
+  instance.verificationStatus !== 'NOT_SUBMITTED'
+  || instance.items.some((item) => item.isDone || item.isNotApplicable || !!item.remarks?.trim() || item.images.length > 0);
+
+/** Admin/PC one-click reset of a run's responses, behind a danger confirm. */
+export const useResetRun = () => {
+  const confirm = useConfirm();
+  const reset = useResetChecklistRunMutation();
+
+  const run = async (instance: ChecklistInstance) => {
+    const submitted = instance.verificationStatus !== 'NOT_SUBMITTED';
+    const ok = await confirm({
+      title: 'Reset all answers?',
+      description: `Every answer, remark, N/A mark and photo on this run is removed${submitted ? ', even though it was submitted' : ''}, and it goes back to Not started. The people on it fill it in again. This can't be undone; the reset is kept in the audit log.`,
+      confirmLabel: 'Reset answers',
+      cancelLabel: 'Keep them',
+      variant: 'danger',
+    });
+    if (ok) reset.mutate(instance.id);
+  };
+
+  return { run, isPending: reset.isPending };
+};

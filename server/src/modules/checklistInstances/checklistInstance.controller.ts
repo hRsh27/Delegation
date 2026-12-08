@@ -9,6 +9,7 @@ import { checklistReportService } from "./checklistReport.service.js"
 import { cachedReport } from "../../utils/reportCache.js"
 import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { routeParam } from "../../utils/routeParam.js"
+import { resetRunResponses } from "./checklistRunReset.js"
 
 const parseIdsParam = (value: unknown): string[] | undefined => {
     if (typeof value !== "string" || !value) return undefined
@@ -52,7 +53,8 @@ export const checklistInstanceController = {
             storeId,
             status,
             assigneeId,
-            ...(isOrgWide ? {} : { departmentId: req.user!.departmentId ?? "no-department" }),
+            // Outside Admin/PC, the team list is the runs this person is picked on as a reviewer, not their whole department.
+            ...(isOrgWide ? {} : { reviewerId: req.user!.sub }),
             excludeUserId: wantsOthersOnly(req) ? req.user!.sub : undefined,
             from,
             to,
@@ -131,7 +133,8 @@ export const checklistInstanceController = {
             assigneeIds: parseIdsParam(req.query.assigneeIds),
             recurrence: req.query.recurrence as InstanceRecurrence | undefined,
             verificationStatus: req.query.verificationStatus as InstanceVerificationStatus | undefined,
-            departmentId: useDepartment ? (req.user!.departmentId ?? "no-department") : (req.query.departmentId as string | undefined),
+            departmentId: isOrgWide ? (req.query.departmentId as string | undefined) : undefined,
+            reviewerId: useDepartment ? req.user!.sub : undefined,
             excludeUserId: wantsVisible && wantsOthersOnly(req) ? req.user!.sub : undefined,
             from,
             to,
@@ -223,6 +226,11 @@ export const checklistInstanceController = {
     revoke: asyncHandler(async (req: Request, res: Response) => {
         const input = revokeChecklistInstanceSchema.parse(req.body ?? {})
         const instance = await checklistInstanceService.revokeSubmission(routeParam(req, "id"), input, req.user!)
+        res.json({ success: true, data: instance })
+    }),
+
+    resetResponses: asyncHandler(async (req: Request, res: Response) => {
+        const instance = await resetRunResponses(routeParam(req, "id"), req.user!)
         res.json({ success: true, data: instance })
     }),
 

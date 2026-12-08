@@ -31,7 +31,7 @@ export const ENTITY_TYPE_CONFIG: Record<AuditEntityType, { label: string; icon: 
   Settings: { label: 'Settings', icon: Settings },
 };
 
-type ExtraAuditAction = 'COMPLETE_ALL' | 'RAISE_TICKET' | 'RESTORE' | 'REVOKE' | 'CLEAN_LONG_RUNS';
+type ExtraAuditAction = 'COMPLETE_ALL' | 'RAISE_TICKET' | 'RESTORE' | 'REVOKE' | 'RESET' | 'CLEAN_LONG_RUNS';
 type KnownAuditAction = AuditAction | ExtraAuditAction;
 
 export const ACTION_CONFIG: Record<KnownAuditAction, { label: string; icon: LucideIcon; tone: string }> = {
@@ -62,6 +62,7 @@ export const ACTION_CONFIG: Record<KnownAuditAction, { label: string; icon: Luci
   RAISE_TICKET: { label: 'Raised a ticket', icon: TicketPlus, tone: 'bg-primary-600' },
   RESTORE: { label: 'Restored', icon: ArchiveRestore, tone: 'bg-success' },
   REVOKE: { label: 'Taken back', icon: Undo2, tone: 'bg-warning' },
+  RESET: { label: 'Answers reset', icon: RotateCcw, tone: 'bg-danger' },
   CLEAN_LONG_RUNS: { label: 'Cleaned old runs', icon: Eraser, tone: 'bg-text-muted' },
 };
 
@@ -95,6 +96,7 @@ const ACTION_VERB: Record<KnownAuditAction, string> = {
   RAISE_TICKET: 'raised a ticket from',
   RESTORE: 'restored',
   REVOKE: 'took back',
+  RESET: 'reset every answer on',
   CLEAN_LONG_RUNS: 'cleaned old runs of',
 };
 

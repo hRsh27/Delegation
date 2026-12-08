@@ -4,13 +4,14 @@ import { haptic } from '../../../lib/haptics';
 import { useRefreshOnNewDay } from '../useRefreshOnNewDay';
 import { useParams, useNavigate } from 'react-router';
 import { useGoBack } from '../../../lib/historyBack';
-import { ArrowDown, ArrowLeft, CheckCheck, ShieldQuestion, CornerUpLeft, Pencil, Clock, ClipboardX, ListTodo, Eye } from 'lucide-react';
+import { ArrowDown, ArrowLeft, CheckCheck, ShieldQuestion, CornerUpLeft, Pencil, Clock, ClipboardX, ListTodo, Eye, RotateCcw } from 'lucide-react';
 import { PeriodTabControl } from '../../dashboard/PeriodTabControl';
 import { useMyExtraWorkingDaysQuery } from '../../admin/holidays/hook';
 import { cn } from '@/lib/utils';
 import {
   Button, EmptyState, Fab, IconChip, InlineError, NoticeBanner, PANEL_CLASS, Skeleton, StatusChip, VerificationNoteBanner, ActionLabel, ApprovalStatusChip, VerifiedByChip, VerifiedAtChip, } from '../../../components';
 import { useChecklistInstanceQuery } from '../hook';
+import { runHasResponses, useResetRun } from './useResetRun';
 import { useReviewDraft } from '../../verification/useReviewDraft';
 import { pickDefaults, runCorrectionItems } from '../../verification/correctionItems';
 import { canCompleteAllRun, canSelfCompleteAllRun, canWaiveRun } from './canWaive';
@@ -114,7 +115,7 @@ export const ChecklistInstanceDetail = () => {
     const answered = items.length - na;
     return {
       title: `Submit "${instance?.title ?? 'this checklist'}"?`,
-      description: `${answered} ${answered === 1 ? 'question' : 'questions'} answered${na ? `, ${na} not applicable` : ''}. It goes to your department head first, then PC. You have 30 minutes to take it back yourself if you spot a mistake.`,
+      description: `${answered} ${answered === 1 ? 'question' : 'questions'} answered${na ? `, ${na} not applicable` : ''}. It goes to its reviewers for approval. You have 30 minutes to take it back yourself if you spot a mistake.`,
     };
   }, [instance]);
   const submit = useSubmitRun(instanceId, submitSummary);
@@ -137,6 +138,7 @@ export const ChecklistInstanceDetail = () => {
   const [editAnswers, setEditAnswers] = useState(false);
   const goBackAfterDecision = useGoBack(user?.role === 'ADMIN' || user?.role === 'PC' ? '/verify' : '/checklists/approvals', { replace: true });
   const goBackToList = useGoBack('/checklists', { replace: true });
+  const resetRun = useResetRun();
 
   const rowIsBusy = useRowActivity(rowDomId);
   const { settling } = useDoneLast(instance?.items ?? NO_ITEMS, isAnswered, rowIsBusy);
@@ -177,6 +179,7 @@ export const ChecklistInstanceDetail = () => {
   const isAdmin = user?.role === 'ADMIN';
   const isAdminOrPC = isAdmin || user?.role === 'PC';
   const isMissed = instance.isMissed === true || isInstanceEnded(instance, now);
+  const canReset = isAdminOrPC && runHasResponses(instance);
   const closedWhen = describeInstanceEnd(instance.endedAt ? new Date(instance.endedAt).getTime() : instanceClosing(instance));
   const canWorkRaw = isAdminOrPC || (!!user && instance.assigneeIds.includes(user.id) && !isMissed);
   const isLocked = instance.verificationStatus === 'APPROVED';
@@ -300,6 +303,20 @@ export const ChecklistInstanceDetail = () => {
               >
                 <Pencil size={13} aria-hidden />
                 <ActionLabel>Edit template</ActionLabel>
+              </Button>
+            )}
+            {canReset && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-md:hidden text-danger hover:border-danger/40 hover:text-danger"
+                disabled={resetRun.isPending}
+                isLoading={resetRun.isPending}
+                onClick={() => void resetRun.run(instance)}
+                title="Clear every answer, remark, N/A mark and photo, and send it back to Not started"
+              >
+                {!resetRun.isPending && <RotateCcw size={13} aria-hidden />}
+                <ActionLabel>Reset answers</ActionLabel>
               </Button>
             )}
           </div>
@@ -535,7 +552,10 @@ export const ChecklistInstanceDetail = () => {
     </div>
     {isAdminOrPC && (
       <Fab
-        actions={[{ key: 'edit-template', label: 'Edit template', icon: Pencil, onClick: () => navigate(`/admin/scheduled-checklists/builder/${instance.definitionId}`) }]}
+        actions={[
+          { key: 'edit-template', label: 'Edit template', icon: Pencil, onClick: () => navigate(`/admin/scheduled-checklists/builder/${instance.definitionId}`) },
+          ...(canReset ? [{ key: 'reset-answers', label: 'Reset answers', icon: RotateCcw, disabled: resetRun.isPending, onClick: () => void resetRun.run(instance) }] : []),
+        ]}
         icon={Pencil}
         aria-label="Edit this checklist's template"
       />

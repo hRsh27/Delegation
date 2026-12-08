@@ -2,6 +2,7 @@ import { db } from "../../config/db.js"
 import {
     checklistInstances,
     checklistInstanceAssignees,
+    checklistInstanceReviewers,
 
     checklistInstanceItems,
     checklistInstanceImages,
@@ -118,7 +119,7 @@ export const summary = async (filter: InstanceListFilter) => {
         cacheKey(
             CHECKLIST_SUMMARY_PREFIX, owner, `v${version}`, filter.includeDeleted ? "deleted" : "live", filter.hideEnded === false ? "all-ends" : "open-ends",
             filter.storeId, filter.assigneeId, filter.assigneeIds?.join(","), filter.definitionId, filter.status,
-            filter.departmentId, filter.recurrence, filter.verificationStatus, filter.excludeUserId ? `not:${filter.excludeUserId}` : undefined, fromDay, toDay,
+            filter.departmentId, filter.reviewerId ? `rev:${filter.reviewerId}` : undefined, filter.recurrence, filter.verificationStatus, filter.excludeUserId ? `not:${filter.excludeUserId}` : undefined, fromDay, toDay,
         ),
         SUMMARY_TTL_SECONDS,
         async () => {
@@ -165,7 +166,7 @@ export const itemHistory = async (id: string, user: AccessTokenPayload) => {
     const instance = await getPopulatedInstanceById(id)
     if (!instance) throw AppError.notFound("Checklist instance not found")
     await assertCanView(instance, user)
-    const oversees = isAdminOrPc(user.role) || user.role === "APPROVAL_MANAGER" || isHod(user) || instance.reviewerIds.includes(user.sub)
+    const oversees = isAdminOrPc(user.role) || user.role === "APPROVAL_MANAGER" || instance.reviewerIds.includes(user.sub)
     if (!oversees) throw AppError.forbidden()
 
     const itemIds = instance.items.map((item) => item.id)
@@ -190,7 +191,7 @@ export const itemPrevious = async (id: string, itemId: string, user: AccessToken
     const instance = await getPopulatedInstanceById(id)
     if (!instance) throw AppError.notFound("Checklist instance not found")
     await assertCanView(instance, user)
-    const oversees = isAdminOrPc(user.role) || user.role === "APPROVAL_MANAGER" || isHod(user) || instance.reviewerIds.includes(user.sub)
+    const oversees = isAdminOrPc(user.role) || user.role === "APPROVAL_MANAGER" || instance.reviewerIds.includes(user.sub)
     if (!oversees) throw AppError.forbidden()
 
     const current = instance.items.find((item) => item.id === itemId)
@@ -332,9 +333,15 @@ export const myApprovalStatus = async (user: AccessTokenPayload) => {
         .from(checklistInstances)
         .where(and(inArray(checklistInstances.verificationStatus, ["PENDING_APPROVAL", "REJECTED"]), parentNotDeletedExpr, mine))
     const withApprover = Number(row?.withApprover ?? 0)
-    const heads = withApprover > 0 && user.departmentId
-        ? await db.select({ firstName: users.firstName, lastName: users.lastName }).from(users)
-            .where(and(inArray(users.role, ["MANAGER", "SENIOR"]), eq(users.departmentId, user.departmentId), eq(users.isActive, true), ne(users.id, user.sub)))
+    // Who it is waiting with: the department heads picked as reviewers on this person's waiting runs.
+    const heads = withApprover > 0
+        ? await db.selectDistinct({ firstName: users.firstName, lastName: users.lastName }).from(users)
+            .innerJoin(checklistInstanceReviewers, eq(checklistInstanceReviewers.userId, users.id))
+            .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceReviewers.instanceId))
+            .where(and(
+                inArray(users.role, ["MANAGER", "SENIOR"]), eq(users.isActive, true), ne(users.id, user.sub),
+                eq(checklistInstances.verificationStatus, "PENDING_APPROVAL"), parentNotDeletedExpr, mine,
+            ))
         : []
     return {
         withApprover,
@@ -346,7 +353,7 @@ export const myApprovalStatus = async (user: AccessTokenPayload) => {
 
 export const decisions = async (user: AccessTokenPayload, query: { from?: string; to?: string; limit?: number } = {}): Promise<ChecklistDecision[]> => {
     const orgWide = isAdminOrPc(user.role)
-    if (!orgWide && (!isHod(user) || !user.departmentId)) return []
+    if (!orgWide && !isHod(user)) return []
 
     const limit = Math.min(DECISIONS_MAX, Math.max(1, Math.trunc(query.limit ?? DECISIONS_MAX) || DECISIONS_MAX))
     const offsetMs = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000
@@ -364,10 +371,10 @@ export const decisions = async (user: AccessTokenPayload, query: { from?: string
     ]
     if (toMs !== null) conditions.push(lt(auditLogs.createdAt, new Date(toMs)))
     if (!orgWide) {
+        // A department head's approval history covers the runs they are picked on as a reviewer.
         conditions.push(sql`EXISTS (
-            SELECT 1 FROM ${checklistInstanceAssignees} a
-            JOIN ${users} u ON u.id = a.userId
-            WHERE a.instanceId = ${checklistInstances.id} AND u.departmentId = ${user.departmentId!}
+            SELECT 1 FROM ${checklistInstanceReviewers} r
+            WHERE r.instanceId = ${checklistInstances.id} AND r.userId = ${user.sub}
         )`)
     }
 
