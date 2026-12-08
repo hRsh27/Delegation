@@ -121,7 +121,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const [step, setStep] = useState(() => {
     if (!definitionId) return 0;
     const wanted = STEPS.findIndex((st) => st.key === searchParams.get('step'));
-    return wanted >= 0 ? wanted : STEPS.length - 1;
+    return wanted >= 0 ? wanted : 0;
   });
   const [maxStepReached, setMaxStepReached] = useState(step);
   const [direction, setDirection] = useState<1 | -1>(1);
