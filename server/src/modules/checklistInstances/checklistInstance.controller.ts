@@ -9,6 +9,7 @@ import { checklistReportService } from "./checklistReport.service.js"
 import { cachedReport } from "../../utils/reportCache.js"
 import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { routeParam } from "../../utils/routeParam.js"
+import { resetRunResponses } from "./checklistRunReset.js"
 
 const parseIdsParam = (value: unknown): string[] | undefined => {
     if (typeof value !== "string" || !value) return undefined
@@ -223,6 +224,11 @@ export const checklistInstanceController = {
     revoke: asyncHandler(async (req: Request, res: Response) => {
         const input = revokeChecklistInstanceSchema.parse(req.body ?? {})
         const instance = await checklistInstanceService.revokeSubmission(routeParam(req, "id"), input, req.user!)
+        res.json({ success: true, data: instance })
+    }),
+
+    resetResponses: asyncHandler(async (req: Request, res: Response) => {
+        const instance = await resetRunResponses(routeParam(req, "id"), req.user!)
         res.json({ success: true, data: instance })
     }),
 

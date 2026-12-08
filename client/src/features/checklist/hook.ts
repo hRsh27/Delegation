@@ -825,6 +825,16 @@ export const useRevokeChecklistSubmissionMutation = () =>
     errorToast: false,
   });
 
+export const useResetChecklistRunMutation = () =>
+  useEntityMutation({
+    mutationFn: (id: string) => checklistInstanceApi.resetResponses(id).then(r => r.data),
+    setDetailData: (updated) => ({ key: KEYS.instanceDetail(updated.id), data: updated }),
+    invalidateKeys: [['checklist-instances'], ['scores']],
+    successMessage: 'Answers reset. It is back to Not started.',
+    successHaptic: 'warning',
+    errorFallback: "Couldn't reset the answers. Try again.",
+  });
+
 export const useDeleteChecklistRunMutation = () =>
   useEntityMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) => checklistInstanceApi.deleteRun(id, reason),

@@ -660,6 +660,11 @@ export const checklistInstanceApi = {
       body: JSON.stringify(payload),
     }).then(r => ({ ...r, data: normalizeInstance(r.data) })),
 
+  /** Admin/PC: wipe every answer, remark, N/A mark and photo on a run and put it back to Not started. */
+  resetResponses: (id: string) =>
+    apiFetch<ApiResponse<ChecklistInstance>>(`/checklist-instances/${id}/reset`, { method: 'POST' })
+      .then(r => ({ ...r, data: normalizeInstance(r.data) })),
+
   reopenApproval: (id: string) =>
     apiFetch<ApiResponse<ChecklistInstance>>(`/checklist-instances/${id}/reopen-approval`, { method: 'PATCH' })
       .then(r => ({ ...r, data: normalizeInstance(r.data) })),

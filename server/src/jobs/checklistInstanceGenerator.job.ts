@@ -366,8 +366,10 @@ export type RunScope = { key: string; assigneeIds: string[]; title: string }
 
 const scopedTitle = (name: string, label: string) => `${name} · ${label}`.slice(0, 191)
 
+// A checklist on several stores gives each store's copy only that store's own staff. People with no store, or a store the
+// checklist doesn't cover, used to be added to every store's copy, so one person saw the same checklist once per store.
 export const peopleAtStore = <P extends { storeId: string | null }>(people: P[], storeId: string, storeIds: readonly string[]): P[] =>
-    storeIds.length > 1 ? people.filter((p) => !p.storeId || p.storeId === storeId || !storeIds.includes(p.storeId)) : people
+    storeIds.length > 1 ? people.filter((p) => p.storeId === storeId) : people
 
 export const buildScopeResolver = async (definition: GenerationDefinition): Promise<(storeId: string) => RunScope[]> => {
     const multiStore = definition.storeIds.length > 1
@@ -387,8 +389,9 @@ export const buildScopeResolver = async (definition: GenerationDefinition): Prom
     return (storeId) => {
         const here = peopleAtStore(people, storeId, definition.storeIds)
         if (definition.responseMode === "SHARED") {
+            // Nobody picked works at this store: no copy here (it used to fall back to everyone picked, at every store).
             const local = here.map((p) => p.id)
-            return [{ key: "", assigneeIds: local.length ? local : definition.assigneeIds, title: definition.name }]
+            return local.length ? [{ key: "", assigneeIds: local, title: definition.name }] : []
         }
         if (definition.responseMode === "PER_USER") {
             return here.map((p) => ({
