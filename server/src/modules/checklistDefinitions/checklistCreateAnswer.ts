@@ -61,7 +61,7 @@ const normalise = (text: string) =>
 
 const WORDS: [AnswerMode, string[]][] = [
     // "No" and friends come from old sheets whose "Photos Required" column meant no photo.
-    ["YES_PHOTO_NO_REMARKS", ["", "yes with photo no with remarks", "yes photo no remarks", "yes no with photo", "yes no with photo and remark", "yes no with photo and remarks", "no", "n", "false", "0"]],
+    ["YES_PHOTO_NO_REMARKS", ["", "yes with photo no with remarks", "yes photo no remarks", "yes no with photo", "yes no with photo and remark", "yes no with photo and remarks", "y n proof", "yes no proof", "y n with proof", "no", "n", "false", "0"]],
     ["YES_NO", ["yes no", "y n", "yesno"]],
     ["PASS_FAIL", ["pass fail", "passfail", "pass or fail", "pass"]],
     ["CHECKBOX", ["tick when done", "tick", "checkbox", "check box", "tick box", "done"]],

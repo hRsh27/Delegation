@@ -1,103 +1,34 @@
-import { useMemo, useState } from 'react';
-import { UploadCloud, AlertCircle, ChevronLeft, PartyPopper, Trash2, Store as StoreIcon, User, Repeat, CheckCircle2, Clock } from 'lucide-react';
-import {
-  Modal, Button, DatePicker, TimePicker, InlineError, NoticeBanner, IconChip, useConfirm,
-} from '../../../../components';
-import { UserMultiSelect } from '../../../../components/userMultiSelect';
-import { SelectDropdown } from '../../../../components/dropdown/SelectDropdown';
-import { PANEL_CLASS } from '../../../../components/entityCard';
-import { cn } from '@/lib/utils';
+import { useMemo, useState, type ReactNode } from 'react';
+import { UploadCloud } from 'lucide-react';
+import { Modal, Button, useConfirm } from '../../../../components';
 import { notifyError } from '../../../../lib/queryHelpers';
 import { useStoresQuery } from '../../../tickets/hook';
-import { RECURRENCE_LABEL } from '../../recurrenceRegistry';
-import {
-  useChecklistCreateImportPreviewMutation,
-  useChecklistCreateImportPublishMutation,
-} from '../../hook';
+import { useChecklistCreateImportPreviewMutation, useChecklistCreateImportPublishMutation } from '../../hook';
 import { checklistCreateImportApi } from '../../../../api/checklistCreateImport';
-import type { AnswerMode, CreateImportGroupPreview, CreateImportMatchedRow, CreateImportSummary } from '../../../../api/checklistCreateImport';
-import type { ChecklistRecurrence } from '../../../../api/checklistDefinitions';
-import { AnswerTypeSelect, ItemOptionsField } from './AnswerTypeControls';
+import type { AnswerMode, CreateImportSummary } from '../../../../api/checklistCreateImport';
 import { CreateImportUploadStep } from './CreateImportUploadStep';
-import { NEEDS_OPTIONS, parseOptions } from './answerTypes';
-import { DEFAULT_CUTOFF_TIME, DEFAULT_LATE_UNTIL_TIME, DEFAULT_OPENS_TIME } from '../builder/builderModel';
+import { CreateImportReviewStep, type ReviewActions } from './CreateImportReviewStep';
+import { CreateImportDoneStep, CreateImportScheduleStep } from './CreateImportFinishSteps';
+import {
+  DEFAULT_SCHEDULE, groupProblem, plural, removeItem, setAnswer, setOptions, toEditable, toPublishPayload, toggleIds,
+  type AnswerScope, type EditableGroup, type ImportStep, type ScheduleState,
+} from './createImportModel';
 
 interface ChecklistCreateImportModalProps {
   open: boolean;
   onClose: () => void;
 }
 
-type Step = 'upload' | 'review' | 'schedule' | 'done';
-type ResponseMode = 'SHARED' | 'PER_DEPARTMENT' | 'PER_USER';
-
-const SUPPORTED_RECURRENCES: ChecklistRecurrence[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY', 'ONE_TIME'];
-
-type EditableGroup = {
-  key: string;
-  name: string;
-  recurrence: ChecklistRecurrence | '';
-  excluded: boolean;
-  items: { id: string; label: string; answer: AnswerMode; optionsText: string; conflict: boolean }[];
-  personIds: string[];
-  storeIds: string[];
-  opensTime: string;
-  cutoffTime: string;
-  lateUntilTime: string;
-  timeConflict: boolean;
-  timeProblems: string[];
-};
-
-const TIMED: ReadonlySet<ChecklistRecurrence | ''> = new Set(['DAILY', 'ONE_TIME']);
-
-const clock12 = (hhmm: string) => {
-  const [h = 0, m = 0] = hhmm.split(':').map(Number);
-  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-};
-
-const toEditable = (g: CreateImportGroupPreview): EditableGroup => ({
-  key: g.key,
-  name: g.checklistName,
-  recurrence: SUPPORTED_RECURRENCES.includes(g.recurrence as ChecklistRecurrence) ? (g.recurrence as ChecklistRecurrence) : '',
-  excluded: false,
-  items: g.items.map((i, index) => ({ id: `${g.key}#${index}`, label: i.label, answer: i.answer, optionsText: i.options.join(' | '), conflict: i.conflict })),
-  personIds: g.personIds,
-  storeIds: g.storeIds,
-  opensTime: g.opensTime ?? '',
-  cutoffTime: g.cutoffTime ?? '',
-  lateUntilTime: g.lateUntilTime ?? '',
-  timeConflict: g.timeConflict,
-  timeProblems: g.timeProblems,
-});
-
-const groupProblem = (g: EditableGroup): string | null => {
-  if (!g.name.trim()) return 'Needs a checklist name';
-  if (!g.recurrence) return 'Pick how often it runs';
-  if (g.items.length === 0) return 'Needs at least one question';
-  const noOptions = g.items.find((i) => NEEDS_OPTIONS.has(i.answer) && parseOptions(i.optionsText).length < 2);
-  if (noOptions) return `"${noOptions.label}" needs at least two options`;
-  if (g.storeIds.length === 0) return 'Pick at least one store';
-  if (g.personIds.length === 0) return 'Pick at least one person';
-  return null;
-};
-
-const RESPONSE_MODE_OPTIONS: { value: ResponseMode; label: string; hint: string }[] = [
-  { value: 'SHARED', label: 'One run, shared', hint: 'Everyone sees the same run and ticks off the same list together.' },
-  { value: 'PER_USER', label: 'One run per person', hint: 'Each assignee gets their own copy to fill in separately.' },
-  { value: 'PER_DEPARTMENT', label: 'One run per department', hint: 'Each department sharing this checklist gets its own copy.' },
-];
+const errorText = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
 export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImportModalProps) => {
-  const [step, setStep] = useState<Step>('upload');
+  const [step, setStep] = useState<ImportStep>('upload');
   const [groups, setGroups] = useState<EditableGroup[]>([]);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
-  const [rawRows, setRawRows] = useState<CreateImportMatchedRow[]>([]);
+  const [rowCount, setRowCount] = useState(0);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [storeOptions, setStoreOptions] = useState<{ id: string; name: string }[]>([]);
-  const [startDate, setStartDate] = useState('');
-  const [opensTime, setOpensTime] = useState(DEFAULT_OPENS_TIME);
-  const [cutoffTime, setCutoffTime] = useState(DEFAULT_CUTOFF_TIME);
-  const [lateUntilTime, setLateUntilTime] = useState(DEFAULT_LATE_UNTIL_TIME);
-  const [responseMode, setResponseMode] = useState<ResponseMode>('SHARED');
+  const [schedule, setSchedule] = useState<ScheduleState>(DEFAULT_SCHEDULE);
   const [summary, setSummary] = useState<CreateImportSummary | null>(null);
   const [downloading, setDownloading] = useState(false);
   const confirm = useConfirm();
@@ -105,6 +36,12 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
   const { data: liveStores } = useStoresQuery();
   const previewMutation = useChecklistCreateImportPreviewMutation();
   const publishMutation = useChecklistCreateImportPublishMutation();
+
+  const includedGroups = useMemo(() => groups.filter((g) => !g.excluded), [groups]);
+  const problemCount = useMemo(() => includedGroups.filter((g) => groupProblem(g)).length, [includedGroups]);
+  const blocker = includedGroups.length === 0
+    ? 'Include at least one checklist.'
+    : problemCount > 0 ? `Fix ${plural(problemCount, 'checklist')} to continue.` : null;
 
   const handleTemplate = async () => {
     setDownloading(true);
@@ -121,13 +58,9 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
     setStep('upload');
     setGroups([]);
     setSelected(new Set());
-    setRawRows([]);
+    setRowCount(0);
     setWarnings([]);
-    setStartDate('');
-    setOpensTime(DEFAULT_OPENS_TIME);
-    setCutoffTime(DEFAULT_CUTOFF_TIME);
-    setLateUntilTime(DEFAULT_LATE_UNTIL_TIME);
-    setResponseMode('SHARED');
+    setSchedule(DEFAULT_SCHEDULE);
     setSummary(null);
     previewMutation.reset();
     publishMutation.reset();
@@ -135,108 +68,107 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
 
   const handleClose = async () => {
     if (publishMutation.isPending) return;
-    if (step === 'review' || step === 'schedule') {
-      const leave = await confirm({
-        title: 'Close this import?',
-        description: 'The checklists you matched will be lost and you will need to upload the file again.',
-        confirmLabel: 'Close',
-        cancelLabel: 'Keep working',
-        variant: 'danger',
-      });
-      if (!leave) return;
-    }
+    const hasWork = step === 'review' || step === 'schedule';
+    const leave = !hasWork || await confirm({
+      title: 'Close this import?',
+      description: 'The checklists you matched will be lost and you will need to upload the file again.',
+      confirmLabel: 'Close',
+      cancelLabel: 'Keep working',
+      variant: 'danger',
+    });
+    if (!leave) return;
     reset();
     onClose();
   };
 
-  const handleFile = (file: File) => {
+  const handleFile = (file: File) =>
     previewMutation.mutate(file, {
       onSuccess: (data) => {
         setStoreOptions(data.stores);
-        setRawRows(data.rows);
+        setRowCount(data.rows.length);
         setGroups(data.groups.map(toEditable));
+        setSelected(new Set());
         setWarnings(data.warnings);
         setStep('review');
       },
     });
-  };
 
-  const updateOptions = (key: string, id: string, optionsText: string) =>
-    setGroups((prev) => prev.map((g) => (g.key !== key ? g : { ...g, items: g.items.map((i) => (i.id === id ? { ...i, optionsText } : i)) })));
-
-  const updateGroup = (key: string, patch: Partial<EditableGroup>) =>
-    setGroups((prev) => prev.map((g) => (g.key === key ? { ...g, ...patch } : g)));
-
-  const applyAnswer = (answer: AnswerMode, scope: { groupKey?: string; itemIds?: ReadonlySet<string> }) =>
-    setGroups((prev) => prev.map((g) => {
-      if (scope.groupKey !== undefined && g.key !== scope.groupKey) return g;
-      return {
-        ...g,
-        items: g.items.map((it) => {
-          if (scope.itemIds && !scope.itemIds.has(it.id)) return it;
-          return it.answer === answer && !it.conflict ? it : { ...it, answer, conflict: false };
-        }),
-      };
-    }));
-
-  const toggleItem = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
+  const handlePublish = () =>
+    publishMutation.mutate(toPublishPayload(includedGroups, schedule), {
+      onSuccess: (data) => { setSummary(data); setStep('done'); },
     });
 
-  const toggleGroupItems = (g: EditableGroup) => {
-    const allPicked = g.items.every((i) => selected.has(i.id));
-    setSelected((prev) => {
-      const next = new Set(prev);
-      for (const i of g.items) {
-        if (allPicked) next.delete(i.id);
-        else next.add(i.id);
-      }
-      return next;
-    });
+  const actions: ReviewActions = {
+    updateGroup: (key, patch) => setGroups((prev) => prev.map((g) => (g.key === key ? { ...g, ...patch } : g))),
+    setAnswer: (answer: AnswerMode, scope: AnswerScope) => setGroups((prev) => setAnswer(prev, answer, scope)),
+    setOptions: (key, id, text) => setGroups((prev) => setOptions(prev, key, id, text)),
+    removeItem: (key, id) => {
+      setGroups((prev) => removeItem(prev, key, id));
+      setSelected((prev) => toggleIds(prev, [id], false));
+    },
+    toggle: (ids, on) => setSelected((prev) => toggleIds(prev, ids, on)),
   };
 
-  const removeItem = (key: string, id: string) => {
-    setGroups((prev) => prev.map((g) => (g.key !== key ? g : { ...g, items: g.items.filter((i) => i.id !== id) })));
-    setSelected((prev) => {
-      if (!prev.has(id)) return prev;
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
-  };
+  const count = includedGroups.length;
 
-  const includedGroups = useMemo(() => groups.filter((g) => !g.excluded), [groups]);
-  const problems = useMemo(
-    () => includedGroups.map((g) => ({ key: g.key, problem: groupProblem(g) })).filter((p) => p.problem),
-    [includedGroups],
-  );
-  const canContinueFromReview = includedGroups.length > 0 && problems.length === 0;
-
-  const handlePublish = () => {
-    publishMutation.mutate(
-      {
-        groups: includedGroups.map((g) => ({
-          name: g.name.trim(),
-          recurrence: g.recurrence as ChecklistRecurrence,
-          storeIds: g.storeIds,
-          assigneeIds: g.personIds,
-          items: g.items.map((i) => ({ label: i.label, answer: i.answer, options: NEEDS_OPTIONS.has(i.answer) ? parseOptions(i.optionsText) : undefined })),
-          opensTime: g.opensTime || undefined,
-          cutoffTime: g.cutoffTime || undefined,
-          lateUntilTime: g.lateUntilTime || undefined,
-        })),
-        startDate: startDate ? new Date(startDate).toISOString() : undefined,
-        opensTime: opensTime || undefined,
-        cutoffTime: cutoffTime || undefined,
-        lateUntilTime: lateUntilTime || undefined,
-        responseMode,
-      },
-      { onSuccess: (data) => { setSummary(data); setStep('done'); } },
-    );
+  const views: Record<ImportStep, { body: ReactNode; footer?: ReactNode }> = {
+    upload: {
+      body: (
+        <CreateImportUploadStep
+          onFile={handleFile}
+          onTemplate={() => void handleTemplate()}
+          downloading={downloading}
+          reading={previewMutation.isPending}
+          error={previewMutation.isError ? errorText(previewMutation.error, "We couldn't read that file. Check the columns and try again.") : null}
+        />
+      ),
+    },
+    review: {
+      body: (
+        <CreateImportReviewStep
+          groups={groups}
+          rowCount={rowCount}
+          warnings={warnings}
+          selected={selected}
+          stores={liveStores ?? storeOptions}
+          actions={actions}
+        />
+      ),
+      footer: (
+        <div className="flex w-full flex-col gap-2">
+          {blocker && <p className="t-meta font-semibold text-warning sm:text-right">{blocker}</p>}
+          <div className="flex items-center justify-between gap-2">
+            <Button variant="outline" className="h-10 pointer-coarse:h-11" onClick={() => setStep('upload')}>Start over</Button>
+            <Button className="h-10 pointer-coarse:h-11" onClick={() => setStep('schedule')} disabled={blocker !== null}>
+              <span className="sm:hidden">Continue ({count})</span>
+              <span className="hidden sm:inline">Continue with {plural(count, 'checklist')}</span>
+            </Button>
+          </div>
+        </div>
+      ),
+    },
+    schedule: {
+      body: (
+        <CreateImportScheduleStep
+          count={count}
+          schedule={schedule}
+          onChange={(patch) => setSchedule((prev) => ({ ...prev, ...patch }))}
+          error={publishMutation.isError ? errorText(publishMutation.error, "Couldn't create these checklists. Try again.") : null}
+        />
+      ),
+      footer: (
+        <div className="flex w-full items-center justify-between gap-2">
+          <Button variant="outline" className="h-10 pointer-coarse:h-11" onClick={() => setStep('review')}>Back</Button>
+          <Button className="h-10 pointer-coarse:h-11" onClick={handlePublish} isLoading={publishMutation.isPending}>
+            Create {plural(count, 'checklist')}
+          </Button>
+        </div>
+      ),
+    },
+    done: {
+      body: summary && <CreateImportDoneStep summary={summary} />,
+      footer: <Button onClick={() => void handleClose()}>Close</Button>,
+    },
   };
 
   return (
@@ -244,329 +176,12 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
       open={open}
       onClose={handleClose}
       title="Bulk create checklists"
-      description="Download the template, fill one question per row, then upload it."
+      description="Download the template, fill it, upload it."
       icon={<UploadCloud size={18} className="text-primary-600" />}
       size="3xl"
-      footer={
-        step === 'review' ? (
-          <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            <Button variant="outline" className="h-10" onClick={() => setStep('upload')}>
-              <ChevronLeft size={14} /> Start over
-            </Button>
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              {!canContinueFromReview && (
-                <p className="t-meta font-display text-warning flex items-center gap-1.5 text-right">
-                  <AlertCircle size={12} className="shrink-0" />
-                  {includedGroups.length === 0
-                    ? "You've excluded every checklist. Include at least one to continue."
-                    : `Fix ${problems.length} checklist${problems.length === 1 ? '' : 's'} to continue.`}
-                </p>
-              )}
-              <Button className="h-10" onClick={() => setStep('schedule')} disabled={!canContinueFromReview}>
-                Continue with {includedGroups.length} checklist{includedGroups.length === 1 ? '' : 's'}
-              </Button>
-            </div>
-          </div>
-        ) : step === 'schedule' ? (
-          <>
-            <Button variant="outline" onClick={() => setStep('review')}>
-              <ChevronLeft size={14} /> Back
-            </Button>
-            <Button onClick={handlePublish} isLoading={publishMutation.isPending}>
-              Create {includedGroups.length} checklist{includedGroups.length === 1 ? '' : 's'}
-            </Button>
-          </>
-        ) : step === 'done' ? (
-          <Button onClick={handleClose}>Close</Button>
-        ) : undefined
-      }
+      footer={views[step].footer}
     >
-      {step === 'upload' && (
-        <CreateImportUploadStep
-          onFile={handleFile}
-          onTemplate={() => void handleTemplate()}
-          downloading={downloading}
-          reading={previewMutation.isPending}
-          error={previewMutation.isError ? (previewMutation.error instanceof Error ? previewMutation.error.message : "We couldn't read that file. Make sure it has the right columns and try again.") : null}
-        />
-      )}
-
-      {step === 'review' && (
-        <div className="flex flex-col gap-3">
-          {warnings.length > 0 && (
-            <NoticeBanner tone="warning" icon={AlertCircle}>
-              <div className="flex flex-col gap-0.5">
-                {warnings.map((w, i) => <span key={i}>{w}</span>)}
-              </div>
-            </NoticeBanner>
-          )}
-
-          <p className="t-meta font-display text-text-muted">
-            {rawRows.length} row{rawRows.length === 1 ? '' : 's'} grouped into {groups.length} checklist{groups.length === 1 ? '' : 's'}.
-          </p>
-
-          <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="t-meta font-display font-semibold text-text">Every question in this batch</span>
-              <AnswerTypeSelect onChange={(next) => applyAnswer(next, {})} label="Set the type of every question in this batch" placeholder="Set all to" />
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
-              <span className="t-meta font-display text-text-muted">{selected.size} selected</span>
-              <div className="flex flex-wrap items-center gap-2">
-                <AnswerTypeSelect onChange={(next) => applyAnswer(next, { itemIds: selected })} label="Set the type of the selected questions" placeholder="Set selected to" disabled={selected.size === 0} />
-                <Button variant="ghost" size="sm" disabled={selected.size === 0} onClick={() => setSelected(new Set())}>Clear</Button>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-3 max-h-[60vh] overflow-y-auto pr-1">
-            {groups.map((g) => {
-              const problem = groupProblem(g);
-              return (
-                <div key={g.key} className={cn(PANEL_CLASS, 'flex flex-col gap-3 p-4', g.excluded && 'opacity-50')}>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                      <input
-                        value={g.name}
-                        onChange={(e) => updateGroup(g.key, { name: e.target.value })}
-                        disabled={g.excluded}
-                        placeholder="Checklist name"
-                        className="h-10 min-w-48 flex-1 rounded-lg border border-border bg-surface px-3 text-sm font-display font-semibold text-text outline-none focus:border-primary-500 disabled:opacity-60"
-                      />
-                      <div className="w-44">
-                        <SelectDropdown
-                          value={g.recurrence}
-                          onChange={(v) => updateGroup(g.key, { recurrence: v as ChecklistRecurrence })}
-                          disabled={g.excluded}
-                          aria-label={`How often ${g.name || 'this checklist'} runs`}
-                          options={[
-                            { value: '', label: 'Pick how often' },
-                            ...SUPPORTED_RECURRENCES.map((r) => ({ value: r, label: RECURRENCE_LABEL[r] })),
-                          ]}
-                        />
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => updateGroup(g.key, { excluded: !g.excluded })}>
-                      {g.excluded ? 'Include' : 'Exclude'}
-                    </Button>
-                  </div>
-
-                  {TIMED.has(g.recurrence) && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <IconChip
-                        icon={Clock}
-                        tone="bg-primary-600"
-                        label={g.cutoffTime || g.opensTime
-                          ? `${g.opensTime ? clock12(g.opensTime) : 'Start of day'} to ${g.cutoffTime ? clock12(g.cutoffTime) : 'end of day'}${g.lateUntilTime ? `, late till ${clock12(g.lateUntilTime)}` : ''}`
-                          : 'Uses the default times on the next step'}
-                      />
-                      {g.timeConflict && <IconChip icon={AlertCircle} tone="bg-warning" label="Rows gave different times, the first one is used" labelClassName="text-warning" />}
-                      {g.timeProblems.length > 0 && <IconChip icon={AlertCircle} tone="bg-warning" label={`Couldn't read: ${g.timeProblems.join(', ')}`} labelClassName="text-warning" />}
-                    </div>
-                  )}
-
-                  {problem && !g.excluded && (
-                    <p className="t-meta font-display text-warning flex items-center gap-1.5">
-                      <AlertCircle size={12} className="shrink-0" /> {problem}
-                    </p>
-                  )}
-
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 t-meta font-display font-semibold text-text-muted">
-                        <Repeat size={13} aria-hidden /> Questions ({g.items.length})
-                      </span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button variant="ghost" size="sm" disabled={g.excluded || g.items.length === 0} onClick={() => toggleGroupItems(g)}>
-                          {g.items.every((i) => selected.has(i.id)) ? 'Clear selection' : 'Select all'}
-                        </Button>
-                        <AnswerTypeSelect onChange={(next) => applyAnswer(next, { groupKey: g.key })} label={`Set the type of every question in ${g.name || 'this checklist'}`} placeholder="Set all to" disabled={g.excluded} />
-                      </div>
-                    </div>
-                    <ul className="flex flex-col divide-y divide-border/60 rounded-lg border border-border/60">
-                      {g.items.map((item) => (
-                        <li key={item.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                          <label className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center sm:min-h-9 sm:min-w-9">
-                            <input
-                              type="checkbox"
-                              checked={selected.has(item.id)}
-                              onChange={() => toggleItem(item.id)}
-                              disabled={g.excluded}
-                              aria-label={`Select question: ${item.label}`}
-                              className="size-4 cursor-pointer accent-primary-600 disabled:cursor-not-allowed"
-                            />
-                          </label>
-                          <span className="min-w-0 flex-1 basis-40 t-meta text-text">{item.label}</span>
-                          {item.conflict && (
-                            <IconChip icon={AlertCircle} tone="bg-warning" label="Rows differ, first one used" labelClassName="text-warning" />
-                          )}
-                          <AnswerTypeSelect
-                            value={item.answer}
-                            onChange={(next) => applyAnswer(next, { itemIds: new Set([item.id]) })}
-                            label={`Question type for ${item.label}`}
-                            disabled={g.excluded}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => removeItem(g.key, item.id)}
-                            aria-label={`Remove question: ${item.label}`}
-                            disabled={g.excluded}
-                            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted outline-none transition-colors hover:bg-danger/10 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                          {NEEDS_OPTIONS.has(item.answer) && (
-                            <ItemOptionsField
-                              value={item.optionsText}
-                              onChange={(text) => updateOptions(g.key, item.id, text)}
-                              label={`Options for ${item.label}`}
-                              disabled={g.excluded}
-                            />
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="flex flex-col gap-1.5">
-                      <span className="flex items-center gap-1.5 t-meta font-display font-semibold text-text-muted">
-                        <StoreIcon size={13} aria-hidden /> Stores
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {(liveStores ?? storeOptions).map((s) => {
-                          const active = g.storeIds.includes(s.id);
-                          return (
-                            <button
-                              key={s.id}
-                              type="button"
-                              disabled={g.excluded}
-                              aria-pressed={active}
-                              onClick={() => updateGroup(g.key, { storeIds: active ? g.storeIds.filter((id) => id !== s.id) : [...g.storeIds, s.id] })}
-                              className={cn(
-                                'inline-flex h-8 items-center gap-1 rounded-full border px-2.5 t-meta font-display font-semibold transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50',
-                                active ? 'border-primary-500/60 bg-primary-500/10 text-primary-700 dark:text-primary-300' : 'border-border bg-surface text-text-secondary hover:border-border-hover',
-                              )}
-                            >
-                              {active && <CheckCircle2 size={12} aria-hidden />}
-                              {s.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5">
-                      <span className="flex items-center gap-1.5 t-meta font-display font-semibold text-text-muted">
-                        <User size={13} aria-hidden /> People
-                      </span>
-                      <UserMultiSelect
-                        storeIds={g.storeIds}
-                        selected={g.personIds}
-                        onChange={(ids) => updateGroup(g.key, { personIds: ids })}
-                        all={g.storeIds.length === 0}
-                        emptyHint="Pick a store to see who can be assigned."
-                      />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {step === 'schedule' && (
-        <div className="flex flex-col gap-4">
-          {publishMutation.isError && (
-            <InlineError
-              message={publishMutation.error instanceof Error ? publishMutation.error.message : "Couldn't create these checklists. Try again."}
-            />
-          )}
-
-          <p className="t-meta font-display text-text-muted">
-            Applies to all {includedGroups.length} checklist{includedGroups.length === 1 ? '' : 's'} in this batch. Times from the sheet win over these, and only daily and one-time checklists use times.
-          </p>
-
-          <div role="group" aria-labelledby="create-start-date-label" className="flex flex-col gap-1.5">
-            <span id="create-start-date-label" className="t-meta font-display font-semibold text-text px-1">Start date</span>
-            <DatePicker
-              value={startDate ? new Date(`${startDate}T00:00`) : null}
-              onChange={(d) => setStartDate(d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '')}
-              placeholder="Today"
-              triggerClassName="h-11 rounded-xl px-4"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div role="group" aria-labelledby="create-opens-label" className="flex flex-col gap-1.5">
-              <span id="create-opens-label" className="t-meta font-display font-semibold text-text-muted px-1">Opens</span>
-              <TimePicker label="Opens" value={opensTime} onChange={setOpensTime} placeholder="Open all day" />
-            </div>
-            <div role="group" aria-labelledby="create-closes-label" className="flex flex-col gap-1.5">
-              <span id="create-closes-label" className="t-meta font-display font-semibold text-text-muted px-1">Closes</span>
-              <TimePicker label="Closes" value={cutoffTime} onChange={setCutoffTime} placeholder="Open all day" />
-            </div>
-            <div role="group" aria-labelledby="create-late-label" className="flex flex-col gap-1.5">
-              <span id="create-late-label" className="t-meta font-display font-semibold text-text-muted px-1">Late until</span>
-              <TimePicker label="Late until" value={lateUntilTime} onChange={setLateUntilTime} placeholder="No late window" />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <span className="t-meta font-display font-semibold text-text px-1">How it's filled</span>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {RESPONSE_MODE_OPTIONS.map((opt) => {
-                const active = responseMode === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setResponseMode(opt.value)}
-                    className={cn(
-                      'flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors duration-150 cursor-pointer',
-                      active ? 'border-primary-500/60 bg-primary-500/8' : 'border-border bg-surface hover:border-primary-300',
-                    )}
-                  >
-                    <span className={cn('t-meta font-display font-bold', active ? 'text-primary-700 dark:text-primary-300' : 'text-text')}>{opt.label}</span>
-                    <span className="t-meta text-text-muted">{opt.hint}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {step === 'done' && summary && (
-        <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-          <span className={cn('flex items-center justify-center size-12 rounded-xl border', summary.created === 0 && summary.failed.length > 0 ? 'bg-danger/10 text-danger border-danger/20' : 'bg-success/10 text-success border-success/20')}>
-            {summary.created === 0 && summary.failed.length > 0 ? <AlertCircle className="size-6" /> : <PartyPopper className="size-6" />}
-          </span>
-          <p className="text-sm font-display font-semibold text-text">
-            {summary.created === 0 && summary.failed.length > 0 ? 'Nothing was created' : summary.failed.length > 0 ? 'Done, with some failures' : 'All set!'}
-          </p>
-          <p className="t-meta font-display text-text-muted max-w-sm">
-            Created {summary.created} checklist{summary.created === 1 ? '' : 's'}.
-          </p>
-
-          {summary.failed.length > 0 && (
-            <div className="flex flex-col gap-1.5 w-full max-w-sm text-left">
-              <p className="t-meta font-display font-semibold text-danger flex items-center gap-1.5">
-                <AlertCircle size={13} /> {summary.failed.length} checklist{summary.failed.length === 1 ? '' : 's'} failed
-              </p>
-              <ul className="flex flex-col gap-1 t-meta font-display text-text-muted max-h-32 overflow-y-auto">
-                {summary.failed.map((f, i) => (
-                  <li key={i}>
-                    <span className="font-semibold text-text">{f.name}</span>: {f.message}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
+      {views[step].body}
     </Modal>
   );
 };

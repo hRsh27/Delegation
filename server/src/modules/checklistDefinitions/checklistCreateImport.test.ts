@@ -55,6 +55,11 @@ describe("question types", () => {
         expect(parseAnswerMode("drop down")).toBe("DROPDOWN")
     })
 
+    it("reads the popup's short labels", () => {
+        const short: [string, string][] = [["Y/N + proof", "YES_PHOTO_NO_REMARKS"], ["Y/N", "YES_NO"], ["Tick", "CHECKBOX"], ["Photo", "PHOTO_ONLY"], ["Text", "TEXT"], ["Date", "DATE_TIME"], ["Sign", "SIGNATURE"], ["Choice", "MULTIPLE_CHOICE"], ["Rating", "RATING"]]
+        for (const [text, mode] of short) expect(readAnswerMode(text)).toBe(mode)
+    })
+
     it("flags unknown text but falls back to the default", () => {
         expect(readAnswerMode("banana")).toBeNull()
         expect(parseAnswerMode("banana")).toBe("YES_PHOTO_NO_REMARKS")

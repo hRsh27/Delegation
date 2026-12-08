@@ -326,7 +326,7 @@ export const checklistCreateImportService = {
             stores: allStores,
             users: allUsers.map((u) => ({ id: u.id, name: userLabel(u), email: u.email })),
             warnings: unknownAnswers.length
-                ? [`Answer type not recognised, so it is Yes/No with photo and remark: ${unknownAnswers.slice(0, 5).join(", ")}${unknownAnswers.length > 5 ? ` and ${unknownAnswers.length - 5} more` : ""}. Change it below if needed.`]
+                ? [`Unknown type, set to Y/N + proof: ${unknownAnswers.slice(0, 5).join(", ")}${unknownAnswers.length > 5 ? ` and ${unknownAnswers.length - 5} more` : ""}.`]
                 : [],
         }
     },
