@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, type MouseEvent } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AvatarStack, DepartmentChip } from '../../../components';
@@ -173,9 +173,18 @@ const ListRow = memo(({ definition, people, selectionMode, selected, onToggle, o
   const schedule = longScheduleLabel(definition);
   const stores = definition.storeIds.length;
   const questions = definition.items.length;
+  // The title's stretched ::after is meant to cover the card, but phone browsers send a tap on the footer text to that
+  // text instead, so the card opens nothing. Handle taps on the card itself; the title button stays the keyboard path.
+  // Taps on the toggle, menu and other controls are theirs, and clicks from portals (menu items, dialogs) are ignored.
+  const openFromCard = (e: MouseEvent<HTMLLIElement>) => {
+    const target = e.target as HTMLElement;
+    if (!e.currentTarget.contains(target)) return;
+    if (target.closest('button, a, input, label, [role="switch"], [role="menuitem"]')) return;
+    if (selectionMode) onToggle(definition.id); else onOpen(definition.id);
+  };
   return (
-    <li className={cn(
-      'relative flex h-full flex-col gap-2.5 rounded-2xl border border-border bg-surface p-3 sm:gap-3 sm:p-4',
+    <li onClick={openFromCard} className={cn(
+      'relative flex h-full cursor-pointer flex-col gap-2.5 rounded-2xl border border-border bg-surface p-3 sm:gap-3 sm:p-4',
       // Press feedback only when the card itself is pressed (its stretched title button), never when the toggle or menu is.
       'transition-[border-color,background-color,transform] duration-200 ease-out hover:border-primary-500/40 has-[[data-card-open]:active]:scale-[0.985]',
       selected && 'border-primary-500 bg-primary-500/5',
