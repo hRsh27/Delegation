@@ -22,6 +22,7 @@ import { ExportDialog } from '../../reports';
 import { plural } from '../checklistDisplay';
 import { RECURRENCE_LABEL, RECURRENCE_ORDER } from '../recurrenceRegistry';
 import { readOneOf } from '../../../lib/useUrlSync';
+import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import { ChecklistDefinitionRows, ChecklistDefinitionTable } from './ChecklistDefinitionViews';
 import { checklistDefinitionApi, type ChecklistRecurrence, type DefinitionSort } from '../../../api/checklistDefinitions';
 
@@ -176,7 +177,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const departmentNames = useMemo(() => new Map(departmentOptions.map((o) => [o.value, o.label])), [departmentOptions]);
   const peopleNames = useMemo(() => new Map(peopleOptions.map((o) => [o.value, o.label])), [peopleOptions]);
   const peopleFaces = useMemo(
-    () => new Map((people ?? []).map((u) => [u.id, { name: `${u.firstName} ${u.lastName ?? ''}`.trim(), src: u.avatarUrl }])),
+    () => new Map((people ?? []).map((u) => [u.id, { name: `${u.firstName} ${u.lastName ?? ''}`.trim(), src: resolveAvatarUrl(u.avatarUrl) }])),
     [people],
   );
 

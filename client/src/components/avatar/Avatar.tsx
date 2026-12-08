@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { getInitials } from '../../lib/getInitials';
@@ -26,10 +27,13 @@ const DOT_SIZE_CLASS: Record<keyof typeof SIZE_CLASS, string> = {
 const IMG_PX: Record<keyof typeof SIZE_CLASS, number> = { xs: 20, sm: 32, md: 40, lg: 48, xl: 80 };
 
 export const Avatar = ({ name, src, size = 'md', className, online }: AvatarProps) => {
-  const image = src ? (
+  // A photo that fails to load (deleted file, bad path) falls back to initials instead of the browser's broken-image icon.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const image = src && src !== failedSrc ? (
     <img
       src={src}
       alt={name}
+      onError={() => setFailedSrc(src)}
       width={IMG_PX[size]}
       height={IMG_PX[size]}
       loading="lazy"
