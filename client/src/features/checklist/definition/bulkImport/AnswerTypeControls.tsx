@@ -30,6 +30,37 @@ export const AnswerTypeSelect = ({ value, onChange, label, placeholder = 'Set ty
   </div>
 );
 
+type ProofChoice = '' | 'on' | 'off';
+
+const PROOF_OPTIONS: { value: ProofChoice; label: string }[] = [
+  { value: 'on', label: 'Add photo + remark' },
+  { value: 'off', label: 'Remove photo + remark' },
+];
+
+interface ProofSelectProps {
+  onChange: (on: boolean) => void;
+  label: string;
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+}
+
+// Turns the photo on Yes/Pass and remark on No/Fail on or off, keeping each question's type.
+export const ProofSelect = ({ onChange, label, placeholder = 'Proof…', disabled = false, className }: ProofSelectProps) => (
+  <div className={cn('min-w-0', className)}>
+    <SelectDropdown<ProofChoice>
+      value=""
+      onChange={(next) => next && onChange(next === 'on')}
+      options={[{ value: '', label: placeholder }, ...PROOF_OPTIONS]}
+      disabled={disabled}
+      aria-label={label}
+      label={label}
+      align="end"
+      triggerClassName="h-9 rounded-lg pl-3 pointer-coarse:h-11"
+    />
+  </div>
+);
+
 interface ItemOptionsFieldProps {
   value: string;
   onChange: (text: string) => void;

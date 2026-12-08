@@ -91,6 +91,30 @@ export const setAnswer = (groups: EditableGroup[], answer: AnswerMode, scope: An
     items: g.items.map((it) => (inScope(g, it, scope) ? { ...it, answer, conflict: false } : it)),
   }));
 
+// Proof is the photo on Yes/Pass and remark on No/Fail. Turning it on or off keeps the question's own type.
+const PROOF_PAIRS: readonly (readonly [plain: AnswerMode, proof: AnswerMode])[] = [
+  ['YES_NO', 'YES_PHOTO_NO_REMARKS'],
+  ['PASS_FAIL', 'PASS_PHOTO_FAIL_REMARKS'],
+];
+const ADD_PROOF = new Map(PROOF_PAIRS.map(([plain, proof]) => [plain, proof]));
+const DROP_PROOF = new Map(PROOF_PAIRS.map(([plain, proof]) => [proof, plain]));
+
+// The type a question becomes, or null when proof does not apply or is already as asked.
+export const proofSwap = (answer: AnswerMode, on: boolean): AnswerMode | null =>
+  (on ? ADD_PROOF : DROP_PROOF).get(answer) ?? null;
+
+export const countProofChanges = (groups: EditableGroup[], on: boolean, scope: AnswerScope): number =>
+  groups.reduce((n, g) => n + g.items.filter((it) => inScope(g, it, scope) && proofSwap(it.answer, on)).length, 0);
+
+export const setProof = (groups: EditableGroup[], on: boolean, scope: AnswerScope): EditableGroup[] =>
+  groups.map((g) => ({
+    ...g,
+    items: g.items.map((it) => {
+      const next = inScope(g, it, scope) ? proofSwap(it.answer, on) : null;
+      return next ? { ...it, answer: next, conflict: false } : it;
+    }),
+  }));
+
 const mapItem = (groups: EditableGroup[], key: string, id: string, fn: (item: EditableItem) => EditableItem | null) =>
   groups.map((g) => (g.key !== key ? g : {
     ...g,

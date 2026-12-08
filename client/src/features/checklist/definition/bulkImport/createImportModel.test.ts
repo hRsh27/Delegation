@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CreateImportGroupPreview } from '../../../../api/checklistCreateImport';
 import {
-  DEFAULT_SCHEDULE, groupProblem, removeItem, setAnswer, setOptions, timeWindowLabel, toEditable, toPublishPayload, toggleIds,
+  DEFAULT_SCHEDULE, countProofChanges, groupProblem, proofSwap, setProof, removeItem, setAnswer, setOptions, timeWindowLabel, toEditable, toPublishPayload, toggleIds,
 } from './createImportModel';
 
 const preview = (over: Partial<CreateImportGroupPreview> = {}): CreateImportGroupPreview => ({
@@ -53,6 +53,19 @@ describe('bulk create import model', () => {
     expect(one.map((g) => g.items[0]!.answer)).toEqual(['PASS_FAIL', 'TEXT']);
     const picked = setAnswer([a], 'NUMBER', { itemIds: new Set([a.items[1]!.id]) });
     expect(picked[0]!.items.map((i) => i.answer)).toEqual(['PASS_FAIL', 'NUMBER']);
+  });
+
+  it('adds or removes photo + remark on Y/N and Pass/Fail only, keeping the type', () => {
+    expect(proofSwap('YES_NO', true)).toBe('YES_PHOTO_NO_REMARKS');
+    expect(proofSwap('PASS_PHOTO_FAIL_REMARKS', false)).toBe('PASS_FAIL');
+    expect(proofSwap('PASS_FAIL', false)).toBeNull();
+    expect(proofSwap('NUMBER', true)).toBeNull();
+    const g = toEditable(preview());
+    expect(countProofChanges([g], true, {})).toBe(1);
+    const on = setProof([g], true, {});
+    expect(on[0]!.items.map((i) => i.answer)).toEqual(['PASS_PHOTO_FAIL_REMARKS', 'DROPDOWN']);
+    expect(setProof(on, false, { itemIds: new Set([g.items[0]!.id]) })[0]!.items[0]!.answer).toBe('PASS_FAIL');
+    expect(countProofChanges(on, true, {})).toBe(0);
   });
 
   it('removes a question and toggles selection', () => {
