@@ -9,6 +9,7 @@ export type AssignableUser = {
     email:        string;
     role:         Role;
     departmentId: string | null;
+    avatarUrl?:   string | null;
 };
 
 export type ApiResponse<T> = { success: boolean; data: T };
