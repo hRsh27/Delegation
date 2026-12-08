@@ -1,4 +1,3 @@
-import { CheckCircle2, ListChecks, TableProperties } from 'lucide-react';
 import { SelectDropdown } from '../../../../components/dropdown/SelectDropdown';
 import { cn } from '@/lib/utils';
 import type { AnswerMode } from '../../../../api/checklistCreateImport';
@@ -69,56 +68,43 @@ export const ItemOptionsField = ({ value, onChange, label, disabled = false }: I
 
 // What the template holds, so the popup and the sheet read the same.
 export const TemplateGuide = () => (
-  <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4">
-    <section aria-labelledby="template-columns-title" className="flex flex-col gap-2">
-      <h3 id="template-columns-title" className="flex items-center gap-1.5 t-card font-display font-bold text-text">
-        <TableProperties size={15} aria-hidden className="text-text-muted" />
-        Columns in the template
-      </h3>
-      <ul className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
-        {TEMPLATE_COLUMNS.map((c, i) => (
-          <li key={c.name} className="flex items-start gap-2">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted/60 t-meta font-semibold tabular-nums text-text-muted">
-              {String.fromCharCode(65 + i)}
-            </span>
-            <div className="flex min-w-0 flex-col">
-              <span className="flex flex-wrap items-center gap-1.5">
-                <span className="t-meta font-display font-bold text-text">{c.name}</span>
-                <span className={cn('t-meta', c.required ? 'text-warning' : 'text-text-muted')}>{c.required ? 'Required' : 'Optional'}</span>
-              </span>
-              <span className="t-meta text-text-secondary">{c.help}</span>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
+  <section aria-labelledby="template-guide-title" className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-3 sm:p-4">
+    <h3 id="template-guide-title" className="t-card font-display font-bold text-text">What goes in the sheet</h3>
 
-    <section aria-labelledby="template-types-title" className="flex flex-col gap-2 border-t border-border/60 pt-4">
-      <h3 id="template-types-title" className="flex items-center gap-1.5 t-card font-display font-bold text-text">
-        <ListChecks size={15} aria-hidden className="text-text-muted" />
-        Question types for the Answer column
-      </h3>
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="flex flex-col gap-1">
+      <h4 className="t-meta font-display font-semibold text-text-secondary">Columns, in order</h4>
+      <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+        {TEMPLATE_COLUMNS.map((c) => (
+          <div key={c.name} className="flex flex-col gap-0.5 border-b border-border/60 py-2">
+            <dt className="flex items-center gap-1.5">
+              <span className="t-meta font-display font-bold text-text">{c.name}</span>
+              <span className={cn('t-meta', c.required ? 'text-warning' : 'text-text-muted')}>{c.required ? 'Required' : 'Optional'}</span>
+            </dt>
+            <dd className="t-meta text-text-secondary">{c.help}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+
+    <div className="flex flex-col gap-1">
+      <h4 className="t-meta font-display font-semibold text-text-secondary">Question types for the Answer column</h4>
+      <ul className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
         {ANSWER_TYPES.map((t, i) => (
-          <li key={t.value} className="flex items-start gap-2 rounded-lg border border-border/70 p-2.5">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-500/10 text-primary-700 dark:bg-primary-400/15 dark:text-primary-200">
-              <t.icon size={15} aria-hidden />
+          <li key={t.value} className="flex items-start gap-2 border-b border-border/60 py-2">
+            <span className="flex h-5 shrink-0 items-center text-text-muted">
+              <t.icon size={14} aria-hidden />
             </span>
-            <div className="flex min-w-0 flex-col">
+            <div className="flex min-w-0 flex-col gap-0.5">
               <span className="flex flex-wrap items-center gap-1.5">
                 <span className="t-meta font-display font-bold text-text">{t.sheetText}</span>
-                {i === 0 && (
-                  <span className="inline-flex items-center gap-1 t-meta text-success">
-                    <CheckCircle2 size={12} aria-hidden /> Default
-                  </span>
-                )}
+                {i === 0 && <span className="t-meta text-success">Default</span>}
               </span>
               <span className="t-meta text-text-secondary">{t.hint}</span>
             </div>
           </li>
         ))}
       </ul>
-      <p className="t-meta text-text-muted">{NOT_IN_SHEET}</p>
-    </section>
-  </div>
+      <p className="pt-1 t-meta text-text-muted">{NOT_IN_SHEET}</p>
+    </div>
+  </section>
 );

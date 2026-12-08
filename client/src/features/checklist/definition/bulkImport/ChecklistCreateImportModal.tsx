@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
-import { UploadCloud, FileSpreadsheet, AlertCircle, ChevronLeft, PartyPopper, Download, Trash2, Store as StoreIcon, User, Repeat, CheckCircle2, Clock, ClipboardPaste } from 'lucide-react';
+import { UploadCloud, AlertCircle, ChevronLeft, PartyPopper, Trash2, Store as StoreIcon, User, Repeat, CheckCircle2, Clock } from 'lucide-react';
 import {
   Modal, Button, DatePicker, TimePicker, InlineError, NoticeBanner, IconChip, useConfirm,
 } from '../../../../components';
@@ -18,9 +17,9 @@ import {
 import { checklistCreateImportApi } from '../../../../api/checklistCreateImport';
 import type { AnswerMode, CreateImportGroupPreview, CreateImportMatchedRow, CreateImportSummary } from '../../../../api/checklistCreateImport';
 import type { ChecklistRecurrence } from '../../../../api/checklistDefinitions';
-import { pastedRowsToCsv } from './pastedTable';
-import { AnswerTypeSelect, ItemOptionsField, TemplateGuide } from './AnswerTypeControls';
-import { NEEDS_OPTIONS, PASTE_PLACEHOLDER, parseOptions } from './answerTypes';
+import { AnswerTypeSelect, ItemOptionsField } from './AnswerTypeControls';
+import { CreateImportUploadStep } from './CreateImportUploadStep';
+import { NEEDS_OPTIONS, parseOptions } from './answerTypes';
 import { DEFAULT_CUTOFF_TIME, DEFAULT_LATE_UNTIL_TIME, DEFAULT_OPENS_TIME } from '../builder/builderModel';
 
 interface ChecklistCreateImportModalProps {
@@ -32,7 +31,6 @@ type Step = 'upload' | 'review' | 'schedule' | 'done';
 type ResponseMode = 'SHARED' | 'PER_DEPARTMENT' | 'PER_USER';
 
 const SUPPORTED_RECURRENCES: ChecklistRecurrence[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY', 'ONE_TIME'];
-const ACCEPTED_EXTENSIONS = '.csv,.xlsx,.xls,.pdf';
 
 type EditableGroup = {
   key: string;
@@ -90,7 +88,6 @@ const RESPONSE_MODE_OPTIONS: { value: ResponseMode; label: string; hint: string 
 
 export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImportModalProps) => {
   const [step, setStep] = useState<Step>('upload');
-  const [dragOver, setDragOver] = useState(false);
   const [groups, setGroups] = useState<EditableGroup[]>([]);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [rawRows, setRawRows] = useState<CreateImportMatchedRow[]>([]);
@@ -100,7 +97,6 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
   const [opensTime, setOpensTime] = useState(DEFAULT_OPENS_TIME);
   const [cutoffTime, setCutoffTime] = useState(DEFAULT_CUTOFF_TIME);
   const [lateUntilTime, setLateUntilTime] = useState(DEFAULT_LATE_UNTIL_TIME);
-  const [pasted, setPasted] = useState('');
   const [responseMode, setResponseMode] = useState<ResponseMode>('SHARED');
   const [summary, setSummary] = useState<CreateImportSummary | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -131,7 +127,6 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
     setOpensTime(DEFAULT_OPENS_TIME);
     setCutoffTime(DEFAULT_CUTOFF_TIME);
     setLateUntilTime(DEFAULT_LATE_UNTIL_TIME);
-    setPasted('');
     setResponseMode('SHARED');
     setSummary(null);
     previewMutation.reset();
@@ -164,25 +159,6 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
         setStep('review');
       },
     });
-  };
-
-  const pastedTable = useMemo(() => (pasted.trim() ? pastedRowsToCsv(pasted) : null), [pasted]);
-  const handlePasted = () => {
-    if (!pastedTable) return;
-    handleFile(new File([pastedTable.csv], 'pasted-rows.csv', { type: 'text/csv' }));
-  };
-
-  const onDrop: React.DragEventHandler<HTMLLabelElement> = (e) => {
-    e.preventDefault();
-    setDragOver(false);
-    const file = e.dataTransfer.files?.[0];
-    if (!file) return;
-    const ext = file.name.includes('.') ? `.${file.name.split('.').pop()!.toLowerCase()}` : '';
-    if (!ACCEPTED_EXTENSIONS.split(',').map((x) => x.trim().toLowerCase()).includes(ext)) {
-      toast.error('That file type is not supported. Use CSV, Excel or PDF.');
-      return;
-    }
-    handleFile(file);
   };
 
   const updateOptions = (key: string, id: string, optionsText: string) =>
@@ -306,91 +282,13 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
       }
     >
       {step === 'upload' && (
-        <div className="flex flex-col gap-5">
-          {previewMutation.isError && (
-            <InlineError
-              message={previewMutation.error instanceof Error ? previewMutation.error.message : "We couldn't read that file. Make sure it has the right columns and try again."}
-            />
-          )}
-
-          <ol className="grid gap-3 sm:grid-cols-3">
-            <li className="flex flex-col items-start gap-2 rounded-lg border border-border bg-surface p-4">
-              <span className="t-meta font-display font-bold text-text-muted">Step 1</span>
-              <p className="t-card font-display font-bold text-text">Get the template</p>
-              <p className="t-meta text-text-secondary">A sheet with dropdown lists for type, answer, person and store.</p>
-              <Button type="button" variant="outline" size="sm" onClick={() => void handleTemplate()} isLoading={downloading} className="mt-auto max-sm:h-11">
-                <Download size={15} aria-hidden />
-                Download template
-              </Button>
-            </li>
-            <li className="flex flex-col items-start gap-2 rounded-lg border border-border bg-surface p-4">
-              <span className="t-meta font-display font-bold text-text-muted">Step 2</span>
-              <p className="t-card font-display font-bold text-text">Fill one question per row</p>
-              <p className="t-meta text-text-secondary">Pick a question type in the Answer column. Give rows the same Checklist Name and Type to share one checklist. The columns and types are listed below.</p>
-            </li>
-            <li className="flex flex-col items-start gap-2 rounded-lg border border-border bg-surface p-4">
-              <span className="t-meta font-display font-bold text-text-muted">Step 3</span>
-              <p className="t-card font-display font-bold text-text">Upload and check</p>
-              <p className="t-meta text-text-secondary">You see every checklist grouped and can fix anything before it is created.</p>
-            </li>
-          </ol>
-
-          <label
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={onDrop}
-            className={cn(
-              'flex flex-col items-center justify-center gap-3 py-10 px-6 rounded-2xl border-2 border-dashed cursor-pointer text-center transition-colors',
-              dragOver ? 'border-primary-500 bg-primary-500/5' : 'border-border/80 hover:border-primary-400',
-              previewMutation.isPending && 'pointer-events-none opacity-60',
-            )}
-          >
-            <input
-              type="file"
-              accept={ACCEPTED_EXTENSIONS}
-              className="sr-only"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }}
-            />
-            <span className="flex items-center justify-center size-12 rounded-xl bg-muted/60 text-text-muted border border-border/60">
-              <FileSpreadsheet className="size-6" />
-            </span>
-            <div className="flex flex-col gap-1.5">
-              <p className="text-sm font-display font-semibold text-text">
-                {previewMutation.isPending ? 'Reading file…' : 'Drop a file here, or click to browse'}
-              </p>
-              <p className="t-meta font-display text-text-muted">
-                CSV or Excel works best · PDFs are okay too, but less reliable
-              </p>
-            </div>
-          </label>
-
-          <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
-            <label htmlFor="create-import-paste" className="flex items-center gap-1.5 t-card font-display font-bold text-text">
-              <ClipboardPaste size={15} aria-hidden className="text-text-muted" />
-              Or paste rows from Excel or Google Sheets
-            </label>
-            <p className="t-meta text-text-secondary">Copy the cells including the header row, then paste them here.</p>
-            <textarea
-              id="create-import-paste"
-              value={pasted}
-              onChange={(e) => setPasted(e.target.value)}
-              rows={5}
-              spellCheck={false}
-              placeholder={PASTE_PLACEHOLDER}
-              className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 font-mono text-sm text-text outline-none focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/30"
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="t-meta text-text-muted">
-                {!pasted.trim() ? 'Nothing pasted yet.' : pastedTable ? `${pastedTable.dataRows} row${pastedTable.dataRows === 1 ? '' : 's'} found.` : 'Paste a header row and at least one row under it.'}
-              </p>
-              <Button type="button" size="sm" onClick={handlePasted} disabled={!pastedTable} isLoading={previewMutation.isPending} className="max-sm:h-11">
-                Read pasted rows
-              </Button>
-            </div>
-          </div>
-
-          <TemplateGuide />
-        </div>
+        <CreateImportUploadStep
+          onFile={handleFile}
+          onTemplate={() => void handleTemplate()}
+          downloading={downloading}
+          reading={previewMutation.isPending}
+          error={previewMutation.isError ? (previewMutation.error instanceof Error ? previewMutation.error.message : "We couldn't read that file. Make sure it has the right columns and try again.") : null}
+        />
       )}
 
       {step === 'review' && (

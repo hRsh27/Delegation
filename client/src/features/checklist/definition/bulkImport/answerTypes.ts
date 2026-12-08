@@ -14,7 +14,7 @@ export interface AnswerTypeEntry {
 }
 
 export const ANSWER_TYPES: readonly AnswerTypeEntry[] = [
-  { value: 'YES_PHOTO_NO_REMARKS', sheetText: 'Yes with photo, No with remarks', short: 'Yes/No + proof', hint: 'Photo on Yes, remark on No. Used when Answer is empty.', icon: BadgeCheck },
+  { value: 'YES_PHOTO_NO_REMARKS', sheetText: 'Yes with photo, No with remarks', short: 'Yes/No + proof', hint: 'Photo on Yes, remark on No. Used when Answer is empty', icon: BadgeCheck },
   { value: 'YES_NO', sheetText: 'Yes/No', short: 'Yes/No', hint: 'Yes or No, nothing else', icon: CheckCircle2 },
   { value: 'PASS_FAIL', sheetText: 'Pass/Fail', short: 'Pass/Fail', hint: 'Inspection result', icon: ShieldCheck },
   { value: 'CHECKBOX', sheetText: 'Tick when done', short: 'Tick', hint: 'A tick when the task is done', icon: SquareCheck },
