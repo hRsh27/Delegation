@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { RECURRENCE_LABEL } from '../../recurrenceRegistry';
 import type { AnswerMode } from '../../../../api/checklistCreateImport';
 import type { ChecklistRecurrence } from '../../../../api/checklistDefinitions';
-import { AnswerTypeSelect, ItemOptionsField } from './AnswerTypeControls';
+import { AnswerTypeSelect, ItemOptionsField, ProofSelect } from './AnswerTypeControls';
 import { NEEDS_OPTIONS } from './answerTypes';
 import {
   SUPPORTED_RECURRENCES, groupProblem, isTimed, plural, timeWindowLabel,
@@ -17,6 +17,7 @@ import {
 export interface ReviewActions {
   updateGroup: (key: string, patch: Partial<EditableGroup>) => void;
   setAnswer: (answer: AnswerMode, scope: AnswerScope) => void;
+  setProof: (on: boolean, scope: AnswerScope) => void;
   setOptions: (key: string, id: string, text: string) => void;
   removeItem: (key: string, id: string) => void;
   toggle: (ids: readonly string[], on: boolean) => void;
@@ -159,18 +160,24 @@ const GroupCard = ({ group, selected, stores, actions }: {
       )}
 
       <section className="flex flex-col gap-1.5" aria-label={`Questions in ${group.name || 'this checklist'}`}>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className={FIELD_LABEL}>Questions · {group.items.length}</span>
-          <div className="flex items-center gap-2">
+          <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 sm:flex sm:w-auto">
             <Button variant="ghost" size="sm" disabled={group.excluded || ids.length === 0} onClick={() => actions.toggle(ids, !allPicked)} className="pointer-coarse:h-11">
               {allPicked ? 'Clear' : 'Select all'}
             </Button>
             <AnswerTypeSelect
               onChange={(next) => actions.setAnswer(next, { groupKey: group.key })}
               label={`Type for every question in ${group.name || 'this checklist'}`}
-              placeholder="All to…"
+              placeholder="Type…"
               disabled={group.excluded}
-              className="w-32 sm:w-36"
+              className="sm:w-32"
+            />
+            <ProofSelect
+              onChange={(on) => actions.setProof(on, { groupKey: group.key })}
+              label={`Photo and remark for every question in ${group.name || 'this checklist'}`}
+              disabled={group.excluded}
+              className="sm:w-32"
             />
           </div>
         </div>
@@ -201,6 +208,29 @@ const GroupCard = ({ group, selected, stores, actions }: {
   );
 };
 
+// Type and Proof, each for every question or only the ticked ones, on one aligned grid.
+const BulkGrid = ({ selected, actions }: { selected: ReadonlySet<string>; actions: ReviewActions }) => {
+  const selectedCount = selected.size;
+  const scopes = [
+    { key: 'all', head: 'All', scope: {}, disabled: false },
+    { key: 'picked', head: `Selected (${selectedCount})`, scope: { itemIds: selected }, disabled: selectedCount === 0 },
+  ] as const;
+  return (
+    <div className="grid grid-cols-[3.25rem_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 sm:grid-cols-[3.25rem_9rem_9rem]">
+      <span />
+      {scopes.map((s) => <span key={s.key} className={cn(FIELD_LABEL, 'truncate')}>{s.head}</span>)}
+      <span className={FIELD_LABEL}>Type</span>
+      {scopes.map((s) => (
+        <AnswerTypeSelect key={s.key} onChange={(next) => actions.setAnswer(next, s.scope)} label={`Type for ${s.head.toLowerCase()} questions`} placeholder="Set…" disabled={s.disabled} />
+      ))}
+      <span className={FIELD_LABEL}>Proof</span>
+      {scopes.map((s) => (
+        <ProofSelect key={s.key} onChange={(on) => actions.setProof(on, s.scope)} label={`Photo and remark for ${s.head.toLowerCase()} questions`} placeholder="Set…" disabled={s.disabled} />
+      ))}
+    </div>
+  );
+};
+
 export const CreateImportReviewStep = ({ groups, rowCount, warnings, selected, stores, actions }: ReviewStepProps) => (
   <div className="flex flex-col gap-3">
     {warnings.length > 0 && (
@@ -209,25 +239,11 @@ export const CreateImportReviewStep = ({ groups, rowCount, warnings, selected, s
       </ul>
     )}
 
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
       <p className="t-meta text-text-secondary">
         {plural(rowCount, 'row')} → <span className="font-semibold text-text">{plural(groups.length, 'checklist')}</span>
       </p>
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-        <AnswerTypeSelect
-          onChange={(next) => actions.setAnswer(next, {})}
-          label="Type for every question"
-          placeholder="All to…"
-          className="sm:w-36"
-        />
-        <AnswerTypeSelect
-          onChange={(next) => actions.setAnswer(next, { itemIds: selected })}
-          label="Type for the selected questions"
-          placeholder={`Selected (${selected.size})…`}
-          disabled={selected.size === 0}
-          className="sm:w-44"
-        />
-      </div>
+      <BulkGrid selected={selected} actions={actions} />
     </div>
 
     <div className="flex flex-col gap-3">

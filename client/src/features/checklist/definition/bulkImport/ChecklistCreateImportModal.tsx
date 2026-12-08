@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { UploadCloud } from 'lucide-react';
+import { toast } from 'sonner';
 import { Modal, Button, useConfirm } from '../../../../components';
 import { notifyError } from '../../../../lib/queryHelpers';
 import { useStoresQuery } from '../../../tickets/hook';
@@ -10,7 +11,7 @@ import { CreateImportUploadStep } from './CreateImportUploadStep';
 import { CreateImportReviewStep, type ReviewActions } from './CreateImportReviewStep';
 import { CreateImportDoneStep, CreateImportScheduleStep } from './CreateImportFinishSteps';
 import {
-  DEFAULT_SCHEDULE, groupProblem, plural, removeItem, setAnswer, setOptions, toEditable, toPublishPayload, toggleIds,
+  DEFAULT_SCHEDULE, countProofChanges, groupProblem, plural, removeItem, setAnswer, setOptions, setProof, toEditable, toPublishPayload, toggleIds,
   type AnswerScope, type EditableGroup, type ImportStep, type ScheduleState,
 } from './createImportModel';
 
@@ -101,6 +102,15 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
   const actions: ReviewActions = {
     updateGroup: (key, patch) => setGroups((prev) => prev.map((g) => (g.key === key ? { ...g, ...patch } : g))),
     setAnswer: (answer: AnswerMode, scope: AnswerScope) => setGroups((prev) => setAnswer(prev, answer, scope)),
+    setProof: (on, scope) => {
+      const changed = countProofChanges(groups, on, scope);
+      if (changed === 0) {
+        toast.info(on ? 'Nothing to change: only Y/N and Pass/Fail take a photo and remark.' : 'No photo and remark to remove here.');
+        return;
+      }
+      setGroups((prev) => setProof(prev, on, scope));
+      toast.success(`${on ? 'Added photo + remark to' : 'Removed photo + remark from'} ${plural(changed, 'question')}`);
+    },
     setOptions: (key, id, text) => setGroups((prev) => setOptions(prev, key, id, text)),
     removeItem: (key, id) => {
       setGroups((prev) => removeItem(prev, key, id));
