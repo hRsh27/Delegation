@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Smartphone, Type, SlidersHorizontal } from 'lucide-react';
+import { Plus, Smartphone, Type } from 'lucide-react';
 import { Modal, Button, Input, AddChip } from '../../../../components';
 import { useConfirm } from '@/components/confirmDialog';
 import { DETAIL_HEADING_CLASS } from '../../../tasks/taskFormFieldStyles';
@@ -127,7 +127,7 @@ export const AddQuestionModal = ({
           )}
         </div>
 
-        <BuilderSection icon={SlidersHorizontal} title="Settings" hint="How this question behaves for your staff.">
+        <BuilderSection title="Settings" hint="How this question behaves for your staff.">
           <ItemTypeConfigFields draft={draft} onChange={patchDraft} storeIds={storeIds} />
         </BuilderSection>
 

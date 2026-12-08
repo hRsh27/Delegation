@@ -10,8 +10,6 @@ import { useDefinitionDelete } from './useDefinitionDelete';
 import { longScheduleLabel } from './scheduleLabel';
 import { definitionState } from './definitionState';
 import { DefinitionStatePill } from './DefinitionStatePill';
-import { ChecklistIconTile } from './ChecklistIconTile';
-import { CHECKLIST_ICON_MAP } from './checklistIconMap';
 
 export interface DefinitionViewProps {
   definitions: readonly ChecklistDefinition[];
@@ -147,13 +145,12 @@ const ListRow = memo(({ definition, selectionMode, selected, onToggle, onOpen }:
   const questions = definition.items.length;
   return (
     <li className={cn(
-      'relative flex h-full flex-col gap-3 rounded-2xl border border-border bg-surface p-3.5 sm:p-4',
+      'relative flex h-full flex-col gap-2.5 rounded-2xl border border-border bg-surface p-3 sm:gap-3 sm:p-4',
       'transition-[border-color,background-color,transform] duration-200 ease-out hover:border-primary-500/40 active:scale-[0.99]',
       selected && 'border-primary-500 bg-primary-500/5',
       isDeleting && 'pointer-events-none opacity-50',
     )}>
       <div className="flex items-start gap-3">
-        <ChecklistIconTile icon={CHECKLIST_ICON_MAP[definition.icon]} name={definition.name} size="sm" className="max-sm:hidden" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <NameCell
             definition={definition}
@@ -170,7 +167,7 @@ const ListRow = memo(({ definition, selectionMode, selected, onToggle, onOpen }:
 
       {/* One footer line: size of the checklist on the left, how the latest run is going on the right. The toggle above
           already says active or paused, so only a draft gets a pill. */}
-      <div className="mt-auto flex min-w-0 items-center gap-3 border-t border-border/50 pt-2.5">
+      <div className="mt-auto flex min-w-0 items-center gap-3 border-t border-border/50 pt-2">
         <span className="flex min-w-0 flex-1 items-center gap-2">
           {state === 'draft' && <DefinitionStatePill state={state} />}
           <span className="truncate t-meta font-display font-medium text-text-secondary">

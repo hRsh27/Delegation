@@ -7,13 +7,16 @@ import { useDraggableDialog } from '../modal/useDraggableDialog';
 
 const HEADING_CLASS = 'flex items-center gap-1.5 sm:gap-2 t-meta sm:text-sm font-medium text-text-muted sm:text-text-secondary';
 
-export const OptionSection = ({ icon: Icon, label, children, aside }: { icon: LucideIcon; label: string; children: ReactNode; aside?: ReactNode }) => (
+/** `icon` is optional: text-only sections (no decorative glyph) read cleaner on dense phone sheets. */
+export const OptionSection = ({ icon: Icon, label, children, aside }: { icon?: LucideIcon; label: string; children: ReactNode; aside?: ReactNode }) => (
   <section className="flex flex-col gap-2 min-w-0">
     <div className="flex items-center justify-between gap-2">
       <span className={HEADING_CLASS}>
-        <span className="flex items-center justify-center size-6 rounded-md bg-primary-500/10 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300 shrink-0">
-          <Icon size={13} strokeWidth={2.4} />
-        </span>
+        {Icon && (
+          <span className="flex items-center justify-center size-6 rounded-md bg-primary-500/10 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300 shrink-0">
+            <Icon size={13} strokeWidth={2.4} />
+          </span>
+        )}
         {label}
       </span>
       {aside}

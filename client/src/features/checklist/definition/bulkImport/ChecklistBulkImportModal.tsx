@@ -1,15 +1,18 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
-import { UploadCloud, FileSpreadsheet, AlertCircle, X, ChevronLeft, PartyPopper, Download } from 'lucide-react';
-import { Modal, Button, DatePicker, TimePicker, Combobox, InlineError, NoticeBanner, useConfirm } from '../../../../components';
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { UploadCloud } from 'lucide-react';
+import { Modal, Button, DatePicker, TimePicker, Combobox, InlineError, useConfirm } from '../../../../components';
 import { cn } from '@/lib/utils';
 import { notifyError } from '../../../../lib/queryHelpers';
+import { plural } from '../../checklistDisplay';
 import {
   useChecklistBulkImportPreviewMutation,
   useChecklistBulkImportPublishMutation,
 } from '../../hook';
 import { checklistBulkImportApi } from '../../../../api/checklistBulkImport';
 import type { BulkImportMatchedRow, BulkImportMatchConfidence, BulkImportSummary } from '../../../../api/checklistBulkImport';
+import { ImportUploadStep } from './ImportUploadStep';
+import { SheetColumns } from './TemplateGuide';
+import { ASSIGN_COLUMNS, ASSIGN_PASTE_PLACEHOLDER, ASSIGN_STEPS, parseDateStr, toDateStr } from './assignImport';
 
 interface ChecklistBulkImportModalProps {
   open: boolean;
@@ -31,100 +34,96 @@ type ReviewRow = {
 };
 
 type Option = { value: string; label: string };
+type FieldKey = 'checklist' | 'store' | 'person';
 
-const ACCEPTED_EXTENSIONS = '.csv,.xlsx,.xls,.pdf';
+/** One entry per matched column: where its value, confidence and sheet text live on a row. */
+const FIELDS: readonly {
+  key: FieldKey;
+  label: string;
+  value: 'checklistDefinitionId' | 'storeId' | 'userId';
+  confidence: 'checklistConfidence' | 'storeConfidence' | 'userConfidence';
+  raw: 'checklistName' | 'storeName' | 'personName';
+}[] = [
+  { key: 'checklist', label: 'Checklist', value: 'checklistDefinitionId', confidence: 'checklistConfidence', raw: 'checklistName' },
+  { key: 'store', label: 'Store', value: 'storeId', confidence: 'storeConfidence', raw: 'storeName' },
+  { key: 'person', label: 'Person', value: 'userId', confidence: 'userConfidence', raw: 'personName' },
+];
 
-const fieldRing = (value: string, confidence: BulkImportMatchConfidence) => {
-  if (!value) return 'ring-2 ring-danger/40';
-  if (confidence === 'fuzzy') return 'ring-2 ring-warning/40';
-  return '';
-};
+// Same columns for the header row and each data row from `sm` up.
+const ROW_GRID = 'sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_4.5rem] sm:gap-3';
 
-const pad2 = (n: number) => String(n).padStart(2, '0');
-const toDateStr = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-const parseDateStr = (v: string) => (v ? new Date(`${v}T00:00:00`) : null);
+const fieldRing = (value: string, confidence: BulkImportMatchConfidence) =>
+  !value ? 'ring-2 ring-danger/40' : confidence === 'fuzzy' ? 'ring-2 ring-warning/40' : '';
 
-const TH_CLASS = 'text-left font-display font-semibold text-text-muted t-meta px-3 py-2';
+const isUnresolved = (r: ReviewRow) => !r.checklistDefinitionId || !r.storeId || !r.userId;
+
+const errorText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
 interface ReviewRowViewProps {
   row: ReviewRow;
-  checklistOptions: Option[];
-  storeOptions: Option[];
-  userOptions: Option[];
+  options: Record<FieldKey, Option[]>;
   onChange: (rowIndex: number, patch: Partial<ReviewRow>) => void;
 }
 
-const ReviewRowView = memo(function ReviewRowView({ row, checklistOptions, storeOptions, userOptions, onChange }: ReviewRowViewProps) {
-  const { rowIndex } = row;
-  const rowNumber = rowIndex + 1;
+const ReviewRowView = memo(function ReviewRowView({ row, options, onChange }: ReviewRowViewProps) {
+  const rowNumber = row.rowIndex + 1;
   return (
-    <tr className={cn('border-b border-border/60 last:border-b-0', row.excluded && 'opacity-40')}>
-      <td className="px-3 py-2 align-top">
-        <label htmlFor={`bulk-row-${rowIndex}-checklist`} className="sr-only">Checklist for row {rowNumber}</label>
-        <Combobox
-          id={`bulk-row-${rowIndex}-checklist`}
-          value={row.checklistDefinitionId}
-          onChange={(v) => onChange(rowIndex, { checklistDefinitionId: v, checklistConfidence: 'exact' })}
-          options={checklistOptions}
-          placeholder={row.raw.checklistName || 'Select checklist'}
-          disabled={row.excluded}
-          className={fieldRing(row.checklistDefinitionId, row.checklistConfidence)}
-        />
-      </td>
-      <td className="px-3 py-2 align-top">
-        <label htmlFor={`bulk-row-${rowIndex}-store`} className="sr-only">Store for row {rowNumber}</label>
-        <Combobox
-          id={`bulk-row-${rowIndex}-store`}
-          value={row.storeId}
-          onChange={(v) => onChange(rowIndex, { storeId: v, storeConfidence: 'exact' })}
-          options={storeOptions}
-          placeholder={row.raw.storeName || 'Select store'}
-          disabled={row.excluded}
-          className={fieldRing(row.storeId, row.storeConfidence)}
-        />
-      </td>
-      <td className="px-3 py-2 align-top">
-        <label htmlFor={`bulk-row-${rowIndex}-person`} className="sr-only">Person for row {rowNumber}</label>
-        <Combobox
-          id={`bulk-row-${rowIndex}-person`}
-          value={row.userId}
-          onChange={(v) => onChange(rowIndex, { userId: v, userConfidence: 'exact' })}
-          options={userOptions}
-          placeholder={row.raw.personName || 'Select person'}
-          disabled={row.excluded}
-          className={fieldRing(row.userId, row.userConfidence)}
-        />
-      </td>
-      <td className="px-3 py-2 align-top text-center">
+    <li className={cn(
+      'grid gap-2 rounded-lg border border-border bg-surface p-3 sm:items-center sm:rounded-none sm:border-0 sm:border-b sm:border-border/60 sm:px-3 sm:py-2 sm:last:border-b-0',
+      ROW_GRID,
+      row.excluded && 'opacity-50',
+    )}>
+      <div className="flex items-center justify-between gap-2 sm:contents">
+        <span className="t-meta font-display font-semibold text-text-muted sm:hidden">Row {rowNumber}</span>
         <Button
           variant="ghost"
           size="sm"
-          className="w-8 pointer-coarse:w-11 px-0 hover:text-danger hover:bg-danger/10"
-          onClick={() => onChange(rowIndex, { excluded: !row.excluded })}
-          title={row.excluded ? 'Include row' : 'Exclude row'}
-          aria-label={row.excluded ? `Include row ${rowNumber}` : `Exclude row ${rowNumber}`}
+          className="h-9 px-3 pointer-coarse:h-11 sm:order-last sm:justify-self-end"
+          onClick={() => onChange(row.rowIndex, { excluded: !row.excluded })}
+          aria-label={row.excluded ? `Include row ${rowNumber}` : `Skip row ${rowNumber}`}
         >
-          <X size={14} />
+          {row.excluded ? 'Undo' : 'Skip'}
         </Button>
-      </td>
-    </tr>
+      </div>
+      {FIELDS.map((f) => {
+        const id = `assign-row-${row.rowIndex}-${f.key}`;
+        return (
+          <div key={f.key} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-center gap-2 sm:block">
+            <label htmlFor={id} className="t-meta font-display font-semibold text-text-secondary sm:sr-only">
+              {f.label}<span className="sr-only"> for row {rowNumber}</span>
+            </label>
+            <Combobox
+              id={id}
+              value={row[f.value]}
+              onChange={(v) => onChange(row.rowIndex, { [f.value]: v, [f.confidence]: 'exact' })}
+              options={options[f.key]}
+              placeholder={row.raw[f.raw] || `Pick ${f.label.toLowerCase()}`}
+              disabled={row.excluded}
+              className={fieldRing(row[f.value], row[f.confidence])}
+            />
+          </div>
+        );
+      })}
+    </li>
   );
 });
 
+const outcomeOf = (s: BulkImportSummary) => {
+  if (s.updatedDefinitions === 0 && s.failed.length > 0) return { title: 'Nothing was updated', tone: 'text-danger' };
+  if (s.failed.length > 0) return { title: 'Done, with some failures', tone: 'text-warning' };
+  return { title: 'All set', tone: 'text-success' };
+};
+
 export const ChecklistBulkImportModal = ({ open, onClose }: ChecklistBulkImportModalProps) => {
   const [step, setStep] = useState<Step>('upload');
-  const [dragOver, setDragOver] = useState(false);
   const [rows, setRows] = useState<ReviewRow[]>([]);
-  const [checklistOptions, setChecklistOptions] = useState<Option[]>([]);
-  const [storeOptions, setStoreOptions] = useState<Option[]>([]);
-  const [userOptions, setUserOptions] = useState<Option[]>([]);
+  const [options, setOptions] = useState<Record<FieldKey, Option[]>>({ checklist: [], store: [], person: [] });
   const [warnings, setWarnings] = useState<string[]>([]);
   const [startDate, setStartDate] = useState('');
   const [opensTime, setOpensTime] = useState('');
   const [cutoffTime, setCutoffTime] = useState('');
   const [summary, setSummary] = useState<BulkImportSummary | null>(null);
   const [downloading, setDownloading] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const confirm = useConfirm();
 
   const previewMutation = useChecklistBulkImportPreviewMutation();
@@ -172,9 +171,11 @@ export const ChecklistBulkImportModal = ({ open, onClose }: ChecklistBulkImportM
   const handleFile = (file: File) => {
     previewMutation.mutate(file, {
       onSuccess: (data) => {
-        setChecklistOptions(data.checklists.map((c) => ({ value: c.id, label: c.name })));
-        setStoreOptions(data.stores.map((s) => ({ value: s.id, label: s.name })));
-        setUserOptions(data.users.map((u) => ({ value: u.id, label: u.name ? `${u.name} (${u.email})` : u.email })));
+        setOptions({
+          checklist: data.checklists.map((c) => ({ value: c.id, label: c.name })),
+          store: data.stores.map((s) => ({ value: s.id, label: s.name })),
+          person: data.users.map((u) => ({ value: u.id, label: u.name ? `${u.name} (${u.email})` : u.email })),
+        });
         setRows(data.rows.map((r) => ({
           rowIndex: r.rowIndex,
           raw: r.raw,
@@ -192,25 +193,11 @@ export const ChecklistBulkImportModal = ({ open, onClose }: ChecklistBulkImportM
     });
   };
 
-  const onDrop: React.DragEventHandler<HTMLLabelElement> = (e) => {
-    e.preventDefault();
-    setDragOver(false);
-    const file = e.dataTransfer.files?.[0];
-    if (!file) return;
-    const ext = file.name.includes('.') ? `.${file.name.split('.').pop()!.toLowerCase()}` : '';
-    if (!ACCEPTED_EXTENSIONS.split(',').map((x) => x.trim().toLowerCase()).includes(ext)) {
-      toast.error('That file type is not supported. Use CSV, Excel or PDF.');
-      return;
-    }
-    handleFile(file);
-  };
-
   const includedRows = useMemo(() => rows.filter((r) => !r.excluded), [rows]);
-  const unresolvedCount = useMemo(
-    () => includedRows.filter((r) => !r.checklistDefinitionId || !r.storeId || !r.userId).length,
-    [includedRows],
-  );
-  const canContinueFromReview = includedRows.length > 0 && unresolvedCount === 0;
+  const unresolvedCount = useMemo(() => includedRows.filter(isUnresolved).length, [includedRows]);
+  const blocker = includedRows.length === 0
+    ? 'Every row is skipped. Keep at least one.'
+    : unresolvedCount > 0 ? `Pick a checklist, store and person for ${plural(unresolvedCount, 'row')}.` : null;
 
   const updateRow = useCallback((rowIndex: number, patch: Partial<ReviewRow>) => {
     setRows((prev) => prev.map((r) => (r.rowIndex === rowIndex ? { ...r, ...patch } : r)));
@@ -220,7 +207,7 @@ export const ChecklistBulkImportModal = ({ open, onClose }: ChecklistBulkImportM
     if (startDate || opensTime || cutoffTime) {
       const count = new Set(includedRows.map((r) => r.checklistDefinitionId)).size;
       const ok = await confirm({
-        title: `Change the schedule of ${count} checklist${count === 1 ? '' : 's'}?`,
+        title: `Change the schedule of ${plural(count, 'checklist')}?`,
         description: 'The start date and times you set replace the current ones on every checklist in this batch, including live ones.',
         confirmLabel: 'Publish',
       });
@@ -237,211 +224,135 @@ export const ChecklistBulkImportModal = ({ open, onClose }: ChecklistBulkImportM
     );
   };
 
-  return (
-    <Modal
-      open={open}
-      onClose={handleClose}
-      title="Bulk import checklist assignments"
-      description="Download the template, fill one assignment per row, then upload it."
-      icon={<UploadCloud size={18} className="text-primary-600" />}
-      size="3xl"
-      footer={
-        step === 'review' ? (
-          <>
-            <Button variant="outline" onClick={() => setStep('upload')}>
-              <ChevronLeft size={14} /> Start over
-            </Button>
-            <div className="flex flex-col items-end gap-1.5">
-              {!canContinueFromReview && (
-                <p className="t-meta font-display text-warning flex items-center gap-1">
-                  <AlertCircle size={12} className="shrink-0" />
-                  {includedRows.length === 0
-                    ? "You've excluded every row. Include at least one to continue."
-                    : `Match a checklist, store, and person for ${unresolvedCount} more row${unresolvedCount === 1 ? '' : 's'} to continue.`}
-                </p>
-              )}
-              <Button onClick={() => setStep('schedule')} disabled={!canContinueFromReview}>
-                Continue
-              </Button>
-            </div>
-          </>
-        ) : step === 'schedule' ? (
-          <>
-            <Button variant="outline" onClick={() => setStep('review')}>
-              <ChevronLeft size={14} /> Back
-            </Button>
-            <Button onClick={handlePublish} isLoading={publishMutation.isPending}>
-              Publish
-            </Button>
-          </>
-        ) : step === 'done' ? (
-          <Button onClick={handleClose}>Close</Button>
-        ) : undefined
-      }
-    >
-      {step === 'upload' && (
-        <div className="flex flex-col gap-5">
-          {previewMutation.isError && (
-            <InlineError
-              message={previewMutation.error instanceof Error ? previewMutation.error.message : "We couldn't read that file. Make sure it has the right columns and try again."}
-            />
+  const outcome = summary && outcomeOf(summary);
+  const checklistName = (id: string) => options.checklist.find((c) => c.value === id)?.label ?? id;
+
+  const views: Record<Step, { body: ReactNode; footer?: ReactNode }> = {
+    upload: {
+      body: (
+        <ImportUploadStep
+          steps={ASSIGN_STEPS}
+          pasteId="assign-import-paste"
+          pasteLabel="Paste assignment rows from Excel or Google Sheets, with the header row"
+          pastePlaceholder={ASSIGN_PASTE_PLACEHOLDER}
+          guide={(
+            <section aria-labelledby="assign-guide-title" className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:p-4">
+              <h3 id="assign-guide-title" className="t-card font-display font-bold text-text">What goes in the sheet</h3>
+              <SheetColumns columns={ASSIGN_COLUMNS} />
+            </section>
           )}
-
-          <ol className="grid gap-3 sm:grid-cols-3">
-            <li className="flex flex-col items-start gap-2 rounded-lg border border-border bg-surface p-4">
-              <span className="t-meta font-display font-bold text-text-muted">Step 1</span>
-              <p className="t-card font-display font-bold text-text">Get the template</p>
-              <p className="t-meta text-text-secondary">An Excel sheet with dropdown lists for checklist, store and person.</p>
-              <Button type="button" variant="outline" size="sm" onClick={() => void handleTemplate()} isLoading={downloading} className="mt-auto max-sm:h-11">
-                <Download size={15} aria-hidden />
-                Download template
-              </Button>
-            </li>
-            <li className="flex flex-col items-start gap-2 rounded-lg border border-border bg-surface p-4">
-              <span className="t-meta font-display font-bold text-text-muted">Step 2</span>
-              <p className="t-card font-display font-bold text-text">Fill one assignment per row</p>
-              <p className="t-meta text-text-secondary">Checklist Name, Store and Person are needed. Department is optional, just for reference.</p>
-            </li>
-            <li className="flex flex-col items-start gap-2 rounded-lg border border-border bg-surface p-4">
-              <span className="t-meta font-display font-bold text-text-muted">Step 3</span>
-              <p className="t-card font-display font-bold text-text">Upload and check</p>
-              <p className="t-meta text-text-secondary">You see every row and can fix anything before it is applied.</p>
-            </li>
-          </ol>
-
-          <label
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={onDrop}
-            className={cn(
-              'flex flex-col items-center justify-center gap-3 py-14 px-6 rounded-2xl border-2 border-dashed cursor-pointer text-center transition-colors',
-              dragOver ? 'border-primary-500 bg-primary-500/5' : 'border-border/80 hover:border-primary-400',
-              previewMutation.isPending && 'pointer-events-none opacity-60',
-            )}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept={ACCEPTED_EXTENSIONS}
-              className="sr-only"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
-            />
-            <span className="flex items-center justify-center size-12 rounded-xl bg-muted/60 text-text-muted border border-border/60">
-              <FileSpreadsheet className="size-6" />
-            </span>
-            <div className="flex flex-col gap-1.5">
-              <p className="text-sm font-display font-semibold text-text">
-                {previewMutation.isPending ? 'Reading file…' : 'Drop a file here, or click to browse'}
-              </p>
-              <p className="t-meta font-display text-text-muted">
-                CSV or Excel works best · PDFs are okay too, but less reliable
-              </p>
-            </div>
-          </label>
-        </div>
-      )}
-
-      {step === 'review' && (
+          onFile={handleFile}
+          onTemplate={() => void handleTemplate()}
+          downloading={downloading}
+          reading={previewMutation.isPending}
+          error={previewMutation.isError ? errorText(previewMutation.error, "We couldn't read that file. Check the columns and try again.") : null}
+        />
+      ),
+    },
+    review: {
+      body: (
         <div className="flex flex-col gap-3">
           {warnings.length > 0 && (
-            <NoticeBanner tone="warning" icon={AlertCircle}>
-              <div className="flex flex-col gap-0.5">
-                {warnings.map((w, i) => <span key={i}>{w}</span>)}
-              </div>
-            </NoticeBanner>
+            <ul className="flex flex-col gap-1 rounded-lg border border-warning/40 bg-warning/5 p-3 t-meta text-warning">
+              {warnings.map((w, i) => <li key={i}>{w}</li>)}
+            </ul>
           )}
-
           <p className="t-meta font-display text-text-muted">
-            {includedRows.length} of {rows.length} row{rows.length === 1 ? '' : 's'} included · rows outlined in amber need review.
+            {includedRows.length} of {plural(rows.length, 'row')} in
+            {unresolvedCount > 0 && <span className="font-semibold text-warning"> · {unresolvedCount} to match</span>}
+            <span className="hidden sm:inline"> · outlined fields need a look</span>
           </p>
-
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/30">
-                  <th className={TH_CLASS}>Checklist</th>
-                  <th className={TH_CLASS}>Store</th>
-                  <th className={TH_CLASS}>Person</th>
-                  <th className="w-10"><span className="sr-only">Include or exclude</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <ReviewRowView
-                    key={row.rowIndex}
-                    row={row}
-                    checklistOptions={checklistOptions}
-                    storeOptions={storeOptions}
-                    userOptions={userOptions}
-                    onChange={updateRow}
-                  />
-                ))}
-              </tbody>
-            </table>
+          <div className="sm:rounded-lg sm:border sm:border-border">
+            <div className={cn('hidden border-b border-border bg-surface-hover/50 px-3 py-2 sm:grid', ROW_GRID)} aria-hidden>
+              {FIELDS.map((f) => <span key={f.key} className="t-meta font-display font-semibold text-text-muted">{f.label}</span>)}
+              <span />
+            </div>
+            <ul className="flex flex-col gap-2 sm:gap-0">
+              {rows.map((row) => (
+                <ReviewRowView key={row.rowIndex} row={row} options={options} onChange={updateRow} />
+              ))}
+            </ul>
           </div>
         </div>
-      )}
-
-      {step === 'schedule' && (
-        <div className="flex flex-col gap-4">
-          {publishMutation.isError && (
-            <InlineError
-              message={publishMutation.error instanceof Error ? publishMutation.error.message : "Couldn't publish this batch. Try again."}
-            />
-          )}
-
-          <p className="t-meta font-display text-text-muted">
-            Optional. Leave these blank to keep each checklist's own schedule. Set them to apply one shared start date and time window to every checklist in this batch.
-          </p>
-
-          <div role="group" aria-labelledby="bulk-start-date-label" className="flex flex-col gap-1.5">
-            <span id="bulk-start-date-label" className="t-meta font-display font-semibold text-text px-1">Effective Start Date</span>
-            <DatePicker value={parseDateStr(startDate)} onChange={(d) => setStartDate(d ? toDateStr(d) : '')} placeholder="Keep existing" triggerClassName="h-11 rounded-xl px-4" />
+      ),
+      footer: (
+        <div className="flex w-full flex-col gap-2">
+          {blocker && <p className="t-meta font-semibold text-warning sm:text-right">{blocker}</p>}
+          <div className="flex items-center justify-between gap-2">
+            <Button variant="outline" className="h-10 pointer-coarse:h-11" onClick={() => setStep('upload')}>Start over</Button>
+            <Button className="h-10 pointer-coarse:h-11" onClick={() => setStep('schedule')} disabled={blocker !== null}>
+              <span className="sm:hidden">Continue ({includedRows.length})</span>
+              <span className="hidden sm:inline">Continue with {plural(includedRows.length, 'row')}</span>
+            </Button>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div role="group" aria-labelledby="bulk-opens-label" className="flex flex-col gap-1.5">
-              <span id="bulk-opens-label" className="t-meta font-display font-semibold text-text-muted px-1">Available From (Opens)</span>
-              <TimePicker value={opensTime} onChange={setOpensTime} placeholder="Keep existing" />
+        </div>
+      ),
+    },
+    schedule: {
+      body: (
+        <div className="flex flex-col gap-3 sm:gap-4">
+          {publishMutation.isError && <InlineError message={errorText(publishMutation.error, "Couldn't publish this batch. Try again.")} />}
+          <p className="t-meta text-text-muted">
+            Optional. Blank keeps each checklist's own schedule.
+            <span className="hidden sm:inline"> Anything you set here replaces it on every checklist in this batch.</span>
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div role="group" aria-labelledby="assign-start-label" className="flex flex-col gap-1.5">
+              <span id="assign-start-label" className="t-meta font-display font-semibold text-text-secondary">Start date</span>
+              <DatePicker value={parseDateStr(startDate)} onChange={(d) => setStartDate(d ? toDateStr(d) : '')} placeholder="Keep" />
             </div>
-            <div role="group" aria-labelledby="bulk-cutoff-label" className="flex flex-col gap-1.5">
-              <span id="bulk-cutoff-label" className="t-meta font-display font-semibold text-text-muted px-1">Cut-off By (Closes)</span>
-              <TimePicker value={cutoffTime} onChange={setCutoffTime} placeholder="Keep existing" />
+            <div role="group" aria-labelledby="assign-opens-label" className="flex flex-col gap-1.5">
+              <span id="assign-opens-label" className="t-meta font-display font-semibold text-text-secondary">Opens</span>
+              <TimePicker value={opensTime} onChange={setOpensTime} placeholder="Keep" />
+            </div>
+            <div role="group" aria-labelledby="assign-closes-label" className="flex flex-col gap-1.5">
+              <span id="assign-closes-label" className="t-meta font-display font-semibold text-text-secondary">Closes</span>
+              <TimePicker value={cutoffTime} onChange={setCutoffTime} placeholder="Keep" />
             </div>
           </div>
         </div>
-      )}
-
-      {step === 'done' && summary && (
-        <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-          <span className={cn('flex items-center justify-center size-12 rounded-xl border', summary.updatedDefinitions === 0 && summary.failed.length > 0 ? 'bg-danger/10 text-danger border-danger/20' : 'bg-success/10 text-success border-success/20')}>
-            {summary.updatedDefinitions === 0 && summary.failed.length > 0 ? <AlertCircle className="size-6" /> : <PartyPopper className="size-6" />}
-          </span>
-          <p className="text-sm font-display font-semibold text-text">
-            {summary.updatedDefinitions === 0 && summary.failed.length > 0 ? 'Nothing was updated' : summary.failed.length > 0 ? 'Done, with some failures' : 'All set!'}
+      ),
+      footer: (
+        <div className="flex w-full items-center justify-between gap-2">
+          <Button variant="outline" className="h-10 pointer-coarse:h-11" onClick={() => setStep('review')}>Back</Button>
+          <Button className="h-10 pointer-coarse:h-11" onClick={handlePublish} isLoading={publishMutation.isPending}>Publish</Button>
+        </div>
+      ),
+    },
+    done: {
+      body: summary && outcome && (
+        <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
+          <p className={cn('t-section font-display font-bold', outcome.tone)}>{outcome.title}</p>
+          <p className="t-meta text-text-muted">
+            Updated {plural(summary.updatedDefinitions, 'checklist')}, added {plural(summary.storesAdded, 'store')} and {summary.assigneesAdded} {summary.assigneesAdded === 1 ? 'person' : 'people'}.
           </p>
-          <p className="t-meta font-display text-text-muted max-w-sm">
-            Updated {summary.updatedDefinitions} checklist{summary.updatedDefinitions === 1 ? '' : 's'}, added{' '}
-            {summary.storesAdded} store{summary.storesAdded === 1 ? '' : 's'} and{' '}
-            {summary.assigneesAdded} people.
-          </p>
-
           {summary.failed.length > 0 && (
-            <div className="flex flex-col gap-1.5 w-full max-w-sm text-left">
-              <p className="t-meta font-display font-semibold text-danger flex items-center gap-1.5">
-                <AlertCircle size={13} /> {summary.failed.length} checklist{summary.failed.length === 1 ? '' : 's'} failed
-              </p>
-              <ul className="flex flex-col gap-1 t-meta font-display text-text-muted max-h-32 overflow-y-auto">
+            <div className="flex w-full max-w-sm flex-col gap-1.5 text-left">
+              <p className="t-meta font-display font-semibold text-danger">{plural(summary.failed.length, 'checklist')} failed</p>
+              <ul className="flex max-h-32 flex-col gap-1 overflow-y-auto t-meta text-text-muted">
                 {summary.failed.map((f) => (
-                  <li key={f.definitionId}>
-                    {checklistOptions.find((c) => c.value === f.definitionId)?.label ?? f.definitionId}: {f.message}
-                  </li>
+                  <li key={f.definitionId}><span className="font-semibold text-text">{checklistName(f.definitionId)}</span>: {f.message}</li>
                 ))}
               </ul>
             </div>
           )}
         </div>
-      )}
+      ),
+      footer: <Button onClick={() => void handleClose()}>Close</Button>,
+    },
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={handleClose}
+      title="Assign from a sheet"
+      description="Add people and stores to checklists you already have."
+      icon={<UploadCloud size={18} className="text-primary-600" />}
+      size="3xl"
+      footer={views[step].footer}
+    >
+      {views[step].body}
     </Modal>
   );
 };

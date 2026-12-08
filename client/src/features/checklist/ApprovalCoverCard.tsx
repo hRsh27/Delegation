@@ -61,7 +61,7 @@ export const ApprovalCoverCard = () => {
   const given = cover.data?.given ?? [];
 
   return (
-    <BuilderSection icon={UserCheck} title="Approval cover" hint="Going on leave? Let someone else approve for you.">
+    <BuilderSection title="Approval cover" hint="Going on leave? Let someone else approve for you.">
       {cover.isPending ? (
         <Skeleton className="h-16 rounded-xl" />
       ) : cover.isError ? (

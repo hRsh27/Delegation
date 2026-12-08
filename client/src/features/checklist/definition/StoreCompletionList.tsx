@@ -1,6 +1,5 @@
 import { memo, useMemo } from 'react';
 import { Link } from 'react-router';
-import { AlarmClockOff, CalendarClock, CheckCircle2, ChevronRight, CircleDashed, Clock, Store, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PANEL_CLASS } from '../../../components';
 import { useSharedNow } from '../../../lib/useSharedNow';
@@ -9,13 +8,14 @@ import type { ChecklistInstance } from '../../../api/checklistInstances';
 
 type StoreState = 'done' | 'progress' | 'todo' | 'missed' | 'opens' | 'none';
 
-const STATE_LOOK: Record<StoreState, { icon: LucideIcon; text: string; tile: string }> = {
-  done: { icon: CheckCircle2, text: 'text-success', tile: 'bg-success/12 text-success' },
-  progress: { icon: Clock, text: 'text-primary-700 dark:text-primary-300', tile: 'bg-primary-500/12 text-primary-700 dark:text-primary-300' },
-  todo: { icon: CircleDashed, text: 'text-text-secondary', tile: 'bg-surface-hover text-text-muted' },
-  missed: { icon: AlarmClockOff, text: 'text-danger', tile: 'bg-danger/12 text-danger' },
-  opens: { icon: CalendarClock, text: 'text-text-secondary', tile: 'bg-surface-hover text-text-muted' },
-  none: { icon: CircleDashed, text: 'text-text-muted', tile: 'bg-surface-hover text-text-light' },
+// Text colour for the status word and the left accent. No icons: the word carries the state.
+const STATE_LOOK: Record<StoreState, { text: string; accent: string }> = {
+  done: { text: 'text-success', accent: 'border-l-success' },
+  progress: { text: 'text-primary-700 dark:text-primary-300', accent: 'border-l-primary-500' },
+  todo: { text: 'text-text-secondary', accent: 'border-l-border-hover' },
+  missed: { text: 'text-danger', accent: 'border-l-danger' },
+  opens: { text: 'text-text-secondary', accent: 'border-l-border-hover' },
+  none: { text: 'text-text-muted', accent: 'border-l-border' },
 };
 
 interface StoreRow {
@@ -92,33 +92,24 @@ export const StoreCompletionList = memo(function StoreCompletionList({ storeIds,
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="by-store-heading" className="t-card font-display font-bold text-text">By store</h2>
         <p className="t-meta font-display text-text-muted tabular-nums">
-          {doneCount} of {rows.length} stores done on their latest run. Each store fills its own copy.
+          {doneCount} of {rows.length} done<span className="hidden sm:inline"> on their latest run. Each store fills its own copy.</span>
         </p>
       </div>
 
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {rows.map((row) => {
           const look = STATE_LOOK[row.state];
-          const Icon = look.icon;
           const body = (
             <>
-              <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg', look.tile)} aria-hidden="true">
-                <Icon size={17} strokeWidth={2.25} />
+              <span className="line-clamp-2 break-words t-card font-display font-semibold leading-snug text-text">{row.name}</span>
+              <span className={cn('t-meta font-display font-semibold', look.text)}>{row.label}</span>
+              <span className="col-span-2 t-meta tabular-nums text-text-muted">
+                {row.period ? `${row.period} · ` : ''}
+                {row.recentTotal > 0 ? `${row.recentDone} of ${row.recentTotal} recent done` : 'Nothing to fill yet'}
               </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <Store size={13} className="shrink-0 text-text-muted" aria-hidden="true" />
-                  <span className="t-card font-display font-semibold text-text line-clamp-2 leading-snug break-words">{row.name}</span>
-                </span>
-                <span className={cn('t-meta font-display font-semibold', look.text)}>{row.label}</span>
-                <span className="t-meta text-text-muted tabular-nums">
-                  {row.period ? `${row.period}. ` : ''}
-                  {row.recentTotal > 0 ? `${row.recentDone} of ${row.recentTotal} recent runs done` : 'Nothing to fill yet'}
-                </span>
-              </span>
-              {row.href && <ChevronRight size={16} className="shrink-0 text-text-light" aria-hidden="true" />}
             </>
           );
+          const card = cn(PANEL_CLASS, 'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-l-4 p-3', look.accent);
           return (
             <li key={row.storeId}>
               {row.href ? (
@@ -126,16 +117,12 @@ export const StoreCompletionList = memo(function StoreCompletionList({ storeIds,
                   to={row.href}
                   viewTransition
                   aria-label={`${row.name}: ${row.label}. Open this store's run`}
-                  className={cn(
-                    PANEL_CLASS,
-                    'flex min-h-11 items-center gap-3 p-3 outline-none transition-[border-color,transform] duration-150 ease-out hover:border-border-hover active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
-                    row.state === 'missed' && 'border-danger/40',
-                  )}
+                  className={cn(card, 'min-h-11 outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-surface-hover/50 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40')}
                 >
                   {body}
                 </Link>
               ) : (
-                <div className={cn(PANEL_CLASS, 'flex items-center gap-3 p-3')}>{body}</div>
+                <div className={card}>{body}</div>
               )}
             </li>
           );

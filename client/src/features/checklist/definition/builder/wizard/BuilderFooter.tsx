@@ -1,4 +1,4 @@
-import { AlertCircle, ChevronLeft, ChevronRight, Save } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../../../../../components';
 import { cn } from '@/lib/utils';
 import { useEmbeddedBuilder } from '../embeddedBuilder';
@@ -67,10 +67,7 @@ export const BuilderFooter = ({
     >
       {hasError && (
         <div role="alert" className="order-first flex w-full flex-wrap items-start gap-x-3 gap-y-1.5 t-meta font-display font-medium text-danger">
-          <p className="flex min-w-0 flex-1 items-start gap-1.5">
-            <AlertCircle size={14} className="mt-px shrink-0" aria-hidden />
-            <span className="min-w-0 break-words">{errorMessage}</span>
-          </p>
+          <p className="min-w-0 flex-1 break-words">{errorMessage}</p>
           {isEditing && isConflict && (
             <Button type="button" variant="outline" size="sm" onClick={onReloadLatest} className={TOUCH}>
               Load latest version
@@ -79,10 +76,7 @@ export const BuilderFooter = ({
         </div>
       )}
       {!isLast && !stepValid && (
-        <p role="status" className="order-first flex w-full items-start gap-2 rounded-xl border border-warning/30 bg-warning/8 px-3 py-2 t-meta font-display font-medium text-warning">
-          <AlertCircle size={14} className="mt-px shrink-0" aria-hidden />
-          <span className="min-w-0">{blockReason}</span>
-        </p>
+        <p role="status" className="order-first w-full t-meta font-display font-semibold text-warning sm:text-right">{blockReason}</p>
       )}
 
       {step > 0 ? (
@@ -112,7 +106,6 @@ export const BuilderFooter = ({
             title={!hasName ? 'Give it a name first' : 'Save what you have and finish later'}
             className={TOUCH}
           >
-            <Save size={15} aria-hidden />
             <span>{savedDraftId ? 'Update draft' : 'Save draft'}</span>
           </Button>
         )}
@@ -127,7 +120,6 @@ export const BuilderFooter = ({
             title={canSubmit ? 'Save now and keep editing' : 'Fix the step that needs attention first'}
             className={TOUCH}
           >
-            <Save size={15} aria-hidden />
             <span>Save</span>
           </Button>
         )}
@@ -155,7 +147,6 @@ export const BuilderFooter = ({
             disabled={!hasName}
             className={TOUCH}
           >
-            <Save size={15} aria-hidden />
             <span>{savedDraftId ? 'Update draft' : 'Save draft'}</span>
           </Button>
         )}

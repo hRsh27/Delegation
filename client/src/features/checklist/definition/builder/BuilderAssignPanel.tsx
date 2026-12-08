@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Check, Copy, PauseCircle, Trash2, UserRound, Users } from 'lucide-react';
+import { Check, PauseCircle, Trash2, UserRound } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button, IconChip, NoticeBanner, Skeleton } from '../../../../components';
 import { cn } from '@/lib/utils';
@@ -100,7 +100,6 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
       {hidden.length > 0 && <HiddenPeopleNotice message={hiddenMessage} onRemove={() => onAssigneeIdsChange(shown)} />}
 
       <BuilderSection
-        icon={Users}
         title="Who fills it in"
         hint="Pick the people who complete each run."
         aside={
@@ -146,7 +145,7 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
         />
       </BuilderSection>
 
-      <BuilderSection icon={Copy} title="How many copies" hint="Choose who shares a copy and who gets their own.">
+      <BuilderSection title="How many copies" hint="Choose who shares a copy and who gets their own.">
         <div role="radiogroup" aria-label="How many copies" className="grid gap-3 sm:grid-cols-3">
           {MODES.map((m, index) => {
             const on = responseMode === m.value;

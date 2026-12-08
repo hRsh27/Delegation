@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from 'react';
-import { CreateButton } from '../../../components/createButton';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { invalidateScoreCaches } from '../../../lib/queryHelpers';
@@ -7,12 +6,12 @@ import { useDebouncedValue } from '../../../lib/useDebouncedValue';
 import { toast } from 'sonner';
 import { DraftsDialog } from '../../drafts/DraftsDialog';
 import { useDraftsQuery } from '../../drafts/hook';
-import { CheckCircle2, ListChecks, PauseCircle, Plus, ClipboardList, FileClock, FileDown, Upload, UserPlus, ListChecks as SelectIcon, X, Trash2, Repeat, ArrowUpDown, Settings2, Store, Building2, User, Calendar, Layers } from 'lucide-react';
+import { ChevronDown, ClipboardList, Plus, Repeat } from 'lucide-react';
 import { Button, SlidingTabs, ToggleChip, Skeleton, EmptyState, InlineError, PageHeader, ENTITY_CARD_CLASS, SearchField, AppliedFilters, type AppliedFilter, type SlidingTabOption } from '../../../components';
-import { ChoiceChip, ChoiceClear, ChoiceIcon, ChoiceWrap, OptionSection, OptionsSheet } from '../../../components/optionsSheet';
-import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
+import { ChoiceChip, ChoiceClear, ChoiceWrap, OptionSection, OptionsSheet } from '../../../components/optionsSheet';
+import { ChecklistStatusTabs, type StatusTab } from './ChecklistStatusTabs';
 import { ChecklistQuickView } from './ChecklistQuickView';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useConfirm } from '@/components/confirmDialog';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../../context/AuthContext';
@@ -70,11 +69,29 @@ const STATUS_QUERY: Record<StatusFilter, { isActive?: boolean; draft?: boolean }
   paused: { isActive: false, draft: false },
 };
 
-const STATUS_ITEMS: readonly StatusFigureItem<StatusFilter>[] = [
-  { key: 'all', kind: 'total', label: 'All', help: 'Every checklist', tone: { icon: ListChecks, tile: 'bg-primary-600', selected: 'border-primary-500/50 bg-primary-500/[0.06]' } },
-  { key: 'active', kind: 'completed', label: 'Active', help: 'Running on its schedule', tone: { icon: CheckCircle2, tile: 'bg-success-strong', selected: 'border-success/50 bg-success/[0.07]' } },
-  { key: 'draft', kind: 'total', label: 'Draft', help: 'Saved, nobody assigned yet', tone: { icon: FileClock, tile: 'bg-vivid-blue', selected: 'border-vivid-blue/50 bg-vivid-blue/[0.07]' } },
-  { key: 'paused', kind: 'total', label: 'Paused', help: 'Switched off for now', tone: { icon: PauseCircle, tile: 'bg-text-muted', selected: 'border-text-muted/50 bg-text-muted/[0.08]' } },
+const STATUS_TABS: readonly StatusTab<StatusFilter>[] = [
+  { key: 'all', label: 'All', help: 'Every checklist' },
+  { key: 'active', label: 'Active', help: 'Running on its schedule' },
+  { key: 'draft', label: 'Draft', help: 'Saved, nobody assigned yet' },
+  { key: 'paused', label: 'Paused', help: 'Switched off for now' },
+];
+
+type ToolKey = 'create' | 'assign' | 'drafts' | 'select' | 'export';
+interface ToolItem { key: ToolKey; label: string; hint: string }
+
+/** Tools menu, grouped by intent. Text only: the hint line shows from `sm` up so phones stay one line per item. */
+const TOOL_GROUPS: readonly { label: string; items: readonly ToolItem[] }[] = [
+  { label: 'From a sheet', items: [
+    { key: 'create', label: 'Create checklists', hint: 'One row per question' },
+    { key: 'assign', label: 'Assign people and stores', hint: 'To checklists you already have' },
+  ] },
+  { label: 'Manage', items: [
+    { key: 'drafts', label: 'Drafts', hint: 'Saved, not sent yet' },
+    { key: 'select', label: 'Select to delete', hint: 'Pick several, delete at once' },
+  ] },
+  { label: 'Share', items: [
+    { key: 'export', label: 'Export', hint: 'Excel, PDF or CSV' },
+  ] },
 ];
 
 type Period = 'all' | 'week' | 'month' | 'year';
@@ -161,9 +178,9 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
 
   const sheetNeedle = sheetQuery.trim().toLowerCase();
   const pickers = useMemo(() => ([
-    { param: 'store', label: 'Store', icon: Store, tone: 'bg-primary-600', value: storeId, options: storeOptions },
-    { param: 'department', label: 'Department', icon: Building2, tone: 'bg-coral-400', value: departmentId, options: departmentOptions },
-    { param: 'user', label: 'Person', icon: User, tone: 'bg-success', value: assigneeId, options: peopleOptions },
+    { param: 'store', label: 'Store', value: storeId, options: storeOptions },
+    { param: 'department', label: 'Department', value: departmentId, options: departmentOptions },
+    { param: 'user', label: 'Person', value: assigneeId, options: peopleOptions },
   ] as const).map((p) => ({ ...p, options: p.options.filter((o) => !sheetNeedle || o.label.toLowerCase().includes(sheetNeedle)) })),
   [storeId, departmentId, assigneeId, storeOptions, departmentOptions, peopleOptions, sheetNeedle]);
   const noSheetMatch = sheetNeedle !== '' && pickers.every((p) => p.options.length === 0);
@@ -293,62 +310,57 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
     }
   };
 
+  const runTool: Record<ToolKey, () => void> = {
+    create: () => setShowCreateImport(true),
+    assign: () => setShowBulkImport(true),
+    drafts: () => setShowDrafts(true),
+    select: () => setSelectMode(true),
+    export: () => setShowExport(true),
+  };
+  const toolHidden = (key: ToolKey) => key === 'select' && definitions.length === 0;
+  const toolLabel = (item: ToolItem) => (item.key === 'drafts' && checklistDrafts?.length ? `${item.label} (${checklistDrafts.length})` : item.label);
+
   const actions = selectMode ? (
-    <>
-      <Button size="sm" variant="secondary" onClick={toggleSelectAll}>
-        {allLoadedSelected ? 'Clear all' : hasNextPage ? 'Select loaded' : 'Select all'}
+    <div className="col-span-2 grid grid-cols-3 gap-2 sm:col-auto sm:ml-auto sm:flex sm:items-center">
+      <Button size="sm" variant="secondary" className="border border-border bg-surface pointer-coarse:h-11" onClick={toggleSelectAll}>
+        {allLoadedSelected ? 'Clear' : hasNextPage ? 'Select loaded' : 'Select all'}
       </Button>
-      <Button
-        size="sm"
-        variant="danger"
-        onClick={handleBulkDelete}
-        isLoading={isBulkDeleting}
-        disabled={!selection.size}
-      >
-        {!isBulkDeleting && <Trash2 size={14} />}
-        <span>Delete{selection.size > 0 ? ` (${selection.size})` : ''}</span>
+      <Button size="sm" variant="danger" className="pointer-coarse:h-11" onClick={handleBulkDelete} isLoading={isBulkDeleting} disabled={!selection.size}>
+        Delete{selection.size > 0 ? ` (${selection.size})` : ''}
       </Button>
-      <Button size="sm" variant="secondary" className="min-w-11 sm:min-w-0" onClick={exitSelectMode} aria-label="Cancel selection">
-        <X size={14} />
-        <span className="hidden sm:inline">Cancel</span>
+      <Button size="sm" variant="secondary" className="border border-border bg-surface pointer-coarse:h-11" onClick={exitSelectMode}>
+        Cancel
       </Button>
-    </>
+    </div>
   ) : (
     canManage && (
-      <div className="flex items-center gap-2">
+      <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-auto sm:ml-auto sm:flex sm:items-center">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="secondary" className="h-9 min-w-9 border border-border/60 bg-surface pointer-coarse:h-11 pointer-coarse:min-w-11 max-sm:h-11 max-sm:min-w-11 sm:min-w-0" aria-label="Checklist tools">
-              <Settings2 size={14} className="text-text-muted" />
-              <span className="hidden sm:inline">Tools</span>
+            <Button size="sm" variant="secondary" className="gap-1 border border-border bg-surface font-display font-semibold pointer-coarse:h-11">
+              Tools
+              <ChevronDown size={14} className="text-text-muted" aria-hidden />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
-            <DropdownMenuItem onClick={() => setShowExport(true)}>
-              <FileDown size={14} className="shrink-0 text-text-muted" />
-              <span className="font-display font-semibold text-text">Export</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setShowBulkImport(true)}>
-              <Upload size={14} className="shrink-0 text-text-muted" />
-              <span className="font-display font-semibold text-text">Assign an existing checklist</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setShowCreateImport(true)}>
-              <UserPlus size={14} className="shrink-0 text-text-muted" />
-              <span className="font-display font-semibold text-text">Create new checklists from a sheet</span>
-            </DropdownMenuItem>
-            {definitions.length > 0 && (
-              <DropdownMenuItem onClick={() => setSelectMode(true)}>
-                <SelectIcon size={14} className="shrink-0 text-text-muted" />
-                <span className="font-display font-semibold text-text">Select to delete</span>
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem onClick={() => setShowDrafts(true)}>
-              <FileClock size={14} className="shrink-0 text-text-muted" />
-              <span className="font-display font-semibold text-text">Drafts{checklistDrafts?.length ? ` (${checklistDrafts.length})` : ''}</span>
-            </DropdownMenuItem>
+          <DropdownMenuContent align="end" sideOffset={6} className="w-60 sm:w-64">
+            {TOOL_GROUPS.map((group, gi) => (
+              <div key={group.label}>
+                {gi > 0 && <DropdownMenuSeparator />}
+                <DropdownMenuLabel className="t-meta font-display font-semibold text-text-muted">{group.label}</DropdownMenuLabel>
+                {group.items.filter((item) => !toolHidden(item.key)).map((item) => (
+                  <DropdownMenuItem key={item.key} onClick={runTool[item.key]} className="cursor-pointer flex-col items-start gap-0 pointer-coarse:min-h-11 pointer-coarse:justify-center">
+                    <span className="text-sm font-display font-semibold text-text">{toolLabel(item)}</span>
+                    <span className="hidden t-meta text-text-muted sm:block">{item.hint}</span>
+                  </DropdownMenuItem>
+                ))}
+              </div>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <CreateButton label="New checklist" onClick={() => navigate(BUILDER_PATH)} />
+        <Button size="sm" className="gap-1.5 font-display font-semibold pointer-coarse:h-11" onClick={() => navigate(BUILDER_PATH)}>
+          <Plus size={15} strokeWidth={2.5} aria-hidden />
+          New checklist
+        </Button>
       </div>
     )
   );
@@ -361,14 +373,14 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
       />
 
       <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3 sm:p-4">
-        <StatusFigureStats items={STATUS_ITEMS} counts={statusCounts} active={status} onToggle={(key) => setFilter('status', key)} label="Checklists by status" phoneCompact />
-        <div className="flex flex-wrap items-center gap-2">
+        <ChecklistStatusTabs tabs={STATUS_TABS} counts={statusCounts} active={status} onChange={(key) => setFilter('status', key)} label="Checklists by status" />
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex">
           <SearchField
             value={search}
             onChange={setSearch}
             label="Search checklists, stores or people"
             placeholder="Search"
-            className="basis-40 sm:max-w-sm"
+            className="sm:max-w-sm"
           />
         <OptionsSheet
           isOpen={showFilters}
@@ -381,7 +393,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
           iconOnly
           showLabel={`Show ${plural(total, 'checklist')}`}
         >
-          <OptionSection icon={ArrowUpDown} label="Sort by">
+          <OptionSection label="Sort by">
             <ChoiceWrap>
               {SORT_OPTIONS.map((o) => (
                 <ChoiceChip key={o.value} active={sort === o.value} onClick={() => setFilter('sort', o.value)}>
@@ -391,7 +403,6 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
             </ChoiceWrap>
           </OptionSection>
           <OptionSection
-            icon={Calendar}
             label="Period"
             aside={period !== 'all' && <ChoiceClear onClick={() => setFilter('period', 'all')} />}
           >
@@ -404,7 +415,6 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
             </ChoiceWrap>
           </OptionSection>
           <OptionSection
-            icon={Repeat}
             label="How often"
             aside={recurrence !== 'all' && <ChoiceClear onClick={() => setFilter('recurrence', 'all')} />}
           >
@@ -420,12 +430,11 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
               ))}
             </ChoiceWrap>
           </OptionSection>
-          <OptionSection icon={Layers} label="Group">
+          <OptionSection label="Group">
             <ChoiceWrap>
               <ChoiceChip
                 active={groupByStore}
                 onClick={() => setFilter('group', groupByStore ? '' : 'store')}
-                lead={<ChoiceIcon icon={Store} tone="bg-primary-600" />}
               >
                 By store
               </ChoiceChip>
@@ -438,15 +447,14 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
             placeholder="Find a store, department or person"
             className="w-full"
           />
-          {pickers.map(({ param, label, icon, tone, value, options }) => options.length > 0 && (
-            <OptionSection key={param} icon={icon} label={label} aside={!!value && <ChoiceClear onClick={() => setFilter(param, '')} />}>
+          {pickers.map(({ param, label, value, options }) => options.length > 0 && (
+            <OptionSection key={param} label={label} aside={!!value && <ChoiceClear onClick={() => setFilter(param, '')} />}>
               <ChoiceWrap>
                 {options.map((o) => (
                   <ChoiceChip
                     key={o.value}
                     active={value === o.value}
                     onClick={() => setFilter(param, value === o.value ? '' : o.value)}
-                    lead={<ChoiceIcon icon={icon} tone={tone} />}
                   >
                     {o.label}
                   </ChoiceChip>
@@ -456,18 +464,17 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
           ))}
           {noSheetMatch && <p className="t-meta text-text-muted">No store, department or person matches “{sheetQuery.trim()}”.</p>}
         </OptionsSheet>
-          <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>
+          {actions}
         </div>
         <div className="hidden items-center justify-between gap-2 border-t border-border/60 pt-3 sm:flex">
           <SlidingTabs label="Period" value={period} options={PERIOD_TABS} onChange={(next) => setFilter('period', next)} size="sm" />
           <div className="flex items-center gap-2">
             {view !== 'table' && (
-              <ToggleChip on={groupByStore} onClick={() => setFilter('group', groupByStore ? '' : 'store')} className="min-h-10 rounded-full max-sm:size-10 max-sm:justify-center max-sm:px-0 sm:min-h-10 sm:px-4">
-                <Store size={14} aria-hidden="true" />
-                <span className="max-sm:sr-only">By store</span>
+              <ToggleChip on={groupByStore} onClick={() => setFilter('group', groupByStore ? '' : 'store')} className="min-h-10 rounded-full px-4">
+                By store
               </ToggleChip>
             )}
-            <div className="hidden sm:block">
+            <div>
               <SlidingTabs label="View" value={view} options={VIEW_TABS} onChange={(next) => setFilter('view', next)} size="sm" />
             </div>
           </div>
@@ -521,8 +528,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
           {storeSections ? (
             storeSections.map((section) => (
               <div key={section.id} className="flex flex-col gap-2">
-                <div className="flex items-center gap-2 px-1">
-                  <Store size={14} className="text-text-muted shrink-0" aria-hidden />
+                <div className="flex items-baseline gap-2 px-1">
                   <h3 className="t-card font-display font-bold text-text">{section.name}</h3>
                   <span className="t-meta font-display text-text-muted">{plural(section.defs.length, 'checklist')}</span>
                 </div>
