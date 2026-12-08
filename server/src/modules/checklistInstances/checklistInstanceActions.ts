@@ -210,7 +210,9 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
 const commitSubmission = async (instance: typeof checklistInstances.$inferSelect, assigneeIds: string[], actorId: string): Promise<boolean> => {
     const now = new Date()
     const assigneeDepartmentIds = await getDepartmentIdsForUserIds(assigneeIds)
-    const stage = instance.hodApprovedAt ? "PC" : await firstApprovalStage(instance.id, assigneeIds, assigneeDepartmentIds)
+    const reviewerIds = (await db.select({ userId: checklistInstanceReviewers.userId }).from(checklistInstanceReviewers)
+        .where(eq(checklistInstanceReviewers.instanceId, instance.id))).map((r) => r.userId)
+    const stage = instance.hodApprovedAt ? "PC" : await firstApprovalStage(instance.id, assigneeIds, assigneeDepartmentIds, reviewerIds)
     const [submitted] = await db.update(checklistInstances)
         .set({
             verificationStatus: "PENDING_APPROVAL", submittedAt: now, submittedBy: actorId, verificationNote: null,
@@ -221,7 +223,7 @@ const commitSubmission = async (instance: typeof checklistInstances.$inferSelect
 
     const target = { _id: instance.id, title: instance.title, storeId: instance.storeId, assigneeIds }
     const notify = stage === "HOD"
-        ? stageHeadIds(assigneeIds, assigneeDepartmentIds).then((headIds) => notificationService.notifyChecklistAwaitingHead(target, headIds))
+        ? stageHeadIds(assigneeIds, assigneeDepartmentIds, reviewerIds).then((headIds) => notificationService.notifyChecklistAwaitingHead(target, headIds))
         : notificationService.notifyChecklistPendingVerification(target)
     notify.catch((err) => console.error("Failed to notify the approver of a submitted checklist:", err))
     await auditService.record({

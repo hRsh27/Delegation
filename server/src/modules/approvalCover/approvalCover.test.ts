@@ -38,11 +38,12 @@ describe("isCoverEligibleRole", () => {
 describe("coverCanVerify", () => {
     const sales = new Set(["dept-sales"])
 
-    it("lets a cover for a head approve that head's department only", () => {
+    it("lets a cover for a head approve only runs that head reviews", () => {
         const head = { id: "h1", role: "MANAGER" as const, departmentId: "dept-sales" }
         const otherHead = { id: "h2", role: "MANAGER" as const, departmentId: "dept-accounts" }
-        expect(coverCanVerify(head, sales, [])).toBe(true)
-        expect(coverCanVerify(otherHead, sales, [])).toBe(false)
+        expect(coverCanVerify(head, sales, ["h1"])).toBe(true)
+        expect(coverCanVerify(head, sales, [])).toBe(false)
+        expect(coverCanVerify(otherHead, sales, ["h1"])).toBe(false)
     })
 
     it("lets a cover for PC or Admin approve anything", () => {

@@ -108,7 +108,8 @@ const checklistFilter = (user: AccessTokenPayload, query: WorkQuery): InstanceLi
     const base: InstanceListFilter = { hideEnded: true, includeDeleted: false, from: query.today, to: query.today }
     if (query.scope === "mine") return { ...base, userId: user.sub }
     if (isAdminOrPc(user.role)) return base
-    if (isDepartmentHeadRole(user.role) && user.departmentId) return { ...base, departmentId: user.departmentId }
+    // Department heads follow only the team runs they are picked on as a reviewer.
+    if (isDepartmentHeadRole(user.role)) return { ...base, reviewerId: user.sub }
     return { ...base, userId: user.sub }
 }
 
