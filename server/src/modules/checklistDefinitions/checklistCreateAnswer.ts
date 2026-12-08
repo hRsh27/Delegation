@@ -4,6 +4,7 @@
 export const ANSWER_MODES = [
     "YES_PHOTO_NO_REMARKS",
     "YES_NO",
+    "PASS_PHOTO_FAIL_REMARKS",
     "PASS_FAIL",
     "CHECKBOX",
     "PHOTO_ONLY",
@@ -24,6 +25,7 @@ export const DEFAULT_ANSWER_MODE: AnswerMode = "YES_PHOTO_NO_REMARKS"
 export const ANSWER_MODE_TEXT: Record<AnswerMode, string> = {
     YES_PHOTO_NO_REMARKS: "Yes with photo, No with remarks",
     YES_NO: "Yes/No",
+    PASS_PHOTO_FAIL_REMARKS: "Pass with photo, Fail with remarks",
     PASS_FAIL: "Pass/Fail",
     CHECKBOX: "Tick when done",
     PHOTO_ONLY: "Photo only",
@@ -41,6 +43,7 @@ export const ANSWER_MODE_TEXT: Record<AnswerMode, string> = {
 export const ANSWER_MODE_HELP: Record<AnswerMode, string> = {
     YES_PHOTO_NO_REMARKS: "Yes or No. Yes asks for a photo, No asks for a remark. Used when Answer is empty.",
     YES_NO: "Yes or No, nothing else.",
+    PASS_PHOTO_FAIL_REMARKS: "Pass or Fail. Pass asks for a photo, Fail asks for a remark.",
     PASS_FAIL: "Pass or Fail, for inspections.",
     CHECKBOX: "A tick when the task is done.",
     PHOTO_ONLY: "One photo as proof.",
@@ -63,6 +66,7 @@ const WORDS: [AnswerMode, string[]][] = [
     // "No" and friends come from old sheets whose "Photos Required" column meant no photo.
     ["YES_PHOTO_NO_REMARKS", ["", "yes with photo no with remarks", "yes photo no remarks", "yes no with photo", "yes no with photo and remark", "yes no with photo and remarks", "y n proof", "yes no proof", "y n with proof", "no", "n", "false", "0"]],
     ["YES_NO", ["yes no", "y n", "yesno"]],
+    ["PASS_PHOTO_FAIL_REMARKS", ["pass with photo fail with remarks", "pass photo fail remarks", "pass fail proof", "pass fail with proof", "pass fail with photo", "pass fail with photo and remark", "pass fail with photo and remarks"]],
     ["PASS_FAIL", ["pass fail", "passfail", "pass or fail", "pass"]],
     ["CHECKBOX", ["tick when done", "tick", "checkbox", "check box", "tick box", "done"]],
     // "Yes" and friends come from old sheets whose "Photos Required" column meant a photo-only question.
@@ -101,6 +105,8 @@ export const answerItemFields = (answer: AnswerMode, options: string[] = []) => 
         case "YES_PHOTO_NO_REMARKS":
             return { ...base, itemType: "YES_NO" as const, yesActions: ["REQUIRE_PHOTO" as const], noActions: ["ASK_REASON" as const] }
         case "YES_NO": return { ...base, itemType: "YES_NO" as const }
+        case "PASS_PHOTO_FAIL_REMARKS":
+            return { ...base, itemType: "PASS_FAIL" as const, yesActions: ["REQUIRE_PHOTO" as const], noActions: ["ASK_REASON" as const] }
         case "PASS_FAIL": return { ...base, itemType: "PASS_FAIL" as const }
         case "CHECKBOX": return { ...base, itemType: "STANDARD" as const }
         case "PHOTO_ONLY": return { ...base, itemType: "STANDARD" as const, requiredImageCount: 1 }
