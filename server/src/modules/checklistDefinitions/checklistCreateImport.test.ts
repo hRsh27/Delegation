@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { buildGroupPreviews, groupKeyOf, parseRecurrenceText, readRowTimes, scheduleTimesFor, type CreateImportMatchedRow } from "./checklistCreateImport.service.js"
-import { answerItemFields, parseAnswerMode, type AnswerMode } from "./checklistCreateAnswer.js"
+import { ANSWER_MODES, ANSWER_MODE_TEXT, answerItemFields, parseAnswerMode, parseOptions, readAnswerMode, type AnswerMode } from "./checklistCreateAnswer.js"
 
-const row = (over: Partial<CreateImportMatchedRow["raw"]> & { rowIndex: number; answer?: AnswerMode; personId?: string | null; storeId?: string | null }): CreateImportMatchedRow => ({
+const row = (over: Partial<CreateImportMatchedRow["raw"]> & { rowIndex: number; answer?: AnswerMode; options?: string[]; personId?: string | null; storeId?: string | null }): CreateImportMatchedRow => ({
     rowIndex: over.rowIndex,
     raw: {
         checklistName: over.checklistName ?? "Stock & Tagging",
@@ -12,6 +12,7 @@ const row = (over: Partial<CreateImportMatchedRow["raw"]> & { rowIndex: number; 
         storeName: over.storeName ?? "Solan",
     },
     answer: over.answer ?? "YES_PHOTO_NO_REMARKS",
+    options: over.options ?? [],
     recurrence: parseRecurrenceText(over.recurrenceText ?? "Daily"),
     personId: over.personId === undefined ? "u1" : over.personId,
     personMatchConfidence: over.personId === null ? "none" : "exact",
@@ -37,6 +38,51 @@ describe("answer modes", () => {
             yesActions: ["REQUIRE_PHOTO"],
             noActions: ["ASK_REASON"],
         })
+    })
+})
+
+describe("question types", () => {
+    it("reads every dropdown text back to its own type", () => {
+        for (const mode of ANSWER_MODES) expect(readAnswerMode(ANSWER_MODE_TEXT[mode])).toBe(mode)
+    })
+
+    it("reads common spellings", () => {
+        expect(parseAnswerMode("yes / no")).toBe("YES_NO")
+        expect(parseAnswerMode("PASS_FAIL")).toBe("PASS_FAIL")
+        expect(parseAnswerMode("Pass-Fail")).toBe("PASS_FAIL")
+        expect(parseAnswerMode("tick")).toBe("CHECKBOX")
+        expect(parseAnswerMode("Date and time")).toBe("DATE_TIME")
+        expect(parseAnswerMode("drop down")).toBe("DROPDOWN")
+    })
+
+    it("flags unknown text but falls back to the default", () => {
+        expect(readAnswerMode("banana")).toBeNull()
+        expect(parseAnswerMode("banana")).toBe("YES_PHOTO_NO_REMARKS")
+        expect(readAnswerMode("")).toBe("YES_PHOTO_NO_REMARKS")
+    })
+
+    it("maps each type to the builder's item fields", () => {
+        expect(answerItemFields("YES_NO")).toMatchObject({ itemType: "YES_NO", yesActions: undefined, noActions: undefined })
+        expect(answerItemFields("PASS_FAIL")).toMatchObject({ itemType: "PASS_FAIL" })
+        expect(answerItemFields("CHECKBOX")).toMatchObject({ itemType: "STANDARD", requiredImageCount: 0 })
+        expect(answerItemFields("VIDEO")).toMatchObject({ itemType: "VIDEO_UPLOAD", requiredImageCount: 1 })
+        expect(answerItemFields("RATING")).toMatchObject({ itemType: "RATING", ratingScale: 5 })
+        expect(answerItemFields("DROPDOWN", ["A", "B"])).toMatchObject({ itemType: "DROPDOWN", options: ["A", "B"] })
+    })
+
+    it("splits options on | or new lines, else on commas", () => {
+        expect(parseOptions("Clean | Dirty | Clean")).toEqual(["Clean", "Dirty"])
+        expect(parseOptions("Red, Green")).toEqual(["Red", "Green"])
+        expect(parseOptions("1,000 | 2,000")).toEqual(["1,000", "2,000"])
+        expect(parseOptions("")).toEqual([])
+    })
+
+    it("keeps options on choice questions and marks a mismatch between rows", () => {
+        const [group] = buildGroupPreviews([
+            row({ rowIndex: 1, answer: "DROPDOWN", options: ["A", "B"] }),
+            row({ rowIndex: 2, answer: "DROPDOWN", options: ["A", "C"], personId: "u2" }),
+        ])
+        expect(group!.items).toEqual([{ label: "In-transit stock age checked", answer: "DROPDOWN", options: ["A", "B"], conflict: true }])
     })
 })
 

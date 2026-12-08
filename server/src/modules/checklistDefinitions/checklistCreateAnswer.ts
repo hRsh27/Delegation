@@ -1,23 +1,116 @@
 // How one question in a bulk-created checklist is answered. Shared by the sheet template and the
-// import so the two can never disagree about what a row means.
-export const ANSWER_MODES = ["PHOTO_ONLY", "YES_PHOTO_NO_REMARKS"] as const
+// import so the two can never disagree about what a row means. Only types that work without extra
+// setup are here; Location, QR, Cash tally, Audit and Two signatures are added in the builder.
+export const ANSWER_MODES = [
+    "YES_PHOTO_NO_REMARKS",
+    "YES_NO",
+    "PASS_FAIL",
+    "CHECKBOX",
+    "PHOTO_ONLY",
+    "VIDEO",
+    "TEXT",
+    "NUMBER",
+    "RATING",
+    "DATE_TIME",
+    "SIGNATURE",
+    "MULTIPLE_CHOICE",
+    "DROPDOWN",
+] as const
 export type AnswerMode = (typeof ANSWER_MODES)[number]
 
-// The text a person sees in the sheet's dropdown and in the review step.
+export const DEFAULT_ANSWER_MODE: AnswerMode = "YES_PHOTO_NO_REMARKS"
+
+// The text a person picks in the sheet's Answer dropdown. The popup shows the same words.
 export const ANSWER_MODE_TEXT: Record<AnswerMode, string> = {
-    PHOTO_ONLY: "Photo only",
     YES_PHOTO_NO_REMARKS: "Yes with photo, No with remarks",
+    YES_NO: "Yes/No",
+    PASS_FAIL: "Pass/Fail",
+    CHECKBOX: "Tick when done",
+    PHOTO_ONLY: "Photo only",
+    VIDEO: "Video",
+    TEXT: "Text answer",
+    NUMBER: "Number",
+    RATING: "Rating 1 to 5",
+    DATE_TIME: "Date & time",
+    SIGNATURE: "Signature",
+    MULTIPLE_CHOICE: "Multiple choice",
+    DROPDOWN: "Dropdown",
 }
 
-// Sheets from before this column existed said Yes under "Photos Required" for a photo-only question.
-const PHOTO_ONLY_WORDS = new Set(["photo only", "photos only", "photo", "yes", "y", "true", "1"])
+// What each type does, for the template's How to fill sheet.
+export const ANSWER_MODE_HELP: Record<AnswerMode, string> = {
+    YES_PHOTO_NO_REMARKS: "Yes or No. Yes asks for a photo, No asks for a remark. Used when Answer is empty.",
+    YES_NO: "Yes or No, nothing else.",
+    PASS_FAIL: "Pass or Fail, for inspections.",
+    CHECKBOX: "A tick when the task is done.",
+    PHOTO_ONLY: "One photo as proof.",
+    VIDEO: "One short video as proof.",
+    TEXT: "A typed answer.",
+    NUMBER: "A number, such as a reading or a count.",
+    RATING: "Stars from 1 to 5.",
+    DATE_TIME: "A date and time.",
+    SIGNATURE: "A signature on screen.",
+    MULTIPLE_CHOICE: "Pick one of a few options. Fill the Options column.",
+    DROPDOWN: "Pick one from a longer list. Fill the Options column.",
+}
 
-// Anything that is not a photo-only word is the default: a Yes/No question.
-export const parseAnswerMode = (text: string): AnswerMode =>
-    PHOTO_ONLY_WORDS.has(text.trim().toLowerCase()) ? "PHOTO_ONLY" : "YES_PHOTO_NO_REMARKS"
+export const CHOICE_ANSWER_MODES: ReadonlySet<AnswerMode> = new Set(["MULTIPLE_CHOICE", "DROPDOWN"])
 
-// Photo-only is a single photo input. Yes/No asks for a photo on Yes and a remark on No.
-export const answerItemFields = (answer: AnswerMode) =>
-    answer === "PHOTO_ONLY"
-        ? { itemType: "STANDARD" as const, requiredImageCount: 1, yesActions: undefined, noActions: undefined }
-        : { itemType: "YES_NO" as const, requiredImageCount: 0, yesActions: ["REQUIRE_PHOTO" as const], noActions: ["ASK_REASON" as const] }
+const normalise = (text: string) =>
+    text.trim().toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim()
+
+const WORDS: [AnswerMode, string[]][] = [
+    // "No" and friends come from old sheets whose "Photos Required" column meant no photo.
+    ["YES_PHOTO_NO_REMARKS", ["", "yes with photo no with remarks", "yes photo no remarks", "yes no with photo", "yes no with photo and remark", "yes no with photo and remarks", "no", "n", "false", "0"]],
+    ["YES_NO", ["yes no", "y n", "yesno"]],
+    ["PASS_FAIL", ["pass fail", "passfail", "pass or fail", "pass"]],
+    ["CHECKBOX", ["tick when done", "tick", "checkbox", "check box", "tick box", "done"]],
+    // "Yes" and friends come from old sheets whose "Photos Required" column meant a photo-only question.
+    ["PHOTO_ONLY", ["photo only", "photos only", "photo", "photos", "yes", "y", "true", "1"]],
+    ["VIDEO", ["video", "video upload", "video only"]],
+    ["TEXT", ["text answer", "text", "text box", "textbox", "free text"]],
+    ["NUMBER", ["number", "number entry", "numeric", "reading", "count"]],
+    ["RATING", ["rating 1 to 5", "rating", "stars", "star rating"]],
+    ["DATE_TIME", ["date and time", "date time", "datetime", "date"]],
+    ["SIGNATURE", ["signature", "sign"]],
+    ["MULTIPLE_CHOICE", ["multiple choice", "choice", "mcq"]],
+    ["DROPDOWN", ["dropdown", "drop down"]],
+]
+
+const LOOKUP = new Map<string, AnswerMode>()
+for (const [mode, words] of WORDS) for (const w of words) LOOKUP.set(w, mode)
+for (const mode of ANSWER_MODES) {
+    LOOKUP.set(normalise(mode), mode)
+    LOOKUP.set(normalise(ANSWER_MODE_TEXT[mode]), mode)
+}
+
+// null when the text is not a known type, so the review step can say which rows fell back.
+export const readAnswerMode = (text: string): AnswerMode | null => LOOKUP.get(normalise(text)) ?? null
+
+export const parseAnswerMode = (text: string): AnswerMode => readAnswerMode(text) ?? DEFAULT_ANSWER_MODE
+
+// "Red | Green | Blue", one per line, or "Red, Green, Blue".
+export const parseOptions = (text: string): string[] => {
+    const parts = /[|;\n]/.test(text) ? text.split(/[|;\n]/) : text.split(",")
+    return [...new Set(parts.map((p) => p.trim()).filter(Boolean))].slice(0, 50)
+}
+
+export const answerItemFields = (answer: AnswerMode, options: string[] = []) => {
+    const base = { requiredImageCount: 0, yesActions: undefined, noActions: undefined, ratingScale: undefined, options: undefined }
+    switch (answer) {
+        case "YES_PHOTO_NO_REMARKS":
+            return { ...base, itemType: "YES_NO" as const, yesActions: ["REQUIRE_PHOTO" as const], noActions: ["ASK_REASON" as const] }
+        case "YES_NO": return { ...base, itemType: "YES_NO" as const }
+        case "PASS_FAIL": return { ...base, itemType: "PASS_FAIL" as const }
+        case "CHECKBOX": return { ...base, itemType: "STANDARD" as const }
+        case "PHOTO_ONLY": return { ...base, itemType: "STANDARD" as const, requiredImageCount: 1 }
+        case "VIDEO": return { ...base, itemType: "VIDEO_UPLOAD" as const, requiredImageCount: 1 }
+        case "TEXT": return { ...base, itemType: "TEXT_BOX" as const }
+        case "NUMBER": return { ...base, itemType: "NUMBER_ENTRY" as const }
+        case "RATING": return { ...base, itemType: "RATING" as const, ratingScale: 5 }
+        case "DATE_TIME": return { ...base, itemType: "DATE_TIME" as const }
+        case "SIGNATURE": return { ...base, itemType: "SIGNATURE" as const }
+        case "MULTIPLE_CHOICE": return { ...base, itemType: "MULTIPLE_CHOICE" as const, options }
+        case "DROPDOWN": return { ...base, itemType: "DROPDOWN" as const, options }
+    }
+}

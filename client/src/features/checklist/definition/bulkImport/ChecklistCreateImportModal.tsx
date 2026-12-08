@@ -19,7 +19,8 @@ import { checklistCreateImportApi } from '../../../../api/checklistCreateImport'
 import type { AnswerMode, CreateImportGroupPreview, CreateImportMatchedRow, CreateImportSummary } from '../../../../api/checklistCreateImport';
 import type { ChecklistRecurrence } from '../../../../api/checklistDefinitions';
 import { pastedRowsToCsv } from './pastedTable';
-import { AnswerModeSwitch } from './AnswerModeControls';
+import { AnswerTypeSelect, ItemOptionsField, TemplateGuide } from './AnswerTypeControls';
+import { NEEDS_OPTIONS, PASTE_PLACEHOLDER, parseOptions } from './answerTypes';
 import { DEFAULT_CUTOFF_TIME, DEFAULT_LATE_UNTIL_TIME, DEFAULT_OPENS_TIME } from '../builder/builderModel';
 
 interface ChecklistCreateImportModalProps {
@@ -38,7 +39,7 @@ type EditableGroup = {
   name: string;
   recurrence: ChecklistRecurrence | '';
   excluded: boolean;
-  items: { id: string; label: string; answer: AnswerMode; conflict: boolean }[];
+  items: { id: string; label: string; answer: AnswerMode; optionsText: string; conflict: boolean }[];
   personIds: string[];
   storeIds: string[];
   opensTime: string;
@@ -60,7 +61,7 @@ const toEditable = (g: CreateImportGroupPreview): EditableGroup => ({
   name: g.checklistName,
   recurrence: SUPPORTED_RECURRENCES.includes(g.recurrence as ChecklistRecurrence) ? (g.recurrence as ChecklistRecurrence) : '',
   excluded: false,
-  items: g.items.map((i, index) => ({ ...i, id: `${g.key}#${index}` })),
+  items: g.items.map((i, index) => ({ id: `${g.key}#${index}`, label: i.label, answer: i.answer, optionsText: i.options.join(' | '), conflict: i.conflict })),
   personIds: g.personIds,
   storeIds: g.storeIds,
   opensTime: g.opensTime ?? '',
@@ -74,6 +75,8 @@ const groupProblem = (g: EditableGroup): string | null => {
   if (!g.name.trim()) return 'Needs a checklist name';
   if (!g.recurrence) return 'Pick how often it runs';
   if (g.items.length === 0) return 'Needs at least one question';
+  const noOptions = g.items.find((i) => NEEDS_OPTIONS.has(i.answer) && parseOptions(i.optionsText).length < 2);
+  if (noOptions) return `"${noOptions.label}" needs at least two options`;
   if (g.storeIds.length === 0) return 'Pick at least one store';
   if (g.personIds.length === 0) return 'Pick at least one person';
   return null;
@@ -182,6 +185,9 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
     handleFile(file);
   };
 
+  const updateOptions = (key: string, id: string, optionsText: string) =>
+    setGroups((prev) => prev.map((g) => (g.key !== key ? g : { ...g, items: g.items.map((i) => (i.id === id ? { ...i, optionsText } : i)) })));
+
   const updateGroup = (key: string, patch: Partial<EditableGroup>) =>
     setGroups((prev) => prev.map((g) => (g.key === key ? { ...g, ...patch } : g)));
 
@@ -242,7 +248,7 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
           recurrence: g.recurrence as ChecklistRecurrence,
           storeIds: g.storeIds,
           assigneeIds: g.personIds,
-          items: g.items.map((i) => ({ label: i.label, answer: i.answer })),
+          items: g.items.map((i) => ({ label: i.label, answer: i.answer, options: NEEDS_OPTIONS.has(i.answer) ? parseOptions(i.optionsText) : undefined })),
           opensTime: g.opensTime || undefined,
           cutoffTime: g.cutoffTime || undefined,
           lateUntilTime: g.lateUntilTime || undefined,
@@ -320,7 +326,7 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
             <li className="flex flex-col items-start gap-2 rounded-lg border border-border bg-surface p-4">
               <span className="t-meta font-display font-bold text-text-muted">Step 2</span>
               <p className="t-card font-display font-bold text-text">Fill one question per row</p>
-              <p className="t-meta text-text-secondary">Give rows the same Checklist Name and Type to share one checklist between several people or stores.</p>
+              <p className="t-meta text-text-secondary">Pick a question type in the Answer column. Give rows the same Checklist Name and Type to share one checklist. The columns and types are listed below.</p>
             </li>
             <li className="flex flex-col items-start gap-2 rounded-lg border border-border bg-surface p-4">
               <span className="t-meta font-display font-bold text-text-muted">Step 3</span>
@@ -334,7 +340,7 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
             onDragLeave={() => setDragOver(false)}
             onDrop={onDrop}
             className={cn(
-              'flex flex-col items-center justify-center gap-3 py-14 px-6 rounded-2xl border-2 border-dashed cursor-pointer text-center transition-colors',
+              'flex flex-col items-center justify-center gap-3 py-10 px-6 rounded-2xl border-2 border-dashed cursor-pointer text-center transition-colors',
               dragOver ? 'border-primary-500 bg-primary-500/5' : 'border-border/80 hover:border-primary-400',
               previewMutation.isPending && 'pointer-events-none opacity-60',
             )}
@@ -370,7 +376,7 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
               onChange={(e) => setPasted(e.target.value)}
               rows={5}
               spellCheck={false}
-              placeholder={'Checklist Name	Type	Question	Answer	Person	Store	Time Slot'}
+              placeholder={PASTE_PLACEHOLDER}
               className="w-full resize-y rounded-md border border-border bg-surface px-3 py-2 font-mono text-sm text-text outline-none focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/30"
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -382,6 +388,8 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
               </Button>
             </div>
           </div>
+
+          <TemplateGuide />
         </div>
       )}
 
@@ -402,12 +410,12 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
           <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="t-meta font-display font-semibold text-text">Every question in this batch</span>
-              <AnswerModeSwitch onChange={(next) => applyAnswer(next, {})} label="Set every question in this batch" />
+              <AnswerTypeSelect onChange={(next) => applyAnswer(next, {})} label="Set the type of every question in this batch" placeholder="Set all to" />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
               <span className="t-meta font-display text-text-muted">{selected.size} selected</span>
               <div className="flex flex-wrap items-center gap-2">
-                <AnswerModeSwitch onChange={(next) => applyAnswer(next, { itemIds: selected })} label="Set the selected questions" disabled={selected.size === 0} />
+                <AnswerTypeSelect onChange={(next) => applyAnswer(next, { itemIds: selected })} label="Set the type of the selected questions" placeholder="Set selected to" disabled={selected.size === 0} />
                 <Button variant="ghost" size="sm" disabled={selected.size === 0} onClick={() => setSelected(new Set())}>Clear</Button>
               </div>
             </div>
@@ -474,7 +482,7 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
                         <Button variant="ghost" size="sm" disabled={g.excluded || g.items.length === 0} onClick={() => toggleGroupItems(g)}>
                           {g.items.every((i) => selected.has(i.id)) ? 'Clear selection' : 'Select all'}
                         </Button>
-                        <AnswerModeSwitch onChange={(next) => applyAnswer(next, { groupKey: g.key })} label={`Set every question in ${g.name || 'this checklist'}`} disabled={g.excluded} />
+                        <AnswerTypeSelect onChange={(next) => applyAnswer(next, { groupKey: g.key })} label={`Set the type of every question in ${g.name || 'this checklist'}`} placeholder="Set all to" disabled={g.excluded} />
                       </div>
                     </div>
                     <ul className="flex flex-col divide-y divide-border/60 rounded-lg border border-border/60">
@@ -492,12 +500,12 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
                           </label>
                           <span className="min-w-0 flex-1 basis-40 t-meta text-text">{item.label}</span>
                           {item.conflict && (
-                            <IconChip icon={AlertCircle} tone="bg-warning" label="Answer differs between rows" labelClassName="text-warning" />
+                            <IconChip icon={AlertCircle} tone="bg-warning" label="Rows differ, first one used" labelClassName="text-warning" />
                           )}
-                          <AnswerModeSwitch
+                          <AnswerTypeSelect
                             value={item.answer}
                             onChange={(next) => applyAnswer(next, { itemIds: new Set([item.id]) })}
-                            label={`Answer for ${item.label}`}
+                            label={`Question type for ${item.label}`}
                             disabled={g.excluded}
                           />
                           <button
@@ -509,6 +517,14 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
                           >
                             <Trash2 size={14} />
                           </button>
+                          {NEEDS_OPTIONS.has(item.answer) && (
+                            <ItemOptionsField
+                              value={item.optionsText}
+                              onChange={(text) => updateOptions(g.key, item.id, text)}
+                              label={`Options for ${item.label}`}
+                              disabled={g.excluded}
+                            />
+                          )}
                         </li>
                       ))}
                     </ul>
