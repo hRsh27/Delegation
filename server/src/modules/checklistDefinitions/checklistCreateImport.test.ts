@@ -56,7 +56,7 @@ describe("question types", () => {
     })
 
     it("reads the popup's short labels", () => {
-        const short: [string, string][] = [["Y/N + proof", "YES_PHOTO_NO_REMARKS"], ["Y/N", "YES_NO"], ["Tick", "CHECKBOX"], ["Photo", "PHOTO_ONLY"], ["Text", "TEXT"], ["Date", "DATE_TIME"], ["Sign", "SIGNATURE"], ["Choice", "MULTIPLE_CHOICE"], ["Rating", "RATING"]]
+        const short: [string, string][] = [["Y/N + proof", "YES_PHOTO_NO_REMARKS"], ["Y/N", "YES_NO"], ["Pass/Fail + proof", "PASS_PHOTO_FAIL_REMARKS"], ["Pass/Fail", "PASS_FAIL"], ["Tick", "CHECKBOX"], ["Photo", "PHOTO_ONLY"], ["Text", "TEXT"], ["Date", "DATE_TIME"], ["Sign", "SIGNATURE"], ["Choice", "MULTIPLE_CHOICE"], ["Rating", "RATING"]]
         for (const [text, mode] of short) expect(readAnswerMode(text)).toBe(mode)
     })
 
@@ -68,7 +68,8 @@ describe("question types", () => {
 
     it("maps each type to the builder's item fields", () => {
         expect(answerItemFields("YES_NO")).toMatchObject({ itemType: "YES_NO", yesActions: undefined, noActions: undefined })
-        expect(answerItemFields("PASS_FAIL")).toMatchObject({ itemType: "PASS_FAIL" })
+        expect(answerItemFields("PASS_FAIL")).toMatchObject({ itemType: "PASS_FAIL", yesActions: undefined, noActions: undefined })
+        expect(answerItemFields("PASS_PHOTO_FAIL_REMARKS")).toMatchObject({ itemType: "PASS_FAIL", yesActions: ["REQUIRE_PHOTO"], noActions: ["ASK_REASON"] })
         expect(answerItemFields("CHECKBOX")).toMatchObject({ itemType: "STANDARD", requiredImageCount: 0 })
         expect(answerItemFields("VIDEO")).toMatchObject({ itemType: "VIDEO_UPLOAD", requiredImageCount: 1 })
         expect(answerItemFields("RATING")).toMatchObject({ itemType: "RATING", ratingScale: 5 })

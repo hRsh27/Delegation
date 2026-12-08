@@ -10,7 +10,7 @@ export type CreateImportMatchConfidence = 'exact' | 'fuzzy' | 'none';
 // The question type of one imported row. Mirrors ANSWER_MODES on the server.
 // YES_PHOTO_NO_REMARKS is a Yes/No with a photo on Yes and a remark on No, and is the default.
 export type AnswerMode =
-  | 'YES_PHOTO_NO_REMARKS' | 'YES_NO' | 'PASS_FAIL' | 'CHECKBOX' | 'PHOTO_ONLY' | 'VIDEO' | 'TEXT'
+  | 'YES_PHOTO_NO_REMARKS' | 'YES_NO' | 'PASS_PHOTO_FAIL_REMARKS' | 'PASS_FAIL' | 'CHECKBOX' | 'PHOTO_ONLY' | 'VIDEO' | 'TEXT'
   | 'NUMBER' | 'RATING' | 'DATE_TIME' | 'SIGNATURE' | 'MULTIPLE_CHOICE' | 'DROPDOWN';
 
 export type CreateImportMatchedRow = {
