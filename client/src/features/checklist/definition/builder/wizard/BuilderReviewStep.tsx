@@ -1,14 +1,11 @@
 import { Fragment, useId, useMemo, useState, type ReactNode } from 'react';
-import {
-  AlertTriangle, Camera, Check, CalendarDays, CheckCircle2, ChevronDown, Copy, Flag, Info, Layers, ListChecks, type LucideIcon,
-  Pencil, PauseCircle, Repeat, ShieldCheck, Smartphone, Store, Type, Users, Zap, CalendarClock, CalendarRange,
-} from 'lucide-react';
+import { AlertTriangle, ChevronDown, Flag, Smartphone, CalendarClock } from 'lucide-react';
 import { Button, IconChip, InlineError, NoticeBanner, Skeleton, formatWeekdays } from '../../../../../components';
 import { cn } from '@/lib/utils';
 import { useStoresQuery, useAssignableUsersQuery } from '../../../hook';
 import { RECURRENCE_LABEL, formatDate } from '../../../checklistDisplay';
 import { SelectedPeopleChips } from '../../form/SelectedPeopleChips';
-import { RESPONSE_MODE_ICON, RESPONSE_MODE_LABEL } from '../../form/formConstants';
+import { RESPONSE_MODE_LABEL } from '../../form/formConstants';
 import { questionTypeOf, shortQuestionLabel } from '../questionTypes';
 import { useEmbeddedBuilder } from '../embeddedBuilder';
 import { WindowTimeline } from '../WindowTimeline';
@@ -69,9 +66,8 @@ const clock = (value: string) => {
   return Number.isFinite(h) && Number.isFinite(m) ? `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}` : value;
 };
 
-const ReviewCard = ({ label, icon: Icon, valid, onEdit, summary, aside, children }: {
+const ReviewCard = ({ label, valid, onEdit, summary, aside, children }: {
   label: string;
-  icon: LucideIcon;
   valid: boolean;
   onEdit: () => void;
   summary?: string;
@@ -89,13 +85,7 @@ const ReviewCard = ({ label, icon: Icon, valid, onEdit, summary, aside, children
           valid ? 'border-border/60 bg-surface-hover/50' : 'border-warning/30 bg-warning/8',
         )}
       >
-        <span className="flex min-w-0 flex-1 items-center gap-3">
-          <span
-            className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', valid ? 'bg-primary-500/10 text-primary-700 dark:text-primary-300' : 'bg-warning text-white')}
-            aria-hidden="true"
-          >
-            <Icon size={16} strokeWidth={2.25} />
-          </span>
+        <span className="flex min-w-0 flex-1 items-center">
           <h3 className="min-w-0 flex-1 font-display text-text">
             <button
               type="button"
@@ -114,16 +104,15 @@ const ReviewCard = ({ label, icon: Icon, valid, onEdit, summary, aside, children
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {aside && <span className="hidden sm:flex">{aside}</span>}
-          {!valid && <IconChip icon={AlertTriangle} tone="bg-warning" label="Needs attention" labelClassName="text-warning" />}
+          {!valid && <IconChip icon={false} label="Needs attention" labelClassName="text-warning" />}
           <Button
             variant="outline"
             size="sm"
             onClick={onEdit}
             aria-label={`Edit ${label}`}
-            className="gap-1.5 border-primary-500/40 text-primary-700 transition-colors duration-200 hover:border-primary-500/70 hover:bg-primary-500/10 dark:text-primary-300 max-sm:size-11 max-sm:min-w-11 max-sm:px-0 pointer-coarse:h-11"
+            className="border-primary-500/40 px-3 text-primary-700 transition-colors duration-200 hover:border-primary-500/70 hover:bg-primary-500/10 dark:text-primary-300 pointer-coarse:h-11"
           >
-            <Pencil size={13} aria-hidden />
-            <span className="max-sm:sr-only">Edit</span>
+            Edit
           </Button>
         </span>
       </header>
@@ -146,9 +135,9 @@ const PILL_TONE = {
 } as const;
 
 const OUTCOME_TONE = {
-  warning: { border: 'border-warning/50', icon: 'bg-warning' },
-  success: { border: 'border-success/40', icon: 'bg-success-strong' },
-  neutral: { border: 'border-border/60', icon: 'bg-primary-600' },
+  warning: { border: 'border-warning/50' },
+  success: { border: 'border-success/40' },
+  neutral: { border: 'border-border/60' },
 } as const;
 
 export const BuilderReviewStep = ({
@@ -185,27 +174,26 @@ export const BuilderReviewStep = ({
   const problems = sectionValidity.map((valid, index) => (valid ? null : index)).filter((i): i is number => i !== null);
   const ready = problems.length === 0;
   const outcome = !ready
-    ? { tone: 'warning' as const, icon: AlertTriangle, title: `${plural(problems.length, 'step needs', 'steps need')} attention`, pill: 'Needs attention', text: 'Fix the highlighted steps, then save.' }
+    ? { tone: 'warning' as const, title: `${plural(problems.length, 'step needs', 'steps need')} attention`, pill: 'Needs attention', text: 'Fix the highlighted steps, then save.' }
     : hasPeople
-      ? { tone: 'success' as const, icon: CheckCircle2, title: isEditing ? 'Ready to save' : 'Ready to go live', pill: 'Ready', text: isEditing ? 'Your changes are checked and ready.' : 'Everything is filled in. Creating it starts today’s runs for the people you picked.' }
-      : { tone: 'neutral' as const, icon: PauseCircle, title: 'Ready to save as a draft', pill: 'Draft', text: 'Nobody is assigned, so nothing runs yet. Add people later and it goes live by itself.' };
+      ? { tone: 'success' as const, title: isEditing ? 'Ready to save' : 'Ready to go live', pill: 'Ready', text: isEditing ? 'Your changes are checked and ready.' : 'Everything is filled in. Creating it starts today’s runs for the people you picked.' }
+      : { tone: 'neutral' as const, title: 'Ready to save as a draft', pill: 'Draft', text: 'Nobody is assigned, so nothing runs yet. Add people later and it goes live by itself.' };
 
   const copies = keptAssignees.length === 0 ? 0 : responseMode === 'PER_USER' ? keptAssignees.length : responseMode === 'SHARED' ? Math.max(1, storeIds.length) : null;
   const overnight = isOvernightWindow(opensTime, cutoffTime);
   const hasRoster = recurrence === 'DAILY' && exhibitions.length > 0;
 
-  const effects: { icon: LucideIcon; text: string }[] = [];
+  const effects: { text: string }[] = [];
   if (isEditing && isActive !== undefined) {
-    if (isActive && !hasPeople) effects.push({ icon: PauseCircle, text: 'Nobody is assigned, so saving makes this a draft. Unstarted runs for today are removed; started runs stay.' });
-    else if (isActive) effects.push({ icon: Info, text: 'Unstarted runs for today are rebuilt. Started runs keep their answers and get your changes. Runs sent for review or approved stay as they are.' });
-    else if (hasPeople) effects.push({ icon: Check, text: 'This checklist is off and people are picked. Saving turns it on and creates today’s run for them.' });
-    else effects.push({ icon: PauseCircle, text: 'This checklist stays a draft until you assign people.' });
+    if (isActive && !hasPeople) effects.push({ text: 'Nobody is assigned, so saving makes this a draft. Unstarted runs for today are removed; started runs stay.' });
+    else if (isActive) effects.push({ text: 'Unstarted runs for today are rebuilt. Started runs keep their answers and get your changes. Runs sent for review or approved stay as they are.' });
+    else if (hasPeople) effects.push({ text: 'This checklist is off and people are picked. Saving turns it on and creates today’s run for them.' });
+    else effects.push({ text: 'This checklist stays a draft until you assign people.' });
   }
-  if (hasPeople && copies !== null) effects.push({ icon: Copy, text: `${plural(copies, 'copy', 'copies')} each time it comes round (${RESPONSE_MODE_LABEL[responseMode].toLowerCase()}).` });
-  if (hasPeople && copies === null) effects.push({ icon: Copy, text: `One copy per department among the ${plural(keptAssignees.length, 'person', 'people')} picked.` });
-  if (lateUntilTime) effects.push({ icon: CalendarClock, text: `Staff who miss the closing time can still fill it until ${clock(lateUntilTime)}. It counts as filled late.` });
+  if (hasPeople && copies !== null) effects.push({ text: `${plural(copies, 'copy', 'copies')} each time it comes round (${RESPONSE_MODE_LABEL[responseMode].toLowerCase()}).` });
+  if (hasPeople && copies === null) effects.push({ text: `One copy per department among the ${plural(keptAssignees.length, 'person', 'people')} picked.` });
+  if (lateUntilTime) effects.push({ text: `Staff who miss the closing time can still fill it until ${clock(lateUntilTime)}. It counts as filled late.` });
 
-  const Outcome = outcome.icon;
   const tiles = [
     { label: unitLabel(named.length, 'question', 'questions'), value: named.length },
     { label: unitLabel(storeIds.length, 'store', 'stores'), value: storeIds.length },
@@ -223,15 +211,7 @@ export const BuilderReviewStep = ({
         )}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span
-              className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg text-white', OUTCOME_TONE[outcome.tone].icon)}
-              aria-hidden="true"
-            >
-              <Outcome size={16} strokeWidth={2.25} />
-            </span>
-            <h3 className={cn('font-display font-bold text-text', embedded ? 't-card' : 't-section')}>{outcome.title}</h3>
-          </div>
+          <h3 className={cn('min-w-0 font-display font-bold text-text', embedded ? 't-card' : 't-section')}>{outcome.title}</h3>
           <span className={cn('inline-flex items-center rounded-full px-2.5 py-1 t-meta font-display font-semibold', PILL_TONE[outcome.tone])}>
             {outcome.pill}
           </span>
@@ -247,7 +227,6 @@ export const BuilderReviewStep = ({
                   onClick={() => onEditSection(index)}
                   className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-warning/50 bg-warning/10 px-3 t-meta font-display font-semibold text-warning outline-none transition-colors duration-150 hover:border-warning focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:min-h-8"
                 >
-                  <AlertTriangle size={13} aria-hidden="true" />
                   Fix {SECTIONS[index].label}
                 </button>
               </li>
@@ -267,12 +246,9 @@ export const BuilderReviewStep = ({
         {effects.length > 0 && (
           <div className="flex flex-col gap-2 border-t border-border/60 pt-4">
             <span className="t-meta font-display font-semibold text-text-secondary">What happens when you save</span>
-            <ul className="flex flex-col gap-2">
+            <ul className="flex list-disc flex-col gap-1.5 pl-4 marker:text-text-light">
               {effects.map((effect) => (
-                <li key={effect.text} className="flex items-start gap-2 t-meta font-display leading-relaxed text-text-secondary">
-                  <effect.icon size={14} className="mt-0.5 shrink-0 text-text-light" aria-hidden="true" />
-                  <span>{effect.text}</span>
-                </li>
+                <li key={effect.text} className="t-meta font-display leading-relaxed text-text-secondary">{effect.text}</li>
               ))}
             </ul>
           </div>
@@ -281,7 +257,7 @@ export const BuilderReviewStep = ({
 
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <ReviewCard label="Basics" icon={Type} valid={sectionValidity[0]} onEdit={() => onEditSection(0)} summary={name.trim() || 'Untitled checklist'}>
+          <ReviewCard label="Basics" valid={sectionValidity[0]} onEdit={() => onEditSection(0)} summary={name.trim() || 'Untitled checklist'}>
             <dl className="flex flex-col">
               <Row label="Name">
                 <span className="font-bold break-words">{name.trim() || <span className="font-medium italic text-text-muted">Untitled checklist</span>}</span>
@@ -296,7 +272,6 @@ export const BuilderReviewStep = ({
 
           <ReviewCard
             label="Schedule"
-            icon={CalendarClock}
             valid={sectionValidity[1]}
             onEdit={() => onEditSection(1)}
             summary={storeIds.length === 0 ? 'No stores selected' : `${plural(storeIds.length, 'store', 'stores')} · ${RECURRENCE_LABEL[recurrence] ?? recurrence}`}
@@ -309,7 +284,7 @@ export const BuilderReviewStep = ({
                   <Skeleton className="h-7 w-40 rounded-full" />
                 ) : (
                   <ul className="flex flex-wrap gap-1.5">
-                    {storeNames.map((storeName, i) => <li key={`${storeName}-${i}`}><IconChip icon={Store} tone="bg-primary-300" label={storeName} /></li>)}
+                    {storeNames.map((storeName, i) => <li key={`${storeName}-${i}`}><IconChip icon={false} label={storeName} /></li>)}
                   </ul>
                 )}
               </Row>
@@ -317,9 +292,9 @@ export const BuilderReviewStep = ({
                 <>
                   <Row label="Runs">
                     <ul className="flex flex-wrap gap-1.5" aria-label="When it runs">
-                      <li><IconChip icon={Repeat} tone="bg-primary-300" label="One run per exhibition" /></li>
-                      <li><IconChip icon={CalendarRange} tone="bg-primary-300" label={plural(rosterRunDays(exhibitions, activeWeekdays), 'run day', 'run days')} labelClassName="tabular-nums" /></li>
-                      {includeOnLeave && <li><IconChip icon={Info} tone="bg-primary-300" label="Leave and travel still fill" /></li>}
+                      <li><IconChip icon={false} label="One run per exhibition" /></li>
+                      <li><IconChip icon={false} label={plural(rosterRunDays(exhibitions, activeWeekdays), 'run day', 'run days')} labelClassName="tabular-nums" /></li>
+                      {includeOnLeave && <li><IconChip icon={false} label="Leave and travel still fill" /></li>}
                     </ul>
                   </Row>
                   <Row label={`Exhibitions (${exhibitions.length})`}>
@@ -348,11 +323,11 @@ export const BuilderReviewStep = ({
                 <>
                   <Row label="When it runs">
                     <ul className="flex flex-wrap gap-1.5" aria-label="When it runs">
-                      <li><IconChip icon={Repeat} tone="bg-primary-600" label={`${RECURRENCE_LABEL[recurrence] ?? recurrence}${recurrence === 'DAILY' ? ` · ${formatWeekdays(activeWeekdays)}` : ''}${RECURRENCE_REGISTRY[recurrence].picker ? ` · ${pickedLabel(recurrence, occurrenceDays)}` : ''}`} /></li>
-                      <li><IconChip icon={CalendarDays} tone="bg-primary-600" label={`${recurrence === 'ONE_TIME' ? 'Due' : 'Starts'} ${formatStart(startDate)}`} /></li>
-                      {recurrence === 'DAILY' && endDate && <li><IconChip icon={CalendarClock} tone="bg-primary-600" label={`Ends ${formatStart(endDate)}`} /></li>}
-                      {includeOnLeave && <li><IconChip icon={Info} tone="bg-primary-600" label="Leave and travel still fill" /></li>}
-                      {overnight && <li><IconChip icon={Info} tone="bg-text-muted" label="Closes next morning" /></li>}
+                      <li><IconChip icon={false} label={`${RECURRENCE_LABEL[recurrence] ?? recurrence}${recurrence === 'DAILY' ? ` · ${formatWeekdays(activeWeekdays)}` : ''}${RECURRENCE_REGISTRY[recurrence].picker ? ` · ${pickedLabel(recurrence, occurrenceDays)}` : ''}`} /></li>
+                      <li><IconChip icon={false} label={`${recurrence === 'ONE_TIME' ? 'Due' : 'Starts'} ${formatStart(startDate)}`} /></li>
+                      {recurrence === 'DAILY' && endDate && <li><IconChip icon={false} label={`Ends ${formatStart(endDate)}`} /></li>}
+                      {includeOnLeave && <li><IconChip icon={false} label="Leave and travel still fill" /></li>}
+                      {overnight && <li><IconChip icon={false} label="Closes next morning" /></li>}
                     </ul>
                   </Row>
                   <Row label="Opens and closes">
@@ -367,7 +342,6 @@ export const BuilderReviewStep = ({
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <ReviewCard
             label="Reviewers"
-            icon={ShieldCheck}
             valid={sectionValidity[3] ?? true}
             onEdit={() => onEditSection(3)}
             summary={activeReviewers.length === 0 ? 'No extra reviewers' : plural(activeReviewers.length, 'reviewer', 'reviewers')}
@@ -397,11 +371,10 @@ export const BuilderReviewStep = ({
 
           <ReviewCard
             label="Assign"
-            icon={Users}
             valid={sectionValidity[4] ?? true}
             onEdit={() => onEditSection(4)}
             summary={keptAssignees.length === 0 ? 'Nobody yet' : `${plural(keptAssignees.length, 'person', 'people')} · ${RESPONSE_MODE_LABEL[responseMode]}`}
-            aside={<IconChip icon={RESPONSE_MODE_ICON[responseMode]} tone="bg-primary-600" label={RESPONSE_MODE_LABEL[responseMode]} />}
+            aside={<IconChip icon={false} label={RESPONSE_MODE_LABEL[responseMode]} />}
           >
             <dl className="flex flex-col">
               <Row label="People">
@@ -429,7 +402,6 @@ export const BuilderReviewStep = ({
 
         <ReviewCard
           label="Questions"
-          icon={ListChecks}
           valid={sectionValidity[2]}
           onEdit={() => onEditSection(2)}
           summary={named.length === 0 ? 'No questions yet' : plural(named.length, 'question', 'questions')}
@@ -442,10 +414,10 @@ export const BuilderReviewStep = ({
               <dl className="hidden flex-col sm:flex">
                 <Row label="Summary">
                   <ul className="flex flex-wrap gap-1.5" aria-label="Question summary">
-                    {stats.proof > 0 && <li><IconChip icon={Camera} tone={stats.live > 0 ? 'bg-success' : 'bg-primary-600'} label={`${plural(stats.proof, 'photo question', 'photo questions')}${stats.live > 0 ? `, ${stats.live} live` : ''}`} /></li>}
-                    {stats.rules > 0 && <li><IconChip icon={Zap} tone="bg-warning" label={plural(stats.rules, 'rule', 'rules')} /></li>}
-                    {stats.critical > 0 && <li><IconChip icon={Flag} tone="bg-danger" label={`${stats.critical} critical`} /></li>}
-                    {stats.sections > 0 && <li><IconChip icon={Layers} tone="bg-text-muted" label={plural(stats.sections, 'section', 'sections')} /></li>}
+                    {stats.proof > 0 && <li><IconChip icon={false} label={`${plural(stats.proof, 'photo question', 'photo questions')}${stats.live > 0 ? `, ${stats.live} live` : ''}`} /></li>}
+                    {stats.rules > 0 && <li><IconChip icon={false} label={plural(stats.rules, 'rule', 'rules')} /></li>}
+                    {stats.critical > 0 && <li><IconChip icon={false} label={`${stats.critical} critical`} /></li>}
+                    {stats.sections > 0 && <li><IconChip icon={false} label={plural(stats.sections, 'section', 'sections')} /></li>}
                   </ul>
                 </Row>
               </dl>
@@ -461,13 +433,11 @@ export const BuilderReviewStep = ({
               <ol aria-label="Questions in order" className={cn('flex flex-col', !embedded && 'max-h-72 overflow-y-auto pr-1')}>
                 {named.map((item, index) => {
                   const type = questionTypeOf(item);
-                  const TypeIcon = type.icon;
                   const startsSection = !!item.section && item.section !== named[index - 1]?.section;
                   return (
                     <Fragment key={item.key}>
                       {startsSection && (
                         <li className={cn('flex items-center gap-1.5 pb-1.5 t-meta font-display font-semibold text-text-muted', index > 0 && 'pt-3')}>
-                          <Layers size={12} aria-hidden />
                           <span className="min-w-0 truncate">{item.section}</span>
                         </li>
                       )}
@@ -475,7 +445,7 @@ export const BuilderReviewStep = ({
                         <span className="w-5 shrink-0 t-meta font-display font-semibold tabular-nums text-text-light">{index + 1}</span>
                         <span className="min-w-0 flex-1 line-clamp-2 text-sm font-display font-medium leading-snug text-text" title={item.label}>{item.label}</span>
                         {item.isCritical && <Flag size={13} className="shrink-0 text-danger" aria-label="Critical" />}
-                        <IconChip icon={TypeIcon} tone="bg-primary-600" label={shortQuestionLabel(type)} title={type.label} className="shrink-0" />
+                        <IconChip icon={false} label={shortQuestionLabel(type)} title={type.label} className="shrink-0" />
                       </li>
                     </Fragment>
                   );

@@ -810,7 +810,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
             transition={{ duration: shouldReduceMotion ? 0.05 : 0.2, ease: STEP_EASE }}
             className={embedded ? 'scroll-mt-36 pb-6' : 'pb-28'}
           >
-            <BuilderStepFrame stepIndex={step} stepCount={STEPS.length} icon={STEPS[step].icon} title={heading.title} description={heading.description}>
+            <BuilderStepFrame stepIndex={step} stepCount={STEPS.length} title={heading.title} description={heading.description}>
               {stepBody[stepKey]()}
             </BuilderStepFrame>
           </motion.div>

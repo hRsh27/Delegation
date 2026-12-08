@@ -192,7 +192,6 @@ export const BuilderSchedulePanel = ({
   return (
     <div className={cn('flex flex-col gap-4 sm:gap-5', className)}>
       <Section
-        icon={Store}
         title="Stores"
         hint="Every store you pick gets its own run of this checklist."
         aside={
@@ -236,7 +235,7 @@ export const BuilderSchedulePanel = ({
             {visibleStores.length === 0 ? (
               <Note tone="muted">No store matches “{storeQuery.trim()}”.</Note>
             ) : (
-              <div role="group" aria-label="Stores that run this checklist" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div role="group" aria-label="Stores that run this checklist" className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
                 {visibleStores.map((store) => {
                   const on = storeIds.includes(store.id);
                   return (
@@ -247,19 +246,10 @@ export const BuilderSchedulePanel = ({
                       aria-checked={on}
                       onClick={() => toggleStore(store.id)}
                       className={cn(
-                        'flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border p-3 text-left outline-none transition-colors duration-150 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
+                        'flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-left outline-none transition-colors duration-150 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
                         on ? 'border-primary-500/60 bg-primary-500/8' : 'border-border/60 bg-surface hover:border-border-hover',
                       )}
                     >
-                      <span
-                        className={cn(
-                          'flex size-10 shrink-0 items-center justify-center rounded-xl',
-                          on ? 'bg-sky-brand text-sky-brand-ink' : 'bg-surface-hover text-text-secondary',
-                        )}
-                        aria-hidden="true"
-                      >
-                        <Store size={18} strokeWidth={2.25} />
-                      </span>
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="line-clamp-2 t-card font-display font-bold leading-snug text-text">
                           {store.name}
@@ -288,7 +278,7 @@ export const BuilderSchedulePanel = ({
         )}
       </Section>
 
-      <Section icon={Repeat} title="Repeats" hint="How often a new run is created.">
+      <Section title="Repeats" hint="How often a new run is created.">
         <div role="radiogroup" aria-label="How often it repeats" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {RECURRENCE_OPTIONS.map((opt) => {
             const on = recurrence === opt.value;
@@ -331,7 +321,6 @@ export const BuilderSchedulePanel = ({
       {recurrence === 'DAILY' && (
         <>
           <Section
-            icon={CalendarDays}
             title="Days it runs each week"
             hint="Leave a weekday off and no checklist is created that day."
             aside={<span className={COUNT_PILL}>{formatWeekdays(activeWeekdays)}</span>}
@@ -350,7 +339,6 @@ export const BuilderSchedulePanel = ({
           </Section>
 
           <Section
-            icon={Plane}
             title="Exhibition or event"
             hint="Optional. Set a last day and it stops by itself. Nothing to switch off afterwards."
           >
@@ -453,7 +441,6 @@ export const BuilderSchedulePanel = ({
 
       {!hasRoster && (
         <Section
-          icon={Clock}
           title={whenTitle}
           hint={timed ? 'Pick a start date, then set when staff can fill it in.' : 'Pick the date the first run begins.'}
         >
@@ -532,12 +519,7 @@ export const BuilderSchedulePanel = ({
       )}
 
       <section aria-label="Schedule summary" className="flex flex-col gap-3 rounded-2xl border border-primary-500/25 bg-primary-500/6 p-4 sm:p-5">
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-brand text-sky-brand-ink" aria-hidden="true">
-            <CalendarCheck size={18} strokeWidth={2.25} />
-          </span>
-          <span className="t-card font-display font-bold text-text">How it will run</span>
-        </div>
+        <h3 className="t-card font-display font-bold text-text">How it will run</h3>
         <ul className="flex flex-col gap-2">
           <SummaryLine icon={Repeat} strong>{hasRoster ? 'One run per exhibition' : repeatSentence(recurrence, startDate, formatWeekdays(activeWeekdays))}</SummaryLine>
           {recurrence === 'DAILY' && hasRoster && <SummaryLine icon={CalendarRange}>{rosterSentence(exhibitions, activeWeekdays)}</SummaryLine>}

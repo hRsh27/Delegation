@@ -1,4 +1,4 @@
-import { ArrowRight, ShieldCheck } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { IconChip } from '../../../../components';
 import { ChecklistReviewersField } from '../form/ChecklistReviewersField';
 import { BuilderSection } from './BuilderSection';
@@ -23,7 +23,7 @@ export const BuilderReviewersPanel = ({ storeIds, reviewerIds, onReviewerIdsChan
           onRemove={() => onReviewerIdsChange(active)}
         />
       )}
-      <BuilderSection icon={ShieldCheck} title="Who reviews" hint="They approve a filled-in run or send it back.">
+      <BuilderSection title="Who reviews" hint="They approve a filled-in run or send it back.">
         <div className="flex flex-col gap-2 rounded-xl bg-surface-hover/60 p-3">
           <span className="flex flex-wrap items-center gap-2">
             <IconChip icon={false} label="Department head" />

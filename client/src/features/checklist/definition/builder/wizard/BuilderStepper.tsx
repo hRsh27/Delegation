@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Check, ChevronDown, Lock, type LucideIcon } from 'lucide-react';
+import { Check, ChevronDown, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface StepItem {
@@ -90,7 +90,6 @@ const ProgressNote = ({ states }: { states: StepState[] }) => (
 
 const DOT_MARK: Partial<Record<StepState, ReactNode>> = {
   done: <Check size={13} strokeWidth={3} />,
-  locked: <Lock size={11} strokeWidth={2.5} />,
 };
 
 const StepDot = ({ index, state }: { index: number; state: StepState }) => (
@@ -163,12 +162,12 @@ const StepTimeline = ({ steps, current, states, onSelect, className }: VariantPr
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={`Step ${current + 1} of ${steps.length}: ${step.label}. ${open ? 'Hide' : 'Show'} all steps`}
-        className={cn('flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border/60 bg-surface px-3 py-2.5 text-left transition-colors duration-200 ease-out hover:border-border-hover', FOCUS)}
+        className={cn('flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border/60 bg-surface px-3 py-2 text-left transition-colors duration-200 ease-out hover:border-border-hover', FOCUS)}
       >
         <StepDot index={current} state="current" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="t-card font-display font-bold text-text">{step.label}</span>
-          {step.description && <span className="t-meta text-text-muted">{step.description}</span>}
+          {step.description && <span className="hidden t-meta text-text-muted sm:block">{step.description}</span>}
         </span>
         <span className="flex shrink-0 items-center gap-1 rounded-full bg-sky-brand/10 px-2 py-1 t-meta font-display font-semibold tabular-nums text-sky-brand-text">
           {current + 1}/{steps.length}

@@ -1,26 +1,8 @@
 import { memo, useMemo } from 'react';
-import {
-  ArrowLeft,
-  Repeat,
-  Users,
-  Calendar,
-  Pencil,
-  Copy,
-  Gauge,
-  Camera,
-  Store,
-  ListTodo,
-  AlertTriangle,
-  ClipboardX,
-  UserPlus,
-  FileClock,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowLeft, ListTodo, ClipboardX } from 'lucide-react';
 import { Link, useParams, useNavigate } from 'react-router';
 import { Skeleton, Breadcrumbs, Button, EmptyState, InlineError, Loader, Switch, PANEL_CLASS, formatWeekdays } from '../../../components';
-import { ChecklistIconTile } from './ChecklistIconTile';
 import { definitionState, STATE_LABEL, addPeoplePath } from './definitionState';
-import { IconChip } from '../../../components/iconChip';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../../context/AuthContext';
@@ -37,14 +19,12 @@ import {
   inverseRateBarClass,
   orgDayKey,
   orgWeekday,
-  plural,
   RECURRENCE_LABEL,
   isInstanceOverdue,
   type InstanceProgressStatus,
 } from '../checklistDisplay';
-import { CHECKLIST_ICON_MAP } from './checklistIconMap';
 import { StoreCompletionList } from './StoreCompletionList';
-import { RESPONSE_MODE_ICON, RESPONSE_MODE_LABEL } from './form/formConstants';
+import { RESPONSE_MODE_LABEL } from './form/formConstants';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 
@@ -74,7 +54,6 @@ const noRunReason = (definition: ChecklistDefinition): string => {
 };
 
 interface RateTileProps {
-  icon: LucideIcon;
   label: string;
   rate: number | null;
   emptyLabel: string;
@@ -83,43 +62,28 @@ interface RateTileProps {
   caption?: string;
 }
 
-const RateTile = memo(function RateTile({ icon: Icon, label, rate, emptyLabel, invert = false, live = false, caption }: RateTileProps) {
+// Label, figure, bar. Phones keep just those three (2 per row); the caption and empty reason show from `sm` up.
+const RateTile = memo(function RateTile({ label, rate: rawRate, emptyLabel, invert = false, live = false, caption }: RateTileProps) {
+  // Older payloads can omit a rate; treat that like no data.
+  const rate = rawRate ?? null;
   const toneClass = live ? (r: number) => (r === 100 ? 'text-success' : 'text-text') : invert ? inverseRateToneClass : rateToneClass;
   const barClass = live ? (r: number) => (r === 100 ? 'bg-success' : 'bg-primary-500') : invert ? inverseRateBarClass : rateBarClass;
   return (
-    <div className={cn(PANEL_CLASS, 'grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 p-3 sm:flex sm:flex-col sm:items-stretch sm:gap-2.5 sm:p-4')}>
-      <div className="flex flex-col gap-0.5 min-w-0">
-        <span className="flex items-center gap-1.5 t-meta font-display font-semibold text-text-muted">
-          <Icon size={14} className="text-text-muted shrink-0" />
-          {label}
-        </span>
-        {caption && <span className="t-meta font-display text-text-muted leading-snug">{caption}</span>}
+    <div className={cn(PANEL_CLASS, 'flex min-w-0 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4')} title={rate === null ? emptyLabel : caption}>
+      <span className="truncate t-meta font-display font-semibold text-text-muted">{label}</span>
+      <p className={cn('t-stat font-display tabular-nums leading-none', rate === null ? 'text-text-muted/40' : toneClass(rate))}>
+        {rate === null ? '—' : `${rate}%`}
+      </p>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
+        {rate !== null && (
+          <div
+            className={cn('h-full w-full origin-left rounded-full transition-transform duration-500 ease-out', barClass(rate))}
+            style={{ transform: `scaleX(${rate / 100})` }}
+          />
+        )}
       </div>
-
-      {rate !== null ? (
-        <>
-          <p className={cn('font-display text-2xl sm:text-3xl font-bold tracking-tight', toneClass(rate))}>
-            {rate}%
-          </p>
-          <div className="col-span-2 h-1.5 w-full rounded-full bg-surface-hover overflow-hidden">
-            <div
-              className={cn('h-full w-full rounded-full origin-left transition-transform duration-500 ease-out', barClass(rate))}
-              style={{ transform: `scaleX(${rate / 100})` }}
-            />
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-text-muted/40">
-              —
-            </p>
-            <span className="t-meta font-display text-text-muted text-xs truncate" title={emptyLabel}>
-              {emptyLabel}
-            </span>
-          </div>
-          <div className="col-span-2 h-1.5 w-full rounded-full bg-surface-hover/60 overflow-hidden" />
-        </>
+      {(rate === null ? emptyLabel : caption) && (
+        <span className="hidden t-meta font-display leading-snug text-text-muted sm:block">{rate === null ? emptyLabel : caption}</span>
       )}
     </div>
   );
@@ -201,11 +165,10 @@ export const ChecklistDefinitionDetail = () => {
     );
   }
 
-  const ResponseIcon = RESPONSE_MODE_ICON[definition.responseMode];
   const multiStore = definition.storeIds.length > 1;
 
   return (
-    <div className="flex flex-col gap-6 w-full py-2 sm:py-4">
+    <div className="flex flex-col gap-4 w-full py-2 sm:gap-6 sm:py-4">
       <Breadcrumbs
         items={[
           { label: 'Dashboard', to: '/' },
@@ -219,25 +182,21 @@ export const ChecklistDefinitionDetail = () => {
         <Button
           variant="outline"
           size="sm"
-          className="min-w-11 sm:min-w-0"
+          className="pointer-coarse:h-11"
           title="Make a new checklist with the same stores, people, schedule and questions"
-          aria-label="Duplicate checklist"
           onClick={() => navigate(`${LIST_PATH}/builder?copyFrom=${definition.id}`)}
         >
-          <Copy size={14} />
-          <span className="hidden sm:inline">Duplicate</span>
+          Duplicate
         </Button>
-        <Button variant="primary" size="sm" onClick={() => navigate(`${LIST_PATH}/builder/${definition.id}`)}>
-          <Pencil size={14} />
-          <span>Edit in Builder</span>
+        <Button variant="primary" size="sm" className="pointer-coarse:h-11" onClick={() => navigate(`${LIST_PATH}/builder/${definition.id}`)}>
+          <span className="sm:hidden">Edit</span>
+          <span className="hidden sm:inline">Edit in builder</span>
         </Button>
       </div>
 
-      <div className={cn(PANEL_CLASS, 'flex flex-col gap-4 p-5 sm:p-6')}>
+      <div className={cn(PANEL_CLASS, 'flex flex-col gap-3 p-4 sm:gap-4 sm:p-6')}>
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3.5 min-w-0">
-            <ChecklistIconTile icon={CHECKLIST_ICON_MAP[definition.icon]} name={definition.name} />
-            <div className="flex flex-col gap-1 min-w-0">
+          <div className="flex min-w-0 flex-col gap-1">
               <h1 className="text-lg sm:text-xl font-display font-bold text-text tracking-tight leading-snug line-clamp-2 break-words">
                 {definition.name}
               </h1>
@@ -246,18 +205,16 @@ export const ChecklistDefinitionDetail = () => {
                   {definition.description}
                 </p>
               ) : (
-                <p className="t-meta font-display text-text-muted italic">
+                <p className="hidden t-meta font-display italic text-text-muted sm:block">
                   No description yet.
                 </p>
               )}
-            </div>
           </div>
 
           {canManage && definitionState(definition) === 'draft' ? (
             <div className="flex items-center gap-2 shrink-0">
-              <IconChip icon={FileClock} tone="bg-warning" label="Draft" labelClassName="text-warning" />
-              <Button variant="primary" size="sm" onClick={() => navigate(addPeoplePath(definition.id))}>
-                <UserPlus size={14} aria-hidden />
+              <span className="rounded-full border border-warning/40 px-2.5 py-1 t-meta font-display font-semibold text-warning">Draft</span>
+              <Button variant="primary" size="sm" className="pointer-coarse:h-11" onClick={() => navigate(addPeoplePath(definition.id))}>
                 Add people
               </Button>
             </div>
@@ -280,43 +237,26 @@ export const ChecklistDefinitionDetail = () => {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 sm:gap-4 t-meta font-display text-text-secondary pt-4 border-t border-border/60">
-          <div className="flex items-center gap-1.5">
-            <Store size={14} className="text-text-muted shrink-0" />
-            {definition.storeIds.length === 0 ? (
-              <span>No stores</span>
-            ) : (
-              <span
-                title={storeNames ?? undefined}
-                className={cn(storeNames && 'cursor-help underline decoration-dotted decoration-text-light underline-offset-4')}
-              >
-                {plural(definition.storeIds.length, 'store')}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Repeat size={14} className="text-text-muted shrink-0" />
-            <span>{RECURRENCE_LABEL[definition.recurrence] ?? definition.recurrence}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Users size={14} className="text-text-muted shrink-0" />
-            <span>{definition.assigneeIds.length} assigned</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Calendar size={14} className="text-text-muted shrink-0" />
-            <span>Starts {formatDate(definition.startDate)}</span>
-          </div>
-          <IconChip icon={ResponseIcon} tone="bg-primary-600" label={RESPONSE_MODE_LABEL[definition.responseMode]} />
-          <Badge variant="neutral" className="sm:ml-auto font-mono bg-muted/60">
-            v{definition.version}
-          </Badge>
-        </div>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/60 pt-3 t-meta font-display sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-6 sm:pt-4">
+          {[
+            { label: 'Stores', value: definition.storeIds.length === 0 ? 'None' : String(definition.storeIds.length), title: storeNames ?? undefined },
+            { label: 'Repeats', value: RECURRENCE_LABEL[definition.recurrence] ?? definition.recurrence },
+            { label: 'Assigned', value: String(definition.assigneeIds.length) },
+            { label: 'Starts', value: formatDate(definition.startDate) },
+            { label: 'Copies', value: RESPONSE_MODE_LABEL[definition.responseMode] },
+            { label: 'Version', value: `v${definition.version}` },
+          ].filter((m) => m.value).map((m) => (
+            <div key={m.label} className="flex min-w-0 items-baseline gap-1.5" title={m.title}>
+              <dt className="shrink-0 text-text-muted">{m.label}</dt>
+              <dd className="truncate font-semibold tabular-nums text-text">{m.value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
 
-      <div className={cn('grid grid-cols-1 gap-3 sm:gap-4', definition.currentRate !== null ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3')}>
+      <div className={cn('grid grid-cols-2 gap-3 sm:gap-4', definition.currentRate !== null ? 'lg:grid-cols-4' : 'sm:grid-cols-3')}>
         {definition.currentRate !== null && (
           <RateTile
-            icon={Gauge}
             label={definition.recurrence === 'DAILY' ? 'Today' : 'This run'}
             caption={multiStore ? 'All stores together. See each store below' : undefined}
             rate={definition.currentRate}
@@ -325,20 +265,17 @@ export const ChecklistDefinitionDetail = () => {
           />
         )}
         <RateTile
-          icon={Gauge}
           label="All time"
           caption={multiStore ? 'Every run since it started, all stores together' : 'Every run since it started'}
           rate={definition.completionRate}
           emptyLabel="Nothing's been completed yet"
         />
         <RateTile
-          icon={Camera}
           label="Photo proof"
           rate={definition.qualityRate}
           emptyLabel="No photo checks on this checklist"
         />
         <RateTile
-          icon={AlertTriangle}
           label="Flagged"
           rate={definition.issueRate}
           emptyLabel="No gated Yes/No questions on this checklist"
