@@ -1,15 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import { Video, MapPin, Info, Star, X, AlertTriangle, Check, Flag, Ban } from 'lucide-react';
-import { AccessoriesListEditor, AddChip, Button, Input, ToggleChip } from '../../../../components';
+import { MapPin, Info, X, AlertTriangle } from 'lucide-react';
+import { AccessoriesListEditor, AddChip, Button, Input, Segmented, ToggleChip } from '../../../../components';
 import { AuditUniformLists } from './AuditUniformLists';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserBulkPicker } from '../../UserBulkPicker';
-import { ConditionalLogicPanel } from './ConditionalLogicPanel';
-import { GoodAnswerPicker } from './GoodAnswerPicker';
+import { FollowUpRules } from './FollowUpRules';
 import { PhotoRulesPanel } from './PhotoRulesPanel';
 import { HiddenPeopleNotice } from './HiddenPeopleNotice';
+import { SettingBlock, SettingList, SettingRow, SettingSwitch } from './SettingRow';
+import { booleanLabelsOf } from './questionSettings';
 import { peopleCount, splitByVisible } from './useStorePeople';
-import { isScorableType } from '../../questionTypes/model';
+import { isScorableType, modelOf, type ScoringKind } from '../../questionTypes/model';
 import type { ChecklistItemType } from '../../../../api/checklistDefinitions';
 import type { ItemDraft } from '../itemDraft';
 
@@ -27,28 +27,31 @@ const INPUT_LABEL = 'font-display font-medium tracking-normal px-0';
 const fid = (draft: ItemDraft, name: string) => `${name}-${draft.key}`;
 
 const Note = ({ icon: Icon = Info, children }: { icon?: typeof Info; children: ReactNode }) => (
-  <p className="flex items-start gap-1.5 t-meta font-display text-text-muted leading-relaxed">
-    <Icon size={13} className="shrink-0 mt-0.5 text-text-light" />
+  <p className="flex items-start gap-1.5 t-meta text-text-muted">
+    <span className="flex h-lh shrink-0 items-center text-text-light"><Icon size={13} aria-hidden /></span>
     <span>{children}</span>
   </p>
 );
 
-const StandardFields = (props: ItemTypeFieldsProps) => {
-  const { draft, onChange } = props;
-  if (Number(draft.requiredImageCount) > 0) return <PhotoRulesPanel draft={draft} onChange={onChange} noun="photos" removable />;
+const NO_PHOTO: Partial<ItemDraft> = { requiredImageCount: '0', maxImageCount: '', requiresLivePhoto: false };
+
+const StandardFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
+  const asksPhoto = Number(draft.requiredImageCount) > 0;
   return (
-    <div className="w-fit">
-      <AddChip onClick={() => onChange({ requiredImageCount: '1' })}>Also ask for a photo</AddChip>
-    </div>
+    <>
+      <SettingSwitch
+        id={fid(draft, 'photo')}
+        label="Ask for a photo"
+        hint={asksPhoto ? 'Staff can’t finish it without one.' : 'Staff just tick it when done.'}
+        checked={asksPhoto}
+        onChange={(on) => onChange(on ? { requiredImageCount: '1' } : NO_PHOTO)}
+      />
+      {asksPhoto && <PhotoRulesPanel draft={draft} onChange={onChange} noun="photos" />}
+    </>
   );
 };
 
-const VideoFields = (props: ItemTypeFieldsProps) => (
-  <div className="flex flex-col gap-2.5">
-    <PhotoRulesPanel draft={props.draft} onChange={props.onChange} noun="videos" />
-    <Note icon={Video}>Staff record or upload short clips. Photos aren’t accepted here.</Note>
-  </div>
-);
+const VideoFields = ({ draft, onChange }: ItemTypeFieldsProps) => <PhotoRulesPanel draft={draft} onChange={onChange} noun="videos" />;
 
 const hasNoAuditList = (d: ItemDraft) =>
   d.accessories.length === 0 && d.accessoriesFemale.length === 0 && d.accessoriesMale.length === 0
@@ -57,7 +60,7 @@ const hasNoAuditList = (d: ItemDraft) =>
 const AuditFields = ({ draft, onChange, storeIds, validPersonIds }: ItemTypeFieldsProps) => {
   const { shown, hidden } = splitByVisible(draft.auditUserIds, validPersonIds ?? null);
   return (
-  <div className="flex flex-col gap-4">
+  <SettingBlock>
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <span className={LABEL}>Who gets audited?</span>
@@ -87,13 +90,14 @@ const AuditFields = ({ draft, onChange, storeIds, validPersonIds }: ItemTypeFiel
         Nobody has anything to tick yet.
       </p>
     )}
-  </div>
+  </SettingBlock>
   );
 };
 
 const NumberFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
   const isCash = draft.itemType === 'CASH_TALLY';
   return (
+    <SettingBlock>
     <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-end gap-3">
       {isCash && (
         <Input
@@ -150,30 +154,16 @@ const NumberFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
         </p>
       )}
     </div>
+    </SettingBlock>
   );
 };
 
-const RATING_SCALES = ['3', '5', '10'];
+const RATING_SCALES = ['3', '5', '10'].map((value) => ({ value, label: value }));
 
 const RatingFields = ({ draft, onChange }: ItemTypeFieldsProps) => (
-  <Tabs value={draft.ratingScale} onValueChange={(ratingScale) => onChange({ ratingScale })} className="w-fit gap-1.5">
-    <span className={LABEL}>Out of</span>
-    <TabsList aria-label="Rating scale" className="rounded-full p-0.5 gap-0.5">
-      {RATING_SCALES.map((scale) => {
-        const selected = draft.ratingScale === scale;
-        return (
-          <TabsTrigger
-            key={scale}
-            value={scale}
-            className="min-h-11 sm:min-h-8 py-0 px-3.5 rounded-full t-meta font-semibold border border-transparent data-[state=active]:border-border data-[state=active]:shadow-none"
-          >
-            <Star size={12} className={selected ? 'fill-warning text-warning' : ''} />
-            {scale}
-          </TabsTrigger>
-        );
-      })}
-    </TabsList>
-  </Tabs>
+  <SettingRow label="Stars out of">
+    <Segmented label="Rating scale" value={draft.ratingScale} onChange={(ratingScale) => onChange({ ratingScale })} options={RATING_SCALES} />
+  </SettingRow>
 );
 
 const GpsFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
@@ -181,16 +171,16 @@ const GpsFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
   const [open, setOpen] = useState(hasTarget);
   if (!hasTarget && !open) {
     return (
-      <div className="flex flex-col gap-2">
+      <SettingBlock>
         <Note icon={MapPin}>Records where staff are when they answer.</Note>
         <div className="w-fit">
           <AddChip onClick={() => { setOpen(true); onChange({ gpsRadiusMeters: '100' }); }}>Only accept near a set spot</AddChip>
         </div>
-      </div>
+      </SettingBlock>
     );
   }
   return (
-    <div className="flex flex-col gap-2.5">
+    <SettingBlock>
       <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-end gap-3">
         <Input
           id={fid(draft, 'lat')}
@@ -241,114 +231,109 @@ const GpsFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
         </Button>
       </div>
       <Note icon={MapPin}>Tip: open the store in Google Maps, long-press it and copy the two numbers.</Note>
-    </div>
+    </SettingBlock>
   );
 };
 
 const QrFields = ({ draft, onChange }: ItemTypeFieldsProps) => (
-  <Input
-    id={fid(draft, 'qr')}
-    label="Code it must match (optional)"
-    labelClassName={INPUT_LABEL}
-    containerClassName="sm:max-w-sm"
-    className={INPUT}
-    value={draft.qrExpectedValue}
-    onChange={(e) => onChange({ qrExpectedValue: e.target.value })}
-    placeholder="Leave blank to accept any code"
-  />
+  <SettingBlock>
+    <Input
+      id={fid(draft, 'qr')}
+      label="Code it must match (optional)"
+      labelClassName={INPUT_LABEL}
+      containerClassName="sm:max-w-sm"
+      className={INPUT}
+      value={draft.qrExpectedValue}
+      onChange={(e) => onChange({ qrExpectedValue: e.target.value })}
+      placeholder="Leave blank to accept any code"
+    />
+  </SettingBlock>
 );
 
 const OptionsFields = ({ draft, onChange }: ItemTypeFieldsProps) => (
-  <AccessoriesListEditor
-    label="Options"
-    placeholder="Type an option and press Enter"
-    accessories={draft.options}
-    onChange={(options) => onChange({ options })}
-  />
+  <SettingBlock>
+    <AccessoriesListEditor
+      label="Options"
+      placeholder="Type an option and press Enter"
+      accessories={draft.options}
+      onChange={(options) => onChange({ options })}
+    />
+  </SettingBlock>
 );
 
-const ConditionalFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
-  if (draft.itemType !== 'YES_NO' && draft.itemType !== 'PASS_FAIL') return null;
+type GoodAnswer = 'NONE' | 'YES' | 'NO';
+
+const GoodBoolean = ({ draft, onChange }: ItemTypeFieldsProps) => {
+  const { yes, no } = booleanLabelsOf(draft);
+  const value = (['YES', 'NO'] as const).find((answer) => draft.acceptableAnswers[0] === answer) ?? 'NONE';
+  const hint: Record<GoodAnswer, string> = {
+    NONE: 'Any answer is fine. It doesn’t count in the compliance %.',
+    YES: `${no} counts against compliance.`,
+    NO: `${yes} counts against compliance.`,
+  };
   return (
-    <ConditionalLogicPanel
-      itemType={draft.itemType}
-      yesActions={draft.yesActions}
-      noActions={draft.noActions}
-      onYesActionsChange={(actions) => onChange({ yesActions: actions })}
-      onNoActionsChange={(actions) => onChange({ noActions: actions })}
-      liveOnly={draft.requiresLivePhoto}
-      onLiveOnlyChange={(live) => onChange({ requiresLivePhoto: live })}
-    />
-  );
-};
-
-const AcceptableFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
-  const { itemType, acceptableAnswers: accepted } = draft;
-  let body: ReactNode;
-
-  if (itemType === 'YES_NO' || itemType === 'PASS_FAIL') {
-    const [yes, no] = itemType === 'YES_NO' ? ['Yes', 'No'] : ['Pass', 'Fail'];
-    body = (
-      <GoodAnswerPicker
-        yes={yes}
-        no={no}
-        value={accepted[0] === 'YES' || accepted[0] === 'NO' ? accepted[0] : null}
-        onChange={(next) => onChange({ acceptableAnswers: next ? [next] : [] })}
+    <SettingRow label="Good answer">
+      <Segmented<GoodAnswer>
+        label="Which answer is good"
+        value={value}
+        onChange={(next) => onChange({ acceptableAnswers: next === 'NONE' ? [] : [next] })}
+        options={[{ value: 'NONE', label: 'Not scored' }, { value: 'YES', label: yes }, { value: 'NO', label: no }]}
       />
-    );
-  } else if (itemType === 'MULTIPLE_CHOICE' || itemType === 'DROPDOWN') {
-    if (draft.options.length < 2) return null;
-    const toggle = (o: string) =>
-      onChange({ acceptableAnswers: accepted.includes(o) ? accepted.filter(a => a !== o) : [...accepted, o] });
-    body = (
-      <div className="flex flex-wrap gap-2">
-        {draft.options.map(o => <ToggleChip key={o} tone="good" on={accepted.includes(o)} onClick={() => toggle(o)}>{o}</ToggleChip>)}
-      </div>
-    );
-  } else if (itemType === 'NUMBER_ENTRY' || itemType === 'RATING') {
-    body = (
-      <div className="flex flex-wrap items-end gap-3">
-        <Input
-          id={fid(draft, 'good-min')}
-          label={itemType === 'RATING' ? 'Good from (stars)' : 'Good from'}
-          labelClassName={INPUT_LABEL}
-          containerClassName="w-28"
-          className={INPUT}
-          type="number"
-          inputMode="decimal"
-          value={draft.acceptableMin}
-          onChange={(e) => onChange({ acceptableMin: e.target.value })}
-          placeholder="Any"
-        />
-        <Input
-          id={fid(draft, 'good-max')}
-          label="Good up to"
-          labelClassName={INPUT_LABEL}
-          containerClassName="w-28"
-          className={INPUT}
-          type="number"
-          inputMode="decimal"
-          value={draft.acceptableMax}
-          onChange={(e) => onChange({ acceptableMax: e.target.value })}
-          placeholder="Any"
-        />
-      </div>
-    );
-  } else {
-    return null;
-  }
-
-  return (
-    <div className="flex flex-col gap-2 pt-3 border-t border-border/50">
-      <span className={LABEL}>Good answer (for the compliance %)</span>
-      {body}
-    </div>
+      <p className="t-meta text-text-muted">{hint[value]}</p>
+    </SettingRow>
   );
 };
 
-const note = (text: string) => () => <Note>{text}</Note>;
+const GoodOptions = ({ draft, onChange }: ItemTypeFieldsProps) => {
+  const { options, acceptableAnswers: accepted } = draft;
+  if (options.length < 2) return null;
+  const toggle = (option: string) =>
+    onChange({ acceptableAnswers: accepted.includes(option) ? accepted.filter((answer) => answer !== option) : [...accepted, option] });
+  return (
+    <SettingRow label="Good answers" hint="For the compliance %">
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => (
+          <ToggleChip key={option} tone="good" on={accepted.includes(option)} onClick={() => toggle(option)}>{option}</ToggleChip>
+        ))}
+      </div>
+    </SettingRow>
+  );
+};
+
+const GoodRange = ({ draft, onChange }: ItemTypeFieldsProps) => (
+  <SettingRow label="Good answers" hint="For the compliance %">
+    <div className="flex flex-wrap items-end gap-3">
+      <Input
+        id={fid(draft, 'good-min')}
+        label={draft.itemType === 'RATING' ? 'From (stars)' : 'From'}
+        labelClassName={INPUT_LABEL}
+        containerClassName="w-28"
+        className={INPUT}
+        type="number"
+        inputMode="decimal"
+        value={draft.acceptableMin}
+        onChange={(e) => onChange({ acceptableMin: e.target.value })}
+        placeholder="Any"
+      />
+      <Input
+        id={fid(draft, 'good-max')}
+        label="Up to"
+        labelClassName={INPUT_LABEL}
+        containerClassName="w-28"
+        className={INPUT}
+        type="number"
+        inputMode="decimal"
+        value={draft.acceptableMax}
+        onChange={(e) => onChange({ acceptableMax: e.target.value })}
+        placeholder="Any"
+      />
+    </div>
+  </SettingRow>
+);
 
 type FieldRenderer = (props: ItemTypeFieldsProps) => ReactNode;
+
+const note = (text: string) => () => <SettingBlock><Note>{text}</Note></SettingBlock>;
 
 const FIELDS_BY_TYPE: Record<ChecklistItemType, FieldRenderer> = {
   STANDARD: StandardFields,
@@ -361,34 +346,49 @@ const FIELDS_BY_TYPE: Record<ChecklistItemType, FieldRenderer> = {
   QR_SCAN: QrFields,
   MULTIPLE_CHOICE: OptionsFields,
   DROPDOWN: OptionsFields,
-  YES_NO: ConditionalFields,
-  PASS_FAIL: ConditionalFields,
+  YES_NO: FollowUpRules,
+  PASS_FAIL: FollowUpRules,
   SIGNATURE: note('Staff sign on the screen.'),
   DUAL_SIGNATURE: note('Two people sign on the screen, usually the employee and then the supervisor.'),
   TEXT_BOX: note('Staff type a short answer.'),
   DATE_TIME: note('Staff pick a date and time.'),
 };
 
-const FlagsField = ({ draft, onChange }: ItemTypeFieldsProps) => (
-  <div className="flex flex-col gap-1.5">
-    <div className="flex flex-wrap gap-2">
-      <ToggleChip tone="danger" on={draft.isCritical} onClick={() => onChange({ isCritical: !draft.isCritical })}>
-        {draft.isCritical ? <Check size={13} strokeWidth={2.75} /> : <Flag size={13} />}
-        Critical
-      </ToggleChip>
-      <ToggleChip tone="info" on={draft.allowNotApplicable} onClick={() => onChange({ allowNotApplicable: !draft.allowNotApplicable })}>
-        {draft.allowNotApplicable ? <Check size={13} strokeWidth={2.75} /> : <Ban size={13} />}
-        Not applicable
-      </ToggleChip>
-    </div>
-    <span className="t-meta font-display text-text-muted">
-      {isScorableType(draft.itemType) ? 'Critical: a bad answer counts double.' : 'Critical: counts double if sent back.'}{' '}
-      {draft.allowNotApplicable ? 'Staff can mark N/A with a reason.' : 'Staff must answer; there is no N/A button.'}
-    </span>
-  </div>
+const GOOD_ANSWER_BY_SCORING: Record<ScoringKind, FieldRenderer> = {
+  boolean: GoodBoolean,
+  choice: GoodOptions,
+  range: GoodRange,
+};
+
+const FlagFields = ({ draft, onChange }: ItemTypeFieldsProps) => (
+  <>
+    <SettingSwitch
+      id={fid(draft, 'critical')}
+      label="Critical"
+      hint={isScorableType(draft.itemType) ? 'A bad answer counts double.' : 'Counts double if sent back.'}
+      checked={draft.isCritical}
+      onChange={(isCritical) => onChange({ isCritical })}
+    />
+    <SettingSwitch
+      id={fid(draft, 'na')}
+      label="Allow N/A"
+      hint={draft.allowNotApplicable ? 'Staff can mark it not applicable with a reason.' : 'Staff must answer; there is no N/A button.'}
+      checked={draft.allowNotApplicable}
+      onChange={(allowNotApplicable) => onChange({ allowNotApplicable })}
+    />
+  </>
 );
 
 export const ItemTypeConfigFields = (props: ItemTypeFieldsProps) => {
-  const Renderer = FIELDS_BY_TYPE[props.draft.itemType];
-  return <>{Renderer(props)}<AcceptableFields {...props} /><FlagsField {...props} /></>;
+  const { itemType } = props.draft;
+  const { scoring } = modelOf(itemType);
+  const TypeFields = FIELDS_BY_TYPE[itemType];
+  const GoodAnswerFields = scoring && GOOD_ANSWER_BY_SCORING[scoring];
+  return (
+    <SettingList>
+      <TypeFields {...props} />
+      {GoodAnswerFields && <GoodAnswerFields {...props} />}
+      <FlagFields {...props} />
+    </SettingList>
+  );
 };

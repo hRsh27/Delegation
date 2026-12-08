@@ -1,12 +1,11 @@
 import { useMemo } from 'react';
-import { Sparkles } from 'lucide-react';
 import { Combobox, type ComboboxOption } from '../../../../components';
+import { SettingRow } from '../builder/SettingRow';
 import type { ChecklistTemplate } from '../../../../api/checklistTemplates';
 
 interface ImportFromTemplateFieldProps {
   templates: ChecklistTemplate[] | undefined;
   onImport: (templateId: string) => void;
-  className?: string;
 }
 
 const TARGET_LABEL: Record<ChecklistTemplate['appliesTo'], string> = {
@@ -14,7 +13,7 @@ const TARGET_LABEL: Record<ChecklistTemplate['appliesTo'], string> = {
   TICKET: 'Tickets',
 };
 
-export const ImportFromTemplateField = ({ templates, onImport, className = '' }: ImportFromTemplateFieldProps) => {
+export const ImportFromTemplateField = ({ templates, onImport }: ImportFromTemplateFieldProps) => {
   const options = useMemo<ComboboxOption[]>(
     () =>
       (templates ?? [])
@@ -28,22 +27,16 @@ export const ImportFromTemplateField = ({ templates, onImport, className = '' }:
   if (options.length === 0) return null;
 
   return (
-    <div className={`flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 ${className}`}>
-      <label htmlFor="import-from-template" className="flex items-center gap-2 text-sm font-display font-medium text-text-secondary shrink-0">
-        <span className="flex items-center justify-center size-7 rounded-lg bg-primary-500/10 text-primary-700 dark:text-primary-300">
-          <Sparkles size={14} />
-        </span>
-        Start from a template
-      </label>
+    <SettingRow label={<label htmlFor="import-from-template">Copy a template</label>}>
       <div className="w-full sm:max-w-sm">
         <Combobox
           id="import-from-template"
           value=""
           onChange={onImport}
           options={options}
-          placeholder="Copy steps from a template…"
+          placeholder="Add steps from a template…"
         />
       </div>
-    </div>
+    </SettingRow>
   );
 };

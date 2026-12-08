@@ -1,16 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Smartphone, Type } from 'lucide-react';
+import { ListPlus, Plus } from 'lucide-react';
 import { Modal, Button, Input, AddChip } from '../../../../components';
 import { useConfirm } from '@/components/confirmDialog';
-import { DETAIL_HEADING_CLASS } from '../../../tasks/taskFormFieldStyles';
 import { ItemTypeConfigFields } from './ItemTypeConfigFields';
-import { BuilderSection } from './BuilderSection';
 import { draftProblem } from '../../questionTypes/model';
 import { QuestionTypeMenu } from './QuestionTypeMenu';
 import { PhoneFrame, QuestionPreviewCard } from './QuestionPhonePreview';
-import { questionTypeOf } from './questionTypes';
+import { questionTypeOf, type QuestionTypeEntry } from './questionTypes';
 import { emptyItemDraft, patchForEntry, type ItemDraft } from '../itemDraft';
-import type { PaletteEntry } from './QuestionTypePalette';
 
 const SUGGESTIONS: Partial<Record<string, string[]>> = {
   YES_NO: ['Is the store clean and tidy?', 'Are all showcases locked?', 'Is the cash drawer counted?'],
@@ -23,7 +20,8 @@ const SUGGESTIONS: Partial<Record<string, string[]>> = {
 };
 
 interface AddQuestionModalProps {
-  entry: PaletteEntry;
+  entry: QuestionTypeEntry;
+  section: string | null;
   storeIds?: string[];
   onClose: () => void;
   onConfirm: (patch: Partial<ItemDraft>) => void;
@@ -31,6 +29,7 @@ interface AddQuestionModalProps {
 
 export const AddQuestionModal = ({
   entry,
+  section,
   storeIds,
   onClose,
   onConfirm,
@@ -42,7 +41,7 @@ export const AddQuestionModal = ({
   }));
 
   const type = questionTypeOf(draft);
-  const Icon = type.icon;
+  const ideas = SUGGESTIONS[type.id] ?? [];
   const patchDraft = (patch: Partial<ItemDraft>) =>
     setDraft((prev) => ({ ...prev, ...patch }));
 
@@ -76,75 +75,64 @@ export const AddQuestionModal = ({
       open
       onClose={handleClose}
       title="New question"
-      description={type.hint}
-      icon={<Icon size={18} strokeWidth={2.25} />}
+      description={section ? `Goes into ${section}.` : 'Added to the end of the list.'}
+      icon={<ListPlus size={18} strokeWidth={2.25} />}
       size="2xl"
       draggable
       footer={
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
-          <Button type="button" variant="outline" size="md" onClick={handleClose} className="w-full sm:w-auto pointer-coarse:h-11">
-            Cancel
-          </Button>
-          <Button type="button" variant="primary" size="md" onClick={() => handleSubmit()} disabled={!canConfirm} className="w-full sm:w-auto pointer-coarse:h-11">
-            <Plus size={15} />
-            <span>Add question</span>
+          <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
+          <Button type="button" onClick={() => handleSubmit()} disabled={!canConfirm}>
+            <Plus size={15} aria-hidden />
+            Add question
           </Button>
         </div>
       }
     >
-      <form onSubmit={handleSubmit} className="@container grid grid-cols-1 gap-4 py-1 @[46rem]:grid-cols-[minmax(0,1fr)_17rem] @[46rem]:items-start">
-        <div className="flex min-w-0 flex-col gap-4 @[46rem]:col-start-1">
-        <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-surface-hover/50 p-3">
-          <span className="hidden size-12 shrink-0 items-center justify-center rounded-2xl bg-sky-brand text-sky-brand-ink sm:flex" aria-hidden="true">
-            <Icon size={22} strokeWidth={2.25} />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="t-card font-display font-bold text-text">{type.label}</span>
-            <span className="t-meta text-text-muted">{type.hint}</span>
-          </div>
-          <QuestionTypeMenu draft={draft} onPick={(next) => patchDraft(patchForEntry(draft, next))} />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Input
-            id="quick-add-label"
-            autoFocus
-            type="text"
-            icon={Type}
-            label={<>Question <span className="text-danger">*</span></>}
-            labelClassName={`${DETAIL_HEADING_CLASS} tracking-normal font-medium px-0 t-meta sm:text-sm`}
-            value={draft.label}
-            onChange={(e) => patchDraft({ label: e.target.value })}
-            placeholder="e.g. Is the cash drawer counted and locked?"
-            className="h-12 rounded-xl px-3.5 t-card font-display font-medium border-transparent bg-surface-hover/50 placeholder:font-normal hover:bg-surface-hover focus:bg-surface"
-          />
-          {!hasLabel && (SUGGESTIONS[type.id]?.length ?? 0) > 0 && (
-            <div role="group" aria-label="Question ideas" className="grid grid-cols-1 gap-1.5 sm:flex sm:flex-wrap max-sm:[&>*:nth-child(n+3)]:hidden">
-              {SUGGESTIONS[type.id]?.map((idea) => (
-                <AddChip key={idea} onClick={() => patchDraft({ label: idea })}>{idea}</AddChip>
-              ))}
+      <form onSubmit={handleSubmit} className="@container">
+        <div className="grid grid-cols-1 gap-6 @2xl:grid-cols-[minmax(0,1fr)_17rem] @2xl:items-start">
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <Input
+                id="quick-add-label"
+                autoFocus
+                type="text"
+                label={<>Question <span className="text-danger">*</span></>}
+                value={draft.label}
+                onChange={(e) => patchDraft({ label: e.target.value })}
+                placeholder="e.g. Is the cash drawer counted and locked?"
+                className="h-12 rounded-xl px-3 t-card font-display font-semibold placeholder:font-normal"
+              />
+              {!hasLabel && ideas.length > 0 && (
+                <div role="group" aria-label="Question ideas" className="flex flex-wrap gap-2 max-sm:[&>*:nth-child(n+3)]:hidden">
+                  {ideas.map((idea) => (
+                    <AddChip key={idea} onClick={() => patchDraft({ label: idea })}>{idea}</AddChip>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
+
+            <div className="flex flex-col gap-1.5">
+              <span className="t-meta font-display font-semibold text-text-secondary">How staff answer</span>
+              <QuestionTypeMenu variant="field" draft={draft} onPick={(next) => patchDraft(patchForEntry(draft, next))} />
+            </div>
+
+            <section aria-label="Settings" className="rounded-xl border border-border/60 px-3 sm:px-4">
+              <ItemTypeConfigFields draft={draft} onChange={patchDraft} storeIds={storeIds} />
+            </section>
+
+            {hasLabel && problem && (
+              <p role="alert" className="t-meta font-medium text-danger">{problem}</p>
+            )}
+          </div>
+
+          <aside aria-label="How staff see it" className="sticky top-0 hidden min-w-0 flex-col gap-2 @2xl:flex">
+            <span className="t-meta font-display font-semibold text-text-secondary">How staff see it</span>
+            <PhoneFrame>
+              <QuestionPreviewCard draft={draft} />
+            </PhoneFrame>
+          </aside>
         </div>
-
-        <BuilderSection title="Settings" hint="How this question behaves for your staff.">
-          <ItemTypeConfigFields draft={draft} onChange={patchDraft} storeIds={storeIds} />
-        </BuilderSection>
-
-        {hasLabel && problem && (
-          <p role="alert" className="t-meta font-display font-medium text-danger">{problem}</p>
-        )}
-        </div>
-
-        <aside aria-label="How staff see it" className="flex min-w-0 flex-col gap-2 @[46rem]:col-start-2 @[46rem]:sticky @[46rem]:top-0">
-          <span className="flex items-center gap-1.5 t-meta font-display font-semibold text-text-muted">
-            <Smartphone size={13} aria-hidden />
-            How staff see it
-          </span>
-          <PhoneFrame>
-            <QuestionPreviewCard draft={draft} />
-          </PhoneFrame>
-        </aside>
       </form>
     </Modal>
   );

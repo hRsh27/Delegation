@@ -7,17 +7,16 @@ interface BuilderSectionProps {
   children: ReactNode;
 }
 
-// Title (and, from `sm` up, a one-line hint) over the body. Text only: no icon tile.
 export const BuilderSection = ({ title, hint, aside, children }: BuilderSectionProps) => (
-  <section aria-label={title} className="flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-surface">
-    <header className="flex min-h-11 items-center justify-between gap-3 border-b border-border/60 bg-surface-hover/50 px-3 py-2 sm:px-5 sm:py-3">
-      <span className="flex min-w-0 flex-col">
+  <section aria-label={title} className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-surface p-4 sm:p-5">
+    <header className="flex items-center justify-between gap-3">
+      <span className="flex min-w-0 flex-col gap-0.5">
         <span className="t-card font-display font-bold text-text">{title}</span>
         {hint && <span className="hidden t-meta text-text-muted sm:block">{hint}</span>}
       </span>
       {aside}
     </header>
-    <div className="flex flex-col gap-3 p-3 sm:gap-4 sm:p-5">{children}</div>
+    {children}
   </section>
 );
 

@@ -1,54 +1,46 @@
 import { useState } from 'react';
-import { PlusCircle, Smartphone } from 'lucide-react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
-import { PANEL_CLASS } from '../../../../components';
+import { PANEL_CLASS, SlidingTabs, type SlidingTabOption } from '../../../../components';
 import { QuestionTypePalette } from './QuestionTypePalette';
 import { useEmbeddedBuilder } from './embeddedBuilder';
 import { ChecklistPhonePreview } from './ChecklistPhonePreview';
 import type { ItemDraft } from '../itemDraft';
+import type { QuestionTypeEntry } from './questionTypes';
+
+type AsideTab = 'add' | 'preview';
+
+const TABS: SlidingTabOption<AsideTab>[] = [
+  { value: 'add', label: 'Add' },
+  { value: 'preview', label: 'Preview' },
+];
+
+const ASIDE_HEIGHT = {
+  page: 'top-24 max-h-[calc(100dvh_-_11.5rem)]',
+  popup: 'top-24 max-h-[calc(min(86dvh,48rem)_-_15rem)]',
+} as const;
 
 interface BuilderQuestionsAsideProps {
-  onAdd: (patch: Partial<ItemDraft>) => boolean;
-  storeIds?: string[];
+  onPick: (entry: QuestionTypeEntry) => void;
   name: string;
   itemDrafts: ItemDraft[];
   activeKey: string | null;
 }
 
-const TRIGGER = 'flex-1 gap-1.5 rounded-full t-meta font-display font-semibold min-h-9 pointer-coarse:min-h-11 data-[state=active]:shadow-sm';
-
-export const BuilderQuestionsAside = ({ onAdd, storeIds, name, itemDrafts, activeKey }: BuilderQuestionsAsideProps) => {
-  const [tab, setTab] = useState<'add' | 'preview'>('add');
+export const BuilderQuestionsAside = ({ onPick, name, itemDrafts, activeKey }: BuilderQuestionsAsideProps) => {
+  const [tab, setTab] = useState<AsideTab>('add');
   const embedded = useEmbeddedBuilder();
 
   return (
-    <div className={cn(PANEL_CLASS, 'order-last xl:order-first p-4 flex flex-col gap-3 min-h-0', !embedded && 'xl:sticky xl:top-4 xl:max-h-[calc(100dvh_-_9rem)]')}>
-      <Tabs value={tab} onValueChange={(v) => setTab(v as 'add' | 'preview')} className="flex min-h-0 flex-1 flex-col gap-3">
-        <TabsList className="w-full shrink-0 rounded-full p-1 shadow-xs">
-          <TabsTrigger value="add" className={TRIGGER}>
-            <PlusCircle size={14} aria-hidden />
-            Add
-          </TabsTrigger>
-          <TabsTrigger value="preview" className={TRIGGER}>
-            <Smartphone size={14} aria-hidden />
-            Preview
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="add" className={cn('min-h-0', !embedded && 'xl:overflow-y-auto')}>
-          <QuestionTypePalette onAdd={onAdd} storeIds={storeIds} compact />
-        </TabsContent>
-
-        <TabsContent value="preview" className="min-h-0 flex-1 px-1 py-2">
-          <ChecklistPhonePreview
-            name={name}
-            itemDrafts={itemDrafts}
-            activeKey={activeKey}
-            className="max-h-[32rem] xl:max-h-[calc(100dvh_-_15rem)]"
-          />
-        </TabsContent>
-      </Tabs>
-    </div>
+    <aside
+      aria-label="Add and preview questions"
+      className={cn(PANEL_CLASS, 'sticky hidden min-h-0 flex-col gap-3 border-border/60 p-3 @3xl/questions:flex', ASIDE_HEIGHT[embedded ? 'popup' : 'page'])}
+    >
+      <SlidingTabs<AsideTab> label="Add or preview" value={tab} options={TABS} onChange={setTab} size="sm" fill />
+      {tab === 'add' ? (
+        <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar"><QuestionTypePalette onPick={onPick} /></div>
+      ) : (
+        <ChecklistPhonePreview name={name} itemDrafts={itemDrafts} activeKey={activeKey} className="min-h-0 flex-1" />
+      )}
+    </aside>
   );
 };
