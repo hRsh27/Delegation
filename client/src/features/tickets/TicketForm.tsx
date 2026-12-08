@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { Ticket as TicketIcon, AlertCircle, Check, FileClock, Type, AlignLeft, Building2, Flag, Camera, Image as ImageIcon, Route, Clock, UserCheck, ShieldQuestion, ListTree, Sparkles, X } from 'lucide-react';
 
 import { Button, Modal, Input, Combobox, ColorIconTile, DepartmentChip, IconChip, NoticeBanner, PriorityChip } from '../../components';
+import { cn } from '@/lib/utils';
 import { useConfirm } from '@/components/confirmDialog';
 import { useCreateTicketMutation, useAssignableUsersQuery, useDepartmentsQuery, useDepartmentsWithHeadQuery } from './hook';
 import { useCategoriesQuery } from '../settings/hook';
@@ -30,7 +31,7 @@ import { DueDateField } from './form/DueDateField';
 import { FormField, StepHeading } from './form/FormField';
 import { FormProgress } from './form/FormProgress';
 import { TicketPriorityChipPicker } from './form/TicketPriorityChipPicker';
-import { FIELD_TRIGGER_CLASS } from './form/formConstants';
+import { FIELD_TRIGGER_CLASS, FORM_GRID_CLASS, FORM_PANEL_CLASS, QUIET_BOX_CLASS, QUIET_FIELD_CLASS } from './form/formConstants';
 import { hoursUntil, PRIORITY_CONFIG } from './ticketDisplay';
 import { TaskDescriptionField } from '../tasks/TaskDescriptionField';
 import { StagedFileChips } from '../tasks/StagedFileChips';
@@ -41,7 +42,7 @@ import { errorMessage, invalidateScoreCaches } from '../../lib/queryHelpers';
 import type { Draft } from '../../api/drafts';
 import { useDeleteDraftMutation, useSaveDraftMutation } from '../drafts/hook';
 
-const QUIET_FIELD_CLASS = 'font-display border-transparent bg-surface-hover/50 hover:bg-surface-hover focus:bg-surface';
+const PANEL_PLACE_CLASS = cn(FORM_PANEL_CLASS, 'lg:col-start-2 lg:row-start-1 lg:row-span-2');
 
 const INFO_BOX_CLASS = 'flex flex-col gap-2 p-3 rounded-xl border border-border/60 bg-surface-hover/40';
 
@@ -736,7 +737,7 @@ Who is affected: `;
       open
       onClose={onClose}
       dirty={dirty}
-      size="xl"
+      size="2xl"
       icon={<TicketIcon className="w-5 h-5" />}
       title={draft ? 'Finish draft ticket' : 'New ticket'}
       description={<span className="hidden sm:inline">Choose Auto (the category sets the team, person and due time) or Manual (you choose), then describe the problem.</span>}
@@ -750,20 +751,20 @@ Who is affected: `;
         ref={formRef}
         id="ticket-form"
         onSubmit={(e) => handleSubmit(onSubmit, onInvalid)(e)}
-        className="flex flex-col gap-7 px-5 pb-4 pt-0 sm:p-6"
+        className={cn(FORM_GRID_CLASS, 'lg:grid-rows-[auto_1fr]')}
         noValidate
       >
-        <section className="flex flex-col gap-3" aria-label="How to send it">
+        <section className="flex min-w-0 flex-col gap-3" aria-label="How to send it">
           <StepHeading step={1} title="How to route it" subtitle="Auto uses a category to pick the team, person and due time. Manual lets you choose them." />
           {modeToggle}
         </section>
 
         {modeChosen && (
           <>
-            {assignmentMode === 'AUTO' && whereSection(2)}
+            {assignmentMode === 'AUTO' && <div className={PANEL_PLACE_CLASS}>{whereSection(2)}</div>}
 
             {(assignmentMode === 'MANUAL' || !!categoryId) && (
-            <section key={`what-${assignmentMode}`} className="view-enter flex flex-col gap-5" aria-label="What happened">
+            <section key={`what-${assignmentMode}`} className="view-enter flex min-w-0 flex-col gap-5" aria-label="What happened">
               <StepHeading
                 step={assignmentMode === 'AUTO' ? 3 : 2}
                 title="What happened"
@@ -789,7 +790,6 @@ Who is affected: `;
               </FormField>
             </div>
 
-
             <div data-field="description">
               <FormField
                 label="Description"
@@ -812,7 +812,7 @@ Who is affected: `;
                       rows={5}
                       placeholder="e.g. Since this morning the printer shows an error light and no bills come out. Customers are waiting at the counter."
                       toolbar={<PhotoToolbar onAdd={addPhotos} />}
-                      containerClassName={errors.description ? 'border-danger' : 'border-transparent bg-surface-hover/50 focus-within:bg-surface'}
+                      containerClassName={errors.description ? 'border-danger' : QUIET_BOX_CLASS}
                     >
                       {photos.length > 0 && <StagedFileChips files={photos} onRemove={removePhoto} />}
                     </TaskDescriptionField>
@@ -823,9 +823,9 @@ Who is affected: `;
             </section>
             )}
 
-            {assignmentMode === 'MANUAL' && whereSection(3)}
-
             {assignmentMode === 'MANUAL' && (
+              <div className={PANEL_PLACE_CLASS}>
+              {whereSection(3)}
               <section className="view-enter flex flex-col gap-5" aria-label="Extra details">
                 <StepHeading step={4} title="Extra details" subtitle="Optional. Most tickets are Medium." />
 
@@ -846,6 +846,7 @@ Who is affected: `;
                   />
                 )}
               </section>
+              </div>
             )}
           </>
         )}

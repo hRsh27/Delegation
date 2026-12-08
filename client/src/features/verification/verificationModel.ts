@@ -8,6 +8,7 @@ export const ALL = 'all';
 export type QueueView = 'waiting' | 'decided';
 export type QueueTab = 'all' | 'checklists' | 'tickets' | 'delegations';
 export type SortKey = 'oldest' | 'overdue' | 'compliance' | 'newest';
+export type GroupBy = 'date' | 'department';
 export type AgeFilter = 'any' | '1' | '3' | '7';
 
 export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
@@ -112,6 +113,9 @@ export interface ChecklistRow {
   instance: ChecklistInstance;
   risk: ChecklistRisk;
   waitingSince: number;
+  dayKey: string;
+  periodText: string;
+  multiDay: boolean;
   deadline: number;
   deptIds: string[];
   deptName: string;
@@ -157,7 +161,17 @@ export const groupOf = (row: ChecklistRow): QueueGroup =>
 
 const resubmitted = (row: ChecklistRow) => ((row.instance.rejectionCount ?? 0) > 0 ? 0 : 1);
 
-export const sortChecklistRows = (rows: ChecklistRow[], sort: SortKey): ChecklistRow[] => {
+const oldestDay = (a: ChecklistRow, b: ChecklistRow) => a.dayKey.localeCompare(b.dayKey);
+
+const DAY_ORDER: Record<SortKey, typeof oldestDay> = {
+  oldest: oldestDay,
+  overdue: oldestDay,
+  compliance: oldestDay,
+  newest: (a, b) => oldestDay(b, a),
+};
+
+export const sortChecklistRows = (rows: ChecklistRow[], sort: SortKey, groupBy: GroupBy): ChecklistRow[] => {
   const compare = COMPARATORS[sort];
-  return [...rows].sort((a, b) => GROUP_RANK[groupOf(a)] - GROUP_RANK[groupOf(b)] || resubmitted(a) - resubmitted(b) || compare(a, b));
+  const byDay = groupBy === 'date' ? DAY_ORDER[sort] : () => 0;
+  return [...rows].sort((a, b) => byDay(a, b) || GROUP_RANK[groupOf(a)] - GROUP_RANK[groupOf(b)] || resubmitted(a) - resubmitted(b) || compare(a, b));
 };

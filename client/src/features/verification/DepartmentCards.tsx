@@ -5,6 +5,8 @@ import { Button, InlineError, Skeleton } from '../../components';
 import { avatarColorClass } from '../../lib/avatarColors';
 import { getInitials } from '../../lib/getInitials';
 import { groupByDepartment, issueLabel, scoreOf, timeAgo, type DepartmentGroup } from './departmentGroups';
+import { ChecklistSectionHeader } from './ChecklistSectionHeader';
+import type { ChecklistSection } from './checklistSections';
 import type { ChecklistRow } from './verificationModel';
 
 const BADGE_TONE: Record<'clean' | 'issue', string> = {
@@ -21,6 +23,11 @@ const toneOf = (clean: boolean) => (clean ? 'clean' : 'issue');
 
 interface DepartmentCardsProps {
   rows: ChecklistRow[];
+  byDate: boolean;
+  sections: ChecklistSection[];
+  collapsed: ReadonlySet<string>;
+  onToggleSection: (key: string) => void;
+  onApproveClean: (section: ChecklistSection) => void;
   now: number;
   isPending: boolean;
   loadFailed: boolean;
@@ -32,13 +39,13 @@ interface DepartmentCardsProps {
   busy: boolean;
   onOpen: (id: string) => void;
   onApprove: (id: string) => void;
-  onApproveGroup: (group: DepartmentGroup) => void;
+  onApproveGroup: (group: DepartmentGroup, section?: ChecklistSection) => void;
 }
 
-const PersonRow = ({ row, now, onOpen, onApprove }: { row: ChecklistRow; now: number; onOpen: (id: string) => void; onApprove: (id: string) => void }) => {
+const PersonRow = ({ row, now, showDate, onOpen, onApprove }: { row: ChecklistRow; now: number; showDate: boolean; onOpen: (id: string) => void; onApprove: (id: string) => void }) => {
   const name = row.assigneeNames[0] ?? 'Unassigned';
   const issue = issueLabel(row.risk);
-  const facts = [issue, timeAgo(row.waitingSince, now)].filter(Boolean).join(' • ');
+  const facts = [issue, (showDate || row.multiDay) && row.periodText, timeAgo(row.waitingSince, now)].filter(Boolean).join(' • ');
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <button type="button" data-queue-row={row.id} onClick={() => onOpen(row.id)} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40">
@@ -66,7 +73,9 @@ const PersonRow = ({ row, now, onOpen, onApprove }: { row: ChecklistRow; now: nu
   );
 };
 
-const DepartmentCard = ({ group, now, busy, onOpen, onApprove, onApproveGroup }: { group: DepartmentGroup; now: number; busy: boolean } & Pick<DepartmentCardsProps, 'onOpen' | 'onApprove' | 'onApproveGroup'>) => {
+type CardActions = Pick<DepartmentCardsProps, 'now' | 'busy' | 'onOpen' | 'onApprove' | 'onApproveGroup'>;
+
+const DepartmentCard = ({ group, section, now, busy, onOpen, onApprove, onApproveGroup }: CardActions & { group: DepartmentGroup; section?: ChecklistSection }) => {
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? group.rows : group.rows.slice(0, 1);
   const hidden = group.rows.length - shown.length;
@@ -88,7 +97,7 @@ const DepartmentCard = ({ group, now, busy, onOpen, onApprove, onApproveGroup }:
       </button>
 
       <ul className="flex flex-col divide-y divide-border/60">
-        {shown.map((row) => <PersonRow key={row.id} row={row} now={now} onOpen={onOpen} onApprove={onApprove} />)}
+        {shown.map((row) => <PersonRow key={row.id} row={row} now={now} showDate={!section} onOpen={onOpen} onApprove={onApprove} />)}
       </ul>
 
       {hidden > 0 && (
@@ -101,7 +110,7 @@ const DepartmentCard = ({ group, now, busy, onOpen, onApprove, onApproveGroup }:
 
       <div className="mt-auto border-t border-border/60 p-3">
         {group.clean ? (
-          <Button className="w-full bg-success text-white hover:bg-success/90 hover:text-white pointer-coarse:h-11" disabled={busy} onClick={() => onApproveGroup(group)}>
+          <Button className="w-full bg-success text-white hover:bg-success/90 hover:text-white pointer-coarse:h-11" disabled={busy} onClick={() => onApproveGroup(group, section)}>
             Approve {group.rows.length}
           </Button>
         ) : (
@@ -131,30 +140,45 @@ const CardSkeleton = () => (
 
 const GRID = 'grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-3';
 
-/** Checklists waiting for review, one card per department and store. */
-export const DepartmentCards = ({
-  rows, now, isPending, loadFailed, onRetry, hasMore, remaining, isFetchingMore, onLoadMore, busy, onOpen, onApprove, onApproveGroup,
-}: DepartmentCardsProps) => {
+const DepartmentGrid = ({ rows, section, ...actions }: CardActions & { rows: ChecklistRow[]; section?: ChecklistSection }) => {
   const groups = useMemo(() => groupByDepartment(rows), [rows]);
   return (
-    <section aria-label="Checklists by department" className="flex min-w-0 flex-col gap-4">
-      {loadFailed && <InlineError message="We couldn't load the checklists waiting for review. Check your connection and try again." onRetry={onRetry} />}
-      {isPending && <div className={GRID} role="status" aria-label="Loading checklists"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>}
-      {groups.length > 0 && (
-        <div className={GRID}>
-          {groups.map((group) => (
-            <DepartmentCard key={group.key} group={group} now={now} busy={busy} onOpen={onOpen} onApprove={onApprove} onApproveGroup={onApproveGroup} />
-          ))}
-        </div>
-      )}
-      {!isPending && hasMore && (
-        <div className="flex flex-col items-center gap-1.5">
-          <Button variant="outline" size="sm" isLoading={isFetchingMore} onClick={onLoadMore} className="pointer-coarse:h-11">
-            Load more ({remaining} remaining)
-          </Button>
-          <p className="t-meta font-display text-text-muted text-center">Sorting and filters work on the checklists loaded so far.</p>
-        </div>
-      )}
-    </section>
+    <div className={GRID}>
+      {groups.map((group) => <DepartmentCard key={group.key} group={group} section={section} {...actions} />)}
+    </div>
   );
 };
+
+export const DepartmentCards = ({
+  rows, byDate, sections, collapsed, onToggleSection, onApproveClean, isPending, loadFailed, onRetry, hasMore, remaining, isFetchingMore, onLoadMore, ...actions
+}: DepartmentCardsProps) => (
+  <section aria-label={byDate ? 'Checklists by date' : 'Checklists by department'} className="flex min-w-0 flex-col gap-4">
+    {loadFailed && <InlineError message="We couldn't load the checklists waiting for review. Check your connection and try again." onRetry={onRetry} />}
+    {isPending && <div className={GRID} role="status" aria-label="Loading checklists"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>}
+    {byDate && sections.length > 0 && (
+      <div className="flex flex-col gap-6">
+        {sections.map((section) => (
+          <section key={section.key} aria-label={`${section.label}, ${section.detail}`} className="flex min-w-0 flex-col gap-3">
+            <ChecklistSectionHeader
+              section={section}
+              open={!collapsed.has(section.key)}
+              busy={actions.busy}
+              onToggle={onToggleSection}
+              onApproveClean={onApproveClean}
+            />
+            {!collapsed.has(section.key) && <DepartmentGrid rows={section.rows} section={section} {...actions} />}
+          </section>
+        ))}
+      </div>
+    )}
+    {!byDate && rows.length > 0 && <DepartmentGrid rows={rows} {...actions} />}
+    {!isPending && hasMore && (
+      <div className="flex flex-col items-center gap-1.5">
+        <Button variant="outline" size="sm" isLoading={isFetchingMore} onClick={onLoadMore} className="pointer-coarse:h-11">
+          Load more ({remaining} remaining)
+        </Button>
+        <p className="t-meta font-display text-text-muted text-center">Sorting and filters work on the checklists loaded so far.</p>
+      </div>
+    )}
+  </section>
+);

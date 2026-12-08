@@ -1,12 +1,14 @@
-import { Fragment, useMemo, type ReactNode } from 'react';
-import { CheckCircle2, CheckCheck, Flag, Keyboard, SearchX, History, ShieldAlert, type LucideIcon } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import type { ReactNode } from 'react';
+import { CheckCircle2, CheckCheck, Keyboard, Loader2, SearchX, History } from 'lucide-react';
 import { Button, EmptyState, InlineError, Skeleton } from '../../components';
 import { ChecklistQueueRow } from './ChecklistQueueRow';
 import { ChecklistQueueListRow } from './ChecklistQueueListRow';
 import { ChecklistQueueTable } from './ChecklistQueueTable';
 import { ROW_GRID, rowLayoutOf, type ChecklistQueueLayout, type RowLayout } from './checklistQueueLayout';
-import { groupOf, type ChecklistRow, type QueueGroup } from './verificationModel';
+import { ChecklistSectionHeader } from './ChecklistSectionHeader';
+import type { ChecklistSection } from './checklistSections';
+import type { BulkProgress } from './useBulkApprove';
+import type { ChecklistRow } from './verificationModel';
 
 const SkeletonRow = () => (
   <li className="flex flex-col gap-3 p-3 sm:p-4 rounded-xl border border-border/60 bg-surface" aria-hidden>
@@ -26,6 +28,10 @@ const SkeletonRow = () => (
 
 interface ChecklistListProps {
   rows: ChecklistRow[];
+  sections: ChecklistSection[];
+  collapsed: ReadonlySet<string>;
+  onToggleSection: (key: string) => void;
+  onApproveClean?: (section: ChecklistSection) => void;
   activeId: string | null;
   isPending: boolean;
   loadFailed: boolean;
@@ -36,7 +42,7 @@ interface ChecklistListProps {
   /** The page shows one empty state for every list, so this list stays quiet when empty. */
   hideEmpty?: boolean;
   cleanCount?: number;
-  bulk?: { done: number; total: number } | null;
+  bulk?: BulkProgress | null;
   onApproveAllClean?: () => void;
   onApproveAll?: () => void;
   hasMore: boolean;
@@ -50,7 +56,6 @@ interface ChecklistListProps {
   titleSlot?: ReactNode;
   /** The layout switch for this section, shown in its header. */
   layoutControl?: ReactNode;
-  grouped?: boolean;
   layout?: ChecklistQueueLayout;
   onOpen: (id: string) => void;
   onApprove: (id: string) => void;
@@ -58,82 +63,58 @@ interface ChecklistListProps {
   onSendBackItem?: (id: string, itemId: string) => void;
 }
 
-const GROUP_META: Record<QueueGroup, { label: string; icon: LucideIcon; tone: string }> = {
-  critical: { label: 'Critical answers failed', icon: ShieldAlert, tone: 'text-danger' },
-  attention: { label: 'Needs a look', icon: Flag, tone: 'text-warning' },
-  ready: { label: 'Ready to approve', icon: CheckCheck, tone: 'text-success' },
-};
-
 export const ChecklistList = ({
-  rows, activeId, isPending, loadFailed, onRetry, filtersActive, onClearFilters, onShowDecided, hideEmpty = false,
+  rows, sections, collapsed, onToggleSection, onApproveClean, activeId, isPending, loadFailed, onRetry, filtersActive, onClearFilters, onShowDecided, hideEmpty = false,
   cleanCount = 0, bulk = null, onApproveAllClean, onApproveAll, hasMore, remaining, isFetchingMore, onLoadMore, onShowShortcuts,
-  showDepartment = true, inlineActions = 'below-lg', heading = 'Checklists', titleSlot, layoutControl, grouped = false, layout = 'cards', onOpen, onApprove, onSendBack, onSendBackItem,
+  showDepartment = true, inlineActions = 'below-lg', heading = 'Checklists', titleSlot, layoutControl, layout = 'cards', onOpen, onApprove, onSendBack, onSendBackItem,
 }: ChecklistListProps) => {
-  // One pass: each row's group and the per-group totals, so the render below never re-derives them.
-  const { rowGroups, groupCounts } = useMemo(() => {
-    const groups = new Array<QueueGroup>(rows.length);
-    const counts: Record<QueueGroup, number> = { critical: 0, attention: 0, ready: 0 };
-    for (let i = 0; i < rows.length; i += 1) {
-      groups[i] = groupOf(rows[i]);
-      counts[groups[i]] += 1;
-    }
-    return { rowGroups: groups, groupCounts: counts };
-  }, [rows]);
-  const renderRows = (kind: RowLayout) => (
-      <ul className={ROW_GRID[kind]}>
-        {rows.map((row, index) => {
-          const group = rowGroups[index];
-          const starts = grouped && (index === 0 || rowGroups[index - 1] !== group);
-          const meta = GROUP_META[group];
-          return (
-            <Fragment key={row.id}>
-              {starts && (
-                <li role="presentation" id={group === 'ready' ? 'queue-ready' : undefined} className={cn('col-span-full flex scroll-mt-4 items-center justify-between gap-2', index > 0 && 'pt-2')}>
-                  <h3 className={cn('inline-flex items-center gap-1.5 t-meta font-display font-bold', meta.tone)}>
-                    <meta.icon size={14} aria-hidden />
-                    {meta.label}
-                    <span className="tabular-nums font-semibold text-text-muted">{groupCounts[group]}</span>
-                  </h3>
-                  {group === 'ready' && onApproveAllClean && cleanCount > 0 && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="border-success/40 text-success hover:bg-success/10 hover:border-success/60 hover:text-success pointer-coarse:h-11"
-                      disabled={!!bulk}
-                      isLoading={!!bulk}
-                      onClick={onApproveAllClean}
-                    >
-                      {!bulk && <CheckCheck size={14} aria-hidden />}
-                      {bulk ? `Approving ${Math.min(bulk.done + 1, bulk.total)} of ${bulk.total}` : `Approve ${cleanCount} with no issues`}
-                    </Button>
-                  )}
-                </li>
-              )}
-              {kind === 'list' ? (
+  const severalCleanSections = sections.filter((section) => section.cleanIds.length > 0).length > 1;
+  const headerOf = (section: ChecklistSection) => (
+    <ChecklistSectionHeader
+      section={section}
+      open={!collapsed.has(section.key)}
+      busy={!!bulk}
+      onToggle={onToggleSection}
+      onApproveClean={onApproveClean}
+    />
+  );
+  const renderSections = (kind: RowLayout) => (
+    <div className="flex flex-col gap-6">
+      {sections.map((section) => (
+        <section key={section.key} aria-label={`${section.label}, ${section.detail}`} className="flex min-w-0 flex-col gap-2">
+          {headerOf(section)}
+          {!collapsed.has(section.key) && (
+            <ul className={ROW_GRID[kind]}>
+              {section.rows.map((row) => (kind === 'list' ? (
                 <ChecklistQueueListRow
+                  key={row.id}
                   row={row}
                   active={row.id === activeId}
                   showDepartment={showDepartment}
+                  showDate={row.multiDay}
                   onOpen={onOpen}
                   onApprove={onApprove}
                   onSendBack={onSendBack}
                 />
               ) : (
                 <ChecklistQueueRow
+                  key={row.id}
                   row={row}
                   active={row.id === activeId}
                   showDepartment={showDepartment}
+                  showDate={row.multiDay}
                   inlineActions={inlineActions}
                   onOpen={onOpen}
                   onApprove={onApprove}
                   onSendBack={onSendBack}
                   onSendBackItem={onSendBackItem}
                 />
-              )}
-            </Fragment>
-          );
-        })}
-      </ul>
+              )))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </div>
   );
 
   return (
@@ -149,6 +130,12 @@ export const ChecklistList = ({
       )}
       <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
         {layoutControl}
+        {bulk && (
+          <span role="status" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-3 t-meta font-display font-semibold tabular-nums text-success">
+            <Loader2 size={13} className="animate-spin motion-reduce:animate-none" aria-hidden />
+            Approving {Math.min(bulk.done + 1, bulk.total)} of {bulk.total}
+          </span>
+        )}
         {onShowShortcuts && (
           <Button size="sm" variant="ghost" className="hidden lg:inline-flex" onClick={onShowShortcuts}>
             <Keyboard size={14} aria-hidden />
@@ -158,26 +145,24 @@ export const ChecklistList = ({
         {onApproveAll && rows.length > 0 && (
           <Button
             size="sm"
-            className="bg-success text-white hover:bg-success/90 hover:text-white pointer-coarse:h-11 max-sm:flex-1"
+            className="bg-success text-white hover:bg-success/90 hover:text-white max-sm:flex-auto"
             disabled={!!bulk}
-            isLoading={!!bulk}
             onClick={onApproveAll}
           >
-            {!bulk && <CheckCheck size={14} aria-hidden />}
-            {bulk ? `Approving ${Math.min(bulk.done + 1, bulk.total)} of ${bulk.total}` : `Approve all ${rows.length}`}
+            <CheckCheck size={14} aria-hidden />
+            Approve all {rows.length}
           </Button>
         )}
-        {!grouped && onApproveAllClean && cleanCount > 0 && (
+        {severalCleanSections && onApproveAllClean && cleanCount > 0 && (
           <Button
             size="sm"
             variant="outline"
-            className="border-success/40 text-success hover:bg-success/10 hover:border-success/60 hover:text-success max-sm:flex-1"
+            className="border-success/40 text-success hover:bg-success/10 hover:border-success/60 hover:text-success max-sm:flex-auto"
             disabled={!!bulk}
-            isLoading={!!bulk}
             onClick={onApproveAllClean}
           >
-            {!bulk && <CheckCheck size={14} aria-hidden />}
-            {bulk ? `Approving ${Math.min(bulk.done + 1, bulk.total)} of ${bulk.total}` : `Approve ${cleanCount} with no issues`}
+            <CheckCheck size={14} aria-hidden />
+            Approve {cleanCount} with no issues
           </Button>
         )}
       </div>
@@ -210,7 +195,9 @@ export const ChecklistList = ({
       <>
         <div className="hidden md:block">
           <ChecklistQueueTable
-            rows={rows}
+            sections={sections}
+            collapsed={collapsed}
+            renderHeader={headerOf}
             activeId={activeId}
             showDepartment={showDepartment}
             onOpen={onOpen}
@@ -218,14 +205,14 @@ export const ChecklistList = ({
             onSendBack={onSendBack}
           />
         </div>
-        <div className="md:hidden">{renderRows('list')}</div>
+        <div className="md:hidden">{renderSections('list')}</div>
       </>
     )}
 
     {rows.length > 0 && layout !== 'table' && (
       <>
-        <div className="hidden md:block">{renderRows(rowLayoutOf(layout))}</div>
-        <div className="md:hidden">{renderRows('list')}</div>
+        <div className="hidden md:block">{renderSections(rowLayoutOf(layout))}</div>
+        <div className="md:hidden">{renderSections('list')}</div>
       </>
     )}
 

@@ -4,7 +4,7 @@ import { useGoBack } from '../../lib/historyBack';
 import { setHeaderBack } from '../../components/layout/headerBack';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { Button, EmptyState, useConfirm } from '../../components';
+import { Button, EmptyState } from '../../components';
 import { Breadcrumbs } from '../../components/breadcrumbs';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useTicketsByStatusQuery } from '../tickets/hook';
@@ -14,6 +14,8 @@ import { usePendingTasksQuery } from './usePendingTasksQuery';
 import type { Ticket } from '../../api/ticket';
 import type { Task } from '../../api/task';
 import type { ChecklistInstance } from '../../api/checklistInstances';
+import { ChecklistGroupSwitch } from './ChecklistGroupSwitch';
+import type { ChecklistSection } from './checklistSections';
 import { DepartmentCards } from './DepartmentCards';
 import type { DepartmentGroup } from './departmentGroups';
 import { DecidedToday } from './DecidedToday';
@@ -25,11 +27,12 @@ import { ShortcutsHelp } from './ShortcutsHelp';
 import { ReviewRail } from './ReviewRail';
 import { TicketTaskQueue } from './TicketTaskQueue';
 import { approveRun, rejectRun, sendBackRun, type ItemRemark } from './decisionRequests';
-import { runPaced } from './pacedRun';
 import { filterTasks, filterTickets, sortByWaiting, type TicketTaskFilter } from './ticketTaskFilters';
+import { useBulkApprove } from './useBulkApprove';
+import { useChecklistSections } from './useChecklistSections';
 import { useChecklistDecisionsQuery } from './useChecklistDecisions';
 import {
-  useChecklistQueueQuery, useChecklistRows, useNow, useQueueLookups, useVisibleChecklistRows,
+  useAutoLoadPages, useChecklistQueueQuery, useChecklistRows, useNow, useQueueLookups, useVisibleChecklistRows,
 } from './useChecklistQueue';
 import { useDeferredDecisions } from './useDeferredDecisions';
 import { useQueueParams, type QueueParamsPatch } from './useQueueParams';
@@ -48,7 +51,6 @@ const CAUGHT_UP_COPY: Record<QueueTab, string> = {
 
 const NO_TICKETS: Ticket[] = [];
 const NO_TASKS: Task[] = [];
-const AUTO_LOAD_PAGES = 10;
 const OPEN_TAP_GUARD_MS = 450;
 const BACK_BUTTON = 'inline-flex h-11 items-center gap-1.5 rounded-full border border-border/60 bg-surface px-3.5 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 ease-out cursor-pointer hover:border-border-hover hover:text-text active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:h-9';
 const NO_INSTANCES: ChecklistInstance[] = [];
@@ -64,6 +66,7 @@ const focusRow = (id: string | null) => {
 
 interface Latest {
   rows: ChecklistRow[];
+  openRows: ChecklistRow[];
   activeId: string | null;
   openId: string | null;
   isDesktop: boolean;
@@ -75,7 +78,6 @@ export const VerificationQueue = () => {
   const { params, patch, searchParams } = useQueueParams();
   const now = useNow();
   const isDesktop = useMediaQuery('(min-width: 1024px)');
-  const confirm = useConfirm();
 
   const { user: viewer } = useAuth();
   const ticketsQuery = useTicketsByStatusQuery('PENDING_APPROVAL');
@@ -89,11 +91,7 @@ export const VerificationQueue = () => {
   const instances = useMemo(() => checklistQuery.data?.pages.flatMap((p) => p.data) ?? NO_INSTANCES, [checklistQuery.data]);
   const checklistTotal = checklistQuery.data?.pages[0]?.meta?.total ?? instances.length;
   const hasMore = !!checklistQuery.hasNextPage;
-  const loadedPages = checklistQuery.data?.pages.length ?? 0;
-  const { fetchNextPage, isFetchingNextPage, isFetchNextPageError } = checklistQuery;
-  useEffect(() => {
-    if (hasMore && !isFetchingNextPage && !isFetchNextPageError && loadedPages < AUTO_LOAD_PAGES) void fetchNextPage();
-  }, [hasMore, isFetchingNextPage, isFetchNextPageError, loadedPages, fetchNextPage]);
+  useAutoLoadPages(checklistQuery);
   const lookups = useQueueLookups();
   const waitingChecklistIds = useMemo(() => new Set(instances.map((i) => i.id)), [instances]);
   const allRows = useChecklistRows(instances, lookups);
@@ -101,6 +99,7 @@ export const VerificationQueue = () => {
   const refresh = useRefreshAfterDecision();
   const { heldIds, schedule, hold, release } = useDeferredDecisions({ afterSaved: refresh });
   const visibleRows = useVisibleChecklistRows(allRows, params, heldIds, now);
+  const { sections, openRows, collapsed, toggleSection } = useChecklistSections(visibleRows, params.group);
 
   const canSeeDecided = viewer?.role !== 'APPROVAL_MANAGER';
   const decisionsQuery = useChecklistDecisionsQuery({}, canSeeDecided);
@@ -151,7 +150,7 @@ export const VerificationQueue = () => {
   const [cursor, setCursor] = useState<string | null>(null);
   const rowById = useMemo(() => new Map(visibleRows.map((r) => [r.id, r])), [visibleRows]);
   const openRow = params.open ? (rowById.get(params.open) ?? null) : null;
-  const activeId = openRow?.id ?? (cursor && rowById.has(cursor) ? cursor : null);
+  const activeId = openRow?.id ?? (cursor && openRows.some((r) => r.id === cursor) ? cursor : null);
   const draft = useReviewDraft(openRow?.id ?? null);
   const [pendingSend, setPendingSend] = useState<{ id: string; itemId: string | null } | null>(null);
   if (pendingSend && openRow?.id === pendingSend.id) {
@@ -161,9 +160,9 @@ export const VerificationQueue = () => {
   }
   const [helpOpen, setHelpOpen] = useState(false);
 
-  const latest = useRef<Latest>({ rows: visibleRows, activeId, openId: openRow?.id ?? null, isDesktop, draft, patch });
+  const latest = useRef<Latest>({ rows: visibleRows, openRows, activeId, openId: openRow?.id ?? null, isDesktop, draft, patch });
   useEffect(() => {
-    latest.current = { rows: visibleRows, activeId, openId: openRow?.id ?? null, isDesktop, draft, patch };
+    latest.current = { rows: visibleRows, openRows, activeId, openId: openRow?.id ?? null, isDesktop, draft, patch };
   });
   const openedAt = useRef(0);
   const openRowId = openRow?.id ?? null;
@@ -172,7 +171,8 @@ export const VerificationQueue = () => {
   }, [openRowId]);
 
   const advanceFrom = useCallback((id: string) => {
-    const { rows, activeId: current, openId, isDesktop: wide, patch: update } = latest.current;
+    const { rows: allVisible, openRows: shown, activeId: current, openId, isDesktop: wide, patch: update } = latest.current;
+    const rows = shown.some((r) => r.id === id) ? shown : allVisible;
     const idx = rows.findIndex((r) => r.id === id);
     const next = idx < 0 ? null : (rows[idx + 1] ?? rows[idx - 1] ?? null);
     // On a wide screen the side list stays in view, so the next run from the same person opens in place.
@@ -242,7 +242,7 @@ export const VerificationQueue = () => {
   }, []);
 
   const move = useCallback((delta: number) => {
-    const { rows, activeId: current } = latest.current;
+    const { openRows: rows, activeId: current } = latest.current;
     if (rows.length === 0) return;
     const idx = current ? rows.findIndex((r) => r.id === current) : -1;
     const target = idx < 0 ? (delta > 0 ? 0 : rows.length - 1) : Math.min(rows.length - 1, Math.max(0, idx + delta));
@@ -265,34 +265,21 @@ export const VerificationQueue = () => {
   });
 
   const cleanRows = useMemo(() => visibleRows.filter((r) => r.risk.clean), [visibleRows]);
-  const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
-  const approveMany = useCallback(async (ids: string[], ask: { title: string; description: string }) => {
-    if (ids.length === 0) return;
-    const ok = await confirm({ ...ask, confirmLabel: `Approve ${ids.length}` });
-    if (!ok) return;
-    hold(ids);
-    if (latest.current.openId && ids.includes(latest.current.openId)) latest.current.patch({ open: null });
-    setBulk({ done: 0, total: ids.length });
-    const { ok: saved, failed } = await runPaced(ids, (id) => approveRun(id)({ keepalive: false }), (done) => setBulk({ done, total: ids.length }));
-    try { await refresh(saved.map((id) => ({ id, kind: 'checklist' as const }))); } catch { }
-    release(ids);
-    setBulk(null);
-    if (failed.length === 0) toast.success(`Approved ${saved.length} ${saved.length === 1 ? 'checklist' : 'checklists'}`);
-    else toast.error(`Approved ${saved.length} of ${ids.length}. ${failed.length} could not be saved and are back in the list.`);
-  }, [confirm, hold, release, refresh]);
-
-  const approveAllClean = useCallback(() => approveMany(cleanRows.map((r) => r.id), {
-    title: `Approve ${cleanRows.length} ${cleanRows.length === 1 ? 'checklist' : 'checklists'} with no issues?`,
-    description: `${filtersActive ? 'These are the ones with no issues in your current view. ' : ''}Each one is fully compliant, has its photos and was never sent back. They are approved right away.`,
-  }), [approveMany, cleanRows, filtersActive]);
+  const closeIfApproved = useCallback((ids: string[]) => {
+    const { openId, patch: update } = latest.current;
+    if (openId && ids.includes(openId)) update({ open: null });
+  }, []);
+  const { bulk, approveMany, approveClean } = useBulkApprove({ hold, release, refresh, onStart: closeIfApproved });
+  const approveAllClean = useCallback(() => approveClean(cleanRows.map((r) => r.id), filtersActive), [approveClean, cleanRows, filtersActive]);
+  const approveSectionClean = useCallback((section: ChecklistSection) => approveClean(section.cleanIds, filtersActive, section), [approveClean, filtersActive]);
 
   const approveEverything = useCallback(() => approveMany(visibleRows.map((r) => r.id), {
     title: `Approve all ${visibleRows.length} ${visibleRows.length === 1 ? 'checklist' : 'checklists'}?`,
     description: `${filtersActive ? 'Every checklist in your current view' : 'Every checklist waiting here'} is approved right away, including ones with failed answers or missing photos. Use this only when you have already checked them.`,
   }), [approveMany, visibleRows, filtersActive]);
 
-  const approveGroup = useCallback((group: DepartmentGroup) => approveMany(group.rows.map((r) => r.id), {
-    title: `Approve ${group.rows.length} ${group.rows.length === 1 ? 'checklist' : 'checklists'} from ${group.department}?`,
+  const approveGroup = useCallback((group: DepartmentGroup, section?: ChecklistSection) => approveMany(group.rows.map((r) => r.id), {
+    title: `Approve ${group.rows.length} ${group.rows.length === 1 ? 'checklist' : 'checklists'} from ${[group.department, section?.label, section?.detail].filter(Boolean).join(', ')}?`,
     description: 'Each one is fully compliant, has its photos and was never sent back. They are approved right away.',
   }), [approveMany]);
 
@@ -435,9 +422,20 @@ export const VerificationQueue = () => {
         <Breadcrumbs items={[{ label: 'Verification', to: rootHref }, { label: departmentNameOf(params.dept) }]} />
       )}
 
+      {showChecklists && visibleRows.length > 0 && (
+        <div className="flex">
+          <ChecklistGroupSwitch value={params.group} onChange={(group) => patch({ group })} />
+        </div>
+      )}
+
       {showChecklists && (
         <DepartmentCards
           rows={visibleRows}
+          byDate={params.group === 'date'}
+          sections={sections}
+          collapsed={collapsed}
+          onToggleSection={toggleSection}
+          onApproveClean={approveSectionClean}
           now={now}
           isPending={checklistQuery.isPending}
           loadFailed={checklistsFailed}
@@ -451,7 +449,6 @@ export const VerificationQueue = () => {
           onApprove={approve}
           onApproveGroup={approveGroup}
         />
-
       )}
 
       {showTicketTask && (

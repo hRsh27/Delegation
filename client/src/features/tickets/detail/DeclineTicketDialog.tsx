@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Ban, Building2, CheckCheck, Copy, FileQuestion } from 'lucide-react';
 import { Button, Modal } from '../../../components';
+import { NOTE_FIELD_CLASS } from '../../../components/textarea';
 import { haptic } from '../../../lib/haptics';
 
 const MIN_REASON = 5;
@@ -35,13 +36,14 @@ export const DeclineTicketDialog = ({ noun = 'ticket', open, ticketTitle, isPend
       open={open}
       onClose={close}
       size="md"
+      closeButtonClassName="sm:hidden"
       icon={<Ban className="size-5" />}
       title={`Decline this ${noun}`}
       description="It closes and goes back to the person who sent it with your reason. It does not count in anyone's score."
       footer={
-        <div className="flex w-full items-center justify-end gap-2">
-          <Button variant="ghost" onClick={close} disabled={isPending}>Cancel</Button>
-          <Button variant="danger" onClick={() => { haptic('warning'); onConfirm(trimmed); }} isLoading={isPending} disabled={trimmed.length < MIN_REASON}>
+        <div className="flex w-full items-center justify-end gap-3">
+          <Button variant="outline" size="sm" onClick={close} disabled={isPending} className="hidden sm:inline-flex font-display">Cancel</Button>
+          <Button variant="danger" size="sm" onClick={() => { haptic('warning'); onConfirm(trimmed); }} isLoading={isPending} disabled={trimmed.length < MIN_REASON} className="max-sm:w-full font-display">
             {`Decline ${noun}`}
           </Button>
         </div>
@@ -58,7 +60,7 @@ export const DeclineTicketDialog = ({ noun = 'ticket', open, ticketTitle, isPend
                 type="button"
                 aria-pressed={active}
                 onClick={() => setReason(label)}
-                className={`inline-flex h-8 pointer-coarse:h-10 items-center gap-1.5 px-2.5 rounded-lg border t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 ${
+                className={`inline-flex h-8 pointer-coarse:h-11 items-center gap-1.5 px-3 rounded-full border t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 ${
                   active
                     ? 'border-danger/40 bg-danger/10 text-danger'
                     : 'border-border/60 bg-surface text-text-secondary hover:border-border-hover'
@@ -78,7 +80,7 @@ export const DeclineTicketDialog = ({ noun = 'ticket', open, ticketTitle, isPend
           rows={3}
           maxLength={1000}
           placeholder="For example: this is for the IT team, please raise it with them."
-          className="w-full resize-none rounded-md border border-border bg-surface px-3 py-2 text-base text-text outline-none focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/30 sm:text-sm"
+          className={NOTE_FIELD_CLASS}
         />
         <p className="t-meta text-text-muted">{trimmed.length < MIN_REASON ? `At least ${MIN_REASON} characters.` : `${trimmed.length} of 1000`}</p>
       </div>

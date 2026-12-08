@@ -1,11 +1,12 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import type { AgeFilter, QueueTab, QueueView, SortKey } from './verificationModel';
+import type { AgeFilter, GroupBy, QueueTab, QueueView, SortKey } from './verificationModel';
 
 export interface QueueParams {
   view: QueueView;
   tab: QueueTab;
   sort: SortKey;
+  group: GroupBy;
   q: string;
   store: string | null;
   dept: string | null;
@@ -19,17 +20,18 @@ export type QueueParamsPatch = Partial<QueueParams>;
 
 const TABS: readonly QueueTab[] = ['all', 'checklists', 'tickets', 'delegations'];
 const SORTS: readonly SortKey[] = ['oldest', 'overdue', 'compliance', 'newest'];
+const GROUPS: readonly GroupBy[] = ['date', 'department'];
 const AGES: readonly AgeFilter[] = ['any', '1', '3', '7'];
 
 const DEFAULTS: QueueParams = {
-  view: 'waiting', tab: 'all', sort: 'oldest', q: '', store: null, dept: null, person: null, age: 'any', attention: false, open: null,
+  view: 'waiting', tab: 'all', sort: 'oldest', group: 'date', q: '', store: null, dept: null, person: null, age: 'any', attention: false, open: null,
 };
 
 const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback;
 
 const KEYS: Record<keyof QueueParams, string> = {
-  view: 'view', tab: 'tab', sort: 'sort', q: 'q', store: 'store', dept: 'dept', person: 'person', age: 'age', attention: 'attn', open: 'open',
+  view: 'view', tab: 'tab', sort: 'sort', group: 'group', q: 'q', store: 'store', dept: 'dept', person: 'person', age: 'age', attention: 'attn', open: 'open',
 };
 
 export const useQueueParams = () => {
@@ -39,6 +41,7 @@ export const useQueueParams = () => {
     view: searchParams.get('view') === 'decided' ? 'decided' : 'waiting',
     tab: pick(searchParams.get('tab'), TABS, 'all'),
     sort: pick(searchParams.get('sort'), SORTS, 'oldest'),
+    group: pick(searchParams.get('group'), GROUPS, 'date'),
     q: searchParams.get('q') ?? '',
     store: searchParams.get('store'),
     dept: searchParams.get('dept'),

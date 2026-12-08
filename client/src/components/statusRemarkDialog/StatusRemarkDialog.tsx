@@ -3,6 +3,8 @@ import { ArrowRight, Check, MessageSquareText, PenLine } from 'lucide-react';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { Modal } from '../modal';
 import { Button } from '../button';
+import { NOTE_FIELD_CLASS } from '../textarea';
+import { cn } from '@/lib/utils';
 
 const MAX_REMARK = 1000;
 const COUNTER_FROM = 800;
@@ -111,7 +113,7 @@ export const StatusRemarkDialog = ({
                   type="button"
                   onClick={() => { setRemark(s); textareaRef.current?.focus(); }}
                   aria-pressed={remark === s}
-                  className={`inline-flex items-center gap-1.5 h-9 sm:h-8 px-3 rounded-full border t-meta transition-colors duration-150 ease-out cursor-pointer [-webkit-tap-highlight-color:transparent] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 ${
+                  className={`inline-flex items-center gap-1.5 h-8 pointer-coarse:h-11 px-3 rounded-full border t-meta transition-colors duration-150 ease-out cursor-pointer [-webkit-tap-highlight-color:transparent] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 ${
                     remark === s
                       ? 'border-primary-500/40 bg-primary-500/10 text-primary-700 dark:text-primary-300 font-semibold'
                       : 'border-border/60 bg-surface text-text-secondary font-medium hover:border-border-hover active:bg-surface-hover'
@@ -136,9 +138,7 @@ export const StatusRemarkDialog = ({
             aria-invalid={showError}
             aria-describedby={showError ? 'status-remark-error' : 'status-remark-hint'}
             placeholder={placeholder ?? 'e.g. Vendor confirmed the parts ship on Friday. Starting the fit-out now.'}
-            className={`w-full resize-none rounded-xl border bg-surface-hover/40 px-3 py-2.5 text-sm text-text leading-relaxed placeholder:text-text-light transition-colors duration-150 ease-out focus:bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/30 ${
-              showError ? 'border-danger focus:border-danger' : 'border-border/60 focus:border-primary-400'
-            }`}
+            className={cn(NOTE_FIELD_CLASS, showError && 'border-danger focus:border-danger')}
           />
           <div className="flex items-start justify-between gap-3">
             {showError ? (

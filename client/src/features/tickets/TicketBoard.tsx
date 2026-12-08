@@ -18,7 +18,7 @@ import {
 } from '@dnd-kit/core';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { TicketCard } from './TicketCard';
+import { TicketBoardCard } from './card/TicketBoardCard';
 import { useTicketStatusMove } from './useTicketStatusMove';
 import { useVerifyTicketMutation } from './hook';
 import type { Ticket } from '../../api/ticket';
@@ -45,6 +45,8 @@ interface TicketBoardProps {
 const columnName = (id: unknown) => STATUS_CONFIG[id as Ticket['status']]?.label ?? String(id);
 
 const dropAnimationConfig: DropAnimation = {
+  duration: 250,
+  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
   sideEffects: defaultDropAnimationSideEffects({
     styles: {
       active: {
@@ -146,20 +148,18 @@ export const TicketBoard = ({ tickets, departmentNames, onOpen }: TicketBoardPro
     >
       <div className="flex flex-col gap-3">
       <BoardTouchHint />
-      <TicketBoardColumnsRow tickets={tickets} draggable onOpen={onOpen} departmentNames={departmentNames} />
+      <TicketBoardColumnsRow tickets={tickets} onOpen={onOpen} departmentNames={departmentNames} />
       </div>
 
       <DragOverlay dropAnimation={dropAnimationConfig}>
         {activeTicket && (
-         
           <div
             style={{ width: overlayWidth }}
-            className="max-w-[85vw] rotate-2 scale-[1.02] cursor-grabbing rounded-2xl overflow-hidden border border-primary-500/40 ring-2 ring-primary-500/20 bg-surface transform-gpu transition-transform will-change-transform z-50"
+            className="max-w-[85vw] rotate-1 scale-105 ring-2 ring-primary-500/20 rounded-2xl cursor-grabbing will-change-transform"
           >
-            <TicketCard
+            <TicketBoardCard
               ticket={activeTicket}
-              onClick={onOpen}
-              variant="board"
+              onOpen={onOpen}
               departmentName={activeTicket.departmentId ? departmentNames?.get(activeTicket.departmentId) : undefined}
             />
           </div>

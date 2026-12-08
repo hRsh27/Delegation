@@ -5,7 +5,7 @@ import { TaskDescriptionField } from '../../tasks/TaskDescriptionField';
 import { FormField } from '../form/FormField';
 import { DueDateField } from '../form/DueDateField';
 import { TicketPriorityChipPicker } from '../form/TicketPriorityChipPicker';
-import type { TicketPriority } from '../form/formConstants';
+import { QUIET_BOX_CLASS, QUIET_FIELD_CLASS, type TicketPriority } from '../form/formConstants';
 import { hoursUntil } from '../ticketDisplay';
 import type { Ticket, UpdateTicketPayload } from '../../../api/ticket';
 
@@ -95,7 +95,7 @@ export const TicketEditForm = ({ ticket, formId, canChangeDue, canChangePriority
             id="edit-ticket-title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="font-display"
+            className={submitted && errors.title ? 'border-danger bg-danger/5 font-display' : QUIET_FIELD_CLASS}
             autoFocus={autoFocus}
           />
         </FormField>
@@ -114,7 +114,7 @@ export const TicketEditForm = ({ ticket, formId, canChangeDue, canChangePriority
             value={description}
             onChange={setDescription}
             rows={5}
-            containerClassName={submitted && errors.description ? 'border-danger' : 'border-transparent bg-surface-hover/50 focus-within:bg-surface'}
+            containerClassName={submitted && errors.description ? 'border-danger' : QUIET_BOX_CLASS}
           />
         </FormField>
       </div>

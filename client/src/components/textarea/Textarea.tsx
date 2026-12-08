@@ -43,7 +43,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         <label
           htmlFor={id}
           className={cn(
-            "flex items-center gap-1.5 t-meta font-bold tracking-wide text-text-muted transition-colors duration-150 group-focus-within/field:text-primary-600 px-1",
+            "flex items-center gap-1.5 t-meta font-display font-semibold text-text-secondary",
             labelClassName
           )}
         >
@@ -65,10 +65,10 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           className={cn(
             "w-full px-4 py-3.5 min-h-[112px] text-sm font-medium transition-colors duration-150 ease-out resize-y",
             "bg-surface text-text placeholder:text-text-light",
-            "border rounded-xl outline-none appearance-none",
+            "border rounded-xl outline-none appearance-none focus-visible:ring-2 focus-visible:ring-primary-500/20",
             "disabled:bg-muted disabled:text-text-light disabled:cursor-not-allowed disabled:border-border disabled:resize-none",
             isError
-              ? "border-danger focus:border-danger bg-danger/5"
+              ? "border-danger focus:border-danger focus-visible:ring-danger/20 bg-danger/5"
               : isSuccess
               ? "border-success focus:border-success bg-success/5"
               : "border-border hover:border-border-hover focus:border-primary-500",

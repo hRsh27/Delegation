@@ -123,14 +123,14 @@ export const TodoList = ({ todos, view, sort, quickFilter, filtered, isPending, 
   return (
     <div className={cn('flex flex-col gap-6', split && 'xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] xl:items-start')}>
       {showPending && (
-        <TodoSection label="Pending" dotClassName="bg-vivid-blue" count={pending.length}>
+        <TodoSection label="Pending" dotClassName="bg-primary-500" count={pending.length}>
           {caughtUp ? (
             <CaughtUp />
           ) : grouped ? (
             groupTodosByDue(pending).map((group) => (
               <div key={group.key} role="group" aria-label={group.label} className="flex flex-col gap-2">
                 <div className="flex items-center gap-2 px-0.5 pt-1">
-                  <h4 className={cn('t-meta font-display font-semibold', group.key === 'overdue' ? 'text-vivid-red-text' : 'text-text-secondary')}>{group.label}</h4>
+                  <h4 className={cn('t-meta font-display font-semibold', group.key === 'overdue' ? 'text-danger' : 'text-text-secondary')}>{group.label}</h4>
                   <span className="t-meta font-semibold text-text-muted tabular-nums">{group.todos.length}</span>
                   <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
                 </div>
@@ -146,7 +146,7 @@ export const TodoList = ({ todos, view, sort, quickFilter, filtered, isPending, 
       {showCompleted && (
         <TodoSection
           label="Completed"
-          dotClassName="bg-vivid-green"
+          dotClassName="bg-success"
           count={completed.length}
           open={completedExpanded}
           onToggle={collapsible ? () => setCompletedOpen(!completedExpanded) : undefined}
@@ -168,8 +168,8 @@ export const TodoList = ({ todos, view, sort, quickFilter, filtered, isPending, 
 };
 
 const CaughtUp = () => (
-  <div role="status" className="flex items-center gap-3 rounded-xl border border-vivid-green/40 bg-vivid-green/10 px-4 py-4">
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-vivid-green text-on-vivid" aria-hidden="true">
+  <div role="status" className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/10 px-4 py-4">
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success text-white" aria-hidden="true">
       <CheckCheck className="size-5" strokeWidth={2.5} />
     </span>
     <div className="min-w-0">
@@ -222,13 +222,13 @@ const TodoSection = ({ label, dotClassName, count, open = true, onToggle, action
   const title = (
     <>
       <span className={cn('size-2 rounded-full shrink-0', dotClassName)} aria-hidden="true" />
-      <h3 className="t-card font-display font-semibold text-text tracking-tight">{label}</h3>
+      <h3 className="t-card font-display font-bold text-text">{label}</h3>
       <span className="t-meta font-semibold text-text-muted tabular-nums">{count}</span>
       {onToggle && <ChevronDown size={14} className={cn('text-text-muted transition-transform duration-200 ease-in-out', open && 'rotate-180')} aria-hidden="true" />}
     </>
   );
   return (
-    <section aria-label={label} className="flex w-full min-w-0 flex-col gap-2.5">
+    <section aria-label={label} className="flex w-full min-w-0 flex-col gap-3">
       <header className="flex items-center gap-2 px-0.5">
         {onToggle ? (
           <button
@@ -241,7 +241,7 @@ const TodoSection = ({ label, dotClassName, count, open = true, onToggle, action
             {title}
           </button>
         ) : (
-          <div className="flex items-center gap-2">{title}</div>
+          <div className="flex items-center gap-2 xl:min-h-9">{title}</div>
         )}
         {action && <div className="ml-auto">{action}</div>}
       </header>
@@ -251,18 +251,18 @@ const TodoSection = ({ label, dotClassName, count, open = true, onToggle, action
 };
 
 const TodoRowSkeleton = () => (
-  <div className="flex items-start gap-3 p-3.5 rounded-xl border border-border/60 bg-surface">
+  <div className="flex items-start gap-2 p-2.5 sm:px-3 rounded-2xl border border-border/60 dark:border-white/[0.06] bg-surface">
     <Skeleton className="size-6 rounded-full shrink-0" />
     <div className="flex-1 min-w-0 flex flex-col gap-2">
       <Skeleton className="h-4 w-2/3" />
-      <Skeleton className="h-6 w-1/2 rounded-full" />
+      <Skeleton className="h-7 w-1/2 rounded-lg" />
     </div>
   </div>
 );
 
 const TodoListSkeleton = () => (
   <div className="flex flex-col gap-6" role="status" aria-label="Loading your to-dos">
-    <div className="flex w-full min-w-0 flex-col gap-2.5">
+    <div className="flex w-full min-w-0 flex-col gap-3">
       <Skeleton className="h-4 w-20" />
       <div className="flex flex-col gap-2">
         {Array.from({ length: 3 }).map((_, i) => <TodoRowSkeleton key={i} />)}

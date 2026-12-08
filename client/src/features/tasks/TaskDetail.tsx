@@ -42,6 +42,7 @@ import { useApprovers } from '../checklist/useApprovalCover';
 import { TaskApprovalTrail } from './TaskApprovalTrail';
 import { TaskHeadDecision } from './TaskHeadDecision';
 import { canAssignTask, canEditTaskContent, canMoveTask, viewOnlyReason } from './taskPermissions';
+import { DETAIL_SHEET_CLASS, DETAIL_BODY_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_ASIDE_CLASS, DETAIL_TITLE_CLASS, DETAIL_SENT_CLASS, DETAIL_FOOTER_CLASS } from '../../components/detailLayout';
 import { TaskDetailRow, TaskPrioritySegment } from './TaskDetailRow';
 import { PROPERTY_TRIGGER_CLASS, PROPERTY_VALUE_CLASS, dueTone } from '../tickets/detail/propertyStyles';
 import { cn } from '@/lib/utils';
@@ -110,7 +111,7 @@ const TitleEditor = ({ value, onSave, onDirtyChange, isViewMode }: EditorProps &
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
   if (isViewMode) {
-    return <h2 className="t-title font-display font-bold text-text leading-snug break-words select-text">{value}</h2>;
+    return <h2 className={DETAIL_TITLE_CLASS}>{value}</h2>;
   }
 
   const handleBlur = () => {
@@ -574,7 +575,7 @@ const TaskEditLayout = ({
   const propertiesBlock = (
     <aside
       aria-label="Delegation properties"
-      className="flex flex-col gap-3 min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-0 lg:rounded-xl lg:border lg:border-border lg:bg-surface lg:p-5"
+      className={DETAIL_ASIDE_CLASS}
     >
       <div className="flex flex-col gap-2">
         <dl className="flex flex-col divide-y divide-border/60 max-lg:rounded-2xl max-lg:border max-lg:border-border/60 max-lg:bg-surface max-lg:px-3">
@@ -644,8 +645,8 @@ const TaskEditLayout = ({
 
   return (
     <>
-      <div className="flex flex-col gap-3 sm:gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-x-8 lg:gap-y-4">
-        <div className="flex flex-col gap-3 sm:gap-4 min-w-0 lg:col-start-1">
+      <div className={DETAIL_GRID_CLASS}>
+        <div className={DETAIL_MAIN_CLASS}>
           <div className="flex flex-col gap-2">
             <TitleEditor
               value={task.title}
@@ -687,7 +688,7 @@ const TaskEditLayout = ({
 
         {propertiesBlock}
 
-        <div className="flex flex-col gap-3 sm:gap-4 min-w-0 lg:col-start-1">
+        <div className={DETAIL_MAIN_CLASS}>
           <TaskAttachments
             taskId={task.id}
             attachments={task.attachments ?? []}
@@ -708,7 +709,7 @@ const TaskEditLayout = ({
 
           {!task.declinedAt && <TaskStatusStepper task={task} nameOf={nameOf} />}
 
-          <p className="flex items-center gap-1.5 pt-3 border-t border-border/50 t-meta font-medium text-text-muted">
+          <p className={DETAIL_SENT_CLASS}>
             <CalendarDays size={12} className="shrink-0 text-text-light" strokeWidth={2.25} aria-hidden="true" />
             {raisedBy ? `Raised by ${raisedBy}` : 'Raised'}, {formatStepDate(created)}, {formatStepTime(created)}
           </p>
@@ -873,7 +874,7 @@ export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
         ref={sheetRef}
         onInteractOutside={(e) => { if (dirty) e.preventDefault(); }}
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
-        className="w-full sm:max-w-[600px] md:max-w-[680px] lg:max-w-[880px] xl:max-w-[1040px] p-0 flex flex-col h-full overflow-hidden font-sans shadow-none"
+        className={DETAIL_SHEET_CLASS}
       >
         <TaskDetailHeader
           task={task}
@@ -886,7 +887,7 @@ export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
           onStopRepeat={canStopRepeat ? () => void askStopRepeat() : undefined}
         />
 
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 sm:px-6 sm:pt-1.5 sm:pb-5 lg:px-8 lg:pt-2 lg:pb-6 custom-scrollbar">
+        <div className={DETAIL_BODY_CLASS}>
           <PhotoReviewContext.Provider value={task.status === 'pending_approval' && canApproveTicket(approvers, taskApprovalSubject(task)) ? { kind: 'task', ownerId: task.id } : null}>
           <TaskEditLayout
             task={task}
@@ -914,7 +915,7 @@ export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
           </PhotoReviewContext.Provider>
         </div>
 
-        <div className="shrink-0 border-t border-border/60 bg-surface px-4 py-3 sm:px-6 lg:px-8">
+        <div className={DETAIL_FOOTER_CLASS}>
           <TaskFooter
             task={task}
             canMove={canMove}

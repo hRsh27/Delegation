@@ -2,7 +2,17 @@ import { PrioritySelect } from '../../../components/priorityChip';
 import { PRIORITY_CONFIG } from '../ticketDisplay';
 import type { TicketPriority } from './formConstants';
 
-const OPTIONS = (['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const).map((p) => ({ value: p, label: PRIORITY_CONFIG[p].label, solid: PRIORITY_CONFIG[p].solid, icon: PRIORITY_CONFIG[p].icon }));
+const TINT: Record<TicketPriority, string> = {
+  LOW: 'bg-surface-hover text-text-muted',
+  MEDIUM: 'bg-warning/10 text-warning',
+  HIGH: 'bg-danger/10 text-danger',
+  CRITICAL: 'bg-danger/15 text-danger',
+};
+
+const OPTIONS = (['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const).map((value) => {
+  const { label, solid, icon } = PRIORITY_CONFIG[value];
+  return { value, label, solid, icon, tint: TINT[value] };
+});
 
 export const TicketPriorityChipPicker = ({
   value,

@@ -4,9 +4,9 @@ import {
   type CollisionDetection, type DropAnimation, type DragStartEvent, type DragEndEvent,
 } from '@dnd-kit/core';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { Inbox, Plus, AlertTriangle, ChevronDown } from "lucide-react";
+import { Inbox, Plus, ChevronDown } from "lucide-react";
 import { EmptyState } from "../../components";
-import { Badge } from "../../components/ui/badge";
+import { BoardColumn, boardFitsRow, boardRowClass } from "../../components/boardColumn";
 import { BoardTouchHint } from "../../components/BoardTouchHint";
 import { useAuth } from "../../context/AuthContext";
 import { TaskCard } from "./TaskCard";
@@ -28,14 +28,6 @@ const resolveRaisedByName = (task: Task, assigneeNames: Map<string, string>) =>
 const collisionDetection: CollisionDetection = (args) => {
   const withinPointer = pointerWithin(args);
   return withinPointer.length > 0 ? withinPointer : rectIntersection(args);
-};
-
-const XL_GRID_COLS: Record<number, string> = {
-  1: 'xl:grid-cols-1',
-  2: 'xl:grid-cols-2',
-  3: 'xl:grid-cols-3',
-  4: 'xl:grid-cols-4',
-  5: 'xl:grid-cols-5',
 };
 
 const DROP_ANIMATION: DropAnimation = {
@@ -131,40 +123,16 @@ const Column = memo(({ columnKey, label, tasks, isDropTarget, fillsRow, assignee
   const statusIcon = isDropTarget ? STATUS_ICON[columnKey as Task['status']] : undefined;
 
   return (
-    <section
-      ref={setNodeRef}
-      aria-label={`${label}, ${tasks.length} delegation${tasks.length === 1 ? '' : 's'}${overdueCount ? `, ${overdueCount} overdue` : ''}`}
-      className={`@container flex flex-col gap-2 h-full rounded-lg border p-2 transition-colors duration-200 ease-in-out flex-1 min-w-[280px] sm:min-w-[320px] snap-start ${
-        fillsRow ? 'xl:min-w-0' : ''
-      } ${isOver ? 'border-primary-400 bg-primary-500/8' : 'border-border/70 bg-surface-hover/40'}`}
+    <BoardColumn
+      nodeRef={setNodeRef}
+      label={label}
+      noun="delegation"
+      count={tasks.length}
+      overdueCount={overdueCount}
+      icon={statusIcon}
+      isOver={isOver}
+      fillsRow={fillsRow}
     >
-      <div className="flex items-center justify-between gap-2 px-2 py-2">
-        <div className="flex items-center gap-2 min-w-0">
-          {statusIcon && (
-            <span aria-hidden="true" className="@max-[17rem]:hidden flex items-center justify-center size-7 rounded-lg bg-surface border border-border/70 text-text-secondary shrink-0">
-              {statusIcon}
-            </span>
-          )}
-          <h3 className="t-card font-display font-bold text-text leading-tight">
-            {label}
-          </h3>
-          <Badge variant="default" className="min-w-6 justify-center bg-primary-500/10 tabular-nums">
-            {tasks.length}
-          </Badge>
-        </div>
-
-        {overdueCount > 0 && (
-          <Badge
-            variant="destructive"
-            title={`${overdueCount} of these ${overdueCount === 1 ? 'is' : 'are'} past its due date`}
-            className="bg-danger/10 tabular-nums shrink-0"
-          >
-            <AlertTriangle size={11} strokeWidth={2.5} />
-            {overdueCount}
-          </Badge>
-        )}
-      </div>
-
       <div className="flex flex-col gap-2 flex-1 min-h-36">
         {tasks.length === 0 ? (
           <EmptyState size="compact" icon={Inbox} title={isFiltered ? 'None match your filters' : 'No delegations here'} />
@@ -212,7 +180,7 @@ const Column = memo(({ columnKey, label, tasks, isDropTarget, fillsRow, assignee
           Add new task
         </button>
       )}
-    </section>
+    </BoardColumn>
   );
 });
 
@@ -226,7 +194,7 @@ const TaskBoardComponent = ({ tasks, assigneeNames, departmentNames, isVerifier 
     () => buildBoardColumns(tasks, groupBy, departmentNames, assigneeNames),
     [tasks, groupBy, departmentNames, assigneeNames],
   );
-  const fitsOneRow = columns.length > 0 && columns.length <= 5;
+  const fitsOneRow = boardFitsRow(columns.length);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: DRAG_SLOP_PX } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }),
@@ -257,11 +225,7 @@ const TaskBoardComponent = ({ tasks, assigneeNames, departmentNames, isVerifier 
     >
       <div className="flex flex-col gap-3">
       <BoardTouchHint />
-      <div
-        className={`flex gap-4 items-stretch overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:-mx-6 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
-          fitsOneRow ? `xl:grid ${XL_GRID_COLS[columns.length]} xl:overflow-visible xl:snap-none xl:pb-0 xl:mx-0 xl:px-0` : ''
-        }`}
-      >
+      <div className={boardRowClass(columns.length)}>
         {columns.map(column => (
           <Column
             key={column.key}

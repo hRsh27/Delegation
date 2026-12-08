@@ -3,11 +3,13 @@ import { toast } from 'sonner';
 import { haptic } from '../../lib/haptics';
 import { clearKept, readKept, writeKept } from '../../lib/keptForm';
 import { useAuth } from '../../context/AuthContext';
-import { ListTodo, Check, Circle, CalendarDays, Lock, Flag, Trash2, CircleCheck } from 'lucide-react';
+import { ListTodo, Check, CalendarDays, Lock, Flag, Trash2, CircleCheck } from 'lucide-react';
 import { Button, Modal, DateRangePicker, type DateRangeValue } from '../../components';
+import { FormField } from '../tickets/form/FormField';
+import { QUIET_FIELD_CLASS } from '../tickets/form/formConstants';
 import { QuickDueOptions } from '../tickets/form/QuickDueOptions';
 import { cn } from '@/lib/utils';
-import { PRIORITY_MAP } from '../tasks/taskDisplay';
+import { TaskPriorityChipPicker } from '../tasks/TaskPriorityChipPicker';
 import { useCreateTodoMutation, useUpdateTodoMutation, useDeleteTodoMutation } from './hook';
 import type { Todo, TodoPriority } from '../../api/todos';
 
@@ -16,11 +18,8 @@ interface TodoFormModalProps {
   onClose: () => void;
 }
 
-const PRIORITIES: TodoPriority[] = ['low', 'medium', 'high'];
-
-const SECTION_LABEL = 'flex items-center gap-1.5 t-meta font-display font-semibold text-text-secondary';
-const PILL_ON = 'border-primary-500/50 bg-primary-500/10 text-primary-700 dark:text-primary-300';
-const PILL_OFF = 'border-border/60 bg-surface text-text-secondary hover:border-border-hover';
+const MAX_LENGTH = 200;
+const COUNT_FROM = 150;
 
 interface KeptTodo {
   text?: string;
@@ -115,6 +114,7 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
       size="md"
       icon={<ListTodo className="w-5 h-5" />}
       title={isEdit ? 'Edit to-do' : 'New to-do'}
+      description={<span className="hidden sm:inline">Only you see your to-dos.</span>}
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
       headerClassName="border-b-0"
       footerClassName="border-t-0"
@@ -138,35 +138,25 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
         </div>
       }
     >
-      <form id="todo-form" onSubmit={handleSubmit} className="flex flex-col gap-4 px-4 pb-3 pt-0 sm:px-5" noValidate>
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="todo-text"
+      <form id="todo-form" onSubmit={handleSubmit} className="flex flex-col gap-5 px-5 pb-4 pt-0" noValidate>
+        <FormField label="To-do" htmlFor="todo-text" icon={<ListTodo className="text-text-light" />} required error={error ?? undefined}>
+          <textarea
+            id="todo-text"
+            autoFocus
+            rows={3}
+            placeholder="e.g. Call the vendor about the display case"
+            value={text}
+            onChange={(e) => { setText(e.target.value); if (error) setError(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
+            maxLength={MAX_LENGTH}
+            aria-invalid={!!error}
             className={cn(
-              'flex items-start gap-2.5 rounded-xl border px-3 py-2.5 transition-colors duration-150 cursor-text focus-within:border-primary-400 focus-within:bg-surface',
-              error ? 'border-danger bg-danger/5' : 'border-border/60 bg-surface-hover/40',
+              'w-full resize-none rounded-xl border px-4 py-3 text-sm font-medium leading-relaxed text-text placeholder:text-text-light outline-none transition-colors duration-150 focus:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20',
+              error ? 'border-danger bg-danger/5 font-display' : QUIET_FIELD_CLASS,
             )}
-          >
-            <Circle size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-text-light" aria-hidden="true" />
-            <textarea
-              id="todo-text"
-              autoFocus
-              rows={2}
-              placeholder="What needs doing? e.g. Call the vendor about the display case"
-              value={text}
-              onChange={(e) => { setText(e.target.value); if (error) setError(null); }}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
-              maxLength={200}
-              aria-invalid={!!error}
-              aria-describedby={error ? 'todo-error' : undefined}
-              className="min-w-0 flex-1 resize-none bg-transparent text-sm font-display font-medium leading-relaxed text-text placeholder:text-text-light outline-none"
-            />
-          </label>
-          <div className="flex items-center justify-between gap-2 px-1">
-            {error ? <p id="todo-error" role="alert" className="t-meta font-semibold text-danger">{error}</p> : <span />}
-            {text.length > 150 && <span className="t-meta tabular-nums text-text-muted">{text.length}/200</span>}
-          </div>
-        </div>
+          />
+          {text.length > COUNT_FROM && <span className="self-end t-meta tabular-nums text-text-muted">{text.length}/{MAX_LENGTH}</span>}
+        </FormField>
 
         {isEdit && (
           <button
@@ -176,8 +166,8 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
             onClick={() => setCompleted((v) => !v)}
             disabled={isBusy}
             className={cn(
-              'flex items-center gap-2.5 min-h-11 sm:min-h-10 px-3 rounded-xl border t-meta font-display font-semibold text-left transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]',
-              completed ? 'border-success/40 bg-success/10 text-success' : 'border-border/60 bg-surface text-text-secondary hover:border-border-hover',
+              'flex items-center gap-2.5 min-h-11 px-4 rounded-xl border t-meta font-display font-semibold text-left transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]',
+              completed ? 'border-success/40 bg-success/10 text-success' : 'border-transparent bg-surface-hover/50 text-text-secondary hover:bg-surface-hover',
             )}
           >
             <CircleCheck size={16} aria-hidden="true" />
@@ -185,8 +175,13 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
           </button>
         )}
 
-        <div className="flex flex-col gap-2">
-          <span className={SECTION_LABEL}><CalendarDays size={13} className="text-text-light" aria-hidden="true" />Due</span>
+        <FormField
+          label="Due"
+          icon={<CalendarDays className="text-text-light" />}
+          optional
+          hint="Pick a quick day or choose a date, or leave it open."
+          error={dueOverdue ? 'This time has already passed.' : undefined}
+        >
           <QuickDueOptions value={dueDate} onPick={setDueDate} />
           <DateRangePicker
             tiles
@@ -199,38 +194,13 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
             invalid={dueOverdue}
             placeholder="Choose a due day"
           />
-          {!dueDate && <p className="t-meta text-text-muted">No due date. Pick one, or leave it open.</p>}
-          {dueOverdue && <p className="t-meta font-semibold text-danger">This time has already passed.</p>}
-        </div>
+        </FormField>
 
-        <div className="flex flex-col gap-2">
-          <span className={SECTION_LABEL}><Flag size={13} className="text-text-light" aria-hidden="true" />Priority</span>
-          <div role="radiogroup" aria-label="Priority" className="grid grid-cols-3 gap-1.5">
-            {PRIORITIES.map((p) => {
-              const meta = PRIORITY_MAP[p];
-              const Icon = meta.icon;
-              const on = priority === p;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => setPriority(p)}
-                  disabled={isBusy}
-                  className={cn('flex items-center justify-center gap-1.5 h-9 pointer-coarse:h-11 rounded-lg border t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40', on ? PILL_ON : PILL_OFF)}
-                >
-                  <span className={cn('flex size-5 items-center justify-center rounded-full text-white', meta.solid)} aria-hidden="true">
-                    <Icon className="size-3" strokeWidth={2.75} />
-                  </span>
-                  {meta.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <FormField label="Priority" icon={<Flag className="text-text-light" />}>
+          <TaskPriorityChipPicker value={priority} onChange={setPriority} fullWidth />
+        </FormField>
 
-        <p className="flex items-center gap-1.5 t-meta text-text-muted">
+        <p className="flex items-center gap-1.5 t-meta text-text-muted sm:hidden">
           <Lock size={11} aria-hidden="true" />
           Only you see your to-dos.
         </p>
