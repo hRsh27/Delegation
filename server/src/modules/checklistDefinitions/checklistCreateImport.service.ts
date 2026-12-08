@@ -9,7 +9,7 @@ import type { CreateChecklistDefinitionInput } from "./checklistDefinition.valid
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { DEFAULT_SCHEDULE_TIMES, isTimedRecurrence, lateWindowProblem, sameOpenAndCloseProblem } from "./lateWindow.js"
 import { parseClockText, parseTimeSlot } from "./checklistImportTimes.js"
-import { parseAnswerMode, answerItemFields, type AnswerMode } from "./checklistCreateAnswer.js"
+import { answerItemFields, CHOICE_ANSWER_MODES, DEFAULT_ANSWER_MODE, parseOptions, readAnswerMode, type AnswerMode } from "./checklistCreateAnswer.js"
 
 export type CreateImportRawRow = {
     rowIndex: number
@@ -17,6 +17,7 @@ export type CreateImportRawRow = {
     recurrenceText: string
     question: string
     answerText: string
+    optionsText: string
     personName: string
     storeName: string
     opensText: string
@@ -31,6 +32,9 @@ export type CreateImportMatchedRow = {
     rowIndex: number
     raw: { checklistName: string; recurrenceText: string; question: string; personName: string; storeName: string }
     answer: AnswerMode
+    // The Answer text was filled but is not a known type, so the default was used.
+    answerUnknown?: boolean
+    options: string[]
     times?: RowTimes
     recurrence: ChecklistRecurrence | null
     personId: string | null
@@ -44,7 +48,7 @@ export type CreateImportGroupPreview = {
     checklistName: string
     recurrence: ChecklistRecurrence | null
     rowIndexes: number[]
-    items: { label: string; answer: AnswerMode; conflict: boolean }[]
+    items: { label: string; answer: AnswerMode; options: string[]; conflict: boolean }[]
     personIds: string[]
     unmatchedPeople: string[]
     storeIds: string[]
@@ -61,6 +65,7 @@ export type CreateImportPreviewResult = {
     groups: CreateImportGroupPreview[]
     stores: { id: string; name: string }[]
     users: { id: string; name: string; email: string }[]
+    warnings: string[]
 }
 
 export type CreateImportGroupInput = {
@@ -68,7 +73,7 @@ export type CreateImportGroupInput = {
     recurrence: ChecklistRecurrence
     storeIds: string[]
     assigneeIds: string[]
-    items: { label: string; answer: AnswerMode }[]
+    items: { label: string; answer: AnswerMode; options?: string[] }[]
     opensTime?: string
     cutoffTime?: string
     lateUntilTime?: string
@@ -100,6 +105,9 @@ const HEADER_ALIASES: Record<string, keyof Omit<CreateImportRawRow, "rowIndex">>
     "photo": "answerText",
     "photos": "answerText",
     "requires photo": "answerText",
+    "options": "optionsText",
+    "choices": "optionsText",
+    "answer options": "optionsText",
     "person": "personName",
     "assignee": "personName",
     "assigned to": "personName",
@@ -188,6 +196,7 @@ const buildRowFromRecord = (record: SheetRecord, rowIndex: number): CreateImport
         recurrenceText: mapped.recurrenceText ?? "",
         question: mapped.question ?? "",
         answerText: mapped.answerText ?? "",
+        optionsText: mapped.optionsText ?? "",
         personName: mapped.personName ?? "",
         storeName: mapped.storeName ?? "",
         opensText: mapped.opensText ?? "",
@@ -233,8 +242,9 @@ export const buildGroupPreviews = (rows: CreateImportMatchedRow[]): CreateImport
 
         if (row.raw.question.trim()) {
             const existingItem = group.items.find((i) => i.label.trim().toLowerCase() === row.raw.question.trim().toLowerCase())
-            if (!existingItem) group.items.push({ label: row.raw.question.trim(), answer: row.answer, conflict: false })
-            else if (existingItem.answer !== row.answer) existingItem.conflict = true
+            const options = CHOICE_ANSWER_MODES.has(row.answer) ? row.options : []
+            if (!existingItem) group.items.push({ label: row.raw.question.trim(), answer: row.answer, options, conflict: false })
+            else if (existingItem.answer !== row.answer || existingItem.options.join("|") !== options.join("|")) existingItem.conflict = true
         }
 
         if (row.raw.personName.trim()) {
@@ -286,16 +296,21 @@ export const checklistCreateImportService = {
         ])
         const userLabel = (u: { firstName: string; lastName: string | null }) => `${u.firstName} ${u.lastName ?? ""}`.trim()
 
+        const unknownAnswers: string[] = []
         const rows: CreateImportMatchedRow[] = rawRows.map((raw) => {
             const storeMatch = matchExactOrFuzzy(raw.storeName, allStores, (s) => s.name)
             const personMatch = looksLikeEmail(raw.personName)
                 ? matchExactOrFuzzy(raw.personName, allUsers, (u) => u.email)
                 : matchExactOrFuzzy(raw.personName, allUsers, userLabel)
 
+            const answer = readAnswerMode(raw.answerText)
+            if (!answer) unknownAnswers.push(`row ${raw.rowIndex + 1} "${raw.answerText}"`)
             return {
                 rowIndex: raw.rowIndex,
                 raw: { checklistName: raw.checklistName, recurrenceText: raw.recurrenceText, question: raw.question, personName: raw.personName, storeName: raw.storeName },
-                answer: parseAnswerMode(raw.answerText),
+                answer: answer ?? DEFAULT_ANSWER_MODE,
+                answerUnknown: !answer,
+                options: parseOptions(raw.optionsText),
                 times: readRowTimes(raw),
                 recurrence: parseRecurrenceText(raw.recurrenceText),
                 personId: personMatch.match?.id ?? null,
@@ -310,6 +325,9 @@ export const checklistCreateImportService = {
             groups: buildGroupPreviews(rows),
             stores: allStores,
             users: allUsers.map((u) => ({ id: u.id, name: userLabel(u), email: u.email })),
+            warnings: unknownAnswers.length
+                ? [`Unknown type, set to Y/N + proof: ${unknownAnswers.slice(0, 5).join(", ")}${unknownAnswers.length > 5 ? ` and ${unknownAnswers.length - 5} more` : ""}.`]
+                : [],
         }
     },
 
@@ -331,7 +349,7 @@ export const checklistCreateImportService = {
                     responseMode: schedule.responseMode,
                     items: group.items.map((item, index) => ({
                         ...EMPTY_ITEM_DEFAULTS,
-                        ...answerItemFields(item.answer),
+                        ...answerItemFields(item.answer, item.options),
                         label: item.label,
                         order: index,
                     })),

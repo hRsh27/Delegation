@@ -1,20 +1,23 @@
 import ExcelJS from "exceljs"
 import { db } from "../../config/db.js"
 import { stores, users } from "../../db/schema/index.js"
-import { ANSWER_MODE_TEXT } from "./checklistCreateAnswer.js"
+import { ANSWER_MODES, ANSWER_MODE_HELP, ANSWER_MODE_TEXT } from "./checklistCreateAnswer.js"
 
-const HEADERS = ["Checklist Name", "Type", "Question", "Answer", "Person", "Store"] as const
-const RECURRENCES = ["Daily", "Weekly", "Monthly", "Quarterly", "Yearly"]
+// The popup's paste box shows these same columns in this order; keep the two in step.
+const HEADERS = ["Checklist Name", "Type", "Question", "Answer", "Options", "Person", "Store", "Time Slot"] as const
+const RECURRENCES = ["Daily", "Weekly", "Monthly", "Quarterly", "Yearly", "One time"]
 // The default comes first: most questions are a Yes/No with a photo on Yes and a remark on No.
-const ANSWER_CHOICES = [ANSWER_MODE_TEXT.YES_PHOTO_NO_REMARKS, ANSWER_MODE_TEXT.PHOTO_ONLY]
+const ANSWER_CHOICES = ANSWER_MODES.map((m) => ANSWER_MODE_TEXT[m])
 
 const HOW_TO_FILL: [string, string][] = [
     ["Checklist Name", "Required. Rows with the same Checklist Name and Type become one checklist. Give several people the same name to share one checklist between them."],
-    ["Type", "Required. How often it runs: Daily, Weekly, Monthly, Quarterly or Yearly."],
+    ["Type", "Required. How often it runs: Daily, Weekly, Monthly, Quarterly, Yearly or One time."],
     ["Question", "Required. One task or question per row, exactly as it should appear on the checklist."],
-    ["Answer", `Optional. "${ANSWER_MODE_TEXT.YES_PHOTO_NO_REMARKS}" is the default: a Yes/No with a photo on Yes and a remark on No. "${ANSWER_MODE_TEXT.PHOTO_ONLY}" is a photo and nothing else.`],
+    ["Answer", `Optional. The question type, picked from the list. Empty means "${ANSWER_MODE_TEXT.YES_PHOTO_NO_REMARKS}". The types are listed below.`],
+    ["Options", "Only for Multiple choice and Dropdown. At least two, separated by | (for example: Clean | Dirty | Not checked)."],
     ["Person", "Required. Who should fill it in. Type their email or full name. Add more rows with the same Checklist Name to add more people."],
     ["Store", "Required. The store this checklist runs at. Add more rows with the same Checklist Name to add more stores."],
+    ["Time Slot", "Optional. Daily and one-time checklists only. When it opens and closes, for example 9:00 AM - 11:00 AM. Empty uses the times you pick after uploading."],
 ]
 
 export const buildChecklistCreateImportTemplate = async (): Promise<Buffer> => {
@@ -44,7 +47,7 @@ export const buildChecklistCreateImportTemplate = async (): Promise<Buffer> => {
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF003860" } }
         cell.alignment = { vertical: "middle" }
     })
-    const widths = [28, 12, 46, 16, 34, 20]
+    const widths = [28, 12, 46, 30, 28, 34, 20, 22]
     widths.forEach((w, i) => { sheet.getColumn(i + 1).width = w })
 
     lists.forEach((values, col) => {
@@ -69,11 +72,11 @@ export const buildChecklistCreateImportTemplate = async (): Promise<Buffer> => {
     for (let row = FIRST_ROW; row <= LAST_ROW; row++) {
         sheet.getCell(row, 2).dataValidation = rule(0, "Type")
         sheet.getCell(row, 4).dataValidation = rule(1, "Answer")
-        sheet.getCell(row, 5).dataValidation = rule(2, "Person")
-        sheet.getCell(row, 6).dataValidation = rule(3, "Store")
+        sheet.getCell(row, 6).dataValidation = rule(2, "Person")
+        sheet.getCell(row, 7).dataValidation = rule(3, "Store")
     }
 
-    how.getColumn(1).width = 18
+    how.getColumn(1).width = 32
     how.getColumn(2).width = 100
     how.addRow(["How to fill this sheet"]).font = { bold: true, size: 14 }
     how.addRow([])
@@ -83,6 +86,13 @@ export const buildChecklistCreateImportTemplate = async (): Promise<Buffer> => {
         const row = how.addRow([name, help])
         row.getCell(1).font = { bold: true }
     }
+    how.addRow([])
+    how.addRow(["Question types", "What to pick in the Answer column"]).font = { bold: true }
+    for (const mode of ANSWER_MODES) {
+        const row = how.addRow([ANSWER_MODE_TEXT[mode], ANSWER_MODE_HELP[mode]])
+        row.getCell(1).font = { bold: true }
+    }
+    how.addRow(["Not in the sheet", "Location, QR / barcode, Cash tally, Audit and Two signatures need extra setup. Add them in the checklist builder after the import."])
     how.getRow(3).getCell(1).alignment = { wrapText: true }
     how.mergeCells("A3:B3")
     how.getRow(3).height = 48

@@ -1,0 +1,64 @@
+import { SelectDropdown } from '../../../../components/dropdown/SelectDropdown';
+import { cn } from '@/lib/utils';
+import type { AnswerMode } from '../../../../api/checklistCreateImport';
+import { ANSWER_TYPES, parseOptions } from './answerTypes';
+
+const TYPE_OPTIONS = ANSWER_TYPES.map((t) => ({ value: t.value, label: t.short }));
+
+interface AnswerTypeSelectProps {
+  value?: AnswerMode;
+  onChange: (next: AnswerMode) => void;
+  label: string;
+  // Shown when there is no value: the picker then works as a "set all" action.
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+}
+
+export const AnswerTypeSelect = ({ value, onChange, label, placeholder = 'Set type', disabled = false, className }: AnswerTypeSelectProps) => (
+  <div className={cn('min-w-0', className)}>
+    <SelectDropdown<AnswerMode | ''>
+      value={value ?? ''}
+      onChange={(next) => next && onChange(next)}
+      options={value ? TYPE_OPTIONS : [{ value: '', label: placeholder }, ...TYPE_OPTIONS]}
+      disabled={disabled}
+      aria-label={label}
+      label={label}
+      align="end"
+      triggerClassName="h-9 rounded-lg pl-3 pointer-coarse:h-11"
+    />
+  </div>
+);
+
+interface ItemOptionsFieldProps {
+  value: string;
+  onChange: (text: string) => void;
+  label: string;
+  disabled?: boolean;
+  className?: string;
+}
+
+// The choices of a Choice or Dropdown question, typed the same way as the sheet's Options column.
+export const ItemOptionsField = ({ value, onChange, label, disabled = false, className }: ItemOptionsFieldProps) => {
+  const count = parseOptions(value).length;
+  const short = count < 2;
+  return (
+    <div className={cn('flex min-w-0 flex-col gap-1', className)}>
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={disabled}
+        placeholder="Options: Clean | Dirty"
+        aria-label={label}
+        aria-invalid={short || undefined}
+        className={cn(
+          'h-9 w-full rounded-lg border bg-surface px-3 text-sm text-text outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:h-11',
+          short ? 'border-warning/60 focus-visible:border-warning' : 'border-border hover:border-border-hover focus-visible:border-primary-500',
+        )}
+      />
+      <span className={cn('t-meta', short ? 'text-warning' : 'text-text-muted')}>
+        {short ? 'Add 2 or more, split with |' : `${count} options`}
+      </span>
+    </div>
+  );
+};

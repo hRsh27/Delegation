@@ -7,13 +7,18 @@ export type ApiResponse<T> = { success: boolean; data: T };
 
 export type CreateImportMatchConfidence = 'exact' | 'fuzzy' | 'none';
 
-// PHOTO_ONLY is a single photo input. YES_PHOTO_NO_REMARKS is a Yes/No with a photo on Yes and a remark on No.
-export type AnswerMode = 'PHOTO_ONLY' | 'YES_PHOTO_NO_REMARKS';
+// The question type of one imported row. Mirrors ANSWER_MODES on the server.
+// YES_PHOTO_NO_REMARKS is a Yes/No with a photo on Yes and a remark on No, and is the default.
+export type AnswerMode =
+  | 'YES_PHOTO_NO_REMARKS' | 'YES_NO' | 'PASS_FAIL' | 'CHECKBOX' | 'PHOTO_ONLY' | 'VIDEO' | 'TEXT'
+  | 'NUMBER' | 'RATING' | 'DATE_TIME' | 'SIGNATURE' | 'MULTIPLE_CHOICE' | 'DROPDOWN';
 
 export type CreateImportMatchedRow = {
   rowIndex: number;
   raw: { checklistName: string; recurrenceText: string; question: string; personName: string; storeName: string };
   answer: AnswerMode;
+  answerUnknown?: boolean;
+  options: string[];
   recurrence: ChecklistRecurrence | null;
   personId: string | null;
   personMatchConfidence: CreateImportMatchConfidence;
@@ -26,7 +31,7 @@ export type CreateImportGroupPreview = {
   checklistName: string;
   recurrence: ChecklistRecurrence | null;
   rowIndexes: number[];
-  items: { label: string; answer: AnswerMode; conflict: boolean }[];
+  items: { label: string; answer: AnswerMode; options: string[]; conflict: boolean }[];
   personIds: string[];
   unmatchedPeople: string[];
   storeIds: string[];
@@ -51,7 +56,7 @@ export type CreateImportGroupPayload = {
   recurrence: ChecklistRecurrence;
   storeIds: string[];
   assigneeIds: string[];
-  items: { label: string; answer: AnswerMode }[];
+  items: { label: string; answer: AnswerMode; options?: string[] }[];
   opensTime?: string;
   cutoffTime?: string;
   lateUntilTime?: string;

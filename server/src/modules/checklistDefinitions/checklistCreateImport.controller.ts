@@ -18,7 +18,7 @@ export const checklistCreateImportController = {
         const { rows: rawRows, warnings } = await checklistCreateImportService.parseFile(req.file.buffer, req.file.mimetype)
         if (!rawRows.length) throw AppError.unprocessable("No usable rows were found in this file.")
         const result = await checklistCreateImportService.matchRows(rawRows)
-        res.json({ success: true, data: { ...result, warnings } })
+        res.json({ success: true, data: { ...result, warnings: [...warnings, ...result.warnings] } })
     }),
 
     publish: asyncHandler(async (req: Request, res: Response) => {
