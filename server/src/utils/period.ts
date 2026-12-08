@@ -112,17 +112,6 @@ export const getCurrentPeriod = (
 
 export const UPCOMING_LEAD_DAYS = 3
 
-/** An exhibition's run shows this many days before its first day, so the team can see and prepare it before they travel. */
-export const EXHIBITION_LEAD_DAYS = 7
-
-/** The run of the next exhibition that starts within `leadDays` after today, or null. Today's own exhibition is the current period. */
-export const upcomingExhibitionPeriod = (ranges: readonly ExhibitionSpan[], today: Date, leadDays: number = EXHIBITION_LEAD_DAYS): Period | null => {
-    const first = formatDateKey(addDaysUTC(today, 1))
-    const last = formatDateKey(addDaysUTC(today, leadDays))
-    const next = ranges.filter((r) => r.start >= first && r.start <= last).sort((a, b) => a.start.localeCompare(b.start))[0]
-    return next ? exhibitionPeriodOn(ranges, new Date(`${next.start}T00:00:00.000Z`)) : null
-}
-
 export const getUpcomingPeriod = (
     recurrence: ChecklistRecurrence,
     startDate: Date,
@@ -132,8 +121,8 @@ export const getUpcomingPeriod = (
     picked: PickedDays = null,
     exhibitions: readonly ExhibitionSpan[] | null = null,
 ): Period | null => {
-    if (recurrence === "DAILY" && exhibitions?.length) return upcomingExhibitionPeriod(exhibitions, toDateOnlyUTC(now, offsetMinutes))
-    if (recurrence === "DAILY" || recurrence === "ONE_TIME") return null
+    // An exhibition run shows only from its own first day, never ahead of it.
+    if (recurrence === "DAILY" || recurrence === "ONE_TIME" || exhibitions?.length) return null
     const anchor = toDateOnlyUTC(startDate, offsetMinutes)
     const today = toDateOnlyUTC(now, offsetMinutes)
     for (let ahead = 1; ahead <= leadDays; ahead++) {
