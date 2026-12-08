@@ -611,6 +611,11 @@ export const generateInstanceForDefinition = async (definition: GenerationDefini
         getUpcomingPeriod(definition.recurrence, definition.startDate, now, offset, undefined, definition.occurrenceDays, definition.exhibitionRanges),
         previous && previous.periodKey !== current?.periodKey ? previous : null,
     ].filter((p): p is Period => p !== null)
+    // Exhibition runs made ahead of their first day (earlier releases did that) go away until the day comes, unless started.
+    if (definition.exhibitionRanges?.length) {
+        await dropUntouchedCurrentRunsFor(definition.id, now, periods.map((p) => p.periodKey))
+            .catch((err) => console.error(`Clearing early exhibition runs of definition ${definition.id} failed:`, err))
+    }
     const created: { id: string }[] = []
     for (const period of periods) created.push(...await generateForPeriod(definition, period, now, calendar))
     return created
