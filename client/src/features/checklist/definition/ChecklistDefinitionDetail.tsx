@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '../../../context/AuthContext';
 import { useChecklistDefinitionQuery, useInstancesForDefinitionQuery, useStoresQuery, useSetChecklistDefinitionActiveMutation } from '../hook';
 import { ApiError } from '../../../api/http';
-import { ChecklistInstanceRow } from '../instance/ChecklistInstanceRow';
+import { DefinitionRunRow } from './DefinitionRunRow';
 import {
   formatDate,
   instanceProgressStatus,
@@ -24,7 +24,6 @@ import {
   type InstanceProgressStatus,
 } from '../checklistDisplay';
 import { StoreCompletionList } from './StoreCompletionList';
-import { RESPONSE_MODE_LABEL } from './form/formConstants';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 
@@ -53,6 +52,9 @@ const noRunReason = (definition: ChecklistDefinition): string => {
   return `Today's run is created within the hour. If everyone assigned is on their week off today, there's no run today.`;
 };
 
+// Short enough to sit beside its label on a 320px phone.
+const COPIES_LABEL = { SHARED: 'One shared', PER_DEPARTMENT: 'Per department', PER_USER: 'Per person' } as const;
+
 interface RateTileProps {
   label: string;
   rate: number | null;
@@ -62,7 +64,7 @@ interface RateTileProps {
   caption?: string;
 }
 
-// Label, figure, bar. Phones keep just those three (2 per row); the caption and empty reason show from `sm` up.
+// Label, figure, bar. With no data the tile says so in words instead of a dash over an empty bar.
 const RateTile = memo(function RateTile({ label, rate: rawRate, emptyLabel, invert = false, live = false, caption }: RateTileProps) {
   // Older payloads can omit a rate; treat that like no data.
   const rate = rawRate ?? null;
@@ -71,23 +73,30 @@ const RateTile = memo(function RateTile({ label, rate: rawRate, emptyLabel, inve
   return (
     <div className={cn(PANEL_CLASS, 'flex min-w-0 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4')} title={rate === null ? emptyLabel : caption}>
       <span className="truncate t-meta font-display font-semibold text-text-muted">{label}</span>
-      <p className={cn('t-stat font-display tabular-nums leading-none', rate === null ? 'text-text-muted/40' : toneClass(rate))}>
-        {rate === null ? '—' : `${rate}%`}
-      </p>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
-        {rate !== null && (
-          <div
-            className={cn('h-full w-full origin-left rounded-full transition-transform duration-500 ease-out', barClass(rate))}
-            style={{ transform: `scaleX(${rate / 100})` }}
-          />
-        )}
-      </div>
-      {(rate === null ? emptyLabel : caption) && (
-        <span className="hidden t-meta font-display leading-snug text-text-muted sm:block">{rate === null ? emptyLabel : caption}</span>
+      {rate === null ? (
+        <p className="t-card font-display font-semibold leading-snug text-text-secondary">{emptyLabel}</p>
+      ) : (
+        <>
+          <p className={cn('t-stat font-display tabular-nums leading-none', toneClass(rate))}>{rate}%</p>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
+            <div
+              className={cn('h-full w-full origin-left rounded-full transition-transform duration-500 ease-out', barClass(rate))}
+              style={{ transform: `scaleX(${rate / 100})` }}
+            />
+          </div>
+          {caption && <span className="hidden t-meta font-display leading-snug text-text-muted sm:block">{caption}</span>}
+        </>
       )}
     </div>
   );
 });
+
+const RATE_GRID: Record<number, string> = {
+  1: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
+  2: 'grid-cols-2 lg:grid-cols-4',
+  3: 'grid-cols-2 sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1',
+  4: 'grid-cols-2 lg:grid-cols-4',
+};
 
 const groupByStatus = (instances: ChecklistInstance[]) =>
   STATUS_ORDER.map((status) => {
@@ -114,8 +123,6 @@ const PageSkeleton = () => (
     </div>
   </div>
 );
-
-const STATUS_BADGE = { COMPLETED: 'success', IN_PROGRESS: 'info', TODO: 'neutral' } as const;
 
 export const ChecklistDefinitionDetail = () => {
   const { definitionId = '' } = useParams();
@@ -166,6 +173,27 @@ export const ChecklistDefinitionDetail = () => {
   }
 
   const multiStore = definition.storeIds.length > 1;
+  const currentRate = definition.currentRate ?? null;
+  const completionRate = definition.completionRate ?? null;
+  const qualityRate = definition.qualityRate ?? null;
+  const issueRate = definition.issueRate ?? null;
+  // Only tiles with something to say. Photo proof and Flagged only apply to checklists that have those questions.
+  const rateTiles: RateTileProps[] =
+    currentRate === null && completionRate === null && qualityRate === null && issueRate === null
+      ? []
+      : [
+          ...(currentRate !== null
+            ? [{ label: definition.recurrence === 'DAILY' ? 'Today' : 'This run', caption: multiStore ? 'All stores together. See each store below' : undefined, rate: currentRate, emptyLabel: '', live: true }]
+            : []),
+          {
+            label: 'All time',
+            caption: multiStore ? 'Every run since it started, all stores together' : 'Every run since it started',
+            rate: completionRate,
+            emptyLabel: 'No runs done yet',
+          },
+          ...(qualityRate !== null ? [{ label: 'Photo proof', rate: qualityRate, emptyLabel: '', caption: 'Photo checks that passed' }] : []),
+          ...(issueRate !== null ? [{ label: 'Flagged', rate: issueRate, emptyLabel: '', invert: true, caption: 'Yes/No answers that raised an issue' }] : []),
+        ];
 
   return (
     <div className="flex flex-col gap-4 w-full py-2 sm:gap-6 sm:py-4">
@@ -243,45 +271,26 @@ export const ChecklistDefinitionDetail = () => {
             { label: 'Repeats', value: RECURRENCE_LABEL[definition.recurrence] ?? definition.recurrence },
             { label: 'Assigned', value: String(definition.assigneeIds.length) },
             { label: 'Starts', value: formatDate(definition.startDate) },
-            { label: 'Copies', value: RESPONSE_MODE_LABEL[definition.responseMode] },
+            { label: 'Copies', value: COPIES_LABEL[definition.responseMode] },
             { label: 'Version', value: `v${definition.version}` },
           ].filter((m) => m.value).map((m) => (
             <div key={m.label} className="flex min-w-0 items-baseline gap-1.5" title={m.title}>
               <dt className="shrink-0 text-text-muted">{m.label}</dt>
-              <dd className="truncate font-semibold tabular-nums text-text">{m.value}</dd>
+              <dd className="min-w-0 break-words font-semibold tabular-nums text-text">{m.value}</dd>
             </div>
           ))}
         </dl>
       </div>
 
-      <div className={cn('grid grid-cols-2 gap-3 sm:gap-4', definition.currentRate !== null ? 'lg:grid-cols-4' : 'sm:grid-cols-3')}>
-        {definition.currentRate !== null && (
-          <RateTile
-            label={definition.recurrence === 'DAILY' ? 'Today' : 'This run'}
-            caption={multiStore ? 'All stores together. See each store below' : undefined}
-            rate={definition.currentRate}
-            emptyLabel=""
-            live
-          />
-        )}
-        <RateTile
-          label="All time"
-          caption={multiStore ? 'Every run since it started, all stores together' : 'Every run since it started'}
-          rate={definition.completionRate}
-          emptyLabel="Nothing's been completed yet"
-        />
-        <RateTile
-          label="Photo proof"
-          rate={definition.qualityRate}
-          emptyLabel="No photo checks on this checklist"
-        />
-        <RateTile
-          label="Flagged"
-          rate={definition.issueRate}
-          emptyLabel="No gated Yes/No questions on this checklist"
-          invert
-        />
-      </div>
+      {rateTiles.length === 0 ? (
+        <p className={cn(PANEL_CLASS, 't-meta font-display text-text-muted px-4 py-3')}>
+          Scores show here after the first run is filled in.
+        </p>
+      ) : (
+        <div className={cn('grid gap-3 sm:gap-4', RATE_GRID[rateTiles.length])}>
+          {rateTiles.map((tile) => <RateTile key={tile.label} {...tile} />)}
+        </div>
+      )}
 
       {multiStore && instances && (
         <StoreCompletionList storeIds={definition.storeIds} storeNameById={storeNameById} instances={instances} />
@@ -313,29 +322,19 @@ export const ChecklistDefinitionDetail = () => {
         ) : groups.length === 0 ? (
           <EmptyState icon={ListTodo} title="No runs yet" description={noRunReason(definition)} />
         ) : (
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-4">
             {groups.map((group) => (
-              <div key={group.status} className="flex flex-col gap-2.5">
-                <div className="flex items-center gap-2">
-                  <Badge variant={STATUS_BADGE[group.status]}>
-                    {INSTANCE_STATUS_LABEL[group.status]}
-                  </Badge>
-                  <Badge variant="neutral" className="font-mono bg-muted/70">
-                    {group.instances.length}
-                  </Badge>
-                  {group.overdueCount > 0 && (
-                    <Badge variant="destructive" className="bg-danger/10">
-                      {group.overdueCount} overdue
-                    </Badge>
-                  )}
-                </div>
-
-                <div className="flex flex-col gap-2">
+              <div key={group.status} className="flex flex-col gap-2">
+                <h3 className="t-meta font-display font-semibold text-text-secondary">
+                  {INSTANCE_STATUS_LABEL[group.status]} · <span className="tabular-nums">{group.instances.length}</span>
+                  {group.overdueCount > 0 && <span className="text-danger"> · {group.overdueCount} overdue</span>}
+                </h3>
+                <div className="grid gap-2 lg:grid-cols-2">
                   {group.instances.map((instance) => (
-                    <ChecklistInstanceRow
+                    <DefinitionRunRow
                       key={instance.id}
                       instance={instance}
-                      storeName={multiStore ? (instance.storeId ? storeNameById?.get(instance.storeId) ?? '' : '') : undefined}
+                      storeName={multiStore ? (instance.storeId ? storeNameById?.get(instance.storeId) ?? 'Unknown store' : 'Unknown store') : undefined}
                     />
                   ))}
                 </div>
