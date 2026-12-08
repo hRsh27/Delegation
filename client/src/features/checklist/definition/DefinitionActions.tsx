@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router';
 import { Copy, MoreVertical, Pencil, Trash2, UserPlus } from 'lucide-react';
-import { Dropdown, Loader, Switch } from '../../../components';
+import { Dropdown, Switch } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { useSetChecklistDefinitionActiveMutation } from '../hook';
 import { addPeoplePath, definitionState, STATE_LABEL } from './definitionState';
@@ -45,11 +45,8 @@ export const DefinitionActions = ({ definition, onDelete, deleting, compact = fa
           ) : (
             <DefinitionStatePill state={state} />
           )}
-          {setActive.isPending ? (
-            <span className="flex h-6 w-11 items-center justify-center"><Loader size="sm" variant="slate" className="size-4" /></span>
-          ) : (
-            <Switch checked={definition.isActive} onChange={(next) => setActive.mutate({ id, isActive: next })} />
-          )}
+          {/* The list flips optimistically, so the switch stays put while saving (no spinner swap) and ignores repeat taps. */}
+          <Switch checked={definition.isActive} onChange={(next) => { if (!setActive.isPending) setActive.mutate({ id, isActive: next }); }} />
           <span className="sr-only">{definition.isActive ? 'Pause' : 'Resume'} {name}</span>
         </label>
       )}

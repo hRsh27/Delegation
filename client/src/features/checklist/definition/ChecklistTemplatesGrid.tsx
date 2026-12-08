@@ -175,6 +175,10 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const storeNames = useMemo(() => new Map(storeOptions.map((o) => [o.value, o.label])), [storeOptions]);
   const departmentNames = useMemo(() => new Map(departmentOptions.map((o) => [o.value, o.label])), [departmentOptions]);
   const peopleNames = useMemo(() => new Map(peopleOptions.map((o) => [o.value, o.label])), [peopleOptions]);
+  const peopleFaces = useMemo(
+    () => new Map((people ?? []).map((u) => [u.id, { name: `${u.firstName} ${u.lastName ?? ''}`.trim(), src: u.avatarUrl }])),
+    [people],
+  );
 
   const sheetNeedle = sheetQuery.trim().toLowerCase();
   const pickers = useMemo(() => ([
@@ -532,11 +536,11 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
                   <h3 className="t-card font-display font-bold text-text">{section.name}</h3>
                   <span className="t-meta font-display text-text-muted">{plural(section.defs.length, 'checklist')}</span>
                 </div>
-                <ChecklistDefinitionRows definitions={section.defs} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
+                <ChecklistDefinitionRows definitions={section.defs} people={peopleFaces} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
               </div>
             ))
           ) : (
-            <ChecklistDefinitionRows definitions={definitions} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
+            <ChecklistDefinitionRows definitions={definitions} people={peopleFaces} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
           )}
         </div>
       )}

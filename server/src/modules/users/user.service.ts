@@ -600,6 +600,7 @@ export const userService = {
             email: users.email,
             role: users.role,
             departmentId: users.departmentId,
+            avatarUrl: users.avatarUrl,
         })
             .from(users)
             .where(and(...conditions))

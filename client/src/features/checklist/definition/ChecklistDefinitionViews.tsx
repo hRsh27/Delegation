@@ -1,7 +1,7 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { DepartmentChip } from '../../../components';
+import { AvatarStack, DepartmentChip } from '../../../components';
 import { TABLE_FRAME_CLASS, TH_CLASS, TH_CORNER_CLASS, TD_CLASS, TR_CLASS, TD_STICKY_CLASS, NUM_CLASS, FIRST_COL_WIDTH_CLASS } from '../../../components/dataTable';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 import { smallRateToneClass } from '../checklistDisplay';
@@ -11,8 +11,15 @@ import { longScheduleLabel } from './scheduleLabel';
 import { definitionState } from './definitionState';
 import { DefinitionStatePill } from './DefinitionStatePill';
 
+export interface AssigneeFace {
+  name: string;
+  src?: string | null;
+}
+
 export interface DefinitionViewProps {
   definitions: readonly ChecklistDefinition[];
+  /** Assignable people by id, for the faces on each card. Ids not in the map (left or deactivated) are skipped. */
+  people?: ReadonlyMap<string, AssigneeFace>;
   selectionMode: boolean;
   selection: ReadonlySet<string>;
   onToggleSelected: (id: string) => void;
@@ -59,6 +66,7 @@ const NameCell = ({ definition, selectionMode, selected, onToggle, onOpen, stret
       onClick={selectionMode ? onToggle : onOpen}
       aria-pressed={selectionMode ? selected : undefined}
       title={definition.name}
+      data-card-open={stretch || undefined}
       className={cn(
         'min-w-0 break-words text-sm font-display font-bold leading-snug text-text line-clamp-2',
         'cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
@@ -137,7 +145,29 @@ const CompletionMeter = ({ value }: { value: number | null }) => (
   </span>
 );
 
-const ListRow = memo(({ definition, selectionMode, selected, onToggle, onOpen }: { definition: ChecklistDefinition; selectionMode: boolean; selected: boolean; onToggle: (id: string) => void; onOpen: (id: string) => void }) => {
+const MAX_FACES = 3;
+
+const namesLabel = (names: readonly string[]): string => {
+  if (names.length <= MAX_FACES) return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${names.slice(0, MAX_FACES).join(', ')} and ${names.length - MAX_FACES} more`;
+};
+
+// Who fills the checklist in: round photos (initials when there is no photo), the first three and a "+n".
+const AssigneeFaces = ({ ids, people }: { ids: readonly string[]; people?: ReadonlyMap<string, AssigneeFace> }) => {
+  const faces = useMemo(
+    () => (people ? ids.flatMap((id) => { const p = people.get(id); return p ? [p] : []; }) : []),
+    [ids, people],
+  );
+  if (faces.length === 0) return null;
+  const label = `Assigned to ${namesLabel(faces.map((f) => f.name))}`;
+  return (
+    <span role="img" aria-label={label} title={label} className="flex shrink-0">
+      <AvatarStack people={faces} max={MAX_FACES} size="sm" />
+    </span>
+  );
+};
+
+const ListRow = memo(({ definition, people, selectionMode, selected, onToggle, onOpen }: { definition: ChecklistDefinition; people?: ReadonlyMap<string, AssigneeFace>; selectionMode: boolean; selected: boolean; onToggle: (id: string) => void; onOpen: (id: string) => void }) => {
   const { remove, isDeleting } = useDefinitionDelete(definition);
   const state = definitionState(definition);
   const schedule = longScheduleLabel(definition);
@@ -146,7 +176,8 @@ const ListRow = memo(({ definition, selectionMode, selected, onToggle, onOpen }:
   return (
     <li className={cn(
       'relative flex h-full flex-col gap-2.5 rounded-2xl border border-border bg-surface p-3 sm:gap-3 sm:p-4',
-      'transition-[border-color,background-color,transform] duration-200 ease-out hover:border-primary-500/40 active:scale-[0.99]',
+      // Press feedback only when the card itself is pressed (its stretched title button), never when the toggle or menu is.
+      'transition-[border-color,background-color,transform] duration-200 ease-out hover:border-primary-500/40 has-[[data-card-open]:active]:scale-[0.985]',
       selected && 'border-primary-500 bg-primary-500/5',
       isDeleting && 'pointer-events-none opacity-50',
     )}>
@@ -165,26 +196,29 @@ const ListRow = memo(({ definition, selectionMode, selected, onToggle, onOpen }:
         {selectionMode ? null : <DefinitionActions definition={definition} onDelete={() => { void remove(); }} deleting={isDeleting} compact />}
       </div>
 
-      {/* One footer line: size of the checklist on the left, how the latest run is going on the right. The toggle above
-          already says active or paused, so only a draft gets a pill. */}
+      {/* Footer: size of the checklist and how the latest run is going on the left, who fills it in on the right. The
+          toggle above already says active or paused, so only a draft gets a pill. */}
       <div className="mt-auto flex min-w-0 items-center gap-3 border-t border-border/50 pt-2">
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          {state === 'draft' && <DefinitionStatePill state={state} />}
-          <span className="truncate t-meta font-display font-medium text-text-secondary">
-            {stores} {stores === 1 ? 'store' : 'stores'} · {questions} {questions === 1 ? 'question' : 'questions'}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex min-w-0 items-center gap-2">
+            {state === 'draft' && <DefinitionStatePill state={state} />}
+            <span className="truncate t-meta font-display font-medium text-text-secondary">
+              {stores} {stores === 1 ? 'store' : 'stores'} · {questions} {questions === 1 ? 'question' : 'questions'}
+            </span>
           </span>
-        </span>
-        <CompletionMeter value={rateOf(definition)} />
+          <CompletionMeter value={rateOf(definition)} />
+        </div>
+        <AssigneeFaces ids={definition.assigneeIds} people={people} />
       </div>
     </li>
   );
 });
 ListRow.displayName = 'DefinitionListRow';
 
-export const ChecklistDefinitionRows = memo(({ definitions, selectionMode, selection, onToggleSelected, onOpen }: DefinitionViewProps) => (
+export const ChecklistDefinitionRows = memo(({ definitions, people, selectionMode, selection, onToggleSelected, onOpen }: DefinitionViewProps) => (
   <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
     {definitions.map((d) => (
-      <ListRow key={d.id} definition={d} selectionMode={selectionMode} selected={selection.has(d.id)} onToggle={onToggleSelected} onOpen={onOpen} />
+      <ListRow key={d.id} definition={d} people={people} selectionMode={selectionMode} selected={selection.has(d.id)} onToggle={onToggleSelected} onOpen={onOpen} />
     ))}
   </ul>
 ));
