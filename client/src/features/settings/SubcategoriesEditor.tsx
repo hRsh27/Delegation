@@ -114,8 +114,8 @@ const SubcategoryItem = ({ categoryId, categoryDepartmentId, sub }: SubcategoryI
         checked={sub.isActive}
         disabled={save.isPending}
         onChange={(next) => save.mutate({ categoryId, id: sub.id, payload: { isActive: next } })}
+        aria-label={`${sub.name} can be picked on tickets`}
       />
-      <span className="sr-only">{sub.isActive ? `${sub.name} is on` : `${sub.name} is off`}</span>
       <button type="button" aria-label={`Edit ${sub.name}`} onClick={() => setEditing(true)} className={ICON_BUTTON}>
         <Pencil size={15} aria-hidden />
       </button>

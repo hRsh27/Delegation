@@ -68,7 +68,6 @@ export const StarterCategoriesModal = ({ onClose }: StarterCategoriesModalProps)
       title="Add the usual categories"
       description="Each one is added with its subcategories and due times. You can change anything later."
       footer={footer}
-      showCloseButton={false}
       size="xl"
       draggable
     >
