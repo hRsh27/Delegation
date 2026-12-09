@@ -30,7 +30,7 @@ import {
 
 type OrgView = 'tree' | 'matrix';
 const VIEW_TABS: ViewTab<OrgView>[] = [
-  { key: 'tree', label: 'Org tree', icon: Network },
+  { key: 'tree', label: 'Org chart', icon: Network },
   { key: 'matrix', label: 'Directory', icon: Layers },
 ];
 

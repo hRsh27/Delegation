@@ -101,7 +101,7 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
       <SheetContent
         ref={contentRef}
         side={isMobile ? 'bottom' : 'right'}
-        showCloseButton={false}
+        showCloseButton={!isMobile}
         className={cn('flex gap-0 overflow-hidden p-0 font-sans shadow-none', isMobile ? 'max-h-[92dvh] rounded-t-2xl' : 'h-full w-full sm:max-w-[480px]')}
       >
         <SheetTitle className="sr-only">{name}</SheetTitle>
@@ -110,7 +110,7 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
 
         {user ? (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-            <header className="flex items-start gap-3 border-b border-border/60 px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
+            <header className="flex items-start gap-3 border-b border-border/60 px-4 pb-4 pt-4 sm:px-6 sm:pr-16 sm:pt-6">
               <Avatar name={name} src={resolveAvatarUrl(user.avatarUrl)} size="lg" online={online.has(user.id)} />
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <p className="line-clamp-2 break-words t-section font-display font-bold leading-tight text-text">{name}</p>
