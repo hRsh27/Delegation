@@ -3,6 +3,7 @@ import { users } from '../../db/schema/core.js';
 import { eq, and, inArray } from 'drizzle-orm';
 import { coordinatorReviewerIds, isCoordinatorRun } from '../checklistInstances/checklistCoordinatorRun.js';
 import { notifyMany, formatWaiting, type VerifiableChecklistInstance } from './notificationCore.js';
+import type { ChecklistExhibitionReset } from '../../db/schema/checklistDefinition.js';
 
 export const notifyChecklistPendingVerification = async (instance: VerifiableChecklistInstance) => {
   let recipientIds: string[];
@@ -201,30 +202,41 @@ export const notifyChecklistDueSoon = async (instance: { _id: string; title: str
   });
 }
 
-/** The evening of an exhibition's last day: the one run for the whole exhibition closes at midnight. */
-export const notifyChecklistExhibitionClosing = async (instance: { _id: string; title: string; assigneeIds: string[]; done: number; total: number; finalCall?: boolean }) => {
+const EXHIBITION_CLOSING_NOTE = {
+  final: { whole: 'A few minutes now keeps the whole exhibition on time.', day: 'A few minutes now keeps today on time.' },
+  tonight: { whole: "closes at midnight, the end of the exhibition's last day.", day: "closes at midnight. Tomorrow's checklist starts fresh." },
+} as const;
+
+/** The evening an exhibition run closes at midnight: the exhibition's last day, or every day for a run that resets daily. */
+export const notifyChecklistExhibitionClosing = async (instance: { _id: string; title: string; assigneeIds: string[]; done: number; total: number; finalCall?: boolean; oneDay?: boolean }) => {
   const left = Math.max(instance.total - instance.done, 0);
   const progress = `${instance.done} of ${instance.total} done${left ? `, just ${left} to go` : ''}.`;
+  const span = instance.oneDay ? 'day' : 'whole';
   return notifyMany(instance.assigneeIds, instance.finalCall ? {
     type: 'CHECKLIST_DUE_SOON',
     title: 'Exhibition checklist closes in 2 hours',
-    message: `"${instance.title}" closes at midnight. ${progress} A few minutes now keeps the whole exhibition on time.`,
+    message: `"${instance.title}" closes at midnight. ${progress} ${EXHIBITION_CLOSING_NOTE.final[span]}`,
     checklistInstanceId: instance._id,
   } : {
     type: 'CHECKLIST_DUE_SOON',
     title: 'Exhibition checklist closes tonight',
-    message: `"${instance.title}" closes at midnight, the end of the exhibition's last day. ${progress} There is still time to finish and submit it.`,
+    message: `"${instance.title}" ${EXHIBITION_CLOSING_NOTE.tonight[span]} ${progress} There is still time to finish and submit it.`,
     checklistInstanceId: instance._id,
   });
 }
 
+const EXHIBITION_RESET_NOTE: Record<ChecklistExhibitionReset, (lastDay: string) => string> = {
+  EXHIBITION: (lastDay) => `opens tomorrow and stays open until ${lastDay}. One checklist covers the whole exhibition, so you can fill it in as you go.`,
+  DAILY: (lastDay) => `starts tomorrow and runs until ${lastDay}. A fresh checklist opens every day of the exhibition, so fill each day's before midnight.`,
+};
+
 /** The day before an exhibition: its checklist opens tomorrow. Sent per checklist, before any run exists. */
-export const notifyChecklistExhibitionTomorrow = async (definition: { definitionId: string; name: string; assigneeIds: string[]; place: string | null; lastDay: string }) => {
+export const notifyChecklistExhibitionTomorrow = async (definition: { definitionId: string; name: string; assigneeIds: string[]; place: string | null; lastDay: string; reset: ChecklistExhibitionReset }) => {
   const where = definition.place ? ` at ${definition.place}` : '';
   return notifyMany(definition.assigneeIds, {
     type: 'CHECKLIST_EXHIBITION_TOMORROW',
     title: 'Exhibition checklist starts tomorrow',
-    message: `"${definition.name}"${where} opens tomorrow and stays open until ${definition.lastDay}. One checklist covers the whole exhibition, so you can fill it in as you go.`,
+    message: `"${definition.name}"${where} ${EXHIBITION_RESET_NOTE[definition.reset](definition.lastDay)}`,
   });
 }
 

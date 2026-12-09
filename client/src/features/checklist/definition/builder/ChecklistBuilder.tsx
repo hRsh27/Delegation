@@ -45,7 +45,7 @@ import {
 import { todayPeriodBoundIso, RECURRENCE_LABEL } from '../../checklistDisplay';
 import { emptyItemDraft, type ItemDraft } from '../itemDraft';
 import { normalizeItemOrder, cloneItemDraft, MAX_CHECKLIST_ITEMS } from '../itemSections';
-import type { ChecklistDefinition, ChecklistRecurrence, ChecklistScoringMode, ChecklistIcon, ChecklistResponseMode } from '../../../../api/checklistDefinitions';
+import type { ChecklistDefinition, ChecklistExhibitionReset, ChecklistRecurrence, ChecklistScoringMode, ChecklistIcon, ChecklistResponseMode } from '../../../../api/checklistDefinitions';
 
 const orgTodayKey = () => todayPeriodBoundIso().slice(0, 10);
 
@@ -100,6 +100,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const [occurrenceDays, setOccurrenceDays] = useState<number[]>([]);
   const [endDate, setEndDate] = useState('');
   const [exhibitions, setExhibitions] = useState<ExhibitionDraft[]>([]);
+  const [exhibitionReset, setExhibitionReset] = useState<ChecklistExhibitionReset>('EXHIBITION');
   const [includeOnLeave, setIncludeOnLeave] = useState(false);
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [responseMode, setResponseMode] = useState<ChecklistResponseMode>('SHARED');
@@ -174,6 +175,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     setOccurrenceDays(picked);
     setEndDate(def.endDate?.slice(0, 10) ?? '');
     setExhibitions(rosterFromPayload(def.exhibitionRanges));
+    setExhibitionReset(def.exhibitionReset ?? 'EXHIBITION');
     setIncludeOnLeave(def.includeOnLeave ?? false);
     setAssigneeIds(def.assigneeIds);
     setResponseMode(def.responseMode ?? 'SHARED');
@@ -198,6 +200,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
       occurrenceDays: picked,
       endDate: def.endDate?.slice(0, 10) ?? '',
       exhibitions: rosterFromPayload(def.exhibitionRanges),
+      exhibitionReset: def.exhibitionReset ?? 'EXHIBITION',
       includeOnLeave: def.includeOnLeave ?? false,
       responseMode: def.responseMode ?? 'SHARED',
       assigneeIds: def.assigneeIds,
@@ -226,6 +229,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     setOccurrenceDays(restored.occurrenceDays);
     setEndDate(restored.endDate);
     setExhibitions(restored.exhibitions ?? []);
+    setExhibitionReset(restored.exhibitionReset);
     setIncludeOnLeave(restored.includeOnLeave);
     setAssigneeIds(restored.assigneeIds);
     setResponseMode(restored.responseMode);
@@ -266,7 +270,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   useEffect(() => {
     liveRef.current = {
       snapshot: {
-        name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, includeOnLeave,
+        name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, includeOnLeave,
         responseMode, assigneeIds, reviewerIds, itemDrafts, sections,
       },
       baseline,
@@ -281,13 +285,13 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const markClean = () => {
     justSavedRef.current = true;
     setBaseline(snapshotKey({
-      name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, includeOnLeave,
+      name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, includeOnLeave,
       responseMode, assigneeIds, reviewerIds, itemDrafts, sections,
     }));
   };
 
   const isDirty = snapshotKey({
-    name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, includeOnLeave,
+    name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, includeOnLeave,
     responseMode, assigneeIds, reviewerIds, itemDrafts, sections,
   }) !== baseline;
 
@@ -501,7 +505,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
 
   const saveAsDraft = () => {
     const payload: Record<string, unknown> = {
-      name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, includeOnLeave,
+      name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, includeOnLeave,
       responseMode, assigneeIds, reviewerIds, itemDrafts, sections, step,
     };
     saveDraftMutation.mutate({ id: savedDraftId, title: name.trim() || 'Untitled checklist', payload }, {
@@ -541,6 +545,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
       occurrenceDays: pickerOf(recurrence) ? occurrenceDays : null,
       endDate: recurrence === 'DAILY' && endDate ? new Date(endDate).toISOString() : null,
       exhibitionRanges: hasRoster ? rosterToPayload(exhibitions) : null,
+      exhibitionReset,
       includeOnLeave,
       responseMode,
       assigneeIds: splitByVisible(assigneeIds, storePersonIds).shown,
@@ -643,6 +648,8 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
           onEndDateChange={setEndDate}
           exhibitions={exhibitions}
           onExhibitionsChange={changeExhibitions}
+          exhibitionReset={exhibitionReset}
+          onExhibitionResetChange={setExhibitionReset}
           includeOnLeave={includeOnLeave}
           onIncludeOnLeaveChange={setIncludeOnLeave}
           definitionId={definitionId}
@@ -703,6 +710,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
         occurrenceDays={occurrenceDays}
         endDate={endDate}
         exhibitions={hasRoster ? exhibitions : []}
+        exhibitionReset={exhibitionReset}
         includeOnLeave={includeOnLeave}
         responseMode={responseMode}
         itemDrafts={itemDrafts}

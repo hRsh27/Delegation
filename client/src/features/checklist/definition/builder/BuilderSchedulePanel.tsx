@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import {
   Store, Repeat, CalendarDays, Plane, CalendarRange, CalendarClock, CalendarCheck, Target, Sun, Clock, AlertCircle, Moon, Check, Sunrise, Sunset, Hourglass, Eye, Info, Search, ListPlus, X, type LucideIcon,
 } from 'lucide-react';
-import { Button, DatePicker, InlineError, Input, MonthDayPicker, Skeleton, TimePicker, ToggleChip, WeekdayPicker, formatWeekdays, ordinalDay, weekdayShortName } from '../../../../components';
+import { Button, DatePicker, InlineError, Input, MonthDayPicker, Segmented, Skeleton, TimePicker, ToggleChip, WeekdayPicker, formatWeekdays, ordinalDay, weekdayShortName } from '../../../../components';
 import { PICKER_SIZE, RECURRENCE_ORDER, RECURRENCE_REGISTRY } from '../../recurrenceRegistry';
 import { cn } from '@/lib/utils';
 import { useStoresQuery } from '../../hook';
@@ -12,9 +12,10 @@ import { WindowTimeline } from './WindowTimeline';
 import { BLANK_EXHIBITION, rangeProblem, rosterSentence, summariseRange, type ExhibitionDraft } from './exhibitionRange';
 import { ExhibitionRoster } from './ExhibitionRoster';
 import { RosterShare } from './RosterShare';
+import { EXHIBITION_RESET_COPY, EXHIBITION_RESET_OPTIONS } from './exhibitionReset';
 import { parseDateStr, toDateStr } from './scheduleDates';
 import { BuilderField as Field, BuilderSection as Section } from './BuilderSection';
-import type { ChecklistRecurrence } from '../../../../api/checklistDefinitions';
+import type { ChecklistExhibitionReset, ChecklistRecurrence } from '../../../../api/checklistDefinitions';
 
 
 const RECURRENCE_ICON: Record<ChecklistRecurrence, LucideIcon> = {
@@ -80,6 +81,8 @@ interface BuilderSchedulePanelProps {
   onEndDateChange: (value: string) => void;
   exhibitions: ExhibitionDraft[];
   onExhibitionsChange: (rows: ExhibitionDraft[]) => void;
+  exhibitionReset: ChecklistExhibitionReset;
+  onExhibitionResetChange: (value: ChecklistExhibitionReset) => void;
   definitionId?: string;
   includeOnLeave: boolean;
   onIncludeOnLeaveChange: (value: boolean) => void;
@@ -138,6 +141,8 @@ export const BuilderSchedulePanel = ({
   onEndDateChange,
   exhibitions,
   onExhibitionsChange,
+  exhibitionReset,
+  onExhibitionResetChange,
   includeOnLeave,
   onIncludeOnLeaveChange,
   definitionId,
@@ -179,7 +184,7 @@ export const BuilderSchedulePanel = ({
   };
 
   const runWindowText = [
-    hasRoster && 'Open from the first to the last day of each exhibition',
+    hasRoster && EXHIBITION_RESET_COPY[exhibitionReset].window,
     timed && windowSentence(opensTime, cutoffTime, isOvernight),
     'Due at the end of the day',
   ].find(Boolean) as string;
@@ -346,9 +351,10 @@ export const BuilderSchedulePanel = ({
           >
             {hasRoster ? (
               <>
-                <Note tone="muted" icon={Info}>
-                  Staff get one checklist for each exhibition, open from its first to its last day. It shows on their phones from the exhibition's first day. Answers stay as they are across the run. The next exhibition starts a fresh one, and earlier ones stay in history. Plan one month at a time: when next month's roster is out, change the rows and apply them to every checklist.
-                </Note>
+                <Field label="New checklist">
+                  <Segmented label="New checklist" value={exhibitionReset} onChange={onExhibitionResetChange} options={EXHIBITION_RESET_OPTIONS} className="sm:self-start" />
+                </Field>
+                <Note tone="muted" icon={Info}>{EXHIBITION_RESET_COPY[exhibitionReset].note}</Note>
                 <ExhibitionRoster rows={exhibitions} onChange={onExhibitionsChange} activeWeekdays={activeWeekdays} />
                 <RosterShare storeIds={storeIds} definitionId={definitionId} rows={exhibitions} activeWeekdays={activeWeekdays} onUse={onExhibitionsChange} />
                 <div className="w-fit">
@@ -536,7 +542,7 @@ export const BuilderSchedulePanel = ({
       <section aria-label="Schedule summary" className="flex flex-col gap-3 rounded-2xl border border-primary-500/25 bg-primary-500/6 p-4 sm:p-5">
         <h3 className="t-card font-display font-bold text-text">How it will run</h3>
         <ul className="flex flex-col gap-2">
-          <SummaryLine icon={Repeat} strong>{hasRoster ? 'One run per exhibition' : repeatSentence(recurrence, startDate, formatWeekdays(activeWeekdays))}</SummaryLine>
+          <SummaryLine icon={Repeat} strong>{hasRoster ? EXHIBITION_RESET_COPY[exhibitionReset].repeats : repeatSentence(recurrence, startDate, formatWeekdays(activeWeekdays))}</SummaryLine>
           {recurrence === 'DAILY' && hasRoster && <SummaryLine icon={CalendarRange}>{rosterSentence(exhibitions, activeWeekdays)}</SummaryLine>}
           {recurrence === 'DAILY' && !hasRoster && endDate && (
             <SummaryLine icon={CalendarRange}>Stops after {parseDateStr(endDate)?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</SummaryLine>

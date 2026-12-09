@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { exhibitionSpan, planExhibitionRuns, type PlanRun } from "./exhibitionRunPlan.js"
+import { exhibitionSpan, planDailyExhibitionRuns, planExhibitionRuns, type PlanRun } from "./exhibitionRunPlan.js"
 
 const day = (key: string) => new Date(`${key}T00:00:00.000Z`)
 const next = (key: string) => new Date(day(key).getTime() + 86_400_000)
@@ -84,5 +84,53 @@ describe("planExhibitionRuns", () => {
 
     it("does nothing without a roster", () => {
         expect(planExhibitionRuns([], [run({ id: "d9", periodKey: "2026-12-09" })], NOW)).toEqual({ rekey: [], recycle: [], respan: [] })
+    })
+})
+
+describe("planDailyExhibitionRuns", () => {
+    const TODAY = "2026-12-09"
+    const whole = (over: Partial<PlanRun> & { id: string }) => run({ periodKey: EXPO.start, ...exhibitionSpan(EXPO), ...over })
+
+    it("shrinks an exhibition run that starts today to today", () => {
+        const plan = planDailyExhibitionRuns([whole({ id: "x", periodKey: TODAY, ...exhibitionSpan({ start: TODAY, end: EXPO.end }) })], TODAY, NOW)
+        expect(plan).toEqual({ shorten: ["x"], moveToToday: [], remove: [] })
+    })
+
+    it("moves a started exhibition run to today and removes an untouched one", () => {
+        const plan = planDailyExhibitionRuns([
+            whole({ id: "started", hasProgress: true }),
+            whole({ id: "untouched", storeId: "s2" }),
+        ], TODAY, NOW)
+        expect(plan).toEqual({ shorten: [], moveToToday: ["started"], remove: ["untouched"] })
+    })
+
+    it("removes today's untouched run when a started exhibition run takes its place", () => {
+        const plan = planDailyExhibitionRuns([whole({ id: "started", hasProgress: true }), run({ id: "today", periodKey: TODAY })], TODAY, NOW)
+        expect(plan).toEqual({ shorten: [], moveToToday: ["started"], remove: ["today"] })
+    })
+
+    it("keeps today's started run and closes the exhibition run on its first day", () => {
+        const plan = planDailyExhibitionRuns([whole({ id: "started", hasProgress: true }), run({ id: "today", periodKey: TODAY, hasProgress: true })], TODAY, NOW)
+        expect(plan).toEqual({ shorten: ["started"], moveToToday: [], remove: [] })
+    })
+
+    it("keeps each store and scope apart", () => {
+        const plan = planDailyExhibitionRuns([
+            whole({ id: "a", hasProgress: true }),
+            run({ id: "other-store", periodKey: TODAY, storeId: "s2", hasProgress: true }),
+            run({ id: "other-scope", periodKey: TODAY, scopeKey: "u1" }),
+        ], TODAY, NOW)
+        expect(plan).toEqual({ shorten: [], moveToToday: ["a"], remove: [] })
+    })
+
+    it("leaves daily runs, settled history, recycled runs and future exhibitions alone", () => {
+        const past = { start: "2026-11-01", end: "2026-11-03" }
+        const plan = planDailyExhibitionRuns([
+            run({ id: "daily", periodKey: TODAY }),
+            run({ id: "old", periodKey: past.start, ...exhibitionSpan(past), hasProgress: true }),
+            whole({ id: "binned", deleted: true }),
+            run({ id: "ahead", periodKey: "2026-12-12", ...exhibitionSpan({ start: "2026-12-12", end: "2026-12-14" }) }),
+        ], TODAY, NOW)
+        expect(plan).toEqual({ shorten: [], moveToToday: [], remove: [] })
     })
 })

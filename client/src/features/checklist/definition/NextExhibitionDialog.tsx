@@ -1,18 +1,20 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, CalendarPlus, CheckCircle2, Info, type LucideIcon } from 'lucide-react';
 import { Button, DatePicker, Modal } from '../../../components';
-import type { ExhibitionRange } from '../../../api/checklistDefinitions';
+import type { ChecklistExhibitionReset, ExhibitionRange } from '../../../api/checklistDefinitions';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 import { cn } from '@/lib/utils';
 import { useStartNextExhibitionMutation } from '../hook';
 import { orgDayKey } from '../orgTime';
 import { parseDateStr, toDateStr } from './builder/scheduleDates';
+import { EXHIBITION_RESET_COPY } from './builder/exhibitionReset';
 
 interface NextExhibitionDialogProps {
   open: boolean;
   onClose: () => void;
   definitionId: string;
   ranges: ExhibitionRange[];
+  reset: ChecklistExhibitionReset;
   /** This checklist's recent runs, to show how far the running exhibition got before it is closed. */
   runs: ChecklistInstance[];
   storeNameById: Map<string, string> | null;
@@ -41,7 +43,7 @@ const dayLabel = (key: string) => new Date(`${key}T00:00:00Z`).toLocaleDateStrin
 const placeOf = (r: ExhibitionRange) => [r.location, r.venue].filter(Boolean).join(', ');
 
 // Ends the running exhibition yesterday and starts a new one today, so the next checklist begins fresh.
-export const NextExhibitionDialog = ({ open, onClose, definitionId, ranges, runs, storeNameById }: NextExhibitionDialogProps) => {
+export const NextExhibitionDialog = ({ open, onClose, definitionId, ranges, reset, runs, storeNameById }: NextExhibitionDialogProps) => {
   // Read once when the dialog opens; it is mounted only while open.
   const [today] = useState(() => orgDayKey(Date.now()));
   const current = useMemo(() => ranges.find((r) => r.start <= today && today <= r.end) ?? null, [ranges, today]);
@@ -53,13 +55,19 @@ export const NextExhibitionDialog = ({ open, onClose, definitionId, ranges, runs
   const mutation = useStartNextExhibitionMutation();
 
   const startedToday = current?.start === today;
-  const openRuns = useMemo(() => (current && !startedToday
+  const daily = reset === 'DAILY';
+  const openRuns = useMemo(() => (current && !startedToday && !daily
     ? runs.filter((r) => r.periodKey === current.start).map((r) => ({ run: r, ...progressOf(r) })).filter((r) => r.open)
-    : []), [runs, current, startedToday]);
+    : []), [runs, current, startedToday, daily]);
   const where = current ? placeOf(current) : '';
   const yesterday = dayLabel(shiftKey(today, -1));
-  const tone: Tone = !current || startedToday ? 'info' : openRuns.length ? 'open' : 'done';
+  const tone: Tone = !current || startedToday || daily ? 'info' : openRuns.length ? 'open' : 'done';
   const { box, icon, Icon } = TONE[tone];
+  const infoText = [
+    !current && 'No exhibition is running today. This adds a new one to the roster.',
+    startedToday && 'An exhibition already started today.',
+    `${where ? `The exhibition at ${where}` : 'The running exhibition'} closes as of ${yesterday}. Its daily checklists stay in history, and today's carries on under the new one.`,
+  ].find(Boolean) as string;
   const problem = startedToday
     ? 'This exhibition started today. Change its dates in the builder instead.'
     : !end
@@ -85,7 +93,7 @@ export const NextExhibitionDialog = ({ open, onClose, definitionId, ranges, runs
       size="md"
       icon={<CalendarPlus className="size-5" />}
       title="Start next exhibition"
-      description={`Starts today, ${dayLabel(today)}. One checklist for the whole exhibition.`}
+      description={`Starts today, ${dayLabel(today)}. ${EXHIBITION_RESET_COPY[reset].startNext}`}
       dirty={!!(location || venue || venueClass)}
       footer={
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
@@ -101,7 +109,7 @@ export const NextExhibitionDialog = ({ open, onClose, definitionId, ranges, runs
           <Icon size={15} className={cn('mt-0.5 shrink-0', icon)} aria-hidden="true" />
           <div className="flex min-w-0 flex-col gap-1.5 t-meta font-display leading-snug text-text-secondary">
             {tone === 'info' && (
-              <p>{current ? 'An exhibition already started today.' : 'No exhibition is running today. This adds a new one to the roster.'}</p>
+              <p>{infoText}</p>
             )}
             {tone === 'done' && (
               <p>

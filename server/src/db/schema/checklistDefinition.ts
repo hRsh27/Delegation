@@ -24,6 +24,9 @@ import type { ExhibitionRange } from '../../modules/scores/workingDayRules.js';
 export const CHECKLIST_SCORING_MODES = ['RULE', 'POINTS'] as const;
 export type ChecklistScoringMode = (typeof CHECKLIST_SCORING_MODES)[number];
 
+export const CHECKLIST_EXHIBITION_RESETS = ['EXHIBITION', 'DAILY'] as const;
+export type ChecklistExhibitionReset = (typeof CHECKLIST_EXHIBITION_RESETS)[number];
+
 export const CHECKLIST_RECURRENCES = ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY', 'ONE_TIME', 'TWICE_WEEKLY', 'TWICE_MONTHLY'] as const;
 export type ChecklistRecurrence = (typeof CHECKLIST_RECURRENCES)[number];
 export const CHECKLIST_RESPONSE_MODES = ['SHARED', 'PER_DEPARTMENT', 'PER_USER'] as const;
@@ -109,6 +112,7 @@ export const checklistDefinitions = mysqlTable(
     occurrenceDays: json('occurrenceDays').$type<number[]>(),
     endDate: datetime('endDate', { mode: 'date' }),
     exhibitionRanges: json('exhibitionRanges').$type<ExhibitionRange[]>(),
+    exhibitionReset: mysqlEnum('exhibitionReset', CHECKLIST_EXHIBITION_RESETS).notNull().default('EXHIBITION'),
     includeOnLeave: boolean('includeOnLeave').notNull().default(false),
     version: int('version').notNull().default(1),
     createdBy: varchar('createdBy', { length: 191 }).notNull().references(() => users.id),

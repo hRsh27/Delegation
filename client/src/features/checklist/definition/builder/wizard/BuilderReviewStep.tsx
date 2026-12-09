@@ -12,11 +12,12 @@ import { WindowTimeline } from '../WindowTimeline';
 import { isOvernightWindow } from '../scheduleWindow';
 import { pickedLabel } from '../scheduleSummary';
 import { formatRangeDays, rosterRunDays, type ExhibitionDraft } from '../exhibitionRange';
+import { EXHIBITION_RESET_COPY } from '../exhibitionReset';
 import { ChecklistPreviewSheet } from '../ChecklistPhonePreview';
 import { RECURRENCE_REGISTRY } from '../../../recurrenceRegistry';
 import { STEPS } from '../builderModel';
 import type { ItemDraft } from '../../itemDraft';
-import type { ChecklistRecurrence, ChecklistResponseMode } from '../../../../../api/checklistDefinitions';
+import type { ChecklistExhibitionReset, ChecklistRecurrence, ChecklistResponseMode } from '../../../../../api/checklistDefinitions';
 
 interface BuilderReviewStepProps {
   name: string;
@@ -31,6 +32,7 @@ interface BuilderReviewStepProps {
   occurrenceDays: number[];
   endDate?: string;
   exhibitions?: ExhibitionDraft[];
+  exhibitionReset?: ChecklistExhibitionReset;
   includeOnLeave?: boolean;
   responseMode: ChecklistResponseMode;
   itemDrafts: ItemDraft[];
@@ -140,7 +142,7 @@ const OUTCOME_TONE = {
 } as const;
 
 export const BuilderReviewStep = ({
-  name, description, storeIds, recurrence, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate = '', exhibitions = [], includeOnLeave = false, responseMode,
+  name, description, storeIds, recurrence, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate = '', exhibitions = [], exhibitionReset = 'EXHIBITION', includeOnLeave = false, responseMode,
   itemDrafts, assigneeIds, reviewerIds, sectionValidity, hasPeople, hideSubmit = false, onEditSection, canSubmit, isSubmitting,
   isEditing, isActive, onSubmit, submitError, onReloadLatest,
 }: BuilderReviewStepProps) => {
@@ -291,7 +293,7 @@ export const BuilderReviewStep = ({
                 <>
                   <Row label="Runs">
                     <ul className="flex flex-wrap gap-1.5" aria-label="When it runs">
-                      <li><IconChip icon={false} label="One run per exhibition" /></li>
+                      <li><IconChip icon={false} label={EXHIBITION_RESET_COPY[exhibitionReset].repeats} /></li>
                       <li><IconChip icon={false} label={plural(rosterRunDays(exhibitions, activeWeekdays), 'run day', 'run days')} labelClassName="tabular-nums" /></li>
                       {includeOnLeave && <li><IconChip icon={false} label="Leave and travel still fill" /></li>}
                     </ul>
@@ -315,7 +317,7 @@ export const BuilderReviewStep = ({
                     </ul>
                   </Row>
                   <Row label="Open">
-                    <span className="text-text-secondary">From the first to the last day of each exhibition</span>
+                    <span className="text-text-secondary">{EXHIBITION_RESET_COPY[exhibitionReset].window}</span>
                   </Row>
                 </>
               ) : (

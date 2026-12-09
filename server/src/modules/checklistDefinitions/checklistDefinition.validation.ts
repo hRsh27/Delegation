@@ -3,7 +3,7 @@ import { z } from "zod"
 import { lateWindowProblem, sameOpenAndCloseProblem, type LateWindowInput } from "./lateWindow.js"
 import {
     CHECKLIST_RECURRENCES,
-    CHECKLIST_SCORING_MODES,
+    CHECKLIST_SCORING_MODES, CHECKLIST_EXHIBITION_RESETS,
     CHECKLIST_ASSIGNEE_ROLES,
     CHECKLIST_RESPONSE_MODES,
     CHECKLIST_ICONS,
@@ -233,6 +233,7 @@ const checklistDefinitionFields = {
         .transform((d) => [...new Set(d)].sort()).nullable().optional(),
     endDate: z.string().refine((v) => !Number.isNaN(new Date(v).getTime()), "Last day isn't a valid date").nullable().optional(),
     includeOnLeave: z.boolean().optional(),
+    exhibitionReset: z.enum(CHECKLIST_EXHIBITION_RESETS).optional(),
     exhibitionRanges: z.array(exhibitionRangeShape).min(1, "Add at least one exhibition or clear the roster").max(MAX_EXHIBITIONS, `A roster can hold at most ${MAX_EXHIBITIONS} exhibitions`).nullable().optional(),
     items: z.array(definitionItemShape).min(1, "At least one checklist item is required").max(200, "A checklist can have at most 200 items"),
 }

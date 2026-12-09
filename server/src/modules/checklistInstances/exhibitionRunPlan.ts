@@ -87,3 +87,38 @@ export const planExhibitionRuns = (ranges: readonly PlanRange[], runs: readonly 
 
     return plan
 }
+
+export type DailyRunPlan = {
+    shorten: string[]
+    moveToToday: string[]
+    remove: string[]
+}
+
+const runSlot = (run: Pick<PlanRun, "storeId" | "scopeKey">) => `${run.storeId}|${run.scopeKey}`
+
+export const planDailyExhibitionRuns = (runs: readonly PlanRun[], today: string, localNowMs: number): DailyRunPlan => {
+    const plan: DailyRunPlan = { shorten: [], moveToToday: [], remove: [] }
+    const live = runs.filter((r) => !r.deleted)
+    const todaysRun = new Map(live.filter((r) => r.periodKey === today).map((r) => [runSlot(r), r]))
+    const spansDays = (r: PlanRun) => r.periodEnd.getTime() - r.periodStart.getTime() > DAY_MS
+
+    for (const run of live) {
+        if (!spansDays(run) || run.periodEnd.getTime() <= localNowMs || run.periodKey > today) continue
+        if (run.periodKey === today) {
+            plan.shorten.push(run.id)
+            continue
+        }
+        if (!run.hasProgress) {
+            plan.remove.push(run.id)
+            continue
+        }
+        const current = todaysRun.get(runSlot(run))
+        if (current?.hasProgress) {
+            plan.shorten.push(run.id)
+            continue
+        }
+        if (current) plan.remove.push(current.id)
+        plan.moveToToday.push(run.id)
+    }
+    return plan
+}

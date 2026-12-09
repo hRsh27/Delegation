@@ -25,6 +25,7 @@ import {
 } from '../checklistDisplay';
 import { StoreCompletionList } from './StoreCompletionList';
 import { NextExhibitionDialog } from './NextExhibitionDialog';
+import { EXHIBITION_RESET_COPY } from './builder/exhibitionReset';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 
@@ -282,7 +283,7 @@ export const ChecklistDefinitionDetail = () => {
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/60 pt-3 t-meta font-display sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-6 sm:pt-4">
           {[
             { label: 'Stores', value: definition.storeIds.length === 0 ? 'None' : String(definition.storeIds.length), title: storeNames ?? undefined },
-            { label: 'Repeats', value: definition.exhibitionRanges?.length ? 'Once per exhibition' : RECURRENCE_LABEL[definition.recurrence] ?? definition.recurrence },
+            { label: 'Repeats', value: definition.exhibitionRanges?.length ? EXHIBITION_RESET_COPY[definition.exhibitionReset ?? 'EXHIBITION'].repeats : RECURRENCE_LABEL[definition.recurrence] ?? definition.recurrence },
             { label: 'Assigned', value: String(definition.assigneeIds.length) },
             { label: 'Starts', value: formatDate(definition.startDate) },
             { label: 'Copies', value: COPIES_LABEL[definition.responseMode] },
@@ -363,6 +364,7 @@ export const ChecklistDefinitionDetail = () => {
           onClose={() => setNextExhibitionOpen(false)}
           definitionId={definition.id}
           ranges={definition.exhibitionRanges}
+          reset={definition.exhibitionReset ?? 'EXHIBITION'}
           runs={instances ?? []}
           storeNameById={storeNameById}
         />
