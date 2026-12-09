@@ -144,13 +144,13 @@ export const ScoreStrip = ({ kind, id, name, row, from, to, failed }: ScoreStrip
       viewTransition
       to={scoresHref(kind, id, name, from, to)}
       aria-label={`Open ${name}'s scores`}
-      className="group/score relative z-10 flex flex-col gap-2.5 rounded-xl border border-border/60 bg-surface-hover/50 p-3 transition-colors duration-150 hover:border-primary-300 hover:bg-primary-500/5 active:scale-[0.985] outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:bg-surface-hover/30"
+      className="@container/score group/score relative z-10 flex flex-col gap-2.5 rounded-xl border border-border/60 bg-surface-hover/50 p-3 transition-colors duration-150 hover:border-primary-300 hover:bg-primary-500/5 active:scale-[0.985] outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:bg-surface-hover/30"
     >
       <span className="flex items-center gap-2.5">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-800 text-white" aria-hidden="true">
           <Trophy className="size-4" strokeWidth={2.25} />
         </span>
-        <span className="min-w-0 flex-1 t-meta font-display font-semibold text-text-secondary"><span className="max-sm:hidden">Score this month</span><span className="sm:hidden">This month</span></span>
+        <span className="min-w-0 flex-1 truncate t-meta font-display font-semibold text-text-secondary"><span className="@max-[20rem]/score:hidden">Score this month</span><span className="hidden @max-[20rem]/score:inline">This month</span></span>
         {loading ? (
           <Skeleton className="h-5 w-12" />
         ) : overall === null ? (
@@ -160,7 +160,7 @@ export const ScoreStrip = ({ kind, id, name, row, from, to, failed }: ScoreStrip
             <span className={cn('t-stat font-display font-extrabold leading-none tabular-nums', TONE_TEXT[tone])}>
               <CountUp value={Math.round(overall)} fromZero format={(n) => `${n}%`} />
             </span>
-            <span className="max-sm:hidden"><ToneChip tone={tone} /></span>
+            <span className="hidden @[22rem]/score:inline-flex"><ToneChip tone={tone} /></span>
           </>
         )}
         <ChevronRight className="size-4 shrink-0 text-text-light transition-transform duration-150 group-hover/score:translate-x-0.5" aria-hidden="true" />
@@ -169,7 +169,7 @@ export const ScoreStrip = ({ kind, id, name, row, from, to, failed }: ScoreStrip
       {overall !== null && (
         <span className="flex flex-col gap-1">
           <RangeLine value={overall} tone={tone} />
-          <span className="relative block h-3.5 t-meta font-medium text-text-light max-sm:hidden" aria-hidden="true">
+          <span className="relative block h-3.5 t-meta font-medium text-text-light @max-[18rem]/score:hidden" aria-hidden="true">
             <span className="absolute left-0">0</span>
             <span className="absolute -translate-x-1/2" style={{ left: '50%' }}>50</span>
             <span className="absolute -translate-x-1/2" style={{ left: '80%' }}>80</span>
@@ -183,14 +183,16 @@ export const ScoreStrip = ({ kind, id, name, row, from, to, failed }: ScoreStrip
           {modules.map((m, i) => {
             const t = rateTone(m.score, Number.MAX_SAFE_INTEGER);
             return (
-              <span key={m.key} className="flex min-w-0 flex-col gap-1">
-                {/* Phones: the module icon stands in for its name so the three columns never truncate. */}
-                <span className="flex items-center justify-between gap-1 sm:items-baseline">
-                  <span className="truncate t-meta font-medium text-text-muted max-sm:hidden">{m.label}</span>
-                  <m.icon className="size-3.5 shrink-0 text-text-muted sm:hidden" strokeWidth={2.25} aria-label={m.label} />
-                  <span className={cn('t-meta font-display font-bold tabular-nums', TONE_TEXT[t])}>{Math.round(m.score)}%</span>
+              <span key={m.key} className="flex min-w-0 flex-col gap-1" title={`${m.label}: ${Math.round(m.score)}%`}>
+                {/* The name gets its own line so it never shares width with the percent; narrow strips show only the icon. */}
+                <span className="flex min-w-0 items-center gap-1 text-text-muted">
+                  <m.icon className="size-3.5 shrink-0" strokeWidth={2.25} aria-label={m.label} />
+                  <span className="truncate t-meta font-medium @max-[19rem]/score:hidden">{m.label}</span>
                 </span>
-                <RangeLine value={m.score} tone={t} size="sm" delay={120 + i * 70} />
+                <span className="flex items-center gap-1.5">
+                  <span className="min-w-0 flex-1"><RangeLine value={m.score} tone={t} size="sm" delay={120 + i * 70} /></span>
+                  <span className={cn('shrink-0 t-meta font-display font-bold tabular-nums', TONE_TEXT[t])}>{Math.round(m.score)}%</span>
+                </span>
               </span>
             );
           })}

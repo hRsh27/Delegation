@@ -1,12 +1,12 @@
 import { memo } from 'react';
 import { Building2, Store } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Avatar, RoleChip, PresenceChip, StateChip } from '../../../components';
+import { Avatar, PresenceChip, StateChip } from '../../../components';
 import type { AdminUser } from '../../../api/admin';
 import { ROLE_META, isDepartmentHead } from '../roleBadge';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import { UserActionsMenu, type UserActionHandlers } from './UserActionsMenu';
-import { DepartmentHeadChip } from './UserBits';
+import { DepartmentHeadChip, RolePill } from './UserBits';
 import { deactivatedLabel, fullName } from './userDisplay';
 import { useCustomRoleNames } from '../customRoles/useCustomRoleNames';
 
@@ -102,7 +102,7 @@ const UserRowComponent = ({
 
       <td className={CELL_CLASS}>
         <div className="flex flex-wrap items-center gap-1">
-          <RoleChip role={user.role} label={user.customRoleId ? customRoleNames.get(user.customRoleId) : undefined} />
+          <RolePill role={user.role} label={(user.customRoleId && customRoleNames.get(user.customRoleId)) || ROLE_META[user.role].label} />
           {isDepartmentHead(user.role) && <DepartmentHeadChip />}
         </div>
       </td>

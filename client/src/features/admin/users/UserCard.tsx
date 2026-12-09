@@ -1,17 +1,18 @@
 import { memo } from 'react';
 import { Link } from 'react-router';
-import { Clock, Mail, Phone, Smartphone } from 'lucide-react';
+import { Building2, Clock, Mail, MapPinOff, Phone, Smartphone, Store } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ENTITY_CARD_CLASS, Avatar, Skeleton, RoleChip, PresenceChip } from '../../../components';
+import { ENTITY_CARD_CLASS, Avatar, Skeleton, PresenceChip } from '../../../components';
+import { WORK_CODE_CLASS } from '../../../components/workCard';
 import type { AdminUser } from '../../../api/admin';
 import { ROLE_META, isDepartmentHead } from '../roleBadge';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import { formatRelativeTime } from '../../dashboard/dashboardDisplay';
 import { UserActionsMenu, type UserActionHandlers } from './UserActionsMenu';
 import type { ExplorerRow } from '../../../api/scores';
-import { CardChip, ScoreStrip } from '../directory/orgScores';
+import { ScoreStrip } from '../directory/orgScores';
 import { scoresHref } from '../directory/orgScoreData';
-import { DepartmentHeadChip } from './UserBits';
+import { DepartmentHeadChip, PlaceTag, RolePill } from './UserBits';
 import { deactivatedLabel, fullName } from './userDisplay';
 import { getAppLink, shareAppLink } from '../../../lib/installPrompt';
 import { useCustomRoleNames } from '../customRoles/useCustomRoleNames';
@@ -80,7 +81,7 @@ const UserCardComponent = ({
                 {name}
               </button>
             </h3>
-            {user.employeeId && <p className="t-meta font-display font-semibold text-text-secondary tabular-nums">{user.employeeId}</p>}
+            {user.employeeId && <span className={cn(WORK_CODE_CLASS, 'self-start tabular-nums')}>{user.employeeId}</span>}
             <p className="t-meta font-display text-text-muted truncate" title={user.email}>{user.email}</p>
           </div>
         </div>
@@ -88,24 +89,28 @@ const UserCardComponent = ({
         <UserActionsMenu user={user} isBusy={busy} isSelf={isSelf} {...actions} />
       </header>
 
-      {/* Role, department and store share one wrapping row so the card stays short on a phone. */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <RoleChip compact role={user.role} label={user.customRoleId ? customRoleNames.get(user.customRoleId) : undefined} />
-        {isDepartmentHead(user.role) && <DepartmentHeadChip />}
-        {user.departmentId && departmentName ? (
-          <Link
-            viewTransition
-            to={scoresHref('department', user.departmentId, departmentName, scoreWindow.from, scoreWindow.to)}
-            aria-label={`Open ${departmentName}'s scores`}
-            className="relative z-10 max-w-full min-w-0 rounded-md outline-none transition-opacity duration-150 hover:opacity-80 focus-visible:ring-2 focus-visible:ring-primary-500/40"
-          >
-            <CardChip icon={false} tone="primary" label={departmentName} />
-          </Link>
-        ) : (
-          <CardChip icon={false} label="No department" />
-        )}
-        <CardChip icon={false} tone={storeName ? 'coral' : 'neutral'} label={storeName ?? 'No store'} />
-        <PresenceChip compact online={online} text={presenceText} deactivated={!user.isActive} deactivatedLabel={deactivatedLabel(user)} className="ml-auto" />
+      {/* Badges (role, head, presence) on one row; department and store as an icon line under them. */}
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <RolePill role={user.role} label={(user.customRoleId && customRoleNames.get(user.customRoleId)) || ROLE_META[user.role].label} />
+          {isDepartmentHead(user.role) && <DepartmentHeadChip />}
+          <PresenceChip compact online={online} text={presenceText} deactivated={!user.isActive} deactivatedLabel={deactivatedLabel(user)} className="ml-auto" />
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          {user.departmentId && departmentName ? (
+            <Link
+              viewTransition
+              to={scoresHref('department', user.departmentId, departmentName, scoreWindow.from, scoreWindow.to)}
+              aria-label={`Open ${departmentName}'s scores`}
+              className="relative z-10 inline-flex max-w-full min-w-0 rounded-md outline-none transition-colors duration-150 hover:[&_span]:text-primary-700 dark:hover:[&_span]:text-primary-300 focus-visible:ring-2 focus-visible:ring-primary-500/40"
+            >
+              <PlaceTag icon={Building2} label={departmentName} />
+            </Link>
+          ) : (
+            <PlaceTag icon={MapPinOff} label="No department" missing />
+          )}
+          <PlaceTag icon={storeName ? Store : MapPinOff} label={storeName ?? 'No store'} missing={!storeName} />
+        </div>
       </div>
 
       <ScoreStrip kind="person" id={user.id} name={name} row={score} from={scoreWindow.from} to={scoreWindow.to} failed={scoreWindow.failed} />
