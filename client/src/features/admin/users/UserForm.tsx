@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { UserPlus, ClipboardCheck, ShieldCheck, Building2, Store, KeyRound, User, Mail, Phone, CalendarOff, Copy, Wand2, Pencil, Shirt, Network, Check, AlertCircle, IdCard } from 'lucide-react';
-import { Input, Button, Modal, Combobox, Avatar, AvatarUpload, WeekdayPicker, InlineError, Switch, useConfirm, RoleChip, ROLE_LOOK, DepartmentChip, StoreChip, IconChip, formatWeekdays } from '../../../components';
+import { UserPlus, UserPen, ClipboardCheck, ShieldCheck, Building2, Store, KeyRound, User, Mail, Phone, CalendarOff, Copy, Wand2, Pencil, Shirt, Network, Check, AlertCircle, IdCard } from 'lucide-react';
+import { Input, Button, Modal, Combobox, Avatar, AvatarUpload, WeekdayPicker, InlineError, useConfirm, RoleChip, ROLE_LOOK, DepartmentChip, StoreChip, IconChip, formatWeekdays } from '../../../components';
 import { cn } from '@/lib/utils';
 import {
   useCreateUserMutation,
@@ -26,7 +26,7 @@ import { ROLE_META, ROLE_ORDER, isDepartmentHead } from '../roleBadge';
 import { useCustomRolesQuery } from '../hook';
 import type { CustomRole } from '../../../api/customRoles';
 import { useAuth } from '../../../context/AuthContext';
-import { FormField, FormPreview, FormSection } from './FormField';
+import { FormField, FormPreview, FormSection, ToggleField } from './FormField';
 import { PasswordSharedPanel, PasswordVisibilityToggle, ResetPasswordSection } from './PasswordPanels';
 import { MIN_PASSWORD_LENGTH, copyText, generatePassword } from './passwordTools';
 import { fullName } from './userDisplay';
@@ -147,18 +147,23 @@ const CustomRolePicker = ({
     <div className="flex flex-col gap-2">
       <RolePicker value={role} onChange={onRoleChange} roles={roleChoices} />
       {options.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {options.map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => onPickCustomRole(r)}
-              className="flex items-center gap-1.5 min-h-9 px-2.5 rounded-lg border border-border bg-surface hover:border-primary-300 t-meta font-display font-semibold text-text-secondary cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
-            >
-              {r.name}
-              <span className="text-text-light font-normal">· {ROLE_META[r.baseRole].label}</span>
-            </button>
-          ))}
+        <div className="@container">
+          <div className="grid grid-cols-2 gap-2 @[36rem]:grid-cols-4">
+          {options.map((r) => {
+            const { icon: Icon, tone } = ROLE_LOOK[r.baseRole];
+            return (
+              <button key={r.id} type="button" onClick={() => onPickCustomRole(r)} className={cn(PILL_CLASS, pillState(false))}>
+                <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-white', tone)}>
+                  <Icon className="size-3.5" strokeWidth={2.5} aria-hidden />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="break-words t-meta font-display font-semibold leading-tight text-text-secondary">{r.name}</span>
+                  <span className="t-meta font-display text-text-muted leading-tight">Acts as {ROLE_META[r.baseRole].label}</span>
+                </span>
+              </button>
+            );
+          })}
+          </div>
         </div>
       )}
     </div>
@@ -480,12 +485,11 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
     <Modal
       open
       onClose={created ? requestCloseCreated : requestClose}
-      icon={<UserPlus className="w-5 h-5" />}
+      icon={isEditing ? <UserPen className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
       title={modalTitle}
       description={modalDescription}
       footer={footer}
       size="lg"
-      showCloseButton={false}
       draggable
     >
       {created ? (
@@ -495,7 +499,21 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
           <form id="user-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
             <fieldset disabled={isPending} className="flex flex-col gap-4 sm:gap-5 disabled:opacity-70">
               <FormPreview
-                lead={<Avatar name={previewName || 'New person'} src={isEditing ? resolveAvatarUrl(avatarUrl) : null} size="lg" />}
+                lead={
+                  isEditing && user ? (
+                    <AvatarUpload
+                      compact
+                      name={fullName(user)}
+                      src={resolveAvatarUrl(avatarUrl)}
+                      isUploading={uploadAvatarMutation.isPending}
+                      isRemoving={removeAvatarMutation.isPending}
+                      onUpload={(file) => uploadAvatarMutation.mutate({ id: user.id, file }, { onSuccess: (updated) => setAvatarUrl(updated.avatarUrl) })}
+                      onRemove={() => removeAvatarMutation.mutate(user.id, { onSuccess: (updated) => setAvatarUrl(updated.avatarUrl) })}
+                    />
+                  ) : (
+                    <Avatar name={previewName || 'New person'} size="lg" />
+                  )
+                }
                 title={previewName || 'New person'}
                 subtitle={emailValue?.trim() || 'Email not added yet'}
                 chips={
@@ -513,26 +531,6 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
               />
 
               <FormSection title="Basics" icon={User} description="Who they are and how to reach them.">
-                {isEditing && user && (
-                  <AvatarUpload
-                    name={fullName(user)}
-                    src={resolveAvatarUrl(avatarUrl)}
-                    isUploading={uploadAvatarMutation.isPending}
-                    isRemoving={removeAvatarMutation.isPending}
-                    onUpload={(file) =>
-                      uploadAvatarMutation.mutate(
-                        { id: user.id, file },
-                        { onSuccess: (updated) => setAvatarUrl(updated.avatarUrl) },
-                      )
-                    }
-                    onRemove={() =>
-                      removeAvatarMutation.mutate(user.id, {
-                        onSuccess: (updated) => setAvatarUrl(updated.avatarUrl),
-                      })
-                    }
-                  />
-                )}
-
                 <div className="grid grid-cols-2 items-end gap-2.5 sm:gap-3">
                   <Input id="firstName" label="First name" icon={User} autoComplete="off" error={errors.firstName?.message} {...register('firstName')} />
                   <Input id="lastName" label="Last name (optional)" icon={User} autoComplete="off" error={errors.lastName?.message} {...register('lastName')} />
@@ -606,13 +604,13 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                         Copy
                       </Button>
                     </div>
-                    <label htmlFor="send-setup-code" className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-surface-hover/40 px-3 py-2.5 cursor-pointer">
-                      <span className="flex min-w-0 flex-col gap-0.5">
-                        <span className="t-meta font-display font-semibold text-text">Email them a code to set their own password</span>
-                        <span className="t-meta text-text-muted">A 6-digit code, good for 24 hours. The password above still works too.</span>
-                      </span>
-                      <Switch id="send-setup-code" checked={emailCode} onChange={setEmailCode} />
-                    </label>
+                    <ToggleField
+                      id="send-setup-code"
+                      label="Email them a code to set their own password"
+                      description="A 6-digit code, good for 24 hours. The password above still works too."
+                      checked={emailCode}
+                      onChange={setEmailCode}
+                    />
                   </div>
                 )}
 
@@ -642,13 +640,13 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                     control={control}
                     name="canCompleteAll"
                     render={({ field }) => (
-                      <label htmlFor="can-complete-all" className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-surface-hover/40 px-3 py-2.5 cursor-pointer">
-                        <span className="flex min-w-0 flex-col gap-0.5">
-                          <span className="t-meta font-display font-semibold text-text">Can use Complete all</span>
-                          <span className="t-meta text-text-muted">Lets them close every open question on checklists they review, with a reason. Never on their own checklists.</span>
-                        </span>
-                        <Switch id="can-complete-all" checked={field.value} onChange={field.onChange} />
-                      </label>
+                      <ToggleField
+                        id="can-complete-all"
+                        label="Can use Complete all"
+                        description="Lets them close every open question on checklists they review, with a reason. Never on their own checklists."
+                        checked={field.value}
+                        onChange={field.onChange}
+                      />
                     )}
                   />
                 )}

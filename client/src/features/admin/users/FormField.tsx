@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { AlertCircle, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { EntityIconTile } from '../../../components';
+import { EntityIconTile, Switch } from '../../../components';
 
 interface FormFieldProps {
   htmlFor?: string;
@@ -64,4 +64,18 @@ export const FormPreview = ({ lead, title, subtitle, chips }: { lead: ReactNode;
       {chips && <div className="flex flex-wrap gap-1.5">{chips}</div>}
     </div>
   </div>
+);
+
+/** A setting with a switch on the right, the same in every People & Teams form. */
+export const ToggleField = ({ id, label, description, checked, onChange, disabled }: { id: string; label: ReactNode; description?: ReactNode; checked: boolean; onChange: (next: boolean) => void; disabled?: boolean }) => (
+  <label
+    htmlFor={id}
+    className="flex min-h-11 cursor-pointer items-start justify-between gap-3 rounded-xl border border-border/60 bg-surface px-3 py-2.5 transition-colors duration-150 hover:border-border-hover has-disabled:cursor-not-allowed has-disabled:opacity-60"
+  >
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="t-card font-display font-semibold text-text">{label}</span>
+      {description && <span className="t-meta font-display text-text-muted">{description}</span>}
+    </span>
+    <Switch id={id} checked={checked} onChange={onChange} disabled={disabled} className="mt-0.5 shrink-0" />
+  </label>
 );

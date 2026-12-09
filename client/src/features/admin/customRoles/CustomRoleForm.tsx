@@ -2,13 +2,13 @@ import { useMemo } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ShieldCheck, Tag } from 'lucide-react';
-import { Input, Button, Modal, InlineError, Switch } from '../../../components';
+import { Check, ShieldCheck, Tag } from 'lucide-react';
+import { Input, Textarea, Button, Modal, InlineError, ROLE_LOOK } from '../../../components';
+import { cn } from '../../../lib/utils';
 import { useCreateCustomRoleMutation, useUpdateCustomRoleMutation, useCustomRolesQuery } from '../hook';
 import { ROLE_META, ROLE_ORDER } from '../roleBadge';
 import { useDiscardGuard } from '../useDiscardGuard';
-import { FormField, FormPreview, FormSection } from '../users/FormField';
-import { RoleChip } from '../../../components';
+import { FormField, FormPreview, FormSection, ToggleField } from '../users/FormField';
 import type { CustomRole } from '../../../api/customRoles';
 import type { Role } from '../../../api/admin';
 
@@ -60,6 +60,7 @@ export const CustomRoleForm = ({ onClose, customRole }: CustomRoleFormProps) => 
   });
 
   const [nameValue, baseRoleValue] = useWatch({ control, name: ['name', 'baseRole'] });
+  const BaseIcon = ROLE_LOOK[baseRoleValue].icon;
   const isPending = mutation.isPending;
   const requestClose = useDiscardGuard(isDirty, isPending, onClose);
 
@@ -87,24 +88,27 @@ export const CustomRoleForm = ({ onClose, customRole }: CustomRoleFormProps) => 
     <Modal
       open
       onClose={requestClose}
-      icon={<Tag className="w-5 h-5" />}
+      icon={<ShieldCheck className="w-5 h-5" />}
       title={isEditing ? 'Edit role' : 'New role'}
       description={isEditing ? "Update this role's name and permissions." : 'Give it a name, then pick which existing role it behaves like.'}
       footer={footer}
-      showCloseButton={false}
       draggable
     >
       <form id="custom-role-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <fieldset disabled={isPending} className="flex flex-col gap-4 sm:gap-5 disabled:opacity-60">
           <FormPreview
-            lead={<RoleChip role={baseRoleValue} label={nameValue?.trim() || 'New role'} />}
+            lead={
+              <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl text-white', ROLE_LOOK[baseRoleValue].tone)}>
+                <BaseIcon className="size-5" strokeWidth={2.25} aria-hidden />
+              </span>
+            }
             title={nameValue?.trim() || 'New role'}
             subtitle={`Acts as ${ROLE_META[baseRoleValue].label}`}
           />
 
           <FormSection title="Basics" icon={Tag} description="What this role is called.">
             <Input id="name" label="Role name" icon={Tag} placeholder="e.g. Billing Executive" autoFocus error={errors.name?.message} {...register('name')} />
-            <Input id="description" label="Description (optional)" placeholder="What they do" error={errors.description?.message} {...register('description')} />
+            <Textarea id="description" label="Description (optional)" rows={3} placeholder="What they do" error={errors.description?.message} {...register('description')} />
           </FormSection>
 
           <FormSection title="Permissions" icon={ShieldCheck} description="Pick the existing role whose access this one copies. You can't fine-tune individual permissions yet, only pick which role it mirrors.">
@@ -115,19 +119,27 @@ export const CustomRoleForm = ({ onClose, customRole }: CustomRoleFormProps) => 
                 render={({ field }) => (
                   <div className="@container">
                     <div role="radiogroup" aria-label="Behaves like" className="grid grid-cols-2 gap-2 @[36rem]:grid-cols-4">
-                      {ROLE_ORDER.map((r) => (
+                      {ROLE_ORDER.map((r) => {
+                        const RIcon = ROLE_LOOK[r].icon;
+                        const on = field.value === r;
+                        return (
                         <button
                           key={r}
                           type="button"
                           role="radio"
-                          aria-checked={field.value === r}
+                          aria-checked={on}
                           onClick={() => field.onChange(r)}
                           className="flex items-center gap-2 min-h-11 sm:min-h-10 px-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 data-[on=true]:border-primary-500 data-[on=true]:bg-primary-500/8 dark:data-[on=true]:bg-primary-500/15 border-border bg-surface hover:border-primary-300"
-                          data-on={field.value === r}
+                          data-on={on}
                         >
-                          <span className="min-w-0 flex-1 t-meta font-display font-semibold">{ROLE_META[r].label}</span>
+                          <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-white', ROLE_LOOK[r].tone)}>
+                            <RIcon className="size-3.5" strokeWidth={2.25} aria-hidden />
+                          </span>
+                          <span className={cn('min-w-0 flex-1 t-meta font-display font-semibold', on ? 'text-text' : 'text-text-secondary')}>{ROLE_META[r].label}</span>
+                          {on && <Check className="size-3.5 shrink-0 text-primary-600 dark:text-primary-400" strokeWidth={3} aria-hidden />}
                         </button>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -138,16 +150,7 @@ export const CustomRoleForm = ({ onClose, customRole }: CustomRoleFormProps) => 
               control={control}
               name="isActive"
               render={({ field }) => (
-                <label
-                  htmlFor="isActive"
-                  className="flex items-start gap-3 min-h-11 px-3 py-2.5 rounded-xl border border-border bg-surface hover:border-border-hover cursor-pointer transition-colors duration-150"
-                >
-                  <Switch id="isActive" checked={field.value} onChange={field.onChange} className="mt-0.5" />
-                  <span className="flex flex-col gap-0.5 min-w-0">
-                    <span className="t-card font-display font-semibold text-text">Active</span>
-                    <span className="t-meta font-display text-text-muted">Turn off to hide it from the role picker. People already on it keep it.</span>
-                  </span>
-                </label>
+                <ToggleField id="isActive" label="Active" description="Turn off to hide it from the role picker. People already on it keep it." checked={field.value} onChange={field.onChange} />
               )}
             />
           </FormSection>

@@ -104,7 +104,6 @@ export const DressTypeFormDialog = ({ onClose, dressType, onCreated, prefillName
       description="A dress type has its own list of things to check in an audit."
       size="sm"
       footer={footer}
-      showCloseButton={false}
     >
       <form id={formId} onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <fieldset disabled={isPending} className="flex flex-col gap-4 disabled:opacity-60">

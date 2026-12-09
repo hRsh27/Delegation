@@ -2,7 +2,7 @@ import { DepartmentField } from '../departments/DepartmentField';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Tag, Building2, Users, Clock, Route, Flag, ListTree, type LucideIcon } from 'lucide-react';
+import { Tag, Building2, Users, Clock, Route, Flag, ListTree, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { Input, Button, UserMultiSelect, Modal, DepartmentChip, IconChip, PriorityChip } from '../../components';
 import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
 import { cn } from '@/lib/utils';
@@ -11,6 +11,7 @@ import { SubcategoriesEditor } from './SubcategoriesEditor';
 import { categoryApi, type Category } from '@/api/categories';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { FormSection } from '../admin/users/FormField';
 
 const categorySchema = z.object({
   name: z.string().trim().min(1, 'Give the category a name'),
@@ -138,10 +139,10 @@ export const CategoryForm = ({ onClose, category, onCreated }: CategoryFormProps
       title={isEditing ? 'Edit category' : 'New category'}
       description="Picking it on a ticket fills in the team, the people and the due time."
       footer={footer}
-      showCloseButton={false}
       draggable
     >
-      <form id="category-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
+      <form id="category-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 sm:gap-5" noValidate>
+        <FormSection title="Basics" icon={Tag} description="What people pick on a ticket.">
         <div className="flex flex-col gap-1.5">
           <FieldLabel icon={Tag} htmlFor="category-name">Name</FieldLabel>
           <Input id="category-name" placeholder="e.g. Fan not working" autoComplete="off" error={errors.name?.message} {...register('name')} />
@@ -156,7 +157,9 @@ export const CategoryForm = ({ onClose, category, onCreated }: CategoryFormProps
             <span className="t-meta text-text-muted">Add more from Edit after saving.</span>
           </div>
         )}
+        </FormSection>
 
+        <FormSection title="Routing" icon={Route} description="Which team and people it goes to.">
         <div className="flex flex-col gap-1.5">
           <FieldLabel icon={Building2} htmlFor="departmentId">Handled by</FieldLabel>
           <Controller
@@ -182,11 +185,14 @@ export const CategoryForm = ({ onClose, category, onCreated }: CategoryFormProps
             control={control}
             name="assigneeIds"
             render={({ field }) => (
-              <UserMultiSelect departmentId={departmentId || undefined} selected={field.value ?? []} onChange={field.onChange} />
+              <UserMultiSelect growOnPhone departmentId={departmentId || undefined} selected={field.value ?? []} onChange={field.onChange} />
             )}
           />
           <span className="t-meta text-text-muted">The first person is picked on the ticket. Leave empty and the department head picks someone.</span>
         </div>
+        </FormSection>
+
+        <FormSection title="Defaults" icon={SlidersHorizontal} description="Filled in on new tickets for this category.">
 
         <div className="flex flex-col gap-2">
           <FieldLabel icon={Flag} optional>Usual priority</FieldLabel>
@@ -203,7 +209,7 @@ export const CategoryForm = ({ onClose, category, onCreated }: CategoryFormProps
               );
             })}
           </div>
-          <span className="t-meta text-text-muted">Filled in on new tickets for this category. The person raising it can still change it.</span>
+          <span className="t-meta text-text-muted">The person raising it can still change it.</span>
         </div>
 
         <div className="flex flex-col gap-2">
@@ -232,6 +238,7 @@ export const CategoryForm = ({ onClose, category, onCreated }: CategoryFormProps
             {...register('tatHours')}
           />
         </div>
+        </FormSection>
 
         <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-surface-hover/40 p-3" aria-live="polite">
           <p className="flex items-center gap-1.5 t-meta font-display font-semibold text-text">

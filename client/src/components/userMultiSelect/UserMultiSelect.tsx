@@ -4,6 +4,7 @@ import { useAssignableUsersQuery } from '../../features/tickets/hook';
 import { avatarColorClass } from '../../lib/avatarColors';
 import { getInitials } from '../../lib/getInitials';
 import type { AssignableUser } from '../../api/users';
+import { cn } from '@/lib/utils';
 
 interface UserMultiSelectProps {
   departmentId?: string;
@@ -14,11 +15,13 @@ interface UserMultiSelectProps {
   departments?: { id: string; name: string }[];
   all?: boolean;
   emptyHint?: ReactNode;
+  /** Let the list grow with its content below `sm`, so it does not scroll inside a scrolling sheet. */
+  growOnPhone?: boolean;
 }
 
 const userLabel = (u: AssignableUser) => `${u.firstName} ${u.lastName ?? ''}`.trim();
 
-export const UserMultiSelect = ({ departmentId, storeId, storeIds, selected, onChange, departments, emptyHint, all = false }: UserMultiSelectProps) => {
+export const UserMultiSelect = ({ departmentId, storeId, storeIds, selected, onChange, departments, emptyHint, all = false, growOnPhone = false }: UserMultiSelectProps) => {
   const { data: allUsers, isLoading } = useAssignableUsersQuery(departmentId, storeId, storeIds);
   const [query, setQuery] = useState('');
   const showSearch = (allUsers?.length ?? 0) > 8;
@@ -89,7 +92,7 @@ export const UserMultiSelect = ({ departmentId, storeId, storeIds, selected, onC
     : null;
 
   return (
-    <div className="flex max-h-72 flex-col overflow-hidden rounded-lg border border-border bg-surface">
+    <div className={cn('flex max-h-72 flex-col overflow-hidden rounded-lg border border-border bg-surface', growOnPhone && 'max-sm:max-h-none')}>
       {showSearch && (
         <div className="shrink-0 border-b border-border/60 p-1.5">
           <div className="relative">

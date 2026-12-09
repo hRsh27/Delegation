@@ -1,13 +1,13 @@
 import { cn } from '@/lib/utils';
 
 const DAYS = [
-  { value: 1, short: 'Mon', letter: 'M' },
-  { value: 2, short: 'Tue', letter: 'T' },
-  { value: 3, short: 'Wed', letter: 'W' },
-  { value: 4, short: 'Thu', letter: 'T' },
-  { value: 5, short: 'Fri', letter: 'F' },
-  { value: 6, short: 'Sat', letter: 'S' },
-  { value: 0, short: 'Sun', letter: 'S' },
+  { value: 1, short: 'Mon', letter: 'Mo' },
+  { value: 2, short: 'Tue', letter: 'Tu' },
+  { value: 3, short: 'Wed', letter: 'We' },
+  { value: 4, short: 'Thu', letter: 'Th' },
+  { value: 5, short: 'Fri', letter: 'Fr' },
+  { value: 6, short: 'Sat', letter: 'Sa' },
+  { value: 0, short: 'Sun', letter: 'Su' },
 ] as const;
 
 const DAY_NAME: Record<number, string> = { 0: 'Sunday', 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday' };

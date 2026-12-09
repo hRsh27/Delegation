@@ -136,12 +136,11 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
       title={isEditing ? 'Edit store' : 'New store'}
       description={isEditing ? "Update this store's name, code and address." : 'Add a place where checklists run.'}
       footer={footer}
-      showCloseButton={false}
       draggable
     >
       <form id="store-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <fieldset disabled={isPending} className="flex flex-col gap-4 sm:gap-5 disabled:opacity-60">
-          <FormPreview
+          {(isEditing || !!nameValue?.trim()) && <FormPreview
             lead={<EntityIconTile icon={StoreIcon} tone="coral" className="group-hover:scale-100" />}
             title={nameValue?.trim() || 'New store'}
             subtitle={address || 'No address yet'}
@@ -155,7 +154,7 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
                 </>
               )
             }
-          />
+          />}
 
           <FormSection title="Basics" icon={StoreIcon} tone="coral" description="The name and code used across checklists.">
             <Input id="name" label="Store name" icon={StoreIcon} placeholder="e.g. Karol Bagh" autoFocus error={errors.name?.message} {...nameField} />

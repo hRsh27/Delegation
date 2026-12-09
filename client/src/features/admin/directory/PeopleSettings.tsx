@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { IdCard } from 'lucide-react';
@@ -20,9 +20,13 @@ export const PeopleSettings = () => {
   const {
     register,
     handleSubmit,
+    control,
     reset,
     formState: { errors, isDirty },
   } = useForm<Fields>({ resolver: zodResolver(schema), defaultValues: { employeeIdPrefix: '' } });
+
+  const prefixValue = useWatch({ control, name: 'employeeIdPrefix' });
+  const examplePrefix = /^[A-Za-z0-9]{1,12}$/.test(prefixValue?.trim() ?? '') ? prefixValue.trim().toUpperCase() : 'EMP';
 
   useEffect(() => {
     if (settings) reset({ employeeIdPrefix: settings.employeeIdPrefix }, { keepDirtyValues: true });
@@ -36,7 +40,10 @@ export const PeopleSettings = () => {
   return (
     <div className="flex w-full max-w-xl flex-col gap-4">
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex w-full flex-col gap-4">
-      <SettingsCard icon={IdCard} title="Employee IDs" hint="Every person gets an ID like EMP-0001 when they are added. Changing the prefix only applies to people added after the change. Existing IDs stay as they are.">
+      <SettingsCard icon={IdCard} title="Employee IDs">
+        <p className="t-meta font-display text-text-muted leading-relaxed">
+          Every person gets an ID like <span className="font-semibold text-text tabular-nums">{examplePrefix}-0001</span> when they are added. A new prefix only applies to people added after the change; existing IDs stay as they are.
+        </p>
         <Input id="employeeIdPrefix" label="ID prefix" placeholder="EMP" autoComplete="off" error={errors.employeeIdPrefix?.message} {...register('employeeIdPrefix')} />
         <div className="flex justify-end">
           <Button type="submit" variant="primary" size="sm" isLoading={mutation.isPending} disabled={!isDirty}>Save changes</Button>

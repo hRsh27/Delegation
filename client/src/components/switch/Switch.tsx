@@ -6,16 +6,18 @@ interface SwitchProps {
   id?: string;
   disabled?: boolean;
   className?: string;
+  'aria-label'?: string;
 }
 
 // A pill track with a crisp thumb. The thumb travels 20px: track 44px, 2px padding each side, 20px thumb.
 // No will-change on the thumb: it makes the browser rasterise it as a layer, which blurs it while it moves.
-export const Switch = ({ checked, onChange, id, disabled, className }: SwitchProps) => (
+export const Switch = ({ checked, onChange, id, disabled, className, 'aria-label': ariaLabel }: SwitchProps) => (
   <button
     type="button"
     id={id}
     role="switch"
     aria-checked={checked}
+    aria-label={ariaLabel}
     disabled={disabled}
     onClick={() => onChange(!checked)}
     className={cn(

@@ -3,13 +3,13 @@ import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Building2, CalendarOff, MapPin, ShieldCheck, Store, UserCog, UserX, Users } from 'lucide-react';
-import { Input, Button, Modal, Combobox, InlineError, Skeleton, Switch, EntityIconTile, WeekdayPicker, formatWeekdays } from '../../../components';
+import { Input, Button, Modal, Combobox, InlineError, Skeleton, EntityIconTile, WeekdayPicker, formatWeekdays } from '../../../components';
 import { useCreateDepartmentMutation, useUpdateDepartmentMutation, useUsersQuery } from '../hook';
 import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
 import { isDuplicateName } from '../orgCounts';
 import { ROLE_LABEL } from '../roleBadge';
 import { useDiscardGuard } from '../useDiscardGuard';
-import { FormField, FormPreview, FormSection } from '../users/FormField';
+import { FormField, FormPreview, FormSection, ToggleField } from '../users/FormField';
 import { CardChip } from '../directory/orgScores';
 import type { Department } from '../../../api/departments';
 import type { AdminUser } from '../../../api/admin';
@@ -134,12 +134,11 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
           : 'Departments group your people and decide who sees which checklists.'
       }
       footer={footer}
-      showCloseButton={false}
-      draggable
+            draggable
     >
       <form id="department-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <fieldset disabled={isPending} className="flex flex-col gap-4 sm:gap-5 disabled:opacity-60">
-          <FormPreview
+          {(isEditing || !!nameValue?.trim()) && <FormPreview
             lead={<EntityIconTile icon={Building2} className="group-hover:scale-100" />}
             title={nameValue?.trim() || 'New department'}
             subtitle={storeName ? `Works from ${storeName}` : 'No store picked yet'}
@@ -148,15 +147,11 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
                 <>
                   {weekOffValue.length > 0 && <CardChip icon={CalendarOff} label={`Off ${formatWeekdays(weekOffValue)}`} />}
                   {isEditing && <CardChip icon={Users} label={`${members.length} ${members.length === 1 ? 'person' : 'people'}`} />}
-                  {headOptional ? (
-                    <CardChip icon={ShieldCheck} tone="success" label="No head needed" />
-                  ) : (
-                    isEditing && !isUsersLoading && heads.length === 0 && <CardChip icon={UserX} tone="warning" label="No head yet" />
-                  )}
+                  {headOptional && <CardChip icon={ShieldCheck} tone="success" label="No head needed" />}
                 </>
               )
             }
-          />
+          />}
 
           <FormSection title="Basics" icon={Building2} description="What this team is called.">
             <Input
@@ -195,18 +190,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
               control={control}
               name="headOptional"
               render={({ field }) => (
-                <label
-                  htmlFor="headOptional"
-                  className="flex items-start gap-3 min-h-11 px-3 py-2.5 rounded-xl border border-border bg-surface hover:border-border-hover cursor-pointer transition-colors duration-150"
-                >
-                  <Switch id="headOptional" checked={field.value} onChange={field.onChange} className="mt-0.5" />
-                  <span className="flex flex-col gap-0.5 min-w-0">
-                    <span className="t-card font-display font-semibold text-text">This department does not need a head</span>
-                    <span className="t-meta font-display text-text-muted">
-                      Turn this on when Admin or PC approve its work, so it stays out of the "no head" warning.
-                    </span>
-                  </span>
-                </label>
+                <ToggleField id="headOptional" checked={field.value} onChange={field.onChange} label="This department does not need a head" description={'Turn this on when Admin or PC approve its work, so it stays out of the "no head" warning.'} />
               )}
             />
 
@@ -214,18 +198,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
               control={control}
               name="alarmReminders"
               render={({ field }) => (
-                <label
-                  htmlFor="alarmReminders"
-                  className="flex items-start gap-3 min-h-11 px-3 py-2.5 rounded-xl border border-border bg-surface hover:border-border-hover cursor-pointer transition-colors duration-150"
-                >
-                  <Switch id="alarmReminders" checked={field.value} onChange={field.onChange} className="mt-0.5" />
-                  <span className="flex flex-col gap-0.5 min-w-0">
-                    <span className="t-card font-display font-semibold text-text">Checklist alarms</span>
-                    <span className="t-meta font-display text-text-muted">
-                      Rings on this team's phones 30 minutes before a checklist closes, every 10 minutes until it is done. They can snooze it.
-                    </span>
-                  </span>
-                </label>
+                <ToggleField id="alarmReminders" checked={field.value} onChange={field.onChange} label="Checklist alarms" description="Rings on this team's phones 30 minutes before a checklist closes, every 10 minutes until it is done. They can snooze it." />
               )}
             />
 
@@ -233,18 +206,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
               control={control}
               name="checklistNaAllowed"
               render={({ field }) => (
-                <label
-                  htmlFor="checklistNaAllowed"
-                  className="flex items-start gap-3 min-h-11 px-3 py-2.5 rounded-xl border border-border bg-surface hover:border-border-hover cursor-pointer transition-colors duration-150"
-                >
-                  <Switch id="checklistNaAllowed" checked={field.value} onChange={field.onChange} className="mt-0.5" />
-                  <span className="flex flex-col gap-0.5 min-w-0">
-                    <span className="t-card font-display font-semibold text-text">Allow N/A on checklists</span>
-                    <span className="t-meta font-display text-text-muted">
-                      Staff on this team can mark any question on their checklists not applicable.
-                    </span>
-                  </span>
-                </label>
+                <ToggleField id="checklistNaAllowed" checked={field.value} onChange={field.onChange} label="Allow N/A on checklists" description="Staff on this team can mark any question on their checklists not applicable." />
               )}
             />
 
@@ -252,18 +214,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
               control={control}
               name="checklistGalleryAllowed"
               render={({ field }) => (
-                <label
-                  htmlFor="checklistGalleryAllowed"
-                  className="flex items-start gap-3 min-h-11 px-3 py-2.5 rounded-xl border border-border bg-surface hover:border-border-hover cursor-pointer transition-colors duration-150"
-                >
-                  <Switch id="checklistGalleryAllowed" checked={field.value} onChange={field.onChange} className="mt-0.5" />
-                  <span className="flex flex-col gap-0.5 min-w-0">
-                    <span className="t-card font-display font-semibold text-text">Allow gallery photos</span>
-                    <span className="t-meta font-display text-text-muted">
-                      Staff on this team can upload existing photos from the gallery, not only use the camera.
-                    </span>
-                  </span>
-                </label>
+                <ToggleField id="checklistGalleryAllowed" checked={field.value} onChange={field.onChange} label="Allow gallery photos" description="Staff on this team can upload existing photos from the gallery, not only use the camera." />
               )}
             />
           </FormSection>
