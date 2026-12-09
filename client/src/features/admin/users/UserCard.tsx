@@ -58,7 +58,7 @@ const UserCardComponent = ({
       {strip && <span aria-hidden className={cn('absolute inset-x-0 top-0 h-1', strip)} />}
 
       <header className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-3 min-w-0 sm:gap-3.5">
+        <div className="flex flex-1 items-start gap-3 min-w-0">
           <Avatar
             name={name}
             src={resolveAvatarUrl(user.avatarUrl)}
@@ -66,7 +66,7 @@ const UserCardComponent = ({
             online={online}
             className={cn('max-sm:size-11', muted && 'opacity-60 grayscale')}
           />
-          <div className="flex flex-col gap-0.5 min-w-0">
+          <div className="flex flex-1 flex-col gap-1.5 min-w-0">
             <h3 className="min-w-0">
               <button
                 type="button"
@@ -81,21 +81,23 @@ const UserCardComponent = ({
                 {name}
               </button>
             </h3>
-            {user.employeeId && <span className={cn(WORK_CODE_CLASS, 'self-start tabular-nums')}>{user.employeeId}</span>}
-            <p className="t-meta font-display text-text-muted truncate" title={user.email}>{user.email}</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <RolePill role={user.role} label={(user.customRoleId && customRoleNames.get(user.customRoleId)) || ROLE_META[user.role].label} />
+              {isDepartmentHead(user.role) && <DepartmentHeadChip />}
+            </div>
+            {/* One quiet meta line: code, then email (phones drop the email; the footer has a Mail button). */}
+            <p className={cn('flex min-w-0 items-center gap-1.5 t-meta font-display text-text-muted', !user.employeeId && 'max-sm:hidden')}>
+              {user.employeeId && <span className={cn(WORK_CODE_CLASS, 'shrink-0 tabular-nums')}>{user.employeeId}</span>}
+              <span className="truncate max-sm:hidden" title={user.email}>{user.email}</span>
+            </p>
           </div>
         </div>
 
         <UserActionsMenu user={user} isBusy={busy} isSelf={isSelf} {...actions} />
       </header>
 
-      {/* Badges (role, head, presence) on one row; department and store as an icon line under them. */}
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <RolePill role={user.role} label={(user.customRoleId && customRoleNames.get(user.customRoleId)) || ROLE_META[user.role].label} />
-          {isDepartmentHead(user.role) && <DepartmentHeadChip />}
-          <PresenceChip compact online={online} text={presenceText} deactivated={!user.isActive} deactivatedLabel={deactivatedLabel(user)} className="ml-auto" />
-        </div>
+      {/* Department and store on the left, presence on the right. */}
+      <div className="flex min-w-0 items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {user.departmentId && departmentName ? (
             <Link
@@ -111,6 +113,7 @@ const UserCardComponent = ({
           )}
           <PlaceTag icon={storeName ? Store : MapPinOff} label={storeName ?? 'No store'} missing={!storeName} />
         </div>
+        <PresenceChip compact online={online} text={presenceText} deactivated={!user.isActive} deactivatedLabel={deactivatedLabel(user)} className="shrink-0" />
       </div>
 
       <ScoreStrip kind="person" id={user.id} name={name} row={score} from={scoreWindow.from} to={scoreWindow.to} failed={scoreWindow.failed} />
@@ -174,7 +177,7 @@ export const UserCardSkeleton = () => (
       <Skeleton className="h-5 w-28 rounded-md" />
       <Skeleton className="h-5 w-24 rounded-md" />
     </div>
-    <Skeleton className="h-28 w-full rounded-xl" />
+    <Skeleton className="h-14 w-full rounded-xl" />
     <div className="flex items-center justify-between gap-3 pt-3 mt-auto border-t border-border/60">
       <div className="flex flex-col gap-1.5">
         <Skeleton className="h-3 w-24" />
