@@ -1,5 +1,4 @@
-import { tokenStore } from '../lib/tokenStore';
-import { apiFetch } from './http';
+import { apiFetch, freshToken } from './http';
 
 export type ApprovalTatCounts = { met: number; breached: number; pending: number };
 export type ApprovalWaiting = { now: number; over24h: number };
@@ -59,7 +58,7 @@ const exportQuery = (params: ReportExportParams) => {
 };
 
 export const downloadReport = async (path: string, query: URLSearchParams, fallbackName: string) => {
-  const token = tokenStore.get();
+  const token = await freshToken();
   const res = await fetch(`${BASE}${path}?${query.toString()}`, {
     credentials: 'include',
     headers: token ? { Authorization: `Bearer ${token}` } : {},

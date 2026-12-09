@@ -1,5 +1,6 @@
 import { tokenStore } from '../lib/tokenStore';
 import { viewAsStore } from '../lib/viewAsStore';
+import { tokenExpiresAt } from '../lib/tokenExpiry';
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:5050';
 
@@ -39,6 +40,25 @@ export const refreshAccessToken = (staleToken: string | null): Promise<string | 
     return navigator.locks.request('tm-auth-refresh', doRefresh);
   }
   return doRefresh();
+};
+
+/** Renew this long before expiry, so a request never goes out with a token that dies in flight. */
+const EARLY_REFRESH_MS = 60_000;
+
+/**
+ * The current access token, renewed first when it is about to expire. Requests then never hit a 401
+ * just because the short-lived token ran out; the 401 path stays as the backup (e.g. after sleep).
+ */
+export const freshToken = async (): Promise<string | null> => {
+  const token = tokenStore.get();
+  if (!token) return null;
+  const expiresAt = tokenExpiresAt(token);
+  if (expiresAt === null || expiresAt - Date.now() > EARLY_REFRESH_MS) return token;
+  try {
+    return (await refreshAccessToken(token)) ?? token;
+  } catch {
+    return token;
+  }
 };
 
 export class ApiError extends Error {
@@ -82,7 +102,7 @@ export const apiFetch = async <T>(path: string, options: RequestInit = {}): Prom
   }
 
   // Deduplicate identical in-flight GET requests
-  const token = tokenStore.get();
+  const token = isAuthEndpoint ? tokenStore.get() : await freshToken();
   const isGet = method === 'GET';
   const dedupKey = isGet ? `${path}::${token ?? 'anon'}::${previewId ?? 'direct'}` : null;
   if (dedupKey && inFlightGets.has(dedupKey)) {
@@ -201,7 +221,7 @@ export const apiUpload = async <T>(path: string, body: FormData, onProgress?: Up
   if (previewId) {
     throw new ApiError('You are previewing someone else’s account, so nothing can be changed. Exit the preview first.', 403);
   }
-  const token = tokenStore.get();
+  const token = await freshToken();
   let res = await xhrPost(path, body, token, null, onProgress);
   if (res.status === 401 && token) {
     const newToken = await refreshAccessToken(token);
