@@ -6,8 +6,8 @@ import { useDebouncedValue } from '../../../lib/useDebouncedValue';
 import { toast } from 'sonner';
 import { DraftsDialog } from '../../drafts/DraftsDialog';
 import { useDraftsQuery } from '../../drafts/hook';
-import { ChevronDown, ClipboardList, Plus, Repeat } from 'lucide-react';
-import { Button, SlidingTabs, ToggleChip, Skeleton, EmptyState, InlineError, PageHeader, ENTITY_CARD_CLASS, SearchField, AppliedFilters, type AppliedFilter, type SlidingTabOption } from '../../../components';
+import { ChevronDown, ChevronRight, ClipboardList, Download, FilePen, FileSpreadsheet, ListChecks, Plus, Repeat, UserPlus, Wrench, type LucideIcon } from 'lucide-react';
+import { Button, Modal, SlidingTabs, ToggleChip, Skeleton, EmptyState, InlineError, PageHeader, ENTITY_CARD_CLASS, SearchField, AppliedFilters, type AppliedFilter, type SlidingTabOption } from '../../../components';
 import { ChoiceChip, ChoiceClear, ChoiceWrap, OptionSection, OptionsSheet } from '../../../components/optionsSheet';
 import { ChecklistStatusTabs, type StatusTab } from './ChecklistStatusTabs';
 import { ChecklistQuickView } from './ChecklistQuickView';
@@ -78,22 +78,28 @@ const STATUS_TABS: readonly StatusTab<StatusFilter>[] = [
 ];
 
 type ToolKey = 'create' | 'assign' | 'drafts' | 'select' | 'export';
-interface ToolItem { key: ToolKey; label: string; hint: string }
+interface ToolItem { key: ToolKey; label: string; hint: string; icon: LucideIcon }
 
-/** Tools menu, grouped by intent. Text only: the hint line shows from `sm` up so phones stay one line per item. */
+/** Tools, grouped by intent: a dropdown from `sm` up, a bottom sheet on phones. */
 const TOOL_GROUPS: readonly { label: string; items: readonly ToolItem[] }[] = [
   { label: 'From a sheet', items: [
-    { key: 'create', label: 'Create checklists', hint: 'One row per question' },
-    { key: 'assign', label: 'Assign people and stores', hint: 'To checklists you already have' },
+    { key: 'create', label: 'Create checklists', hint: 'One row per question', icon: FileSpreadsheet },
+    { key: 'assign', label: 'Assign people and stores', hint: 'To checklists you already have', icon: UserPlus },
   ] },
   { label: 'Manage', items: [
-    { key: 'drafts', label: 'Drafts', hint: 'Saved, not sent yet' },
-    { key: 'select', label: 'Select to delete', hint: 'Pick several, delete at once' },
+    { key: 'drafts', label: 'Drafts', hint: 'Saved, not sent yet', icon: FilePen },
+    { key: 'select', label: 'Select to delete', hint: 'Pick several, delete at once', icon: ListChecks },
   ] },
   { label: 'Share', items: [
-    { key: 'export', label: 'Export', hint: 'Excel, PDF or CSV' },
+    { key: 'export', label: 'Export', hint: 'Excel, PDF or CSV', icon: Download },
   ] },
 ];
+
+const ToolIcon = ({ icon: Icon, large = false }: { icon: LucideIcon; large?: boolean }) => (
+  <span className={cn('flex shrink-0 items-center justify-center rounded-lg bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300', large ? 'size-10 rounded-xl' : 'size-8')} aria-hidden="true">
+    <Icon size={large ? 18 : 15} strokeWidth={2.1} />
+  </span>
+);
 
 type Period = 'all' | 'week' | 'month' | 'year';
 const PERIOD_OPTIONS: readonly SlidingTabOption<Period>[] = [
@@ -146,6 +152,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [showCreateImport, setShowCreateImport] = useState(false);
   const [showDrafts, setShowDrafts] = useState(false);
+  const [showToolsSheet, setShowToolsSheet] = useState(false);
   const { data: checklistDrafts } = useDraftsQuery('CHECKLIST', canManage);
   const recurrenceParam = searchParams.get('recurrence')?.toLowerCase();
   const recurrence = RECURRENCE_TABS.find((r) => r.toLowerCase() === recurrenceParam) ?? 'all';
@@ -326,7 +333,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const toolLabel = (item: ToolItem) => (item.key === 'drafts' && checklistDrafts?.length ? `${item.label} (${checklistDrafts.length})` : item.label);
 
   const actions = selectMode ? (
-    <div className="col-span-2 grid grid-cols-3 gap-2 sm:col-auto sm:ml-auto sm:flex sm:items-center">
+    <div className="col-span-3 grid grid-cols-3 gap-2 sm:col-auto sm:ml-auto sm:flex sm:items-center">
       <Button size="sm" variant="secondary" className="border border-border bg-surface pointer-coarse:h-11" onClick={toggleSelectAll}>
         {allLoadedSelected ? 'Clear' : hasNextPage ? 'Select loaded' : 'Select all'}
       </Button>
@@ -339,23 +346,26 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
     </div>
   ) : (
     canManage && (
-      <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-auto sm:ml-auto sm:flex sm:items-center">
+      <div className="col-span-3 grid grid-cols-1 gap-2 sm:col-auto sm:ml-auto sm:flex sm:items-center">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="secondary" className="gap-1 border border-border bg-surface font-display font-semibold pointer-coarse:h-11">
+            <Button size="sm" variant="secondary" className="gap-1 border border-border bg-surface font-display font-semibold max-sm:hidden pointer-coarse:h-11">
               Tools
               <ChevronDown size={14} className="text-text-muted" aria-hidden />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={6} className="w-60 sm:w-64">
+          <DropdownMenuContent align="end" sideOffset={6} className="w-72">
             {TOOL_GROUPS.map((group, gi) => (
               <div key={group.label}>
                 {gi > 0 && <DropdownMenuSeparator />}
                 <DropdownMenuLabel className="t-meta font-display font-semibold text-text-muted">{group.label}</DropdownMenuLabel>
                 {group.items.filter((item) => !toolHidden(item.key)).map((item) => (
-                  <DropdownMenuItem key={item.key} onClick={runTool[item.key]} className="cursor-pointer flex-col items-start gap-0 pointer-coarse:min-h-11 pointer-coarse:justify-center">
-                    <span className="text-sm font-display font-semibold text-text">{toolLabel(item)}</span>
-                    <span className="hidden t-meta text-text-muted sm:block">{item.hint}</span>
+                  <DropdownMenuItem key={item.key} onClick={runTool[item.key]} className="cursor-pointer items-center gap-2.5 pointer-coarse:min-h-11">
+                    <ToolIcon icon={item.icon} />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="text-sm font-display font-semibold text-text">{toolLabel(item)}</span>
+                      <span className="t-meta text-text-muted">{item.hint}</span>
+                    </span>
                   </DropdownMenuItem>
                 ))}
               </div>
@@ -379,7 +389,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
 
       <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3 sm:p-4">
         <ChecklistStatusTabs tabs={STATUS_TABS} counts={statusCounts} active={status} onChange={(key) => setFilter('status', key)} label="Checklists by status" />
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:flex">
           <SearchField
             value={search}
             onChange={setSearch}
@@ -469,6 +479,18 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
           ))}
           {noSheetMatch && <p className="t-meta text-text-muted">No store, department or person matches “{sheetQuery.trim()}”.</p>}
         </OptionsSheet>
+          {canManage && !selectMode && (
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-label="Tools"
+              title="Tools"
+              onClick={() => setShowToolsSheet(true)}
+              className="size-11 shrink-0 rounded-xl border border-border bg-surface p-0 text-text-secondary hover:border-border-hover hover:text-text sm:hidden"
+            >
+              <Wrench size={18} strokeWidth={2.25} aria-hidden />
+            </Button>
+          )}
           {actions}
         </div>
         <div className="hidden items-center justify-between gap-2 border-t border-border/60 pt-3 sm:flex">
@@ -571,6 +593,32 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
 
       <ChecklistBulkImportModal open={showBulkImport} onClose={() => setShowBulkImport(false)} />
       <ChecklistCreateImportModal open={showCreateImport} onClose={() => setShowCreateImport(false)} />
+      <Modal open={showToolsSheet} onClose={() => setShowToolsSheet(false)} title="Tools" size="sm" bodyClassName="flex flex-col gap-4 px-3 pb-4">
+        {TOOL_GROUPS.map((group) => {
+          const items = group.items.filter((item) => !toolHidden(item.key));
+          if (!items.length) return null;
+          return (
+            <section key={group.label} className="flex flex-col gap-1" aria-label={group.label}>
+              <h3 className="px-2 t-meta font-display font-semibold text-text-muted">{group.label}</h3>
+              {items.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => { setShowToolsSheet(false); runTool[item.key](); }}
+                  className="flex min-h-14 w-full items-center gap-3 rounded-xl px-2 text-left outline-none transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] active:bg-surface-hover [-webkit-tap-highlight-color:transparent]"
+                >
+                  <ToolIcon icon={item.icon} large />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="t-card font-display font-semibold text-text">{toolLabel(item)}</span>
+                    <span className="t-meta text-text-muted">{item.hint}</span>
+                  </span>
+                  <ChevronRight size={16} className="shrink-0 text-text-light" aria-hidden />
+                </button>
+              ))}
+            </section>
+          );
+        })}
+      </Modal>
       <DraftsDialog kind="CHECKLIST" open={showDrafts} onClose={() => setShowDrafts(false)} onOpenDraft={(d) => { setShowDrafts(false); navigate(`${BUILDER_PATH}?draft=${d.id}`); }} />
     </div>
   );

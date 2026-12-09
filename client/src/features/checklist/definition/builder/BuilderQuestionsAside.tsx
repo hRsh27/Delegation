@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Plus, Smartphone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PANEL_CLASS, SlidingTabs, type SlidingTabOption } from '../../../../components';
 import { QuestionTypePalette } from './QuestionTypePalette';
@@ -10,8 +11,8 @@ import type { QuestionTypeEntry } from './questionTypes';
 type AsideTab = 'add' | 'preview';
 
 const TABS: SlidingTabOption<AsideTab>[] = [
-  { value: 'add', label: 'Add' },
-  { value: 'preview', label: 'Preview' },
+  { value: 'add', label: 'Add', icon: Plus },
+  { value: 'preview', label: 'Preview', icon: Smartphone },
 ];
 
 const ASIDE_HEIGHT = {
