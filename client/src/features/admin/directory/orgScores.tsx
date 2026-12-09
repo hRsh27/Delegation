@@ -139,6 +139,21 @@ export const ScoreStrip = ({ kind, id, name, row, from, to, failed }: ScoreStrip
       })
     : [];
 
+  // No score yet: one quiet line instead of a boxed strip that says nothing.
+  if (!loading && overall === null) {
+    return (
+      <Link
+        viewTransition
+        to={scoresHref(kind, id, name, from, to)}
+        aria-label={`Open ${name}'s scores`}
+        className="relative z-10 flex items-center gap-2 self-start rounded-md t-meta font-display font-medium text-text-light outline-none transition-colors duration-150 hover:text-primary-700 dark:hover:text-primary-300 focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:min-h-11"
+      >
+        <Trophy className="size-3.5 shrink-0" aria-hidden="true" />
+        {failed ? 'Score not loaded' : 'No score yet this month'}
+      </Link>
+    );
+  }
+
   return (
     <Link
       viewTransition
@@ -147,15 +162,13 @@ export const ScoreStrip = ({ kind, id, name, row, from, to, failed }: ScoreStrip
       className="@container/score group/score relative z-10 flex flex-col gap-2.5 rounded-xl border border-border/60 bg-surface-hover/50 p-3 transition-colors duration-150 hover:border-primary-300 hover:bg-primary-500/5 active:scale-[0.985] outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:bg-surface-hover/30"
     >
       <span className="flex items-center gap-2.5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-800 text-white" aria-hidden="true">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300" aria-hidden="true">
           <Trophy className="size-4" strokeWidth={2.25} />
         </span>
         <span className="min-w-0 flex-1 truncate t-meta font-display font-semibold text-text-secondary"><span className="@max-[20rem]/score:hidden">Score this month</span><span className="hidden @max-[20rem]/score:inline">This month</span></span>
         {loading ? (
           <Skeleton className="h-5 w-12" />
-        ) : overall === null ? (
-          <span className="t-card font-display font-bold text-text-light">{failed ? 'Not loaded' : 'Nothing due'}</span>
-        ) : (
+        ) : overall !== null && (
           <>
             <span className={cn('t-stat font-display font-extrabold leading-none tabular-nums', TONE_TEXT[tone])}>
               <CountUp value={Math.round(overall)} fromZero format={(n) => `${n}%`} />
