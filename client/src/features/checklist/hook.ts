@@ -138,12 +138,12 @@ export const useApplyExhibitionRosterMutation = () => {
 export const useStartNextExhibitionMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...payload }: { id: string; end: string; location?: string; venue?: string }) => checklistDefinitionApi.startNextExhibition(id, payload),
+    mutationFn: ({ id, ...payload }: { id: string; end: string; location?: string; venue?: string; venueClass?: string }) => checklistDefinitionApi.startNextExhibition(id, payload),
     onSuccess: ({ applied }) => {
       queryClient.invalidateQueries({ queryKey: ['checklist-definitions'] });
       queryClient.invalidateQueries({ queryKey: ['checklist-instances'] });
       const others = applied.length - 1;
-      toast.success(`New exhibition started. Today's checklist is ready${others > 0 ? `, on ${others} more ${others === 1 ? 'checklist' : 'checklists'} too` : ''}.`);
+      toast.success(`New exhibition is live. Today's checklist is ready${others > 0 ? `, and ${others} more ${others === 1 ? 'checklist moved' : 'checklists moved'} with it` : ''}.`);
     },
     onError: (err) => notifyError(err, "Couldn't start the next exhibition. Try again."),
   });

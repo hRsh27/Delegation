@@ -202,11 +202,18 @@ export const notifyChecklistDueSoon = async (instance: { _id: string; title: str
 }
 
 /** The evening of an exhibition's last day: the one run for the whole exhibition closes at midnight. */
-export const notifyChecklistExhibitionClosing = async (instance: { _id: string; title: string; assigneeIds: string[]; done: number; total: number }) => {
-  return notifyMany(instance.assigneeIds, {
+export const notifyChecklistExhibitionClosing = async (instance: { _id: string; title: string; assigneeIds: string[]; done: number; total: number; finalCall?: boolean }) => {
+  const left = Math.max(instance.total - instance.done, 0);
+  const progress = `${instance.done} of ${instance.total} done${left ? `, just ${left} to go` : ''}.`;
+  return notifyMany(instance.assigneeIds, instance.finalCall ? {
+    type: 'CHECKLIST_DUE_SOON',
+    title: 'Exhibition checklist closes in 2 hours',
+    message: `"${instance.title}" closes at midnight. ${progress} A few minutes now keeps the whole exhibition on time.`,
+    checklistInstanceId: instance._id,
+  } : {
     type: 'CHECKLIST_DUE_SOON',
     title: 'Exhibition checklist closes tonight',
-    message: `"${instance.title}" closes at midnight, the end of the exhibition's last day. ${instance.done} of ${instance.total} done. Finish and submit it before then.`,
+    message: `"${instance.title}" closes at midnight, the end of the exhibition's last day. ${progress} There is still time to finish and submit it.`,
     checklistInstanceId: instance._id,
   });
 }
@@ -217,7 +224,7 @@ export const notifyChecklistExhibitionTomorrow = async (definition: { definition
   return notifyMany(definition.assigneeIds, {
     type: 'CHECKLIST_EXHIBITION_TOMORROW',
     title: 'Exhibition checklist starts tomorrow',
-    message: `"${definition.name}"${where} opens tomorrow and stays open until ${definition.lastDay}. It is one checklist for the whole exhibition.`,
+    message: `"${definition.name}"${where} opens tomorrow and stays open until ${definition.lastDay}. One checklist covers the whole exhibition, so you can fill it in as you go.`,
   });
 }
 

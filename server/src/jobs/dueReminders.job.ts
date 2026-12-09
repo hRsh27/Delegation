@@ -181,13 +181,20 @@ const EXHIBITION_HEADS_UP_TYPE = 'CHECKLIST_EXHIBITION_TOMORROW';
 
 // An exhibition run has no closing time of its own (it is open to the end of its last day), so the timed
 // "due soon" reminder never fires for it. This one does, on the evening of the last day.
-const exhibitionsClosingTonight = async (now: Date) => {
+// Two notices on an exhibition's last day: one 6 hours before midnight and a final one 2 hours before, both only for
+// runs still unfinished. Exhibition runs have no late window, so lateReminderNotifiedAt is free to mark the final one.
+// Inside the last 2 hours only the final notice goes, so nobody gets both at once.
+const EXHIBITION_FINAL_CALL_HOURS = 2;
+const exhibitionClosingNotice = (finalCall: boolean) => async (now: Date) => {
+  const flag = finalCall ? checklistInstances.lateReminderNotifiedAt : checklistInstances.dueSoonNotifiedAt;
   const rows = await db.select().from(checklistInstances).where(and(
-    isNull(checklistInstances.dueSoonNotifiedAt), isNull(checklistInstances.cutoffTime), parentNotDeletedExpr, unfinishedRun,
+    isNull(flag), isNull(checklistInstances.cutoffTime), isNull(checklistInstances.lateUntilTime), parentNotDeletedExpr, unfinishedRun,
     eq(checklistInstances.recurrence, 'DAILY'),
     sql`${checklistInstances.periodEnd} > DATE_ADD(${checklistInstances.periodStart}, INTERVAL 1 DAY)`,
-    sql`${checklistInstances.periodEnd} > ${localNowExpr}`,
-    sql`${checklistInstances.periodEnd} <= DATE_ADD(${localNowExpr}, INTERVAL ${EXHIBITION_CLOSING_HOURS} HOUR)`,
+    finalCall
+      ? sql`${checklistInstances.periodEnd} > ${localNowExpr}`
+      : sql`${checklistInstances.periodEnd} > DATE_ADD(${localNowExpr}, INTERVAL ${EXHIBITION_FINAL_CALL_HOURS} HOUR)`,
+    sql`${checklistInstances.periodEnd} <= DATE_ADD(${localNowExpr}, INTERVAL ${finalCall ? EXHIBITION_FINAL_CALL_HOURS : EXHIBITION_CLOSING_HOURS} HOUR)`,
   )).limit(BATCH);
   if (!rows.length) return;
   const ids = rows.map((r) => r.id);
@@ -199,10 +206,12 @@ const exhibitionsClosingTonight = async (now: Date) => {
   }).from(checklistInstanceItems).where(inArray(checklistInstanceItems.instanceId, ids)).groupBy(checklistInstanceItems.instanceId);
   const tally = new Map(tallies.map((t) => [t.instanceId, { done: Number(t.done ?? 0), total: Number(t.total ?? 0) }]));
   await forEachLimit(rows, NOTIFY_PARALLEL, (r) => notificationService.notifyChecklistExhibitionClosing({
-    _id: r.id, title: r.title, assigneeIds: people.get(r.id) ?? [], ...(tally.get(r.id) ?? { done: 0, total: 0 }),
+    _id: r.id, title: r.title, assigneeIds: people.get(r.id) ?? [], finalCall, ...(tally.get(r.id) ?? { done: 0, total: 0 }),
   }));
-  await db.update(checklistInstances).set({ dueSoonNotifiedAt: now }).where(inArray(checklistInstances.id, ids));
+  await db.update(checklistInstances).set(finalCall ? { lateReminderNotifiedAt: now } : { dueSoonNotifiedAt: now }).where(inArray(checklistInstances.id, ids));
 };
+const exhibitionsClosingTonight = exhibitionClosingNotice(false);
+const exhibitionsClosingSoon = exhibitionClosingNotice(true);
 
 const LAST_DAY_FMT = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
@@ -497,6 +506,7 @@ export const startDueReminders = () => {
       await safely('checklists upcoming', () => checklistsUpcoming(now), failures);
       await safely('checklists opened', () => checklistsOpened(now), failures);
       await safely('exhibitions closing tonight', () => exhibitionsClosingTonight(now), failures);
+      await safely('exhibitions closing soon', () => exhibitionsClosingSoon(now), failures);
       await safely('exhibitions starting tomorrow', () => exhibitionsStartingTomorrow(now), failures);
     }
     if (failures.length) throw new AggregateError(failures, `${failures.length} reminder step(s) failed: ${failures.map((f) => f.message).join('; ').slice(0, 600)}`);

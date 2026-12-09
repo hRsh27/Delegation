@@ -915,9 +915,15 @@ export type ExhibitionReconcileSummary = { folded: number; recycled: number; res
  * daily run inside an exhibition becomes that exhibition's run (answers kept), untouched daily runs go to the recycle
  * bin (restorable), and an exhibition run follows its exhibition's dates when they are edited.
  */
-export const reconcileExhibitionRuns = async (definition: Pick<GenerationDefinition, "id" | "exhibitionRanges">, now: Date): Promise<ExhibitionReconcileSummary> => {
+export const reconcileExhibitionRuns = async (
+    definition: Pick<GenerationDefinition, "id" | "exhibitionRanges">,
+    now: Date,
+    { liveOnly = false }: { liveOnly?: boolean } = {},
+): Promise<ExhibitionReconcileSummary> => {
     const summary: ExhibitionReconcileSummary = { folded: 0, recycled: 0, respanned: 0 }
-    const ranges = definition.exhibitionRanges ?? []
+    // The half-hourly pass only looks at exhibitions still running or ended yesterday; a save or a restart looks at all.
+    const yesterday = new Date(now.getTime() + env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000 - 24 * 60 * 60_000).toISOString().slice(0, 10)
+    const ranges = (definition.exhibitionRanges ?? []).filter((r) => !liveOnly || r.end >= yesterday)
     if (!ranges.length) return summary
 
     const first = ranges.reduce((min, r) => (r.start < min ? r.start : min), ranges[0]!.start)
@@ -930,10 +936,12 @@ export const reconcileExhibitionRuns = async (definition: Pick<GenerationDefinit
     if (!rows.length) return summary
 
     const startKeys = new Set(ranges.map((r) => r.start))
+    const inAnExhibition = (day: string) => ranges.some((r) => r.start <= day && day <= r.end)
     const runs: PlanRun[] = []
     for (const row of rows) {
-        // Only daily runs (keyed by a day that is not an exhibition's first day) need their answers checked.
-        const needsProgress = !row.deletedAt && !startKeys.has(row.periodKey)
+        // Only daily runs inside an exhibition (keyed by a day that is not its first day) need their answers checked;
+        // runs between exhibitions are left alone by the plan, so checking them would only cost queries every pass.
+        const needsProgress = !row.deletedAt && !startKeys.has(row.periodKey) && inAnExhibition(row.periodKey)
         runs.push({
             id: row.id, storeId: row.storeId, scopeKey: row.scopeKey, periodKey: row.periodKey,
             periodStart: row.periodStart, periodEnd: row.periodEnd, deleted: !!row.deletedAt,
@@ -1229,7 +1237,8 @@ export const previewRunsOn = async (dateStr: string): Promise<{ untouchedRuns: n
     return { untouchedRuns, startedRuns }
 }
 
-export const generateDueInstances = async () => {
+/** `fullReconcile` lines up every exhibition's runs (once at start-up); the regular pass only the running ones. */
+export const generateDueInstances = async ({ fullReconcile = false }: { fullReconcile?: boolean } = {}) => {
     const now = new Date()
     const localNow = new Date(now.getTime() + env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000)
     const leadHorizon = new Date(localNow.getTime() + UPCOMING_LEAD_DAYS * 24 * 60 * 60_000)
@@ -1256,7 +1265,13 @@ export const generateDueInstances = async () => {
         for (const { id } of definitionRows) {
             try {
                 const definition = definitionsById.get(id)
-                if (definition) await generateInstanceForDefinition(definition, now, calendar)
+                if (!definition) continue
+                if (definition.exhibitionRanges?.length) {
+                    // A roster checklist keeps one run per exhibition by itself, without anyone re-saving it.
+                    await reconcileExhibitionRuns(definition, now, { liveOnly: !fullReconcile })
+                        .catch((err) => console.error(`Lining up exhibition runs of definition ${id} failed:`, err))
+                }
+                await generateInstanceForDefinition(definition, now, calendar)
             } catch (err) {
                 console.error(`Checklist instance generation failed for definition ${id}:`, err)
                 failures.push(id)
@@ -1268,6 +1283,6 @@ export const generateDueInstances = async () => {
 }
 
 export const startChecklistInstanceGenerator = () => {
-    generateDueInstances().catch((err) => console.error("Initial checklist instance generation failed:", err))
+    generateDueInstances({ fullReconcile: true }).catch((err) => console.error("Initial checklist instance generation failed:", err))
     scheduleJob("checklist-generator", "0,30 * * * *", 30, () => generateDueInstances())
 }
