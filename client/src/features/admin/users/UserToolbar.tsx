@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { CreateButton } from '../../../components/createButton';
+import { AppliedFilters, Fab, SlidingTabs, type FabAction } from '../../../components';
 import {
   ArrowDownAZ, ArrowUpDown, Building2, Clock, Crown, LayoutGrid, MapPinOff, ShieldCheck, Store, Table2,
-  UserCheck, X, Activity, Upload, Layers, MailCheck, List as ListIcon, type LucideIcon,
+  UserCheck, Activity, Upload, Layers, MailCheck, List as ListIcon, Plus, Eye, Download, type LucideIcon,
 } from 'lucide-react';
 import {
   Button,
@@ -15,7 +16,6 @@ import {
 import {
   OptionsSheet, OptionSection, OptionSelect, ChoiceChip, ChoiceIcon, ChoiceWrap, ChoiceClear,
 } from '../../../components/optionsSheet';
-import { cn } from '@/lib/utils';
 import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { ROLE_META, ROLE_ORDER } from '../roleBadge';
 import type { SortDir, UserFilters, UserSortKey, UserView } from './useFilteredUsers';
@@ -50,6 +50,10 @@ const VIEW_TABS: ViewTab<UserView>[] = [
   { key: 'list', label: 'List', icon: ListIcon },
   { key: 'table', label: 'Table', icon: Table2, mobileHidden: true },
 ];
+
+type PhoneView = Exclude<UserView, 'table'>;
+const PHONE_VIEW_LABEL: Record<PhoneView, string> = { cards: 'Cards', group: 'Teams', list: 'List' };
+const PHONE_VIEW_ICON: Record<PhoneView, LucideIcon> = { cards: LayoutGrid, group: Building2, list: ListIcon };
 
 const SORT_LABEL: Record<UserSortKey, string> = {
   name: 'Name',
@@ -117,21 +121,39 @@ export const UserToolbar = ({
     onSort('name');
   };
 
+  const fabActions: FabAction[] = [
+    ...(onNew ? [{ key: 'new', label: 'New user', description: 'Add one person and send their invite', icon: Plus, onClick: onNew }] : []),
+    ...(onImport ? [{ key: 'import', label: 'Bulk import', description: 'Add many from an Excel sheet', icon: Upload, onClick: onImport }] : []),
+  ];
+
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Same toolbar as Tickets and Delegation: views, search and scope in one row from 640px up; search and Filter, then scope, on phones. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0">
+        <div className="hidden sm:block shrink-0">
+          <ViewToggle tabs={VIEW_TABS} value={view} onChange={onView} storageKey="view:people" />
+        </div>
+
         <SearchField
           value={searchText}
           onChange={onSearchText}
           label="Search people by name, email, phone or employee ID"
           placeholder="Search name, email, phone or ID"
-          className="basis-full sm:basis-64 sm:max-w-sm"
+          className="order-1 sm:order-none sm:basis-56 lg:max-w-xs"
         />
 
-        <div className="shrink-0">
-          <ViewToggle tabs={VIEW_TABS} value={view} onChange={onView} storageKey="view:people" />
-        </div>
+        <SlidingTabs
+          label="Show people"
+          pressed
+          size="sm"
+          fill="phone"
+          className="order-3 max-sm:basis-full sm:w-auto sm:flex-none sm:shrink-0"
+          options={STATUS_TABS.map(({ value, label, count }) => ({ value, label, badge: counts[count] }))}
+          value={filters.status}
+          onChange={(status) => onFilters({ status })}
+        />
 
+        <div className="order-2 sm:order-none flex items-center gap-2 shrink-0 ml-auto">
         <OptionsSheet
           isOpen={showOptions}
           setIsOpen={setShowOptions}
@@ -143,6 +165,12 @@ export const UserToolbar = ({
           triggerLabel="Filter"
           iconOnly={phone}
         >
+          {phone && (
+            <OptionSection icon={Eye} label="View">
+              <OptionSelect labels={PHONE_VIEW_LABEL} icons={PHONE_VIEW_ICON} value={view === 'table' ? 'cards' : view} onChange={onView} />
+            </OptionSection>
+          )}
+
           <OptionSection icon={ArrowUpDown} label="Sort by">
             <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={sort} onChange={onSort} />
           </OptionSection>
@@ -193,66 +221,39 @@ export const UserToolbar = ({
               ))}
             </ChoiceWrap>
           </OptionSection>
+          {phone && exportMenu && (
+            <OptionSection icon={Download} label="Export">
+              {exportMenu}
+            </OptionSection>
+          )}
         </OptionsSheet>
 
-        {exportMenu}
+        {!phone && exportMenu}
 
-        {onImport && (
-          <Button variant="outline" size="sm" onClick={onImport} className="gap-1.5 max-sm:h-11 sm:pointer-coarse:h-11">
+        {onNew ? (
+          <CreateButton
+            label="New user"
+            onClick={onNew}
+            onPreload={onPreloadForm}
+            className="hidden md:inline-flex"
+            menu={onImport ? [{ key: 'import', label: 'Bulk import', hint: 'Add many from an Excel sheet', icon: Upload, onSelect: onImport }] : undefined}
+            menuLabel="More ways to add people"
+          />
+        ) : onImport && (
+          <Button variant="outline" size="sm" onClick={onImport} className="hidden md:inline-flex gap-1.5 pointer-coarse:h-11">
             <Upload size={15} aria-hidden="true" />
-            <span className="max-sm:sr-only">Import</span>
+            Import
           </Button>
         )}
-
-        {onNew && <CreateButton label="New user" onClick={onNew} onPreload={onPreloadForm} />}
+        {fabActions.length > 0 && <Fab sheetTitle="Add people" aria-label="Add people" sheetOnTap={fabActions.length > 1} actions={fabActions} />}
+        </div>
       </div>
 
       <span className="sr-only" aria-live="polite">{resultText ?? ''}</span>
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Show people" className="grid w-full grid-cols-3 gap-0.5 rounded-full border border-border/60 bg-surface-hover/50 p-0.5 sm:inline-flex sm:w-auto sm:items-center">
-          {STATUS_TABS.map(({ value, label, count }) => {
-            const active = filters.status === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => onFilters({ status: value })}
-                className={cn(
-                  'inline-flex min-h-11 min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-full px-2 sm:px-3 t-meta font-display font-semibold outline-none transition-colors duration-200 ease-out cursor-pointer active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:min-h-8 sm:pointer-coarse:min-h-11',
-                  active ? 'bg-surface text-text ring-1 ring-border/60' : 'text-text-muted hover:text-text',
-                )}
-              >
-                <span className="truncate">{label}</span>
-                <span className={cn('min-w-5 rounded-full px-1.5 text-center tabular-nums', active ? 'bg-primary-500/10 text-primary-700 dark:text-primary-300' : 'bg-text/8')}>{counts[count]}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {filterChips.map(({ key, label, icon: Icon, clear }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={clear}
-            aria-label={`Remove filter ${label}`}
-            className="inline-flex h-9 pointer-coarse:h-11 items-center gap-1.5 rounded-full border border-primary-500/25 bg-primary-500/10 pl-2.5 pr-2 t-meta font-display font-semibold text-primary-700 outline-none transition-colors duration-200 ease-out cursor-pointer hover:bg-primary-500/15 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300 sm:h-8 sm:pointer-coarse:h-11"
-          >
-            <Icon className="size-3.5" aria-hidden />
-            {label}
-            <X className="size-3 opacity-70" aria-hidden />
-          </button>
-        ))}
-
-        {resultText && <span aria-hidden className="t-meta font-display font-medium text-text-muted">{resultText}</span>}
-        {hasFilters && (
-          <Button variant="ghost" size="sm" onClick={onClear} className="min-h-11 sm:min-h-8">
-            <X className="size-3.5" aria-hidden />
-            Clear filters
-          </Button>
-        )}
-      </div>
+      <AppliedFilters
+        items={filterChips.map(({ key, label, clear }) => ({ key, label, onRemove: clear }))}
+        onClearAll={onClear}
+      />
     </div>
   );
 };

@@ -69,7 +69,7 @@ export const BuilderQuestionsStep = ({
         <ImportFromTemplateField templates={templates} onImport={onImportTemplate} />
       </SettingList>
 
-      <div className="grid grid-cols-1 items-start gap-6 @3xl/questions:grid-cols-[minmax(0,1fr)_16rem]">
+      <div className="grid grid-cols-1 items-start gap-6 @3xl/questions:grid-cols-[minmax(0,1fr)_16rem] @5xl/questions:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0" onFocusCapture={trackFocus}>
           <BuilderItemsList
             itemDrafts={itemDrafts}

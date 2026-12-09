@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Plus, Smartphone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PANEL_CLASS, SlidingTabs, type SlidingTabOption } from '../../../../components';
 import { QuestionTypePalette } from './QuestionTypePalette';
@@ -10,8 +11,8 @@ import type { QuestionTypeEntry } from './questionTypes';
 type AsideTab = 'add' | 'preview';
 
 const TABS: SlidingTabOption<AsideTab>[] = [
-  { value: 'add', label: 'Add' },
-  { value: 'preview', label: 'Preview' },
+  { value: 'add', label: 'Add', icon: Plus },
+  { value: 'preview', label: 'Preview', icon: Smartphone },
 ];
 
 const ASIDE_HEIGHT = {
@@ -35,7 +36,7 @@ export const BuilderQuestionsAside = ({ onPick, name, itemDrafts, activeKey }: B
       aria-label="Add and preview questions"
       className={cn(PANEL_CLASS, 'sticky hidden min-h-0 flex-col gap-3 border-border/60 p-3 @3xl/questions:flex', ASIDE_HEIGHT[embedded ? 'popup' : 'page'])}
     >
-      <SlidingTabs<AsideTab> label="Add or preview" value={tab} options={TABS} onChange={setTab} size="sm" fill />
+      <SlidingTabs<AsideTab> label="Add or preview" value={tab} options={TABS} onChange={setTab} size="sm" fill className="shrink-0" />
       {tab === 'add' ? (
         <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar"><QuestionTypePalette onPick={onPick} /></div>
       ) : (
