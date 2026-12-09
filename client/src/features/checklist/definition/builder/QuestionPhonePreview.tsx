@@ -4,25 +4,20 @@ import { Modal, ThumbImage } from '../../../../components';
 import { UPLOADS_BASE } from '../../../../lib/uploadsBase';
 import { cn } from '@/lib/utils';
 import { hasInlineNa } from '../../instance/fill/inlineNa';
+import { ACTION_WORD, booleanLabelsOf, needsFollowUpPhoto } from './questionSettings';
 import type { ItemDraft } from '../itemDraft';
+import type { ChecklistConditionalAction } from '../../../../api/checklistDefinitions';
 
 const FIELD = 'flex min-h-11 items-center rounded-xl border border-border bg-surface px-3 t-meta font-display text-text-muted';
 const ANSWER = 'flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border t-card font-display font-semibold';
 const STAFF_CHIP = 'inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border/70 bg-surface-hover/60 px-2.5 t-meta font-display font-semibold text-text-muted';
 
-const ACTION_WORD: Record<string, string> = {
-  REQUIRE_PHOTO: 'photo',
-  ASK_REASON: 'reason',
-  CREATE_ISSUE: 'ticket',
-  NOTIFY_AREA_MANAGER: 'alert',
-};
-
-const followUpLine = (answer: string, actions: string[]) =>
+const followUpLine = (answer: string, actions: ChecklistConditionalAction[]) =>
   actions.length === 0 ? null : (
     <li key={answer} className="flex flex-wrap items-center gap-1.5 t-meta font-display text-text-secondary">
       <span className="font-semibold text-text">If {answer}:</span>
       {actions.map((a) => (
-        <span key={a} className="rounded-full bg-warning/12 px-2 py-0.5 font-semibold text-warning">{ACTION_WORD[a] ?? a}</span>
+        <span key={a} className="rounded-full bg-warning/12 px-2 py-0.5 font-semibold text-warning">{ACTION_WORD[a]}</span>
       ))}
     </li>
   );
@@ -97,9 +92,8 @@ const Body = ({ draft }: { draft: ItemDraft }) => {
   switch (draft.itemType) {
     case 'YES_NO':
     case 'PASS_FAIL': {
-      const [yes, no] = draft.itemType === 'YES_NO' ? ['Yes', 'No'] : ['Pass', 'Fail'];
+      const { yes, no } = booleanLabelsOf(draft);
       const hasRules = draft.yesActions.length + draft.noActions.length > 0;
-      const needsPhoto = draft.yesActions.includes('REQUIRE_PHOTO') || draft.noActions.includes('REQUIRE_PHOTO');
       return (
         <div className="flex flex-col gap-3">
           <div className="flex gap-2">
@@ -115,7 +109,7 @@ const Body = ({ draft }: { draft: ItemDraft }) => {
               {followUpLine(no, draft.noActions)}
             </ul>
           )}
-          {needsPhoto && <PhotoButtons draft={draft} />}
+          {needsFollowUpPhoto(draft) && <PhotoButtons draft={draft} />}
         </div>
       );
     }

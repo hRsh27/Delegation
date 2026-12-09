@@ -224,6 +224,7 @@ export const BuilderSchedulePanel = ({
           <div className="flex flex-col gap-3">
             {showStoreSearch && (
               <Input
+                id="schedule-store-search"
                 label="Search stores"
                 labelClassName="sr-only"
                 icon={Search}
@@ -290,13 +291,13 @@ export const BuilderSchedulePanel = ({
                 aria-checked={on}
                 onClick={() => onRecurrenceChange(opt.value)}
                 className={cn(
-                  'relative flex min-h-24 cursor-pointer flex-col items-start gap-2 rounded-xl border p-3 text-left outline-none transition-colors duration-150 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
+                  'flex cursor-pointer flex-col items-start gap-2 rounded-xl border p-3 text-left sm:flex-row sm:gap-3 outline-none transition-colors duration-150 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
                   on ? 'border-primary-500/60 bg-primary-500/8' : 'border-border/60 bg-surface hover:border-border-hover',
                 )}
               >
                 <span
                   className={cn(
-                    'flex size-9 items-center justify-center rounded-xl',
+                    'flex size-9 shrink-0 items-center justify-center rounded-xl',
                     on ? 'bg-sky-brand text-sky-brand-ink' : 'bg-surface-hover text-text-secondary',
                   )}
                   aria-hidden="true"
@@ -307,11 +308,6 @@ export const BuilderSchedulePanel = ({
                   <span className="t-card font-display font-bold text-text">{opt.label}</span>
                   <span className="t-meta text-text-muted">{opt.description}</span>
                 </span>
-                {on && (
-                  <span className="absolute right-2.5 top-2.5 flex size-5 items-center justify-center rounded-full bg-primary-600 text-white" aria-hidden="true">
-                    <Check size={12} strokeWidth={3.5} />
-                  </span>
-                )}
               </button>
             );
           })}

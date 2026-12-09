@@ -25,9 +25,9 @@ export const BuilderStepFrame = ({ stepIndex, stepCount, title, description, chi
     <div ref={frameRef} className="flex flex-col gap-4 sm:gap-5">
       <header className={cn('sr-only', !embedded && 'lg:not-sr-only lg:flex')}>
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="t-meta font-display font-semibold tabular-nums text-text-muted">Step {stepIndex + 1} of {stepCount}</span>
+          <span className="sr-only">Step {stepIndex + 1} of {stepCount}</span>
           <h2 ref={headingRef} tabIndex={-1} className="t-section font-display font-bold text-text outline-none">{title}</h2>
-          <p className="text-sm font-display text-text-muted">{description}</p>
+          <p className="text-sm text-text-muted">{description}</p>
         </span>
       </header>
       {children}
