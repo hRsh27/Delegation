@@ -1,0 +1,200 @@
+/*
+ * Org chart connectors. Nested <ul>/<li> draw their own elbow lines with ::before/::after,
+ * so the chart needs no measuring and stays right at any zoom.
+ * Groups of 3+ nodes with nothing open under them stack in two columns around one spine
+ * (.oc-stack) so a big team does not stretch the chart sideways.
+ */
+.oc-chart {
+  --oc-line: var(--color-border-hover);
+  --oc-w: 2px;
+  --oc-v: 1.25rem;
+  --oc-gap: 0.5rem;
+  --oc-tick: 1rem;
+  --oc-row: 1.25rem;
+  --oc-radius: 0.625rem;
+}
+
+.oc-chart ul {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: var(--oc-v) 0 0;
+  list-style: none;
+}
+
+.oc-chart > ul {
+  padding-top: 0;
+}
+
+.oc-chart li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--oc-v) var(--oc-gap) 0;
+}
+
+.oc-chart li::before,
+.oc-chart li::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: var(--oc-v);
+  border-top: var(--oc-w) solid var(--oc-line);
+}
+
+.oc-chart li::before {
+  right: calc(50% - var(--oc-w) / 2);
+}
+
+.oc-chart li::after {
+  left: calc(50% - var(--oc-w) / 2);
+  border-left: var(--oc-w) solid var(--oc-line);
+}
+
+.oc-chart li:first-child::before,
+.oc-chart li:last-child::after {
+  border: 0;
+}
+
+.oc-chart li:last-child::before {
+  border-right: var(--oc-w) solid var(--oc-line);
+  border-top-right-radius: var(--oc-radius);
+}
+
+.oc-chart li:first-child::after {
+  border-top-left-radius: var(--oc-radius);
+}
+
+.oc-chart li:only-child::before {
+  display: none;
+}
+
+.oc-chart li:only-child::after {
+  border-top: 0;
+  border-radius: 0;
+}
+
+.oc-chart > ul > li {
+  padding-top: 0;
+}
+
+.oc-chart > ul > li::before,
+.oc-chart > ul > li::after {
+  display: none;
+}
+
+.oc-chart ul ul::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--oc-w) / 2);
+  height: var(--oc-v);
+  border-left: var(--oc-w) solid var(--oc-line);
+}
+
+/* Two columns around a centre spine. */
+.oc-chart ul.oc-stack {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  column-gap: calc(var(--oc-tick) * 2);
+  row-gap: var(--oc-row);
+}
+
+.oc-chart ul.oc-stack > li {
+  padding: 0;
+  justify-content: center;
+}
+
+.oc-chart ul.oc-stack > li::before {
+  display: block;
+  top: calc(50% - var(--oc-w) / 2);
+  width: var(--oc-tick);
+  height: 0;
+  border: 0;
+  border-top: var(--oc-w) solid var(--oc-line);
+  border-radius: 0;
+}
+
+.oc-chart ul.oc-stack > li:nth-child(odd)::before {
+  left: 100%;
+  right: auto;
+}
+
+.oc-chart ul.oc-stack > li:nth-child(even)::before {
+  right: 100%;
+  left: auto;
+}
+
+.oc-chart ul.oc-stack > li::after {
+  display: block;
+  top: calc(-1 * var(--oc-row) - 1px);
+  width: 0;
+  height: calc(50% + var(--oc-row) + 1px + var(--oc-w) / 2);
+  border: 0;
+  border-left: var(--oc-w) solid var(--oc-line);
+  border-radius: 0;
+}
+
+.oc-chart ul.oc-stack > li:nth-child(odd)::after {
+  left: calc(100% + var(--oc-tick) - var(--oc-w) / 2);
+}
+
+.oc-chart ul.oc-stack > li:nth-child(even)::after {
+  left: calc(-1 * var(--oc-tick) - var(--oc-w) / 2);
+}
+
+/* Phones: one column, each level hangs off a side branch. */
+.oc-vtree {
+  --oc-line: var(--color-border-hover);
+  --oc-w: 2px;
+  --oc-indent: 1.25rem;
+  --oc-gap: 1rem;
+  --oc-elbow: 2rem;
+}
+
+.oc-vtree ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--oc-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oc-vtree li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.oc-vtree .oc-node {
+  width: 100%;
+}
+
+.oc-vtree li > ul {
+  padding: var(--oc-gap) 0 0 var(--oc-indent);
+}
+
+.oc-vtree li li::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--oc-indent) / 2 - var(--oc-w) / 2);
+  top: calc(-1 * var(--oc-gap));
+  width: calc(var(--oc-indent) / 2);
+  height: calc(var(--oc-gap) + var(--oc-elbow));
+  border-left: var(--oc-w) solid var(--oc-line);
+  border-bottom: var(--oc-w) solid var(--oc-line);
+  border-bottom-left-radius: 0.5rem;
+}
+
+.oc-vtree li li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--oc-indent) / 2 - var(--oc-w) / 2);
+  top: calc(-1 * var(--oc-gap));
+  bottom: calc(-1 * var(--oc-gap));
+  border-left: var(--oc-w) solid var(--oc-line);
+}
