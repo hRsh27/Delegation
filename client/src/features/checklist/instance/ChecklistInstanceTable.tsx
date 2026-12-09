@@ -6,7 +6,7 @@ import { TABLE_FRAME_CLASS, TH_CLASS, TH_CORNER_CLASS, TD_CLASS, TD_STICKY_CLASS
 import { cn } from '@/lib/utils';
 import {
   getInstanceView, formatClockTime,
-  RECURRENCE_LABEL, formatPeriodSpan, displayTitle } from '../checklistDisplay';
+  runCadenceLabel, formatPeriodSpan, displayTitle } from '../checklistDisplay';
 import { useSharedNow } from '../../../lib/useSharedNow';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
@@ -102,7 +102,7 @@ const TableRow = memo(({ instance, storeName, assignees, assigneeCount, storePen
       </td>
 
       <td className={`${CELL_CLASS} whitespace-nowrap`}>
-        {RECURRENCE_LABEL[instance.recurrence]}
+        {runCadenceLabel(instance)}
       </td>
     </tr>
   );

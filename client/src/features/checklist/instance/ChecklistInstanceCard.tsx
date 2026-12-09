@@ -10,7 +10,7 @@ import {
   dueTooltip,
   getInstanceView,
   instanceProgressToneClass,
-  RECURRENCE_LABEL, formatPeriodSpan, splitRunTitle } from '../checklistDisplay';
+  runCadenceLabel, formatPeriodSpan, splitRunTitle } from '../checklistDisplay';
 import { useAuth } from '../../../context/AuthContext';
 import { useSharedNow } from '../../../lib/useSharedNow';
 import { LateWindowOverlay } from './LateWindowOverlay';
@@ -82,7 +82,7 @@ export const ChecklistInstanceCard = memo(({ instance }: ChecklistInstanceCardPr
           {titleParts.place && <span className="t-meta font-medium text-text-secondary leading-snug line-clamp-1" title={titleParts.place}>{titleParts.place}</span>}
         </p>
         <p className="t-meta font-medium text-text-muted">
-          {RECURRENCE_LABEL[instance.recurrence]} · {formatPeriodSpan(instance, true)}
+          {runCadenceLabel(instance)} · {formatPeriodSpan(instance, true)}
           {!isComplete && deadlineTime && !notOpenYet && <> · Due {deadlineTime}</>}
           {/* Phones keep the corner for small icons, so the opening day reads here instead of in a wide chip. */}
           {opensText && <span className="font-semibold text-primary-700 dark:text-primary-300 sm:hidden"> · {opensText}</span>}

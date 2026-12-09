@@ -32,7 +32,7 @@ import { PhotoReviewContext } from './photoReviewContext';
 import { DetailItemRow } from './ChecklistDetailItemRow';
 import {
   describeInstanceEnd, dueTooltip, formatDateTime, getInstanceView, instanceClosing, isInstanceEnded, instanceOpensOnLaterDay, isInstanceInLateWindow, isInstanceNotYetOpen,
-  RECURRENCE_LABEL, formatPeriodSpan, displayTitle } from '../checklistDisplay';
+  runCadenceLabel, formatPeriodSpan, displayTitle } from '../checklistDisplay';
 import { useNow } from '../../../lib/useNow';
 import { useDoneLast } from '../../../lib/useDoneLast';
 import { useRowActivity } from '../../../lib/useRowActivity';
@@ -256,7 +256,7 @@ export const ChecklistInstanceDetail = () => {
     : [
         labels.storeName,
         namesLine(labels.assigneeNames),
-        `${RECURRENCE_LABEL[instance.recurrence]}, ${formatPeriodSpan(instance)}`,
+        `${runCadenceLabel(instance)}, ${formatPeriodSpan(instance)}`,
       ].filter(Boolean);
   const modeOptions = ['all', 'left', 'one'] as const;
   const changeShow = (next: ShowMode) => {

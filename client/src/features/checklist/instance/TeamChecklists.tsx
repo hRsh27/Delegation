@@ -18,7 +18,7 @@ import { useDebouncedValue } from '../../../lib/useDebouncedValue';
 import { checklistInstanceApi, type ChecklistInstanceStatus } from '../../../api/checklistInstances';
 import { useStoresQuery, useAssignableUsersQuery } from '../../tickets/hook';
 import { useChecklistInstanceSummaryQuery } from '../hook';
-import { RECURRENCE_LABEL, formatPeriodSpan, getInstanceView, todayPeriodBoundIso, displayTitle } from '../checklistDisplay';
+import { runCadenceLabel, formatPeriodSpan, getInstanceView, todayPeriodBoundIso, displayTitle } from '../checklistDisplay';
 
 type Tab = 'pending' | 'due' | 'overdue' | 'completed' | 'all';
 type Window = 'today' | 'month';
@@ -356,7 +356,7 @@ export const TeamChecklists = () => {
                         {instance.verificationStatus === 'APPROVED' && instance.verifiedAt && (
                           <VerifiedAtChip timestamp={instance.verifiedAt} format="date" className="max-sm:hidden" />
                         )}
-                        <IconChip icon={Repeat} tone="bg-primary-700" label={`${RECURRENCE_LABEL[instance.recurrence]}, ${formatPeriodSpan(instance, true)}`} className="max-sm:hidden" />
+                        <IconChip icon={Repeat} tone="bg-primary-700" label={`${runCadenceLabel(instance)}, ${formatPeriodSpan(instance, true)}`} className="max-sm:hidden" />
                       </span>
                       <span className="line-clamp-1 t-meta font-medium text-text-muted">
                         {[store, namesOf(instance.assigneeIds, peopleNames)].filter(Boolean).join(' · ')}

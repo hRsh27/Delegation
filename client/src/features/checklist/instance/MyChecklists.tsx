@@ -66,7 +66,7 @@ const RECURRENCES = Object.keys(RECURRENCE_LABEL) as ChecklistRecurrence[];
 const VERIFICATIONS = Object.keys(VERIFICATION_STATUS_LABEL) as ChecklistVerificationStatus[];
 
 const QUICK_FILTER_LABEL: Record<MyChecklistsQuickFilterKey, string> = {
-  pending: 'Not done', completed: 'Done today', due: 'On time', overdue: 'Missed',
+  pending: 'Not done', completed: 'Done today', due: 'In time', overdue: 'Missed',
 };
 const QUICK_FILTER_KEYS = Object.keys(QUICK_FILTER_LABEL) as MyChecklistsQuickFilterKey[];
 const QUICK_FILTER_STATUS: Record<MyChecklistsQuickFilterKey, ChecklistInstanceStatus> = {
