@@ -1,5 +1,4 @@
-import { apiFetch, refreshAccessToken } from './http';
-import { tokenStore } from '../lib/tokenStore';
+import { apiFetch, freshToken, refreshAccessToken } from './http';
 import { downloadBlob } from '../lib/exportTable';
 
 export type ApiResponse<T> = { success: boolean; data: T };
@@ -52,7 +51,7 @@ export const checklistBulkImportApi = {
         throw new Error('Network error. Check your connection and try again.');
       }
     };
-    const token = tokenStore.get();
+    const token = await freshToken();
     let res = await send(token);
     if (res.status === 401 && token) {
       const fresh = await refreshAccessToken(token);
