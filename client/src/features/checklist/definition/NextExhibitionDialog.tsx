@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
-import { CalendarPlus, Info } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, CheckCircle2, Info, type LucideIcon } from 'lucide-react';
 import { Button, DatePicker, Modal } from '../../../components';
 import type { ExhibitionRange } from '../../../api/checklistDefinitions';
+import type { ChecklistInstance } from '../../../api/checklistInstances';
+import { cn } from '@/lib/utils';
 import { useStartNextExhibitionMutation } from '../hook';
 import { orgDayKey } from '../orgTime';
 import { parseDateStr, toDateStr } from './builder/scheduleDates';
@@ -11,7 +13,24 @@ interface NextExhibitionDialogProps {
   onClose: () => void;
   definitionId: string;
   ranges: ExhibitionRange[];
+  /** This checklist's recent runs, to show how far the running exhibition got before it is closed. */
+  runs: ChecklistInstance[];
+  storeNameById: Map<string, string> | null;
 }
+
+type Tone = 'info' | 'done' | 'open';
+const TONE: Record<Tone, { box: string; icon: string; Icon: LucideIcon }> = {
+  info: { box: 'border-border/60 bg-surface-hover/40', icon: 'text-text-muted', Icon: Info },
+  done: { box: 'border-success/30 bg-success/10', icon: 'text-success', Icon: CheckCircle2 },
+  open: { box: 'border-warning/30 bg-warning/10', icon: 'text-warning', Icon: AlertTriangle },
+};
+const SHOWN_OPEN_RUNS = 3;
+
+const progressOf = (run: ChecklistInstance) => {
+  const done = run.items.filter((i) => i.isDone).length;
+  const submitted = run.verificationStatus === 'PENDING_APPROVAL' || run.verificationStatus === 'APPROVED';
+  return { done, total: run.items.length, open: !submitted && done < run.items.length };
+};
 
 const FIELD = 'h-10 w-full min-w-0 rounded-lg border border-border bg-surface px-3 text-sm font-display text-text outline-none transition-[border-color,box-shadow] duration-200 ease-out placeholder:text-text-light hover:border-border-hover focus:border-primary-400 focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:h-11';
 const LABEL = 't-meta font-display font-semibold text-text-secondary';
@@ -22,7 +41,7 @@ const dayLabel = (key: string) => new Date(`${key}T00:00:00Z`).toLocaleDateStrin
 const placeOf = (r: ExhibitionRange) => [r.location, r.venue].filter(Boolean).join(', ');
 
 // Ends the running exhibition yesterday and starts a new one today, so the next checklist begins fresh.
-export const NextExhibitionDialog = ({ open, onClose, definitionId, ranges }: NextExhibitionDialogProps) => {
+export const NextExhibitionDialog = ({ open, onClose, definitionId, ranges, runs, storeNameById }: NextExhibitionDialogProps) => {
   // Read once when the dialog opens; it is mounted only while open.
   const [today] = useState(() => orgDayKey(Date.now()));
   const current = useMemo(() => ranges.find((r) => r.start <= today && today <= r.end) ?? null, [ranges, today]);
@@ -30,9 +49,17 @@ export const NextExhibitionDialog = ({ open, onClose, definitionId, ranges }: Ne
   const [end, setEnd] = useState(today);
   const [location, setLocation] = useState('');
   const [venue, setVenue] = useState('');
+  const [venueClass, setVenueClass] = useState('');
   const mutation = useStartNextExhibitionMutation();
 
   const startedToday = current?.start === today;
+  const openRuns = useMemo(() => (current && !startedToday
+    ? runs.filter((r) => r.periodKey === current.start).map((r) => ({ run: r, ...progressOf(r) })).filter((r) => r.open)
+    : []), [runs, current, startedToday]);
+  const where = current ? placeOf(current) : '';
+  const yesterday = dayLabel(shiftKey(today, -1));
+  const tone: Tone = !current || startedToday ? 'info' : openRuns.length ? 'open' : 'done';
+  const { box, icon, Icon } = TONE[tone];
   const problem = startedToday
     ? 'This exhibition started today. Change its dates in the builder instead.'
     : !end
@@ -46,7 +73,7 @@ export const NextExhibitionDialog = ({ open, onClose, definitionId, ranges }: Ne
   const submit = () => {
     if (problem || mutation.isPending) return;
     mutation.mutate(
-      { id: definitionId, end, location: location.trim() || undefined, venue: venue.trim() || undefined },
+      { id: definitionId, end, location: location.trim() || undefined, venue: venue.trim() || undefined, venueClass: venueClass.trim() || undefined },
       { onSuccess: onClose },
     );
   };
@@ -59,7 +86,7 @@ export const NextExhibitionDialog = ({ open, onClose, definitionId, ranges }: Ne
       icon={<CalendarPlus className="size-5" />}
       title="Start next exhibition"
       description={`Starts today, ${dayLabel(today)}. One checklist for the whole exhibition.`}
-      dirty={!!(location || venue)}
+      dirty={!!(location || venue || venueClass)}
       footer={
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
           <Button variant="ghost" onClick={onClose} className="w-full sm:w-auto pointer-coarse:h-11">Cancel</Button>
@@ -70,15 +97,35 @@ export const NextExhibitionDialog = ({ open, onClose, definitionId, ranges }: Ne
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="flex items-start gap-2 rounded-xl border border-border/60 bg-surface-hover/40 p-3">
-          <Info size={15} className="mt-0.5 shrink-0 text-text-muted" aria-hidden="true" />
-          <p className="t-meta font-display leading-snug text-text-secondary">
-            {current && !startedToday
-              ? <>Running now{placeOf(current) ? `: ${placeOf(current)}` : ''}. It ends {dayLabel(shiftKey(today, -1))}, and its checklist closes and stays in history.</>
-              : current
-                ? <>An exhibition already started today.</>
-                : <>No exhibition is running today. This adds a new one to the roster.</>}
-          </p>
+        <div className={cn('flex items-start gap-2 rounded-xl border p-3', box)}>
+          <Icon size={15} className={cn('mt-0.5 shrink-0', icon)} aria-hidden="true" />
+          <div className="flex min-w-0 flex-col gap-1.5 t-meta font-display leading-snug text-text-secondary">
+            {tone === 'info' && (
+              <p>{current ? 'An exhibition already started today.' : 'No exhibition is running today. This adds a new one to the roster.'}</p>
+            )}
+            {tone === 'done' && (
+              <p>
+                <span className="font-semibold text-text">All done{where ? ` at ${where}` : ''}.</span> Its checklist closes as of {yesterday} and stays in history.
+              </p>
+            )}
+            {tone === 'open' && (
+              <>
+                <p className="font-semibold text-text">
+                  {openRuns.length === 1 ? 'The running exhibition checklist is not finished yet.' : `${openRuns.length} checklists of the running exhibition are not finished yet.`}
+                </p>
+                <ul className="flex flex-col gap-0.5">
+                  {openRuns.slice(0, SHOWN_OPEN_RUNS).map(({ run, done, total }) => (
+                    <li key={run.id} className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 truncate">{storeNameById?.get(run.storeId) || where || 'This exhibition'}</span>
+                      <span className="shrink-0 tabular-nums font-semibold text-text">{done} of {total} done</span>
+                    </li>
+                  ))}
+                  {openRuns.length > SHOWN_OPEN_RUNS && <li>and {openRuns.length - SHOWN_OPEN_RUNS} more</li>}
+                </ul>
+                <p>Starting now closes {openRuns.length === 1 ? 'it' : 'them'} as of {yesterday}, and open items count as missed. A quick finish first keeps the score clean.</p>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -95,14 +142,18 @@ export const NextExhibitionDialog = ({ open, onClose, definitionId, ranges }: Ne
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_5.5rem]">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="next-exhibition-location" className={LABEL}>Location</label>
             <input id="next-exhibition-location" className={FIELD} value={location} maxLength={80} placeholder="Optional" disabled={startedToday} onChange={(e) => setLocation(e.target.value)} />
           </div>
-          <div className="flex flex-col gap-1.5">
+          <div className="col-span-2 row-start-2 flex flex-col gap-1.5 sm:col-span-1 sm:row-start-auto">
             <label htmlFor="next-exhibition-venue" className={LABEL}>Venue</label>
             <input id="next-exhibition-venue" className={FIELD} value={venue} maxLength={120} placeholder="Optional" disabled={startedToday} onChange={(e) => setVenue(e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="next-exhibition-class" className={LABEL}>Class</label>
+            <input id="next-exhibition-class" className={cn(FIELD, 'text-center')} value={venueClass} maxLength={10} placeholder="A, B, C" disabled={startedToday} onChange={(e) => setVenueClass(e.target.value)} />
           </div>
         </div>
 

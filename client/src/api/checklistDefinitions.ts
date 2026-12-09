@@ -267,7 +267,7 @@ export const checklistDefinitionApi = {
   applyExhibitionRoster: (payload: { storeIds: string[]; excludeId?: string; exhibitionRanges: ExhibitionRange[] }) =>
     apiFetch<ApiResponse<{ applied: { id: string; name: string }[] }>>('/checklist-definitions/exhibition-roster', { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.data),
 
-  startNextExhibition: (id: string, payload: { end: string; location?: string; venue?: string }) =>
+  startNextExhibition: (id: string, payload: { end: string; location?: string; venue?: string; venueClass?: string }) =>
     apiFetch<ApiResponse<{ applied: { id: string; name: string }[]; exhibitionRanges: ExhibitionRange[] }>>(`/checklist-definitions/${id}/next-exhibition`, { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.data),
 
   getScoringGaps: () => apiFetch<ApiResponse<ChecklistScoringGap[]>>('/checklist-definitions/scoring-gaps'),

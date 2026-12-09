@@ -358,7 +358,14 @@ export const ChecklistDefinitionDetail = () => {
         )}
       </section>
       {nextExhibitionOpen && definition.exhibitionRanges && (
-        <NextExhibitionDialog open onClose={() => setNextExhibitionOpen(false)} definitionId={definition.id} ranges={definition.exhibitionRanges} />
+        <NextExhibitionDialog
+          open
+          onClose={() => setNextExhibitionOpen(false)}
+          definitionId={definition.id}
+          ranges={definition.exhibitionRanges}
+          runs={instances ?? []}
+          storeNameById={storeNameById}
+        />
       )}
     </div>
   );

@@ -21,7 +21,7 @@ export type PlanRun = {
 }
 
 export type ExhibitionRunPlan = {
-    /** A started daily run that becomes the exhibition's one run, keeping its answers. */
+    /** The daily run that becomes the exhibition's one run, keeping its answers: the latest started, else the latest. */
     rekey: { id: string; range: PlanRange }[]
     /** Untouched daily runs inside an exhibition: sent to the recycle bin, so they can still be restored. */
     recycle: string[]
@@ -76,11 +76,13 @@ export const planExhibitionRuns = (ranges: readonly PlanRange[], runs: readonly 
     }
 
     for (const [key, { range, runs: group }] of dailyGroups) {
-        const started = group.filter((r) => r.hasProgress).sort((a, b) => b.periodStart.getTime() - a.periodStart.getTime())
-        plan.recycle.push(...group.filter((r) => !r.hasProgress).map((r) => r.id))
-        // The latest started day becomes the exhibition run. Other started days keep their own answers as they are.
-        const [latest] = started
-        if (latest && !exhibitionRunAt.has(key)) plan.rekey.push({ id: latest.id, range })
+        const newestFirst = [...group].sort((a, b) => b.periodStart.getTime() - a.periodStart.getTime())
+        // The latest started day becomes the exhibition run; other started days keep their own answers as they are.
+        // With none started, the latest untouched day does, so the exhibition still keeps its one run (and its record
+        // as missed once it is over) instead of losing every run to the recycle bin.
+        const keep = exhibitionRunAt.has(key) ? undefined : newestFirst.find((r) => r.hasProgress) ?? newestFirst[0]
+        if (keep) plan.rekey.push({ id: keep.id, range })
+        plan.recycle.push(...group.filter((r) => !r.hasProgress && r !== keep).map((r) => r.id))
     }
 
     return plan

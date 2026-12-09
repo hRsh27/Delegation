@@ -39,6 +39,16 @@ describe("planExhibitionRuns", () => {
         expect(plan.recycle).toEqual(["d10"])
     })
 
+    it("keeps the latest day as the exhibition run when none was started, so the exhibition is not left without one", () => {
+        const plan = planExhibitionRuns([{ start: "2026-11-01", end: "2026-11-04" }], [
+            run({ id: "n2", periodKey: "2026-11-02" }),
+            run({ id: "n3", periodKey: "2026-11-03" }),
+            run({ id: "n4", periodKey: "2026-11-04" }),
+        ], NOW)
+        expect(plan.rekey.map((r) => r.id)).toEqual(["n4"])
+        expect(plan.recycle.sort()).toEqual(["n2", "n3"])
+    })
+
     it("does not re-key when the exhibition already has its run, even a recycled one", () => {
         const plan = planExhibitionRuns([EXPO], [
             run({ id: "x", periodKey: "2026-12-08", periodEnd: exhibitionSpan(EXPO).periodEnd, deleted: true }),
