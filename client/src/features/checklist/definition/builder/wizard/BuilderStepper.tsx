@@ -16,7 +16,7 @@ interface BuilderStepperProps {
   allUnlocked: boolean;
   isStepValid: (index: number) => boolean;
   onSelect: (index: number) => void;
-  variant: 'list' | 'timeline' | 'strip';
+  variant: keyof typeof VARIANT;
   className?: string;
 }
 
@@ -70,6 +70,14 @@ const ROW_TONE: Record<StepState, string> = {
   upcoming: 'cursor-pointer hover:bg-surface-hover',
 };
 
+const STRIP_TONE: Record<StepState, string> = {
+  current: 'cursor-default',
+  done: 'cursor-pointer hover:bg-surface-hover',
+  attention: 'cursor-pointer hover:bg-warning/8',
+  locked: 'cursor-not-allowed',
+  upcoming: 'cursor-pointer hover:bg-surface-hover',
+};
+
 const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-sky-brand/40';
 
 const stateOf = (index: number, current: number, maxReached: number, allUnlocked: boolean, valid: boolean): StepState => {
@@ -120,31 +128,6 @@ const StepRow = ({ index, step, state, onSelect, className }: { index: number; s
         {note && <span className={cn('truncate t-meta font-display', attention ? 'font-semibold text-warning' : 'text-text-muted')}>{note}</span>}
       </span>
     </button>
-  );
-};
-
-const StepList = ({ steps, states, onSelect, className }: VariantProps) => {
-  const done = doneCount(states);
-  return (
-    <nav aria-label="Checklist builder progress" className={cn('flex flex-col gap-4', className)}>
-      <div className="flex flex-col gap-2 px-1">
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="t-card font-display font-bold text-text">Your progress</span>
-          <span className="t-meta font-display font-semibold tabular-nums text-text-muted">{done} of {steps.length}</span>
-        </span>
-        <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-border/70">
-          <span className="block h-full rounded-full bg-success-strong transition-[width] duration-300 ease-out" style={{ width: `${(done / steps.length) * 100}%` }} />
-        </span>
-      </div>
-      <ol className="flex flex-col gap-1">
-        {steps.map((step, index) => (
-          <li key={step.label}>
-            <StepRow index={index} step={step} state={states[index]} onSelect={onSelect} className="min-h-12 rounded-xl px-3 py-2" />
-          </li>
-        ))}
-      </ol>
-      <ProgressNote states={states} />
-    </nav>
   );
 };
 
@@ -202,6 +185,7 @@ const StepStrip = ({ steps, current, states, onSelect, className }: VariantProps
       {steps.map((step, index) => {
         const state = states[index];
         const locked = state === 'locked';
+        const note = state === 'attention' ? 'Needs attention' : step.summary;
         return (
           <li key={step.label} className="min-w-0">
             <button
@@ -210,12 +194,16 @@ const StepStrip = ({ steps, current, states, onSelect, className }: VariantProps
               disabled={locked}
               aria-current={state === 'current' ? 'step' : undefined}
               aria-label={stepAria(index, step, state)}
-              title={step.summary}
-              className={cn('flex h-11 w-full flex-col justify-center gap-1.5 rounded-lg transition-colors duration-200', FOCUS, locked ? 'cursor-not-allowed' : 'cursor-pointer')}
+              title={note}
+              className={cn('flex min-h-11 w-full flex-col gap-1.5 rounded-lg py-2 text-left transition-colors duration-200 max-sm:justify-center', FOCUS, STRIP_TONE[state])}
             >
               <span aria-hidden="true" className={cn('block h-1 w-full rounded-full transition-colors duration-200', BAR_TONE[state])} />
-              <span aria-hidden="true" className={cn('hidden truncate t-meta font-display sm:block', LABEL_TONE[state])}>
-                {step.label}
+              <span aria-hidden="true" className="hidden min-w-0 flex-col px-1 sm:flex">
+                <span className={cn('flex items-center gap-1 text-sm font-display', LABEL_TONE[state])}>
+                  <span className="truncate">{step.label}</span>
+                  {state === 'done' && <Check size={13} strokeWidth={3} className="shrink-0 text-success-strong dark:text-success" />}
+                </span>
+                <span className={cn('truncate t-meta', state === 'attention' ? 'font-semibold text-warning' : 'text-text-muted')}>{note || '\u00a0'}</span>
               </span>
             </button>
           </li>
@@ -226,7 +214,7 @@ const StepStrip = ({ steps, current, states, onSelect, className }: VariantProps
   </nav>
 );
 
-const VARIANT = { list: StepList, timeline: StepTimeline, strip: StepStrip } as const;
+const VARIANT = { timeline: StepTimeline, strip: StepStrip } as const;
 
 export const BuilderStepper = ({
   steps, current, maxReached, allUnlocked, isStepValid, onSelect, variant, className,

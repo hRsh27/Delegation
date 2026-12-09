@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../../../../../components';
 import { cn } from '@/lib/utils';
 import { useEmbeddedBuilder } from '../embeddedBuilder';
 
 interface Props {
+  above?: ReactNode;
   step: number;
   stepCount: number;
   stepValid: boolean;
@@ -35,10 +37,10 @@ const SAVE_STATE: Record<SaveState, { dot: string; label: string }> = {
   saved: { dot: 'bg-success', label: 'Saved' },
 };
 
-const SaveStatus = ({ state, compact }: { state: SaveState; compact: boolean }) => (
+const SaveStatus = ({ state }: { state: SaveState }) => (
   <span role="status" className="inline-flex items-center gap-1.5 px-1 t-meta font-display font-medium text-text-muted">
     <span aria-hidden="true" className={cn('size-2 rounded-full sm:size-1.5', SAVE_STATE[state].dot)} />
-    <span className={cn(compact && 'sr-only sm:not-sr-only')}>{SAVE_STATE[state].label}</span>
+    <span className="max-sm:sr-only">{SAVE_STATE[state].label}</span>
   </span>
 );
 
@@ -48,7 +50,7 @@ const submitLabel = ({ saving, hasPeople, isEditing }: { saving: boolean; hasPeo
 const TOUCH = 'font-display pointer-coarse:h-11';
 
 export const BuilderFooter = ({
-  step, stepCount, stepValid, blockReason, isEditing, isDirty, canSubmit, hasPeople, hasName, savedDraftId,
+  above, step, stepCount, stepValid, blockReason, isEditing, isDirty, canSubmit, hasPeople, hasName, savedDraftId,
   isSaving, isSavingDraft, hasError, errorMessage, isConflict,
   onBack, onNext, onSaveDraft, onSaveStay, onSubmit, onReloadLatest,
 }: Props) => {
@@ -62,9 +64,10 @@ export const BuilderFooter = ({
         'sticky z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border/60 bg-surface py-2.5 sm:py-3',
         embedded
           ? 'bottom-0 -mx-4 px-4 sm:-mx-5 sm:px-5'
-          : 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-0 -mx-4 px-4 sm:-mx-8 sm:px-8 rounded-b-2xl',
+          : 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-0 -mx-4 px-4 sm:-mx-6 sm:px-6 rounded-b-2xl',
       )}
     >
+      {above}
       {hasError && (
         <div role="alert" className="order-first flex w-full flex-wrap items-start gap-x-3 gap-y-1.5 t-meta font-display font-medium text-danger">
           <p className="min-w-0 flex-1 break-words">{errorMessage}</p>
@@ -93,7 +96,7 @@ export const BuilderFooter = ({
       ) : <span />}
 
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {isEditing && <SaveStatus state={saveState} compact={embedded} />}
+        {isEditing && <SaveStatus state={saveState} />}
 
         {!isLast && !isEditing && (
           <Button

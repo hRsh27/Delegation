@@ -280,7 +280,7 @@ export const checklistDefinitionService = {
                 name: input.name,
                 description: input.description ?? null,
                 recurrence: input.recurrence,
-                scoringMode: input.scoringMode ?? 'RULE',
+                ...(input.scoringMode ? { scoringMode: input.scoringMode } : {}),
                 ...scheduleBounds(input),
                 ...windowTimesFor(input.recurrence, input),
                 assigneeRoles: input.assigneeRoles ?? [],

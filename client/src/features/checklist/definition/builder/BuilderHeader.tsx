@@ -1,68 +1,38 @@
-import { ArrowLeft, ListChecks } from 'lucide-react';
-import { Breadcrumbs, Button, PageHeader } from '../../../../components';
-import { definitionState, STATE_LABEL } from '../definitionState';
+import { ArrowLeft } from 'lucide-react';
+import { plural } from '../../checklistDisplay';
+import { DefinitionStatePill } from '../DefinitionStatePill';
+import { definitionState } from '../definitionState';
 import type { ChecklistDefinition } from '../../../../api/checklistDefinitions';
 
-interface Props {
-  isEditing: boolean;
-  isCopying: boolean;
+interface BuilderHeaderProps {
+  name: string;
   existing?: ChecklistDefinition;
   copySource?: ChecklistDefinition;
   onBack: () => void;
 }
 
-const storesText = (n: number) => `Live in ${n} store${n === 1 ? '' : 's'}`;
+const subtitleOf = ({ existing, copySource }: Pick<BuilderHeaderProps, 'existing' | 'copySource'>) =>
+  [
+    existing && `Version ${existing.version} · ${plural(existing.storeIds.length, 'store')}`,
+    copySource && `Copied from "${copySource.name}" with its stores, people, schedule and questions. Give it a new name, then save.`,
+    'A checklist your team runs on a schedule.',
+  ].find(Boolean);
 
-const headingOf = ({ isEditing, isCopying, existing, copySource }: Omit<Props, 'onBack'>) => {
-  if (isEditing && existing) {
-    return {
-      crumb: existing.name,
-      title: `Editing: ${existing.name}`,
-      subtitle: `Version ${existing.version} · ${existing.isActive ? storesText(existing.storeIds.length) : STATE_LABEL[definitionState(existing)]}`,
-    };
-  }
-  if (isCopying) {
-    return {
-      crumb: 'Duplicate Checklist',
-      title: 'Duplicate Checklist',
-      subtitle: copySource
-        ? `Copied from "${copySource.name}" with its stores, people, schedule and every question. Give it a new name, then save.`
-        : 'Build a recurring checklist your team runs on a schedule.',
-    };
-  }
-  return { crumb: 'New Checklist', title: 'New Checklist', subtitle: 'Build a recurring checklist your team runs on a schedule.' };
-};
-
-export const BuilderHeader = ({ onBack, ...rest }: Props) => {
-  const heading = headingOf(rest);
-  return (
-    <div className="hidden flex-col gap-3 sm:flex">
-      <Breadcrumbs
-        items={[
-          { label: 'Dashboard', to: '/' },
-          { label: 'Admin', to: '/admin' },
-          { label: 'Recurring Checklists', to: '/admin/scheduled-checklists' },
-          { label: heading.crumb },
-        ]}
-      />
-      <PageHeader
-        icon={ListChecks}
-        title={heading.title}
-        subtitle={heading.subtitle}
-        actions={
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={onBack}
-            className="font-display"
-            aria-label="Back to Recurring Checklists"
-          >
-            <ArrowLeft size={14} aria-hidden />
-            Back to Recurring Checklists
-          </Button>
-        }
-      />
+export const BuilderHeader = ({ name, existing, copySource, onBack }: BuilderHeaderProps) => (
+  <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+    <button
+      type="button"
+      onClick={onBack}
+      aria-label="Back to Recurring Checklists"
+      title="Back to Recurring Checklists"
+      className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-secondary outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40"
+    >
+      <ArrowLeft size={18} aria-hidden="true" />
+    </button>
+    <div className="flex min-w-0 flex-1 flex-col">
+      <h1 className="line-clamp-2 t-section font-display font-bold leading-snug text-text">{name.trim() || existing?.name || 'New checklist'}</h1>
+      <p className="hidden t-meta text-text-muted sm:block">{subtitleOf({ existing, copySource })}</p>
     </div>
-  );
-};
+    {existing && <DefinitionStatePill state={definitionState(existing)} />}
+  </div>
+);

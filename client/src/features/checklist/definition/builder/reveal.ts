@@ -6,4 +6,8 @@ export const revealAfterRender = (find: () => HTMLElement | null, focus: boolean
     if (focus) el.focus({ preventScroll: true });
   });
 
-export const questionFieldOf = (key: string) => document.getElementById(`item-label-${key}`);
+export const questionFieldId = (key: string) => `item-label-${key}`;
+export const questionToggleId = (key: string) => `item-toggle-${key}`;
+
+export const questionFieldOf = (key: string) =>
+  document.getElementById(questionFieldId(key)) ?? document.getElementById(questionToggleId(key));

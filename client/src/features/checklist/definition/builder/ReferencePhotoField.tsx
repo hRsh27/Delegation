@@ -30,8 +30,7 @@ export const ReferencePhotoField = ({ url, onChange }: ReferencePhotoFieldProps)
   };
 
   return (
-    <div className="flex flex-col gap-2 border-t border-border/60 pt-3">
-      <span className="t-meta font-display font-semibold text-text-secondary">Example photo</span>
+    <div className="flex flex-col gap-2">
       <input ref={inputRef} type="file" accept="image/*" className="sr-only" aria-label="Choose an example photo" onChange={(e) => void pick(e.target.files?.[0])} />
       {url ? (
         <div className="flex items-center gap-3">
@@ -53,7 +52,6 @@ export const ReferencePhotoField = ({ url, onChange }: ReferencePhotoFieldProps)
           Add an example photo
         </Button>
       )}
-      <p className="t-meta font-display text-text-muted">Staff and reviewers see it next to the question, so everyone knows what a good photo looks like.</p>
       {error && <InlineError message={error} />}
     </div>
   );

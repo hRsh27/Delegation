@@ -80,9 +80,8 @@ const ReviewCard = ({ label, valid, onEdit, summary, aside, children }: {
     <section aria-label={label} className={cn('flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-surface', valid ? 'border-border/60' : 'border-warning/50')}>
       <header
         className={cn(
-          'flex items-center justify-between gap-3 px-3.5 py-2.5 sm:px-4 sm:py-3',
-          open ? 'border-b' : 'sm:border-b',
-          valid ? 'border-border/60 bg-surface-hover/50' : 'border-warning/30 bg-warning/8',
+          'flex items-center justify-between gap-3 px-4 py-2 sm:pt-4 sm:pb-0',
+          !valid && 'bg-warning/8 sm:pb-3',
         )}
       >
         <span className="flex min-w-0 flex-1 items-center">
@@ -116,7 +115,7 @@ const ReviewCard = ({ label, valid, onEdit, summary, aside, children }: {
           </Button>
         </span>
       </header>
-      <div id={bodyId} className={cn('flex flex-1 flex-col gap-4 p-3.5 sm:p-4', !open && 'max-sm:hidden')}>{children}</div>
+      <div id={bodyId} className={cn('flex flex-1 flex-col gap-4 px-4 pb-4 pt-2 sm:pt-4', !open && 'max-sm:hidden')}>{children}</div>
     </section>
   );
 };

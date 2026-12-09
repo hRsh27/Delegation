@@ -4,10 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { toast } from 'sonner';
 import { ArrowLeft, ClipboardX } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import {
-  EmptyState, IconChip, InlineError, PANEL_CLASS,
-  Segmented,
-} from '../../../../components';
+import { Breadcrumbs, EmptyState, InlineError, PANEL_CLASS } from '../../../../components';
 import { useConfirm } from '@/components/confirmDialog';
 import { ApiError } from '../../../../api/http';
 import { userApi } from '../../../../api/users';
@@ -21,16 +18,13 @@ import {
 import { useDraftsQuery, useSaveDraftMutation } from '../../../drafts/hook';
 import { draftApi } from '../../../../api/drafts';
 import { ChecklistDetailsFields } from '../form/ChecklistDetailsFields';
-import { ImportFromTemplateField } from '../form/ImportFromTemplateField';
-import { BuilderQuestionsAside } from './BuilderQuestionsAside';
-import { ChecklistPreviewSheet } from './ChecklistPhonePreview';
 import { useStorePeople, splitByVisible, peopleCount } from './useStorePeople';
 import { revealAfterRender, questionFieldOf } from './reveal';
-import { definitionState, STATE_LABEL } from '../definitionState';
 import { BuilderSchedulePanel } from './BuilderSchedulePanel';
 import { canOfferLateWindow, hasScheduleTimeMismatch, isDateBeforeToday, isTimedRecurrence, lateWindowProblem } from './scheduleWindow';
 import { PICKER_SIZE, RECURRENCE_REGISTRY } from '../../recurrenceRegistry';
 import { BuilderAssignPanel } from './BuilderAssignPanel';
+import { BuilderQuestionsStep } from './BuilderQuestionsStep';
 import { BuilderQuickAdd } from './BuilderQuickAdd';
 import { BuilderReviewersPanel } from './BuilderReviewersPanel';
 import { BuilderStepper } from './wizard/BuilderStepper';
@@ -41,30 +35,27 @@ import { EmbeddedBuilderContext } from './embeddedBuilder';
 import { BuilderHeader } from './BuilderHeader';
 import { rangeProblem, rosterEnvelope, rosterFromPayload, rosterProblem, rosterToPayload, summariseRange, type ExhibitionDraft } from './exhibitionRange';
 import { BuilderSkeleton } from './BuilderSkeleton';
+import { SettingSpreadPrompt } from './SettingSpreadPrompt';
+import { useSettingSpread } from './useSettingSpread';
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard';
 import {
   ALL_WEEKDAYS, DEFAULT_WORKING_WEEKDAYS, STEPS, STEP_BLOCK_REASON, STEP_HEADING, EDIT_REVIEW_HEADING, type StepKey, BLANK_SNAPSHOT, snapshotKey, DEFAULT_OPENS_TIME, DEFAULT_CUTOFF_TIME, DEFAULT_LATE_UNTIL_TIME,
   toItemDraft, copiedChecklistName, buildItemPayloads, firstItemProblem, type BuilderSnapshot,
 } from './builderModel';
 import { todayPeriodBoundIso, RECURRENCE_LABEL } from '../../checklistDisplay';
-
-const orgTodayKey = () => todayPeriodBoundIso().slice(0, 10);
 import { emptyItemDraft, type ItemDraft } from '../itemDraft';
 import { normalizeItemOrder, cloneItemDraft, MAX_CHECKLIST_ITEMS } from '../itemSections';
-import { BuilderItemsList } from './BuilderItemsList';
 import type { ChecklistDefinition, ChecklistRecurrence, ChecklistScoringMode, ChecklistIcon, ChecklistResponseMode } from '../../../../api/checklistDefinitions';
 
-const STEP_EASE: [number, number, number, number] = [0.2, 0, 0, 1];
+const orgTodayKey = () => todayPeriodBoundIso().slice(0, 10);
 
-const SCORING_HINT: Record<ChecklistScoringMode, string> = {
-  RULE: 'Each answer is judged against what you marked acceptable.',
-  POINTS: 'Ratings are added up, so the checklist reaches a percentage out of the points on offer.',
-};
-
-const SCORING_OPTIONS: { value: ChecklistScoringMode; label: string; shortLabel?: string }[] = [
-  { value: 'RULE', label: 'Acceptable answers' },
-  { value: 'POINTS', label: 'Points out of 100', shortLabel: 'Points /100' },
+const TRAIL = [
+  { label: 'Dashboard', to: '/' },
+  { label: 'Admin', to: '/admin' },
+  { label: 'Recurring Checklists', to: '/admin/scheduled-checklists' },
 ];
+
+const STEP_EASE: [number, number, number, number] = [0.2, 0, 0, 1];
 
 interface ChecklistBuilderProps {
   definitionId?: string;
@@ -116,8 +107,6 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const [itemDrafts, setItemDrafts] = useState<ItemDraft[]>([]);
   const [sections, setSections] = useState<string[]>([]);
   const [activeSection, setActiveSection] = useState<string | null>(null);
-  const [activeQuestionKey, setActiveQuestionKey] = useState<string | null>(null);
-  const [previewingAll, setPreviewingAll] = useState(false);
   const [step, setStep] = useState(() => {
     if (!definitionId) return 0;
     const wanted = STEPS.findIndex((st) => st.key === searchParams.get('step'));
@@ -134,7 +123,11 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     stepTopRef.current?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
   }, [step, embedded]);
 
+  const spread = useSettingSpread(itemDrafts, setItemDrafts);
+  const { track: trackSetting, dismiss: dismissSpread } = spread;
+
   const goToStep = (index: number) => {
+    dismissSpread();
     setDirection(index > step ? 1 : -1);
     setStep(index);
     setMaxStepReached(m => Math.max(m, index));
@@ -339,8 +332,10 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const confirm = useConfirm();
   useUnsavedChangesGuard(isDirtyNow, justSavedRef);
 
-  const updateDraft = useCallback((key: string, patch: Partial<ItemDraft>) =>
-    setItemDrafts(drafts => drafts.map(d => (d.key === key ? { ...d, ...patch } : d))), [setItemDrafts]);
+  const updateDraft = useCallback((key: string, patch: Partial<ItemDraft>) => {
+    trackSetting(key, patch);
+    setItemDrafts(drafts => drafts.map(d => (d.key === key ? { ...d, ...patch } : d)));
+  }, [trackSetting, setItemDrafts]);
 
   const addItem = useCallback((patch: Partial<ItemDraft>): boolean => {
     if ((liveRef.current?.snapshot.itemDrafts.length ?? 0) >= MAX_CHECKLIST_ITEMS) {
@@ -496,6 +491,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
       if (!fresh.data) return;
       mutation.reset();
       setLoadedVersion(fresh.data.version);
+      dismissSpread();
       applyDefinition(fresh.data, false);
       toast.success('Loaded the latest version');
     });
@@ -536,6 +532,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
       icon,
       storeIds,
       recurrence,
+      scoringMode,
       startDate: new Date(startDate).toISOString(),
       opensTime: timed ? opensTime || undefined : undefined,
       cutoffTime: timed ? cutoffTime || undefined : undefined,
@@ -576,7 +573,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     }
   };
 
-  if ((isEditing && isLoadingExisting) || (isCopying && isLoadingCopy)) return <BuilderSkeleton />;
+  if ((isEditing && isLoadingExisting) || (isCopying && isLoadingCopy)) return <BuilderSkeleton embedded={embedded} />;
 
   if ((isEditing && isDeleted) || (isCopying && copySourceDeleted)) {
     return (
@@ -654,58 +651,24 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
       </>
     ),
     items: () => (
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl border border-border/60 bg-surface p-4">
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="t-card font-display font-bold text-text">How this scores</span>
-            <span className="t-meta text-text-muted">{SCORING_HINT[scoringMode]}</span>
-          </span>
-          <Segmented label="How this scores" value={scoringMode} onChange={setScoringMode} options={SCORING_OPTIONS} />
-        </div>
-
-        <ImportFromTemplateField templates={templates} onImport={handleImportTemplate} />
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[19rem_1fr]">
-          <BuilderQuestionsAside
-            onAdd={addItem}
-            storeIds={storeIds}
-            name={name}
-            itemDrafts={itemDrafts}
-            activeKey={activeQuestionKey}
-          />
-
-          <div
-            className="flex min-w-0 flex-col gap-3"
-            onFocusCapture={(e) => {
-              const row = (e.target as HTMLElement).closest<HTMLElement>('[data-question-key]');
-              if (row?.dataset.questionKey) setActiveQuestionKey(row.dataset.questionKey);
-            }}
-          >
-            <h3 className="t-card font-display font-semibold text-text">
-              Questions <span className="font-normal text-text-muted tabular-nums">· {namedItemCount}</span>
-              {itemDrafts.length > namedItemCount && (
-                <span className="font-normal text-text-light"> · {itemDrafts.length - namedItemCount} unnamed</span>
-              )}
-            </h3>
-
-            <BuilderItemsList
-              itemDrafts={itemDrafts}
-              setItemDrafts={setItemDrafts}
-              onUpdateDraft={updateDraft}
-              onRemoveItem={removeItem}
-              sections={sections}
-              setSections={setSections}
-              activeSection={activeSection}
-              setActiveSection={setActiveSection}
-              storeIds={storeIds}
-              validPersonIds={storePersonIds}
-              onPreviewAll={() => setPreviewingAll(true)}
-            />
-          </div>
-        </div>
-        {previewingAll && (
-          <ChecklistPreviewSheet open onClose={() => setPreviewingAll(false)} name={name} itemDrafts={itemDrafts} />
-        )}
-      </div>
+      <BuilderQuestionsStep
+        name={name}
+        scoringMode={scoringMode}
+        onScoringModeChange={setScoringMode}
+        templates={templates}
+        onImportTemplate={handleImportTemplate}
+        itemDrafts={itemDrafts}
+        setItemDrafts={setItemDrafts}
+        onAddItem={addItem}
+        onUpdateDraft={updateDraft}
+        onRemoveItem={removeItem}
+        sections={sections}
+        setSections={setSections}
+        activeSection={activeSection}
+        setActiveSection={setActiveSection}
+        storeIds={storeIds}
+        validPersonIds={storePersonIds}
+      />
     ),
     reviewers: () => (
       <BuilderReviewersPanel
@@ -762,91 +725,68 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
 
   return (
     <EmbeddedBuilderContext.Provider value={embedded}>
-    <div className={embedded ? 'flex min-w-0 flex-col' : 'flex flex-col gap-3 sm:gap-6 w-full py-1 sm:py-4'}>
-      {!embedded && (
-        <BuilderHeader
-          isEditing={isEditing}
-          isCopying={isCopying}
-          existing={existing}
-          copySource={copySource}
-          onBack={() => leave('/admin/scheduled-checklists')}
-        />
-      )}
-
-      <div className={embedded ? 'flex min-w-0 flex-col' : cn(PANEL_CLASS, 'lg:flex lg:items-stretch')}>
-        <div className="flex min-w-0 flex-1 flex-col">
-        <div
-          className={cn(
-            embedded
-              ? 'sticky top-0 z-20 flex flex-col gap-3 border-b border-border/60 bg-surface px-4 py-3 sm:px-5'
-              : 'flex flex-col gap-3 rounded-t-2xl border-b border-border/60 bg-muted/20 px-4 py-3 sm:px-6 sm:py-5 lg:hidden',
-          )}
-        >
-          {!embedded && (
-            <div className="flex min-w-0 items-center gap-2 sm:hidden">
-              <button
-                type="button"
-                onClick={() => leave('/admin/scheduled-checklists')}
-                aria-label="Back to Recurring Checklists"
-                className="flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40"
-              >
-                <ArrowLeft size={18} aria-hidden="true" />
-              </button>
-              <span className="min-w-0 flex-1 line-clamp-2 t-card font-display font-bold leading-snug text-text">{name.trim() || (isEditing ? existing?.name : 'New checklist')}</span>
-              {isEditing && existing && (
-                <IconChip icon={false} label={STATE_LABEL[definitionState(existing)]} labelClassName={existing.isActive ? 'text-success' : 'text-warning'} className="shrink-0" />
-              )}
-            </div>
-          )}
-          <BuilderStepper {...stepperProps} variant={embedded ? 'strip' : 'timeline'} />
-        </div>
-
-        <div className={embedded ? 'flex flex-col gap-6 px-4 pt-4 sm:px-5 sm:pt-5' : 'flex flex-col gap-6 px-4 pt-4 sm:gap-8 sm:px-8 sm:pt-8'}>
-          <motion.div
-            key={step}
-            ref={stepTopRef}
-            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: direction * 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: shouldReduceMotion ? 0.05 : 0.2, ease: STEP_EASE }}
-            className={embedded ? 'scroll-mt-36 pb-6' : 'pb-28'}
+      <div className={cn('flex min-w-0 flex-col', !embedded && 'gap-4 pt-1 sm:pt-2.5')}>
+        {!embedded && <Breadcrumbs items={[...TRAIL, { label: isCopying ? 'Duplicate Checklist' : existing?.name ?? 'New Checklist' }]} className="max-sm:hidden" />}
+        <div className={cn('relative flex min-w-0 flex-col', !embedded && PANEL_CLASS)}>
+          <div
+            className={cn(
+              'flex flex-col gap-3 border-b border-border/60 bg-surface px-4 py-3',
+              embedded ? 'sticky top-0 z-20 sm:px-5' : 'rounded-t-2xl sm:gap-4 sm:px-6 sm:py-4',
+            )}
           >
-            <BuilderStepFrame stepIndex={step} stepCount={STEPS.length} title={heading.title} description={heading.description}>
-              {stepBody[stepKey]()}
-            </BuilderStepFrame>
-          </motion.div>
+            {!embedded && (
+              <BuilderHeader
+                name={name}
+                existing={isEditing ? existing : undefined}
+                copySource={isCopying ? copySource : undefined}
+                onBack={() => leave('/admin/scheduled-checklists')}
+              />
+            )}
+            {!embedded && <BuilderStepper {...stepperProps} variant="timeline" className="lg:hidden" />}
+            <BuilderStepper {...stepperProps} variant="strip" className={cn(!embedded && 'max-lg:hidden')} />
+          </div>
 
-          <BuilderFooter
-            step={step}
-            stepCount={STEPS.length}
-            stepValid={isStepValid(step)}
-            blockReason={blockReasonFor(step)}
-            isEditing={isEditing}
-            isDirty={isDirty}
-            canSubmit={canSubmit}
-            hasPeople={hasPeople}
-            hasName={!!name.trim()}
-            savedDraftId={savedDraftId}
-            isSaving={mutation.isPending}
-            isSavingDraft={saveDraftMutation.isPending}
-            hasError={mutation.isError}
-            errorMessage={mutation.error instanceof Error ? mutation.error.message : "Couldn't save this checklist. Try again."}
-            isConflict={isEditing && isConflict}
-            onBack={() => goToStep(step - 1)}
-            onNext={handleNext}
-            onSaveDraft={saveAsDraft}
-            onSaveStay={() => void handleSubmit({ stay: true })}
-            onSubmit={() => void handleSubmit()}
-            onReloadLatest={reloadLatest}
-          />
+          <div className={cn('flex flex-col gap-6 px-4 pt-4', embedded ? 'sm:px-5 sm:pt-5' : 'sm:px-6 sm:pt-6')}>
+            <motion.div
+              key={step}
+              ref={stepTopRef}
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: direction * 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: shouldReduceMotion ? 0.05 : 0.2, ease: STEP_EASE }}
+              className={embedded ? 'scroll-mt-36 pb-6' : 'pb-28'}
+            >
+              <BuilderStepFrame stepIndex={step} stepCount={STEPS.length} title={heading.title} description={heading.description}>
+                {stepBody[stepKey]()}
+              </BuilderStepFrame>
+            </motion.div>
+
+            <BuilderFooter
+              above={stepKey === 'items' && <SettingSpreadPrompt spread={spread} />}
+              step={step}
+              stepCount={STEPS.length}
+              stepValid={isStepValid(step)}
+              blockReason={blockReasonFor(step)}
+              isEditing={isEditing}
+              isDirty={isDirty}
+              canSubmit={canSubmit}
+              hasPeople={hasPeople}
+              hasName={!!name.trim()}
+              savedDraftId={savedDraftId}
+              isSaving={mutation.isPending}
+              isSavingDraft={saveDraftMutation.isPending}
+              hasError={mutation.isError}
+              errorMessage={mutation.error instanceof Error ? mutation.error.message : "Couldn't save this checklist. Try again."}
+              isConflict={isEditing && isConflict}
+              onBack={() => goToStep(step - 1)}
+              onNext={handleNext}
+              onSaveDraft={saveAsDraft}
+              onSaveStay={() => void handleSubmit({ stay: true })}
+              onSubmit={() => void handleSubmit()}
+              onReloadLatest={reloadLatest}
+            />
+          </div>
         </div>
-        </div>
-        {!embedded && (
-          <aside className="max-lg:hidden w-72 shrink-0 border-l border-border/60 bg-muted/20 rounded-r-2xl p-5">
-            <BuilderStepper {...stepperProps} variant="list" className="sticky top-24" />
-          </aside>
-        )}
       </div>
-    </div>
     </EmbeddedBuilderContext.Provider>
   );
 };
