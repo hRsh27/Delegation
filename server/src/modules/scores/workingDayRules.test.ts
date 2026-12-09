@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { exhibitionEnvelope, exhibitionTitle, exhibitionRosterProblem, isInExhibitions, MAX_EXHIBITIONS, sortExhibitions, type ExhibitionRange, extraDayCovers, firstWorkingDate, countEventRunDays, eventSpanDays, holidayApplies, isPastEndDate, MAX_EVENT_DAYS, isIdleHolidayRunFor, isScheduledDay, missingIds, storesWithoutAssigneesOn, workingPeople, type ExtraDayRule } from "./workingDayRules.js"
+import { exhibitionEnvelope, exhibitionStartingOn, startNextExhibition, exhibitionTitle, exhibitionRosterProblem, isInExhibitions, MAX_EXHIBITIONS, sortExhibitions, type ExhibitionRange, extraDayCovers, firstWorkingDate, countEventRunDays, eventSpanDays, holidayApplies, isPastEndDate, MAX_EVENT_DAYS, isIdleHolidayRunFor, isScheduledDay, missingIds, storesWithoutAssigneesOn, workingPeople, type ExtraDayRule } from "./workingDayRules.js"
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`)
 
 const SUNDAY = 0
@@ -262,5 +262,43 @@ describe("missingIds", () => {
     })
     it("returns every wanted id once when nothing is linked", () => {
         expect(missingIds(["a", "a", "b"], [])).toEqual(["a", "b"])
+    })
+})
+
+describe("exhibitionStartingOn", () => {
+    const ranges: ExhibitionRange[] = [
+        { start: "2026-12-10", end: "2026-12-13", location: " Shimla ", venue: "Mall Road" },
+        { start: "2026-12-20", end: "2026-12-22" },
+    ]
+    it("finds the exhibition that starts on the day, with its place", () => {
+        expect(exhibitionStartingOn(ranges, "2026-12-10")).toEqual({ range: ranges[0], place: "Shimla, Mall Road" })
+    })
+    it("gives no place when the exhibition has none", () => {
+        expect(exhibitionStartingOn(ranges, "2026-12-20")?.place).toBeNull()
+    })
+    it("ignores days inside or outside an exhibition", () => {
+        expect(exhibitionStartingOn(ranges, "2026-12-11")).toBeNull()
+        expect(exhibitionStartingOn(null, "2026-12-10")).toBeNull()
+    })
+})
+
+describe("startNextExhibition", () => {
+    const running: ExhibitionRange = { start: "2026-12-06", end: "2026-12-12", location: "Solan" }
+    it("ends the running exhibition yesterday and starts the new one today", () => {
+        const out = startNextExhibition([running], "2026-12-09", { end: "2026-12-11", location: "Shimla" })
+        expect(out).toEqual({ ranges: [{ ...running, end: "2026-12-08" }, { start: "2026-12-09", end: "2026-12-11", location: "Shimla" }] })
+    })
+    it("adds the exhibition when none is running", () => {
+        const out = startNextExhibition([{ start: "2026-12-01", end: "2026-12-03" }], "2026-12-09", { end: "2026-12-09" })
+        expect("ranges" in out && out.ranges.map((r) => r.start)).toEqual(["2026-12-01", "2026-12-09"])
+    })
+    it("refuses an exhibition that started today", () => {
+        expect(startNextExhibition([running], "2026-12-06", { end: "2026-12-08" })).toHaveProperty("problem")
+    })
+    it("refuses a last day before today or one running into the next planned exhibition", () => {
+        expect(startNextExhibition([running], "2026-12-09", { end: "2026-12-08" })).toHaveProperty("problem")
+        const planned: ExhibitionRange = { start: "2026-12-15", end: "2026-12-17" }
+        expect(startNextExhibition([running, planned], "2026-12-09", { end: "2026-12-15" })).toEqual({ problem: "The next planned exhibition starts on 2026-12-15. Pick a last day before it" })
+        expect(startNextExhibition([running, planned], "2026-12-09", { end: "2026-12-14" })).toHaveProperty("ranges")
     })
 })

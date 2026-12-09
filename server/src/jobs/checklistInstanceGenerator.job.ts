@@ -36,6 +36,7 @@ import { leaveUserIdsOn } from "../modules/leave/leaveLookup.js"
 import { exhibitionTitle, firstWorkingDate, holidayApplies, isInExhibitions, isPastEndDate, isScheduledDay, missingIds, storesWithoutAssigneesOn, workingPeople, type ExhibitionRange } from "../modules/scores/workingDayRules.js"
 import { isOvernightWindow, windowTimesFor } from "../modules/checklistDefinitions/lateWindow.js"
 import { runDeadlineMs } from "../modules/checklistInstances/checklistRunEnd.js"
+import { exhibitionSpan, planExhibitionRuns, type PlanRun } from "../modules/checklistInstances/exhibitionRunPlan.js"
 import { groupBy, groupValues } from "../utils/groupBy.js"
 
 const timeWindowFor = (recurrence: ChecklistRecurrence, opensTime: string | null, cutoffTime: string | null, lateUntilTime: string | null) =>
@@ -906,10 +907,106 @@ const mergeIntoStartedRun = async (tx: Tx, run: RunRow, working: GenerationDefin
     await stampPeople(tx, run.id, working)
 }
 
+/** How a roster save changed a checklist's runs, for the save summary and the logs. */
+export type ExhibitionReconcileSummary = { folded: number; recycled: number; respanned: number }
+
+/**
+ * Brings a roster checklist's runs in line with its exhibitions: one run per exhibition, store and scope. A started
+ * daily run inside an exhibition becomes that exhibition's run (answers kept), untouched daily runs go to the recycle
+ * bin (restorable), and an exhibition run follows its exhibition's dates when they are edited.
+ */
+export const reconcileExhibitionRuns = async (definition: Pick<GenerationDefinition, "id" | "exhibitionRanges">, now: Date): Promise<ExhibitionReconcileSummary> => {
+    const summary: ExhibitionReconcileSummary = { folded: 0, recycled: 0, respanned: 0 }
+    const ranges = definition.exhibitionRanges ?? []
+    if (!ranges.length) return summary
+
+    const first = ranges.reduce((min, r) => (r.start < min ? r.start : min), ranges[0]!.start)
+    const last = ranges.reduce((max, r) => (r.end > max ? r.end : max), ranges[0]!.end)
+    const rows = await db.select().from(checklistInstances).where(and(
+        eq(checklistInstances.definitionId, definition.id),
+        gte(checklistInstances.periodStart, exhibitionSpan({ start: first, end: first }).periodStart),
+        lte(checklistInstances.periodStart, exhibitionSpan({ start: last, end: last }).periodStart),
+    ))
+    if (!rows.length) return summary
+
+    const startKeys = new Set(ranges.map((r) => r.start))
+    const runs: PlanRun[] = []
+    for (const row of rows) {
+        // Only daily runs (keyed by a day that is not an exhibition's first day) need their answers checked.
+        const needsProgress = !row.deletedAt && !startKeys.has(row.periodKey)
+        runs.push({
+            id: row.id, storeId: row.storeId, scopeKey: row.scopeKey, periodKey: row.periodKey,
+            periodStart: row.periodStart, periodEnd: row.periodEnd, deleted: !!row.deletedAt,
+            hasProgress: needsProgress ? await db.transaction((tx) => runHasProgress(tx, row)) : false,
+        })
+    }
+
+    const localNowMs = now.getTime() + env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000
+    const plan = planExhibitionRuns(ranges, runs, localNowMs)
+    const touched = new Map<string, string>()
+
+    for (const { id, range } of plan.respan) {
+        await db.update(checklistInstances).set({ ...exhibitionSpan(range), updatedAt: now }).where(eq(checklistInstances.id, id))
+        summary.respanned++
+        touched.set(id, rows.find((r) => r.id === id)!.storeId)
+    }
+
+    for (const { id, range } of plan.rekey) {
+        const done = await db.transaction(async (tx) => {
+            const [row] = await tx.select().from(checklistInstances).where(eq(checklistInstances.id, id)).for("update").limit(1)
+            if (!row || row.deletedAt) return false
+            await tx.update(checklistInstances).set({
+                periodKey: range.start,
+                ...exhibitionSpan(range),
+                // An exhibition run has no daily window, and its reminders start over for the longer run.
+                opensTime: null, cutoffTime: null, lateUntilTime: null,
+                dueSoonNotifiedAt: null, overdueNotifiedAt: null, lateReminderNotifiedAt: null, lateEndNotifiedAt: null,
+                updatedAt: now,
+            }).where(eq(checklistInstances.id, id))
+            return true
+        }).catch((err: unknown) => {
+            console.error(`Folding daily run ${id} into its exhibition failed:`, err)
+            return false
+        })
+        if (!done) continue
+        summary.folded++
+        touched.set(id, rows.find((r) => r.id === id)!.storeId)
+    }
+
+    const recycled: string[] = []
+    for (const id of plan.recycle) {
+        // Checked again under a lock: someone may have started it since the plan was made.
+        const gone = await db.transaction(async (tx) => {
+            const [row] = await tx.select().from(checklistInstances).where(eq(checklistInstances.id, id)).for("update").limit(1)
+            if (!row || row.deletedAt || await runHasProgress(tx, row)) return false
+            await tx.update(checklistInstances).set({ deletedAt: now, updatedAt: now }).where(eq(checklistInstances.id, id))
+            return true
+        }).catch((err: unknown) => {
+            console.error(`Recycling daily run ${id} inside an exhibition failed:`, err)
+            return false
+        })
+        if (!gone) continue
+        recycled.push(id)
+        touched.set(id, rows.find((r) => r.id === id)!.storeId)
+    }
+    summary.recycled = recycled.length
+
+    if (touched.size) {
+        await clearSummariesForDefinition(definition.id)
+        for (const [instanceId, storeId] of touched) emitChecklistEvent("checklist-instance:updated", { storeId }, { instanceId })
+        console.info(`Exhibition runs of definition ${definition.id}: ${summary.folded} folded, ${summary.recycled} recycled, ${summary.respanned} re-spanned`)
+    }
+    return summary
+}
+
 export const syncLiveInstances = async (definition: GenerationDefinition, now: Date): Promise<LiveRunsSummary> => {
     const summary: LiveRunsSummary = { refreshed: 0, updated: 0, kept: 0 }
     const period = getCurrentPeriod(definition.recurrence, definition.startDate, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES, definition.occurrenceDays, definition.exhibitionRanges)
     const upcoming = getUpcomingPeriod(definition.recurrence, definition.startDate, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES, undefined, definition.occurrenceDays, definition.exhibitionRanges)
+
+    if (definition.exhibitionRanges?.length) {
+        await reconcileExhibitionRuns(definition, now).catch((err) => console.error(`Lining up exhibition runs of definition ${definition.id} failed:`, err))
+    }
 
     const periods = [period, upcoming].filter((p): p is Period => p !== null)
     const previous = previousOvernightPeriod(definition, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)

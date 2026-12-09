@@ -1,6 +1,6 @@
 import type { Request, Response } from "express"
 import { checklistDefinitionService } from "./checklistDefinition.service.js"
-import { createChecklistDefinitionSchema, updateChecklistDefinitionSchema, setChecklistDefinitionActiveSchema, listChecklistDefinitionsQuerySchema, applyExhibitionRosterSchema, exhibitionRosterQuerySchema } from "./checklistDefinition.validation.js"
+import { createChecklistDefinitionSchema, updateChecklistDefinitionSchema, setChecklistDefinitionActiveSchema, listChecklistDefinitionsQuerySchema, applyExhibitionRosterSchema, exhibitionRosterQuerySchema, startNextExhibitionSchema } from "./checklistDefinition.validation.js"
 import { asyncHandler } from "../../utils/asyncHandler.js"
 import type { ChecklistRecurrence } from "./checklistDefinition.service.js"
 import { routeParam } from "../../utils/routeParam.js"
@@ -62,6 +62,12 @@ export const checklistDefinitionController = {
     applyExhibitionRoster: asyncHandler(async (req: Request, res: Response) => {
         const input = applyExhibitionRosterSchema.parse(req.body)
         const data = await checklistDefinitionService.applyExhibitionRoster(input, req.user!.sub)
+        res.json({ success: true, data })
+    }),
+
+    startNextExhibition: asyncHandler(async (req: Request, res: Response) => {
+        const input = startNextExhibitionSchema.parse(req.body)
+        const data = await checklistDefinitionService.startNextExhibition(routeParam(req, "id"), input, req.user!.sub)
         res.json({ success: true, data })
     }),
 

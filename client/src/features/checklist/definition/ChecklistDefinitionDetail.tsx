@@ -1,5 +1,5 @@
-import { memo, useMemo } from 'react';
-import { ArrowLeft, ListTodo, ClipboardX } from 'lucide-react';
+import { memo, useMemo, useState } from 'react';
+import { ArrowLeft, CalendarPlus, ListTodo, ClipboardX } from 'lucide-react';
 import { Link, useParams, useNavigate } from 'react-router';
 import { Skeleton, Breadcrumbs, Button, EmptyState, InlineError, Loader, Switch, PANEL_CLASS, formatWeekdays } from '../../../components';
 import { definitionState, STATE_LABEL, addPeoplePath } from './definitionState';
@@ -24,6 +24,7 @@ import {
   type InstanceProgressStatus,
 } from '../checklistDisplay';
 import { StoreCompletionList } from './StoreCompletionList';
+import { NextExhibitionDialog } from './NextExhibitionDialog';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 
@@ -140,6 +141,7 @@ export const ChecklistDefinitionDetail = () => {
   const { user } = useAuth();
   const setActiveMutation = useSetChecklistDefinitionActiveMutation();
   const canManage = user?.role === 'ADMIN' || user?.role === 'PC';
+  const [nextExhibitionOpen, setNextExhibitionOpen] = useState(false);
 
   const storeNameById = useMemo(() => (stores ? new Map(stores.map((s) => [s.id, s.name])) : null), [stores]);
   const storeNames = useMemo(() => {
@@ -206,7 +208,19 @@ export const ChecklistDefinitionDetail = () => {
         ]}
       />
 
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {canManage && !!definition.exhibitionRanges?.length && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="pointer-coarse:h-11"
+            title="End the running exhibition yesterday and start a new one today"
+            onClick={() => setNextExhibitionOpen(true)}
+          >
+            <CalendarPlus size={15} aria-hidden="true" />
+            Next exhibition
+          </Button>
+        )}
         <Button
           variant="outline"
           size="sm"
@@ -343,6 +357,9 @@ export const ChecklistDefinitionDetail = () => {
           </div>
         )}
       </section>
+      {nextExhibitionOpen && definition.exhibitionRanges && (
+        <NextExhibitionDialog open onClose={() => setNextExhibitionOpen(false)} definitionId={definition.id} ranges={definition.exhibitionRanges} />
+      )}
     </div>
   );
 };
