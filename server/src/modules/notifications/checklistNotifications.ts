@@ -201,6 +201,26 @@ export const notifyChecklistDueSoon = async (instance: { _id: string; title: str
   });
 }
 
+/** The evening of an exhibition's last day: the one run for the whole exhibition closes at midnight. */
+export const notifyChecklistExhibitionClosing = async (instance: { _id: string; title: string; assigneeIds: string[]; done: number; total: number }) => {
+  return notifyMany(instance.assigneeIds, {
+    type: 'CHECKLIST_DUE_SOON',
+    title: 'Exhibition checklist closes tonight',
+    message: `"${instance.title}" closes at midnight, the end of the exhibition's last day. ${instance.done} of ${instance.total} done. Finish and submit it before then.`,
+    checklistInstanceId: instance._id,
+  });
+}
+
+/** The day before an exhibition: its checklist opens tomorrow. Sent per checklist, before any run exists. */
+export const notifyChecklistExhibitionTomorrow = async (definition: { definitionId: string; name: string; assigneeIds: string[]; place: string | null; lastDay: string }) => {
+  const where = definition.place ? ` at ${definition.place}` : '';
+  return notifyMany(definition.assigneeIds, {
+    type: 'CHECKLIST_EXHIBITION_TOMORROW',
+    title: 'Exhibition checklist starts tomorrow',
+    message: `"${definition.name}"${where} opens tomorrow and stays open until ${definition.lastDay}. It is one checklist for the whole exhibition.`,
+  });
+}
+
 export const notifyChecklistUpcoming = async (instance: { _id: string; title: string; assigneeIds: string[]; opensOn: string }) => {
   return notifyMany(instance.assigneeIds, {
     type: 'CHECKLIST_UPCOMING',

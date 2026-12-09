@@ -93,6 +93,13 @@ export const applyExhibitionRosterSchema = z.object({
     if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["exhibitionRanges"], message: problem })
 })
 
+export const startNextExhibitionSchema = z.object({
+    end: dayKeyShape,
+    location: placeShape(80),
+    venue: placeShape(120),
+    venueClass: placeShape(10),
+})
+
 export const exhibitionRosterQuerySchema = z.object({
     storeIds: z.string().max(2000).transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
     excludeId: z.string().max(191).optional(),
@@ -297,3 +304,4 @@ export type CreateChecklistDefinitionInput = z.infer<typeof createChecklistDefin
 export type UpdateChecklistDefinitionInput = z.infer<typeof updateChecklistDefinitionSchema>
 export type SetChecklistDefinitionActiveInput = z.infer<typeof setChecklistDefinitionActiveSchema>
 export type ApplyExhibitionRosterInput = z.infer<typeof applyExhibitionRosterSchema>
+export type StartNextExhibitionInput = z.infer<typeof startNextExhibitionSchema>

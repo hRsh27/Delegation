@@ -155,3 +155,38 @@ export const exhibitionTitle = (name: string, periodStart: Date, ranges: readonl
     const place = [hit?.location?.trim(), hit?.venue?.trim()].filter(Boolean).join(", ")
     return place ? `${name} · ${place}`.slice(0, 191) : name
 }
+
+/** The exhibition that starts on `day` (YYYY-MM-DD), with its place as "Location, Venue" when one is set. */
+export const exhibitionStartingOn = (ranges: readonly ExhibitionRange[] | null, day: string): { range: ExhibitionRange; place: string | null } | null => {
+    const range = ranges?.find((r) => r.start === day)
+    if (!range) return null
+    const place = [range.location?.trim(), range.venue?.trim()].filter(Boolean).join(", ")
+    return { range, place: place || null }
+}
+
+const shiftDayKey = (key: string, days: number): string => new Date((dayKeyMs(key) ?? 0) + days * EVENT_DAY_MS).toISOString().slice(0, 10)
+
+export type NextExhibition = { end: string; location?: string; venue?: string; venueClass?: string }
+
+/**
+ * The roster after starting a new exhibition today: the one running now ends yesterday (its run closes and stays in
+ * history), and the new one runs from today to `next.end`. Gives a problem in words instead when that can't be done.
+ */
+export const startNextExhibition = (
+    ranges: readonly ExhibitionRange[],
+    today: string,
+    next: NextExhibition,
+): { ranges: ExhibitionRange[] } | { problem: string } => {
+    const endMs = dayKeyMs(next.end)
+    if (endMs === null) return { problem: "Pick a real last day" }
+    if (next.end < today) return { problem: "The new exhibition's last day can't be before today" }
+    const current = ranges.find((r) => r.start <= today && today <= r.end)
+    if (current?.start === today) return { problem: "This exhibition started today. Change its dates on the checklist instead" }
+    const clash = ranges.find((r) => r.start > today && r.start <= next.end)
+    if (clash) return { problem: `The next planned exhibition starts on ${clash.start}. Pick a last day before it` }
+    const kept = ranges.map((r) => (r === current ? { ...r, end: shiftDayKey(today, -1) } : r))
+    const added: ExhibitionRange = { start: today, end: next.end, location: next.location, venue: next.venue, venueClass: next.venueClass }
+    const result = sortExhibitions([...kept, Object.fromEntries(Object.entries(added).filter(([, v]) => v !== undefined)) as ExhibitionRange])
+    const problem = exhibitionRosterProblem(result)
+    return problem ? { problem } : { ranges: result }
+}

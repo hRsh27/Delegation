@@ -14,7 +14,7 @@ import { eq, and, asc, count, desc, inArray, ne, notInArray, isNull, isNotNull, 
 import { createId } from "@paralleldrive/cuid2"
 import { AppError } from "../../utils/AppError.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
-import type { CreateChecklistDefinitionInput, UpdateChecklistDefinitionInput, SetChecklistDefinitionActiveInput, ApplyExhibitionRosterInput } from "./checklistDefinition.validation.js"
+import type { CreateChecklistDefinitionInput, UpdateChecklistDefinitionInput, SetChecklistDefinitionActiveInput, ApplyExhibitionRosterInput, StartNextExhibitionInput } from "./checklistDefinition.validation.js"
 import { accessoryPointsFor, criticalAccessoriesFor } from "./checklistDefinition.validation.js"
 import { clearSummariesForDefinition, dropUntouchedCurrentRunsFor, generateInstanceForDefinition, loadDefinitionForGeneration, syncLiveInstances, type LiveRunsSummary } from "../../jobs/checklistInstanceGenerator.job.js"
 import { env } from "../../config/env.js"
@@ -22,6 +22,8 @@ import { isBeforeToday, sameLocalDate, windowTimesFor } from "./lateWindow.js"
 import { auditService } from "../audit/audit.service.js";
 import { definitionOrder, emitToStores, NOT_DELETED, DEFAULT_WORKING_WEEKDAYS, pickedDaysFor, scheduleBounds, type ListChecklistDefinitionsFilter, type DefinitionScopeFilter, paginateDefinitions, buildDefinitionsMeta, hydrateDefinitions, assertUsersBelongToStores, closedForToday, countActiveUsers, assertReviewersValid, scopeConditionsFor, noAssigneesExpr } from "./checklistDefinitionSupport.js"
 import { cached, cacheKey } from "../../config/queryCache.js"
+import { startNextExhibition as startNextExhibitionRanges, type ExhibitionRange } from "../scores/workingDayRules.js"
+import { orgLocalDate } from "../checklistInstances/checklistReportRange.js"
 
 const SCORABLE_TYPES = new Set(["YES_NO", "PASS_FAIL", "MULTIPLE_CHOICE", "DROPDOWN", "NUMBER_ENTRY", "RATING"])
 const RANGE_TYPES = new Set(["NUMBER_ENTRY", "RATING"])
@@ -439,11 +441,33 @@ export const checklistDefinitionService = {
     /** One monthly roster for every daily checklist on these stores. Each keeps its own questions, people and settings. */
     async applyExhibitionRoster(input: ApplyExhibitionRosterInput, actorId: string) {
         const { definitions } = await this.exhibitionRosterFor(input.storeIds, input.excludeId)
+        return this.saveRoster(definitions, input.storeIds, input.exhibitionRanges, actorId)
+    },
+
+    /**
+     * Starts a new exhibition today on this checklist's roster: the running one ends yesterday, so its run closes and
+     * stays in history, and a fresh run opens for the new one. Every exhibition checklist on the same stores follows.
+     */
+    async startNextExhibition(id: string, input: StartNextExhibitionInput, actorId: string) {
+        const [definition] = await db.select({ id: checklistDefinitions.id, exhibitionRanges: checklistDefinitions.exhibitionRanges })
+            .from(checklistDefinitions).where(and(eq(checklistDefinitions.id, id), NOT_DELETED)).limit(1)
+        if (!definition) throw AppError.notFound("Checklist not found")
+        if (!definition.exhibitionRanges?.length) throw AppError.badRequest("This checklist has no exhibition roster")
+        const result = startNextExhibitionRanges(definition.exhibitionRanges, orgLocalDate(new Date()), input)
+        if ("problem" in result) throw AppError.badRequest(result.problem)
+        const storeIds = (await db.select({ storeId: checklistDefinitionStores.storeId }).from(checklistDefinitionStores)
+            .where(eq(checklistDefinitionStores.definitionId, id))).map((r) => r.storeId)
+        const { definitions } = storeIds.length ? await this.exhibitionRosterFor(storeIds) : { definitions: [] }
+        const targets = definitions.filter((d) => d.hasRoster || d.id === id)
+        return this.saveRoster(targets, storeIds, result.ranges, actorId)
+    },
+
+    async saveRoster(definitions: { id: string; name: string; isActive: boolean }[], storeIds: string[], exhibitionRanges: ExhibitionRange[], actorId: string) {
         const now = new Date()
         const applied: { id: string; name: string }[] = []
         for (const target of definitions) {
             await db.update(checklistDefinitions).set({
-                ...scheduleBounds({ recurrence: "DAILY", startDate: now.toISOString(), exhibitionRanges: input.exhibitionRanges }),
+                ...scheduleBounds({ recurrence: "DAILY", startDate: now.toISOString(), exhibitionRanges }),
                 version: sql`${checklistDefinitions.version} + 1`,
                 updatedAt: now,
             }).where(eq(checklistDefinitions.id, target.id))
@@ -458,11 +482,11 @@ export const checklistDefinitionService = {
                     console.error(`[checklistDefinition.applyExhibitionRoster] saved ${target.id} but could not refresh today's runs`, err)
                 }
             }
-            await auditService.record({ entityType: "ChecklistDefinition", entityId: target.id, action: "UPDATE", actorId, after: { exhibitionRanges: input.exhibitionRanges } })
+            await auditService.record({ entityType: "ChecklistDefinition", entityId: target.id, action: "UPDATE", actorId, after: { exhibitionRanges } })
             applied.push({ id: target.id, name: target.name })
         }
-        emitToStores("checklist-definition:updated", input.storeIds, { definitionId: applied[0]?.id ?? null })
-        return { applied }
+        emitToStores("checklist-definition:updated", storeIds, { definitionId: applied[0]?.id ?? null })
+        return { applied, exhibitionRanges }
     },
 
     async setActive(id: string, input: SetChecklistDefinitionActiveInput, actorId: string) {

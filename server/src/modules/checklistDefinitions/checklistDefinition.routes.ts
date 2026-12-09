@@ -17,6 +17,7 @@ checklistDefinitionRouter.post("/exhibition-roster", checklistDefinitionControll
 checklistDefinitionRouter.get("/:id", checklistDefinitionController.getOne)
 checklistDefinitionRouter.post("/", checklistDefinitionController.create)
 checklistDefinitionRouter.put("/:id", checklistDefinitionController.update)
+checklistDefinitionRouter.post("/:id/next-exhibition", checklistDefinitionController.startNextExhibition)
 checklistDefinitionRouter.patch("/:id/active", checklistDefinitionController.setActive)
 checklistDefinitionRouter.delete("/:id", requireRole("ADMIN"), checklistDefinitionController.remove)
 checklistDefinitionRouter.post("/:id/restore", requireRole("ADMIN"), checklistDefinitionController.restore)

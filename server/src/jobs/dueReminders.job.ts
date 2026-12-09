@@ -2,7 +2,8 @@ import { scheduleJob } from '../utils/jobTracker.js';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, ne, notInArray, sql } from 'drizzle-orm';
 import { db } from '../config/db.js';
 import { env } from '../config/env.js';
-import { users, tickets, tasks, taskAdditionalAssignees, taskDepartmentApprovals, checklistInstances, checklistInstanceAssignees, checklistInstanceItems } from '../db/schema/index.js';
+import { users, tickets, tasks, taskAdditionalAssignees, taskDepartmentApprovals, checklistInstances, checklistInstanceAssignees, checklistInstanceItems, checklistDefinitions, checklistDefinitionAssignees, notifications } from '../db/schema/index.js';
+import { exhibitionStartingOn } from '../modules/scores/workingDayRules.js';
 import { forEachLimit } from '../utils/forEachLimit.js';
 import { notificationService } from '../modules/notifications/notification.service.js';
 import { settingsService } from '../modules/settings/settings.service.js';
@@ -170,6 +171,75 @@ const checklistsUpcoming = async (now: Date) => {
     return notificationService.notifyChecklistUpcoming({ _id: r.id, title: r.title, assigneeIds: people.get(r.id) ?? [], opensOn });
   });
   await db.update(checklistInstances).set({ upcomingNotifiedAt: now }).where(inArray(checklistInstances.id, rows.map((r) => r.id)));
+};
+
+/** Hours before midnight on an exhibition's last day when its one run gets a "closes tonight" reminder. */
+const EXHIBITION_CLOSING_HOURS = 6;
+/** Local hour from which the day-before heads-up for an exhibition goes out. */
+const EXHIBITION_HEADS_UP_HOUR = 17;
+const EXHIBITION_HEADS_UP_TYPE = 'CHECKLIST_EXHIBITION_TOMORROW';
+
+// An exhibition run has no closing time of its own (it is open to the end of its last day), so the timed
+// "due soon" reminder never fires for it. This one does, on the evening of the last day.
+const exhibitionsClosingTonight = async (now: Date) => {
+  const rows = await db.select().from(checklistInstances).where(and(
+    isNull(checklistInstances.dueSoonNotifiedAt), isNull(checklistInstances.cutoffTime), parentNotDeletedExpr, unfinishedRun,
+    eq(checklistInstances.recurrence, 'DAILY'),
+    sql`${checklistInstances.periodEnd} > DATE_ADD(${checklistInstances.periodStart}, INTERVAL 1 DAY)`,
+    sql`${checklistInstances.periodEnd} > ${localNowExpr}`,
+    sql`${checklistInstances.periodEnd} <= DATE_ADD(${localNowExpr}, INTERVAL ${EXHIBITION_CLOSING_HOURS} HOUR)`,
+  )).limit(BATCH);
+  if (!rows.length) return;
+  const ids = rows.map((r) => r.id);
+  const people = await assigneesOfRuns(ids);
+  const tallies = await db.select({
+    instanceId: checklistInstanceItems.instanceId,
+    total: sql<number>`COUNT(*)`,
+    done: sql<number>`SUM(CASE WHEN ${checklistInstanceItems.isDone} = 1 THEN 1 ELSE 0 END)`,
+  }).from(checklistInstanceItems).where(inArray(checklistInstanceItems.instanceId, ids)).groupBy(checklistInstanceItems.instanceId);
+  const tally = new Map(tallies.map((t) => [t.instanceId, { done: Number(t.done ?? 0), total: Number(t.total ?? 0) }]));
+  await forEachLimit(rows, NOTIFY_PARALLEL, (r) => notificationService.notifyChecklistExhibitionClosing({
+    _id: r.id, title: r.title, assigneeIds: people.get(r.id) ?? [], ...(tally.get(r.id) ?? { done: 0, total: 0 }),
+  }));
+  await db.update(checklistInstances).set({ dueSoonNotifiedAt: now }).where(inArray(checklistInstances.id, ids));
+};
+
+const LAST_DAY_FMT = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+// An exhibition's run shows only from its first day, so there is no run to send the usual "coming up" notice for.
+// This tells the checklist's people the evening before, once: a notice already sent today for that checklist counts.
+const exhibitionsStartingTomorrow = async (now: Date) => {
+  const localNow = new Date(now.getTime() + env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * MINUTE_MS);
+  if (localNow.getUTCHours() < EXHIBITION_HEADS_UP_HOUR) return;
+  const today = orgLocalDate(now);
+  const tomorrow = new Date(new Date(`${today}T00:00:00.000Z`).getTime() + 24 * 60 * MINUTE_MS).toISOString().slice(0, 10);
+  const todayStartUtc = new Date(new Date(`${today}T00:00:00.000Z`).getTime() - env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * MINUTE_MS);
+
+  const definitions = await db.select({ id: checklistDefinitions.id, name: checklistDefinitions.name, exhibitionRanges: checklistDefinitions.exhibitionRanges })
+    .from(checklistDefinitions)
+    .where(and(eq(checklistDefinitions.isActive, true), isNull(checklistDefinitions.deletedAt), isNotNull(checklistDefinitions.exhibitionRanges)));
+
+  for (const definition of definitions) {
+    const starting = exhibitionStartingOn(definition.exhibitionRanges, tomorrow);
+    if (!starting) continue;
+    const links = await db.select({ userId: checklistDefinitionAssignees.userId }).from(checklistDefinitionAssignees)
+      .where(eq(checklistDefinitionAssignees.definitionId, definition.id));
+    const assigneeIds = [...new Set(links.map((l) => l.userId))];
+    if (!assigneeIds.length) continue;
+    const already = await db.select({ recipientId: notifications.recipientId }).from(notifications).where(and(
+      eq(notifications.type, EXHIBITION_HEADS_UP_TYPE),
+      inArray(notifications.recipientId, assigneeIds),
+      sql`${notifications.createdAt} >= ${utcSql(todayStartUtc)}`,
+      sql`${notifications.message} LIKE ${`"${definition.name.replace(/[\\%_]/g, (c) => `\\${c}`)}"%`}`,
+    ));
+    const told = new Set(already.map((a) => a.recipientId));
+    const pending = assigneeIds.filter((id) => !told.has(id));
+    if (!pending.length) continue;
+    await notificationService.notifyChecklistExhibitionTomorrow({
+      definitionId: definition.id, name: definition.name, assigneeIds: pending, place: starting.place,
+      lastDay: LAST_DAY_FMT.format(new Date(`${starting.range.end}T00:00:00.000Z`)),
+    });
+  }
 };
 
 const NOTIFY_PARALLEL = 5;
@@ -426,6 +496,8 @@ export const startDueReminders = () => {
       await safely('checklists due soon', () => checklistsDueSoon(now), failures);
       await safely('checklists upcoming', () => checklistsUpcoming(now), failures);
       await safely('checklists opened', () => checklistsOpened(now), failures);
+      await safely('exhibitions closing tonight', () => exhibitionsClosingTonight(now), failures);
+      await safely('exhibitions starting tomorrow', () => exhibitionsStartingTomorrow(now), failures);
     }
     if (failures.length) throw new AggregateError(failures, `${failures.length} reminder step(s) failed: ${failures.map((f) => f.message).join('; ').slice(0, 600)}`);
   });
