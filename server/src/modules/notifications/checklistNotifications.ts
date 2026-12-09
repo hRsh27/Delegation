@@ -2,7 +2,7 @@ import { db } from '../../config/db.js';
 import { users } from '../../db/schema/core.js';
 import { eq, and, inArray } from 'drizzle-orm';
 import { coordinatorReviewerIds, isCoordinatorRun } from '../checklistInstances/checklistCoordinatorRun.js';
-import { notifyMany, formatWaiting, type VerifiableChecklistInstance } from './notificationCore.js';
+import { notifyMany, formatWaiting, DUE_COUNTDOWN_TYPE, type VerifiableChecklistInstance } from './notificationCore.js';
 import type { ChecklistExhibitionReset } from '../../db/schema/checklistDefinition.js';
 
 export const notifyChecklistPendingVerification = async (instance: VerifiableChecklistInstance) => {
@@ -240,11 +240,22 @@ export const notifyChecklistExhibitionTomorrow = async (definition: { definition
   });
 }
 
-export const notifyChecklistUpcoming = async (instance: { _id: string; title: string; assigneeIds: string[]; opensOn: string }) => {
+export const notifyChecklistUpcoming = async (instance: { _id: string; title: string; assigneeIds: string[]; dueOn: string }) => {
   return notifyMany(instance.assigneeIds, {
     type: 'CHECKLIST_UPCOMING',
     title: 'Checklist coming up',
-    message: `"${instance.title}" opens on ${instance.opensOn}. You can see it now and fill it from that day.`,
+    message: `"${instance.title}" is due on ${instance.dueOn}. It's on your list now, so you can start it early.`,
+    checklistInstanceId: instance._id,
+  });
+}
+
+const DUE_COUNTDOWN_TITLE: Record<number, string> = { 1: 'Due tomorrow', 2: 'Due in 2 days' };
+
+export const notifyChecklistDueCountdown = async (instance: { _id: string; title: string; assigneeIds: string[]; daysLeft: number; dueOn: string }) => {
+  return notifyMany(instance.assigneeIds, {
+    type: DUE_COUNTDOWN_TYPE,
+    title: `${DUE_COUNTDOWN_TITLE[instance.daysLeft] ?? `Due in ${instance.daysLeft} days`}: ${instance.title}`,
+    message: `"${instance.title}" is due on ${instance.dueOn}. Finish it before then to stay on time.`,
     checklistInstanceId: instance._id,
   });
 }

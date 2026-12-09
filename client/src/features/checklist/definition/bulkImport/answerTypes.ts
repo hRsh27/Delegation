@@ -51,11 +51,14 @@ export const TEMPLATE_COLUMNS: readonly TemplateColumn[] = [
   { name: 'Person', required: true, help: 'Email or full name' },
   { name: 'Store', required: true, help: 'Store name' },
   { name: 'Time Slot', required: false, help: 'Daily and one time, e.g. 9:00 AM - 11:00 AM' },
+  { name: 'Due date', required: false, help: 'First due date, day/month/year. Monthly repeats on that date' },
+  { name: 'Shows early (days)', required: false, help: 'Weekly and longer. Empty = 3' },
+  { name: 'Can finish late (days)', required: false, help: 'Weekly and longer. Empty = 0' },
 ];
 
 export const PASTE_PLACEHOLDER = [
   TEMPLATE_COLUMNS.map((c) => c.name).join('\t'),
-  'Opening\tDaily\tFloor is clean\tPass/Fail\t\tPerson\tStore\t9 AM - 11 AM',
+  'Opening\tDaily\tFloor is clean\tPass/Fail\t\tPerson\tStore\t9 AM - 11 AM\t\t\t',
 ].join('\n');
 
 // Same split as the server: | ; or new lines, else commas.

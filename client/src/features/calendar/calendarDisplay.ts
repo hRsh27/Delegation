@@ -13,7 +13,16 @@ export interface CalendarItem {
   completed: boolean;
   overdue: boolean;
   link: string;
+  allDay?: boolean;
 }
+
+export const localDayKey = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+export const dateFromDayKey = (key: string): Date => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
 
 export const CALENDAR_ITEM_LABEL: Record<CalendarItemType, string> = {
   delegation: 'Delegation',

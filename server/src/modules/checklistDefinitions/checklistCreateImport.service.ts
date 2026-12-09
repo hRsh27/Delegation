@@ -1,6 +1,7 @@
 import { db } from "../../config/db.js"
 import { stores, users } from "../../db/schema/index.js"
-import { CHECKLIST_RECURRENCES, type ChecklistRecurrence, type ChecklistResponseMode } from "../../db/schema/checklistDefinition.js"
+import { CHECKLIST_RECURRENCES, MAX_EARLY_LATE_DAYS, type ChecklistRecurrence, type ChecklistResponseMode } from "../../db/schema/checklistDefinition.js"
+import { env } from "../../config/env.js"
 import { AppError } from "../../utils/AppError.js"
 import { parseSheetRecords, type SheetRecord } from "../../utils/sheetRows.js"
 import { matchExactOrFuzzy, looksLikeEmail, type MatchConfidence } from "../../utils/fuzzyMatch.js"
@@ -8,7 +9,7 @@ import { checklistDefinitionService } from "./checklistDefinition.service.js"
 import type { CreateChecklistDefinitionInput } from "./checklistDefinition.validation.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { DEFAULT_SCHEDULE_TIMES, isTimedRecurrence, lateWindowProblem, sameOpenAndCloseProblem } from "./lateWindow.js"
-import { parseClockText, parseTimeSlot } from "./checklistImportTimes.js"
+import { parseClockText, parseDateText, parseDayCount, parseTimeSlot } from "./checklistImportTimes.js"
 import { answerItemFields, CHOICE_ANSWER_MODES, DEFAULT_ANSWER_MODE, parseOptions, readAnswerMode, type AnswerMode } from "./checklistCreateAnswer.js"
 
 export type CreateImportRawRow = {
@@ -24,9 +25,20 @@ export type CreateImportRawRow = {
     closesText: string
     lateText: string
     slotText: string
+    dueText: string
+    earlyText: string
+    lateDaysText: string
 }
 
-export type RowTimes = { opensTime: string | null; cutoffTime: string | null; lateUntilTime: string | null; problems: string[] }
+export type RowTimes = {
+    opensTime: string | null
+    cutoffTime: string | null
+    lateUntilTime: string | null
+    dueDate: string | null
+    earlyDays: number | null
+    lateDays: number | null
+    problems: string[]
+}
 
 export type CreateImportMatchedRow = {
     rowIndex: number
@@ -56,6 +68,9 @@ export type CreateImportGroupPreview = {
     opensTime: string | null
     cutoffTime: string | null
     lateUntilTime: string | null
+    dueDate: string | null
+    earlyDays: number | null
+    lateDays: number | null
     timeConflict: boolean
     timeProblems: string[]
 }
@@ -77,6 +92,9 @@ export type CreateImportGroupInput = {
     opensTime?: string
     cutoffTime?: string
     lateUntilTime?: string
+    dueDate?: string
+    earlyDays?: number
+    lateDays?: number
 }
 
 export type CreateImportSchedule = { startDate?: string; opensTime?: string; cutoffTime?: string; lateUntilTime?: string; responseMode?: ChecklistResponseMode }
@@ -141,6 +159,17 @@ const HEADER_ALIASES: Record<string, keyof Omit<CreateImportRawRow, "rowIndex">>
     "timings": "slotText",
     "hours": "slotText",
     "slot": "slotText",
+    "due date": "dueText",
+    "due on": "dueText",
+    "first due date": "dueText",
+    "due": "dueText",
+    "shows early (days)": "earlyText",
+    "shows early": "earlyText",
+    "early days": "earlyText",
+    "can finish late (days)": "lateDaysText",
+    "can finish late": "lateDaysText",
+    "late days": "lateDaysText",
+    "grace days": "lateDaysText",
 }
 
 const EMPTY_ITEM_DEFAULTS = {
@@ -203,23 +232,30 @@ const buildRowFromRecord = (record: SheetRecord, rowIndex: number): CreateImport
         closesText: mapped.closesText ?? "",
         lateText: mapped.lateText ?? "",
         slotText: mapped.slotText ?? "",
+        dueText: mapped.dueText ?? "",
+        earlyText: mapped.earlyText ?? "",
+        lateDaysText: mapped.lateDaysText ?? "",
     }
 }
 
-export const readRowTimes = (row: Pick<CreateImportRawRow, "opensText" | "closesText" | "lateText" | "slotText">): RowTimes => {
+export const readRowTimes = (row: Pick<CreateImportRawRow, "opensText" | "closesText" | "lateText" | "slotText" | "dueText" | "earlyText" | "lateDaysText">): RowTimes => {
     const problems: string[] = []
     const slot = row.slotText ? parseTimeSlot(row.slotText) : null
     if (row.slotText && !slot) problems.push(`Time slot "${row.slotText}"`)
-    const one = (text: string, label: string) => {
+    const read = <T,>(text: string, label: string, parse: (text: string) => T | null): T | null => {
         if (!text) return null
-        const parsed = parseClockText(text)
-        if (!parsed) problems.push(`${label} "${text}"`)
+        const parsed = parse(text)
+        if (parsed === null) problems.push(`${label} "${text}"`)
         return parsed
     }
+    const days = (text: string) => parseDayCount(text, MAX_EARLY_LATE_DAYS)
     return {
-        opensTime: one(row.opensText, "Opens") ?? slot?.opensTime ?? null,
-        cutoffTime: one(row.closesText, "Closes") ?? slot?.cutoffTime ?? null,
-        lateUntilTime: one(row.lateText, "Late until"),
+        opensTime: read(row.opensText, "Opens", parseClockText) ?? slot?.opensTime ?? null,
+        cutoffTime: read(row.closesText, "Closes", parseClockText) ?? slot?.cutoffTime ?? null,
+        lateUntilTime: read(row.lateText, "Late until", parseClockText),
+        dueDate: read(row.dueText, "Due date", parseDateText),
+        earlyDays: read(row.earlyText, "Shows early", days),
+        lateDays: read(row.lateDaysText, "Can finish late", days),
         problems,
     }
 }
@@ -227,7 +263,7 @@ export const readRowTimes = (row: Pick<CreateImportRawRow, "opensText" | "closes
 export const groupKeyOf = (checklistName: string, recurrence: ChecklistRecurrence | null): string =>
     `${checklistName.trim().toLowerCase()}::${recurrence ?? ""}`
 
-const TIME_FIELDS = ["opensTime", "cutoffTime", "lateUntilTime"] as const
+const SCHEDULE_FIELDS = ["opensTime", "cutoffTime", "lateUntilTime", "dueDate", "earlyDays", "lateDays"] as const
 
 export const buildGroupPreviews = (rows: CreateImportMatchedRow[]): CreateImportGroupPreview[] => {
     const groups = new Map<string, CreateImportGroupPreview>()
@@ -235,7 +271,7 @@ export const buildGroupPreviews = (rows: CreateImportMatchedRow[]): CreateImport
         const key = groupKeyOf(row.raw.checklistName, row.recurrence)
         let group = groups.get(key)
         if (!group) {
-            group = { key, checklistName: row.raw.checklistName, recurrence: row.recurrence, rowIndexes: [], items: [], personIds: [], unmatchedPeople: [], storeIds: [], unmatchedStores: [], opensTime: null, cutoffTime: null, lateUntilTime: null, timeConflict: false, timeProblems: [] }
+            group = { key, checklistName: row.raw.checklistName, recurrence: row.recurrence, rowIndexes: [], items: [], personIds: [], unmatchedPeople: [], storeIds: [], unmatchedStores: [], opensTime: null, cutoffTime: null, lateUntilTime: null, dueDate: null, earlyDays: null, lateDays: null, timeConflict: false, timeProblems: [] }
             groups.set(key, group)
         }
         group.rowIndexes.push(row.rowIndex)
@@ -258,10 +294,10 @@ export const buildGroupPreviews = (rows: CreateImportMatchedRow[]): CreateImport
         }
 
         if (row.times) {
-            for (const field of TIME_FIELDS) {
+            for (const field of SCHEDULE_FIELDS) {
                 const value = row.times[field]
-                if (!value) continue
-                if (group[field] === null) group[field] = value
+                if (value === null) continue
+                if (group[field] === null) Object.assign(group, { [field]: value })
                 else if (group[field] !== value) group.timeConflict = true
             }
             for (const problem of row.times.problems) if (!group.timeProblems.includes(problem)) group.timeProblems.push(problem)
@@ -279,6 +315,16 @@ export const scheduleTimesFor = (group: Pick<CreateImportGroupInput, "recurrence
     const lateUntilTime = lateWindowProblem({ recurrence: group.recurrence, opensTime, cutoffTime, lateUntilTime: wantedLate }) ? undefined : wantedLate
     return { opensTime, cutoffTime, lateUntilTime }
 }
+
+const orgMidnightIso = (dayKey: string): string =>
+    new Date(Date.parse(`${dayKey}T00:00:00.000Z`) - env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000).toISOString()
+
+export const dueScheduleFor = (group: Pick<CreateImportGroupInput, "recurrence" | "dueDate" | "earlyDays" | "lateDays">, fallbackStart: string) => ({
+    startDate: group.dueDate ? orgMidnightIso(group.dueDate) : fallbackStart,
+    occurrenceDays: group.recurrence === "MONTHLY" && group.dueDate ? [Number(group.dueDate.slice(8, 10))] : undefined,
+    earlyDays: group.earlyDays,
+    lateDays: group.lateDays,
+})
 
 export const checklistCreateImportService = {
     async parseFile(buffer: Buffer, mimetype: string): Promise<{ rows: CreateImportRawRow[]; warnings: string[] }> {
@@ -344,7 +390,7 @@ export const checklistCreateImportService = {
                     recurrence: group.recurrence,
                     storeIds: group.storeIds,
                     assigneeIds: group.assigneeIds,
-                    startDate,
+                    ...dueScheduleFor(group, startDate),
                     ...scheduleTimesFor(group, schedule),
                     responseMode: schedule.responseMode,
                     items: group.items.map((item, index) => ({

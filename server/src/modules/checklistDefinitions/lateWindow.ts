@@ -1,4 +1,5 @@
 import { clockParts } from "../../utils/clock.js"
+import { DEFAULT_EARLY_DAYS } from "../../db/schema/checklistDefinition.js"
 export type LateWindowInput = {
     recurrence: string
     opensTime?: string | null
@@ -19,6 +20,22 @@ export const windowTimesFor = (recurrence: string, input: { opensTime?: string |
     isTimedRecurrence(recurrence)
         ? { opensTime: input.opensTime ?? null, cutoffTime: input.cutoffTime ?? null, lateUntilTime: input.lateUntilTime ?? null }
         : { opensTime: null, cutoffTime: null, lateUntilTime: null }
+
+export type DayWindowInput = { earlyDays?: number | null; lateDays?: number | null }
+
+export const definitionDayWindow = (input: DayWindowInput) => ({
+    earlyDays: input.earlyDays ?? DEFAULT_EARLY_DAYS,
+    lateDays: input.lateDays ?? 0,
+})
+
+export const runDayWindowFor = (recurrence: string, input: DayWindowInput) =>
+    isTimedRecurrence(recurrence) ? { earlyDays: 0, lateDays: 0 } : definitionDayWindow(input)
+
+export const runEarlyDays = (run: { recurrence?: string; earlyDays?: number | null }): number =>
+    !run.recurrence || isTimedRecurrence(run.recurrence) ? 0 : run.earlyDays ?? DEFAULT_EARLY_DAYS
+
+export const runLateDays = (run: { recurrence?: string; lateDays?: number | null }): number =>
+    !run.recurrence || isTimedRecurrence(run.recurrence) ? 0 : run.lateDays ?? 0
 
 export const sameOpenAndCloseProblem = (input: { opensTime?: string | null; cutoffTime?: string | null }): string | null =>
     input.opensTime && input.cutoffTime && input.opensTime === input.cutoffTime ? "Opening and closing can't be the same time." : null

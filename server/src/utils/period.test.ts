@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { getCurrentPeriod, getUpcomingPeriod } from "./period.js"
+import { dueDaysBetween, getCurrentPeriod, getUpcomingPeriod } from "./period.js"
 
 const start = new Date("2026-10-16T00:00:00.000Z")
 const at = (iso: string) => new Date(iso)
@@ -130,5 +130,32 @@ describe("an exhibition roster", () => {
   it("leaves an ordinary daily checklist as one run per day", () => {
     expect(getCurrentPeriod("DAILY", anchor, at("2026-12-04T06:00:00.000Z"), 330)?.periodKey).toBe("2026-12-04")
     expect(getCurrentPeriod("DAILY", anchor, at("2026-12-04T06:00:00.000Z"), 330, null, [])?.periodKey).toBe("2026-12-04")
+  })
+})
+
+describe("per-checklist early days and a picked monthly date", () => {
+  const jan = new Date("2027-01-01T00:00:00.000Z")
+
+  it("is due on the picked date every month, and on the last day in shorter months", () => {
+    expect(getCurrentPeriod("MONTHLY", jan, at("2027-01-07T06:00:00.000Z"), 330, [7])?.periodKey).toBe("2027-01-07")
+    expect(getCurrentPeriod("MONTHLY", jan, at("2027-01-31T06:00:00.000Z"), 330, [7])).toBeNull()
+    expect(getCurrentPeriod("MONTHLY", jan, at("2027-02-28T06:00:00.000Z"), 330, [30])?.periodKey).toBe("2027-02-28")
+  })
+
+  it("keeps the last day of the month when no date is picked", () => {
+    expect(getCurrentPeriod("MONTHLY", jan, at("2027-01-31T06:00:00.000Z"), 330, null)?.periodKey).toBe("2027-01-31")
+    expect(getCurrentPeriod("MONTHLY", jan, at("2027-01-31T06:00:00.000Z"), 330, [])?.periodKey).toBe("2027-01-31")
+  })
+
+  it("shows the next run as many days early as the checklist says", () => {
+    expect(getUpcomingPeriod("MONTHLY", jan, at("2027-01-02T06:00:00.000Z"), 330, 5, [7])?.periodKey).toBe("2027-01-07")
+    expect(getUpcomingPeriod("MONTHLY", jan, at("2027-01-01T06:00:00.000Z"), 330, 5, [7])).toBeNull()
+    expect(getUpcomingPeriod("MONTHLY", jan, at("2027-01-06T06:00:00.000Z"), 330, 0, [7])).toBeNull()
+  })
+
+  it("lists the due dates in a range for the calendar", () => {
+    expect(dueDaysBetween("MONTHLY", jan, 330, [7], "2027-01-01", "2027-03-31")).toEqual(["2027-01-07", "2027-02-07", "2027-03-07"])
+    expect(dueDaysBetween("QUARTERLY", new Date("2026-07-31T00:00:00.000Z"), 330, null, "2026-07-01", "2027-02-28")).toEqual(["2026-07-31", "2026-10-31", "2027-01-31"])
+    expect(dueDaysBetween("DAILY", jan, 330, null, "2027-01-01", "2027-01-31")).toEqual([])
   })
 })

@@ -2,6 +2,7 @@ import { TICKET_PRIORITIES } from "../../db/schema/ticket.js"
 import { z } from "zod"
 import { CAPTURE_METHODS } from "../../db/schema/task.js"
 import { objectId } from "../../utils/index.js"
+import { SNOOZE_CHOICES } from "./alarmSnooze.js"
 
 export const setChecklistInstanceItemDoneSchema = z.object({
     isDone: z.boolean(),
@@ -90,7 +91,7 @@ export const raiseChecklistTicketSchema = z.object({
 })
 
 export const snoozeAlarmSchema = z.object({
-    minutes: z.union([z.literal(10), z.literal(30)]),
+    choice: z.enum(SNOOZE_CHOICES),
 })
 
 export const completeAllChecklistSchema = z.object({

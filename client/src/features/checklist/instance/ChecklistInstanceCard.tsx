@@ -1,4 +1,5 @@
 import { OpensChip } from './OpensChip';
+import { KeyDates } from './KeyDates';
 import { AlarmClockOff, Clock, Eye } from 'lucide-react';
 import { memo, useState } from 'react';
 import { Link } from 'react-router';
@@ -87,10 +88,11 @@ export const ChecklistInstanceCard = memo(({ instance }: ChecklistInstanceCardPr
           {/* Phones keep the corner for small icons, so the opening day reads here instead of in a wide chip. */}
           {opensText && <span className="font-semibold text-primary-700 dark:text-primary-300 sm:hidden"> · {opensText}</span>}
         </p>
+        <KeyDates instance={instance} />
       </div>
 
       <div className="flex items-center gap-1.5 flex-wrap max-sm:absolute max-sm:top-3 max-sm:right-3 max-sm:z-[1]">
-        {!closed && !notOpenYet && <StatusChip status={chipStatus} title={dueTooltip(instance, chipStatus, now)} iconOnlyOnMobile className={ICON_WINDOW_CLASS} />}
+        {!closed && !notOpenYet && <StatusChip status={chipStatus} title={dueTooltip(instance, chipStatus, now)} iconOnlyOnMobile className={cn(ICON_WINDOW_CLASS, inLateWindow && 'max-sm:hidden')} />}
         <span className="max-sm:hidden"><OpensChip opensOn={opensOn} dueInDays={dueInDays} /></span>
         {closed && <IconChip icon={AlarmClockOff} tone="bg-danger" label={closedAt ? `Missed, closed ${closedAt}` : 'Missed'} iconOnlyOnMobile className={ICON_WINDOW_CLASS} />}
         {doneLate && <IconChip icon={Clock} tone="bg-warning" label="Done late" iconOnlyOnMobile className={ICON_WINDOW_CLASS} />}

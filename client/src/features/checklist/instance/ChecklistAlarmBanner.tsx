@@ -3,11 +3,27 @@ import { useNavigate } from 'react-router';
 import { Button, NoticeBanner } from '../../../components';
 import { useNow } from '../../../lib/useNow';
 import { useMyChecklistAlarmsQuery, useSnoozeAlarmMutation } from '../hook';
-import type { AlarmSnoozeMinutes } from '../../../api/checklistInstances';
+import { describeInstanceEnd } from '../checklistDisplay';
+import type { AlarmSnoozeChoice, ChecklistAlarm } from '../../../api/checklistInstances';
 
-const SNOOZE_OPTIONS: AlarmSnoozeMinutes[] = [10, 30];
+const SNOOZE_LABEL: Record<AlarmSnoozeChoice, string> = {
+  '10m': 'Snooze 10 min',
+  '30m': 'Snooze 30 min',
+  '2h': 'Snooze 2 h',
+  tomorrow: 'Until tomorrow',
+};
 
 const clockOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+const questionsOpen = (n: number) => `${n} ${n === 1 ? 'question is' : 'questions are'} still open.`;
+
+const ALARM_LINES: readonly { applies: (a: ChecklistAlarm) => boolean; text: (a: ChecklistAlarm) => string }[] = [
+  { applies: (a) => a.kind === 'CLOSING', text: (a) => `closes at ${clockOf(a.deadlineAt)}.` },
+  { applies: (a) => a.late, text: (a) => `is overdue. You can still finish it until ${describeInstanceEnd(new Date(a.closesAt).getTime())}, and it will count as filled late.` },
+  { applies: () => true, text: () => 'is due today.' },
+];
+
+const alarmLine = (alarm: ChecklistAlarm) => ALARM_LINES.find((line) => line.applies(alarm))!.text(alarm);
 
 export const ChecklistAlarmBanner = () => {
   const navigate = useNavigate();
@@ -15,7 +31,7 @@ export const ChecklistAlarmBanner = () => {
   const { data: alarms } = useMyChecklistAlarmsQuery();
   const snooze = useSnoozeAlarmMutation();
 
-  const ringing = (alarms ?? []).filter((a) => !a.snoozedUntil && new Date(a.deadlineAt).getTime() > now);
+  const ringing = (alarms ?? []).filter((a) => !a.snoozedUntil && new Date(a.closesAt).getTime() > now);
   if (!ringing.length) return null;
 
   return (
@@ -24,23 +40,22 @@ export const ChecklistAlarmBanner = () => {
         <NoticeBanner key={alarm.instanceId} tone="danger" icon={AlarmClock}>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p>
-              <span className="font-semibold">{alarm.title}</span> closes at {clockOf(alarm.deadlineAt)}.{' '}
-              {alarm.openItems} {alarm.openItems === 1 ? 'question is' : 'questions are'} still open.
+              <span className="font-semibold">{alarm.title}</span> {alarmLine(alarm)} {questionsOpen(alarm.openItems)}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" onClick={() => navigate(`/checklists/${alarm.instanceId}`)} className="pointer-coarse:min-h-11">
                 Open
               </Button>
-              {SNOOZE_OPTIONS.map((minutes) => (
+              {alarm.snoozeChoices.map((choice) => (
                 <Button
-                  key={minutes}
+                  key={choice}
                   size="sm"
                   variant="outline"
                   disabled={snooze.isPending}
-                  onClick={() => snooze.mutate({ id: alarm.instanceId, minutes })}
+                  onClick={() => snooze.mutate({ id: alarm.instanceId, choice })}
                   className="pointer-coarse:min-h-11"
                 >
-                  Snooze {minutes} min
+                  {SNOOZE_LABEL[choice]}
                 </Button>
               ))}
             </div>

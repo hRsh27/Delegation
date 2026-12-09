@@ -25,22 +25,22 @@ import {
     stores,
 } from "../db/schema/index.js"
 import { effectiveWeekOff } from "../modules/users/orgWeekOff.js"
-import type { ChecklistExhibitionReset, ChecklistRecurrence, ChecklistResponseMode, ChecklistScoringMode } from "../db/schema/checklistDefinition.js"
+import { MAX_EARLY_LATE_DAYS, type ChecklistExhibitionReset, type ChecklistRecurrence, type ChecklistResponseMode, type ChecklistScoringMode } from "../db/schema/checklistDefinition.js"
 import { applyDepartmentPolicy, naCommentRequiredFor } from "../modules/checklistDefinitions/departmentPolicy.js"
 import type { Gender } from "../db/schema/core.js"
-import { getCurrentPeriod, getUpcomingPeriod, UPCOMING_LEAD_DAYS, type Period } from "../utils/period.js"
+import { getCurrentPeriod, getUpcomingPeriod, type Period } from "../utils/period.js"
 import { env } from "../config/env.js"
 import { emitChecklistEvent } from "../sockets/checklistEvent.js"
 import { syncVerificationStatus, dropChecklistSummaries, deadlineExpr, localNowExpr } from "../modules/checklistInstances/checklistInstance.service.js"
 import { leaveUserIdsOn } from "../modules/leave/leaveLookup.js"
 import { exhibitionTitle, firstWorkingDate, holidayApplies, isInExhibitions, isPastEndDate, isScheduledDay, missingIds, storesWithoutAssigneesOn, workingPeople, type ExhibitionRange } from "../modules/scores/workingDayRules.js"
-import { isOvernightWindow, windowTimesFor } from "../modules/checklistDefinitions/lateWindow.js"
+import { isOvernightWindow, runDayWindowFor, windowTimesFor } from "../modules/checklistDefinitions/lateWindow.js"
 import { runDeadlineMs } from "../modules/checklistInstances/checklistRunEnd.js"
 import { exhibitionSpan, planDailyExhibitionRuns, planExhibitionRuns, type PlanRun } from "../modules/checklistInstances/exhibitionRunPlan.js"
 import { groupBy, groupValues } from "../utils/groupBy.js"
 
-const timeWindowFor = (recurrence: ChecklistRecurrence, opensTime: string | null, cutoffTime: string | null, lateUntilTime: string | null) =>
-    windowTimesFor(recurrence, { opensTime, cutoffTime, lateUntilTime })
+const timeWindowFor = (definition: Pick<GenerationDefinition, "recurrence" | "opensTime" | "cutoffTime" | "lateUntilTime" | "earlyDays" | "lateDays">) =>
+    ({ ...windowTimesFor(definition.recurrence, definition), ...runDayWindowFor(definition.recurrence, definition) })
 
 const GENERATOR_BATCH_SIZE = 500;
 
@@ -95,6 +95,8 @@ export type GenerationDefinition = {
     opensTime: string | null
     cutoffTime: string | null
     lateUntilTime: string | null
+    earlyDays: number
+    lateDays: number
     activeWeekdays: number[] | null
     occurrenceDays: number[] | null
     endDate: Date | null
@@ -167,6 +169,8 @@ export const loadDefinitionsForGeneration = async (definitionIds: string[]): Pro
             opensTime: row.exhibitionRanges?.length ? null : row.opensTime,
             cutoffTime: row.exhibitionRanges?.length ? null : row.cutoffTime,
             lateUntilTime: row.exhibitionRanges?.length ? null : row.lateUntilTime,
+            earlyDays: row.earlyDays,
+            lateDays: row.lateDays,
             activeWeekdays: row.activeWeekdays ?? null,
             occurrenceDays: row.occurrenceDays ?? null,
             endDate: row.endDate ?? null,
@@ -433,7 +437,7 @@ const generateInstanceForStore = async (
                 scoringMode: definition.scoringMode,
                 storeId,
                 scopeKey: scope.key,
-                ...timeWindowFor(definition.recurrence, definition.opensTime, definition.cutoffTime, definition.lateUntilTime),
+                ...timeWindowFor(definition),
                 periodKey: period.periodKey,
                 periodStart: period.periodStart,
                 periodEnd: period.periodEnd,
@@ -617,7 +621,7 @@ export const generateInstanceForDefinition = async (definition: GenerationDefini
     const previous = previousOvernightPeriod(definition, now, offset)
     const periods = [
         current,
-        getUpcomingPeriod(definition.recurrence, definition.startDate, now, offset, undefined, definition.occurrenceDays, periodRoster(definition)),
+        getUpcomingPeriod(definition.recurrence, definition.startDate, now, offset, definition.earlyDays, definition.occurrenceDays, periodRoster(definition)),
         previous && previous.periodKey !== current?.periodKey ? previous : null,
     ].filter((p): p is Period => p !== null)
     // Exhibition runs made ahead of their first day (earlier releases did that) go away until the day comes, unless started.
@@ -907,7 +911,7 @@ const mergeIntoStartedRun = async (tx: Tx, run: RunRow, working: GenerationDefin
     await tx.update(checklistInstances).set({
         title: working.name,
         recurrence: working.recurrence,
-        ...timeWindowFor(working.recurrence, working.opensTime, working.cutoffTime, working.lateUntilTime),
+        ...timeWindowFor(working),
         updatedAt: now,
     }).where(eq(checklistInstances.id, run.id))
     await tx.delete(checklistInstanceAssignees).where(eq(checklistInstanceAssignees.instanceId, run.id))
@@ -1098,7 +1102,7 @@ const lineUpExhibitionRuns = (definition: GenerationDefinition, now: Date, optio
 export const syncLiveInstances = async (definition: GenerationDefinition, now: Date): Promise<LiveRunsSummary> => {
     const summary: LiveRunsSummary = { refreshed: 0, updated: 0, kept: 0 }
     const period = getCurrentPeriod(definition.recurrence, definition.startDate, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES, definition.occurrenceDays, periodRoster(definition))
-    const upcoming = getUpcomingPeriod(definition.recurrence, definition.startDate, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES, undefined, definition.occurrenceDays, periodRoster(definition))
+    const upcoming = getUpcomingPeriod(definition.recurrence, definition.startDate, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES, definition.earlyDays, definition.occurrenceDays, periodRoster(definition))
 
     if (definition.exhibitionRanges?.length) {
         await lineUpExhibitionRuns(definition, now).catch((err) => console.error(`Lining up exhibition runs of definition ${definition.id} failed:`, err))
@@ -1162,7 +1166,7 @@ export const syncLiveInstances = async (definition: GenerationDefinition, now: D
                     recurrence: scoped.recurrence,
                     periodStart: target.periodStart,
                     periodEnd: target.periodEnd,
-                    ...timeWindowFor(scoped.recurrence, scoped.opensTime, scoped.cutoffTime, scoped.lateUntilTime),
+                    ...timeWindowFor(scoped),
                     updatedAt: now,
                 }).where(eq(checklistInstances.id, id))
                 await tx.delete(checklistInstanceAssignees).where(eq(checklistInstanceAssignees.instanceId, id))
@@ -1329,7 +1333,7 @@ export const previewRunsOn = async (dateStr: string): Promise<{ untouchedRuns: n
 export const generateDueInstances = async ({ fullReconcile = false }: { fullReconcile?: boolean } = {}) => {
     const now = new Date()
     const localNow = new Date(now.getTime() + env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000)
-    const leadHorizon = new Date(localNow.getTime() + UPCOMING_LEAD_DAYS * 24 * 60 * 60_000)
+    const leadHorizon = new Date(localNow.getTime() + MAX_EARLY_LATE_DAYS * 24 * 60 * 60_000)
     const failures: string[] = []
     const calendar = createWorkCalendar()
     let cursor = ""

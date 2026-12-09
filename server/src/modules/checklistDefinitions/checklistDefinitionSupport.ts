@@ -32,10 +32,13 @@ export const NOT_DELETED = isNull(checklistDefinitions.deletedAt)
 
 export const DEFAULT_WORKING_WEEKDAYS = [1, 2, 3, 4, 5, 6]
 
-const PICKED_DAY_RECURRENCES: readonly string[] = ["TWICE_WEEKLY", "TWICE_MONTHLY"]
+const PICKED_DAY_RECURRENCES: readonly string[] = ["TWICE_WEEKLY", "TWICE_MONTHLY", "MONTHLY"]
 
-export const pickedDaysFor = (recurrence: string, days: number[] | null | undefined): number[] | null =>
-    PICKED_DAY_RECURRENCES.includes(recurrence) ? [...new Set(days ?? [])].sort((a, b) => a - b) : null
+export const pickedDaysFor = (recurrence: string, days: number[] | null | undefined): number[] | null => {
+    if (!PICKED_DAY_RECURRENCES.includes(recurrence)) return null
+    const picked = [...new Set(days ?? [])].sort((a, b) => a - b)
+    return picked.length ? picked : null
+}
 
 type ScheduleBoundsInput = {
     recurrence: string

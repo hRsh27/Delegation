@@ -12,7 +12,7 @@ import {
   type LiveRunsSummary,
   type ChecklistDefinition,
 } from '../../api/checklistDefinitions';
-import { checklistInstanceApi, checklistItemHistoryApi, type AlarmSnoozeMinutes, type ChecklistInstanceImage, type PhotoReviewReason, type ChecklistInstance, type ChecklistInstanceItem, type ChecklistInstanceStatus, type ChecklistVerificationStatus, type VerifyChecklistInstancePayload, type SendBackChecklistInstancePayload } from '../../api/checklistInstances';
+import { checklistInstanceApi, checklistItemHistoryApi, type AlarmSnoozeChoice, type ChecklistInstanceImage, type PhotoReviewReason, type ChecklistInstance, type ChecklistInstanceItem, type ChecklistInstanceStatus, type ChecklistVerificationStatus, type VerifyChecklistInstancePayload, type SendBackChecklistInstancePayload } from '../../api/checklistInstances';
 import { checklistInstanceItemSubmissionApi } from '../../api/checklistInstanceItemSubmissions';
 import type { ChecklistImagePurpose, ChecklistInstanceItemSubmissionAccessory, PeriodReportGrouping, TestRunFilter } from '../../api/checklistInstances';
 import type { CaptureMethod } from '../../api/ticket';
@@ -939,6 +939,17 @@ export const useCompleteAllMutation = () =>
     retryable: true,
   });
 
+export const useMyChecklistDueDatesQuery = (from: string, to: string) => {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['checklist-instances', 'mine', 'due-dates', from, to] as const,
+    queryFn: () => checklistInstanceApi.myDueDates(from, to),
+    enabled: !!token,
+    retry: handleQueryRetry,
+    staleTime: 5 * 60_000,
+  });
+};
+
 export const useMyChecklistAlarmsQuery = () => {
   const { token } = useAuth();
   return useQuery({
@@ -953,7 +964,7 @@ export const useMyChecklistAlarmsQuery = () => {
 
 export const useSnoozeAlarmMutation = () =>
   useEntityMutation({
-    mutationFn: ({ id, minutes }: { id: string; minutes: AlarmSnoozeMinutes }) => checklistInstanceApi.snoozeAlarm(id, minutes),
+    mutationFn: ({ id, choice }: { id: string; choice: AlarmSnoozeChoice }) => checklistInstanceApi.snoozeAlarm(id, choice),
     invalidateKeys: [CHECKLIST_ALARMS_KEY],
     successMessage: 'Alarm snoozed',
     errorFallback: "Couldn't snooze the alarm. Try again.",

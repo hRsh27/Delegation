@@ -27,6 +27,9 @@ export type ChecklistScoringMode = (typeof CHECKLIST_SCORING_MODES)[number];
 export const CHECKLIST_EXHIBITION_RESETS = ['EXHIBITION', 'DAILY'] as const;
 export type ChecklistExhibitionReset = (typeof CHECKLIST_EXHIBITION_RESETS)[number];
 
+export const DEFAULT_EARLY_DAYS = 3;
+export const MAX_EARLY_LATE_DAYS = 30;
+
 export const CHECKLIST_RECURRENCES = ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY', 'ONE_TIME', 'TWICE_WEEKLY', 'TWICE_MONTHLY'] as const;
 export type ChecklistRecurrence = (typeof CHECKLIST_RECURRENCES)[number];
 export const CHECKLIST_RESPONSE_MODES = ['SHARED', 'PER_DEPARTMENT', 'PER_USER'] as const;
@@ -114,6 +117,8 @@ export const checklistDefinitions = mysqlTable(
     exhibitionRanges: json('exhibitionRanges').$type<ExhibitionRange[]>(),
     exhibitionReset: mysqlEnum('exhibitionReset', CHECKLIST_EXHIBITION_RESETS).notNull().default('EXHIBITION'),
     includeOnLeave: boolean('includeOnLeave').notNull().default(false),
+    earlyDays: int('earlyDays').notNull().default(DEFAULT_EARLY_DAYS),
+    lateDays: int('lateDays').notNull().default(0),
     version: int('version').notNull().default(1),
     createdBy: varchar('createdBy', { length: 191 }).notNull().references(() => users.id),
     deletedAt: datetime('deletedAt', { mode: 'date' }),

@@ -5,7 +5,7 @@ import type { StatusChipStatus } from '../../components/statusChip';
 import { runScores } from './checklistCompliance';
 import { GOOD_FROM, FAIR_FROM } from '../../lib/scoreBands';
 import { ORG_TZ_OFFSET_MS, orgDayKey, startOfOrgDay } from './orgTime';
-import { RECURRENCE_LABEL, leadMs, trailMs } from './recurrenceRegistry';
+import { RECURRENCE_LABEL, isDatedRecurrence, leadMs, runEarlyDays, trailMs } from './recurrenceRegistry';
 
 export { RECURRENCE_LABEL };
 
@@ -138,6 +138,7 @@ type InstanceWindow = {
   opensTime: string | null;
   cutoffTime: string | null;
   lateUntilTime?: string | null;
+  lateDays?: number;
 };
 
 export { ORG_TZ_OFFSET_MS, orgDayKey, orgWeekday, setOrgTzOffsetMinutes } from './orgTime';
@@ -149,12 +150,12 @@ export const todayPeriodBoundIso = (): string => {
   return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate())).toISOString();
 };
 
-type OpeningInstance = Pick<InstanceWindow, 'periodStart' | 'opensTime'> & { recurrence?: ChecklistRecurrence };
+type OpeningInstance = Pick<InstanceWindow, 'periodStart' | 'opensTime'> & { recurrence?: ChecklistRecurrence; earlyDays?: number };
 
 const instanceOpensAt = (instance: OpeningInstance): number | null => {
   const [hours, minutes] = instance.opensTime ? instance.opensTime.split(':').map(Number) : [0, 0];
   const start = new Date(instance.periodStart);
-  return Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate(), hours, minutes, 0, 0) - ORG_TZ_OFFSET_MS - leadMs(instance.recurrence);
+  return Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate(), hours, minutes, 0, 0) - ORG_TZ_OFFSET_MS - leadMs(instance);
 };
 
 export const instanceDeadline = (instance: InstanceWindow): number => {
@@ -175,13 +176,35 @@ const toMinutes = (time: string): number => {
 
 export const instanceClosing = (instance: InstanceWindow): number => {
   const deadline = instanceDeadline(instance);
+  if (instance.lateDays) return deadline + instance.lateDays * DAY_MS;
   if (!instance.lateUntilTime || !instance.cutoffTime) return deadline;
   const extra = toMinutes(instance.lateUntilTime) - toMinutes(instance.cutoffTime);
   return extra > 0 ? deadline + extra * 60_000 : deadline;
 };
 
 export const isInstanceInLateWindow = (instance: InstanceWindow, isComplete: boolean, now: number = Date.now()): boolean =>
-  !!instance.lateUntilTime && !isComplete && instanceDeadline(instance) <= now && now < instanceClosing(instance);
+  (!!instance.lateUntilTime || !!instance.lateDays) && !isComplete && instanceDeadline(instance) <= now && now < instanceClosing(instance);
+
+const KEY_DAY_FMT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+export const instanceLateUntilLabel = (instance: InstanceWindow): string | null => {
+  if (instance.lateDays) return `the end of ${KEY_DAY_FMT.format(new Date(new Date(instance.periodStart).getTime() + instance.lateDays * DAY_MS))}`;
+  return instance.lateUntilTime ? formatClockTime(instance.lateUntilTime) : null;
+};
+
+export type KeyDate = { key: 'opens' | 'due' | 'late'; label: string; day: string };
+
+export const instanceKeyDates = (instance: OpeningInstance & { lateDays?: number }): KeyDate[] => {
+  if (!isDatedRecurrence(instance.recurrence)) return [];
+  const dueMs = new Date(instance.periodStart).getTime();
+  const early = runEarlyDays(instance);
+  const late = instance.lateDays ?? 0;
+  return [
+    ...(early > 0 ? [{ key: 'opens' as const, label: 'Opens', day: KEY_DAY_FMT.format(new Date(dueMs - early * DAY_MS)) }] : []),
+    { key: 'due', label: 'Due', day: KEY_DAY_FMT.format(new Date(dueMs)) },
+    ...(late > 0 ? [{ key: 'late' as const, label: 'Late till', day: KEY_DAY_FMT.format(new Date(dueMs + late * DAY_MS)) }] : []),
+  ];
+};
 
 export const formatClockTime = (time: string): string => {
   const [hours, minutes] = time.split(':').map(Number);
@@ -192,6 +215,7 @@ export const formatCountdown = (ms: number): string => {
   const totalMinutes = Math.max(0, Math.ceil(ms / 60_000));
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
+  if (hours >= 24) return hours % 24 === 0 ? `${hours / 24} d` : `${Math.floor(hours / 24)} d ${hours % 24} h`;
   if (hours === 0) return `${minutes} min`;
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
 };
@@ -218,7 +242,7 @@ type EndableInstance = InstanceWindow & {
 export const instanceStartOfOrgDay = startOfOrgDay;
 
 export const instanceDueInDays = (instance: OpeningInstance, now: number = Date.now()): number | null => {
-  if (leadMs(instance.recurrence) === 0) return null;
+  if (leadMs(instance) === 0) return null;
   const dueDay = Date.parse(`${instance.periodStart.slice(0, 10)}T00:00:00Z`);
   const today = Date.parse(`${orgDayKey(now)}T00:00:00Z`);
   const days = Math.round((dueDay - today) / 86_400_000);
@@ -344,7 +368,7 @@ export const getInstanceView = (instance: ViewableInstance, now: number = Date.n
     deadlineTime: formatDeadlineTime(instance),
     doneLate: isComplete && !!instance.completedFirstAt && new Date(instance.completedFirstAt).getTime() > instanceDeadline(instance),
     inLateWindow: isInstanceInLateWindow(instance, isComplete, now),
-    lateUntil: instance.lateUntilTime ? formatClockTime(instance.lateUntilTime) : null,
+    lateUntil: instanceLateUntilLabel(instance),
     closed,
     closedAt: closed ? DEADLINE_FMT.format(new Date(instanceClosing(instance) + ORG_TZ_OFFSET_MS)) : null,
     opensOn: instanceOpensOnLaterDay(instance),

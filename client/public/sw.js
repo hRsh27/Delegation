@@ -97,7 +97,7 @@ self.addEventListener('push', (event) => {
         requireInteraction: alarm || !!data.urgent,
         timestamp: Date.now(),
         actions: alarm && data.snoozeToken
-          ? [{ action: 'open', title: 'Open' }, { action: 'snooze10', title: 'Snooze 10 min' }, { action: 'snooze30', title: 'Snooze 30 min' }]
+          ? [{ action: 'open', title: 'Open' }, { action: 'snooze30', title: 'Snooze 30 min' }, { action: 'snooze2h', title: 'Snooze 2 h' }]
           : [{ action: 'open', title: 'Open' }],
         data: { url: data.url || '/', apiUrl: data.apiUrl, snoozeToken: data.snoozeToken },
       }),
@@ -106,23 +106,28 @@ self.addEventListener('push', (event) => {
   );
 });
 
-const SNOOZE_MINUTES = { snooze10: 10, snooze30: 30 };
+const SNOOZE_ACTIONS = {
+  snooze10: { choice: '10m', again: 'in 10 minutes' },
+  snooze30: { choice: '30m', again: 'in 30 minutes' },
+  snooze2h: { choice: '2h', again: 'in 2 hours' },
+  snoozeTomorrow: { choice: 'tomorrow', again: 'tomorrow morning' },
+};
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
 
-  if (SNOOZE_MINUTES[event.action] && data.apiUrl && data.snoozeToken) {
-    const minutes = SNOOZE_MINUTES[event.action];
+  const snooze = SNOOZE_ACTIONS[event.action];
+  if (snooze && data.apiUrl && data.snoozeToken) {
     event.waitUntil(
       fetch(`${data.apiUrl}/checklist-alarms/snooze`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: data.snoozeToken, minutes }),
+        body: JSON.stringify({ token: data.snoozeToken, choice: snooze.choice }),
       })
         .then((res) => {
           if (!res.ok) throw new Error('snooze failed');
-          return self.registration.showNotification('Snoozed', { body: `We'll remind you again in ${minutes} minutes.`, icon: '/icon-192.png', tag: event.notification.tag });
+          return self.registration.showNotification('Snoozed', { body: `We'll remind you again ${snooze.again}.`, icon: '/icon-192.png', tag: event.notification.tag });
         })
         .catch(() => self.registration.showNotification("Couldn't snooze", { body: 'Open the app to snooze it there instead.', icon: '/icon-192.png' })),
     );

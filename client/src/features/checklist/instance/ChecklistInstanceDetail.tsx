@@ -39,6 +39,7 @@ import { useRowActivity } from '../../../lib/useRowActivity';
 import { SmoothItem } from '../../../components/smoothItem';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 import { LateCountdownChip, LateWindowBanner } from './LateWindowBanner';
+import { KeyDates } from './KeyDates';
 import { useAuth } from '../../../context/AuthContext';
 import { useSubmitRun } from './fill/useSubmitRun';
 import { FillBottomBar } from './fill/FillBottomBar';
@@ -289,6 +290,7 @@ export const ChecklistInstanceDetail = () => {
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="t-title font-display font-bold leading-snug text-text break-words">{displayTitle(instance.title)}</h1>
             <p className="t-meta font-display text-text-muted line-clamp-2">{metaParts.join(' · ')}</p>
+            <KeyDates instance={instance} />
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <StatusChip status={chipStatus} title={dueTooltip(instance, chipStatus, now)} iconOnlyOnMobile />

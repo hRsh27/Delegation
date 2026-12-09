@@ -43,3 +43,49 @@ export const parseTimeSlot = (raw: string): { opensTime: string | null; cutoffTi
     const borrowed = !firstHasMeridiem && secondMeridiem ? parseClockText(`${first} ${secondMeridiem}`) : null
     return { opensTime: borrowed && borrowed < closes ? borrowed : plain, cutoffTime: closes }
 }
+
+const ISO_DATE = /^(\d{4})-(\d{1,2})-(\d{1,2})/
+const DAY_FIRST_DATE = /^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})$/
+const NAMED_MONTH_DATE = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([a-z]{3,9})\.?,?[\s-]+(\d{4})$/
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+
+const validDateKey = (year: number, month: number, day: number): string | null => {
+    const date = new Date(Date.UTC(year, month - 1, day))
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null
+    return `${year}-${pad(month)}-${pad(day)}`
+}
+
+const DATE_READERS: readonly ((text: string) => string | null)[] = [
+    (text) => {
+        const m = ISO_DATE.exec(text)
+        return m ? validDateKey(Number(m[1]), Number(m[2]), Number(m[3])) : null
+    },
+    (text) => {
+        const m = DAY_FIRST_DATE.exec(text)
+        if (!m) return null
+        const year = Number(m[3])
+        return validDateKey(year < 100 ? 2000 + year : year, Number(m[2]), Number(m[1]))
+    },
+    (text) => {
+        const m = NAMED_MONTH_DATE.exec(text)
+        const month = m ? MONTHS.indexOf(m[2]!.slice(0, 3)) + 1 : 0
+        return m && month ? validDateKey(Number(m[3]), month, Number(m[1])) : null
+    },
+]
+
+export const parseDateText = (raw: string): string | null => {
+    const text = raw.trim().toLowerCase().replace(/\s+/g, " ")
+    if (!text) return null
+    for (const read of DATE_READERS) {
+        const key = read(text)
+        if (key) return key
+    }
+    return null
+}
+
+export const parseDayCount = (raw: string, max: number): number | null => {
+    const match = /^(\d{1,3})(?:\s*days?)?$/.exec(raw.trim().toLowerCase())
+    if (!match) return null
+    const days = Number(match[1])
+    return days <= max ? days : null
+}

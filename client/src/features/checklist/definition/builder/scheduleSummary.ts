@@ -1,6 +1,7 @@
 import type { ChecklistRecurrence } from '../../../../api/checklistDefinitions';
 import { ordinalDay } from '../../../../components/monthDayPicker';
 import { RECURRENCE_REGISTRY } from '../../recurrenceRegistry';
+import { dueWindowSentence } from './dueWindow';
 
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -21,8 +22,8 @@ export const startDateHint = (recurrence: ChecklistRecurrence, startDate: string
   if (!date) return '';
   const weekday = WEEKDAY_NAMES[date.getDay()];
   if (recurrence === 'WEEKLY') return `Repeats every ${weekday}`;
-  if (recurrence === 'TWICE_WEEKLY' || recurrence === 'TWICE_MONTHLY') return `Starts ${weekday}`;
-  if (recurrence === 'MONTHLY' || recurrence === 'QUARTERLY') return `${weekday}. Repeats on the ${ordinal(date.getDate())}`;
+  if (recurrence === 'TWICE_WEEKLY' || recurrence === 'TWICE_MONTHLY' || recurrence === 'MONTHLY') return `Starts ${weekday}`;
+  if (recurrence === 'QUARTERLY') return `${weekday}. Repeats on the ${ordinal(date.getDate())}`;
   return weekday;
 };
 
@@ -43,7 +44,9 @@ export const repeatSentence = (recurrence: ChecklistRecurrence, startDate: strin
     case 'WEEKLY':
       return `Every ${weekday}, ${from}`;
     case 'MONTHLY':
-      return `On the ${ordinal(date.getDate())} of every month, ${from}${date.getDate() > 28 ? '. Shorter months use their last day' : ''}`;
+      return picked.length
+        ? `On the ${ordinal(picked[0])} of every month, ${from}${picked[0] > 28 ? '. Shorter months use their last day' : ''}`
+        : `On the last day of every month, ${from}`;
     case 'QUARTERLY':
       return `Every 3 months on the ${ordinal(date.getDate())}, ${from}`;
     case 'YEARLY':
@@ -60,9 +63,5 @@ export const windowSentence = (opensTime: string, cutoffTime: string, overnight:
   return `Open ${clockLabel(opensTime)} to ${clockLabel(cutoffTime)}${overnight ? ', closes the next morning' : ''}`;
 };
 
-export const earlySentence = (recurrence: ChecklistRecurrence): string | null => {
-  const { leadDays, trailDays } = RECURRENCE_REGISTRY[recurrence];
-  return leadDays === 0
-    ? null
-    : `Staff see each run ${leadDays} days before the date and can fill it from then. It is due at the end of that day, and stays on their list for ${trailDays} more days.`;
-};
+export const earlySentence = (recurrence: ChecklistRecurrence, earlyDays: number, lateDays: number): string | null =>
+  RECURRENCE_REGISTRY[recurrence].leadDays === 0 ? null : dueWindowSentence(earlyDays, lateDays);

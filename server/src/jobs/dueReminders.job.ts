@@ -1,5 +1,5 @@
 import { scheduleJob } from '../utils/jobTracker.js';
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import { db } from '../config/db.js';
 import { env } from '../config/env.js';
 import { users, tickets, tasks, taskAdditionalAssignees, taskDepartmentApprovals, checklistInstances, checklistInstanceAssignees, checklistInstanceItems, checklistDefinitions, checklistDefinitionAssignees, notifications } from '../db/schema/index.js';
@@ -167,11 +167,46 @@ const checklistsUpcoming = async (now: Date) => {
   )).limit(BATCH);
   if (!rows.length) return;
   const people = await assigneesOfRuns(rows.map((r) => r.id));
-  await forEachLimit(rows, NOTIFY_PARALLEL, (r) => {
-    const opensOn = r.periodStart.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-    return notificationService.notifyChecklistUpcoming({ _id: r.id, title: r.title, assigneeIds: people.get(r.id) ?? [], opensOn });
-  });
+  await forEachLimit(rows, NOTIFY_PARALLEL, (r) =>
+    notificationService.notifyChecklistUpcoming({ _id: r.id, title: r.title, assigneeIds: people.get(r.id) ?? [], dueOn: DUE_DAY_FMT.format(r.periodStart) }));
   await db.update(checklistInstances).set({ upcomingNotifiedAt: now }).where(inArray(checklistInstances.id, rows.map((r) => r.id)));
+};
+
+const DUE_DAY_FMT = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const DUE_COUNTDOWN_DAYS = [2, 1];
+const DUE_COUNTDOWN_FROM_HOUR = 9;
+
+export const checklistsDueCountdown = async (now: Date) => {
+  const localHour = new Date(now.getTime() + env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * MINUTE_MS).getUTCHours();
+  if (localHour < DUE_COUNTDOWN_FROM_HOUR) return;
+  const today = orgLocalDate(now);
+  const todayStartUtc = new Date(Date.parse(`${today}T00:00:00.000Z`) - env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * MINUTE_MS);
+  const daysLeftSql = sql<number>`DATEDIFF(${checklistInstances.periodStart}, ${today})`;
+  const rows = await db.select({ id: checklistInstances.id, title: checklistInstances.title, periodStart: checklistInstances.periodStart, daysLeft: daysLeftSql })
+    .from(checklistInstances).where(and(
+      parentNotDeletedExpr, unfinishedRun,
+      notInArray(checklistInstances.recurrence, ['DAILY', 'ONE_TIME']),
+      inArray(checklistInstances.verificationStatus, ['NOT_SUBMITTED', 'REJECTED']),
+      sql`${daysLeftSql} IN (${sql.join(DUE_COUNTDOWN_DAYS.map((d) => sql`${d}`), sql`, `)})`,
+      sql`${daysLeftSql} < ${checklistInstances.earlyDays}`,
+      lt(checklistInstances.upcomingNotifiedAt, todayStartUtc),
+      or(isNull(checklistInstances.dueNoticeDaysLeft), sql`${checklistInstances.dueNoticeDaysLeft} > ${daysLeftSql}`),
+    )).limit(BATCH);
+  if (!rows.length) return;
+  const people = await assigneesOfRuns(rows.map((r) => r.id));
+  const sent: typeof rows = [];
+  try {
+    await forEachLimit(rows, NOTIFY_PARALLEL, async (r) => {
+      await notificationService.notifyChecklistDueCountdown({
+        _id: r.id, title: r.title, assigneeIds: people.get(r.id) ?? [], daysLeft: Number(r.daysLeft), dueOn: DUE_DAY_FMT.format(r.periodStart),
+      });
+      sent.push(r);
+    });
+  } finally {
+    for (const [daysLeft, ids] of groupValues(sent, (r) => Number(r.daysLeft), (r) => r.id)) {
+      await db.update(checklistInstances).set({ dueNoticeDaysLeft: daysLeft }).where(inArray(checklistInstances.id, ids));
+    }
+  }
 };
 
 /** Hours before midnight when an exhibition run gets a "closes tonight" reminder: on the last day, or every day when it resets daily. */
@@ -511,6 +546,7 @@ export const startDueReminders = () => {
     if (settings.notifyChecklistOverdueReminders) {
       await safely('checklists due soon', () => checklistsDueSoon(now), failures);
       await safely('checklists upcoming', () => checklistsUpcoming(now), failures);
+      await safely('checklists due countdown', () => checklistsDueCountdown(now), failures);
       await safely('checklists opened', () => checklistsOpened(now), failures);
       await safely('exhibitions closing tonight', () => exhibitionsClosingTonight(now), failures);
       await safely('exhibitions closing soon', () => exhibitionsClosingSoon(now), failures);

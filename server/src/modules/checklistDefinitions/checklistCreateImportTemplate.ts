@@ -2,9 +2,10 @@ import ExcelJS from "exceljs"
 import { db } from "../../config/db.js"
 import { stores, users } from "../../db/schema/index.js"
 import { ANSWER_MODES, ANSWER_MODE_HELP, ANSWER_MODE_TEXT } from "./checklistCreateAnswer.js"
+import { DEFAULT_EARLY_DAYS, MAX_EARLY_LATE_DAYS } from "../../db/schema/checklistDefinition.js"
 
 // The popup's paste box shows these same columns in this order; keep the two in step.
-const HEADERS = ["Checklist Name", "Type", "Question", "Answer", "Options", "Person", "Store", "Time Slot"] as const
+const HEADERS = ["Checklist Name", "Type", "Question", "Answer", "Options", "Person", "Store", "Time Slot", "Due date", "Shows early (days)", "Can finish late (days)"] as const
 const RECURRENCES = ["Daily", "Weekly", "Monthly", "Quarterly", "Yearly", "One time"]
 // The default comes first: most questions are a Yes/No with a photo on Yes and a remark on No.
 const ANSWER_CHOICES = ANSWER_MODES.map((m) => ANSWER_MODE_TEXT[m])
@@ -18,6 +19,9 @@ const HOW_TO_FILL: [string, string][] = [
     ["Person", "Required. Who should fill it in. Type their email or full name. Add more rows with the same Checklist Name to add more people."],
     ["Store", "Required. The store this checklist runs at. Add more rows with the same Checklist Name to add more stores."],
     ["Time Slot", "Optional. Daily and one-time checklists only. When it opens and closes, for example 9:00 AM - 11:00 AM. Empty uses the times you pick after uploading."],
+    ["Due date", "Optional. The first date it is due, for example 07/01/2027 (day/month/year). Weekly repeats on that weekday, Monthly on that date every month (the last day in shorter months), Quarterly every 3 months and Yearly every year from it. Empty uses the start date you pick after uploading."],
+    ["Shows early (days)", `Optional. Weekly, monthly, quarterly and yearly only. How many days before the due date it appears on the team's list and can be filled. Empty means ${DEFAULT_EARLY_DAYS}.`],
+    ["Can finish late (days)", "Optional. Weekly, monthly, quarterly and yearly only. How many days after the due date it can still be finished. It then counts as filled late. Empty means 0, so it closes at the end of the due date."],
 ]
 
 export const buildChecklistCreateImportTemplate = async (): Promise<Buffer> => {
@@ -47,7 +51,7 @@ export const buildChecklistCreateImportTemplate = async (): Promise<Buffer> => {
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF003860" } }
         cell.alignment = { vertical: "middle" }
     })
-    const widths = [28, 12, 46, 30, 28, 34, 20, 22]
+    const widths = [28, 12, 46, 30, 28, 34, 20, 22, 14, 18, 22]
     widths.forEach((w, i) => { sheet.getColumn(i + 1).width = w })
 
     lists.forEach((values, col) => {
@@ -67,6 +71,16 @@ export const buildChecklistCreateImportTemplate = async (): Promise<Buffer> => {
             error: "That is not on the list. It will be matched to the closest name, so please check it in the review step.",
         }
     }
+    const dayRule = (title: string) => ({
+        type: "whole" as const,
+        operator: "between" as const,
+        allowBlank: true,
+        formulae: [0, MAX_EARLY_LATE_DAYS],
+        showErrorMessage: true,
+        errorStyle: "stop" as const,
+        errorTitle: title,
+        error: `Enter a whole number of days from 0 to ${MAX_EARLY_LATE_DAYS}.`,
+    })
     const FIRST_ROW = 2
     const LAST_ROW = 601
     for (let row = FIRST_ROW; row <= LAST_ROW; row++) {
@@ -74,6 +88,9 @@ export const buildChecklistCreateImportTemplate = async (): Promise<Buffer> => {
         sheet.getCell(row, 4).dataValidation = rule(1, "Answer")
         sheet.getCell(row, 6).dataValidation = rule(2, "Person")
         sheet.getCell(row, 7).dataValidation = rule(3, "Store")
+        sheet.getCell(row, 9).numFmt = "dd/mm/yyyy"
+        sheet.getCell(row, 10).dataValidation = dayRule("Shows early")
+        sheet.getCell(row, 11).dataValidation = dayRule("Can finish late")
     }
 
     how.getColumn(1).width = 32

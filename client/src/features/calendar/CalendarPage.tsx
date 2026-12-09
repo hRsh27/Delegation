@@ -5,14 +5,15 @@ import { EntityIconTile, FormChunkFallback, NoticeBanner } from '../../component
 import { useAuth } from '../../context/AuthContext';
 import { useTasksQuery } from '../tasks/hook';
 import { useTicketsBoardQuery } from '../tickets/hook';
-import { useMyChecklistInstancesQuery } from '../checklist/hook';
+import { useMyChecklistDueDatesQuery, useMyChecklistInstancesQuery } from '../checklist/hook';
 import { useEventsQuery } from '../events/hook';
 import { instanceDeadline } from '../checklist/checklistDisplay';
+import { isDatedRecurrence } from '../checklist/recurrenceRegistry';
 import { CalendarStats } from './CalendarStats';
 import { CalendarGrid } from './CalendarGrid';
 import { CalendarAgenda } from './CalendarAgenda';
 import { CalendarMonthPicker } from './CalendarMonthPicker';
-import { buildMonthGrid, dayKey, defaultDueFor, type CalendarCreateKind, type CalendarItem } from './calendarDisplay';
+import { buildMonthGrid, dateFromDayKey, dayKey, defaultDueFor, localDayKey, type CalendarCreateKind, type CalendarItem } from './calendarDisplay';
 
 const TaskForm = lazy(() => import('../tasks/TaskForm').then((m) => ({ default: m.TaskForm })));
 const TicketForm = lazy(() => import('../tickets/TicketForm').then((m) => ({ default: m.TicketForm })));
@@ -36,9 +37,13 @@ export const CalendarPage = () => {
   const { data: allTickets, isPending: ticketsPending, isError: ticketsFailed } = useTicketsBoardQuery();
   const { data: instances = [], isPending: instancesPending } = useMyChecklistInstancesQuery({}, { limit: 200 });
   const { data: events, isPending: eventsPending } = useEventsQuery();
+  const grid = useMemo(() => buildMonthGrid(year, month), [year, month]);
+  const { data: dueDates = [] } = useMyChecklistDueDatesQuery(localDayKey(grid[0]), localDayKey(grid[grid.length - 1]));
 
   const isPending = tasksPending || ticketsPending || instancesPending || eventsPending;
   const isError = tasksFailed || ticketsFailed;
+
+  const runKeys = useMemo(() => new Set(instances.map((inst) => `${inst.definitionId}:${inst.periodKey}`)), [instances]);
 
   const items = useMemo<CalendarItem[]>(() => {
     const mine = (...ids: (string | null | undefined)[]) => isOrgWideRole || ids.includes(user?.id);
@@ -53,10 +58,18 @@ export const CalendarPage = () => {
       ...(allTickets ?? []).flatMap((tk) => tk.tatDueAt && mine(tk.userId, tk.assigneeId)
         ? [{ id: `ticket-${tk.id}`, title: tk.title, type: 'ticket' as const, link: '/tickets', ...due(tk.tatDueAt, tk.status === 'CLOSED') }]
         : []),
-      ...instances.map((inst) => ({ id: `checklist-${inst.id}`, title: inst.title, type: 'checklist' as const, link: `/checklists/${inst.id}`, ...due(instanceDeadline(inst), inst.verificationStatus === 'APPROVED') })),
+      ...instances.map((inst) => ({
+        id: `checklist-${inst.id}`, title: inst.title, type: 'checklist' as const, link: `/checklists/${inst.id}`,
+        ...due(instanceDeadline(inst), inst.verificationStatus === 'APPROVED'),
+        ...(isDatedRecurrence(inst.recurrence) ? { date: dateFromDayKey(inst.periodStart.slice(0, 10)), allDay: true } : {}),
+      })),
+      ...dueDates.filter((d) => !runKeys.has(`${d.definitionId}:${d.dueOn}`)).map((d) => ({
+        id: `due-${d.definitionId}-${d.dueOn}`, title: d.name, type: 'checklist' as const, link: '/checklists',
+        date: dateFromDayKey(d.dueOn), completed: false, overdue: false, allDay: true,
+      })),
       ...(events ?? []).map((e) => ({ id: `event-${e.id}`, title: e.title, type: e.type, link: '/events', date: new Date(e.eventDate), completed: false, overdue: false })),
     ];
-  }, [allTasks, allTickets, instances, events, isOrgWideRole, user?.id, now]);
+  }, [allTasks, allTickets, instances, dueDates, runKeys, events, isOrgWideRole, user?.id, now]);
 
   const itemsByDay = useMemo(() => {
     const map = new Map<string, CalendarItem[]>();
@@ -69,7 +82,6 @@ export const CalendarPage = () => {
     return map;
   }, [items]);
 
-  const grid = useMemo(() => buildMonthGrid(year, month), [year, month]);
   const monthLabel = cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   const shortMonthLabel = cursor.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 

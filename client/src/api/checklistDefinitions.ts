@@ -87,6 +87,8 @@ export type ChecklistDefinition = {
   endDate?: string | null;
   exhibitionRanges?: ExhibitionRange[] | null;
   exhibitionReset?: ChecklistExhibitionReset;
+  earlyDays?: number;
+  lateDays?: number;
   includeOnLeave?: boolean;
   responseMode: ChecklistResponseMode;
   departmentNames: string[];
@@ -172,6 +174,8 @@ export type CreateChecklistDefinitionPayload = {
   endDate?: string | null;
   exhibitionRanges?: ExhibitionRange[] | null;
   exhibitionReset?: ChecklistExhibitionReset;
+  earlyDays?: number;
+  lateDays?: number;
   includeOnLeave?: boolean;
   responseMode?: ChecklistResponseMode;
   items: CreateChecklistDefinitionItemPayload[];

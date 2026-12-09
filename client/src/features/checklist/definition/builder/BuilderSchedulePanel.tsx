@@ -13,6 +13,7 @@ import { BLANK_EXHIBITION, rangeProblem, rosterSentence, summariseRange, type Ex
 import { ExhibitionRoster } from './ExhibitionRoster';
 import { RosterShare } from './RosterShare';
 import { EXHIBITION_RESET_COPY, EXHIBITION_RESET_OPTIONS } from './exhibitionReset';
+import { MAX_EARLY_LATE_DAYS, clampDays, dueWindowSentence, monthlyDueLabel } from './dueWindow';
 import { parseDateStr, toDateStr } from './scheduleDates';
 import { BuilderField as Field, BuilderSection as Section } from './BuilderSection';
 import type { ChecklistExhibitionReset, ChecklistRecurrence } from '../../../../api/checklistDefinitions';
@@ -83,6 +84,10 @@ interface BuilderSchedulePanelProps {
   onExhibitionsChange: (rows: ExhibitionDraft[]) => void;
   exhibitionReset: ChecklistExhibitionReset;
   onExhibitionResetChange: (value: ChecklistExhibitionReset) => void;
+  earlyDays: number;
+  onEarlyDaysChange: (value: number) => void;
+  lateDays: number;
+  onLateDaysChange: (value: number) => void;
   definitionId?: string;
   includeOnLeave: boolean;
   onIncludeOnLeaveChange: (value: boolean) => void;
@@ -143,6 +148,10 @@ export const BuilderSchedulePanel = ({
   onExhibitionsChange,
   exhibitionReset,
   onExhibitionResetChange,
+  earlyDays,
+  onEarlyDaysChange,
+  lateDays,
+  onLateDaysChange,
   includeOnLeave,
   onIncludeOnLeaveChange,
   definitionId,
@@ -167,7 +176,8 @@ export const BuilderSchedulePanel = ({
   const isOneTime = recurrence === 'ONE_TIME';
   const hasRoster = exhibitions.length > 0;
   const timed = isTimedRecurrence(recurrence) && !hasRoster;
-  const early = earlySentence(recurrence);
+  const early = earlySentence(recurrence, earlyDays, lateDays);
+  const dated = !timed && !hasRoster && !isOneTime;
   const picker = RECURRENCE_REGISTRY[recurrence].picker;
   const range = useMemo(() => summariseRange(startDate, endDate, activeWeekdays), [startDate, endDate, activeWeekdays]);
   const rangeError = rangeProblem(range);
@@ -460,6 +470,23 @@ export const BuilderSchedulePanel = ({
         </Section>
       )}
 
+      {recurrence === 'MONTHLY' && (
+        <Section
+          title="Due date each month"
+          hint="Pick the date it is due every month, or leave it due on the last day."
+          aside={<span className={COUNT_PILL}>{monthlyDueLabel(occurrenceDays)}</span>}
+        >
+          <div className="flex flex-col gap-3">
+            <ToggleChip on={occurrenceDays.length === 0} onClick={() => onOccurrenceDaysChange([])} className="self-start">
+              {occurrenceDays.length === 0 && <Check size={14} strokeWidth={2.75} />}
+              Last day of the month
+            </ToggleChip>
+            <MonthDayPicker value={occurrenceDays} onChange={onOccurrenceDaysChange} maxSelected={1} aria-label="The date it is due every month" />
+            {occurrenceDays.some((d) => d > 28) && <Note tone="muted" icon={Info}>Shorter months use their last day.</Note>}
+          </div>
+        </Section>
+      )}
+
       {!hasRoster && (
         <Section
           title={whenTitle}
@@ -516,9 +543,33 @@ export const BuilderSchedulePanel = ({
             )}
           </div>
 
-          {!timed && !hasRoster && (
+          {dated && (
+            <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
+              <Input
+                id="schedule-early-days"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={MAX_EARLY_LATE_DAYS}
+                label="Shows early (days)"
+                value={earlyDays}
+                onChange={(e) => onEarlyDaysChange(clampDays(e.target.value))}
+              />
+              <Input
+                id="schedule-late-days"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={MAX_EARLY_LATE_DAYS}
+                label="Can finish late (days)"
+                value={lateDays}
+                onChange={(e) => onLateDaysChange(clampDays(e.target.value))}
+              />
+            </div>
+          )}
+          {dated && (
             <Note tone="muted" icon={Info}>
-              A {RECURRENCE_REGISTRY[recurrence].label.toLowerCase()} checklist shows to staff {RECURRENCE_REGISTRY[recurrence].leadDays} days before its date and is due at the end of that day, so it has no opening hours and no late window. Hours are only for daily and one-time checklists.
+              {dueWindowSentence(earlyDays, lateDays)} It has no opening hours: those are only for daily and one-time checklists.
             </Note>
           )}
           {timed && !hasTimeMismatch && <WindowTimeline opensTime={opensTime} cutoffTime={cutoffTime} lateUntilTime={offerLate ? lateUntilTime : ''} />}
@@ -542,7 +593,7 @@ export const BuilderSchedulePanel = ({
       <section aria-label="Schedule summary" className="flex flex-col gap-3 rounded-2xl border border-primary-500/25 bg-primary-500/6 p-4 sm:p-5">
         <h3 className="t-card font-display font-bold text-text">How it will run</h3>
         <ul className="flex flex-col gap-2">
-          <SummaryLine icon={Repeat} strong>{hasRoster ? EXHIBITION_RESET_COPY[exhibitionReset].repeats : repeatSentence(recurrence, startDate, formatWeekdays(activeWeekdays))}</SummaryLine>
+          <SummaryLine icon={Repeat} strong>{hasRoster ? EXHIBITION_RESET_COPY[exhibitionReset].repeats : repeatSentence(recurrence, startDate, formatWeekdays(activeWeekdays), occurrenceDays)}</SummaryLine>
           {recurrence === 'DAILY' && hasRoster && <SummaryLine icon={CalendarRange}>{rosterSentence(exhibitions, activeWeekdays)}</SummaryLine>}
           {recurrence === 'DAILY' && !hasRoster && endDate && (
             <SummaryLine icon={CalendarRange}>Stops after {parseDateStr(endDate)?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</SummaryLine>

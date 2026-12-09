@@ -46,18 +46,25 @@ type PickedDays = readonly number[] | null
 
 const lastDayOfMonth = (day: Date): number => new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0)).getUTCDate()
 
+const onPickedMonthDay = (day: Date, picked: readonly number[]): boolean =>
+    picked.some((n) => Math.min(n, lastDayOfMonth(day)) === day.getUTCDate())
+
 const PICKED_DAY_MATCH: Partial<Record<ChecklistRecurrence, (day: Date, picked: readonly number[]) => boolean>> = {
     TWICE_WEEKLY: (day, picked) => picked.includes(day.getUTCDay()),
-    TWICE_MONTHLY: (day, picked) => picked.some((n) => Math.min(n, lastDayOfMonth(day)) === day.getUTCDate()),
+    TWICE_MONTHLY: onPickedMonthDay,
 }
+
+const isMonthlyDueDay = (day: Date, picked: PickedDays): boolean =>
+    picked?.length ? onPickedMonthDay(day, picked) : day.getUTCDate() === lastDayOfMonth(day)
 
 const occurrenceOn = (recurrence: ChecklistRecurrence, anchor: Date, day: Date, picked: PickedDays = null): Period | null => {
     if (day < anchor) return null
     const pickedMatch = PICKED_DAY_MATCH[recurrence]
     if (pickedMatch) return picked && picked.length > 0 && pickedMatch(day, picked) ? dayPeriod(day) : null
     if (recurrence === "WEEKLY") return daysBetweenUTC(anchor, day) % 7 === 0 ? dayPeriod(day) : null
-    // A monthly run is due on the last day of every month, February included, from the month it starts in.
-    if (recurrence === "MONTHLY") return day.getUTCDate() === lastDayOfMonth(day) ? dayPeriod(day) : null
+    // A monthly run is due on its picked date (the last day in shorter months), or on the last day of every month
+    // when no date is picked, from the month it starts in.
+    if (recurrence === "MONTHLY") return isMonthlyDueDay(day, picked) ? dayPeriod(day) : null
     const step = MONTH_STEP[recurrence]
     if (!step) return null
     const months = monthsBetweenUTC(anchor, day)
@@ -130,4 +137,24 @@ export const getUpcomingPeriod = (
         if (found) return found
     }
     return null
+}
+
+const MAX_DUE_DAY_SPAN = 400
+
+export const dueDaysBetween = (
+    recurrence: ChecklistRecurrence,
+    startDate: Date,
+    offsetMinutes: number,
+    picked: PickedDays,
+    fromKey: string,
+    toKey: string,
+): string[] => {
+    if (recurrence === "DAILY" || recurrence === "ONE_TIME") return []
+    const anchor = toDateOnlyUTC(startDate, offsetMinutes)
+    const days: string[] = []
+    let day = new Date(`${fromKey}T00:00:00.000Z`)
+    for (let step = 0; step <= MAX_DUE_DAY_SPAN && formatDateKey(day) <= toKey; step++, day = addDaysUTC(day, 1)) {
+        if (occurrenceOn(recurrence, anchor, day, picked)) days.push(formatDateKey(day))
+    }
+    return days
 }

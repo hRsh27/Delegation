@@ -18,7 +18,7 @@ import type { CreateChecklistDefinitionInput, UpdateChecklistDefinitionInput, Se
 import { accessoryPointsFor, criticalAccessoriesFor } from "./checklistDefinition.validation.js"
 import { clearSummariesForDefinition, dropUntouchedCurrentRunsFor, generateInstanceForDefinition, loadDefinitionForGeneration, syncLiveInstances, type LiveRunsSummary } from "../../jobs/checklistInstanceGenerator.job.js"
 import { env } from "../../config/env.js"
-import { isBeforeToday, sameLocalDate, windowTimesFor } from "./lateWindow.js"
+import { definitionDayWindow, isBeforeToday, sameLocalDate, windowTimesFor } from "./lateWindow.js"
 import { auditService } from "../audit/audit.service.js";
 import { definitionOrder, emitToStores, NOT_DELETED, DEFAULT_WORKING_WEEKDAYS, pickedDaysFor, scheduleBounds, type ListChecklistDefinitionsFilter, type DefinitionScopeFilter, paginateDefinitions, buildDefinitionsMeta, hydrateDefinitions, assertUsersBelongToStores, closedForToday, countActiveUsers, assertReviewersValid, scopeConditionsFor, noAssigneesExpr } from "./checklistDefinitionSupport.js"
 import { cached, cacheKey } from "../../config/queryCache.js"
@@ -141,6 +141,7 @@ export const checklistDefinitionService = {
                 exhibitionReset: input.exhibitionReset ?? 'EXHIBITION',
                 ...scheduleBounds(input),
                 ...windowTimesFor(input.recurrence, input),
+                ...definitionDayWindow(input),
                 assigneeRoles: input.assigneeRoles ?? [],
                 icon: input.icon,
                 responseMode: input.responseMode ?? "SHARED",
@@ -287,6 +288,8 @@ export const checklistDefinitionService = {
                 ...(input.exhibitionReset ? { exhibitionReset: input.exhibitionReset } : {}),
                 ...scheduleBounds(input),
                 ...windowTimesFor(input.recurrence, input),
+                ...(input.earlyDays !== undefined ? { earlyDays: input.earlyDays } : {}),
+                ...(input.lateDays !== undefined ? { lateDays: input.lateDays } : {}),
                 assigneeRoles: input.assigneeRoles ?? [],
                 icon: input.icon,
                 ...(input.responseMode ? { responseMode: input.responseMode } : {}),

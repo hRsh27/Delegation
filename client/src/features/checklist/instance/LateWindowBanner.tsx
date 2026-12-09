@@ -1,31 +1,33 @@
 import { AlarmClock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { IconChip } from '../../../components';
-import { formatCountdown, instanceClosing, formatClockTime } from '../checklistDisplay';
+import { formatCountdown, instanceClosing, instanceLateUntilLabel } from '../checklistDisplay';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
 interface LateWindowBannerProps {
-  instance: Pick<ChecklistInstance, 'periodStart' | 'periodEnd' | 'opensTime' | 'cutoffTime' | 'lateUntilTime'>;
+  instance: Pick<ChecklistInstance, 'periodStart' | 'periodEnd' | 'opensTime' | 'cutoffTime' | 'lateUntilTime' | 'lateDays'>;
   now: number;
   onFill?: () => void;
   className?: string;
 }
 
 export const LateCountdownChip = ({ instance, now }: Pick<LateWindowBannerProps, 'instance' | 'now'>) => {
-  if (!instance.lateUntilTime) return null;
+  const fillBy = instanceLateUntilLabel(instance);
+  if (!fillBy) return null;
   return (
     <IconChip
       icon={AlarmClock}
       tone="bg-danger"
       label={`${formatCountdown(instanceClosing(instance) - now)} left`}
       labelClassName="tabular-nums text-danger"
-      title={`Fill by ${formatClockTime(instance.lateUntilTime)}`}
+      title={`Fill by ${fillBy}`}
     />
   );
 };
 
 export const LateWindowBanner = ({ instance, now, onFill, className }: LateWindowBannerProps) => {
-  if (!instance.lateUntilTime) return null;
+  const fillBy = instanceLateUntilLabel(instance);
+  if (!fillBy) return null;
   const remaining = instanceClosing(instance) - now;
   return (
     <div
@@ -38,7 +40,7 @@ export const LateWindowBanner = ({ instance, now, onFill, className }: LateWindo
         <div role="alert" className="flex min-w-0 flex-col gap-0.5">
           <p className="t-card font-display font-bold text-danger">Overdue. Please fill this in now.</p>
           <p className="t-meta font-display text-text-secondary">
-            The closing time has passed, but you can still fill it in until {formatClockTime(instance.lateUntilTime)}. It will count as filled late.
+            {instance.lateDays ? 'The due date has passed' : 'The closing time has passed'}, but you can still fill it in until {fillBy}. It will count as filled late.
           </p>
         </div>
       </div>
