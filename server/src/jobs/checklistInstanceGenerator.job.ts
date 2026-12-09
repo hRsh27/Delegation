@@ -953,6 +953,9 @@ export const syncLiveInstances = async (definition: GenerationDefinition, now: D
                             : { kind: "kept" as const, storeId: run.storeId }
                     }
                     await mergeIntoStartedRun(tx, run, scoped, now)
+                    // A daily run turned into an exhibition run keeps its answers and now stays open to the exhibition's last day.
+                    await tx.update(checklistInstances).set({ periodStart: target.periodStart, periodEnd: target.periodEnd })
+                        .where(eq(checklistInstances.id, id))
                     return { kind: "updated" as const, storeId: run.storeId }
                 }
 
@@ -964,6 +967,8 @@ export const syncLiveInstances = async (definition: GenerationDefinition, now: D
                 await tx.update(checklistInstances).set({
                     title: scoped.name,
                     recurrence: scoped.recurrence,
+                    periodStart: target.periodStart,
+                    periodEnd: target.periodEnd,
                     ...timeWindowFor(scoped.recurrence, scoped.opensTime, scoped.cutoffTime, scoped.lateUntilTime),
                     updatedAt: now,
                 }).where(eq(checklistInstances.id, id))

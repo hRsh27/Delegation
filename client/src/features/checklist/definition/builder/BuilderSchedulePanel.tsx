@@ -166,10 +166,16 @@ export const BuilderSchedulePanel = ({
   const picker = RECURRENCE_REGISTRY[recurrence].picker;
   const range = useMemo(() => summariseRange(startDate, endDate, activeWeekdays), [startDate, endDate, activeWeekdays]);
   const rangeError = rangeProblem(range);
-  const startRoster = () => {
+  const startRoster = (start = endDate ? startDate : '', end = endDate) => {
     onActiveWeekdaysChange([0, 1, 2, 3, 4, 5, 6]);
     onIncludeOnLeaveChange(true);
-    onExhibitionsChange([{ ...BLANK_EXHIBITION, start: endDate ? startDate : '', end: endDate }]);
+    onExhibitionsChange([{ ...BLANK_EXHIBITION, start, end }]);
+  };
+  // An exhibition is one checklist from its first to its last day, not a new one every day.
+  const oneExhibition = (days: number) => {
+    const end = addDays(startDate, days - 1);
+    onEndDateChange(end);
+    startRoster(startDate, end);
   };
 
   const runWindowText = [
@@ -348,7 +354,7 @@ export const BuilderSchedulePanel = ({
                 <div className="w-fit">
                   <Button variant="ghost" size="sm" onClick={() => onExhibitionsChange([])}>
                     <X size={14} aria-hidden="true" />
-                    Back to one exhibition
+                    New checklist every day instead
                   </Button>
                 </div>
               </>
@@ -371,16 +377,29 @@ export const BuilderSchedulePanel = ({
                   {[3, 4, 5].map((n) => (
                     <ToggleChip
                       key={n}
-                      on={!!startDate && endDate === addDays(startDate, n - 1)}
+                      on={false}
                       disabled={!startDate}
-                      onClick={() => { onEndDateChange(addDays(startDate, n - 1)); onActiveWeekdaysChange([0, 1, 2, 3, 4, 5, 6]); onIncludeOnLeaveChange(true); }}
+                      onClick={() => oneExhibition(n)}
                     >
                       {n}-day exhibition
                     </ToggleChip>
                   ))}
                 </div>
+                {range.status === 'ok' && range.runDays > 1 && (
+                  <div className="flex flex-col gap-2">
+                    <Note tone="danger" icon={AlertCircle}>
+                      This makes a new checklist every day ({range.runDays} in all), and each one resets. For an exhibition, make it one checklist that stays open from the first to the last day.
+                    </Note>
+                    <div className="w-fit">
+                      <Button size="sm" onClick={() => startRoster()}>
+                        <Check size={14} aria-hidden="true" />
+                        One checklist for the whole exhibition
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 <div className="w-fit">
-                  <Button variant="outline" size="sm" onClick={startRoster}>
+                  <Button variant="outline" size="sm" onClick={() => startRoster()}>
                     <ListPlus size={14} aria-hidden="true" />
                     Plan several exhibitions
                   </Button>

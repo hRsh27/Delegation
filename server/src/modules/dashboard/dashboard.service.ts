@@ -21,9 +21,10 @@ export const dashboardService = {
             ? Promise.resolve(undefined)
             : isAdminOrPc(user.role)
             ? orgChecklistPromise
-            : isDepartmentHead(user.role) && user.departmentId
-                ? checklistInstanceService.summary({ departmentId: user.departmentId, hideEnded: true, includeDeleted: false, from: today, to: today }).catch((err: unknown) => {
-                    console.error("Dashboard summary (department checklists) failed:", err)
+            // Same scope as the Team checklists page: the runs this head reviews, not their whole department.
+            : isDepartmentHead(user.role)
+                ? checklistInstanceService.summary({ reviewerId: user.sub, hideEnded: true, includeDeleted: false, from: today, to: today }).catch((err: unknown) => {
+                    console.error("Dashboard summary (reviewed checklists) failed:", err)
                     return undefined
                 })
                 : Promise.resolve(undefined)
