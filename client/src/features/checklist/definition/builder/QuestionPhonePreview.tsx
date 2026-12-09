@@ -9,7 +9,7 @@ import type { ItemDraft } from '../itemDraft';
 import type { ChecklistConditionalAction } from '../../../../api/checklistDefinitions';
 
 const FIELD = 'flex min-h-11 items-center rounded-xl border border-border bg-surface px-3 t-meta font-display text-text-muted';
-const ANSWER = 'flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border t-card font-display font-semibold';
+const ANSWER = 'flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border px-1.5 t-card font-display font-semibold';
 const STAFF_CHIP = 'inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border/70 bg-surface-hover/60 px-2.5 t-meta font-display font-semibold text-text-muted';
 
 const followUpLine = (answer: string, actions: ChecklistConditionalAction[]) =>
@@ -97,8 +97,8 @@ const Body = ({ draft }: { draft: ItemDraft }) => {
       return (
         <div className="flex flex-col gap-3">
           <div className="flex gap-2">
-            <span className={cn(ANSWER, 'rounded-2xl border-transparent bg-success-strong text-white')}><Check size={15} strokeWidth={3} aria-hidden />{yes}</span>
-            <span className={cn(ANSWER, 'rounded-2xl border-transparent bg-danger text-white')}><X size={15} strokeWidth={3} aria-hidden />{no}</span>
+            <span className={cn(ANSWER, 'rounded-2xl border-transparent bg-success-strong text-white')}><Check size={15} strokeWidth={3} className="shrink-0 @max-[15rem]/phone:hidden" aria-hidden /><span className="truncate">{yes}</span></span>
+            <span className={cn(ANSWER, 'rounded-2xl border-transparent bg-danger text-white')}><X size={15} strokeWidth={3} className="shrink-0 @max-[15rem]/phone:hidden" aria-hidden /><span className="truncate">{no}</span></span>
             {draft.allowNotApplicable && (
               <span className={cn(ANSWER, 'max-w-20 rounded-2xl border-transparent bg-vivid-blue text-white')}>N/A</span>
             )}
@@ -183,7 +183,7 @@ const QuestionPreviewCardImpl = ({ draft, index, highlighted = false }: { draft:
   return (
     <div
       className={cn(
-        'flex flex-col gap-3.5 rounded-2xl border bg-surface p-4 shadow-xs transition-all duration-200',
+        'flex flex-col gap-3.5 rounded-2xl border bg-surface p-3 shadow-xs transition-all duration-200 @[16rem]/phone:p-4',
         highlighted
           ? 'border-primary-500/70 shadow-[0_0_0_2px_rgba(var(--color-primary-500),0.15)]'
           : 'border-border/60',
@@ -220,7 +220,7 @@ export const QuestionPreviewCard = memo(QuestionPreviewCardImpl);
 
 export const PhoneFrame = ({ children, className }: { children: ReactNode; className?: string }) => (
   <div className={cn('mx-auto flex w-full max-w-72 flex-col rounded-[2rem] border-[5px] border-slate-800 dark:border-slate-600', className)}>
-    <div className="flex flex-1 flex-col gap-3 overflow-hidden rounded-[1.5rem] bg-white shadow-inner dark:bg-slate-950">
+    <div className="@container/phone flex flex-1 flex-col gap-3 overflow-hidden rounded-[1.5rem] bg-white shadow-inner dark:bg-slate-950">
       <div className="mx-auto mt-2.5 h-1 w-20 shrink-0 rounded-full bg-slate-300 dark:bg-slate-600" aria-hidden="true" />
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 pb-1">
         {children}
