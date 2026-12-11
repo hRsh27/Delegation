@@ -242,16 +242,41 @@ export const assertInstanceEditable = (instance: { verificationStatus: string },
     }
 }
 
+/**
+ * A done step stays done unless an admin reopens it, except "not applicable": whoever fills the run may take that back
+ * and answer it after all, until the run is approved (assertInstanceEditable guards that).
+ */
+export const canReopenItem = (item: { isNotApplicable: boolean }, user: Pick<AccessTokenPayload, "role">) =>
+    user.role === "ADMIN" || item.isNotApplicable
+
+/** Run-level events in a run's change log; anything not listed reads as "Changed the checklist". */
+export const RUN_ACTION_LABEL: Record<string, string> = {
+    SUBMIT: "Submitted for approval",
+    APPROVE: "Approved",
+    REJECT: "Sent back",
+    SEND_BACK: "Sent questions back",
+    REVOKE: "Took back the submission",
+    RECORRECT: "Took back one answer to correct it",
+    COMPLETE_ALL: "Completed all questions at once",
+    RESET: "Reset all answers",
+    REOPEN_APPROVAL: "Reopened the approval",
+    WAIVE: "Waived a question",
+    UNWAIVE: "Undid a waiver",
+    RAISE_TICKET: "Raised a ticket",
+}
+
 export const ANSWER_LABEL: Record<string, string> = { YES: "Yes", NO: "No" }
 export const describeItemChange = (action: string, before: unknown, after: unknown): string => {
     const b = (before ?? {}) as Record<string, unknown>
     const a = (after ?? {}) as Record<string, unknown>
-    if (action === "REOPEN") return "Reopened"
+    if (action === "REOPEN") return b.isNotApplicable ? "Took back not applicable" : "Reopened"
     if (a.isNotApplicable && !b.isNotApplicable) return "Marked not applicable"
     const parts: string[] = []
     if (action === "COMPLETE") parts.push("Marked done")
     if (a.booleanAnswer !== b.booleanAnswer && a.booleanAnswer) {
-        const was = b.booleanAnswer ? ` (was ${ANSWER_LABEL[String(b.booleanAnswer)] ?? b.booleanAnswer})` : ""
+        const was = b.isNotApplicable
+            ? " (was not applicable)"
+            : b.booleanAnswer ? ` (was ${ANSWER_LABEL[String(b.booleanAnswer)] ?? b.booleanAnswer})` : ""
         parts.push(`Answered ${ANSWER_LABEL[String(a.booleanAnswer)] ?? a.booleanAnswer}${was}`)
     }
     if (a.numericValue !== b.numericValue && a.numericValue != null) {

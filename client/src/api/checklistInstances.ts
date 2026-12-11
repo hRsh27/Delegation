@@ -740,7 +740,8 @@ export const checklistInstanceApi = {
 
 export type ChecklistItemHistoryEvent = {
   id: string;
-  itemId: string;
+  /** null for an event on the whole run (submitted, approved, reset...). */
+  itemId: string | null;
   at: string;
   actorName: string;
   source: string | null;

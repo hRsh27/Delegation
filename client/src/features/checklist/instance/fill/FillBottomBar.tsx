@@ -54,7 +54,7 @@ export const FillProgressText = ({ progress, className }: { progress: FillProgre
   return (
     <p className={cn('min-w-0 t-card font-display font-semibold text-text tabular-nums', className)}>
       {left === 0 ? (
-        <span className="inline-flex items-center gap-1.5 text-success"><CheckCheck className="size-4 shrink-0" aria-hidden /> All {total} done</span>
+        <span className="inline-flex items-center gap-1.5 text-success"><CheckCheck className="size-4 shrink-0" aria-hidden /> {total === 0 ? 'All not applicable' : `All ${total} done`}</span>
       ) : (
         <>
           <span className={overdue ? 'text-danger' : 'text-text'}>{left} left</span>

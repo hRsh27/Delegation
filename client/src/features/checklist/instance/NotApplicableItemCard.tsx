@@ -18,7 +18,8 @@ interface NotApplicableItemCardProps {
 export const NotApplicableItemCard = memo(function NotApplicableItemCard({ item, instanceId, canEdit }: NotApplicableItemCardProps) {
   const mutation = useSetChecklistInstanceItemDoneMutation(instanceId);
   const canReopen = useCanReopen();
-  const canUndo = canEdit && (!item.isDone || canReopen);
+  // Whoever fills the run may take back their own "not applicable"; other done steps need an admin to reopen.
+  const canUndo = canEdit && (!item.isDone || canReopen || item.isNotApplicable);
   const reason = item.remarks?.trim();
 
   return (
@@ -52,7 +53,7 @@ export const NotApplicableItemCard = memo(function NotApplicableItemCard({ item,
             className="shrink-0"
             onClick={() => mutation.mutate({ itemId: item.id, isDone: false })}
             isLoading={mutation.isPending}
-            title="Put this step back to answer it normally"
+            title="Take back not applicable and answer this question"
           >
             {!mutation.isPending && <RotateCcw size={13} aria-hidden />}
             Undo
