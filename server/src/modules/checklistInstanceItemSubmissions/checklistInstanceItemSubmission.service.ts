@@ -183,7 +183,7 @@ export const checklistInstanceItemSubmissionService = {
         }
 
         
-        const [instance] = await db.select({ opensTime: checklistInstances.opensTime, periodStart: checklistInstances.periodStart, storeId: checklistInstances.storeId })
+        const [instance] = await db.select({ opensTime: checklistInstances.opensTime, periodStart: checklistInstances.periodStart, recurrence: checklistInstances.recurrence, earlyDays: checklistInstances.earlyDays, storeId: checklistInstances.storeId })
             .from(checklistInstances).where(eq(checklistInstances.id, item.instanceId)).limit(1)
 
         const markingNotApplicable = isDone && options.notApplicable === true

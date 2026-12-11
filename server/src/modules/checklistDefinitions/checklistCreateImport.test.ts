@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildGroupPreviews, groupKeyOf, parseRecurrenceText, readRowTimes, scheduleTimesFor, type CreateImportMatchedRow } from "./checklistCreateImport.service.js"
+import { buildGroupPreviews, dueScheduleFor, groupKeyOf, parseRecurrenceText, readRowTimes, scheduleTimesFor, type CreateImportMatchedRow } from "./checklistCreateImport.service.js"
 import { ANSWER_MODES, ANSWER_MODE_TEXT, answerItemFields, parseAnswerMode, parseOptions, readAnswerMode, type AnswerMode } from "./checklistCreateAnswer.js"
 
 const row = (over: Partial<CreateImportMatchedRow["raw"]> & { rowIndex: number; answer?: AnswerMode; options?: string[]; personId?: string | null; storeId?: string | null }): CreateImportMatchedRow => ({
@@ -172,21 +172,42 @@ describe("grouping rows into checklists", () => {
     })
 })
 
+const NO_SCHEDULE_TEXT = { opensText: "", closesText: "", lateText: "", slotText: "", dueText: "", earlyText: "", lateDaysText: "" }
+const NO_DUE = { dueDate: null, earlyDays: null, lateDays: null }
+
 describe("times from the sheet", () => {
     it("reads Opens/Closes columns and a time slot column", () => {
-        expect(readRowTimes({ opensText: "9:30 AM", closesText: "6:30 PM", lateText: "9 PM", slotText: "" }))
-            .toEqual({ opensTime: "09:30", cutoffTime: "18:30", lateUntilTime: "21:00", problems: [] })
-        expect(readRowTimes({ opensText: "", closesText: "", lateText: "", slotText: "9:30 AM – 6:30 PM" }))
-            .toEqual({ opensTime: "09:30", cutoffTime: "18:30", lateUntilTime: null, problems: [] })
+        expect(readRowTimes({ ...NO_SCHEDULE_TEXT, opensText: "9:30 AM", closesText: "6:30 PM", lateText: "9 PM" }))
+            .toEqual({ opensTime: "09:30", cutoffTime: "18:30", lateUntilTime: "21:00", ...NO_DUE, problems: [] })
+        expect(readRowTimes({ ...NO_SCHEDULE_TEXT, slotText: "9:30 AM – 6:30 PM" }))
+            .toEqual({ opensTime: "09:30", cutoffTime: "18:30", lateUntilTime: null, ...NO_DUE, problems: [] })
     })
 
     it("lists a time it could not read instead of guessing", () => {
-        expect(readRowTimes({ opensText: "", closesText: "evening", lateText: "", slotText: "" }).problems).toEqual(['Closes "evening"'])
+        expect(readRowTimes({ ...NO_SCHEDULE_TEXT, closesText: "evening" }).problems).toEqual(['Closes "evening"'])
+    })
+
+    it("reads the due date and the early and late days", () => {
+        expect(readRowTimes({ ...NO_SCHEDULE_TEXT, dueText: "07/01/2027", earlyText: "5", lateDaysText: "5 days" }))
+            .toMatchObject({ dueDate: "2027-01-07", earlyDays: 5, lateDays: 5, problems: [] })
+        expect(readRowTimes({ ...NO_SCHEDULE_TEXT, dueText: "2027-03-31T00:00:00.000Z" }).dueDate).toBe("2027-03-31")
+        expect(readRowTimes({ ...NO_SCHEDULE_TEXT, dueText: "15 Jun 2027" }).dueDate).toBe("2027-06-15")
+    })
+
+    it("lists a due date or day count it could not read", () => {
+        expect(readRowTimes({ ...NO_SCHEDULE_TEXT, dueText: "31/02/2027", earlyText: "soon", lateDaysText: "45" }).problems)
+            .toEqual(['Due date "31/02/2027"', 'Shows early "soon"', 'Can finish late "45"'])
+    })
+
+    it("keeps a zero day count instead of treating it as empty", () => {
+        const a = { ...row({ rowIndex: 1 }), times: { opensTime: null, cutoffTime: null, lateUntilTime: null, ...NO_DUE, lateDays: 0, problems: [] } }
+        const [group] = buildGroupPreviews([a])
+        expect(group!.lateDays).toBe(0)
     })
 
     it("flags rows of one checklist that disagree on time", () => {
-        const a = { ...row({ rowIndex: 1 }), times: { opensTime: "09:30", cutoffTime: "18:30", lateUntilTime: null, problems: [] } }
-        const b = { ...row({ rowIndex: 2, question: "Other" }), times: { opensTime: "09:30", cutoffTime: "17:00", lateUntilTime: null, problems: [] } }
+        const a = { ...row({ rowIndex: 1 }), times: { opensTime: "09:30", cutoffTime: "18:30", lateUntilTime: null, ...NO_DUE, problems: [] } }
+        const b = { ...row({ rowIndex: 2, question: "Other" }), times: { opensTime: "09:30", cutoffTime: "17:00", lateUntilTime: null, ...NO_DUE, problems: [] } }
         const [group] = buildGroupPreviews([a, b])
         expect(group!.cutoffTime).toBe("18:30")
         expect(group!.timeConflict).toBe(true)
@@ -205,6 +226,13 @@ describe("times used when creating", () => {
 
     it("drops a late window that would not be valid instead of failing", () => {
         expect(scheduleTimesFor({ recurrence: "DAILY", opensTime: "18:00", cutoffTime: "23:00" }, {}).lateUntilTime).toBeUndefined()
+    })
+
+    it("uses the sheet's due date as the start, and its day of the month for monthly checklists", () => {
+        expect(dueScheduleFor({ recurrence: "MONTHLY", dueDate: "2027-01-07", earlyDays: 5, lateDays: 5 }, "fallback"))
+            .toEqual({ startDate: "2027-01-06T18:30:00.000Z", occurrenceDays: [7], earlyDays: 5, lateDays: 5 })
+        expect(dueScheduleFor({ recurrence: "QUARTERLY", dueDate: "2027-07-31" }, "fallback").occurrenceDays).toBeUndefined()
+        expect(dueScheduleFor({ recurrence: "WEEKLY" }, "fallback").startDate).toBe("fallback")
     })
 
     it("never sets times on weekly or monthly checklists", () => {

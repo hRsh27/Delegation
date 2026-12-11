@@ -15,6 +15,7 @@ export const runDeadlineSql = sql`CASE
 END`
 
 export const runClosingSql = sql`CASE
+    WHEN ${checklistInstances.lateDays} > 0 THEN DATE_ADD(${runDeadlineSql}, INTERVAL ${checklistInstances.lateDays} DAY)
     WHEN ${checklistInstances.cutoffTime} IS NOT NULL AND ${checklistInstances.lateUntilTime} IS NOT NULL
         THEN DATE_ADD(${runDeadlineSql}, INTERVAL GREATEST(0, TIME_TO_SEC(TIMEDIFF(CONCAT(${checklistInstances.lateUntilTime}, ':00'), CONCAT(${checklistInstances.cutoffTime}, ':00')))) SECOND)
     ELSE ${runDeadlineSql}
@@ -65,6 +66,7 @@ export const assertRunOpenForUser = async (instanceId: string, user: { role: str
         cutoffTime: checklistInstances.cutoffTime,
         opensTime: checklistInstances.opensTime,
         lateUntilTime: checklistInstances.lateUntilTime,
+        lateDays: checklistInstances.lateDays,
         totalItems: sql<number>`COUNT(${checklistInstanceItems.id})`,
         doneItems: sql<number>`COALESCE(SUM(${checklistInstanceItems.isDone}), 0)`,
     })
@@ -73,7 +75,7 @@ export const assertRunOpenForUser = async (instanceId: string, user: { role: str
         .where(eq(checklistInstances.id, instanceId))
         .groupBy(
             checklistInstances.id, checklistInstances.recurrence, checklistInstances.verificationStatus,
-            checklistInstances.periodStart, checklistInstances.periodEnd, checklistInstances.cutoffTime, checklistInstances.opensTime, checklistInstances.lateUntilTime,
+            checklistInstances.periodStart, checklistInstances.periodEnd, checklistInstances.cutoffTime, checklistInstances.opensTime, checklistInstances.lateUntilTime, checklistInstances.lateDays,
         )
     if (!run) return
     await assertNoSendBackBlock(instanceId, run.verificationStatus, user.sub, now)

@@ -38,6 +38,9 @@ export type CreateImportGroupPreview = {
   opensTime: string | null;
   cutoffTime: string | null;
   lateUntilTime: string | null;
+  dueDate: string | null;
+  earlyDays: number | null;
+  lateDays: number | null;
   timeConflict: boolean;
   timeProblems: string[];
 };
@@ -59,6 +62,9 @@ export type CreateImportGroupPayload = {
   opensTime?: string;
   cutoffTime?: string;
   lateUntilTime?: string;
+  dueDate?: string;
+  earlyDays?: number;
+  lateDays?: number;
 };
 
 export type CreateImportPublishPayload = {

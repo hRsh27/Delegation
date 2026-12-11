@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lte, or, sql } from "drizzle-orm"
+import { and, eq, inArray, isNull, lte, not, or, sql } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
 import { checklistInstanceAssignees, checklistInstanceItems, checklistInstances, departments, users } from "../../db/schema/index.js"
@@ -8,15 +8,36 @@ import { formatClock } from "../checklistDefinitions/lateWindow.js"
 import { notifyMany } from "../notifications/notificationCore.js"
 import { ALARM_TYPE } from "../notifications/urgentEmail.js"
 import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from "./checklistInstanceShared.js"
-import { runDeadlineMs } from "./checklistRunEnd.js"
+import { runClosingSql } from "./checklistMissedRun.js"
+import { describeRunEnd, runClosingMs, runDeadlineMs } from "./checklistRunEnd.js"
+import { DUE_ALARM_HOUR, SNOOZE_CHOICES_BY_KIND, snoozeUntil, type AlarmKind, type SnoozeChoice } from "./alarmSnooze.js"
 import { groupBy } from "../../utils/groupBy.js"
 
 export const ALARM_LEAD_MINUTES = 30
-export const ALARM_REPEAT_MINUTES = 10
-export const SNOOZE_CHOICES = [10, 30] as const
 const ALARM_BATCH_SIZE = 500
+const MINUTE_MS = 60_000
+
+const ALARM_REPEAT_MINUTES: Record<AlarmKind, number> = { CLOSING: 10, DUE: 30 }
+
+const timedRunExpr = inArray(checklistInstances.recurrence, ["DAILY", "ONE_TIME"])
+
+const kindOf = (recurrence: string): AlarmKind => (recurrence === "DAILY" || recurrence === "ONE_TIME" ? "CLOSING" : "DUE")
 
 const openItemsExpr = sql<number>`(SELECT COUNT(*) FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id} AND i.isDone = 0)`
+
+const dueAlarmStartSql = sql`TIMESTAMP(DATE(${checklistInstances.periodStart}), ${`${String(DUE_ALARM_HOUR).padStart(2, "0")}:00:00`})`
+
+const closingWindow = and(
+    timedRunExpr,
+    sql`${deadlineExpr} > ${localNowExpr}`,
+    sql`${deadlineExpr} <= DATE_ADD(${localNowExpr}, INTERVAL ${ALARM_LEAD_MINUTES} MINUTE)`,
+)
+
+const dueWindow = and(
+    not(timedRunExpr),
+    sql`${dueAlarmStartSql} <= ${localNowExpr}`,
+    sql`${runClosingSql} > ${localNowExpr}`,
+)
 
 const ringingWindow = and(
     eq(departments.alarmReminders, true),
@@ -24,8 +45,7 @@ const ringingWindow = and(
     inArray(checklistInstances.verificationStatus, ["NOT_SUBMITTED", "REJECTED"]),
     parentNotDeletedExpr,
     sql`${openItemsExpr} > 0`,
-    sql`${deadlineExpr} > ${localNowExpr}`,
-    sql`${deadlineExpr} <= DATE_ADD(${localNowExpr}, INTERVAL ${ALARM_LEAD_MINUTES} MINUTE)`,
+    or(closingWindow, dueWindow),
 )
 
 const ringingRows = (extra?: ReturnType<typeof and>) =>
@@ -35,10 +55,13 @@ const ringingRows = (extra?: ReturnType<typeof and>) =>
         snoozedUntil: checklistInstanceAssignees.alarmSnoozedUntil,
         instanceId: checklistInstances.id,
         title: checklistInstances.title,
+        recurrence: checklistInstances.recurrence,
         periodStart: checklistInstances.periodStart,
         periodEnd: checklistInstances.periodEnd,
         cutoffTime: checklistInstances.cutoffTime,
         opensTime: checklistInstances.opensTime,
+        lateUntilTime: checklistInstances.lateUntilTime,
+        lateDays: checklistInstances.lateDays,
         openItems: openItemsExpr,
     })
         .from(checklistInstanceAssignees)
@@ -47,13 +70,49 @@ const ringingRows = (extra?: ReturnType<typeof and>) =>
         .innerJoin(departments, eq(departments.id, users.departmentId))
         .where(extra ? and(ringingWindow, extra) : ringingWindow)
 
-const closesAtLabel = (row: { cutoffTime: string | null }) => (row.cutoffTime ? formatClock(row.cutoffTime) : "the end of the day")
+type RingingRow = Awaited<ReturnType<typeof ringingRows>>[number]
+
+const DUE_DAY_FMT = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })
+
+const questionsOpen = (open: number) => `${open} ${open === 1 ? "question is" : "questions are"} still open`
+
+const isPastDueDay = (row: RingingRow, nowMs: number) => runDeadlineMs(row, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES) <= nowMs
+
+const alarmText = (row: RingingRow, nowMs: number): { title: string; message: string } => {
+    const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
+    const open = Number(row.openItems)
+    if (kindOf(row.recurrence) === "CLOSING") {
+        const minutesLeft = Math.max(1, Math.round((runDeadlineMs(row, offset) - nowMs) / MINUTE_MS))
+        const closesAt = row.cutoffTime ? formatClock(row.cutoffTime) : "the end of the day"
+        return {
+            title: `Due in ${minutesLeft} min: ${row.title}`,
+            message: `${questionsOpen(open)}. It closes at ${closesAt}. Open it to finish, or snooze for a few minutes.`,
+        }
+    }
+    const lastChance = describeRunEnd(runClosingMs(row, offset), offset)
+    if (isPastDueDay(row, nowMs)) {
+        return {
+            title: `Overdue: ${row.title}`,
+            message: `It was due on ${DUE_DAY_FMT.format(row.periodStart)} and ${questionsOpen(open)}. You can still finish it until ${lastChance}. It will count as filled late.`,
+        }
+    }
+    const lateNote = row.lateDays > 0 ? ` After today it counts as late, and it closes at ${lastChance}.` : ""
+    return {
+        title: `Due today: ${row.title}`,
+        message: `${questionsOpen(open)}. Finish it today to stay on time.${lateNote}`,
+    }
+}
+
+const repeatDue = (now: Date) => or(
+    isNull(checklistInstanceAssignees.alarmRungAt),
+    and(timedRunExpr, lte(checklistInstanceAssignees.alarmRungAt, new Date(now.getTime() - ALARM_REPEAT_MINUTES.CLOSING * MINUTE_MS))),
+    and(not(timedRunExpr), lte(checklistInstanceAssignees.alarmRungAt, new Date(now.getTime() - ALARM_REPEAT_MINUTES.DUE * MINUTE_MS))),
+)
 
 export const ringDueAlarms = async (now = new Date()) => {
-    const repeatBefore = new Date(now.getTime() - ALARM_REPEAT_MINUTES * 60_000)
     const due = await ringingRows(and(
         or(isNull(checklistInstanceAssignees.alarmSnoozedUntil), lte(checklistInstanceAssignees.alarmSnoozedUntil, now)),
-        or(isNull(checklistInstanceAssignees.alarmRungAt), lte(checklistInstanceAssignees.alarmRungAt, repeatBefore)),
+        repeatDue(now),
     )).limit(ALARM_BATCH_SIZE)
     if (!due.length) return 0
 
@@ -62,13 +121,10 @@ export const ringDueAlarms = async (now = new Date()) => {
     const rungRowIds: string[] = []
     for (const rows of byInstance.values()) {
         const first = rows[0]!
-        const minutesLeft = Math.max(1, Math.round((runDeadlineMs(first, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES) - now.getTime()) / 60_000))
-        const open = Number(first.openItems)
         try {
             await notifyMany(rows.map((r) => r.userId), {
                 type: ALARM_TYPE,
-                title: `Due in ${minutesLeft} min: ${first.title}`,
-                message: `${open} ${open === 1 ? "question is" : "questions are"} still open. It closes at ${closesAtLabel(first)}. Open it to finish, or snooze for a few minutes.`,
+                ...alarmText(first, now.getTime()),
                 checklistInstanceId: first.instanceId,
             })
             rungRowIds.push(...rows.map((r) => r.assigneeRowId))
@@ -85,21 +141,30 @@ export const ringDueAlarms = async (now = new Date()) => {
 
 export const myRingingAlarms = async (user: AccessTokenPayload) => {
     const rows = await ringingRows(eq(checklistInstanceAssignees.userId, user.sub))
-    return rows.map((row) => ({
-        instanceId: row.instanceId,
-        title: row.title,
-        deadlineAt: new Date(runDeadlineMs(row, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)).toISOString(),
-        openItems: Number(row.openItems),
-        snoozedUntil: row.snoozedUntil && row.snoozedUntil.getTime() > Date.now() ? row.snoozedUntil.toISOString() : null,
-    }))
+    const nowMs = Date.now()
+    const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
+    return rows.map((row) => {
+        const kind = kindOf(row.recurrence)
+        return {
+            instanceId: row.instanceId,
+            title: row.title,
+            kind,
+            deadlineAt: new Date(runDeadlineMs(row, offset)).toISOString(),
+            closesAt: new Date(runClosingMs(row, offset)).toISOString(),
+            late: kind === "DUE" && isPastDueDay(row, nowMs),
+            openItems: Number(row.openItems),
+            snoozeChoices: SNOOZE_CHOICES_BY_KIND[kind],
+            snoozedUntil: row.snoozedUntil && row.snoozedUntil.getTime() > nowMs ? row.snoozedUntil.toISOString() : null,
+        }
+    })
 }
 
-export const snoozeAlarm = async (instanceId: string, minutes: (typeof SNOOZE_CHOICES)[number], user: AccessTokenPayload) => {
+export const snoozeAlarm = async (instanceId: string, choice: SnoozeChoice, user: AccessTokenPayload) => {
     const [link] = await db.select({ id: checklistInstanceAssignees.id }).from(checklistInstanceAssignees)
         .where(and(eq(checklistInstanceAssignees.instanceId, instanceId), eq(checklistInstanceAssignees.userId, user.sub)))
         .limit(1)
     if (!link) throw AppError.forbidden("Only the people filling this checklist can snooze its alarm.")
-    const snoozedUntil = new Date(Date.now() + minutes * 60_000)
+    const snoozedUntil = snoozeUntil(choice, Date.now(), env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
     await db.update(checklistInstanceAssignees).set({ alarmSnoozedUntil: snoozedUntil }).where(eq(checklistInstanceAssignees.id, link.id))
     return { instanceId, snoozedUntil: snoozedUntil.toISOString() }
 }

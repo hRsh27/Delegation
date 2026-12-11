@@ -23,6 +23,7 @@ import {
   CHECKLIST_ITEM_TYPES,
   CHECKLIST_CONDITIONAL_ACTIONS,
   YES_NO_VALUES,
+  DEFAULT_EARLY_DAYS,
 } from './checklistDefinition.js';
 
 export const CHECKLIST_VERIFICATION_STATUSES = ['NOT_SUBMITTED', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED'] as const;
@@ -46,6 +47,9 @@ export const checklistInstances = mysqlTable(
     dueSoonNotifiedAt: datetime('dueSoonNotifiedAt', { mode: 'date' }),
     upcomingNotifiedAt: datetime('upcomingNotifiedAt', { mode: 'date' }),
     openedNotifiedAt: datetime('openedNotifiedAt', { mode: 'date' }),
+    earlyDays: int('earlyDays').notNull().default(DEFAULT_EARLY_DAYS),
+    lateDays: int('lateDays').notNull().default(0),
+    dueNoticeDaysLeft: int('dueNoticeDaysLeft'),
     periodKey: varchar('periodKey', { length: 191 }).notNull(),
     scopeKey: varchar('scopeKey', { length: 191 }).notNull().default(''),
     periodStart: datetime('periodStart', { mode: 'date' }).notNull(),

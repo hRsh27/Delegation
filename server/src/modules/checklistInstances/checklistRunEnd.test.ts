@@ -213,3 +213,27 @@ describe("late window", () => {
         expect(runPhase(daily(), utc("2026-10-12T14:00:00"), IST)).toBe("closed")
     })
 })
+
+describe("late days on weekly and longer runs", () => {
+    const monthly = (o: Partial<RunEndInput & { totalItems: number; doneItems: number }> = {}) => ({
+        ...daily({ recurrence: "MONTHLY", cutoffTime: null, periodStart: utc("2027-01-07T00:00:00"), periodEnd: utc("2027-01-08T00:00:00") }),
+        lateDays: 5,
+        ...o,
+    })
+
+    it("stays open for the late days after the end of the due date", () => {
+        expect(runClosingMs(monthly(), IST)).toBe(utc("2027-01-12T18:30:00").getTime())
+        expect(runClosingMs(monthly({ lateDays: 0 }), IST)).toBe(runDeadlineMs(monthly(), IST))
+    })
+
+    it("is late, not closed, during the late days, and closed after", () => {
+        expect(runPhase(monthly(), utc("2027-01-07T10:00:00"), IST)).toBe("open")
+        expect(runPhase(monthly(), utc("2027-01-09T10:00:00"), IST)).toBe("late")
+        expect(isRunEnded(monthly(), utc("2027-01-09T10:00:00"), IST)).toBe(false)
+        expect(runPhase(monthly(), utc("2027-01-13T10:00:00"), IST)).toBe("closed")
+    })
+
+    it("tells staff the late end when it has closed", () => {
+        expect(() => assertRunOpen(monthly(), { role: "USER" }, utc("2027-01-13T10:00:00"), IST)).toThrow(/the end of 12 Jan/)
+    })
+})

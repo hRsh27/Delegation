@@ -3,7 +3,7 @@ import { z } from "zod"
 import { lateWindowProblem, sameOpenAndCloseProblem, type LateWindowInput } from "./lateWindow.js"
 import {
     CHECKLIST_RECURRENCES,
-    CHECKLIST_SCORING_MODES,
+    CHECKLIST_SCORING_MODES, CHECKLIST_EXHIBITION_RESETS, MAX_EARLY_LATE_DAYS,
     CHECKLIST_ASSIGNEE_ROLES,
     CHECKLIST_RESPONSE_MODES,
     CHECKLIST_ICONS,
@@ -213,6 +213,9 @@ const definitionItemShape = z.object({
     }
 })
 
+const dayCount = (label: string) =>
+    z.number().int(`${label} must be a whole number of days`).min(0, `${label} can't be negative`).max(MAX_EARLY_LATE_DAYS, `${label} can be at most ${MAX_EARLY_LATE_DAYS} days`)
+
 const checklistDefinitionFields = {
     name: z.string().trim().min(1, "Give the checklist a name").max(191, "Keep the name under 192 characters"),
     description: z.string().max(16000, "Keep the description under 16,000 characters").optional(),
@@ -233,6 +236,9 @@ const checklistDefinitionFields = {
         .transform((d) => [...new Set(d)].sort()).nullable().optional(),
     endDate: z.string().refine((v) => !Number.isNaN(new Date(v).getTime()), "Last day isn't a valid date").nullable().optional(),
     includeOnLeave: z.boolean().optional(),
+    exhibitionReset: z.enum(CHECKLIST_EXHIBITION_RESETS).optional(),
+    earlyDays: dayCount("Shows early").optional(),
+    lateDays: dayCount("Can finish late").optional(),
     exhibitionRanges: z.array(exhibitionRangeShape).min(1, "Add at least one exhibition or clear the roster").max(MAX_EXHIBITIONS, `A roster can hold at most ${MAX_EXHIBITIONS} exhibitions`).nullable().optional(),
     items: z.array(definitionItemShape).min(1, "At least one checklist item is required").max(200, "A checklist can have at most 200 items"),
 }
@@ -244,16 +250,17 @@ const refineLateWindow = (value: LateWindowInput, ctx: z.RefinementCtx) => {
     if (sameTime) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cutoffTime"], message: sameTime })
 }
 
-const PICKED_RANGE: Partial<Record<(typeof CHECKLIST_RECURRENCES)[number], { min: number; max: number; message: string }>> = {
-    TWICE_WEEKLY: { min: 0, max: 6, message: "Pick two different days of the week" },
-    TWICE_MONTHLY: { min: 1, max: 31, message: "Pick two different dates of the month" },
+const PICKED_RANGE: Partial<Record<(typeof CHECKLIST_RECURRENCES)[number], { counts: readonly number[]; min: number; max: number; message: string }>> = {
+    TWICE_WEEKLY: { counts: [2], min: 0, max: 6, message: "Pick two different days of the week" },
+    TWICE_MONTHLY: { counts: [2], min: 1, max: 31, message: "Pick two different dates of the month" },
+    MONTHLY: { counts: [0, 1], min: 1, max: 31, message: "Pick one date of the month, or leave it due on the last day" },
 }
 
 const refineOccurrence = (value: { recurrence: (typeof CHECKLIST_RECURRENCES)[number]; occurrenceDays?: number[] | null }, ctx: z.RefinementCtx) => {
     const range = PICKED_RANGE[value.recurrence]
     if (!range) return
     const days = value.occurrenceDays ?? []
-    const valid = days.length === 2 && days[0] !== days[1] && days.every((d) => d >= range.min && d <= range.max)
+    const valid = range.counts.includes(days.length) && new Set(days).size === days.length && days.every((d) => d >= range.min && d <= range.max)
     if (!valid) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["occurrenceDays"], message: range.message })
 }
 

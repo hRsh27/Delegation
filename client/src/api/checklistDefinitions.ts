@@ -5,6 +5,8 @@ import { arrayField, withArrayDefaults, normalizeWith, n } from './normalize';
 export const CHECKLIST_SCORING_MODES = ['RULE', 'POINTS'] as const;
 export type ChecklistScoringMode = (typeof CHECKLIST_SCORING_MODES)[number];
 
+export type ChecklistExhibitionReset = 'EXHIBITION' | 'DAILY';
+
 export type ChecklistRecurrence = 'DAILY' | 'TWICE_WEEKLY' | 'WEEKLY' | 'TWICE_MONTHLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY' | 'ONE_TIME';
 
 export type ChecklistItemType =
@@ -84,6 +86,9 @@ export type ChecklistDefinition = {
   occurrenceDays: number[] | null;
   endDate?: string | null;
   exhibitionRanges?: ExhibitionRange[] | null;
+  exhibitionReset?: ChecklistExhibitionReset;
+  earlyDays?: number;
+  lateDays?: number;
   includeOnLeave?: boolean;
   responseMode: ChecklistResponseMode;
   departmentNames: string[];
@@ -168,6 +173,9 @@ export type CreateChecklistDefinitionPayload = {
   occurrenceDays?: number[] | null;
   endDate?: string | null;
   exhibitionRanges?: ExhibitionRange[] | null;
+  exhibitionReset?: ChecklistExhibitionReset;
+  earlyDays?: number;
+  lateDays?: number;
   includeOnLeave?: boolean;
   responseMode?: ChecklistResponseMode;
   items: CreateChecklistDefinitionItemPayload[];

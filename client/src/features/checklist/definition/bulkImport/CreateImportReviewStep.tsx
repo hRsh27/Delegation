@@ -10,7 +10,7 @@ import type { ChecklistRecurrence } from '../../../../api/checklistDefinitions';
 import { AnswerTypeSelect, ItemOptionsField, ProofSelect } from './AnswerTypeControls';
 import { NEEDS_OPTIONS } from './answerTypes';
 import {
-  SUPPORTED_RECURRENCES, groupProblem, isTimed, plural, timeWindowLabel,
+  SUPPORTED_RECURRENCES, groupProblem, isTimed, plural, timeWindowLabel, dueWindowLabel,
   type AnswerScope, type EditableGroup, type EditableItem,
 } from './createImportModel';
 
@@ -121,6 +121,7 @@ const GroupCard = ({ group, selected, stores, actions }: {
   const update = (patch: Partial<EditableGroup>) => actions.updateGroup(group.key, patch);
   const notes = [
     { show: isTimed(group), text: timeWindowLabel(group) },
+    { show: !!dueWindowLabel(group), text: dueWindowLabel(group) ?? '' },
     { show: group.timeConflict, text: 'Rows gave different times, first used' },
     { show: group.timeProblems.length > 0, text: `Couldn't read: ${group.timeProblems.join(', ')}` },
   ].filter((n) => n.show).map((n) => n.text);

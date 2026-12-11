@@ -13,9 +13,11 @@ export type RunEndInput = {
     cutoffTime: string | null
     opensTime: string | null
     lateUntilTime?: string | null
+    lateDays?: number | null
 }
 
 const MINUTE_MS = 60_000
+const DAY_MS = 24 * 60 * MINUTE_MS
 
 export const runDeadlineMs = (run: Pick<RunEndInput, "periodStart" | "periodEnd" | "cutoffTime" | "opensTime">, offsetMinutes: number): number => {
     const offsetMs = offsetMinutes * MINUTE_MS
@@ -27,8 +29,9 @@ export const runDeadlineMs = (run: Pick<RunEndInput, "periodStart" | "periodEnd"
 
 const toMs = (now: Date | number) => (typeof now === "number" ? now : now.getTime())
 
-export const runClosingMs = (run: Pick<RunEndInput, "periodStart" | "periodEnd" | "cutoffTime" | "opensTime" | "lateUntilTime">, offsetMinutes: number): number => {
+export const runClosingMs = (run: Pick<RunEndInput, "periodStart" | "periodEnd" | "cutoffTime" | "opensTime" | "lateUntilTime" | "lateDays">, offsetMinutes: number): number => {
     const deadline = runDeadlineMs(run, offsetMinutes)
+    if (run.lateDays) return deadline + run.lateDays * DAY_MS
     if (!run.lateUntilTime || !run.cutoffTime) return deadline
     const [cutoffHours, cutoffMinutes] = clockParts(run.cutoffTime)
     const [lateHours, lateMinutes] = clockParts(run.lateUntilTime)
@@ -49,7 +52,7 @@ export const runPhase = (
     if (!isRunEnded(run, now, offsetMinutes)) {
         const complete = run.totalItems > 0 && run.doneItems === run.totalItems
         const pastDeadline = hasRunDeadlinePassed(run, now, offsetMinutes)
-        return pastDeadline && !complete && run.recurrence !== "ONE_TIME" && !!run.lateUntilTime ? "late" : "open"
+        return pastDeadline && !complete && run.recurrence !== "ONE_TIME" && (!!run.lateUntilTime || !!run.lateDays) ? "late" : "open"
     }
     return "closed"
 }

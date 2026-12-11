@@ -1,10 +1,11 @@
 import type { ExhibitionDraft } from './exhibitionRange';
+import { DEFAULT_EARLY_DAYS, DEFAULT_LATE_DAYS } from './dueWindow';
 import { Type, CalendarClock, ListChecks, ShieldCheck, Users, ClipboardCheck } from 'lucide-react';
 import { draftPayload, draftProblem } from '../../questionTypes/model';
 import type { ItemDraft } from '../itemDraft';
 import { normalizeItemOrder } from '../itemSections';
 import type {
-  ChecklistRecurrence, ChecklistScoringMode, ChecklistIcon, ChecklistResponseMode,
+  ChecklistExhibitionReset, ChecklistRecurrence, ChecklistScoringMode, ChecklistIcon, ChecklistResponseMode,
   ChecklistDefinitionItem, CreateChecklistDefinitionItemPayload,
 } from '../../../../api/checklistDefinitions';
 
@@ -126,7 +127,7 @@ export const STEP_BLOCK_REASON: Record<number, string> = {
 export type BuilderSnapshot = {
   name: string; description: string; icon: ChecklistIcon; storeIds: string[]; recurrence: ChecklistRecurrence;
   scoringMode: ChecklistScoringMode;
-  startDate: string; opensTime: string; cutoffTime: string; lateUntilTime: string; activeWeekdays: number[]; occurrenceDays: number[]; endDate: string; exhibitions: ExhibitionDraft[]; includeOnLeave: boolean; responseMode: ChecklistResponseMode;
+  startDate: string; opensTime: string; cutoffTime: string; lateUntilTime: string; activeWeekdays: number[]; occurrenceDays: number[]; endDate: string; exhibitions: ExhibitionDraft[]; exhibitionReset: ChecklistExhibitionReset; earlyDays: number; lateDays: number; includeOnLeave: boolean; responseMode: ChecklistResponseMode;
   assigneeIds: string[]; reviewerIds: string[]; itemDrafts: ItemDraft[]; sections: string[];
 };
 export const snapshotKey = (f: BuilderSnapshot) => JSON.stringify(f);
@@ -137,6 +138,6 @@ export const DEFAULT_LATE_UNTIL_TIME = '21:00';
 
 export const BLANK_SNAPSHOT: BuilderSnapshot = {
   name: '', description: '', icon: 'store', storeIds: [], recurrence: 'DAILY', scoringMode: 'RULE', startDate: '',
-  opensTime: DEFAULT_OPENS_TIME, cutoffTime: DEFAULT_CUTOFF_TIME, lateUntilTime: DEFAULT_LATE_UNTIL_TIME, activeWeekdays: DEFAULT_WORKING_WEEKDAYS, occurrenceDays: [], endDate: '', exhibitions: [], includeOnLeave: false, responseMode: 'SHARED',
+  opensTime: DEFAULT_OPENS_TIME, cutoffTime: DEFAULT_CUTOFF_TIME, lateUntilTime: DEFAULT_LATE_UNTIL_TIME, activeWeekdays: DEFAULT_WORKING_WEEKDAYS, occurrenceDays: [], endDate: '', exhibitions: [], exhibitionReset: 'EXHIBITION', earlyDays: DEFAULT_EARLY_DAYS, lateDays: DEFAULT_LATE_DAYS, includeOnLeave: false, responseMode: 'SHARED',
   assigneeIds: [], reviewerIds: [], itemDrafts: [], sections: [],
 };

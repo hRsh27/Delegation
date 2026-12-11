@@ -3,6 +3,7 @@ import { checklistInstanceService, type InstanceRecurrence, type InstanceVerific
 import { setChecklistInstanceItemDoneSchema, verifyChecklistInstanceSchema, sendBackChecklistInstanceSchema, revokeChecklistInstanceSchema, waiveChecklistItemSchema, completeAllChecklistSchema, snoozeAlarmSchema, raiseChecklistTicketSchema, checklistInstanceComplianceReportQuerySchema, checklistInstanceByStoreReportQuerySchema, checklistInstanceScoreRunsQuerySchema, listChecklistInstancesQuerySchema, listPendingVerificationQuerySchema, periodReportQuerySchema, decisionsQuerySchema, summaryQuerySchema, testRunPreviewSchema, testRunDeleteSchema, testRunPeopleSchema, deleteRunSchema, recycledRunsQuerySchema } from "./checklistInstance.validation.js"
 import { dayRange, deleteRun, deleteTestRuns, peopleForCleanup, previewTestRuns, runChecklistsForCleanup, restoreRun, listRecycledRuns, purgeRun } from "./checklistRunDeletion.js"
 import { myRingingAlarms, snoozeAlarm } from "./checklistAlarm.js"
+import { dueDatesQuerySchema, myDueDates } from "./checklistDueDates.js"
 import { asyncHandler } from "../../utils/asyncHandler.js"
 import { resolveChecklistReportScope } from "./checklistReportScope.js"
 import { checklistReportService } from "./checklistReport.service.js"
@@ -246,9 +247,13 @@ export const checklistInstanceController = {
     myAlarms: asyncHandler(async (req: Request, res: Response) => {
         res.json({ success: true, data: await myRingingAlarms(req.user!) })
     }),
+    myDueDates: asyncHandler(async (req: Request, res: Response) => {
+        const { from, to } = dueDatesQuerySchema.parse(req.query)
+        res.json({ success: true, data: await myDueDates(req.user!.sub, from, to) })
+    }),
     snoozeAlarm: asyncHandler(async (req: Request, res: Response) => {
-        const { minutes } = snoozeAlarmSchema.parse(req.body)
-        res.json({ success: true, data: await snoozeAlarm(routeParam(req, "id"), minutes, req.user!) })
+        const { choice } = snoozeAlarmSchema.parse(req.body)
+        res.json({ success: true, data: await snoozeAlarm(routeParam(req, "id"), choice, req.user!) })
     }),
     completeAll: asyncHandler(async (req: Request, res: Response) => {
         const input = completeAllChecklistSchema.parse(req.body)

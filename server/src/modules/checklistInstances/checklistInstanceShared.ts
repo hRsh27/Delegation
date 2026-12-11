@@ -18,7 +18,6 @@ import {
 } from "../../db/schema/index.js"
 import { groupBy } from "../../utils/groupBy.js"
 import { approvalCoverService } from "../approvalCover/approvalCover.service.js"
-import { UPCOMING_LEAD_DAYS } from "../../utils/period.js"
 import { CAN_VERIFY_BY_ROLE, coverCanVerify } from "./checklistVerifyRules.js"
 import { assertCoordinatorRunReviewer, coordinatorAssigneeIds, coordinatorRunSql } from "./checklistCoordinatorRun.js"
 import { type ChecklistItem, type ItemValueInput } from "./checklistItemValidators.js"
@@ -35,6 +34,7 @@ import { env } from "../../config/env.js"
 import { orgLocalDate, addDays, utcSql, asOrgDay } from "./checklistReportRange.js"
 import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { clockParts } from "../../utils/clock.js"
+import { runEarlyDays } from "../checklistDefinitions/lateWindow.js"
 
 export type InstanceStatusFilter = "OPEN" | "DUE" | "COMPLETED" | "OVERDUE"
 
@@ -219,8 +219,8 @@ export const getPopulatedInstanceById = async (id: string) => {
     return hydrated
 }
 
-export const assertInstanceOpen = (instance: { opensTime: string | null; periodStart: Date; recurrence?: string }) => {
-    const leadMs = instance.recurrence && instance.recurrence !== "DAILY" && instance.recurrence !== "ONE_TIME" ? UPCOMING_LEAD_DAYS * 86_400_000 : 0
+export const assertInstanceOpen = (instance: { opensTime: string | null; periodStart: Date; recurrence?: string; earlyDays?: number }) => {
+    const leadMs = runEarlyDays(instance) * 86_400_000
     const [hours, minutes] = instance.opensTime ? clockParts(instance.opensTime) : [0, 0]
     const opensAt = new Date(instance.periodStart.getTime() - leadMs)
     opensAt.setUTCHours(hours, minutes, 0, 0)

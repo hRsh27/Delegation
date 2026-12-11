@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { CHECKLIST_RECURRENCES, CHECKLIST_RESPONSE_MODES } from "../../db/schema/checklistDefinition.js"
+import { CHECKLIST_RECURRENCES, CHECKLIST_RESPONSE_MODES, MAX_EARLY_LATE_DAYS } from "../../db/schema/checklistDefinition.js"
 import { ANSWER_MODES, CHOICE_ANSWER_MODES } from "./checklistCreateAnswer.js"
 
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Expected HH:mm")
@@ -22,6 +22,9 @@ export const checklistCreateImportPublishSchema = z.object({
         opensTime: timeOfDay.optional(),
         cutoffTime: timeOfDay.optional(),
         lateUntilTime: timeOfDay.optional(),
+        dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD").optional(),
+        earlyDays: z.number().int().min(0).max(MAX_EARLY_LATE_DAYS).optional(),
+        lateDays: z.number().int().min(0).max(MAX_EARLY_LATE_DAYS).optional(),
     })).min(1, "Nothing to create").max(100, "At most 100 checklists in one batch"),
     startDate: z.string().optional(),
     opensTime: timeOfDay.optional(),

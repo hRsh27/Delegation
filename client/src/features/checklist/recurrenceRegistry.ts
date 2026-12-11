@@ -10,7 +10,7 @@ export interface RecurrenceSchema {
   picker?: PickerKind;
 }
 
-const EARLY_DAYS = 3;
+export const EARLY_DAYS = 3;
 const TRAIL_DAYS = 3;
 
 export const RECURRENCE_REGISTRY: Record<ChecklistRecurrence, RecurrenceSchema> = {
@@ -34,7 +34,12 @@ export const RECURRENCE_LABEL = Object.fromEntries(
 
 const DAY_MS = 86_400_000;
 
-export const leadMs = (recurrence: ChecklistRecurrence | undefined): number =>
-  recurrence ? RECURRENCE_REGISTRY[recurrence].leadDays * DAY_MS : 0;
+export const isDatedRecurrence = (recurrence: ChecklistRecurrence | undefined): recurrence is ChecklistRecurrence =>
+  !!recurrence && RECURRENCE_REGISTRY[recurrence].leadDays > 0;
+
+export const runEarlyDays = (run: { recurrence?: ChecklistRecurrence; earlyDays?: number }): number =>
+  isDatedRecurrence(run.recurrence) ? run.earlyDays ?? RECURRENCE_REGISTRY[run.recurrence].leadDays : 0;
+
+export const leadMs = (run: { recurrence?: ChecklistRecurrence; earlyDays?: number }): number => runEarlyDays(run) * DAY_MS;
 
 export const trailMs = (recurrence: ChecklistRecurrence): number => RECURRENCE_REGISTRY[recurrence].trailDays * DAY_MS;

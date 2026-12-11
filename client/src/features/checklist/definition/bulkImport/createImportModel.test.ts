@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CreateImportGroupPreview } from '../../../../api/checklistCreateImport';
 import {
-  DEFAULT_SCHEDULE, countProofChanges, groupProblem, proofSwap, setProof, removeItem, setAnswer, setOptions, timeWindowLabel, toEditable, toPublishPayload, toggleIds,
+  DEFAULT_SCHEDULE, countProofChanges, groupProblem, proofSwap, setProof, removeItem, setAnswer, setOptions, timeWindowLabel, dueWindowLabel, toEditable, toPublishPayload, toggleIds,
 } from './createImportModel';
 
 const preview = (over: Partial<CreateImportGroupPreview> = {}): CreateImportGroupPreview => ({
@@ -20,6 +20,9 @@ const preview = (over: Partial<CreateImportGroupPreview> = {}): CreateImportGrou
   opensTime: '09:00',
   cutoffTime: '11:00',
   lateUntilTime: null,
+  dueDate: null,
+  earlyDays: null,
+  lateDays: null,
   timeConflict: false,
   timeProblems: [],
   ...over,
@@ -88,5 +91,15 @@ describe('bulk create import model', () => {
     ]);
     expect(payload.responseMode).toBe('PER_USER');
     expect(payload.startDate).toBeUndefined();
+  });
+
+  it('sends the due date and early and late days only for dated checklists', () => {
+    const monthly = toEditable(preview({ key: 'tds::MONTHLY', recurrence: 'MONTHLY', dueDate: '2027-01-07', earlyDays: 5, lateDays: 0 }));
+    const daily = toEditable(preview({ dueDate: '2027-01-07', earlyDays: 5 }));
+    const payload = toPublishPayload([monthly, daily], DEFAULT_SCHEDULE);
+    expect(payload.groups[0]).toMatchObject({ dueDate: '2027-01-07', earlyDays: 5, lateDays: 0 });
+    expect(payload.groups[1]!.dueDate).toBeUndefined();
+    expect(dueWindowLabel(monthly)).toMatch(/^First due .*2027, shows 5 days early, can finish 0 days late$/);
+    expect(dueWindowLabel(daily)).toBeNull();
   });
 });

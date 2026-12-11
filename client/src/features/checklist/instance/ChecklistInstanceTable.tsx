@@ -5,7 +5,7 @@ import { IconChip, Skeleton, StatusChip, ApprovalStatusChip, VerifiedAtChip } fr
 import { TABLE_FRAME_CLASS, TH_CLASS, TH_CORNER_CLASS, TD_CLASS, TD_STICKY_CLASS, NUM_CLASS } from '../../../components/dataTable';
 import { cn } from '@/lib/utils';
 import {
-  getInstanceView, formatClockTime,
+  getInstanceView,
   runCadenceLabel, formatPeriodSpan, displayTitle } from '../checklistDisplay';
 import { useSharedNow } from '../../../lib/useSharedNow';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
@@ -32,7 +32,7 @@ interface TableRowProps {
 const TableRow = memo(({ instance, storeName, assignees, assigneeCount, storePending, assigneesPending }: TableRowProps) => {
   const navigate = useNavigate();
   const now = useSharedNow();
-  const { done, total, isComplete, chipStatus, deadlineTime, verification, doneLate, inLateWindow, closed, closedAt, opensOn } = getInstanceView(instance, now);
+  const { done, total, isComplete, chipStatus, deadlineTime, verification, doneLate, inLateWindow, lateUntil, closed, closedAt, opensOn } = getInstanceView(instance, now);
   const href = `/checklists/${instance.id}`;
 
   const onRowClick = (e: MouseEvent<HTMLTableRowElement>) => {
@@ -53,7 +53,7 @@ const TableRow = memo(({ instance, storeName, assignees, assigneeCount, storePen
           {!closed && <StatusChip status={chipStatus} />}
           {opensOn && <IconChip icon={CalendarClock} tone="bg-primary-600" label={`Opens ${opensOn}`} />}
           {closed && <IconChip icon={AlarmClockOff} tone="bg-danger" label={closedAt ? `Missed, closed ${closedAt}` : 'Missed'} />}
-          {inLateWindow && instance.lateUntilTime && <IconChip icon={AlarmClock} tone="bg-danger" label={`Fill by ${formatClockTime(instance.lateUntilTime)}`} />}
+          {inLateWindow && lateUntil && <IconChip icon={AlarmClock} tone="bg-danger" label={`Fill by ${lateUntil}`} />}
           {doneLate && <IconChip icon={Clock} tone="bg-warning" label="Done late" />}
         </div>
       </td>

@@ -1,24 +1,29 @@
 import { scheduleJob } from '../utils/jobTracker.js';
-import { and, inArray, isNotNull, isNull, sql } from "drizzle-orm"
+import { and, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 import { db } from "../config/db.js"
 import { checklistInstances, checklistInstanceAssignees, checklistInstanceItems } from "../db/schema/index.js"
 import { notificationService } from "../modules/notifications/notification.service.js"
 import { settingsService } from "../modules/settings/settings.service.js"
 import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from "../modules/checklistInstances/checklistInstance.service.js"
 import { missedInstanceIds } from "../modules/checklistInstances/checklistMissedRun.js"
-import { hasRunClosingPassed, runClosingMs } from "../modules/checklistInstances/checklistRunEnd.js"
+import { describeRunEnd, hasRunClosingPassed, runClosingMs } from "../modules/checklistInstances/checklistRunEnd.js"
 import { formatClock } from "../modules/checklistDefinitions/lateWindow.js"
 import { env } from "../config/env.js"
 import { groupValues } from "../utils/groupBy.js"
 
 const NOTIFIER_BATCH_SIZE = 500;
 
+const fillUntilLabel = (row: { lateUntilTime: string | null; lateDays: number } & Parameters<typeof runClosingMs>[0]): string | undefined => {
+    if (row.lateDays > 0) return describeRunEnd(runClosingMs(row, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES), env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
+    return row.lateUntilTime ? formatClock(row.lateUntilTime) : undefined
+}
+
 const isOverdueAndIncomplete = sql`(
     NOT EXISTS (SELECT 1 FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id})
     OR EXISTS (SELECT 1 FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id} AND i.isDone = 0)
 ) AND ${deadlineExpr} <= ${localNowExpr}
   AND ${parentNotDeletedExpr}
-  AND ${checklistInstances.periodStart} >= DATE_SUB(DATE(${localNowExpr}), INTERVAL 3 DAY)`
+  AND ${checklistInstances.periodStart} >= DATE_SUB(DATE(${localNowExpr}), INTERVAL (3 + ${checklistInstances.lateDays}) DAY)`
 
 const notifyOverdueInstances = async () => {
     if (!settingsService.getCached().notifyChecklistOverdueReminders) return
@@ -32,6 +37,7 @@ const notifyOverdueInstances = async () => {
         cutoffTime: checklistInstances.cutoffTime,
         opensTime: checklistInstances.opensTime,
         lateUntilTime: checklistInstances.lateUntilTime,
+        lateDays: checklistInstances.lateDays,
     })
         .from(checklistInstances)
         .where(and(isOverdueAndIncomplete, isNull(checklistInstances.overdueNotifiedAt)))
@@ -65,7 +71,7 @@ const notifyOverdueInstances = async () => {
                 storeId: row.storeId,
                 assigneeIds: assigneeIdsByInstance.get(row.id) ?? [],
                 closed: closedIds.has(row.id),
-                fillUntil: row.lateUntilTime && !closedIds.has(row.id) ? formatClock(row.lateUntilTime) : undefined,
+                fillUntil: closedIds.has(row.id) ? undefined : fillUntilLabel(row),
             })
             notifiedIds.push(row.id)
         } catch (err) {
@@ -92,9 +98,10 @@ const notifyLateWindowEnded = async () => {
         cutoffTime: checklistInstances.cutoffTime,
         opensTime: checklistInstances.opensTime,
         lateUntilTime: checklistInstances.lateUntilTime,
+        lateDays: checklistInstances.lateDays,
     })
         .from(checklistInstances)
-        .where(and(isOverdueAndIncomplete, isNotNull(checklistInstances.lateUntilTime), isNull(checklistInstances.lateEndNotifiedAt)))
+        .where(and(isOverdueAndIncomplete, or(isNotNull(checklistInstances.lateUntilTime), gt(checklistInstances.lateDays, 0)), isNull(checklistInstances.lateEndNotifiedAt)))
         .limit(NOTIFIER_BATCH_SIZE)
 
     const ended = candidates.filter((r) => hasRunClosingPassed(r, Date.now(), env.CHECKLIST_TIMEZONE_OFFSET_MINUTES))
@@ -128,6 +135,7 @@ const remindLateWindowClosing = async () => {
         cutoffTime: checklistInstances.cutoffTime,
         opensTime: checklistInstances.opensTime,
         lateUntilTime: checklistInstances.lateUntilTime,
+        lateDays: checklistInstances.lateDays,
     })
         .from(checklistInstances)
         .where(and(isOverdueAndIncomplete, isNotNull(checklistInstances.lateUntilTime), isNull(checklistInstances.lateReminderNotifiedAt)))

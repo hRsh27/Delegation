@@ -24,6 +24,9 @@ export type EditableGroup = {
   opensTime: string;
   cutoffTime: string;
   lateUntilTime: string;
+  dueDate: string | null;
+  earlyDays: number | null;
+  lateDays: number | null;
   timeConflict: boolean;
   timeProblems: string[];
 };
@@ -47,6 +50,9 @@ export const toEditable = (g: CreateImportGroupPreview): EditableGroup => ({
   opensTime: g.opensTime ?? '',
   cutoffTime: g.cutoffTime ?? '',
   lateUntilTime: g.lateUntilTime ?? '',
+  dueDate: g.dueDate,
+  earlyDays: g.earlyDays,
+  lateDays: g.lateDays,
   timeConflict: g.timeConflict,
   timeProblems: g.timeProblems,
 });
@@ -141,7 +147,22 @@ export const toGroupPayload = (g: EditableGroup): CreateImportGroupPayload => ({
   opensTime: g.opensTime || undefined,
   cutoffTime: g.cutoffTime || undefined,
   lateUntilTime: g.lateUntilTime || undefined,
+  ...(isTimed(g) ? {} : { dueDate: g.dueDate ?? undefined, earlyDays: g.earlyDays ?? undefined, lateDays: g.lateDays ?? undefined }),
 });
+
+const DUE_DAY_FMT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+
+export const dueWindowLabel = (g: Pick<EditableGroup, 'recurrence' | 'dueDate' | 'earlyDays' | 'lateDays'>): string | null => {
+  if (isTimed(g) || !g.recurrence) return null;
+  const parts = [
+    g.dueDate ? `First due ${DUE_DAY_FMT.format(new Date(`${g.dueDate}T00:00:00Z`))}` : 'Due from the start date',
+    g.earlyDays !== null ? `shows ${days(g.earlyDays)} early` : null,
+    g.lateDays !== null ? `can finish ${days(g.lateDays)} late` : null,
+  ];
+  return parts.filter(Boolean).join(', ');
+};
 
 // Batch-wide schedule picked after the review. Times from the sheet win over these.
 export type ScheduleState = {
