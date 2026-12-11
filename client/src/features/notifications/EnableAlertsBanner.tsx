@@ -3,27 +3,16 @@ import { BellRing, X } from 'lucide-react';
 import { Button } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { usePushDevice } from './usePushDevice';
-
-const DISMISS_KEY = 'tm-alerts-prompt-dismissed-at';
-const DISMISS_DAYS = 2;
-
-const recentlyDismissed = () => {
-  try {
-    const at = Number(localStorage.getItem(DISMISS_KEY));
-    return Number.isFinite(at) && at > 0 && Date.now() - at < DISMISS_DAYS * 24 * 60 * 60_000;
-  } catch {
-    return false;
-  }
-};
+import { alertsPromptDismissed, dismissAlertsPrompt } from './alertsPromptDismiss';
 
 export const EnableAlertsBanner = () => {
   const { isPreviewing } = useAuth();
-  const [hidden, setHidden] = useState(recentlyDismissed);
+  const [hidden, setHidden] = useState(alertsPromptDismissed);
   const push = usePushDevice();
   if (isPreviewing || hidden || !push.canOffer) return null;
 
   const dismiss = () => {
-    try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { void 0; }
+    dismissAlertsPrompt();
     setHidden(true);
   };
 

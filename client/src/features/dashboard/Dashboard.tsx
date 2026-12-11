@@ -15,6 +15,7 @@ import { directionBetween, hasBackArrow, type NavDirection } from '../../lib/app
 import { useEdgeSwipeOpen } from '../../lib/useEdgeSwipeOpen';
 import { useEdgeSwipeBack } from '../../lib/useEdgeSwipeBack';
 
+const AlertsPermissionPrompt = lazy(() => import('../notifications/AlertsPermissionPrompt').then((m) => ({ default: m.AlertsPermissionPrompt })));
 const ChecklistAlarmBanner = lazy(() => import('../checklist/instance/ChecklistAlarmBanner').then((m) => ({ default: m.ChecklistAlarmBanner })));
 
 const SIDEBAR_KEY = 'karya-app-sidebar';
@@ -122,6 +123,7 @@ export const Dashboard = () => {
               )}
               <Suspense fallback={null}>
                 <ChecklistAlarmBanner />
+                <AlertsPermissionPrompt />
               </Suspense>
               <Suspense fallback={<RouteFallback />}>
                 <div
