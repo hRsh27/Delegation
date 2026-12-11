@@ -479,6 +479,27 @@ export const pushSubscriptions = mysqlTable(
   ],
 );
 
+export const NATIVE_PUSH_PLATFORMS = ['ANDROID', 'IOS'] as const;
+export type NativePushPlatform = (typeof NATIVE_PUSH_PLATFORMS)[number];
+
+/** A phone running the KaryaOS store app: its Firebase (Android) or Apple (iPhone) push token. */
+export const nativePushTokens = mysqlTable(
+  'NativePushToken',
+  {
+    id: varchar('id', { length: 191 }).primaryKey().$defaultFn(() => createId()),
+    userId: varchar('userId', { length: 191 }).notNull().references(() => users.id, { onDelete: 'cascade' }),
+    platform: mysqlEnum('platform', NATIVE_PUSH_PLATFORMS).notNull(),
+    tokenHash: varchar('tokenHash', { length: 64 }).notNull(),
+    token: text('token').notNull(),
+    createdAt: datetime('createdAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
+    lastUsedAt: datetime('lastUsedAt', { mode: 'date' }),
+  },
+  (table) => [
+    uniqueIndex('NativePushToken_tokenHash_key').on(table.tokenHash),
+    index('NativePushToken_userId_idx').on(table.userId),
+  ],
+);
+
 /** The server's own Web Push key pair, made once when .env has none. Never sent to clients except the public key. */
 export const pushKeys = mysqlTable('PushKey', {
   id: varchar('id', { length: 32 }).primaryKey(),

@@ -2,7 +2,7 @@ import { inArray } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
 import { sendMail } from "../../config/mailer.js"
-import { pushSubscriptions, users } from "../../db/schema/core.js"
+import { nativePushTokens, pushSubscriptions, users } from "../../db/schema/core.js"
 import { settingsService } from "../settings/settings.service.js"
 import { escapeHtml } from "../../utils/escapeHtml.js"
 
@@ -20,15 +20,17 @@ const emailBody = (rows: UrgentRow[]) => {
     return `<p>These need attention and no phone alert is set up for your account:</p><ul>${items}</ul>${more}<p><a href="${escapeHtml(env.CLIENT_URL)}">Open KaryaOS</a></p>`
 }
 
-export const emailUrgentWithoutPush = async (rows: UrgentRow[], pushConfigured: boolean) => {
+export const emailUrgentWithoutPush = async (rows: UrgentRow[], pushConfigured: { web: boolean; app: boolean }) => {
     if (!env.SMTP_HOST) return
     const urgent = rows.filter((row) => URGENT_TYPE.test(row.type))
     if (!urgent.length) return
 
     const recipientIds = [...new Set(urgent.map((row) => row.recipientId))]
-    const withPush = pushConfigured
-        ? new Set((await db.select({ userId: pushSubscriptions.userId }).from(pushSubscriptions).where(inArray(pushSubscriptions.userId, recipientIds))).map((r) => r.userId))
-        : new Set<string>()
+    const [web, app] = await Promise.all([
+        pushConfigured.web ? db.select({ userId: pushSubscriptions.userId }).from(pushSubscriptions).where(inArray(pushSubscriptions.userId, recipientIds)) : Promise.resolve([]),
+        pushConfigured.app ? db.select({ userId: nativePushTokens.userId }).from(nativePushTokens).where(inArray(nativePushTokens.userId, recipientIds)) : Promise.resolve([]),
+    ])
+    const withPush = new Set([...web, ...app].map((r) => r.userId))
     const needEmail = recipientIds.filter((id) => !withPush.has(id))
     if (!needEmail.length) return
 

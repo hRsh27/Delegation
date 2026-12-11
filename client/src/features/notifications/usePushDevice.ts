@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { notificationApi } from '../../api/notifications';
 import { disablePush, enablePush, isPushOnThisDevice, pushSupported, type EnablePushResult } from '../../lib/push';
+import { appPushPlatform, appPushState, disableAppPush, enableAppPush } from '../../lib/nativePush';
 import { handleQueryRetry, notifyError } from '../../lib/queryHelpers';
 
 const PUSH_KEY = ['notifications', 'push-status'] as const;
@@ -16,27 +17,44 @@ const RESULT_TOAST: Record<EnablePushResult, { ok: boolean; text: string }> = {
   'no-worker': { ok: false, text: UNSUPPORTED },
 };
 
+const APP_DENIED = 'Alerts are blocked for KaryaOS. Allow notifications for the app in your phone settings, then try again.';
+
+type DeviceState = { on: boolean; blocked: boolean };
+
 export const usePushDevice = () => {
   const queryClient = useQueryClient();
-  const [onDevice, setOnDevice] = useState<boolean | null>(null);
+  const [device, setDevice] = useState<DeviceState | null>(null);
   const [busy, setBusy] = useState(false);
   const status = useQuery({ queryKey: PUSH_KEY, queryFn: () => notificationApi.pushStatus().then((r) => r.data), retry: handleQueryRetry });
   const devices = status.data?.devices;
+  // The store app rings through the phone's own push (with the alarm tone); browsers and older app builds use web push.
+  const appPlatform = appPushPlatform();
 
   useEffect(() => {
-    void isPushOnThisDevice().then(setOnDevice);
-  }, [devices]);
+    let live = true;
+    const read: Promise<DeviceState> = appPlatform
+      ? appPushState().then((s) => ({ on: s === 'on', blocked: s === 'blocked' }))
+      : isPushOnThisDevice().then((on) => ({ on, blocked: pushSupported() && Notification.permission === 'denied' }));
+    void read.catch(() => ({ on: false, blocked: false })).then((next) => { if (live) setDevice(next); });
+    return () => { live = false; };
+  }, [devices, appPlatform]);
+
+  const turnOn = async (): Promise<{ ok: boolean; text: string }> => {
+    if (!appPlatform) return RESULT_TOAST[await enablePush(status.data?.publicKey ?? null)];
+    if (!status.data?.appPlatforms?.includes(appPlatform)) return RESULT_TOAST['not-configured'];
+    return (await enableAppPush(appPlatform)) === 'ok' ? RESULT_TOAST.ok : { ok: false, text: APP_DENIED };
+  };
 
   const toggle = async (on: boolean) => {
     setBusy(true);
     try {
       if (on) {
-        const result = RESULT_TOAST[await enablePush(status.data?.publicKey ?? null)];
-        if (result.ok) setOnDevice(true);
+        const result = await turnOn();
+        if (result.ok) setDevice({ on: true, blocked: false });
         (result.ok ? toast.success : toast.error)(result.text);
       } else {
-        await disablePush();
-        setOnDevice(false);
+        await (appPlatform ? disableAppPush() : disablePush());
+        setDevice((d) => ({ on: false, blocked: d?.blocked ?? false }));
         toast.success('Alerts are off for this device');
       }
       await queryClient.invalidateQueries({ queryKey: PUSH_KEY });
@@ -47,9 +65,9 @@ export const usePushDevice = () => {
     }
   };
 
-  const supported = pushSupported();
-  const blocked = supported && Notification.permission === 'denied';
-  const configured = status.data?.configured ?? false;
+  const supported = !!appPlatform || pushSupported();
+  const configured = appPlatform ? !!status.data?.appPlatforms?.includes(appPlatform) : status.data?.configured ?? false;
+  const onDevice = device ? device.on : null;
 
   return {
     status,
@@ -57,7 +75,7 @@ export const usePushDevice = () => {
     busy,
     supported,
     configured,
-    canOffer: onDevice === false && supported && !blocked && configured,
+    canOffer: onDevice === false && supported && !device?.blocked && configured,
     toggle,
   };
 };
