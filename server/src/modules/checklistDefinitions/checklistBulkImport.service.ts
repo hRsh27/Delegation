@@ -77,13 +77,18 @@ const buildRowFromRecord = (record: SheetRecord, rowIndex: number): BulkImportRa
     }
 }
 
+// A filled Question column only appears in the Create checklists sheet, never in an assignment sheet.
+const QUESTION_HEADERS = new Set(["question", "questions"])
+export const hasQuestionColumn = (records: SheetRecord[]): boolean =>
+    records.some((r) => Object.entries(r).some(([key, value]) => QUESTION_HEADERS.has(key.trim().toLowerCase()) && String(value ?? "").trim() !== ""))
+
 export const checklistBulkImportService = {
-    async parseFile(buffer: Buffer, mimetype: string): Promise<{ rows: BulkImportRawRow[]; warnings: string[] }> {
+    async parseFile(buffer: Buffer, mimetype: string): Promise<{ rows: BulkImportRawRow[]; warnings: string[]; createSheet: boolean }> {
         const { records, warnings } = await parseSheetRecords(buffer, mimetype)
         const rows = records
             .map((r, i) => buildRowFromRecord(r, i + 1))
             .filter((r): r is BulkImportRawRow => r !== null)
-        return { rows, warnings }
+        return { rows, warnings, createSheet: hasQuestionColumn(records) }
     },
 
     async matchRows(rawRows: BulkImportRawRow[]): Promise<BulkImportPreviewResult> {

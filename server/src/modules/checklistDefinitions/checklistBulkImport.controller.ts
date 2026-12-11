@@ -16,10 +16,10 @@ export const checklistBulkImportController = {
 
     preview: asyncHandler(async (req: Request, res: Response) => {
         if (!req.file) throw AppError.badRequest("A file is required.")
-        const { rows: rawRows, warnings } = await checklistBulkImportService.parseFile(req.file.buffer, req.file.mimetype)
+        const { rows: rawRows, warnings, createSheet } = await checklistBulkImportService.parseFile(req.file.buffer, req.file.mimetype)
         if (!rawRows.length) throw AppError.unprocessable("No usable rows were found in this file.")
         const result = await checklistBulkImportService.matchRows(rawRows)
-        res.json({ success: true, data: { ...result, warnings } })
+        res.json({ success: true, data: { ...result, warnings, createSheet } })
     }),
 
     publish: asyncHandler(async (req: Request, res: Response) => {
