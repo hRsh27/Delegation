@@ -22,6 +22,7 @@ export type AdminUser = {
     weekOffDays?: number[] | null;
     employeeId?: string | null;
     canCompleteAll?: boolean;
+    checklistQuestionView?: boolean;
     createdAt: string;
 };
 
@@ -56,6 +57,7 @@ export type UpdateUserPayload = Partial<Omit<CreateUserPayload, "password" | "cu
     weekOffDays?: number[];
     employeeId?: string;
     canCompleteAll?: boolean;
+    checklistQuestionView?: boolean;
 };
 export type BulkUpdateUsersPayload = {
     ids: string[];

@@ -61,6 +61,7 @@ const publicUserColumns = {
     employeeId: users.employeeId,
     mustChangePassword: users.mustChangePassword,
     canCompleteAll: users.canCompleteAll,
+    checklistQuestionView: users.checklistQuestionView,
     createdAt: users.createdAt,
     updatedAt: users.updatedAt,
 };
@@ -72,7 +73,7 @@ const getSafeById = async (id: string) => {
 
 const userSnapshot = (u: {
     email: string; role: string; customRoleId?: string | null; isActive: boolean; firstName: string; lastName: string | null; gender: string | null; dressTypeId: string | null; reportsToId?: string | null;
-    phone: string | null; departmentId: string | null; storeId: string | null; weekOffDays: number[] | null; rank?: number | null; employeeId?: string | null; canCompleteAll?: boolean;
+    phone: string | null; departmentId: string | null; storeId: string | null; weekOffDays: number[] | null; rank?: number | null; employeeId?: string | null; canCompleteAll?: boolean; checklistQuestionView?: boolean;
 }) => ({
     email: u.email,
     role: u.role,
@@ -90,6 +91,7 @@ const userSnapshot = (u: {
     rank: u.rank ?? null,
     employeeId: u.employeeId ?? null,
     canCompleteAll: u.canCompleteAll ?? false,
+    checklistQuestionView: u.checklistQuestionView ?? false,
 });
 
 const getActiveCustomRoleOrThrow = async (id: string) => {
@@ -262,6 +264,8 @@ export const userService = {
 
         const completeAllChanged = input.canCompleteAll !== undefined && input.canCompleteAll !== before.canCompleteAll;
         if (completeAllChanged && actorRole !== 'ADMIN') throw AppError.forbidden("Only an admin can give or remove Complete all.");
+        const questionViewChanged = input.checklistQuestionView !== undefined && input.checklistQuestionView !== before.checklistQuestionView;
+        if (questionViewChanged && !isAdminOrPc(actorRole)) throw AppError.forbidden("Only an admin or PC can change the checklist questions view.");
 
         let newRole = input.role ?? before.role;
         let newCustomRoleId: string | null | undefined = input.customRoleId;
@@ -306,6 +310,7 @@ export const userService = {
         if (input.isActive !== undefined) set.isActive = input.isActive;
         if (employeeIdChanged) set.employeeId = nextEmployeeId;
         if (completeAllChanged) set.canCompleteAll = input.canCompleteAll;
+        if (questionViewChanged) set.checklistQuestionView = input.checklistQuestionView;
         if (roleChanged) {
             set.role = newRole;
             set.rank = deriveDefaultRank(newRole, input.rank);

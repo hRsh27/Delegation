@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { haptic } from '../../../lib/haptics';
 import { useRefreshOnNewDay } from '../useRefreshOnNewDay';
-import { useParams, useNavigate } from 'react-router';
+import { useParams, useNavigate, useSearchParams } from 'react-router';
 import { useGoBack } from '../../../lib/historyBack';
 import { ArrowDown, ArrowLeft, CheckCheck, ShieldQuestion, CornerUpLeft, Pencil, Clock, ClipboardX, ListTodo, Eye, RotateCcw, History } from 'lucide-react';
 import { RunActivityDialog } from './RunActivityDialog';
@@ -137,6 +137,18 @@ export const ChecklistInstanceDetail = () => {
   }, [status, instance?.submittedBy, user?.id]);
   const { data: myExtraDays } = useMyExtraWorkingDaysQuery();
   const { data: myProfile } = useMyProfileQuery();
+  // Admin/PC switch per person: questions by cadence, no checklist names.
+  const questionView = myProfile?.checklistQuestionView === true;
+  // ?question=<itemId> (from the questions view) opens the run scrolled to that question, once.
+  const [searchParams] = useSearchParams();
+  const questionId = searchParams.get('question');
+  const jumpedTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!instance || !questionId || jumpedTo.current === questionId) return;
+    if (!instance.items.some((item) => item.id === questionId)) return;
+    jumpedTo.current = questionId;
+    requestAnimationFrame(() => focusRow(questionId));
+  }, [instance, questionId]);
   const [pickedShow, setShow] = useState<ShowMode | null>(null);
   const [oneIndex, setOneIndex] = useState(0);
   const [editAnswers, setEditAnswers] = useState(false);
@@ -302,7 +314,9 @@ export const ChecklistInstanceDetail = () => {
       <div className={cn(PANEL_CLASS, 'sticky top-0 z-20 flex flex-col gap-3 p-3.5 sm:p-5')}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="t-title font-display font-bold leading-snug text-text break-words">{displayTitle(instance.title)}</h1>
+            <h1 className="t-title font-display font-bold leading-snug text-text break-words">
+              {questionView ? `${runCadenceLabel(instance)} questions, ${formatPeriodSpan(instance)}` : displayTitle(instance.title)}
+            </h1>
             <p className="t-meta font-display text-text-muted line-clamp-2">{metaParts.join(' · ')}</p>
             <KeyDates instance={instance} />
           </div>

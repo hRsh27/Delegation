@@ -155,6 +155,8 @@ export const users = mysqlTable(
     passwordChangedAt: datetime('passwordChangedAt', { mode: 'date' }),
     mustChangePassword: boolean('mustChangePassword').notNull().default(false),
     canCompleteAll: boolean('canCompleteAll').notNull().default(false),
+    /** Admin/PC switch: My Checklists lists this person's questions by cadence and hides checklist names. */
+    checklistQuestionView: boolean('checklistQuestionView').notNull().default(false),
     deactivatedAt: datetime('deactivatedAt', { mode: 'date' }),
     employeeId: varchar('employeeId', { length: 32 }),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
