@@ -27,9 +27,11 @@ describe("rangeProblem", () => {
         expect(rangeProblem("2026-10-29", "2027-03-01", today, "ADMIN")).toMatch(/at most/)
         expect(rangeProblem("2026-10-01", "2026-10-02", today, "ADMIN")).toMatch(/last 14 days/)
     })
-    it("limits heads to yesterday onward", () => {
-        expect(rangeProblem("2026-10-28", "2026-10-29", today, "MANAGER")).toBeNull()
-        expect(rangeProblem("2026-10-27", "2026-10-29", today, "SENIOR")).toMatch(/ask an admin/i)
+    it("lets staff and heads go back 7 days", () => {
+        expect(rangeProblem("2026-10-22", "2026-10-29", today, "USER")).toBeNull()
+        expect(rangeProblem("2026-10-22", "2026-10-29", today, "MANAGER")).toBeNull()
+        expect(rangeProblem("2026-10-21", "2026-10-29", today, "USER")).toMatch(/last 7 days.*ask pc or admin/i)
+        expect(rangeProblem("2026-10-21", "2026-10-29", today, "SENIOR")).toMatch(/ask pc or admin/i)
         expect(rangeProblem("2026-10-20", "2026-10-29", today, "PC")).toBeNull()
     })
 })

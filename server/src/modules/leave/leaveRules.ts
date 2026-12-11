@@ -5,9 +5,10 @@ export type LeaveTarget = { id: string; role: string; departmentId: string | nul
 
 export const MAX_LEAVE_DAYS = 90
 export const MAX_BACKDATE_DAYS = 14
-const MAX_HEAD_BACKDATE_DAYS = 1
+// Staff and HODs can ask for up to a week back; the two-step approval still decides it.
+const MAX_STAFF_BACKDATE_DAYS = 7
 
-export const backdateLimitFor = (role: string): number => (isAdminOrPc(role) ? MAX_BACKDATE_DAYS : MAX_HEAD_BACKDATE_DAYS)
+export const backdateLimitFor = (role: string): number => (isAdminOrPc(role) ? MAX_BACKDATE_DAYS : MAX_STAFF_BACKDATE_DAYS)
 
 const DAY_MS = 86_400_000
 
@@ -26,7 +27,9 @@ export const rangeProblem = (from: string, to: string, today: string, actorRole:
     if (from > to) return "The last day can't be before the first day."
     if (eachDay(from, to).length > MAX_LEAVE_DAYS) return `Leave can be at most ${MAX_LEAVE_DAYS} days at a time.`
     const backdate = backdateLimitFor(actorRole)
-    if (dayNumber(today) - dayNumber(from) > backdate) return backdate === 1 ? "You can add leave from yesterday onward. Ask an admin for older days." : `Leave can only be added for the last ${backdate} days or later.`
+    if (dayNumber(today) - dayNumber(from) > backdate) {
+        return isAdminOrPc(actorRole) ? `Leave can only be added for the last ${backdate} days or later.` : `You can add leave for the last ${backdate} days or later. Ask PC or Admin for older days.`
+    }
     return null
 }
 
