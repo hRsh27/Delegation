@@ -10,7 +10,7 @@ import { ALARM_TYPE } from "../notifications/urgentEmail.js"
 import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from "./checklistInstanceShared.js"
 import { runClosingSql } from "./checklistMissedRun.js"
 import { describeRunEnd, runClosingMs, runDeadlineMs } from "./checklistRunEnd.js"
-import { DUE_ALARM_HOUR, SNOOZE_CHOICES_BY_KIND, snoozeUntil, type AlarmKind, type SnoozeChoice } from "./alarmSnooze.js"
+import { DUE_ALARM_HOUR, SNOOZE_CHOICES_BY_KIND, alarmKindOf, snoozeFits, snoozeUntil, type AlarmKind, type SnoozeChoice } from "./alarmSnooze.js"
 import { groupBy } from "../../utils/groupBy.js"
 
 export const ALARM_LEAD_MINUTES = 30
@@ -20,8 +20,6 @@ const MINUTE_MS = 60_000
 const ALARM_REPEAT_MINUTES: Record<AlarmKind, number> = { CLOSING: 10, DUE: 30 }
 
 const timedRunExpr = inArray(checklistInstances.recurrence, ["DAILY", "ONE_TIME"])
-
-const kindOf = (recurrence: string): AlarmKind => (recurrence === "DAILY" || recurrence === "ONE_TIME" ? "CLOSING" : "DUE")
 
 const openItemsExpr = sql<number>`(SELECT COUNT(*) FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id} AND i.isDone = 0)`
 
@@ -81,7 +79,7 @@ const isPastDueDay = (row: RingingRow, nowMs: number) => runDeadlineMs(row, env.
 const alarmText = (row: RingingRow, nowMs: number): { title: string; message: string } => {
     const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
     const open = Number(row.openItems)
-    if (kindOf(row.recurrence) === "CLOSING") {
+    if (alarmKindOf(row.recurrence) === "CLOSING") {
         const minutesLeft = Math.max(1, Math.round((runDeadlineMs(row, offset) - nowMs) / MINUTE_MS))
         const closesAt = row.cutoffTime ? formatClock(row.cutoffTime) : "the end of the day"
         return {
@@ -144,7 +142,7 @@ export const myRingingAlarms = async (user: AccessTokenPayload) => {
     const nowMs = Date.now()
     const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
     return rows.map((row) => {
-        const kind = kindOf(row.recurrence)
+        const kind = alarmKindOf(row.recurrence)
         return {
             instanceId: row.instanceId,
             title: row.title,
@@ -160,11 +158,16 @@ export const myRingingAlarms = async (user: AccessTokenPayload) => {
 }
 
 export const snoozeAlarm = async (instanceId: string, choice: SnoozeChoice, user: AccessTokenPayload) => {
-    const [link] = await db.select({ id: checklistInstanceAssignees.id }).from(checklistInstanceAssignees)
+    const [link] = await db.select({ id: checklistInstanceAssignees.id, recurrence: checklistInstances.recurrence }).from(checklistInstanceAssignees)
+        .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceAssignees.instanceId))
         .where(and(eq(checklistInstanceAssignees.instanceId, instanceId), eq(checklistInstanceAssignees.userId, user.sub)))
         .limit(1)
     if (!link) throw AppError.forbidden("Only the people filling this checklist can snooze its alarm.")
-    const snoozedUntil = snoozeUntil(choice, Date.now(), env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
+    const nowMs = Date.now()
+    if (!snoozeFits(alarmKindOf(link.recurrence), choice, nowMs, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)) {
+        throw AppError.badRequest("This alarm can't be snoozed that long. It closes soon.")
+    }
+    const snoozedUntil = snoozeUntil(choice, nowMs, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
     await db.update(checklistInstanceAssignees).set({ alarmSnoozedUntil: snoozedUntil }).where(eq(checklistInstanceAssignees.id, link.id))
     return { instanceId, snoozedUntil: snoozedUntil.toISOString() }
 }

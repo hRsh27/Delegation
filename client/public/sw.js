@@ -74,6 +74,24 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+const SNOOZE_ACTIONS = {
+  snooze10: { choice: '10m', title: 'Snooze 10 min', again: 'in 10 minutes' },
+  snooze30: { choice: '30m', title: 'Snooze 30 min', again: 'in 30 minutes' },
+  snooze2h: { choice: '2h', title: 'Snooze 2 h', again: 'in 2 hours' },
+  snoozeTomorrow: { choice: 'tomorrow', title: 'Until tomorrow', again: 'tomorrow morning' },
+};
+
+// Phones show two buttons next to Open, so an alarm gets its first two snooze choices: 10 or 30 min before a
+// daily checklist closes, 30 min or 2 h on a due day. Without a list it keeps the short ones.
+const snoozeActionsFor = (choices) => {
+  const wanted = Array.isArray(choices) && choices.length ? choices : ['10m', '30m'];
+  return Object.entries(SNOOZE_ACTIONS)
+    .filter(([, a]) => wanted.includes(a.choice))
+    .sort(([, a], [, b]) => wanted.indexOf(a.choice) - wanted.indexOf(b.choice))
+    .slice(0, 2)
+    .map(([action, a]) => ({ action, title: a.title }));
+};
+
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -96,9 +114,7 @@ self.addEventListener('push', (event) => {
         silent: false,
         requireInteraction: alarm || !!data.urgent,
         timestamp: Date.now(),
-        actions: alarm && data.snoozeToken
-          ? [{ action: 'open', title: 'Open' }, { action: 'snooze30', title: 'Snooze 30 min' }, { action: 'snooze2h', title: 'Snooze 2 h' }]
-          : [{ action: 'open', title: 'Open' }],
+        actions: alarm && data.snoozeToken ? [{ action: 'open', title: 'Open' }, ...snoozeActionsFor(data.snoozeChoices)] : [{ action: 'open', title: 'Open' }],
         data: { url: data.url || '/', apiUrl: data.apiUrl, snoozeToken: data.snoozeToken },
       }),
       self.navigator && self.navigator.setAppBadge ? (badge > 0 ? self.navigator.setAppBadge(badge) : self.navigator.clearAppBadge()).catch(() => undefined) : Promise.resolve(),
@@ -106,12 +122,6 @@ self.addEventListener('push', (event) => {
   );
 });
 
-const SNOOZE_ACTIONS = {
-  snooze10: { choice: '10m', again: 'in 10 minutes' },
-  snooze30: { choice: '30m', again: 'in 30 minutes' },
-  snooze2h: { choice: '2h', again: 'in 2 hours' },
-  snoozeTomorrow: { choice: 'tomorrow', again: 'tomorrow morning' },
-};
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
