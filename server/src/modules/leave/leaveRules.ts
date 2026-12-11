@@ -30,7 +30,7 @@ export const rangeProblem = (from: string, to: string, today: string, actorRole:
     return null
 }
 
-export type LeaveStatus = "PENDING" | "APPROVED" | "DECLINED"
+export type LeaveStatus = "PENDING" | "PENDING_FINAL" | "APPROVED" | "DECLINED"
 export type LeaveScope = "all" | "department" | "own"
 
 export const leaveScopeFor = (role: string): LeaveScope =>
@@ -39,11 +39,19 @@ export const leaveScopeFor = (role: string): LeaveScope =>
 export const canAskForOwnLeave = (actor: LeaveActor, target: LeaveTarget): boolean =>
     target.id === actor.sub && target.isActive && actor.role !== "OWNER"
 
-export const statusForNewLeave = (actor: LeaveActor, target: LeaveTarget): LeaveStatus =>
-    target.id === actor.sub && !isAdminOrPc(actor.role) ? "PENDING" : "APPROVED"
+export const isAwaitingDecision = (status: LeaveStatus): boolean => status === "PENDING" || status === "PENDING_FINAL"
+
+// Two steps: the HOD approves first (PENDING -> PENDING_FINAL), then PC or Admin gives the final approval.
+// PC and Admin can also approve a PENDING request outright, e.g. when the department has no HOD.
+export const approvedStatusFor = (role: string): LeaveStatus => (isAdminOrPc(role) ? "APPROVED" : "PENDING_FINAL")
+
+export const statusForNewLeave = (actor: LeaveActor, target: LeaveTarget): LeaveStatus => {
+    if (isAdminOrPc(actor.role)) return "APPROVED"
+    return target.id === actor.sub ? "PENDING" : "PENDING_FINAL"
+}
 
 export const canDecideLeave = (actor: LeaveActor, target: LeaveTarget, status: LeaveStatus): boolean =>
-    status === "PENDING" && target.id !== actor.sub && canManageLeave(actor, target)
+    target.id !== actor.sub && canManageLeave(actor, target) && (status === "PENDING" || (status === "PENDING_FINAL" && isAdminOrPc(actor.role)))
 
 export const canRemoveLeave = (actor: LeaveActor, target: LeaveTarget, leave: { status: LeaveStatus; startDate: string }, today: string): boolean =>
     canManageLeave(actor, target) || (target.id === actor.sub && actor.role !== "OWNER" && (leave.status !== "APPROVED" || leave.startDate > today))

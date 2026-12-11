@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Ban, CalendarOff, Clock3, History, Hourglass } from 'lucide-react';
+import { Ban, CalendarOff, Clock3, History, Hourglass, UserCheck } from 'lucide-react';
 import { IconChip } from '../../components';
 import type { LeaveEntry } from '../../api/leave';
 import { daysBetween, plural, statusKeyOf, type StatusKey } from './leaveDisplay';
@@ -20,7 +20,8 @@ const CHIP_LOOK: Record<StatusKey, ChipLook> = {
   now: { icon: CalendarOff, tone: 'bg-vivid-blue', labelClassName: 'text-vivid-blue-text', label: () => 'On leave now' },
   coming: { icon: Clock3, tone: 'bg-vivid-sky', labelClassName: 'text-vivid-sky-text', label: STARTS_IN },
   recent: { icon: History, tone: 'bg-surface-hover/80', label: (entry, today) => `Ended ${plural(daysBetween(entry.endDate, today), 'day', 'days')} ago` },
-  pending: { icon: Hourglass, tone: 'bg-warning', labelClassName: 'text-warning', label: () => 'Waiting for approval' },
+  pending: { icon: Hourglass, tone: 'bg-warning', labelClassName: 'text-warning', label: () => 'Waiting for HOD approval' },
+  final: { icon: UserCheck, tone: 'bg-warning', labelClassName: 'text-warning', label: () => 'Waiting for final approval' },
   declined: { icon: Ban, tone: 'bg-danger', labelClassName: 'text-danger', label: () => 'Declined' },
 };
 

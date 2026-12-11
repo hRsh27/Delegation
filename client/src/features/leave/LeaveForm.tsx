@@ -49,6 +49,7 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
   const myDepartmentId = user?.departmentId ?? null;
   const forSelf = userId === myId;
   const isRequest = forSelf && !isOrgWide;
+  const needsApproval = !isOrgWide;
 
   const pickable = useMemo<AssignableUser[]>(() => {
     const others = (people ?? [])
@@ -87,7 +88,7 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
     <>
       <Button type="button" variant="outline" size="sm" onClick={onClose} className="max-sm:h-11">Cancel</Button>
       <Button type="button" variant="primary" size="sm" disabled={!ready || preview.isError} isLoading={create.isPending} onClick={submit} className="max-sm:h-11">
-        {isRequest ? 'Send request' : 'Save leave'}
+        {isRequest ? 'Send request' : needsApproval ? 'Send for approval' : 'Save leave'}
       </Button>
     </>
   );
@@ -99,8 +100,10 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
       icon={<CalendarOff className="size-5" />}
       title={canRecordOthers ? 'Record leave' : 'Ask for leave'}
       description={isRequest
-        ? 'Your manager approves it. Once approved, your checklists are skipped on these days so your score does not drop.'
-        : 'Their checklists are skipped on these days, so their score does not drop.'}
+        ? 'Your HOD approves it first, then PC or Admin gives the final approval. After that, your checklists are skipped on these days so your score does not drop.'
+        : needsApproval
+          ? 'PC or Admin gives the final approval. After that, their checklists are skipped on these days so their score does not drop.'
+          : 'Their checklists are skipped on these days, so their score does not drop.'}
       footer={footer}
       showCloseButton={false}
       draggable
@@ -120,7 +123,7 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
               pickerTitle="Leave for"
               allowCreate={false}
             />
-            {isRequest && <span className="t-meta text-text-muted">Your own leave goes to {isHead ? 'Admin or PC' : 'your manager'} for approval.</span>}
+            {isRequest && <span className="t-meta text-text-muted">Your own leave goes to {isHead ? 'Admin or PC' : 'your HOD, then PC or Admin'} for approval.</span>}
           </div>
         )}
 
@@ -164,8 +167,8 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
                 <p className="flex items-start gap-2 t-meta font-display font-semibold text-text">
                   <ClipboardList className="mt-px size-3.5 shrink-0 text-text-light" aria-hidden />
                   {preview.data.runs > 0
-                    ? `${label(preview.data.runs, 'checklist', 'checklists')} nobody has started will be removed for these days${isRequest ? ' once approved' : ''}.`
-                    : isRequest ? 'Once approved, new checklists are skipped on these days.' : 'No checklists to remove now. New ones are skipped on these days.'}
+                    ? `${label(preview.data.runs, 'checklist', 'checklists')} nobody has started will be removed for these days${needsApproval ? ' once finally approved' : ''}.`
+                    : needsApproval ? 'Once finally approved, new checklists are skipped on these days.' : 'No checklists to remove now. New ones are skipped on these days.'}
                 </p>
                 {(preview.data.openTickets > 0 || preview.data.openDelegations > 0) && (
                   <p className="flex items-start gap-2 t-meta font-display text-text-secondary">

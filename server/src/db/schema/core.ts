@@ -65,7 +65,7 @@ export const holidays = mysqlTable(
 );
 
 export const EXTRA_WORKING_DAY_SCOPES = ['ALL', 'DEPARTMENT', 'STORE', 'PEOPLE'] as const;
-export const LEAVE_STATUSES = ['PENDING', 'APPROVED', 'DECLINED'] as const;
+export const LEAVE_STATUSES = ['PENDING', 'PENDING_FINAL', 'APPROVED', 'DECLINED'] as const;
 
 export const extraWorkingDays = mysqlTable(
   'ExtraWorkingDay',
@@ -526,6 +526,8 @@ export const personLeaves = mysqlTable(
     endDate: varchar('endDate', { length: 10 }).notNull(),
     reason: varchar('reason', { length: 191 }),
     status: mysqlEnum('status', LEAVE_STATUSES).notNull().default('APPROVED'),
+    hodApprovedBy: varchar('hodApprovedBy', { length: 191 }),
+    hodApprovedAt: datetime('hodApprovedAt', { mode: 'date' }),
     decidedBy: varchar('decidedBy', { length: 191 }),
     decidedAt: datetime('decidedAt', { mode: 'date' }),
     declineNote: varchar('declineNote', { length: 191 }),

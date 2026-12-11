@@ -23,11 +23,29 @@ const headsFor = async (userId: string, departmentId: string | null) => {
 
 export const notifyLeaveRequested = async (person: { id: string; name: string; departmentId: string | null }, startDate: string, endDate: string) => {
     const heads = await headsFor(person.id, person.departmentId)
-    const recipients = heads.length ? heads : (await activeVerifierIds()).filter((id) => id !== person.id)
+    const recipients = heads.length ? heads : await finalApproversFor(person.id)
     await notifyMany(recipients, {
         type: "LEAVE_REQUESTED",
         title: "Leave request",
         message: `${person.name} asked for leave on ${leaveRangeText(startDate, endDate)}. Approve or decline it on the Leave page.`,
+    })
+}
+
+const finalApproversFor = async (personId: string) => (await activeVerifierIds()).filter((id) => id !== personId)
+
+// The HOD approved (or recorded) the leave; PC and Admin give the final approval.
+export const notifyLeaveAwaitingFinal = async (person: { id: string; name: string }, hodName: string, startDate: string, endDate: string, tellPerson: boolean) => {
+    const range = leaveRangeText(startDate, endDate)
+    await notifyMany(await finalApproversFor(person.id), {
+        type: "LEAVE_FINAL_APPROVAL",
+        title: "Leave needs final approval",
+        message: `${hodName} approved leave for ${person.name} on ${range}. Give the final approval or decline it on the Leave page.`,
+    })
+    if (!tellPerson) return
+    await notifyMany([person.id], {
+        type: "LEAVE_HOD_APPROVED",
+        title: "Leave approved by your HOD",
+        message: `${hodName} approved your leave on ${range}. It now waits for the final approval from PC or Admin.`,
     })
 }
 

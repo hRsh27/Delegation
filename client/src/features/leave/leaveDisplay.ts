@@ -21,8 +21,8 @@ export const openWorkText = (entry: Pick<LeaveEntry, 'openTickets' | 'openDelega
     .join(' and ');
 
 export type Phase = 'now' | 'coming' | 'recent';
-export type StatusKey = Phase | 'pending' | 'declined';
-export type GroupKey = 'decide' | 'mine' | Phase;
+export type StatusKey = Phase | 'pending' | 'final' | 'declined';
+export type GroupKey = 'decide' | 'mine' | 'waiting' | Phase;
 export type Show = 'all' | Phase;
 export type StatusFilter = 'all' | 'pending' | 'approved' | 'declined';
 export type LeaveView = 'cards' | 'list' | 'table';
@@ -42,14 +42,15 @@ export const WEEK = 7;
 
 export const STATUS_FILTERS: readonly StatusFilter[] = ['all', 'pending', 'approved', 'declined'];
 export const STATUS_FILTER_LABEL: Record<StatusFilter, string> = { all: 'All', pending: 'Pending', approved: 'Approved', declined: 'Declined' };
-export const STATUS_FILTER_OF: Record<LeaveStatus, Exclude<StatusFilter, 'all'>> = { PENDING: 'pending', APPROVED: 'approved', DECLINED: 'declined' };
+export const STATUS_FILTER_OF: Record<LeaveStatus, Exclude<StatusFilter, 'all'>> = { PENDING: 'pending', PENDING_FINAL: 'pending', APPROVED: 'approved', DECLINED: 'declined' };
 
 export const VIEW_KEYS: readonly LeaveView[] = ['cards', 'list', 'table'];
 
-export const GROUP_ORDER: readonly GroupKey[] = ['decide', 'mine', 'now', 'coming', 'recent'];
+export const GROUP_ORDER: readonly GroupKey[] = ['decide', 'mine', 'waiting', 'now', 'coming', 'recent'];
 export const GROUP_META: Record<GroupKey, { title: string; hint?: string }> = {
-  decide: { title: 'Waiting for your decision', hint: 'Approving skips their checklists on those days.' },
+  decide: { title: 'Waiting for your decision', hint: 'The HOD approves first, then PC or Admin gives the final approval. Checklists are skipped only after the final approval.' },
   mine: { title: 'Your requests' },
+  waiting: { title: 'Waiting for approval', hint: 'The HOD approves first, then PC or Admin gives the final approval.' },
   now: { title: 'On leave now' },
   coming: { title: 'Coming up' },
   recent: { title: 'Last 30 days' },
@@ -63,7 +64,7 @@ const PHASE_RULES: [Phase, (entry: Span, today: string) => boolean][] = [
 export const phaseOf = (entry: Span, today: string): Phase =>
   PHASE_RULES.find(([, applies]) => applies(entry, today))?.[0] ?? 'now';
 
-const REQUEST_KEY: Record<Exclude<LeaveStatus, 'APPROVED'>, StatusKey> = { PENDING: 'pending', DECLINED: 'declined' };
+const REQUEST_KEY: Record<Exclude<LeaveStatus, 'APPROVED'>, StatusKey> = { PENDING: 'pending', PENDING_FINAL: 'final', DECLINED: 'declined' };
 
 export const statusKeyOf = (entry: LeaveEntry, today: string): StatusKey =>
   entry.status === 'APPROVED' ? phaseOf(entry, today) : REQUEST_KEY[entry.status];
@@ -71,8 +72,17 @@ export const statusKeyOf = (entry: LeaveEntry, today: string): StatusKey =>
 export const groupOf = (entry: LeaveEntry, today: string): GroupKey | null => {
   if (entry.status === 'APPROVED') return phaseOf(entry, today);
   if (entry.mine) return 'mine';
-  return entry.status === 'PENDING' ? 'decide' : null;
+  if (entry.status === 'DECLINED') return null;
+  return entry.canDecide ? 'decide' : 'waiting';
 };
+
+export const isAwaitingDecision = (entry: Pick<LeaveEntry, 'status'>) => entry.status === 'PENDING' || entry.status === 'PENDING_FINAL';
+
+/** Which of the two approval steps a waiting request is on, for the request card. */
+export const approvalStepText = (entry: LeaveEntry) =>
+  entry.status === 'PENDING_FINAL'
+    ? `Step 2 of 2: PC or Admin gives the final approval.${entry.hodApprovedByName ? ` ${entry.hodApprovedByName} (HOD) approved it.` : ''}`
+    : 'Step 1 of 2: the HOD approves, then PC or Admin gives the final approval.';
 
 const QUIET_KEYS: ReadonlySet<StatusKey> = new Set<StatusKey>(['recent', 'declined']);
 
@@ -80,6 +90,7 @@ export const stillOpenText = (entry: LeaveEntry, today: string) => (QUIET_KEYS.h
 
 const MINE_REMOVE_LABEL: Record<LeaveStatus, string> = {
   PENDING: 'Withdraw your request',
+  PENDING_FINAL: 'Withdraw your request',
   DECLINED: 'Dismiss this request',
   APPROVED: 'Cancel your leave',
 };
@@ -95,6 +106,7 @@ interface RemoveCopy {
 
 const MINE_COPY: Record<LeaveStatus, (entry: LeaveEntry) => RemoveCopy> = {
   PENDING: (entry) => ({ title: 'Withdraw this request?', description: `${leaveRange(entry)}. Your manager will no longer see it.`, confirmLabel: 'Withdraw', toast: 'Request withdrawn.' }),
+  PENDING_FINAL: (entry) => ({ title: 'Withdraw this request?', description: `${leaveRange(entry)}. Your HOD, PC and Admin will no longer see it.`, confirmLabel: 'Withdraw', toast: 'Request withdrawn.' }),
   DECLINED: () => ({ title: 'Dismiss this request?', description: 'It is removed from your list.', confirmLabel: 'Dismiss', toast: 'Request dismissed.' }),
   APPROVED: () => ({ title: 'Cancel your leave?', description: 'Your checklists run on these days again.', confirmLabel: 'Cancel leave', toast: 'Leave cancelled. Your checklists come back.' }),
 };
@@ -106,8 +118,16 @@ const approvedRemoveCopy = (entry: LeaveEntry, today: string): RemoveCopy => ({
   toast: 'Leave removed. Their checklists come back.',
 });
 
+const pendingRemoveCopy = (entry: LeaveEntry): RemoveCopy => ({
+  title: `Remove the request from ${entry.userName}?`,
+  description: 'It is deleted without a decision. Decline it instead if they should be told why.',
+  confirmLabel: 'Remove',
+  toast: 'Request removed.',
+});
+
 const OTHER_COPY: Record<LeaveStatus, (entry: LeaveEntry, today: string) => RemoveCopy> = {
-  PENDING: (entry) => ({ title: `Remove the request from ${entry.userName}?`, description: 'It is deleted without a decision. Decline it instead if they should be told why.', confirmLabel: 'Remove', toast: 'Request removed.' }),
+  PENDING: pendingRemoveCopy,
+  PENDING_FINAL: pendingRemoveCopy,
   DECLINED: approvedRemoveCopy,
   APPROVED: approvedRemoveCopy,
 };

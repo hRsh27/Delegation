@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { canAskForOwnLeave, canDecideLeave, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave } from "./leaveRules.js"
+import { approvedStatusFor, canAskForOwnLeave, canDecideLeave, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave } from "./leaveRules.js"
 
 describe("eachDay", () => {
     it("lists every day, ends included", () => {
@@ -75,7 +75,20 @@ describe("leave requests", () => {
         expect(statusForNewLeave(staff, me)).toBe("PENDING")
         expect(statusForNewLeave({ sub: "h", role: "MANAGER", departmentId: "d1" }, { ...me, id: "h", role: "MANAGER" })).toBe("PENDING")
         expect(statusForNewLeave({ sub: "a", role: "ADMIN", departmentId: null }, { ...me, id: "a", role: "ADMIN" })).toBe("APPROVED")
-        expect(statusForNewLeave(head, me)).toBe("APPROVED")
+        expect(statusForNewLeave(head, me)).toBe("PENDING_FINAL")
+        expect(statusForNewLeave({ sub: "a", role: "PC", departmentId: null }, me)).toBe("APPROVED")
+    })
+    it("sends a HOD approval on to PC or Admin, and makes their approval final", () => {
+        expect(approvedStatusFor("MANAGER")).toBe("PENDING_FINAL")
+        expect(approvedStatusFor("SENIOR")).toBe("PENDING_FINAL")
+        expect(approvedStatusFor("PC")).toBe("APPROVED")
+        expect(approvedStatusFor("ADMIN")).toBe("APPROVED")
+    })
+    it("leaves the final step to PC or Admin only", () => {
+        expect(canDecideLeave(head, me, "PENDING_FINAL")).toBe(false)
+        expect(canDecideLeave({ sub: "a", role: "ADMIN", departmentId: null }, me, "PENDING_FINAL")).toBe(true)
+        expect(canDecideLeave({ sub: "a", role: "PC", departmentId: null }, me, "PENDING")).toBe(true)
+        expect(canDecideLeave({ sub: "a", role: "PC", departmentId: null }, me, "DECLINED")).toBe(false)
     })
     it("lets only the head or Admin/PC decide, never the person", () => {
         expect(canDecideLeave(head, me, "PENDING")).toBe(true)
@@ -87,6 +100,7 @@ describe("leave requests", () => {
     it("lets the person withdraw a request or future leave, not leave already started", () => {
         expect(canRemoveLeave(staff, me, { status: "PENDING", startDate: "2026-11-12" }, today)).toBe(true)
         expect(canRemoveLeave(staff, me, { status: "DECLINED", startDate: "2026-11-12" }, today)).toBe(true)
+        expect(canRemoveLeave(staff, me, { status: "PENDING_FINAL", startDate: "2026-11-12" }, today)).toBe(true)
         expect(canRemoveLeave(staff, me, { status: "APPROVED", startDate: "2026-11-14" }, today)).toBe(true)
         expect(canRemoveLeave(staff, me, { status: "APPROVED", startDate: "2026-11-13" }, today)).toBe(false)
         expect(canRemoveLeave(staff, { ...me, id: "u2" }, { status: "PENDING", startDate: "2026-11-14" }, today)).toBe(false)
