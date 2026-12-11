@@ -466,6 +466,8 @@ export type ChecklistAlarm = {
   closesAt: string;
   late: boolean;
   openItems: number;
+  /** The open questions in checklist order; at most 30, so `openItems` can be larger. */
+  openQuestions: string[];
   snoozeChoices: AlarmSnoozeChoice[];
   snoozedUntil: string | null;
 };

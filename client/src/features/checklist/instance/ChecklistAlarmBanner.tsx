@@ -6,7 +6,8 @@ import { useNow } from '../../../lib/useNow';
 import { useMyChecklistAlarmsQuery, useSnoozeAlarmMutation } from '../hook';
 import { describeInstanceEnd } from '../checklistDisplay';
 import type { AlarmSnoozeChoice, ChecklistAlarm } from '../../../api/checklistInstances';
-import { useAlarmMuted, useAlarmTone } from './useAlarmTone';
+import { useAlarmMuted, useAlarmRings } from './useAlarmTone';
+import { ChecklistAlarmScreen } from './ChecklistAlarmScreen';
 
 const SNOOZE_LABEL: Record<AlarmSnoozeChoice, string> = {
   '10m': 'For 10 min',
@@ -47,7 +48,7 @@ export const ChecklistAlarmBanner = () => {
     .filter((a) => !a.snoozedUntil && new Date(a.closesAt).getTime() > now && a.instanceId !== openRunId)
     .sort(byUrgency);
   const [muted, setMuted] = useAlarmMuted();
-  useAlarmTone(ringing, now);
+  const onScreen = useAlarmRings(ringing, now);
   if (!ringing.length) return null;
 
   const shown = showAll ? ringing : ringing.slice(0, 1);
@@ -55,6 +56,7 @@ export const ChecklistAlarmBanner = () => {
 
   return (
     <div role="alert" className="flex flex-col gap-2">
+      <ChecklistAlarmScreen alarms={onScreen} now={now} />
       {shown.map((alarm, index) => (
         <NoticeBanner key={alarm.instanceId} tone="danger" icon={AlarmClock}>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
