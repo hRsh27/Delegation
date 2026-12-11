@@ -198,7 +198,7 @@ const TeamRedirect = () => {
 };
 
 const HistoryRoute = createRoleGuard('ADMIN', 'PC', 'MANAGER', 'SENIOR');
-const TeamChecklistsRoute = createRoleGuard('ADMIN', 'PC', 'MANAGER', 'SENIOR');
+const TeamChecklistsRoute = createRoleGuard('ADMIN', 'PC', 'MANAGER', 'SENIOR', 'APPROVAL_MANAGER');
 
 const router = createBrowserRouter([
   {

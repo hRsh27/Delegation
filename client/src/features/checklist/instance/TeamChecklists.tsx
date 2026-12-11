@@ -206,7 +206,7 @@ export const TeamChecklists = () => {
   const tabCounts: Record<Tab, number> = { pending: s?.pending ?? 0, due: s?.due ?? 0, overdue: s?.missed ?? 0, completed: s?.completed ?? 0, all: s?.total ?? 0 };
 
   const role = user?.role;
-  const scopeText = role === 'ADMIN' || role === 'PC' ? 'Every store and department' : 'Your department';
+  const scopeText = role === 'ADMIN' || role === 'PC' ? 'Every store and department' : role === 'APPROVAL_MANAGER' ? 'Runs you review' : 'Your department';
 
   return (
     <div className="mx-auto flex w-full max-w-(--container-width) flex-col gap-4 pt-2.5">

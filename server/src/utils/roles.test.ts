@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import type { NextFunction, Request, Response } from "express"
-import { isAdminOrPc, isDepartmentHeadRole, isOwnScopeRole } from "./roles.js"
+import { followsReviewedRuns, isAdminOrPc, isDepartmentHeadRole, isOwnScopeRole } from "./roles.js"
 import { requireRole } from "../middleware/auth/auth.js"
 import { AppError } from "./AppError.js"
 
@@ -19,6 +19,11 @@ describe("role helpers", () => {
         for (const role of ["ADMIN", "PC", "OWNER", "AGENT", "USER", undefined]) {
             expect(isDepartmentHeadRole(role)).toBe(false)
         }
+    })
+
+    it("follows reviewed runs for heads and approval managers", () => {
+        for (const role of ["MANAGER", "SENIOR", "APPROVAL_MANAGER"]) expect(followsReviewedRuns(role)).toBe(true)
+        for (const role of ["ADMIN", "PC", "OWNER", "AGENT", "USER", undefined]) expect(followsReviewedRuns(role)).toBe(false)
     })
 
     it("recognises own-scope roles", () => {

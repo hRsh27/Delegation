@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, inArray, isNotNull, lt, notInArray, sql, typ
 import { db } from "../../config/db.js"
 import { checklistInstanceAssignees, stores, tasks, tickets, todos, users } from "../../db/schema/index.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
-import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
+import { followsReviewedRuns, isAdminOrPc } from "../../utils/roles.js"
 import { utcSql } from "../checklistInstances/checklistReportRange.js"
 import { delegationScopeWhere } from "../tasks/taskReports.js"
 import { ticketScopeWhere } from "../tickets/ticketReports.js"
@@ -108,8 +108,8 @@ const checklistFilter = (user: AccessTokenPayload, query: WorkQuery): InstanceLi
     const base: InstanceListFilter = { hideEnded: true, includeDeleted: false, from: query.today, to: query.today }
     if (query.scope === "mine") return { ...base, userId: user.sub }
     if (isAdminOrPc(user.role)) return base
-    // Department heads follow only the team runs they are picked on as a reviewer.
-    if (isDepartmentHeadRole(user.role)) return { ...base, reviewerId: user.sub }
+    // Department heads and approval managers follow only the team runs they are picked on as a reviewer.
+    if (followsReviewedRuns(user.role)) return { ...base, reviewerId: user.sub }
     return { ...base, userId: user.sub }
 }
 

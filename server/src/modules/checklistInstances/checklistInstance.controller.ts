@@ -8,7 +8,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js"
 import { resolveChecklistReportScope } from "./checklistReportScope.js"
 import { checklistReportService } from "./checklistReport.service.js"
 import { cachedReport } from "../../utils/reportCache.js"
-import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
+import { followsReviewedRuns, isAdminOrPc } from "../../utils/roles.js"
 import { routeParam } from "../../utils/routeParam.js"
 import { resetRunResponses } from "./checklistRunReset.js"
 
@@ -124,9 +124,9 @@ export const checklistInstanceController = {
         const { from, to } = summaryQuerySchema.parse(req.query)
         const scopedToSelf = mine === "1" || mine === "true"
         const isOrgWide = isAdminOrPc(req.user!.role)
-        const isDeptHead = isDepartmentHeadRole(req.user!.role)
+        const followsReviewed = followsReviewedRuns(req.user!.role)
         const wantsVisible = req.query.scope === "visible" && !scopedToSelf
-        const useDepartment = wantsVisible && isDeptHead
+        const useDepartment = wantsVisible && followsReviewed
         const data = await checklistInstanceService.summary({
             definitionId: definitionId as string | undefined,
             storeId: storeId as string | undefined,
