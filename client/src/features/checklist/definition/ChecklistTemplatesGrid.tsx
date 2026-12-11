@@ -151,6 +151,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const [showExport, setShowExport] = useState(false);
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [showCreateImport, setShowCreateImport] = useState(false);
+  const [createImportFile, setCreateImportFile] = useState<File | null>(null);
   const [showDrafts, setShowDrafts] = useState(false);
   const [showToolsSheet, setShowToolsSheet] = useState(false);
   const { data: checklistDrafts } = useDraftsQuery('CHECKLIST', canManage);
@@ -591,8 +592,16 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
         />
       )}
 
-      <ChecklistBulkImportModal open={showBulkImport} onClose={() => setShowBulkImport(false)} />
-      <ChecklistCreateImportModal open={showCreateImport} onClose={() => setShowCreateImport(false)} />
+      <ChecklistBulkImportModal
+        open={showBulkImport}
+        onClose={() => setShowBulkImport(false)}
+        onCreateInstead={(file) => { setCreateImportFile(file); setShowCreateImport(true); }}
+      />
+      <ChecklistCreateImportModal
+        open={showCreateImport}
+        initialFile={createImportFile}
+        onClose={() => { setShowCreateImport(false); setCreateImportFile(null); }}
+      />
       <Modal open={showToolsSheet} onClose={() => setShowToolsSheet(false)} title="Tools" size="sm" bodyClassName="flex flex-col gap-4 px-3 pb-4">
         {TOOL_GROUPS.map((group) => {
           const items = group.items.filter((item) => !toolHidden(item.key));

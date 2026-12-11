@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
-import { UploadCloud } from 'lucide-react';
+import { FilePlus2, UploadCloud } from 'lucide-react';
 import { Modal, Button, DatePicker, TimePicker, Combobox, InlineError, useConfirm } from '../../../../components';
 import { cn } from '@/lib/utils';
 import { notifyError } from '../../../../lib/queryHelpers';
@@ -17,6 +17,8 @@ import { ASSIGN_COLUMNS, ASSIGN_PASTE_PLACEHOLDER, ASSIGN_STEPS, parseDateStr, t
 interface ChecklistBulkImportModalProps {
   open: boolean;
   onClose: () => void;
+  // Hands the same file to "Create checklists" when none of its checklist names exist yet.
+  onCreateInstead?: (file: File) => void;
 }
 
 type Step = 'upload' | 'review' | 'schedule' | 'done';
@@ -114,8 +116,9 @@ const outcomeOf = (s: BulkImportSummary) => {
   return { title: 'All set', tone: 'text-success' };
 };
 
-export const ChecklistBulkImportModal = ({ open, onClose }: ChecklistBulkImportModalProps) => {
+export const ChecklistBulkImportModal = ({ open, onClose, onCreateInstead }: ChecklistBulkImportModalProps) => {
   const [step, setStep] = useState<Step>('upload');
+  const [file, setFile] = useState<File | null>(null);
   const [rows, setRows] = useState<ReviewRow[]>([]);
   const [options, setOptions] = useState<Record<FieldKey, Option[]>>({ checklist: [], store: [], person: [] });
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -142,6 +145,7 @@ export const ChecklistBulkImportModal = ({ open, onClose }: ChecklistBulkImportM
 
   const reset = () => {
     setStep('upload');
+    setFile(null);
     setRows([]);
     setWarnings([]);
     setStartDate('');
@@ -168,9 +172,10 @@ export const ChecklistBulkImportModal = ({ open, onClose }: ChecklistBulkImportM
     onClose();
   };
 
-  const handleFile = (file: File) => {
-    previewMutation.mutate(file, {
+  const handleFile = (picked: File) => {
+    previewMutation.mutate(picked, {
       onSuccess: (data) => {
+        setFile(picked);
         setOptions({
           checklist: data.checklists.map((c) => ({ value: c.id, label: c.name })),
           store: data.stores.map((s) => ({ value: s.id, label: s.name })),
@@ -194,6 +199,14 @@ export const ChecklistBulkImportModal = ({ open, onClose }: ChecklistBulkImportM
   };
 
   const includedRows = useMemo(() => rows.filter((r) => !r.excluded), [rows]);
+  // Not one checklist name matched exactly: the sheet is almost certainly new checklists, not assignments.
+  const looksLikeNewChecklists = rows.length > 0 && rows.every((r) => r.checklistConfidence !== 'exact');
+  const createInstead = () => {
+    if (!file || !onCreateInstead) return;
+    reset();
+    onClose();
+    onCreateInstead(file);
+  };
   const unresolvedCount = useMemo(() => includedRows.filter(isUnresolved).length, [includedRows]);
   const blocker = includedRows.length === 0
     ? 'Every row is skipped. Keep at least one.'
@@ -256,6 +269,20 @@ export const ChecklistBulkImportModal = ({ open, onClose }: ChecklistBulkImportM
             <ul className="flex flex-col gap-1 rounded-lg border border-warning/40 bg-warning/5 p-3 t-meta text-warning">
               {warnings.map((w, i) => <li key={i}>{w}</li>)}
             </ul>
+          )}
+          {looksLikeNewChecklists && onCreateInstead && file && (
+            <div className="flex flex-col gap-3 rounded-lg border border-primary-500/30 bg-primary-500/5 p-3 sm:flex-row sm:items-center sm:justify-between dark:bg-primary-500/10">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <p className="t-card font-display font-bold text-text">None of these checklists exist yet</p>
+                <p className="t-meta text-text-secondary">
+                  This screen only adds people to checklists you already have. To make them from this sheet, with their questions and dates, create them instead.
+                </p>
+              </div>
+              <Button className="h-10 shrink-0 pointer-coarse:h-11" onClick={createInstead}>
+                <FilePlus2 size={16} aria-hidden="true" />
+                Create checklists instead
+              </Button>
+            </div>
           )}
           <p className="t-meta font-display text-text-muted">
             {includedRows.length} of {plural(rows.length, 'row')} in
