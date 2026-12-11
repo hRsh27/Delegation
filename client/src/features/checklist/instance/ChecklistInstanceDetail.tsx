@@ -185,7 +185,6 @@ export const ChecklistInstanceDetail = () => {
   const isAdmin = user?.role === 'ADMIN';
   const isAdminOrPC = isAdmin || user?.role === 'PC';
   const isMissed = instance.isMissed === true || isInstanceEnded(instance, now);
-  const canReset = isAdminOrPC && runHasResponses(instance);
   const closedWhen = describeInstanceEnd(instance.endedAt ? new Date(instance.endedAt).getTime() : instanceClosing(instance));
   const canWorkRaw = isAdminOrPC || (!!user && instance.assigneeIds.includes(user.id) && !isMissed);
   const isLocked = instance.verificationStatus === 'APPROVED';
@@ -275,6 +274,9 @@ export const ChecklistInstanceDetail = () => {
   const fillerCanChange = isMine && instance.verificationStatus === 'NOT_SUBMITTED' && canWork && !answersLocked && !canReview;
   const changeMsLeft = instance.verificationStatus === 'PENDING_APPROVAL' && instance.submittedBy === user?.id ? revokeMsLeft(instance.submittedAt, now) : 0;
   const changeMinutesLeft = Math.max(1, Math.ceil(changeMsLeft / 60_000));
+  const hasResponses = runHasResponses(instance);
+  const canReset = isAdminOrPC && hasResponses;
+  const canStartOver = !isAdminOrPC && fillerCanChange && hasResponses;
 
   return (
     <ReviewEditsProvider
@@ -559,6 +561,23 @@ export const ChecklistInstanceDetail = () => {
               <Button variant="primary" size="md" disabled={currentIndex >= lastIndex} onClick={() => setOneIndex(currentIndex + 1)} className="pointer-coarse:h-11">
                 Next
                 <ArrowDown size={15} className="-rotate-90" aria-hidden />
+              </Button>
+            </div>
+          )}
+
+          {canStartOver && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-surface px-3.5 py-2.5">
+              <p className="min-w-0 flex-1 t-meta font-display text-text-muted">Made a mistake? Change any answer, use Undo at the top, or start over.</p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-11 shrink-0 text-danger hover:border-danger/40 hover:text-danger sm:h-9"
+                disabled={resetRun.isPending}
+                isLoading={resetRun.isPending}
+                onClick={() => void resetRun.run(instance, true)}
+              >
+                {!resetRun.isPending && <RotateCcw size={13} aria-hidden />}
+                Start over
               </Button>
             </div>
           )}
