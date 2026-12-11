@@ -137,8 +137,28 @@ export const ringDueAlarms = async (now = new Date()) => {
     return rungRowIds.length
 }
 
+/** Enough to read on the alarm screen; the rest show as a count. */
+export const ALARM_QUESTION_LIMIT = 30
+
+/** The open questions of each run, in checklist order, at most ALARM_QUESTION_LIMIT per run. */
+const openQuestionsByRun = async (instanceIds: string[]) => {
+    if (!instanceIds.length) return new Map<string, string[]>()
+    const items = await db.select({ instanceId: checklistInstanceItems.instanceId, label: checklistInstanceItems.label })
+        .from(checklistInstanceItems)
+        .where(and(inArray(checklistInstanceItems.instanceId, instanceIds), eq(checklistInstanceItems.isDone, false)))
+        .orderBy(checklistInstanceItems.instanceId, checklistInstanceItems.order)
+    const byRun = new Map<string, string[]>()
+    for (const item of items) {
+        const labels = byRun.get(item.instanceId) ?? []
+        if (labels.length < ALARM_QUESTION_LIMIT) labels.push(item.label)
+        byRun.set(item.instanceId, labels)
+    }
+    return byRun
+}
+
 export const myRingingAlarms = async (user: AccessTokenPayload) => {
     const rows = await ringingRows(eq(checklistInstanceAssignees.userId, user.sub))
+    const questions = await openQuestionsByRun(rows.map((row) => row.instanceId))
     const nowMs = Date.now()
     const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
     return rows.map((row) => {
@@ -151,6 +171,7 @@ export const myRingingAlarms = async (user: AccessTokenPayload) => {
             closesAt: new Date(runClosingMs(row, offset)).toISOString(),
             late: kind === "DUE" && isPastDueDay(row, nowMs),
             openItems: Number(row.openItems),
+            openQuestions: questions.get(row.instanceId) ?? [],
             snoozeChoices: SNOOZE_CHOICES_BY_KIND[kind],
             snoozedUntil: row.snoozedUntil && row.snoozedUntil.getTime() > nowMs ? row.snoozedUntil.toISOString() : null,
         }

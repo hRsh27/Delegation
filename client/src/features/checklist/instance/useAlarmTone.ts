@@ -102,16 +102,106 @@ export const playAlarmTone = () => {
   }
 };
 
-export const useAlarmTone = (ringing: readonly ChecklistAlarm[], now: number) => {
+/** Longest the tone loops on one ring; the screen stays up and the next ring starts it again. */
+export const LOOP_MAX_MS = 3 * 60_000;
+
+let loopWanted = false;
+let loopTimer: ReturnType<typeof setTimeout> | undefined;
+let retryLoop: (() => void) | undefined;
+
+const clearRetry = () => {
+  if (!retryLoop) return;
+  document.removeEventListener('pointerdown', retryLoop, true);
+  document.removeEventListener('keydown', retryLoop, true);
+  retryLoop = undefined;
+};
+
+/** Stops the looping tone. */
+export const stopAlarmLoop = () => {
+  loopWanted = false;
+  clearTimeout(loopTimer);
+  clearRetry();
+  if (tone) {
+    tone.loop = false;
+    tone.pause();
+  }
+};
+
+/** Rings the tone over and over, like an alarm clock, until stopAlarmLoop or LOOP_MAX_MS. */
+const startAlarmLoop = () => {
+  if (loopWanted) return;
+  loopWanted = true;
+  clearTimeout(loopTimer);
+  loopTimer = setTimeout(stopAlarmLoop, LOOP_MAX_MS);
+  const play = () => {
+    clearRetry();
+    if (!loopWanted) return;
+    try {
+      tone ??= new Audio(TONE_URL);
+      unlocking = false;
+      tone.muted = false;
+      tone.loop = true;
+      tone.currentTime = 0;
+      // Before the first tap the browser refuses sound; ring on that tap instead.
+      void tone.play().catch(() => {
+        if (!loopWanted || retryLoop) return;
+        retryLoop = play;
+        document.addEventListener('pointerdown', play, true);
+        document.addEventListener('keydown', play, true);
+      });
+    } catch {
+      void 0;
+    }
+  };
+  play();
+};
+
+/** Alarms whose ring is up on screen and not yet answered; module-level so a remount keeps them. */
+let unanswered: ReadonlySet<string> = new Set();
+const unansweredListeners = new Set<() => void>();
+const setUnanswered = (next: ReadonlySet<string>) => {
+  unanswered = next;
+  unansweredListeners.forEach((cb) => cb());
+};
+const subscribeUnanswered = (cb: () => void) => {
+  unansweredListeners.add(cb);
+  return () => unansweredListeners.delete(cb);
+};
+
+/** Answers rings (Open, Snooze, Later): the alarm screen closes and the tone stops until the next ring. */
+export const answerAlarms = (ids: readonly string[]) => {
+  const next = new Set(unanswered);
+  ids.forEach((id) => next.delete(id));
+  setUnanswered(next);
+};
+
+/**
+ * Rings each alarm on its beat (every 10 min for a run about to close, every 30 min for one that is due) while the app is
+ * on screen. A ring puts the alarm on the full-screen alarm and loops the tone until the person answers it.
+ * Returns the alarms ringing right now, most urgent first.
+ */
+export const useAlarmRings = (ringing: readonly ChecklistAlarm[], now: number) => {
   const [muted] = useAlarmMuted();
   // Coming back to the app (or opening it from an alarm on the lock screen) rings straight away, not on the next tick.
   const visible = useSyncExternalStore(subscribeVisibility, readVisible, () => false);
+  const answerable = useSyncExternalStore(subscribeUnanswered, () => unanswered, () => unanswered);
+
   useEffect(() => {
-    if (muted || !visible) return;
+    if (!visible) return;
     const at = Math.max(now, Date.now());
     const due = alarmsDue(ringing, lastRang, at);
     if (!due.length) return;
     due.forEach((a) => lastRang.set(a.instanceId, at));
-    playAlarmTone();
-  }, [ringing, now, muted, visible]);
+    setUnanswered(new Set([...unanswered, ...due.map((a) => a.instanceId)]));
+  }, [ringing, now, visible]);
+
+  const onScreen = ringing.filter((a) => answerable.has(a.instanceId));
+  const loud = onScreen.length > 0 && visible && !muted;
+  useEffect(() => {
+    if (loud) startAlarmLoop();
+    else stopAlarmLoop();
+  }, [loud]);
+  useEffect(() => stopAlarmLoop, []);
+
+  return onScreen;
 };

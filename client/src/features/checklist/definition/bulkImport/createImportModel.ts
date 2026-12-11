@@ -152,12 +152,14 @@ export const toGroupPayload = (g: EditableGroup): CreateImportGroupPayload => ({
 
 const DUE_DAY_FMT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
+export const dueDayLabel = (dayKey: string) => DUE_DAY_FMT.format(new Date(`${dayKey}T00:00:00Z`));
+
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 export const dueWindowLabel = (g: Pick<EditableGroup, 'recurrence' | 'dueDate' | 'earlyDays' | 'lateDays'>): string | null => {
   if (isTimed(g) || !g.recurrence) return null;
   const parts = [
-    g.dueDate ? `First due ${DUE_DAY_FMT.format(new Date(`${g.dueDate}T00:00:00Z`))}` : 'Due from the start date',
+    g.dueDate ? `First due ${dueDayLabel(g.dueDate)}` : 'Due from the start date',
     g.earlyDays !== null ? `shows ${days(g.earlyDays)} early` : null,
     g.lateDays !== null ? `can finish ${days(g.lateDays)} late` : null,
   ];

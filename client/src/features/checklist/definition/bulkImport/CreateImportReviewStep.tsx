@@ -1,4 +1,5 @@
-import { Trash2 } from 'lucide-react';
+import { useId, useState } from 'react';
+import { ChevronDown, Trash2 } from 'lucide-react';
 import { Button, DatePicker, Input } from '../../../../components';
 import { UserMultiSelect } from '../../../../components/userMultiSelect';
 import { SelectDropdown } from '../../../../components/dropdown/SelectDropdown';
@@ -11,7 +12,7 @@ import { AnswerTypeSelect, ItemOptionsField, ProofSelect } from './AnswerTypeCon
 import { NEEDS_OPTIONS } from './answerTypes';
 import { DEFAULT_EARLY_DAYS, DEFAULT_LATE_DAYS, MAX_EARLY_LATE_DAYS, clampDays } from '../builder/dueWindow';
 import {
-  SUPPORTED_RECURRENCES, groupProblem, isTimed, plural, timeWindowLabel, toDayKey,
+  SUPPORTED_RECURRENCES, dueDayLabel, groupProblem, isTimed, plural, timeWindowLabel, toDayKey,
   type AnswerScope, type EditableGroup, type EditableItem,
 } from './createImportModel';
 
@@ -113,9 +114,11 @@ const StoreChips = ({ group, stores, onChange }: {
   </div>
 );
 
+const DAY_INPUT = 'h-10 rounded-lg px-3 tabular-nums pointer-coarse:h-11';
+
 // The due date, early and late days the sheet gave, already filled in and editable per checklist.
 const DueFields = ({ group, update }: { group: EditableGroup; update: (patch: Partial<EditableGroup>) => void }) => (
-  <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,12rem)_9rem_9rem]">
+  <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,13rem)_10rem_10rem]">
     <div className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
       <span className={FIELD_LABEL}>First due</span>
       <DatePicker
@@ -133,6 +136,7 @@ const DueFields = ({ group, update }: { group: EditableGroup; update: (patch: Pa
       min={0}
       max={MAX_EARLY_LATE_DAYS}
       label="Shows early (days)"
+      className={DAY_INPUT}
       value={group.earlyDays ?? DEFAULT_EARLY_DAYS}
       disabled={group.excluded}
       onChange={(e) => update({ earlyDays: clampDays(e.target.value) })}
@@ -144,6 +148,7 @@ const DueFields = ({ group, update }: { group: EditableGroup; update: (patch: Pa
       min={0}
       max={MAX_EARLY_LATE_DAYS}
       label="Can finish late (days)"
+      className={DAY_INPUT}
       value={group.lateDays ?? DEFAULT_LATE_DAYS}
       disabled={group.excluded}
       onChange={(e) => update({ lateDays: clampDays(e.target.value) })}
@@ -151,100 +156,141 @@ const DueFields = ({ group, update }: { group: EditableGroup; update: (patch: Pa
   </div>
 );
 
-const GroupCard = ({ group, selected, stores, actions }: {
+const CHIP = 'inline-flex items-center rounded-full px-2 py-0.5 t-meta font-display font-semibold';
+
+// What a collapsed checklist shows: how often, how much, when, where and who, one chip each.
+const summaryChips = (group: EditableGroup, stores: readonly { id: string; name: string }[], problem: string | null) => {
+  const storeNames = group.storeIds.map((id) => stores.find((s) => s.id === id)?.name).filter(Boolean) as string[];
+  const dated = !!group.recurrence && !isTimed(group);
+  return [
+    { key: 'skip', show: group.excluded, text: 'Skipped', tone: 'bg-surface-hover text-text-muted' },
+    { key: 'problem', show: !!problem, text: problem ?? '', tone: 'bg-warning/10 text-warning' },
+    { key: 'rec', show: true, text: group.recurrence ? RECURRENCE_LABEL[group.recurrence] : 'How often?', tone: 'bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300' },
+    { key: 'items', show: true, text: plural(group.items.length, 'question'), tone: 'bg-surface-hover text-text-secondary' },
+    { key: 'time', show: isTimed(group), text: timeWindowLabel(group), tone: 'bg-surface-hover text-text-secondary' },
+    { key: 'due', show: dated, text: group.dueDate ? `Due ${dueDayLabel(group.dueDate)}` : 'Due from start date', tone: 'bg-surface-hover text-text-secondary' },
+    { key: 'tat', show: dated, text: `${group.earlyDays ?? DEFAULT_EARLY_DAYS}d early · ${group.lateDays ?? DEFAULT_LATE_DAYS}d late`, tone: 'bg-surface-hover text-text-secondary' },
+    { key: 'store', show: storeNames.length > 0, text: storeNames.length > 2 ? `${storeNames.slice(0, 2).join(', ')} +${storeNames.length - 2}` : storeNames.join(', '), tone: 'bg-surface-hover text-text-secondary' },
+    { key: 'people', show: true, text: group.personIds.length ? plural(group.personIds.length, 'person') : 'No one yet', tone: group.personIds.length ? 'bg-surface-hover text-text-secondary' : 'bg-warning/10 text-warning' },
+  ].filter((c) => c.show);
+};
+
+const GroupCard = ({ group, selected, stores, actions, open, onToggle }: {
   group: EditableGroup; selected: ReadonlySet<string>; stores: readonly { id: string; name: string }[]; actions: ReviewActions;
+  open: boolean; onToggle: () => void;
 }) => {
   const problem = group.excluded ? null : groupProblem(group);
   const ids = group.items.map((i) => i.id);
   const allPicked = ids.length > 0 && ids.every((id) => selected.has(id));
   const update = (patch: Partial<EditableGroup>) => actions.updateGroup(group.key, patch);
+  const bodyId = useId();
   const notes = [
-    { show: isTimed(group), text: timeWindowLabel(group) },
     { show: group.timeConflict, text: 'Rows gave different times, first used' },
     { show: group.timeProblems.length > 0, text: `Couldn't read: ${group.timeProblems.join(', ')}` },
   ].filter((n) => n.show).map((n) => n.text);
 
   return (
-    <article className={cn(PANEL_CLASS, 'flex flex-col gap-3 p-3 sm:p-4', group.excluded && 'opacity-50')}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
-        <input
-          value={group.name}
-          onChange={(e) => update({ name: e.target.value })}
-          disabled={group.excluded}
-          placeholder="Checklist name"
-          aria-label="Checklist name"
-          className="col-start-1 row-start-1 h-10 min-w-0 rounded-lg border border-border bg-surface px-3 text-sm font-display font-semibold text-text outline-none transition-colors duration-150 hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:opacity-60 pointer-coarse:h-11"
-        />
-        <div className="col-span-2 col-start-1 row-start-2 sm:col-span-1 sm:col-start-2 sm:row-start-1">
-          <SelectDropdown<ChecklistRecurrence | ''>
-            value={group.recurrence}
-            onChange={(v) => update({ recurrence: v })}
-            disabled={group.excluded}
-            aria-label={`How often ${group.name || 'this checklist'} runs`}
-            options={RECURRENCE_OPTIONS}
-            triggerClassName="h-10 rounded-lg pointer-coarse:h-11"
-            contentClassName="min-w-40"
-          />
-        </div>
-        <Button variant="outline" size="sm" className="col-start-2 row-start-1 h-10 pointer-coarse:h-11 sm:col-start-3" onClick={() => update({ excluded: !group.excluded })}>
+    <article className={cn(PANEL_CLASS, 'flex flex-col gap-3 p-2 sm:p-3', problem && 'border-warning/40')}>
+      <div className="flex items-start gap-2">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={bodyId}
+          className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-lg p-1 text-left outline-none transition-colors duration-150 hover:bg-surface-hover/60 focus-visible:ring-2 focus-visible:ring-primary-500/40"
+        >
+          <ChevronDown size={16} aria-hidden className={cn('mt-0.5 shrink-0 text-text-muted transition-transform duration-150 ease-out', !open && '-rotate-90')} />
+          <span className={cn('flex min-w-0 flex-col gap-1.5', group.excluded && 'opacity-60')}>
+            <span className="t-card font-display font-bold leading-snug text-text line-clamp-2">{group.name || 'Untitled checklist'}</span>
+            <span className="flex flex-wrap items-center gap-1.5">
+              {summaryChips(group, stores, problem).map((c) => <span key={c.key} className={cn(CHIP, c.tone)}>{c.text}</span>)}
+            </span>
+          </span>
+        </button>
+        <Button variant="ghost" size="sm" className="h-10 shrink-0 pointer-coarse:h-11" onClick={() => update({ excluded: !group.excluded })}>
           {group.excluded ? 'Include' : 'Skip'}
         </Button>
       </div>
 
-      {(notes.length > 0 || problem) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-meta">
-          {notes.map((n) => <span key={n} className="text-text-secondary">{n}</span>)}
-          {problem && <span className="font-semibold text-warning">{problem}</span>}
-        </div>
-      )}
+      {open && (
+        <div id={bodyId} className={cn('flex flex-col gap-3 border-t border-border/60 px-1 pt-3', group.excluded && 'opacity-50')}>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
+            <input
+              value={group.name}
+              onChange={(e) => update({ name: e.target.value })}
+              disabled={group.excluded}
+              placeholder="Checklist name"
+              aria-label="Checklist name"
+              className="h-10 min-w-0 rounded-lg border border-border bg-surface px-3 text-sm font-display font-semibold text-text outline-none transition-colors duration-150 hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:opacity-60 pointer-coarse:h-11"
+            />
+            <div>
+              <SelectDropdown<ChecklistRecurrence | ''>
+                value={group.recurrence}
+                onChange={(v) => update({ recurrence: v })}
+                disabled={group.excluded}
+                aria-label={`How often ${group.name || 'this checklist'} runs`}
+                options={RECURRENCE_OPTIONS}
+                triggerClassName="h-10 rounded-lg pointer-coarse:h-11"
+                contentClassName="min-w-40"
+              />
+            </div>
+          </div>
 
-      <section className="flex flex-col gap-1.5" aria-label={`Questions in ${group.name || 'this checklist'}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className={FIELD_LABEL}>Questions · {group.items.length}</span>
-          <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 sm:flex sm:w-auto">
-            <Button variant="ghost" size="sm" disabled={group.excluded || ids.length === 0} onClick={() => actions.toggle(ids, !allPicked)} className="pointer-coarse:h-11">
-              {allPicked ? 'Clear' : 'Select all'}
-            </Button>
-            <AnswerTypeSelect
-              onChange={(next) => actions.setAnswer(next, { groupKey: group.key })}
-              label={`Type for every question in ${group.name || 'this checklist'}`}
-              placeholder="Type…"
-              disabled={group.excluded}
-              className="sm:w-32"
-            />
-            <ProofSelect
-              onChange={(on) => actions.setProof(on, { groupKey: group.key })}
-              label={`Photo and remark for every question in ${group.name || 'this checklist'}`}
-              disabled={group.excluded}
-              className="sm:w-32"
-            />
+          {notes.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-meta text-text-secondary">
+              {notes.map((n) => <span key={n}>{n}</span>)}
+            </div>
+          )}
+
+          <section className="flex flex-col gap-1.5" aria-label={`Questions in ${group.name || 'this checklist'}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={FIELD_LABEL}>Questions · {group.items.length}</span>
+              <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 sm:flex sm:w-auto">
+                <Button variant="ghost" size="sm" disabled={group.excluded || ids.length === 0} onClick={() => actions.toggle(ids, !allPicked)} className="pointer-coarse:h-11">
+                  {allPicked ? 'Clear' : 'Select all'}
+                </Button>
+                <AnswerTypeSelect
+                  onChange={(next) => actions.setAnswer(next, { groupKey: group.key })}
+                  label={`Type for every question in ${group.name || 'this checklist'}`}
+                  placeholder="Type…"
+                  disabled={group.excluded}
+                  className="sm:w-32"
+                />
+                <ProofSelect
+                  onChange={(on) => actions.setProof(on, { groupKey: group.key })}
+                  label={`Photo and remark for every question in ${group.name || 'this checklist'}`}
+                  disabled={group.excluded}
+                  className="sm:w-32"
+                />
+              </div>
+            </div>
+            <ul className="flex flex-col divide-y divide-border/60 rounded-lg border border-border/60">
+              {group.items.map((item) => (
+                <QuestionRow key={item.id} item={item} groupKey={group.key} picked={selected.has(item.id)} disabled={group.excluded} actions={actions} />
+              ))}
+            </ul>
+          </section>
+
+          {group.recurrence && !isTimed(group) && <DueFields group={group} update={update} />}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <span className={FIELD_LABEL}>Stores</span>
+              <StoreChips group={group} stores={stores} onChange={(storeIds) => update({ storeIds })} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className={FIELD_LABEL}>People</span>
+              <UserMultiSelect
+                storeIds={group.storeIds}
+                selected={group.personIds}
+                onChange={(personIds) => update({ personIds })}
+                all={group.storeIds.length === 0}
+                emptyHint="Pick a store first."
+              />
+            </div>
           </div>
         </div>
-        <ul className="flex flex-col divide-y divide-border/60 rounded-lg border border-border/60">
-          {group.items.map((item) => (
-            <QuestionRow key={item.id} item={item} groupKey={group.key} picked={selected.has(item.id)} disabled={group.excluded} actions={actions} />
-          ))}
-        </ul>
-      </section>
-
-      {group.recurrence && !isTimed(group) && <DueFields group={group} update={update} />}
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <span className={FIELD_LABEL}>Stores</span>
-          <StoreChips group={group} stores={stores} onChange={(storeIds) => update({ storeIds })} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <span className={FIELD_LABEL}>People</span>
-          <UserMultiSelect
-            storeIds={group.storeIds}
-            selected={group.personIds}
-            onChange={(personIds) => update({ personIds })}
-            all={group.storeIds.length === 0}
-            emptyHint="Pick a store first."
-          />
-        </div>
-      </div>
+      )}
     </article>
   );
 };
@@ -272,23 +318,49 @@ const BulkGrid = ({ selected, actions }: { selected: ReadonlySet<string>; action
   );
 };
 
-export const CreateImportReviewStep = ({ groups, rowCount, warnings, selected, stores, actions }: ReviewStepProps) => (
-  <div className="flex flex-col gap-3">
-    {warnings.length > 0 && (
-      <ul className="flex flex-col gap-0.5 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 t-meta text-warning">
-        {warnings.map((w) => <li key={w}>{w}</li>)}
-      </ul>
-    )}
+// A few checklists open in full; a long import starts folded so it reads as a list, with the ones that need a fix open.
+const FOLD_FROM = 4;
 
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="t-meta text-text-secondary">
-        {plural(rowCount, 'row')} → <span className="font-semibold text-text">{plural(groups.length, 'checklist')}</span>
-      </p>
-      <BulkGrid selected={selected} actions={actions} />
-    </div>
+export const CreateImportReviewStep = ({ groups, rowCount, warnings, selected, stores, actions }: ReviewStepProps) => {
+  const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(
+    () => new Set(groups.filter((g) => groups.length < FOLD_FROM || groupProblem(g)).map((g) => g.key)),
+  );
+  const allOpen = groups.length > 0 && groups.every((g) => openKeys.has(g.key));
+  const needsLook = groups.filter((g) => !g.excluded && groupProblem(g)).length;
+  const toggle = (key: string) => setOpenKeys((prev) => {
+    const next = new Set(prev);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
+  const setAll = (open: boolean) => setOpenKeys(open ? new Set(groups.map((g) => g.key)) : new Set());
 
+  return (
     <div className="flex flex-col gap-3">
-      {groups.map((g) => <GroupCard key={g.key} group={g} selected={selected} stores={stores} actions={actions} />)}
+      {warnings.length > 0 && (
+        <ul className="flex flex-col gap-0.5 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 t-meta text-warning">
+          {warnings.map((w) => <li key={w}>{w}</li>)}
+        </ul>
+      )}
+
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col items-start gap-1.5">
+          <p className="t-meta text-text-secondary">
+            {plural(rowCount, 'row')} → <span className="font-semibold text-text">{plural(groups.length, 'checklist')}</span>
+            {needsLook > 0 && <span className="font-semibold text-warning"> · {needsLook} to fix</span>}
+          </p>
+          <Button variant="outline" size="sm" className="pointer-coarse:h-11" onClick={() => setAll(!allOpen)}>
+            <ChevronDown size={14} aria-hidden className={cn('transition-transform duration-150 ease-out', allOpen && 'rotate-180')} />
+            {allOpen ? 'Collapse all' : 'Expand all'}
+          </Button>
+        </div>
+        <BulkGrid selected={selected} actions={actions} />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {groups.map((g) => (
+          <GroupCard key={g.key} group={g} selected={selected} stores={stores} actions={actions} open={openKeys.has(g.key)} onToggle={() => toggle(g.key)} />
+        ))}
+      </div>
     </div>
-  </div>
-);
+  );
+};

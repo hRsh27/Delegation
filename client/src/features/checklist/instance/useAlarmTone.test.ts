@@ -10,6 +10,7 @@ const alarm = (instanceId: string, kind: ChecklistAlarm['kind']): ChecklistAlarm
   closesAt: '2026-12-11T12:00:00Z',
   late: false,
   openItems: 2,
+  openQuestions: ['Cash counted', 'Safe locked'],
   snoozeChoices: [],
   snoozedUntil: null,
 });
