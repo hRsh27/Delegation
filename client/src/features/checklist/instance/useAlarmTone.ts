@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { ChecklistAlarm } from '../../../api/checklistInstances';
+import { unlockNotificationChime } from '../../../lib/notificationChime';
 
 // The in-app alarm tone: rings once when an alarm starts and again on the same beat as the phone alert
 // (every 10 min for a run about to close, every 30 min for one that is due), until it is done or snoozed.
@@ -77,12 +78,13 @@ export const unlockAlarmTone = () => {
   }
 };
 
-/** Unlocks the tone on the first tap or key press of this page visit. */
+/** Unlocks the alarm tone and the popup chime on the first tap or key press of this page visit. */
 export const installAlarmToneUnlock = (): (() => void) => {
   const events = ['pointerdown', 'keydown'] as const;
   const once = () => {
     events.forEach((e) => document.removeEventListener(e, once, true));
     unlockAlarmTone();
+    unlockNotificationChime();
   };
   events.forEach((e) => document.addEventListener(e, once, true));
   return () => events.forEach((e) => document.removeEventListener(e, once, true));

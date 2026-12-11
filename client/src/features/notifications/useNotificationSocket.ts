@@ -7,6 +7,7 @@ import { connectSocket, releaseSocket } from "../../lib/socket";
 import { notificationApi, type Notification } from "../../api/notifications";
 import { notificationPath } from "./notificationDisplay";
 import { CHECKLIST_ALARMS_KEY } from "../checklist/alarmKeys";
+import { playNotificationChime } from "../../lib/notificationChime";
 
 type OrgEntity = "store" | "department" | "user" | "customRole";
 
@@ -51,6 +52,8 @@ export const useNotificationSocket = ({ onArrive, navigate }: Options = {}) => {
             if (n?.type === "CHECKLIST_ALARM") queryClient.invalidateQueries({ queryKey: CHECKLIST_ALARMS_KEY });
             onArriveRef.current?.();
             haptic("warning");
+            // Checklist alarms ring their own looping tone; every other popup gets the soft chime.
+            if (n?.type !== "CHECKLIST_ALARM") playNotificationChime();
 
             const doNavigate = navigateRef.current;
             if (!doNavigate || !n?.id || !n.title) return;
