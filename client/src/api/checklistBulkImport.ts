@@ -22,6 +22,8 @@ export type BulkImportPreviewResponse = {
   stores: { id: string; name: string }[];
   users: { id: string; name: string; email: string }[];
   warnings: string[];
+  // The sheet has a Question column, so it is a Create checklists sheet sent to the wrong screen.
+  createSheet?: boolean;
 };
 
 export type BulkImportApplyRow = { checklistDefinitionId: string; storeId: string; userId: string };

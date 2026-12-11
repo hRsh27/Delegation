@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { FilePlus2, UploadCloud } from 'lucide-react';
 import { Modal, Button, DatePicker, TimePicker, Combobox, InlineError, useConfirm } from '../../../../components';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { notifyError } from '../../../../lib/queryHelpers';
 import { plural } from '../../checklistDisplay';
@@ -175,6 +176,13 @@ export const ChecklistBulkImportModal = ({ open, onClose, onCreateInstead }: Che
   const handleFile = (picked: File) => {
     previewMutation.mutate(picked, {
       onSuccess: (data) => {
+        if (data.createSheet && onCreateInstead) {
+          toast.info('This sheet has questions, so it creates new checklists. Opened Create checklists for you.');
+          reset();
+          onClose();
+          onCreateInstead(picked);
+          return;
+        }
         setFile(picked);
         setOptions({
           checklist: data.checklists.map((c) => ({ value: c.id, label: c.name })),
