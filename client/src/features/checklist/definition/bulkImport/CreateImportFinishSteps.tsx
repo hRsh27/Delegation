@@ -1,7 +1,7 @@
 import { DatePicker, InlineError, TimePicker } from '../../../../components';
 import { cn } from '@/lib/utils';
 import type { CreateImportSummary } from '../../../../api/checklistCreateImport';
-import { plural, type ResponseMode, type ScheduleState } from './createImportModel';
+import { plural, toDayKey, type ResponseMode, type ScheduleState } from './createImportModel';
 
 const RESPONSE_MODE_OPTIONS: { value: ResponseMode; label: string; hint: string }[] = [
   { value: 'SHARED', label: 'One run, shared', hint: 'Everyone fills the same list together.' },
@@ -17,17 +17,16 @@ const TIME_FIELDS: { key: 'opensTime' | 'cutoffTime' | 'lateUntilTime'; label: s
 
 const FIELD_LABEL = 't-meta font-display font-semibold text-text-secondary';
 
-const toDayKey = (d: Date | null) =>
-  d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '';
-
 interface ScheduleStepProps {
   count: number;
+  // Checklists with no due date of their own; the rest keep the date picked in the review.
+  startDateCount: number;
   schedule: ScheduleState;
   onChange: (patch: Partial<ScheduleState>) => void;
   error: string | null;
 }
 
-export const CreateImportScheduleStep = ({ count, schedule, onChange, error }: ScheduleStepProps) => (
+export const CreateImportScheduleStep = ({ count, startDateCount, schedule, onChange, error }: ScheduleStepProps) => (
   <div className="flex flex-col gap-4">
     {error && <InlineError message={error} />}
 
@@ -35,15 +34,24 @@ export const CreateImportScheduleStep = ({ count, schedule, onChange, error }: S
       For all {plural(count, 'checklist')}. Sheet times win, and only daily and one-time checklists use times.
     </p>
 
-    <div className="flex flex-col gap-1.5">
-      <span className={FIELD_LABEL}>Start date</span>
-      <DatePicker
-        value={schedule.startDate ? new Date(`${schedule.startDate}T00:00`) : null}
-        onChange={(d) => onChange({ startDate: toDayKey(d) })}
-        placeholder="Today"
-        triggerClassName="h-11 rounded-xl px-4"
-      />
-    </div>
+    {startDateCount > 0 ? (
+      <div className="flex flex-col gap-1.5">
+        <span className={FIELD_LABEL}>Start date</span>
+        <DatePicker
+          value={schedule.startDate ? new Date(`${schedule.startDate}T00:00`) : null}
+          onChange={(d) => onChange({ startDate: toDayKey(d) })}
+          placeholder="Today"
+          triggerClassName="h-11 rounded-xl px-4"
+        />
+        {startDateCount < count && (
+          <span className="t-meta text-text-muted">
+            Only for {plural(startDateCount, 'checklist')} with no due date. The other {count - startDateCount} keep the due date from the sheet.
+          </span>
+        )}
+      </div>
+    ) : (
+      <p className="t-meta text-text-secondary">Every checklist starts on its own due date from the sheet.</p>
+    )}
 
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       {TIME_FIELDS.map((f) => (

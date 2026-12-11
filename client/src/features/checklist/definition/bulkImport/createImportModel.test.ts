@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CreateImportGroupPreview } from '../../../../api/checklistCreateImport';
 import {
-  DEFAULT_SCHEDULE, countProofChanges, groupProblem, proofSwap, setProof, removeItem, setAnswer, setOptions, timeWindowLabel, dueWindowLabel, toEditable, toPublishPayload, toggleIds,
+  DEFAULT_SCHEDULE, countProofChanges, groupProblem, proofSwap, setProof, removeItem, setAnswer, setOptions, timeWindowLabel, dueWindowLabel, toEditable, toPublishPayload, toggleIds, usesStartDate,
 } from './createImportModel';
 
 const preview = (over: Partial<CreateImportGroupPreview> = {}): CreateImportGroupPreview => ({
@@ -101,5 +101,11 @@ describe('bulk create import model', () => {
     expect(payload.groups[1]!.dueDate).toBeUndefined();
     expect(dueWindowLabel(monthly)).toMatch(/^First due .*2027, shows 5 days early, can finish 0 days late$/);
     expect(dueWindowLabel(daily)).toBeNull();
+  });
+
+  it('uses the batch start date only where the sheet gave no due date', () => {
+    expect(usesStartDate({ recurrence: 'MONTHLY', dueDate: '2027-01-18' })).toBe(false);
+    expect(usesStartDate({ recurrence: 'YEARLY', dueDate: null })).toBe(true);
+    expect(usesStartDate({ recurrence: 'DAILY', dueDate: '2027-01-18' })).toBe(true);
   });
 });

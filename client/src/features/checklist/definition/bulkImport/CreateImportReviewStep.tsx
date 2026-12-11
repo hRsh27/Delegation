@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react';
-import { Button } from '../../../../components';
+import { Button, DatePicker, Input } from '../../../../components';
 import { UserMultiSelect } from '../../../../components/userMultiSelect';
 import { SelectDropdown } from '../../../../components/dropdown/SelectDropdown';
 import { PANEL_CLASS } from '../../../../components/entityCard';
@@ -9,8 +9,9 @@ import type { AnswerMode } from '../../../../api/checklistCreateImport';
 import type { ChecklistRecurrence } from '../../../../api/checklistDefinitions';
 import { AnswerTypeSelect, ItemOptionsField, ProofSelect } from './AnswerTypeControls';
 import { NEEDS_OPTIONS } from './answerTypes';
+import { DEFAULT_EARLY_DAYS, DEFAULT_LATE_DAYS, MAX_EARLY_LATE_DAYS, clampDays } from '../builder/dueWindow';
 import {
-  SUPPORTED_RECURRENCES, groupProblem, isTimed, plural, timeWindowLabel, dueWindowLabel,
+  SUPPORTED_RECURRENCES, groupProblem, isTimed, plural, timeWindowLabel, toDayKey,
   type AnswerScope, type EditableGroup, type EditableItem,
 } from './createImportModel';
 
@@ -112,6 +113,44 @@ const StoreChips = ({ group, stores, onChange }: {
   </div>
 );
 
+// The due date, early and late days the sheet gave, already filled in and editable per checklist.
+const DueFields = ({ group, update }: { group: EditableGroup; update: (patch: Partial<EditableGroup>) => void }) => (
+  <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,12rem)_9rem_9rem]">
+    <div className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
+      <span className={FIELD_LABEL}>First due</span>
+      <DatePicker
+        value={group.dueDate ? new Date(`${group.dueDate}T00:00`) : null}
+        onChange={(d) => update({ dueDate: toDayKey(d) || null })}
+        placeholder="Start date"
+        disabled={group.excluded}
+        triggerClassName="h-10 rounded-lg px-3 pointer-coarse:h-11"
+      />
+    </div>
+    <Input
+      id={`${group.key}-early`}
+      type="number"
+      inputMode="numeric"
+      min={0}
+      max={MAX_EARLY_LATE_DAYS}
+      label="Shows early (days)"
+      value={group.earlyDays ?? DEFAULT_EARLY_DAYS}
+      disabled={group.excluded}
+      onChange={(e) => update({ earlyDays: clampDays(e.target.value) })}
+    />
+    <Input
+      id={`${group.key}-late`}
+      type="number"
+      inputMode="numeric"
+      min={0}
+      max={MAX_EARLY_LATE_DAYS}
+      label="Can finish late (days)"
+      value={group.lateDays ?? DEFAULT_LATE_DAYS}
+      disabled={group.excluded}
+      onChange={(e) => update({ lateDays: clampDays(e.target.value) })}
+    />
+  </div>
+);
+
 const GroupCard = ({ group, selected, stores, actions }: {
   group: EditableGroup; selected: ReadonlySet<string>; stores: readonly { id: string; name: string }[]; actions: ReviewActions;
 }) => {
@@ -121,7 +160,6 @@ const GroupCard = ({ group, selected, stores, actions }: {
   const update = (patch: Partial<EditableGroup>) => actions.updateGroup(group.key, patch);
   const notes = [
     { show: isTimed(group), text: timeWindowLabel(group) },
-    { show: !!dueWindowLabel(group), text: dueWindowLabel(group) ?? '' },
     { show: group.timeConflict, text: 'Rows gave different times, first used' },
     { show: group.timeProblems.length > 0, text: `Couldn't read: ${group.timeProblems.join(', ')}` },
   ].filter((n) => n.show).map((n) => n.text);
@@ -188,6 +226,8 @@ const GroupCard = ({ group, selected, stores, actions }: {
           ))}
         </ul>
       </section>
+
+      {group.recurrence && !isTimed(group) && <DueFields group={group} update={update} />}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
