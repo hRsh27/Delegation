@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { AlarmClock, BellOff, ChevronDown } from 'lucide-react';
+import { AlarmClock, BellOff, ChevronDown, Volume2, VolumeX } from 'lucide-react';
 import { useMatch, useNavigate } from 'react-router';
 import { Button, Dropdown, NoticeBanner } from '../../../components';
 import { useNow } from '../../../lib/useNow';
 import { useMyChecklistAlarmsQuery, useSnoozeAlarmMutation } from '../hook';
 import { describeInstanceEnd } from '../checklistDisplay';
 import type { AlarmSnoozeChoice, ChecklistAlarm } from '../../../api/checklistInstances';
+import { useAlarmMuted, useAlarmTone } from './useAlarmTone';
 
 const SNOOZE_LABEL: Record<AlarmSnoozeChoice, string> = {
   '10m': 'For 10 min',
@@ -31,6 +32,7 @@ const URGENCY = (a: ChecklistAlarm) => (a.kind === 'CLOSING' ? 0 : a.late ? 1 : 
 const byUrgency = (a: ChecklistAlarm, b: ChecklistAlarm) => URGENCY(a) - URGENCY(b) || a.closesAt.localeCompare(b.closesAt);
 
 const ACTION_CLASS = 'pointer-coarse:min-h-11 max-sm:flex-1';
+const MUTE_CLASS = 'shrink-0 px-0 size-9 pointer-coarse:size-11 text-danger hover:bg-danger/10 hover:text-danger focus-visible:ring-danger/30';
 
 export const ChecklistAlarmBanner = () => {
   const navigate = useNavigate();
@@ -44,6 +46,8 @@ export const ChecklistAlarmBanner = () => {
   const ringing = (alarms ?? [])
     .filter((a) => !a.snoozedUntil && new Date(a.closesAt).getTime() > now && a.instanceId !== openRunId)
     .sort(byUrgency);
+  const [muted, setMuted] = useAlarmMuted();
+  useAlarmTone(ringing, now);
   if (!ringing.length) return null;
 
   const shown = showAll ? ringing : ringing.slice(0, 1);
@@ -51,7 +55,7 @@ export const ChecklistAlarmBanner = () => {
 
   return (
     <div role="alert" className="flex flex-col gap-2">
-      {shown.map((alarm) => (
+      {shown.map((alarm, index) => (
         <NoticeBanner key={alarm.instanceId} tone="danger" icon={AlarmClock}>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <p className="min-w-0">
@@ -76,6 +80,19 @@ export const ChecklistAlarmBanner = () => {
                   </Button>
                 }
               />
+              {index === 0 && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setMuted(!muted)}
+                  aria-pressed={muted}
+                  aria-label={muted ? 'Turn alarm sound on' : 'Mute alarm sound'}
+                  title={muted ? 'Turn alarm sound on' : 'Mute alarm sound'}
+                  className={MUTE_CLASS}
+                >
+                  {muted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+                </Button>
+              )}
             </div>
           </div>
         </NoticeBanner>
