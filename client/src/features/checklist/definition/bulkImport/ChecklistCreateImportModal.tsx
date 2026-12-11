@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { UploadCloud } from 'lucide-react';
 import { toast } from 'sonner';
 import { Modal, Button, useConfirm } from '../../../../components';
@@ -18,11 +18,13 @@ import {
 interface ChecklistCreateImportModalProps {
   open: boolean;
   onClose: () => void;
+  // A file already picked elsewhere (the assign screen); it is read as soon as the modal opens.
+  initialFile?: File | null;
 }
 
 const errorText = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
-export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImportModalProps) => {
+export const ChecklistCreateImportModal = ({ open, onClose, initialFile }: ChecklistCreateImportModalProps) => {
   const [step, setStep] = useState<ImportStep>('upload');
   const [groups, setGroups] = useState<EditableGroup[]>([]);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
@@ -93,6 +95,15 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
         setStep('review');
       },
     });
+
+  const readInitial = useRef<File | null>(null);
+  useEffect(() => {
+    if (!open || !initialFile || readInitial.current === initialFile) return;
+    readInitial.current = initialFile;
+    handleFile(initialFile);
+    // handleFile is recreated every render; the ref keeps this to one read per file.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialFile]);
 
   const handlePublish = () =>
     publishMutation.mutate(toPublishPayload(includedGroups, schedule), {
