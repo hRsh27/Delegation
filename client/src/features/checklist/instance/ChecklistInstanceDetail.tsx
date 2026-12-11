@@ -4,7 +4,8 @@ import { haptic } from '../../../lib/haptics';
 import { useRefreshOnNewDay } from '../useRefreshOnNewDay';
 import { useParams, useNavigate } from 'react-router';
 import { useGoBack } from '../../../lib/historyBack';
-import { ArrowDown, ArrowLeft, CheckCheck, ShieldQuestion, CornerUpLeft, Pencil, Clock, ClipboardX, ListTodo, Eye, RotateCcw } from 'lucide-react';
+import { ArrowDown, ArrowLeft, CheckCheck, ShieldQuestion, CornerUpLeft, Pencil, Clock, ClipboardX, ListTodo, Eye, RotateCcw, History } from 'lucide-react';
+import { RunActivityDialog } from './RunActivityDialog';
 import { PeriodTabControl } from '../../dashboard/PeriodTabControl';
 import { useMyExtraWorkingDaysQuery } from '../../admin/holidays/hook';
 import { cn } from '@/lib/utils';
@@ -137,6 +138,7 @@ export const ChecklistInstanceDetail = () => {
   const [pickedShow, setShow] = useState<ShowMode | null>(null);
   const [oneIndex, setOneIndex] = useState(0);
   const [editAnswers, setEditAnswers] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
   const goBackAfterDecision = useGoBack(user?.role === 'ADMIN' || user?.role === 'PC' ? '/verify' : '/checklists/approvals', { replace: true });
   const goBackToList = useGoBack('/checklists', { replace: true });
   const resetRun = useResetRun();
@@ -213,7 +215,8 @@ export const ChecklistInstanceDetail = () => {
   const showCompleteAll = left > 0 && !notYetOpen && canCompleteAllRun(user, instance, myProfile?.canCompleteAll === true);
   const showSelfCompleteAll = left > 0 && !notYetOpen && canWork && !canReview && canSelfCompleteAllRun(user, instance);
   const fillProgress: FillProgress = { done, total, left, overdue, people: auditPeopleProgress(instance.items), photosMissing };
-  const filling = canWork && !answersLocked && total > 0 && !canReview;
+  // A run whose every question is not applicable still has to be handed in, so it counts as fillable too.
+  const filling = canWork && !answersLocked && instance.items.length > 0 && !canReview;
   const show: ShowMode = canReview ? 'all' : pickedShow ?? 'all';
   const lastIndex = Math.max(0, instance.items.length - 1);
   const currentIndex = Math.min(oneIndex, lastIndex);
@@ -305,6 +308,18 @@ export const ChecklistInstanceDetail = () => {
               >
                 <Pencil size={13} aria-hidden />
                 <ActionLabel>Edit template</ActionLabel>
+              </Button>
+            )}
+            {isAdminOrPC && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-md:hidden"
+                onClick={() => setActivityOpen(true)}
+                title="See who answered, marked N/A or changed what on this checklist"
+              >
+                <History size={13} aria-hidden />
+                <ActionLabel>Activity</ActionLabel>
               </Button>
             )}
             {canReset && (
@@ -556,11 +571,15 @@ export const ChecklistInstanceDetail = () => {
       <Fab
         actions={[
           { key: 'edit-template', label: 'Edit template', icon: Pencil, onClick: () => navigate(`/admin/scheduled-checklists/builder/${instance.definitionId}`) },
+          { key: 'activity', label: 'Activity', icon: History, onClick: () => setActivityOpen(true) },
           ...(canReset ? [{ key: 'reset-answers', label: 'Reset answers', icon: RotateCcw, disabled: resetRun.isPending, onClick: () => void resetRun.run(instance) }] : []),
         ]}
         icon={Pencil}
         aria-label="Edit this checklist's template"
       />
+    )}
+    {isAdminOrPC && (
+      <RunActivityDialog open={activityOpen} onClose={() => setActivityOpen(false)} instanceId={instance.id} items={instance.items} />
     )}
     </PhotoRemovalProvider>
     </ReviewEditsProvider>

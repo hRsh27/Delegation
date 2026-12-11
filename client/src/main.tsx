@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { installTapHaptics } from './lib/haptics';
+import { installAlarmToneUnlock } from './features/checklist/instance/useAlarmTone';
 import '@fontsource-variable/inter/index.css';
 import '@fontsource-variable/ibm-plex-sans/index.css';
 import '@fontsource-variable/manrope/index.css';
@@ -34,6 +35,7 @@ if (import.meta.env.DEV) {
 }
 
 installTapHaptics();
+installAlarmToneUnlock();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -14,7 +14,7 @@ import {
     auditLogs,
 
 } from "../../db/schema/index.js"
-import { eq, and, inArray, desc, asc, sql, gte, lt, ne, type SQL } from "drizzle-orm"
+import { eq, and, or, inArray, desc, asc, sql, gte, lt, ne, type SQL } from "drizzle-orm"
 import { AppError } from "../../utils/AppError.js"
 import { cached, cacheKey, versionTag } from "../../config/queryCache.js"
 import { orgDayStartUtc } from "../../utils/orgDay.js"
@@ -26,7 +26,7 @@ import { loadOffDayRules } from "../scores/offDayRules.js"
 import { runCompletionPct } from "../scores/scoreFormulas.js"
 import { instanceSearchCondition } from "./checklistInstanceSearch.js"
 import { isAdminOrPc } from "../../utils/roles.js"
-import { type InstanceStatusFilter, type ChecklistPendingApprovalRow, hydrateInstances, getPopulatedInstanceById, describeItemChange, parentNotDeletedExpr, paginate, buildMeta, countInstances, isHod, assertCanView, DECISIONS_MAX, DECISION_ACTIONS, type ChecklistDecision, type InstanceRecurrence, type InstanceVerificationStatus, type InstanceListFilter, instanceConditions, pendingApprovalScope, SUMMARY_TTL_SECONDS, CHECKLIST_SUMMARY_PREFIX, summaryOwnerKey, SUMMARY_VERSION_ALL, summaryVersionOf } from "./checklistInstanceShared.js"
+import { type InstanceStatusFilter, type ChecklistPendingApprovalRow, hydrateInstances, getPopulatedInstanceById, describeItemChange, RUN_ACTION_LABEL, parentNotDeletedExpr, paginate, buildMeta, countInstances, isHod, assertCanView, DECISIONS_MAX, DECISION_ACTIONS, type ChecklistDecision, type InstanceRecurrence, type InstanceVerificationStatus, type InstanceListFilter, instanceConditions, pendingApprovalScope, SUMMARY_TTL_SECONDS, CHECKLIST_SUMMARY_PREFIX, summaryOwnerKey, SUMMARY_VERSION_ALL, summaryVersionOf } from "./checklistInstanceShared.js"
 
 export const getMine = async (userId: string, options: {
     status?: InstanceStatusFilter
@@ -166,25 +166,30 @@ export const itemHistory = async (id: string, user: AccessTokenPayload) => {
     const instance = await getPopulatedInstanceById(id)
     if (!instance) throw AppError.notFound("Checklist instance not found")
     await assertCanView(instance, user)
-    const oversees = isAdminOrPc(user.role) || user.role === "APPROVAL_MANAGER" || instance.reviewerIds.includes(user.sub)
-    if (!oversees) throw AppError.forbidden()
+    // Who changed which answer is for admins and process coordinators only, not fillers, reviewers or department heads.
+    if (!isAdminOrPc(user.role)) throw AppError.forbidden()
 
     const itemIds = instance.items.map((item) => item.id)
-    if (itemIds.length === 0) return []
+    const runRows = and(eq(auditLogs.entityType, "ChecklistInstance"), eq(auditLogs.entityId, instance.id))
     const rows = await db
         .select()
         .from(auditLogs)
-        .where(and(eq(auditLogs.entityType, "ChecklistInstanceItem"), inArray(auditLogs.entityId, itemIds)))
+        .where(itemIds.length
+            ? or(runRows, and(eq(auditLogs.entityType, "ChecklistInstanceItem"), inArray(auditLogs.entityId, itemIds)))
+            : runRows)
         .orderBy(asc(auditLogs.createdAt))
 
-    return rows.map((row) => ({
-        id: row.id,
-        itemId: row.entityId,
-        at: row.createdAt,
-        actorName: row.actorName ?? "Someone",
-        source: row.source,
-        summary: describeItemChange(row.action, row.before, row.after),
-    }))
+    return rows.map((row) => {
+        const onRun = row.entityType === "ChecklistInstance"
+        return {
+            id: row.id,
+            itemId: onRun ? null : row.entityId,
+            at: row.createdAt,
+            actorName: row.actorName ?? "Someone",
+            source: row.source,
+            summary: onRun ? RUN_ACTION_LABEL[row.action] ?? "Changed the checklist" : describeItemChange(row.action, row.before, row.after),
+        }
+    })
 }
 
 export const itemPrevious = async (id: string, itemId: string, user: AccessTokenPayload) => {

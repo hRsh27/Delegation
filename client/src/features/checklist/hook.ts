@@ -588,7 +588,8 @@ export const useSetChecklistInstanceItemDoneMutation = (instanceId: string) => {
     },
     onSuccess: (_data, vars, context) => {
       const prevItem = context?.previous?.items.find((i) => i.id === vars.itemId);
-      if (prevItem && !prevItem.isNotApplicable && (prevItem.isDone || canReopen)) {
+      // Marking not applicable can be undone by anyone, since fillers may take back their own N/A.
+      if (prevItem && !prevItem.isNotApplicable && (prevItem.isDone || canReopen || vars.notApplicable === true)) {
         const { itemId, isDone, ...values } = vars;
         const refresh = () => {
           void queryClient.invalidateQueries({ queryKey: instanceKey });

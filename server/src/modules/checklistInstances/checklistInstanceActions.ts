@@ -25,7 +25,7 @@ import type { VerifyChecklistInstanceInput, RaiseChecklistTicketInput } from "./
 import { emitChecklistEvent } from "../../sockets/checklistEvent.js"
 import { assertCoordinatorRunReviewer } from "./checklistCoordinatorRun.js"
 import { env } from "../../config/env.js"
-import { stripSecretItemFields, sameStoredValue, getPopulatedInstanceById, assertInstanceOpen, assertInstanceEditable, auditItemSnapshot, assertCanAccess, getDepartmentIdsForUserIds, assertConditionalActionsSatisfied, applyConditionalSideEffects, deriveInstanceItemCompletion, syncVerificationStatus, assertNotOwnRun, assertCanVerify, countsAgainstCompliance, loadWaivable, dropChecklistSummaries } from "./checklistInstanceShared.js"
+import { stripSecretItemFields, sameStoredValue, getPopulatedInstanceById, assertInstanceOpen, assertInstanceEditable, canReopenItem, auditItemSnapshot, assertCanAccess, getDepartmentIdsForUserIds, assertConditionalActionsSatisfied, applyConditionalSideEffects, deriveInstanceItemCompletion, syncVerificationStatus, assertNotOwnRun, assertCanVerify, countsAgainstCompliance, loadWaivable, dropChecklistSummaries } from "./checklistInstanceShared.js"
 import { loadAuditItemScore } from "./auditScore.js"
 import { approveOutcome, canSendBackAt, firstApprovalStage, stageAuthority, stageHeadIds, stageOf } from "./checklistApprovalStage.js"
 import { isAdminOrPc } from "../../utils/roles.js"
@@ -51,7 +51,7 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
         throw AppError.badRequest(runClosedMessage(runClosingMs(instanceRow, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES), env.CHECKLIST_TIMEZONE_OFFSET_MINUTES))
     }
 
-    if (!isDone && item.isDone && user.role !== "ADMIN") {
+    if (!isDone && item.isDone && !canReopenItem(item, user)) {
         throw AppError.forbidden("This step is already done. Only an admin can reopen it.")
     }
 
@@ -166,7 +166,7 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
             && Object.entries(patch).every(([key, value]) => key === "sendBackNote" || key === "sendBackPhotoOnly" || sameStoredValue((fresh as Record<string, unknown>)[key], value))
         if (alreadyThere) return { fresh, changed: false }
 
-        if (!isDone && fresh.isDone && user.role !== "ADMIN") {
+        if (!isDone && fresh.isDone && !canReopenItem(fresh, user)) {
             throw AppError.forbidden("This step is already done. Only an admin can reopen it.")
         }
 
@@ -766,8 +766,10 @@ export const verify = async (id: string, input: VerifyChecklistInstanceInput, us
                 updatedAt: now,
             }).where(and(eq(checklistInstances.id, id), eq(checklistInstances.verificationStatus, "PENDING_APPROVAL"), stageMatches))
             if (rejected.affectedRows === 0) throw AppError.conflict("Someone already decided on this checklist. Refresh to see where it stands.")
+            // Like every other send-back, a returned N/A is open again; left set, the app would offer a Submit the server refuses.
             await tx.update(checklistInstanceItems).set({
                 isDone: false,
+                isNotApplicable: false,
                 completedAt: null,
                 completedBy: null,
                 sendBackPhotoOnly: false,
