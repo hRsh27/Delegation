@@ -11,7 +11,7 @@ import { CreateImportUploadStep } from './CreateImportUploadStep';
 import { CreateImportReviewStep, type ReviewActions } from './CreateImportReviewStep';
 import { CreateImportDoneStep, CreateImportScheduleStep } from './CreateImportFinishSteps';
 import {
-  DEFAULT_SCHEDULE, countProofChanges, groupProblem, plural, removeItem, setAnswer, setOptions, setProof, toEditable, toPublishPayload, toggleIds,
+  DEFAULT_SCHEDULE, countProofChanges, groupProblem, plural, removeItem, setAnswer, setOptions, setProof, toEditable, toPublishPayload, toggleIds, usesStartDate,
   type AnswerScope, type EditableGroup, type ImportStep, type ScheduleState,
 } from './createImportModel';
 
@@ -161,6 +161,7 @@ export const ChecklistCreateImportModal = ({ open, onClose }: ChecklistCreateImp
       body: (
         <CreateImportScheduleStep
           count={count}
+          startDateCount={includedGroups.filter(usesStartDate).length}
           schedule={schedule}
           onChange={(patch) => setSchedule((prev) => ({ ...prev, ...patch }))}
           error={publishMutation.isError ? errorText(publishMutation.error, "Couldn't create these checklists. Try again.") : null}

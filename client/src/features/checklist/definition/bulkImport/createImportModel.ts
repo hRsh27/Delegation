@@ -164,6 +164,12 @@ export const dueWindowLabel = (g: Pick<EditableGroup, 'recurrence' | 'dueDate' |
   return parts.filter(Boolean).join(', ');
 };
 
+// A due date the sheet gave wins; daily and one-time checklists, and dated ones with no date, start on the batch start date.
+export const usesStartDate = (g: Pick<EditableGroup, 'recurrence' | 'dueDate'>) => isTimed(g) || !g.dueDate;
+
+export const toDayKey = (d: Date | null) =>
+  d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '';
+
 // Batch-wide schedule picked after the review. Times from the sheet win over these.
 export type ScheduleState = {
   startDate: string;
