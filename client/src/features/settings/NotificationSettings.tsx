@@ -2,6 +2,7 @@ import { BellRing, MoonStar, Sunrise } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SettingsCard } from './SettingsCard';
 import { AlarmToneSettings } from './AlarmToneSettings';
+import { PopupChimeSettings } from './PopupChimeSettings';
 import { Switch } from '../../components/switch';
 import { TimePicker } from '../../components/timePicker';
 import { InlineError } from '../../components/inlineError';
@@ -63,6 +64,8 @@ export const NotificationSettings = () => {
       </SettingsCard>
 
       <AlarmToneSettings />
+
+      <PopupChimeSettings />
 
       <SettingsCard
         icon={MoonStar}

@@ -15,6 +15,8 @@ export type MyProfile = {
   avatarUrl: string | null;
   weekOffDays: number[] | null;
   canCompleteAll?: boolean;
+  /** Admin/PC switch: My Checklists shows questions by cadence instead of checklist names. */
+  checklistQuestionView?: boolean;
   createdAt: string;
 };
 

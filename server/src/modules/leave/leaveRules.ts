@@ -3,12 +3,12 @@ import { isAdminOrPc } from "../../utils/roles.js"
 export type LeaveActor = { sub: string; role: string; departmentId: string | null }
 export type LeaveTarget = { id: string; role: string; departmentId: string | null; isActive: boolean }
 
-export const MAX_LEAVE_DAYS = 90
-export const MAX_BACKDATE_DAYS = 14
-// Staff and HODs can ask for up to a week back; the two-step approval still decides it.
-const MAX_STAFF_BACKDATE_DAYS = 7
+// No practical limit on how long leave can be; a year only catches a mistyped year (2062 for 2026).
+export const MAX_LEAVE_DAYS = 366
+// Everyone, PC and Admin included, can add leave for up to a week back; the two-step approval still decides a request.
+export const MAX_BACKDATE_DAYS = 7
 
-export const backdateLimitFor = (role: string): number => (isAdminOrPc(role) ? MAX_BACKDATE_DAYS : MAX_STAFF_BACKDATE_DAYS)
+export const backdateLimitFor = (_role: string): number => MAX_BACKDATE_DAYS
 
 const DAY_MS = 86_400_000
 
@@ -25,11 +25,9 @@ export const rangesOverlap = (a: { startDate: string; endDate: string }, b: { st
 
 export const rangeProblem = (from: string, to: string, today: string, actorRole: string): string | null => {
     if (from > to) return "The last day can't be before the first day."
-    if (eachDay(from, to).length > MAX_LEAVE_DAYS) return `Leave can be at most ${MAX_LEAVE_DAYS} days at a time.`
+    if (eachDay(from, to).length > MAX_LEAVE_DAYS) return `Leave can be at most ${MAX_LEAVE_DAYS} days at a time. Check the year.`
     const backdate = backdateLimitFor(actorRole)
-    if (dayNumber(today) - dayNumber(from) > backdate) {
-        return isAdminOrPc(actorRole) ? `Leave can only be added for the last ${backdate} days or later.` : `You can add leave for the last ${backdate} days or later. Ask PC or Admin for older days.`
-    }
+    if (dayNumber(today) - dayNumber(from) > backdate) return `Leave can only be added for the last ${backdate} days or later.`
     return null
 }
 

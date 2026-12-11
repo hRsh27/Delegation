@@ -20,6 +20,10 @@ import { useMyChecklistInstancesPageQuery, useMyFocusChecklistsQuery, useCheckli
 import { useStoresQuery } from '../../tickets/hook';
 import { toFilterPeople } from '../../../lib/filterPeople';
 import { ChecklistInstanceCard } from './ChecklistInstanceCard';
+import { ChecklistCadenceTabs, ChecklistScopeTabs } from './ChecklistListTabs';
+import { ChecklistQuestionList } from './ChecklistQuestionList';
+import { useMyProfileQuery } from '../../settings/hook';
+import { useCadenceTab } from './useCadenceTab';
 import { CompletedGroup } from './CompletedGroup';
 import { ChecklistInstanceTable } from './ChecklistInstanceTable';
 import { ChecklistInstanceBoard } from './ChecklistInstanceBoard';
@@ -157,6 +161,8 @@ const InstancesSkeleton = ({ view }: { view: View }) => {
 
 export const MyChecklists = () => {
   const [page, setPage] = useState(1);
+  const toFirstPage = useCallback(() => setPage(1), []);
+  const [cadenceTab, cadence, setCadenceTab] = useCadenceTab(toFirstPage);
   const [searchParams] = useSearchParams();
   const [quickFilter, setQuickFilter] = useState<MyChecklistsQuickFilterKey | null>(() => readOneOf(searchParams, 'status', QUICK_FILTER_KEYS));
 
@@ -189,6 +195,8 @@ export const MyChecklists = () => {
   const [showOptions, setShowOptions] = useState(false);
 
   const { user } = useAuth();
+  // Admin/PC can switch a person (e.g. an accounts head) to questions by cadence, with no checklist names.
+  const questionView = useMyProfileQuery().data?.checklistQuestionView === true;
   const ownScopeOnly = !!user && OWN_SCOPE_ROLES.includes(user.role);
   const canFillEnded = user?.role === 'ADMIN' || user?.role === 'PC';
   const { data: assignableUsers, isLoading: peopleLoading } = useAssignableUsersQuery(undefined, undefined, undefined, !ownScopeOnly);
@@ -204,6 +212,7 @@ export const MyChecklists = () => {
   const scope = {
     storeId: storeId || undefined,
     recurrence: recurrence || undefined,
+    cadence,
     verificationStatus: verificationStatus || undefined,
     departmentId: departmentId || undefined,
     assigneeIds: assigneeIds.length ? assigneeIds : undefined,
@@ -239,7 +248,7 @@ export const MyChecklists = () => {
   }, []);
   const clearQuickFilter = useCallback(() => setQuickFilter(null), []);
 
-  const clearAllFilters = () => { clearOptions(); setQuickFilter(null); };
+  const clearAllFilters = () => { clearOptions(); setQuickFilter(null); setCadenceTab('ALL'); };
 
   const { data: summary, isPending: summaryIsPending, isError: summaryIsError, refetch: refetchSummary } = useChecklistInstanceSummaryQuery({ mine: true, ...scope, from: windowFrom, to: windowTo });
   const { data: todaySummary, isPending: todaySummaryIsPending, isError: todaySummaryIsError, refetch: refetchTodaySummary } = useChecklistInstanceSummaryQuery({ mine: true, ...scope, from: windowTo, to: windowTo });
@@ -301,12 +310,16 @@ export const MyChecklists = () => {
     return { count: rejected.length, firstId: rejected[0]?.id ?? '', locked, fixBy };
   }, [allInstances, focusRuns, now]);
 
-  const hasActiveFilters = !!quickFilter || activeOptionsCount > 0;
+  const hasActiveFilters = !!quickFilter || activeOptionsCount > 0 || !!cadence;
 
   return (
     <div className="flex flex-col gap-3 pt-2.5 mx-auto w-full max-w-(--container-width)">
       <PageBackButton />
       <CreatedRangeBanner range={createdRange.range} onClear={createdRange.clear} noun="checklists" />
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+        <ChecklistScopeTabs current="mine" />
+        <ChecklistCadenceTabs value={cadenceTab} onChange={setCadenceTab} />
+      </div>
       <div className="flex flex-col gap-3">
         <h1 className="sr-only">My Checklists</h1>
         {sendBack.count > 0 && (
@@ -371,9 +384,11 @@ export const MyChecklists = () => {
             {instances.length} {instances.length === 1 ? 'checklist' : 'checklists'}
           </p>
         )}
-        <div className="shrink-0">
-          <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey={`view:checklists:${user?.id ?? "anon"}`} />
-        </div>
+        {!questionView && (
+          <div className="shrink-0">
+            <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey={`view:checklists:${user?.id ?? "anon"}`} />
+          </div>
+        )}
 
         <div className="ml-auto flex shrink-0 items-center gap-3">
           <CreatedRangePicker createdRange={createdRange} className="hidden sm:inline-flex shrink-0" />
@@ -528,7 +543,9 @@ export const MyChecklists = () => {
           />
         )}
 
-        {!isPending && !isError && instances.length > 0 && view === 'list' && (
+        {!isPending && !isError && instances.length > 0 && questionView && <ChecklistQuestionList instances={instances} />}
+
+        {!isPending && !isError && instances.length > 0 && !questionView && view === 'list' && (
           <div className="flex flex-col gap-6">
             {grouped.map(([groupLabel, group]) => (
               <section key={groupLabel} aria-label={groupLabel} className="flex flex-col gap-3">
@@ -558,11 +575,11 @@ export const MyChecklists = () => {
           </div>
         )}
 
-        {!isPending && !isError && instances.length > 0 && view === 'board' && (
+        {!isPending && !isError && instances.length > 0 && !questionView && view === 'board' && (
           <ChecklistInstanceBoard instances={instances} />
         )}
 
-        {!isPending && !isError && instances.length > 0 && view === 'table' && (
+        {!isPending && !isError && instances.length > 0 && !questionView && view === 'table' && (
           <ChecklistInstanceTable
             instances={instances}
             storeNameById={storeNameById}

@@ -24,15 +24,18 @@ describe("rangeProblem", () => {
         expect(rangeProblem("2026-11-02", "2026-11-01", today, "ADMIN")).toMatch(/can't be before/)
     })
     it("rejects too long and too old", () => {
-        expect(rangeProblem("2026-10-29", "2027-03-01", today, "ADMIN")).toMatch(/at most/)
-        expect(rangeProblem("2026-10-01", "2026-10-02", today, "ADMIN")).toMatch(/last 14 days/)
+        expect(rangeProblem("2026-10-29", "2027-12-01", today, "ADMIN")).toMatch(/at most/)
+        expect(rangeProblem("2026-10-01", "2026-10-02", today, "ADMIN")).toMatch(/last 7 days/)
     })
-    it("lets staff and heads go back 7 days", () => {
-        expect(rangeProblem("2026-10-22", "2026-10-29", today, "USER")).toBeNull()
-        expect(rangeProblem("2026-10-22", "2026-10-29", today, "MANAGER")).toBeNull()
-        expect(rangeProblem("2026-10-21", "2026-10-29", today, "USER")).toMatch(/last 7 days.*ask pc or admin/i)
-        expect(rangeProblem("2026-10-21", "2026-10-29", today, "SENIOR")).toMatch(/ask pc or admin/i)
-        expect(rangeProblem("2026-10-20", "2026-10-29", today, "PC")).toBeNull()
+    it("has no length limit short of a year", () => {
+        expect(rangeProblem("2026-10-29", "2027-03-01", today, "USER")).toBeNull()
+        expect(rangeProblem("2026-10-29", "2027-10-29", today, "USER")).toBeNull()
+    })
+    it("lets everyone go back 7 days and no further", () => {
+        for (const role of ["USER", "MANAGER", "SENIOR", "PC", "ADMIN"]) {
+            expect(rangeProblem("2026-10-22", "2026-10-29", today, role)).toBeNull()
+            expect(rangeProblem("2026-10-21", "2026-10-29", today, role)).toMatch(/last 7 days/)
+        }
     })
 })
 

@@ -53,6 +53,7 @@ const buildUserSchema = (isEditing: boolean) =>
       reportsToId: z.string(),
       weekOffDays: z.array(z.number()).max(6, 'Leave at least one working day'),
       canCompleteAll: z.boolean(),
+      checklistQuestionView: z.boolean(),
     })
     .superRefine((data, ctx) => {
       if (isEditing) return;
@@ -195,6 +196,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
   const confirm = useConfirm();
   const { user: me } = useAuth();
   const isPcEditing = isEditing && me?.role === 'PC';
+  const canSetQuestionView = isEditing && (me?.role === 'ADMIN' || me?.role === 'PC');
   const roleChoices = ROLE_ORDER.filter((r) => !(me?.role === 'PC' && (r === 'ADMIN' || r === 'OWNER')));
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatarUrl ?? null);
   const [showPassword, setShowPassword] = useState(false);
@@ -245,6 +247,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
       reportsToId: user?.reportsToId ?? '',
       weekOffDays: user?.weekOffDays ? [...user.weekOffDays] : [],
       canCompleteAll: user?.canCompleteAll ?? false,
+      checklistQuestionView: user?.checklistQuestionView ?? false,
       password: '',
     },
   });
@@ -378,6 +381,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
       const employeeId = data.employeeId?.trim().toUpperCase() ?? '';
       if (me?.role === 'ADMIN' && employeeId && employeeId !== (user.employeeId ?? '')) payload.employeeId = employeeId;
       if (me?.role === 'ADMIN' && data.canCompleteAll !== (user.canCompleteAll ?? false)) payload.canCompleteAll = data.canCompleteAll;
+      if (canSetQuestionView && data.checklistQuestionView !== (user.checklistQuestionView ?? false)) payload.checklistQuestionView = data.checklistQuestionView;
 
       if (Object.keys(payload).length === 0) {
         onClose();
@@ -708,6 +712,21 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
               </FormSection>
 
               <FormSection title="Checklist settings" icon={ClipboardCheck} description="Used by audits and daily checklists.">
+                {canSetQuestionView && (
+                  <Controller
+                    control={control}
+                    name="checklistQuestionView"
+                    render={({ field }) => (
+                      <ToggleField
+                        id="checklist-question-view"
+                        label="Show questions, not checklist names"
+                        description="My Checklists lists their questions under Daily, Weekly, Monthly and Quarterly, and checklist names are hidden. For roles like an accounts head who fill many checklists."
+                        checked={field.value}
+                        onChange={field.onChange}
+                      />
+                    )}
+                  />
+                )}
                 <FormField label="Gender (optional)" icon={User} hint="Used to pick the right uniform checklist in audits.">
                   <Controller
                     control={control}

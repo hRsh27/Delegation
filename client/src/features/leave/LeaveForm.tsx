@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CalendarOff, ClipboardList, Info } from 'lucide-react';
-import { Button, DateRangePicker, Input, Modal, Skeleton, type DateRangeValue } from '../../components';
+import { Button, DateRangePicker, Modal, Skeleton, Textarea, type DateRangeValue } from '../../components';
 import { useAssignableUsersQuery } from '../tickets/hook';
 import { AssigneeField } from '../assignees/AssigneeField';
 import type { AssignableUser } from '../../api/users';
@@ -10,13 +10,16 @@ import { useCreateLeaveMutation, useLeavePreviewQuery, useLeaveRulesQuery } from
 import { cn } from '@/lib/utils';
 
 const REASONS = ['Sick', 'Personal', 'Family', 'Travel'] as const;
-const SAFE_BACKDATE_DAYS = 1;
+// Everyone can go back 7 days; the server's /leave/rules is the source of truth.
+const SAFE_BACKDATE_DAYS = 7;
+const REASON_MAX = 191;
 
 const QUICK_RANGES = [
   { label: 'Today', start: 0, length: 1 },
   { label: 'Tomorrow', start: 1, length: 1 },
   { label: 'Next 3 days', start: 0, length: 3 },
   { label: 'Next 7 days', start: 0, length: 7 },
+  { label: 'One month', start: 0, months: 1 },
 ] as const;
 const DAY_MS = 86_400_000;
 
@@ -29,6 +32,9 @@ const PILL_OFF = 'border-border/60 bg-surface text-text-secondary hover:border-b
 
 const label = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** The stored reason: the picked chip and the remark, e.g. "Sick · Fever, back on Monday". */
+const reasonText = (kind: string, remark: string) => [kind, remark.trim()].filter(Boolean).join(' · ').slice(0, REASON_MAX);
+
 interface LeaveFormProps {
   onClose: () => void;
   defaultUserId?: string;
@@ -40,7 +46,9 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
   const canRecordOthers = !!user && LEAVE_RECORDER_ROLES.includes(user.role);
   const [userId, setUserId] = useState(defaultUserId ?? (canRecordOthers ? '' : myId));
   const [range, setRange] = useState<DateRangeValue>({ from: null, to: null });
-  const [reason, setReason] = useState('');
+  const [kind, setKind] = useState('');
+  const [remark, setRemark] = useState('');
+  const remarkRoom = REASON_MAX - (kind ? kind.length + 3 : 0);
   const { data: rules } = useLeaveRulesQuery();
   const create = useCreateLeaveMutation();
   const { data: people, isPending: peoplePending } = useAssignableUsersQuery(undefined, undefined, undefined, canRecordOthers);
@@ -70,18 +78,24 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
   const backdateDays = rules?.backdateDays ?? SAFE_BACKDATE_DAYS;
   const minDate = useMemo(() => new Date(openedAt - backdateDays * DAY_MS), [openedAt, backdateDays]);
 
-  const pickQuick = (start: number, length: number) => {
+  const pickQuick = (quick: (typeof QUICK_RANGES)[number]) => {
     const first = new Date();
     first.setHours(0, 0, 0, 0);
-    first.setDate(first.getDate() + start);
+    first.setDate(first.getDate() + quick.start);
     const last = new Date(first);
-    last.setDate(last.getDate() + length - 1);
+    // One month runs to the day before the same date next month (12 Dec to 11 Jan).
+    if ('months' in quick) {
+      last.setMonth(last.getMonth() + quick.months);
+      last.setDate(last.getDate() - 1);
+    } else {
+      last.setDate(last.getDate() + quick.length - 1);
+    }
     setRange({ from: first, to: last });
   };
 
   const submit = () => {
     if (!ready) return;
-    create.mutate({ userId, startDate, endDate, reason: reason.trim() || undefined }, { onSuccess: () => onClose() });
+    create.mutate({ userId, startDate, endDate, reason: reasonText(kind, remark) || undefined }, { onSuccess: () => onClose() });
   };
 
   const footer = (
@@ -131,7 +145,7 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
           <span className="t-meta font-display font-semibold text-text-secondary">Days off</span>
           <div role="group" aria-label="Quick choices" className="flex flex-wrap gap-1.5">
             {QUICK_RANGES.map((q) => (
-              <button key={q.label} type="button" onClick={() => pickQuick(q.start, q.length)} className={cn(PILL, PILL_OFF)}>{q.label}</button>
+              <button key={q.label} type="button" onClick={() => pickQuick(q)} className={cn(PILL, PILL_OFF)}>{q.label}</button>
             ))}
           </div>
           <DateRangePicker value={range} onChange={setRange} hidePresets minDate={minDate} placeholder="Pick the first and last day" className="w-full" triggerClassName="w-full" />
@@ -142,14 +156,24 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
           <span className="t-meta font-display font-semibold text-text-secondary">Reason <span className="font-medium text-text-light">(optional)</span></span>
           <div role="group" aria-label="Reason" className="flex flex-wrap gap-1.5">
             {REASONS.map((r) => {
-              const on = reason === r;
+              const on = kind === r;
               return (
-                <button key={r} type="button" aria-pressed={on} onClick={() => setReason(on ? '' : r)} className={cn(PILL, on ? PILL_ON : PILL_OFF)}>{r}</button>
+                <button key={r} type="button" aria-pressed={on} onClick={() => setKind(on ? '' : r)} className={cn(PILL, on ? PILL_ON : PILL_OFF)}>{r}</button>
               );
             })}
           </div>
-          <Input aria-label="Reason in your own words" placeholder="Or type a reason" value={reason} maxLength={191} onChange={(e) => setReason(e.target.value)} />
         </div>
+
+        <Textarea
+          id="leave-remark"
+          label={<>Remark <span className="font-medium text-text-light">(optional)</span></>}
+          labelClassName="t-meta font-display font-semibold text-text-secondary"
+          placeholder="Anything your approver should know, e.g. back on Monday, reachable on phone"
+          rows={2}
+          value={remark}
+          maxLength={remarkRoom}
+          onChange={(e) => setRemark(e.target.value.slice(0, remarkRoom))}
+        />
 
         {ready && (
           <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-surface-hover/40 p-3" aria-live="polite">

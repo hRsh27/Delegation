@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { haptic } from '../../../lib/haptics';
 import { useRefreshOnNewDay } from '../useRefreshOnNewDay';
-import { useParams, useNavigate } from 'react-router';
+import { useParams, useNavigate, useSearchParams } from 'react-router';
 import { useGoBack } from '../../../lib/historyBack';
 import { ArrowDown, ArrowLeft, CheckCheck, ShieldQuestion, CornerUpLeft, Pencil, Clock, ClipboardX, ListTodo, Eye, RotateCcw, History } from 'lucide-react';
 import { RunActivityDialog } from './RunActivityDialog';
@@ -11,7 +11,9 @@ import { useMyExtraWorkingDaysQuery } from '../../admin/holidays/hook';
 import { cn } from '@/lib/utils';
 import {
   Button, EmptyState, Fab, IconChip, InlineError, NoticeBanner, PANEL_CLASS, Skeleton, StatusChip, VerificationNoteBanner, ActionLabel, ApprovalStatusChip, VerifiedByChip, VerifiedAtChip, } from '../../../components';
-import { useChecklistInstanceQuery } from '../hook';
+import { useChecklistInstanceQuery, useRevokeChecklistSubmissionMutation } from '../hook';
+import { FillerCanChangeContext } from './useCanReopen';
+import { revokeMsLeft } from './revokeWindow';
 import { runHasResponses, useResetRun } from './useResetRun';
 import { useReviewDraft } from '../../verification/useReviewDraft';
 import { pickDefaults, runCorrectionItems } from '../../verification/correctionItems';
@@ -130,11 +132,23 @@ export const ChecklistInstanceDetail = () => {
     previousStatus.current = status;
     if (status === 'PENDING_APPROVAL' && (before === 'NOT_SUBMITTED' || before === 'REJECTED') && instance?.submittedBy === user?.id) {
       haptic('success');
-      toast.success('Sent for approval. You have 30 minutes to take it back from the Preview on the list.');
+      toast.success('Sent for approval. For the next 30 minutes you can still tap Change answers here.');
     }
   }, [status, instance?.submittedBy, user?.id]);
   const { data: myExtraDays } = useMyExtraWorkingDaysQuery();
   const { data: myProfile } = useMyProfileQuery();
+  // Admin/PC switch per person: questions by cadence, no checklist names.
+  const questionView = myProfile?.checklistQuestionView === true;
+  // ?question=<itemId> (from the questions view) opens the run scrolled to that question, once.
+  const [searchParams] = useSearchParams();
+  const questionId = searchParams.get('question');
+  const jumpedTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!instance || !questionId || jumpedTo.current === questionId) return;
+    if (!instance.items.some((item) => item.id === questionId)) return;
+    jumpedTo.current = questionId;
+    requestAnimationFrame(() => focusRow(questionId));
+  }, [instance, questionId]);
   const [pickedShow, setShow] = useState<ShowMode | null>(null);
   const [oneIndex, setOneIndex] = useState(0);
   const [editAnswers, setEditAnswers] = useState(false);
@@ -142,6 +156,7 @@ export const ChecklistInstanceDetail = () => {
   const goBackAfterDecision = useGoBack(user?.role === 'ADMIN' || user?.role === 'PC' ? '/verify' : '/checklists/approvals', { replace: true });
   const goBackToList = useGoBack('/checklists', { replace: true });
   const resetRun = useResetRun();
+  const takeBack = useRevokeChecklistSubmissionMutation();
 
   const rowIsBusy = useRowActivity(rowDomId);
   const { settling } = useDoneLast(instance?.items ?? NO_ITEMS, isAnswered, rowIsBusy);
@@ -182,7 +197,6 @@ export const ChecklistInstanceDetail = () => {
   const isAdmin = user?.role === 'ADMIN';
   const isAdminOrPC = isAdmin || user?.role === 'PC';
   const isMissed = instance.isMissed === true || isInstanceEnded(instance, now);
-  const canReset = isAdminOrPC && runHasResponses(instance);
   const closedWhen = describeInstanceEnd(instance.endedAt ? new Date(instance.endedAt).getTime() : instanceClosing(instance));
   const canWorkRaw = isAdminOrPC || (!!user && instance.assigneeIds.includes(user.id) && !isMissed);
   const isLocked = instance.verificationStatus === 'APPROVED';
@@ -268,14 +282,23 @@ export const ChecklistInstanceDetail = () => {
     setShow(next);
   };
   const lateChip = inLateWindow ? <LateCountdownChip instance={instance} now={now} /> : null;
+  // The person filling it may change any answer until they submit; after that, for 30 minutes, they take it back first.
+  const fillerCanChange = isMine && instance.verificationStatus === 'NOT_SUBMITTED' && canWork && !answersLocked && !canReview;
+  const changeMsLeft = instance.verificationStatus === 'PENDING_APPROVAL' && instance.submittedBy === user?.id ? revokeMsLeft(instance.submittedAt, now) : 0;
+  const changeMinutesLeft = Math.max(1, Math.ceil(changeMsLeft / 60_000));
+  const hasResponses = runHasResponses(instance);
+  const canReset = isAdminOrPC && hasResponses;
+  const canStartOver = !isAdminOrPC && fillerCanChange && hasResponses;
 
   return (
     <ReviewEditsProvider
       instanceId={instanceId}
       items={instance.items}
       enabled={rights.liveWhileReviewing && canReview && canWorkRaw}
-      canUnanswer={rights.unanswer}
+      canUnanswer={rights.unanswer || fillerCanChange}
+      filling={fillerCanChange}
     >
+    <FillerCanChangeContext.Provider value={fillerCanChange}>
     <PhotoRemovalProvider value={photosRemovable}>
     <div className="flex flex-col gap-6 w-full">
       <div className={'flex items-center justify-between gap-3 max-md:hidden'}>
@@ -291,7 +314,9 @@ export const ChecklistInstanceDetail = () => {
       <div className={cn(PANEL_CLASS, 'sticky top-0 z-20 flex flex-col gap-3 p-3.5 sm:p-5')}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="t-title font-display font-bold leading-snug text-text break-words">{displayTitle(instance.title)}</h1>
+            <h1 className="t-title font-display font-bold leading-snug text-text break-words">
+              {questionView ? `${runCadenceLabel(instance)} questions, ${formatPeriodSpan(instance)}` : displayTitle(instance.title)}
+            </h1>
             <p className="t-meta font-display text-text-muted line-clamp-2">{metaParts.join(' · ')}</p>
             <KeyDates instance={instance} />
           </div>
@@ -397,6 +422,8 @@ export const ChecklistInstanceDetail = () => {
           <AuditScorePanel items={instance.items} className="border-t border-border/60 pt-3" />
         )}
 
+        {fillerCanChange && <ReviewEditBar locked={false} filling />}
+
         {canReview && canWorkRaw && (
           rights.liveWhileReviewing ? (
             <ReviewEditBar locked={answersLocked} />
@@ -453,6 +480,27 @@ export const ChecklistInstanceDetail = () => {
           {instance.verificationStatus === 'PENDING_APPROVAL' && !canReview && (
             <NoticeBanner tone="info" icon={ShieldQuestion}>
               Submitted{instance.submittedByName ? ` by ${instance.submittedByName}` : ''}{isAdminOrPC && instance.submittedAt ? ` on ${formatDateTime(instance.submittedAt)}` : ''}. {instance.approvalStage === 'HOD' ? 'With the department head now. After they approve, PC gives the final OK.' : instance.hodApprovedAt ? 'The department head approved it. Waiting for the final OK from PC.' : 'Waiting for approval from PC.'}
+              {changeMsLeft > 0 && (
+                <span className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                  <span className="t-meta text-text-secondary">
+                    Spotted a mistake? You can change answers for {changeMinutesLeft} more {changeMinutesLeft === 1 ? 'minute' : 'minutes'}. Every answer is kept; submit again when done.
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-11 shrink-0 sm:h-9"
+                    disabled={takeBack.isPending}
+                    isLoading={takeBack.isPending}
+                    onClick={() => takeBack.mutate(
+                      { id: instance.id, keepAnswers: true },
+                      { onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't take it back. Try again.") },
+                    )}
+                  >
+                    {!takeBack.isPending && <Pencil size={13} aria-hidden />}
+                    Change answers
+                  </Button>
+                </span>
+              )}
             </NoticeBanner>
           )}
 
@@ -531,6 +579,23 @@ export const ChecklistInstanceDetail = () => {
             </div>
           )}
 
+          {canStartOver && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-surface px-3.5 py-2.5">
+              <p className="min-w-0 flex-1 t-meta font-display text-text-muted">Made a mistake? Change any answer, use Undo at the top, or start over.</p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-11 shrink-0 text-danger hover:border-danger/40 hover:text-danger sm:h-9"
+                disabled={resetRun.isPending}
+                isLoading={resetRun.isPending}
+                onClick={() => void resetRun.run(instance, true)}
+              >
+                {!resetRun.isPending && <RotateCcw size={13} aria-hidden />}
+                Start over
+              </Button>
+            </div>
+          )}
+
           {filling && (
             <FillBottomBar
               progress={fillProgress}
@@ -582,6 +647,7 @@ export const ChecklistInstanceDetail = () => {
       <RunActivityDialog open={activityOpen} onClose={() => setActivityOpen(false)} instanceId={instance.id} items={instance.items} />
     )}
     </PhotoRemovalProvider>
+    </FillerCanChangeContext.Provider>
     </ReviewEditsProvider>
   );
 };

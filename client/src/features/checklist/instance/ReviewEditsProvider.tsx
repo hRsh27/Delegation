@@ -8,14 +8,24 @@ const UNDO_DEPTH = 20;
 interface ReviewEditsProviderProps {
   instanceId: string;
   items: readonly ChecklistInstanceItem[];
+  /** A reviewer changing answers while they review. */
   enabled: boolean;
   canUnanswer: boolean;
+  /** The person filling the run, before they submit: Undo only, no "put back the original" prompts. */
+  filling?: boolean;
   children: ReactNode;
 }
 
-export const ReviewEditsProvider = ({ instanceId, items, enabled, canUnanswer, children }: ReviewEditsProviderProps) => {
+export const ReviewEditsProvider = ({ instanceId, items, enabled: reviewing, canUnanswer, filling = false, children }: ReviewEditsProviderProps) => {
+  const enabled = reviewing || filling;
   const { mutate, isPending } = useSetChecklistInstanceItemDoneMutation(instanceId);
   const [stack, setStack] = useState<AnswerSnapshot[]>([]);
+  // Submitting (or the review ending) closes editing; a later take-back starts with a fresh Undo history.
+  const [wasEnabled, setWasEnabled] = useState(enabled);
+  if (wasEnabled !== enabled) {
+    setWasEnabled(enabled);
+    if (!enabled) setStack([]);
+  }
   const originals = useRef(new Map<string, AnswerSnapshot>());
 
   useEffect(() => {
@@ -52,11 +62,11 @@ export const ReviewEditsProvider = ({ instanceId, items, enabled, canUnanswer, c
   }, [apply]);
 
   const original = useCallback((item: ChecklistInstanceItem): AnswerSnapshot | null => {
-    if (!enabled) return null;
+    if (!reviewing) return null;
     const first = originals.current.get(item.id);
     if (!first || !restorable(first)) return null;
     return sameAnswer(first, snapshotOf(item)) ? null : first;
-  }, [enabled, restorable]);
+  }, [reviewing, restorable]);
 
   const reset = useCallback((item: ChecklistInstanceItem) => {
     const first = originals.current.get(item.id);
@@ -67,9 +77,9 @@ export const ReviewEditsProvider = ({ instanceId, items, enabled, canUnanswer, c
 
   const value = useMemo<ReviewEdits>(
     () => (enabled
-      ? { reviewing: true, record, undoable: stack[stack.length - 1] ?? null, undo, original, reset, saving: isPending }
+      ? { reviewing, record, undoable: stack[stack.length - 1] ?? null, undo, original, reset, saving: isPending }
       : NO_EDITS),
-    [enabled, record, stack, undo, original, reset, isPending],
+    [enabled, reviewing, record, stack, undo, original, reset, isPending],
   );
 
   return <ReviewEditsContext.Provider value={value}>{children}</ReviewEditsContext.Provider>;

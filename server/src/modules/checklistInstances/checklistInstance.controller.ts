@@ -11,6 +11,7 @@ import { cachedReport } from "../../utils/reportCache.js"
 import { followsReviewedRuns, isAdminOrPc } from "../../utils/roles.js"
 import { routeParam } from "../../utils/routeParam.js"
 import { resetRunResponses } from "./checklistRunReset.js"
+import { parseCadence } from "./checklistCadence.js"
 
 const parseIdsParam = (value: unknown): string[] | undefined => {
     if (typeof value !== "string" || !value) return undefined
@@ -27,6 +28,7 @@ export const checklistInstanceController = {
             status,
             storeId: req.query.storeId as string | undefined,
             recurrence: req.query.recurrence as InstanceRecurrence | undefined,
+            cadence: parseCadence(req.query.cadence),
             verificationStatus: req.query.verificationStatus as InstanceVerificationStatus | undefined,
             departmentId: req.query.departmentId as string | undefined,
             assigneeIds: parseIdsParam(req.query.assigneeIds),
@@ -53,6 +55,7 @@ export const checklistInstanceController = {
             definitionId,
             storeId,
             status,
+            cadence: parseCadence(req.query.cadence),
             assigneeId,
             // Outside Admin/PC, the team list is the runs this person is picked on as a reviewer, not their whole department.
             ...(isOrgWide ? {} : { reviewerId: req.user!.sub }),
@@ -133,6 +136,7 @@ export const checklistInstanceController = {
             assigneeId: isOrgWide ? (assigneeId as string | undefined) : undefined,
             assigneeIds: parseIdsParam(req.query.assigneeIds),
             recurrence: req.query.recurrence as InstanceRecurrence | undefined,
+            cadence: parseCadence(req.query.cadence),
             verificationStatus: req.query.verificationStatus as InstanceVerificationStatus | undefined,
             departmentId: isOrgWide ? (req.query.departmentId as string | undefined) : undefined,
             reviewerId: useDepartment ? req.user!.sub : undefined,

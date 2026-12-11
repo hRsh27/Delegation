@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { CheckCheck, CircleDashed, ClipboardList, Clock3, Eye, Hourglass, Kanban, LayoutGrid, LayoutList, Repeat, Store, Table2, type LucideIcon } from 'lucide-react';
@@ -7,6 +7,8 @@ import { AppliedFilters, EmptyState, IconChip, InlineError, PageHeader, SearchFi
 import { ChoiceChip, ChoiceClear, ChoiceIcon, ChoiceWrap, OptionSection, OptionsSheet } from '../../../components/optionsSheet';
 import { ChecklistInstanceTable } from './ChecklistInstanceTable';
 import { ChecklistInstanceCard } from './ChecklistInstanceCard';
+import { ChecklistCadenceTabs, ChecklistScopeTabs } from './ChecklistListTabs';
+import { useCadenceTab } from './useCadenceTab';
 import { ChecklistInstanceBoard } from './ChecklistInstanceBoard';
 import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
 import { RunVerificationChip } from './RunVerificationChip';
@@ -136,6 +138,8 @@ export const TeamChecklists = () => {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 300);
   const [page, setPage] = useState(1);
+  const toFirstPage = useCallback(() => setPage(1), []);
+  const [cadenceTab, cadence, setCadenceTab] = useCadenceTab(toFirstPage);
   const [showFilters, setShowFilters] = useState(false);
 
   const changeSearch = (value: string) => { setSearch(value); setPage(1); };
@@ -163,13 +167,13 @@ export const TeamChecklists = () => {
   const peopleNames = useMemo(() => new Map((people ?? []).map((u) => [u.id, `${u.firstName} ${u.lastName ?? ''}`.trim()])), [people]);
 
   const excludeOwn = user?.role === 'PC';
-  const summary = useChecklistInstanceSummaryQuery({ scope: 'visible', storeId: storeId || undefined, from, to, excludeOwn }, { keepPrevious: true });
+  const summary = useChecklistInstanceSummaryQuery({ scope: 'visible', storeId: storeId || undefined, cadence, from, to, excludeOwn }, { keepPrevious: true });
   const s = summary.data;
 
   const q = debouncedSearch.trim() || undefined;
   const list = useQuery({
-    queryKey: ['checklist-instances', 'team', { tab, storeId, from, to, page, excludeOwn, q }] as const,
-    queryFn: () => checklistInstanceApi.list({ status: SERVER_STATUS[tab], storeId: storeId || undefined, from, to, page, limit: PAGE_SIZE, excludeOwn, q }),
+    queryKey: ['checklist-instances', 'team', { tab, storeId, cadence, from, to, page, excludeOwn, q }] as const,
+    queryFn: () => checklistInstanceApi.list({ status: SERVER_STATUS[tab], storeId: storeId || undefined, cadence, from, to, page, limit: PAGE_SIZE, excludeOwn, q }),
     placeholderData: keepPreviousData,
     retry: handleQueryRetry,
     staleTime: 30_000,
@@ -221,6 +225,11 @@ export const TeamChecklists = () => {
           </Link>
         }
       />
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+        <ChecklistScopeTabs current="team" />
+        <ChecklistCadenceTabs value={cadenceTab} onChange={setCadenceTab} />
+      </div>
 
       <StatusFigureStats
         items={TAB_ITEMS}

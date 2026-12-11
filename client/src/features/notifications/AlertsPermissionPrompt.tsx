@@ -3,6 +3,7 @@ import { AlarmClock, BellRing, Volume2 } from 'lucide-react';
 import { Button, Modal } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { unlockAlarmTone } from '../checklist/instance/useAlarmTone';
+import { unlockNotificationChime } from '../../lib/notificationChime';
 import { usePushDevice } from './usePushDevice';
 import { alertsPromptDismissed, dismissAlertsPrompt } from './alertsPromptDismiss';
 
@@ -36,6 +37,7 @@ export const AlertsPermissionPrompt = () => {
 
   const allow = async () => {
     unlockAlarmTone();
+    unlockNotificationChime();
     await push.toggle(true);
     setSkipped(true);
   };

@@ -16,6 +16,7 @@ import { auditService } from "../audit/audit.service.js"
 import { emitChecklistEvent } from "../../sockets/checklistEvent.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { dropChecklistSummaries, getPopulatedInstanceById } from "./checklistInstanceShared.js"
+import { assertRunOpenForUser } from "./checklistMissedRun.js"
 
 /** Every answer a person can give on a question, back to empty. The questions, people and settings stay. */
 export const CLEARED_ITEM = {
@@ -36,20 +37,55 @@ export const CLEARED_RUN = {
     approvalReminderSentAt: null, approvalEscalatedAt: null,
 } as const
 
+/**
+ * What the person filling a run clears when they start it over before submitting: only their own answers. Review,
+ * send-back and waiver records belong to the reviewers and stay.
+ */
+export const FILLER_CLEARED_ITEM = {
+    booleanAnswer: null, textValue: null, numericValue: null, dateValue: null,
+    gpsLat: null, gpsLng: null, gpsAccuracy: null, gpsCapturedAt: null,
+    signatureValue: null, secondSignatureValue: null, conditionalReasonValue: null,
+    remarks: null, isDone: false, isNotApplicable: false, completedAt: null, completedBy: null,
+} as const
+
 const ids = <T extends { id: string }>(rows: T[]) => rows.map((r) => r.id)
 
+type ResetMode = "full" | "filler"
+
 /**
- * Admin/PC one-click reset: wipes every response on a run (answers, remarks, N/A, photos, audit ticks) whatever its
- * status, so the people on it start again. Tickets raised from it stay, as they are their own records.
+ * Admin/PC may reset any run whatever its status. Whoever the run is assigned to may start their own run over while
+ * it is still theirs to fill: not submitted yet and not closed.
+ */
+const resetModeFor = async (
+    instance: { id: string; verificationStatus: string },
+    user: AccessTokenPayload,
+): Promise<ResetMode> => {
+    if (isAdminOrPc(user.role)) return "full"
+    const assignee = await db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees)
+        .where(and(eq(checklistInstanceAssignees.instanceId, instance.id), eq(checklistInstanceAssignees.userId, user.sub))).limit(1)
+    if (!assignee.length) throw AppError.forbidden("Only the people on this checklist, PC or an admin can reset it.")
+    if (instance.verificationStatus !== "NOT_SUBMITTED") {
+        throw AppError.badRequest("This checklist is already submitted. Use Change answers within 30 minutes, or ask PC or an admin.")
+    }
+    await assertRunOpenForUser(instance.id, user)
+    return "filler"
+}
+
+/**
+ * One-click reset: wipes every response on a run (answers, remarks, N/A, photos, audit ticks) so the people on it start
+ * again. Admin/PC do it on any run and also clear its review history; the person filling it does it before submitting
+ * and clears only their answers (waived questions stay waived). Tickets raised from it stay, as they are their own records.
  */
 export const resetRunResponses = async (id: string, user: AccessTokenPayload) => {
-    if (!isAdminOrPc(user.role)) throw AppError.forbidden("Only an admin or PC can reset a checklist.")
-
     const [instance] = await db.select().from(checklistInstances)
         .where(and(eq(checklistInstances.id, id), isNull(checklistInstances.deletedAt))).limit(1)
     if (!instance) throw AppError.notFound("Checklist instance not found")
+    const mode = await resetModeFor(instance, user)
 
-    const itemIds = ids(await db.select({ id: checklistInstanceItems.id }).from(checklistInstanceItems).where(eq(checklistInstanceItems.instanceId, id)))
+    const itemIds = ids(await db.select({ id: checklistInstanceItems.id }).from(checklistInstanceItems)
+        .where(mode === "full"
+            ? eq(checklistInstanceItems.instanceId, id)
+            : and(eq(checklistInstanceItems.instanceId, id), isNull(checklistInstanceItems.waivedAt))))
     const itemImages = itemIds.length
         ? await db.select({ id: checklistInstanceImages.id, url: checklistInstanceImages.url }).from(checklistInstanceImages)
             .where(inArray(checklistInstanceImages.checklistInstanceItemId, itemIds))
@@ -65,9 +101,9 @@ export const resetRunResponses = async (id: string, user: AccessTokenPayload) =>
     const now = new Date()
 
     await db.transaction(async (tx) => {
-        await tx.update(checklistInstances).set({ ...CLEARED_RUN, updatedAt: now }).where(eq(checklistInstances.id, id))
+        await tx.update(checklistInstances).set(mode === "full" ? { ...CLEARED_RUN, updatedAt: now } : { updatedAt: now }).where(eq(checklistInstances.id, id))
         if (itemIds.length) {
-            await tx.update(checklistInstanceItems).set({ ...CLEARED_ITEM, updatedAt: now }).where(inArray(checklistInstanceItems.id, itemIds))
+            await tx.update(checklistInstanceItems).set({ ...(mode === "full" ? CLEARED_ITEM : FILLER_CLEARED_ITEM), updatedAt: now }).where(inArray(checklistInstanceItems.id, itemIds))
         }
         if (itemImages.length) await tx.delete(checklistInstanceImages).where(inArray(checklistInstanceImages.id, ids(itemImages)))
         if (submissionIds.length) {
@@ -88,7 +124,7 @@ export const resetRunResponses = async (id: string, user: AccessTokenPayload) =>
     await auditService.record({
         entityType: "ChecklistInstance", entityId: id, action: "RESET", actorId: user.sub,
         before: { verificationStatus: instance.verificationStatus, submittedAt: instance.submittedAt, submittedBy: instance.submittedBy },
-        after: { verificationStatus: "NOT_SUBMITTED", photosRemoved: itemImages.length + submissionImages.length },
+        after: { verificationStatus: "NOT_SUBMITTED", photosRemoved: itemImages.length + submissionImages.length, ...(mode === "filler" ? { by: "filler" } : {}) },
     })
     const assigneeIds = (await db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees)
         .where(eq(checklistInstanceAssignees.instanceId, id))).map((r) => r.userId)
