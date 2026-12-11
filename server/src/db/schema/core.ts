@@ -528,6 +528,7 @@ export const personLeaves = mysqlTable(
     status: mysqlEnum('status', LEAVE_STATUSES).notNull().default('APPROVED'),
     hodApprovedBy: varchar('hodApprovedBy', { length: 191 }),
     hodApprovedAt: datetime('hodApprovedAt', { mode: 'date' }),
+    reminderSentAt: datetime('reminderSentAt', { mode: 'date' }),
     decidedBy: varchar('decidedBy', { length: 191 }),
     decidedAt: datetime('decidedAt', { mode: 'date' }),
     declineNote: varchar('declineNote', { length: 191 }),
