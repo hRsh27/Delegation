@@ -162,10 +162,10 @@ describe("deriveTatDueAt", () => {
 })
 
 describe("backdateLimitFor", () => {
-    it("gives admin and PC 14 days and heads 1 day", () => {
+    it("gives admin and PC 14 days and everyone else 7 days", () => {
         expect(backdateLimitFor("ADMIN")).toBe(14)
         expect(backdateLimitFor("PC")).toBe(14)
-        expect(backdateLimitFor("MANAGER")).toBe(1)
-        expect(backdateLimitFor("SENIOR")).toBe(1)
+        expect(backdateLimitFor("MANAGER")).toBe(7)
+        expect(backdateLimitFor("SENIOR")).toBe(7)
     })
 })
