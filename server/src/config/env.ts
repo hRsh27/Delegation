@@ -47,6 +47,20 @@ const envSchema = z.object({
     VAPID_PRIVATE_KEY: z.string().default(''),
     VAPID_SUBJECT: z.string().default(''),
 
+    // Store-app push. Android goes through Firebase Cloud Messaging (a service account of the Firebase project);
+    // iPhone goes to Apple directly with a .p8 push key. Either is skipped while its values are empty.
+    FCM_PROJECT_ID: z.string().default(''),
+    FCM_CLIENT_EMAIL: z.string().default(''),
+    FCM_PRIVATE_KEY: z.string().default(''),
+    APNS_KEY_ID: z.string().default(''),
+    APNS_TEAM_ID: z.string().default(''),
+    APNS_PRIVATE_KEY: z.string().default(''),
+    APNS_BUNDLE_ID: z.string().default('in.karyaos.app'),
+    APNS_SANDBOX: z.preprocess(
+        (v) => (typeof v === 'string' ? ['true', '1', 'yes', 'on'].includes(v.trim().toLowerCase()) : v),
+        z.boolean(),
+    ).default(false),
+
     SMTP_HOST: z.string().default(''),
     SMTP_PORT: z.coerce.number().default(587),
     SMTP_USER: z.string().default(''),

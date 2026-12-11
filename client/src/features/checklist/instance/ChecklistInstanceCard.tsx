@@ -19,6 +19,7 @@ import { SubmissionPreviewDialog } from './SubmissionPreviewDialog';
 import { AdminRunActionsDialog } from './AdminRunActionsDialog';
 import { RunVerificationChip } from './RunVerificationChip';
 import { revokeMsLeft } from './revokeWindow';
+import { isDatedRecurrence } from '../recurrenceRegistry';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
 const Metric = ({ label, value, sub, pct, bar, text }: { label: string; value: string; sub?: string; pct: number; bar: string; text: string }) => (
@@ -83,7 +84,8 @@ export const ChecklistInstanceCard = memo(({ instance }: ChecklistInstanceCardPr
           {titleParts.place && <span className="t-meta font-medium text-text-secondary leading-snug line-clamp-1" title={titleParts.place}>{titleParts.place}</span>}
         </p>
         <p className="t-meta font-medium text-text-muted">
-          {runCadenceLabel(instance)} · {formatPeriodSpan(instance, true)}
+          {/* Weekly and longer runs list Opens, Due and Late till just below, so the date isn't repeated here. */}
+          {runCadenceLabel(instance)}{!isDatedRecurrence(instance.recurrence) && <> · {formatPeriodSpan(instance, true)}</>}
           {!isComplete && deadlineTime && !notOpenYet && <> · Due {deadlineTime}</>}
           {/* Phones keep the corner for small icons, so the opening day reads here instead of in a wide chip. */}
           {opensText && <span className="font-semibold text-primary-700 dark:text-primary-300 sm:hidden"> · {opensText}</span>}

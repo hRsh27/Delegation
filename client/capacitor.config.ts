@@ -12,6 +12,10 @@ const config: CapacitorConfig = {
     android: {
         backgroundColor: "#0b1020",
     },
+    plugins: {
+        // While the app is open the in-app alarm banner rings instead, so the phone only updates the badge.
+        PushNotifications: { presentationOptions: ["badge"] },
+    },
     ios: {
         backgroundColor: "#0b1020",
         contentInset: "always",

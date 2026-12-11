@@ -3,11 +3,12 @@ import webpush from "web-push"
 import { and, count, eq, inArray } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
-import { notificationPreferences, notifications, pushKeys, pushSubscriptions } from "../../db/schema/core.js"
+import { nativePushTokens, notificationPreferences, notifications, pushKeys, pushSubscriptions, type NativePushPlatform } from "../../db/schema/core.js"
 import { checklistInstances } from "../../db/schema/checklistInstance.js"
 import { ALARM_TYPE, URGENT_TYPE, emailUrgentWithoutPush } from "./urgentEmail.js"
 import { signAlarmSnoozeToken } from "../checklistInstances/checklistAlarmToken.js"
 import { SNOOZE_CHOICES_BY_KIND, alarmKindOf } from "../checklistInstances/alarmSnooze.js"
+import { nativeConfigured, platformConfigured, sendNative, type NativeMessage } from "./nativePush.js"
 
 const SNOOZE_TOKEN_LIFETIME_MS = 24 * 60 * 60 * 1000
 
@@ -108,6 +109,12 @@ const sendOne = async (sub: typeof pushSubscriptions.$inferSelect, payload: Reco
     }
 }
 
+const sendToApp = async (device: typeof nativePushTokens.$inferSelect, message: NativeMessage) => {
+    const result = await sendNative(device.platform, device.token, message)
+    if (result === "sent") await db.update(nativePushTokens).set({ lastUsedAt: new Date() }).where(eq(nativePushTokens.id, device.id))
+    if (result === "gone") await db.delete(nativePushTokens).where(eq(nativePushTokens.id, device.id))
+}
+
 export const pushService = {
     async isConfigured() {
         return !!(await vapidKeys())
@@ -134,8 +141,26 @@ export const pushService = {
     },
 
     async deviceCount(userId: string) {
-        const [row] = await db.select({ total: count() }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId))
-        return Number(row?.total ?? 0)
+        const [[web], [app]] = await Promise.all([
+            db.select({ total: count() }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)),
+            db.select({ total: count() }).from(nativePushTokens).where(eq(nativePushTokens.userId, userId)),
+        ])
+        return Number(web?.total ?? 0) + Number(app?.total ?? 0)
+    },
+
+    isAppPushConfigured(platform?: NativePushPlatform) {
+        return platform ? platformConfigured(platform) : nativeConfigured()
+    },
+
+    /** The store app hands over its Firebase or Apple token after the person allows alerts; a token moves with whoever signed in last. */
+    async registerApp(userId: string, platform: NativePushPlatform, token: string) {
+        const tokenHash = hashEndpoint(token)
+        await db.insert(nativePushTokens).values({ userId, platform, tokenHash, token })
+            .onDuplicateKeyUpdate({ set: { userId, platform, token } })
+    },
+
+    async removeApp(userId: string, token: string) {
+        await db.delete(nativePushTokens).where(and(eq(nativePushTokens.userId, userId), eq(nativePushTokens.tokenHash, hashEndpoint(token))))
     },
 
     async getPreferences(userId: string): Promise<NotificationPrefs> {
@@ -152,17 +177,19 @@ export const pushService = {
 
     async deliver(rows: PushRow[]) {
         if (!rows.length) return
-        const configured = !!(await vapidKeys())
-        await emailUrgentWithoutPush(rows, configured).catch((err) => console.error("Urgent email fallback failed", err))
-        if (!configured) return
+        const web = !!(await vapidKeys())
+        const app = nativeConfigured()
+        await emailUrgentWithoutPush(rows, { web, app }).catch((err) => console.error("Urgent email fallback failed", err))
+        if (!web && !app) return
         const userIds = [...new Set(rows.map((r) => r.recipientId))]
-        const [subs, prefs, unread, snoozeChoicesOf] = await Promise.all([
-            db.select().from(pushSubscriptions).where(inArray(pushSubscriptions.userId, userIds)),
+        const [subs, devices, prefs, unread, snoozeChoicesOf] = await Promise.all([
+            web ? db.select().from(pushSubscriptions).where(inArray(pushSubscriptions.userId, userIds)) : Promise.resolve([]),
+            app ? db.select().from(nativePushTokens).where(inArray(nativePushTokens.userId, userIds)) : Promise.resolve([]),
             db.select().from(notificationPreferences).where(inArray(notificationPreferences.userId, userIds)),
             unreadCounts(userIds),
             alarmSnoozeChoices(rows),
         ])
-        if (!subs.length) return
+        if (!subs.length && !devices.length) return
         const prefsOf = new Map(prefs.map((p) => [p.userId, p]))
         const now = new Date()
         const jobs: Promise<void>[] = []
@@ -179,29 +206,36 @@ export const pushService = {
                 : {}
             const payload = { title: row.title, body: row.message.slice(0, 180), url: pathFor(row), tag: `n-${row.type}-${row.ticketId ?? row.taskId ?? row.checklistInstanceId ?? row.recipientId}`, urgent, alarm, badge: unread.get(row.recipientId) ?? 1, ...snooze }
             for (const sub of subs.filter((s) => s.userId === row.recipientId)) jobs.push(sendOne(sub, payload))
+            const message: NativeMessage = { title: payload.title, body: payload.body, url: payload.url, tag: payload.tag, alarm, urgent, badge: payload.badge }
+            for (const device of devices.filter((d) => d.userId === row.recipientId)) jobs.push(sendToApp(device, message))
         }
         await Promise.all(jobs)
     },
 
     async sendMorningDigest(now = new Date()) {
-        if (!(await vapidKeys())) return 0
+        const web = !!(await vapidKeys())
+        const app = nativeConfigured()
+        if (!web && !app) return 0
         const today = new Date(now.getTime() + env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10)
         const wanted = await db.select().from(notificationPreferences).where(eq(notificationPreferences.morningDigest, true))
         const due = wanted.filter((p) => p.lastDigestOn !== today)
         if (!due.length) return 0
         const ids = due.map((p) => p.userId)
-        const [subs, unread] = await Promise.all([
-            db.select().from(pushSubscriptions).where(inArray(pushSubscriptions.userId, ids)),
+        const [subs, devices, unread] = await Promise.all([
+            web ? db.select().from(pushSubscriptions).where(inArray(pushSubscriptions.userId, ids)) : Promise.resolve([]),
+            app ? db.select().from(nativePushTokens).where(inArray(nativePushTokens.userId, ids)) : Promise.resolve([]),
             unreadCounts(ids),
         ])
         let sent = 0
         for (const p of due) {
             const mine = subs.filter((s) => s.userId === p.userId)
+            const myDevices = devices.filter((d) => d.userId === p.userId)
             const n = unread.get(p.userId) ?? 0
             await db.update(notificationPreferences).set({ lastDigestOn: today }).where(eq(notificationPreferences.userId, p.userId))
-            if (!mine.length || n === 0) continue
+            if ((!mine.length && !myDevices.length) || n === 0) continue
             const payload = { title: "Good morning", body: `${n} ${n === 1 ? "update is" : "updates are"} waiting for you in KaryaOS.`, url: "/", tag: "morning-digest", badge: n }
-            await Promise.all(mine.map((s) => sendOne(s, payload)))
+            const message: NativeMessage = { ...payload, alarm: false, urgent: false }
+            await Promise.all([...mine.map((s) => sendOne(s, payload)), ...myDevices.map((d) => sendToApp(d, message))])
             sent++
         }
         return sent

@@ -544,7 +544,7 @@ export const BuilderSchedulePanel = ({
           </div>
 
           {dated && (
-            <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
+            <div className="grid grid-cols-2 items-end gap-3 sm:max-w-sm">
               <Input
                 id="schedule-early-days"
                 type="number"

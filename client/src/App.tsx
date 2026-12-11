@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { createBrowserRouter, RouterProvider, Navigate, Outlet, useLocation } from 'react-router';
 import { FolderKanban } from 'lucide-react';
 import { ComingSoon } from './components/comingSoon';
@@ -10,6 +10,7 @@ import { useTicketSocket } from './features/tickets/useTicketSocket';
 import { useUndoShortcuts } from './lib/useUndoShortcuts';
 import { useResumeUploads } from './lib/useResumeUploads';
 import { useKeyboardFlag } from './lib/useKeyboardFlag';
+import { startAppPush } from './lib/nativePush';
 import { useTaskSocket } from './features/tasks/useTaskSocket';
 import { useChecklistSocket } from './features/checklist/useChecklistSocket';
 import { useNotificationSocket } from './features/notifications/useNotificationSocket';
@@ -402,7 +403,9 @@ const router = createBrowserRouter([
 ]);
 
 export default function App() {
-  const { user: signedInUser } = useAuth();
+  const { user: signedInUser, isPreviewing } = useAuth();
+  const pushUserId = isPreviewing ? undefined : signedInUser?.id;
+  useEffect(() => (pushUserId ? startAppPush((url) => void router.navigate(url)) : undefined), [pushUserId]);
   useUndoShortcuts(signedInUser?.id);
   useKeyboardFlag();
   useTicketSocket();

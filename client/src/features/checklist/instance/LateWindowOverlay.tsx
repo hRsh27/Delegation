@@ -20,7 +20,7 @@ export const LateWindowOverlay = ({ instance, now, className }: LateWindowOverla
     >
       <span className="flex min-w-0 items-center gap-1.5 t-meta font-display font-bold">
         <AlarmClock size={14} strokeWidth={2.5} className="shrink-0" aria-hidden="true" />
-        <span className="leading-snug">Overdue. Fill by {fillBy}</span>
+        <span className="leading-snug text-pretty">Overdue. Fill by {fillBy}</span>
       </span>
       <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 t-meta font-display font-bold tabular-nums">
         {formatCountdown(remaining)} left
