@@ -4,9 +4,7 @@ import { ticketService } from "../tickets/ticket.service.js"
 import { todoService } from "../todos/todo.service.js"
 import { checklistInstanceService } from "../checklistInstances/checklistInstance.service.js"
 import type { DashboardSummariesQuery } from "./dashboard.validation.js"
-import { isAdminOrPc } from "../../utils/roles.js"
-
-const isDepartmentHead = (role: string) => role === "MANAGER" || role === "SENIOR"
+import { followsReviewedRuns, isAdminOrPc } from "../../utils/roles.js"
 
 export const dashboardService = {
     async summaries(user: AccessTokenPayload, { scope, today }: DashboardSummariesQuery) {
@@ -21,8 +19,8 @@ export const dashboardService = {
             ? Promise.resolve(undefined)
             : isAdminOrPc(user.role)
             ? orgChecklistPromise
-            // Same scope as the Team checklists page: the runs this head reviews, not their whole department.
-            : isDepartmentHead(user.role)
+            // Same scope as the Team checklists page: the runs this head or approval manager reviews, not their whole department.
+            : followsReviewedRuns(user.role)
                 ? checklistInstanceService.summary({ reviewerId: user.sub, hideEnded: true, includeDeleted: false, from: today, to: today }).catch((err: unknown) => {
                     console.error("Dashboard summary (reviewed checklists) failed:", err)
                     return undefined

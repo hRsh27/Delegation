@@ -4,6 +4,7 @@ interface DashboardViewConfig {
   frontLine: boolean;
   orgWide: boolean;
   isHod: boolean;
+  hasTeamTabs: boolean;
   scores: {
     simple: boolean;
     canExport: boolean;
@@ -20,6 +21,8 @@ export const dashboardViewFor = (role: Role | undefined): DashboardViewConfig =>
     frontLine,
     orgWide,
     isHod,
+    // Approval managers get the My team / My own switch too; their team is the runs they review.
+    hasTeamTabs: orgWide || isHod || role === 'APPROVAL_MANAGER',
     scores: {
       simple: frontLine,
       canExport: orgWide || isHod,

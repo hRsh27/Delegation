@@ -61,7 +61,7 @@ interface HomeStatsProps {
 export const HomeStats = memo(({ kpi, scope, teamLabel, view = 'work', approval }: HomeStatsProps) => {
   const { user } = useAuth();
   const userId = user?.id;
-  const canSeeTeam = user?.role === 'ADMIN' || user?.role === 'PC' || user?.role === 'MANAGER' || user?.role === 'SENIOR';
+  const canSeeTeam = user?.role === 'ADMIN' || user?.role === 'PC' || user?.role === 'MANAGER' || user?.role === 'SENIOR' || user?.role === 'APPROVAL_MANAGER';
   const overall = scope === 'overall';
   const workScope: StatScopeKey = overall ? 'visible' : 'mine';
   // The user's own runs feed the hint; a manager is part of their team, so it shows on both views.

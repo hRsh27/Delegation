@@ -20,6 +20,7 @@ import { useOrgToday } from '../checklist/useOrgToday';
 import { StreakGoalCard } from './StreakGoalCard';
 import { CoverBanner } from './CoverBanner';
 import { dashboardViewFor } from './dashboardView';
+import { canUseScoreExplorer } from '../scores/teamScoreView';
 import { useDashboardSummaries } from './useDashboardSummaries';
 import { useApprovalSources } from './useApprovalSources';
 import { usePcApprovalBuckets } from '../pc/usePcApprovalBuckets';
@@ -51,7 +52,7 @@ export const HomePage = () => {
   const { user } = useAuth();
   const userId = user?.id;
   const dashboardView = useMemo(() => dashboardViewFor(user?.role), [user?.role]);
-  const hasTabs = dashboardView.orgWide || dashboardView.isHod;
+  const hasTabs = dashboardView.hasTeamTabs;
   const orgToday = useOrgToday();
   const [params, setParams] = useSearchParams();
   const requested = params.get('tab');
@@ -123,7 +124,7 @@ export const HomePage = () => {
   );
 
   const sectionIds: readonly HomeSectionId[] = hasTabs
-    ? ['stats', 'streak', ...(dashboardView.isHod ? (['myTeam'] as const) : []), 'teamWeek']
+    ? ['stats', 'streak', ...(dashboardView.isHod ? (['myTeam'] as const) : []), ...(canUseScoreExplorer(user?.role) ? (['teamWeek'] as const) : [])]
     : ['stats', 'streak'];
   const shown = (id: HomeSectionId) => !layout.isHidden(id);
   const hiddenCount = layout.hiddenCount(sectionIds);
