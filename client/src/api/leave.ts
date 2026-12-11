@@ -1,6 +1,7 @@
 import { apiFetch } from './http';
 
-export type LeaveStatus = 'PENDING' | 'APPROVED' | 'DECLINED';
+/** PENDING waits for the HOD; PENDING_FINAL waits for PC or Admin to give the final approval. */
+export type LeaveStatus = 'PENDING' | 'PENDING_FINAL' | 'APPROVED' | 'DECLINED';
 
 export interface LeaveEntry {
   id: string;
@@ -13,6 +14,7 @@ export interface LeaveEntry {
   reason: string | null;
   declineNote: string | null;
   createdByName: string | null;
+  hodApprovedByName: string | null;
   decidedByName: string | null;
   decidedAt: string | null;
   createdAt: string;

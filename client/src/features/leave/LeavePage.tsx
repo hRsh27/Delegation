@@ -123,7 +123,7 @@ export const LeavePage = () => {
   }, [listed, query, department, today]);
 
   const groups = useMemo<LeaveGroup[]>(() => {
-    const buckets: Record<GroupKey, LeaveEntry[]> = { decide: [], mine: [], now: [], coming: [], recent: [] };
+    const buckets: Record<GroupKey, LeaveEntry[]> = { decide: [], mine: [], waiting: [], now: [], coming: [], recent: [] };
     scoped.forEach((e) => {
       const key = groupOf(e, today);
       if (!key) return;

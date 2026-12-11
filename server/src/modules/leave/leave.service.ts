@@ -12,10 +12,10 @@ import { dropRunsOfPeopleOnLeaveOn, generateDueInstances } from "../../jobs/chec
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import type { CreateLeaveInput } from "./leave.validation.js"
 import {
-    canAskForOwnLeave, canDecideLeave, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave,
+    approvedStatusFor, canAskForOwnLeave, canDecideLeave, isAwaitingDecision, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave,
     type LeaveActor, type LeaveTarget,
 } from "./leaveRules.js"
-import { notifyLeaveDecided, notifyLeaveRequested } from "./leaveNotifications.js"
+import { notifyLeaveAwaitingFinal, notifyLeaveDecided, notifyLeaveRequested } from "./leaveNotifications.js"
 
 const LIST_LOOKBACK_DAYS = 30
 const DAY_MS = 86_400_000
@@ -89,6 +89,7 @@ export const leaveService = {
             endDate: personLeaves.endDate,
             reason: personLeaves.reason,
             status: personLeaves.status,
+            hodApprovedBy: personLeaves.hodApprovedBy,
             decidedBy: personLeaves.decidedBy,
             decidedAt: personLeaves.decidedAt,
             declineNote: personLeaves.declineNote,
@@ -110,7 +111,7 @@ export const leaveService = {
         const who = actorOf(actor)
         const limitedView = leaveScopeFor(actor.role) === "own"
         const isLimited = (r: (typeof rows)[number]) => limitedView && r.userId !== actor.sub
-        const peopleIds = [...new Set(rows.flatMap((r) => [r.createdBy, r.decidedBy]).filter((id): id is string => !!id))]
+        const peopleIds = [...new Set(rows.flatMap((r) => [r.createdBy, r.hodApprovedBy, r.decidedBy]).filter((id): id is string => !!id))]
         const named = peopleIds.length ? await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName }).from(users).where(inArray(users.id, peopleIds)) : []
         const nameById = new Map(named.map((c) => [c.id, nameOf(c)]))
         const today = orgLocalDate(Date.now())
@@ -132,6 +133,7 @@ export const leaveService = {
                 reason: limited ? null : r.reason ?? null,
                 declineNote: limited ? null : r.declineNote ?? null,
                 createdByName: limited ? null : nameById.get(r.createdBy) ?? null,
+                hodApprovedByName: limited || !r.hodApprovedBy ? null : nameById.get(r.hodApprovedBy) ?? null,
                 decidedByName: limited || !r.decidedBy ? null : nameById.get(r.decidedBy) ?? null,
                 decidedAt: limited ? null : r.decidedAt?.toISOString() ?? null,
                 createdAt: r.createdAt.toISOString(),
@@ -166,15 +168,22 @@ export const leaveService = {
 
         const status = statusForNewLeave(actorOf(actor), target)
         const id = createId()
+        const now = new Date()
         await db.insert(personLeaves).values({
             id, userId: input.userId, startDate: input.startDate, endDate: input.endDate, reason: input.reason || null, status, createdBy: actor.sub,
-            ...(status === "APPROVED" ? { decidedBy: actor.sub, decidedAt: new Date() } : {}),
+            ...(status === "APPROVED" ? { decidedBy: actor.sub, decidedAt: now } : {}),
+            ...(status === "PENDING_FINAL" ? { hodApprovedBy: actor.sub, hodApprovedAt: now } : {}),
         })
         const [leave] = await db.select().from(personLeaves).where(eq(personLeaves.id, id)).limit(1)
         await auditService.record({ entityType: "PersonLeave", entityId: id, action: "CREATE", actorId: actor.sub, after: leave })
 
         if (status === "PENDING") {
             void notifySafely(() => notifyLeaveRequested({ id: target.id, name: nameOf(target), departmentId: target.departmentId }, input.startDate, input.endDate))
+            return { leave, status, removedRuns: 0, openTickets: 0, openDelegations: 0 }
+        }
+        if (status === "PENDING_FINAL") {
+            const hod = await loadTarget(actor.sub)
+            void notifySafely(() => notifyLeaveAwaitingFinal({ id: target.id, name: nameOf(target) }, hod ? nameOf(hod) : "The HOD", input.startDate, input.endDate, false))
             return { leave, status, removedRuns: 0, openTickets: 0, openDelegations: 0 }
         }
         const removedRuns = await dropRunsFor(input.userId, input.startDate, input.endDate)
@@ -184,19 +193,30 @@ export const leaveService = {
 
     async decide(id: string, approve: boolean, note: string | undefined, actor: AccessTokenPayload) {
         const { leave, target } = await loadLeave(id)
-        if (leave.status !== "PENDING") throw AppError.conflict("Someone already decided on this request. Refresh to see where it stands.")
-        if (!canDecideLeave(actorOf(actor), target, leave.status)) throw AppError.forbidden("You can only decide leave for people in your own department.")
+        const stale = "Someone already decided on this request. Refresh to see where it stands."
+        if (!isAwaitingDecision(leave.status)) throw AppError.conflict(stale)
+        if (!canDecideLeave(actorOf(actor), target, leave.status)) {
+            throw AppError.forbidden(leave.status === "PENDING_FINAL" ? "Your HOD approval is done. PC or Admin gives the final approval." : "You can only decide leave for people in your own department.")
+        }
 
-        const status = approve ? "APPROVED" : "DECLINED"
+        const status = approve ? approvedStatusFor(actor.role) : "DECLINED"
         const declineNote = approve ? null : note || null
-        const [result] = await db.update(personLeaves)
-            .set({ status, decidedBy: actor.sub, decidedAt: new Date(), declineNote })
-            .where(and(eq(personLeaves.id, id), eq(personLeaves.status, "PENDING")))
-        if (result.affectedRows === 0) throw AppError.conflict("Someone already decided on this request. Refresh to see where it stands.")
-        await auditService.record({ entityType: "PersonLeave", entityId: id, action: approve ? "APPROVE" : "DECLINE", actorId: actor.sub, before: leave, after: { ...leave, status, declineNote } })
+        const now = new Date()
+        const changes = status === "PENDING_FINAL"
+            ? { status, hodApprovedBy: actor.sub, hodApprovedAt: now }
+            : { status, decidedBy: actor.sub, decidedAt: now, declineNote }
+        const [result] = await db.update(personLeaves).set(changes).where(and(eq(personLeaves.id, id), eq(personLeaves.status, leave.status)))
+        if (result.affectedRows === 0) throw AppError.conflict(stale)
+        const action = status === "PENDING_FINAL" ? "HOD_APPROVE" : approve ? "APPROVE" : "DECLINE"
+        await auditService.record({ entityType: "PersonLeave", entityId: id, action, actorId: actor.sub, before: leave, after: { ...leave, ...changes } })
 
         const decider = await loadTarget(actor.sub)
-        void notifySafely(() => notifyLeaveDecided(target.id, approve, decider ? nameOf(decider) : "Your manager", leave.startDate, leave.endDate, declineNote))
+        const deciderName = decider ? nameOf(decider) : "Your manager"
+        if (status === "PENDING_FINAL") {
+            void notifySafely(() => notifyLeaveAwaitingFinal({ id: target.id, name: nameOf(target) }, deciderName, leave.startDate, leave.endDate, true))
+            return { status, removedRuns: 0 }
+        }
+        void notifySafely(() => notifyLeaveDecided(target.id, approve, deciderName, leave.startDate, leave.endDate, declineNote))
         const removedRuns = approve ? await dropRunsFor(leave.userId, leave.startDate, leave.endDate) : 0
         return { status, removedRuns }
     },

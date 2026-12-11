@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Ban, Check, MessageSquareText, TriangleAlert, X } from 'lucide-react';
+import { Ban, Check, ListChecks, MessageSquareText, TriangleAlert, X } from 'lucide-react';
 import { Avatar, Button, IconChip, ENTITY_CARD_CLASS, Input, Modal } from '../../components';
 import { cn } from '@/lib/utils';
 import type { LeaveEntry } from '../../api/leave';
-import { leaveDays, leaveRange, stillOpenText, type LeaveActions } from './leaveDisplay';
+import { approvalStepText, isAwaitingDecision, leaveDays, leaveRange, stillOpenText, type LeaveActions } from './leaveDisplay';
 import { LeaveStatusChip } from './LeaveStatusChip';
 
 const FAINT = 'bg-surface-hover/80';
@@ -48,6 +48,13 @@ export const RequestCard = ({ entry, today, busy, actions }: RequestCardProps) =
         <LeaveStatusChip entry={entry} today={today} />
         {entry.reason && <IconChip icon={MessageSquareText} tone={FAINT} label={entry.reason} title={entry.reason} labelClassName="truncate" />}
       </div>
+
+      {isAwaitingDecision(entry) && (
+        <p className="flex items-start gap-1.5 rounded-lg bg-warning/10 px-2.5 py-1.5 t-meta font-display font-medium text-text-secondary dark:bg-warning/15">
+          <ListChecks className="mt-px size-3.5 shrink-0 text-warning" aria-hidden />
+          {approvalStepText(entry)}
+        </p>
+      )}
 
       {declined && (
         <p className="rounded-lg bg-danger/10 px-2.5 py-1.5 t-meta font-display font-medium text-danger">
