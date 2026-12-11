@@ -635,8 +635,8 @@ export const checklistInstanceApi = {
   deleteTestRuns: (payload: TestRunFilter & { expectedCount: number; reason: string }) =>
     apiFetch<ApiResponse<{ deleted: number }>>('/checklist-instances/admin/test-runs/delete', { method: 'POST', body: JSON.stringify(payload) }).then(r => r.data),
 
-  revoke: (id: string, itemId?: string, note?: string) =>
-    apiFetch<ApiResponse<ChecklistInstance>>(`/checklist-instances/${id}/revoke`, { method: 'POST', body: JSON.stringify({ ...(itemId ? { itemId } : {}), ...(note ? { note } : {}) }) }),
+  revoke: (id: string, itemId?: string, note?: string, keepAnswers?: boolean) =>
+    apiFetch<ApiResponse<ChecklistInstance>>(`/checklist-instances/${id}/revoke`, { method: 'POST', body: JSON.stringify({ ...(itemId ? { itemId } : {}), ...(note ? { note } : {}), ...(keepAnswers ? { keepAnswers } : {}) }) }),
   submit: (id: string) =>
     apiFetch<ApiResponse<ChecklistInstance>>(`/checklist-instances/${id}/submit`, { method: 'PATCH' })
       .then(r => ({ ...r, data: normalizeInstance(r.data) })),

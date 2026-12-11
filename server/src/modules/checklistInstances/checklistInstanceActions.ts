@@ -51,7 +51,8 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
         throw AppError.badRequest(runClosedMessage(runClosingMs(instanceRow, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES), env.CHECKLIST_TIMEZONE_OFFSET_MINUTES))
     }
 
-    if (!isDone && item.isDone && !canReopenItem(item, user)) {
+    const run = { verificationStatus: instanceRow.verificationStatus, assigneeIds }
+    if (!isDone && item.isDone && !canReopenItem(item, user, run)) {
         throw AppError.forbidden("This step is already done. Only an admin can reopen it.")
     }
 
@@ -166,7 +167,7 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
             && Object.entries(patch).every(([key, value]) => key === "sendBackNote" || key === "sendBackPhotoOnly" || sameStoredValue((fresh as Record<string, unknown>)[key], value))
         if (alreadyThere) return { fresh, changed: false }
 
-        if (!isDone && fresh.isDone && !canReopenItem(fresh, user)) {
+        if (!isDone && fresh.isDone && !canReopenItem(fresh, user, run)) {
             throw AppError.forbidden("This step is already done. Only an admin can reopen it.")
         }
 
@@ -282,7 +283,7 @@ const RESET_ITEM_VALUES = {
     signatureValue: null, secondSignatureValue: null, conditionalReasonValue: null,
 } as const
 
-export const revokeSubmission = async (id: string, input: { itemId?: string; note?: string }, user: AccessTokenPayload) => {
+export const revokeSubmission = async (id: string, input: { itemId?: string; note?: string; keepAnswers?: boolean }, user: AccessTokenPayload) => {
     const [instance] = await db.select().from(checklistInstances).where(and(eq(checklistInstances.id, id), isNull(checklistInstances.deletedAt))).limit(1)
     if (!instance) throw AppError.notFound("Checklist instance not found")
     const assigneeLinks = await db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees).where(eq(checklistInstanceAssignees.instanceId, id))
@@ -293,6 +294,8 @@ export const revokeSubmission = async (id: string, input: { itemId?: string; not
     const isSelf = instance.submittedBy === user.sub
     const note = input.note?.trim() ?? ""
     if (!isSelf && !note) throw AppError.badRequest("Say why you are revoking this checklist.")
+    const keepAnswers = input.keepAnswers === true
+    if (keepAnswers && (!isSelf || input.itemId)) throw AppError.badRequest("Only the person who submitted it can take it back to change answers.")
     const revocable = isSelf ? ["PENDING_APPROVAL"] : ["PENDING_APPROVAL", "APPROVED"]
     if (!revocable.includes(instance.verificationStatus)) {
         throw AppError.badRequest(instance.verificationStatus === "APPROVED" ? "This checklist is already approved, so it can't be taken back." : "This checklist isn't waiting for approval.")
@@ -306,7 +309,7 @@ export const revokeSubmission = async (id: string, input: { itemId?: string; not
     await assertRunOpenForUser(id, user)
 
     const items = await db.select().from(checklistInstanceItems).where(eq(checklistInstanceItems.instanceId, id))
-    const targets = input.itemId ? items.filter((i) => i.id === input.itemId) : items
+    const targets = keepAnswers ? [] : input.itemId ? items.filter((i) => i.id === input.itemId) : items
     if (input.itemId && targets.length === 0) throw AppError.badRequest("That question isn't on this checklist.")
     const targetIds = targets.map((i) => i.id)
     const auditIds = targets.filter((i) => i.itemType === "AUDIT").map((i) => i.id)
@@ -334,9 +337,9 @@ export const revokeSubmission = async (id: string, input: { itemId?: string; not
     })
 
     await auditService.record({
-        entityType: "ChecklistInstance", entityId: id, action: input.itemId ? "RECORRECT" : "REVOKE", actorId: user.sub,
+        entityType: "ChecklistInstance", entityId: id, action: keepAnswers ? "REOPEN_TO_EDIT" : input.itemId ? "RECORRECT" : "REVOKE", actorId: user.sub,
         before: { verificationStatus: instance.verificationStatus, submittedAt: instance.submittedAt },
-        after: { verificationStatus: "NOT_SUBMITTED", itemIds: input.itemId ? [input.itemId] : "all", ...(!isSelf ? { note } : {}) },
+        after: { verificationStatus: "NOT_SUBMITTED", itemIds: keepAnswers ? [] : input.itemId ? [input.itemId] : "all", ...(!isSelf ? { note } : {}) },
     })
     if (!isSelf) {
         notificationService

@@ -6,6 +6,14 @@ describe("canReopenItem", () => {
         expect(canReopenItem({ isNotApplicable: true }, { role: "USER" })).toBe(true)
     })
 
+    it("lets whoever the run is assigned to change any answer until they submit it", () => {
+        const draft = { verificationStatus: "NOT_SUBMITTED", assigneeIds: ["u1"] }
+        expect(canReopenItem({ isNotApplicable: false }, { role: "USER", sub: "u1" }, draft)).toBe(true)
+        expect(canReopenItem({ isNotApplicable: false }, { role: "USER", sub: "u2" }, draft)).toBe(false)
+        expect(canReopenItem({ isNotApplicable: false }, { role: "USER", sub: "u1" }, { ...draft, verificationStatus: "PENDING_APPROVAL" })).toBe(false)
+        expect(canReopenItem({ isNotApplicable: false }, { role: "USER", sub: "u1" }, { ...draft, verificationStatus: "REJECTED" })).toBe(false)
+    })
+
     it("keeps any other done step locked for everyone but an admin", () => {
         expect(canReopenItem({ isNotApplicable: false }, { role: "USER" })).toBe(false)
         expect(canReopenItem({ isNotApplicable: false }, { role: "PC" })).toBe(false)

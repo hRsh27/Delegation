@@ -82,6 +82,8 @@ export const sendBackChecklistInstanceSchema = z.object({
 export const revokeChecklistInstanceSchema = z.object({
     itemId: z.string().min(1).optional(),
     note: z.string().trim().max(1000).optional(),
+    /** The filler takes it back only to change some answers: every answer stays as it is. */
+    keepAnswers: z.boolean().optional(),
 })
 
 export const raiseChecklistTicketSchema = z.object({

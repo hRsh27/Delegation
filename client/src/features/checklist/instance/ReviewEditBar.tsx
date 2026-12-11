@@ -5,8 +5,17 @@ import { describeAnswer, useReviewEdits } from './reviewEdits';
 
 const DIVIDED = 'border-t border-border/60 pt-3';
 
-export const ReviewEditBar = ({ locked, className = DIVIDED }: { locked: boolean; className?: string }) => {
+interface ReviewEditBarProps {
+  locked: boolean;
+  /** The person filling the run: the bar only appears once there is a change to undo. */
+  filling?: boolean;
+  className?: string;
+}
+
+export const ReviewEditBar = ({ locked, filling = false, className = DIVIDED }: ReviewEditBarProps) => {
   const { undoable, undo, saving } = useReviewEdits();
+
+  if (filling && !undoable) return null;
 
   if (locked) {
     return (
@@ -30,7 +39,7 @@ export const ReviewEditBar = ({ locked, className = DIVIDED }: { locked: boolean
         )}
       </p>
       {undoable && (
-        <Button variant="outline" size="sm" className="pointer-coarse:h-11" onClick={undo} disabled={saving}>
+        <Button variant="outline" size="sm" className="pointer-coarse:h-11" onClick={undo} disabled={saving} aria-label={`Undo the change to ${undoable.label}`}>
           <Undo2 size={13} aria-hidden />
           Undo
         </Button>

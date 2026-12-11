@@ -18,6 +18,8 @@ interface SubmissionPreviewDialogProps {
   onClose: () => void;
 }
 
+const KEEP_ANSWERS = 'keep-answers';
+
 const minutesText = (ms: number) => {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
   return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
@@ -32,9 +34,9 @@ export const SubmissionPreviewDialog = ({ instance, now, canRevoke, onClose }: S
   const open = canRevoke && msLeft > 0;
   const busy = revoke.isPending;
 
-  const run = (itemId?: string) => {
-    setPickedId(itemId ?? null);
-    revoke.mutate({ id: instance.id, itemId }, {
+  const run = (itemId?: string, keepAnswers?: boolean) => {
+    setPickedId(keepAnswers ? KEEP_ANSWERS : itemId ?? null);
+    revoke.mutate({ id: instance.id, itemId, keepAnswers }, {
       onSuccess: () => {
         onClose();
         navigate(`/checklists/${instance.id}`, { viewTransition: true });
@@ -62,12 +64,18 @@ export const SubmissionPreviewDialog = ({ instance, now, canRevoke, onClose }: S
       size="lg"
       bodyClassName="flex flex-col gap-4"
       footer={(
-        <div className={cn('grid w-full gap-2 sm:flex sm:justify-end', open ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-1')}>
+        <div className={cn('grid w-full gap-2 sm:flex sm:justify-end', open ? 'grid-cols-2' : 'grid-cols-1')}>
           <Button type="button" variant="outline" disabled={busy} onClick={onClose} className="h-11 sm:h-9">Close</Button>
           {open && (
             <Button type="button" variant="danger" disabled={busy} isLoading={busy && pickedId === null} onClick={() => void revokeAll()} className="h-11 sm:h-9">
               {!(busy && pickedId === null) && <Undo2 size={15} aria-hidden="true" />}
               Take all back
+            </Button>
+          )}
+          {open && (
+            <Button type="button" variant="primary" disabled={busy} isLoading={busy && pickedId === KEEP_ANSWERS} onClick={() => run(undefined, true)} className="col-span-2 h-11 max-sm:order-first sm:h-9">
+              {!(busy && pickedId === KEEP_ANSWERS) && <PencilLine size={15} aria-hidden="true" />}
+              Change answers
             </Button>
           )}
         </div>
@@ -87,7 +95,7 @@ export const SubmissionPreviewDialog = ({ instance, now, canRevoke, onClose }: S
           </span>
         )}
       </div>
-      {open && <p className="t-meta text-text-muted">Tap Correct on a question to reopen just that one. The rest stays as it is. This doesn't count against compliance.</p>}
+      {open && <p className="t-meta text-text-muted">Tap Change answers to take it back with every answer kept, change what you need and submit again. Or tap Correct on a question to reopen just that one. This doesn't count against compliance.</p>}
       {canRevoke && !open && <p className="t-meta text-text-muted">An admin, PC, or a reviewer can still send questions back if something needs fixing.</p>}
 
       <ul className="flex flex-col gap-2" aria-label="Submitted answers">

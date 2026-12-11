@@ -832,10 +832,10 @@ export const useSubmitChecklistInstanceMutation = () =>
 
 export const useRevokeChecklistSubmissionMutation = () =>
   useEntityMutation({
-    mutationFn: ({ id, itemId, note }: { id: string; itemId?: string; note?: string }) => checklistInstanceApi.revoke(id, itemId, note).then(r => r.data),
+    mutationFn: ({ id, itemId, note, keepAnswers }: { id: string; itemId?: string; note?: string; keepAnswers?: boolean }) => checklistInstanceApi.revoke(id, itemId, note, keepAnswers).then(r => r.data),
     setDetailData: (updated) => ({ key: KEYS.instanceDetail(updated.id), data: updated }),
     invalidateKeys: [['checklist-instances'], ['scores']],
-    successMessage: (_updated, vars) => (vars.itemId ? 'Question reopened. Fix it, then tap Submit again.' : vars.note ? 'Revoked. The team was told and can answer it again.' : 'Taken back. Answer it again, then tap Submit.'),
+    successMessage: (_updated, vars) => (vars.keepAnswers ? 'Taken back. Change what you need, then tap Submit again.' : vars.itemId ? 'Question reopened. Fix it, then tap Submit again.' : vars.note ? 'Revoked. The team was told and can answer it again.' : 'Taken back. Answer it again, then tap Submit.'),
     errorFallback: "Couldn't take it back. Try again.",
     errorToast: false,
   });

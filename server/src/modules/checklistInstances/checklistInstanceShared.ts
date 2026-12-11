@@ -243,11 +243,18 @@ export const assertInstanceEditable = (instance: { verificationStatus: string },
 }
 
 /**
- * A done step stays done unless an admin reopens it, except "not applicable": whoever fills the run may take that back
- * and answer it after all, until the run is approved (assertInstanceEditable guards that).
+ * Who may clear a done step back to unanswered. An admin always may. Whoever the run is assigned to may change their
+ * mind freely until they submit it; "not applicable" can also be taken back until the run is approved
+ * (assertInstanceEditable guards that). Once submitted, the filler takes the run back first (revokeSubmission).
  */
-export const canReopenItem = (item: { isNotApplicable: boolean }, user: Pick<AccessTokenPayload, "role">) =>
-    user.role === "ADMIN" || item.isNotApplicable
+export const canReopenItem = (
+    item: { isNotApplicable: boolean },
+    user: Pick<AccessTokenPayload, "role"> & { sub?: string },
+    run?: { verificationStatus: string; assigneeIds: readonly string[] },
+) =>
+    user.role === "ADMIN"
+    || item.isNotApplicable
+    || (!!run && !!user.sub && run.verificationStatus === "NOT_SUBMITTED" && run.assigneeIds.includes(user.sub))
 
 /** Run-level events in a run's change log; anything not listed reads as "Changed the checklist". */
 export const RUN_ACTION_LABEL: Record<string, string> = {
@@ -257,6 +264,7 @@ export const RUN_ACTION_LABEL: Record<string, string> = {
     SEND_BACK: "Sent questions back",
     REVOKE: "Took back the submission",
     RECORRECT: "Took back one answer to correct it",
+    REOPEN_TO_EDIT: "Took back the submission to change answers",
     COMPLETE_ALL: "Completed all questions at once",
     RESET: "Reset all answers",
     REOPEN_APPROVAL: "Reopened the approval",

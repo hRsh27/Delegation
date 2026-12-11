@@ -52,8 +52,8 @@ export const ChecklistItemCardHeader = ({ item, interactive, onReopen, reopenPen
           onClick={onReopen}
           disabled={reopenPending}
           className="shrink-0 flex items-center justify-center size-11 sm:size-8 pointer-coarse:size-11 rounded-md text-text-light hover:text-warning hover:bg-warning/10 transition-colors cursor-pointer disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-warning/50"
-          aria-label="Reopen item"
-          title="Reopen (admin only)"
+          aria-label={`Clear the answer: ${item.label}`}
+          title="Clear this answer to answer it again"
         >
           <RotateCcw className="size-4" />
         </button>
