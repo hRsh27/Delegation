@@ -109,6 +109,7 @@ export const ChecklistAlarmScreen = ({ alarms, now }: ChecklistAlarmScreenProps)
                     <AlarmClock className="relative size-7 sm:size-10" aria-hidden="true" />
                   </span>
                   <p className="t-figure font-figure font-extrabold tabular-nums text-danger">{headline}</p>
+                  <p className="t-card font-display font-semibold text-text">This checklist is awaiting you. Kindly fill it.</p>
                   <DialogPrimitive.Title className="t-title font-display font-bold break-words">{alarm.title}</DialogPrimitive.Title>
                   <DialogPrimitive.Description className="max-w-prose text-sm text-text-secondary">{detail}</DialogPrimitive.Description>
                 </div>

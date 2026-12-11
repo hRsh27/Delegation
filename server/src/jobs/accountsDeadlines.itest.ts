@@ -141,7 +141,7 @@ describe("accounts deadlines: early and late days, alarms and snooze", () => {
         expect(await ringDueAlarms()).toBeGreaterThanOrEqual(1)
         const [notice] = await db.select().from(notifications)
             .where(and(eq(notifications.recipientId, workerId), eq(notifications.checklistInstanceId, run.id)))
-        expect(notice?.title).toMatch(/^Overdue: /)
+        expect(notice?.title).toMatch(/^Checklist awaiting you \(overdue\): /)
 
         const mine = await request(app).get("/checklist-instances/mine/alarms").set("Authorization", `Bearer ${workerToken}`)
         const alarm = (mine.body.data as { instanceId: string; kind: string; late: boolean; snoozeChoices: string[] }[]).find((a) => a.instanceId === run.id)
