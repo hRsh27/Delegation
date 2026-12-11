@@ -4,6 +4,9 @@ import { fileParts, uploadKeepingCopy } from '../lib/persistentUpload';
 import { captureTimeOf } from '../lib/captureTime';
 import { arrayField, withArrayDefaults, normalizeWith, n } from './normalize';
 import type { ApiResponse, ChecklistRecurrence, ChecklistScoringMode, ChecklistItemType, ChecklistConditionalAction } from './checklistDefinitions';
+
+/** A cadence tab on the checklist lists; Weekly covers twice-weekly runs and Monthly twice-monthly ones (server-side). */
+export type ChecklistCadence = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'QUARTERLY';
 import type { CaptureMethod } from './ticket';
 
 export type ChecklistInstanceStatus = 'OPEN' | 'DUE' | 'COMPLETED' | 'OVERDUE';
@@ -475,7 +478,7 @@ export type ChecklistAlarm = {
 export const checklistInstanceApi = {
   getMine: (
     filter: {
-      status?: ChecklistInstanceStatus; storeId?: string; recurrence?: ChecklistRecurrence; verificationStatus?: ChecklistVerificationStatus; departmentId?: string; assigneeIds?: string[];
+      status?: ChecklistInstanceStatus; storeId?: string; recurrence?: ChecklistRecurrence; cadence?: ChecklistCadence; verificationStatus?: ChecklistVerificationStatus; departmentId?: string; assigneeIds?: string[];
       from?: string; to?: string;
     } = {},
     paging: PageParams = {},
@@ -515,6 +518,7 @@ export const checklistInstanceApi = {
     assigneeIds?: string[];
     definitionId?: string;
     recurrence?: ChecklistRecurrence;
+    cadence?: ChecklistCadence;
     verificationStatus?: ChecklistVerificationStatus;
     departmentId?: string;
     from?: string;
@@ -532,6 +536,7 @@ export const checklistInstanceApi = {
         assigneeIds: filter.assigneeIds?.length ? filter.assigneeIds.join(',') : undefined,
         definitionId: filter.definitionId,
         recurrence: filter.recurrence,
+        cadence: filter.cadence,
         verificationStatus: filter.verificationStatus,
         departmentId: filter.departmentId,
         from: filter.from ? toDayParam(filter.from) : undefined,
@@ -562,7 +567,7 @@ export const checklistInstanceApi = {
       `/checklist-instances${buildQuery({ definitionId, ...paging })}`,
     ).then(r => ({ ...r, data: normalizeInstances(r.data) })),
 
-  list: (filter: { storeId?: string; assigneeId?: string; status?: ChecklistInstanceStatus; from?: string; to?: string; includeDeleted?: boolean; excludeOwn?: boolean; q?: string } & PageParams = {}) =>
+  list: (filter: { storeId?: string; assigneeId?: string; status?: ChecklistInstanceStatus; cadence?: ChecklistCadence; from?: string; to?: string; includeDeleted?: boolean; excludeOwn?: boolean; q?: string } & PageParams = {}) =>
     apiFetch<ApiResponse<ChecklistInstance[]> & { meta: ChecklistInstancePage }>(
       `/checklist-instances${buildQuery({
         ...filter,

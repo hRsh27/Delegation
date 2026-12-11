@@ -12,7 +12,7 @@ import {
   type LiveRunsSummary,
   type ChecklistDefinition,
 } from '../../api/checklistDefinitions';
-import { checklistInstanceApi, checklistItemHistoryApi, type AlarmSnoozeChoice, type ChecklistInstanceImage, type PhotoReviewReason, type ChecklistInstance, type ChecklistInstanceItem, type ChecklistInstanceStatus, type ChecklistVerificationStatus, type VerifyChecklistInstancePayload, type SendBackChecklistInstancePayload } from '../../api/checklistInstances';
+import { checklistInstanceApi, checklistItemHistoryApi, type AlarmSnoozeChoice, type ChecklistInstanceImage, type PhotoReviewReason, type ChecklistInstance, type ChecklistInstanceItem, type ChecklistInstanceStatus, type ChecklistCadence, type ChecklistVerificationStatus, type VerifyChecklistInstancePayload, type SendBackChecklistInstancePayload } from '../../api/checklistInstances';
 import { checklistInstanceItemSubmissionApi } from '../../api/checklistInstanceItemSubmissions';
 import type { ChecklistImagePurpose, ChecklistInstanceItemSubmissionAccessory, PeriodReportGrouping, TestRunFilter } from '../../api/checklistInstances';
 import type { CaptureMethod } from '../../api/ticket';
@@ -335,6 +335,7 @@ export const useChecklistInstanceSummaryQuery = (
     assigneeIds?: string[];
     definitionId?: string;
     recurrence?: ChecklistRecurrence;
+    cadence?: ChecklistCadence;
     verificationStatus?: ChecklistVerificationStatus;
     departmentId?: string;
     from?: string;
@@ -371,6 +372,7 @@ type MyInstancesFilter = {
   status?: ChecklistInstanceStatus;
   storeId?: string;
   recurrence?: ChecklistRecurrence;
+  cadence?: ChecklistCadence;
   verificationStatus?: ChecklistVerificationStatus;
   departmentId?: string;
   assigneeIds?: string[];

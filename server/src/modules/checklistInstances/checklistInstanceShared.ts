@@ -23,6 +23,7 @@ import { assertCoordinatorRunReviewer, coordinatorAssigneeIds, coordinatorRunSql
 import { type ChecklistItem, type ItemValueInput } from "./checklistItemValidators.js"
 import { dropScoreCache } from "../scores/scoreCache.js"
 import { eq, and, inArray, isNull, asc, sql, gt, lt, type SQL } from "drizzle-orm"
+import { CADENCE_RECURRENCES, type ChecklistCadence } from "./checklistCadence.js"
 import { AppError } from "../../utils/AppError.js"
 import { notificationService } from "../notifications/notification.service.js"
 import { ticketService } from "../tickets/ticket.service.js"
@@ -544,6 +545,8 @@ export type InstanceListFilter = {
     storeId?: string
     status?: InstanceStatusFilter
     recurrence?: InstanceRecurrence
+    /** A cadence tab: a group of recurrences, e.g. Weekly covers weekly and twice-weekly runs. */
+    cadence?: ChecklistCadence
     verificationStatus?: InstanceVerificationStatus
     assigneeId?: string
     includeDeleted?: boolean
@@ -586,6 +589,7 @@ export const instanceConditions = (filter: InstanceListFilter): SQL | undefined 
     if (filter.status) conditions.push(completionCondition(filter.status))
     if (filter.status && NOT_FINISHED_STATUSES.includes(filter.status) && !filter.from) conditions.push(inWindowExpr())
     if (filter.recurrence) conditions.push(eq(checklistInstances.recurrence, filter.recurrence))
+    if (filter.cadence) conditions.push(inArray(checklistInstances.recurrence, [...CADENCE_RECURRENCES[filter.cadence]]))
     if (filter.verificationStatus) conditions.push(eq(checklistInstances.verificationStatus, filter.verificationStatus))
     if (filter.from) conditions.push(gt(checklistInstances.periodEnd, dayStartUtc(asOrgDay(filter.from))))
     if (filter.to) conditions.push(lt(checklistInstances.periodStart, dayStartUtc(addDays(asOrgDay(filter.to), 1))))

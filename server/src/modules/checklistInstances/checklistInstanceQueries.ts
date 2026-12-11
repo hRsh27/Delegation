@@ -25,6 +25,7 @@ import { orgLocalDate, utcSql, asOrgDay } from "./checklistReportRange.js"
 import { loadOffDayRules } from "../scores/offDayRules.js"
 import { runCompletionPct } from "../scores/scoreFormulas.js"
 import { instanceSearchCondition } from "./checklistInstanceSearch.js"
+import type { ChecklistCadence } from "./checklistCadence.js"
 import { isAdminOrPc } from "../../utils/roles.js"
 import { type InstanceStatusFilter, type ChecklistPendingApprovalRow, hydrateInstances, getPopulatedInstanceById, describeItemChange, RUN_ACTION_LABEL, parentNotDeletedExpr, paginate, buildMeta, countInstances, isHod, assertCanView, DECISIONS_MAX, DECISION_ACTIONS, type ChecklistDecision, type InstanceRecurrence, type InstanceVerificationStatus, type InstanceListFilter, instanceConditions, pendingApprovalScope, SUMMARY_TTL_SECONDS, CHECKLIST_SUMMARY_PREFIX, summaryOwnerKey, SUMMARY_VERSION_ALL, summaryVersionOf } from "./checklistInstanceShared.js"
 
@@ -34,6 +35,7 @@ export const getMine = async (userId: string, options: {
     limit?: number
     storeId?: string
     recurrence?: InstanceRecurrence
+    cadence?: ChecklistCadence
     verificationStatus?: InstanceVerificationStatus
     departmentId?: string
     assigneeIds?: string[]
@@ -42,9 +44,9 @@ export const getMine = async (userId: string, options: {
     to?: string
     hideEnded?: boolean
 } = {}) => {
-    const { status, page, limit, storeId, recurrence, verificationStatus, departmentId, assigneeIds, includeDeleted, from, to, hideEnded } = options
+    const { status, page, limit, storeId, recurrence, cadence, verificationStatus, departmentId, assigneeIds, includeDeleted, from, to, hideEnded } = options
     const p = paginate(page, limit)
-    const where = instanceConditions({ userId, status, storeId, recurrence, verificationStatus, departmentId, assigneeIds, includeDeleted, from, to, hideEnded })
+    const where = instanceConditions({ userId, status, storeId, recurrence, cadence, verificationStatus, departmentId, assigneeIds, includeDeleted, from, to, hideEnded })
 
     const total = await countInstances(where)
     const instanceRows = await db.select().from(checklistInstances)
@@ -119,7 +121,7 @@ export const summary = async (filter: InstanceListFilter) => {
         cacheKey(
             CHECKLIST_SUMMARY_PREFIX, owner, `v${version}`, filter.includeDeleted ? "deleted" : "live", filter.hideEnded === false ? "all-ends" : "open-ends",
             filter.storeId, filter.assigneeId, filter.assigneeIds?.join(","), filter.definitionId, filter.status,
-            filter.departmentId, filter.reviewerId ? `rev:${filter.reviewerId}` : undefined, filter.recurrence, filter.verificationStatus, filter.excludeUserId ? `not:${filter.excludeUserId}` : undefined, fromDay, toDay,
+            filter.departmentId, filter.reviewerId ? `rev:${filter.reviewerId}` : undefined, filter.recurrence, filter.cadence, filter.verificationStatus, filter.excludeUserId ? `not:${filter.excludeUserId}` : undefined, fromDay, toDay,
         ),
         SUMMARY_TTL_SECONDS,
         async () => {
