@@ -64,3 +64,29 @@ export const canManageLeave = (actor: LeaveActor, target: LeaveTarget): boolean 
     if (target.role === "ADMIN" || target.role === "PC") return false
     return !!actor.departmentId && actor.departmentId === target.departmentId
 }
+
+const HOUR_MS = 3_600_000
+export const LEAVE_REMINDER_FIRST_HOURS = 4
+export const LEAVE_REMINDER_REPEAT_HOURS = 24
+// Org-local hours when reminders may go out, so nobody is woken at night.
+export const LEAVE_REMINDER_FROM_HOUR = 9
+export const LEAVE_REMINDER_UNTIL_HOUR = 21
+
+type Waiting = { status: LeaveStatus; createdAt: Date; hodApprovedAt: Date | null }
+
+/** When the current approval step started waiting. */
+export const waitingSinceOf = (leave: Waiting): Date => (leave.status === "PENDING_FINAL" ? leave.hodApprovedAt ?? leave.createdAt : leave.createdAt)
+
+/** First reminder after 4 hours on a step, then one a day until someone decides. A new step starts the count again. */
+export const leaveReminderDue = (leave: Waiting & { reminderSentAt: Date | null }, now: Date): boolean => {
+    if (!isAwaitingDecision(leave.status)) return false
+    const since = waitingSinceOf(leave)
+    const sentThisStep = !!leave.reminderSentAt && leave.reminderSentAt >= since
+    const from = sentThisStep ? leave.reminderSentAt! : since
+    const gapHours = sentThisStep ? LEAVE_REMINDER_REPEAT_HOURS : LEAVE_REMINDER_FIRST_HOURS
+    return now.getTime() - from.getTime() >= gapHours * HOUR_MS
+}
+
+/** A HOD who has ignored a request for a day is chased together with PC and Admin. */
+export const leaveEscalationDue = (leave: Waiting, now: Date): boolean =>
+    leave.status === "PENDING" && now.getTime() - leave.createdAt.getTime() >= LEAVE_REMINDER_REPEAT_HOURS * HOUR_MS

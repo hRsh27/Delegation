@@ -83,21 +83,21 @@ const alarmText = (row: RingingRow, nowMs: number): { title: string; message: st
         const minutesLeft = Math.max(1, Math.round((runDeadlineMs(row, offset) - nowMs) / MINUTE_MS))
         const closesAt = row.cutoffTime ? formatClock(row.cutoffTime) : "the end of the day"
         return {
-            title: `Due in ${minutesLeft} min: ${row.title}`,
-            message: `${questionsOpen(open)}. It closes at ${closesAt}. Open it to finish, or snooze for a few minutes.`,
+            title: `Checklist awaiting you: ${row.title}`,
+            message: `Kindly fill it. It closes in ${minutesLeft} min, at ${closesAt}, and ${questionsOpen(open)}.`,
         }
     }
     const lastChance = describeRunEnd(runClosingMs(row, offset), offset)
     if (isPastDueDay(row, nowMs)) {
         return {
-            title: `Overdue: ${row.title}`,
-            message: `It was due on ${DUE_DAY_FMT.format(row.periodStart)} and ${questionsOpen(open)}. You can still finish it until ${lastChance}. It will count as filled late.`,
+            title: `Checklist awaiting you (overdue): ${row.title}`,
+            message: `Kindly fill it now. It was due on ${DUE_DAY_FMT.format(row.periodStart)} and ${questionsOpen(open)}. You can still finish it until ${lastChance}. It will count as filled late.`,
         }
     }
     const lateNote = row.lateDays > 0 ? ` After today it counts as late, and it closes at ${lastChance}.` : ""
     return {
-        title: `Due today: ${row.title}`,
-        message: `${questionsOpen(open)}. Finish it today to stay on time.${lateNote}`,
+        title: `Checklist awaiting you: ${row.title}`,
+        message: `Kindly fill it today to stay on time; ${questionsOpen(open)}.${lateNote}`,
     }
 }
 

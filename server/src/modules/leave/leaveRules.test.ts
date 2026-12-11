@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { approvedStatusFor, canAskForOwnLeave, canDecideLeave, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave } from "./leaveRules.js"
+import { approvedStatusFor, leaveEscalationDue, leaveReminderDue, waitingSinceOf, canAskForOwnLeave, canDecideLeave, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave } from "./leaveRules.js"
 
 describe("eachDay", () => {
     it("lists every day, ends included", () => {
@@ -105,5 +105,36 @@ describe("leave requests", () => {
         expect(canRemoveLeave(staff, me, { status: "APPROVED", startDate: "2026-11-13" }, today)).toBe(false)
         expect(canRemoveLeave(staff, { ...me, id: "u2" }, { status: "PENDING", startDate: "2026-11-14" }, today)).toBe(false)
         expect(canRemoveLeave(head, me, { status: "APPROVED", startDate: "2026-11-01" }, today)).toBe(true)
+    })
+})
+
+describe("leave reminders", () => {
+    const created = new Date("2026-12-10T04:00:00Z")
+    const at = (hours: number) => new Date(created.getTime() + hours * 3_600_000)
+    const waiting = { status: "PENDING" as const, createdAt: created, hodApprovedAt: null, reminderSentAt: null }
+
+    it("waits 4 hours before the first reminder", () => {
+        expect(leaveReminderDue(waiting, at(3.9))).toBe(false)
+        expect(leaveReminderDue(waiting, at(4))).toBe(true)
+    })
+    it("then reminds once a day", () => {
+        const sent = { ...waiting, reminderSentAt: at(4) }
+        expect(leaveReminderDue(sent, at(27))).toBe(false)
+        expect(leaveReminderDue(sent, at(28))).toBe(true)
+    })
+    it("starts the count again when the HOD passes it to PC and Admin", () => {
+        const final = { ...waiting, status: "PENDING_FINAL" as const, hodApprovedAt: at(10), reminderSentAt: at(4) }
+        expect(waitingSinceOf(final)).toEqual(at(10))
+        expect(leaveReminderDue(final, at(13))).toBe(false)
+        expect(leaveReminderDue(final, at(14))).toBe(true)
+    })
+    it("never reminds about a decided request", () => {
+        expect(leaveReminderDue({ ...waiting, status: "APPROVED" }, at(100))).toBe(false)
+        expect(leaveReminderDue({ ...waiting, status: "DECLINED" }, at(100))).toBe(false)
+    })
+    it("brings in PC and Admin after a day on the HOD step only", () => {
+        expect(leaveEscalationDue(waiting, at(23))).toBe(false)
+        expect(leaveEscalationDue(waiting, at(24))).toBe(true)
+        expect(leaveEscalationDue({ ...waiting, status: "PENDING_FINAL" }, at(48))).toBe(false)
     })
 })
