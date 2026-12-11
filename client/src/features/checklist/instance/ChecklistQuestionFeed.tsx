@@ -17,6 +17,8 @@ import { ItemSourceContext, type ItemSource } from './itemSource';
 import { canWaiveRun } from './canWaive';
 import { photosMissingOf } from './fill/fillProgress';
 import { useSubmitRun } from './fill/useSubmitRun';
+import { AutoSubmitNote } from './ChecklistSubmitBar';
+import { autoSubmitAtOf } from './autoSubmit';
 import type { ChecklistInstance, ChecklistVerificationStatus } from '../../../api/checklistInstances';
 
 // The phone feed for one cadence tab: every question of every listed run, answered in place. Each card names its
@@ -63,6 +65,7 @@ const SubmitRunBar = ({ run }: { run: ChecklistInstance }) => {
           {resubmit ? 'Resubmit' : 'Submit'}
         </Button>
       </div>
+      <AutoSubmitNote at={autoSubmitAtOf(run.items)} />
       {submit.failed && <p role="alert" className="t-meta font-display font-semibold text-danger">{submit.errorText}</p>}
     </div>
   );
