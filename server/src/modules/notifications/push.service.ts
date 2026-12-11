@@ -4,8 +4,10 @@ import { and, count, eq, inArray } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
 import { notificationPreferences, notifications, pushKeys, pushSubscriptions } from "../../db/schema/core.js"
+import { checklistInstances } from "../../db/schema/checklistInstance.js"
 import { ALARM_TYPE, URGENT_TYPE, emailUrgentWithoutPush } from "./urgentEmail.js"
 import { signAlarmSnoozeToken } from "../checklistInstances/checklistAlarmToken.js"
+import { SNOOZE_CHOICES_BY_KIND, alarmKindOf } from "../checklistInstances/alarmSnooze.js"
 
 const SNOOZE_TOKEN_LIFETIME_MS = 24 * 60 * 60 * 1000
 
@@ -74,6 +76,15 @@ const pathFor = (n: Pick<PushRow, "ticketId" | "taskId" | "checklistInstanceId">
     if (n.taskId) return `/tasks?open=${n.taskId}`
     if (n.checklistInstanceId) return `/checklists/${n.checklistInstanceId}`
     return "/"
+}
+
+// The phone's snooze buttons follow the alarm: short ones before a daily run closes, longer ones on a due day.
+const alarmSnoozeChoices = async (rows: PushRow[]) => {
+    const ids = [...new Set(rows.flatMap((r) => (r.type === ALARM_TYPE && r.checklistInstanceId ? [r.checklistInstanceId] : [])))]
+    if (!ids.length) return new Map<string, readonly string[]>()
+    const runs = await db.select({ id: checklistInstances.id, recurrence: checklistInstances.recurrence })
+        .from(checklistInstances).where(inArray(checklistInstances.id, ids))
+    return new Map(runs.map((r) => [r.id, SNOOZE_CHOICES_BY_KIND[alarmKindOf(r.recurrence)]]))
 }
 
 const unreadCounts = async (userIds: string[]) => {
@@ -145,10 +156,11 @@ export const pushService = {
         await emailUrgentWithoutPush(rows, configured).catch((err) => console.error("Urgent email fallback failed", err))
         if (!configured) return
         const userIds = [...new Set(rows.map((r) => r.recipientId))]
-        const [subs, prefs, unread] = await Promise.all([
+        const [subs, prefs, unread, snoozeChoicesOf] = await Promise.all([
             db.select().from(pushSubscriptions).where(inArray(pushSubscriptions.userId, userIds)),
             db.select().from(notificationPreferences).where(inArray(notificationPreferences.userId, userIds)),
             unreadCounts(userIds),
+            alarmSnoozeChoices(rows),
         ])
         if (!subs.length) return
         const prefsOf = new Map(prefs.map((p) => [p.userId, p]))
@@ -159,7 +171,11 @@ export const pushService = {
             const urgent = alarm || URGENT.test(row.type)
             if (!urgent && inQuietHours(prefsOf.get(row.recipientId), now)) continue
             const snooze = alarm && row.checklistInstanceId
-                ? { apiUrl: env.PUBLIC_API_URL, snoozeToken: signAlarmSnoozeToken(row.checklistInstanceId, row.recipientId, Date.now() + SNOOZE_TOKEN_LIFETIME_MS, env.JWT_ACCESS_SECRET) }
+                ? {
+                    apiUrl: env.PUBLIC_API_URL,
+                    snoozeToken: signAlarmSnoozeToken(row.checklistInstanceId, row.recipientId, Date.now() + SNOOZE_TOKEN_LIFETIME_MS, env.JWT_ACCESS_SECRET),
+                    snoozeChoices: snoozeChoicesOf.get(row.checklistInstanceId) ?? SNOOZE_CHOICES_BY_KIND.CLOSING,
+                }
                 : {}
             const payload = { title: row.title, body: row.message.slice(0, 180), url: pathFor(row), tag: `n-${row.type}-${row.ticketId ?? row.taskId ?? row.checklistInstanceId ?? row.recipientId}`, urgent, alarm, badge: unread.get(row.recipientId) ?? 1, ...snooze }
             for (const sub of subs.filter((s) => s.userId === row.recipientId)) jobs.push(sendOne(sub, payload))
