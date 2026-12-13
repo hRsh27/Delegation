@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { SNOOZE_CHOICES_BY_KIND, alarmKindOf, latestAlarmSlot, snoozeFits, snoozeUntil } from "./alarmSnooze.js"
 
-const IST = 330
+const IST = { times: ["11:00", "16:00"], offsetMinutes: 330 }
 const utc = (iso: string) => Date.parse(`${iso}Z`)
 
 describe("alarm snooze", () => {
@@ -54,5 +54,14 @@ describe("alarm times", () => {
         expect(at(latestAlarmSlot(utc("2027-01-07T04:00:00"), IST))).toBe("2027-01-06T10:30:00.000Z")
         // Just after local midnight (19:00 UTC is 00:30 IST the next day).
         expect(at(latestAlarmSlot(utc("2027-01-07T19:00:00"), IST))).toBe("2027-01-07T10:30:00.000Z")
+    })
+
+    it("follows the times an admin sets, minutes included", () => {
+        const custom = { times: ["09:30", "13:15", "18:00"], offsetMinutes: 330 }
+        expect(at(latestAlarmSlot(utc("2027-01-07T04:00:00"), custom))).toBe("2027-01-07T04:00:00.000Z")
+        expect(at(latestAlarmSlot(utc("2027-01-07T07:44:00"), custom))).toBe("2027-01-07T04:00:00.000Z")
+        expect(at(latestAlarmSlot(utc("2027-01-07T07:45:00"), custom))).toBe("2027-01-07T07:45:00.000Z")
+        expect(at(latestAlarmSlot(utc("2027-01-07T03:59:00"), custom))).toBe("2027-01-06T12:30:00.000Z")
+        expect(snoozeUntil("tomorrow", utc("2027-01-07T05:00:00"), custom).toISOString()).toBe("2027-01-08T04:00:00.000Z")
     })
 })

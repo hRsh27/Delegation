@@ -272,6 +272,7 @@ export const settings = mysqlTable('Settings', {
   maintenanceMessage: varchar('maintenanceMessage', { length: 500 }),
   notifyTaskDeadlineReminders: boolean('notifyTaskDeadlineReminders').notNull().default(true),
   notifyChecklistOverdueReminders: boolean('notifyChecklistOverdueReminders').notNull().default(true),
+  checklistAlarmTimes: json('checklistAlarmTimes').$type<string[]>().notNull().default(['11:00', '16:00']),
   liveOnlyAttachments: boolean('liveOnlyAttachments').notNull().default(false),
   requireAdminLoginCode: boolean('requireAdminLoginCode').notNull().default(false),
   accessTokenExpiresMinutes: int('accessTokenExpiresMinutes').notNull().default(15),

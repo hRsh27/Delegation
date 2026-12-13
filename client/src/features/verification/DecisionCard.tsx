@@ -18,8 +18,6 @@ import {
 
 export interface DecisionItemProps {
   decision: ChecklistDecision;
-  /** False when a newer decision on the same checklist replaced this one. */
-  isLatest: boolean;
   canReopen: boolean;
   reopening: boolean;
   now: number;
@@ -28,7 +26,8 @@ export interface DecisionItemProps {
 
 // One decision as a card: what was decided (accent + icon tile + chip), on which checklist, when,
 // by whom, and why. Reopen is the only action, so it is the one button on the card.
-export const DecisionCard = memo(function DecisionCard({ decision, isLatest, canReopen, reopening, now, onReopen }: DecisionItemProps) {
+export const DecisionCard = memo(function DecisionCard({ decision, canReopen, reopening, now, onReopen }: DecisionItemProps) {
+  const { isLatest } = decision;
   const chip = ACTION_CHIP[decision.action];
   const Icon = chip.icon;
   const approved = decision.action === 'APPROVE';

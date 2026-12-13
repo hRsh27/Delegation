@@ -123,8 +123,10 @@ export const SettingsPage = () => {
     const androidAppUrl = data.androidAppUrl.trim() || null;
     const iosAppUrl = data.iosAppUrl.trim() || null;
     if (isAdmin) {
+      const checklistAlarmTimes = [...data.checklistAlarmTimes].sort();
+      methods.setValue('checklistAlarmTimes', checklistAlarmTimes, { shouldDirty: true });
       mutation.mutate(
-        { ...data, maintenanceMessage: data.maintenanceMessage.trim() || null, androidAppUrl, iosAppUrl },
+        { ...data, checklistAlarmTimes, maintenanceMessage: data.maintenanceMessage.trim() || null, androidAppUrl, iosAppUrl },
         { onSuccess: () => methods.setValue('loginCodeProof', undefined) },
       );
       return;

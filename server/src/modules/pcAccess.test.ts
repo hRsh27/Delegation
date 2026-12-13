@@ -7,6 +7,7 @@ describe("PC settings limits", () => {
     it("flags system, security and retention settings", () => {
         expect(adminOnlySettingsIn({ maintenanceMode: true, orgName: "X" })).toEqual(["maintenanceMode"])
         expect(adminOnlySettingsIn({ requireAdminLoginCode: false, auditRetentionDays: 30 })).toEqual(["requireAdminLoginCode", "auditRetentionDays"])
+        expect(adminOnlySettingsIn({ checklistAlarmTimes: ["09:00"] })).toEqual(["checklistAlarmTimes"])
     })
     it("lets business settings through", () => {
         expect(adminOnlySettingsIn({ orgName: "X", defaultTatHours: 24, androidAppUrl: null })).toEqual([])

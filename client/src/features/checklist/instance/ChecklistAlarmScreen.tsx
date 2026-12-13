@@ -13,7 +13,7 @@ const SNOOZE_SHORT: Record<AlarmSnoozeChoice, string> = {
   '10m': '10 min',
   '30m': '30 min',
   '2h': '2 hours',
-  tomorrow: 'Tomorrow, 10 AM',
+  tomorrow: 'Tomorrow',
 };
 
 const ICON_BUTTON =

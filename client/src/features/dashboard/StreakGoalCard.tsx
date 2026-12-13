@@ -1,21 +1,26 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Check, Flame, Minus, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { InlineError, Skeleton, SlidingTabs } from '../../components';
+import { InlineError, PeriodStepper, Skeleton, SlidingTabs } from '../../components';
 import { PANEL_CLASS } from '../../components/entityCard';
 import { useAuth } from '../../context/AuthContext';
 import { formatPct } from '../../lib/percent';
+import { shiftDay } from '../admin/analytics/analyticsDisplay';
 import { useOrgToday } from '../checklist/useOrgToday';
+import { windowLabel } from '../scores/useScoreWindow';
 import { DashCardHeader } from './DashCardHeader';
 import { StreakDaySheet } from './StreakDaySheet';
-import { dayState, type DayState } from './streakDay';
+import { boxScore, dayState, type DayState } from './streakDay';
 import {
-  GOAL_MAX, GOAL_MIN, GOAL_STEP, STREAK_KINDS, STREAK_LABEL, STREAK_TITLE,
+  GOAL_MAX, GOAL_MIN, GOAL_STEP, STREAK_BLOCK_DAYS, STREAK_KINDS, STREAK_LABEL, STREAK_TITLE,
   daysFor, summariseStreak, useStreakDays, useStreakGoal, useStreakKind, type StreakKind,
 } from './useStreak';
 
 // Phones use short tab words so all four tabs fit on a 320px screen.
 const STREAK_SHORT: Partial<Record<StreakKind, string>> = { checklist: 'Chk', ticket: 'Tkt', delegation: 'Del' };
+
+/** About a year of four-week steps. */
+const MAX_BLOCKS_BACK = 12;
 
 const HISTORY_ROLES = new Set(['ADMIN', 'PC', 'MANAGER', 'SENIOR', 'OWNER']);
 
@@ -59,6 +64,12 @@ const LegendSwatch = ({ className, children, label, short }: { className: string
   </span>
 );
 
+const DayGridSkeleton = () => (
+  <div className="grid grid-cols-7 gap-1 sm:gap-1.5" role="status" aria-label="Loading these weeks">
+    {Array.from({ length: STREAK_BLOCK_DAYS }, (_, i) => <Skeleton key={i} className="aspect-square w-full rounded-lg sm:aspect-auto sm:h-12" />)}
+  </div>
+);
+
 const StreakSkeleton = () => (
   <div className="flex flex-col gap-3 p-3 sm:p-5" role="status" aria-label="Loading your streak">
     <div className="flex items-center gap-3">
@@ -68,16 +79,16 @@ const StreakSkeleton = () => (
         <Skeleton className="h-4 w-44" />
       </div>
     </div>
-    <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-      {Array.from({ length: 28 }, (_, i) => <Skeleton key={i} className="aspect-square w-full rounded-lg sm:aspect-auto sm:h-10" />)}
-    </div>
+    <DayGridSkeleton />
   </div>
 );
 
 export const StreakGoalCard = () => {
   const { user } = useAuth();
   const today = useOrgToday();
+  const [blocksBack, setBlocksBack] = useState(0);
   const { days: allDays, pending, failed, retry } = useStreakDays();
+  const shown = useStreakDays(blocksBack);
   const { goal, setGoal } = useStreakGoal();
   const { kind, setKind } = useStreakKind();
   const [openIndex, setOpenIndex] = useState<number | null>(null);
@@ -87,9 +98,18 @@ export const StreakGoalCard = () => {
     [allDays],
   );
   const activeKind = available.includes(kind) ? kind : (available[0] ?? 'checklist');
-  const days = useMemo(() => daysFor(allDays, activeKind), [allDays, activeKind]);
-  const summary = useMemo(() => summariseStreak(days, goal), [days, goal]);
-  const hasData = days.some((d) => d.value !== null);
+  const latestDays = useMemo(() => daysFor(allDays, activeKind), [allDays, activeKind]);
+  const current = useMemo(() => summariseStreak(latestDays, goal).current, [latestDays, goal]);
+  const days = useMemo(() => daysFor(shown.days, activeKind), [shown.days, activeKind]);
+  const best = useMemo(() => summariseStreak(days, goal).best, [days, goal]);
+  const hasData = latestDays.some((d) => d.value !== null);
+
+  const blockEnd = shiftDay(today, -blocksBack * STREAK_BLOCK_DAYS);
+  const blockLabel = blocksBack === 0 ? 'Last 4 weeks' : windowLabel(shiftDay(blockEnd, 1 - STREAK_BLOCK_DAYS), blockEnd);
+  const step = (by: number) => {
+    setOpenIndex(null);
+    setBlocksBack((n) => Math.min(MAX_BLOCKS_BACK, Math.max(0, n + by)));
+  };
 
   const header = <DashCardHeader id="streak-heading" title={STREAK_TITLE[activeKind]} />;
   const shell = (body: ReactNode) => (
@@ -111,11 +131,10 @@ export const StreakGoalCard = () => {
     return shell(<p className="px-4 py-6 text-center t-card font-medium text-text-muted sm:px-5">Nothing has come due yet. Your streak starts with your first task.</p>);
   }
 
-  const current = summary.current;
   const hot = current >= 3;
   const met = days.filter((d) => d.value !== null && d.value >= goal).length;
   const counted = days.filter((d) => d.value !== null).length;
-  const weekdays = days.slice(0, 7).map((d) => dayIndex(d.date));
+  const weekdays = latestDays.slice(0, 7).map((d) => dayIndex(d.date));
 
   return shell(
     <div className="flex flex-col gap-3 p-3 pt-1 sm:p-5 sm:pt-2">
@@ -163,7 +182,7 @@ export const StreakGoalCard = () => {
           <dl className="grid grid-cols-2 gap-2 max-lg:hidden">
             <div className="flex flex-col gap-0.5 rounded-xl bg-surface-hover/60 px-3 py-2">
               <dt className="t-meta font-medium text-text-muted">Best run</dt>
-              <dd className="t-card font-display font-bold tabular-nums text-text">{summary.best} {summary.best === 1 ? 'day' : 'days'}</dd>
+              <dd className="t-card font-display font-bold tabular-nums text-text">{best} {best === 1 ? 'day' : 'days'}</dd>
             </div>
             <div className="flex flex-col gap-0.5 rounded-xl bg-surface-hover/60 px-3 py-2">
               <dt className="t-meta font-medium text-text-muted">Goal met</dt>
@@ -186,12 +205,20 @@ export const StreakGoalCard = () => {
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5 lg:max-w-2xl lg:flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="t-meta font-display font-semibold text-text-secondary">
-              Last {days.length / 7} weeks
-              <span className="font-medium text-text-muted lg:hidden"> · met {met} of {counted}, best {summary.best}</span>
-            </h3>
-            <span className="t-meta text-text-muted max-sm:hidden">Tap a day to see what was done</span>
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <h3 className="sr-only">Day by day</h3>
+            <PeriodStepper
+              label={blockLabel}
+              onPrev={() => step(1)}
+              onNext={() => step(-1)}
+              prevDisabled={blocksBack >= MAX_BLOCKS_BACK}
+              nextDisabled={blocksBack === 0}
+              prevLabel="Earlier 4 weeks"
+              nextLabel="Later 4 weeks"
+              todayLabel={blocksBack > 0 ? 'Latest' : undefined}
+              onToday={blocksBack > 0 ? () => step(-blocksBack) : undefined}
+            />
+            <span className="t-meta text-text-muted lg:hidden">Met {met} of {counted}, best run {best}</span>
           </div>
 
           <div className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-hidden="true">
@@ -203,7 +230,10 @@ export const StreakGoalCard = () => {
             ))}
           </div>
 
-          <ol className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-label={`Last ${days.length} days against your ${goal} percent goal`}>
+          {shown.failed && <InlineError message="Couldn't load these weeks." onRetry={shown.retry} />}
+          {shown.pending && !shown.failed && <DayGridSkeleton />}
+          {!shown.pending && !shown.failed && (
+          <ol className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-label={`${blockLabel}, each day's score against your ${goal} percent goal`}>
             {days.map((d, i) => {
               const isToday = d.date === today;
               const state = dayState(d.value, goal, isToday);
@@ -216,21 +246,25 @@ export const StreakGoalCard = () => {
                     aria-label={`${d.label} ${dayNumber(d.date)}${isToday ? ', today' : ''}: ${d.value === null ? 'nothing due' : `${formatPct(d.value)}, ${STATE_WORD[state]}`}. Open details`}
                     title={d.value === null ? 'Nothing due' : formatPct(d.value)}
                     className={cn(
-                      'flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg t-meta font-display font-bold tabular-nums leading-none sm:aspect-auto sm:h-9 sm:flex-row sm:gap-1',
+                      'flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-lg t-meta font-display tabular-nums leading-none sm:aspect-auto sm:h-12',
                       'transition-[transform,box-shadow,filter] duration-150 ease-out hover:brightness-105 hover:ring-2 hover:ring-primary-500/40 active:scale-95',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/60',
                       isToday ? TODAY_LOOK : CELL_LOOK[state],
                       openIndex === i && 'ring-2 ring-primary-500/70',
                     )}
                   >
-                    <span>{dayNumber(d.date)}</span>
-                    {state === 'met' && <Check size={11} strokeWidth={3} aria-hidden="true" />}
-                    {state === 'missed' && <X size={11} strokeWidth={3} aria-hidden="true" />}
+                    <span className="flex items-center gap-0.5 font-medium opacity-85">
+                      {dayNumber(d.date)}
+                      {state === 'met' && <Check size={10} strokeWidth={3} aria-hidden="true" />}
+                      {state === 'missed' && <X size={10} strokeWidth={3} aria-hidden="true" />}
+                    </span>
+                    {d.value !== null && <span className="t-card font-extrabold leading-none">{boxScore(d.value, goal)}</span>}
                   </button>
                 </li>
               );
             })}
           </ol>
+          )}
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 t-meta font-medium text-text-muted">
             <LegendSwatch className={MET_LOOK} label="Goal met" short="Met">
@@ -242,7 +276,7 @@ export const StreakGoalCard = () => {
             <LegendSwatch className="bg-surface-hover/60" label="Nothing due" short="Free" />
             <LegendSwatch className={TODAY_LOOK} label="Today" short="Today" />
           </div>
-          <p className="t-meta text-text-muted max-sm:hidden">A day with nothing due won&apos;t break your streak.</p>
+          <p className="t-meta text-text-muted max-sm:hidden">The big number is that day&apos;s score out of 100. Tap a day to see what was done. A day with nothing due won&apos;t break your streak.</p>
         </div>
       </div>
 

@@ -78,7 +78,7 @@ const SNOOZE_ACTIONS = {
   snooze10: { choice: '10m', title: 'Snooze 10 min', again: 'in 10 minutes' },
   snooze30: { choice: '30m', title: 'Snooze 30 min', again: 'in 30 minutes' },
   snooze2h: { choice: '2h', title: 'Snooze 2 h', again: 'in 2 hours' },
-  snoozeTomorrow: { choice: 'tomorrow', title: 'Until tomorrow', again: 'tomorrow morning' },
+  snoozeTomorrow: { choice: 'tomorrow', title: 'Until tomorrow', again: 'tomorrow' },
 };
 
 // Phones show two buttons next to Open, so an alarm gets its first two snooze choices: 10 or 30 min before a

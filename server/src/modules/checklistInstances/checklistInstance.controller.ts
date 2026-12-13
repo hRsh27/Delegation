@@ -91,7 +91,7 @@ export const checklistInstanceController = {
 
     decisions: asyncHandler(async (req: Request, res: Response) => {
         const query = decisionsQuerySchema.parse(req.query)
-        res.json({ success: true, data: await checklistInstanceService.decisions(req.user!, query) })
+        res.json({ success: true, ...(await checklistInstanceService.decisions(req.user!, query)) })
     }),
 
     reopenApproval: asyncHandler(async (req: Request, res: Response) => {

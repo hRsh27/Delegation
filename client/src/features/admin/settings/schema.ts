@@ -7,6 +7,12 @@ export const IMAGE_TYPE_OPTIONS = [
 ];
 
 const retentionDays = z.number().int().min(0, "Can't be negative").max(3650, 'Must be 3650 days (10 years) or less');
+export const MAX_ALARM_TIMES = 4;
+const alarmTimes = z
+  .array(z.string().min(1, 'Pick a time for every alarm'))
+  .min(1, 'Keep at least one alarm time')
+  .max(MAX_ALARM_TIMES, `Use at most ${MAX_ALARM_TIMES} alarm times`)
+  .refine((times) => new Set(times).size === times.length, 'Two alarms are set to the same time');
 const appLink = z.string().trim().max(500).refine((v) => !v || /^https:\/\/\S+$/.test(v), 'Paste a full link starting with https://');
 
 export const settingsSchema = z.object({
@@ -19,6 +25,7 @@ export const settingsSchema = z.object({
   maintenanceMessage: z.string().max(500, 'Keep it under 500 characters'),
   notifyTaskDeadlineReminders: z.boolean(),
   notifyChecklistOverdueReminders: z.boolean(),
+  checklistAlarmTimes: alarmTimes,
   liveOnlyAttachments: z.boolean(),
   requireAdminLoginCode: z.boolean(),
   loginCodeProof: z.string().optional(),
@@ -48,6 +55,7 @@ export const FIELD_SECTION: Record<keyof SettingsFields, SectionKey> = {
   autoCloseDays: 'tickets',
   notifyTaskDeadlineReminders: 'notifications',
   notifyChecklistOverdueReminders: 'notifications',
+  checklistAlarmTimes: 'notifications',
   liveOnlyAttachments: 'notifications',
   accessTokenExpiresMinutes: 'security',
   refreshTokenExpiresDays: 'security',

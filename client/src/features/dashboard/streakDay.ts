@@ -21,6 +21,10 @@ export const dayState = (value: number | null, goal: number, isToday = false): D
   return isToday ? 'open' : 'missed';
 };
 
+/** A whole-number score for a small box. It never rounds up to a goal the day missed. */
+export const boxScore = (value: number, goal: number): number =>
+  value < goal ? Math.min(Math.round(value), goal - 1) : Math.round(value);
+
 const stat = (module: StreakModule, due: number, done: number, late: number, pct: number | null): ModuleDayStat => ({
   module,
   due,
