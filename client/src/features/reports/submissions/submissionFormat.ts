@@ -12,10 +12,10 @@ export const submissionStatusOf = (row: Pick<ChecklistSubmissionRow, 'verificati
     case 'APPROVED':
       return { label: 'Approved', tone: 'good', icon: CheckCircle2 };
     case 'PENDING_APPROVAL':
-      return { label: 'Waiting approval', tone: 'info', icon: Clock3 };
+      return { label: 'Waiting approval', tone: 'warn', icon: Clock3 };
     case 'REJECTED':
       return row.sentBackAt
-        ? { label: 'Sent back', tone: 'warn', icon: Undo2 }
+        ? { label: 'Sent back', tone: 'bad', icon: Undo2 }
         : row.submittedAt ? { label: 'Rejected', tone: 'bad', icon: XCircle } : { label: 'Missed', tone: 'bad', icon: CircleOff };
     default:
       return { label: row.answered > 0 ? 'In progress' : 'Not started', tone: 'muted', icon: CircleDashed };

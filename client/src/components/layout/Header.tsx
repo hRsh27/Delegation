@@ -25,7 +25,8 @@ import { cn } from '@/lib/utils';
 import { haptic } from '../../lib/haptics';
 import { useHeaderBack } from './headerBack';
 import { hasBackArrow, parentPath } from '../../lib/appNav';
-import { greeting as timeGreeting } from '../../features/dashboard/dashboardDisplay';
+import { greeting as timeGreeting, headerDate } from '../../features/dashboard/dashboardDisplay';
+import { HeaderHeading } from './HeaderHeading';
 
 const ICON_BUTTON_CLASS =
   'inline-flex items-center justify-center size-10 pointer-coarse:size-11 rounded-xl text-text-muted ' +
@@ -61,15 +62,14 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
     const id = setInterval(() => setNow(new Date()), CLOCK_REFRESH_MS);
     return () => clearInterval(id);
   }, []);
-  const currentDate = now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const currentDate = headerDate(now);
   const firstName = (user?.name ?? '').split(' ')[0];
   const isHome = location.pathname === '/';
   const showBack = hasBackArrow(location.pathname);
   const pageBack = useHeaderBack();
   const goBack = useGoBack(parentPath(location.pathname), { replace: true });
   const phoneTitle = isHome ? timeGreeting(now) : pageLabel;
-  const phoneDateOnly = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
-  const phoneDate = isHome && firstName ? `${firstName}, ${phoneDateOnly}` : phoneDateOnly;
+  const phoneDate = isHome && firstName ? `${firstName}, ${currentDate}` : currentDate;
 
   const isMobile = useIsMobile();
   const accountActions: DropdownAction[] = [
@@ -153,12 +153,7 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
             </div>
           )}
 
-          <div className="hidden sm:flex flex-col min-w-0 leading-tight">
-            <span className="t-card font-display font-bold text-text truncate">
-              {pageLabel ?? `${timeGreeting(now)}${firstName ? `, ${firstName}` : ''}`}
-            </span>
-            <span className="t-meta font-medium text-text-muted truncate">{currentDate}</span>
-          </div>
+          <HeaderHeading title={pageLabel ?? `${timeGreeting(now)}${firstName ? `, ${firstName}` : ''}`} date={currentDate} />
         </div>
 
         <div className="flex items-center gap-1 sm:gap-3 ml-auto shrink-0">

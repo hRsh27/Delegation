@@ -38,9 +38,9 @@ export const BrandLogo = ({ className = 'size-6', showWordmark = true, textClass
 
       {showWordmark && (
         <span className="inline-flex min-w-0 flex-col justify-center gap-1 leading-none">
-          <span className={cn('inline-flex items-baseline gap-1 leading-none', textClassName)}>
+          <span className={cn('inline-flex items-center gap-1.5 leading-none', textClassName)}>
             <span className="font-display font-extrabold tracking-tight text-text">Karya</span>
-            <span className="text-[0.75em] font-display font-medium text-vivid-sky-text dark:text-vivid-sky">OS</span>
+            <span className="rounded-[0.35em] bg-primary-500/10 px-[0.45em] py-[0.25em] text-[0.6em] font-display font-bold tracking-widest text-vivid-sky-text dark:bg-primary-400/15 dark:text-primary-200">OS</span>
           </span>
           {tagline && <span className="t-meta truncate text-text-muted">Work Operating System</span>}
         </span>

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Building2, Download, Layers, Rows3 } from 'lucide-react';
-import { Button, NoticeBanner, Segmented, SelectDropdown } from '../../components';
+import { Building2, Layers, Rows3 } from 'lucide-react';
+import { NoticeBanner, Segmented, SelectDropdown } from '../../components';
 import { useDepartmentReportMutation } from './useReportExport';
 import { useExportRange } from './useExportRange';
-import { ExportField, ExportSummary, FormatField, PeriodField } from './ExportFields';
+import { ExportField, ExportLayout, ExportSummary, FormatField, PeriodField } from './ExportFields';
 import { useDepartmentsQuery } from '../tickets/hook';
 import type {
   DepartmentReportContent,
@@ -87,9 +87,22 @@ export const DepartmentExportPanel = ({ reportModule, description, filters }: De
   };
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-surface p-4 sm:p-5">
-      <p className="t-meta text-text-muted">{description}</p>
-
+    <ExportLayout
+      description={description}
+      summary={
+        <ExportSummary
+          period={range.label}
+          format={format}
+          scope={[
+            { key: 'department', icon: Building2, label: departmentOptions.find((o) => o.value === departmentId)?.label ?? 'All departments' },
+            { key: 'group', icon: Rows3, label: `Grouped ${(GRANULARITY_OPTIONS.find((o) => o.value === granularity)?.label ?? 'Auto').toLowerCase()}` },
+          ]}
+          ready={range.ready}
+          isPending={exportMutation.isPending}
+          onDownload={handleDownload}
+        />
+      }
+    >
       <PeriodField presets={PRESETS} mode={range.mode} onMode={range.setMode} customRange={range.customRange} onCustomRange={range.setCustomRange} />
 
       <ExportField label="Department">
@@ -102,7 +115,7 @@ export const DepartmentExportPanel = ({ reportModule, description, filters }: De
       </ExportField>
 
       <ExportField label="Group by" hint="Auto uses weeks for short periods and months for longer ones.">
-        <Segmented label="Group by" options={GRANULARITY_OPTIONS} value={granularity} onChange={setGranularity} className="flex w-full sm:inline-flex sm:w-fit [&>button]:flex-1 sm:[&>button]:flex-none" />
+        <Segmented solid label="Group by" options={GRANULARITY_OPTIONS} value={granularity} onChange={setGranularity} className="flex w-full sm:inline-flex sm:w-fit [&>button]:flex-1 sm:[&>button]:flex-none" />
       </ExportField>
 
       <FormatField value={format} onChange={setFormat} />
@@ -113,29 +126,9 @@ export const DepartmentExportPanel = ({ reportModule, description, filters }: De
         </NoticeBanner>
       ) : (
         <ExportField label="What to download" hint={CONTENT_HINT[format][content]}>
-          <Segmented label="What to download" options={CONTENT_OPTIONS} value={content} onChange={setContent} className="w-fit" />
+          <Segmented solid label="What to download" options={CONTENT_OPTIONS} value={content} onChange={setContent} className="w-fit" />
         </ExportField>
       )}
-
-      <ExportSummary
-        period={range.label}
-        format={format}
-        scope={[
-          { key: 'department', icon: Building2, label: departmentOptions.find((o) => o.value === departmentId)?.label ?? 'All departments' },
-          { key: 'group', icon: Rows3, label: `Grouped ${(GRANULARITY_OPTIONS.find((o) => o.value === granularity)?.label ?? 'Auto').toLowerCase()}` },
-        ]}
-      />
-
-      <Button
-        variant="primary"
-        className="w-full gap-1.5 font-display pointer-coarse:min-h-11 sm:w-fit"
-        onClick={handleDownload}
-        isLoading={exportMutation.isPending}
-        disabled={!range.ready || exportMutation.isPending}
-      >
-        {!exportMutation.isPending && <Download size={15} aria-hidden="true" />}
-        {exportMutation.isPending ? 'Preparing download' : `Download ${range.label}`}
-      </Button>
-    </div>
+    </ExportLayout>
   );
 };

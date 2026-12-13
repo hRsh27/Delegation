@@ -109,7 +109,7 @@ const SubmissionsTableComponent = ({ rows, onOpen }: SubmissionsTableProps) => (
           <caption className="sr-only">Checklist submissions</caption>
           <thead>
             <tr>
-              <th scope="col" className={cn(TH_CLASS, TH_CORNER_CLASS, 'py-2.5')}>Submission</th>
+              <th scope="col" className={cn(TH_CLASS, TH_CORNER_CLASS, 'border-r border-white/20 py-2.5')}>Submission</th>
               {HEADERS.map((h) => (
                 <th key={h.label} scope="col" className={cn(TH_CLASS, 'py-2.5', h.num && 'text-right')}>{h.label}</th>
               ))}
@@ -127,7 +127,7 @@ const SubmissionsTableComponent = ({ rows, onOpen }: SubmissionsTableProps) => (
                   className={cn(TR_CLASS, 'border-b-0 [&>td]:border-t [&>td]:border-border/40 first:[&>td]:border-t-0')}
                   aria-label={openLabel(r)}
                 >
-                  <td className={cn(CELL, TD_STICKY_CLASS, 'whitespace-nowrap')}>
+                  <td className={cn(CELL, TD_STICKY_CLASS, 'border-r border-border whitespace-nowrap')}>
                     <span className="font-mono font-semibold tracking-tight text-primary-700 underline-offset-2 group-hover:underline dark:text-primary-300" title={r.id}>
                       {shortSubmissionId(r.id)}
                     </span>

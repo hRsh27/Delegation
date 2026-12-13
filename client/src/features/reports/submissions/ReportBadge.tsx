@@ -13,15 +13,15 @@ export type BadgeTone = 'good' | 'info' | 'warn' | 'bad' | 'muted' | 'plain';
 const TONE: Record<BadgeTone, string> = {
   good: 'bg-success-strong text-white',
   info: 'bg-vivid-sky text-white dark:bg-vivid-sky/45',
-  warn: 'bg-warning text-white dark:bg-warning/60',
+  warn: 'bg-late text-white dark:bg-late/35',
   bad: 'bg-danger text-white dark:bg-danger/60',
   muted: 'bg-text-muted text-white dark:bg-text-muted/35',
   plain: 'bg-surface text-text-secondary ring-1 ring-inset ring-border',
 };
 
-const SHAPE = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 t-meta font-display font-semibold leading-none whitespace-nowrap';
+const SHAPE = 'inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 t-meta font-display font-semibold leading-none whitespace-nowrap';
 
-/** One badge shape for the whole Reports area: same height, pill and weight; only the colour changes. */
+/** One badge shape for the whole Reports area: same padding, pill and weight; only the colour changes. */
 export const ReportBadge = ({ tone, icon: Icon, label, className }: { tone: BadgeTone; icon?: LucideIcon; label: string; className?: string }) => (
   <span className={cn(SHAPE, TONE[tone], className)}>
     {Icon && <Icon className="size-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />}
