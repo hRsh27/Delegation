@@ -12,7 +12,7 @@ import {
 import { checklistBulkImportApi } from '../../../../api/checklistBulkImport';
 import type { BulkImportMatchedRow, BulkImportMatchConfidence, BulkImportSummary } from '../../../../api/checklistBulkImport';
 import { ImportUploadStep } from './ImportUploadStep';
-import { SheetColumns } from './TemplateGuide';
+import { SheetColumns } from '../../../../components/importDialog';
 import { ASSIGN_COLUMNS, ASSIGN_PASTE_PLACEHOLDER, ASSIGN_STEPS, parseDateStr, toDateStr } from './assignImport';
 
 interface ChecklistBulkImportModalProps {

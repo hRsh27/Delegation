@@ -1,4 +1,5 @@
 import type { AnswerMode } from '../../../../api/checklistCreateImport';
+import type { SheetColumn } from '../../../../components/importDialog';
 
 export interface AnswerTypeEntry {
   value: AnswerMode;
@@ -35,14 +36,7 @@ export const NOT_IN_SHEET = {
   short: 'Location, QR, Cash, Audit, 2 signs: add in the builder.',
 };
 
-export interface TemplateColumn {
-  // Exactly the template's header (HEADERS on the server).
-  name: string;
-  required: boolean;
-  help: string;
-}
-
-export const TEMPLATE_COLUMNS: readonly TemplateColumn[] = [
+export const TEMPLATE_COLUMNS: readonly SheetColumn[] = [
   { name: 'Checklist Name', required: true, help: 'Same name and Type = one checklist' },
   { name: 'Type', required: true, help: 'Daily, Weekly, Monthly, Quarterly, Yearly, One time' },
   { name: 'Question', required: true, help: 'One question per row' },
