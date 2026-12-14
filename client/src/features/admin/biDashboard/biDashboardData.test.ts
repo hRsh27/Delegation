@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { ScoreReportRow } from '../../../api/scores';
-import { delta, rankRows, splitRank, trendPeriodFor } from './biDashboardData';
+import type { ExplorerRow } from '../../../api/scores';
+import { delta, rankRows, splitRank, trendPeriodFor, withWork } from './biDashboardData';
 
-const row = (id: string, overall: number | null, extra: Partial<ScoreReportRow> = {}) =>
-  ({ id, name: id, department: '', overall, totalDue: 5, rankable: true, ...extra }) as ScoreReportRow;
+const row = (id: string, overall: number | null, extra: Partial<ExplorerRow> = {}) =>
+  ({ id, name: id, kind: 'department', overall, totalDue: 5, rankable: true, ...extra }) as ExplorerRow;
 
 describe('trendPeriodFor', () => {
   it('picks days, weeks or months by span', () => {
@@ -33,5 +33,12 @@ describe('splitRank', () => {
     const { top, bottom } = splitRank(rows, 2);
     expect(top.map((r) => r.id)).toEqual(['a', 'b']);
     expect(bottom.map((r) => r.id)).toEqual(['c']);
+  });
+});
+
+describe('withWork', () => {
+  it('counts rows with anything due', () => {
+    expect(withWork([row('a', 80), row('b', null, { totalDue: 0 })])).toBe(1);
+    expect(withWork(undefined)).toBe(0);
   });
 });

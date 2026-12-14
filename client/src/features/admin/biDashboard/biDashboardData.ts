@@ -1,4 +1,4 @@
-import type { ScoreReportRow, Scores, TrendPeriod } from '../../../api/scores';
+import type { ExplorerBlock, ExplorerRow, MatrixPeriod } from '../../../api/scores';
 import type { ScoreModule } from '../../../lib/scoreLabels';
 
 export const MODULES: readonly ScoreModule[] = ['checklist', 'ticket', 'delegation'];
@@ -13,7 +13,7 @@ const DAY_MS = 86_400_000;
 const spanDays = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS) + 1;
 
 /** Days for a month or less, weeks up to a quarter, months beyond. */
-export const trendPeriodFor = (from: string, to: string): TrendPeriod => {
+export const trendPeriodFor = (from: string, to: string): MatrixPeriod => {
   const days = spanDays(from, to);
   if (days <= 31) return 'day';
   if (days <= 120) return 'week';
@@ -23,26 +23,28 @@ export const trendPeriodFor = (from: string, to: string): TrendPeriod => {
 export interface Outcome { onTime: number; late: number; notDone: number; open: number; due: number }
 
 /** Where every due item ended up, the same four buckets for each module. */
-export const outcomeOf = (scores: Scores, module: ScoreModule): Outcome => {
-  const block = scores[module];
-  const late = 'late' in block && typeof block.late === 'number' ? block.late : 0;
-  const notDone = block.notDone ?? 0;
-  const onTime = block.onTime;
-  const open = 'open' in block && typeof block.open === 'number' ? block.open : Math.max(0, block.due - onTime - late - notDone);
-  return { onTime, late, notDone, open, due: block.due };
-};
+export const outcomeOf = (block: ExplorerBlock): Outcome => ({
+  onTime: block.onTime,
+  late: block.late,
+  notDone: block.notDone,
+  open: block.open,
+  due: block.due,
+});
 
 export const delta = (now: number | null | undefined, before: number | null | undefined): number | null =>
   now == null || before == null ? null : Math.round((now - before) * 10) / 10;
 
 export interface RankRow { id: string; name: string; score: number; due: number; meta?: string }
 
-/** Rows with work in the window, best first. Rows the server marks unrankable are left out. */
-export const rankRows = (rows: readonly ScoreReportRow[], meta?: (row: ScoreReportRow) => string | undefined): RankRow[] =>
+/** Rows with work in the window, best first. Rows the server marks unrankable, and people who left, are left out. */
+export const rankRows = (rows: readonly ExplorerRow[], meta?: (row: ExplorerRow) => string | undefined): RankRow[] =>
   rows
-    .filter((r) => r.rankable !== false && r.overall != null && (r.totalDue ?? 0) > 0 && !r.left && !r.inactive)
-    .map((r) => ({ id: r.id, name: r.name, score: r.overall as number, due: r.totalDue ?? 0, meta: meta?.(r) }))
+    .filter((r) => r.rankable && r.overall != null && r.totalDue > 0 && !r.left && !r.inactive)
+    .map((r) => ({ id: r.id, name: r.name, score: r.overall as number, due: r.totalDue, meta: meta?.(r) }))
     .sort((a, b) => b.score - a.score || b.due - a.due || a.name.localeCompare(b.name));
+
+/** How many rows had any work due in the window. */
+export const withWork = (rows: readonly ExplorerRow[] | undefined) => (rows ?? []).filter((r) => r.totalDue > 0).length;
 
 /** Best and weakest few, with no row in both lists when there are only a handful. */
 export const splitRank = (rows: readonly RankRow[], size: number) => {

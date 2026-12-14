@@ -1,5 +1,5 @@
 import { ListChecks } from 'lucide-react';
-import type { Scores } from '../../../api/scores';
+import type { ExplorerRow } from '../../../api/scores';
 import { EmptyState, Skeleton } from '../../../components';
 import { MODULE_LABEL } from '../../../lib/scoreLabels';
 import { useStatCountFormat } from '../../../lib/statCount';
@@ -21,15 +21,15 @@ const skeleton = (
 );
 
 interface BiOutcomesProps {
-  scores?: Scores;
+  total?: ExplorerRow;
   loading: boolean;
   error: boolean;
   onRetry: () => void;
 }
 
-export const BiOutcomes = ({ scores, loading, error, onRetry }: BiOutcomesProps) => {
+export const BiOutcomes = ({ total, loading, error, onRetry }: BiOutcomesProps) => {
   const count = useStatCountFormat();
-  const rows = scores ? MODULES.map((m) => ({ module: m, outcome: outcomeOf(scores, m) })) : [];
+  const rows = total ? MODULES.map((m) => ({ module: m, outcome: outcomeOf(total[m]) })) : [];
   const totalDue = rows.reduce((sum, r) => sum + r.outcome.due, 0);
   return (
     <BiCard

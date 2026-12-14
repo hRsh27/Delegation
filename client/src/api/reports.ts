@@ -86,8 +86,8 @@ export const reportApi = {
   overdueSnapshot: (day: string) =>
     apiFetch<{ success: boolean; data: OverdueSnapshot }>(`/reports/overdue-snapshot?${new URLSearchParams({ day }).toString()}`).then((r) => r.data),
 
-  approvalTat: (from: string, to: string) =>
-    apiFetch<{ success: boolean; data: ApprovalTat }>(`/reports/approval-tat?${new URLSearchParams({ from, to }).toString()}`).then((r) => r.data),
+  approvalTat: (from: string, to: string, scope: { storeId?: string; departmentId?: string } = {}) =>
+    apiFetch<{ success: boolean; data: ApprovalTat }>(`/reports/approval-tat?${new URLSearchParams({ from, to, ...scope }).toString()}`).then((r) => r.data),
 
   downloadExport: (reportModule: ReportModule, params: ReportExportParams) =>
     downloadReport(`/reports/${reportModule}/export`, exportQuery(params), `${reportModule}-export.${params.format}`),

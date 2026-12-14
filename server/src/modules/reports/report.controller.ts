@@ -136,8 +136,8 @@ const departmentExportHandler = asyncHandler(async (req: Request, res: Response)
 
 export const reportController = {
     approvalTat: asyncHandler(async (req: Request, res: Response) => {
-        const { from, to } = approvalTatQuerySchema.parse(req.query);
-        const data = await approvalTatService.summary(new Date(from), new Date(to));
+        const { from, to, storeId, departmentId } = approvalTatQuerySchema.parse(req.query);
+        const data = await approvalTatService.summary(new Date(from), new Date(to), Date.now(), departmentId, undefined, storeId);
         res.json({ success: true, data });
     }),
     overdueSnapshot: asyncHandler(async (req: Request, res: Response) => {

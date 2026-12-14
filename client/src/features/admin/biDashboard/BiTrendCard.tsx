@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo } from 'react';
 import { CalendarRange, LineChart } from 'lucide-react';
-import type { ScoreTrend } from '../../../api/scores';
+import type { MatrixResponse } from '../../../api/scores';
+import { bucketText } from '../analytics/bi/biTimeUtils';
 import { EmptyState, Skeleton } from '../../../components';
 import { MODULE_LABEL } from '../../../lib/scoreLabels';
 import type { TrendSeries } from '../analytics/ReportTrendChart';
@@ -15,12 +16,12 @@ const SERIES: TrendSeries[] = [
   ...MODULES.map((m) => ({ key: m, label: MODULE_LABEL[m], color: MODULE_COLOR[m] })),
 ];
 
-const PERIOD_WORD = { day: 'day', week: 'week', month: 'month', quarter: 'quarter', year: 'year' } as const;
+const PERIOD_WORD = { day: 'day', week: 'week', month: 'month' } as const;
 
 const chartSkeleton = <Skeleton className="h-64 w-full rounded-xl" />;
 
 interface BiTrendCardProps {
-  trend?: ScoreTrend;
+  trend?: MatrixResponse;
   loading: boolean;
   error: boolean;
   onRetry: () => void;
@@ -28,12 +29,12 @@ interface BiTrendCardProps {
 
 export const BiTrendCard = ({ trend, loading, error, onRetry }: BiTrendCardProps) => {
   const data = useMemo(
-    () => (trend?.buckets ?? []).map((b) => ({
-      bucket: b.label,
-      overall: b.overall ?? null,
-      checklist: b.checklist.score,
-      ticket: b.ticket.score,
-      delegation: b.delegation.score,
+    () => (trend?.total.cells ?? []).map((cell, i) => ({
+      bucket: bucketText(trend!.period, trend!.buckets[i]),
+      overall: cell.totalDue > 0 ? cell.overall : null,
+      checklist: cell.checklist.due > 0 ? cell.checklist.score : null,
+      ticket: cell.ticket.due > 0 ? cell.ticket.score : null,
+      delegation: cell.delegation.due > 0 ? cell.delegation.score : null,
     })),
     [trend],
   );

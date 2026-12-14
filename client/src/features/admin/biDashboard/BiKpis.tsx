@@ -1,8 +1,8 @@
 import { Gauge } from 'lucide-react';
-import type { Scores } from '../../../api/scores';
+import type { ExplorerRow } from '../../../api/scores';
 import { InlineError, Skeleton } from '../../../components';
 import { STAT_PHONE_CENTER, STAT_ROW_PHONE_CENTER } from '../../../components/statSurface';
-import { MODULE_LABEL, type ScoreModule } from '../../../lib/scoreLabels';
+import { MODULE_LABEL } from '../../../lib/scoreLabels';
 import { useStatCountFormat } from '../../../lib/statCount';
 import { cn } from '@/lib/utils';
 import { formatPercent } from '../analytics/analyticsDisplay';
@@ -36,17 +36,12 @@ const Kpi = ({ label, score, previous, detail, color, icon }: KpiProps) => (
 );
 
 interface BiKpisProps {
-  current?: Scores;
-  previous?: Scores;
+  current?: ExplorerRow;
+  previous?: ExplorerRow;
   loading: boolean;
   error: boolean;
   onRetry: () => void;
 }
-
-const doneOf = (scores: Scores, module: ScoreModule) => {
-  const block = scores[module];
-  return block.done ?? ('completed' in block ? block.completed : 0);
-};
 
 export const BiKpis = ({ current, previous, loading, error, onRetry }: BiKpisProps) => {
   const count = useStatCountFormat();
@@ -58,17 +53,16 @@ export const BiKpis = ({ current, previous, loading, error, onRetry }: BiKpisPro
     );
   }
   if (error || !current) return <InlineError message="The scores did not load." onRetry={onRetry} />;
-  const totalDue = current.totalDue ?? MODULES.reduce((sum, m) => sum + current[m].due, 0);
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Kpi label="Overall score" score={current.overall} previous={previous?.overall} detail={`${count(totalDue)} items due`} color="var(--color-text)" icon />
+      <Kpi label="Overall score" score={current.overall} previous={previous?.overall} detail={`${count(current.totalDue)} items due`} color="var(--color-text)" icon />
       {MODULES.map((m) => (
         <Kpi
           key={m}
           label={MODULE_LABEL[m]}
           score={current[m].score}
           previous={previous?.[m].score}
-          detail={`${count(doneOf(current, m))} of ${count(current[m].due)} done`}
+          detail={`${count(current[m].done)} of ${count(current[m].due)} done`}
           color={MODULE_COLOR[m]}
         />
       ))}

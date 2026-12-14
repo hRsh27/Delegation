@@ -75,9 +75,11 @@ export interface LeaveStats {
   people: number;
   personDays: number;
   byDepartment: LeaveDepartmentStat[];
+  /** Active people in the filtered team, and how many joined in the last 30 days. */
+  headcount: { active: number; joinedLast30Days: number };
 }
 
 export const leaveStatsApi = {
-  get: (from: string, to: string) =>
-    apiFetch<{ success: boolean; data: LeaveStats }>(`/leave/stats?${new URLSearchParams({ from, to }).toString()}`).then((r) => r.data),
+  get: (from: string, to: string, scope: { storeId?: string; departmentId?: string } = {}) =>
+    apiFetch<{ success: boolean; data: LeaveStats }>(`/leave/stats?${new URLSearchParams({ from, to, ...scope }).toString()}`).then((r) => r.data),
 };
