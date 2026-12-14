@@ -83,11 +83,11 @@ const MOMENT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'nume
 /** "Tue, 16 Dec, 10:00 am": when a waiting request is approved automatically. */
 export const autoApproveMoment = (entry: Pick<LeaveEntry, 'autoApproveAt'>) => (entry.autoApproveAt ? MOMENT.format(new Date(entry.autoApproveAt)) : null);
 
-/** "Auto-approves Tue, 16 Dec, 10:00 am" for list and table rows, or nothing once decided. */
-export const autoApproveShort = (entry: Pick<LeaveEntry, 'autoApproveAt'>) => {
-  const when = autoApproveMoment(entry);
-  return when ? `Auto-approves ${when}` : '';
-};
+const SHORT_MOMENT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+/** "Auto-approves 16 Dec, 10:00 am" for list and table rows (short enough for a 320px phone), or nothing once decided. */
+export const autoApproveShort = (entry: Pick<LeaveEntry, 'autoApproveAt'>) =>
+  (entry.autoApproveAt ? `Auto-approves ${SHORT_MOMENT.format(new Date(entry.autoApproveAt))}` : '');
 
 /** What happens next to a waiting request, for the request card. */
 export const autoApproveText = (entry: LeaveEntry) => {

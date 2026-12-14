@@ -27,9 +27,9 @@ export const LeaveRows = memo(({ groups, today, isBusy, actionsFor }: LeaveViewP
                   <span className="line-clamp-2 t-meta font-display tabular-nums text-text-muted">
                     {leaveRange(entry)}, {leaveDays(entry)}
                     <span className="hidden sm:inline">{` · ${entry.departmentName ?? 'No department'}`}</span>
-                    {entry.autoApproved && ' · Approved automatically'}
                   </span>
-                  {auto && <span className="line-clamp-2 t-meta font-display font-semibold text-text-secondary">{auto}</span>}
+                  {auto && <span className="t-meta font-display font-semibold text-text-secondary">{auto}</span>}
+                  {entry.autoApproved && <span className="t-meta font-display text-text-muted">Approved automatically</span>}
                   {work && <span className="line-clamp-2 t-meta font-display font-semibold text-vivid-red-text">Still open: {work}</span>}
                 </div>
                 <LeaveStatusChip entry={entry} today={today} iconOnlyOnMobile />

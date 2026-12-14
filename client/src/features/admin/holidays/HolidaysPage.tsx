@@ -215,8 +215,8 @@ export const HolidaysPage = ({ canManage }: { canManage: boolean }) => {
       </div>
 
       <div className={cn('grid grid-cols-3 gap-2 transition-opacity duration-200 sm:gap-3', isPlaceholderData && 'opacity-50')} aria-busy={isPlaceholderData}>
-        <Stat value={String(total)} label={`In ${year}`} icon={CalendarDays} tint="text-primary-600" />
-        <Stat value={String(remaining)} label="To come" icon={CalendarClock} tint="text-warning" />
+        <Stat value={String(total)} label="Total" icon={CalendarDays} tint="text-primary-600" />
+        <Stat value={String(remaining)} label="Left" icon={CalendarClock} tint="text-warning" />
         <Stat
           value={next && nextDiff !== null ? countdownLabel(nextDiff) : 'None'}
           label="Next"
