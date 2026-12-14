@@ -45,6 +45,7 @@ export const DAY_LOOK: Record<DayState, { cell: string; label: string; glyph: Lu
   missed: { cell: 'rounded-full border-2 border-vivid-red text-vivid-red', label: 'Not filled', glyph: X },
   open: { cell: 'bg-primary-500/25 ring-1 ring-inset ring-primary-500/50', label: 'Still open', glyph: null },
   none: { cell: 'bg-border/60', label: 'Nothing due', glyph: null },
+  noExhibition: { cell: 'text-text-light', label: 'No exhibition', glyph: Minus },
 };
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
