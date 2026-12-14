@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { authApi, type Role } from '../api/auth';
 import { viewAsApi } from '../api/viewAs';
 import { forgetAppPush } from '../lib/nativePush';
+import { forgetWebPush } from '../lib/push';
 import { tokenStore } from '../lib/tokenStore';
 import { viewAsStore } from '../lib/viewAsStore';
 
@@ -84,6 +85,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const logout = () => {
     clearPreview();
     forgetAppPush();
+    forgetWebPush();
     authApi.logout().catch(() => {});
     tokenStore.set(null);
     localStorage.removeItem(USER_KEY);

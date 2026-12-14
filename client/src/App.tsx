@@ -10,7 +10,8 @@ import { useTicketSocket } from './features/tickets/useTicketSocket';
 import { useUndoShortcuts } from './lib/useUndoShortcuts';
 import { useResumeUploads } from './lib/useResumeUploads';
 import { useKeyboardFlag } from './lib/useKeyboardFlag';
-import { startAppPush } from './lib/nativePush';
+import { appPushPlatform, startAppPush } from './lib/nativePush';
+import { syncWebPush } from './lib/push';
 import { useTaskSocket } from './features/tasks/useTaskSocket';
 import { useChecklistSocket } from './features/checklist/useChecklistSocket';
 import { useNotificationSocket } from './features/notifications/useNotificationSocket';
@@ -419,6 +420,9 @@ export default function App() {
   const { user: signedInUser, isPreviewing } = useAuth();
   const pushUserId = isPreviewing ? undefined : signedInUser?.id;
   useEffect(() => (pushUserId ? startAppPush((url) => void router.navigate(url)) : undefined), [pushUserId]);
+  useEffect(() => {
+    if (pushUserId && !appPushPlatform()) void syncWebPush().catch(() => undefined);
+  }, [pushUserId]);
   useUndoShortcuts(signedInUser?.id);
   useKeyboardFlag();
   useTicketSocket();
