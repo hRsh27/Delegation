@@ -6,6 +6,8 @@ export const TAB_PATHS: readonly string[] = [
   '/tasks',
   '/todo',
   '/checklists',
+  // My own and My team are one page with a toggle, so the team view is a tab too, not a run detail.
+  '/checklists/team',
   '/admin',
   '/verify',
   '/admin/owner',
@@ -13,7 +15,7 @@ export const TAB_PATHS: readonly string[] = [
   '/team/fill',
 ];
 
-const NOT_DETAIL = new Set(['/checklists/approvals', '/checklists/history', '/checklists/weekly']);
+const NOT_DETAIL = new Set(['/checklists/approvals', '/checklists/history', '/checklists/weekly', '/checklists/team']);
 
 const segments = (pathname: string) => pathname.split('/').filter(Boolean);
 
