@@ -24,7 +24,7 @@ const COLUMNS: ColumnConfig[] = [
   { key: 'completed', label: 'Completed', icon: CheckCircle2, dot: 'bg-success', containerClass: 'border-success/20 bg-success/[0.04]', headerText: 'text-success', mobileOrder: 'order-4' },
 ];
 
-// Runs that open on a later day (an upcoming exhibition) are not due yet, so they get their own column, shown only when there are some.
+// Runs that open on a later day (an early-opening weekly or monthly run) are not due yet, so they get their own column, shown only when there are some.
 const UPCOMING: ColumnConfig = { key: 'upcoming', label: 'Opens later', icon: CalendarClock, dot: 'bg-primary-500', containerClass: 'border-primary-500/20 bg-primary-500/[0.04]', headerText: 'text-primary-700 dark:text-primary-300', mobileOrder: 'order-3' };
 
 interface BoardColumnProps {

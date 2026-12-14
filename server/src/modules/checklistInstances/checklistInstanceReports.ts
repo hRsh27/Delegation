@@ -18,7 +18,7 @@ import {
     checklistDefinitions,
 
 } from "../../db/schema/index.js"
-import { eq, and, inArray, desc, asc, sql, gte, lte, lt } from "drizzle-orm"
+import { eq, and, inArray, desc, asc, sql, gt, gte, lte, lt } from "drizzle-orm"
 import { runDeadlineMs } from "./checklistRunEnd.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { env } from "../../config/env.js"
@@ -33,6 +33,7 @@ import { clockParts } from "../../utils/clock.js"
 import { parentNotDeletedExpr, paginate, buildMeta, isHod, instanceInDepartmentCondition, instanceReviewedByCondition, dayStartUtc } from "./checklistInstanceShared.js"
 import { addRunQuestions, emptyQuestionTally, fillCountsOf, type FillCounts, type QuestionTally } from "./fillCounts.js"
 import { foldDayStates } from "./foldDayStates.js"
+import { exhibitionDayCover } from "./exhibitionRunPlan.js"
 import { groupBy as groupRows } from "../../utils/groupBy.js"
 
 export const auditHistory = async (user: AccessTokenPayload, filter: { from?: string; to?: string; storeId?: string; personId?: string; page?: number; limit?: number }) => {
@@ -263,7 +264,8 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
 
     const conditions = [
         eq(checklistInstances.recurrence, "DAILY"),
-        gte(checklistInstances.periodStart, new Date(startMs)),
+        // Overlap, not start: a whole-exhibition run that began before the window still covers its days in it.
+        gt(checklistInstances.periodEnd, new Date(startMs)),
         lte(checklistInstances.periodStart, new Date(endMs)),
         parentNotDeletedExpr,
     ]
@@ -331,7 +333,7 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
     const deadlineOf = (r: { periodStart: Date; periodEnd: Date; cutoffTime: string | null; opensTime: string | null }) =>
         runDeadlineMs(r, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
 
-    type CellState = "done" | "late" | "missed" | "open" | "partial" | "holiday" | "off" | "upcoming" | "summary"
+    type CellState = "done" | "late" | "missed" | "open" | "partial" | "holiday" | "off" | "noExhibition" | "upcoming" | "summary"
     type Run = typeof runs[number]
     const stateOf = (r: Run): "done" | "late" | "missed" | "open" => {
         const total = Number(r.total), done = Number(r.done)
@@ -374,9 +376,14 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         g.name = r.title
         grouped.set(key, g)
     }
+    const defs = grouped.size
+        ? await db.select({ id: checklistDefinitions.id, name: checklistDefinitions.name, exhibitionRanges: checklistDefinitions.exhibitionRanges })
+            .from(checklistDefinitions)
+            .where(inArray(checklistDefinitions.id, [...new Set([...grouped.values()].map((g) => g.definitionId))]))
+        : []
+    const exhibitionsOf = new Map(defs.filter((d) => d.exhibitionRanges?.length).map((d) => [d.id, d.exhibitionRanges ?? []]))
     // A run's title can carry the assignee's name, so a folded row takes the checklist's own name.
-    if (byChecklist && grouped.size) {
-        const defs = await db.select({ id: checklistDefinitions.id, name: checklistDefinitions.name }).from(checklistDefinitions).where(inArray(checklistDefinitions.id, [...grouped.keys()]))
+    if (byChecklist) {
         const defNames = new Map(defs.map((d) => [d.id, d.name]))
         for (const g of grouped.values()) g.name = defNames.get(g.definitionId) ?? g.name
     }
@@ -396,9 +403,12 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         const acc = newTally()
         const dayOf = (r: Run) => r.periodStart.toISOString().slice(0, 10)
         const byDay = groupRows(g.runs, dayOf)
+        const exhibitions = exhibitionsOf.get(g.definitionId)
         const byMonth = new Map<string, Tally>()
         for (const r of g.runs) {
             const date = dayOf(r)
+            // A run is counted in the window of its first day; earlier exhibition runs only fill in their days here.
+            if (date < from) continue
             const month = byMonth.get(date.slice(0, 7)) ?? newTally()
             byMonth.set(date.slice(0, 7), month)
             const store = storeTotals.get(r.storeId) ?? newTally()
@@ -411,7 +421,12 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
                 return { date: col.key, state: "summary" as CellState, runId: null as string | null, done: 0, total: 0, ...figuresOfTally(byMonth.get(col.key)) }
             }
             const date = col.key
-            const dayRuns = byDay.get(date)
+            let dayRuns = byDay.get(date)
+            if (!dayRuns && exhibitions) {
+                const cover = exhibitionDayCover(exhibitions, g.runs, date, today)
+                if (cover === "none") return { date, state: "noExhibition" as CellState, runId: null as string | null, done: 0, total: 0, compliance: null as number | null }
+                if (cover.length) dayRuns = cover
+            }
             if (!dayRuns) {
                 const state: CellState = holidayByDate[date] ? "holiday" : date >= today ? "upcoming" : "off"
                 return { date, state, runId: null as string | null, done: 0, total: 0, compliance: null as number | null }
