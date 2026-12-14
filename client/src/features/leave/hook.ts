@@ -57,11 +57,7 @@ export const useCreateLeaveMutation = () => {
     onSuccess: (res) => {
       refresh();
       if (res.status === 'PENDING') {
-        toast.success('Request sent. Your HOD approves it first, then PC or Admin gives the final approval.');
-        return;
-      }
-      if (res.status === 'PENDING_FINAL') {
-        toast.success('Leave sent to PC or Admin for the final approval.');
+        toast.success('Request sent to your HOD. If nobody decides within a day, it is approved automatically.');
         return;
       }
       toast.success(res.removedRuns > 0 ? `Leave saved. ${removedText(res.removedRuns)}` : 'Leave saved.');
@@ -79,7 +75,6 @@ export const useDecideLeaveMutation = () => {
     onSuccess: (res) => {
       refresh();
       if (res.status === 'DECLINED') toast.success('Request declined. They have been told.');
-      else if (res.status === 'PENDING_FINAL') toast.success('Approved. Sent to PC or Admin for the final approval.');
       else toast.success(res.removedRuns > 0 ? `Leave approved. ${removedText(res.removedRuns)}` : 'Leave approved.');
     },
     onError: (err) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { approvedStatusFor, leaveEscalationDue, leaveReminderDue, waitingSinceOf, canAskForOwnLeave, canDecideLeave, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave } from "./leaveRules.js"
+import { autoApproveAtOf, autoApproveDue, leaveReminderDue, canAskForOwnLeave, canDecideLeave, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave } from "./leaveRules.js"
 
 describe("eachDay", () => {
     it("lists every day, ends included", () => {
@@ -76,21 +76,15 @@ describe("leave requests", () => {
         expect(canAskForOwnLeave(staff, { ...me, id: "u2" })).toBe(false)
         expect(canAskForOwnLeave({ ...staff, role: "OWNER" }, { ...me, role: "OWNER" })).toBe(false)
     })
-    it("makes own leave a request unless Admin or PC", () => {
+    it("makes own leave a request unless Admin or PC, and leave a head records approved", () => {
         expect(statusForNewLeave(staff, me)).toBe("PENDING")
         expect(statusForNewLeave({ sub: "h", role: "MANAGER", departmentId: "d1" }, { ...me, id: "h", role: "MANAGER" })).toBe("PENDING")
         expect(statusForNewLeave({ sub: "a", role: "ADMIN", departmentId: null }, { ...me, id: "a", role: "ADMIN" })).toBe("APPROVED")
-        expect(statusForNewLeave(head, me)).toBe("PENDING_FINAL")
+        expect(statusForNewLeave(head, me)).toBe("APPROVED")
         expect(statusForNewLeave({ sub: "a", role: "PC", departmentId: null }, me)).toBe("APPROVED")
     })
-    it("sends a HOD approval on to PC or Admin, and makes their approval final", () => {
-        expect(approvedStatusFor("MANAGER")).toBe("PENDING_FINAL")
-        expect(approvedStatusFor("SENIOR")).toBe("PENDING_FINAL")
-        expect(approvedStatusFor("PC")).toBe("APPROVED")
-        expect(approvedStatusFor("ADMIN")).toBe("APPROVED")
-    })
-    it("leaves the final step to PC or Admin only", () => {
-        expect(canDecideLeave(head, me, "PENDING_FINAL")).toBe(false)
+    it("lets the head or Admin/PC decide any waiting request, old two-step ones included", () => {
+        expect(canDecideLeave(head, me, "PENDING_FINAL")).toBe(true)
         expect(canDecideLeave({ sub: "a", role: "ADMIN", departmentId: null }, me, "PENDING_FINAL")).toBe(true)
         expect(canDecideLeave({ sub: "a", role: "PC", departmentId: null }, me, "PENDING")).toBe(true)
         expect(canDecideLeave({ sub: "a", role: "PC", departmentId: null }, me, "DECLINED")).toBe(false)
@@ -113,33 +107,42 @@ describe("leave requests", () => {
     })
 })
 
-describe("leave reminders", () => {
-    const created = new Date("2026-12-10T04:00:00Z")
+describe("automatic approval", () => {
+    const IST = 330
+    // 10:00 IST on 10 Dec.
+    const created = new Date("2026-12-10T04:30:00Z")
     const at = (hours: number) => new Date(created.getTime() + hours * 3_600_000)
-    const waiting = { status: "PENDING" as const, createdAt: created, hodApprovedAt: null, reminderSentAt: null }
+    const waiting = { status: "PENDING" as const, createdAt: created, startDate: "2026-12-20", reminderSentAt: null }
 
-    it("waits 4 hours before the first reminder", () => {
-        expect(leaveReminderDue(waiting, at(3.9))).toBe(false)
-        expect(leaveReminderDue(waiting, at(4))).toBe(true)
+    it("approves a day after the request when the leave is further off", () => {
+        expect(autoApproveAtOf(waiting, IST)).toEqual(at(24))
+        expect(autoApproveDue(waiting, at(23.9), IST)).toBe(false)
+        expect(autoApproveDue(waiting, at(24), IST)).toBe(true)
     })
-    it("then reminds once a day", () => {
-        const sent = { ...waiting, reminderSentAt: at(4) }
-        expect(leaveReminderDue(sent, at(27))).toBe(false)
-        expect(leaveReminderDue(sent, at(28))).toBe(true)
+    it("approves at 9 AM on the first day when that comes sooner", () => {
+        expect(autoApproveAtOf({ ...waiting, startDate: "2026-12-11" }, IST)).toEqual(new Date("2026-12-11T03:30:00Z"))
     })
-    it("starts the count again when the HOD passes it to PC and Admin", () => {
-        const final = { ...waiting, status: "PENDING_FINAL" as const, hodApprovedAt: at(10), reminderSentAt: at(4) }
-        expect(waitingSinceOf(final)).toEqual(at(10))
-        expect(leaveReminderDue(final, at(13))).toBe(false)
-        expect(leaveReminderDue(final, at(14))).toBe(true)
+    it("gives the HOD at least 2 hours, even for leave on the same day", () => {
+        expect(autoApproveAtOf({ ...waiting, startDate: "2026-12-10" }, IST)).toEqual(at(2))
     })
-    it("never reminds about a decided request", () => {
-        expect(leaveReminderDue({ ...waiting, status: "APPROVED" }, at(100))).toBe(false)
-        expect(leaveReminderDue({ ...waiting, status: "DECLINED" }, at(100))).toBe(false)
+    it("moves a night-time deadline to 9 AM", () => {
+        // 20:30 IST: a day later is also 20:30, inside the day; 2 hours after 20:00 IST is 22:00, moved to 9 AM next day.
+        const late = new Date("2026-12-10T14:30:00Z")
+        expect(autoApproveAtOf({ createdAt: late, startDate: "2026-12-10" }, IST)).toEqual(new Date("2026-12-11T03:30:00Z"))
+        const early = new Date("2026-12-09T23:00:00Z") // 04:30 IST
+        expect(autoApproveAtOf({ createdAt: early, startDate: "2026-12-20" }, IST)).toEqual(new Date("2026-12-11T03:30:00Z"))
     })
-    it("brings in PC and Admin after a day on the HOD step only", () => {
-        expect(leaveEscalationDue(waiting, at(23))).toBe(false)
-        expect(leaveEscalationDue(waiting, at(24))).toBe(true)
-        expect(leaveEscalationDue({ ...waiting, status: "PENDING_FINAL" }, at(48))).toBe(false)
+    it("approves an old two-step request straight away and never a decided one", () => {
+        expect(autoApproveDue({ ...waiting, status: "PENDING_FINAL" }, at(0), IST)).toBe(true)
+        expect(autoApproveDue({ ...waiting, status: "APPROVED" }, at(100), IST)).toBe(false)
+        expect(autoApproveDue({ ...waiting, status: "DECLINED" }, at(100), IST)).toBe(false)
+    })
+    it("reminds once, 4 hours before the automatic approval", () => {
+        expect(leaveReminderDue(waiting, at(19.9), IST)).toBe(false)
+        expect(leaveReminderDue(waiting, at(20), IST)).toBe(true)
+        expect(leaveReminderDue({ ...waiting, reminderSentAt: at(20) }, at(21), IST)).toBe(false)
+    })
+    it("skips the reminder when the request came in too close to the deadline", () => {
+        expect(leaveReminderDue({ ...waiting, startDate: "2026-12-10" }, at(1.9), IST)).toBe(false)
     })
 })

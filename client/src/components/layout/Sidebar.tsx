@@ -282,7 +282,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
     { to: '/admin', icon: LayoutDashboard, label: 'Overview', tint: 'info' },
     { to: '/admin/scores', icon: ListOrdered, label: 'Scores', tint: 'warning' },
     { to: '/team/fill', icon: Grid3x3, label: 'Checklist Fill', tint: 'success', children: fillExportChildren },
-    { to: '/leave', icon: CalendarOff, label: 'Leave', tint: 'success' },
+    { to: '/leave', icon: CalendarOff, label: 'Leave & holidays', tint: 'success' },
   ];
 
   const adminNavItems: NavItem[] = isOwner ? ownerNavItems : [
@@ -293,7 +293,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
     ...(user?.role === 'APPROVAL_MANAGER'
       ? [{ to: '/verify', icon: ShieldQuestion, label: 'Verification Queue', tint: 'coral' }]
       : []),
-    { to: '/leave', icon: CalendarOff, label: 'Leave', tint: 'success' },
+    { to: '/leave', icon: CalendarOff, label: 'Leave & holidays', tint: 'success' },
     ...(isAdmin || isPC ? [{ to: '/admin', icon: ShieldCheck, label: 'Overview', tint: 'danger' }] : []),
   ];
   const leadsTeam = isManager || isSenior || isAdmin || isPC;

@@ -210,14 +210,13 @@ export const LeavePage = () => {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-(--container-width) flex-col gap-3 pt-2.5 sm:gap-4">
+    <div className="flex flex-col gap-3 sm:gap-4">
       <div className="flex flex-wrap items-center gap-2 max-sm:contents">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:contents">
-          <h1 className="max-sm:sr-only t-section font-display font-bold text-text">Leave</h1>
-          <p className="hidden t-meta font-display text-text-muted sm:block">
-            {canRecordOthers ? 'People on leave are skipped for checklists, so their score does not drop.' : 'Ask for days off here. Once your manager approves, your checklists are skipped on those days.'}
-          </p>
-        </div>
+        <p className="hidden min-w-0 flex-1 t-meta font-display text-text-muted sm:block">
+          {canRecordOthers
+            ? 'People on leave are skipped for checklists, so their score does not drop. Requests nobody decides are approved automatically.'
+            : 'Ask for days off here. Once your HOD approves, your checklists are skipped on those days. If nobody decides, it is approved automatically.'}
+        </p>
         {!readOnly && <CreateButton label={createLabel} onClick={openForm} className="hidden md:inline-flex" />}
       </div>
 
