@@ -95,6 +95,8 @@ export interface ReportTrendChartProps {
   valueSuffix?: string;
   yDomain?: [number | 'auto' | ((value: number) => number), number | 'auto' | ((value: number) => number)];
   compact?: boolean;
+  /** Name each line in a row of pills, with its period average, instead of the big latest figures. */
+  legendOnly?: boolean;
 }
 
 const makeEndpointDot = (color: string, lastIndex: number, isolated: ReadonlySet<number>) => (dotProps: DotItemDotProps) => {
@@ -138,7 +140,7 @@ const figureFor = (points: Row[], s: TrendSeries): SeriesFigure => {
   };
 };
 
-export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDomain, compact = false }: ReportTrendChartProps) => {
+export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDomain, compact = false, legendOnly = false }: ReportTrendChartProps) => {
   const isMobile = useIsMobile();
   const points = useMemo(() => visibleTrendPoints(data, series.map((s) => s.key), groupBy), [data, groupBy, series]);
   const trimNote = trendTrimNote(data.length, points.length, groupBy);
@@ -203,7 +205,20 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
 
   return (
     <div className="flex flex-col gap-4">
-      {!compact && (
+      {legendOnly && (
+        <div className="flex flex-wrap gap-1.5" aria-label="Lines on the chart, with the average for the period">
+          {figures.map(({ series: s, average }, i) => (
+            <span key={s.key} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface-hover/60 px-2.5 t-meta font-display font-bold text-text-secondary">
+              <svg width="18" height="8" className="shrink-0" aria-hidden="true">
+                <line x1="1" y1="4" x2="17" y2="4" stroke={s.color} strokeWidth="3" strokeLinecap="round" strokeDasharray={dashFor(series.length, i)} />
+              </svg>
+              {s.label}
+              <span className="tabular-nums text-text">{formatValue(average, valueSuffix)}</span>
+            </span>
+          ))}
+        </div>
+      )}
+      {!compact && !legendOnly && (
       <div className="flex flex-wrap gap-x-8 gap-y-3" aria-label="Latest figures">
         {figures.map(({ series: s, latest, delta, average }, i) => {
           const sign = signOf(delta);

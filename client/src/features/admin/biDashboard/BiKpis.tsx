@@ -6,26 +6,30 @@ import { MODULE_LABEL, type ScoreModule } from '../../../lib/scoreLabels';
 import { useStatCountFormat } from '../../../lib/statCount';
 import { cn } from '@/lib/utils';
 import { formatPercent } from '../analytics/analyticsDisplay';
-import { DeltaChip } from '../analytics/bi/DeltaChip';
 import { delta, MODULE_COLOR, MODULES, scoreTone } from './biDashboardData';
+import { DeltaPill } from './BiPill';
 
 interface KpiProps {
   label: string;
   score: number | null | undefined;
   previous: number | null | undefined;
   detail: string;
-  color?: string;
+  color: string;
+  icon?: boolean;
 }
 
-const Kpi = ({ label, score, previous, detail, color }: KpiProps) => (
-  <div className={cn('flex min-w-0 flex-col gap-1.5 rounded-2xl border border-border bg-surface p-3 sm:gap-2 sm:p-4', STAT_PHONE_CENTER)}>
+const Kpi = ({ label, score, previous, detail, color, icon }: KpiProps) => (
+  <div className={cn('flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-surface p-3 sm:p-4', STAT_PHONE_CENTER)}>
     <div className={cn('flex items-center gap-1.5', STAT_ROW_PHONE_CENTER)}>
-      {color ? <span className="size-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden /> : <Gauge className="size-4 text-primary-600 dark:text-primary-300" aria-hidden />}
-      <span className="t-meta font-semibold text-text-secondary">{label}</span>
+      {icon ? <Gauge className="size-4 shrink-0 text-text-secondary" aria-hidden /> : <span className="size-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />}
+      <span className="t-meta font-display font-semibold text-text-secondary">{label}</span>
     </div>
-    <div className={cn('flex flex-wrap items-baseline gap-2', STAT_ROW_PHONE_CENTER)}>
+    <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1', STAT_ROW_PHONE_CENTER)}>
       <span className={cn('t-stat tabular-nums', scoreTone(score))}>{formatPercent(score)}</span>
-      <span className="hidden sm:inline-flex"><DeltaChip delta={delta(score, previous)} /></span>
+      <DeltaPill delta={delta(score, previous)} />
+    </div>
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden>
+      <span className="block h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, score ?? 0))}%`, background: color }} />
     </div>
     <span className="t-meta text-text-muted">{detail}</span>
   </div>
@@ -49,7 +53,7 @@ export const BiKpis = ({ current, previous, loading, error, onRetry }: BiKpisPro
   if (loading) {
     return (
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="status" aria-label="Loading the scores">
-        {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl sm:h-28" />)}
+        {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}
       </div>
     );
   }
@@ -57,7 +61,7 @@ export const BiKpis = ({ current, previous, loading, error, onRetry }: BiKpisPro
   const totalDue = current.totalDue ?? MODULES.reduce((sum, m) => sum + current[m].due, 0);
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Kpi label="Overall score" score={current.overall} previous={previous?.overall} detail={`${count(totalDue)} items due`} />
+      <Kpi label="Overall score" score={current.overall} previous={previous?.overall} detail={`${count(totalDue)} items due`} color="var(--color-text)" icon />
       {MODULES.map((m) => (
         <Kpi
           key={m}
