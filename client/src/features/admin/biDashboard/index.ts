@@ -1,0 +1,1 @@
+export { BiDashboardPage } from './BiDashboardPage';

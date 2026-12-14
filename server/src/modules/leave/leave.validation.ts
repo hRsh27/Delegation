@@ -20,6 +20,10 @@ export const previewLeaveQuerySchema = z.object({
     endDate: calendarDay,
 })
 
+export const leaveStatsQuerySchema = z.object({ from: calendarDay, to: calendarDay })
+    .refine((v) => v.from <= v.to, { message: "The start must be on or before the end", path: ["to"] })
+    .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <= 366, { message: "Pick a range of a year or less", path: ["to"] })
+
 export const decideLeaveSchema = z.object({
     note: z.string().trim().max(191).optional(),
 })

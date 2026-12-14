@@ -16,6 +16,7 @@ import {
   Grid3x3,
   Trophy,
   Crown,
+  BarChart3,
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -69,6 +70,7 @@ const CHECKLIST_CHILDREN: AdminNavChild[] = [
 const NAV: AdminNavItem[] = [
   { group: 'insights', to: '/admin/owner', icon: Crown, label: 'Owner view', end: false },
   { group: 'insights', to: '/admin', icon: LayoutDashboard, label: 'Overview & Analytics', end: true },
+  { group: 'insights', to: '/admin/bi', icon: BarChart3, label: 'BI Dashboard', end: false },
   { group: 'insights', to: '/admin/scores', icon: Trophy, label: 'Scores', end: false },
   { group: 'insights', to: '/team/fill', icon: Grid3x3, label: 'Checklist Fill', end: false },
   { group: 'people', to: '/admin/directory', icon: Contact, label: 'People & Teams', end: false },

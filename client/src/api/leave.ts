@@ -63,3 +63,21 @@ export const leaveApi = {
     apiFetch<{ success: boolean; data: { status: LeaveStatus; removedRuns: number } }>(`/leave/${id}/decline`, { method: 'POST', body: JSON.stringify({ note }) }).then((r) => r.data),
   remove: (id: string) => apiFetch<{ success: boolean }>(`/leave/${id}`, { method: 'DELETE' }),
 };
+
+export interface LeaveDepartmentStat { id: string | null; name: string; people: number; personDays: number }
+export interface LeaveStats {
+  from: string;
+  to: string;
+  total: number;
+  approved: number;
+  pending: number;
+  declined: number;
+  people: number;
+  personDays: number;
+  byDepartment: LeaveDepartmentStat[];
+}
+
+export const leaveStatsApi = {
+  get: (from: string, to: string) =>
+    apiFetch<{ success: boolean; data: LeaveStats }>(`/leave/stats?${new URLSearchParams({ from, to }).toString()}`).then((r) => r.data),
+};

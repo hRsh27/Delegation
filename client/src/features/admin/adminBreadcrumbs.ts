@@ -28,6 +28,9 @@ export function getAdminBreadcrumbs(pathname: string, search = ''): BreadcrumbTr
   if (pathname === '/admin/labels') {
     return [DASHBOARD, ADMIN_ROOT, { label: 'Labels' }];
   }
+  if (pathname === '/admin/bi') {
+    return [DASHBOARD, { label: 'Overview', to: '/admin' }, { label: 'BI Dashboard' }];
+  }
   if (pathname === '/admin/owner') {
     return [DASHBOARD, ADMIN_ROOT, { label: 'Owner view' }];
   }

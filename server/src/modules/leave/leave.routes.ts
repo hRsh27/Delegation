@@ -1,16 +1,23 @@
 import { Router } from "express"
-import { authenticate } from "../../middleware/auth/auth.js"
+import { authenticate, requireRole } from "../../middleware/auth/auth.js"
 import { asyncHandler } from "../../utils/asyncHandler.js"
 import { routeParam } from "../../utils/routeParam.js"
 import { leaveService } from "./leave.service.js"
 import { backdateLimitFor } from "./leaveRules.js"
-import { createLeaveSchema, decideLeaveSchema, previewLeaveQuerySchema } from "./leave.validation.js"
+import { createLeaveSchema, decideLeaveSchema, leaveStatsQuerySchema, previewLeaveQuerySchema } from "./leave.validation.js"
+import { leaveStats } from "./leaveStats.js"
 
 export const leaveRouter = Router()
 leaveRouter.use(authenticate)
 
 leaveRouter.get("/", asyncHandler(async (req, res) => {
     res.json({ success: true, data: await leaveService.list(req.user!) })
+}))
+
+// Org-wide leave figures for the BI dashboard.
+leaveRouter.get("/stats", requireRole("ADMIN", "PC"), asyncHandler(async (req, res) => {
+    const { from, to } = leaveStatsQuerySchema.parse(req.query)
+    res.json({ success: true, data: await leaveStats(from, to) })
 }))
 
 leaveRouter.get("/rules", (req, res) => {
