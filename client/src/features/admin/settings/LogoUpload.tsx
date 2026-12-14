@@ -1,6 +1,6 @@
 import { useRef } from 'react';
-import { Camera } from 'lucide-react';
-import { BrandLogo } from '../../../components';
+import { Camera, Trash2, Upload } from 'lucide-react';
+import { BrandLogo, Button } from '../../../components';
 import { Loader } from '../../../components/loaders';
 
 interface LogoUploadProps {
@@ -46,31 +46,23 @@ export const LogoUpload = ({ src, onUpload, onRemove, isUploading, isRemoving }:
         />
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <p className="t-meta font-medium text-text-secondary">Logo</p>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={pickFile}
-            disabled={busy}
-            className="t-meta font-display font-medium text-primary-600 dark:text-primary-400 hover:underline relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1.5 pointer-coarse:after:-inset-y-3.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline cursor-pointer"
-          >
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="flex flex-col gap-0.5">
+          <span className="t-meta font-display font-semibold text-text-secondary">Logo</span>
+          <span className="t-meta text-text-muted max-sm:hidden">A square PNG or SVG looks best.</span>
+        </span>
+        <span className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={pickFile} disabled={busy} isLoading={isUploading} className="font-display font-semibold pointer-coarse:h-11">
+            {!isUploading && <Upload size={15} aria-hidden />}
             {src ? 'Change logo' : 'Upload logo'}
-          </button>
+          </Button>
           {src && (
-            <>
-              <span className="text-text-light">·</span>
-              <button
-                type="button"
-                onClick={onRemove}
-                disabled={busy}
-                className="t-meta font-display font-medium text-danger hover:underline relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1.5 pointer-coarse:after:-inset-y-3.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline cursor-pointer"
-              >
-                {isRemoving ? 'Removing' : 'Remove'}
-              </button>
-            </>
+            <Button type="button" variant="ghost" size="sm" onClick={onRemove} disabled={busy} isLoading={isRemoving} className="font-display font-semibold text-danger hover:text-danger pointer-coarse:h-11">
+              {!isRemoving && <Trash2 size={15} aria-hidden />}
+              Remove
+            </Button>
           )}
-        </div>
+        </span>
       </div>
     </div>
   );

@@ -1,8 +1,8 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
-import { Construction, Bell, Clock, ListChecks, KeyRound, Camera, Building2, Database, Upload, Smartphone, ImageIcon } from 'lucide-react';
+import { Construction, Bell, Check, Clock, ListChecks, KeyRound, Camera, Building2, Database, Upload, Smartphone, ImageIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Input, Textarea } from '../../../components';
-import { ChoiceChip, ChoiceIcon, ChoiceWrap } from '../../../components/optionsSheet';
 import { useSettingsQuery, useUploadLogoMutation, useRemoveLogoMutation } from '../hook';
 import { resolveLogoUrl } from '../../../lib/uploadsBase';
 import { SettingsCard } from '../../settings/SettingsCard';
@@ -113,21 +113,31 @@ export const TicketsSection = ({ isAdmin }: SectionProps) => {
           render={({ field }) => (
             <div className="flex flex-col gap-2">
               <span className="text-sm font-display font-semibold text-text-secondary">Allowed image types</span>
-              <ChoiceWrap>
+              <div role="group" aria-label="Allowed image types" className="grid grid-cols-3 gap-2 sm:gap-3">
                 {IMAGE_TYPE_OPTIONS.map((opt) => {
                   const checked = field.value?.includes(opt.value) ?? false;
                   return (
-                    <ChoiceChip
+                    <button
                       key={opt.value}
-                      active={checked}
+                      type="button"
+                      aria-pressed={checked}
                       onClick={() => field.onChange(checked ? (field.value ?? []).filter((v: string) => v !== opt.value) : [...(field.value ?? []), opt.value])}
-                      lead={<ChoiceIcon icon={ImageIcon} tone={checked ? 'bg-primary-600' : 'bg-text-muted'} />}
+                      className={cn(
+                        'relative flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border p-2 outline-none transition-[border-color,background-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]',
+                        checked ? 'border-primary-500 bg-primary-500/10 dark:bg-primary-500/15' : 'border-border/60 bg-surface hover:border-border-hover',
+                      )}
                     >
-                      {opt.label}
-                    </ChoiceChip>
+                      <span aria-hidden className={cn('flex size-9 items-center justify-center rounded-lg', checked ? 'bg-primary-600 text-white dark:bg-primary-400' : 'bg-surface-hover text-text-muted')}>
+                        <ImageIcon size={17} strokeWidth={2.25} />
+                      </span>
+                      <span className={cn('t-card font-display font-bold', checked ? 'text-primary-800 dark:text-primary-200' : 'text-text-secondary')}>{opt.label}</span>
+                      <span aria-hidden className={cn('absolute top-2 right-2 flex size-4 items-center justify-center rounded-full', checked ? 'bg-primary-600 text-white dark:bg-primary-400' : 'border border-border-hover')}>
+                        {checked && <Check size={10} strokeWidth={3.5} />}
+                      </span>
+                    </button>
                   );
                 })}
-              </ChoiceWrap>
+              </div>
               {errors.allowedImageTypes && <span className="t-meta font-medium text-danger">{errors.allowedImageTypes.message}</span>}
             </div>
           )}

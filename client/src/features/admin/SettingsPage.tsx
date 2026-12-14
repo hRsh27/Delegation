@@ -2,28 +2,33 @@ import { useEffect, type ReactNode } from 'react';
 import { useSearchParams, useBlocker } from 'react-router';
 import { useForm, FormProvider, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Settings as SettingsIcon, Building2, Upload, Bell, KeyRound, Database, Construction, CircleDot, type LucideIcon } from 'lucide-react';
+import { Settings as SettingsIcon, Building2, Upload, Bell, KeyRound, Database, CircleDot, type LucideIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { useAuth } from '../../context/AuthContext';
-import { Button, Skeleton, PageHeader, InlineError, SlidingTabs, IconChip, StateChip, useConfirm } from '../../components';
+import { Button, Skeleton, PageHeader, InlineError, SlidingTabs, IconChip, useConfirm } from '../../components';
 import { useSettingsQuery, useUpdateSettingsMutation } from './hook';
 import { settingsSchema, FIELD_SECTION, type SettingsFields, type SectionKey } from './settings/schema';
 import { GeneralSection, TicketsSection, NotificationsSection, SecuritySection, SystemSection } from './settings/sections';
+import { SettingsStatus } from './settings/SettingsStatus';
+import { statusTiles } from './settings/statusTiles';
 
 interface SectionDef {
   label: string;
   /** Phone tab label when the full one won't fit. */
   short?: string;
   icon: LucideIcon;
+  /** One line under the label in the desktop side menu. */
+  hint: string;
   adminOnly?: boolean;
   render: (isAdmin: boolean) => ReactNode;
 }
 
 const SECTIONS: Record<SectionKey, SectionDef> = {
-  general: { label: 'General', icon: Building2, render: () => <GeneralSection /> },
-  tickets: { label: 'Tickets', icon: Upload, render: (isAdmin) => <TicketsSection isAdmin={isAdmin} /> },
-  notifications: { label: 'Notifications', short: 'Alerts', icon: Bell, render: (isAdmin) => <NotificationsSection isAdmin={isAdmin} /> },
-  security: { label: 'Security', icon: KeyRound, adminOnly: true, render: () => <SecuritySection /> },
-  system: { label: 'Data and maintenance', short: 'Data', icon: Database, adminOnly: true, render: () => <SystemSection /> },
+  general: { label: 'General', hint: 'Name, logo and app links', icon: Building2, render: () => <GeneralSection /> },
+  tickets: { label: 'Tickets', hint: 'Due time and uploads', icon: Upload, render: (isAdmin) => <TicketsSection isAdmin={isAdmin} /> },
+  notifications: { label: 'Notifications', short: 'Alerts', hint: 'Reminders and alarms', icon: Bell, render: (isAdmin) => <NotificationsSection isAdmin={isAdmin} /> },
+  security: { label: 'Security', hint: 'Sessions and sign-in', icon: KeyRound, adminOnly: true, render: () => <SecuritySection /> },
+  system: { label: 'Data and maintenance', short: 'Data', hint: 'Retention and maintenance mode', icon: Database, adminOnly: true, render: () => <SystemSection /> },
 };
 
 const SECTION_KEYS = Object.keys(SECTIONS) as SectionKey[];
@@ -37,30 +42,40 @@ const toFormValues = (settings: NonNullable<ReturnType<typeof useSettingsQuery>[
   iosAppUrl: settings.iosAppUrl ?? '',
 });
 
-type SavedSettings = NonNullable<ReturnType<typeof useSettingsQuery>['data']>;
+interface SectionNavProps {
+  keys: SectionKey[];
+  active: SectionKey;
+  onSelect: (key: SectionKey) => void;
+}
 
-type GlanceKey = 'requireAdminLoginCode' | 'notifyChecklistOverdueReminders' | 'notifyTaskDeadlineReminders';
-
-const GLANCE: { key: GlanceKey; label: string; adminOnly?: boolean }[] = [
-  { key: 'requireAdminLoginCode', label: 'Admin email code', adminOnly: true },
-  { key: 'notifyChecklistOverdueReminders', label: 'Checklist reminders' },
-  { key: 'notifyTaskDeadlineReminders', label: 'Delegation reminders' },
-];
-
-const SettingsGlance = ({ settings, isAdmin }: { settings: SavedSettings; isAdmin: boolean }) => (
-  <div role="list" aria-label="Settings at a glance" className="flex flex-wrap items-center gap-2">
-    {isAdmin && (
-      <span role="listitem">
-        {settings.maintenanceMode
-          ? <IconChip icon={Construction} tone="bg-warning" label="Maintenance on" labelClassName="text-warning" />
-          : <StateChip active label="App is live" />}
-      </span>
-    )}
-    {GLANCE.filter((item) => isAdmin || !item.adminOnly).map(({ key, label }) => {
-      const on = settings[key];
-      return <span key={key} role="listitem"><StateChip active={on} label={`${label} ${on ? 'on' : 'off'}`} /></span>;
+/** From 1024px up the sections sit in a side menu, so the form keeps a readable width beside it. */
+const SectionNav = ({ keys, active, onSelect }: SectionNavProps) => (
+  <nav aria-label="Settings sections" className="sticky top-4 hidden flex-col gap-1 rounded-2xl border border-border/60 bg-surface p-2 lg:flex">
+    {keys.map((key) => {
+      const { label, hint, icon: Icon } = SECTIONS[key];
+      const on = key === active;
+      return (
+        <button
+          key={key}
+          type="button"
+          aria-current={on ? 'page' : undefined}
+          onClick={() => onSelect(key)}
+          className={cn(
+            'flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]',
+            on ? 'bg-primary-500/10 dark:bg-primary-500/15' : 'hover:bg-surface-hover',
+          )}
+        >
+          <span aria-hidden className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', on ? 'bg-primary-600 text-white dark:bg-primary-400' : 'bg-surface-hover text-text-muted')}>
+            <Icon size={15} strokeWidth={2.25} />
+          </span>
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className={cn('t-card font-display font-semibold', on ? 'text-primary-800 dark:text-primary-200' : 'text-text')}>{label}</span>
+            <span className="t-meta text-text-muted">{hint}</span>
+          </span>
+        </button>
+      );
     })}
-  </div>
+  </nav>
 );
 
 const PAGE_CLASS = 'flex w-full flex-col gap-6 pt-2.5';
@@ -177,18 +192,22 @@ export const SettingsPage = () => {
   return (
     <div className={PAGE_CLASS}>
       <PageTop />
-      {settings && <SettingsGlance settings={settings} isAdmin={isAdmin} />}
+      {settings && <SettingsStatus tiles={statusTiles(settings, isAdmin)} onOpen={selectSection} />}
 
-      <SlidingTabs
-        label="Settings sections"
-        value={active}
-        onChange={selectSection}
-        options={visibleKeys.map((key) => ({ value: key, label: SECTIONS[key].label, shortLabel: SECTIONS[key].short, icon: SECTIONS[key].icon }))}
-        fill="stack"
-      />
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
+      <div className="lg:hidden">
+        <SlidingTabs
+          label="Settings sections"
+          value={active}
+          onChange={selectSection}
+          options={visibleKeys.map((key) => ({ value: key, label: SECTIONS[key].label, shortLabel: SECTIONS[key].short, icon: SECTIONS[key].icon }))}
+          fill="stack"
+        />
+      </div>
+      <SectionNav keys={visibleKeys} active={active} onSelect={selectSection} />
 
       <FormProvider {...methods}>
-        <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="flex w-full flex-col gap-6" noValidate>
+        <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="flex w-full min-w-0 max-w-3xl flex-col gap-6" noValidate>
           {SECTION_KEYS.map((key) => (
             <div key={key} role="tabpanel" hidden={key !== active} className="flex w-full max-w-3xl flex-col gap-6">
               {SECTIONS[key].render(isAdmin)}
@@ -216,6 +235,7 @@ export const SettingsPage = () => {
           )}
         </form>
       </FormProvider>
+      </div>
     </div>
   );
 };

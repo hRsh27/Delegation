@@ -1,30 +1,19 @@
-import { memo, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { memo, useState } from 'react';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Avatar, Button, IconChip, PANEL_CLASS, PriorityChip, RoleChip, StatusChip } from '../../../components';
-import {
-  entityTypeConfig, actionConfig, actionVerb, diffAuditLog, resolveEntityName, entityLink, buildFacts,
-  snapshotStatus, snapshotPriority, formatClock, formatFullDateTime, formatRelative, SOURCE_CONFIG,
-  type AuditIdResolvers,
-} from './auditLogDisplay';
+import { Button, IconChip, PANEL_CLASS, PriorityChip, RoleChip, StatusChip } from '../../../components';
+import type { AuditIdResolvers } from './auditLogDisplay';
 import type { AuditLog, AuditSource } from '../../../api/auditLogs';
 import { AuditLogDiff, DiffChange, FactPill } from './AuditLogDiff';
+import { ActionDot, AuditSentence, AuditTime } from './AuditEntryParts';
+import { useAuditEntry } from './useAuditEntry';
 
 const INLINE_CHANGES = 3;
-
-const LINK_CLASS = 'font-semibold text-primary-700 dark:text-primary-300 hover:underline underline-offset-2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40';
 
 const SOURCE_TITLE: Partial<Record<AuditSource, string>> = {
   SYSTEM: 'Made by a scheduled job, not a person',
   WHATSAPP: 'Made through WhatsApp',
   MCP: 'Made by Claude through MCP',
-};
-
-const actorNameOf = (log: AuditLog) => {
-  if (log.actorName && log.source !== 'SYSTEM') return log.actorName;
-  if (log.actor) return [log.actor.firstName, log.actor.lastName].filter(Boolean).join(' ');
-  return 'System';
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -35,72 +24,33 @@ const expandLabel = (expanded: boolean, isChangeKind: boolean, hiddenCount: numb
   return `Show all ${total} details`;
 };
 
+/** Card view: one panel per change on a timeline rail, with the first few field changes inline. */
 export const AuditLogRow = memo(({ log, resolvers }: { log: AuditLog; resolvers?: AuditIdResolvers }) => {
   const [expanded, setExpanded] = useState(false);
-  const entity = entityTypeConfig(log.entityType);
-  const action = actionConfig(log.action);
-  const rows = useMemo(() => diffAuditLog(log.before, log.after, resolvers), [log.before, log.after, resolvers]);
-  const name = useMemo(() => resolveEntityName(log, rows), [log, rows]);
-  const facts = useMemo(() => buildFacts(rows), [rows]);
-  const status = snapshotStatus(log);
-  const priority = snapshotPriority(log);
-  const link = entityLink(log);
-
-  const actorName = actorNameOf(log);
-  const shownName = name.isId ? name.text : `'${name.text}'`;
-  const source = log.source ? SOURCE_CONFIG[log.source] : undefined;
-  const showSource = !!source && log.source !== 'APP';
-
-  const isDelete = log.action === 'DELETE';
-  const isOneSided = !isDelete && (log.before === null || log.after === null);
-  const isChangeKind = !isDelete && !isOneSided;
+  const entry = useAuditEntry(log, resolvers);
+  const { rows, facts, entity, action, status, priority, source, showSource, isDelete, isOneSided, isChangeKind } = entry;
 
   const hiddenCount = isChangeKind ? rows.length - INLINE_CHANGES : rows.length - facts.length;
   const canExpand = hiddenCount > 0;
-  const relative = formatRelative(log.createdAt);
-
-  const ActionIcon = action.icon;
 
   return (
     <article className="group/row flex items-stretch gap-3 pb-2 last:pb-0">
-      <div className="flex shrink-0 flex-col items-center gap-1 pt-3">
-        <span aria-hidden className={cn('flex size-8 items-center justify-center rounded-full text-white ring-4 ring-background', action.tone)}>
-          <ActionIcon size={14} strokeWidth={2.5} />
-        </span>
+      {/* Phones skip the rail so the card gets the full width; the action chip still names what happened. */}
+      <div className="hidden shrink-0 flex-col items-center gap-1 pt-3 sm:flex">
+        <span className="rounded-full ring-4 ring-background"><ActionDot entry={entry} /></span>
         <span aria-hidden className="w-0.5 flex-1 rounded-full bg-border group-last/row:hidden" />
       </div>
 
       <div className={cn(PANEL_CLASS, 'flex min-w-0 flex-1 flex-col gap-2 p-3 transition-colors duration-200 hover:border-border-hover sm:p-4')}>
         <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-          <div className="min-w-0 break-words text-sm font-display leading-snug text-text-secondary">
-            <span className="inline-flex items-center gap-1.5 align-bottom">
-              <Avatar name={actorName} size="xs" className="shadow-none" />
-              <span className="font-semibold text-text">{actorName}</span>
-            </span>{' '}
-            {actionVerb(log.action)}{' '}
-            <span className="font-medium text-text-muted">{entity.label}</span>{' '}
-            {link ? (
-              <Link to={link} className={LINK_CLASS} title="Open it">{shownName}</Link>
-            ) : (
-              <span className={cn('font-semibold text-text', name.isId && 'font-mono t-meta text-text-muted')} title={log.entityId}>{shownName}</span>
-            )}
-          </div>
-
-          <span className="flex shrink-0 items-center gap-1.5 t-meta font-medium tabular-nums text-text-muted" title={formatFullDateTime(log.createdAt)}>
-            <time dateTime={log.createdAt} className="font-semibold text-text-secondary">{formatClock(log.createdAt)}</time>
-            {relative && (
-              <>
-                <span aria-hidden>&middot;</span>
-                <span>{relative}</span>
-              </>
-            )}
-          </span>
+          <AuditSentence log={log} entry={entry} />
+          <AuditTime log={log} entry={entry} />
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
           <IconChip icon={entity.icon} label={entity.label} tone="bg-primary-600" />
           <IconChip icon={action.icon} label={action.label} tone={action.tone} />
-          {log.actor && log.source !== 'SYSTEM' && <RoleChip role={log.actor.role} />}
+          {log.actor && log.source !== 'SYSTEM' && <span className="hidden sm:contents"><RoleChip role={log.actor.role} /></span>}
           {showSource && source && log.source && <IconChip icon={source.icon} label={source.label} tone={source.tone} title={SOURCE_TITLE[log.source as AuditSource]} />}
           {status && <StatusChip status={status} />}
           {priority && <PriorityChip meta={priority} />}

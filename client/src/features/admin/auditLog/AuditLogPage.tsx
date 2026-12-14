@@ -2,11 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { CalendarDays, ClipboardCheck, ClipboardList, History, Layers, ListTree, Settings2, TicketCheck, Users, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { PageNav, EmptyState, IconChip, InlineError, PageHeader, PANEL_CLASS, Skeleton } from '../../../components';
+import { PageNav, EmptyState, IconChip, InlineError, PageHeader, PANEL_CLASS, Skeleton, ViewToggle, type ViewTab } from '../../../components';
 import { useAuditLogsQuery } from './hook';
 import { useUsersQuery } from '../hook';
 import { AuditLogFilters } from './AuditLogFilters';
 import { AuditLogRow } from './AuditLogRow';
+import { AuditLogListRow } from './AuditLogListRow';
 import { useAuditIdResolvers } from './useAuditIdResolvers';
 import { dayKey, dayHeading, countActiveFilters } from './auditLogDisplay';
 import type { AuditGroup, AuditLog, AuditLogFilter } from '../../../api/auditLogs';
@@ -21,6 +22,15 @@ const TABS: { value: AuditGroup | ''; label: string; short?: string; icon: Lucid
 ];
 
 const ALL = 'all';
+
+type AuditView = 'cards' | 'list';
+
+const VIEW_TABS: ViewTab<AuditView>[] = [
+  { key: 'cards', label: 'Cards' },
+  { key: 'list', label: 'List' },
+];
+
+const LIST_FRAME = 'flex flex-col divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-surface';
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
 
@@ -37,9 +47,24 @@ const groupByDay = (logs: AuditLog[]): DayGroup[] => {
   return groups;
 };
 
+const ListSkeleton = () => (
+  <div className={LIST_FRAME}>
+    {Array.from({ length: 8 }).map((_, i) => (
+      <div key={i} className="flex items-start gap-3 px-3 py-2 sm:px-4">
+        <Skeleton className="size-7 shrink-0 rounded-full" />
+        <div className="flex flex-1 flex-col gap-1.5">
+          <Skeleton className="h-4 w-3/4 max-w-md" />
+          <Skeleton className="h-3 w-40" />
+        </div>
+        <Skeleton className="hidden h-4 w-24 shrink-0 sm:block" />
+      </div>
+    ))}
+  </div>
+);
+
 const RowSkeleton = () => (
   <div className="flex items-stretch gap-3">
-    <div className="shrink-0 pt-3">
+    <div className="hidden shrink-0 pt-3 sm:block">
       <Skeleton className="size-8 rounded-full" />
     </div>
     <div className={cn(PANEL_CLASS, 'flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4')}>
@@ -62,6 +87,7 @@ const RowSkeleton = () => (
 
 export const AuditLogPage = () => {
   const [filter, setFilter] = useState<AuditLogFilter>({ page: 1, limit: 30 });
+  const [view, setView] = useState<AuditView>('cards');
   const { data, isPending, isError, isFetching, refetch } = useAuditLogsQuery(filter, { keepPrevious: true });
   const { data: users } = useUsersQuery();
   const resolvers = useAuditIdResolvers(true);
@@ -84,7 +110,7 @@ export const AuditLogPage = () => {
         subtitle="Every change recorded across the app: who did what, and when."
       />
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <div className="sm:overflow-x-auto">
           <Tabs
             value={filter.group || ALL}
@@ -107,18 +133,28 @@ export const AuditLogPage = () => {
           </Tabs>
         </div>
 
-        {data && (
-          <span aria-live="polite" className="w-fit">
-            <IconChip icon={ListTree} tone="bg-primary-600" label={`${shown} of ${plural(data.meta.total, 'change', 'changes')}`} labelClassName="tabular-nums" />
-          </span>
-        )}
+        <AuditLogFilters
+          filter={filter}
+          onChange={patchFilter}
+          onClearAll={clearPanelFilters}
+          users={users}
+          trailing={(
+            <>
+              {data && (
+                <span aria-live="polite" className="max-[379px]:hidden">
+                  <IconChip icon={ListTree} tone="bg-primary-600" label={`${shown} of ${plural(data.meta.total, 'change', 'changes')}`} labelClassName="tabular-nums" />
+                </span>
+              )}
+              <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey="view:audit-log" shortcuts={false} />
+            </>
+          )}
+        />
       </div>
-
-      <AuditLogFilters filter={filter} onChange={patchFilter} onClearAll={clearPanelFilters} users={users} />
 
       {isError && <InlineError message="We couldn't load the audit log. Check your connection and try again." onRetry={() => refetch()} />}
 
-      {isPending && (
+      {isPending && view === 'list' && <ListSkeleton />}
+      {isPending && view === 'cards' && (
         <div className="flex flex-col gap-2">
           {Array.from({ length: 5 }).map((_, i) => <RowSkeleton key={i} />)}
         </div>
@@ -137,9 +173,9 @@ export const AuditLogPage = () => {
 
       {!isPending && !isError && shown > 0 && data && (
         <>
-          <div className={cn('flex flex-col gap-6 transition-opacity duration-200', isFetching && 'opacity-60')} aria-busy={isFetching}>
+          <div className={cn('flex flex-col gap-6 transition-opacity duration-200', view === 'list' && 'gap-4', isFetching && 'opacity-60')} aria-busy={isFetching}>
             {groups.map((group) => (
-              <section key={group.key} aria-label={group.heading} className="flex flex-col gap-3">
+              <section key={group.key} aria-label={group.heading} className={cn('flex flex-col', view === 'list' ? 'gap-2' : 'gap-3')}>
                 <h2 className="sticky top-0 z-10 w-fit py-1">
                   <IconChip
                     icon={CalendarDays}
@@ -148,11 +184,15 @@ export const AuditLogPage = () => {
                     labelClassName="font-bold tabular-nums"
                   />
                 </h2>
-                <div className="flex flex-col">
-                  {group.logs.map((log) => (
-                    <AuditLogRow key={log.id} log={log} resolvers={resolvers} />
-                  ))}
-                </div>
+                {view === 'list' ? (
+                  <ul className={LIST_FRAME}>
+                    {group.logs.map((log) => <AuditLogListRow key={log.id} log={log} resolvers={resolvers} />)}
+                  </ul>
+                ) : (
+                  <div className="flex flex-col">
+                    {group.logs.map((log) => <AuditLogRow key={log.id} log={log} resolvers={resolvers} />)}
+                  </div>
+                )}
               </section>
             ))}
           </div>
