@@ -3,7 +3,7 @@ import { BriefcaseBusiness, CalendarClock, CalendarDays, CalendarOff, CalendarPl
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import {
-  Button, DatePicker, EmptyState, IconChip, InlineError, Input, NoticeBanner, PANEL_CLASS, PeriodStepper, Skeleton,
+  Button, DatePicker, EmptyState, Fab, IconChip, InlineError, Input, NoticeBanner, PANEL_CLASS, PeriodStepper, Skeleton,
 } from '../../../components';
 import { useConfirm } from '@/components/confirmDialog';
 import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
@@ -103,7 +103,7 @@ const HOLIDAY_FIGURES: readonly StatusFigureItem<HolidayFigure>[] = [
 const HOLIDAY_PHONE_FIGURES: readonly StatusPhoneItem<HolidayFigure>[] = [
   { key: 'total', label: 'Total', tone: plainTone },
   { key: 'left', label: 'Left', tone: plainTone },
-  { key: 'next', label: 'Next', tone: plainTone },
+  { key: 'next', label: 'Days to next', tone: plainTone },
 ];
 
 /** The holiday list. Everyone can see it; `canManage` (Admin and PC) adds the form, removal and extra working days. */
@@ -202,6 +202,11 @@ export const HolidaysPage = ({ canManage }: { canManage: boolean }) => {
     if (ok) removeHoliday(holiday.id);
   }, [confirm, removeHoliday, today]);
 
+  const openForm = useCallback(() => {
+    setFormOpen(true);
+    requestAnimationFrame(() => document.getElementById('holiday-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, []);
+
   const goPrevYear = useCallback(() => setYear(y => Math.max(2000, y - 1)), []);
   const goNextYear = useCallback(() => setYear(y => Math.min(2100, y + 1)), []);
   const goThisYear = useCallback(() => setYear(thisYear), [thisYear]);
@@ -233,7 +238,7 @@ export const HolidaysPage = ({ canManage }: { canManage: boolean }) => {
           label="Holiday figures"
           items={HOLIDAY_PHONE_FIGURES}
           counts={figureCounts}
-          display={{ next: nextDiff === null ? 'None' : nextDiff === 0 ? 'Today' : plural(nextDiff, 'day', 'days') }}
+          display={nextDiff === null ? { next: '-' } : undefined}
           isLoading={isPending}
         />
         <div className="hidden sm:block">
@@ -287,7 +292,7 @@ export const HolidaysPage = ({ canManage }: { canManage: boolean }) => {
             type="button"
             variant="outline"
             size="lg"
-            className="gap-2 lg:hidden"
+            className="hidden gap-2 md:flex lg:hidden"
             onClick={() => setFormOpen(v => !v)}
             aria-expanded={formOpen}
             aria-controls="holiday-form"
@@ -296,7 +301,7 @@ export const HolidaysPage = ({ canManage }: { canManage: boolean }) => {
             Add a holiday
             <ChevronDown size={15} aria-hidden className={cn('transition-transform duration-200 motion-reduce:transition-none', formOpen && 'rotate-180')} />
           </Button>
-          <form id="holiday-form" onSubmit={submit} className={cn(PANEL_CLASS, 'flex flex-col gap-4 p-4 sm:p-5', !formOpen && 'hidden lg:flex')}>
+          <form id="holiday-form" onSubmit={submit} className={cn(PANEL_CLASS, 'flex scroll-mt-28 flex-col gap-4 p-4 sm:p-5', !formOpen && 'hidden lg:flex')}>
             <div className="flex items-center gap-2">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-500/10 text-primary-700 dark:text-primary-300" aria-hidden="true"><CalendarPlus size={16} strokeWidth={2.25} /></span>
               <h2 className="t-card font-display font-bold text-text">Add a holiday</h2>
@@ -320,9 +325,12 @@ export const HolidaysPage = ({ canManage }: { canManage: boolean }) => {
               placeholder="e.g. Diwali"
               className="h-11"
             />
-            <Button type="submit" variant="primary" size="lg" disabled={!pickedDates.length || !name.trim()} isLoading={createOne.isPending || createMany.isPending || checking}>
-              {pickedDates.length > 1 ? `Add ${pickedDates.length} holidays` : 'Add holiday'}
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="lg" className="flex-1 lg:hidden" onClick={() => setFormOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" size="lg" className="flex-1" disabled={!pickedDates.length || !name.trim()} isLoading={createOne.isPending || createMany.isPending || checking}>
+                {pickedDates.length > 1 ? `Add ${pickedDates.length} holidays` : 'Add holiday'}
+              </Button>
+            </div>
             <div className="flex flex-col gap-2 border-t border-border/60 pt-4">
               <Button type="button" variant="outline" size="sm" onClick={() => void addNational()} isLoading={createMany.isPending || checking} className="self-start pointer-coarse:h-11">
                 <Wand2 size={14} aria-hidden />
@@ -343,6 +351,17 @@ export const HolidaysPage = ({ canManage }: { canManage: boolean }) => {
           </div>
         </aside>}
       </div>
+
+      {canManage && !formOpen && (
+        <Fab
+          icon={CalendarPlus}
+          sheetTitle="Holidays"
+          actions={[
+            { key: 'holiday', label: 'Add a holiday', description: 'One day or a run of days', icon: CalendarPlus, onClick: openForm },
+            { key: 'national', label: `Add national holidays for ${year}`, description: 'Republic Day, Independence Day, Gandhi Jayanti', icon: Wand2, onClick: () => void addNational() },
+          ]}
+        />
+      )}
 
       {canManage && (
         <div className="border-t border-border/60 pt-6">
