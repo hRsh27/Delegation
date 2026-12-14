@@ -25,13 +25,13 @@ export const AuditSentence = ({ log, entry, className }: { log: AuditLog; entry:
 );
 
 export const AuditTime = ({ log, entry, showRelative = true }: { log: AuditLog; entry: AuditEntry; showRelative?: boolean }) => (
-  <span className="flex shrink-0 items-center gap-1.5 t-meta font-medium tabular-nums text-text-muted" title={formatFullDateTime(log.createdAt)}>
+  <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap t-meta font-medium tabular-nums text-text-muted" title={formatFullDateTime(log.createdAt)}>
     <time dateTime={log.createdAt} className="font-semibold text-text-secondary">{formatClock(log.createdAt)}</time>
     {showRelative && entry.relative && (
-      <>
+      <span className="flex items-center gap-1.5 max-[399px]:hidden">
         <span aria-hidden>&middot;</span>
         <span>{entry.relative}</span>
-      </>
+      </span>
     )}
   </span>
 );
