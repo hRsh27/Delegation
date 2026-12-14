@@ -1,14 +1,17 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { History, ListChecks, RotateCcw, Undo2 } from 'lucide-react';
+import { History, ListChecks, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { timeAgo } from '@/lib/ticketProgress';
 import { useSharedNow } from '@/lib/useSharedNow';
-import { Button, EmptyState, InlineError, useConfirm, ApprovalStatusChip, ViewToggle, type ViewTab } from '../../components';
+import { Button, EmptyState, InlineError, PeriodStepper, useConfirm, ApprovalStatusChip, ViewToggle, type ViewTab } from '../../components';
 import { TABLE_FRAME_CLASS, TH_CLASS, TD_CLASS, TD_STICKY_CLASS, TH_CORNER_CLASS, TableSkeleton } from '../../components/dataTable';
 import { useCanReopen } from '../checklist/instance/useCanReopen';
 import { useReopenApprovalMutation } from '../checklist/hook';
-import { useChecklistDecisionsQuery, type ChecklistDecision } from './useChecklistDecisions';
+import { PeriodTabControl } from '../dashboard/PeriodTabControl';
+import { PERIOD_LABEL } from '../dashboard/scorePeriods';
+import { usePeriodWindow } from '../dashboard/usePeriodWindow';
+import { useApprovalHistoryQuery, type ChecklistDecision } from './useChecklistDecisions';
 import { DecisionCard, type DecisionItemProps } from './DecisionCard';
 import { ACTION_CHIP, FULL_DATE, initialsOf, parseAt, sentBackLabelOf, statusKeyOf, whenLabelOf } from './decisionDisplay';
 
@@ -23,7 +26,8 @@ const VIEW_TABS: ViewTab<HistoryView>[] = [
 const CELL = cn(TD_CLASS, 'border-t border-border/60 transition-colors duration-200 ease-out group-hover:bg-surface-hover');
 const DASH = <span className="text-text-light">-</span>;
 
-const DecisionRow = memo(function DecisionRow({ decision, isLatest, canReopen, reopening, now, onReopen }: DecisionItemProps) {
+const DecisionRow = memo(function DecisionRow({ decision, canReopen, reopening, now, onReopen }: DecisionItemProps) {
+  const { isLatest } = decision;
   const chip = ACTION_CHIP[decision.action];
   const at = parseAt(decision.at);
   const who = decision.actorName?.trim() || null;
@@ -109,13 +113,19 @@ const DecisionRow = memo(function DecisionRow({ decision, isLatest, canReopen, r
   );
 });
 
-interface DecidedTodayProps {
-  onShowWaiting?: () => void;
+type HistoryPeriod = 'day' | 'week' | 'month';
+const HISTORY_PERIODS: readonly HistoryPeriod[] = ['day', 'week', 'month'];
+
+const decidedText = (count: number) => `${count} ${count === 1 ? 'decision' : 'decisions'}`;
+
+interface ApprovalHistoryProps {
   waitingIds?: ReadonlySet<string>;
 }
 
-export const DecidedToday = ({ onShowWaiting, waitingIds }: DecidedTodayProps) => {
-  const { data, isPending, isError, refetch } = useChecklistDecisionsQuery();
+/** Every approval and send-back in a day, week or month, with arrows to go back through earlier ones. */
+export const ApprovalHistory = ({ waitingIds }: ApprovalHistoryProps) => {
+  const { scope, setScope, win, isPast, stepper } = usePeriodWindow<HistoryPeriod>('week');
+  const { data, isPending, isError, isPlaceholderData, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useApprovalHistoryQuery(win);
   const canReopen = useCanReopen();
   const confirm = useConfirm();
   const reopen = useReopenApprovalMutation();
@@ -123,29 +133,8 @@ export const DecidedToday = ({ onShowWaiting, waitingIds }: DecidedTodayProps) =
   const now = useSharedNow();
   const [view, setView] = useState<HistoryView>('cards');
 
-  // Newest first, so the decision just made lands at the top.
-  const decisions = useMemo(
-    () => (data ?? []).filter((d) => d.action !== 'SUBMIT').sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()),
-    [data],
-  );
-
-  // The first decision met per checklist is its current one; anything older was replaced.
-  const { latestIds, latestApprovalIds, approvedCount, sentBackCount } = useMemo(() => {
-    const seen = new Set<string>();
-    const latest = new Set<string>();
-    const latestApproval = new Set<string>();
-    let approved = 0;
-    let sentBack = 0;
-    for (const d of decisions) {
-      if (d.action === 'APPROVE') approved += 1;
-      else sentBack += 1;
-      if (seen.has(d.instanceId)) continue;
-      seen.add(d.instanceId);
-      latest.add(d.id);
-      if (d.action === 'APPROVE') latestApproval.add(d.id);
-    }
-    return { latestIds: latest, latestApprovalIds: latestApproval, approvedCount: approved, sentBackCount: sentBack };
-  }, [decisions]);
+  const decisions = useMemo(() => data?.pages.flatMap((page) => page.data) ?? [], [data]);
+  const totals = data?.pages[0]?.meta;
 
   const onReopen = useCallback(async (decision: ChecklistDecision) => {
     const ok = await confirm({
@@ -158,58 +147,62 @@ export const DecidedToday = ({ onShowWaiting, waitingIds }: DecidedTodayProps) =
 
   const itemProps = (d: ChecklistDecision): DecisionItemProps => ({
     decision: d,
-    isLatest: latestIds.has(d.id),
-    canReopen: canReopen && latestApprovalIds.has(d.id) && !waitingIds?.has(d.instanceId),
+    canReopen: canReopen && d.isLatest && d.isApprovedNow && !waitingIds?.has(d.instanceId),
     reopening: reopen.isPending && reopen.variables === d.instanceId,
     now,
     onReopen,
   });
 
   const header = (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="t-section font-display font-bold text-text">Approval history</h2>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="t-section font-display font-bold text-text">Approval history</h2>
+          {!!totals?.total && (
+            <span className="flex flex-wrap items-center gap-1.5 t-meta font-semibold tabular-nums">
+              <span className="rounded-full bg-success/15 px-2 py-0.5 text-success">{totals.approved} approved</span>
+              {totals.sentBack > 0 && <span className="rounded-full bg-alert px-2 py-0.5 text-white">{totals.sentBack} sent back</span>}
+            </span>
+          )}
+        </div>
         {decisions.length > 0 && (
-          <span className="flex flex-wrap items-center gap-1.5 t-meta font-semibold tabular-nums">
-            <span className="rounded-full bg-success/15 px-2 py-0.5 text-success">{approvedCount} approved</span>
-            {sentBackCount > 0 && <span className="rounded-full bg-alert px-2 py-0.5 text-white">{sentBackCount} sent back</span>}
-          </span>
+          <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey="view:approval-history" shortcuts={false} />
         )}
       </div>
-      {decisions.length > 0 && (
-        <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey="view:approval-history" shortcuts={false} />
-      )}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+        <PeriodTabControl value={scope} options={HISTORY_PERIODS} labels={PERIOD_LABEL} onChange={setScope} className="sm:w-auto" fill />
+        <PeriodStepper {...stepper} />
+      </div>
     </div>
   );
 
   let body;
   if (isError && !data) {
-    body = <InlineError message="We couldn't load today's decisions. Check your connection and try again." onRetry={() => refetch()} />;
+    body = <InlineError message="We couldn't load the approval history. Check your connection and try again." onRetry={() => void refetch()} />;
   } else if (isPending) {
     body = <TableSkeleton rows={4} label="Loading approval history" />;
   } else if (decisions.length === 0) {
     body = (
       <EmptyState
         icon={History}
-        title="No decisions yet today"
-        description="Approved and sent back checklists show up here as you work through the pending list above."
-        action={onShowWaiting ? { label: 'Back to the waiting list', onClick: onShowWaiting, icon: Undo2 } : undefined}
+        title={isPast ? `No decisions in ${win.label}` : 'No decisions here yet'}
+        description={isPast ? 'Nothing was approved or sent back then. Use the arrows to look at another time.' : 'Approved and sent back checklists show up here as you work through the pending list above.'}
       />
     );
   } else {
     body = (
-      <>
-        {isError && <InlineError message="Showing the last list we loaded. The refresh failed." onRetry={() => refetch()} />}
+      <div className={cn('flex flex-col gap-3 transition-opacity duration-200 ease-out', isPlaceholderData && 'opacity-60')} aria-busy={isPlaceholderData}>
+        {isError && <InlineError message="Showing the last list we loaded. The refresh failed." onRetry={() => void refetch()} />}
 
         {/* A saved Table choice still reads on a phone: below sm the cards show instead. */}
-        <ul aria-label="Today's approval history" className={cn('grid gap-3 sm:grid-cols-2 xl:grid-cols-3', view === 'table' && 'sm:hidden')}>
+        <ul aria-label={`Approval history, ${win.label}`} className={cn('grid gap-3 sm:grid-cols-2 xl:grid-cols-3', view === 'table' && 'sm:hidden')}>
           {decisions.map((d) => <DecisionCard key={d.id} {...itemProps(d)} />)}
         </ul>
 
         {view === 'table' && (
           <div className={cn(TABLE_FRAME_CLASS, 'hidden sm:block max-h-[min(70svh,36rem)]')}>
             <table className="w-full min-w-[56rem] border-separate border-spacing-0 text-left">
-              <caption className="sr-only">Today's approval history</caption>
+              <caption className="sr-only">Approval history, {win.label}</caption>
               <thead>
                 <tr>
                   <th scope="col" className={cn(TH_CLASS, TH_CORNER_CLASS)}>Checklist</th>
@@ -227,7 +220,14 @@ export const DecidedToday = ({ onShowWaiting, waitingIds }: DecidedTodayProps) =
             </table>
           </div>
         )}
-      </>
+
+        {hasNextPage && (
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <span className="t-meta tabular-nums text-text-muted">Showing {decisions.length} of {decidedText(totals?.total ?? decisions.length)}</span>
+            <Button variant="outline" size="sm" className="pointer-coarse:h-11" isLoading={isFetchingNextPage} onClick={() => void fetchNextPage()}>Show more</Button>
+          </div>
+        )}
+      </div>
     );
   }
 

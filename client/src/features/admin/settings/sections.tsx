@@ -9,6 +9,7 @@ import { SettingsCard } from '../../settings/SettingsCard';
 import { LogoUpload } from './LogoUpload';
 import { SwitchRow } from './SwitchRow';
 import { AdminCodeCheck } from './AdminCodeCheck';
+import { AlarmTimesField } from './AlarmTimesField';
 import { IMAGE_TYPE_OPTIONS, type SettingsFields } from './schema';
 
 type NumericField =
@@ -154,6 +155,10 @@ export const NotificationsSection = ({ isAdmin }: SectionProps) => (
     </AdminOnly>
     <Divider />
     <SwitchFieldRow name="notifyChecklistOverdueReminders" icon={ListChecks} tone="bg-success" label="Checklist overdue reminders" description="Notify assignees and store PCs when a checklist runs past its deadline." />
+    <AdminOnly show={isAdmin}>
+      <Divider />
+      <AlarmTimesField />
+    </AdminOnly>
   </SettingsCard>
 );
 

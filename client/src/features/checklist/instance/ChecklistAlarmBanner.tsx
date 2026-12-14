@@ -13,7 +13,7 @@ const SNOOZE_LABEL: Record<AlarmSnoozeChoice, string> = {
   '10m': 'For 10 min',
   '30m': 'For 30 min',
   '2h': 'For 2 hours',
-  tomorrow: 'Until tomorrow, 10 AM',
+  tomorrow: 'Until tomorrow',
 };
 
 const clockOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });

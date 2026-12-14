@@ -10,7 +10,7 @@ import { checklistDefinitions } from "../db/schema/checklistDefinition.js"
 import { checklistInstanceAssignees, checklistInstanceItems, checklistInstances } from "../db/schema/checklistInstance.js"
 import { hashPassword } from "../utils/password.js"
 import { orgLocalDate } from "../modules/checklistInstances/checklistReportRange.js"
-import { ringDueAlarms } from "../modules/checklistInstances/checklistAlarm.js"
+import { alarmClock, ringDueAlarms } from "../modules/checklistInstances/checklistAlarm.js"
 import { latestAlarmSlot } from "../modules/checklistInstances/alarmSnooze.js"
 import { bootApp, PASSWORD } from "../test/integrationHarness.js"
 import { generateInstanceForDefinition, loadDefinitionForGeneration } from "./checklistInstanceGenerator.job.js"
@@ -139,8 +139,8 @@ describe("accounts deadlines: early and late days, alarms and snooze", () => {
 
     it("rings an overdue alarm in the late days, and a snooze until tomorrow silences it", async () => {
         const run = await runDueOn(shift(today, -1))
-        // Alarms ring at set times of day (11 AM and 4 PM): ring as if just after the latest one.
-        const ringAt = new Date(latestAlarmSlot(Date.now(), env.CHECKLIST_TIMEZONE_OFFSET_MINUTES) + 60_000)
+        // Alarms ring at the times set in Settings: ring as if just after the latest one.
+        const ringAt = new Date(latestAlarmSlot(Date.now(), alarmClock()) + 60_000)
         expect(await ringDueAlarms(ringAt)).toBeGreaterThanOrEqual(1)
         const [notice] = await db.select().from(notifications)
             .where(and(eq(notifications.recipientId, workerId), eq(notifications.checklistInstanceId, run.id)))

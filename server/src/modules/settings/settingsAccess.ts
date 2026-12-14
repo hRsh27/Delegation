@@ -8,6 +8,7 @@ export const ADMIN_ONLY_SETTINGS = [
     "maxUploadFiles",
     "allowedImageTypes",
     "liveOnlyAttachments",
+    "checklistAlarmTimes",
     "requireAdminLoginCode",
     "accessTokenExpiresMinutes",
     "refreshTokenExpiresDays",

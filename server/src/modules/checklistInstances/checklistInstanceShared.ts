@@ -523,8 +523,7 @@ export const loadWaivable = async (id: string, itemId: string, user: AccessToken
     return { instance: { ...instance, assigneeIds }, item }
 }
 
-export const DECISION_ACTIONS = ["APPROVE", "REJECT", "SEND_BACK", "SUBMIT"] as const
-export const DECISIONS_MAX = 200
+export const DECISION_ACTIONS = ["APPROVE", "REJECT", "SEND_BACK"] as const
 export type ChecklistDecision = {
     id: string
     instanceId: string
@@ -535,6 +534,10 @@ export type ChecklistDecision = {
     actorName: string
     note: string | null
     itemCount: number | null
+    /** False when a newer decision on the same checklist replaced this one, even one outside the dates asked for. */
+    isLatest: boolean
+    /** True while the checklist is still approved, so an admin can reopen it. */
+    isApprovedNow: boolean
 }
 
 export type InstanceRecurrence = (typeof CHECKLIST_RECURRENCES)[number]

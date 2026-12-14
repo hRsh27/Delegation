@@ -9,6 +9,7 @@ export type Settings = {
     maintenanceMessage : string | null;
     notifyTaskDeadlineReminders : boolean;
     notifyChecklistOverdueReminders : boolean;
+    checklistAlarmTimes : string[];
     liveOnlyAttachments : boolean;
     requireAdminLoginCode : boolean;
     emailConfigured? : boolean;

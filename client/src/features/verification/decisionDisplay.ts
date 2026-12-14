@@ -1,15 +1,14 @@
-import { CheckCircle2, CornerUpLeft, Send } from 'lucide-react';
+import { CheckCircle2, CornerUpLeft, type LucideIcon } from 'lucide-react';
 import type { ChecklistDecision } from './useChecklistDecisions';
 
-export const ACTION_CHIP: Record<ChecklistDecision['action'], { label: string; icon: typeof Send; tone: string }> = {
+export const ACTION_CHIP: Record<ChecklistDecision['action'], { label: string; icon: LucideIcon; tone: string }> = {
   APPROVE: { label: 'Approved', icon: CheckCircle2, tone: 'bg-success' },
   REJECT: { label: 'Sent back', icon: CornerUpLeft, tone: 'bg-danger' },
   SEND_BACK: { label: 'Sent back', icon: CornerUpLeft, tone: 'bg-danger' },
-  SUBMIT: { label: 'Submitted', icon: Send, tone: 'bg-primary-600' },
 };
 
 export const statusKeyOf = (action: ChecklistDecision['action']) =>
-  action === 'APPROVE' ? 'APPROVED' : action === 'SUBMIT' ? 'SUBMITTED' : 'REJECTED';
+  action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
 
 export const DAY_TIME = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
 export const FULL_DATE = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
@@ -28,7 +27,7 @@ export const TIME_ONLY = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', min
 
 // "By" wording follows the decision, so a sent-back row never claims someone approved it.
 export const decidedByLabelOf = (action: ChecklistDecision['action']) =>
-  action === 'APPROVE' ? 'Approved by' : action === 'SUBMIT' ? 'Submitted by' : 'Sent back by';
+  action === 'APPROVE' ? 'Approved by' : 'Sent back by';
 
 // Today's decisions show the time alone; anything older adds the day so two runs never read alike.
 export const whenLabelOf = (at: Date, now: number) =>

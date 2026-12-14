@@ -27,7 +27,7 @@ import { runCompletionPct } from "../scores/scoreFormulas.js"
 import { instanceSearchCondition } from "./checklistInstanceSearch.js"
 import type { ChecklistCadence } from "./checklistCadence.js"
 import { isAdminOrPc } from "../../utils/roles.js"
-import { type InstanceStatusFilter, type ChecklistPendingApprovalRow, hydrateInstances, getPopulatedInstanceById, describeItemChange, RUN_ACTION_LABEL, parentNotDeletedExpr, paginate, buildMeta, countInstances, isHod, assertCanView, DECISIONS_MAX, DECISION_ACTIONS, type ChecklistDecision, type InstanceRecurrence, type InstanceVerificationStatus, type InstanceListFilter, instanceConditions, pendingApprovalScope, SUMMARY_TTL_SECONDS, CHECKLIST_SUMMARY_PREFIX, summaryOwnerKey, SUMMARY_VERSION_ALL, summaryVersionOf } from "./checklistInstanceShared.js"
+import { type InstanceStatusFilter, type ChecklistPendingApprovalRow, hydrateInstances, getPopulatedInstanceById, describeItemChange, RUN_ACTION_LABEL, parentNotDeletedExpr, paginate, buildMeta, countInstances, isHod, assertCanView, DECISION_ACTIONS, type ChecklistDecision, type InstanceRecurrence, type InstanceVerificationStatus, type InstanceListFilter, instanceConditions, pendingApprovalScope, SUMMARY_TTL_SECONDS, CHECKLIST_SUMMARY_PREFIX, summaryOwnerKey, SUMMARY_VERSION_ALL, summaryVersionOf } from "./checklistInstanceShared.js"
 
 export const getMine = async (userId: string, options: {
     status?: InstanceStatusFilter
@@ -358,11 +358,18 @@ export const myApprovalStatus = async (user: AccessTokenPayload) => {
     }
 }
 
-export const decisions = async (user: AccessTokenPayload, query: { from?: string; to?: string; limit?: number } = {}): Promise<ChecklistDecision[]> => {
-    const orgWide = isAdminOrPc(user.role)
-    if (!orgWide && !isHod(user)) return []
+const newerDecisionExists = sql`EXISTS (
+    SELECT 1 FROM ${auditLogs} newer
+    WHERE newer.entityType = 'ChecklistInstance' AND newer.entityId = ${auditLogs.entityId}
+        AND newer.action IN ('APPROVE', 'REJECT', 'SEND_BACK') AND newer.createdAt > ${auditLogs.createdAt}
+)`
 
-    const limit = Math.min(DECISIONS_MAX, Math.max(1, Math.trunc(query.limit ?? DECISIONS_MAX) || DECISIONS_MAX))
+/** Approvals and send-backs between two dates (today when no date is given), newest first, with totals for the whole span. */
+export const decisions = async (user: AccessTokenPayload, query: { from?: string; to?: string; page?: number; limit?: number } = {}) => {
+    const paging = paginate(query.page, query.limit)
+    const orgWide = isAdminOrPc(user.role)
+    if (!orgWide && !isHod(user)) return { data: [], meta: { ...buildMeta(paging, 0), approved: 0, sentBack: 0 } }
+
     const offsetMs = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000
     const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v)
     const dayStart = (v: string) => Date.parse(`${v}T00:00:00.000Z`) - offsetMs
@@ -385,10 +392,20 @@ export const decisions = async (user: AccessTokenPayload, query: { from?: string
         )`)
     }
 
-    const rows = await db.select({
+    const countQuery = db.select({
+        total: sql<number>`COUNT(*)`,
+        approved: sql<number>`COALESCE(SUM(${auditLogs.action} = 'APPROVE'), 0)`,
+    })
+        .from(auditLogs)
+        .innerJoin(checklistInstances, eq(checklistInstances.id, auditLogs.entityId))
+        .where(and(...conditions))
+
+    const rowsQuery = db.select({
         id: auditLogs.id,
         instanceId: checklistInstances.id,
         title: checklistInstances.title,
+        verificationStatus: checklistInstances.verificationStatus,
+        replaced: sql<number>`${newerDecisionExists}`,
         storeName: stores.name,
         action: auditLogs.action,
         at: auditLogs.createdAt,
@@ -402,16 +419,21 @@ export const decisions = async (user: AccessTokenPayload, query: { from?: string
         .leftJoin(stores, eq(stores.id, checklistInstances.storeId))
         .leftJoin(users, eq(users.id, auditLogs.actorId))
         .where(and(...conditions))
-        .orderBy(desc(auditLogs.createdAt))
-        .limit(limit)
+        .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+        .limit(paging.limit)
+        .offset(paging.offset)
 
-    return rows.map((r) => {
+    const [[counts], rows] = await Promise.all([countQuery, rowsQuery])
+    const total = Number(counts?.total ?? 0)
+    const approved = Number(counts?.approved ?? 0)
+
+    const data = rows.map((r): ChecklistDecision => {
         let after: unknown = r.after
         if (typeof after === "string") {
             try { after = JSON.parse(after) } catch { after = null }
         }
         const a = (after && typeof after === "object" ? after : {}) as { note?: unknown; verificationNote?: unknown; sentBackItemIds?: unknown }
-        const rawNote = r.action === "SEND_BACK" ? a.note : r.action === "SUBMIT" ? null : a.verificationNote
+        const rawNote = r.action === "SEND_BACK" ? a.note : a.verificationNote
         const note = typeof rawNote === "string" && rawNote.trim() ? rawNote.trim() : null
         return {
             id: r.id,
@@ -423,6 +445,9 @@ export const decisions = async (user: AccessTokenPayload, query: { from?: string
             actorName: r.actorName ?? (r.actorFirstName ? `${r.actorFirstName}${r.actorLastName ? ` ${r.actorLastName}` : ""}` : "Unknown"),
             note,
             itemCount: r.action === "SEND_BACK" && Array.isArray(a.sentBackItemIds) ? a.sentBackItemIds.length : null,
+            isLatest: !Number(r.replaced),
+            isApprovedNow: r.verificationStatus === "APPROVED",
         }
     })
+    return { data, meta: { ...buildMeta(paging, total), approved, sentBack: total - approved } }
 }

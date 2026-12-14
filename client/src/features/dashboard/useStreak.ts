@@ -9,6 +9,7 @@ import { moduleDayStats } from './streakDay';
 
 const WEEKS = 4;
 const WEEK_DAYS = 7;
+export const STREAK_BLOCK_DAYS = WEEKS * WEEK_DAYS;
 
 export const GOAL_MIN = 50;
 export const GOAL_MAX = 100;
@@ -129,10 +130,14 @@ export const summariseStreak = (days: readonly StreakDay[], goal: number): Strea
   return { current, best };
 };
 
-export const useStreakDays = () => {
+/** Four weeks of daily scores; `blocksBack` steps to the four weeks before those, and so on. */
+export const useStreakDays = (blocksBack = 0) => {
   const { token } = useAuth();
   const today = useOrgToday();
-  const ends = useMemo(() => Array.from({ length: WEEKS }, (_, i) => shiftDay(today, -(WEEKS - 1 - i) * WEEK_DAYS)), [today]);
+  const ends = useMemo(
+    () => Array.from({ length: WEEKS }, (_, i) => shiftDay(today, -(blocksBack * STREAK_BLOCK_DAYS) - (WEEKS - 1 - i) * WEEK_DAYS)),
+    [today, blocksBack],
+  );
 
   const results = useQueries({
     queries: ends.map((to) => {
