@@ -28,9 +28,9 @@ export const formatDate = (iso: string) => DATE_LONG_FMT.format(new Date(iso));
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** "Exhibition" for a daily run that spans several days (one run for the whole exhibition), else the recurrence name. */
-export const runCadenceLabel = (instance: { recurrence: keyof typeof RECURRENCE_LABEL; periodStart: string; periodEnd: string }): string =>
-  instance.recurrence === 'DAILY' && new Date(instance.periodEnd).getTime() - new Date(instance.periodStart).getTime() > DAY_MS
+/** "Exhibition" for a run on an exhibition day (whole-exhibition or fresh each day), else the recurrence name. */
+export const runCadenceLabel = (instance: { recurrence: keyof typeof RECURRENCE_LABEL; periodStart: string; periodEnd: string; exhibition?: boolean }): string =>
+  instance.exhibition || (instance.recurrence === 'DAILY' && new Date(instance.periodEnd).getTime() - new Date(instance.periodStart).getTime() > DAY_MS)
     ? 'Exhibition'
     : RECURRENCE_LABEL[instance.recurrence];
 

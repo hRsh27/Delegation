@@ -47,7 +47,7 @@ export const ChecklistInstanceCard = memo(({ instance }: ChecklistInstanceCardPr
   const now = useSharedNow();
   const { done, total, progress, isComplete, overdue, chipStatus, compliance, deadlineTime, doneLate, inLateWindow, closed, closedAt, opensOn, dueInDays } = getInstanceView(instance, now);
   const showVerification = isComplete || instance.verificationStatus !== 'NOT_SUBMITTED';
-  // Not open yet (an upcoming exhibition, say): no due or overdue signal, just when it opens.
+  // Not open yet (a run given ahead of its opening day): no due or overdue signal, just when it opens. Exhibition runs only appear on their first day.
   const notOpenYet = !!opensOn && dueInDays === null;
   const titleParts = splitRunTitle(instance.title);
   const opensText = dueInDays !== null ? `Opens early · Due in ${dueInDays}d` : opensOn ? `Opens ${opensOn}` : null;

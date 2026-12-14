@@ -11,6 +11,7 @@ export const STATE: Record<WeeklyCellState, { label: string; tone: string; icon:
   partial: { label: 'Some not filled', tone: 'text-vivid-sky', icon: Minus },
   holiday: { label: 'Holiday', tone: 'text-text-light', icon: CalendarOff },
   off: { label: 'No run', tone: 'text-text-light', icon: null },
+  noExhibition: { label: 'No exhibition', tone: 'text-text-light', icon: null },
   upcoming: { label: 'Not due yet', tone: 'text-text-light', icon: null },
   summary: { label: 'Month total', tone: 'text-text', icon: null },
 };

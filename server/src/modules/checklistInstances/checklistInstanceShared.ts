@@ -64,6 +64,16 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
 
     const coordinatorIds = await coordinatorAssigneeIds([...new Set(assigneeLinks.map((l) => l.userId))])
 
+    // A run on an exhibition day reads as "Exhibition", whether it covers the whole exhibition or starts fresh each day.
+    const rosterRows = await db.select({ id: checklistDefinitions.id, exhibitionRanges: checklistDefinitions.exhibitionRanges })
+        .from(checklistDefinitions)
+        .where(inArray(checklistDefinitions.id, [...new Set(instanceRows.map((i) => i.definitionId))]))
+    const rangesByDefinition = new Map(rosterRows.map((r) => [r.id, r.exhibitionRanges ?? []]))
+    const onExhibitionDay = (instance: { definitionId: string; periodStart: Date }) => {
+        const day = instance.periodStart.toISOString().slice(0, 10)
+        return (rangesByDefinition.get(instance.definitionId) ?? []).some((r) => day >= r.start && day <= r.end)
+    }
+
     const reviewerLinks = await db.select().from(checklistInstanceReviewers).where(inArray(checklistInstanceReviewers.instanceId, instanceIds))
     const reviewerIdsByInstance = new Map<string, string[]>()
     for (const link of reviewerLinks) {
@@ -198,6 +208,7 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
             endedAt: new Date(runClosingMs(instance, offsetMinutes)).toISOString(),
             assigneeIds: assigneeIdsByInstance.get(instance.id) ?? [],
             coordinatorRun: (assigneeIdsByInstance.get(instance.id) ?? []).some((id) => coordinatorIds.has(id)),
+            exhibition: onExhibitionDay(instance),
             reviewerIds: reviewerIdsByInstance.get(instance.id) ?? [],
             submittedByName: instance.submittedBy ? (nameById.get(instance.submittedBy) ?? null) : null,
             verifiedByName: instance.verifiedBy ? (nameById.get(instance.verifiedBy) ?? null) : null,
