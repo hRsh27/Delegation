@@ -1,8 +1,8 @@
-import type { TemplateColumn } from './answerTypes';
+import type { SheetColumn } from '../../../../components/importDialog';
 import type { ImportStepLabel } from './ImportUploadStep';
 
 // Matches HEADER_ALIASES in the server's checklistBulkImport.service.ts.
-export const ASSIGN_COLUMNS: readonly TemplateColumn[] = [
+export const ASSIGN_COLUMNS: readonly SheetColumn[] = [
   { name: 'Checklist Name', required: true, help: 'Name of a checklist you already have' },
   { name: 'Store', required: true, help: 'Store name' },
   { name: 'Person', required: true, help: 'Email or full name' },

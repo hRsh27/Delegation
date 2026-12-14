@@ -1,0 +1,59 @@
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { FileSpreadsheet } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { SHEET_FILES, fileLabels, isAcceptedFile } from './importFile';
+
+interface ImportDropzoneProps {
+  onFile: (file: File) => void;
+  reading: boolean;
+  accept?: readonly string[];
+  /** Short limit after the file types, such as "up to 500 rows". */
+  limit?: string;
+}
+
+/** The one upload box every import uses: drop a file, or tap to choose it. */
+export const ImportDropzone = ({ onFile, reading, accept = SHEET_FILES, limit }: ImportDropzoneProps) => {
+  const [dragOver, setDragOver] = useState(false);
+  const labels = fileLabels(accept);
+
+  const takeFile = (file: File | undefined) => {
+    if (!file) return;
+    if (!isAcceptedFile(file.name, accept)) {
+      toast.error(`Use a ${labels.join(' or ')} file.`);
+      return;
+    }
+    onFile(file);
+  };
+
+  return (
+    <label
+      onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => { e.preventDefault(); setDragOver(false); takeFile(e.dataTransfer.files?.[0]); }}
+      aria-busy={reading}
+      className={cn(
+        'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-5 text-center transition-colors duration-200 ease-out sm:py-7',
+        'focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500/30',
+        dragOver ? 'border-primary-500 bg-primary-500/5' : 'border-border hover:border-primary-400 hover:bg-surface-hover',
+        reading && 'pointer-events-none opacity-60',
+      )}
+    >
+      <input
+        type="file"
+        accept={accept.join(',')}
+        className="sr-only"
+        onChange={(e) => { takeFile(e.target.files?.[0]); e.target.value = ''; }}
+      />
+      <span className="flex size-10 items-center justify-center rounded-lg bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300" aria-hidden="true">
+        <FileSpreadsheet className="size-5" />
+      </span>
+      <span className="flex flex-col gap-0.5">
+        <span className="t-card font-display font-semibold text-text" aria-live="polite">
+          {reading ? 'Reading your file…' : <>Drop a file or <span className="text-primary-700 dark:text-primary-300">browse</span></>}
+        </span>
+        <span className="t-meta text-text-muted">{[...labels, limit].filter(Boolean).join(' · ')}</span>
+      </span>
+    </label>
+  );
+};
