@@ -1,6 +1,5 @@
 import { CalendarCheck, CalendarX, Hourglass, Store, UserPlus, Users } from 'lucide-react';
 import type { LeaveStats } from '../../../api/leave';
-import type { OrgCounts } from '../../../api/scores';
 import { Skeleton } from '../../../components';
 import { useStatCountFormat } from '../../../lib/statCount';
 import { BiCard, BiState } from './BiCard';
@@ -16,14 +15,18 @@ const skeleton = (
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 interface BiPeopleProps {
-  counts?: OrgCounts;
   leave?: LeaveStats;
+  /** Stores and departments with work due in the current view. */
+  storesWithWork?: number;
+  departmentsWithWork?: number;
+  scopeLabel?: string;
   loading: boolean;
   error: boolean;
   onRetry: () => void;
 }
 
-export const BiPeople = ({ counts, leave, loading, error, onRetry }: BiPeopleProps) => {
+export const BiPeople = ({ leave, storesWithWork, departmentsWithWork, scopeLabel, loading, error, onRetry }: BiPeopleProps) => {
+  const counts = leave?.headcount;
   const count = useStatCountFormat();
   const busiest = leave?.byDepartment.slice(0, 4) ?? [];
   const most = busiest[0]?.personDays ?? 0;
@@ -31,7 +34,7 @@ export const BiPeople = ({ counts, leave, loading, error, onRetry }: BiPeoplePro
     <BiCard
       icon={Users}
       title="People and leave"
-      hint="Headcount today, leave inside the period"
+      hint={scopeLabel ? `${scopeLabel}: headcount today, leave in the period` : 'Headcount today, leave inside the period'}
       action={leave ? <BiPill tone="brand" icon={CalendarCheck}>{days(leave.personDays)} off</BiPill> : undefined}
     >
       <BiState loading={loading} error={error} onRetry={onRetry} skeleton={skeleton}>
@@ -39,13 +42,13 @@ export const BiPeople = ({ counts, leave, loading, error, onRetry }: BiPeoplePro
           <div className="grid grid-cols-2 gap-3">
             <BiFigure
               label="Active people"
-              value={counts ? count(counts.employees.active) : '–'}
-              badge={counts && <BiPill tone={counts.employees.joinedLast30Days > 0 ? 'good' : 'neutral'} icon={UserPlus}>{counts.employees.joinedLast30Days} new</BiPill>}
+              value={counts ? count(counts.active) : '–'}
+              badge={counts && <BiPill tone={counts.joinedLast30Days > 0 ? 'good' : 'neutral'} icon={UserPlus}>{counts.joinedLast30Days} new</BiPill>}
             />
             <BiFigure
               label="Stores and teams"
-              value={counts ? `${counts.stores.active} · ${counts.departments.active}` : '–'}
-              badge={counts && <BiPill tone="neutral" icon={Store}>Stores · teams</BiPill>}
+              value={storesWithWork != null && departmentsWithWork != null ? `${storesWithWork} · ${departmentsWithWork}` : '–'}
+              badge={<BiPill tone="neutral" icon={Store}>With work due</BiPill>}
             />
             <BiFigure
               label="On leave"

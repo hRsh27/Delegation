@@ -20,9 +20,13 @@ export const departmentReportQuerySchema = reportExportQuerySchema.extend({
     granularity: z.enum(["auto", "week", "month", "year"]).default("auto"),
 });
 
+const optionalFilterId = z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).max(191).optional());
+
 export const approvalTatQuerySchema = z.object({
     from: z.string().datetime({ offset: true }),
     to: z.string().datetime({ offset: true }),
+    storeId: optionalFilterId,
+    departmentId: optionalFilterId,
 });
 
 export const overdueSnapshotQuerySchema = z.object({

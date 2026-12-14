@@ -1,4 +1,4 @@
-import { and, eq, gte, lte } from "drizzle-orm"
+import { and, count, eq, gte, lte } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { departments, personLeaves, users } from "../../db/schema/core.js"
 import type { LEAVE_STATUSES } from "../../db/schema/core.js"
@@ -30,6 +30,10 @@ export interface LeaveStats {
     personDays: number
     byDepartment: LeaveDepartmentStat[]
 }
+
+export interface LeaveFilter { storeId?: string; departmentId?: string }
+
+export interface Headcount { active: number; joinedLast30Days: number }
 
 const DAY_MS = 86_400_000
 const dayNumber = (day: string) => Math.floor(Date.parse(`${day}T00:00:00.000Z`) / DAY_MS)
@@ -67,19 +71,37 @@ export const summariseLeave = (rows: readonly LeaveStatRow[], from: string, to: 
     return { from, to, total: rows.length, ...counts, people: people.size, personDays, byDepartment }
 }
 
-export const leaveStats = async (from: string, to: string): Promise<LeaveStats> => {
-    const rows = await db
-        .select({
-            userId: personLeaves.userId,
-            startDate: personLeaves.startDate,
-            endDate: personLeaves.endDate,
-            status: personLeaves.status,
-            departmentId: users.departmentId,
-            departmentName: departments.name,
-        })
-        .from(personLeaves)
-        .innerJoin(users, eq(users.id, personLeaves.userId))
-        .leftJoin(departments, eq(departments.id, users.departmentId))
-        .where(and(lte(personLeaves.startDate, to), gte(personLeaves.endDate, from)))
-    return summariseLeave(rows, from, to)
+const peopleFilter = (filter: LeaveFilter) => and(
+    filter.storeId ? eq(users.storeId, filter.storeId) : undefined,
+    filter.departmentId ? eq(users.departmentId, filter.departmentId) : undefined,
+)
+
+/** Active people in the filtered team, and how many of them joined in the last 30 days. */
+const headcount = async (filter: LeaveFilter, now = Date.now()): Promise<Headcount> => {
+    const since = new Date(now - 30 * DAY_MS)
+    const [[active], [joined]] = await Promise.all([
+        db.select({ n: count() }).from(users).where(and(eq(users.isActive, true), peopleFilter(filter))),
+        db.select({ n: count() }).from(users).where(and(eq(users.isActive, true), gte(users.createdAt, since), peopleFilter(filter))),
+    ])
+    return { active: Number(active?.n ?? 0), joinedLast30Days: Number(joined?.n ?? 0) }
+}
+
+export const leaveStats = async (from: string, to: string, filter: LeaveFilter = {}): Promise<LeaveStats & { headcount: Headcount }> => {
+    const [rows, people] = await Promise.all([
+        db
+            .select({
+                userId: personLeaves.userId,
+                startDate: personLeaves.startDate,
+                endDate: personLeaves.endDate,
+                status: personLeaves.status,
+                departmentId: users.departmentId,
+                departmentName: departments.name,
+            })
+            .from(personLeaves)
+            .innerJoin(users, eq(users.id, personLeaves.userId))
+            .leftJoin(departments, eq(departments.id, users.departmentId))
+            .where(and(lte(personLeaves.startDate, to), gte(personLeaves.endDate, from), peopleFilter(filter))),
+        headcount(filter),
+    ])
+    return { ...summariseLeave(rows, from, to), headcount: people }
 }

@@ -16,8 +16,8 @@ leaveRouter.get("/", asyncHandler(async (req, res) => {
 
 // Org-wide leave figures for the BI dashboard.
 leaveRouter.get("/stats", requireRole("ADMIN", "PC"), asyncHandler(async (req, res) => {
-    const { from, to } = leaveStatsQuerySchema.parse(req.query)
-    res.json({ success: true, data: await leaveStats(from, to) })
+    const { from, to, storeId, departmentId } = leaveStatsQuerySchema.parse(req.query)
+    res.json({ success: true, data: await leaveStats(from, to, { storeId, departmentId }) })
 }))
 
 leaveRouter.get("/rules", (req, res) => {
