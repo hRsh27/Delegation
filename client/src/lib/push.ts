@@ -3,6 +3,26 @@ import { notificationApi } from '../api/notifications';
 export const pushSupported = () =>
   typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
+// The endpoint this browser last linked on the server, kept so sign-out can unlink it before the session ends.
+const ENDPOINT_KEY = 'tm-web-push-endpoint';
+
+const rememberEndpoint = (endpoint: string | null) => {
+  try {
+    if (endpoint) localStorage.setItem(ENDPOINT_KEY, endpoint);
+    else localStorage.removeItem(ENDPOINT_KEY);
+  } catch {
+    void 0;
+  }
+};
+
+const rememberedEndpoint = () => {
+  try {
+    return localStorage.getItem(ENDPOINT_KEY);
+  } catch {
+    return null;
+  }
+};
+
 const toKey = (base64: string) => {
   const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
   const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
@@ -32,13 +52,35 @@ export const enablePush = async (publicKey: string | null): Promise<EnablePushRe
     (await registration.pushManager.getSubscription()) ??
     (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(publicKey) }));
   await notificationApi.pushSubscribe(subscription.toJSON());
+  rememberEndpoint(subscription.endpoint);
   return 'ok';
+};
+
+/**
+ * On every start: link this browser's alerts to whoever is signed in now. Chrome keeps one subscription per site,
+ * so without this a phone keeps ringing for the first person who turned alerts on there, and the next person's
+ * screen still says alerts are on while their alerts go nowhere. Does nothing until alerts were allowed once.
+ */
+export const syncWebPush = async () => {
+  if (!pushSupported() || Notification.permission !== 'granted') return;
+  const subscription = await currentSubscription();
+  if (!subscription) return;
+  await notificationApi.pushSubscribe(subscription.toJSON());
+  rememberEndpoint(subscription.endpoint);
+};
+
+/** Called on sign-out while the session is still valid, so the next person on this browser doesn't get these alerts. */
+export const forgetWebPush = () => {
+  const endpoint = rememberedEndpoint();
+  rememberEndpoint(null);
+  if (endpoint) void notificationApi.pushUnsubscribe(endpoint).catch(() => undefined);
 };
 
 export const disablePush = async () => {
   const subscription = await currentSubscription();
   if (!subscription) return;
   const endpoint = subscription.endpoint;
+  rememberEndpoint(null);
   await subscription.unsubscribe().catch(() => false);
   await notificationApi.pushUnsubscribe(endpoint).catch(() => undefined);
 };

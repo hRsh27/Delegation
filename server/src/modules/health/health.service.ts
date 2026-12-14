@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { count, eq, sql } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
-import { jobRuns, pushSubscriptions, users } from "../../db/schema/core.js"
+import { jobRuns, nativePushTokens, pushSubscriptions, users } from "../../db/schema/core.js"
 import { pushService } from "../notifications/push.service.js"
 import { offsiteConfigured } from "../../utils/dataBackup.js"
 import { queryCacheStatus } from "../../config/queryCache.js"
@@ -106,11 +106,14 @@ const MAX_LISTED = 200
 const alertsSection = async () => {
     const configured = await pushService.isConfigured()
     try {
-        const [people, subscriptions] = await Promise.all([
+        const [people, subscriptions, appDevices] = await Promise.all([
             db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, role: users.role }).from(users).where(eq(users.isActive, true)),
             db.select({ userId: pushSubscriptions.userId, devices: count() }).from(pushSubscriptions).groupBy(pushSubscriptions.userId),
+            db.select({ userId: nativePushTokens.userId, devices: count() }).from(nativePushTokens).groupBy(nativePushTokens.userId),
         ])
-        const devicesByUser = new Map(subscriptions.map((s) => [s.userId, Number(s.devices)]))
+        // Browsers and the store app both count: either one rings the phone.
+        const devicesByUser = new Map<string, number>()
+        for (const s of [...subscriptions, ...appDevices]) devicesByUser.set(s.userId, (devicesByUser.get(s.userId) ?? 0) + Number(s.devices))
         const without = people
             .filter((p) => !devicesByUser.has(p.id))
             .map((p) => ({ id: p.id, name: `${p.firstName} ${p.lastName ?? ""}`.trim(), role: p.role as string }))
