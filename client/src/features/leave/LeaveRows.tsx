@@ -19,7 +19,7 @@ export const LeaveRows = memo(({ groups, today, isBusy, actionsFor }: LeaveViewP
               <li
                 key={entry.id}
                 aria-busy={busy || undefined}
-                className={cn('flex items-center gap-3 rounded-lg border border-border/60 bg-surface p-2.5 transition-[border-color,opacity] duration-150 ease-out hover:border-border-hover sm:px-3', busy && 'pointer-events-none opacity-60')}
+                className={cn('flex flex-wrap items-center gap-3 rounded-lg border border-border/60 bg-surface p-2.5 transition-[border-color,opacity] duration-150 ease-out hover:border-border-hover sm:px-3', busy && 'pointer-events-none opacity-60')}
               >
                 <Avatar name={entry.userName} size="sm" />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
