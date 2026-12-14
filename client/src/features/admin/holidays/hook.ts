@@ -86,12 +86,12 @@ export const useDeleteHolidayMutation = () => {
 
 const EXTRA_KEY = ['extra-working-days'] as const;
 
-export const useExtraWorkingDaysQuery = (year: number) => {
+export const useExtraWorkingDaysQuery = (year: number, enabled = true) => {
   const { token } = useAuth();
   return useQuery({
     queryKey: [...EXTRA_KEY, year],
     queryFn: () => extraWorkingDayApi.getByYear(year).then(r => r.data),
-    enabled: !!token,
+    enabled: !!token && enabled,
     retry: handleQueryRetry,
     placeholderData: keepPreviousData,
   });

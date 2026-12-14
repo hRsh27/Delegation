@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Avatar } from '../../components';
 import { cn } from '@/lib/utils';
 import { TABLE_FRAME_CLASS, TH_CLASS, TH_CORNER_CLASS, TD_CLASS, TR_CLASS, TD_STICKY_CLASS, NUM_CLASS, FIRST_COL_WIDTH_CLASS } from '../../components/dataTable';
-import { leaveDays, leaveRange, stillOpenText, type LeaveViewProps } from './leaveDisplay';
+import { autoApproveShort, leaveDays, leaveRange, stillOpenText, type LeaveViewProps } from './leaveDisplay';
 import { LeaveActionButtons } from './LeaveActionButtons';
 import { LeaveStatusChip } from './LeaveStatusChip';
 
@@ -40,6 +40,8 @@ export const LeaveTable = memo(({ groups, today, isBusy, actionsFor }: LeaveView
               <td className={TD_CLASS}>
                 <div className="flex flex-col items-start gap-1">
                   <LeaveStatusChip entry={entry} today={today} />
+                  {autoApproveShort(entry) && <span className="t-meta font-display text-text-muted">{autoApproveShort(entry)}</span>}
+                  {entry.autoApproved && <span className="t-meta font-display text-text-muted">Approved automatically</span>}
                   {work && <span className="font-display font-semibold text-vivid-red-text">Still open: {work}</span>}
                 </div>
               </td>

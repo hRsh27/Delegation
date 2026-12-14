@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { CalendarCheck2, MessageSquareText, TriangleAlert } from 'lucide-react';
+import { CalendarCheck2, MessageSquareText, Timer, TriangleAlert } from 'lucide-react';
 import { Avatar, ENTITY_CARD_CLASS, IconChip } from '../../components';
 import { cn } from '@/lib/utils';
 import type { LeaveEntry } from '../../api/leave';
@@ -56,6 +56,7 @@ const LeaveCard = ({ entry, today, busy, actions }: LeaveCardProps) => {
 
         <div className="flex flex-wrap items-center gap-1.5">
           <LeaveStatusChip entry={entry} today={today} />
+          {entry.autoApproved && <IconChip icon={Timer} tone={FAINT} label="Approved automatically" />}
           {!past && <IconChip icon={CalendarCheck2} tone={FAINT} label={`Back ${DAY.format(asUtc(addDays(entry.endDate, 1)))}`} labelClassName="tabular-nums" />}
           {entry.reason && <IconChip icon={MessageSquareText} tone={FAINT} label={entry.reason} title={entry.reason} labelClassName="truncate" />}
         </div>

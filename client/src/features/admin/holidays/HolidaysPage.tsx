@@ -3,7 +3,7 @@ import { BriefcaseBusiness, CalendarClock, CalendarDays, CalendarOff, CalendarPl
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import {
-  Button, DatePicker, EmptyState, IconChip, InlineError, Input, NoticeBanner, PageHeader, PANEL_CLASS, PeriodStepper, Skeleton,
+  Button, DatePicker, EmptyState, IconChip, InlineError, Input, NoticeBanner, PANEL_CLASS, PeriodStepper, Skeleton,
 } from '../../../components';
 import { useConfirm } from '@/components/confirmDialog';
 import { StatCard } from '../../dashboard';
@@ -39,7 +39,7 @@ const removeHolidayText = (day: string, date: string, today: string) => {
   return `${day} becomes a normal working day again. Its checklists are created as usual when the day comes.`;
 };
 
-const HolidayRow = memo(({ holiday, today, extraReason, onDelete, busy }: { holiday: Holiday; today: string; extraReason?: string; onDelete: (h: Holiday) => void; busy: boolean }) => {
+const HolidayRow = memo(({ holiday, today, extraReason, onDelete, busy }: { holiday: Holiday; today: string; extraReason?: string; onDelete?: (h: Holiday) => void; busy: boolean }) => {
   const diff = daysUntil(holiday.date, today);
   const past = diff < 0;
   const soon = diff >= 0 && diff <= 7;
@@ -61,17 +61,19 @@ const HolidayRow = memo(({ holiday, today, extraReason, onDelete, busy }: { holi
           {when}
         </span>
       )}
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => onDelete(holiday)}
-        disabled={busy}
-        aria-label={`Remove ${holiday.name}`}
-        title="Remove this holiday"
-        className={DELETE_BUTTON_CLASS}
-      >
-        <Trash2 size={16} aria-hidden />
-      </Button>
+      {onDelete && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => onDelete(holiday)}
+          disabled={busy}
+          aria-label={`Remove ${holiday.name}`}
+          title="Remove this holiday"
+          className={DELETE_BUTTON_CLASS}
+        >
+          <Trash2 size={16} aria-hidden />
+        </Button>
+      )}
     </li>
   );
 });
@@ -91,7 +93,8 @@ const Stat = ({ value, label, caption, icon, tint }: { value: string; label: str
   <StatCard modern compact label={label} value={value} caption={caption} icon={icon} iconTint={tint} />
 );
 
-export const HolidaysPage = () => {
+/** The holiday list. Everyone can see it; `canManage` (Admin and PC) adds the form, removal and extra working days. */
+export const HolidaysPage = ({ canManage }: { canManage: boolean }) => {
   const confirm = useConfirm();
   const today = useOrgToday();
   const thisYear = useMemo(() => Number(today.slice(0, 4)), [today]);
@@ -106,7 +109,7 @@ export const HolidaysPage = () => {
   const createOne = useCreateHolidayMutation();
   const createMany = useCreateHolidaysMutation();
   const { mutate: removeHoliday, isPending: removing } = useDeleteHolidayMutation();
-  const { data: extraDays } = useExtraWorkingDaysQuery(year);
+  const { data: extraDays } = useExtraWorkingDaysQuery(year, canManage);
   const extraReasonByDate = useMemo(() => new Map((extraDays ?? []).map((d) => [d.date, d.reason])), [extraDays]);
   const holidayNames = useMemo(() => new Map((holidays ?? []).map((h) => [h.date, h.name])), [holidays]);
 
@@ -193,25 +196,23 @@ export const HolidaysPage = () => {
   const nextDiff = next ? daysUntil(next.date, today) : null;
 
   return (
-    <div className="flex w-full flex-col gap-6 pt-2.5">
-      <PageHeader
-        icon={CalendarOff}
-        title="Holidays"
-        subtitle="Days off for everyone, and extra working days such as Sunday overtime."
-        actions={
-          <PeriodStepper
-            label={String(year)}
-            onPrev={goPrevYear}
-            onNext={goNextYear}
-            prevLabel="Previous year"
-            nextLabel="Next year"
-            prevDisabled={year <= 2000}
-            nextDisabled={year >= 2100}
-            todayLabel={year !== thisYear ? 'This year' : undefined}
-            onToday={goThisYear}
-          />
-        }
-      />
+    <div className="flex w-full flex-col gap-4 sm:gap-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="hidden min-w-0 flex-1 t-meta font-display text-text-muted sm:block">
+          {canManage ? 'Days off for everyone, and extra working days such as Sunday overtime.' : 'Days off for everyone. Repeating checklists do not run on these days.'}
+        </p>
+        <PeriodStepper
+          label={String(year)}
+          onPrev={goPrevYear}
+          onNext={goNextYear}
+          prevLabel="Previous year"
+          nextLabel="Next year"
+          prevDisabled={year <= 2000}
+          nextDisabled={year >= 2100}
+          todayLabel={year !== thisYear ? 'This year' : undefined}
+          onToday={goThisYear}
+        />
+      </div>
 
       <div className={cn('grid grid-cols-3 gap-2 transition-opacity duration-200 sm:gap-3', isPlaceholderData && 'opacity-50')} aria-busy={isPlaceholderData}>
         <Stat value={String(total)} label={`In ${year}`} icon={CalendarDays} tint="text-primary-600" />
@@ -225,7 +226,7 @@ export const HolidaysPage = () => {
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
+      <div className={cn('grid gap-6', canManage && 'lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start')}>
         <div className="flex flex-col gap-6 min-w-0 order-2 lg:order-1">
           {isPending && (
             <div className="flex flex-col gap-2">
@@ -239,8 +240,8 @@ export const HolidaysPage = () => {
             <EmptyState
               icon={CalendarOff}
               title={`No holidays added for ${year}`}
-              description="Add one here, or start with the national holidays."
-              action={{ label: `Add the national holidays for ${year}`, onClick: () => void addNational(), icon: Wand2 }}
+              description={canManage ? 'Add one here, or start with the national holidays.' : 'Admin or PC adds the holidays for the year. Check back later.'}
+              action={canManage ? { label: `Add the national holidays for ${year}`, onClick: () => void addNational(), icon: Wand2 } : undefined}
             />
           )}
 
@@ -252,14 +253,14 @@ export const HolidaysPage = () => {
                   <IconChip icon={CalendarDays} tone="bg-primary-600" label={plural(group.items.length, 'day', 'days')} />
                 </h2>
                 <ul className="flex flex-col gap-2">
-                  {group.items.map(h => <HolidayRow key={h.id} holiday={h} today={today} extraReason={extraReasonByDate.get(h.date)} onDelete={handleDelete} busy={removing} />)}
+                  {group.items.map(h => <HolidayRow key={h.id} holiday={h} today={today} extraReason={extraReasonByDate.get(h.date)} onDelete={canManage ? handleDelete : undefined} busy={removing} />)}
                 </ul>
               </section>
             ))}
           </div>
         </div>
 
-        <aside className="flex flex-col gap-4 order-1 lg:order-2 lg:sticky lg:top-4">
+        {canManage && <aside className="flex flex-col gap-4 order-1 lg:order-2 lg:sticky lg:top-4">
           <Button
             type="button"
             variant="outline"
@@ -318,12 +319,14 @@ export const HolidaysPage = () => {
               passed also clears that day's unfilled checklists. To keep some people working, add an extra working day below.
             </NoticeBanner>
           </div>
-        </aside>
+        </aside>}
       </div>
 
-      <div className="border-t border-border/60 pt-6">
-        <ExtraWorkingDaysSection year={year} today={today} holidayNames={holidayNames} />
-      </div>
+      {canManage && (
+        <div className="border-t border-border/60 pt-6">
+          <ExtraWorkingDaysSection year={year} today={today} holidayNames={holidayNames} />
+        </div>
+      )}
     </div>
   );
 };

@@ -62,9 +62,6 @@ export function getAdminBreadcrumbs(pathname: string, search = ''): BreadcrumbTr
   if (pathname.startsWith('/admin/system-health')) {
     return [DASHBOARD, ADMIN_ROOT, { label: 'System Health' }];
   }
-  if (pathname.startsWith('/admin/holidays')) {
-    return [DASHBOARD, ADMIN_ROOT, { label: 'Holidays' }];
-  }
   if (pathname.startsWith('/admin/checklist-na')) {
     return [DASHBOARD, ADMIN_ROOT, { label: 'N/A rules' }];
   }

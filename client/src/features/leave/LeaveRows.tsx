@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Avatar } from '../../components';
 import { cn } from '@/lib/utils';
-import { leaveDays, leaveRange, stillOpenText, type LeaveViewProps } from './leaveDisplay';
+import { autoApproveShort, leaveDays, leaveRange, stillOpenText, type LeaveViewProps } from './leaveDisplay';
 import { LeaveActionButtons } from './LeaveActionButtons';
 import { LeaveSection } from './LeaveSection';
 import { LeaveStatusChip } from './LeaveStatusChip';
@@ -13,6 +13,7 @@ export const LeaveRows = memo(({ groups, today, isBusy, actionsFor }: LeaveViewP
         <ul className="flex flex-col gap-2">
           {group.entries.map((entry) => {
             const work = stillOpenText(entry, today);
+            const auto = autoApproveShort(entry);
             const busy = isBusy(entry.id);
             return (
               <li
@@ -26,7 +27,9 @@ export const LeaveRows = memo(({ groups, today, isBusy, actionsFor }: LeaveViewP
                   <span className="line-clamp-2 t-meta font-display tabular-nums text-text-muted">
                     {leaveRange(entry)}, {leaveDays(entry)}
                     <span className="hidden sm:inline">{` · ${entry.departmentName ?? 'No department'}`}</span>
+                    {entry.autoApproved && ' · Approved automatically'}
                   </span>
+                  {auto && <span className="line-clamp-2 t-meta font-display font-semibold text-text-secondary">{auto}</span>}
                   {work && <span className="line-clamp-2 t-meta font-display font-semibold text-vivid-red-text">Still open: {work}</span>}
                 </div>
                 <LeaveStatusChip entry={entry} today={today} iconOnlyOnMobile />

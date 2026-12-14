@@ -5,7 +5,7 @@ export type LeaveTarget = { id: string; role: string; departmentId: string | nul
 
 // No practical limit on how long leave can be; a year only catches a mistyped year (2062 for 2026).
 export const MAX_LEAVE_DAYS = 366
-// Everyone, PC and Admin included, can add leave for up to a week back; the two-step approval still decides a request.
+// Everyone, PC and Admin included, can add leave for up to a week back; the HOD still decides a request.
 export const MAX_BACKDATE_DAYS = 7
 
 export const backdateLimitFor = (_role: string): number => MAX_BACKDATE_DAYS
@@ -42,17 +42,13 @@ export const canAskForOwnLeave = (actor: LeaveActor, target: LeaveTarget): boole
 
 export const isAwaitingDecision = (status: LeaveStatus): boolean => status === "PENDING" || status === "PENDING_FINAL"
 
-// Two steps: the HOD approves first (PENDING -> PENDING_FINAL), then PC or Admin gives the final approval.
-// PC and Admin can also approve a PENDING request outright, e.g. when the department has no HOD.
-export const approvedStatusFor = (role: string): LeaveStatus => (isAdminOrPc(role) ? "APPROVED" : "PENDING_FINAL")
-
-export const statusForNewLeave = (actor: LeaveActor, target: LeaveTarget): LeaveStatus => {
-    if (isAdminOrPc(actor.role)) return "APPROVED"
-    return target.id === actor.sub ? "PENDING" : "PENDING_FINAL"
-}
+// The HOD's approval is final. PC and Admin can decide any request too, e.g. when the department has no HOD.
+// PENDING_FINAL only remains on requests from the old two-step flow; they are treated like PENDING.
+export const statusForNewLeave = (actor: LeaveActor, target: LeaveTarget): LeaveStatus =>
+    isAdminOrPc(actor.role) || target.id !== actor.sub ? "APPROVED" : "PENDING"
 
 export const canDecideLeave = (actor: LeaveActor, target: LeaveTarget, status: LeaveStatus): boolean =>
-    target.id !== actor.sub && canManageLeave(actor, target) && (status === "PENDING" || (status === "PENDING_FINAL" && isAdminOrPc(actor.role)))
+    target.id !== actor.sub && canManageLeave(actor, target) && isAwaitingDecision(status)
 
 export const canRemoveLeave = (actor: LeaveActor, target: LeaveTarget, leave: { status: LeaveStatus; startDate: string }, today: string): boolean =>
     canManageLeave(actor, target) || (target.id === actor.sub && actor.role !== "OWNER" && (leave.status !== "APPROVED" || leave.startDate > today))
@@ -67,27 +63,40 @@ export const canManageLeave = (actor: LeaveActor, target: LeaveTarget): boolean 
 }
 
 const HOUR_MS = 3_600_000
-export const LEAVE_REMINDER_FIRST_HOURS = 4
-export const LEAVE_REMINDER_REPEAT_HOURS = 24
-// Org-local hours when reminders may go out, so nobody is woken at night.
+// A request nobody decides is approved on its own after a day, or on the morning its leave starts if that is sooner.
+export const LEAVE_AUTO_APPROVE_HOURS = 24
+// The HOD always gets at least this long, even for leave asked on the day it starts.
+export const LEAVE_MIN_DECIDE_HOURS = 2
+export const LEAVE_REMINDER_LEAD_HOURS = 4
+// Org-local hours when reminders and automatic approvals happen, so nobody is woken at night.
 export const LEAVE_REMINDER_FROM_HOUR = 9
 export const LEAVE_REMINDER_UNTIL_HOUR = 21
 
-type Waiting = { status: LeaveStatus; createdAt: Date; hodApprovedAt: Date | null }
+type Waiting = { status: LeaveStatus; createdAt: Date; startDate: string }
 
-/** When the current approval step started waiting. */
-export const waitingSinceOf = (leave: Waiting): Date => (leave.status === "PENDING_FINAL" ? leave.hodApprovedAt ?? leave.createdAt : leave.createdAt)
-
-/** First reminder after 4 hours on a step, then one a day until someone decides. A new step starts the count again. */
-export const leaveReminderDue = (leave: Waiting & { reminderSentAt: Date | null }, now: Date): boolean => {
-    if (!isAwaitingDecision(leave.status)) return false
-    const since = waitingSinceOf(leave)
-    const sentThisStep = !!leave.reminderSentAt && leave.reminderSentAt >= since
-    const from = sentThisStep ? leave.reminderSentAt! : since
-    const gapHours = sentThisStep ? LEAVE_REMINDER_REPEAT_HOURS : LEAVE_REMINDER_FIRST_HOURS
-    return now.getTime() - from.getTime() >= gapHours * HOUR_MS
+/** Moves a moment that falls at night to 9 AM org time, the same day before 9 AM or the next day after 9 PM. */
+const intoDaytime = (at: Date, offsetMinutes: number): Date => {
+    const local = new Date(at.getTime() + offsetMinutes * 60_000)
+    const hour = local.getUTCHours()
+    if (hour >= LEAVE_REMINDER_FROM_HOUR && hour < LEAVE_REMINDER_UNTIL_HOUR) return at
+    const morning = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + (hour >= LEAVE_REMINDER_UNTIL_HOUR ? 1 : 0), LEAVE_REMINDER_FROM_HOUR)
+    return new Date(morning - offsetMinutes * 60_000)
 }
 
-/** A HOD who has ignored a request for a day is chased together with PC and Admin. */
-export const leaveEscalationDue = (leave: Waiting, now: Date): boolean =>
-    leave.status === "PENDING" && now.getTime() - leave.createdAt.getTime() >= LEAVE_REMINDER_REPEAT_HOURS * HOUR_MS
+/** When a request still waiting for the HOD is approved automatically. */
+export const autoApproveAtOf = (leave: Pick<Waiting, "createdAt" | "startDate">, offsetMinutes: number): Date => {
+    const created = leave.createdAt.getTime()
+    const startMorning = Date.parse(`${leave.startDate}T${String(LEAVE_REMINDER_FROM_HOUR).padStart(2, "0")}:00:00Z`) - offsetMinutes * 60_000
+    const deadline = Math.max(created + LEAVE_MIN_DECIDE_HOURS * HOUR_MS, Math.min(created + LEAVE_AUTO_APPROVE_HOURS * HOUR_MS, startMorning))
+    return intoDaytime(new Date(deadline), offsetMinutes)
+}
+
+export const autoApproveDue = (leave: Waiting, now: Date, offsetMinutes: number): boolean =>
+    isAwaitingDecision(leave.status) && (leave.status === "PENDING_FINAL" || now >= autoApproveAtOf(leave, offsetMinutes))
+
+/** One reminder, 4 hours before the automatic approval. Skipped when the request itself arrived less than an hour before that. */
+export const leaveReminderDue = (leave: Waiting & { reminderSentAt: Date | null }, now: Date, offsetMinutes: number): boolean => {
+    if (leave.status !== "PENDING" || leave.reminderSentAt) return false
+    const remindAt = autoApproveAtOf(leave, offsetMinutes).getTime() - LEAVE_REMINDER_LEAD_HOURS * HOUR_MS
+    return remindAt - leave.createdAt.getTime() >= HOUR_MS && now.getTime() >= remindAt
+}
