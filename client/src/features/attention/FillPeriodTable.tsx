@@ -42,9 +42,11 @@ export const FillPeriodTable = ({ rows, loading, onOpen }: FillPeriodTableProps)
                   <button
                     type="button"
                     onClick={() => onOpen(r.id)}
-                    className="flex min-h-11 w-40 sm:w-56 cursor-pointer items-center gap-2 rounded-lg px-1 text-left outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40"
+                    className="flex min-h-11 w-28 sm:w-56 cursor-pointer items-center gap-2 rounded-lg px-1 text-left outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40"
                   >
-                    <LevelAvatar name={r.name} src={null} level={null} size="sm" />
+                    <span className="hidden sm:contents">
+                      <LevelAvatar name={r.name} src={null} level={null} size="sm" />
+                    </span>
                     <span className="flex min-w-0 flex-col">
                       <span className="line-clamp-2 break-words leading-snug t-card font-display font-semibold text-text">{r.name}</span>
                       {r.departmentName && <span className="line-clamp-1 t-meta text-text-muted">{r.departmentName}</span>}

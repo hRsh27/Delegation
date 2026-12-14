@@ -233,11 +233,11 @@ export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetPr
 
               <Section icon={CalendarClock} title="This month" aside={approvedRate !== null ? <span className="t-meta font-semibold text-text-secondary">Approved {pctText(approvedRate)}</span> : undefined}>
                 {monthScore.isPending ? (
-                  <div className="grid grid-cols-4 gap-1.5 sm:gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-19 rounded-xl" />)}</div>
+                  <div className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-4 sm:gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-19 rounded-xl" />)}</div>
                 ) : monthScore.isError ? (
                   <InlineError message="Couldn't load this month's score." onRetry={() => void monthScore.refetch()} />
                 ) : (
-                  <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+                  <div className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-4 sm:gap-2">
                     <MonthStat label="Overall" value={month?.overall} />
                     <MonthStat label="Checklists" value={month?.checklist.score} />
                     <MonthStat label="Tickets" value={month?.ticket.score} />

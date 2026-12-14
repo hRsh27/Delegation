@@ -6,8 +6,10 @@ import { FILL_SORTS, FILL_SORT_OPTIONS, sortByScore, type FillSort } from '../ch
 import { fillFilterCounts, fillFilterOptions, matchesFillFilter, type FillFilter } from './fillFilter';
 import { exportPct, exportTitle, type TableRows } from '../../lib/exportTable';
 import { StatusFigureStats, type StatusFigureItem } from '../dashboard/StatusFigureStats';
+import { StatusPhoneStrip } from '../dashboard/StatusPhoneStrip';
+import { alertTone, doneTone, plainTone, type StatusPhoneItem } from '../dashboard/statusPhoneItems';
 import { FillCountCell } from '../checklist/instance/FillCountCell';
-import { COUNT_CELL_CLASS, COUNT_HEAD_CLASS, countText, fillKind } from '../checklist/instance/fillCount';
+import { COUNT_CELL_CLASS, COUNT_HEAD_CLASS, countText, fillKind, fillTone } from '../checklist/instance/fillCount';
 import { ApiError } from '../../api/http';
 import { useAuth } from '../../context/AuthContext';
 import { useDepartmentsQuery, useStoresQuery } from '../tickets/hook';
@@ -45,6 +47,21 @@ import type { DayState } from '../../api/exceptions';
 const LEGEND: DayState[] = ['done', 'partial', 'missed', 'open', 'none'];
 
 type SummaryKey = 'fill' | 'people' | 'perfect' | 'repeat';
+
+// Phones get the one-row strip Delegation and Checklists use; the full cards take over from 640px up.
+const pctTone = (pct: number | null) => () => (pct === null ? 'text-text' : fillTone(pct).text);
+const summaryPhoneItems = (fill: number | null): StatusPhoneItem<SummaryKey>[] => [
+  { key: 'fill', label: 'Filled', tone: pctTone(fill) },
+  { key: 'people', label: 'People', tone: plainTone },
+  { key: 'perfect', label: 'Perfect', tone: doneTone, labelTone: 'text-success' },
+  { key: 'repeat', label: '2+ days', tone: alertTone },
+];
+const periodPhoneItems = (completion: number | null): StatusPhoneItem<PeriodKey>[] => [
+  { key: 'completion', label: 'Done', tone: pctTone(completion) },
+  { key: 'people', label: 'People', tone: plainTone },
+  { key: 'perfect', label: 'Perfect', tone: doneTone, labelTone: 'text-success' },
+  { key: 'notFilled', label: 'Not filled', tone: alertTone },
+];
 
 export const FillHeatmapPage = ({ leading }: { leading?: ReactNode } = {}) => {
   const { user } = useAuth();
@@ -171,7 +188,8 @@ export const FillHeatmapPage = ({ leading }: { leading?: ReactNode } = {}) => {
     const el = scrollerRef.current;
     if (!el) return;
     const th = el.querySelector<HTMLElement>('[data-today="true"]');
-    el.scrollLeft = th ? Math.max(0, th.offsetLeft + th.offsetWidth + 72 - el.clientWidth) : 0;
+    // Today sits at the right edge with a small peek of tomorrow, so the past days that matter fill the view.
+    el.scrollLeft = th ? Math.max(0, th.offsetLeft + th.offsetWidth + 24 - el.clientWidth) : 0;
   }, [data?.today, data?.from, hasRows]);
 
   const forbidden = heatmap.error instanceof ApiError && heatmap.error.status === 403;
@@ -218,22 +236,22 @@ export const FillHeatmapPage = ({ leading }: { leading?: ReactNode } = {}) => {
     ...(isDayScope && filter !== 'all' ? [{ key: 'show', label: fillFilterOptions(filterCounts).find((o) => o.value === filter)?.label ?? 'Filtered', onClear: () => setFilter('all') }] : []),
   ];
 
+  const periodCounts = { completion: Math.round(periodSummary.completion ?? 0), people: periodSummary.people, perfect: periodSummary.perfect, notFilled: periodSummary.notFilled };
+  const dayCounts = { fill: Math.round(summary.fill ?? 0), people: summary.people, perfect: summary.perfect, repeat: summary.repeat };
   const statsNode = !isDayScope ? (
-    <StatusFigureStats
-      label="Fill summary"
-      items={periodItems}
-      counts={{ completion: Math.round(periodSummary.completion ?? 0), people: periodSummary.people, perfect: periodSummary.perfect, notFilled: periodSummary.notFilled }}
-      display={{ completion: pctText(periodSummary.completion) }}
-      isLoading={periodExplorer.isPending}
-    />
+    <div>
+      <StatusPhoneStrip label="Fill summary" items={periodPhoneItems(periodSummary.completion)} counts={periodCounts} display={{ completion: pctText(periodSummary.completion) }} isLoading={periodExplorer.isPending} />
+      <div className="hidden sm:block">
+        <StatusFigureStats label="Fill summary" items={periodItems} counts={periodCounts} display={{ completion: pctText(periodSummary.completion) }} isLoading={periodExplorer.isPending} />
+      </div>
+    </div>
   ) : forbidden || (heatmap.isError && !data) ? null : (
-    <StatusFigureStats
-      label="Fill summary"
-      items={summaryItems}
-      counts={{ fill: Math.round(summary.fill ?? 0), people: summary.people, perfect: summary.perfect, repeat: summary.repeat }}
-      display={{ fill: pctText(summary.fill) }}
-      isLoading={heatmap.isPending}
-    />
+    <div>
+      <StatusPhoneStrip label="Fill summary" items={summaryPhoneItems(summary.fill)} counts={dayCounts} display={{ fill: pctText(summary.fill) }} isLoading={heatmap.isPending} />
+      <div className="hidden sm:block">
+        <StatusFigureStats label="Fill summary" items={summaryItems} counts={dayCounts} display={{ fill: pctText(summary.fill) }} isLoading={heatmap.isPending} />
+      </div>
+    </div>
   );
 
   const periodBody = (
@@ -329,7 +347,7 @@ export const FillHeatmapPage = ({ leading }: { leading?: ReactNode } = {}) => {
                 <ChoiceWrap>
                   {fillFilterOptions(filterCounts).map((o) => (
                     <ChoiceChip key={o.value} active={filter === o.value} onClick={() => setFilter(o.value)}>
-                      {o.label}
+                      {o.label}{' '}
                       <span className={cn('tabular-nums', o.badgeTone === 'danger' && filter !== o.value && 'text-danger')}>{o.badge}</span>
                     </ChoiceChip>
                   ))}
@@ -441,9 +459,11 @@ export const FillHeatmapPage = ({ leading }: { leading?: ReactNode } = {}) => {
                           <button
                             type="button"
                             onClick={() => setOpenPerson(p.userId)}
-                            className="flex min-h-11 w-40 sm:w-56 items-center gap-2 rounded-lg px-1 text-left outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer"
+                            className="flex min-h-11 w-28 sm:w-56 items-center gap-2 rounded-lg px-1 text-left outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer"
                           >
-                            <LevelAvatar name={p.name} src={p.avatarUrl} level={p.missedStreak >= 2 ? 'red' : null} size="sm" />
+                            <span className="hidden sm:contents">
+                              <LevelAvatar name={p.name} src={p.avatarUrl} level={p.missedStreak >= 2 ? 'red' : null} size="sm" />
+                            </span>
                             <span className="flex min-w-0 flex-col">
                               <span className="line-clamp-2 leading-snug break-words t-card font-display font-semibold text-text">{p.name}</span>
                               {p.missedStreak >= 2 ? (
