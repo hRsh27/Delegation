@@ -1,6 +1,6 @@
 import { OpensChip } from './OpensChip';
 import { KeyDates } from './KeyDates';
-import { AlarmClockOff, Clock, Eye } from 'lucide-react';
+import { AlarmClockOff, Clock, Eye, User } from 'lucide-react';
 import { memo, useState } from 'react';
 import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
@@ -41,9 +41,11 @@ const complianceBar = (v: number) => (v >= 90 ? 'bg-success' : v >= 70 ? 'bg-war
 
 interface ChecklistInstanceCardProps {
   instance: ChecklistInstance;
+  /** Whose run it is. Team views pass it; a person's own list leaves it out. */
+  assignees?: string;
 }
 
-export const ChecklistInstanceCard = memo(({ instance }: ChecklistInstanceCardProps) => {
+export const ChecklistInstanceCard = memo(({ instance, assignees }: ChecklistInstanceCardProps) => {
   const now = useSharedNow();
   const { done, total, progress, isComplete, overdue, chipStatus, compliance, deadlineTime, doneLate, inLateWindow, closed, closedAt, opensOn, dueInDays } = getInstanceView(instance, now);
   const showVerification = isComplete || instance.verificationStatus !== 'NOT_SUBMITTED';
@@ -83,6 +85,12 @@ export const ChecklistInstanceCard = memo(({ instance }: ChecklistInstanceCardPr
           <span className="t-meta sm:t-card font-display font-semibold text-text leading-snug line-clamp-2">{titleParts.name}</span>
           {titleParts.place && <span className="t-meta font-medium text-text-secondary leading-snug line-clamp-1" title={titleParts.place}>{titleParts.place}</span>}
         </p>
+        {assignees && (
+          <p className="flex min-w-0 items-center gap-1.5 t-meta font-medium text-text-secondary">
+            <User className="size-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+            <span className="line-clamp-1">{assignees}</span>
+          </p>
+        )}
         <p className="t-meta font-medium text-text-muted">
           {/* Weekly and longer runs list Opens, Due and Late till just below, so the date isn't repeated here. */}
           {runCadenceLabel(instance)}{!isDatedRecurrence(instance.recurrence) && <> · {formatPeriodSpan(instance, true)}</>}

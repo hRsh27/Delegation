@@ -12,9 +12,11 @@ interface PageHeaderProps {
   title: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
+  /** The actions are hidden on phones, so the row is too and leaves no empty gap. */
+  actionsDesktopOnly?: boolean;
 }
 
-export const PageHeader = ({ icon, title, subtitle, actions }: PageHeaderProps) => {
+export const PageHeader = ({ icon, title, subtitle, actions, actionsDesktopOnly = false }: PageHeaderProps) => {
   const showTitle = useContext(PageHeaderTitleContext);
   const { pathname } = useLocation();
   const nameInTopBar = !!getPageLabel(pathname);
@@ -33,7 +35,7 @@ export const PageHeader = ({ icon, title, subtitle, actions }: PageHeaderProps) 
     <>
       {trail && <Breadcrumbs items={trail} className="max-sm:hidden" />}
       {nameInTopBar && <h1 className="sr-only sm:hidden">{title}</h1>}
-      <div className={cn('flex flex-wrap items-start justify-between gap-x-4 gap-y-3', nameInTopBar && !actions && 'max-sm:hidden')}>
+      <div className={cn('flex flex-wrap items-start justify-between gap-x-4 gap-y-3', nameInTopBar && (!actions || actionsDesktopOnly) && 'max-sm:hidden')}>
         <div className={cn('flex items-center gap-3 min-w-0 flex-1 basis-80', nameInTopBar && 'max-sm:hidden')}>
           <GradientIconTile icon={icon} />
           <div className="flex flex-col gap-0.5 min-w-0">
