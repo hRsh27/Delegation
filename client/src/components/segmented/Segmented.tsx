@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { TOGGLE_ITEM, TOGGLE_OFF, TOGGLE_ON, TOGGLE_SIZE_SM, TOGGLE_TRACK, TogglePill } from '../slidingTabs';
+import { TOGGLE_ITEM, TOGGLE_OFF, TOGGLE_ON, TOGGLE_ON_SOLID, TOGGLE_SIZE_SM, TOGGLE_TRACK, TogglePill } from '../slidingTabs';
 import { useInstantChoice } from '../slidingTabs/useInstantChoice';
 
 interface SegmentedOption<T extends string> {
@@ -21,13 +21,16 @@ interface SegmentedProps<T extends string> {
   className?: string;
   /** Keeps just the icons below `sm`; the words stay in the DOM for screen readers. */
   iconOnlyOnMobile?: boolean;
+  /** Fills the chosen option with the brand colour, for filters that must stand out. */
+  solid?: boolean;
 }
 
-export const Segmented = <T extends string>({ label, options, value, onChange, className, iconOnlyOnMobile = false }: SegmentedProps<T>) => {
+export const Segmented = <T extends string>({ label, options, value, onChange, className, iconOnlyOnMobile = false, solid = false }: SegmentedProps<T>) => {
   const hintId = useId();
   const pillId = useId();
   const [shownHint, setShownHint] = useState<T | null>(null);
   const [shown, choose] = useInstantChoice(value, onChange);
+  const onClass = solid ? TOGGLE_ON_SOLID : TOGGLE_ON;
   const hinted = options.some((o) => o.disabled && o.hint);
   const activeHint = shownHint !== null ? options.find((o) => o.value === shownHint && o.disabled)?.hint : undefined;
 
@@ -61,10 +64,10 @@ export const Segmented = <T extends string>({ label, options, value, onChange, c
               TOGGLE_ITEM,
               TOGGLE_SIZE_SM,
               softDisabled && 'cursor-not-allowed opacity-40',
-              shown === o.value ? TOGGLE_ON : TOGGLE_OFF,
+              shown === o.value ? onClass : TOGGLE_OFF,
             )}
           >
-            {shown === o.value && <TogglePill id={`${pillId}-pill`} />}
+            {shown === o.value && <TogglePill id={`${pillId}-pill`} solid={solid} />}
             <span className="relative z-10 inline-flex items-center gap-1.5">
               {o.icon}
               <span className={cn(iconOnlyOnMobile && 'max-sm:sr-only')}>

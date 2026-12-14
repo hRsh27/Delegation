@@ -89,7 +89,7 @@ export const ReportsPage = () => {
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-1.5">
                   <span className="t-card font-display font-bold text-text">{label}</span>
-                  {tags.map((tag) => <ReportBadge key={tag} tone="plain" label={tag} className="h-5 px-1.5" />)}
+                  {tags.map((tag) => <ReportBadge key={tag} tone="plain" label={tag} className="px-1.5 py-1" />)}
                 </span>
                 <span className="t-meta text-text-muted max-sm:hidden">{hint}</span>
               </span>

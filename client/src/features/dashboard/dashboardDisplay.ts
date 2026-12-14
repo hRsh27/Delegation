@@ -36,6 +36,10 @@ export const greeting = (at: Date) => {
   return 'Good evening';
 };
 
+/** "Sat 12 Dec", the date beside the greeting in the top bar. */
+export const headerDate = (at: Date) =>
+  at.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+
 export const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export type Trend = { direction: 'up' | 'down'; label: string };

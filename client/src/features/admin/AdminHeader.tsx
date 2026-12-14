@@ -16,7 +16,8 @@ import {
 import { NotificationBell } from '../notifications/NotificationBell';
 import { ViewAsPicker } from '../viewAs/ViewAsPicker';
 import { Dropdown, type DropdownAction } from '../../components/dropdown';
-import { greeting } from '../dashboard/dashboardDisplay';
+import { HeaderHeading } from '../../components/layout/HeaderHeading';
+import { greeting, headerDate } from '../dashboard/dashboardDisplay';
 import { useIsMobile } from '../../lib/useMediaQuery';
 import { ROLE_META } from './roleBadge';
 import { cn } from '@/lib/utils';
@@ -55,7 +56,7 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel }: AdminHeaderProps) =>
     const id = setInterval(() => setNow(new Date()), CLOCK_REFRESH_MS);
     return () => clearInterval(id);
   }, []);
-  const currentDate = now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const currentDate = headerDate(now);
 
   const isMobile = useIsMobile();
   const accountActions: DropdownAction[] = [
@@ -94,12 +95,7 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel }: AdminHeaderProps) =>
             <span className="t-card font-display font-bold text-text tracking-tight truncate">{pageLabel || 'Admin'}</span>
             <span className="t-meta font-medium text-text-muted">{currentDate}</span>
           </div>
-          <div className="hidden sm:flex flex-col min-w-0 leading-tight">
-            <span className="t-card font-display font-bold text-text truncate">
-              {greeting(now)}{firstName ? `, ${firstName}` : null}
-            </span>
-            <span className="t-meta font-medium text-text-muted truncate">{currentDate}</span>
-          </div>
+          <HeaderHeading title={`${greeting(now)}${firstName ? `, ${firstName}` : ''}`} date={currentDate} />
         </div>
 
         <div className="flex items-center gap-1 sm:gap-3 ml-auto shrink-0">

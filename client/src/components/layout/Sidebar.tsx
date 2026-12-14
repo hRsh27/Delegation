@@ -16,6 +16,7 @@ import { badgeSummary, settledCounts, useTodayChecklistSummary } from './useNavB
 import { SidebarSummaryBadge, type SidebarSummaryData } from './SidebarSummaryBadge';
 import { NavCountBadge } from './NavCountBadge';
 import { VerifyQueueBadge } from './VerifyQueueBadge';
+import { useExpandedGroups } from './useExpandedGroups';
 import {
   Crown,
   LayoutDashboard,
@@ -158,20 +159,9 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
   const { data: reviewQueue } = usePendingVerificationChecklistInstancesQuery(1, canBeNamedReviewer);
   const hasReviewsWaiting = canBeNamedReviewer && (reviewQueue?.pages[0]?.meta?.total ?? 0) > 0;
   const seesSmartDelegations = isAdmin || isPC || isManager;
-  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(
-    () => new Set(
-      NAV.filter((item) => item.children?.length && location.pathname.startsWith(item.to)).map((item) => item.to),
-    ),
+  const { expandedKeys, toggleExpanded } = useExpandedGroups(
+    NAV.find(({ to }) => location.pathname === to || location.pathname.startsWith(`${to}/`))?.to,
   );
-
-  const toggleExpanded = (key: string) => {
-    setExpandedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
 
   const taskSummary = settledCounts(useTaskSummaryQuery());
   const ticketSummary = settledCounts(useTicketSummaryQuery());
