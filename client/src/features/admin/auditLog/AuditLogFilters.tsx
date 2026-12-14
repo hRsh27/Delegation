@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AppliedFilters, Button, CountBadge, Combobox, DateRangePicker, PANEL_CLASS, type AppliedFilter, type ComboboxOption, type DateRangeValue } from '../../../components';
@@ -35,9 +35,11 @@ interface AuditLogFiltersProps {
   onChange: (patch: Partial<AuditLogFilter>) => void;
   onClearAll: () => void;
   users?: AdminUser[];
+  /** Sits at the end of the button row: the count and the view toggle. */
+  trailing?: ReactNode;
 }
 
-export const AuditLogFilters = ({ filter, onChange, onClearAll, users }: AuditLogFiltersProps) => {
+export const AuditLogFilters = ({ filter, onChange, onClearAll, users, trailing }: AuditLogFiltersProps) => {
   const [open, setOpen] = useState(false);
   const count = countActiveFilters(filter);
 
@@ -74,8 +76,8 @@ export const AuditLogFilters = ({ filter, onChange, onClearAll, users }: AuditLo
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
-          size="lg"
-          className="px-4 text-sm gap-2"
+          size="sm"
+          className="h-9 gap-2 px-3.5 font-display font-semibold max-sm:h-11"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls="audit-filter-panel"
@@ -85,6 +87,7 @@ export const AuditLogFilters = ({ filter, onChange, onClearAll, users }: AuditLo
           <CountBadge count={count} label={`${count} ${count === 1 ? 'filter' : 'filters'} on`} />
           <ChevronDown size={15} aria-hidden className={cn('transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
         </Button>
+        {trailing && <div className="ml-auto flex items-center gap-2 sm:order-last">{trailing}</div>}
         <AppliedFilters items={applied} onClearAll={onClearAll} />
       </div>
 
