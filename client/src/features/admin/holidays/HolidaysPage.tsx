@@ -1,12 +1,14 @@
 import { memo, useCallback, useMemo, useState, type FormEvent } from 'react';
-import { BriefcaseBusiness, CalendarClock, CalendarDays, CalendarOff, CalendarPlus, ChevronDown, Info, Timer, Trash2, Wand2, type LucideIcon } from 'lucide-react';
+import { BriefcaseBusiness, CalendarClock, CalendarDays, CalendarOff, CalendarPlus, ChevronDown, Info, Timer, Trash2, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import {
   Button, DatePicker, EmptyState, IconChip, InlineError, Input, NoticeBanner, PANEL_CLASS, PeriodStepper, Skeleton,
 } from '../../../components';
 import { useConfirm } from '@/components/confirmDialog';
-import { StatCard } from '../../dashboard';
+import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
+import { StatusPhoneStrip } from '../../dashboard/StatusPhoneStrip';
+import { plainTone, type StatusPhoneItem } from '../../dashboard/statusPhoneItems';
 import { useOrgToday } from '../../checklist/useOrgToday';
 import { useCreateHolidayMutation, useCreateHolidaysMutation, useDeleteHolidayMutation, useExtraWorkingDaysQuery, useHolidaysQuery, previewHolidayClears } from './hook';
 import type { Holiday } from '../../../api/holidays';
@@ -89,9 +91,20 @@ const HolidayRowSkeleton = () => (
   </div>
 );
 
-const Stat = ({ value, label, caption, icon, tint }: { value: string; label: string; caption?: string; icon: LucideIcon; tint: string }) => (
-  <StatCard modern compact label={label} value={value} caption={caption} icon={icon} iconTint={tint} />
-);
+type HolidayFigure = 'total' | 'left' | 'next';
+
+/** Same cards as Delegation and Checklists; information only, so none of them filter the list. */
+const HOLIDAY_FIGURES: readonly StatusFigureItem<HolidayFigure>[] = [
+  { key: 'total', kind: 'total', tone: { icon: CalendarDays, tile: 'bg-primary-600', selected: '' }, label: 'Holidays', short: 'Total', help: 'Holidays in this year.' },
+  { key: 'left', kind: 'pending', tone: { icon: CalendarClock, tile: 'bg-success', selected: '' }, label: 'Still to come', short: 'Left', help: 'Holidays this year that have not happened yet.' },
+  { key: 'next', kind: 'due', tone: { icon: Timer, tile: 'bg-coral-600', selected: '' }, label: 'Next holiday', short: 'Next', help: 'How long until the next holiday.' },
+];
+
+const HOLIDAY_PHONE_FIGURES: readonly StatusPhoneItem<HolidayFigure>[] = [
+  { key: 'total', label: 'Total', tone: plainTone },
+  { key: 'left', label: 'Left', tone: plainTone },
+  { key: 'next', label: 'Next', tone: plainTone },
+];
 
 /** The holiday list. Everyone can see it; `canManage` (Admin and PC) adds the form, removal and extra working days. */
 export const HolidaysPage = ({ canManage }: { canManage: boolean }) => {
@@ -194,6 +207,7 @@ export const HolidaysPage = ({ canManage }: { canManage: boolean }) => {
   const goThisYear = useCallback(() => setYear(thisYear), [thisYear]);
 
   const nextDiff = next ? daysUntil(next.date, today) : null;
+  const figureCounts = { total, left: remaining, next: nextDiff ?? 0 };
 
   return (
     <div className="flex w-full flex-col gap-4 sm:gap-6">
@@ -214,16 +228,24 @@ export const HolidaysPage = ({ canManage }: { canManage: boolean }) => {
         />
       </div>
 
-      <div className={cn('grid grid-cols-3 gap-2 transition-opacity duration-200 sm:gap-3', isPlaceholderData && 'opacity-50')} aria-busy={isPlaceholderData}>
-        <Stat value={String(total)} label="Total" icon={CalendarDays} tint="text-primary-600" />
-        <Stat value={String(remaining)} label="Left" icon={CalendarClock} tint="text-warning" />
-        <Stat
-          value={next && nextDiff !== null ? countdownLabel(nextDiff) : 'None'}
-          label="Next"
-          caption={next?.name}
-          icon={Timer}
-          tint="text-coral-600"
+      <div className={cn('transition-opacity duration-200', isPlaceholderData && 'opacity-50')} aria-busy={isPlaceholderData}>
+        <StatusPhoneStrip
+          label="Holiday figures"
+          items={HOLIDAY_PHONE_FIGURES}
+          counts={figureCounts}
+          display={{ next: nextDiff === null ? 'None' : nextDiff === 0 ? 'Today' : plural(nextDiff, 'day', 'days') }}
+          isLoading={isPending}
         />
+        <div className="hidden sm:block">
+          <StatusFigureStats
+            label="Holiday figures"
+            items={next ? HOLIDAY_FIGURES.map((item) => (item.key === 'next' ? { ...item, note: next.name } : item)) : HOLIDAY_FIGURES}
+            counts={figureCounts}
+            display={{ next: nextDiff !== null ? countdownLabel(nextDiff) : 'None' }}
+            isLoading={isPending}
+            phoneCompact
+          />
+        </div>
       </div>
 
       <div className={cn('grid gap-6', canManage && 'lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start')}>
