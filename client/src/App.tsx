@@ -60,6 +60,7 @@ const TestDataCleanupPage = lazy(() => import('./features/checklist/testData').t
 const AdminRecycleView = lazy(() => import('./features/checklist').then(m => ({ default: m.AdminRecycleView })));
 const FormerPeoplePage = lazy(() => import('./features/checklist/former').then(m => ({ default: m.FormerPeoplePage })));
 const SystemHealthPage = lazy(() => import('./features/admin/health').then(m => ({ default: m.SystemHealthPage })));
+const BiDashboardPage = lazy(() => import('./features/admin/biDashboard').then(m => ({ default: m.BiDashboardPage })));
 const AuditLogPage = lazy(() => import('./features/admin/auditLog').then(m => ({ default: m.AuditLogPage })));
 const DressTypesPage = lazy(() => import('./features/admin/dressTypes').then(m => ({ default: m.DressTypesPage })));
 const ChecklistNaPage = lazy(() => import('./features/admin/checklistNa').then(m => ({ default: m.ChecklistNaPage })));
@@ -387,6 +388,7 @@ const router = createBrowserRouter([
               { path: '/admin/tickets', element: <TicketList /> },
               { path: '/admin/reports', element: <ReportsPage /> },
               { element: <PcDeskRoute />, children: [{ path: '/admin/reports/checklists', element: <ChecklistSubmissionsPage /> }] },
+              { element: <PcDeskRoute />, children: [{ path: '/admin/bi', element: <BiDashboardPage /> }] },
               {
                 element: <AdminOnlyRoute />,
                 children: [
