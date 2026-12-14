@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, Grid3x3, Search, Trophy } from 'lucide-react';
+import { AlertTriangle, Grid3x3, Minus, Search, Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Combobox, EmptyState, ExportMenu, InlineError, Input, NoticeBanner, PeriodStepper, SelectDropdown, Skeleton } from '../../components';
 import { FILL_SORTS, FILL_SORT_OPTIONS, sortByScore, type FillSort } from '../checklist/instance/fillView';
@@ -86,6 +86,7 @@ export const FillHeatmapPage = ({ leading }: { leading?: ReactNode } = {}) => {
   const stores = useStoresQuery(orgWide);
 
   const data = heatmap.data;
+  const hasNoExhibition = useMemo(() => !!data?.people.some((p) => p.cells.some((c) => c.state === 'noExhibition')), [data]);
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     const all = data?.people ?? [];
@@ -397,6 +398,12 @@ export const FillHeatmapPage = ({ leading }: { leading?: ReactNode } = {}) => {
                     {DAY_LOOK[s].label}
                   </li>
                 ))}
+                {hasNoExhibition && (
+                  <li className="flex items-center gap-1.5 whitespace-nowrap t-meta font-medium text-text-muted">
+                    <Minus className="size-3 text-text-light" strokeWidth={3} aria-hidden />
+                    {DAY_LOOK.noExhibition.label}
+                  </li>
+                )}
               </ul>
             </div>
 

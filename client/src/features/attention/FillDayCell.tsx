@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Check, ChevronRight, X } from 'lucide-react';
+import { Check, ChevronRight, Minus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { Skeleton, InlineError } from '../../components';
@@ -18,9 +18,11 @@ const RING: Record<DayState, string> = {
   missed: DAY_LOOK.missed.cell,
   open: 'rounded-full border-2 border-primary-500/60 bg-primary-500/5 text-primary-600 dark:text-primary-300',
   none: 'rounded-full border border-border/70 text-text-light',
+  // Between exhibitions, for someone who only has exhibition checklists: a dash, not a ring.
+  noExhibition: 'text-text-light',
 };
 
-const GLYPH: Partial<Record<DayState, typeof Check>> = { done: Check, missed: X };
+const GLYPH: Partial<Record<DayState, typeof Check>> = { done: Check, missed: X, noExhibition: Minus };
 
 const RunAnswers = ({ run }: { run: ChecklistInstance }) => {
   const done = run.items.filter((i) => i.isDone).length;
