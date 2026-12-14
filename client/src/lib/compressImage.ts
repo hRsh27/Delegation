@@ -30,7 +30,7 @@ const decodeWithHeicFallback = async (file: File) => {
     return await decode(file);
   } catch (err) {
     if (!isHeicFile(file)) throw err;
-    const { heicTo } = await import('heic-to');
+    const { heicTo } = await import('heic-to/csp');
     const jpeg = await heicTo({ blob: file, type: 'image/jpeg', quality: 0.92 });
     return decode(new File([jpeg], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified }));
   }
