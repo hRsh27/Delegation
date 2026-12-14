@@ -51,6 +51,15 @@ export const splitRank = (rows: readonly RankRow[], size: number) => {
   return { top, bottom };
 };
 
+export type PillTone = 'good' | 'bad' | 'neutral' | 'brand';
+
+/** Green from 85, red under 65, the brand tint in between, grey with no score. */
+export const pillToneFor = (score: number | null | undefined): PillTone => {
+  if (score == null) return 'neutral';
+  if (score >= 85) return 'good';
+  return score < 65 ? 'bad' : 'brand';
+};
+
 export const scoreTone = (score: number | null | undefined) => {
   if (score == null) return 'text-text-muted';
   if (score >= 85) return 'text-success';
