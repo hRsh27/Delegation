@@ -15,6 +15,7 @@ const RESULT_TOAST: Record<EnablePushResult, { ok: boolean; text: string }> = {
   'not-configured': { ok: false, text: 'Push is not switched on for this server yet. Ask an admin.' },
   unsupported: { ok: false, text: UNSUPPORTED },
   'no-worker': { ok: false, text: UNSUPPORTED },
+  'subscribe-failed': { ok: false, text: "Couldn't turn on alerts on this browser. Reload the page and try again." },
 };
 
 const APP_DENIED = 'Alerts are blocked for KaryaOS. Allow notifications for the app in your phone settings, then try again.';
