@@ -30,7 +30,7 @@ import { hasExtraDay, isIdleHolidayRun, loadOffDayRules, type RunAssignee } from
 import { isRankable, metDeadlinePct, onTimeOfFinishedPct, pooledCompliancePct, runCompletionPct, tallyRuns, type RunOutcome } from "../scores/scoreFormulas.js"
 import { isAdminOrPc } from "../../utils/roles.js"
 import { clockParts } from "../../utils/clock.js"
-import { parentNotDeletedExpr, paginate, buildMeta, isHod, instanceInDepartmentCondition, instanceReviewedByCondition, dayStartUtc } from "./checklistInstanceShared.js"
+import { parentNotDeletedExpr, paginate, buildMeta, isHod, instanceInDepartmentCondition, instanceInTeamCondition, headTeamOf, dayStartUtc } from "./checklistInstanceShared.js"
 import { addRunQuestions, emptyQuestionTally, fillCountsOf, type FillCounts, type QuestionTally } from "./fillCounts.js"
 import { foldDayStates } from "./foldDayStates.js"
 import { exhibitionDayCover } from "./exhibitionRunPlan.js"
@@ -44,8 +44,9 @@ export const auditHistory = async (user: AccessTokenPayload, filter: { from?: st
     if (filter.from) conditions.push(gte(checklistInstances.periodStart, dayStartUtc(asOrgDay(filter.from))))
     if (filter.to) conditions.push(lt(checklistInstances.periodStart, dayStartUtc(addDays(asOrgDay(filter.to), 1))))
     if (!isAdminOrPc(user.role)) {
-        if (!isHod(user)) return { data: [], meta: buildMeta(p, 0) }
-        conditions.push(instanceReviewedByCondition(user.sub))
+        const teamOf = headTeamOf(user)
+        if (!teamOf) return { data: [], meta: buildMeta(p, 0) }
+        conditions.push(instanceInTeamCondition(teamOf))
     }
     const where = and(...conditions)
 

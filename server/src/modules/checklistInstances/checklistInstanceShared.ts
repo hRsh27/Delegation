@@ -22,7 +22,7 @@ import { CAN_VERIFY_BY_ROLE, coverCanVerify } from "./checklistVerifyRules.js"
 import { assertCoordinatorRunReviewer, coordinatorAssigneeIds, coordinatorRunSql } from "./checklistCoordinatorRun.js"
 import { type ChecklistItem, type ItemValueInput } from "./checklistItemValidators.js"
 import { dropScoreCache } from "../scores/scoreCache.js"
-import { eq, and, inArray, isNull, asc, sql, gt, lt, type SQL } from "drizzle-orm"
+import { eq, and, or, inArray, isNull, asc, sql, gt, lt, type SQL } from "drizzle-orm"
 import { CADENCE_RECURRENCES, type ChecklistCadence } from "./checklistCadence.js"
 import { AppError } from "../../utils/AppError.js"
 import { notificationService } from "../notifications/notification.service.js"
@@ -374,13 +374,12 @@ export const getDepartmentIdsForUserIds = async (userIds: string[]): Promise<Set
 
 export const assertCanView = async (instance: { assigneeIds: string[]; reviewerIds: string[] }, user: AccessTokenPayload) => {
     const isAssignee = instance.assigneeIds.some((id) => id === user.sub)
-    // A department head sees a run only when picked on it (person or reviewer), not every run of their department.
     if (isAdminOrPc(user.role) || user.role === "APPROVAL_MANAGER" || isAssignee || instance.reviewerIds.includes(user.sub)) return
+    const departmentIds = await getDepartmentIdsForUserIds(instance.assigneeIds)
+    // A department head also sees, read-only, every run filled by someone in their department. Deciding stays with reviewers.
+    if (isHod(user) && user.departmentId && departmentIds.has(user.departmentId)) return
     const covers = await approvalCoverService.activeCoversFor(user.sub)
-    if (covers.length > 0) {
-        const departmentIds = await getDepartmentIdsForUserIds(instance.assigneeIds)
-        if (covers.some((cover) => coverCanVerify(cover, departmentIds, instance.reviewerIds))) return
-    }
+    if (covers.some((cover) => coverCanVerify(cover, departmentIds, instance.reviewerIds))) return
     throw AppError.forbidden()
 }
 
@@ -569,10 +568,14 @@ export type InstanceListFilter = {
     hideEnded?: boolean
     departmentId?: string
     reviewerId?: string
+    /** A department head's team: runs filled by someone in their department, plus runs they are picked on as a reviewer. */
+    teamOf?: TeamOf
     excludeUserId?: string
     from?: string
     to?: string
 }
+
+export type TeamOf = { departmentId?: string; reviewerId: string }
 
 /** Runs this person is picked on as a reviewer. */
 export const instanceReviewedByCondition = (userId: string): SQL => sql`EXISTS (
@@ -585,6 +588,15 @@ export const instanceInDepartmentCondition = (departmentId: string): SQL => sql`
     JOIN ${users} u ON u.id = a.userId
     WHERE a.instanceId = ${checklistInstances.id} AND u.departmentId = ${departmentId}
 )`
+
+export const instanceInTeamCondition = ({ departmentId, reviewerId }: TeamOf): SQL => {
+    const reviewed = instanceReviewedByCondition(reviewerId)
+    return (departmentId && or(instanceInDepartmentCondition(departmentId), reviewed)) || reviewed
+}
+
+/** The team scope for a department head, or none for anyone else. */
+export const headTeamOf = (user: AccessTokenPayload): TeamOf | undefined =>
+    isHod(user) ? { departmentId: user.departmentId, reviewerId: user.sub } : undefined
 
 export const SUMMARY_WINDOW_DAYS = 45
 export const NOT_FINISHED_STATUSES: readonly InstanceStatusFilter[] = ["OPEN", "DUE", "OVERDUE"]
@@ -634,6 +646,7 @@ export const instanceConditions = (filter: InstanceListFilter): SQL | undefined 
 
     if (filter.departmentId) conditions.push(instanceInDepartmentCondition(filter.departmentId))
     if (filter.reviewerId) conditions.push(instanceReviewedByCondition(filter.reviewerId))
+    if (filter.teamOf) conditions.push(instanceInTeamCondition(filter.teamOf))
 
     if (filter.userId && filter.hideEnded !== false) conditions.push(sql`NOT ${closedBeforeTodayExpr}`)
 
