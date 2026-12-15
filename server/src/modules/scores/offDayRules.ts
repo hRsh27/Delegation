@@ -21,12 +21,15 @@ export const loadOffDayRules = async (from: string, to: string): Promise<OffDayR
 
 export const hasExtraDay = (rules: OffDayRules, date: string): boolean => rules.extras.some((e) => e.date === date)
 
+/** A daily checklist is never due on a Sunday, holiday or not — it is mentioned as a holiday only when the date is actually one. */
+const isSundayDate = (date: string): boolean => new Date(`${date}T00:00:00Z`).getUTCDay() === 0
+
 export const notIdleHolidayRunSql = (run: string): SQL => {
     const ci = sql.raw(run)
     const day = sql`DATE_FORMAT(${ci}.periodStart, '%Y-%m-%d')`
     return sql`NOT (
         ${ci}.recurrence <> 'ONE_TIME'
-        AND EXISTS (SELECT 1 FROM ${holidays} h WHERE h.date = ${day})
+        AND (EXISTS (SELECT 1 FROM ${holidays} h WHERE h.date = ${day}) OR DAYOFWEEK(${ci}.periodStart) = 1)
         AND (NOT EXISTS (SELECT 1 FROM ${checklistInstanceItems} hi WHERE hi.instanceId = ${ci}.id)
              OR EXISTS (SELECT 1 FROM ${checklistInstanceItems} hi WHERE hi.instanceId = ${ci}.id AND hi.isDone = 0))
         AND NOT EXISTS (
@@ -54,7 +57,7 @@ export const isIdleHolidayRun = (
     assignees: readonly RunAssignee[],
 ): boolean =>
     isIdleHolidayRunFor(
-        { recurrence: run.recurrence, complete: run.complete, storeId: run.storeId, onHoliday: rules.holidayDates.has(run.date) },
+        { recurrence: run.recurrence, complete: run.complete, storeId: run.storeId, onHoliday: rules.holidayDates.has(run.date) || isSundayDate(run.date) },
         rules.extras.filter((e) => e.date === run.date),
         assignees,
     )

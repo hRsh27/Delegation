@@ -47,3 +47,48 @@ describe('web alerts follow whoever is signed in', () => {
     expect(api.pushSubscribe).not.toHaveBeenCalled();
   });
 });
+
+// base64url-encodes raw bytes without Node's Buffer, which this browser-targeted project has no types for.
+const toBase64Url = (bytes: number[]): string =>
+  btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+describe('turning alerts on for the first time (no subscription yet)', () => {
+  // A real VAPID public key: 65 bytes, uncompressed P-256 point, starting 0x04.
+  const VALID_KEY = toBase64Url([4, ...Array<number>(64).fill(7)]);
+  const subscribe = vi.fn();
+
+  const stubNoSubscription = () => {
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({ pushManager: { getSubscription: async () => null, subscribe } }) } });
+  };
+
+  beforeEach(() => subscribe.mockReset());
+
+  it('subscribes and links the browser once a valid key is given', async () => {
+    subscribe.mockResolvedValue(subscription);
+    stubNoSubscription();
+    const { enablePush } = await import('./push');
+    expect(await enablePush(VALID_KEY)).toBe('ok');
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    const key = subscribe.mock.calls[0]![0].applicationServerKey as Uint8Array;
+    expect(key).toHaveLength(65);
+    expect(key[0]).toBe(4);
+    expect(api.pushSubscribe).toHaveBeenCalledWith({ endpoint: 'https://push.example/abc' });
+  });
+
+  it('rejects a key of the wrong length before ever asking the browser to subscribe', async () => {
+    stubNoSubscription();
+    const { enablePush } = await import('./push');
+    const tooShort = toBase64Url([4, 1, 2, 3]);
+    expect(await enablePush(tooShort)).toBe('bad-key');
+    expect(subscribe).not.toHaveBeenCalled();
+  });
+
+  it('maps a browser/push-service subscribe failure to one plain result, not its own raw error text', async () => {
+    // A plain throwing function here, not vi.fn(): a mocked rejection on this path confuses Vitest's own
+    // unhandled-rejection tracking into failing the test even though enablePush catches it correctly.
+    const rejecting = async () => { throw new Error('Registration failed - could not retrieve the public key'); };
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({ pushManager: { getSubscription: async () => null, subscribe: rejecting } }) } });
+    const { enablePush } = await import('./push');
+    expect(await enablePush(VALID_KEY)).toBe('subscribe-failed');
+  });
+});
