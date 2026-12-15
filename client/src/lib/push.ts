@@ -39,7 +39,7 @@ export const isPushOnThisDevice = async () => {
   return !!(await currentSubscription());
 };
 
-export type EnablePushResult = 'ok' | 'denied' | 'unsupported' | 'not-configured' | 'no-worker';
+export type EnablePushResult = 'ok' | 'denied' | 'unsupported' | 'not-configured' | 'no-worker' | 'subscribe-failed';
 
 export const enablePush = async (publicKey: string | null): Promise<EnablePushResult> => {
   if (!pushSupported()) return 'unsupported';
@@ -48,9 +48,16 @@ export const enablePush = async (publicKey: string | null): Promise<EnablePushRe
   if (!registration) return 'no-worker';
   const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
   if (permission !== 'granted') return 'denied';
-  const subscription =
-    (await registration.pushManager.getSubscription()) ??
-    (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(publicKey) }));
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) {
+    try {
+      subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(publicKey) });
+    } catch {
+      // The browser or the push service (not our server) refused the raw request — surface one plain, actionable message
+      // instead of letting its own technical error text (e.g. "could not retrieve the public key") reach the user.
+      return 'subscribe-failed';
+    }
+  }
   await notificationApi.pushSubscribe(subscription.toJSON());
   rememberEndpoint(subscription.endpoint);
   return 'ok';
