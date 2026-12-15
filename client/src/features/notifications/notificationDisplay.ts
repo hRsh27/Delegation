@@ -1,5 +1,5 @@
 import {
-  TicketCheck, CheckSquare, ClipboardCheck, ShieldCheck, XCircle, AlarmClock, PauseCircle, Flag, Hourglass, Bell, MessageSquare, DoorOpen, CalendarClock, UserPlus, UserX, ArrowRightCircle, Siren, Ban, ShieldQuestion, Activity, Handshake, CalendarOff,
+  TicketCheck, CheckSquare, ClipboardCheck, ShieldCheck, XCircle, AlarmClock, PauseCircle, Flag, Hourglass, Bell, MessageSquare, DoorOpen, CalendarClock, UserPlus, UserX, ArrowRightCircle, Siren, Ban, ShieldQuestion, Activity, Handshake, CalendarOff, ListTodo,
   type LucideIcon,
 } from 'lucide-react';
 import type { Notification } from '@/api/notifications';
@@ -36,6 +36,7 @@ const KIND: Array<{ match: string; icon: LucideIcon; tile: string; label: string
   { match: 'TASK', icon: CheckSquare, tile: 'bg-linear-to-br from-info to-info/70 text-white', label: 'Delegation' },
   { match: 'CHECKLIST', icon: ClipboardCheck, tile: 'bg-linear-to-br from-coral-500 to-coral-600 text-white', label: 'Checklist' },
   { match: 'LEAVE', icon: CalendarOff, tile: 'bg-linear-to-br from-success to-success/70 text-white', label: 'Leave' },
+  { match: 'TODO', icon: ListTodo, tile: 'bg-linear-to-br from-primary-500 to-primary-600 text-white', label: 'To-do' },
   { match: 'ACCESS', icon: UserPlus, tile: 'bg-linear-to-br from-primary-500 to-primary-600 text-white', label: 'Access' },
 ];
 
@@ -54,6 +55,7 @@ export const notificationPath = (n: Pick<Notification, 'ticketId' | 'taskId' | '
   if (n.type === 'WORK_HANDED_OVER') return '/';
   if (n.type?.startsWith('LEAVE_')) return '/leave';
   if (n.type?.startsWith('ACCESS_')) return '/admin/directory?tab=users';
+  if (n.type?.startsWith('TODO_')) return '/todo';
   if (n.ticketId) return `/tickets?open=${n.ticketId}`;
   if (n.taskId) return `/tasks?open=${n.taskId}`;
   if (n.checklistInstanceId) return `/checklists/${n.checklistInstanceId}`;
