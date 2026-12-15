@@ -382,6 +382,8 @@ export const todos = mysqlTable(
     completed: boolean('completed').notNull().default(false),
     dueDate: datetime('dueDate', { mode: 'date' }),
     priority: mysqlEnum('priority', TODO_PRIORITIES).notNull().default('medium'),
+    dueSoonNotifiedAt: datetime('dueSoonNotifiedAt', { mode: 'date' }),
+    overdueNotifiedAt: datetime('overdueNotifiedAt', { mode: 'date' }),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
     updatedAt: datetime('updatedAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
   },
