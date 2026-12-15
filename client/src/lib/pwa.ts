@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { API_BASE } from '../api/http';
 
 export const registerServiceWorker = () => {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
@@ -7,6 +8,7 @@ export const registerServiceWorker = () => {
     navigator.serviceWorker
       .register('/sw.js')
       .then((registration) => {
+        void navigator.serviceWorker.ready.then((ready) => ready.active?.postMessage({ type: 'API_URL', url: API_BASE }));
         navigator.serviceWorker.addEventListener('message', (event) => {
           const data = event.data as { type?: string; url?: string } | undefined;
           if (data?.type === 'OPEN_URL' && data.url) window.location.assign(data.url);

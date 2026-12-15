@@ -57,7 +57,7 @@ export const useNotificationSocket = ({ onArrive, navigate }: Options = {}) => {
 
             const doNavigate = navigateRef.current;
             if (!doNavigate || !n?.id || !n.title) return;
-            const path = notificationPath({ ticketId: n.ticketId ?? null, taskId: n.taskId ?? null, checklistInstanceId: n.checklistInstanceId ?? null });
+            const path = notificationPath({ type: n.type, ticketId: n.ticketId ?? null, taskId: n.taskId ?? null, checklistInstanceId: n.checklistInstanceId ?? null });
             const id = n.id;
             toast.info(n.title, {
                 id,
