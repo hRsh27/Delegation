@@ -29,6 +29,19 @@ const toKey = (base64: string) => {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 };
 
+// A VAPID public key is always an uncompressed P-256 point: exactly 65 bytes, starting with 0x04. Anything else
+// (a truncated/misquoted .env value, a key copied with extra characters) is what makes the browser's own push
+// service reject subscribe() with its own confusing text ("Registration failed - could not retrieve the public
+// key") — catching the bad length here first gives a message that actually points at the real cause.
+const parsePublicKey = (base64: string): ReturnType<typeof toKey> | null => {
+  try {
+    const key = toKey(base64);
+    return key.length === 65 && key[0] === 4 ? key : null;
+  } catch {
+    return null;
+  }
+};
+
 const currentSubscription = async () => {
   const registration = await navigator.serviceWorker.getRegistration();
   return registration ? registration.pushManager.getSubscription() : null;
@@ -39,7 +52,7 @@ export const isPushOnThisDevice = async () => {
   return !!(await currentSubscription());
 };
 
-export type EnablePushResult = 'ok' | 'denied' | 'unsupported' | 'not-configured' | 'no-worker' | 'subscribe-failed';
+export type EnablePushResult = 'ok' | 'denied' | 'unsupported' | 'not-configured' | 'no-worker' | 'subscribe-failed' | 'bad-key';
 
 export const enablePush = async (publicKey: string | null): Promise<EnablePushResult> => {
   if (!pushSupported()) return 'unsupported';
@@ -50,8 +63,10 @@ export const enablePush = async (publicKey: string | null): Promise<EnablePushRe
   if (permission !== 'granted') return 'denied';
   let subscription = await registration.pushManager.getSubscription();
   if (!subscription) {
+    const key = parsePublicKey(publicKey);
+    if (!key) return 'bad-key';
     try {
-      subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(publicKey) });
+      subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     } catch {
       // The browser or the push service (not our server) refused the raw request — surface one plain, actionable message
       // instead of letting its own technical error text (e.g. "could not retrieve the public key") reach the user.
