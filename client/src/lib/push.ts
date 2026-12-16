@@ -29,11 +29,13 @@ const toKey = (base64: string) => {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 };
 
+type ServerKey = ReturnType<typeof toKey>;
+
 // A VAPID public key is always an uncompressed P-256 point: exactly 65 bytes, starting with 0x04. Anything else
 // (a truncated/misquoted .env value, a key copied with extra characters) is what makes the browser's own push
 // service reject subscribe() with its own confusing text ("Registration failed - could not retrieve the public
 // key") — catching the bad length here first gives a message that actually points at the real cause.
-const parsePublicKey = (base64: string): ReturnType<typeof toKey> | null => {
+const parsePublicKey = (base64: string): ServerKey | null => {
   try {
     const key = toKey(base64);
     return key.length === 65 && key[0] === 4 ? key : null;
@@ -54,6 +56,29 @@ export const isPushOnThisDevice = async () => {
 
 export type EnablePushResult = 'ok' | 'denied' | 'unsupported' | 'not-configured' | 'no-worker' | 'subscribe-failed' | 'bad-key';
 
+const madeWithKey = (subscription: PushSubscription, key: ServerKey) => {
+  const used = subscription.options?.applicationServerKey;
+  if (!used) return true;
+  const bytes = new Uint8Array(used);
+  return bytes.length === key.length && bytes.every((b, i) => b === key[i]);
+};
+
+/** A subscription made with the server's old key never receives anything, so it is swapped for one made with the current key. */
+const subscriptionFor = async (registration: ServiceWorkerRegistration, key: ServerKey) => {
+  const existing = await registration.pushManager.getSubscription();
+  if (existing && madeWithKey(existing, key)) return existing;
+  if (existing) {
+    await notificationApi.pushUnsubscribe(existing.endpoint).catch(() => undefined);
+    await existing.unsubscribe().catch(() => false);
+  }
+  return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+};
+
+const link = async (subscription: PushSubscription) => {
+  await notificationApi.pushSubscribe(subscription.toJSON());
+  rememberEndpoint(subscription.endpoint);
+};
+
 export const enablePush = async (publicKey: string | null): Promise<EnablePushResult> => {
   if (!pushSupported()) return 'unsupported';
   if (!publicKey) return 'not-configured';
@@ -61,34 +86,33 @@ export const enablePush = async (publicKey: string | null): Promise<EnablePushRe
   if (!registration) return 'no-worker';
   const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
   if (permission !== 'granted') return 'denied';
-  let subscription = await registration.pushManager.getSubscription();
-  if (!subscription) {
-    const key = parsePublicKey(publicKey);
-    if (!key) return 'bad-key';
-    try {
-      subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-    } catch {
-      // The browser or the push service (not our server) refused the raw request — surface one plain, actionable message
-      // instead of letting its own technical error text (e.g. "could not retrieve the public key") reach the user.
-      return 'subscribe-failed';
-    }
+  const key = parsePublicKey(publicKey);
+  if (!key) return 'bad-key';
+  let subscription: PushSubscription;
+  try {
+    subscription = await subscriptionFor(registration, key);
+  } catch {
+    // The browser or the push service (not our server) refused the raw request — surface one plain, actionable message
+    // instead of letting its own technical error text (e.g. "could not retrieve the public key") reach the user.
+    return 'subscribe-failed';
   }
-  await notificationApi.pushSubscribe(subscription.toJSON());
-  rememberEndpoint(subscription.endpoint);
+  await link(subscription);
   return 'ok';
 };
 
 /**
  * On every start: link this browser's alerts to whoever is signed in now. Chrome keeps one subscription per site,
  * so without this a phone keeps ringing for the first person who turned alerts on there, and the next person's
- * screen still says alerts are on while their alerts go nowhere. Does nothing until alerts were allowed once.
+ * screen still says alerts are on while their alerts go nowhere. Also renews a subscription made with the server's
+ * old key. Does nothing until alerts were allowed once.
  */
 export const syncWebPush = async () => {
   if (!pushSupported() || Notification.permission !== 'granted') return;
-  const subscription = await currentSubscription();
-  if (!subscription) return;
-  await notificationApi.pushSubscribe(subscription.toJSON());
-  rememberEndpoint(subscription.endpoint);
+  const registration = await navigator.serviceWorker.getRegistration();
+  if (!registration || !(await registration.pushManager.getSubscription())) return;
+  const key = parsePublicKey((await notificationApi.pushStatus()).data.publicKey ?? '');
+  if (!key) return;
+  await link(await subscriptionFor(registration, key));
 };
 
 /** Called on sign-out while the session is still valid, so the next person on this browser doesn't get these alerts. */

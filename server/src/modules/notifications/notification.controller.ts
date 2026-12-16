@@ -17,6 +17,7 @@ const isPushServiceUrl = (value: string) => {
     }
 }
 const subscribeSchema = z.object({ endpoint: z.string().url().max(2048).refine(isPushServiceUrl, "That is not a supported push service address."), keys: z.object({ p256dh: z.string().min(1).max(255), auth: z.string().min(1).max(255) }) })
+const renewSchema = z.object({ oldEndpoint: z.string().url().max(2048), subscription: subscribeSchema })
 const unsubscribeSchema = z.object({ endpoint: z.string().url().max(2048) })
 const appTokenSchema = z.object({ platform: z.enum(NATIVE_PUSH_PLATFORMS), token: z.string().trim().min(1).max(4096) })
 const appRemoveSchema = z.object({ token: z.string().trim().min(1).max(4096) })
@@ -65,6 +66,13 @@ export const notificationController = {
         if (!(await pushService.isConfigured())) { res.status(503).json({ success : false, message : "Push notifications are not set up on this server yet." }); return }
         await pushService.subscribe(req.user!.sub, subscribeSchema.parse(req.body), req.get("user-agent") ?? undefined)
         res.json({ success : true })
+    }),
+
+    pushRenew : asyncHandler(async (req : Request , res : Response) => {
+        if (!(await pushService.isConfigured())) { res.status(503).json({ success : false, message : "Push notifications are not set up on this server yet." }); return }
+        const { oldEndpoint, subscription } = renewSchema.parse(req.body)
+        const renewed = await pushService.renew(oldEndpoint, subscription)
+        res.status(renewed ? 200 : 404).json({ success : renewed })
     }),
 
     pushUnsubscribe : asyncHandler(async (req : Request , res : Response) => {

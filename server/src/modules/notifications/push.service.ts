@@ -9,12 +9,13 @@ import { ALARM_TYPE, URGENT_TYPE, emailUrgentWithoutPush } from "./urgentEmail.j
 import { signAlarmSnoozeToken } from "../checklistInstances/checklistAlarmToken.js"
 import { SNOOZE_CHOICES_BY_KIND, alarmKindOf } from "../checklistInstances/alarmSnooze.js"
 import { nativeConfigured, platformConfigured, sendNative, type NativeMessage } from "./nativePush.js"
+import { alertTag, pathFor, webPushGone } from "./pushRules.js"
 
 const SNOOZE_TOKEN_LIFETIME_MS = 24 * 60 * 60 * 1000
 
 export type PushSubscriptionInput = { endpoint: string; keys: { p256dh: string; auth: string } }
 export type NotificationPrefs = { quietStart: string | null; quietEnd: string | null; morningDigest: boolean }
-type PushRow = { recipientId: string; type: string; title: string; message: string; ticketId: string | null; taskId: string | null; checklistInstanceId: string | null }
+type PushRow = { id: string; recipientId: string; type: string; title: string; message: string; ticketId: string | null; taskId: string | null; checklistInstanceId: string | null }
 
 type VapidKeys = { publicKey: string; privateKey: string }
 
@@ -70,15 +71,6 @@ const inQuietHours = (prefs: Pick<NotificationPrefs, "quietStart" | "quietEnd"> 
     return prefs.quietStart < prefs.quietEnd ? t >= prefs.quietStart && t < prefs.quietEnd : t >= prefs.quietStart || t < prefs.quietEnd
 }
 
-const pathFor = (n: Pick<PushRow, "ticketId" | "taskId" | "checklistInstanceId"> & { type?: string }) => {
-    if (n.type?.startsWith("SYSTEM_")) return "/admin/system-health"
-    if (n.type?.startsWith("LEAVE_")) return "/leave"
-    if (n.ticketId) return `/tickets?open=${n.ticketId}`
-    if (n.taskId) return `/tasks?open=${n.taskId}`
-    if (n.checklistInstanceId) return `/checklists/${n.checklistInstanceId}`
-    return "/"
-}
-
 // The phone's snooze buttons follow the alarm: short ones before a daily run closes, longer ones on a due day.
 const alarmSnoozeChoices = async (rows: PushRow[]) => {
     const ids = [...new Set(rows.flatMap((r) => (r.type === ALARM_TYPE && r.checklistInstanceId ? [r.checklistInstanceId] : [])))]
@@ -104,7 +96,7 @@ const sendOne = async (sub: typeof pushSubscriptions.$inferSelect, payload: Reco
         await db.update(pushSubscriptions).set({ lastUsedAt: new Date() }).where(eq(pushSubscriptions.id, sub.id))
     } catch (err) {
         const status = (err as { statusCode?: number }).statusCode
-        if (status === 404 || status === 410) await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, sub.id))
+        if (webPushGone(status)) await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, sub.id))
         else console.error("Push send failed", status ?? err)
     }
 }
@@ -134,6 +126,17 @@ export const pushService = {
             userAgent: userAgent?.slice(0, 255) ?? null,
         }
         await db.insert(pushSubscriptions).values(values).onDuplicateKeyUpdate({ set: { userId, p256dh: values.p256dh, auth: values.auth, userAgent: values.userAgent } })
+    },
+
+    /** The service worker reports a renewed push address. It has no sign-in, so knowing the old address (only that browser and this server do) proves whose it is. */
+    async renew(oldEndpoint: string, input: PushSubscriptionInput) {
+        const oldHash = hashEndpoint(oldEndpoint)
+        const [old] = await db.select({ userId: pushSubscriptions.userId, userAgent: pushSubscriptions.userAgent })
+            .from(pushSubscriptions).where(eq(pushSubscriptions.endpointHash, oldHash)).limit(1)
+        if (!old) return false
+        await this.subscribe(old.userId, input, old.userAgent ?? undefined)
+        if (oldEndpoint !== input.endpoint) await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpointHash, oldHash))
+        return true
     },
 
     async unsubscribe(userId: string, endpoint: string) {
@@ -204,7 +207,7 @@ export const pushService = {
                     snoozeChoices: snoozeChoicesOf.get(row.checklistInstanceId) ?? SNOOZE_CHOICES_BY_KIND.CLOSING,
                 }
                 : {}
-            const payload = { title: row.title, body: row.message.slice(0, 180), url: pathFor(row), tag: `n-${row.type}-${row.ticketId ?? row.taskId ?? row.checklistInstanceId ?? row.recipientId}`, urgent, alarm, badge: unread.get(row.recipientId) ?? 1, ...snooze }
+            const payload = { title: row.title, body: row.message.slice(0, 180), url: pathFor(row), tag: alertTag(row), urgent, alarm, badge: unread.get(row.recipientId) ?? 1, ...snooze }
             for (const sub of subs.filter((s) => s.userId === row.recipientId)) jobs.push(sendOne(sub, payload))
             const message: NativeMessage = { title: payload.title, body: payload.body, url: payload.url, tag: payload.tag, alarm, urgent, badge: payload.badge }
             for (const device of devices.filter((d) => d.userId === row.recipientId)) jobs.push(sendToApp(device, message))
