@@ -100,15 +100,14 @@ const SNOOZE_ACTIONS = {
   snoozeTomorrow: { choice: 'tomorrow', title: 'Until tomorrow', again: 'tomorrow' },
 };
 
-// Browsers cap a notification at 2 action buttons total, and "Open" always takes one, so an alarm gets room for
-// only its single most useful snooze choice: 10 min before a daily checklist closes, 2 h on a due day. Passing a
-// 3rd action isn't just ignored on every browser - some drop the whole notification rather than trim it.
+// Browsers cap a notification at 2 action buttons, so an alarm shows its 2 most useful snooze choices and a tap on
+// the body opens the task. Passing a 3rd action isn't just ignored on every browser - some drop the whole notification.
 const snoozeActionsFor = (choices) => {
   const wanted = Array.isArray(choices) && choices.length ? choices : ['10m', '30m'];
   return Object.entries(SNOOZE_ACTIONS)
     .filter(([, a]) => wanted.includes(a.choice))
     .sort(([, a], [, b]) => wanted.indexOf(a.choice) - wanted.indexOf(b.choice))
-    .slice(0, 1)
+    .slice(0, 2)
     .map(([action, a]) => ({ action, title: a.title }));
 };
 
@@ -134,7 +133,7 @@ self.addEventListener('push', (event) => {
         silent: false,
         requireInteraction: alarm || !!data.urgent,
         timestamp: Date.now(),
-        actions: alarm && data.snoozeToken ? [{ action: 'open', title: 'Open' }, ...snoozeActionsFor(data.snoozeChoices)] : [{ action: 'open', title: 'Open' }],
+        actions: alarm && data.snoozeToken ? snoozeActionsFor(data.snoozeChoices) : [{ action: 'open', title: 'Open' }],
         data: { url: data.url || '/', apiUrl: data.apiUrl, snoozeToken: data.snoozeToken },
       }),
       self.navigator && self.navigator.setAppBadge ? (badge > 0 ? self.navigator.setAppBadge(badge) : self.navigator.clearAppBadge()).catch(() => undefined) : Promise.resolve(),
