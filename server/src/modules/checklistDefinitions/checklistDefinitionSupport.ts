@@ -17,6 +17,7 @@ import {
 import { eq, and, asc, desc, count, gte, inArray, isNull, lte, sql, type SQL } from "drizzle-orm"
 import type { DefinitionSort } from "./checklistDefinition.validation.js"
 import { cached, cacheKey } from "../../config/queryCache.js"
+import { ANSWER_PHOTO_ASKED_SQL, ANSWER_PHOTO_COUNT_SQL } from "../checklistInstances/answerPhotoSql.js"
 import { env } from "../../config/env.js"
 import { AppError } from "../../utils/AppError.js"
 import type { UpdateChecklistDefinitionInput } from "./checklistDefinition.validation.js"
@@ -183,11 +184,14 @@ export const statsByDefinition = async (definitionIds: string[]): Promise<Map<st
                     SUM(cii.isDone) AS doneItems,
                     SUM(CASE WHEN ci.periodStart <= ${localNow} AND ci.periodEnd >= ${localNow} THEN 1 ELSE 0 END) AS currentItems,
                     SUM(CASE WHEN ci.periodStart <= ${localNow} AND ci.periodEnd >= ${localNow} THEN cii.isDone ELSE 0 END) AS currentDone,
-                    SUM(cii.requiredImageCount > 0) AS itemsRequiringPhotos,
+                    SUM(cii.requiredImageCount > 0 OR (cii.isDone = 1 AND ${ANSWER_PHOTO_ASKED_SQL})) AS itemsRequiringPhotos,
                     SUM(
-                        CASE WHEN cii.requiredImageCount > 0
-                            AND (CASE WHEN cii.requiresLivePhoto THEN COALESCE(img.liveCount, 0) ELSE COALESCE(img.totalCount, 0) END) >= cii.requiredImageCount
-                        THEN 1 ELSE 0 END
+                        CASE
+                            WHEN cii.requiredImageCount > 0 THEN
+                                (CASE WHEN cii.requiresLivePhoto THEN COALESCE(img.liveCount, 0) ELSE COALESCE(img.totalCount, 0) END) >= cii.requiredImageCount
+                            WHEN cii.isDone = 1 AND ${ANSWER_PHOTO_ASKED_SQL} THEN ${ANSWER_PHOTO_COUNT_SQL} >= 1
+                            ELSE 0
+                        END
                     ) AS photoCompliantItems,
                     SUM(CASE WHEN ${GATED_BOOLEAN_ITEM_EXPR} THEN 1 ELSE 0 END) AS gatedBooleanItems,
                     SUM(CASE WHEN ${FLAGGED_BOOLEAN_ANSWER_EXPR} THEN 1 ELSE 0 END) AS flaggedItems

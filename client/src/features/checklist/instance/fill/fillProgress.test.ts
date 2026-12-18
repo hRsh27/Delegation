@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { photosMissingOf } from './fillProgress';
+import { computeRisk } from '../../../verification/verificationModel';
 import type { ChecklistInstanceImage, ChecklistInstanceItem } from '../../../../api/checklistInstances';
 
 const photo = (over: Partial<ChecklistInstanceImage> = {}): ChecklistInstanceImage => ({
@@ -152,5 +153,40 @@ describe('photosMissingOf', () => {
 
   it('leaves a plain Yes/No with no photo rule alone', () => {
     expect(photosMissingOf([item({ itemType: 'YES_NO', requiredImageCount: 0, booleanAnswer: 'YES' })])).toEqual({ count: 0, firstId: null });
+  });
+});
+
+describe('computeRisk photo questions', () => {
+  const askedOnYes = (images: ChecklistInstanceImage[] = []) =>
+    item({ itemType: 'YES_NO', requiredImageCount: 0, booleanAnswer: 'YES', yesActions: ['REQUIRE_PHOTO'], images });
+
+  it('counts a photo asked for on a Yes answer, so the panel never says none was asked', () => {
+    const risk = computeRisk({ items: [askedOnYes([photo({ purpose: 'CONDITIONAL_YES' })])] });
+    expect({ needed: risk.photosNeeded, have: risk.photosHave, taken: risk.photosTaken }).toEqual({ needed: 1, have: 1, taken: 1 });
+  });
+
+  it('shows that Yes photo as missing when it was skipped', () => {
+    const risk = computeRisk({ items: [askedOnYes()] });
+    expect({ needed: risk.photosNeeded, have: risk.photosHave }).toEqual({ needed: 1, have: 0 });
+  });
+
+  it('counts a question with its own photo count once, even with a Yes rule on top', () => {
+    const both = item({ itemType: 'YES_NO', requiredImageCount: 1, booleanAnswer: 'YES', yesActions: ['REQUIRE_PHOTO'], images: [photo()] });
+    expect(computeRisk({ items: [both] }).photosNeeded).toBe(1);
+  });
+
+  it('keeps a run with a skipped Yes photo out of the clean group', () => {
+    const risk = computeRisk({ items: [askedOnYes()] });
+    expect({ missing: risk.missingPhotos, needsAttention: risk.needsAttention }).toEqual({ missing: 1, needsAttention: true });
+  });
+
+  it('treats a rejected Yes photo as missing', () => {
+    const risk = computeRisk({ items: [askedOnYes([photo({ purpose: 'CONDITIONAL_YES', reviewStatus: 'REJECTED' })])] });
+    expect({ have: risk.photosHave, missing: risk.missingPhotos }).toEqual({ have: 0, missing: 1 });
+  });
+
+  it('asks for nothing when no question has a photo rule', () => {
+    const risk = computeRisk({ items: [item({ itemType: 'YES_NO', requiredImageCount: 0, booleanAnswer: 'YES' })] });
+    expect({ needed: risk.photosNeeded, taken: risk.photosTaken }).toEqual({ needed: 0, taken: 0 });
   });
 });

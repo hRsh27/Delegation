@@ -91,7 +91,7 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
   const criticalItems = useMemo(() => items.filter((i) => itemFlags(i).criticalFailed), [items]);
   const period = formatPeriodSpan(instance);
   const submittedDay = instance.submittedAt ? formatDateLocal(instance.submittedAt) : null;
-  const photos = risk.photosNeeded > 0 ? `${risk.photosHave}/${risk.photosNeeded}` : risk.photosTaken > 0 ? `${risk.photosTaken} taken` : 'Not needed';
+  const photos = risk.photosNeeded > 0 ? `${risk.photosHave}/${risk.photosNeeded}` : risk.photosTaken > 0 ? `${risk.photosTaken} added` : 'None asked';
 
   const goTo = useCallback((id: string) => {
     const inChecked = checkedItems.some((i) => i.id === id);
@@ -253,7 +253,7 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
             <span className="grid min-w-0 flex-1 grid-cols-3 divide-x divide-border/60 py-2">
               <SummaryFigure label="Done" value={`${Math.round(risk.completion)}%`} tone={FIGURE_TONE[rateTone(risk.completion)]} />
               <SummaryFigure
-                label="Photos"
+                label="Photo Qs"
                 value={risk.photosNeeded > 0 ? `${risk.photosHave}/${risk.photosNeeded}` : 'None'}
                 tone={risk.photosNeeded === 0 ? 'text-text-muted' : risk.photosHave < risk.photosNeeded ? 'text-danger' : 'text-success'}
               />
@@ -283,8 +283,8 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
             onClick={jumpTo(firstUnanswered)}
           />
           <FigureCard
-            label="Photos"
-            help={risk.photosNeeded === 0 ? (risk.photosTaken > 0 ? `${risk.photosTaken} photo${risk.photosTaken === 1 ? ' was' : 's were'} added. None of the questions asks for one.` : 'No photos are needed for this checklist.') : `${risk.photosHave} of ${risk.photosNeeded} required photo questions have their photos.`}
+            label="Photo questions"
+            help={risk.photosNeeded === 0 ? (risk.photosTaken > 0 ? `${risk.photosTaken} photo${risk.photosTaken === 1 ? ' was' : 's were'} added. No question asks for one.` : 'No question in this checklist asks for a photo.') : `${risk.photosHave} of ${risk.photosNeeded} questions that ask for a photo have what they need. A photo asked for on a Yes or No answer counts too.`}
             value={risk.photosNeeded === 0 ? null : risk.photosHave}
             text={photos}
             tone={risk.photosNeeded === 0 ? 'plain' : risk.photosHave < risk.photosNeeded ? 'bad' : 'good'}

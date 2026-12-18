@@ -117,7 +117,7 @@ export const PersonChecklistView = ({
     ['Due', workDue],
     ['Done', workDone],
     ['Completion % (done of due)', exportWholePct(workRate)],
-    ['Photo proof % (required photos uploaded)', exportWholePct(photo?.photoRate)],
+    ['Photo proof % (delegation checklist items with their photos)', exportWholePct(photo?.photoRate)],
     [],
     ['Created in this period', 'Done', 'Created'],
     ['Direct Task', taskStats.done, taskStats.total],
@@ -242,8 +242,8 @@ export const PersonChecklistView = ({
               {taskTotals.isError
                 ? "Photo numbers didn't load"
                 : photo?.photoRate == null
-                  ? 'No photo-evidence items in this period'
-                  : `${photo.photoOk} of ${photo.photoItems} required photos uploaded`}
+                  ? 'No checklist items asked for a photo in this period'
+                  : `${photo.photoOk} of ${photo.photoItems} checklist items had their photos`}
             </span>
           </div>
         </div>
