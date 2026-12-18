@@ -16,6 +16,7 @@ const PAGE_LABELS: { pattern: RegExp; label: string }[] = [
   { pattern: /^\/analytics/, label: 'Analytics' },
   { pattern: /^\/verify/, label: 'Verification Queue' },
   { pattern: /^\/team\/fill/, label: 'Checklist Fill' },
+  { pattern: /^\/team\/bi(\/|$)/, label: 'Team BI' },
   { pattern: /^\/team/, label: 'Team Overview' },
   { pattern: /^\/admin\/owner/, label: 'Owner view' },
   { pattern: /^\/admin\/?$/, label: 'Overview' },

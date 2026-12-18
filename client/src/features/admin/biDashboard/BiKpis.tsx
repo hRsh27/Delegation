@@ -1,49 +1,94 @@
-import { Gauge } from 'lucide-react';
-import type { ExplorerRow } from '../../../api/scores';
+import { ChevronRight, Gauge } from 'lucide-react';
+import type { ExplorerBlock, ExplorerRow } from '../../../api/scores';
 import { InlineError, Skeleton } from '../../../components';
 import { STAT_PHONE_CENTER, STAT_ROW_PHONE_CENTER } from '../../../components/statSurface';
-import { MODULE_LABEL } from '../../../lib/scoreLabels';
+import { complianceLabel, MODULE_LABEL, SCORE_LABEL, type ScoreModule } from '../../../lib/scoreLabels';
 import { useStatCountFormat } from '../../../lib/statCount';
 import { cn } from '@/lib/utils';
 import { formatPercent } from '../analytics/analyticsDisplay';
-import { delta, MODULE_COLOR, MODULES, scoreTone } from './biDashboardData';
+import { delta, MODULE_COLOR, MODULES, scoreTone, type BiModule } from './biDashboardData';
 import { DeltaPill } from './BiPill';
 
-interface KpiProps {
+interface KpiTile {
+  key: string;
   label: string;
   score: number | null | undefined;
   previous: number | null | undefined;
   detail: string;
   color: string;
-  icon?: boolean;
+  lead?: boolean;
+  onPick?: () => void;
 }
 
-const Kpi = ({ label, score, previous, detail, color, icon }: KpiProps) => (
-  <div className={cn('flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-surface p-3 sm:p-4', STAT_PHONE_CENTER)}>
-    <div className={cn('flex items-center gap-1.5', STAT_ROW_PHONE_CENTER)}>
-      {icon ? <Gauge className="size-4 shrink-0 text-text-secondary" aria-hidden /> : <span className="size-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />}
-      <span className="t-meta font-display font-semibold text-text-secondary">{label}</span>
-    </div>
-    <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1', STAT_ROW_PHONE_CENTER)}>
-      <span className={cn('t-stat tabular-nums', scoreTone(score))}>{formatPercent(score)}</span>
-      <DeltaPill delta={delta(score, previous)} />
-    </div>
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden>
-      <span className="block h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, score ?? 0))}%`, background: color }} />
-    </div>
-    <span className="t-meta text-text-muted">{detail}</span>
-  </div>
-);
+const TILE = 'flex min-w-0 flex-col gap-2 rounded-2xl border p-3 text-left sm:p-4';
+const TILE_PLAIN = 'border-border bg-surface';
+const TILE_LEAD = 'border-primary-500/25 bg-primary-500/5 dark:bg-primary-500/10';
+const TILE_PICK =
+  'group cursor-pointer outline-none transition-[border-color,background-color,transform] duration-200 ease-out hover:border-primary-400/60 hover:bg-surface-hover/60 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-primary-500 motion-reduce:transition-none motion-reduce:active:scale-100';
+
+const Kpi = ({ label, score, previous, detail, color, lead, onPick }: KpiTile) => {
+  const body = (
+    <>
+      <div className={cn('flex items-center gap-1.5', STAT_ROW_PHONE_CENTER)}>
+        {lead ? <Gauge className="size-4 shrink-0 text-primary-700 dark:text-primary-300" aria-hidden /> : <span className="size-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />}
+        <span className="t-meta flex-1 font-display font-semibold text-text-secondary">{label}</span>
+        {onPick && <ChevronRight className="hidden size-4 shrink-0 text-text-light transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-text-muted sm:block motion-reduce:transition-none" aria-hidden />}
+      </div>
+      <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1', STAT_ROW_PHONE_CENTER)}>
+        <span className={cn('t-stat tabular-nums', scoreTone(score))}>{formatPercent(score)}</span>
+        <DeltaPill delta={delta(score, previous)} />
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden>
+        <span className="block h-full rounded-full transition-[width] duration-250 ease-out motion-reduce:transition-none" style={{ width: `${Math.max(0, Math.min(100, score ?? 0))}%`, background: color }} />
+      </div>
+      <span className="t-meta text-text-muted">{detail}</span>
+    </>
+  );
+  const surface = cn(TILE, STAT_PHONE_CENTER, lead ? TILE_LEAD : TILE_PLAIN);
+  if (!onPick) return <div className={surface}>{body}</div>;
+  return (
+    <button type="button" onClick={onPick} aria-label={`${label}: show only ${label.toLowerCase()}`} className={cn(surface, TILE_PICK)}>
+      {body}
+    </button>
+  );
+};
+
+type Count = (n: number) => string;
+
+/** Every module together: the overall score leads, each module's tile narrows the page to it. */
+const allTiles = (current: ExplorerRow, previous: ExplorerRow | undefined, count: Count, onModule: (m: BiModule) => void): KpiTile[] => [
+  { key: 'overall', label: SCORE_LABEL.overall, score: current.overall, previous: previous?.overall, detail: `${count(current.totalDue)} items due`, color: 'var(--color-text)', lead: true },
+  ...MODULES.map((m) => ({
+    key: m,
+    label: MODULE_LABEL[m],
+    score: current[m].score,
+    previous: previous?.[m].score,
+    detail: `${count(current[m].done)} of ${count(current[m].due)} done`,
+    color: MODULE_COLOR[m],
+    onPick: () => onModule(m),
+  })),
+];
+
+/** One module on its own: its score, then how much got done, done right and done on time. */
+const moduleTiles = (m: ScoreModule, now: ExplorerBlock, before: ExplorerBlock | undefined, count: Count): KpiTile[] => [
+  { key: 'score', label: `${MODULE_LABEL[m]} score`, score: now.score, previous: before?.score, detail: `${count(now.due)} due in the period`, color: MODULE_COLOR[m], lead: true },
+  { key: 'completion', label: SCORE_LABEL.completion, score: now.completion, previous: before?.completion, detail: `${count(now.done)} done, ${count(now.notDone)} not done`, color: MODULE_COLOR[m] },
+  { key: 'compliance', label: complianceLabel(m), score: now.compliance, previous: before?.compliance, detail: `Out of ${count(now.done)} finished`, color: MODULE_COLOR[m] },
+  { key: 'onTime', label: SCORE_LABEL.onTime, score: now.onTimeOfFinishedPct, previous: before?.onTimeOfFinishedPct, detail: `${count(now.onTime)} on time, ${count(now.late)} late`, color: MODULE_COLOR[m] },
+];
 
 interface BiKpisProps {
   current?: ExplorerRow;
   previous?: ExplorerRow;
+  module: BiModule;
+  onModule: (module: BiModule) => void;
   loading: boolean;
+  updating?: boolean;
   error: boolean;
   onRetry: () => void;
 }
 
-export const BiKpis = ({ current, previous, loading, error, onRetry }: BiKpisProps) => {
+export const BiKpis = ({ current, previous, module, onModule, loading, updating, error, onRetry }: BiKpisProps) => {
   const count = useStatCountFormat();
   if (loading) {
     return (
@@ -53,19 +98,10 @@ export const BiKpis = ({ current, previous, loading, error, onRetry }: BiKpisPro
     );
   }
   if (error || !current) return <InlineError message="The scores did not load." onRetry={onRetry} />;
+  const tiles = module === 'all' ? allTiles(current, previous, count, onModule) : moduleTiles(module, current[module], previous?.[module], count);
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Kpi label="Overall score" score={current.overall} previous={previous?.overall} detail={`${count(current.totalDue)} items due`} color="var(--color-text)" icon />
-      {MODULES.map((m) => (
-        <Kpi
-          key={m}
-          label={MODULE_LABEL[m]}
-          score={current[m].score}
-          previous={previous?.[m].score}
-          detail={`${count(current[m].done)} of ${count(current[m].due)} done`}
-          color={MODULE_COLOR[m]}
-        />
-      ))}
+    <div className={cn('grid grid-cols-2 gap-3 transition-opacity duration-200 lg:grid-cols-4', updating && 'opacity-60')} aria-busy={updating || undefined}>
+      {tiles.map(({ key, ...tile }) => <Kpi key={key} {...tile} />)}
     </div>
   );
 };

@@ -118,6 +118,7 @@ const AdminOnlyRoute = createRoleGuard('ADMIN');
 const AdminOrOwnerRoute = createRoleGuard('ADMIN', 'OWNER');
 
 const PcDeskRoute = createRoleGuard('ADMIN', 'PC');
+const BiDeskRoute = createRoleGuard('ADMIN', 'PC', 'OWNER');
 const VerifyQueueRoute = createRoleGuard('ADMIN', 'PC', 'APPROVAL_MANAGER');
 const TicketApprovalsRoute = createRoleGuard('MANAGER', 'SENIOR');
 const TatReportRoute = createRoleGuard('ADMIN', 'PC', 'MANAGER', 'SENIOR');
@@ -301,6 +302,7 @@ const router = createBrowserRouter([
             element: <AnalyticsRoute />,
             children: [
               { path: '/analytics', element: <OrgOverview /> },
+              { path: '/team/bi', element: <BiDashboardPage /> },
             ],
           },
           {
@@ -389,7 +391,7 @@ const router = createBrowserRouter([
               { path: '/admin/tickets', element: <TicketList /> },
               { path: '/admin/reports', element: <ReportsPage /> },
               { element: <PcDeskRoute />, children: [{ path: '/admin/reports/checklists', element: <ChecklistSubmissionsPage /> }] },
-              { element: <PcDeskRoute />, children: [{ path: '/admin/bi', element: <BiDashboardPage /> }] },
+              { element: <BiDeskRoute />, children: [{ path: '/admin/bi', element: <BiDashboardPage /> }] },
               {
                 element: <AdminOnlyRoute />,
                 children: [

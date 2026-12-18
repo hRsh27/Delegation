@@ -36,6 +36,7 @@ import {
   ListOrdered,
   Grid3x3,
   BarChart3,
+  PieChart,
   ListTodo,
   Plus,
   X,
@@ -280,6 +281,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
   const ownerNavItems: NavItem[] = [
     { to: '/admin/owner', icon: Crown, label: 'Owner view', tint: 'primary' },
     { to: '/admin', icon: LayoutDashboard, label: 'Overview', tint: 'info' },
+    { to: '/admin/bi', icon: PieChart, label: 'BI Dashboard', tint: 'primary' },
     { to: '/admin/scores', icon: ListOrdered, label: 'Scores', tint: 'warning' },
     { to: '/team/fill', icon: Grid3x3, label: 'Checklist Fill', tint: 'success', children: fillExportChildren },
     { to: '/leave', icon: CalendarOff, label: 'Leave & holidays', tint: 'success' },
@@ -287,6 +289,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
 
   const adminNavItems: NavItem[] = isOwner ? ownerNavItems : [
     ...(isManager || isSenior ? [{ to: '/analytics', icon: BarChart3, label: 'Analytics', tint: 'info' }] : []),
+    ...(isManager || isSenior ? [{ to: '/team/bi', icon: PieChart, label: 'Team BI', tint: 'primary' }] : []),
     ...(isManager || isSenior ? [{ to: '/admin/scores', icon: ListOrdered, label: 'Scores', tint: 'warning' }] : []),
     ...(isManager || isSenior ? [{ to: '/team/fill', icon: Grid3x3, label: 'Checklist Fill', tint: 'success', children: fillExportChildren }] : []),
     ...(isManager || isSenior ? [{ to: '/tickets/approvals', icon: ShieldQuestion, label: 'Team approvals', tint: 'coral' }] : []),
@@ -307,7 +310,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
     ? [{ title: 'Owner', paths: adminNavItems.map((i) => i.to), dot: true }]
     : [
         { title: 'Approvals', paths: ['/tickets/approvals', '/verify'] },
-        { title: 'Team', paths: leadsTeam ? ['/analytics', '/admin/scores', '/team/fill', '/leave'] : ['/analytics', '/admin/scores', '/team/fill'] },
+        { title: 'Team', paths: leadsTeam ? ['/analytics', '/team/bi', '/admin/scores', '/team/fill', '/leave'] : ['/analytics', '/team/bi', '/admin/scores', '/team/fill'] },
         ...(leadsTeam ? [] : [{ title: 'Time off', paths: ['/leave'] }]),
         { title: 'Admin', paths: ['/admin'], dot: true },
       ];

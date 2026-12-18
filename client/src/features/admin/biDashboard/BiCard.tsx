@@ -8,12 +8,18 @@ interface BiCardProps {
   title: string;
   hint?: string;
   action?: ReactNode;
+  /** New figures are on their way: the old ones stay, dimmed, so the layout never jumps. */
+  updating?: boolean;
   className?: string;
   children: ReactNode;
 }
 
-export const BiCard = ({ icon: Icon, title, hint, action, className, children }: BiCardProps) => (
-  <section className={cn('flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-5', className)} aria-label={title}>
+export const BiCard = ({ icon: Icon, title, hint, action, updating, className, children }: BiCardProps) => (
+  <section
+    className={cn('flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-surface p-4 transition-opacity duration-200 sm:p-5', updating && 'opacity-60', className)}
+    aria-label={title}
+    aria-busy={updating || undefined}
+  >
     <header className="flex items-center gap-3">
       <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300">
         <Icon className="size-4.5" aria-hidden />
