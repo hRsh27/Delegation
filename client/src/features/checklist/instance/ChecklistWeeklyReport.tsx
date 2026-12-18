@@ -1,6 +1,6 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, BarChart3, Building2, CalendarRange, ChevronRight, Grid3x3, ListChecks, Maximize2, Minimize2, MoreHorizontal, Search, SearchX, Store, XCircle } from 'lucide-react';
+import { AlertTriangle, BarChart3, Building2, CalendarRange, Grid3x3, ListChecks, Maximize2, Minimize2, MoreHorizontal, Search, SearchX, Store, X, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Combobox, Dropdown, EmptyState, ExportMenu, InlineError, Input, PANEL_CLASS, PeriodStepper, SelectDropdown, Skeleton, SlidingTabs, type SlidingTabOption } from '../../../components';
 import { exportWholePct, exportTitle, type TableRows } from '../../../lib/exportTable';
@@ -9,7 +9,7 @@ import { useDepartmentsQuery } from '../../tickets/hook';
 import { useAuth } from '../../../context/AuthContext';
 import { WeeklyExportMenu } from './WeeklyExportMenu';
 import { FillMatrix } from './FillMatrix';
-import { FilterChips, FilterPanel, FilterSection, type FilterChipItem } from '../../attention/FilterPanel';
+import { PeriodTabControl } from '../../dashboard/PeriodTabControl';
 import { FILL_SORTS, FILL_SORT_OPTIONS, sortByScore } from './fillView';
 import { FILL_SHOWS, matchesShow, summarizeRows, type FillShow, type FillSummary } from './fillSummary';
 import { useUrlFilters } from '../../../lib/useUrlFilters';
@@ -27,8 +27,8 @@ const VIEW_OPTIONS: SlidingTabOption<ReportView>[] = [
   { value: 'stores', label: 'Stores', icon: Store },
   { value: 'periods', label: 'Week to year', shortLabel: 'Trend', icon: CalendarRange },
 ];
-const VIEW_CHOICES = VIEW_OPTIONS.map(({ value, label }) => ({ value, label }));
-const PERIOD_OPTIONS = PERIODS.map((value) => ({ value, label: PERIOD_LABEL[value] }));
+
+const PERIOD_SHORT: Partial<Record<ScorePeriod, string>> = { quarter: 'Qtr' };
 
 const URL_DEFAULTS = { period: 'week', offset: '0', storeId: '', departmentId: '', report: 'checklists', rshow: 'all', rsort: 'name', q: '' };
 
@@ -70,7 +70,7 @@ const ListSkeleton = () => (
   </>
 );
 
-export const ChecklistWeeklyReport = ({ leading }: { leading?: ReactNode } = {}) => {
+export const ChecklistWeeklyReport = () => {
   const today = useOrgToday();
   const [f, patch] = useUrlFilters(URL_DEFAULTS);
   const period = PERIODS.find((x) => x === f.period) ?? 'week';
@@ -165,12 +165,7 @@ export const ChecklistWeeklyReport = ({ leading }: { leading?: ReactNode } = {})
   const showStoreFilter = view !== 'stores';
   const showDepartmentFilter = canPickDepartment && view !== 'departments';
   const departmentName = canPickDepartment ? departments.find((d) => d.id === departmentId)?.name : undefined;
-  const controlsBadgeCount = (offset !== 0 ? 1 : 0) + (storeId ? 1 : 0) + (departmentId ? 1 : 0) + (show !== 'all' ? 1 : 0);
-  const filterChips: FilterChipItem[] = [
-    ...(storeId && showStoreFilter ? [{ key: 'store', label: storeName ?? 'Store', onClear: () => setStoreId('') }] : []),
-    ...(departmentId && showDepartmentFilter ? [{ key: 'department', label: departmentName ?? 'Department', onClear: () => setDepartmentId('') }] : []),
-    ...(view === 'checklists' && show !== 'all' ? [{ key: 'show', label: showOptions.find((o) => o.value === show)?.label ?? 'Filtered', onClear: () => patch({ rshow: 'all' }) }] : []),
-  ];
+  const hasWhere = (!!storeId && showStoreFilter) || (!!departmentId && showDepartmentFilter);
 
   const clearNarrowing = () => { setQuery(''); patch({ rshow: 'all', q: '' }); };
   const [full, setFull] = useState(false);
@@ -209,132 +204,120 @@ export const ChecklistWeeklyReport = ({ leading }: { leading?: ReactNode } = {})
             <p className="t-meta font-display text-text-muted">Nothing was due in this {periodWord} yet.</p>
           )}
           {summary.due + summary.open > 0 && (
-            <details className="group t-meta font-display text-text-muted">
-              <summary className="inline-flex items-center gap-1 min-h-9 pointer-coarse:min-h-11 cursor-pointer select-none font-semibold text-text-secondary hover:text-text list-none [&::-webkit-details-marker]:hidden">
-                How these figures are counted
-                <ChevronRight className="size-3.5 transition-transform duration-200 group-open:rotate-90" aria-hidden />
-              </summary>
-              <p className="pb-1 leading-relaxed">
-                Completion in the tiles is the share of due checklists that got filled, on time or late. It counts whole checklists. In the table, Questions done counts questions instead: a checklist with 8 questions due on 6 days has 48 questions due, and the count shows how many were answered. Only checklists whose cutoff has passed or that are filled are counted; open ones show as +open and stay out of every percentage until they are filled or their cutoff passes. Met deadline is days filled before the cutoff out of days due, so late and not-filled days both count against it. On time (of finished) is the share of filled checklists that were filled before their cutoff. Answers right is good answers out of checked answers, with critical questions counted twice and sent-back ones counted as failed.
-              </p>
-            </details>
+            <p className="t-meta font-display text-text-muted">Filled counts on time and late fills. Checklists still open stay out of every % until they are filled or their cutoff passes.</p>
           )}
         </div>
       )}
 
-      <section aria-label="Report controls" className="flex flex-wrap items-center gap-2">
-        <FilterPanel
-          label={view === 'periods' ? 'Filters' : range.label}
-          count={controlsBadgeCount}
-          onReset={() => patch({ storeId: '', departmentId: '', rshow: 'all' })}
-          step={view === 'periods' ? undefined : {
-            onPrev: () => setOffset((o) => o - 1),
-            onNext: () => setOffset((o) => Math.min(0, o + 1)),
-            nextDisabled: offset >= 0,
-            prevLabel: `Previous ${periodWord}`,
-            nextLabel: `Next ${periodWord}`,
-          }}
-        >
-          {leading && <FilterSection title="View">{leading}</FilterSection>}
-          <FilterSection title="Report">
-            <SelectDropdown aria-label="Report" label="Report" value={view} options={VIEW_CHOICES} onChange={setView} />
-          </FilterSection>
-          {view !== 'periods' && (
-            <FilterSection title="Period">
-              <SelectDropdown aria-label="Period" label="Period" value={period} options={PERIOD_OPTIONS} onChange={setPeriod} />
-              <div className="sm:hidden">
-                <PeriodStepper
-                  label={range.label}
-                  onPrev={() => setOffset((o) => o - 1)}
-                  onNext={() => setOffset((o) => Math.min(0, o + 1))}
-                  nextDisabled={offset >= 0}
-                  prevLabel={`Previous ${periodWord}`}
-                  nextLabel={`Next ${periodWord}`}
-                  todayLabel={offset !== 0 ? `This ${periodWord}` : undefined}
-                  onToday={() => setOffset(0)}
-                />
-              </div>
-              {offset !== 0 && (
-                <button type="button" onClick={() => setOffset(0)} className="hidden min-h-8 w-fit cursor-pointer items-center rounded-lg t-meta font-display font-semibold text-primary-700 outline-none hover:text-primary-900 focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:inline-flex dark:text-primary-300">
-                  Back to this {periodWord}
-                </button>
-              )}
-            </FilterSection>
-          )}
-          {(showStoreFilter || showDepartmentFilter) && (
-            <FilterSection title="Where">
-              {showStoreFilter && (
-                <Combobox id="weekly-store" label="Store" value={storeId} onChange={setStoreId} options={storeOptions} emptyOptionLabel="All stores" placeholder="All stores" isLoading={storesPending} />
-              )}
-              {showDepartmentFilter && (
-                <Combobox id="weekly-department" label="Department" value={departmentId} onChange={setDepartmentId} options={departmentOptions} emptyOptionLabel="All departments" placeholder="All departments" isLoading={departmentsPending} />
-              )}
-            </FilterSection>
-          )}
+      <section aria-label="Report controls" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <SlidingTabs label="Report" value={view} options={VIEW_OPTIONS} onChange={setView} size="sm" className="w-full sm:w-auto max-sm:justify-between" />
+          <span className="hidden sm:block sm:flex-1" aria-hidden />
           {view === 'checklists' && (
-            <FilterSection title="Show">
-              <SlidingTabs label="Show" value={show} options={showOptions} onChange={(next) => patch({ rshow: next })} size="sm" fill="phone" />
-              <SelectDropdown aria-label="Sort" label="Sort" value={sort} options={FILL_SORT_OPTIONS} onChange={(next) => patch({ rsort: next })} />
-            </FilterSection>
+            <WeeklyExportMenu
+              period={period}
+              offset={offset}
+              storeId={storeId || undefined}
+              departmentId={appliedDepartmentId}
+              storeName={storeName}
+              departmentName={canPickDepartment ? departmentName : user?.role ? 'your department' : undefined}
+            />
           )}
-        </FilterPanel>
-        <FilterChips chips={filterChips} />
-        <span className="hidden sm:block sm:flex-1" aria-hidden />
-        {view === 'checklists' && (
-          <div className="w-full sm:w-64">
-            <Input id="report-search" icon={Search} placeholder="Search a checklist" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" aria-label="Search checklists" />
+          {(view === 'departments' || view === 'stores') && (
+            <ExportMenu
+              disabled={!boardItems?.length}
+              aria-label={`Export the ${view} scoreboard`}
+              filename={`report-${view}`}
+              sheetName="Report"
+              title={exportTitle({
+                what: `Report, ${view === 'departments' ? 'Departments' : 'Stores'}`,
+                from: range.from,
+                to: range.to,
+                period: range.label,
+                filters: view === 'departments' ? { Store: storeName } : { Department: departmentName },
+              })}
+              getRows={exportBoard}
+              className="h-11 rounded-xl"
+            />
+          )}
+          <Button
+            id={fullButtonId}
+            type="button"
+            variant="outline"
+            onClick={() => setFull((v) => !v)}
+            aria-label={full ? 'Close full view' : 'Open full view'}
+            className="h-11 rounded-xl pointer-coarse:min-h-11"
+          >
+            {full ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
+            <span className="max-sm:sr-only">{full ? 'Close' : 'Full view'}</span>
+          </Button>
+          <Dropdown
+            title="Open in Scores"
+            items={[
+              { label: 'Compare in Scores', icon: BarChart3, to: '/admin/scores?view=checklist' },
+              { label: 'Fill matrix in Scores', icon: Grid3x3, to: scoresMatrixHref },
+            ]}
+            trigger={
+              <button type="button" aria-label="More options" className="ml-auto flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border/60 bg-surface text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:ml-0">
+                <MoreHorizontal className="size-5" aria-hidden="true" />
+              </button>
+            }
+          />
+        </div>
+        {view !== 'periods' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <PeriodTabControl value={period} options={PERIODS} labels={PERIOD_LABEL} shortLabels={PERIOD_SHORT} onChange={setPeriod} className="w-full sm:w-auto max-sm:justify-between" />
+            <PeriodStepper
+              label={range.label}
+              onPrev={() => setOffset((o) => o - 1)}
+              onNext={() => setOffset((o) => Math.min(0, o + 1))}
+              nextDisabled={offset >= 0}
+              prevLabel={`Previous ${periodWord}`}
+              nextLabel={`Next ${periodWord}`}
+              todayLabel={offset !== 0 ? `This ${periodWord}` : undefined}
+              onToday={offset !== 0 ? () => setOffset(0) : undefined}
+            />
+          </div>
+        )}
+        {(showStoreFilter || showDepartmentFilter) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {(showStoreFilter || showDepartmentFilter) && (
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+                {showStoreFilter && (
+                  <div className="sm:w-52">
+                    <Combobox id="weekly-store" label="Store" value={storeId} onChange={setStoreId} options={storeOptions} emptyOptionLabel="All stores" placeholder="All stores" isLoading={storesPending} />
+                  </div>
+                )}
+                {showDepartmentFilter && (
+                  <div className="sm:w-52">
+                    <Combobox id="weekly-department" label="Department" value={departmentId} onChange={setDepartmentId} options={departmentOptions} emptyOptionLabel="All departments" placeholder="All departments" isLoading={departmentsPending} />
+                  </div>
+                )}
+              </div>
+            )}
+            {hasWhere && (
+              <button type="button" onClick={() => patch({ storeId: '', departmentId: '' })} className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg px-2 t-meta font-display font-semibold text-text-muted outline-none transition-colors duration-150 hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:min-h-9">
+                <X className="size-3.5" aria-hidden />
+                Clear
+              </button>
+            )}
+            <span className="hidden sm:block sm:flex-1" aria-hidden />
+            {view === 'checklists' && (
+              <div className="w-full sm:w-64">
+                <Input id="report-search" icon={Search} placeholder="Search a checklist" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" aria-label="Search checklists" />
+              </div>
+            )}
           </div>
         )}
         {view === 'checklists' && (
-          <WeeklyExportMenu
-            period={period}
-            offset={offset}
-            storeId={storeId || undefined}
-            departmentId={appliedDepartmentId}
-            storeName={storeName}
-            departmentName={canPickDepartment ? departmentName : user?.role ? 'your department' : undefined}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <SlidingTabs label="Show" value={show} options={showOptions} onChange={(next) => patch({ rshow: next })} size="sm" className="w-full sm:w-auto max-sm:justify-between" />
+            <span className="hidden sm:block sm:flex-1" aria-hidden />
+            <div className="w-full sm:w-44">
+              <SelectDropdown aria-label="Sort" value={sort} options={FILL_SORT_OPTIONS} onChange={(next) => patch({ rsort: next })} />
+            </div>
+          </div>
         )}
-        {(view === 'departments' || view === 'stores') && (
-          <ExportMenu
-            disabled={!boardItems?.length}
-            aria-label={`Export the ${view} scoreboard`}
-            filename={`report-${view}`}
-            sheetName="Report"
-            title={exportTitle({
-              what: `Report, ${view === 'departments' ? 'Departments' : 'Stores'}`,
-              from: range.from,
-              to: range.to,
-              period: range.label,
-              filters: view === 'departments' ? { Store: storeName } : { Department: departmentName },
-            })}
-            getRows={exportBoard}
-            className="h-11 rounded-xl"
-          />
-        )}
-        <Button
-          id={fullButtonId}
-          type="button"
-          variant="outline"
-          onClick={() => setFull((v) => !v)}
-          aria-label={full ? 'Close full view' : 'Open full view'}
-          className="h-11 rounded-xl pointer-coarse:min-h-11"
-        >
-          {full ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
-          <span className="max-sm:sr-only">{full ? 'Close' : 'Full view'}</span>
-        </Button>
-        <Dropdown
-          title="Open in Scores"
-          items={[
-            { label: 'Compare in Scores', icon: BarChart3, to: '/admin/scores?view=checklist' },
-            { label: 'Fill matrix in Scores', icon: Grid3x3, to: scoresMatrixHref },
-          ]}
-          trigger={
-            <button type="button" aria-label="More options" className="ml-auto flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border/60 bg-surface text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:ml-0">
-              <MoreHorizontal className="size-5" aria-hidden="true" />
-            </button>
-          }
-        />
       </section>
 
       {view === 'periods' && (
@@ -377,7 +360,7 @@ export const ChecklistWeeklyReport = ({ leading }: { leading?: ReactNode } = {})
               <p className="t-meta font-display font-semibold text-text-secondary">
                 {visibleRows.length === rows.length ? `${rows.length} ${rows.length === 1 ? 'checklist' : 'checklists'}` : `${visibleRows.length} of ${rows.length} checklists`}
               </p>
-              <p className="t-meta font-display text-text-muted">Tap ▸ to see each person. Click Completion to download CSV.</p>
+              <p className="t-meta font-display text-text-muted">Tap ▸ to see each person.</p>
               <FillMatrix data={shownData} today={today} label={range.label} people={people} />
             </>
           )}

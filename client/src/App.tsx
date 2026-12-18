@@ -165,7 +165,9 @@ const RedirectToScores = ({ set }: { set: Record<string, string> }) => {
 
 const WeeklyRedirect = () => {
   const { search } = useLocation();
-  return <Navigate to={`/team/fill/checklists${search}`} replace />;
+  const next = new URLSearchParams(search);
+  next.set('by', 'checklist');
+  return <Navigate to={`/team/fill?${next.toString()}`} replace />;
 };
 
 const ScorecardRedirect = () => {
@@ -353,7 +355,7 @@ const router = createBrowserRouter([
         element: <ScoresLayout />,
         children: [
           { index: true, element: <FillHub /> },
-          { path: 'checklists', element: <Navigate to="/team/fill?by=checklist" replace /> },
+          { path: 'checklists', element: <WeeklyRedirect /> },
           { path: 'compliance', element: <FillHub tab="compliance" /> },
         ],
       },

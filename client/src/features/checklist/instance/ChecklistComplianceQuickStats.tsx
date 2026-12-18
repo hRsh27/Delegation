@@ -11,9 +11,9 @@ export interface ComplianceQuickFilterCounts {
 }
 
 const TILES = statusTiles<ComplianceQuickFilterKey>(['all', 'completed', 'due', 'overdue'], {
-  all: 'All runs',
-  completed: 'Done',
-  due: 'On track',
+  all: 'All checklists',
+  completed: 'Filled',
+  due: 'Still open',
   overdue: 'Missed',
 });
 
