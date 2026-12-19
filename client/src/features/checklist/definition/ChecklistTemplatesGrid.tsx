@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { DraftsDialog } from '../../drafts/DraftsDialog';
 import { useDraftsQuery } from '../../drafts/hook';
 import { ChevronDown, ChevronRight, ClipboardList, Download, FilePen, FileSpreadsheet, ListChecks, Plus, Repeat, UserPlus, Wrench, type LucideIcon } from 'lucide-react';
-import { Button, Modal, SlidingTabs, ToggleChip, Skeleton, EmptyState, InlineError, PageHeader, ENTITY_CARD_CLASS, SearchField, AppliedFilters, type AppliedFilter, type SlidingTabOption } from '../../../components';
+import { Button, Fab, Modal, SlidingTabs, ToggleChip, Skeleton, EmptyState, InlineError, PageHeader, ENTITY_CARD_CLASS, SearchField, AppliedFilters, type AppliedFilter, type SlidingTabOption } from '../../../components';
 import { ChoiceChip, ChoiceClear, ChoiceWrap, OptionSection, OptionsSheet } from '../../../components/optionsSheet';
 import { ChecklistStatusTabs, type StatusTab } from './ChecklistStatusTabs';
 import { ChecklistQuickView } from './ChecklistQuickView';
@@ -347,7 +347,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
     </div>
   ) : (
     canManage && (
-      <div className="col-span-3 grid grid-cols-1 gap-2 sm:col-auto sm:ml-auto sm:flex sm:items-center">
+      <div className="col-span-3 grid grid-cols-1 gap-2 max-sm:hidden sm:col-auto sm:ml-auto sm:flex sm:items-center">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="sm" variant="secondary" className="gap-1 border border-border bg-surface font-display font-semibold max-sm:hidden pointer-coarse:h-11">
@@ -373,7 +373,8 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button size="sm" className="gap-1.5 font-display font-semibold pointer-coarse:h-11" onClick={() => navigate(BUILDER_PATH)}>
+        {/* Phones and small tablets get the floating + button instead. */}
+        <Button size="sm" className="gap-1.5 font-display font-semibold max-md:hidden pointer-coarse:h-11" onClick={() => navigate(BUILDER_PATH)}>
           <Plus size={15} strokeWidth={2.5} aria-hidden />
           New checklist
         </Button>
@@ -627,6 +628,9 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
           );
         })}
       </Modal>
+      {canManage && !selectMode && (
+        <Fab aria-label="New checklist" actions={[{ key: 'new', label: 'New checklist', icon: Plus, onClick: () => navigate(BUILDER_PATH) }]} />
+      )}
       <DraftsDialog kind="CHECKLIST" open={showDrafts} onClose={() => setShowDrafts(false)} onOpenDraft={(d) => { setShowDrafts(false); navigate(`${BUILDER_PATH}?draft=${d.id}`); }} />
     </div>
   );
