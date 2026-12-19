@@ -11,11 +11,13 @@ interface UserBulkPickerProps {
   onChange: (ids: string[]) => void;
   emptyHint?: ReactNode;
   everyoneLabel?: string;
+  /** The phone label for the everyone button. */
+  everyoneShort?: string;
 }
 
 const LOAD_ERROR = "Couldn't load people. Try again.";
 
-export const UserBulkPicker = ({ storeIds, selected, onChange, emptyHint, everyoneLabel = 'Select everyone at this store' }: UserBulkPickerProps) => {
+export const UserBulkPicker = ({ storeIds, selected, onChange, emptyHint, everyoneLabel = 'Select everyone at this store', everyoneShort = 'Everyone here' }: UserBulkPickerProps) => {
   const { data: allDepartments = [] } = useDepartmentsQuery();
   const departments = useMemo(() => allDepartments.filter((d) => d.isActive), [allDepartments]);
   const [loadingDeptId, setLoadingDeptId] = useState<string | null>(null);
@@ -61,11 +63,12 @@ export const UserBulkPicker = ({ storeIds, selected, onChange, emptyHint, everyo
   const departmentItems = departments.map((d) => ({ label: d.name, onClick: () => { void selectAllInDepartment(d.id); } }));
 
   return (
-    <div className="flex flex-col gap-1.5 w-full">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" onClick={selectEveryone} isLoading={loadingEveryone}>
-          {!loadingEveryone && <UsersRound size={13} className="text-text-muted shrink-0" />}
-          <span>{everyoneLabel}</span>
+    <div className="flex w-full flex-col gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <Button variant="outline" size="sm" onClick={selectEveryone} isLoading={loadingEveryone} className="w-full pointer-coarse:min-h-11 sm:w-auto">
+          {!loadingEveryone && <UsersRound size={14} className="text-text-muted shrink-0" />}
+          <span className="sm:hidden">{everyoneShort}</span>
+          <span className="hidden sm:inline">{everyoneLabel}</span>
         </Button>
 
         {departments.length > 0 && (
@@ -73,10 +76,11 @@ export const UserBulkPicker = ({ storeIds, selected, onChange, emptyHint, everyo
             align="start"
             items={departmentItems}
             trigger={
-              <Button variant="outline" size="sm" isLoading={!!loadingDeptId}>
-                {!loadingDeptId && <Building2 size={13} className="text-text-muted shrink-0" />}
-                <span>Select all in a department</span>
-                <ChevronDown size={13} className="text-text-muted shrink-0" />
+              <Button variant="outline" size="sm" isLoading={!!loadingDeptId} className="w-full pointer-coarse:min-h-11 sm:w-auto">
+                {!loadingDeptId && <Building2 size={14} className="text-text-muted shrink-0" />}
+                <span className="sm:hidden">A department</span>
+                <span className="hidden sm:inline">Select all in a department</span>
+                <ChevronDown size={14} className="text-text-muted shrink-0" />
               </Button>
             }
           />

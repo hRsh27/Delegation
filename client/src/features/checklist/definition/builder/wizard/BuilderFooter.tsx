@@ -61,10 +61,11 @@ export const BuilderFooter = ({
   return (
     <div
       className={cn(
-        'sticky z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border/60 bg-surface py-2.5 sm:py-3',
+        'app-action-bar sticky z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border/60 bg-surface py-2.5 sm:py-3',
         embedded
           ? 'bottom-0 -mx-4 px-4 sm:-mx-5 sm:px-5'
-          : 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-0 -mx-4 px-4 sm:-mx-6 sm:px-6 rounded-b-2xl',
+          // Clears the bottom nav; while the keyboard is up the nav is hidden, so the bar sits on the screen edge instead of floating over the form.
+          : 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))] [:root[data-keyboard=open]_&]:bottom-0 md:bottom-0 -mx-4 px-4 sm:-mx-6 sm:px-6 rounded-b-2xl',
       )}
     >
       {above}

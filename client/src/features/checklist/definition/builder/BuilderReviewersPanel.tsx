@@ -23,14 +23,14 @@ export const BuilderReviewersPanel = ({ storeIds, reviewerIds, onReviewerIdsChan
           onRemove={() => onReviewerIdsChange(active)}
         />
       )}
-      <BuilderSection title="Who reviews" hint="They approve a filled-in run or send it back.">
+      <BuilderSection title="Who reviews" hint="Approve a filled-in run or send it back.">
         <div className="flex flex-col gap-2 rounded-xl bg-surface-hover/60 p-3">
           <span className="flex flex-wrap items-center gap-2">
             <IconChip icon={false} label="Department head" />
             <ArrowRight size={14} className="text-text-muted" aria-hidden />
             <IconChip icon={false} label="PC" />
           </span>
-          <span className="t-meta text-text-muted">A department head sees and approves a run only when picked below. With no head picked, it goes straight to PC.</span>
+          <span className="t-meta text-text-muted">The head of the person's department approves first, then PC. No head in that department? It goes straight to PC. Anyone you add below can review too.</span>
         </div>
         <ChecklistReviewersField
           hideTitle

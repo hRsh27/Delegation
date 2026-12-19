@@ -585,6 +585,11 @@ button, a, summary, [role="button"], [role="tab"] {
   display: none;
 }
 
+/* A page with its own bottom action bar (Next, Save) owns that spot: the floating reminder pill would sit on top of it. */
+:root:has(.app-action-bar) .app-reminder-pill {
+  display: none;
+}
+
 /* Printed reports: A4 with room for a binder edge; tinted chips keep their colour on paper. */
 @media print {
   @page {

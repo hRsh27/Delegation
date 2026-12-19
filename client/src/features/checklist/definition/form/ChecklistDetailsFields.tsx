@@ -16,6 +16,11 @@ interface ChecklistDetailsFieldsProps {
 }
 
 const NAME_MAX = 191;
+/** The character count shows once a name is this close to the limit. */
+const NAME_COUNT_FROM = NAME_MAX - 40;
+
+// A phone opens the keyboard on autofocus and hides half the form, so only a mouse-and-keyboard screen starts in the field.
+const finePointer = () => typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
 
 const QUIET_FIELD_CLASS = 'font-display border-transparent bg-surface-hover/50 hover:bg-surface-hover focus:bg-surface';
 
@@ -43,6 +48,8 @@ export const ChecklistDetailsFields = ({
   onIconChange,
 }: ChecklistDetailsFieldsProps) => {
   const PreviewIcon = CHECKLIST_ICON_MAP[icon];
+  // Ideas help start a name; once a name of their own is typed (or a saved checklist opens), they are noise.
+  const showIdeas = !name.trim() || SUGGESTIONS.some((s) => s.name === name);
   return (
     <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
@@ -57,12 +64,14 @@ export const ChecklistDetailsFields = ({
               onChange={(e) => onNameChange(e.target.value)}
               maxLength={NAME_MAX}
               className={QUIET_FIELD_CLASS}
-              autoFocus
+              autoFocus={!name && finePointer()}
             />
-            <span className="self-end t-meta font-display tabular-nums text-text-light">{name.length}/{NAME_MAX}</span>
+            {name.length >= NAME_COUNT_FROM && (
+              <span className={cn('self-end t-meta font-display tabular-nums', name.length >= NAME_MAX ? 'text-danger' : 'text-text-muted')}>{name.length}/{NAME_MAX}</span>
+            )}
           </div>
 
-          <div className="flex flex-col gap-2">
+          {showIdeas && <div className="flex flex-col gap-2">
             <span className="t-meta font-display font-semibold text-text-secondary">Or start from an idea</span>
             <div role="group" aria-label="Name ideas" className="flex flex-wrap gap-2">
               {SUGGESTIONS.map((s) => (
@@ -71,7 +80,7 @@ export const ChecklistDetailsFields = ({
                 </ToggleChip>
               ))}
             </div>
-          </div>
+          </div>}
 
           <Textarea
             id="checklist-description"

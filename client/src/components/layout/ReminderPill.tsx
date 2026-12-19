@@ -75,7 +75,7 @@ export const ReminderPill = ({ badges }: { badges: NavBadgeMap }) => {
         title="Drag up or down to move it"
         {...snapHandlers}
         className={cn(
-          'app-bottom-chrome fixed left-3 z-30 flex max-w-[calc(100%-6.5rem)] touch-none select-none items-center rounded-full border motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 md:hidden',
+          'app-bottom-chrome app-reminder-pill fixed left-3 z-30 flex max-w-[calc(100%-6.5rem)] touch-none select-none items-center rounded-full border motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 md:hidden',
           'transition-[translate] duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] motion-reduce:transition-none',
           look.pill,
         )}
