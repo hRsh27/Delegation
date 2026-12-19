@@ -248,6 +248,7 @@ export function DateRangePicker({
   const tileSlots = dueOnly
     ? [{ key: 'to' as const, label: 'Due', date: value.to }]
     : [{ key: 'from' as const, label: 'Start', date: value.from }, { key: 'to' as const, label: 'End', date: value.to }];
+  const singleTile = tileSlots.length === 1;
   const tileTriggerButton = (
     <button
       type="button"
@@ -256,7 +257,7 @@ export function DateRangePicker({
       className={cn(
         'grid w-full items-stretch gap-1.5 rounded-xl border bg-surface p-1.5 text-left transition-all cursor-pointer outline-none focus-visible:ring-4 focus-visible:ring-primary-500/15 focus-visible:border-primary-400',
         'disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-surface-hover',
-        tileSlots.length === 2 ? 'grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]' : 'grid-cols-1',
+        tileSlots.length === 2 ? 'grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]' : 'min-h-12 grid-cols-1 content-center',
         open ? 'border-primary-500' : invalid ? 'border-danger/60' : 'border-border/70 hover:border-primary-400/70',
         hasValue && !disabled && 'pr-10 pointer-coarse:pr-12',
         triggerClassName,
@@ -264,14 +265,15 @@ export function DateRangePicker({
     >
       {tileSlots.map((slot) => (
         <span key={slot.key} className="contents">
-          <span className="flex min-w-0 items-center gap-2 rounded-lg bg-surface-hover/60 px-2 py-1.5">
-            <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-md', slot.date ? 'bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300' : 'bg-surface text-text-light')} aria-hidden="true">
-              {slot.key === 'from' ? <CalendarIcon size={14} strokeWidth={2.4} /> : <Clock size={14} strokeWidth={2.4} />}
+          {/* One slot (a due date) is the whole button: no grey tile inside the border, and no second "Due" label under the field's own. */}
+          <span className={cn('flex min-w-0 items-center gap-2 rounded-lg', singleTile ? 'px-1 py-0.5' : 'bg-surface-hover/60 px-2 py-1.5')}>
+            <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-md', slot.date ? 'bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300' : singleTile ? 'bg-surface-hover text-text-muted' : 'bg-surface text-text-light')} aria-hidden="true">
+              {slot.key === 'from' || singleTile ? <CalendarIcon size={14} strokeWidth={2.4} /> : <Clock size={14} strokeWidth={2.4} />}
             </span>
             <span className="flex min-w-0 flex-col">
-              <span className="t-meta font-display font-medium text-text-muted leading-tight">{slot.label}</span>
-              <span className={cn('truncate text-sm font-display font-normal leading-tight', slot.date ? 'text-text' : 'text-text-light')}>
-                {slot.date ? formatDay(slot.date) : slot.key === 'from' ? 'Optional' : 'Not set'}
+              {!singleTile && <span className="t-meta font-display font-medium text-text-muted leading-tight">{slot.label}</span>}
+              <span className={cn('truncate text-sm font-display leading-tight', slot.date ? 'font-medium text-text' : singleTile ? 'font-medium text-text-muted' : 'font-normal text-text-light')}>
+                {slot.date ? formatDay(slot.date) : singleTile ? placeholder : slot.key === 'from' ? 'Optional' : 'Not set'}
               </span>
               {showTime && slot.date && !(endTimeOnly && slot.key === 'from') && (
                 <span className="t-meta font-display font-normal tabular-nums text-text-secondary leading-tight">{slot.key === 'to' ? endClock(slot.date) : formatClock(slot.date)}</span>
@@ -316,7 +318,8 @@ export function DateRangePicker({
         ))}
       </div>}
 
-      <div className={cn('grid items-center gap-2', slots.length === 2 ? (slotMode ? 'grid-cols-2' : 'grid-cols-[1fr_auto_1fr]') : 'grid-cols-1')}>
+      {/* A phone with the Date and Time tabs already shows the due day, so a single Due box under them would say it twice. */}
+      <div className={cn('grid items-center gap-2', slots.length === 2 ? (slotMode ? 'grid-cols-2' : 'grid-cols-[1fr_auto_1fr]') : 'grid-cols-1', dueOnly && showTime && 'max-sm:hidden')}>
         {slots.map((slot, i) => {
           const body = (
             <>
@@ -369,8 +372,9 @@ export function DateRangePicker({
         today={today}
       />
 
-      <div className="flex items-center justify-between gap-2 min-h-8">
-        <p className="t-meta font-display text-text-muted" role="status">{hint}</p>
+      {/* On a phone with time, the footer button already names the next step, so this row only stays for the clear-start button. */}
+      <div className={cn('flex items-center justify-between gap-2 min-h-8', showTime && !slotMode && 'max-sm:hidden')}>
+        <p className={cn('t-meta font-display text-text-muted', showTime && 'max-sm:sr-only')} role="status">{hint}</p>
         {slotMode && active === 'from' && draft.from && (
           <button
             type="button"
@@ -459,7 +463,7 @@ export function DateRangePicker({
       open={open}
       onOpenChange={handleOpenChange}
       wrapperClassName={className}
-      title={dueOnly ? 'Due date' : 'Pick dates'}
+      title={dueOnly ? (showTime ? 'Due day and time' : 'Due date') : 'Pick dates'}
       popoverClassName={showTime ? undefined : 'p-3'}
       sheetFooter={showTime && (
         <Button variant="primary" onClick={() => setOpen(false)} disabled={!complete} className="w-full h-11 font-display">

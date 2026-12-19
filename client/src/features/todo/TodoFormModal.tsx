@@ -192,7 +192,7 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
             onChange={(range: DateRangeValue) => setDueDate(range.to)}
             minDate={new Date()}
             invalid={dueOverdue}
-            placeholder="Choose a due day"
+            placeholder="Pick a day and time"
           />
         </FormField>
 

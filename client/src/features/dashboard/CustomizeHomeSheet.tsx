@@ -17,7 +17,7 @@ export const CustomizeHomeSheet = ({ sections, focusId, isHidden, onChange, onSh
   const anyHidden = sections.some(isHidden);
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={onClose}
       title="Customize Home"
@@ -31,7 +31,8 @@ export const CustomizeHomeSheet = ({ sections, focusId, isHidden, onChange, onSh
         </div>
       }
     >
-      <ul className="flex flex-col gap-2">
+      {/* A plain list split by lines: the sheet is already the card. */}
+      <ul className="flex flex-col divide-y divide-border/60">
         {sections.map((id) => {
           const meta = HOME_SECTIONS[id];
           const Icon = meta.icon;
@@ -42,14 +43,14 @@ export const CustomizeHomeSheet = ({ sections, focusId, isHidden, onChange, onSh
               <label
                 htmlFor={switchId}
                 className={cn(
-                  'flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors duration-200 ease-out',
-                  focusId === id ? 'border-primary-500/50 bg-primary-500/5 dark:bg-primary-500/10' : 'border-border/60 hover:border-border-hover',
+                  'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-1 py-3 transition-colors duration-200 ease-out',
+                  focusId === id && 'bg-primary-500/5 px-2 dark:bg-primary-500/10',
                 )}
               >
                 <span
                   className={cn(
                     'flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-200',
-                    visible ? 'bg-primary-600 text-white' : 'bg-surface-hover text-text-light',
+                    visible ? 'bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300' : 'bg-surface-hover text-text-light',
                   )}
                   aria-hidden="true"
                 >

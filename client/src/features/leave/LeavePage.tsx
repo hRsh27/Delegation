@@ -1,4 +1,5 @@
 import { startTransition, useCallback, useMemo, useState } from 'react';
+import { cn } from '@/lib/utils';
 import { useSearchParams } from 'react-router';
 import { CalendarOff, CalendarPlus, Plus, Search } from 'lucide-react';
 import { CreateButton } from '../../components/createButton';
@@ -219,7 +220,8 @@ export const LeavePage = () => {
   );
 
   return (
-    <div className="flex flex-col gap-3 sm:gap-4">
+    // Room under the last row so the floating + never sits on its buttons.
+    <div className={cn('flex flex-col gap-3 sm:gap-4', !readOnly && 'max-md:pb-20')}>
       <div className="flex flex-wrap items-center gap-2 max-sm:contents">
         <p className="hidden min-w-0 flex-1 t-meta font-display text-text-muted sm:block">
           {canRecordOthers

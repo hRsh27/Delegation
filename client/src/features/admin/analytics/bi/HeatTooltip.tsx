@@ -58,11 +58,12 @@ export const HeatTooltip = ({ ref }: { ref: Ref<HeatTooltipHandle> }) => {
   const { content } = tip;
 
   return createPortal(
+    // Solid and shown at once: a fade-in let the score boxes show through the text while it ran.
     <div
       ref={boxRef}
       role="tooltip"
       style={{ opacity: 0 }}
-      className="pointer-events-none fixed left-0 top-0 z-[60] flex w-max max-w-64 flex-col gap-1.5 rounded-xl border border-border/70 bg-surface p-3 text-left transition-opacity duration-100 ease-out motion-reduce:transition-none"
+      className="pointer-events-none fixed left-0 top-0 z-[60] flex w-max max-w-64 flex-col gap-1.5 rounded-xl border border-border bg-surface p-3 text-left shadow-lg shadow-black/15 dark:shadow-black/40"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col">

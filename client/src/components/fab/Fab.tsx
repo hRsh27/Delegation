@@ -128,7 +128,7 @@ export const Fab = ({ actions, icon: Icon = Plus, sheetTitle = 'Create', 'aria-l
             aria-label={sheetTitle}
             className="relative flex flex-col gap-2 rounded-t-2xl bg-surface border-t border-border px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] animate-in slide-in-from-bottom duration-200 ease-out motion-reduce:animate-none"
           >
-            <span className="self-center h-1 w-8 rounded-full bg-border" aria-hidden />
+            <span className="self-center h-1.5 w-12 rounded-full bg-text-light/55" aria-hidden />
             <p className="t-section font-display font-bold text-text px-1 pt-1">{sheetTitle}</p>
             <ul className="flex flex-col">
               {actions.map((action) => (
