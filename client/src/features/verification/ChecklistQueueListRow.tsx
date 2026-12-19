@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { CalendarDays, Check, CornerUpLeft, Store } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { complianceToneClass } from '../checklist/checklistDisplay';
+import { stageLabel } from '../checklist/approvalStage';
 import { WaitingTag } from './ChecklistQueueRow';
 import { GROUP_LOOK } from './checklistQueueLayout';
 import { formatWaiting, groupOf, type ChecklistRow } from './verificationModel';
@@ -26,6 +27,8 @@ export const ChecklistQueueListRow = memo(function ChecklistQueueListRow({
   const look = GROUP_LOOK[group];
   const percent = risk.compliance ?? 100;
   const waiting = formatWaiting(row.waitingSince, now);
+  const stage = stageLabel(instance);
+  const waitingTitle = stage ? `${stage} · Waiting ${waiting}` : `Waiting ${waiting}`;
 
   return (
     <li className="relative">
@@ -69,7 +72,7 @@ export const ChecklistQueueListRow = memo(function ChecklistQueueListRow({
           </span>
 
           <span className="hidden md:inline-flex shrink-0 w-24 justify-end">
-            <WaitingTag label={waiting} title={`Waiting ${waiting}`} tone={(now - row.waitingSince) / 86_400_000 >= 3 ? 'slow' : 'normal'} />
+            <WaitingTag label={waiting} title={waitingTitle} tone={(now - row.waitingSince) / 86_400_000 >= 3 ? 'slow' : 'normal'} />
           </span>
         </button>
 

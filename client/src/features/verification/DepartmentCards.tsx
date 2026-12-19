@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { Button, InlineError, Skeleton } from '../../components';
 import { avatarColorClass } from '../../lib/avatarColors';
 import { getInitials } from '../../lib/getInitials';
+import { stageLabel } from '../checklist/approvalStage';
 import { groupByDepartment, issueLabel, scoreOf, timeAgo, type DepartmentGroup } from './departmentGroups';
 import { ChecklistSectionHeader } from './ChecklistSectionHeader';
 import type { ChecklistSection } from './checklistSections';
@@ -45,7 +46,8 @@ interface DepartmentCardsProps {
 const PersonRow = ({ row, now, showDate, onOpen, onApprove }: { row: ChecklistRow; now: number; showDate: boolean; onOpen: (id: string) => void; onApprove: (id: string) => void }) => {
   const name = row.assigneeNames[0] ?? 'Unassigned';
   const issue = issueLabel(row.risk);
-  const facts = [issue, (showDate || row.multiDay) && row.periodText, timeAgo(row.waitingSince, now)].filter(Boolean).join(' • ');
+  const stage = stageLabel(row.instance);
+  const facts = [stage, issue, (showDate || row.multiDay) && row.periodText, timeAgo(row.waitingSince, now)].filter(Boolean).join(' • ');
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <button type="button" data-queue-row={row.id} onClick={() => onOpen(row.id)} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40">
