@@ -2,11 +2,17 @@ import type { Role } from "../../db/schema/core.js"
 
 type VerifierProfile = { departmentId?: string | null }
 
+const isHeadOfAssignees = (assigneeDepartmentIds: Set<string>, user: VerifierProfile): boolean =>
+    !!user.departmentId && assigneeDepartmentIds.has(user.departmentId)
+
 export const CAN_VERIFY_BY_ROLE: Partial<Record<Role, (assigneeDepartmentIds: Set<string>, user: VerifierProfile) => boolean>> = {
     ADMIN: () => true,
     PC: () => true,
-    // MANAGER and SENIOR verify only runs they are picked on as a reviewer (checked before these rules), not every run
-    // of their department: a department head should not see or approve a checklist they were not picked for.
+    // A department head can act on any run in their own department, not only one they were explicitly picked to
+    // review on. checklistApprovalStage then limits what they can actually do with it: move it on to PC while it's
+    // still at the HOD stage, nothing once it has moved past them.
+    MANAGER: isHeadOfAssignees,
+    SENIOR: isHeadOfAssignees,
 }
 
 export type CoverFrom = { id: string; role: Role; departmentId: string | null }

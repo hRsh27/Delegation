@@ -4,6 +4,12 @@ import { MODULE_LABEL, type ScoreModule } from '../../lib/scoreLabels';
 import { ModuleHowCalculated } from './HowCalculated';
 import { ModuleFigures } from './ModuleFigures';
 
+const MODULE_COLOR: Record<ScoreModule, string> = {
+  checklist: 'var(--color-activity-checklist)',
+  ticket: 'var(--color-activity-ticket)',
+  delegation: 'var(--color-activity-delegation)',
+};
+
 interface ModuleBlockProps {
   module: ScoreModule;
   block: ExplorerBlock;
@@ -17,9 +23,10 @@ interface ModuleBlockProps {
 
 /** One module's card: title, figures and counts. Shared by the totals card, the row dialog and the mobile totals, so the same metric looks the same everywhere on Scores. */
 export const ModuleBlock = ({ module, block, headerRight, counts, footer }: ModuleBlockProps) => (
-  <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-border/60 p-3">
+  <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-surface p-3 sm:p-4">
     <div className="flex items-baseline justify-between gap-2">
-      <h3 className="flex items-center gap-1 t-card font-display font-bold text-text">
+      <h3 className="flex items-center gap-1.5 t-card font-display font-bold text-text">
+        <span className="size-2 shrink-0 rounded-full" style={{ background: MODULE_COLOR[module] }} aria-hidden="true" />
         {MODULE_LABEL[module]}
         {block.due > 0 && <ModuleHowCalculated module={module} />}
       </h3>

@@ -670,7 +670,15 @@ export const pendingApprovalScope = async (user: AccessTokenPayload): Promise<SQ
         SELECT 1 FROM ${checklistInstanceReviewers} r
         WHERE r.instanceId = ${checklistInstances.id} AND r.userId IN (${sql.join(reviewerIds.map((id) => sql`${id}`), sql`, `)})
     )`]
-    // Department heads approve only runs they are picked on as a reviewer, so there is no department-wide part here.
+    // A department head also sees every run still waiting on the HOD stage for anyone in their department,
+    // not only runs they were explicitly picked to review on.
+    const headDepartmentIds = [...new Set([user, ...covers].filter(isHod).map((p) => p.departmentId).filter((id): id is string => !!id))]
+    if (headDepartmentIds.length) {
+        parts.push(and(
+            eq(checklistInstances.approvalStage, "HOD"),
+            or(...headDepartmentIds.map((id) => instanceInDepartmentCondition(id)))!,
+        )!)
+    }
     return and(notOwnRun, sql`(${sql.join(parts, sql` OR `)})`)
 }
 

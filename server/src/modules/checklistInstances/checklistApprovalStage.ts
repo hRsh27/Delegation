@@ -28,8 +28,8 @@ type Approver = { id: string; role: string; departmentId?: string | null }
 
 const authorityOf = (person: Approver, assigneeDepartmentIds: Set<string>, reviewerIds: string[]): StageAuthority => ({
     asFinal: isAdminOrPc(person.role) || reviewerIds.includes(person.id),
-    // A department head acts on a run only when picked on it as a reviewer.
-    asHead: isDepartmentHeadRole(person.role) && !!person.departmentId && assigneeDepartmentIds.has(person.departmentId) && reviewerIds.includes(person.id),
+    // A department head acts on any run in their own department, picked as a reviewer or not.
+    asHead: isDepartmentHeadRole(person.role) && !!person.departmentId && assigneeDepartmentIds.has(person.departmentId),
 })
 
 export const stageAuthority = async (user: AccessTokenPayload, assigneeDepartmentIds: Set<string>, reviewerIds: string[]): Promise<StageAuthority> => {
@@ -42,12 +42,12 @@ export const stageAuthority = async (user: AccessTokenPayload, assigneeDepartmen
     }, own)
 }
 
-// The head stage only applies when a head of the people's department is picked as a reviewer on the run.
-export const firstApprovalStage = async (instanceId: string, assigneeIds: string[], assigneeDepartmentIds: Set<string>, reviewerIds: string[]): Promise<ChecklistApprovalStage> => {
+// The head stage applies whenever an active head of the people's department exists, whether or not they were
+// also picked as a reviewer on the run: a department head approves their team's work by department, not by pick.
+export const firstApprovalStage = async (instanceId: string, assigneeIds: string[], assigneeDepartmentIds: Set<string>): Promise<ChecklistApprovalStage> => {
     if (await isCoordinatorRun(instanceId)) return "PC"
-    if (!assigneeDepartmentIds.size || !reviewerIds.length) return "PC"
+    if (!assigneeDepartmentIds.size) return "PC"
     const heads = await db.select({ id: users.id }).from(users).where(and(
-        inArray(users.id, reviewerIds),
         inArray(users.role, ["MANAGER", "SENIOR"]),
         inArray(users.departmentId, [...assigneeDepartmentIds]),
         eq(users.isActive, true),
@@ -56,10 +56,9 @@ export const firstApprovalStage = async (instanceId: string, assigneeIds: string
     return heads.length ? "HOD" : "PC"
 }
 
-export const stageHeadIds = async (assigneeIds: string[], assigneeDepartmentIds: Set<string>, reviewerIds: string[]): Promise<string[]> => {
-    if (!assigneeDepartmentIds.size || !reviewerIds.length) return []
+export const stageHeadIds = async (assigneeIds: string[], assigneeDepartmentIds: Set<string>): Promise<string[]> => {
+    if (!assigneeDepartmentIds.size) return []
     const heads = await db.select({ id: users.id }).from(users).where(and(
-        inArray(users.id, reviewerIds),
         inArray(users.role, ["MANAGER", "SENIOR"]),
         inArray(users.departmentId, [...assigneeDepartmentIds]),
         eq(users.isActive, true),
