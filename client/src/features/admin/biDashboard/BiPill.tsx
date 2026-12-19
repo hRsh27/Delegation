@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react';
 import { Minus, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { BADGE_BASE, BadgeLabel, SOLID_GREEN, SOLID_RED } from '../../../components/iconChip';
 import { formatPercent } from '../analytics/analyticsDisplay';
 import { pillToneFor, type PillTone } from './biDashboardData';
 
-/** A soft badge: tinted fill with a faint inset ring in the same tone. */
+/** The app's one badge style (BADGE_BASE), in the four tones the dashboard needs. */
 const TONE: Record<PillTone, string> = {
-  good: 'bg-success/10 text-success-strong ring-success/25 dark:bg-success/15 dark:text-success',
-  bad: 'bg-danger/10 text-danger ring-danger/25 dark:bg-danger/15',
-  neutral: 'bg-text-muted/10 text-text-secondary ring-text-muted/20',
-  brand: 'bg-primary-500/10 text-primary-800 ring-primary-500/25 dark:bg-primary-500/15 dark:text-primary-200',
+  good: SOLID_GREEN,
+  bad: SOLID_RED,
+  neutral: 'border-border bg-surface-hover/70 text-text-secondary',
+  brand: 'border-primary-500/25 bg-primary-500/10 text-primary-800 dark:bg-primary-500/15 dark:text-primary-200',
 };
 
 interface BiPillProps {
@@ -22,13 +23,10 @@ interface BiPillProps {
 }
 
 export const BiPill = ({ tone, icon: Icon, dot, title, className, children }: BiPillProps) => (
-  <span
-    title={title}
-    className={cn('inline-flex h-6 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-md px-2 ring-1 ring-inset t-meta font-display font-semibold leading-none whitespace-nowrap tabular-nums', TONE[tone], className)}
-  >
+  <span title={title} className={cn(BADGE_BASE, 'shrink-0', (Icon || dot) && 'pl-2', TONE[tone], className)}>
     {Icon && <Icon className="size-3.5 shrink-0" strokeWidth={2.25} aria-hidden />}
-    {dot && <span className="size-1.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden />}
-    <span className="truncate">{children}</span>
+    {dot && <span className="size-2 shrink-0 rounded-full" style={{ background: tone === 'good' || tone === 'bad' ? 'var(--color-white, #fff)' : dot }} aria-hidden />}
+    <span className="truncate"><BadgeLabel>{children}</BadgeLabel></span>
   </span>
 );
 

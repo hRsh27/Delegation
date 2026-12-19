@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { BADGE_BASE } from '../iconChip';
 import type { TatResult } from '../../lib/tat';
 import { TAT_LOOK } from './tatLook';
 
@@ -24,9 +25,9 @@ export const TatChip = ({ tat, className, compact = false, hideNone = false }: T
   return (
     <span
       title={look.hint}
-      className={cn('inline-flex h-7 min-w-0 max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2 t-meta font-display font-semibold leading-none', look.box, className)}
+      className={cn(BADGE_BASE, 'shrink-0 pl-2', look.box, className)}
     >
-      <Icon className="size-3 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+      <Icon className="size-3.5 shrink-0" strokeWidth={2.25} aria-hidden="true" />
       <span className="truncate">{text}</span>
     </span>
   );
