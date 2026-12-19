@@ -3,6 +3,33 @@ import type { ScoreModule } from '../../../lib/scoreLabels';
 
 export const MODULES: readonly ScoreModule[] = ['checklist', 'ticket', 'delegation'];
 
+/** The module switch: every module together, or one on its own. */
+export type BiModule = 'all' | ScoreModule;
+
+const BI_MODULES: readonly BiModule[] = ['all', ...MODULES];
+
+export const parseModule = (value: string | null): BiModule => BI_MODULES.find((m) => m === value) ?? 'all';
+
+/** Modules a card draws for the switch's choice. */
+export const MODULES_FOR: Record<BiModule, readonly ScoreModule[]> = {
+  all: MODULES,
+  checklist: ['checklist'],
+  ticket: ['ticket'],
+  delegation: ['delegation'],
+};
+
+interface Measure { score: number | null; due: number }
+
+const blockMeasure = (m: ScoreModule) => (r: ExplorerRow): Measure => ({ score: r[m].score, due: r[m].due });
+
+/** The score and due count a row is ranked on for the switch's choice. */
+export const MEASURE: Record<BiModule, (r: ExplorerRow) => Measure> = {
+  all: (r) => ({ score: r.overall, due: r.totalDue }),
+  checklist: blockMeasure('checklist'),
+  ticket: blockMeasure('ticket'),
+  delegation: blockMeasure('delegation'),
+};
+
 export const MODULE_COLOR: Record<ScoreModule, string> = {
   checklist: 'var(--color-activity-checklist)',
   ticket: 'var(--color-activity-ticket)',
@@ -36,15 +63,17 @@ export const delta = (now: number | null | undefined, before: number | null | un
 
 export interface RankRow { id: string; name: string; score: number; due: number; meta?: string }
 
-/** Rows with work in the window, best first. Rows the server marks unrankable, and people who left, are left out. */
-export const rankRows = (rows: readonly ExplorerRow[], meta?: (row: ExplorerRow) => string | undefined): RankRow[] =>
+/** Rows with work in the window, best first, on the chosen module. Rows the server marks unrankable, and people who left, are left out. */
+export const rankRows = (rows: readonly ExplorerRow[], meta?: (row: ExplorerRow) => string | undefined, module: BiModule = 'all'): RankRow[] =>
   rows
-    .filter((r) => r.rankable && r.overall != null && r.totalDue > 0 && !r.left && !r.inactive)
-    .map((r) => ({ id: r.id, name: r.name, score: r.overall as number, due: r.totalDue, meta: meta?.(r) }))
+    .filter((r) => r.rankable && !r.left && !r.inactive)
+    .map((r) => ({ row: r, ...MEASURE[module](r) }))
+    .filter((m): m is { row: ExplorerRow; score: number; due: number } => m.score != null && m.due > 0)
+    .map(({ row, score, due }) => ({ id: row.id, name: row.name, score, due, meta: meta?.(row) }))
     .sort((a, b) => b.score - a.score || b.due - a.due || a.name.localeCompare(b.name));
 
-/** How many rows had any work due in the window. */
-export const withWork = (rows: readonly ExplorerRow[] | undefined) => (rows ?? []).filter((r) => r.totalDue > 0).length;
+/** How many rows had any work due in the window, on the chosen module. */
+export const withWork = (rows: readonly ExplorerRow[] | undefined, module: BiModule = 'all') => (rows ?? []).filter((r) => MEASURE[module](r).due > 0).length;
 
 /** Best and weakest few, with no row in both lists when there are only a handful. */
 export const splitRank = (rows: readonly RankRow[], size: number) => {
@@ -70,3 +99,12 @@ export const scoreTone = (score: number | null | undefined) => {
 };
 
 export const scoreFill = (score: number) => (score >= 85 ? 'bg-success' : score >= 65 ? 'bg-primary-500' : 'bg-danger');
+
+export interface Option { value: string; label: string }
+
+/** People with work in the window, for the person picker: name first, their department as the hint. */
+export const personOptions = (rows: readonly ExplorerRow[] | undefined) =>
+  (rows ?? [])
+    .filter((r) => r.totalDue > 0 && !r.inactive)
+    .map((r) => ({ value: r.id, label: r.name, hint: r.departmentName || undefined }))
+    .sort((a, b) => a.label.localeCompare(b.label));

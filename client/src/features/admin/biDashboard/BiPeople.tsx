@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarX, Hourglass, Store, UserPlus, Users } from 'lucide-react';
+import { Building2, CalendarCheck, CalendarX, Hourglass, UserPlus, Users } from 'lucide-react';
 import type { LeaveStats } from '../../../api/leave';
 import { Skeleton } from '../../../components';
 import { useStatCountFormat } from '../../../lib/statCount';
@@ -16,8 +16,8 @@ const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 interface BiPeopleProps {
   leave?: LeaveStats;
-  /** Stores and departments with work due in the current view. */
-  storesWithWork?: number;
+  /** People, and departments when there is more than one, with work due in the current view. */
+  peopleWithWork?: number;
   departmentsWithWork?: number;
   scopeLabel?: string;
   loading: boolean;
@@ -25,7 +25,7 @@ interface BiPeopleProps {
   onRetry: () => void;
 }
 
-export const BiPeople = ({ leave, storesWithWork, departmentsWithWork, scopeLabel, loading, error, onRetry }: BiPeopleProps) => {
+export const BiPeople = ({ leave, peopleWithWork, departmentsWithWork, scopeLabel, loading, error, onRetry }: BiPeopleProps) => {
   const counts = leave?.headcount;
   const count = useStatCountFormat();
   const busiest = leave?.byDepartment.slice(0, 4) ?? [];
@@ -46,9 +46,9 @@ export const BiPeople = ({ leave, storesWithWork, departmentsWithWork, scopeLabe
               badge={counts && <BiPill tone={counts.joinedLast30Days > 0 ? 'good' : 'neutral'} icon={UserPlus}>{counts.joinedLast30Days} new</BiPill>}
             />
             <BiFigure
-              label="Stores and teams"
-              value={storesWithWork != null && departmentsWithWork != null ? `${storesWithWork} · ${departmentsWithWork}` : '–'}
-              badge={<BiPill tone="neutral" icon={Store}>With work due</BiPill>}
+              label="People with work due"
+              value={peopleWithWork != null ? count(peopleWithWork) : '–'}
+              badge={departmentsWithWork != null && <BiPill tone="neutral" icon={Building2}>{departmentsWithWork} teams</BiPill>}
             />
             <BiFigure
               label="On leave"

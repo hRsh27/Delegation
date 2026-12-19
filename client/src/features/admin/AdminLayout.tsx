@@ -147,7 +147,7 @@ export const AdminLayout = () => {
   const location = useLocation();
   const pageRef = useRef<HTMLDivElement>(null);
 
-  const OWNER_NAV_PATHS = ['/admin/owner', '/admin', '/admin/scores', '/team/fill'];
+  const OWNER_NAV_PATHS = ['/admin/owner', '/admin', '/admin/bi', '/admin/scores', '/team/fill'];
   const nav = user?.role === 'ADMIN'
     ? NAV
     : (user?.role === 'OWNER'

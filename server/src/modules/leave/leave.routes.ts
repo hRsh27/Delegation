@@ -1,5 +1,6 @@
 import { Router } from "express"
 import { authenticate, requireRole } from "../../middleware/auth/auth.js"
+import { BI_ROLES, biScopeFor } from "../../utils/biScope.js"
 import { asyncHandler } from "../../utils/asyncHandler.js"
 import { routeParam } from "../../utils/routeParam.js"
 import { leaveService } from "./leave.service.js"
@@ -14,10 +15,10 @@ leaveRouter.get("/", asyncHandler(async (req, res) => {
     res.json({ success: true, data: await leaveService.list(req.user!) })
 }))
 
-// Org-wide leave figures for the BI dashboard.
-leaveRouter.get("/stats", requireRole("ADMIN", "PC"), asyncHandler(async (req, res) => {
+// Leave figures for the BI dashboard: org-wide for the desk, one department for a head.
+leaveRouter.get("/stats", requireRole(...BI_ROLES), asyncHandler(async (req, res) => {
     const { from, to, storeId, departmentId } = leaveStatsQuerySchema.parse(req.query)
-    res.json({ success: true, data: await leaveStats(from, to, { storeId, departmentId }) })
+    res.json({ success: true, data: await leaveStats(from, to, biScopeFor(req.user!, { storeId, departmentId })) })
 }))
 
 leaveRouter.get("/rules", (req, res) => {

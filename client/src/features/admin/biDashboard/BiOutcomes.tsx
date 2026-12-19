@@ -5,7 +5,7 @@ import { MODULE_LABEL } from '../../../lib/scoreLabels';
 import { useStatCountFormat } from '../../../lib/statCount';
 import { BiCard, BiState } from './BiCard';
 import { BiPill } from './BiPill';
-import { MODULE_COLOR, MODULES, outcomeOf, type Outcome, type PillTone } from './biDashboardData';
+import { MODULE_COLOR, MODULES, MODULES_FOR, outcomeOf, type BiModule, type Outcome, type PillTone } from './biDashboardData';
 
 const SEGMENTS: { key: keyof Omit<Outcome, 'due'>; label: string; fill: string; dot: string; tone: PillTone }[] = [
   { key: 'onTime', label: 'on time', fill: 'bg-success', dot: 'var(--color-success)', tone: 'good' },
@@ -22,14 +22,16 @@ const skeleton = (
 
 interface BiOutcomesProps {
   total?: ExplorerRow;
+  module: BiModule;
   loading: boolean;
+  updating?: boolean;
   error: boolean;
   onRetry: () => void;
 }
 
-export const BiOutcomes = ({ total, loading, error, onRetry }: BiOutcomesProps) => {
+export const BiOutcomes = ({ total, module, loading, updating, error, onRetry }: BiOutcomesProps) => {
   const count = useStatCountFormat();
-  const rows = total ? MODULES.map((m) => ({ module: m, outcome: outcomeOf(total[m]) })) : [];
+  const rows = total ? MODULES_FOR[module].map((m) => ({ module: m, outcome: outcomeOf(total[m]) })) : [];
   const totalDue = rows.reduce((sum, r) => sum + r.outcome.due, 0);
   return (
     <BiCard
@@ -37,6 +39,7 @@ export const BiOutcomes = ({ total, loading, error, onRetry }: BiOutcomesProps) 
       title="Where the work ended up"
       hint="Every item that fell due in the period"
       action={totalDue > 0 ? <BiPill tone="brand">{count(totalDue)} due</BiPill> : undefined}
+      updating={updating}
     >
       <BiState loading={loading} error={error} onRetry={onRetry} skeleton={skeleton}>
         {totalDue > 0 ? (
@@ -55,7 +58,7 @@ export const BiOutcomes = ({ total, loading, error, onRetry }: BiOutcomesProps) 
                 >
                   {outcome.due > 0 && SEGMENTS.map((s) => (
                     outcome[s.key] > 0 && (
-                      <span key={s.key} className={s.fill} style={{ width: `${(outcome[s.key] / outcome.due) * 100}%` }} />
+                      <span key={s.key} className={`${s.fill} transition-[width] duration-250 ease-out motion-reduce:transition-none`} style={{ width: `${(outcome[s.key] / outcome.due) * 100}%` }} />
                     )
                   ))}
                 </div>
