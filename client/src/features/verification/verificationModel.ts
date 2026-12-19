@@ -1,5 +1,5 @@
 import { runScores } from '../checklist/checklistCompliance';
-import { itemFlags, photoBreakdown } from '../checklist/instance/reviewFlags';
+import { conditionalPhoto, itemFlags, photoBreakdown } from '../checklist/instance/reviewFlags';
 import type { ChecklistInstance } from '../../api/checklistInstances';
 
 export const UNASSIGNED = '__unassigned__';
@@ -75,10 +75,14 @@ export const computeRisk = (instance: Pick<ChecklistInstance, 'items'>): Checkli
     const raised = item.reviewTicketId ? 1 : 0;
     ticketsRaised += raised;
     sentBackTimes += Math.max(0, item.sendBackCount - raised);
-    photosTaken += (item.images ?? []).filter((img) => (img.purpose ?? 'GENERAL') === 'GENERAL').length;
+    photosTaken += (item.images ?? []).length;
+    const askedOnAnswer = conditionalPhoto(item);
     if (!item.isNotApplicable && item.requiredImageCount > 0) {
       photosNeeded += 1;
       if (photoBreakdown(item).qualifying >= item.requiredImageCount) photosHave += 1;
+    } else if (askedOnAnswer) {
+      photosNeeded += 1;
+      if (askedOnAnswer.has) photosHave += 1;
     }
   }
   const criticalFailed = scores.criticalFailed;

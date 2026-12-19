@@ -1,6 +1,7 @@
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
 import { sql, type SQL } from "drizzle-orm"
+import { ANSWER_PHOTO_ASKED_SQL, ANSWER_PHOTO_COUNT_SQL } from "./answerPhotoSql.js"
 import {
     checklistInstances,
     checklistInstanceAssignees,
@@ -73,8 +74,13 @@ const AUDIT_PHOTO_WAIVED = sql`(cii.itemType = 'AUDIT' AND cii.auditPhotoOnlyOnM
     JOIN ${checklistInstanceItemSubmissionAccessories} mac ON mac.submissionId = msu.id
     WHERE msu.itemId = cii.id AND msu.isDone = 1 AND msu.isNotApplicable = 0 AND mac.checked = 0
 ))`
-const PHOTO_ITEM = sql`(${ANSWERED} AND cii.requiredImageCount > 0 AND NOT ${AUDIT_PHOTO_WAIVED})`
-const PHOTO_OK = sql`(CASE WHEN ${PHOTO_ITEM} AND ${ITEM_PHOTO_COUNT} >= cii.requiredImageCount THEN 1 ELSE 0 END)`
+const FIXED_PHOTO_ITEM = sql`(cii.requiredImageCount > 0 AND NOT ${AUDIT_PHOTO_WAIVED})`
+const PHOTO_ITEM = sql`(${ANSWERED} AND (${FIXED_PHOTO_ITEM} OR ${ANSWER_PHOTO_ASKED_SQL}))`
+const PHOTO_OK = sql`(CASE
+    WHEN NOT ${PHOTO_ITEM} THEN 0
+    WHEN ${FIXED_PHOTO_ITEM} THEN ${ITEM_PHOTO_COUNT} >= cii.requiredImageCount
+    ELSE ${ANSWER_PHOTO_COUNT_SQL} >= 1
+END)`
 
 export type ChecklistReportQuery = {
     groupBy: ReportGroupBy
