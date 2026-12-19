@@ -35,7 +35,8 @@ self.addEventListener('message', (event) => {
   }
 });
 
-const NEVER_CACHE = /^\/(api|socket\.io|uploads)(\/|$)/;
+// version.json says which build is live, so it must always come from the network.
+const NEVER_CACHE = /^\/(api|socket\.io|uploads)(\/|$)|^\/version\.json$/;
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
