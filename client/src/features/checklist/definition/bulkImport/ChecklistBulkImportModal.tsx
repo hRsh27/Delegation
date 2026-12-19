@@ -378,7 +378,7 @@ export const ChecklistBulkImportModal = ({ open, onClose, onCreateInstead }: Che
   };
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open={open}
       onClose={handleClose}
       title="Assign from a sheet"

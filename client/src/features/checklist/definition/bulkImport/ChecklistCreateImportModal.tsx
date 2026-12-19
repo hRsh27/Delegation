@@ -194,7 +194,7 @@ export const ChecklistCreateImportModal = ({ open, onClose, initialFile }: Check
   };
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open={open}
       onClose={handleClose}
       title="Bulk create checklists"

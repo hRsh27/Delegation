@@ -288,7 +288,7 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
   ) : undefined;
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={onClose}
       title="Bulk import tickets"

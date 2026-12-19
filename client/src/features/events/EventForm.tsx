@@ -73,7 +73,7 @@ export const EventForm = ({ onClose, event }: EventFormProps) => {
   );
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={onClose}
       showCloseButton={false}

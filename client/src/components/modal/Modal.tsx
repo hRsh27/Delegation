@@ -40,6 +40,8 @@ interface ModalProps {
   onClose: () => void;
   title: ReactNode;
   description?: ReactNode;
+  /** Form windows: the title and the fields say enough on a phone, so the description is kept for screen readers only. */
+  hideDescriptionOnPhone?: boolean;
   icon?: ReactNode;
   iconTone?: keyof typeof ICON_TONE_CLASS;
   size?: keyof typeof SIZE_CLASS;
@@ -64,6 +66,7 @@ export const Modal = ({
   onClose,
   title,
   description,
+  hideDescriptionOnPhone = false,
   icon,
   iconTone = 'primary',
   size = 'md',
@@ -212,7 +215,7 @@ export const Modal = ({
             <div className="min-w-0">
               <DialogTitle className="line-clamp-2 break-words text-base sm:text-lg font-semibold">{title}</DialogTitle>
               {description ? (
-                <DialogDescription>{description}</DialogDescription>
+                <DialogDescription className={cn(hideDescriptionOnPhone && 'max-sm:sr-only')}>{description}</DialogDescription>
               ) : (
                 <DialogDescription className="sr-only" />
               )}

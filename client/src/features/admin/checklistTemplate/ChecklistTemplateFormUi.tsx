@@ -122,7 +122,7 @@ export const ChecklistTemplateFormUI = ({ departments, isSaving, saveError, onSu
   );
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={requestClose}
       icon={<ListChecks className="w-5 h-5" />}

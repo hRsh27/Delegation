@@ -203,7 +203,7 @@ export const ChecklistReportDialog = ({ onClose }: ChecklistReportDialogProps) =
   const canDownload = rangeValid && !noData && !download.isPending;
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={onClose}
       draggable

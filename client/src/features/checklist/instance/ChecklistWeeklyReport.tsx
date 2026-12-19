@@ -204,7 +204,7 @@ export const ChecklistWeeklyReport = () => {
             <p className="t-meta font-display text-text-muted">Nothing was due in this {periodWord} yet.</p>
           )}
           {summary.due + summary.open > 0 && (
-            <p className="t-meta font-display text-text-muted">Filled counts on time and late fills. Checklists still open stay out of every % until they are filled or their cutoff passes.</p>
+            <p className="t-meta font-display text-text-muted max-sm:hidden">Filled counts on time and late fills. Checklists still open stay out of every % until they are filled or their cutoff passes.</p>
           )}
         </div>
       )}

@@ -733,14 +733,14 @@ Who is affected: `;
   );
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={onClose}
       dirty={dirty}
       size="2xl"
       icon={<TicketIcon className="w-5 h-5" />}
       title={draft ? 'Finish draft ticket' : 'New ticket'}
-      description={<span className="hidden sm:inline">Pick how it is routed, then describe the problem.</span>}
+      description="Pick how it is routed, then describe the problem."
       footer={footer}
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
       headerClassName="border-b-0"

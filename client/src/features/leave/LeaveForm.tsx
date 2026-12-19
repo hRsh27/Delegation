@@ -113,7 +113,7 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
       icon={<CalendarOff className="size-5" />}
       title={canRecordOthers ? 'Record leave' : 'Ask for leave'}
       description={isRequest
-        ? 'Once approved, your checklists are skipped on these days so your score does not drop. If nobody decides within a day, it is approved automatically.'
+        ? 'Approved leave skips your checklists, so your score does not drop. It is approved on its own after a day.'
         : 'Their checklists are skipped on these days, so their score does not drop.'}
       footer={footer}
       showCloseButton={false}

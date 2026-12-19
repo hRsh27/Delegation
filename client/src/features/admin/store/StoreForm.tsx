@@ -129,7 +129,7 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
   );
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={requestClose}
       icon={<StoreIcon className="w-5 h-5" />}
@@ -180,7 +180,7 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
           </FormSection>
 
           <FormSection title="Week off" icon={CalendarOff} tone="coral" description="Days this store is closed for the team.">
-            <FormField label="Weekly days off" icon={CalendarOff} hint="Default for everyone in this store who has no week off of their own. A person's own week off wins over the store, and the store wins over the department." error={errors.weekOffDays?.message}>
+            <FormField label="Weekly days off" icon={CalendarOff} hint="For anyone here without a week off of their own. A person's own days come first, then the store's, then the department's." error={errors.weekOffDays?.message}>
               <Controller
                 control={control}
                 name="weekOffDays"

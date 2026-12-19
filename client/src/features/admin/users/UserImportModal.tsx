@@ -101,7 +101,7 @@ export const UserImportModal = ({ onClose }: UserImportModalProps) => {
   ) : undefined;
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={onClose}
       title="Add people from a file"

@@ -237,7 +237,7 @@ export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
   ) : undefined;
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={onClose}
       title="Bulk import delegations"

@@ -80,7 +80,7 @@ export const TodoImportModal = ({ onClose }: TodoImportModalProps) => {
   };
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={onClose}
       title="Add to-dos from a file"

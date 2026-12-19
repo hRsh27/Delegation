@@ -248,7 +248,7 @@ export const PersonChecklistView = ({
           </div>
         </div>
 
-        <p className="t-meta font-display text-text-muted">Bars count items created {phrase}: done out of created. They can differ from Completion above, which counts what came due.</p>
+        <p className="t-meta font-display text-text-muted max-sm:hidden">Bars count items created {phrase}: done out of created. They can differ from Completion above, which counts what came due.</p>
         {workLoading ? <Skeleton className="h-40 rounded-xl" /> : <CategoryBarChart bars={bars} />}
       </section>
     </div>

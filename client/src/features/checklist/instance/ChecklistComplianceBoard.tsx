@@ -358,7 +358,7 @@ export const ChecklistComplianceBoard = () => {
             </button>
           )}
         </div>
-        <p className="t-meta font-display text-text-muted">Store, person and dates change the figures and the list. Status only changes the list.</p>
+        <p className="t-meta font-display text-text-muted max-sm:hidden">Store, person and dates change the figures and the list. Status only changes the list.</p>
       </section>
 
       <ChecklistScoringGaps />

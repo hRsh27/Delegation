@@ -83,7 +83,7 @@ export const ChecklistPhonePreview = ({ name, itemDrafts, activeKey, className }
 export const ChecklistPreviewSheet = ({
   open, onClose, name, itemDrafts,
 }: { open: boolean; onClose: () => void; name: string; itemDrafts: ItemDraft[] }) => (
-  <Modal
+  <Modal hideDescriptionOnPhone
     open={open}
     onClose={onClose}
     title="How staff see it"

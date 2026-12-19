@@ -82,7 +82,7 @@ const Summary = ({ tally, points, weighted }: { tally: ReportTally; points: bool
       <Figure dot="bg-text-muted/50" label="N/A" value={String(tally.notApplicable)} />
       <Figure dot="bg-vivid-blue" label="Answered" value={`${tally.answered} / ${tally.questions}`} />
     </div>
-    {weighted && <p className="t-meta text-text-muted">Critical questions count twice in compliance, so the percentage can differ from right answers.</p>}
+    {weighted && <p className="t-meta text-text-muted max-sm:hidden">Critical questions count twice in compliance, so the percentage can differ from right answers.</p>}
   </section>
 );
 

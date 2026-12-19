@@ -108,13 +108,13 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
   const dueOverdue = !!dueDate && dueDate < new Date() && !completed;
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={finish}
       size="md"
       icon={<ListTodo className="w-5 h-5" />}
       title={isEdit ? 'Edit to-do' : 'New to-do'}
-      description={<span className="hidden sm:inline">Only you see your to-dos.</span>}
+      description="Only you see your to-dos."
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
       headerClassName="border-b-0"
       footerClassName="border-t-0"

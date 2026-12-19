@@ -86,7 +86,7 @@ export const CustomRoleForm = ({ onClose, customRole }: CustomRoleFormProps) => 
   );
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={requestClose}
       icon={<ShieldCheck className="w-5 h-5" />}
