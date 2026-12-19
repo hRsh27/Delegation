@@ -92,4 +92,4 @@ export const EVENT_TYPE_FILTER_OPTIONS: { value: EventTypeFilter; label: string 
 export const EVENT_TYPE_FILTER_KEYS = EVENT_TYPE_FILTER_OPTIONS.map((o) => o.value);
 
 export const whenLabel = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });

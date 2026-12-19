@@ -14,7 +14,7 @@ export const timeLeft = (ms: number) => {
   return `${Math.floor(ms / (24 * HOUR))} days`;
 };
 
-const clockOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const clockOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
 
 /** The big status line and the sentence under it. */
 export const alarmStatus = (alarm: ChecklistAlarm, now: number): { headline: string; detail: string } => {

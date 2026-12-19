@@ -86,26 +86,26 @@ export const splitRank = (rows: readonly RankRow[], size: number) => {
   return { top, bottom };
 };
 
-export type PillTone = 'good' | 'bad' | 'neutral' | 'brand';
+export type PillTone = 'good' | 'fair' | 'bad' | 'neutral' | 'brand';
 
-/** The app's score bands (lib/scoreBands): green from GOOD_FROM, red under FAIR_FROM, the brand tint in between, grey with no score. */
+/** The app's score bands (lib/scoreBands): green from GOOD_FROM, red under FAIR_FROM, amber in between, grey with no score. */
 export const pillToneFor = (score: number | null | undefined): PillTone => {
   if (score == null) return 'neutral';
   if (score >= GOOD_FROM) return 'good';
-  return score < FAIR_FROM ? 'bad' : 'brand';
+  return score < FAIR_FROM ? 'bad' : 'fair';
 };
 
 export const scoreTone = (score: number | null | undefined) => {
   if (score == null) return 'text-text-muted';
   if (score >= GOOD_FROM) return 'text-success';
-  if (score >= FAIR_FROM) return 'text-text';
+  if (score >= FAIR_FROM) return 'text-gold-deep dark:text-gold';
   return 'text-danger';
 };
 
 /** A score's band as a colour value for SVG rings, on the same bands as pillToneFor. */
 export const scoreColor = (score: number | null | undefined) => {
   if (score == null) return 'var(--color-border)';
-  return score >= GOOD_FROM ? 'var(--color-success)' : score >= FAIR_FROM ? 'var(--color-primary-500)' : 'var(--color-danger)';
+  return score >= GOOD_FROM ? 'var(--color-success)' : score >= FAIR_FROM ? 'var(--color-gold)' : 'var(--color-danger)';
 };
 
 export interface Option { value: string; label: string }

@@ -272,7 +272,25 @@ export const UserList = () => {
           {...actions}
         />
       ),
-      group: () => <UserDepartmentGroups users={filtered} departmentNames={departmentNames} renderCard={renderCard} />,
+      group: () => (
+        <UserDepartmentGroups
+          users={filtered}
+          departmentNames={departmentNames}
+          renderCard={renderCard}
+          renderRows={(people) => (
+            <UserRows
+              users={people}
+              departmentNames={departmentNames}
+              storeNames={storeNames}
+              presenceById={presenceById}
+              busyId={busyId ?? undefined}
+              selfId={me?.id}
+              hideDepartment
+              {...actions}
+            />
+          )}
+        />
+      ),
       list: () => (
         <UserRows
           users={pageRows}

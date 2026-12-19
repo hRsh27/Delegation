@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../button';
+import { cn } from '@/lib/utils';
 
 interface PeriodStepperProps {
   label: string;
@@ -11,10 +12,11 @@ interface PeriodStepperProps {
   nextLabel?: string;
   prevDisabled?: boolean;
   nextDisabled?: boolean;
+  className?: string;
 }
 
-export const PeriodStepper = ({ label, onPrev, onNext, todayLabel, onToday, prevLabel = 'Previous', nextLabel = 'Next', prevDisabled, nextDisabled }: PeriodStepperProps) => (
-  <div className="flex items-center gap-2 flex-wrap">
+export const PeriodStepper = ({ label, onPrev, onNext, todayLabel, onToday, prevLabel = 'Previous', nextLabel = 'Next', prevDisabled, nextDisabled, className }: PeriodStepperProps) => (
+  <div className={cn('flex items-center gap-2 flex-wrap', className)}>
     <Button variant="outline" size="sm" className="size-11 sm:size-8 px-0" onClick={onPrev} disabled={prevDisabled} aria-label={prevLabel}>
       <ChevronLeft size={16} />
     </Button>

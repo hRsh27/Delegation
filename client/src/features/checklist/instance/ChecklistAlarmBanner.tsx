@@ -16,7 +16,7 @@ const SNOOZE_LABEL: Record<AlarmSnoozeChoice, string> = {
   tomorrow: 'Until tomorrow',
 };
 
-const clockOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const clockOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
 
 const questionsOpen = (n: number) => `${n} ${n === 1 ? 'question is' : 'questions are'} still open.`;
 

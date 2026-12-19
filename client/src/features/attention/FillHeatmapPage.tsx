@@ -251,6 +251,7 @@ export const FillHeatmapPage = () => {
           <PeriodTabControl value={scope} options={FILL_SCOPES} labels={FILL_SCOPE_LABEL} onChange={setScope} className="w-full sm:w-auto" fill="phone" />
           {scope !== 'all' && (
             <PeriodStepper
+              className="min-w-0 flex-1 sm:flex-none"
               label={win.label}
               onPrev={() => setOffset((o) => o - 1)}
               onNext={() => setOffset((o) => Math.min(0, o + 1))}
@@ -327,20 +328,26 @@ export const FillHeatmapPage = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <ul className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-label="Legend">
-                {LEGEND.map((s) => (
-                  <li key={s} className="flex items-center gap-1.5 whitespace-nowrap t-meta font-medium text-text-muted">
-                    <span className={cn('size-3 rounded', DAY_LOOK[s].cell)} aria-hidden />
-                    {DAY_LOOK[s].label}
-                  </li>
-                ))}
+              {/* Two even columns on a phone, so no key is left alone on a last line. */}
+              <ul className="grid w-full grid-cols-2 gap-x-3 gap-y-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-y-1" aria-label="Legend">
+                {LEGEND.map((s) => {
+                  const Glyph = DAY_LOOK[s].glyph;
+                  return (
+                    <li key={s} className="flex items-center gap-1.5 whitespace-nowrap t-meta font-medium text-text-muted">
+                      <span className={cn('flex size-4 shrink-0 items-center justify-center', DAY_LOOK[s].cell, s === 'open' && 'rounded-full', s === 'none' && 'rounded-full')} aria-hidden>
+                        {Glyph && <Glyph size={10} strokeWidth={3.25} />}
+                      </span>
+                      {DAY_LOOK[s].label}
+                    </li>
+                  );
+                })}
                 <li className="flex items-center gap-1.5 whitespace-nowrap t-meta font-medium text-text-muted">
-                  <span className="flex size-3 items-center justify-center" aria-hidden><span className="size-1.5 rounded-full bg-border" /></span>
+                  <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden><span className="size-1.5 rounded-full bg-border" /></span>
                   Not yet
                 </li>
                 {hasNoExhibition && (
                   <li className="flex items-center gap-1.5 whitespace-nowrap t-meta font-medium text-text-muted">
-                    <Minus className="size-3 text-text-light" strokeWidth={3} aria-hidden />
+                    <Minus className="size-4 shrink-0 text-text-light" strokeWidth={3} aria-hidden />
                     {DAY_LOOK.noExhibition.label}
                   </li>
                 )}
@@ -356,7 +363,7 @@ export const FillHeatmapPage = () => {
             ) : shown.length === 0 ? (
               <EmptyState size="compact" icon={Trophy} title="Nobody here" description="Try another filter." action={{ label: 'Show everyone', onClick: () => setFilter('all') }} />
             ) : (
-              <div ref={scrollerRef} className={cn('relative max-h-[min(72svh,56rem)] overflow-auto overscroll-x-contain rounded-2xl border border-border/60 bg-surface custom-scrollbar transition-opacity duration-200', heatmap.isFetching && 'opacity-80')}>
+              <div ref={scrollerRef} className={cn('relative sm:max-h-[min(72svh,56rem)] overflow-auto overscroll-x-contain rounded-2xl border border-border/60 bg-surface custom-scrollbar transition-opacity duration-200', heatmap.isFetching && 'opacity-80')}>
                 <table className="w-max min-w-full border-collapse">
                   <caption className="sr-only">Checklist fill by person, {win.label}</caption>
                   <thead>
@@ -384,7 +391,7 @@ export const FillHeatmapPage = () => {
                           <button
                             type="button"
                             onClick={() => setOpenPerson(p.userId)}
-                            className="flex min-h-11 w-28 sm:w-56 items-center gap-2 rounded-lg px-1 text-left outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer"
+                            className="flex min-h-11 w-32 sm:w-56 items-center gap-2 rounded-lg px-1 text-left outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer"
                           >
                             <span className="hidden sm:contents">
                               <LevelAvatar name={p.name} src={p.avatarUrl} level={p.missedStreak >= 2 ? 'red' : null} size="sm" />
@@ -392,9 +399,9 @@ export const FillHeatmapPage = () => {
                             <span className="flex min-w-0 flex-col">
                               <span className="line-clamp-2 leading-snug break-words t-card font-display font-semibold text-text">{p.name}</span>
                               {p.missedStreak >= 2 ? (
-                                <span className="line-clamp-1 t-meta font-medium text-danger">Missed {p.missedStreak} days running</span>
+                                <span className="t-meta font-medium leading-tight text-danger">Missed {p.missedStreak} days<span className="max-sm:hidden"> running</span></span>
                               ) : (p.departmentName || p.storeName) ? (
-                                <span className="line-clamp-1 t-meta text-text-muted">{[p.departmentName, p.storeName].filter(Boolean).join(', ')}</span>
+                                <span className="line-clamp-2 t-meta leading-tight text-text-muted sm:line-clamp-1">{[p.departmentName, p.storeName].filter(Boolean).join(', ')}</span>
                               ) : null}
                             </span>
                           </button>

@@ -484,12 +484,11 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
             <Button
               size="sm"
               variant="secondary"
-              aria-label="Tools"
-              title="Tools"
               onClick={() => setShowToolsSheet(true)}
-              className="size-11 shrink-0 rounded-xl border border-border bg-surface p-0 text-text-secondary hover:border-border-hover hover:text-text sm:hidden"
+              className="h-11 shrink-0 gap-1.5 rounded-xl border border-border bg-surface px-3 text-text-secondary hover:border-border-hover hover:text-text sm:hidden"
             >
-              <Wrench size={18} strokeWidth={2.25} aria-hidden />
+              <Wrench size={16} strokeWidth={2.25} aria-hidden />
+              Tools
             </Button>
           )}
           {actions}

@@ -18,8 +18,7 @@ export const parseAt = (value: string): Date | null => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
-export const initialsOf = (name: string) =>
-  name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('');
+export { getInitials as initialsOf } from '../../lib/getInitials';
 
 export const questionsLabelOf = (count: number) => `${count} ${count === 1 ? 'question' : 'questions'}`;
 

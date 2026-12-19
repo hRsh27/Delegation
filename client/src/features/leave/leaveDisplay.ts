@@ -78,12 +78,12 @@ export const groupOf = (entry: LeaveEntry, today: string): GroupKey | null => {
 
 export const isAwaitingDecision = (entry: Pick<LeaveEntry, 'status'>) => entry.status === 'PENDING' || entry.status === 'PENDING_FINAL';
 
-const MOMENT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const MOMENT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
 
 /** "Tue, 16 Dec, 10:00 am": when a waiting request is approved automatically. */
 export const autoApproveMoment = (entry: Pick<LeaveEntry, 'autoApproveAt'>) => (entry.autoApproveAt ? MOMENT.format(new Date(entry.autoApproveAt)) : null);
 
-const SHORT_MOMENT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const SHORT_MOMENT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
 
 /** "Auto-approves 16 Dec, 10:00 am" for list and table rows (short enough for a 320px phone), or nothing once decided. */
 export const autoApproveShort = (entry: Pick<LeaveEntry, 'autoApproveAt'>) =>

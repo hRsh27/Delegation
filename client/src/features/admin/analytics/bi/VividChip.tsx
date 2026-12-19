@@ -6,7 +6,7 @@ import { TONE_SOLID, TONE_TEXT, TONE_WORD } from './vivid';
 const ICON: Record<RateTone, LucideIcon | null> = { success: CircleCheck, warning: CircleAlert, danger: CircleArrowDown, neutral: null };
 const BOX: Record<RateTone, string> = {
   success: 'border-vivid-green/40 bg-vivid-green/10',
-  warning: 'border-vivid-sky/40 bg-vivid-sky/10',
+  warning: 'border-gold/50 bg-gold/15',
   danger: 'border-vivid-red/40 bg-vivid-red/10',
   neutral: '',
 };

@@ -35,7 +35,7 @@ const KIND_ICON_KEY: Record<WorkKind, keyof typeof CATEGORY_ICON> = {
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 const whenText = (at: Date, now: Date) => {
-  const time = at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const time = at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true });
   if (sameDay(at, now)) return `today ${time}`;
   const tomorrow = new Date(now);
   tomorrow.setDate(now.getDate() + 1);

@@ -179,7 +179,7 @@ export const TestDataCleanupPage = () => {
             <ChecklistMultiPicker checklists={checklists ?? []} selectedIds={definitionIds} onChange={setDefinitionIds} isLoading={loadingChecklists} />
           </Field>
           <Field icon={CalendarRange} label="Days">
-            <DateRangePicker value={range} onChange={setRange} placeholder="Every day" />
+            <DateRangePicker value={range} onChange={setRange} placeholder="Every day" pastPresets />
           </Field>
           <Field icon={Store} label="Store">
             <Combobox
@@ -207,9 +207,7 @@ export const TestDataCleanupPage = () => {
           </Field>
         </div>
 
-        {!hasScope ? (
-          <p className="t-meta text-text-muted">Pick a checklist or some days to see who filled it in.</p>
-        ) : (
+        {hasScope && (
           <Field icon={Users} label="People" hint="Everyone who filled these runs is ticked. Untick anyone whose runs you want to keep.">
             {people.isLoading ? (
               <div className="flex flex-wrap gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-40 rounded-xl" />)}</div>
@@ -260,7 +258,7 @@ export const TestDataCleanupPage = () => {
       <section className={cn(PANEL_CLASS, 'flex flex-col gap-3 p-4 sm:p-5')} aria-label="What will be removed" aria-live="polite">
         <h2 className="t-section font-display font-bold text-text">What will be removed</h2>
         {!ready ? (
-          <p className="t-meta text-text-muted">{hasScope ? 'Tick at least one person.' : 'Pick a checklist or some days first.'}</p>
+          <p className="t-meta text-text-muted">{hasScope ? 'Tick at least one person.' : 'Pick a checklist or some days above to see the runs and who filled them in.'}</p>
         ) : preview.isError ? (
           <p role="alert" className="t-meta font-semibold text-danger">{errorMessage(preview.error, "Couldn't count the runs. Try again.")}</p>
         ) : !result ? (
@@ -279,13 +277,14 @@ export const TestDataCleanupPage = () => {
                   {result.notSubmitted > 0 && <Pill>{result.notSubmitted} not submitted</Pill>}
                 </div>
               </div>
-              <Segmented
-                label="Runs layout"
-                iconOnlyOnMobile
-                options={LAYOUT_OPTIONS.map((o) => ({ value: o.value, label: o.label, icon: <o.icon size={13} aria-hidden="true" /> }))}
-                value={layout}
-                onChange={setLayout}
-              />
+              <div className="max-sm:hidden">
+                <Segmented
+                  label="Runs layout"
+                  options={LAYOUT_OPTIONS.map((o) => ({ value: o.value, label: o.label, icon: <o.icon size={13} aria-hidden="true" /> }))}
+                  value={layout}
+                  onChange={setLayout}
+                />
+              </div>
             </div>
             {layout === 'cards' ? (
               <ul className="grid gap-3 sm:grid-cols-2" aria-label="Latest runs">

@@ -305,7 +305,7 @@ const STEP_ICON: Record<Task['status'], typeof Check> = {
 };
 
 const formatStepDate = (date: Date) => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-const formatStepTime = (date: Date) => date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const formatStepTime = (date: Date) => date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true });
 
 const StepRow = ({
   label, icon: StepIcon, done, current, reached, isLast, stamp, author, note,

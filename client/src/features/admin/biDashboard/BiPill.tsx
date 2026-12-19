@@ -5,10 +5,11 @@ import { BADGE_BASE, BadgeLabel, SOLID_GREEN, SOLID_RED } from '../../../compone
 import { formatPercent } from '../analytics/analyticsDisplay';
 import { pillToneFor, type PillTone } from './biDashboardData';
 
-/** The app's one badge style (BADGE_BASE), in the four tones the dashboard needs. */
+/** The app's one badge style (BADGE_BASE), in the tones the dashboard needs. */
 const TONE: Record<PillTone, string> = {
   good: SOLID_GREEN,
   bad: SOLID_RED,
+  fair: 'border-gold/50 bg-gold/15 text-gold-deep dark:text-gold',
   neutral: 'border-border bg-surface-hover/70 text-text-secondary',
   brand: 'border-primary-500/25 bg-primary-500/10 text-primary-800 dark:bg-primary-500/15 dark:text-primary-200',
 };

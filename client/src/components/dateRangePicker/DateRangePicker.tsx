@@ -32,6 +32,8 @@ interface DateRangePickerProps {
   endTimeOnly?: boolean;
   dueOnly?: boolean;
   hidePresets?: boolean;
+  /** Quick choices that look back (Yesterday, Last 7 days, Last month) for reports and clean-ups, not ahead. */
+  pastPresets?: boolean;
   minDate?: Date;
   tiles?: boolean;
   invalid?: boolean;
@@ -68,6 +70,7 @@ export function DateRangePicker({
   endTimeOnly = false,
   dueOnly = false,
   hidePresets = false,
+  pastPresets = false,
   minDate,
   tiles = false,
   invalid = false,
@@ -209,6 +212,14 @@ export function DateRangePicker({
         { label: 'In 3 days', from: addDays(today, 3), to: addDays(today, 3) },
         { label: 'Next week', from: addDays(today, 7), to: addDays(today, 7) },
       ]
+    : pastPresets
+    ? [
+        { label: 'Yesterday', from: addDays(today, -1), to: addDays(today, -1) },
+        { label: 'Last 7 days', from: addDays(today, -6), to: today },
+        { label: 'Last 30 days', from: addDays(today, -29), to: today },
+        { label: 'Last month', from: new Date(today.getFullYear(), today.getMonth() - 1, 1), to: new Date(today.getFullYear(), today.getMonth(), 0) },
+        { label: 'This quarter', from: new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1), to: today },
+      ]
     : [
         { label: 'Today', from: today, to: today },
         { label: 'Tomorrow', from: addDays(today, 1), to: addDays(today, 1) },
@@ -311,7 +322,7 @@ export function DateRangePicker({
             <>
               <span className="t-meta font-display font-medium text-text-muted leading-none">{slot.label}</span>
               <span className={cn('text-sm font-display font-normal leading-tight', slot.date ? 'text-text' : 'text-text-light')}>
-                {slot.date ? formatDay(slot.date) : slot.active ? 'Pick a day' : slotMode && slot.key === 'from' ? 'Optional' : 'None'}
+                {slot.date ? formatDay(slot.date) : slotMode && slot.key === 'from' ? 'Optional' : 'Not set'}
               </span>
               {showTime && slot.date && !(endTimeOnly && slot.key === 'from') && (
                 <span className="t-meta font-display font-normal tabular-nums text-text-muted leading-tight">{slot.key === 'to' ? endClock(slot.date) : formatClock(slot.date)}</span>

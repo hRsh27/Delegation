@@ -1,7 +1,7 @@
 import { SectionExport } from './ExportRegistry';
 import { memo, useId, useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { AlertTriangle, ArrowRight, Building2, Store, Trophy, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Building2, CircleCheck, Store, Trophy, type LucideIcon } from 'lucide-react';
 import { Button, IconChip, InlineError, PANEL_CLASS, Skeleton } from '../../../components';
 import { cn } from '@/lib/utils';
 import { ScoreRing } from './bi/ScoreRing';
@@ -158,14 +158,18 @@ const DimensionColumn = ({ icon: Icon, title, rows, untagged, noun, isPending, i
     pair: () => (
       <>
         <LeaderEntry icon={Trophy} tone="success" label="Top" row={top} emptyText="Needs at least two to compare" hrefFor={hrefFor} />
-        <LeaderEntry
-          icon={AlertTriangle}
-          tone="danger"
-          label="Needs attention"
-          row={low}
-          emptyText={hasEligible ? `None below ${NEEDS_ATTENTION_BELOW}%` : 'Not enough data yet'}
-          hrefFor={hrefFor}
-        />
+        {low || !hasEligible ? (
+          <LeaderEntry
+            icon={AlertTriangle}
+            tone="danger"
+            label="Needs attention"
+            row={low}
+            emptyText="Not enough data yet"
+            hrefFor={hrefFor}
+          />
+        ) : (
+          <LeaderEntry icon={CircleCheck} tone="success" label="All clear" row={null} emptyText={`None below ${NEEDS_ATTENTION_BELOW}%`} hrefFor={hrefFor} />
+        )}
       </>
     ),
   };
@@ -173,8 +177,8 @@ const DimensionColumn = ({ icon: Icon, title, rows, untagged, noun, isPending, i
   return (
     <div role="group" aria-labelledby={headingId} className={`flex min-w-0 flex-1 flex-col gap-3 ${className}`}>
       <div className="flex items-center gap-1.5">
-        <Icon size={18} className="text-vivid-blue-text" aria-hidden="true" />
-        <h3 id={headingId} className="t-section font-display font-bold text-text">{title}</h3>
+        <Icon size={16} className="text-text-muted" aria-hidden="true" />
+        <h3 id={headingId} className="t-card font-display font-semibold text-text-secondary">{title}</h3>
       </div>
       {layout === 'failed' && <InlineError message="Could not load this ranking." onRetry={onRetry} />}
       {layout === 'loading' && (
@@ -216,7 +220,6 @@ export const PerformanceLeadersCard = ({ from, to, onViewFull, compact = false }
     <section aria-labelledby={headingId} className={`${PANEL_CLASS} @container flex h-full flex-col gap-4 ${CARD_PAD}`}>
       <SectionHeader
         id={headingId}
-        level="card"
         title={compact ? 'Stores and departments' : 'How stores and departments are doing'}
         hint={compact ? undefined : <HowCalculated figure="overall" />}
         description={compact ? undefined : `Tickets, delegations and checklists. Needs at least ${MIN_RANK_VOLUME} items to be ranked.`}

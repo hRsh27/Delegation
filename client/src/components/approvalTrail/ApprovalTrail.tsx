@@ -26,7 +26,7 @@ interface Step {
 }
 
 const shortWhen = (value: string | null | undefined) =>
-  value ? new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : null;
+  value ? new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : null;
 
 const buildSteps = (p: ApprovalTrailProps): Step[] => {
   const steps = buildAllSteps(p);

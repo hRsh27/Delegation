@@ -7,10 +7,10 @@ export const roundPct = (value: number | null | undefined): number | null => {
   return r;
 };
 
-// One decimal, always, so a column or ring of scores lines up (80.0% beside 82.5%).
+// At most one decimal, and none for a whole number: "80%" beside "82.5%", never "100.0%".
 export const pctDigits = (value: number | null | undefined): string | null => {
   const r = roundPct(value);
-  return r === null ? null : r.toFixed(1);
+  return r === null ? null : String(r);
 };
 
 export const formatPctFixed = (value: number | null | undefined, fallback = '-'): string => {

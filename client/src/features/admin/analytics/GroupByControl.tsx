@@ -81,7 +81,7 @@ interface AnalyticsControlBarProps extends Omit<GroupByControlProps, 'hideRange'
   sticky?: boolean;
 }
 
-const formatUpdated = (ms: number) => new Date(ms).toLocaleTimeString(ANALYTICS_LOCALE, { hour: 'numeric', minute: '2-digit' });
+const formatUpdated = (ms: number) => new Date(ms).toLocaleTimeString(ANALYTICS_LOCALE, { hour: 'numeric', minute: '2-digit', hour12: true });
 
 const CUSTOM_TRIGGER = 'h-11 sm:h-11.5 w-auto gap-1.5 pl-2.5 rounded-lg text-sm font-display [&>span:first-child]:size-4 [&>span:first-child]:bg-transparent [&>span:last-child]:overflow-visible [&>span:last-child]:whitespace-nowrap';
 

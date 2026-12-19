@@ -27,6 +27,7 @@ import { useHeaderBack } from './headerBack';
 import { hasBackArrow, parentPath } from '../../lib/appNav';
 import { greeting as timeGreeting, headerDate } from '../../features/dashboard/dashboardDisplay';
 import { HeaderHeading } from './HeaderHeading';
+import { getInitials } from '../../lib/getInitials';
 
 const ICON_BUTTON_CLASS =
   'inline-flex items-center justify-center size-10 pointer-coarse:size-11 rounded-xl text-text-muted ' +
@@ -50,12 +51,7 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
   const orgName = publicSettings?.orgName ?? 'Karya';
   const customLogoSrc = resolveLogoUrl(publicSettings?.logoUrl);
 
-  const initials = (user?.name ?? 'U')
-    .split(' ')
-    .map(w => w[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
+  const initials = getInitials(user?.name ?? 'U');
 
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {

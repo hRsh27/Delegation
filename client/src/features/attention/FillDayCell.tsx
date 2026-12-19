@@ -10,8 +10,8 @@ import type { DayCell, DayState } from '../../api/exceptions';
 import { answerText } from '../checklist/instance/answerText';
 import { DAY_LOOK, dayMonthOf } from './attentionDisplay';
 
-// Every day is a ring so the grid reads as one set of circles. Filled, partly filled and missed days
-// get a coloured tick, dash or cross; open days are a primary-tinted ring; days with nothing due are a faint ring.
+// Every day is a circle so the grid reads as one set. Filled, partly filled and missed days are soft
+// discs with a tick, dash or cross; open days are a primary-tinted ring; days with nothing due are a faint ring.
 const RING: Record<DayState, string> = {
   done: DAY_LOOK.done.cell,
   partial: DAY_LOOK.partial.cell,
@@ -22,7 +22,7 @@ const RING: Record<DayState, string> = {
   noExhibition: 'text-text-light',
 };
 
-const GLYPH: Partial<Record<DayState, typeof Check>> = { done: Check, missed: X, noExhibition: Minus };
+const GLYPH: Partial<Record<DayState, typeof Check>> = { done: Check, partial: Minus, missed: X, noExhibition: Minus };
 
 /** Run titles often end in the assignee's name, which the popover's header already shows. */
 const titleWithout = (title: string, personName: string) => {
@@ -94,7 +94,7 @@ export const FillDayCell = memo(({ userId, personName, cell, future = false }: F
   const label = `${dayMonthOf(cell.date)}: ${look.label}${cell.total ? ` (${cell.done} of ${cell.total} done)` : ''}`;
   const mark = (
     <span aria-hidden="true" className={cn('flex size-6 items-center justify-center sm:size-7', RING[cell.state])}>
-      {Glyph && <Glyph size={12} strokeWidth={3} />}
+      {Glyph && <Glyph size={13} strokeWidth={3} />}
     </span>
   );
 

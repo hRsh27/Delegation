@@ -18,7 +18,7 @@ const formatWhen = (iso: string) => {
   if (isNaN(d.getTime())) return '';
   const sameYear = d.getFullYear() === new Date().getFullYear();
   const day = d.toLocaleDateString(undefined, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
-  return `${day}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+  return `${day}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })}`;
 };
 
 export const HeadApprovedBanner = ({ approver, approvedAt, departmentName }: HeadApprovedBannerProps) => {

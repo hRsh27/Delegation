@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { useConfirm } from '@/components/confirmDialog';
 import { useAssignableUsersQuery, useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
 import { usePurgeChecklistRunMutation, useRecycledChecklistRunsQuery, useRestoreChecklistRunMutation } from '../hook';
-import { formatDateTime, formatDate } from '../checklistDisplay';
+import { formatDateTime, formatDate, splitRunTitle } from '../checklistDisplay';
 import type { RecycledRun } from '../../../api/checklistInstances';
 
 type RecycleLayout = 'cards' | 'list';
@@ -105,11 +105,22 @@ const RecycledRunActions = ({ run, onPurge }: { run: RecycledRun; onPurge: (run:
   );
 };
 
+/** "Checklist · Place": the place drops to its own quiet line so a long title is not one block of text. */
+const RunTitle = ({ title, className }: { title: string; className?: string }) => {
+  const { name, place } = splitRunTitle(title);
+  return (
+    <span className={cn('flex flex-col gap-0.5', className)}>
+      <span className="t-card font-display font-semibold text-text leading-snug line-clamp-2 break-words">{name}</span>
+      {place && <span className="t-meta text-text-muted line-clamp-1">{place}</span>}
+    </span>
+  );
+};
+
 const RecycledRunCard = ({ run, onPurge }: { run: RecycledRun; onPurge: (run: RecycledRun) => void }) => (
   <li className={cn(ENTITY_CARD_CLASS, 'flex h-full flex-col gap-3 p-3.5')}>
     <div className="flex items-start justify-between gap-3">
       <div className="flex min-w-0 flex-col gap-1">
-        <p className="t-card font-display font-semibold text-text leading-snug line-clamp-2">{run.title}</p>
+        <RunTitle title={run.title} />
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 t-meta text-text-muted">
           {run.storeName && <span className="inline-flex items-center gap-1.5"><Store size={12} aria-hidden="true" />{run.storeName}</span>}
           <span>{formatDate(run.periodStart)}</span>
@@ -144,7 +155,7 @@ const RecycledRunRow = ({ run, onPurge }: { run: RecycledRun; onPurge: (run: Rec
   <li className={cn(ENTITY_CARD_CLASS, 'flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-4')}>
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       <div className="flex min-w-0 items-center gap-2">
-        <p className="min-w-0 t-card font-display font-semibold text-text leading-snug line-clamp-2">{run.title}</p>
+        <RunTitle title={run.title} className="min-w-0" />
         <ApprovalStatusChip status={run.verificationStatus} className="shrink-0" />
       </div>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 t-meta text-text-muted">
@@ -302,13 +313,15 @@ export const AdminRecycleView = () => {
               />
             </OptionSection>
           </OptionsSheet>
-          <Segmented
-            label="Recycle bin layout"
-            iconOnlyOnMobile
-            options={LAYOUT_OPTIONS.map((o) => ({ value: o.value, label: o.label, icon: <o.icon size={13} aria-hidden="true" /> }))}
-            value={layout}
-            onChange={setLayout}
-          />
+          {/* One card per row on a phone either way, so the layout switch is for wider screens only. */}
+          <div className="max-sm:hidden">
+            <Segmented
+              label="Recycle bin layout"
+              options={LAYOUT_OPTIONS.map((o) => ({ value: o.value, label: o.label, icon: <o.icon size={13} aria-hidden="true" /> }))}
+              value={layout}
+              onChange={setLayout}
+            />
+          </div>
         </div>
       </div>
 

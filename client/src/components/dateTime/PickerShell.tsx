@@ -5,6 +5,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useCloseOnBack } from '../../lib/useCloseOnBack';
 import { cn } from '@/lib/utils';
+import { SheetGrabHandle } from '../sheetGrabHandle';
 
 const isCoarsePointer = () => window.matchMedia('(pointer: coarse)').matches;
 
@@ -35,6 +36,7 @@ export const PickerShell = ({
   useCloseOnBack(open && isPhone, () => onOpenChange(false));
   const bodyRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   if (isPhone) {
     return (
@@ -48,6 +50,7 @@ export const PickerShell = ({
           </div>
         )}
         <DialogContent
+          ref={sheetRef}
           showCloseButton={false}
           onOpenAutoFocus={(e) => {
             e.preventDefault();
@@ -57,11 +60,12 @@ export const PickerShell = ({
           onCloseAutoFocus={(e) => { if (isCoarsePointer()) e.preventDefault(); }}
           className="p-0 gap-0 flex flex-col rounded-t-2xl max-h-[92dvh] overflow-hidden"
         >
-          <div className="shrink-0 flex items-center justify-between gap-3 pl-5 pr-2 pt-3 pb-1">
+          <SheetGrabHandle targetRef={sheetRef} onClose={() => onOpenChange(false)} />
+          <div className="shrink-0 flex items-center justify-between gap-3 pl-5 pr-2 pb-1">
             <DialogTitle className="text-base font-display font-semibold text-text">{title}</DialogTitle>
             <DialogClose
               aria-label="Close"
-              className="flex items-center justify-center size-11 rounded-full text-text-muted hover:text-text hover:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+              className="flex items-center justify-center size-11 rounded-full text-text-muted transition-colors duration-150 ease-out pointer-fine:hover:text-text pointer-fine:hover:bg-surface-hover active:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
             >
               <X size={18} strokeWidth={2.5} />
             </DialogClose>

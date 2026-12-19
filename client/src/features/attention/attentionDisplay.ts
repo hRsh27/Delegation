@@ -40,9 +40,10 @@ export const RUN_LOOK: Record<RunState, { label: string; icon: LucideIcon; tone:
 };
 
 export const DAY_LOOK: Record<DayState, { cell: string; label: string; glyph: LucideIcon | null }> = {
-  done: { cell: 'rounded-full border-2 border-vivid-green text-vivid-green', label: 'All filled', glyph: Check },
-  partial: { cell: 'rounded-full border-2 border-vivid-sky text-vivid-sky', label: 'Some not filled', glyph: Minus },
-  missed: { cell: 'rounded-full border-2 border-vivid-red text-vivid-red', label: 'Not filled', glyph: X },
+  // Soft filled discs, not thick rings: a month of misses reads as a calm red row, not a wall of crosses.
+  done: { cell: 'rounded-full bg-vivid-green/15 text-vivid-green-text dark:bg-vivid-green/20', label: 'All filled', glyph: Check },
+  partial: { cell: 'rounded-full bg-gold/25 text-gold-deep dark:text-gold', label: 'Some not filled', glyph: Minus },
+  missed: { cell: 'rounded-full bg-vivid-red/12 text-vivid-red-text dark:bg-vivid-red/20', label: 'Not filled', glyph: X },
   open: { cell: 'bg-primary-500/25 ring-1 ring-inset ring-primary-500/50', label: 'Still open', glyph: null },
   none: { cell: 'bg-border/60', label: 'Nothing due', glyph: null },
   noExhibition: { cell: 'text-text-light', label: 'No exhibition', glyph: Minus },
@@ -94,7 +95,7 @@ export const whatsAppLink = (phone: string, text: string) => {
 export const pctText = (v: number | null | undefined) => (v === null || v === undefined ? '–' : `${Math.round(v)}%`);
 
 export const scoreTone = (v: number | null | undefined) =>
-  v === null || v === undefined ? 'text-text-muted' : v >= GOOD_FROM ? 'text-vivid-green-text' : v >= FAIR_FROM ? 'text-vivid-sky-text' : 'text-vivid-red-text';
+  v === null || v === undefined ? 'text-text-muted' : v >= GOOD_FROM ? 'text-vivid-green-text' : v >= FAIR_FROM ? 'text-gold-deep dark:text-gold' : 'text-vivid-red-text';
 
 export const scoreBar = (v: number | null | undefined) =>
-  v === null || v === undefined ? 'bg-border' : v >= GOOD_FROM ? 'bg-vivid-green' : v >= FAIR_FROM ? 'bg-vivid-sky' : 'bg-vivid-red';
+  v === null || v === undefined ? 'bg-border' : v >= GOOD_FROM ? 'bg-vivid-green' : v >= FAIR_FROM ? 'bg-gold' : 'bg-vivid-red';

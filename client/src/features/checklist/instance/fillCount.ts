@@ -15,7 +15,7 @@ export const fillBand = (pct: number): FillBand => (pct >= GOOD_FROM ? 'good' : 
 
 export const FILL_TONE: Record<FillBand, { text: string; bar: string }> = {
   good: { text: 'text-vivid-green-text', bar: 'bg-vivid-green' },
-  fair: { text: 'text-vivid-sky-text', bar: 'bg-vivid-sky' },
+  fair: { text: 'text-gold-deep dark:text-gold', bar: 'bg-gold' },
   low: { text: 'text-vivid-red-text', bar: 'bg-vivid-red' },
 };
 
