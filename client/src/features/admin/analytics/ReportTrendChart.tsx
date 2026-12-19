@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Activity } from 'lucide-react';
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, Bar, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { DotItemDotProps } from 'recharts';
 import { cn } from '@/lib/utils';
 import { EmptyState, IconChip } from '../../../components';
@@ -97,6 +97,8 @@ export interface ReportTrendChartProps {
   compact?: boolean;
   /** Name each line in a row of pills, with its period average, instead of the big latest figures. */
   legendOnly?: boolean;
+  /** 'area' (default): a smooth filled line. 'bar': rounded, animated bars per period. */
+  chartType?: 'area' | 'bar';
 }
 
 const makeEndpointDot = (color: string, lastIndex: number, isolated: ReadonlySet<number>) => (dotProps: DotItemDotProps) => {
@@ -117,6 +119,15 @@ const makeEndpointDot = (color: string, lastIndex: number, isolated: ReadonlySet
 
 const DASHES = [undefined, '7 4', '2 4', '10 4 2 4'] as const;
 const dashFor = (count: number, index: number) => (count > 1 ? DASHES[index % DASHES.length] : undefined);
+
+/** A small swatch next to a series' name: a dashed line for the area chart, a filled bar for the bar chart. */
+const SeriesSwatch = ({ color, chartType, count, index, width = 18 }: { color: string; chartType: 'area' | 'bar'; count: number; index: number; width?: number }) => (
+  <svg width={width} height="10" className="shrink-0" aria-hidden="true">
+    {chartType === 'bar'
+      ? <rect x="1" y="1" width={width - 2} height="8" rx="2" fill={color} />
+      : <line x1="1" y1="5" x2={width - 1} y2="5" stroke={color} strokeWidth="3" strokeLinecap="round" strokeDasharray={dashFor(count, index)} />}
+  </svg>
+);
 
 interface SeriesFigure {
   series: TrendSeries;
@@ -140,7 +151,7 @@ const figureFor = (points: Row[], s: TrendSeries): SeriesFigure => {
   };
 };
 
-export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDomain, compact = false, legendOnly = false }: ReportTrendChartProps) => {
+export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDomain, compact = false, legendOnly = false, chartType = 'area' }: ReportTrendChartProps) => {
   const isMobile = useIsMobile();
   const points = useMemo(() => visibleTrendPoints(data, series.map((s) => s.key), groupBy), [data, groupBy, series]);
   const trimNote = trendTrimNote(data.length, points.length, groupBy);
@@ -209,9 +220,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
         <div className="flex flex-wrap gap-1.5" aria-label="Lines on the chart, with the average for the period">
           {figures.map(({ series: s, average }, i) => (
             <span key={s.key} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface-hover/60 px-2.5 t-meta font-display font-bold text-text-secondary">
-              <svg width="18" height="8" className="shrink-0" aria-hidden="true">
-                <line x1="1" y1="4" x2="17" y2="4" stroke={s.color} strokeWidth="3" strokeLinecap="round" strokeDasharray={dashFor(series.length, i)} />
-              </svg>
+              <SeriesSwatch color={s.color} chartType={chartType} count={series.length} index={i} />
               {s.label}
               <span className="tabular-nums text-text">{formatValue(average, valueSuffix)}</span>
             </span>
@@ -226,9 +235,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
           return (
             <div key={s.key} className="flex min-w-0 flex-col gap-1">
               <span className="flex items-center gap-2 t-meta font-display font-semibold text-text-secondary">
-                <svg width="22" height="8" className="shrink-0" aria-hidden="true">
-                  <line x1="1" y1="4" x2="21" y2="4" stroke={s.color} strokeWidth="3" strokeLinecap="round" strokeDasharray={dashFor(series.length, i)} />
-                </svg>
+                <SeriesSwatch color={s.color} chartType={chartType} count={series.length} index={i} width={22} />
                 <span className="truncate">{s.label}</span>
               </span>
               <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -252,15 +259,17 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
       )}
       <div role="img" aria-label={summary}>
         <ResponsiveContainer width="100%" height={compact ? COMPACT_CHART_HEIGHT : CHART_HEIGHT}>
-          <AreaChart data={points} margin={{ top: 10, right: isMobile ? 6 : 14, left: isMobile ? 0 : 4, bottom: 0 }}>
-            <defs>
-              {series.map((s) => (
-                <linearGradient key={s.key} id={`trend-fill-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={s.color} stopOpacity={0.28} />
-                  <stop offset="100%" stopColor={s.color} stopOpacity={0} />
-                </linearGradient>
-              ))}
-            </defs>
+          <ComposedChart data={points} margin={{ top: 10, right: isMobile ? 6 : 14, left: isMobile ? 0 : 4, bottom: 0 }} barGap={4} barCategoryGap={single ? '28%' : '20%'}>
+            {chartType === 'area' && (
+              <defs>
+                {series.map((s) => (
+                  <linearGradient key={s.key} id={`trend-fill-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={s.color} stopOpacity={0.28} />
+                    <stop offset="100%" stopColor={s.color} stopOpacity={0} />
+                  </linearGradient>
+                ))}
+              </defs>
+            )}
             <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="3 4" strokeOpacity={0.7} />
             <XAxis
               dataKey="bucket"
@@ -294,7 +303,18 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
               cursor={{ stroke: 'var(--color-border-hover)', strokeWidth: 1, strokeDasharray: '4 4' }}
               isAnimationActive={false}
             />
-            {series.map((s, i) => (
+            {series.map((s, i) => (chartType === 'bar' ? (
+              <Bar
+                key={s.key}
+                dataKey={s.key}
+                name={s.label}
+                fill={s.color}
+                radius={[6, 6, 0, 0]}
+                maxBarSize={single ? 40 : 24}
+                animationDuration={600}
+                animationEasing="ease-out"
+              />
+            ) : (
               <Area
                 key={s.key}
                 type="monotone"
@@ -309,8 +329,8 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                 activeDot={{ r: 5.5, fill: s.color, stroke: 'var(--color-surface)', strokeWidth: 2 }}
                 animationDuration={600}
               />
-            ))}
-          </AreaChart>
+            )))}
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
 

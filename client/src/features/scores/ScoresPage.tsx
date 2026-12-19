@@ -24,6 +24,7 @@ import { DepartmentStanding } from './DepartmentStanding';
 import { ScoresLeadersStrip } from './ScoresLeadersStrip';
 import { ScoresTotalCard, ScoresTotalSkeleton } from './ScoresTotalCard';
 import { ScoresMobileTotals, type ScoresWho } from './ScoresMobileTotals';
+import { ScoresTrendCard } from './ScoresTrendCard';
 import {
   RECURRENCE_OPTIONS, VIEW_LABEL, asTrailItem, exportRowsFor, modulesForFilter, parseModule, parseRecurrence, parseTrail, parseView,
   periodOf, rankById, serializeTrail, sharingLine, sortRows, viewsFor, type SortKey,
@@ -156,6 +157,17 @@ export const ScoresPage = () => {
   const matrixStoreId = storeId || ancestorStore?.id || '';
   const matrixDepartmentId = departmentId || (parent?.kind === 'department' ? parent.id : '');
 
+  // The bar-chart trend follows the same scope as the totals above, but a drill into one person
+  // narrows straight to their checklists, as the explorer's own "module" view has no matrix equivalent.
+  const trendView: Exclude<ExplorerView, 'module'> = parent?.kind === 'person' ? 'checklist' : defaultView;
+  const trendScope = parent?.kind === 'person'
+    ? { storeId: undefined, departmentId: undefined, parentId: parent.id }
+    : {
+      storeId: storeId || ancestorStore?.id || undefined,
+      departmentId: view === 'store' ? undefined : departmentId || undefined,
+      parentId: parent?.id,
+    };
+
   const exportTable = () => exportRowsFor(shownView, visibleRows, ranks, modules);
   const exportMeta = exportTitle({
     what: `Scores by ${VIEW_LABEL[shownView].toLowerCase()}${parent ? `, ${parentName}` : ''}`,
@@ -244,6 +256,18 @@ export const ScoresPage = () => {
         </div>
       ) : (
         <>
+          {!matrix && (
+            <ScoresTrendCard
+              from={win.from}
+              to={win.to}
+              view={trendView}
+              module={module}
+              storeId={trendScope.storeId}
+              departmentId={trendScope.departmentId}
+              parentId={trendScope.parentId}
+            />
+          )}
+
           <section aria-label={`By ${VIEW_LABEL[shownView].toLowerCase()}`} aria-busy={query.updating} className={cn(PANEL_CLASS, 'flex flex-col gap-4', CARD_PAD)}>
             {data.scope.allDepartments && homeDepartmentId && shownView === 'department' && !matrix && (
               <DepartmentStanding rows={data.rows} ranks={ranks} homeId={homeDepartmentId} total={data.total} modules={modulesForFilter(module)} />
