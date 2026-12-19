@@ -23,8 +23,9 @@ type NumberTone = 'selected' | 'today' | 'outside' | 'weekend' | 'plain';
 
 const CELL_CLASS: Record<CellTone, string> = {
   selected: '@min-[38rem]:bg-primary-500/10 @min-[38rem]:ring-2 @min-[38rem]:ring-inset @min-[38rem]:ring-primary-500',
-  quiet: '@min-[38rem]:bg-surface-hover/40 hover:bg-surface-hover',
-  plain: 'bg-surface hover:bg-surface-hover',
+  // Hover only with a mouse: a finger's tap would leave a grey box behind on a day that isn't picked.
+  quiet: '@min-[38rem]:bg-surface-hover/40 pointer-fine:hover:bg-surface-hover',
+  plain: 'bg-surface pointer-fine:hover:bg-surface-hover',
 };
 
 const NUMBER_CLASS: Record<NumberTone, string> = {

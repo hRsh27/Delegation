@@ -170,7 +170,7 @@ export const DepartmentList = () => {
           icon={Inbox}
           title="No departments yet"
           description="Departments group your people and decide who sees which checklists. Create the first one to get started."
-          action={{ label: 'New department', icon: Plus, onClick: () => setShowForm(true) }}
+          action={{ label: 'New department', icon: Plus, onClick: () => setShowForm(true), desktopOnly: true }}
         />
       ) : (
         <EmptyState

@@ -158,7 +158,7 @@ export const StoreList = () => {
           icon={StoreIcon}
           title="No stores yet"
           description="Add your first store before setting up recurring checklists. Every checklist runs in one or more stores."
-          action={{ label: 'New store', icon: Plus, onClick: () => setShowForm(true) }}
+          action={{ label: 'New store', icon: Plus, onClick: () => setShowForm(true), desktopOnly: true }}
         />
       ) : (
         <EmptyState

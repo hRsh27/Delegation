@@ -6,6 +6,8 @@ interface EmptyStateAction {
   label: string;
   onClick: () => void;
   icon?: LucideIcon;
+  /** Hide it below md, where the page's floating + already does the same thing. */
+  desktopOnly?: boolean;
 }
 
 export interface EmptyStateProps {
@@ -36,7 +38,7 @@ export const EmptyState = ({ icon: Icon, title, description, tone = 'neutral', a
         <p className="t-meta font-display font-medium text-text-muted">{title}</p>
         {description && <p className="t-meta font-display text-text-light">{description}</p>}
         {action && (
-          <Button variant="outline" size="sm" onClick={action.onClick} className="min-h-11 sm:min-h-0 rounded-md font-medium">
+          <Button variant="outline" size="sm" onClick={action.onClick} className={`min-h-11 sm:min-h-0 rounded-md font-medium${action.desktopOnly ? ' max-md:hidden' : ''}`}>
             {action.icon && <action.icon size={13} />}
             {action.label}
           </Button>
@@ -55,7 +57,7 @@ export const EmptyState = ({ icon: Icon, title, description, tone = 'neutral', a
         <p className="text-sm font-display text-text-muted mt-2 max-w-sm leading-relaxed">{description}</p>
       )}
       {action && (
-        <Button variant="outline" size="sm" onClick={action.onClick} className="mt-5 min-h-11 rounded-md font-medium sm:min-h-0">
+        <Button variant="outline" size="sm" onClick={action.onClick} className={`mt-5 min-h-11 rounded-md font-medium sm:min-h-0${action.desktopOnly ? ' max-md:hidden' : ''}`}>
           {action.icon && <action.icon size={13} />}
           {action.label}
         </Button>
