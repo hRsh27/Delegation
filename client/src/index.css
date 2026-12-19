@@ -84,6 +84,13 @@
   --color-gold: #d1ad53;
   --color-gold-leaf: #e5c982;
   --color-gold-deep: #765a00;
+  /* Score bars: a vivid top fading to a bright base, one pair per band. */
+  --color-chart-good: #059669;
+  --color-chart-good-light: #34d399;
+  --color-chart-fair: #d97706;
+  --color-chart-fair-light: #fbbf24;
+  --color-chart-low: #dc2626;
+  --color-chart-low-light: #f87171;
   --font-display: "IBM Plex Sans Variable", "Inter Variable", "Inter Fallback", "Noto Sans Devanagari", "Helvetica Neue", Arial, sans-serif;
   --font-figure: "IBM Plex Sans Variable", "Inter Variable", "Inter Fallback", "Noto Sans Devanagari", Arial, sans-serif;
 
