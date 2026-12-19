@@ -5,7 +5,7 @@ import type { ExplorerModule, ExplorerRow, ExplorerView, MatrixBucket, MatrixCel
 import { Button, ExportMenu, InlineError, Modal, Skeleton } from '../../../../components';
 import { exportPct, exportTitle, type TableRows } from '../../../../lib/exportTable';
 import { formatPct, roundPct } from '../../../../lib/percent';
-import { MODULE_LABEL, SCORE_LABEL, SCORE_LABEL_SHORT, complianceLabel, complianceLabelShort } from '../../../../lib/scoreLabels';
+import { MODULE_LABEL, SCORE_LABEL, complianceLabel } from '../../../../lib/scoreLabels';
 import { CATEGORY_ICON, CATEGORY_TILE } from '../../../dashboard/categoryLook';
 import { TONE_TEXT, toneOf } from './vivid';
 import { drillTargets } from '../../../scores/scoresDisplay';
@@ -13,6 +13,7 @@ import { bucketTitle } from './biTimeUtils';
 import type { DetailRow } from './biMetrics';
 import { ScoreRing } from './ScoreRing';
 import { useBiMatrix } from './useBiMatrix';
+import { CountsLine } from '../../../scores/ScorePct';
 
 const ORDER: readonly ExplorerModule[] = ['delegation', 'ticket', 'checklist'];
 
@@ -31,16 +32,29 @@ interface BiDetailDialogProps {
   allowZoom?: boolean;
 }
 
+const CARD_COLS: Readonly<Record<number, string>> = { 1: 'sm:grid-cols-1', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3' };
+
 const PERIOD_LABEL_SR: Record<MatrixPeriod, string> = { day: 'day by day', week: 'week by week', month: 'month by month' };
 
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'row';
-const cellPct = (value: number | null) => (roundPct(value) === null ? '-' : formatPct(value));
+const cellPct = (value: number | null) => (roundPct(value) === null ? '–' : formatPct(value));
+
+/** What the row is, so a short name like "IT" reads as a team and not a stray word. */
+const KIND_LABEL: Record<DetailRow['kind'], string> = {
+  department: 'Team', store: 'Store', person: 'Person', checklist: 'Checklist', module: 'Module', total: 'Everyone', unassigned: 'Unassigned',
+};
+
+const joinAnd = (items: readonly string[]) =>
+  items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+
+const detailSubtitle = (row: DetailRow, winLabel: string) =>
+  [KIND_LABEL[row.kind], row.kind === 'person' ? row.departmentName : undefined, winLabel].filter(Boolean).join(' · ');
 
 interface BodyProps extends Omit<BiDetailDialogProps, 'detail'> {
   detail: BiDetail;
 }
 
-const Body = ({ detail, win, matrixParams, onClose, onZoom, allowZoom = true }: BodyProps) => {
+const Body = ({ detail, matrixParams, onClose, onZoom, allowZoom = true }: BodyProps) => {
   const { row, bucketIndex } = detail;
   const query = useBiMatrix(matrixParams);
   const matrix = query.data;
@@ -56,56 +70,62 @@ const Body = ({ detail, win, matrixParams, onClose, onZoom, allowZoom = true }: 
   }, [bucketIndex, matrix]);
 
   const pickedBucket = bucketIndex !== null ? matrix?.buckets[bucketIndex] : undefined;
+  // Modules with nothing due get one shared line instead of a card of dashes, and no table columns.
+  const scored = ORDER.filter((m) => row.whole[m].due > 0);
+  const idle = ORDER.filter((m) => row.whole[m].due === 0);
+  // Periods where nothing at all was due are left out of the table (the one you picked always stays).
+  const shownRows = cells
+    .map((cell, i) => ({ cell, i, bucket: matrix?.buckets[i] }))
+    .filter(({ cell, i, bucket }) => !!bucket && (i === bucketIndex || scored.some((m) => (cell?.[m].due ?? 0) > 0)));
+  const hiddenRows = cells.length - shownRows.length;
+  const canZoom = allowZoom && (matrix?.buckets.length ?? 0) > 1;
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="t-meta font-medium text-text-muted">
-        {win.label}
-        {row.departmentName && row.kind === 'person' ? ` · ${row.departmentName}` : ''}
-        {pickedBucket ? ` · You picked ${bucketTitle(period, pickedBucket)}` : ''}
-      </p>
+      {pickedBucket && (
+        <p className="t-meta font-medium text-text-muted">You picked {bucketTitle(period, pickedBucket)}</p>
+      )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {ORDER.map((m) => {
-          const b = row.whole[m];
-          const Icon = CATEGORY_ICON[m];
-          const tone = toneOf(b.due === 0 ? null : b.score);
-          return (
-            <section key={m} aria-label={MODULE_LABEL[m]} className="flex flex-col gap-3 rounded-xl border border-border/60 bg-surface p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2">
-                  <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg text-white', CATEGORY_TILE[m])} aria-hidden="true">
-                    <Icon className="size-4" strokeWidth={2.25} />
+      {scored.length > 0 && (
+        <div className={cn('grid grid-cols-1 gap-3', CARD_COLS[scored.length])}>
+          {scored.map((m) => {
+            const b = row.whole[m];
+            const Icon = CATEGORY_ICON[m];
+            return (
+              <section key={m} aria-label={MODULE_LABEL[m]} className="flex flex-col gap-3 rounded-xl border border-border/60 bg-surface p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg text-white', CATEGORY_TILE[m])} aria-hidden="true">
+                      <Icon className="size-4" strokeWidth={2.25} />
+                    </span>
+                    <h3 className="t-card font-display font-bold text-text">{MODULE_LABEL[m]}</h3>
                   </span>
-                  <h3 className="t-card font-display font-bold text-text">{MODULE_LABEL[m]}</h3>
-                </span>
-                <span className={cn('t-card font-display font-extrabold tabular-nums', TONE_TEXT[tone])} title={SCORE_LABEL.overall}>
-                  {b.due === 0 ? 'N/A' : cellPct(b.score)}
-                </span>
-              </div>
-              {b.due === 0 ? (
-                <p className="t-meta font-medium text-text-muted">Nothing was due.</p>
-              ) : (
-                <>
-                  <div className="flex items-start justify-around gap-2">
-                    <figure className="flex flex-col items-center gap-1">
-                      <ScoreRing value={b.completion} size={64} stroke={7} label={`${MODULE_LABEL[m]} ${SCORE_LABEL.completion}`} />
-                      <figcaption className="t-meta font-display font-semibold text-text-secondary">{SCORE_LABEL.completion}</figcaption>
-                    </figure>
-                    <figure className="flex flex-col items-center gap-1">
-                      <ScoreRing value={b.compliance} size={64} stroke={7} label={`${MODULE_LABEL[m]} ${complianceLabel(m)}`} />
-                      <figcaption className="t-meta font-display font-semibold text-text-secondary">{complianceLabel(m)}</figcaption>
-                    </figure>
-                  </div>
-                  <p className="t-meta font-medium text-text-muted tabular-nums">
-                    {b.done} of {b.due} done · {b.late} late · {SCORE_LABEL.onTime} {cellPct(b.onTime)}
-                  </p>
-                </>
-              )}
-            </section>
-          );
-        })}
-      </div>
+                  <span className={cn('t-card font-display font-extrabold tabular-nums', TONE_TEXT[toneOf(b.score)])} title={SCORE_LABEL.overall}>
+                    {cellPct(b.score)}
+                  </span>
+                </div>
+                <div className="flex items-start justify-around gap-2">
+                  <figure className="flex flex-col items-center gap-1">
+                    <ScoreRing value={b.completion} size={64} stroke={7} label={`${MODULE_LABEL[m]} ${SCORE_LABEL.completion}`} />
+                    <figcaption className="t-meta font-display font-semibold text-text-secondary">{SCORE_LABEL.completion}</figcaption>
+                  </figure>
+                  <figure className="flex flex-col items-center gap-1">
+                    <ScoreRing value={b.compliance} size={64} stroke={7} label={`${MODULE_LABEL[m]} ${complianceLabel(m)}`} />
+                    <figcaption className="t-meta font-display font-semibold text-text-secondary">{complianceLabel(m)}</figcaption>
+                  </figure>
+                </div>
+                <CountsLine due={b.due} done={b.done} late={b.late} notDone={0} />
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {idle.length > 0 && (
+        <p className="rounded-xl border border-border/60 bg-surface px-3 py-2.5 t-meta font-medium text-text-muted">
+          {scored.length === 0 ? 'Nothing was due in this period.' : `Nothing due for ${joinAnd(idle.map((m) => MODULE_LABEL[m]))} in this period.`}
+        </p>
+      )}
 
       <section aria-label="Period by period" className="flex flex-col gap-2">
         <h3 className="t-card font-display font-bold text-text">By {period}</h3>
@@ -113,30 +133,30 @@ const Body = ({ detail, win, matrixParams, onClose, onZoom, allowZoom = true }: 
           <InlineError message="Could not load the breakdown." onRetry={() => void query.refetch()} />
         ) : !matrix ? (
           <Skeleton className="h-40 w-full rounded-xl" />
-        ) : cells.length === 0 ? (
-          <p className="t-meta font-medium text-text-muted">No breakdown is available for this row.</p>
+        ) : shownRows.length === 0 ? (
+          <p className="t-meta font-medium text-text-muted">Nothing was due in any {period} of this period.</p>
         ) : (
+          <>
           <div className="max-h-72 overflow-auto rounded-xl border border-border/60">
             <table className="w-full border-separate border-spacing-0 t-meta">
               <caption className="sr-only">{row.name}, {PERIOD_LABEL_SR[period]} figures</caption>
               <thead className="sticky top-0 z-10 bg-surface">
                 <tr>
-                  <th scope="col" rowSpan={2} className="sticky left-0 z-10 min-w-28 border-b border-border/60 bg-surface px-3 py-2 text-left font-display font-semibold text-text-muted">Period</th>
-                  {ORDER.map((m) => (
+                  <th scope="col" rowSpan={2} className="sticky left-0 z-10 min-w-24 border-b border-border/60 bg-surface px-3 py-2 text-left font-display font-semibold text-text-muted">Period</th>
+                  {scored.map((m) => (
                     <th key={m} scope="colgroup" colSpan={2} className="border-b border-l border-border/60 px-2 py-1 text-center font-display font-bold text-text-secondary">{MODULE_LABEL[m]}</th>
                   ))}
-                  <th scope="col" rowSpan={2} className="border-b border-l border-border/60 px-2 py-2 text-center font-display font-semibold text-text-muted"><span className="sr-only">Zoom</span></th>
+                  {canZoom && <th scope="col" rowSpan={2} className="border-b border-l border-border/60 px-2 py-2 text-center font-display font-semibold text-text-muted"><span className="sr-only">Zoom</span></th>}
                 </tr>
                 <tr>
-                  {ORDER.flatMap((m) => [
-                    <th key={`${m}-c`} scope="col" className="border-b border-l border-border/60 px-2 py-1 text-right font-display font-semibold text-text-muted">{SCORE_LABEL_SHORT.completion}</th>,
-                    <th key={`${m}-q`} scope="col" className="border-b border-border/60 px-2 py-1 text-right font-display font-semibold text-text-muted">{complianceLabelShort(m)}</th>,
+                  {scored.flatMap((m) => [
+                    <th key={`${m}-c`} scope="col" className="border-b border-l border-border/60 px-2 py-1 text-right font-display font-semibold text-text-muted whitespace-nowrap">{SCORE_LABEL.completion}</th>,
+                    <th key={`${m}-q`} scope="col" className="border-b border-border/60 px-2 py-1 text-right font-display font-semibold text-text-muted whitespace-nowrap">{complianceLabel(m)}</th>,
                   ])}
                 </tr>
               </thead>
               <tbody>
-                {cells.map((cell, i) => {
-                  const bucket = matrix.buckets[i];
+                {shownRows.map(({ cell, i, bucket }) => {
                   if (!bucket) return null;
                   const picked = bucketIndex === i;
                   return (
@@ -144,7 +164,7 @@ const Body = ({ detail, win, matrixParams, onClose, onZoom, allowZoom = true }: 
                       <th scope="row" className="sticky left-0 border-b border-border/40 bg-surface px-3 py-1.5 text-left font-display font-semibold text-text">
                         <span className={cn('block', picked && 'text-primary-700 dark:text-primary-300')}>{bucketTitle(period, bucket)}</span>
                       </th>
-                      {ORDER.flatMap((m) => {
+                      {scored.flatMap((m) => {
                         const completion = cell && cell[m].due > 0 ? cell[m].completion : null;
                         const compliance = cell && cell[m].due > 0 ? cell[m].compliance : null;
                         return [
@@ -152,8 +172,8 @@ const Body = ({ detail, win, matrixParams, onClose, onZoom, allowZoom = true }: 
                           <td key={`${m}-q`} className={cn('border-b border-border/40 px-2 py-1.5 text-right tabular-nums', TONE_TEXT[toneOf(compliance)])}>{cellPct(compliance)}</td>,
                         ];
                       })}
-                      <td className="border-b border-l border-border/40 px-1 py-0.5 text-center">
-                        {allowZoom && matrix.buckets.length > 1 && (
+                      {canZoom && (
+                        <td className="border-b border-l border-border/40 px-1 py-0.5 text-center">
                           <button
                             type="button"
                             onClick={() => {
@@ -166,14 +186,20 @@ const Body = ({ detail, win, matrixParams, onClose, onZoom, allowZoom = true }: 
                           >
                             <ZoomIn size={14} aria-hidden="true" />
                           </button>
-                        )}
-                      </td>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
+          {hiddenRows > 0 && (
+            <p className="t-meta font-medium text-text-muted">
+              {hiddenRows} {hiddenRows === 1 ? period : `${period}s`} with nothing due {hiddenRows === 1 ? 'is' : 'are'} left out. A dash means nothing was due for that module.
+            </p>
+          )}
+          </>
         )}
       </section>
     </div>
@@ -223,6 +249,7 @@ export const BiDetailDialog = ({ detail, win, matrixParams, onClose, onDrill, on
       size="3xl"
       icon={<ListTree className="h-5 w-5" />}
       title={detail?.row.name ?? ''}
+      description={detail ? detailSubtitle(detail.row, win.label) : undefined}
       bodyClassName="max-h-[75dvh] overflow-y-auto"
       footer={detail && (
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -244,16 +271,14 @@ export const BiDetailDialog = ({ detail, win, matrixParams, onClose, onDrill, on
               </Button>
             ))}
           </div>
-          <div className="flex items-center gap-2">
-            <ExportMenu
+          <ExportMenu
+              labelOnPhone
               aria-label={`Export ${detail.row.name}`}
               filename={`overview-${slug(detail.row.name)}`}
               sheetName="Overview"
               title={exportTitle({ what: `Overview, ${detail.row.name}`, from: win.from, to: win.to, period: win.label })}
               getRows={buildRows}
             />
-            <Button type="button" size="sm" variant="primary" onClick={onClose} className="pointer-coarse:min-h-11">Close</Button>
-          </div>
         </div>
       )}
     >

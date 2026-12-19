@@ -119,7 +119,7 @@ export function DatePicker({
   );
 
   const clock = showTime && (
-    <ClockPicker value={value} onChange={changeTime} minAt={minDate ?? null} label="Time" />
+    <ClockPicker value={value} onChange={changeTime} minAt={minDate ?? null} label={isPhone ? undefined : 'Time'} />
   );
 
   const desktopClock = showTime && !isPhone && (

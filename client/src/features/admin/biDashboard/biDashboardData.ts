@@ -1,5 +1,6 @@
 import type { ExplorerBlock, ExplorerRow, MatrixPeriod } from '../../../api/scores';
 import type { ScoreModule } from '../../../lib/scoreLabels';
+import { FAIR_FROM, GOOD_FROM } from '../../../lib/scoreBands';
 
 export const MODULES: readonly ScoreModule[] = ['checklist', 'ticket', 'delegation'];
 
@@ -87,24 +88,24 @@ export const splitRank = (rows: readonly RankRow[], size: number) => {
 
 export type PillTone = 'good' | 'bad' | 'neutral' | 'brand';
 
-/** Green from 85, red under 65, the brand tint in between, grey with no score. */
+/** The app's score bands (lib/scoreBands): green from GOOD_FROM, red under FAIR_FROM, the brand tint in between, grey with no score. */
 export const pillToneFor = (score: number | null | undefined): PillTone => {
   if (score == null) return 'neutral';
-  if (score >= 85) return 'good';
-  return score < 65 ? 'bad' : 'brand';
+  if (score >= GOOD_FROM) return 'good';
+  return score < FAIR_FROM ? 'bad' : 'brand';
 };
 
 export const scoreTone = (score: number | null | undefined) => {
   if (score == null) return 'text-text-muted';
-  if (score >= 85) return 'text-success';
-  if (score >= 65) return 'text-text';
+  if (score >= GOOD_FROM) return 'text-success';
+  if (score >= FAIR_FROM) return 'text-text';
   return 'text-danger';
 };
 
-/** A score's band as a colour value for SVG rings: good from 85, middling from 65, poor below. */
+/** A score's band as a colour value for SVG rings, on the same bands as pillToneFor. */
 export const scoreColor = (score: number | null | undefined) => {
   if (score == null) return 'var(--color-border)';
-  return score >= 85 ? 'var(--color-success)' : score >= 65 ? 'var(--color-primary-500)' : 'var(--color-danger)';
+  return score >= GOOD_FROM ? 'var(--color-success)' : score >= FAIR_FROM ? 'var(--color-primary-500)' : 'var(--color-danger)';
 };
 
 export interface Option { value: string; label: string }

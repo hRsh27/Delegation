@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import { formatPctFixed, pctDigits, roundPct } from '../../../../lib/percent';
+import { formatPctFixed, pctDigits, roundPct, wholePct } from '../../../../lib/percent';
 import { TONE_COLOR, toneOf } from './vivid';
 
 const TWO_PI = 2 * Math.PI;
@@ -60,7 +60,8 @@ export const ScoreRing = ({ value, size = 64, stroke = 7, className, label, show
       </svg>
       {showValue && (
         <span aria-hidden="true" className={cn('absolute inset-0 flex items-center justify-center font-display font-extrabold tabular-nums text-text', figure)}>
-          {pctDigits(value) ?? 'N/A'}
+          {/* Whole percent with its sign fits the ring at any size; the exact figure is in the label and the tables. */}
+          {wholePct(value) === null ? '–' : `${wholePct(value)}%`}
         </span>
       )}
     </span>
