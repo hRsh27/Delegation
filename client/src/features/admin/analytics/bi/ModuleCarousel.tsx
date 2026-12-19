@@ -97,7 +97,9 @@ export const ModuleCarousel = ({ total, selected, onSelect, updating = false, pe
               aria-label={`${titleOf(key)}: ${value === null ? 'nothing due' : formatPctFixed(value)}. ${detail}.${isAll ? ` ${BI_MODULES.map((m) => `${MODULE_LABEL[m]} ${pctText(rowValue(total, m, 'score'))}`).join(', ')}.` : ''}`}
               onClick={() => onSelect(key)}
               className={cn(
-                'flex min-h-32 flex-col justify-between gap-3 rounded-xl border bg-surface p-4 text-left outline-none transition-colors duration-150 ease-out cursor-pointer',
+                // Figures sit right under the title in every card, so they line up across the row instead of
+                // dropping to the bottom of the cards that are only as tall as the Overall card's breakdown.
+                'flex min-h-32 flex-col justify-start gap-3 rounded-xl border bg-surface p-4 text-left outline-none transition-colors duration-150 ease-out cursor-pointer',
                 'focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985]',
                 isSelected ? 'border-primary-500/60 ring-2 ring-primary-500/20' : 'border-border hover:border-border-hover',
               )}
@@ -108,7 +110,7 @@ export const ModuleCarousel = ({ total, selected, onSelect, updating = false, pe
                 </span>
                 <span className="t-card font-display font-bold text-text">{titleOf(key)}</span>
               </span>
-              <span className="flex items-end justify-between gap-2">
+              <span className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 flex-col gap-2">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className={cn('t-stat font-display font-extrabold tabular-nums leading-none', TONE_TEXT[tone])}>{pctText(value)}</span>

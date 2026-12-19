@@ -129,12 +129,12 @@ const DimensionColumn = ({ icon: Icon, title, rows, untagged, noun, isPending, i
 
   const content: Record<Exclude<LeaderLayout, 'failed' | 'loading'>, () => ReactNode> = {
     single: () => (
-      <div className="@xl:col-span-2">
+      <div className="@min-[34rem]/dim:col-span-2">
         <LeaderEntry icon={TONE_ICON[singleTone]} tone={singleTone} label="Only one ranked" row={single} emptyText="" hrefFor={hrefFor} />
       </div>
     ),
     preview: () => (
-      <div className="flex flex-col gap-2 @xl:col-span-2">
+      <div className="flex flex-col gap-2 @min-[34rem]/dim:col-span-2">
         <p className="t-meta text-text-muted">{`Not ranked yet. Each has fewer than ${MIN_RANK_VOLUME} items in this period. Lowest first.`}</p>
         <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
           {preview.map((r) => (
@@ -149,9 +149,9 @@ const DimensionColumn = ({ icon: Icon, title, rows, untagged, noun, isPending, i
         </ul>
       </div>
     ),
-    unranked: () => <p className="rounded-lg border border-border px-3 py-3 t-meta text-text-muted @xl:col-span-2">{unrankedText}</p>,
+    unranked: () => <p className="rounded-lg border border-border px-3 py-3 t-meta text-text-muted @min-[34rem]/dim:col-span-2">{unrankedText}</p>,
     tooFew: () => (
-      <p className="rounded-lg border border-border px-3 py-2.5 t-meta text-text-muted @xl:col-span-2">
+      <p className="rounded-lg border border-border px-3 py-2.5 t-meta text-text-muted @min-[34rem]/dim:col-span-2">
         {hasEligible ? `Needs at least two ${noun}s to compare. None is below ${NEEDS_ATTENTION_BELOW}%.` : 'Not enough data to compare yet.'}
       </p>
     ),
@@ -175,19 +175,21 @@ const DimensionColumn = ({ icon: Icon, title, rows, untagged, noun, isPending, i
   };
 
   return (
-    <div role="group" aria-labelledby={headingId} className={`flex min-w-0 flex-1 flex-col gap-3 ${className}`}>
+    // The column is its own container: its two cards sit side by side only when the column is wide, so a half-width column
+    // stacks them instead of squeezing a ring, a badge and a name into 180px.
+    <div role="group" aria-labelledby={headingId} className={`@container/dim flex min-w-0 flex-1 flex-col gap-3 ${className}`}>
       <div className="flex items-center gap-1.5">
         <Icon size={16} className="text-text-muted" aria-hidden="true" />
         <h3 id={headingId} className="t-card font-display font-semibold text-text-secondary">{title}</h3>
       </div>
       {layout === 'failed' && <InlineError message="Could not load this ranking." onRetry={onRetry} />}
       {layout === 'loading' && (
-        <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2" role="status" aria-label="Loading the ranking">
+        <div className="grid grid-cols-1 gap-3 @min-[34rem]/dim:grid-cols-2" role="status" aria-label="Loading the ranking">
           <Skeleton className="h-20 rounded-lg" />
           <Skeleton className="h-20 rounded-lg" />
         </div>
       )}
-      {layout !== 'failed' && layout !== 'loading' && <div className="grid flex-1 grid-cols-1 gap-3 @xl:grid-cols-2">{content[layout]()}</div>}
+      {layout !== 'failed' && layout !== 'loading' && <div className="grid grid-cols-1 content-start gap-3 @min-[34rem]/dim:grid-cols-2">{content[layout]()}</div>}
     </div>
   );
 };
