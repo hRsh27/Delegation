@@ -5,6 +5,7 @@ import { useStatCountFormat } from '../../../lib/statCount';
 import { BiCard, BiState } from './BiCard';
 import { BiFigure } from './BiFigure';
 import { BiPill } from './BiPill';
+import { BiRing } from './BiRing';
 
 const skeleton = (
   <div className="grid grid-cols-2 gap-3" role="status" aria-label="Loading people">
@@ -29,7 +30,6 @@ export const BiPeople = ({ leave, peopleWithWork, departmentsWithWork, scopeLabe
   const counts = leave?.headcount;
   const count = useStatCountFormat();
   const busiest = leave?.byDepartment.slice(0, 4) ?? [];
-  const most = busiest[0]?.personDays ?? 0;
   return (
     <BiCard
       icon={Users}
@@ -61,20 +61,28 @@ export const BiPeople = ({ leave, peopleWithWork, departmentsWithWork, scopeLabe
               tone={leave && leave.pending > 0 ? 'text-danger' : undefined}
               badge={leave && (leave.pending > 0
                 ? <BiPill tone="bad" icon={Hourglass}>Waiting</BiPill>
-                : <BiPill tone="good" icon={CalendarX}>{leave.declined} declined</BiPill>)}
+                : <BiPill tone="neutral" icon={CalendarX}>{leave.declined} declined</BiPill>)}
             />
           </div>
-          {busiest.length > 0 && (
+          {busiest.length > 0 && leave && (
             <div className="flex flex-col gap-3">
               <span className="t-meta font-display font-semibold text-text-secondary">Most days away</span>
-              <ul className="flex flex-col gap-3">
+              {/* One row, however many teams: a lone tile on a second row reads as a gap. */}
+              <ul className="grid gap-2" style={{ gridTemplateColumns: `repeat(${busiest.length}, minmax(0, 1fr))` }}>
                 {busiest.map((d) => (
-                  <li key={d.id ?? 'none'} className="flex min-w-0 items-center gap-2">
-                    <span className="t-meta line-clamp-1 w-28 shrink-0 font-display font-semibold text-text sm:w-36">{d.name}</span>
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-hover" aria-hidden>
-                      <span className="block h-full rounded-full bg-primary-500" style={{ width: `${most ? (d.personDays / most) * 100 : 0}%` }} />
-                    </div>
-                    <BiPill tone="neutral" className="w-20 justify-center">{days(d.personDays)}</BiPill>
+                  <li key={d.id ?? 'none'} className="flex min-w-0 flex-col items-center gap-2 rounded-xl bg-surface-hover/50 px-2 py-3 text-center">
+                    {/* Each team's share of all the days off in the period. */}
+                    <BiRing
+                      segments={[{ key: 'days', value: d.personDays, color: 'var(--color-primary-500)' }]}
+                      total={Math.max(leave.personDays, d.personDays)}
+                      size={busiest.length > 3 ? 56 : 64}
+                      thickness={busiest.length > 3 ? 7 : 8}
+                      label={`${d.name}: ${days(d.personDays)} of ${days(leave.personDays)} off`}
+                    >
+                      <span className="t-card font-display font-bold tabular-nums text-text">{d.personDays}</span>
+                      <span className="t-meta text-text-muted">{d.personDays === 1 ? 'day' : 'days'}</span>
+                    </BiRing>
+                    <span className="t-meta line-clamp-2 font-display font-semibold leading-snug text-text">{d.name}</span>
                   </li>
                 ))}
               </ul>

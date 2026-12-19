@@ -6,8 +6,9 @@ import { complianceLabel, MODULE_LABEL, SCORE_LABEL, type ScoreModule } from '..
 import { useStatCountFormat } from '../../../lib/statCount';
 import { cn } from '@/lib/utils';
 import { formatPercent } from '../analytics/analyticsDisplay';
-import { delta, MODULE_COLOR, MODULES, scoreTone, type BiModule } from './biDashboardData';
+import { delta, MODULE_COLOR, MODULES, OVERALL_COLOR, scoreTone, type BiModule } from './biDashboardData';
 import { BiNumber } from './BiFigure';
+import { ScoreRing } from './BiRing';
 import { DeltaPill } from './BiPill';
 
 interface KpiTile {
@@ -35,14 +36,16 @@ const Kpi = ({ label, score, previous, detail, color, lead, onPick }: KpiTile) =
         <span className="t-meta flex-1 font-display font-semibold text-text-secondary">{label}</span>
         {onPick && <ChevronRight className="hidden size-4 shrink-0 text-text-light transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-text-muted sm:block motion-reduce:transition-none" aria-hidden />}
       </div>
-      <div className={cn('flex flex-wrap items-center gap-x-2.5 gap-y-1.5', STAT_ROW_PHONE_CENTER)}>
-        <BiNumber value={formatPercent(score)} tone={scoreTone(score)} />
-        <DeltaPill delta={delta(score, previous)} />
+      <div className="flex items-center justify-between gap-3 max-sm:flex-col-reverse max-sm:justify-center">
+        <div className={cn('flex min-w-0 flex-col gap-1.5 max-sm:items-center', STAT_ROW_PHONE_CENTER)}>
+          {score == null
+            ? <span className="t-stat font-display font-bold leading-none text-text-muted">No data</span>
+            : <BiNumber value={formatPercent(score)} tone={scoreTone(score)} />}
+          <DeltaPill delta={delta(score, previous)} />
+        </div>
+        <ScoreRing score={score} color={color} size={52} thickness={7} label={`${label}: ${formatPercent(score)}`} />
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden>
-        <span className="block h-full rounded-full transition-[width] duration-250 ease-out motion-reduce:transition-none" style={{ width: `${Math.max(0, Math.min(100, score ?? 0))}%`, background: color }} />
-      </div>
-      <span className="t-meta text-text-muted">{detail}</span>
+      <span className="t-meta text-text-muted">{score == null ? 'Nothing due in this period' : detail}</span>
     </>
   );
   const surface = cn(TILE, STAT_PHONE_CENTER, lead ? TILE_LEAD : TILE_PLAIN);
@@ -58,7 +61,7 @@ type Count = (n: number) => string;
 
 /** Every module together: the overall score leads, each module's tile narrows the page to it. */
 const allTiles = (current: ExplorerRow, previous: ExplorerRow | undefined, count: Count, onModule: (m: BiModule) => void): KpiTile[] => [
-  { key: 'overall', label: SCORE_LABEL.overall, score: current.overall, previous: previous?.overall, detail: `${count(current.totalDue)} items due`, color: 'var(--color-text)', lead: true },
+  { key: 'overall', label: SCORE_LABEL.overall, score: current.overall, previous: previous?.overall, detail: `${count(current.totalDue)} items due`, color: OVERALL_COLOR, lead: true },
   ...MODULES.map((m) => ({
     key: m,
     label: MODULE_LABEL[m],

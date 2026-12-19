@@ -101,7 +101,11 @@ export const scoreTone = (score: number | null | undefined) => {
   return 'text-danger';
 };
 
-export const scoreFill = (score: number) => (score >= 85 ? 'bg-success' : score >= 65 ? 'bg-primary-500' : 'bg-danger');
+/** A score's band as a colour value for SVG rings: good from 85, middling from 65, poor below. */
+export const scoreColor = (score: number | null | undefined) => {
+  if (score == null) return 'var(--color-border)';
+  return score >= 85 ? 'var(--color-success)' : score >= 65 ? 'var(--color-primary-500)' : 'var(--color-danger)';
+};
 
 export interface Option { value: string; label: string }
 

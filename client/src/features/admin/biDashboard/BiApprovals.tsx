@@ -7,6 +7,8 @@ import { formatPercent } from '../analytics/analyticsDisplay';
 import { BiCard, BiState } from './BiCard';
 import { BiFigure } from './BiFigure';
 import { BiPill, ScorePill } from './BiPill';
+import { BiRing } from './BiRing';
+import { cn } from '@/lib/utils';
 import { MODULE_COLOR, scoreTone } from './biDashboardData';
 
 const KINDS: ApprovalKind[] = ['checklist', 'ticket', 'delegation'];
@@ -65,21 +67,33 @@ export const BiApprovals = ({ data, loading, error, onRetry }: BiApprovalsProps)
                 <BiPill tone="good" dot="var(--color-success)">On time</BiPill>
                 <BiPill tone="bad" dot="var(--color-danger)">Late</BiPill>
               </div>
-              <ul className="flex flex-col gap-3">
+              <ul className="grid grid-cols-3 gap-2">
                 {KINDS.map((kind) => {
                   const k = data.byKind[kind];
                   const total = k.met + k.breached;
+                  const avg = data.avgDecisionHoursByKind[kind];
                   return (
-                    <li key={kind} className="flex min-w-0 items-center gap-2">
-                      <span className="flex w-28 shrink-0 items-center gap-1.5">
+                    <li key={kind} className="flex min-w-0 flex-col items-center gap-2 rounded-xl bg-surface-hover/50 px-2 py-3 text-center">
+                      <BiRing
+                        segments={[{ key: 'met', value: k.met, color: 'var(--color-success)' }, { key: 'late', value: k.breached, color: 'var(--color-danger)' }]}
+                        size={64}
+                        thickness={8}
+                        label={total ? `${MODULE_LABEL[kind]}: ${k.met} on time, ${k.breached} late` : `${MODULE_LABEL[kind]}: no decisions`}
+                      >
+                        <span className={cn('t-card font-display font-bold tabular-nums', total ? 'text-text' : 'text-text-light')}>{total ? `${Math.round((k.met / total) * 100)}%` : '–'}</span>
+                      </BiRing>
+                      <span className="flex min-w-0 items-center gap-1.5">
                         <span className="size-2 shrink-0 rounded-full" style={{ background: MODULE_COLOR[kind] }} aria-hidden />
-                        <span className="t-meta font-display font-semibold text-text">{MODULE_LABEL[kind]}</span>
+                        <span className="t-meta truncate font-display font-semibold text-text">{MODULE_LABEL[kind]}</span>
                       </span>
-                      <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-surface-hover" role="img" aria-label={`${k.met} on time, ${k.breached} late`}>
-                        {total > 0 && <span className="bg-success" style={{ width: `${(k.met / total) * 100}%` }} />}
-                        {total > 0 && <span className="bg-danger" style={{ width: `${(k.breached / total) * 100}%` }} />}
-                      </div>
-                      <BiPill tone="neutral" icon={Clock} className="w-20 justify-center" title="Average time to decide">{hours(data.avgDecisionHoursByKind[kind])}</BiPill>
+                      {avg == null ? (
+                        <span className="t-meta text-text-light">No decisions</span>
+                      ) : (
+                        <span className="flex items-center gap-1 t-meta tabular-nums text-text-muted" title="Average time to decide">
+                          <Clock className="size-3.5 shrink-0" aria-hidden />
+                          {hours(avg)} avg
+                        </span>
+                      )}
                     </li>
                   );
                 })}

@@ -3,9 +3,10 @@ import { EmptyState, Skeleton } from '../../../components';
 import { cn } from '@/lib/utils';
 import { BiCard, BiState } from './BiCard';
 import { BiPill, ScorePill } from './BiPill';
-import { scoreFill, splitRank, type RankRow } from './biDashboardData';
+import { ScoreRing } from './BiRing';
+import { scoreColor, splitRank, type RankRow } from './biDashboardData';
 
-const ROW = 'flex min-w-0 items-start gap-2';
+const ROW = 'flex min-w-0 items-center gap-3';
 const ROW_PICK =
   '-mx-2 w-[calc(100%+1rem)] cursor-pointer rounded-xl px-2 py-1.5 text-left outline-none transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500 pointer-coarse:min-h-11 motion-reduce:transition-none';
 const ROW_PICKED = 'bg-primary-500/10 hover:bg-primary-500/15 dark:bg-primary-500/15';
@@ -21,19 +22,20 @@ interface RankItemProps {
 const RankItem = ({ row, place, picked, onPick }: RankItemProps) => {
   const body = (
     <>
-      <span className="t-meta flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface-hover font-display font-bold tabular-nums text-text-secondary">
-        {place}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="t-card line-clamp-2 flex-1 font-display font-semibold leading-snug text-text">{row.name}</span>
-          <ScorePill score={row.score} />
-        </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden>
-          <span className={cn('block h-full rounded-full transition-[width] duration-250 ease-out motion-reduce:transition-none', scoreFill(row.score))} style={{ width: `${Math.max(2, Math.min(100, row.score))}%` }} />
-        </div>
-        {row.meta && <div className="flex"><BiPill tone="neutral" icon={Building2}>{row.meta}</BiPill></div>}
+      {/* The ring is the score; the number inside is the place, so rank and score read at one glance. */}
+      <ScoreRing score={row.score} color={scoreColor(row.score)} size={40} thickness={4} label={`Place ${place}, ${Math.round(row.score * 10) / 10}%`}>
+        <span className="t-meta font-display font-bold tabular-nums text-text-secondary">{place}</span>
+      </ScoreRing>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="t-card line-clamp-2 font-display font-semibold leading-snug text-text">{row.name}</span>
+        {row.meta && (
+          <span className="flex min-w-0 items-center gap-1 t-meta text-text-muted">
+            <Building2 className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{row.meta}</span>
+          </span>
+        )}
       </div>
+      <ScorePill score={row.score} />
     </>
   );
   if (!onPick) return <li className={cn(ROW, picked && ROW_MINE)} aria-current={picked || undefined}>{body}</li>;
@@ -61,7 +63,7 @@ const RankList = ({ leading, rows, startAt, pickedId, onPick }: RankListProps) =
         ? <BiPill tone="good" icon={Trophy}>Leading</BiPill>
         : <BiPill tone="bad" icon={CircleAlert}>Needs attention</BiPill>}
     </div>
-    <ol className={cn('flex flex-col', onPick ? 'gap-1' : 'gap-3')}>
+    <ol className={cn('flex flex-col', onPick ? 'gap-0.5' : 'gap-2.5')}>
       {rows.map((row, i) => <RankItem key={row.id} row={row} place={startAt(i)} picked={row.id === pickedId} onPick={onPick} />)}
     </ol>
   </div>
