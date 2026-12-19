@@ -3,9 +3,9 @@ import { Activity } from 'lucide-react';
 import { Area, Bar, Cell, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { cn } from '@/lib/utils';
 import { FAIR_FROM, GOOD_FROM } from '../../../lib/scoreBands';
-import { EmptyState, IconChip } from '../../../components';
+import { EmptyState } from '../../../components';
 import { useIsMobile } from '../../../lib/useMediaQuery';
-import { formatPercent, signOf, TREND_ICON, trendAxisLabel, trendBucketLabel, trendTrimNote, VERDICT_FILL, verdictOf, visibleTrendPoints } from './analyticsDisplay';
+import { formatPercent, signOf, TREND_ICON, trendAxisLabel, trendBucketLabel, trendTrimNote, VERDICT_TEXT, verdictOf, visibleTrendPoints } from './analyticsDisplay';
 
 export interface TrendSeries {
   key: string;
@@ -101,23 +101,20 @@ export interface ReportTrendChartProps {
   chartType?: 'area' | 'bar';
 }
 
-const DASHES = [undefined, '7 4', '2 4', '10 4 2 4'] as const;
-const dashFor = (count: number, index: number) => (count > 1 ? DASHES[index % DASHES.length] : undefined);
-
-/** A small swatch next to a series' name: a dashed line for the area chart, a filled bar for the bar chart. */
-const SeriesSwatch = ({ color, chartType, count, index, width = 18 }: { color: string; chartType: 'area' | 'bar'; count: number; index: number; width?: number }) => (
+/** A small swatch next to a series' name: a line for the area chart, a filled bar for the bar chart. Colour alone tells the lines apart, so all of them stay solid. */
+const SeriesSwatch = ({ color, chartType, width = 18 }: { color: string; chartType: 'area' | 'bar'; width?: number }) => (
   <svg width={width} height="10" className="shrink-0" aria-hidden="true">
     {chartType === 'bar'
       ? <rect x="1" y="1" width={width - 2} height="8" rx="2" fill={color} />
-      : <line x1="1" y1="5" x2={width - 1} y2="5" stroke={color} strokeWidth="3" strokeLinecap="round" strokeDasharray={dashFor(count, index)} />}
+      : <line x1="1" y1="5" x2={width - 1} y2="5" stroke={color} strokeWidth="3" strokeLinecap="round" />}
   </svg>
 );
 
-/** The key for the dashed 80% line, outside the plot so it never sits on a bar or a line. */
+/** The key for the faint 80% line, outside the plot so it never sits on a bar or a line. */
 const GoodKey = () => (
   <span className="inline-flex items-center gap-1.5 whitespace-nowrap t-meta font-display font-semibold text-success-strong dark:text-success">
     <svg width="18" height="10" className="shrink-0" aria-hidden="true">
-      <line x1="1" y1="5" x2="17" y2="5" stroke="var(--color-success)" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" />
+      <line x1="1" y1="5" x2="17" y2="5" stroke="var(--color-success)" strokeWidth="2" strokeOpacity={0.5} strokeLinecap="round" />
     </svg>
     Good, 80% and up
   </span>
@@ -236,10 +233,10 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
       {legendOnly && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex flex-wrap gap-2" role={pickable ? 'group' : undefined} aria-label={pickable ? 'Pick what the bars show, with the average for the period' : 'Lines on the chart, with the average for the period'}>
-            {figures.map(({ series: s, average }, i) => {
+            {figures.map(({ series: s, average }) => {
               const body = (
                 <>
-                  {!banded && <SeriesSwatch color={s.color} chartType={chartType} count={series.length} index={i} width={12} />}
+                  {!banded && <SeriesSwatch color={s.color} chartType={chartType} width={12} />}
                   {s.label}
                   <span className={cn('tabular-nums', average === null ? 'font-medium text-text-light' : 'text-text')}>{formatValue(average, valueSuffix)}</span>
                 </>
@@ -276,26 +273,28 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
       )}
       {!compact && !legendOnly && (
       <div className="flex flex-wrap gap-x-8 gap-y-3" aria-label="Latest figures">
-        {figures.map(({ series: s, latest, delta, average }, i) => {
+        {figures.map(({ series: s, latest, delta, average }) => {
           const sign = signOf(delta);
-          const deltaTone = isPercent ? VERDICT_FILL[verdictOf(sign)] : 'bg-text-muted';
+          const deltaTone = isPercent ? VERDICT_TEXT[verdictOf(sign)] : 'text-text-muted';
+          const DeltaIcon = TREND_ICON[sign];
           return (
             <div key={s.key} className="flex min-w-0 flex-col gap-1">
               <span className="flex items-center gap-2 t-meta font-display font-semibold text-text-secondary">
-                <SeriesSwatch color={s.color} chartType={chartType} count={series.length} index={i} width={22} />
+                <SeriesSwatch color={s.color} chartType={chartType} width={22} />
                 <span className="truncate">{s.label}</span>
               </span>
               <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                <span className="t-stat font-display font-extrabold leading-none tabular-nums text-text">{formatValue(latest, valueSuffix)}</span>
+                {latest === null ? (
+                  <span className="t-card font-display font-semibold text-text-light">No data</span>
+                ) : (
+                  <span className="t-stat font-display font-extrabold leading-none tabular-nums text-text">{formatValue(latest, valueSuffix)}</span>
+                )}
                 {delta !== null && (
-                  <IconChip
-                    icon={TREND_ICON[sign]}
-                    tone={deltaTone}
-                    label={formatDelta(delta, valueSuffix)}
-                    labelClassName="tabular-nums"
-                    title="Compared with the previous period"
-                    soft
-                  />
+                  // Plain coloured words, so the change reads as a note on the figure rather than a second badge.
+                  <span className={cn('inline-flex items-center gap-0.5 t-meta font-display font-semibold tabular-nums', deltaTone)} title="Compared with the previous period">
+                    <DeltaIcon size={13} aria-hidden="true" />
+                    {formatDelta(delta, valueSuffix)}
+                  </span>
                 )}
               </span>
               {average !== null && <span className="t-meta font-medium text-text-muted">Average {formatValue(average, valueSuffix)}</span>}
@@ -306,7 +305,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
       )}
       <div role="img" aria-label={summary}>
         <ResponsiveContainer width="100%" height={compact ? COMPACT_CHART_HEIGHT : CHART_HEIGHT}>
-          <ComposedChart data={points} margin={{ top: 10, right: isMobile ? 6 : 14, left: isMobile ? 0 : 4, bottom: 0 }} barGap={4} barCategoryGap={drawn.length === 1 ? '28%' : '20%'}>
+          <ComposedChart data={points} margin={{ top: 10, right: isMobile ? 18 : 24, left: isMobile ? 0 : 4, bottom: 0 }} barGap={4} barCategoryGap={drawn.length === 1 ? '28%' : '20%'}>
             <defs>
               {banded && BANDS.map((b) => (
                 <linearGradient key={b.key} id={`trend-band-${b.key}`} x1="0" y1="0" x2="0" y2="1">
@@ -340,7 +339,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
               tickLine={false}
               axisLine={false}
               tick={{ fill: 'var(--color-text-muted)', fontSize: 12, fontWeight: 600 }}
-              width={isMobile ? 38 : 48}
+              width={isMobile ? 44 : 48}
               domain={yDomain}
               tickFormatter={(v: unknown) => `${v}${valueSuffix}`}
             />
@@ -348,8 +347,8 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
               <ReferenceLine
                 y={GOOD_LINE}
                 stroke="var(--color-success)"
-                strokeDasharray="5 5"
-                strokeOpacity={0.7}
+                strokeWidth={1.5}
+                strokeOpacity={0.45}
                 // Behind the bars, above the hover band; on an area chart it keeps its usual place over the fill.
                 zIndex={chartType === 'bar' ? 250 : undefined}
                 label={goodLabelInside ? { value: 'Good', position: 'insideTopRight', fill: 'var(--color-success)', fontSize: 12, fontWeight: 700 } : undefined}
@@ -361,7 +360,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
               cursor={chartType === 'bar' ? false : { stroke: 'var(--color-border-hover)', strokeWidth: 1 }}
               isAnimationActive={false}
             />
-            {drawn.map((s, i) => (chartType === 'bar' ? (
+            {drawn.map((s) => (chartType === 'bar' ? (
               <Bar
                 // One stable bar layer when picking, so switching series morphs the heights instead of regrowing from zero.
                 key={pickable ? 'picked' : s.key}
@@ -385,7 +384,6 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                 stroke={s.color}
                 strokeWidth={2.25}
                 strokeLinecap="round"
-                strokeDasharray={dashFor(series.length, i)}
                 fill={single && !compact ? `url(#trend-fill-${s.key})` : 'none'}
                 dot={false}
                 connectNulls

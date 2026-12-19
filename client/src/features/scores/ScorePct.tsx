@@ -1,6 +1,5 @@
 import { CheckCheck, CircleDashed, Clock3, TimerOff, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { BiPill } from '../admin/biDashboard/BiPill';
 import { formatPct } from '../../lib/percent';
 import { rateToneClass } from '../checklist/checklistDisplay';
 
@@ -10,13 +9,15 @@ export const ScorePct = ({ value, strong, className }: { value: number | null; s
   </span>
 );
 
-/** Soft badges in one style: only the tone says which counts are a problem, so late and not done no longer shout over the rest. */
+const COUNT = 'inline-flex items-center gap-1';
+
+/** Counts as a plain line of words with small icons: only late and not done take a colour, so they read as the problem. */
 export const CountsLine = ({ due, done, late, notDone, open }: { due?: number; done: number; late: number; notDone: number; open?: number }) => (
-  <p className="flex flex-wrap items-center gap-1.5">
-    {due !== undefined && <BiPill tone="brand" icon={Clock3}>{due} due</BiPill>}
-    <BiPill tone="good" icon={CheckCheck}>{done} done</BiPill>
-    {late > 0 && <BiPill tone="bad" icon={TimerOff}>{late} late</BiPill>}
-    {notDone > 0 && <BiPill tone="bad" icon={XCircle}>{notDone} not done</BiPill>}
-    {open ? <BiPill tone="neutral" icon={CircleDashed} title="Still open: these count once their deadline passes">{open} open, not counted yet</BiPill> : null}
+  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 t-meta font-medium text-text-secondary tabular-nums">
+    {due !== undefined && <span className={COUNT}><Clock3 size={13} aria-hidden="true" />{due} due</span>}
+    <span className={COUNT}><CheckCheck size={13} className="text-success" aria-hidden="true" />{done} done</span>
+    {late > 0 && <span className={cn(COUNT, 'text-danger')}><TimerOff size={13} aria-hidden="true" />{late} late</span>}
+    {notDone > 0 && <span className={cn(COUNT, 'text-danger')}><XCircle size={13} aria-hidden="true" />{notDone} not done</span>}
+    {open ? <span className={cn(COUNT, 'text-text-muted')} title="Still open: these count once their deadline passes"><CircleDashed size={13} aria-hidden="true" />{open} open, not counted yet</span> : null}
   </p>
 );
