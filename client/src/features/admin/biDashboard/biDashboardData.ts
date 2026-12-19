@@ -31,10 +31,13 @@ export const MEASURE: Record<BiModule, (r: ExplorerRow) => Measure> = {
 };
 
 export const MODULE_COLOR: Record<ScoreModule, string> = {
-  checklist: 'var(--color-activity-checklist)',
-  ticket: 'var(--color-activity-ticket)',
-  delegation: 'var(--color-activity-delegation)',
+  checklist: 'var(--color-score-checklist)',
+  ticket: 'var(--color-score-ticket)',
+  delegation: 'var(--color-score-delegation)',
 };
+
+/** The overall score's series colour, next to MODULE_COLOR in every score chart. */
+export const OVERALL_COLOR = 'var(--color-score-overall)';
 
 const DAY_MS = 86_400_000;
 const spanDays = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS) + 1;

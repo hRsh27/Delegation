@@ -112,6 +112,19 @@ const SeriesSwatch = ({ color, chartType, count, index, width = 18 }: { color: s
   </svg>
 );
 
+/** The key for the dashed 80% line, outside the plot so it never sits on a bar or a line. */
+const GoodKey = () => (
+  <span className="inline-flex items-center gap-1.5 whitespace-nowrap t-meta font-display font-semibold text-success-strong dark:text-success">
+    <svg width="18" height="10" className="shrink-0" aria-hidden="true">
+      <line x1="1" y1="5" x2="17" y2="5" stroke="var(--color-success)" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" />
+    </svg>
+    Good, 80% and up
+  </span>
+);
+
+/** About this many x-axis labels fit, so every step-th bucket is named, counted back from the latest one. */
+const MAX_TICKS = { phone: 5, compact: 6, wide: 10 } as const;
+
 interface SeriesFigure {
   series: TrendSeries;
   latest: number | null;
@@ -144,9 +157,18 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
   const single = series.length === 1;
   // Grouped bars for several series over a month are slivers, so bar mode shows one series at a time.
   const pickable = chartType === 'bar' && !single;
-  const [pickedKey, setPickedKey] = useState(series[0]?.key);
-  const picked = series.find((s) => s.key === pickedKey) ?? series[0];
+  const withData = figures.filter((f) => f.average !== null).map((f) => f.series);
+  const [pickedKey, setPickedKey] = useState<string | undefined>(undefined);
+  // A series with no figures in this period can't be picked, so the choice falls back to the first one that has some.
+  const picked = withData.find((s) => s.key === pickedKey) ?? withData[0] ?? series[0];
   const drawn = pickable && picked ? [picked] : series;
+
+  // Evenly spaced labels: the gaps stay equal instead of the axis dropping whichever labels collide.
+  const labelled = useMemo(() => {
+    const max = isMobile ? MAX_TICKS.phone : compact ? MAX_TICKS.compact : MAX_TICKS.wide;
+    const step = Math.max(1, Math.ceil(points.length / max));
+    return new Set(points.filter((_, i) => (points.length - 1 - i) % step === 0).map((row) => String(row.bucket)));
+  }, [points, isMobile, compact]);
 
   const formatLabel = useMemo(() => (bucket: string) => labelFor(bucket, groupBy), [groupBy]);
 
@@ -185,38 +207,50 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
   }
 
   const showGoodLine = isPercent && Array.isArray(yDomain) && yDomain[1] === 100;
+  // Compact charts have no room for a key, so they keep a small label on the line itself.
+  const goodLabelInside = compact && !isMobile;
 
   return (
     <div className="flex flex-col gap-4">
       {legendOnly && (
-        <div className="flex flex-wrap gap-1.5" aria-label={pickable ? 'Pick what the bars show, with the average for the period' : 'Lines on the chart, with the average for the period'}>
-          {figures.map(({ series: s, average }, i) => {
-            const body = (
-              <>
-                <SeriesSwatch color={s.color} chartType={chartType} count={series.length} index={i} />
-                {s.label}
-                <span className="tabular-nums text-text">{formatValue(average, valueSuffix)}</span>
-              </>
-            );
-            if (!pickable) {
-              return <span key={s.key} className="inline-flex h-7 items-center gap-1.5 rounded-md bg-surface-hover/70 px-2.5 ring-1 ring-inset ring-border t-meta font-display font-semibold text-text-secondary">{body}</span>;
-            }
-            const on = s.key === picked?.key;
-            return (
-              <button
-                key={s.key}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setPickedKey(s.key)}
-                className={cn(
-                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2.5 ring-1 ring-inset t-meta font-display font-semibold outline-none transition-[background-color,box-shadow,color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500 active:scale-[0.985] pointer-coarse:h-11 motion-reduce:transition-none',
-                  on ? 'bg-primary-500/10 text-text ring-primary-500/40 dark:bg-primary-500/15' : 'bg-surface text-text-muted ring-border hover:bg-surface-hover hover:text-text-secondary',
-                )}
-              >
-                {body}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex flex-wrap gap-2" role={pickable ? 'group' : undefined} aria-label={pickable ? 'Pick what the bars show, with the average for the period' : 'Lines on the chart, with the average for the period'}>
+            {figures.map(({ series: s, average }, i) => {
+              const body = (
+                <>
+                  <SeriesSwatch color={s.color} chartType={chartType} count={series.length} index={i} width={12} />
+                  {s.label}
+                  <span className={cn('tabular-nums', average === null ? 'font-medium text-text-light' : 'text-text')}>{formatValue(average, valueSuffix)}</span>
+                </>
+              );
+              if (!pickable) {
+                return <span key={s.key} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface-hover/70 px-2.5 ring-1 ring-inset ring-border t-meta font-display font-semibold text-text-secondary">{body}</span>;
+              }
+              const on = s.key === picked?.key;
+              const empty = average === null;
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={empty}
+                  title={empty ? 'Nothing due in this period' : undefined}
+                  onClick={() => setPickedKey(s.key)}
+                  // The picked pill takes its series' own colour, so it reads as the key for the bars below.
+                  style={on ? { background: `color-mix(in oklab, ${s.color} 12%, var(--color-surface))`, ['--tw-ring-color' as string]: s.color } : undefined}
+                  className={cn(
+                    'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 ring-inset t-meta font-display font-semibold outline-none transition-[background-color,box-shadow,color,transform] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 pointer-coarse:h-11 motion-reduce:transition-none',
+                    on && 'ring-2 text-text',
+                    !on && !empty && 'cursor-pointer bg-surface text-text-secondary ring-1 ring-border hover:ring-border-hover hover:bg-surface-hover active:scale-[0.985]',
+                    empty && 'cursor-not-allowed bg-surface text-text-light ring-1 ring-border/60 opacity-60',
+                  )}
+                >
+                  {body}
+                </button>
+              );
+            })}
+          </div>
+          {showGoodLine && <GoodKey />}
         </div>
       )}
       {!compact && !legendOnly && (
@@ -252,24 +286,27 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
       <div role="img" aria-label={summary}>
         <ResponsiveContainer width="100%" height={compact ? COMPACT_CHART_HEIGHT : CHART_HEIGHT}>
           <ComposedChart data={points} margin={{ top: 10, right: isMobile ? 6 : 14, left: isMobile ? 0 : 4, bottom: 0 }} barGap={4} barCategoryGap={drawn.length === 1 ? '28%' : '20%'}>
-            {chartType === 'area' && (
-              <defs>
-                {series.map((s) => (
-                  <linearGradient key={s.key} id={`trend-fill-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={s.color} stopOpacity={0.28} />
-                    <stop offset="100%" stopColor={s.color} stopOpacity={0} />
-                  </linearGradient>
-                ))}
-              </defs>
-            )}
+            <defs>
+              {series.map((s) => (chartType === 'bar' ? (
+                // Bars fade a little toward the base, so a month of tall bars reads light rather than as a solid wall.
+                <linearGradient key={s.key} id={`trend-bar-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={s.color} stopOpacity={0.95} />
+                  <stop offset="100%" stopColor={s.color} stopOpacity={0.55} />
+                </linearGradient>
+              ) : (
+                <linearGradient key={s.key} id={`trend-fill-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={s.color} stopOpacity={0.28} />
+                  <stop offset="100%" stopColor={s.color} stopOpacity={0} />
+                </linearGradient>
+              )))}
+            </defs>
             <XAxis
               dataKey="bucket"
               tickLine={false}
               axisLine={false}
-              interval="preserveStartEnd"
-              minTickGap={28}
+              interval={0}
               tickMargin={8}
-              tickFormatter={(bucket: unknown) => formatLabel(String(bucket))}
+              tickFormatter={(bucket: unknown) => (labelled.has(String(bucket)) ? formatLabel(String(bucket)) : '')}
               tick={{ fill: 'var(--color-text-muted)', fontSize: 12, fontWeight: 600 }}
             />
             <YAxis
@@ -285,8 +322,10 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                 y={GOOD_LINE}
                 stroke="var(--color-success)"
                 strokeDasharray="5 5"
-                strokeOpacity={0.65}
-                label={isMobile ? undefined : { value: 'Good', position: 'insideTopRight', fill: 'var(--color-success)', fontSize: 12, fontWeight: 700 }}
+                strokeOpacity={0.7}
+                // Behind the bars, above the hover band; on an area chart it keeps its usual place over the fill.
+                zIndex={chartType === 'bar' ? 250 : undefined}
+                label={goodLabelInside ? { value: 'Good', position: 'insideTopRight', fill: 'var(--color-success)', fontSize: 12, fontWeight: 700 } : undefined}
               />
             )}
             <Tooltip
@@ -296,15 +335,15 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
             />
             {drawn.map((s, i) => (chartType === 'bar' ? (
               <Bar
-                key={s.key}
+                // One stable bar layer when picking, so switching series morphs the heights instead of regrowing from zero.
+                key={pickable ? 'picked' : s.key}
                 dataKey={s.key}
                 name={s.label}
-                fill={s.color}
-                fillOpacity={0.85}
-                activeBar={{ fillOpacity: 1 }}
+                fill={`url(#trend-bar-${s.key})`}
+                activeBar={{ fill: s.color }}
                 radius={[6, 6, 0, 0]}
                 maxBarSize={36}
-                animationDuration={600}
+                animationDuration={450}
                 animationEasing="ease-out"
               />
             ) : (
@@ -328,12 +367,11 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
         </ResponsiveContainer>
       </div>
 
-      {!compact && (trimNote || showGoodLine) && (
-        <p className="px-1 t-meta text-text-muted">
-          {showGoodLine ? 'The dashed green line marks 80%, a good score.' : ''}
-          {showGoodLine && trimNote ? ' ' : ''}
-          {trimNote}
-        </p>
+      {!compact && ((showGoodLine && !legendOnly) || trimNote) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1">
+          {showGoodLine && !legendOnly && <GoodKey />}
+          {trimNote && <p className="t-meta text-text-muted">{trimNote}</p>}
+        </div>
       )}
 
       <table className="sr-only">

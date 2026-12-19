@@ -7,11 +7,11 @@ import { MODULE_LABEL } from '../../../lib/scoreLabels';
 import type { TrendSeries } from '../analytics/ReportTrendChart';
 import { BiCard, BiState } from './BiCard';
 import { BiPill } from './BiPill';
-import { MODULE_COLOR, MODULES_FOR, type BiModule } from './biDashboardData';
+import { MODULE_COLOR, MODULES_FOR, OVERALL_COLOR, type BiModule } from './biDashboardData';
 
 const ReportTrendChart = lazy(() => import('../analytics/ReportTrendChart'));
 
-const OVERALL: TrendSeries = { key: 'overall', label: 'Overall', color: 'var(--color-text)' };
+const OVERALL: TrendSeries = { key: 'overall', label: 'Overall', color: OVERALL_COLOR };
 
 const moduleSeries = (module: BiModule): TrendSeries[] => MODULES_FOR[module].map((m) => ({ key: m, label: MODULE_LABEL[m], color: MODULE_COLOR[m] }));
 

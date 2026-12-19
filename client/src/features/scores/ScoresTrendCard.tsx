@@ -6,13 +6,13 @@ import type { ExplorerModule, ExplorerView } from '../../api/scores';
 import type { MatrixParams } from '../../api/scores';
 import { useBiMatrix } from '../admin/analytics/bi/useBiMatrix';
 import { bucketText } from '../admin/analytics/bi/biTimeUtils';
-import { trendPeriodFor, MODULE_COLOR, MODULES } from '../admin/biDashboard/biDashboardData';
+import { trendPeriodFor, MODULE_COLOR, MODULES, OVERALL_COLOR } from '../admin/biDashboard/biDashboardData';
 import { BiCard, BiState } from '../admin/biDashboard/BiCard';
 import type { TrendSeries } from '../admin/analytics/ReportTrendChart';
 
 const ReportTrendChart = lazy(() => import('../admin/analytics/ReportTrendChart'));
 
-const OVERALL: TrendSeries = { key: 'overall', label: 'Overall', color: 'var(--color-text)' };
+const OVERALL: TrendSeries = { key: 'overall', label: 'Overall', color: OVERALL_COLOR };
 
 interface ScoresTrendCardProps {
   from: string;
@@ -50,7 +50,7 @@ export const ScoresTrendCard = ({ from, to, view, storeId, departmentId, parentI
     <BiCard
       icon={BarChart3}
       title="Score by period"
-      hint={module ? `${MODULE_LABEL[module]} score, over the period` : 'Overall and each module, over the period'}
+      hint={module ? `${MODULE_LABEL[module]} score, over the period` : 'Overall or one module at a time, over the period'}
       updating={trend.updating}
     >
       <BiState loading={trend.isPending} error={trend.isError} onRetry={() => void trend.refetch()} skeleton={chartSkeleton}>

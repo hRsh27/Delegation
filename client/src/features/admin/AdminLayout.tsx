@@ -490,7 +490,7 @@ export const AdminLayout = () => {
             <BrandLogo className="size-9" textClassName="text-xl" tagline />
           </NavLink>
 
-          <nav className="flex flex-col gap-1 overflow-y-auto no-scrollbar pr-1 pb-2 flex-1">
+          <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto no-scrollbar pr-1 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
             {renderNav(true)}
           </nav>
 
@@ -516,7 +516,7 @@ export const AdminLayout = () => {
             <BrandLogo className="size-9" textClassName="text-xl" tagline={sidebarOpen} showWordmark={sidebarOpen} />
           </NavLink>
 
-          <nav className="flex flex-col gap-1 overflow-y-auto no-scrollbar pr-1 pb-2 flex-1">
+          <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto no-scrollbar pr-1 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
             {renderNav(false)}
           </nav>
 

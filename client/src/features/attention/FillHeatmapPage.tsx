@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Grid3x3, Minus, Search, Trophy, X } from 'lucide-react';
+import { AlertTriangle, ClipboardCheck, Grid3x3, Minus, Search, Trophy, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Combobox, EmptyState, ExportMenu, InlineError, Input, NoticeBanner, PeriodStepper, SelectDropdown, Skeleton, SlidingTabs } from '../../components';
 import { FILL_SORTS, FILL_SORT_OPTIONS, sortByScore, type FillSort } from '../checklist/instance/fillView';
 import { fillFilterCounts, fillFilterOptions, matchesFillFilter, type FillFilter } from './fillFilter';
 import { exportPct, exportTitle, type TableRows } from '../../lib/exportTable';
-import { StatusFigureStats, type StatusFigureItem } from '../dashboard/StatusFigureStats';
+import { StatusFigureStats, type StatTone, type StatusFigureItem } from '../dashboard/StatusFigureStats';
 import { StatusPhoneStrip } from '../dashboard/StatusPhoneStrip';
 import { alertTone, doneTone, plainTone, type StatusPhoneItem } from '../dashboard/statusPhoneItems';
 import { FillCountCell } from '../checklist/instance/FillCountCell';
@@ -43,6 +43,15 @@ import { DAY_LOOK, pctText, weekdayOf } from './attentionDisplay';
 import type { DayState } from '../../api/exceptions';
 
 const LEGEND: DayState[] = ['done', 'partial', 'missed', 'open', 'none'];
+
+// Filled is a rate, not an alarm: a calm brand icon, so Missed stays the one red card on the row.
+const FILLED_TONE: StatTone = { icon: ClipboardCheck, tile: 'bg-primary-600', selected: 'border-primary-500/45 bg-primary-500/[0.06]' };
+
+// From 640px up the two totals stay pinned at the right while the days scroll under them; a phone has no room to pin them.
+// An inset line, not a border: collapsed table borders don't travel with a sticky cell.
+const PIN_EDGE = 'shadow-[inset_1px_0_0_var(--color-border)]';
+const PIN_FILLED = cn('bg-surface sm:sticky sm:right-28 sm:z-10', PIN_EDGE);
+const PIN_COMPLIANCE = cn('bg-surface sm:sticky sm:right-0 sm:z-10', PIN_EDGE);
 
 // Phones get the one-row strip Delegation and Checklists use; the full cards take over from 640px up.
 const pctTone = (pct: number | null) => () => (pct === null ? 'text-text' : fillTone(pct).text);
@@ -128,7 +137,7 @@ export const FillHeatmapPage = () => {
   }, [periodRows, periodExplorer.data, narrowed, isDayScope, filter, shown]);
 
   const periodItems = useMemo<StatusFigureItem<PeriodKey>[]>(() => [
-    { key: 'completion', kind: fillKind(periodSummary.completion), label: 'Filled', help: 'Checklists filled, on time or late, out of checklists due, for everyone shown. Counted the same way as Scores' },
+    { key: 'completion', kind: fillKind(periodSummary.completion), tone: FILLED_TONE, label: 'Filled', help: 'Checklists filled, on time or late, out of checklists due, for everyone shown. Counted the same way as Scores' },
     { key: 'people', kind: 'total', label: 'People', help: 'People with a checklist due in this period' },
     { key: 'perfect', kind: 'completed', label: 'Never missed', short: 'Perfect', help: 'People who filled every checklist due in this period' },
     { key: 'notFilled', kind: 'late', label: 'Missed', help: 'Checklists due in this period that were not filled' },
@@ -292,7 +301,7 @@ export const FillHeatmapPage = () => {
           )}
           <span className="hidden sm:block sm:flex-1" aria-hidden />
           <div className="w-full sm:w-64">
-            <Input id="fill-search" icon={Search} placeholder="Search a name" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" aria-label="Search people" />
+            <Input id="fill-search" icon={Search} placeholder="Search a name" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" aria-label="Search people" className="h-10 pointer-coarse:h-11" />
           </div>
         </div>
         {isDayScope && (
@@ -325,6 +334,10 @@ export const FillHeatmapPage = () => {
                     {DAY_LOOK[s].label}
                   </li>
                 ))}
+                <li className="flex items-center gap-1.5 whitespace-nowrap t-meta font-medium text-text-muted">
+                  <span className="flex size-3 items-center justify-center" aria-hidden><span className="size-1.5 rounded-full bg-border" /></span>
+                  Not yet
+                </li>
                 {hasNoExhibition && (
                   <li className="flex items-center gap-1.5 whitespace-nowrap t-meta font-medium text-text-muted">
                     <Minus className="size-3 text-text-light" strokeWidth={3} aria-hidden />
@@ -349,16 +362,19 @@ export const FillHeatmapPage = () => {
                   <thead>
                     <tr>
                       <th scope="col" className="sticky left-0 top-0 z-30 border-b border-border/60 bg-surface px-3 py-2 text-left t-meta font-display font-semibold text-text-secondary">Person</th>
-                      {data!.days.map((d) => (
-                        <th key={d} scope="col" data-today={d === data!.today} className={cn('sticky top-0 z-20 w-6 min-w-6 border-b border-border/60 bg-surface px-0 py-2 text-center', d === data!.today && 'bg-[color-mix(in_oklab,var(--color-primary-500)_10%,var(--color-surface))]')}>
-                          <span className="flex flex-col items-center leading-tight">
-                            <span className="t-meta font-semibold tabular-nums text-text-secondary">{Number(d.slice(8))}</span>
-                            <span className="t-meta text-text-muted">{weekdayOf(d).slice(0, 1)}</span>
-                          </span>
-                        </th>
-                      ))}
-                      <th scope="col" className={cn(COUNT_HEAD_CLASS, 'w-28 min-w-28 sticky top-0 z-20 border-b border-border/60 bg-surface')} title="Checklists filled, on time or late, out of checklists due">Filled</th>
-                      <th scope="col" className={cn(COUNT_HEAD_CLASS, 'w-28 min-w-28 sticky top-0 z-20 border-l border-b border-border/60 bg-surface')} title="Good answers out of checked answers they gave. Critical questions count twice. Separated out: it measures accuracy, not fill">Compliance</th>
+                      {data!.days.map((d) => {
+                        const future = d > data!.today;
+                        return (
+                          <th key={d} scope="col" data-today={d === data!.today} className={cn('sticky top-0 z-20 w-6 min-w-6 border-b border-border/60 bg-surface px-0 py-2 text-center', d === data!.today && 'bg-[color-mix(in_oklab,var(--color-primary-500)_10%,var(--color-surface))]')}>
+                            <span className={cn('flex flex-col items-center leading-tight', future && 'opacity-50')}>
+                              <span className={cn('t-meta font-semibold tabular-nums', d === data!.today ? 'text-primary-700 dark:text-primary-300' : 'text-text-secondary')}>{Number(d.slice(8))}</span>
+                              <span className="t-meta text-text-muted">{weekdayOf(d).slice(0, 1)}</span>
+                            </span>
+                          </th>
+                        );
+                      })}
+                      <th scope="col" className={cn(COUNT_HEAD_CLASS, 'w-28 min-w-28 sticky top-0 z-20 border-b border-border/60 bg-surface sm:right-28 sm:z-30', PIN_EDGE)} title="Checklists filled, on time or late, out of checklists due">Filled</th>
+                      <th scope="col" className={cn(COUNT_HEAD_CLASS, 'w-28 min-w-28 sticky top-0 z-20 border-b border-border/60 bg-surface sm:right-0 sm:z-30', PIN_EDGE)} title="Good answers out of checked answers they gave. Critical questions count twice. Separated out: it measures accuracy, not fill">Compliance</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
@@ -385,13 +401,13 @@ export const FillHeatmapPage = () => {
                         </th>
                         {p.cells.map((c) => (
                           <td key={c.date} className={cn('px-0 py-1.5 text-center', c.date === data!.today && 'bg-primary-500/10')}>
-                            <FillDayCell userId={p.userId} personName={p.name} cell={c} />
+                            <FillDayCell userId={p.userId} personName={p.name} cell={c} future={c.date > data!.today} />
                           </td>
                         ))}
-                        <td className={cn(COUNT_CELL_CLASS, 'w-28 min-w-28')}>
+                        <td className={cn(COUNT_CELL_CLASS, PIN_FILLED, 'w-28 min-w-28 transition-colors duration-150 group-hover:bg-surface-hover')}>
                             <FillCountCell done={p.due - p.missed} due={p.due} pct={p.fillRate} unit={p.due === 1 ? 'checklist' : 'checklists'} />
                         </td>
-                        <td className={cn(COUNT_CELL_CLASS, 'w-28 min-w-28 border-l border-border/60')}>
+                        <td className={cn(COUNT_CELL_CLASS, PIN_COMPLIANCE, 'w-28 min-w-28 transition-colors duration-150 group-hover:bg-surface-hover')}>
                           <FillCountCell done={p.answersGood} due={p.answersChecked} pct={p.compliancePct} emptyTitle={`No answers of theirs were checked in this ${scopeWord}`} />
                         </td>
                       </tr>

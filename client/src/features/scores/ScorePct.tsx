@@ -1,6 +1,6 @@
-import { CheckCheck, CircleDashed, Clock3, XCircle } from 'lucide-react';
+import { CheckCheck, CircleDashed, Clock3, TimerOff, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { IconChip } from '../../components/iconChip';
+import { BiPill } from '../admin/biDashboard/BiPill';
 import { formatPct } from '../../lib/percent';
 import { rateToneClass } from '../checklist/checklistDisplay';
 
@@ -10,12 +10,13 @@ export const ScorePct = ({ value, strong, className }: { value: number | null; s
   </span>
 );
 
+/** Soft badges in one style: only the tone says which counts are a problem, so late and not done no longer shout over the rest. */
 export const CountsLine = ({ due, done, late, notDone, open }: { due?: number; done: number; late: number; notDone: number; open?: number }) => (
   <p className="flex flex-wrap items-center gap-1.5">
-    {due !== undefined && <IconChip icon={Clock3} tone="bg-primary-600" label={`${due} due`} labelClassName="tabular-nums" />}
-    <IconChip icon={CheckCheck} tone="bg-success" label={`${done} done`} labelClassName="tabular-nums" />
-    {late > 0 && <IconChip icon={Clock3} tone="bg-warning" label={`${late} late`} labelClassName="tabular-nums" />}
-    {notDone > 0 && <IconChip icon={XCircle} tone="bg-danger" label={`${notDone} not done`} labelClassName="tabular-nums" />}
-    {open ? <IconChip icon={CircleDashed} tone="bg-text-muted" label={`${open} open, not counted yet`} labelClassName="tabular-nums" /> : null}
+    {due !== undefined && <BiPill tone="brand" icon={Clock3}>{due} due</BiPill>}
+    <BiPill tone="good" icon={CheckCheck}>{done} done</BiPill>
+    {late > 0 && <BiPill tone="bad" icon={TimerOff}>{late} late</BiPill>}
+    {notDone > 0 && <BiPill tone="bad" icon={XCircle}>{notDone} not done</BiPill>}
+    {open ? <BiPill tone="neutral" icon={CircleDashed} title="Still open: these count once their deadline passes">{open} open, not counted yet</BiPill> : null}
   </p>
 );

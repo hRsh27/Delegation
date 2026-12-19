@@ -24,6 +24,11 @@
   --color-activity-ticket: #1c4972;
   --color-series-compliance: #3f6f9e;
   --color-activity-todo: #475569;
+  /* Score charts and module dots: one distinct hue per series, so a legend can tell them apart. */
+  --color-score-overall: var(--color-primary-700);
+  --color-score-checklist: #2b6cc4;
+  --color-score-ticket: #0d8a7f;
+  --color-score-delegation: #6e56cf;
 
   --color-coral-50: #f1f4f8;
   --color-coral-100: #e4eaf1;
@@ -339,6 +344,10 @@ body {
   --color-activity-ticket: #3cc0b2;
   --color-series-compliance: #3cc0b2;
   --color-activity-todo: #9aa7bd;
+  --color-score-overall: #b9c7da;
+  --color-score-checklist: var(--color-primary-400);
+  --color-score-ticket: #3cc0b2;
+  --color-score-delegation: #a48bf0;
   color-scheme: dark;
 }
 

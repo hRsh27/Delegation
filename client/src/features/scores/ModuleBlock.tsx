@@ -1,14 +1,9 @@
 import type { ReactNode } from 'react';
 import type { ExplorerBlock } from '../../api/scores';
 import { MODULE_LABEL, type ScoreModule } from '../../lib/scoreLabels';
+import { MODULE_COLOR } from '../admin/biDashboard/biDashboardData';
 import { ModuleHowCalculated } from './HowCalculated';
 import { ModuleFigures } from './ModuleFigures';
-
-const MODULE_COLOR: Record<ScoreModule, string> = {
-  checklist: 'var(--color-activity-checklist)',
-  ticket: 'var(--color-activity-ticket)',
-  delegation: 'var(--color-activity-delegation)',
-};
 
 interface ModuleBlockProps {
   module: ScoreModule;
