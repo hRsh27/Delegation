@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { DateRangePicker, type DateRangeValue } from '../../components';
 import { SelectDropdown } from '../../components/dropdown';
 import { SlidingTabs } from '../../components/slidingTabs';
+import { ChoiceChip, ChoiceWrap, OptionSection, OptionsSheet } from '../../components/optionsSheet';
 import type { ExplorerModule, ExplorerRecurrence, ExplorerView } from '../../api/scores';
 import { PeriodTabControl } from '../dashboard/PeriodTabControl';
 import { windowFor } from '../dashboard/scorePeriods';
@@ -21,7 +22,7 @@ const MODULES: readonly ModuleChoice[] = ['all', 'checklist', 'ticket', 'delegat
 const MODULE_LABEL: Record<ModuleChoice, string> = { all: 'All', checklist: 'Checklists', ticket: 'Tickets', delegation: 'Delegations' };
 const SHOW_AS: readonly ShowAs[] = ['list', 'matrix'];
 const SHOW_AS_LABEL: Record<ShowAs, string> = { list: 'List', matrix: 'Fill matrix' };
-const SELECT = 'w-full sm:w-48';
+const SELECT = 'w-48';
 
 interface ScoresToolbarProps {
   from: string;
@@ -60,6 +61,7 @@ export const ScoresToolbar = ({
   storeId, departmentId, module, recurrence, onChange, onClear, note, updatedAt, isRefreshing, onRefresh, actions,
 }: ScoresToolbarProps) => {
   const [pickingCustom, setPickingCustom] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [draft, setDraft] = useState<{ base: DateRangeValue; value: DateRangeValue } | null>(null);
   const shownRange = draft && draft.base === range ? draft.value : range;
 
@@ -96,7 +98,6 @@ export const ScoresToolbar = ({
   const stepLabel = scope === 'custom' ? 'dates' : scope;
   const updated = updatedAt ? `Updated ${new Date(updatedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })}` : 'Refresh the scores';
   const filtered = count > 0;
-  const pairedSelects = [stores, departments].filter(Boolean).length;
   const viewOptions = views.map((v) => ({ value: v, label: VIEW_LABEL[v], shortLabel: VIEW_SHORT[v] }));
 
   return (
@@ -114,23 +115,82 @@ export const ScoresToolbar = ({
           </div>
         )}
         <span className="hidden sm:block sm:flex-1" aria-hidden />
+        {/* Phones keep the period and the view in sight; module, store, department, kind and the matrix sit in one sheet. */}
+        <div className="sm:hidden">
+          <OptionsSheet
+            isOpen={sheetOpen}
+            setIsOpen={setSheetOpen}
+            activeCount={count}
+            subtitle={windowLabel}
+            onReset={onClear}
+            canReset={filtered}
+            triggerLabel="Filters"
+            title="Filters"
+            iconOnly
+            showLabel="Show scores"
+          >
+            <OptionSection label="Module">
+              <ChoiceWrap>
+                {MODULES.map((m) => (
+                  <ChoiceChip key={m} active={(module ?? 'all') === m} onClick={() => onChange({ module: m === 'all' ? '' : m })}>{MODULE_LABEL[m]}</ChoiceChip>
+                ))}
+              </ChoiceWrap>
+            </OptionSection>
+            {canMatrix && (
+              <OptionSection label="Show as">
+                <ChoiceWrap>
+                  {SHOW_AS.map((v) => (
+                    <ChoiceChip key={v} active={(matrix ? 'matrix' : 'list') === v} onClick={() => onMatrix(v === 'matrix')}>{SHOW_AS_LABEL[v]}</ChoiceChip>
+                  ))}
+                </ChoiceWrap>
+              </OptionSection>
+            )}
+            {stores && (
+              <OptionSection label="Store">
+                <ChoiceWrap>
+                  {[{ value: '', label: 'All stores' }, ...stores].map((o) => (
+                    <ChoiceChip key={o.value || 'all'} active={storeId === o.value} onClick={() => onChange({ store: o.value })}>{o.label}</ChoiceChip>
+                  ))}
+                </ChoiceWrap>
+              </OptionSection>
+            )}
+            {departments && (
+              <OptionSection label="Department">
+                <ChoiceWrap>
+                  {[{ value: '', label: 'All departments' }, ...departments].map((o) => (
+                    <ChoiceChip key={o.value || 'all'} active={departmentId === o.value} onClick={() => onChange({ dept: o.value })}>{o.label}</ChoiceChip>
+                  ))}
+                </ChoiceWrap>
+              </OptionSection>
+            )}
+            {showRecurrence && (
+              <OptionSection label="Checklist kind">
+                <ChoiceWrap>
+                  {RECURRENCE_OPTIONS.map((o) => (
+                    <ChoiceChip key={o.value} active={recurrence === o.value} onClick={() => onChange({ rec: o.value as ExplorerRecurrence })}>{o.label}</ChoiceChip>
+                  ))}
+                </ChoiceWrap>
+              </OptionSection>
+            )}
+          </OptionsSheet>
+        </div>
         <button type="button" onClick={onRefresh} aria-label={updated} title={updated} className={ICON_BUTTON}>
           <RefreshCw className={cn('size-4', isRefreshing && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
         </button>
         {actions}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <SlidingTabs label="View as" value={view} options={viewOptions} onChange={onView} size="sm" className="w-full sm:w-auto max-sm:justify-between" />
-        {canMatrix && <PeriodTabControl value={matrix ? 'matrix' : 'list'} options={SHOW_AS} labels={SHOW_AS_LABEL} onChange={(next) => onMatrix(next === 'matrix')} className="w-full sm:w-auto max-sm:justify-between" />}
+        <SlidingTabs label="View as" value={view} options={viewOptions} onChange={onView} size="sm" fill="stack" className="w-full max-sm:rounded-full sm:w-auto" />
+        {canMatrix && <PeriodTabControl value={matrix ? 'matrix' : 'list'} options={SHOW_AS} labels={SHOW_AS_LABEL} onChange={(next) => onMatrix(next === 'matrix')} className="max-sm:hidden" />}
         <span className="hidden sm:block sm:flex-1" aria-hidden />
-        <PeriodTabControl value={module ?? 'all'} options={MODULES} labels={MODULE_LABEL} onChange={(next) => onChange({ module: next === 'all' ? '' : next })} className="w-full sm:w-auto max-sm:justify-between" />
+        <PeriodTabControl value={module ?? 'all'} options={MODULES} labels={MODULE_LABEL} onChange={(next) => onChange({ module: next === 'all' ? '' : next })} className="max-sm:hidden" />
       </div>
       {(stores || departments || showRecurrence) && (
-        <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+        <div className="hidden items-center gap-2 sm:flex sm:flex-wrap">
           {stores && <div className={SELECT}><SelectDropdown aria-label="Store" value={storeId} onChange={(v) => onChange({ store: v })} options={[{ value: '', label: 'All stores' }, ...stores]} /></div>}
           {departments && <div className={SELECT}><SelectDropdown aria-label="Department" value={departmentId} onChange={(v) => onChange({ dept: v })} options={[{ value: '', label: 'All departments' }, ...departments]} /></div>}
           {showRecurrence && (
-            <div className={cn(SELECT, pairedSelects !== 1 && 'max-sm:col-span-2')}>
+            <div className={SELECT}>
               <SelectDropdown aria-label="Checklist kind" value={recurrence} onChange={(v) => onChange({ rec: v })} options={RECURRENCE_OPTIONS.map((o) => ({ value: o.value as ExplorerRecurrence, label: o.label }))} />
             </div>
           )}

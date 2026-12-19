@@ -134,8 +134,9 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
     caption: checklist ? `${checklist.done} of ${checklist.due} runs done` : undefined,
     href,
   };
-  const simpleCompletionCard = { ...(fromExplorer ? completionCard : itemsDoneCard), label: SCORE_LABEL.completion, caption: undefined };
-  const simpleComplianceCard = { ...answersRightCard, label: SCORE_LABEL.compliance };
+  // The simple view's two figures carry their meaning in the label and colour, so they drop the decorative icon.
+  const simpleCompletionCard = { ...(fromExplorer ? completionCard : itemsDoneCard), label: SCORE_LABEL.completion, caption: undefined, icon: undefined };
+  const simpleComplianceCard = { ...answersRightCard, label: SCORE_LABEL.compliance, icon: undefined };
   const cards: KpiCardConfig[] = simplified
     ? [simpleCompletionCard, simpleComplianceCard]
     : fromExplorer
@@ -146,7 +147,9 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
     <KpiSectionShell
       icon={Repeat}
       title={scopeLabel || 'Store checklists'}
-      description={scopeLabel
+      description={simplified
+        ? 'How much checklist work was done, and answered inside the accepted range.'
+        : scopeLabel
         ? `Only checklists assigned to this selection. A shared checklist counts for everyone it is assigned to. ${SCORE_LABEL.itemsDone} counts questions on runs that are due, not whole checklists.`
         : `How much of each period's checklist work was finished on time, answered inside the accepted range, backed by photos and approved the first time. ${SCORE_LABEL.itemsDone} counts questions on runs that are due, not whole checklists.`}
       isPending={isPending}
@@ -165,7 +168,7 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
         series: simplified
           ? [
               { key: 'completionRate', label: SCORE_LABEL.completion, color: 'var(--color-primary-500)' },
-              { key: 'complianceRate', label: SCORE_LABEL.compliance, color: 'var(--color-warning)' },
+              { key: 'complianceRate', label: SCORE_LABEL.compliance, color: 'var(--color-vivid-sky)' },
             ]
           : [
               { key: 'completionRate', label: SCORE_LABEL.itemsDone, color: 'var(--color-primary-500)' },
@@ -175,6 +178,8 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
             ],
         valueSuffix: '%',
         yDomain: [0, 100],
+        // The cards above already show the latest figures, so the simple chart names its bars with their averages instead.
+        ...(simplified && { chartType: 'bar' as const, legendOnly: true }),
       }}
     />
   );

@@ -4,7 +4,7 @@ import { AlertTriangle, Check, Clock, Minus, SearchX, Store, X, type LucideIcon 
 import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  Button, ChecklistProgressBar, Combobox, ENTITY_CARD_CLASS, EmptyState, IconChip, InlineError, PageNav,
+  ChecklistProgressBar, Combobox, ENTITY_CARD_CLASS, EmptyState, IconChip, InlineError, PageNav,
   PANEL_CLASS, Skeleton, StatusChip, Switch, ApprovalStatusChip, type DateRangeValue,
 } from '../../../components';
 import { runScores } from '../checklistCompliance';
@@ -134,7 +134,7 @@ const ComplianceRow = memo(({ instance, storeName, nameById, namesLoading }: Com
                 key={id}
                 icon={look.icon}
                 tone={look.tone}
-                label={covered ? `${name}, not needed` : `${name}, ${completedByThem}/${total}${flaggedByThem > 0 ? `, ${flaggedByThem} flagged` : ''}`}
+                label={covered ? `${name}, not needed` : assigneeIds.length === 1 ? name : `${name}, ${completedByThem}/${total}${flaggedByThem > 0 ? `, ${flaggedByThem} flagged` : ''}`}
                 title={covered ? `Already completed by ${fillers.join(' and ')}. One person filling it covers everyone.` : undefined}
               />
             );
@@ -208,13 +208,6 @@ export const ChecklistComplianceBoard = () => {
   const setStatus = (value: '' | ChecklistInstanceStatus) => patch({ status: value, ...(value ? { quick: 'all' } : {}), page: '1' });
   const setIncludeDeleted = (value: boolean) => patch({ deleted: value ? '1' : '', page: '1' });
   const setRange = (value: DateRangeValue) => patch({ from: value.from ? toDateParam(value.from) : '', to: value.to ? toDateParam(value.to) : '', page: '1' });
-  const setLastMonth = () => {
-    const now = new Date();
-    setRange({
-      from: new Date(now.getFullYear(), now.getMonth() - 1, 1),
-      to: new Date(now.getFullYear(), now.getMonth(), 0),
-    });
-  };
   const toggleQuickFilter = (key: ComplianceQuickFilterKey) => {
     const turnsOn = key !== 'all' && quickFilter !== key;
     patch({ quick: turnsOn ? key : 'all', ...(turnsOn ? { status: '' } : {}), page: '1' });
@@ -291,15 +284,9 @@ export const ChecklistComplianceBoard = () => {
   return (
     <div className="flex w-full flex-col gap-4">
       <section aria-label="Filters" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <GroupByControl groupBy={groupBy} onGroupByChange={setGroupBy} range={range} onRangeChange={setRange} />
-          <Button variant="outline" className={cn(CONTROL_H, 'px-4')} onClick={setLastMonth}>
-            Last month
-          </Button>
-          <span className="hidden sm:block sm:flex-1" aria-hidden />
-          <ChecklistReportButton />
-        </div>
-        <div className="flex flex-wrap items-end gap-2">
+        {/* "Last month" lives in the date picker's quick choices, so one row holds the period and the dates. */}
+        <GroupByControl groupBy={groupBy} onGroupByChange={setGroupBy} range={range} onRangeChange={setRange} aside={<ChecklistReportButton />} />
+        <div className="flex flex-wrap items-start gap-2">
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
             <div className="flex flex-col gap-1.5 sm:w-52">
               <label htmlFor="compliance-store" className={FIELD_LABEL}>Store</label>
@@ -341,7 +328,7 @@ export const ChecklistComplianceBoard = () => {
             htmlFor="compliance-include-deleted"
             className={cn(
               CONTROL_H,
-              'flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-surface px-3 t-meta font-display font-medium text-text-secondary transition-colors duration-150 hover:border-border-hover',
+              'flex cursor-pointer sm:self-end items-center gap-3 rounded-lg border border-border bg-surface px-3 t-meta font-display font-medium text-text-secondary transition-colors duration-150 hover:border-border-hover',
             )}
           >
             <Switch id="compliance-include-deleted" checked={includeDeleted} onChange={setIncludeDeleted} />
@@ -351,7 +338,7 @@ export const ChecklistComplianceBoard = () => {
             <button
               type="button"
               onClick={clearFilters}
-              className={cn(CONTROL_H, 'inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 t-meta font-display font-semibold text-text-muted outline-none transition-colors duration-150 hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-primary-500/40')}
+              className={cn(CONTROL_H, 'inline-flex cursor-pointer items-center gap-1 self-end rounded-lg px-2 t-meta font-display font-semibold text-text-muted outline-none transition-colors duration-150 hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-primary-500/40')}
             >
               <X className="size-3.5" aria-hidden />
               Clear filters

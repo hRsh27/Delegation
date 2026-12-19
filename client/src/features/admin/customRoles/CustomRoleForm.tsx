@@ -10,6 +10,7 @@ import { ROLE_META, ROLE_ORDER } from '../roleBadge';
 
 const ROLE_OPTIONS = ROLE_ORDER.map(roleRadioOption);
 import { useDiscardGuard } from '../useDiscardGuard';
+import { useFinePointer } from '../../../lib/useMediaQuery';
 import { FormField, FormPreview, FormSection, ToggleField } from '../users/FormField';
 import type { CustomRole } from '../../../api/customRoles';
 import type { Role } from '../../../api/admin';
@@ -38,6 +39,7 @@ interface CustomRoleFormProps {
 }
 
 export const CustomRoleForm = ({ onClose, customRole }: CustomRoleFormProps) => {
+  const finePointer = useFinePointer();
   const isEditing = !!customRole;
   const createMutation = useCreateCustomRoleMutation();
   const updateMutation = useUpdateCustomRoleMutation();
@@ -106,7 +108,7 @@ export const CustomRoleForm = ({ onClose, customRole }: CustomRoleFormProps) => 
           />
 
           <FormSection title="Basics" icon={Tag} description="What this role is called.">
-            <Input id="name" label="Role name" icon={Tag} placeholder="e.g. Billing Executive" autoFocus error={errors.name?.message} {...register('name')} />
+            <Input id="name" label="Role name" icon={Tag} placeholder="e.g. Billing Executive" autoFocus={finePointer} error={errors.name?.message} {...register('name')} />
             <Textarea id="description" label="Description (optional)" rows={3} placeholder="What they do" error={errors.description?.message} {...register('description')} />
           </FormSection>
 

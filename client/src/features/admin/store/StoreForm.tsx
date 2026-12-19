@@ -8,6 +8,7 @@ import { useCreateStoreMutation, useUpdateStoreMutation, useUsersQuery } from '.
 import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
 import { isDuplicateName } from '../orgCounts';
 import { useDiscardGuard } from '../useDiscardGuard';
+import { useFinePointer } from '../../../lib/useMediaQuery';
 import { FormField, FormPreview, FormSection } from '../users/FormField';
 import type { Store } from '../../../api/stores';
 
@@ -52,6 +53,7 @@ interface StoreFormProps {
 }
 
 export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormProps) => {
+  const finePointer = useFinePointer();
   const isEditing = !!store;
   const createMutation = useCreateStoreMutation();
   const updateMutation = useUpdateStoreMutation();
@@ -155,7 +157,7 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
           />}
 
           <FormSection title="Basics" icon={StoreIcon} tone="coral" description="The name and code used across checklists.">
-            <Input id="name" label="Store name" icon={StoreIcon} placeholder="e.g. Karol Bagh" autoFocus error={errors.name?.message} {...nameField} />
+            <Input id="name" label="Store name" icon={StoreIcon} placeholder="e.g. Karol Bagh" autoFocus={finePointer} error={errors.name?.message} {...nameField} />
             <div className="flex flex-col gap-1">
               <Input id="code" label="Code (optional)" icon={Hash} placeholder="e.g. KB01" autoCapitalize="characters" className="" error={errors.code?.message} {...register('code')} />
               {codeIsSuggested && <p className="px-1 t-meta font-display text-text-muted">Filled in from the name. Type over it to use your own.</p>}

@@ -141,11 +141,13 @@ interface OptionsSheetProps {
   showLabel: string;
   triggerLabel?: string;
   iconOnly?: boolean;
+  /** Sheet heading; defaults to "Filter and sort". */
+  title?: string;
   children: ReactNode;
 }
 
 export const OptionsSheet = ({
-  isOpen, setIsOpen, activeCount, subtitle, onReset, canReset, onExport, showLabel, triggerLabel, iconOnly = false, children,
+  isOpen, setIsOpen, activeCount, subtitle, onReset, canReset, onExport, showLabel, triggerLabel, iconOnly = false, title = 'Filter and sort', children,
 }: OptionsSheetProps) => {
   const shownLabel = iconOnly ? undefined : triggerLabel;
   const { contentRef, isDragging, style: dragStyle, handleProps: dragHandleProps } = useDraggableDialog(isOpen, true);
@@ -197,7 +199,7 @@ export const OptionsSheet = ({
             <SlidersHorizontal className="size-[18px] sm:size-5" strokeWidth={2.25} />
           </span>
           <div className="flex-1 min-w-0">
-            <DialogTitle className="text-base sm:text-lg font-display font-semibold text-text tracking-tight">Filter and sort</DialogTitle>
+            <DialogTitle className="text-base sm:text-lg font-display font-semibold text-text tracking-tight">{title}</DialogTitle>
             <DialogDescription className="t-meta font-medium text-text-muted tabular-nums">{subtitle}</DialogDescription>
           </div>
           <DialogClose asChild>

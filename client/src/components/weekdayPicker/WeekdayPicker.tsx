@@ -28,7 +28,7 @@ export const formatWeekdays = (days: number[] | null | undefined): string => {
 
 const PICKED_TONE = {
   on: 'bg-primary-700 text-white dark:bg-primary-500',
-  off: 'bg-warning/12 text-warning ring-1 ring-inset ring-warning/40 dark:bg-warning/15',
+  off: 'bg-warning text-white dark:text-on-vivid',
 } as const;
 
 interface WeekdayPickerProps {
@@ -59,7 +59,7 @@ export const WeekdayPicker = ({
     onChange(on ? value.filter((d) => d !== day) : [...value, day].sort());
   };
 
-  return (
+  const picker = (
     <div role="group" aria-label={ariaLabel} className={cn('flex w-full max-w-md gap-1 rounded-xl border border-border bg-surface-hover/50 p-1', className)}>
       {DAYS.map((d) => {
         const selected = value.includes(d.value);
@@ -83,6 +83,17 @@ export const WeekdayPicker = ({
           </button>
         );
       })}
+    </div>
+  );
+
+  if (tone !== 'off') return picker;
+  // Days off: say which days are picked, and that more than one can be, so a tapped day never reads as a single choice.
+  return (
+    <div className="flex w-full max-w-md flex-col gap-1.5">
+      {picker}
+      <p className="px-1 t-meta font-display text-text-muted" aria-live="polite">
+        {value.length ? <>Off on <span className="font-semibold text-text">{formatWeekdays(value)}</span>. Tap a day to add or remove it.</> : 'Tap every day off. You can pick more than one.'}
+      </p>
     </div>
   );
 };

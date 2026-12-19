@@ -5,12 +5,24 @@ import { useOrgToday } from '../checklist/useOrgToday';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-const dayLabel = (day: string): string => {
+const partsOf = (day: string) => {
   const [y, m, d] = day.split('-').map(Number);
-  return `${d} ${MONTHS[m - 1] ?? ''} ${y}`;
+  return { y, month: MONTHS[m - 1] ?? '', d };
 };
 
-export const windowLabel = (from: string, to: string): string => (from === to ? dayLabel(from) : `${dayLabel(from)} to ${dayLabel(to)}`);
+/**
+ * "19 Dec", "1 to 19 Dec", "28 Nov to 3 Dec": the year shows only when the window is not all in this year,
+ * as in every other date the app writes.
+ */
+export const windowLabel = (from: string, to: string): string => {
+  const a = partsOf(from);
+  const b = partsOf(to);
+  const yearTail = a.y === b.y && a.y === new Date().getFullYear() ? '' : ` ${b.y}`;
+  if (from === to) return `${b.d} ${b.month}${yearTail}`;
+  if (a.y !== b.y) return `${a.d} ${a.month} ${a.y} to ${b.d} ${b.month} ${b.y}`;
+  if (a.month === b.month) return `${a.d} to ${b.d} ${b.month}${yearTail}`;
+  return `${a.d} ${a.month} to ${b.d} ${b.month}${yearTail}`;
+};
 
 export const capWindowAtToday = (from: string, to: string, today: string) => {
   const cappedTo = to > today ? today : to;

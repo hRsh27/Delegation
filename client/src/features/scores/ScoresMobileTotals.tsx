@@ -174,11 +174,11 @@ export const ScoresMobileTotals = ({ row, modules, title, capped, who, whoOption
                   <Icon className={cn('relative z-10 size-4 shrink-0', selected && 'text-primary-700 dark:text-primary-300')} strokeWidth={2.4} aria-hidden="true" />
                   <span className="relative z-10 flex min-w-0 flex-col leading-tight">
                     <span className="truncate t-meta font-display font-semibold">{TAB_LABEL[m]}</span>
-                    <ScorePct
-                      value={b && b.due > 0 ? b.completion : null}
-                      strong={selected}
-                      className={cn('t-meta font-display', !selected && 'text-text-muted')}
-                    />
+                    {b && b.due > 0 ? (
+                      <ScorePct value={b.completion} strong={selected} className={cn('t-meta font-display', !selected && 'text-text-muted')} />
+                    ) : (
+                      <span className="truncate t-meta font-display font-medium text-text-light">{row === undefined ? '…' : 'No data'}</span>
+                    )}
                   </span>
                 </button>
               );

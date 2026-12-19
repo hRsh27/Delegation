@@ -160,15 +160,21 @@ export const describeLatestPeriod = (allRows: ReportRow[] | undefined, groupBy: 
 
 const MAX_POINTS_DAY = 31;
 const MAX_POINTS_OTHER = 24;
-const MIN_CONTEXT_POINTS = 6;
-
 export const trendBucketLabel = (bucket: string, groupBy: DisplayGroupBy) => formatBucket(bucket, bucket === RANGE_BUCKET ? 'none' : groupBy);
+
+/** The shorter label under a chart bar: a month drops its year when it is this year, so labels fit a phone axis. */
+export const trendAxisLabel = (bucket: string, groupBy: DisplayGroupBy) => {
+  const m = groupBy === 'month' ? /^(\d{4})-(\d{2})$/.exec(bucket) : null;
+  if (!m) return trendBucketLabel(bucket, groupBy);
+  const month = MONTHS_SHORT[Number(m[2]) - 1] ?? '';
+  return Number(m[1]) === new Date().getFullYear() ? month : `${month} '${m[1].slice(2)}`;
+};
 
 export const visibleTrendPoints = <T extends Record<string, unknown>>(data: T[], seriesKeys: readonly string[], groupBy: DisplayGroupBy): T[] => {
   const recent = data.slice(-(groupBy === 'day' ? MAX_POINTS_DAY : MAX_POINTS_OTHER));
   const firstWithData = recent.findIndex((row) => seriesKeys.some((k) => row[k] != null));
   if (firstWithData <= 0) return recent;
-  return recent.slice(Math.min(firstWithData, Math.max(0, recent.length - MIN_CONTEXT_POINTS)));
+  return recent.slice(firstWithData);
 };
 
 const GROUP_UNIT: Record<DisplayGroupBy, string> = { day: 'day', week: 'week', month: 'month', year: 'year', none: 'period' };

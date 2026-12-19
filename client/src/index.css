@@ -70,6 +70,8 @@
   --color-vivid-red-text: #c81e1e;
   --color-vivid-green: #12b24b;
   --color-vivid-green-text: #0b7a33;
+  /* Fair score band (50 to 79%) as text: amber, readable on white. */
+  --color-vivid-amber-text: #b45309;
   --color-vivid-blue: #14497a;
   --color-vivid-blue-text: #003860;
   --color-vivid-sky: #4a77a3;
@@ -341,6 +343,7 @@ body {
   --color-vivid-red-text: #ff8a8a;
   --color-vivid-green: #22d35f;
   --color-vivid-green-text: #4ade80;
+  --color-vivid-amber-text: #fbbf24;
   --color-vivid-blue: #5b8cff;
   --color-vivid-blue-text: #8ab0ff;
   --color-vivid-sky: #38bdf8;
@@ -416,6 +419,19 @@ body {
   display: none;
   width: 0;
   height: 0;
+}
+
+/* Touch screens scroll by drag, so a sheet or dialog body shows no bar of its own. */
+@media (pointer: coarse) {
+  .custom-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { FAIR_FROM, GOOD_FROM } from '../../../lib/scoreBands';
 import { EmptyState, IconChip } from '../../../components';
 import { useIsMobile } from '../../../lib/useMediaQuery';
-import { formatPercent, signOf, TREND_ICON, trendBucketLabel, trendTrimNote, VERDICT_FILL, verdictOf, visibleTrendPoints } from './analyticsDisplay';
+import { formatPercent, signOf, TREND_ICON, trendAxisLabel, trendBucketLabel, trendTrimNote, VERDICT_FILL, verdictOf, visibleTrendPoints } from './analyticsDisplay';
 
 export interface TrendSeries {
   key: string;
@@ -333,7 +333,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
               axisLine={false}
               interval={0}
               tickMargin={8}
-              tickFormatter={(bucket: unknown) => (labelled.has(String(bucket)) ? formatLabel(String(bucket)) : '')}
+              tickFormatter={(bucket: unknown) => (labelled.has(String(bucket)) ? trendAxisLabel(String(bucket), groupBy) : '')}
               tick={{ fill: 'var(--color-text-muted)', fontSize: 12, fontWeight: 600 }}
             />
             <YAxis

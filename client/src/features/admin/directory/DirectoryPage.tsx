@@ -103,10 +103,10 @@ export const DirectoryPage = () => {
           <AccessRequestsPanel />
           <UserList />
         </TabsContent>
-        <TabsContent value="departments" className={TAB_PANEL}>
+        <TabsContent value="departments" className={cn(TAB_PANEL, 'max-md:pb-20')}>
           <DepartmentList />
         </TabsContent>
-        <TabsContent value="stores" className={TAB_PANEL}>
+        <TabsContent value="stores" className={cn(TAB_PANEL, 'max-md:pb-20')}>
           <StoreList />
         </TabsContent>
         <TabsContent value="online" className={TAB_PANEL}>

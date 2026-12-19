@@ -27,4 +27,7 @@ export function useMediaQuery(query: string): boolean {
 
 export const useIsMobile = () => useMediaQuery('(max-width: 767px)');
 
+/** A mouse or trackpad: safe to focus a field on open without a phone keyboard covering the sheet. */
+export const useFinePointer = () => useMediaQuery('(pointer: fine)');
+
 export const usePrefersReducedMotion = () => useMediaQuery('(prefers-reduced-motion: reduce)');

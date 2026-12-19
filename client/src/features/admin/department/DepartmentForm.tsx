@@ -10,6 +10,7 @@ import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
 import { isDuplicateName } from '../orgCounts';
 import { ROLE_LABEL } from '../roleBadge';
 import { useDiscardGuard } from '../useDiscardGuard';
+import { useFinePointer } from '../../../lib/useMediaQuery';
 import { FormField, FormPreview, FormSection, ToggleField } from '../users/FormField';
 import type { Department } from '../../../api/departments';
 import type { AdminUser } from '../../../api/admin';
@@ -76,6 +77,7 @@ const DepartmentHeads = ({ heads, isPending, headOptional }: { heads: AdminUser[
 );
 
 export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: DepartmentFormProps) => {
+  const finePointer = useFinePointer();
   const isEditing = !!department;
   const createMutation = useCreateDepartmentMutation();
   const updateMutation = useUpdateDepartmentMutation();
@@ -166,7 +168,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
               label="Department name"
               icon={Building2}
               placeholder="e.g. Customer Support"
-              autoFocus
+              autoFocus={finePointer}
               error={errors.name?.message}
               {...register('name')}
             />

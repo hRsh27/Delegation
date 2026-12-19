@@ -46,8 +46,9 @@ export const FormField = ({ htmlFor, label, icon: Icon, hint, warning, error, ch
 );
 
 export const FormSection = ({ title, icon: Icon, description, tone = 'primary', children }: { title: string; icon?: LucideIcon; description?: ReactNode; tone?: keyof typeof SECTION_TONE; children: ReactNode }) => (
-  <section className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-surface p-4 sm:p-5">
-    <div className="flex items-center gap-3 border-b border-border/60 pb-3">
+  // Plain sections split by a line: the sheet is already the card, so a box inside it would nest a card in a card.
+  <section className="flex flex-col gap-4 border-t border-border/60 pt-4 first:border-t-0 first:pt-0 sm:pt-5">
+    <div className="flex items-center gap-3">
       {Icon && (
         <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl', SECTION_TONE[tone])} aria-hidden>
           <Icon className="size-4" strokeWidth={2.25} />
