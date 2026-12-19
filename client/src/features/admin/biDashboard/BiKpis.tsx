@@ -7,6 +7,7 @@ import { useStatCountFormat } from '../../../lib/statCount';
 import { cn } from '@/lib/utils';
 import { formatPercent } from '../analytics/analyticsDisplay';
 import { delta, MODULE_COLOR, MODULES, scoreTone, type BiModule } from './biDashboardData';
+import { BiNumber } from './BiFigure';
 import { DeltaPill } from './BiPill';
 
 interface KpiTile {
@@ -34,8 +35,8 @@ const Kpi = ({ label, score, previous, detail, color, lead, onPick }: KpiTile) =
         <span className="t-meta flex-1 font-display font-semibold text-text-secondary">{label}</span>
         {onPick && <ChevronRight className="hidden size-4 shrink-0 text-text-light transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-text-muted sm:block motion-reduce:transition-none" aria-hidden />}
       </div>
-      <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1', STAT_ROW_PHONE_CENTER)}>
-        <span className={cn('t-stat tabular-nums', scoreTone(score))}>{formatPercent(score)}</span>
+      <div className={cn('flex flex-wrap items-center gap-x-2.5 gap-y-1.5', STAT_ROW_PHONE_CENTER)}>
+        <BiNumber value={formatPercent(score)} tone={scoreTone(score)} />
         <DeltaPill delta={delta(score, previous)} />
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden>

@@ -1,7 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Activity } from 'lucide-react';
-import { Area, Bar, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import type { DotItemDotProps } from 'recharts';
+import { Area, Bar, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { cn } from '@/lib/utils';
 import { EmptyState, IconChip } from '../../../components';
 import { useIsMobile } from '../../../lib/useMediaQuery';
@@ -101,22 +100,6 @@ export interface ReportTrendChartProps {
   chartType?: 'area' | 'bar';
 }
 
-const makeEndpointDot = (color: string, lastIndex: number, isolated: ReadonlySet<number>) => (dotProps: DotItemDotProps) => {
-  const { cx, cy, index } = dotProps;
-  if (cx == null || cy == null) return <g key={`dot-${index}`} />;
-  if (index !== lastIndex) {
-    return isolated.has(index as number)
-      ? <circle key={`dot-${index}`} cx={cx} cy={cy} r={3} fill={color} stroke="var(--color-surface)" strokeWidth={1.5} />
-      : <g key={`dot-${index}`} />;
-  }
-  return (
-    <g key={`dot-${index}`}>
-      <circle cx={cx} cy={cy} r={8} fill={color} fillOpacity={0.16} />
-      <circle cx={cx} cy={cy} r={4.5} fill={color} stroke="var(--color-surface)" strokeWidth={2} />
-    </g>
-  );
-};
-
 const DASHES = [undefined, '7 4', '2 4', '10 4 2 4'] as const;
 const dashFor = (count: number, index: number) => (count > 1 ? DASHES[index % DASHES.length] : undefined);
 
@@ -159,22 +142,11 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
   const isPercent = valueSuffix === '%';
   const figures = useMemo(() => series.map((s) => figureFor(points, s)), [points, series]);
   const single = series.length === 1;
-
-  const isolatedBySeries = useMemo(() => {
-    const result = new Map<string, Set<number>>();
-    for (const s of series) {
-      const isolated = new Set<number>();
-      const dotAll = points.length <= 12;
-      points.forEach((row, i) => {
-        if (row[s.key] == null) return;
-        const before = i > 0 ? points[i - 1][s.key] : null;
-        const after = i < points.length - 1 ? points[i + 1][s.key] : null;
-        if (dotAll || (before == null && after == null)) isolated.add(i);
-      });
-      result.set(s.key, isolated);
-    }
-    return result;
-  }, [points, series]);
+  // Grouped bars for several series over a month are slivers, so bar mode shows one series at a time.
+  const pickable = chartType === 'bar' && !single;
+  const [pickedKey, setPickedKey] = useState(series[0]?.key);
+  const picked = series.find((s) => s.key === pickedKey) ?? series[0];
+  const drawn = pickable && picked ? [picked] : series;
 
   const formatLabel = useMemo(() => (bucket: string) => labelFor(bucket, groupBy), [groupBy]);
 
@@ -217,14 +189,34 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
   return (
     <div className="flex flex-col gap-4">
       {legendOnly && (
-        <div className="flex flex-wrap gap-1.5" aria-label="Lines on the chart, with the average for the period">
-          {figures.map(({ series: s, average }, i) => (
-            <span key={s.key} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface-hover/60 px-2.5 t-meta font-display font-bold text-text-secondary">
-              <SeriesSwatch color={s.color} chartType={chartType} count={series.length} index={i} />
-              {s.label}
-              <span className="tabular-nums text-text">{formatValue(average, valueSuffix)}</span>
-            </span>
-          ))}
+        <div className="flex flex-wrap gap-1.5" aria-label={pickable ? 'Pick what the bars show, with the average for the period' : 'Lines on the chart, with the average for the period'}>
+          {figures.map(({ series: s, average }, i) => {
+            const body = (
+              <>
+                <SeriesSwatch color={s.color} chartType={chartType} count={series.length} index={i} />
+                {s.label}
+                <span className="tabular-nums text-text">{formatValue(average, valueSuffix)}</span>
+              </>
+            );
+            if (!pickable) {
+              return <span key={s.key} className="inline-flex h-7 items-center gap-1.5 rounded-md bg-surface-hover/70 px-2.5 ring-1 ring-inset ring-border t-meta font-display font-semibold text-text-secondary">{body}</span>;
+            }
+            const on = s.key === picked?.key;
+            return (
+              <button
+                key={s.key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setPickedKey(s.key)}
+                className={cn(
+                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2.5 ring-1 ring-inset t-meta font-display font-semibold outline-none transition-[background-color,box-shadow,color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500 active:scale-[0.985] pointer-coarse:h-11 motion-reduce:transition-none',
+                  on ? 'bg-primary-500/10 text-text ring-primary-500/40 dark:bg-primary-500/15' : 'bg-surface text-text-muted ring-border hover:bg-surface-hover hover:text-text-secondary',
+                )}
+              >
+                {body}
+              </button>
+            );
+          })}
         </div>
       )}
       {!compact && !legendOnly && (
@@ -259,7 +251,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
       )}
       <div role="img" aria-label={summary}>
         <ResponsiveContainer width="100%" height={compact ? COMPACT_CHART_HEIGHT : CHART_HEIGHT}>
-          <ComposedChart data={points} margin={{ top: 10, right: isMobile ? 6 : 14, left: isMobile ? 0 : 4, bottom: 0 }} barGap={4} barCategoryGap={single ? '28%' : '20%'}>
+          <ComposedChart data={points} margin={{ top: 10, right: isMobile ? 6 : 14, left: isMobile ? 0 : 4, bottom: 0 }} barGap={4} barCategoryGap={drawn.length === 1 ? '28%' : '20%'}>
             {chartType === 'area' && (
               <defs>
                 {series.map((s) => (
@@ -270,7 +262,6 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                 ))}
               </defs>
             )}
-            <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="3 4" strokeOpacity={0.7} />
             <XAxis
               dataKey="bucket"
               tickLine={false}
@@ -300,17 +291,19 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
             )}
             <Tooltip
               content={<ChartTooltip valueSuffix={valueSuffix} formatLabel={formatLabel} points={points} series={series} />}
-              cursor={{ stroke: 'var(--color-border-hover)', strokeWidth: 1, strokeDasharray: '4 4' }}
+              cursor={chartType === 'bar' ? { fill: 'var(--color-surface-hover)', fillOpacity: 0.7 } : { stroke: 'var(--color-border-hover)', strokeWidth: 1 }}
               isAnimationActive={false}
             />
-            {series.map((s, i) => (chartType === 'bar' ? (
+            {drawn.map((s, i) => (chartType === 'bar' ? (
               <Bar
                 key={s.key}
                 dataKey={s.key}
                 name={s.label}
                 fill={s.color}
+                fillOpacity={0.85}
+                activeBar={{ fillOpacity: 1 }}
                 radius={[6, 6, 0, 0]}
-                maxBarSize={single ? 40 : 24}
+                maxBarSize={36}
                 animationDuration={600}
                 animationEasing="ease-out"
               />
@@ -325,7 +318,8 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                 strokeLinecap="round"
                 strokeDasharray={dashFor(series.length, i)}
                 fill={single && !compact ? `url(#trend-fill-${s.key})` : 'none'}
-                dot={makeEndpointDot(s.color, points.length - 1, isolatedBySeries.get(s.key) ?? new Set())}
+                dot={false}
+                connectNulls
                 activeDot={{ r: 5.5, fill: s.color, stroke: 'var(--color-surface)', strokeWidth: 2 }}
                 animationDuration={600}
               />

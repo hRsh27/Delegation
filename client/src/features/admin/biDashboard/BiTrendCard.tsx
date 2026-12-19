@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo } from 'react';
-import { CalendarRange, LineChart } from 'lucide-react';
+import { BarChart3, CalendarRange } from 'lucide-react';
 import type { MatrixResponse } from '../../../api/scores';
 import { bucketText } from '../analytics/bi/biTimeUtils';
 import { EmptyState, Skeleton } from '../../../components';
@@ -24,7 +24,7 @@ const SERIES: Record<BiModule, TrendSeries[]> = {
 };
 
 const HINT: Record<BiModule, string> = {
-  all: 'Overall and each module, over the period',
+  all: 'Overall or one module at a time, over the period',
   checklist: 'Checklists score, over the period',
   ticket: 'Tickets score, over the period',
   delegation: 'Delegations score, over the period',
@@ -57,15 +57,15 @@ export const BiTrendCard = ({ trend, module, loading, updating, error, onRetry }
   const series = SERIES[module];
   const hasData = data.some((row) => series.some((s) => row[s.key as keyof typeof row] != null));
   return (
-    <BiCard icon={LineChart} title="Score trend" hint={HINT[module]} updating={updating}
+    <BiCard icon={BarChart3} title="Score trend" hint={HINT[module]} updating={updating}
       action={trend ? <BiPill tone="brand" icon={CalendarRange}>By {PERIOD_WORD[trend.period]}</BiPill> : undefined}>
       <BiState loading={loading} error={error} onRetry={onRetry} skeleton={chartSkeleton}>
         {hasData ? (
           <Suspense fallback={chartSkeleton}>
-            <ReportTrendChart key={module} data={data} series={series} groupBy={trend?.period === 'day' ? 'day' : 'year'} valueSuffix="%" yDomain={[0, 100]} legendOnly />
+            <ReportTrendChart key={module} data={data} series={series} groupBy={trend?.period === 'day' ? 'day' : 'year'} valueSuffix="%" yDomain={[0, 100]} legendOnly chartType="bar" />
           </Suspense>
         ) : (
-          <EmptyState icon={LineChart} title="No scored work yet" description="Pick a longer period to see how the scores move." />
+          <EmptyState icon={BarChart3} title="No scored work yet" description="Pick a longer period to see how the scores move." />
         )}
       </BiState>
     </BiCard>

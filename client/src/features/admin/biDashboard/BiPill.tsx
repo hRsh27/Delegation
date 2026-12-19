@@ -4,12 +4,12 @@ import { cn } from '@/lib/utils';
 import { formatPercent } from '../analytics/analyticsDisplay';
 import { pillToneFor, type PillTone } from './biDashboardData';
 
-/** The same pill as the Audit Log and state chips: tinted fill, matching border, bold label. */
+/** A soft badge: tinted fill with a faint inset ring in the same tone. */
 const TONE: Record<PillTone, string> = {
-  good: 'border-success/40 bg-success/10 text-success-strong dark:text-success',
-  bad: 'border-danger/40 bg-danger/10 text-danger',
-  neutral: 'border-text-muted/35 bg-text-muted/10 text-text-secondary',
-  brand: 'border-primary-500/30 bg-primary-500/10 text-primary-800 dark:bg-primary-500/15 dark:text-primary-200',
+  good: 'bg-success/10 text-success-strong ring-success/25 dark:bg-success/15 dark:text-success',
+  bad: 'bg-danger/10 text-danger ring-danger/25 dark:bg-danger/15',
+  neutral: 'bg-text-muted/10 text-text-secondary ring-text-muted/20',
+  brand: 'bg-primary-500/10 text-primary-800 ring-primary-500/25 dark:bg-primary-500/15 dark:text-primary-200',
 };
 
 interface BiPillProps {
@@ -24,10 +24,10 @@ interface BiPillProps {
 export const BiPill = ({ tone, icon: Icon, dot, title, className, children }: BiPillProps) => (
   <span
     title={title}
-    className={cn('inline-flex h-6 min-w-0 max-w-full shrink-0 items-center gap-1 rounded-full border px-2 t-meta font-display font-bold leading-none whitespace-nowrap tabular-nums', TONE[tone], className)}
+    className={cn('inline-flex h-6 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-md px-2 ring-1 ring-inset t-meta font-display font-semibold leading-none whitespace-nowrap tabular-nums', TONE[tone], className)}
   >
-    {Icon && <Icon className="size-3.5 shrink-0" strokeWidth={2.5} aria-hidden />}
-    {dot && <span className="size-2 shrink-0 rounded-full" style={{ background: dot }} aria-hidden />}
+    {Icon && <Icon className="size-3.5 shrink-0" strokeWidth={2.25} aria-hidden />}
+    {dot && <span className="size-1.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden />}
     <span className="truncate">{children}</span>
   </span>
 );
