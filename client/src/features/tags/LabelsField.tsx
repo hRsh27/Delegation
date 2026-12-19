@@ -215,9 +215,7 @@ export const LabelsField = ({ tags, selectedIds, onChange, canCreate, disabled =
 
   const heading = !hideHeading && (
     <label className={FIELD_LABEL_CLASS}>
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary-800 text-white" aria-hidden="true">
-        <TagIcon className="size-3.5" strokeWidth={2.25} />
-      </span>
+      <TagIcon size={14} className="shrink-0 text-text-light" aria-hidden="true" />
       Labels
       <span className="ml-auto inline-flex h-5 min-w-9 items-center justify-center rounded-full bg-surface-hover px-2 t-meta font-display font-semibold text-text-muted tabular-nums">
         {selectedIds.length}/{MAX_LABELS}

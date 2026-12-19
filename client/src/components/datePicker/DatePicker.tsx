@@ -131,7 +131,7 @@ export function DatePicker({
         onClick={() => setOpen(false)}
         className="w-full h-9 pointer-coarse:h-11 rounded-lg bg-primary-800 hover:brightness-110 text-white text-sm font-display font-semibold tabular-nums transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        {value ? `Set ${formatDay(value)}, ${formatClock(value)}` : 'Pick a day first'}
+        {value ? `Set ${formatDay(value)}, ${formatClock(value)}` : 'Set date and time'}
       </button>
     </div>
   );
@@ -139,8 +139,8 @@ export function DatePicker({
   const phoneTabs = showTime && (
     <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-hover/80 sm:hidden">
       {([
-        { key: 'date', label: 'Date', text: value ? formatDay(value) : 'Pick a day' },
-        { key: 'time', label: 'Time', text: value ? formatClock(value) : 'Day first' },
+        { key: 'date', label: 'Date', text: value ? formatDay(value) : 'Not set' },
+        { key: 'time', label: 'Time', text: value ? formatClock(value) : 'Not set' },
       ] as const).map((tab) => (
         <button
           key={tab.key}
@@ -167,7 +167,7 @@ export function DatePicker({
       title={showTime ? 'Date and time' : 'Pick a date'}
       sheetFooter={showTime && (
         <Button variant="primary" onClick={() => setOpen(false)} disabled={!value} className="w-full h-11 font-display">
-          {value ? `Set ${formatDay(value)}, ${formatClock(value)}` : 'Pick a day first'}
+          {value ? `Set ${formatDay(value)}, ${formatClock(value)}` : 'Set date and time'}
         </Button>
       )}
       trigger={

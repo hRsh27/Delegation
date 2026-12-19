@@ -6,9 +6,11 @@ import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useCloseOnBack } from '../../lib/useCloseOnBack';
 import { cn } from '@/lib/utils';
 
+const isCoarsePointer = () => window.matchMedia('(pointer: coarse)').matches;
+
 const focusSearchInput = (container: HTMLElement | null) => {
   if (!container) return;
-  if (window.matchMedia('(pointer: coarse)').matches) return;
+  if (isCoarsePointer()) return;
   container.querySelector<HTMLInputElement>('input[type="search"], input[type="text"]')?.focus();
 };
 
@@ -51,6 +53,8 @@ export const PickerShell = ({
             e.preventDefault();
             focusSearchInput(bodyRef.current);
           }}
+          // A finger closed the sheet: handing focus back to the field would leave it ringed in blue as if it were in error or still open.
+          onCloseAutoFocus={(e) => { if (isCoarsePointer()) e.preventDefault(); }}
           className="p-0 gap-0 flex flex-col rounded-t-2xl max-h-[92dvh] overflow-hidden"
         >
           <div className="shrink-0 flex items-center justify-between gap-3 pl-5 pr-2 pt-3 pb-1">

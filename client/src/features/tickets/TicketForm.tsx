@@ -681,8 +681,8 @@ Who is affected: `;
                           : !departmentId
                           ? 'Pick a team first to see its people.'
                           : needsHeadOk
-                          ? `Optional. Leave it empty and the ${targetDepartmentName ?? 'team'} head sets the time, then gives it to someone or lets the team claim it.`
-                          : `Optional. Leave it empty and anyone in ${targetDepartmentName ?? 'the team'} can claim it. Their time starts when they claim.`}
+                          ? `Leave it empty and the ${targetDepartmentName ?? 'team'} head sets the time, then gives it to someone or lets the team claim it.`
+                          : `Leave it empty and anyone in ${targetDepartmentName ?? 'the team'} can claim it. Their time starts when they claim.`}
                         error={errors.assigneeId?.message}
                       >
                         <AssigneeField
@@ -740,7 +740,7 @@ Who is affected: `;
       size="2xl"
       icon={<TicketIcon className="w-5 h-5" />}
       title={draft ? 'Finish draft ticket' : 'New ticket'}
-      description={<span className="hidden sm:inline">Choose Auto (the category sets the team, person and due time) or Manual (you choose), then describe the problem.</span>}
+      description={<span className="hidden sm:inline">Pick how it is routed, then describe the problem.</span>}
       footer={footer}
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
       headerClassName="border-b-0"
@@ -755,7 +755,7 @@ Who is affected: `;
         noValidate
       >
         <section className="flex min-w-0 flex-col gap-3" aria-label="How to send it">
-          <StepHeading step={1} title="How to route it" subtitle="Auto uses a category to pick the team, person and due time. Manual lets you choose them." />
+          <StepHeading step={1} title="How to route it" />
           {modeToggle}
         </section>
 

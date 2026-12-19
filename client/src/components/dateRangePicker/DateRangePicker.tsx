@@ -260,7 +260,7 @@ export function DateRangePicker({
             <span className="flex min-w-0 flex-col">
               <span className="t-meta font-display font-medium text-text-muted leading-tight">{slot.label}</span>
               <span className={cn('truncate text-sm font-display font-normal leading-tight', slot.date ? 'text-text' : 'text-text-light')}>
-                {slot.date ? formatDay(slot.date) : slot.key === 'from' ? 'Optional' : 'Pick a day'}
+                {slot.date ? formatDay(slot.date) : slot.key === 'from' ? 'Optional' : 'Not set'}
               </span>
               {showTime && slot.date && !(endTimeOnly && slot.key === 'from') && (
                 <span className="t-meta font-display font-normal tabular-nums text-text-secondary leading-tight">{slot.key === 'to' ? endClock(slot.date) : formatClock(slot.date)}</span>
@@ -397,7 +397,7 @@ export function DateRangePicker({
             >
               <span className="t-meta font-display font-medium text-text-muted leading-none">{t.label} time</span>
               <span className={cn('text-sm font-display font-normal leading-tight tabular-nums', activeClock === t.key ? 'text-text' : 'text-text-secondary')}>
-                {t.date ? formatClock(t.date) : t.key === 'from' ? 'Optional' : 'Pick a day'}
+                {t.date ? formatClock(t.date) : t.key === 'from' ? 'Optional' : 'Not set'}
               </span>
             </button>
           ))}
@@ -422,8 +422,8 @@ export function DateRangePicker({
   const phoneTabs = showTime && (
     <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-hover/80 sm:hidden">
       {([
-        { key: 'date', label: 'Date', text: draft[slotMode ? active : 'to'] ? formatDay(draft[slotMode ? active : 'to']!) : 'Pick a day' },
-        { key: 'time', label: 'Time', text: slotMode ? (draft[active] ? (active === 'from' ? formatClock(draft.from!) : endClock(draft.to!)) : 'Day first') : draft.to ? endClock(draft.to) : 'Day first' },
+        { key: 'date', label: 'Date', text: draft[slotMode ? active : 'to'] ? formatDay(draft[slotMode ? active : 'to']!) : 'Not set' },
+        { key: 'time', label: 'Time', text: slotMode ? (draft[active] ? (active === 'from' ? formatClock(draft.from!) : endClock(draft.to!)) : 'Not set') : draft.to ? endClock(draft.to) : 'Not set' },
       ] as const).map((t) => (
         <button
           key={t.key}
