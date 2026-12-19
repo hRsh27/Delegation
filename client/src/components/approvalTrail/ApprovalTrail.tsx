@@ -1,5 +1,6 @@
 import { Check, Clock, Minus, Send, ShieldCheck, UserCheck, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatDayTime } from '../../lib/dateFormat';
 import type { ApprovalStage } from '../../lib/ticketApproval';
 
 type StepState = 'done' | 'current' | 'waiting' | 'skipped';
@@ -25,8 +26,7 @@ interface Step {
   detail: string;
 }
 
-const shortWhen = (value: string | null | undefined) =>
-  value ? new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : null;
+const shortWhen = (value: string | null | undefined) => (value ? formatDayTime(new Date(value)) : null);
 
 const buildSteps = (p: ApprovalTrailProps): Step[] => {
   const steps = buildAllSteps(p);
@@ -79,7 +79,7 @@ export const ApprovalTrail = (props: ApprovalTrailProps) => {
             {index > 0 && (
               <span
                 aria-hidden="true"
-                className={cn('absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2', steps[index - 1].state === 'done' && step.state !== 'waiting' ? 'bg-success' : 'bg-border')}
+                className={cn('absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2', step.state !== 'waiting' ? 'bg-success' : 'bg-border')}
               />
             )}
             <span className={cn('relative z-10 flex size-8 items-center justify-center rounded-full transition-colors duration-200', TILE[step.state])} aria-hidden="true">

@@ -319,7 +319,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
               {due?.overdue && !ticket.declinedAt && !editing && (
                 <OverdueBanner since={due.text} canPost={workerCanMove && ticket.status === 'IN_PROGRESS'} composerId={`progress-${ticket.id}`} />
               )}
-              {!awaitingHead && !ticket.declinedAt && !!ticket.assignmentApprovedAt && (
+              {!awaitingHead && !ticket.declinedAt && !!ticket.assignmentApprovedAt && ticket.status !== 'PENDING_APPROVAL' && ticket.status !== 'CLOSED' && (
                 <HeadApprovedBanner approver={ticket.assignmentApprover} approvedAt={ticket.assignmentApprovedAt} departmentName={departmentName} />
               )}
               {awaitingHead && (

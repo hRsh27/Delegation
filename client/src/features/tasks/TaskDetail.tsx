@@ -46,6 +46,7 @@ import { DETAIL_SHEET_CLASS, DETAIL_BODY_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_C
 import { TaskDetailRow, TaskPrioritySegment } from './TaskDetailRow';
 import { PROPERTY_TRIGGER_CLASS, PROPERTY_VALUE_CLASS, dueTone } from '../tickets/detail/propertyStyles';
 import { cn } from '@/lib/utils';
+import { formatDayMonthYear, formatDayYearTime } from '../../lib/dateFormat';
 import { DETAIL_SECTION_HEADING, DETAIL_SECTION_TILE } from '../tickets/detail/detailConstants';
 
 type SaveState = 'idle' | 'saving' | 'error';
@@ -197,8 +198,20 @@ interface TaskFooterProps {
 const TaskFooter = ({ task, canMove, canApprove, finalApproval, nextStatus, onAdvance, onBack, onHold, onReopen, onSendAgain, isAdvancing, onClose }: TaskFooterProps) => {
   const needsDecision = canApprove && task.status === 'pending_approval';
   const showAdvance = !!nextStatus && canMove;
-  const hasMenu = canMove && (onBack || onHold || onReopen);
-  const menu = hasMenu ? (
+  const actions = canMove
+    ? [
+        onHold && { key: 'hold', label: 'Put on hold', icon: PauseCircle, onSelect: onHold },
+        onBack && { key: 'back', label: BACK_LABEL[task.status] ?? 'Move back', icon: Undo2, onSelect: onBack },
+        onReopen && { key: 'reopen', label: BACK_LABEL.done ?? 'Reopen', icon: RotateCcw, onSelect: onReopen },
+      ].filter((a): a is { key: string; label: string; icon: typeof Undo2; onSelect: () => void } => !!a)
+    : [];
+  const single = actions.length === 1 ? actions[0] : null;
+  const menu = single ? (
+    <Button variant="outline" size="sm" onClick={single.onSelect} className="shrink-0 gap-1.5 font-display max-sm:flex-1">
+      <single.icon size={14} className="shrink-0" aria-hidden="true" />
+      {single.label}
+    </Button>
+  ) : actions.length > 1 ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className="shrink-0 px-2.5 pointer-coarse:min-w-11" aria-label="More status actions">
@@ -206,24 +219,12 @@ const TaskFooter = ({ task, canMove, canApprove, finalApproval, nextStatus, onAd
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60 rounded-xl">
-        {onHold && (
-          <DropdownMenuItem onClick={onHold} className="gap-2 py-2 cursor-pointer">
-            <PauseCircle size={15} className="text-warning" />
-            <span className="font-medium text-sm">Put on hold</span>
+        {actions.map((a) => (
+          <DropdownMenuItem key={a.key} onClick={a.onSelect} className="gap-2 py-2 cursor-pointer">
+            <a.icon size={15} className={a.key === 'hold' ? 'text-warning' : undefined} />
+            <span className="font-medium text-sm">{a.label}</span>
           </DropdownMenuItem>
-        )}
-        {onBack && (
-          <DropdownMenuItem onClick={onBack} className="gap-2 py-2 cursor-pointer">
-            <Undo2 size={15} />
-            <span className="font-medium text-sm">{BACK_LABEL[task.status]}</span>
-          </DropdownMenuItem>
-        )}
-        {onReopen && (
-          <DropdownMenuItem onClick={onReopen} className="gap-2 py-2 cursor-pointer">
-            <RotateCcw size={15} />
-            <span className="font-medium text-sm">{BACK_LABEL.done}</span>
-          </DropdownMenuItem>
-        )}
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   ) : null;
@@ -304,8 +305,6 @@ const STEP_ICON: Record<Task['status'], typeof Check> = {
   on_hold: PauseCircle,
 };
 
-const formatStepDate = (date: Date) => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-const formatStepTime = (date: Date) => date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true });
 
 const StepRow = ({
   label, icon: StepIcon, done, current, reached, isLast, stamp, author, note,
@@ -344,7 +343,7 @@ const StepRow = ({
         {stamp && (
           <p className="flex flex-col sm:flex-row sm:gap-1 t-meta font-medium text-text-muted tabular-nums leading-tight">
             {author && <span>{author}<span className="hidden sm:inline">,</span></span>}
-            <span>{formatStepDate(stamp)}, {formatStepTime(stamp)}</span>
+            <span>{formatDayYearTime(stamp)}</span>
           </p>
         )}
         <p className={`t-meta leading-relaxed whitespace-pre-wrap break-words ${reached ? 'text-text-secondary' : 'text-text-light'}`}>{note}</p>
@@ -360,6 +359,10 @@ const TaskStatusStepper = ({ task, nameOf }: { task: Task; nameOf: (id: string |
   const hold = task.status === 'on_hold' ? latest('on_hold') : null;
   const heldFrom: Task['status'] = hold?.fromStatus === 'in_progress' ? 'in_progress' : 'todo';
   const currentIndex = task.status === 'on_hold' ? STATUS_ORDER.indexOf(heldFrom) : STATUS_ORDER.indexOf(task.status);
+  const closed = task.status === 'done';
+  const startApproval = (closed || task.status === 'pending_approval') && task.assignmentApprovedAt && task.assignmentApprover
+    ? `${nameOf(task.assignmentApprover.id) ?? task.assignmentApprover.firstName} approved it to start, ${formatDayYearTime(new Date(task.assignmentApprovedAt))}.`
+    : null;
 
   return (
     <section className="flex flex-col gap-2">
@@ -377,16 +380,17 @@ const TaskStatusStepper = ({ task, nameOf }: { task: Task; nameOf: (id: string |
         {STATUS_ORDER.map((s, i) => {
           const isOnHold = task.status === 'on_hold';
           const reached = i <= currentIndex;
-          const done = isOnHold ? reached : i < currentIndex;
-          const current = !isOnHold && i === currentIndex;
+          const done = isOnHold || closed ? reached : i < currentIndex;
+          const current = !isOnHold && !closed && i === currentIndex;
           const arrival = reached ? latest(s) : null;
           const approval = s === 'done' && task.status === 'done' && task.verifiedAt ? task : null;
           const stamp = arrival ? new Date(arrival.createdAt)
             : approval ? new Date(approval.verifiedAt as string)
             : reached && s === 'todo' ? new Date(task.createdAt)
             : null;
-          const author = arrival?.changedByUser?.firstName ?? (approval ? nameOf(approval.verifiedBy) : undefined);
-          const note = arrival?.remark || (approval ? approval.verificationNote : null) || TIMELINE_STEP_DESCRIPTION[s];
+          const author = arrival?.changedByUser ? nameOf(arrival.changedByUser.id) ?? arrival.changedByUser.firstName : approval ? nameOf(approval.verifiedBy) : undefined;
+          const baseNote = arrival?.remark || (approval ? approval.verificationNote : null) || TIMELINE_STEP_DESCRIPTION[s];
+          const note = s === 'todo' && startApproval ? `${baseNote} ${startApproval}` : baseNote;
 
           const row = (
             <StepRow
@@ -409,14 +413,14 @@ const TaskStatusStepper = ({ task, nameOf }: { task: Task; nameOf: (id: string |
             row,
             <StepRow
               key="on_hold"
-              label={since ? `On hold since ${formatStepDate(since)}` : STATUS_LABEL.on_hold}
+              label={since ? `On hold since ${formatDayMonthYear(since)}` : STATUS_LABEL.on_hold}
               icon={PauseCircle}
               done={false}
               current
               reached
               isLast={false}
               stamp={since}
-              author={hold?.changedByUser?.firstName}
+              author={hold?.changedByUser ? nameOf(hold.changedByUser.id) ?? hold.changedByUser.firstName : undefined}
               note={hold?.remark || TIMELINE_STEP_DESCRIPTION.on_hold}
             />,
           ];
@@ -431,7 +435,7 @@ const TaskDueRow = ({ task, onUpdate, isViewOnly }: { task: Task; onUpdate: (pay
   const tat = taskTat(task, useSharedNow());
   return (
     <TaskDetailRow label="Due" icon={CalendarDays} tone={dueTone(late)}>
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <div className={cn('flex w-full min-w-0 gap-2', isViewOnly ? 'flex-wrap items-center' : 'flex-col items-start')}>
       {isViewOnly ? (
         task.dueDate ? (
           <span className={cn(PROPERTY_VALUE_CLASS, late && 'text-danger')}>
@@ -441,7 +445,7 @@ const TaskDueRow = ({ task, onUpdate, isViewOnly }: { task: Task; onUpdate: (pay
       ) : (
         <TaskTimelineField task={task} onUpdate={onUpdate} />
       )}
-      <TatChip tat={tat} hideNone className="ml-auto" />
+      <TatChip tat={tat} hideNone className={isViewOnly ? 'ml-auto' : undefined} />
       </div>
     </TaskDetailRow>
   );
@@ -711,7 +715,7 @@ const TaskEditLayout = ({
 
           <p className={DETAIL_SENT_CLASS}>
             <CalendarDays size={12} className="shrink-0 text-text-light" strokeWidth={2.25} aria-hidden="true" />
-            {raisedBy ? `Raised by ${raisedBy}` : 'Raised'}, {formatStepDate(created)}, {formatStepTime(created)}
+            {raisedBy ? `Raised by ${raisedBy}` : 'Raised'}, {formatDayYearTime(created)}
           </p>
         </div>
       </div>

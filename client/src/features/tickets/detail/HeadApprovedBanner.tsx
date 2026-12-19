@@ -1,4 +1,5 @@
 import { ShieldCheck } from 'lucide-react';
+import { formatDayYearTime } from '../../../lib/dateFormat';
 
 interface HeadApprovedBannerProps {
   approver: { firstName: string; lastName?: string | null; role: string } | null | undefined;
@@ -15,10 +16,7 @@ const ROLE_TITLE: Record<string, string> = {
 
 const formatWhen = (iso: string) => {
   const d = new Date(iso);
-  if (isNaN(d.getTime())) return '';
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  const day = d.toLocaleDateString(undefined, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
-  return `${day}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })}`;
+  return isNaN(d.getTime()) ? '' : formatDayYearTime(d);
 };
 
 export const HeadApprovedBanner = ({ approver, approvedAt, departmentName }: HeadApprovedBannerProps) => {
