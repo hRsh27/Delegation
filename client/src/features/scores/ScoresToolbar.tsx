@@ -65,7 +65,9 @@ export const ScoresToolbar = ({
 
   const scope = scopeOf(from, to, today);
   const known = periodOf(from, to, today);
-  const windowLabel = known ? windowFor(known.period, known.offset, today).label : label;
+  // This year goes without saying: "13 Dec to 19 Dec", not "13 Dec 2026 to 19 Dec 2026".
+  const windowLabel = (known ? windowFor(known.period, known.offset, today).label : label).replaceAll(` ${today.slice(0, 4)}`, '');
+  const custom = pickingCustom || scope === 'custom';
   const showRecurrence = !module || module === 'checklist';
   const count = [storeId, departmentId, module, recurrence !== 'all' ? recurrence : ''].filter(Boolean).length;
 
@@ -94,19 +96,22 @@ export const ScoresToolbar = ({
   const stepLabel = scope === 'custom' ? 'dates' : scope;
   const updated = updatedAt ? `Updated ${new Date(updatedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })}` : 'Refresh the scores';
   const filtered = count > 0;
+  const pairedSelects = [stores, departments].filter(Boolean).length;
   const viewOptions = views.map((v) => ({ value: v, label: VIEW_LABEL[v], shortLabel: VIEW_SHORT[v] }));
 
   return (
     <section aria-label="Filters" className="flex flex-col gap-3 max-sm:order-first">
       <div className="flex flex-wrap items-center gap-2">
         <PeriodTabControl value={pickingCustom ? 'custom' : scope} options={SCOPES} labels={SCOPE_LABEL} shortLabels={SCOPE_SHORT} onChange={chooseScope} className="w-full sm:w-auto max-sm:justify-between" />
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
-          <button type="button" onClick={() => step(-1)} className={ICON_BUTTON} aria-label={`Previous ${stepLabel}`}><ChevronLeft className="size-4" aria-hidden="true" /></button>
-          <span className="min-w-0 flex-1 truncate text-center t-meta font-display font-semibold text-text sm:flex-none">{windowLabel}</span>
-          <button type="button" onClick={() => step(1)} disabled={to >= today} className={cn(ICON_BUTTON, 'disabled:cursor-not-allowed disabled:opacity-40')} aria-label={`Next ${stepLabel}`}><ChevronRight className="size-4" aria-hidden="true" /></button>
-        </div>
-        {(pickingCustom || scope === 'custom') && (
-          <DateRangePicker value={shownRange} onChange={changeRange} placeholder="Pick dates" placeholderIsValue className="w-full sm:w-64" triggerClassName="min-h-11 w-full" />
+        {/* Own dates show once, in the picker; a set period steps with arrows around its name. */}
+        {custom ? (
+          <DateRangePicker value={shownRange} onChange={changeRange} placeholder="Pick dates" placeholderIsValue className="min-w-0 flex-1 sm:w-64 sm:flex-none" triggerClassName="min-h-11 w-full" />
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+            <button type="button" onClick={() => step(-1)} className={ICON_BUTTON} aria-label={`Previous ${stepLabel}`}><ChevronLeft className="size-4" aria-hidden="true" /></button>
+            <span className="min-w-0 flex-1 text-center t-meta font-display font-semibold leading-snug text-text line-clamp-2 sm:flex-none">{windowLabel}</span>
+            <button type="button" onClick={() => step(1)} disabled={to >= today} className={cn(ICON_BUTTON, 'disabled:cursor-not-allowed disabled:opacity-40')} aria-label={`Next ${stepLabel}`}><ChevronRight className="size-4" aria-hidden="true" /></button>
+          </div>
         )}
         <span className="hidden sm:block sm:flex-1" aria-hidden />
         <button type="button" onClick={onRefresh} aria-label={updated} title={updated} className={ICON_BUTTON}>
@@ -125,7 +130,7 @@ export const ScoresToolbar = ({
           {stores && <div className={SELECT}><SelectDropdown aria-label="Store" value={storeId} onChange={(v) => onChange({ store: v })} options={[{ value: '', label: 'All stores' }, ...stores]} /></div>}
           {departments && <div className={SELECT}><SelectDropdown aria-label="Department" value={departmentId} onChange={(v) => onChange({ dept: v })} options={[{ value: '', label: 'All departments' }, ...departments]} /></div>}
           {showRecurrence && (
-            <div className={cn(SELECT, 'max-sm:col-span-2')}>
+            <div className={cn(SELECT, pairedSelects !== 1 && 'max-sm:col-span-2')}>
               <SelectDropdown aria-label="Checklist kind" value={recurrence} onChange={(v) => onChange({ rec: v })} options={RECURRENCE_OPTIONS.map((o) => ({ value: o.value as ExplorerRecurrence, label: o.label }))} />
             </div>
           )}

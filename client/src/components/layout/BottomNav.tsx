@@ -25,6 +25,8 @@ import {
   ListTodo,
 } from 'lucide-react';
 
+const WORK_PATHS = ['/', '/tickets', '/tasks', '/todo', '/checklists'] as const;
+
 interface NavItem {
   to: string;
   label: string;
@@ -109,10 +111,12 @@ export const BottomNav = () => {
   const prefetchRoute = usePrefetchRoute();
 
   if (isRunDetailPath(location.pathname)) return null;
+  // The reminder is a nudge back to open work: on reports and settings it only sits over the figures.
+  const onWorkPage = WORK_PATHS.some((p) => (p === '/' ? location.pathname === '/' : location.pathname === p || location.pathname.startsWith(`${p}/`)));
 
   return (
     <>
-    {role !== 'OWNER' && <ReminderPill badges={badges} />}
+    {role !== 'OWNER' && onWorkPage && <ReminderPill badges={badges} />}
     <nav
       className="app-bottom-chrome md:hidden fixed inset-x-0 bottom-0 z-40 px-3 pt-2 bg-background"
       style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}

@@ -525,12 +525,12 @@ export const AdminLayout = () => {
 
         <div inert={mobileDrawerOpen} className="flex min-w-0 flex-1 flex-col bg-background">
           {breadcrumbs && (
-            <div className={cn(PAGE_GUTTER, 'shrink-0 pt-3.5 pb-2')}>
+            <div className={cn(PAGE_GUTTER, 'shrink-0 pt-3.5 pb-2 max-sm:hidden')}>
               <Breadcrumbs items={breadcrumbs} />
             </div>
           )}
           <main id="main-content" tabIndex={-1} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto outline-none">
-            <div className={cn(PAGE_GUTTER, 'pb-44 md:pb-6', breadcrumbs ? 'pt-2' : 'pt-3.5')}>
+            <div className={cn(PAGE_GUTTER, 'pb-44 md:pb-6', breadcrumbs ? 'pt-3.5 sm:pt-2' : 'pt-3.5')}>
               <div
                 ref={pageRef}
                 key={location.pathname}

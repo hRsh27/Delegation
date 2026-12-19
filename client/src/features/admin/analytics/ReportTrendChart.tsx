@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Activity } from 'lucide-react';
-import { Area, Bar, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, Bar, Cell, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { cn } from '@/lib/utils';
+import { FAIR_FROM, GOOD_FROM } from '../../../lib/scoreBands';
 import { EmptyState, IconChip } from '../../../components';
 import { useIsMobile } from '../../../lib/useMediaQuery';
 import { formatPercent, signOf, TREND_ICON, trendBucketLabel, trendTrimNote, VERDICT_FILL, verdictOf, visibleTrendPoints } from './analyticsDisplay';
@@ -122,6 +123,25 @@ const GoodKey = () => (
   </span>
 );
 
+/** One score series as bars: each bar takes its band colour, so no target line is needed to read it. */
+const BANDS = [
+  { key: 'good', label: `Good, ${GOOD_FROM}% and up`, color: 'var(--color-success)' },
+  { key: 'fair', label: `Fair, ${FAIR_FROM} to ${GOOD_FROM - 1}%`, color: 'var(--color-gold)' },
+  { key: 'low', label: `Low, under ${FAIR_FROM}%`, color: 'var(--color-danger)' },
+] as const;
+const bandColor = (value: number | null) => (value === null ? 'transparent' : BANDS[value >= GOOD_FROM ? 0 : value >= FAIR_FROM ? 1 : 2].color);
+
+const BandKey = () => (
+  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    {BANDS.map((b) => (
+      <span key={b.key} className="inline-flex items-center gap-1.5 whitespace-nowrap t-meta font-display font-semibold text-text-secondary">
+        <span className="size-2.5 shrink-0 rounded-sm" style={{ background: b.color }} aria-hidden="true" />
+        {b.label}
+      </span>
+    ))}
+  </span>
+);
+
 /** About this many x-axis labels fit, so every step-th bucket is named, counted back from the latest one. */
 const MAX_TICKS = { phone: 5, compact: 6, wide: 10 } as const;
 
@@ -207,6 +227,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
   }
 
   const showGoodLine = isPercent && Array.isArray(yDomain) && yDomain[1] === 100;
+  const banded = chartType === 'bar' && showGoodLine && drawn.length === 1;
   // Compact charts have no room for a key, so they keep a small label on the line itself.
   const goodLabelInside = compact && !isMobile;
 
@@ -218,7 +239,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
             {figures.map(({ series: s, average }, i) => {
               const body = (
                 <>
-                  <SeriesSwatch color={s.color} chartType={chartType} count={series.length} index={i} width={12} />
+                  {!banded && <SeriesSwatch color={s.color} chartType={chartType} count={series.length} index={i} width={12} />}
                   {s.label}
                   <span className={cn('tabular-nums', average === null ? 'font-medium text-text-light' : 'text-text')}>{formatValue(average, valueSuffix)}</span>
                 </>
@@ -250,7 +271,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
               );
             })}
           </div>
-          {showGoodLine && <GoodKey />}
+          {banded ? <BandKey /> : showGoodLine && <GoodKey />}
         </div>
       )}
       {!compact && !legendOnly && (
@@ -317,7 +338,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
               domain={yDomain}
               tickFormatter={(v: unknown) => `${v}${valueSuffix}`}
             />
-            {showGoodLine && (
+            {showGoodLine && !banded && (
               <ReferenceLine
                 y={GOOD_LINE}
                 stroke="var(--color-success)"
@@ -330,7 +351,8 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
             )}
             <Tooltip
               content={<ChartTooltip valueSuffix={valueSuffix} formatLabel={formatLabel} points={points} series={series} />}
-              cursor={chartType === 'bar' ? { fill: 'var(--color-surface-hover)', fillOpacity: 0.7 } : { stroke: 'var(--color-border-hover)', strokeWidth: 1 }}
+              // Bars show the tapped one by its own shade; a hover band or line would draw across it.
+              cursor={chartType === 'bar' ? false : { stroke: 'var(--color-border-hover)', strokeWidth: 1 }}
               isAnimationActive={false}
             />
             {drawn.map((s, i) => (chartType === 'bar' ? (
@@ -340,12 +362,14 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                 dataKey={s.key}
                 name={s.label}
                 fill={`url(#trend-bar-${s.key})`}
-                activeBar={{ fill: s.color }}
+                activeBar={banded ? { fillOpacity: 0.75 } : { fill: s.color }}
                 radius={[6, 6, 0, 0]}
                 maxBarSize={36}
                 animationDuration={450}
                 animationEasing="ease-out"
-              />
+              >
+                {banded && points.map((row, j) => <Cell key={j} fill={bandColor(numberAt(row, s.key))} />)}
+              </Bar>
             ) : (
               <Area
                 key={s.key}
@@ -368,9 +392,9 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
       </div>
 
       {!compact && ((showGoodLine && !legendOnly) || trimNote) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1">
-          {showGoodLine && !legendOnly && <GoodKey />}
-          {trimNote && <p className="t-meta text-text-muted">{trimNote}</p>}
+        <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 px-1', !(showGoodLine && !legendOnly) && 'max-sm:hidden')}>
+          {showGoodLine && !legendOnly && (banded ? <BandKey /> : <GoodKey />)}
+          {trimNote && <p className="t-meta text-text-muted max-sm:hidden">{trimNote}</p>}
         </div>
       )}
 

@@ -41,9 +41,10 @@ export const ScoresTrendCard = ({ from, to, view, storeId, departmentId, parentI
     })),
     [trend.data],
   );
+  // A module with nothing due in the period gets no legend chip: a row of greyed "No data" chips is noise.
   const series: TrendSeries[] = module
     ? [{ key: module, label: MODULE_LABEL[module], color: MODULE_COLOR[module] }]
-    : [OVERALL, ...MODULES.map((m) => ({ key: m, label: MODULE_LABEL[m], color: MODULE_COLOR[m] }))];
+    : [OVERALL, ...MODULES.filter((m) => data.some((row) => row[m] != null)).map((m) => ({ key: m, label: MODULE_LABEL[m], color: MODULE_COLOR[m] }))];
   const hasData = data.some((row) => series.some((s) => row[s.key as keyof typeof row] != null));
 
   return (
