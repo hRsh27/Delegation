@@ -12,7 +12,6 @@ interface ImportUploadStepProps {
   steps: readonly ImportStepLabel[];
   pasteId: string;
   pasteLabel: string;
-  pastePlaceholder: string;
   /** What goes in the sheet, under the upload card. */
   guide: ReactNode;
   onFile: (file: File) => void;
@@ -23,14 +22,14 @@ interface ImportUploadStepProps {
 }
 
 /** Shared first step of both sheet imports: step strip, drop or browse, paste from a spreadsheet, then the guide. */
-export const ImportUploadStep = ({ steps, pasteId, pasteLabel, pastePlaceholder, guide, onFile, onTemplate, downloading, reading, error }: ImportUploadStepProps) => {
+export const ImportUploadStep = ({ steps, pasteId, pasteLabel, guide, onFile, onTemplate, downloading, reading, error }: ImportUploadStepProps) => {
   const [pasted, setPasted] = useState('');
   const table = useMemo(() => (pasted.trim() ? pastedRowsToCsv(pasted) : null), [pasted]);
 
   const readPasted = () => table && onFile(new File([table.csv], 'pasted-rows.csv', { type: 'text/csv' }));
 
   const pasteStatus = !pasted.trim()
-    ? 'Include the header row'
+    ? ''
     : table ? `${table.dataRows} row${table.dataRows === 1 ? '' : 's'} found` : 'Needs a header and 1 row';
 
   return (
@@ -59,7 +58,7 @@ export const ImportUploadStep = ({ steps, pasteId, pasteLabel, pastePlaceholder,
         <ImportPaste
           id={pasteId}
           label={pasteLabel}
-          placeholder={pastePlaceholder}
+          placeholder="Copy the rows in Excel or Sheets, header row too, and paste them here."
           value={pasted}
           onChange={setPasted}
           status={pasteStatus}

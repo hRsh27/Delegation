@@ -50,11 +50,6 @@ export const TEMPLATE_COLUMNS: readonly SheetColumn[] = [
   { name: 'Can finish late (days)', required: false, help: 'Weekly and longer. Empty = 0' },
 ];
 
-export const PASTE_PLACEHOLDER = [
-  TEMPLATE_COLUMNS.map((c) => c.name).join('\t'),
-  'Opening\tDaily\tFloor is clean\tPass/Fail\t\tPerson\tStore\t9 AM - 11 AM\t\t\t',
-].join('\n');
-
 // Same split as the server: | ; or new lines, else commas.
 export const parseOptions = (text: string): string[] => {
   const parts = /[|;\n]/.test(text) ? text.split(/[|;\n]/) : text.split(',');
