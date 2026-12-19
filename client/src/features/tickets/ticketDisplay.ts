@@ -60,10 +60,10 @@ export const PRIORITY_CONFIG: Record<Ticket['priority'], { label: string; classN
   },
   MEDIUM: {
     ...PRIORITY_CHIP_META.medium,
-    className: 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-warning/30 bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning-700 dark:text-warning shadow-sm transition-all',
-    accent: 'bg-warning',
-    stripe: 'bg-warning/50',
-    bar: 'bg-warning',
+    className: 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-gold/30 bg-gold/10 px-2.5 py-0.5 text-xs font-semibold text-gold-deep dark:text-gold shadow-sm transition-all',
+    accent: 'bg-gold',
+    stripe: 'bg-gold/50',
+    bar: 'bg-gold',
   },
   HIGH: {
     ...PRIORITY_CHIP_META.high,

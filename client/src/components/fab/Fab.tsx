@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { MoreHorizontal, Plus, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useCloseOnBack } from '../../lib/useCloseOnBack';
+import { useHideOnScroll } from '../../lib/useHideOnScroll';
 
 export interface FabAction {
   key: string;
@@ -22,18 +23,18 @@ export interface FabProps {
   'aria-label'?: string;
   raised?: boolean;
   /**
-   * One button for everything: a tap opens the action sheet and there is no separate "more" control.
-   * Use it when several actions are equally common, so the screen shows a single floating button.
+   * One button for everything (the default): with more than one action, a tap opens the action sheet and
+   * there is no separate "more" control stacked above it. Pass false to make a tap run the first action
+   * and put the rest behind a small "more" button.
    */
   sheetOnTap?: boolean;
 }
 
 const tap = () => haptic('tap');
 
-export const Fab = ({ actions, icon: Icon = Plus, sheetTitle = 'Create', 'aria-label': ariaLabel, raised = false, sheetOnTap = false }: FabProps) => {
+export const Fab = ({ actions, icon: Icon = Plus, sheetTitle = 'Create', 'aria-label': ariaLabel, raised = false, sheetOnTap = true }: FabProps) => {
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [hidden, setHidden] = useState(false);
-  const lastY = useRef(0);
+  const hidden = useHideOnScroll();
 
   const primary = actions[0] ?? null;
   const hasMore = actions.length > 1;
@@ -54,27 +55,6 @@ export const Fab = ({ actions, icon: Icon = Plus, sheetTitle = 'Create', 'aria-l
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [sheetOpen]);
-
-  useEffect(() => {
-    let frame = 0;
-    const onScroll = (event: Event) => {
-      const scroller = event.target;
-      if (!(scroller instanceof HTMLElement) || !scroller.hasAttribute('data-app-scroll')) return;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const y = scroller.scrollTop;
-        const delta = y - lastY.current;
-        if (y < 80 || delta < -6) setHidden(false);
-        else if (delta > 6) setHidden(true);
-        lastY.current = y;
-      });
-    };
-    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      document.removeEventListener('scroll', onScroll, { capture: true });
-    };
-  }, []);
 
   const handleMainClick = () => {
     if (held.current) { held.current = false; return; }

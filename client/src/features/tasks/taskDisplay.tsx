@@ -16,10 +16,11 @@ export const PRIORITY_MAP = {
   },
   medium: {
     ...PRIORITY_CHIP_META.medium,
-    className: 'bg-warning/10 text-warning transition-colors duration-200',
-    accent: 'bg-warning/35',
-    stripe: 'bg-warning/35',
-    bar: 'bg-warning',
+    // Medium is amber: warning is red in this theme, and red is kept for high and late.
+    className: 'bg-gold/15 text-gold-deep dark:text-gold transition-colors duration-200',
+    accent: 'bg-gold/45',
+    stripe: 'bg-gold/40',
+    bar: 'bg-gold',
   },
   high: {
     ...PRIORITY_CHIP_META.high,

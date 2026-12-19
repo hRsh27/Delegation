@@ -274,7 +274,7 @@ const router = createBrowserRouter([
             element: (
               <TaskList
                 lockCategory="delegation"
-                title="Smart Delegations"
+                title="Smart delegations"
                 emptyTitle="No smart delegations yet"
                 emptyDescription="Delegations created through the AI (Smart Add on the web, or the WhatsApp bot) will show up here."
               />

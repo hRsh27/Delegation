@@ -64,16 +64,18 @@ interface NavItem {
   children?: NavChild[];
   soon?: boolean;
   quickCreateTo?: string;
+  /** Text for the quick-create link, singular: "New ticket", not "New Tickets". */
+  createLabel?: string;
   tint?: string;
 }
 
 const TASK_CHILDREN: NavChild[] = [
-  { to: '/tasks/draft', label: 'Draft Delegations' },
+  { to: '/tasks/draft', label: 'Drafts' },
 ];
 
-const PENDING_APPROVALS_CHILD: NavChild = { to: '/tasks?status=pending_approval', label: 'Pending Approvals' };
-const SMART_DELEGATIONS_CHILD: NavChild = { to: '/tasks/smart', label: 'Smart Delegations' };
-const TEAM_DELEGATIONS_CHILD: NavChild = { to: '/tasks/team', label: 'Team Delegations' };
+const PENDING_APPROVALS_CHILD: NavChild = { to: '/tasks?status=pending_approval', label: 'Pending approvals' };
+const SMART_DELEGATIONS_CHILD: NavChild = { to: '/tasks/smart', label: 'Smart' };
+const TEAM_DELEGATIONS_CHILD: NavChild = { to: '/tasks/team', label: 'Team' };
 const ARCHIVED_DELEGATIONS_CHILD: NavChild = { to: '/tasks/archived', label: 'Archived' };
 
 const REVIEW_QUEUE_CHILD: NavChild = { to: '/checklists/approvals', label: 'To review' };
@@ -83,7 +85,7 @@ const CHECKLIST_WEEKLY_CHILD: NavChild = { to: '/checklists/weekly', label: 'Rep
 
 const NAV: NavItem[] = [
   { to: '/', icon: LayoutGrid, label: 'Home', tint: 'primary' },
-  { to: '/tasks', icon: ClipboardList, label: 'Delegation', children: TASK_CHILDREN, tint: 'info' },
+  { to: '/tasks', icon: ClipboardList, label: 'Delegations', children: TASK_CHILDREN, tint: 'info' },
   { to: '/tickets', icon: TicketCheck, label: 'Tickets', tint: 'coral' },
   { to: '/todo', icon: ListTodo, label: 'To-Do', tint: 'success' },
   { to: '/events', icon: Megaphone, label: 'Events', tint: 'warning' },
@@ -169,7 +171,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
   const todoSummary = settledCounts(useTodoSummaryQuery());
   const checklistSummary = settledCounts(useTodayChecklistSummary());
   const SUMMARY_BY_LABEL: Partial<Record<string, SidebarSummaryData>> = {
-    Delegation: taskSummary,
+    Delegations: taskSummary,
     Tickets: ticketSummary,
     'To-Do': todoSummary,
     Checklists: checklistSummary && {
@@ -249,17 +251,18 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
     if (item.label === 'Checklists') {
       return {
         ...item,
-        ...(isAdmin || isPC ? { quickCreateTo: '/admin/scheduled-checklists/builder' } : {}),
+        ...(isAdmin || isPC ? { quickCreateTo: '/admin/scheduled-checklists/builder', createLabel: 'New checklist' } : {}),
         ...(isAdmin || isPC || isManager || isSenior
           ? { children: isManager || isSenior ? [CHECKLIST_TEAM_CHILD, CHECKLIST_HISTORY_CHILD] : [CHECKLIST_TEAM_CHILD, CHECKLIST_HISTORY_CHILD, CHECKLIST_WEEKLY_CHILD] }
           : user?.role === 'APPROVAL_MANAGER' ? { children: [CHECKLIST_TEAM_CHILD] }
           : hasReviewsWaiting ? { children: [REVIEW_QUEUE_CHILD] } : {}),
       };
     }
-    if (item.label === 'Delegation') {
+    if (item.label === 'Delegations') {
       return {
         ...item,
         quickCreateTo: '/tasks?create=1',
+        createLabel: 'New delegation',
         children: [
           ...(seesSmartDelegations ? [SMART_DELEGATIONS_CHILD] : []),
           ...(isPC ? [PENDING_APPROVALS_CHILD] : []),
@@ -270,10 +273,10 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
       };
     }
     if (item.label === 'Tickets') {
-      return { ...item, quickCreateTo: '/tickets?create=1' };
+      return { ...item, quickCreateTo: '/tickets?create=1', createLabel: 'New ticket' };
     }
     if (item.label === 'To-Do') {
-      return { ...item, quickCreateTo: '/todo?create=1' };
+      return { ...item, quickCreateTo: '/todo?create=1', createLabel: 'New to-do' };
     }
     return item;
   });
@@ -321,7 +324,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
     }
   };
 
-  const renderNavItem = ({ to, icon: Icon, label, children, soon, quickCreateTo, tint = 'primary' }: NavItem, isDrawer: boolean) => {
+  const renderNavItem = ({ to, icon: Icon, label, children, soon, quickCreateTo, createLabel = `New ${label}`, tint = 'primary' }: NavItem, isDrawer: boolean) => {
     const hasActiveChild = children?.some((child) => !child.soon && isChildActive(child, location)) ?? false;
     const hasChildren = !!children?.length;
     const isExpanded = expandedKeys.has(to);
@@ -371,10 +374,8 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
         <div
           className={[
             'group/row flex items-center gap-1.5 pointer-coarse:gap-2 rounded-xl transition-colors duration-150 ease-out',
-            showLabel
-              ? hasActiveChild
-                ? 'bg-primary-50 dark:bg-primary-500/15'
-                : 'has-[a[aria-current=page]]:bg-primary-50 dark:has-[a[aria-current=page]]:bg-primary-500/15'
+            showLabel && !hasActiveChild
+              ? 'has-[a[aria-current=page]]:bg-primary-500/10 dark:has-[a[aria-current=page]]:bg-primary-500/15'
               : '',
           ].join(' ')}
         >
@@ -471,8 +472,8 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
               viewTransition
               to={quickCreateTo}
               onClick={handleNavClick}
-              title={`New ${label}`}
-              aria-label={`New ${label}`}
+              title={createLabel}
+              aria-label={createLabel}
               className="shrink-0 flex items-center justify-center size-8 pointer-coarse:size-11 rounded-lg text-text-muted hover:text-text hover:bg-surface-hover transition-[color,background-color,opacity] md:pointer-fine:opacity-0 md:pointer-fine:group-hover/row:opacity-100 md:pointer-fine:group-focus-within/row:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40"
             >
               <Plus size={16} strokeWidth={2.5} />
@@ -489,7 +490,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
             }`}
           >
             <div className="min-h-0">
-              <div className="flex flex-col gap-1 pt-1 pb-2 pl-8">
+              <div className={cn('flex flex-col gap-1 pt-1 pb-2', isDrawer ? 'pl-12' : 'pl-11')}>
                 {isDrawer && quickCreateTo && (
                   <NavLink
                     viewTransition
@@ -498,7 +499,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
                     className="flex min-h-11 items-center gap-2 rounded-lg px-3 t-meta font-semibold text-primary-700 dark:text-primary-300 outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40"
                   >
                     <Plus size={14} strokeWidth={2.5} aria-hidden />
-                    New {label}
+                    {createLabel}
                   </NavLink>
                 )}
                 {children!.map((child) => {
@@ -542,13 +543,10 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
                         'relative rounded-lg px-3 t-meta outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40',
                         isDrawer ? 'flex min-h-11 items-center py-2.5' : 'py-1.5',
                         isActiveChild
-                          ? 'bg-primary-50/50 text-primary-700 font-bold dark:bg-primary-500/10 dark:text-primary-300'
+                          ? 'bg-primary-500/10 text-primary-700 font-semibold dark:bg-primary-500/15 dark:text-primary-300'
                           : 'text-text-secondary font-medium hover:bg-surface-hover hover:text-text',
                       ].join(' ')}
                     >
-                      {isActiveChild && (
-                        <span className="absolute left-0 top-1/2 -translate-y-1/2 -ml-[19px] size-1.5 rounded-full bg-primary-500 ring-4 ring-surface" />
-                      )}
                       {child.label}
                     </Link>
                   );
@@ -591,10 +589,11 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
         </div>
         )}
 
+        <div className="relative flex flex-1 min-h-0 flex-col">
         <nav
           ref={navRef}
           aria-label="Main"
-          className="flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1.5 -mr-1.5 [&::-webkit-scrollbar]:hidden"
+          className="flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto overscroll-contain pb-4 pr-1.5 -mr-1.5 [&::-webkit-scrollbar]:hidden"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {navItems.map((item) => renderNavItem(item, isDrawer))}
@@ -650,18 +649,10 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
             className="absolute bottom-0 left-0 right-1.5 h-6 bg-gradient-to-t from-surface to-transparent pointer-events-none"
           />
         )}
+        </div>
       </div>
 
       <div className="shrink-0 flex flex-col gap-1 pt-3 border-t border-border">
-        <p
-          className={[
-            't-meta font-bold text-text-light tracking-wider px-3',
-            'overflow-hidden whitespace-nowrap transition-all duration-300 ease-in-out',
-            (isDrawer || isOpen) ? 'max-h-5 opacity-100' : 'max-h-0 opacity-0',
-          ].join(' ')}
-        >
-          Settings
-        </p>
         {renderNavItem(SETTINGS_ITEM, isDrawer)}
       </div>
 

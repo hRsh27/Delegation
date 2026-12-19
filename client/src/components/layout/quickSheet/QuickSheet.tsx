@@ -21,7 +21,7 @@ interface ModuleLook {
 
 const MODULES: Record<QuickModule, ModuleLook> = {
   '/tickets': { title: 'Tickets', icon: TicketCheck, openLabel: 'Open all tickets', create: { to: '/tickets?create=1', label: 'New ticket' } },
-  '/tasks': { title: 'Delegation', icon: ClipboardList, openLabel: 'Open all delegations', create: { to: '/tasks?create=1', label: 'New delegation' } },
+  '/tasks': { title: 'Delegations', icon: ClipboardList, openLabel: 'Open all delegations', create: { to: '/tasks?create=1', label: 'New delegation' } },
   '/todo': { title: 'To-Do', icon: ListTodo, openLabel: 'Open all to-dos', create: null },
   '/checklists': { title: 'Checklists', icon: ClipboardCheck, openLabel: 'Open all checklists', create: null },
 };
