@@ -17,7 +17,7 @@ export type ApprovalCoverRow = {
 
 export type ApprovalCoverList = { given: ApprovalCoverRow[]; received: ApprovalCoverRow[] };
 
-export type CoverPerson = { id: string; name: string; role: string; departmentId: string | null };
+export type CoverPerson = { id: string; name: string; role: Role; departmentId: string | null; departmentName: string | null };
 
 export type NewApprovalCover = { toUserId: string; startsAt?: string; endsAt: string; note?: string };
 

@@ -1,12 +1,13 @@
 import { useId, useMemo, useState } from 'react';
 import { CalendarClock, Info, Plus, UserCheck, UserMinus, X } from 'lucide-react';
-import { Button, Collapse, DateRangePicker, InlineError, Input, NoticeBanner, SelectDropdown, Skeleton, StatePill, type DateRangeValue, type StatePillTone } from '../../components';
+import { Button, Collapse, Combobox, DateRangePicker, InlineError, Input, NoticeBanner, Skeleton, StatePill, type ComboboxOption, type DateRangeValue, type StatePillTone } from '../../components';
+import { ROLE_LABEL } from '../admin/roleBadge';
 import { endOfDay } from '../../lib/dateRange';
 import { useAuth } from '../../context/AuthContext';
 import { BuilderField } from './definition/builder/BuilderSection';
 import { formatDate } from './checklistDisplay';
 import { useApprovalCoverQuery, useCoverPeopleQuery, useStartApprovalCoverMutation, useStopApprovalCoverMutation } from './useApprovalCover';
-import type { ApprovalCoverRow } from '../../api/approvalCover';
+import type { ApprovalCoverRow, CoverPerson } from '../../api/approvalCover';
 
 const COVER_ROLES = new Set(['ADMIN', 'PC', 'MANAGER', 'SENIOR']);
 
@@ -30,6 +31,28 @@ const CoverLine = ({ row, mine, onStop, stopping }: { row: ApprovalCoverRow; min
 );
 
 const MAX_COVERS_GIVEN = 3;
+const MAX_COVER_DAYS = 60;
+
+const OWN_DEPARTMENT = 'Your department';
+const ORG_WIDE = 'PC and Admin';
+const OTHER_HEADS = 'Other department heads';
+const GROUP_ORDER = [OWN_DEPARTMENT, ORG_WIDE, OTHER_HEADS];
+
+const personGroup = (person: CoverPerson, ownDepartmentId: string | null) => {
+  if (ownDepartmentId && person.departmentId === ownDepartmentId) return OWN_DEPARTMENT;
+  if (person.role === 'ADMIN' || person.role === 'PC') return ORG_WIDE;
+  return OTHER_HEADS;
+};
+
+const personOptions = (people: CoverPerson[], ownDepartmentId: string | null): ComboboxOption[] =>
+  people
+    .map((person) => ({
+      value: person.id,
+      label: person.name,
+      hint: [ROLE_LABEL[person.role], person.departmentName].filter(Boolean).join(' · '),
+      group: personGroup(person, ownDepartmentId),
+    }))
+    .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || a.label.localeCompare(b.label));
 
 const coverState = (rows: ApprovalCoverRow[]): { tone: StatePillTone; label: string } => {
   if (rows.some((row) => row.active)) return { tone: 'live', label: 'On' };
@@ -51,10 +74,8 @@ export const ApprovalCoverCard = () => {
   const [range, setRange] = useState<DateRangeValue>({ from: null, to: null });
   const [note, setNote] = useState('');
 
-  const options = useMemo(
-    () => [{ value: '', label: people.isPending ? 'Loading people' : 'Pick a person' }, ...(people.data ?? []).map((p) => ({ value: p.id, label: p.name }))],
-    [people.data, people.isPending],
-  );
+  const ownDepartmentId = user?.departmentId ?? null;
+  const options = useMemo(() => personOptions(people.data ?? [], ownDepartmentId), [people.data, ownDepartmentId]);
 
   if (!allowed) return null;
 
@@ -129,15 +150,18 @@ export const ApprovalCoverCard = () => {
       <Collapse open={open} id={formId} innerClassName="flex flex-col gap-4 pt-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <BuilderField label="Who approves for you">
-            <SelectDropdown
+            <Combobox
               value={toUserId}
               onChange={setToUserId}
               options={options}
-              aria-label="Person who will approve for you"
+              isLoading={people.isPending}
+              placeholder="Pick a person"
+              label="Who approves for you"
+              searchPlaceholder="Search name, role or department"
             />
           </BuilderField>
-          <BuilderField label="Until when">
-            <DateRangePicker value={range} onChange={setRange} placeholder="Pick the leave dates" />
+          <BuilderField label="Leave dates">
+            <DateRangePicker value={range} onChange={setRange} minDate={new Date()} maxSpanDays={MAX_COVER_DAYS} placeholder="Pick the leave dates" />
           </BuilderField>
         </div>
         <Input
@@ -152,7 +176,7 @@ export const ApprovalCoverCard = () => {
         <NoticeBanner tone="info" icon={Info}>
           Until the end date they can decide on the checklists, tickets and delegations you can, and they get the same reminders. Nobody can approve work they do themselves. You can stop it any time.
         </NoticeBanner>
-        {options.length === 1 && !people.isPending && (
+        {options.length === 0 && people.isSuccess && (
           <p className="flex items-center gap-1.5 t-meta font-display text-text-muted">
             <UserMinus size={13} aria-hidden="true" />
             No other approver found to cover for you.
