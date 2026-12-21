@@ -269,6 +269,8 @@ export const checklistInstanceImages = mysqlTable(
     reviewedBy: varchar('reviewedBy', { length: 191 }),
     reviewedAt: datetime('reviewedAt', { mode: 'date' }),
     takenAt: datetime('takenAt', { mode: 'date' }),
+    /** The auditor's score for this one photo, on a rating question that scores each photo. */
+    score: int('score'),
     checklistInstanceItemId: varchar('checklistInstanceItemId', { length: 191 }).notNull(),
     uploadedBy: varchar('uploadedBy', { length: 191 }).notNull().references(() => users.id),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),

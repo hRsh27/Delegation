@@ -145,9 +145,20 @@ const Body = ({ draft }: { draft: ItemDraft }) => {
       );
     case 'RATING':
       return (
-        <div className="flex gap-0.5">
-          {Array.from({ length: Number(draft.ratingScale) || 5 }, (_, i) => <Star key={i} size={24} className="text-warning/40" strokeWidth={1.5} aria-hidden />)}
-        </div>
+        Number(draft.requiredImageCount) > 0 ? (
+          <div className="flex flex-col gap-1.5">
+            <span className="t-meta text-text-muted">Score each photo</span>
+            <div className="flex flex-wrap gap-1">
+              {Array.from({ length: Number(draft.ratingScale) || 5 }, (_, i) => (
+                <span key={i} className="flex size-7 items-center justify-center rounded-md border border-border t-meta font-bold tabular-nums text-text-secondary">{i + 1}</span>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex gap-0.5">
+            {Array.from({ length: Number(draft.ratingScale) || 5 }, (_, i) => <Star key={i} size={24} className="text-warning/40" strokeWidth={1.5} aria-hidden />)}
+          </div>
+        )
       );
     case 'NUMBER_ENTRY':
     case 'CASH_TALLY':

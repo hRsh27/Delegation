@@ -27,6 +27,7 @@ import { assertCoordinatorRunReviewer } from "./checklistCoordinatorRun.js"
 import { env } from "../../config/env.js"
 import { stripSecretItemFields, sameStoredValue, getPopulatedInstanceById, assertInstanceOpen, assertInstanceEditable, canReopenItem, auditItemSnapshot, assertCanAccess, getDepartmentIdsForUserIds, assertConditionalActionsSatisfied, applyConditionalSideEffects, deriveInstanceItemCompletion, syncVerificationStatus, assertNotOwnRun, assertCanVerify, countsAgainstCompliance, loadWaivable, dropChecklistSummaries } from "./checklistInstanceShared.js"
 import { loadAuditItemScore } from "./auditScore.js"
+import { photoRatingValueOrThrow, ratesEachPhoto, unscoredPhotoQuestions } from "./photoRating.js"
 import { approveOutcome, canSendBackAt, firstApprovalStage, stageAuthority, stageHeadIds, stageOf } from "./checklistApprovalStage.js"
 import { isAdminOrPc } from "../../utils/roles.js"
 import { revokeWindowOpen } from "./checklistRevokeWindow.js"
@@ -140,6 +141,9 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
         patch.sendBackNote = null
         patch.sendBackPhotoOnly = false
     }
+    // A question that scores each photo finishes with their average, whatever value was sent.
+    const photoScored = ratesEachPhoto(item)
+    if (isDone && !markingNotApplicable && photoScored) patch.numericValue = await photoRatingValueOrThrow(item)
 
     const mergedItem = { ...item, ...patch }
 
@@ -152,7 +156,7 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
         // answering, then come back to the camera. Submit still refuses the run until every
         // required photo is there, so nothing is let through, only reordered.
         if (!photoOnly) {
-            VALUE_VALIDATORS_BY_ITEM_TYPE[item.itemType]?.(mergedItem, values)
+            if (!photoScored) VALUE_VALIDATORS_BY_ITEM_TYPE[item.itemType]?.(mergedItem, values)
             assertConditionalActionsSatisfied(mergedItem, values)
         }
     }
@@ -255,11 +259,19 @@ export const submit = async (id: string, user: AccessTokenPayload) => {
         throw AppError.badRequest(open === 1 ? "1 question is still open. Finish it, then submit." : `${open} questions are still open. Finish them, then submit.`)
     }
 
-    const [missingPhotos, missingConditionalPhotos] = await Promise.all([
+    const [missingPhotos, missingConditionalPhotos, unscoredPhotos] = await Promise.all([
         missingPhotoQuestions(id),
         missingConditionalPhotoQuestions(id),
+        unscoredPhotoQuestions(id),
     ])
     const missingAll = [...new Set([...missingPhotos, ...missingConditionalPhotos])]
+    if (unscoredPhotos.length > 0 && missingAll.length === 0) {
+        throw AppError.badRequest(
+            unscoredPhotos.length === 1
+                ? `"${unscoredPhotos[0]}" has a photo without a score. Score it, then submit.`
+                : `${unscoredPhotos.length} questions have photos without a score. Score them, then submit.`,
+        )
+    }
     if (missingAll.length > 0) {
         const shown = missingAll.slice(0, 3).join(", ")
         const rest = missingAll.length - Math.min(missingAll.length, 3)
@@ -285,8 +297,8 @@ export const autoSubmit = async (id: string): Promise<boolean> => {
     const items = await db.select({ isDone: checklistInstanceItems.isDone, completedAt: checklistInstanceItems.completedAt, completedBy: checklistInstanceItems.completedBy })
         .from(checklistInstanceItems).where(eq(checklistInstanceItems.instanceId, id))
     if (!items.length || items.some((i) => !i.isDone)) return false
-    const [missingPhotos, missingConditionalPhotos] = await Promise.all([missingPhotoQuestions(id), missingConditionalPhotoQuestions(id)])
-    if (missingPhotos.length || missingConditionalPhotos.length) return false
+    const [missingPhotos, missingConditionalPhotos, unscoredPhotos] = await Promise.all([missingPhotoQuestions(id), missingConditionalPhotoQuestions(id), unscoredPhotoQuestions(id)])
+    if (missingPhotos.length || missingConditionalPhotos.length || unscoredPhotos.length) return false
 
     const assigneeIds = (await db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees)
         .where(eq(checklistInstanceAssignees.instanceId, id))).map((l) => l.userId)

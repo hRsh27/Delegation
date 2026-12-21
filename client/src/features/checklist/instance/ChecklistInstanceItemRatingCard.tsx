@@ -5,6 +5,8 @@ import { useSetChecklistInstanceItemDoneMutation } from '../hook';
 import { ChecklistItemCardHeader } from './ChecklistItemCardHeader';
 import { ItemCardShell } from './ItemCardShell';
 import { ItemError } from './ItemError';
+import { PhotoScoreCard } from './PhotoScoreCard';
+import { ratesEachPhoto } from '../photoRating';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 
 interface ChecklistInstanceItemRatingCardProps {
@@ -14,7 +16,11 @@ interface ChecklistInstanceItemRatingCardProps {
   isLocked:   boolean;
 }
 
-export const ChecklistInstanceItemRatingCard = memo(function ChecklistInstanceItemRatingCard({ item, instanceId, canWork, isLocked }: ChecklistInstanceItemRatingCardProps) {
+export const ChecklistInstanceItemRatingCard = memo(function ChecklistInstanceItemRatingCard(props: ChecklistInstanceItemRatingCardProps) {
+  return ratesEachPhoto(props.item) ? <PhotoScoreCard {...props} /> : <SingleRatingCard {...props} />;
+});
+
+const SingleRatingCard = ({ item, instanceId, canWork, isLocked }: ChecklistInstanceItemRatingCardProps) => {
   const setItemDone = useSetChecklistInstanceItemDoneMutation(instanceId);
   const [hovered, setHovered] = useState<number | null>(null);
   const scale = item.ratingScale ?? 5;
@@ -70,4 +76,4 @@ export const ChecklistInstanceItemRatingCard = memo(function ChecklistInstanceIt
       </div>
     </ItemCardShell>
   );
-});
+};

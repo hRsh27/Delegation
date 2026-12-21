@@ -55,6 +55,10 @@ export const reviewChecklistInstanceImageSchema = z.object({
     reason: z.enum(["BLURRY", "TEXT_UNREADABLE", "CROPPED", "OTHER"]).optional(),
 }).refine((v) => v.action === "ACCEPT" || !!v.reason, { message: "Say why the photo is rejected.", path: ["reason"] })
 
+export const scoreChecklistInstanceImageSchema = z.object({
+    score: z.number().int().min(1).max(10),
+})
+
 export const verifyChecklistInstanceSchema = z.object({
     action: z.enum(["APPROVE", "REJECT"]),
     note: z.string().optional(),

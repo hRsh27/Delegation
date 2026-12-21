@@ -706,6 +706,29 @@ export const useReviewChecklistInstanceImageMutation = (instanceId: string) =>
     retryable: true,
   });
 
+const withImageScore = (instance: ChecklistInstance | undefined, imageId: string, score: number): ChecklistInstance | undefined => {
+  if (!instance) return instance;
+  return {
+    ...instance,
+    items: instance.items.map((item) => (item.images?.some((img) => img.id === imageId)
+      ? { ...item, images: item.images.map((img) => (img.id === imageId ? { ...img, score } : img)) }
+      : item)),
+  };
+};
+
+/** Scores one photo. Shown at once, so tapping through a row of photos never waits on the network. */
+export const useScoreChecklistInstanceImageMutation = (instanceId: string) =>
+  useEntityMutation({
+    mutationFn: ({ id, score }: { id: string; score: number }) => checklistInstanceApi.scoreImage(id, score).then((r) => r.data),
+    optimisticUpdate: {
+      keyPrefixes: [KEYS.instanceDetail(instanceId)],
+      apply: ({ id, score }: { id: string; score: number }) => (old) => withImageScore(old as ChecklistInstance | undefined, id, score),
+    },
+    invalidateKeys: [KEYS.instanceDetail(instanceId)],
+    errorFallback: "Couldn't save that score. Try again.",
+    retryable: true,
+  });
+
 const withoutImage = (instance: ChecklistInstance | undefined, imageId: string): ChecklistInstance | undefined => {
   if (!instance) return instance;
   return {

@@ -33,6 +33,8 @@ export type ChecklistInstanceImage = {
   reviewReason?:           string | null;
   reviewedBy?:             string | null;
   reviewedAt?:             string | null;
+  /** The auditor's score for this photo, on a rating question that scores each photo. */
+  score?:                  number | null;
 };
 
 export type PhotoReviewStatus = 'NONE' | 'REJECTED' | 'ACCEPTED';
@@ -715,6 +717,8 @@ export const checklistInstanceApi = {
   deleteImage: (id: string) =>
     apiFetch<ApiResponse<{ deleted: boolean }>>(`/checklist-instance-images/${id}`, { method: 'DELETE' }),
 
+  scoreImage: (id: string, score: number) =>
+    apiFetch<ApiResponse<ChecklistInstanceImage>>(`/checklist-instance-images/${id}/score`, { method: 'POST', body: JSON.stringify({ score }) }),
   reviewImage: (id: string, payload: { action: 'REJECT'; reason: PhotoReviewReason } | { action: 'ACCEPT' }) =>
     apiFetch<ApiResponse<ChecklistInstanceImage>>(`/checklist-instance-images/${id}/review`, { method: 'POST', body: JSON.stringify(payload) }),
 

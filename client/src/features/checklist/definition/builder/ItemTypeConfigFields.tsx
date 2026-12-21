@@ -160,11 +160,24 @@ const NumberFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
 
 const RATING_SCALES = ['3', '5', '10'].map((value) => ({ value, label: value }));
 
-const RatingFields = ({ draft, onChange }: ItemTypeFieldsProps) => (
-  <SettingRow label="Stars out of">
-    <Segmented label="Rating scale" value={draft.ratingScale} onChange={(ratingScale) => onChange({ ratingScale })} options={RATING_SCALES} />
-  </SettingRow>
-);
+const RatingFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
+  const scoresPhotos = Number(draft.requiredImageCount) > 0;
+  return (
+    <>
+      <SettingRow label="Stars out of">
+        <Segmented label="Rating scale" value={draft.ratingScale} onChange={(ratingScale) => onChange({ ratingScale })} options={RATING_SCALES} />
+      </SettingRow>
+      <SettingSwitch
+        id={fid(draft, 'photo')}
+        label="Score each photo"
+        hint={scoresPhotos ? `They take the photos and score each one from 1 to ${draft.ratingScale}. The scores add up into one bar.` : 'They give the question one star rating.'}
+        checked={scoresPhotos}
+        onChange={(on) => onChange(on ? { requiredImageCount: '1' } : NO_PHOTO)}
+      />
+      {scoresPhotos && <PhotoRulesPanel draft={draft} onChange={onChange} noun="photos" />}
+    </>
+  );
+};
 
 const GpsFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
   const hasTarget = draft.gpsTargetLat.trim() !== '' || draft.gpsTargetLng.trim() !== '' || draft.gpsRadiusMeters.trim() !== '';

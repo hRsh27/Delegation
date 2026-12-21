@@ -22,6 +22,8 @@ import { perceptualHash } from "../../utils/imageHash.js"
 import { uprightAll } from "../../utils/imageOrientation.js";
 import { assessImageQuality, serializeQualityFlags } from "../../utils/imageQuality.js"
 import { findEarlierSimilarEach } from "./imageSimilarity.js"
+import { ratesEachPhoto, refreshPhotoRating } from "../checklistInstances/photoRating.js"
+import { emitChecklistEvent } from "../../sockets/checklistEvent.js"
 
 const RETRY_WINDOW_MS = 10 * 60_000
 
@@ -56,6 +58,12 @@ export const checklistInstanceImageService = {
 
         if (!files.length) {
             throw AppError.badRequest("No valid image files were received (check file type and size)");
+        }
+
+        // Each photo here carries a score, and a finished question's scores are locked, so a new one would never get scored.
+        if (ratesEachPhoto(item) && item.isDone) {
+            files.forEach((f) => fs.unlink(f.path, () => {}));
+            throw AppError.badRequest("This question is already finished, so it can't take more photos.");
         }
 
         const wantsVideo = item.itemType === "VIDEO_UPLOAD";
@@ -189,6 +197,7 @@ export const checklistInstanceImageService = {
 
         await db.delete(checklistInstanceImages).where(eq(checklistInstanceImages.id, imageId));
         removeUploadedFile(image.url);
+        await refreshPhotoRating(image.checklistInstanceItemId);
         await auditService.record({
             entityType: "ChecklistInstanceImage",
             entityId: imageId,
@@ -197,6 +206,34 @@ export const checklistInstanceImageService = {
             before: image,
         });
         return image;
+    },
+
+    /** The auditor scores one photo on a rating question that scores each photo. */
+    async score(imageId: string, score: number, user: AccessTokenPayload) {
+        const [image] = await db.select().from(checklistInstanceImages).where(eq(checklistInstanceImages.id, imageId)).limit(1);
+        if (!image) throw AppError.notFound("Image not found");
+        const [item] = await db.select().from(checklistInstanceItems).where(eq(checklistInstanceItems.id, image.checklistInstanceItemId)).limit(1);
+        if (!item) throw AppError.notFound("Checklist item not found");
+        if (!ratesEachPhoto(item) || image.purpose !== "GENERAL") throw AppError.badRequest("This question doesn't score its photos.");
+        const instance = await assertCanUpload(user, item);
+        if (item.isDone) throw AppError.badRequest("This question is already finished, so its scores are locked.");
+        if (isFailedPhoto(image)) throw AppError.badRequest("This photo did not pass the check, so it can't be scored. Take a new one.");
+        const scale = item.ratingScale ?? 5;
+        if (score < 1 || score > scale) throw AppError.badRequest(`Score must be between 1 and ${scale}.`);
+        if (image.score === score) return image;
+
+        const now = new Date();
+        await db.update(checklistInstanceImages).set({ score, updatedAt: now }).where(eq(checklistInstanceImages.id, imageId));
+        await auditService.record({
+            entityType: "ChecklistInstanceImage",
+            entityId: imageId,
+            action: "UPDATE",
+            actorId: user.sub,
+            before: { score: image.score },
+            after: { score },
+        });
+        emitChecklistEvent("checklist-instance:updated", { storeId: instance.storeId }, { instanceId: instance.id });
+        return { ...image, score, updatedAt: now };
     },
 
     async review(imageId: string, input: { action: "REJECT" | "ACCEPT"; reason?: PhotoReviewReason }, user: AccessTokenPayload) {
@@ -223,6 +260,7 @@ export const checklistInstanceImageService = {
             ? { reviewStatus: "REJECTED" as const, reviewReason: input.reason ?? "OTHER", reviewedBy: user.sub, reviewedAt: now, updatedAt: now }
             : { reviewStatus: "ACCEPTED" as const, reviewReason: null, reviewedBy: user.sub, reviewedAt: now, updatedAt: now };
         await db.update(checklistInstanceImages).set(patch).where(eq(checklistInstanceImages.id, imageId));
+        await refreshPhotoRating(item.id);
 
         await auditService.record({
             entityType: "ChecklistInstanceImage",
