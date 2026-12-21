@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { cn } from '@/lib/utils';
 import { ChecklistItemCardHeader } from './ChecklistItemCardHeader';
 import { ItemCardShell } from './ItemCardShell';
+import { ANSWER_BASE } from './answerButton';
 import { ItemError } from './ItemError';
 import { EvidenceThumb } from './EvidenceThumb';
 import { FailedPhotoNote } from './FailedPhotoNote';
@@ -52,9 +53,6 @@ const FOLLOW_UP: Record<ChecklistConditionalAction, { label: string; icon: Lucid
   CREATE_ISSUE: { label: 'A ticket is raised', icon: TicketPlus },
   NOTIFY_AREA_MANAGER: { label: 'Area manager is told', icon: BellRing },
 };
-
-const ANSWER_BASE =
-  'group relative flex min-w-0 items-center justify-center gap-2 min-h-11 px-2 sm:px-3 rounded-xl border text-sm sm:t-card font-display font-semibold tracking-tight transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.97] [-webkit-tap-highlight-color:transparent]';
 
 type Tone = 'good' | 'bad' | 'plain' | 'muted';
 
