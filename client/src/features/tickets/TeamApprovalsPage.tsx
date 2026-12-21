@@ -11,7 +11,8 @@ const ApprovalCoverCard = lazy(() => import('../checklist/ApprovalCoverCard').th
 type ApprovalsTab = 'work' | 'checklists';
 
 const TABS: readonly ApprovalsTab[] = ['work', 'checklists'];
-const LABELS: Record<ApprovalsTab, string> = { work: 'To decide and finished work', checklists: 'Checklists' };
+const LABELS: Record<ApprovalsTab, string> = { work: 'Tickets and delegations', checklists: 'Checklists' };
+const SHORT_LABELS: Partial<Record<ApprovalsTab, string>> = { work: 'Work' };
 
 export const TeamApprovalsPage = () => {
   const [params, setParams] = useSearchParams();
@@ -28,7 +29,7 @@ export const TeamApprovalsPage = () => {
       <Suspense fallback={null}>
         <ApprovalCoverCard />
       </Suspense>
-      <PeriodTabControl value={tab} options={TABS} labels={LABELS} onChange={change} className="w-full sm:w-fit" fill />
+      <PeriodTabControl value={tab} options={TABS} labels={LABELS} shortLabels={SHORT_LABELS} onChange={change} className="w-full sm:w-fit" fill />
       {tab === 'work' ? (
         <TeamWorkApprovals />
       ) : (
