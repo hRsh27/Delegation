@@ -6,7 +6,7 @@ import { ChecklistItemCardHeader } from './ChecklistItemCardHeader';
 import { ItemCardShell } from './ItemCardShell';
 import { ItemError } from './ItemError';
 import { PhotoScoreCard } from './PhotoScoreCard';
-import { ratesEachPhoto } from '../photoRating';
+import { isPhotoRating } from '../photoRating';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 
 interface ChecklistInstanceItemRatingCardProps {
@@ -17,7 +17,7 @@ interface ChecklistInstanceItemRatingCardProps {
 }
 
 export const ChecklistInstanceItemRatingCard = memo(function ChecklistInstanceItemRatingCard(props: ChecklistInstanceItemRatingCardProps) {
-  return ratesEachPhoto(props.item) ? <PhotoScoreCard {...props} /> : <SingleRatingCard {...props} />;
+  return isPhotoRating(props.item) ? <PhotoScoreCard {...props} /> : <SingleRatingCard {...props} />;
 });
 
 const SingleRatingCard = ({ item, instanceId, canWork, isLocked }: ChecklistInstanceItemRatingCardProps) => {

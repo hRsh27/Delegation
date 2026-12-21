@@ -147,7 +147,7 @@ const Body = ({ draft }: { draft: ItemDraft }) => {
       return (
         Number(draft.requiredImageCount) > 0 ? (
           <div className="flex flex-col gap-1.5">
-            <span className="t-meta text-text-muted">Score each photo</span>
+            <span className="t-meta text-text-muted">One score after the photos</span>
             <div className="flex flex-wrap gap-1">
               {Array.from({ length: Number(draft.ratingScale) || 5 }, (_, i) => (
                 <span key={i} className="flex size-7 items-center justify-center rounded-md border border-border t-meta font-bold tabular-nums text-text-secondary">{i + 1}</span>

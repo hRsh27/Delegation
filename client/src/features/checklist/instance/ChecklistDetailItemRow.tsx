@@ -31,7 +31,7 @@ import { WaiveAction } from './WaiveAction';
 import { complianceReason, countsAgainstCompliance, waiveNotice } from '../checklistCompliance';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 import { ItemNumberContext } from './itemNumber';
-import { ratesEachPhoto } from '../photoRating';
+import { isPhotoRating } from '../photoRating';
 
 const QUESTION_NOTE_MAX = 200;
 
@@ -120,10 +120,9 @@ export const DetailItemRow = memo(({
   const flags = itemFlags(item);
   const photos = photoBreakdown(item);
   const hasPhotos = item.itemType !== 'AUDIT' && (item.requiredImageCount > 0 || (item.images ?? []).some((i) => i.purpose === 'GENERAL'));
-  // A photo-scored question takes its new photo in its own card, where the photo can be scored too.
-  const retaking = !!item.sendBackPhotoOnly && !item.isDone && canEdit && !ratesEachPhoto(item);
+  const retaking = !!item.sendBackPhotoOnly && !item.isDone && canEdit;
   const sentBack = !item.isDone && !!item.sendBackNote;
-  const showPhotoRule = item.requiredImageCount > 0 && !item.isNotApplicable && (!canEdit || item.isDone) && !ratesEachPhoto(item);
+  const showPhotoRule = item.requiredImageCount > 0 && !item.isNotApplicable && (!canEdit || item.isDone) && !isPhotoRating(item);
   const suggestedReasons = itemProblems(item);
   const showPickedPanel = selecting && picked && !!onNoteChange;
   const showActionRow = selecting || canRaiseTicket || !!item.reviewTicketId;

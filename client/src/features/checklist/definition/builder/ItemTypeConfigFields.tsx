@@ -161,7 +161,7 @@ const NumberFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
 const RATING_SCALES = ['3', '5', '10'].map((value) => ({ value, label: value }));
 
 const RatingFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
-  const scoresPhotos = Number(draft.requiredImageCount) > 0;
+  const asksPhotos = Number(draft.requiredImageCount) > 0;
   return (
     <>
       <SettingRow label="Stars out of">
@@ -169,12 +169,12 @@ const RatingFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
       </SettingRow>
       <SettingSwitch
         id={fid(draft, 'photo')}
-        label="Score each photo"
-        hint={scoresPhotos ? `They take the photos and score each one from 1 to ${draft.ratingScale}. The scores add up into one bar.` : 'They give the question one star rating.'}
-        checked={scoresPhotos}
+        label="Ask for photos"
+        hint={asksPhotos ? `They take the photos, then give the question one score from 1 to ${draft.ratingScale}.` : 'They give the question one star rating.'}
+        checked={asksPhotos}
         onChange={(on) => onChange(on ? { requiredImageCount: '1' } : NO_PHOTO)}
       />
-      {scoresPhotos && <PhotoRulesPanel draft={draft} onChange={onChange} noun="photos" />}
+      {asksPhotos && <PhotoRulesPanel draft={draft} onChange={onChange} noun="photos" />}
     </>
   );
 };
