@@ -12,6 +12,8 @@ describe("pathFor", () => {
         ["SYSTEM_BACKUP_FAILED", "/admin/system-health"],
         ["WORK_HANDED_OVER", "/"],
         ["CHECKLIST_REMINDER_NUDGE", "/checklists"],
+        ["APPROVAL_COVER_STARTED", "/tickets/approvals"],
+        ["APPROVAL_COVER_STOPPED", "/tickets/approvals"],
         ["SOMETHING_ELSE", "/"],
     ])("opens the right page for %s", (type, path) => {
         expect(pathFor({ type, ...none })).toBe(path)

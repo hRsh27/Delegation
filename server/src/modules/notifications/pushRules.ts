@@ -7,6 +7,7 @@ const PATH_BY_TYPE_PREFIX: ReadonlyArray<readonly [string, string]> = [
     ["LEAVE_", "/leave"],
     ["ACCESS_", "/admin/directory?tab=users"],
     ["TODO_", "/todo"],
+    ["APPROVAL_COVER_", "/tickets/approvals"],
 ]
 
 const FALLBACK_PATH_BY_TYPE: Readonly<Record<string, string>> = { CHECKLIST_REMINDER_NUDGE: "/checklists" }

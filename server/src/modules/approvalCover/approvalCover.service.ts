@@ -6,6 +6,8 @@ import { users, type Role } from "../../db/schema/core.js"
 import { approvalCovers } from "../../db/schema/approvalCover.js"
 import { AppError } from "../../utils/AppError.js"
 import { auditService } from "../audit/audit.service.js"
+import { notifySafely } from "../notifications/notificationCore.js"
+import { notifyCoverStarted, notifyCoverStopped } from "./approvalCoverNotifications.js"
 import { COVER_ELIGIBLE_ROLES, MAX_ACTIVE_COVERS_GIVEN, isCoverEligibleRole, validateCoverWindow } from "./approvalCoverRules.js"
 import type { CreateApprovalCoverInput } from "./approvalCover.validation.js"
 
@@ -110,8 +112,9 @@ export const approvalCoverService = {
         if (!isCoverEligibleRole(actor.role)) throw AppError.forbidden("Only an approver can pass approvals to someone.")
         if (input.toUserId === fromUserId) throw AppError.badRequest("Pick someone other than yourself.")
 
-        const [from] = await db.select({ id: users.id, role: users.role, isActive: users.isActive }).from(users).where(eq(users.id, fromUserId)).limit(1)
-        const [to] = await db.select({ id: users.id, role: users.role, isActive: users.isActive }).from(users).where(eq(users.id, input.toUserId)).limit(1)
+        const person = { id: users.id, role: users.role, isActive: users.isActive, firstName: users.firstName, lastName: users.lastName }
+        const [from] = await db.select(person).from(users).where(eq(users.id, fromUserId)).limit(1)
+        const [to] = await db.select(person).from(users).where(eq(users.id, input.toUserId)).limit(1)
         if (!from || !from.isActive || !isCoverEligibleRole(from.role)) throw AppError.badRequest("That person does not approve anything, so there is nothing to pass on.")
         if (!to || !to.isActive) throw AppError.badRequest("That person is not active.")
         if (!isCoverEligibleRole(to.role)) throw AppError.badRequest("Pick a department head, PC or Admin to cover approvals.")
@@ -135,6 +138,10 @@ export const approvalCoverService = {
             entityType: "ApprovalCover", entityId: id, action: "CREATE", actorId: actor.sub,
             after: { fromUserId, toUserId: input.toUserId, startsAt, endsAt, note: input.note ?? null },
         })
+        void notifySafely(() => notifyCoverStarted(
+            { fromUserId, toUserId: input.toUserId, fromName: fullName(from), toName: fullName(to), startsAt, endsAt, note: input.note || null },
+            now,
+        ))
         return { id }
     },
 
@@ -148,6 +155,20 @@ export const approvalCoverService = {
         await auditService.record({
             entityType: "ApprovalCover", entityId: id, action: "REVOKE", actorId: actor.sub,
             before: { fromUserId: cover.fromUserId, toUserId: cover.toUserId, endsAt: cover.endsAt },
+        })
+        void notifySafely(async () => {
+            const people = await db
+                .select({ id: users.id, firstName: users.firstName, lastName: users.lastName })
+                .from(users)
+                .where(inArray(users.id, [cover.fromUserId, cover.toUserId, actor.sub]))
+            const nameOf = (id: string) => {
+                const row = people.find((p) => p.id === id)
+                return row ? fullName(row) : "Someone"
+            }
+            await notifyCoverStopped(
+                { fromUserId: cover.fromUserId, toUserId: cover.toUserId, fromName: nameOf(cover.fromUserId), toName: nameOf(cover.toUserId) },
+                { id: actor.sub, name: nameOf(actor.sub) },
+            )
         })
     },
 }
