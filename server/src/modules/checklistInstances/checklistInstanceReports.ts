@@ -23,7 +23,7 @@ import { runDeadlineMs } from "./checklistRunEnd.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { env } from "../../config/env.js"
 import { checklistReportService, type ChecklistReportQuery } from "./checklistReport.service.js"
-import { weightedGoodExpr, weightedScoredExpr, weightedGoodForDepartment, weightedScoredForDepartment } from "../checklistReports/checklistReport.service.js"
+import { unansweredWeightExpr, weightedGoodExpr, weightedScoredExpr, weightedGoodForDepartment, weightedScoredForDepartment } from "../checklistReports/checklistReport.service.js"
 import type { ChecklistReportScope } from "./checklistReportScope.js"
 import { addDays, asOrgDay } from "./checklistReportRange.js"
 import { hasExtraDay, isIdleHolidayRun, loadOffDayRules, type RunAssignee } from "../scores/offDayRules.js"
@@ -296,6 +296,7 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         completedFirstAt: checklistInstances.completedFirstAt,
         wScored: headDepartmentId ? weightedScoredForDepartment(headDepartmentId) : weightedScoredExpr,
         wGood: headDepartmentId ? weightedGoodForDepartment(headDepartmentId) : weightedGoodExpr,
+        wUnanswered: unansweredWeightExpr,
     })
         .from(checklistInstances)
         .leftJoin(checklistInstanceItems, eq(checklistInstanceItems.instanceId, checklistInstances.id))
@@ -345,6 +346,8 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         return now >= deadline ? "missed" : "open"
     }
     const pctOf = (good: number, scored: number) => pooledCompliancePct([{ weightedGood: good, weightedScored: scored }])
+    /** Checked answers on a run, plus its unanswered checkable questions when it was missed (they count as not OK). */
+    const scoredOf = (r: Run) => Number(r.wScored) + (stateOf(r) === "missed" ? Number(r.wUnanswered) : 0)
     const outcomeOf = (r: Run): RunOutcome => {
         const st = stateOf(r)
         return { id: r.id, complete: st === "done" || st === "late", onTime: st === "done", missed: st === "missed" }
@@ -393,7 +396,7 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
     const newTally = (): Tally => ({ outcomes: [], scored: 0, good: 0, questions: emptyQuestionTally() })
     const addRun = (t: Tally, r: Run) => {
         t.outcomes.push(outcomeOf(r))
-        t.scored += Number(r.wScored)
+        t.scored += scoredOf(r)
         t.good += Number(r.wGood)
         addRunQuestions(t.questions, { state: stateOf(r), total: Number(r.total), done: Number(r.done) })
     }
@@ -435,13 +438,13 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
             // One scope has one run a day. A folded checklist can have many, so the cell sums them.
             const last = dayRuns[dayRuns.length - 1]
             if (last && (!byChecklist || dayRuns.length === 1)) {
-                return { date, state: stateOf(last) as CellState, runId: last.id, done: Number(last.done), total: Number(last.total), compliance: pctOf(Number(last.wGood), Number(last.wScored)) }
+                return { date, state: stateOf(last) as CellState, runId: last.id, done: Number(last.done), total: Number(last.total), compliance: pctOf(Number(last.wGood), scoredOf(last)) }
             }
             return {
                 date, state: foldDayStates(dayRuns.map(stateOf)) as CellState, runId: null as string | null,
                 done: dayRuns.reduce((n, r) => n + Number(r.done), 0),
                 total: dayRuns.reduce((n, r) => n + Number(r.total), 0),
-                compliance: pctOf(dayRuns.reduce((n, r) => n + Number(r.wGood), 0), dayRuns.reduce((n, r) => n + Number(r.wScored), 0)),
+                compliance: pctOf(dayRuns.reduce((n, r) => n + Number(r.wGood), 0), dayRuns.reduce((n, r) => n + scoredOf(r), 0)),
             }
         })
         const onlyStore = g.storeIds.size === 1 ? g.storeId : ""
