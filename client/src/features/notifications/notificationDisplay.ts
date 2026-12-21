@@ -20,6 +20,7 @@ const OUTCOME: Array<{ match: string; icon: LucideIcon; tile: string }> = [
   { match: 'OPENED', icon: DoorOpen, tile: 'bg-linear-to-br from-success to-success/70 text-white' },
   { match: 'UPCOMING', icon: CalendarClock, tile: 'bg-linear-to-br from-primary-500 to-primary-600 text-white' },
   { match: 'REVIEWER_ADDED', icon: UserPlus, tile: 'bg-linear-to-br from-primary-500 to-primary-600 text-white' },
+  { match: 'UNCLAIMED', icon: UserX, tile: 'bg-linear-to-br from-warning to-warning/70 text-white' },
   { match: 'UNASSIGNED', icon: UserX, tile: 'bg-linear-to-br from-warning to-warning/70 text-white' },
   { match: '_STATUS', icon: ArrowRightCircle, tile: 'bg-linear-to-br from-info to-info/70 text-white' },
   { match: 'APPROVED', icon: ShieldCheck, tile: 'bg-linear-to-br from-success to-success/70 text-white' },

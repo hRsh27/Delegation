@@ -60,6 +60,7 @@ export const tickets = mysqlTable(
     headReminderSentAt: datetime('headReminderSentAt', { mode: 'date' }),
     headEscalatedAt: datetime('headEscalatedAt', { mode: 'date' }),
     staleNudgeSentAt: datetime('staleNudgeSentAt', { mode: 'date' }),
+    claimReminderSentAt: datetime('claimReminderSentAt', { mode: 'date' }),
     approvalStage: mysqlEnum('approvalStage', TICKET_APPROVAL_STAGES),
     hodApprovedBy: varchar('hodApprovedBy', { length: 191 }).references(() => users.id),
     hodApprovedAt: datetime('hodApprovedAt', { mode: 'date' }),

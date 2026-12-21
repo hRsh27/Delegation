@@ -1,5 +1,5 @@
 import { notifyMany, notifySafely } from './notificationCore.js';
-import { notifyAssigneeMovedTeam, notifyTicketRedirected, notifyTicketAssigned, notifyTicketAwaitingHead, notifyHeadDecisionReminder, notifyHeadDecisionEscalation, notifyStaleWork, notifyTicketHeadApproved, notifyTicketProgress, notifyTicketDeclined, notifyTicketUnassigned, notifyTicketClaimable, notifyTicketClaimed, notifyTicketHeadClaimed, notifyTicketGivenToClaim, notifyTicketOnHold, notifyTicketDueSoon, notifyTicketOverdue } from './ticketNotifications.js';
+import { notifyAssigneeMovedTeam, notifyTicketRedirected, notifyTicketAssigned, notifyTicketAwaitingHead, notifyHeadDecisionReminder, notifyHeadDecisionEscalation, notifyStaleWork, notifyTicketHeadApproved, notifyTicketProgress, notifyTicketDeclined, notifyTicketUnassigned, notifyTicketClaimable, notifyTicketClaimed, notifyTicketHeadClaimed, notifyTicketGivenToClaim, notifyTicketClaimReminder, notifyTicketOnHold, notifyTicketDueSoon, notifyTicketOverdue } from './ticketNotifications.js';
 import { notifyTaskAwaitingHead, notifyTaskHeadDecisionReminder, notifyTaskHeadDecisionEscalation, notifyTaskHeadApproved, notifyTaskPartlyApproved, notifyTaskTeamRemoved, notifyTaskDeclined, notifyTaskAssigned, notifyTaskUnassigned, notifyTaskOverdue, notifyTaskDueSoon } from './taskNotifications.js';
 import { notifyTodoDueSoon, notifyTodoOverdue } from './todoNotifications.js';
 import { notifyAdminsOfRisk, notifyBackupFailed, notifyPendingVerification, notifyVerificationResult, notifyTicketAutoClosed, notifyTaskAutoClosed, notifyApprovalEscalation, notifyOverdueEscalation, notifyOverdueHeadChase, notifyUnassignedReminder, notifyStageHandOff, notifyCompletionPartlyApproved, notifyCommentAdded, notifyReviewerAdded, notifyStatusMoved } from './workflowNotifications.js';
@@ -25,6 +25,7 @@ export const notificationService = {
   notifyTicketClaimed,
   notifyTicketHeadClaimed,
   notifyTicketGivenToClaim,
+  notifyTicketClaimReminder,
   notifyTicketOnHold,
   notifyTicketDueSoon,
   notifyTicketOverdue,

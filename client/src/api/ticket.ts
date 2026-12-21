@@ -335,6 +335,9 @@ export interface TatLegReport {
 export const ticketApi = {
   awaitingHead: () =>
     apiFetch<PaginatedResponse<Ticket>>(`/tickets?awaitingHead=true&limit=500&page=1`).then((r) => r.data.map(normalizeTicket)),
+  /** Approved tickets nobody has claimed yet: open to a team, or given to someone who has not claimed it. Oldest first. */
+  awaitingClaim: () =>
+    apiFetch<PaginatedResponse<Ticket>>(`/tickets?awaitingClaim=true&limit=500&page=1`).then((r) => r.data.map(normalizeTicket)),
   getAll: (page = 1, limit = 20, status?: TicketStatus, assigneeId?: string, overdue?: boolean, from?: string, to?: string, dateField?: 'createdAt' | 'closedAt', sla?: TicketSlaFilter) => {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (status) params.set('status', status);

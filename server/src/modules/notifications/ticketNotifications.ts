@@ -2,6 +2,7 @@ import { db } from '../../config/db.js';
 import { departments, notifications, users } from '../../db/schema/core.js';
 import { tickets } from '../../db/schema/index.js';
 import { eq, and, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm';
+import { nextStepLine, unclaimedHeadNotice } from './claimMessages.js';
 import { notifyMany, formatWaiting, activeVerifierIds, activeEscalationIds, type VerifiableEntity } from './notificationCore.js';
 
 export const notifyTicketAssigned = async (ticket: { _id: string; title: string; departmentId?: string | null; assigneeId?: string | null }) => {
@@ -152,17 +153,40 @@ export const notifyStaleWork = async (ticket: { _id: string; title: string; assi
   });
 }
 
+const firstNameOf = async (userId: string | null | undefined): Promise<string | null> => {
+  if (!userId) return null;
+  const [row] = await db.select({ firstName: users.firstName }).from(users).where(eq(users.id, userId)).limit(1);
+  return row?.firstName ?? null;
+};
+
 export const notifyTicketHeadApproved = async (ticket: { _id: string; title: string; userId?: string | null; assigneeId?: string | null }, actorId: string, assigneeMustClaim = false) => {
   await settleHeadNotices(ticket._id.toString(), actorId);
-  const ids = [assigneeMustClaim ? null : ticket.assigneeId?.toString(), ticket.userId?.toString()].filter((id): id is string => !!id && id !== actorId);
   const [approver] = await db.select({ firstName: users.firstName, lastName: users.lastName }).from(users).where(eq(users.id, actorId)).limit(1);
   const approverName = approver ? `${approver.firstName}${approver.lastName ? ` ${approver.lastName}` : ''}` : null;
-  return notifyMany(ids, {
-    type: 'TICKET_ASSIGNMENT_APPROVED',
-    title: 'Ticket approved, you can start',
-    message: `${approverName ? `${approverName}, the department head, approved` : 'The department head approved'} "${ticket.title}". The team can work on it now.`,
-    ticketId: ticket._id.toString(),
-  });
+  const approvedBy = approverName ? `${approverName}, the department head, approved` : 'The department head approved';
+  const ticketId = ticket._id.toString();
+  const assigneeId = ticket.assigneeId?.toString() ?? null;
+  const raiserId = ticket.userId?.toString() ?? null;
+  const sent = [];
+  if (assigneeId && !assigneeMustClaim && assigneeId !== actorId && assigneeId !== raiserId) {
+    sent.push(...await notifyMany([assigneeId], {
+      type: 'TICKET_ASSIGNMENT_APPROVED',
+      title: 'Ticket approved, you can start',
+      message: `${approvedBy} "${ticket.title}". You can work on it now.`,
+      ticketId,
+    }));
+  }
+  if (raiserId && raiserId !== actorId) {
+    sent.push(...await notifyMany([raiserId], {
+      type: 'TICKET_ASSIGNMENT_APPROVED',
+      title: 'Your ticket was approved',
+      message: `${approvedBy} "${ticket.title}". ${assigneeId && assigneeId === raiserId
+        ? assigneeMustClaim ? 'It is given to you. Claim it to start.' : 'You can work on it now.'
+        : nextStepLine(await firstNameOf(assigneeId), assigneeMustClaim)}`,
+      ticketId,
+    }));
+  }
+  return sent;
 }
 
 export const notifyTicketProgress = async (ticket: { _id: string; title: string; userId?: string | null; assigneeId?: string | null }, remark: string, actorId: string) => {
@@ -275,6 +299,41 @@ export const notifyTicketClaimed = async (ticket: { _id: string; title: string; 
     message: `${claimer ?? 'Someone'} took "${ticket.title}". The clock has started.`,
     ticketId: ticket._id.toString(),
   });
+}
+
+const departmentHeadIds = async (departmentId: string | null | undefined) => {
+  if (!departmentId) return [];
+  const heads = await db.select({ id: users.id }).from(users)
+    .where(and(inArray(users.role, ['MANAGER', 'SENIOR']), eq(users.departmentId, departmentId), eq(users.isActive, true)));
+  return heads.map((h) => h.id);
+};
+
+/**
+ * A ticket was approved but nobody has claimed it yet. Given to a person: remind them, and tell the heads who
+ * is holding it up. Open to the team: tell the heads, so they can give it to someone.
+ */
+export const notifyTicketClaimReminder = async (ticket: { _id: string; title: string; departmentId?: string | null; assigneeId?: string | null }, hoursWaiting: number) => {
+  const ticketId = ticket._id.toString();
+  const waited = formatWaiting(hoursWaiting);
+  const assigneeId = ticket.assigneeId?.toString() ?? null;
+  let heads = await departmentHeadIds(ticket.departmentId);
+  if (!heads.length) heads = await activeVerifierIds();
+  heads = heads.filter((id) => id !== assigneeId);
+  const sent = [];
+  if (assigneeId) {
+    sent.push(...await notifyMany([assigneeId], {
+      type: 'TICKET_CLAIM_REMINDER',
+      title: 'Claim your ticket',
+      message: `"${ticket.title}" was given to you ${waited} ago. Claim it so the work can start.`,
+      ticketId,
+    }));
+  }
+  sent.push(...await notifyMany(heads, {
+    type: 'TICKET_UNCLAIMED',
+    ...unclaimedHeadNotice(ticket.title, waited, !!assigneeId, await firstNameOf(assigneeId)),
+    ticketId,
+  }));
+  return sent;
 }
 
 export const notifyTicketOnHold = async (entity: VerifiableEntity, remark: string, actorId: string, kind: 'TICKET' | 'TASK' = 'TICKET') => {

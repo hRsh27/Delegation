@@ -12,6 +12,7 @@ import { formatClock } from '../modules/checklistDefinitions/lateWindow.js';
 import { utcSql } from '../modules/checklistInstances/checklistReportRange.js';
 import { clockParts } from "../utils/clock.js"
 import { activeDepartmentHeadIds } from '../modules/tickets/ticketApproval.js';
+import { AWAITING_CLAIM } from '../modules/tickets/ticketShared.js';
 import { leaveUserIdsOn } from '../modules/leave/leaveLookup.js';
 import { orgLocalDate } from '../modules/checklistInstances/checklistReportRange.js';
 import { groupInto, groupValues } from '../utils/groupBy.js';
@@ -342,6 +343,7 @@ const ticketApprovalChasers = async (now: Date) => {
 };
 
 const HEAD_REMINDER_HOURS = 4;
+const CLAIM_REMINDER_HOURS = 4;
 const HEAD_ESCALATE_HOURS = 24;
 const STALE_WORK_HOURS = 24;
 const TIMER_LOOKBACK_DAYS = 7;
@@ -409,6 +411,22 @@ const taskHeadDecisionChasers = async (now: Date) => {
       await notificationService.notifyTaskHeadDecisionReminder({ _id: t.id, title: t.title, departmentId: t.departmentId, departmentIds: pendingByTask.get(t.id), userId: t.userId }, Math.floor(hours));
       await db.update(tasks).set({ headReminderSentAt: now }).where(eq(tasks.id, t.id));
     }
+  }
+};
+
+/** One reminder per hand-off: a ticket approved but still not claimed after CLAIM_REMINDER_HOURS. */
+const unclaimedTicketChasers = async (now: Date) => {
+  const openedBefore = new Date(now.getTime() - CLAIM_REMINDER_HOURS * HOUR_MS);
+  const floor = new Date(now.getTime() - HEAD_WAIT_LOOKBACK_DAYS * 24 * HOUR_MS);
+  const waiting = await db.select().from(tickets).where(and(
+    AWAITING_CLAIM,
+    lte(tickets.claimOpenedAt, openedBefore), gt(tickets.claimOpenedAt, floor),
+    or(isNull(tickets.claimReminderSentAt), lt(tickets.claimReminderSentAt, tickets.claimOpenedAt)),
+  )).limit(BATCH);
+  for (const t of waiting) {
+    const hours = Math.floor((now.getTime() - t.claimOpenedAt!.getTime()) / HOUR_MS);
+    await notificationService.notifyTicketClaimReminder({ _id: t.id, title: t.title, departmentId: t.departmentId, assigneeId: t.assigneeId }, hours);
+    await db.update(tickets).set({ claimReminderSentAt: now }).where(eq(tickets.id, t.id));
   }
 };
 
@@ -565,6 +583,7 @@ export const startDueReminders = () => {
       await safely('head decisions', () => headDecisionChasers(now), failures);
       await safely('delegation head decisions', () => taskHeadDecisionChasers(now), failures);
       await safely('stale work', () => staleWorkNudges(now), failures);
+      await safely('unclaimed tickets', () => unclaimedTicketChasers(now), failures);
       await safely('delegation approvals', () => taskApprovalChasers(now), failures);
     }
     if (settings.notifyChecklistOverdueReminders) {

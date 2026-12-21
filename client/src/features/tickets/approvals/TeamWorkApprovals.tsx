@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { CheckCircle2, CheckSquare, Clock, Inbox, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, CheckSquare, Clock, Hand, Inbox, type LucideIcon } from 'lucide-react';
 import { EmptyState, IconChip, InlineError, SearchField, Skeleton } from '../../../components';
 import { WORK_GRID_CLASS } from '../../../components/workCard';
 import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
@@ -13,7 +13,8 @@ import { useDeferredDecisions } from '../../verification/useDeferredDecisions';
 import { useNow } from '../../verification/useChecklistQueue';
 import { useRefreshAfterDecision } from '../../verification/useRefreshAfterDecision';
 import { formatWaiting } from '../../verification/verificationModel';
-import { useDepartmentsQuery, useTicketsAwaitingHeadQuery } from '../hook';
+import { useDepartmentsQuery, useTicketsAwaitingClaimQuery, useTicketsAwaitingHeadQuery } from '../hook';
+import { UnclaimedTicketRow } from './UnclaimedTicketRow';
 import { HeadRequestRow } from './HeadRequestRow';
 import { useAssignableUsersQuery, useTasksAwaitingHeadQuery } from '../../tasks/hook';
 import { HeadTaskRequestRow } from '../../tasks/HeadTaskRequestRow';
@@ -77,6 +78,7 @@ export const TeamWorkApprovals = () => {
   const now = useNow();
   const tasksQuery = usePendingTasksQuery('pending_approval');
   const boardQuery = useTicketsAwaitingHeadQuery();
+  const claimQuery = useTicketsAwaitingClaimQuery();
   const { data: departments } = useDepartmentsQuery();
   const allTasksQuery = useTasksAwaitingHeadQuery();
   const { data: people } = useAssignableUsersQuery();
@@ -88,6 +90,10 @@ export const TeamWorkApprovals = () => {
       .filter((t) => !!t.awaitingHeadApproval && !t.declinedAt && isDepartmentHeadOf(approvers, t))
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
     [boardQuery.data, approvers],
+  );
+  const unclaimed = useMemo(
+    () => (claimQuery.data ?? NO_TICKETS).filter((t) => isDepartmentHeadOf(approvers, t)),
+    [claimQuery.data, approvers],
   );
   const delegationRequests = useMemo(() => awaitingRequests(allTasksQuery.data ?? NO_TASKS, approvers), [allTasksQuery.data, approvers]);
   const nameOf = (id: string | null | undefined) => {
@@ -119,11 +125,12 @@ export const TeamWorkApprovals = () => {
   const shown = SHOWN_IN[status];
   const visibleRequests = shown.includes('requests') ? requests.filter((t) => matches(t.title, needle)) : [];
   const visibleDelegationRequests = shown.includes('delegationRequests') ? delegationRequests.filter((t) => matches(t.title, needle)) : [];
+  const visibleUnclaimed = status === 'all' ? unclaimed.filter((t) => matches(t.title, needle)) : [];
   const visibleTasks = shown.includes('finished') ? myTasks.filter((t) => matches(t.title, needle)) : [];
   const visibleTotal = visibleRequests.length + visibleDelegationRequests.length + visibleTasks.length;
   const filtering = status !== 'all' || !!needle;
 
-  const refetchAll = () => { void tasksQuery.refetch(); void boardQuery.refetch(); void allTasksQuery.refetch(); };
+  const refetchAll = () => { void tasksQuery.refetch(); void boardQuery.refetch(); void allTasksQuery.refetch(); void claimQuery.refetch(); };
 
   const approveTask = useCallback((id: string, title: string) => {
     schedule({ id, kind: 'task', verb: 'Approved, now with the final approver (PC)', label: title, run: approveTaskRun(id) });
@@ -206,6 +213,23 @@ export const TeamWorkApprovals = () => {
                 raiserName={personName(task.raisedBy) ?? nameOf(task.userId)}
                 assigneeName={personName(task.assigneePerson) ?? nameOf(task.assigneeId)}
                 departmentName={departments?.find((d) => d.id === task.departmentId)?.name}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!loading && !failed && visibleUnclaimed.length > 0 && (
+        <section aria-label="Waiting to be claimed" className="flex flex-col gap-3">
+          <SectionTitle icon={Hand} title="Waiting to be claimed" count={visibleUnclaimed.length} hint="Approved, but nobody has started. Give it to someone if it sits too long." />
+          <div className={WORK_GRID_CLASS}>
+            {visibleUnclaimed.map((ticket, index) => (
+              <UnclaimedTicketRow
+                key={ticket.id}
+                ticket={ticket}
+                index={index}
+                now={now}
+                departmentName={departments?.find((d) => d.id === ticket.departmentId)?.name}
               />
             ))}
           </div>
