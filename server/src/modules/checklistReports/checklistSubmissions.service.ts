@@ -37,6 +37,11 @@ export type ChecklistSubmissionRow = {
     compliant: number
     nonCompliant: number
     compliancePct: number | null
+    /** POINTS for an audit, whose score is its rating points out of the most on offer. */
+    scoringMode: string
+    pointsEarned: number
+    pointsMax: number
+    pointsPct: number | null
 }
 
 export type ChecklistSubmissionsPage = { rows: ChecklistSubmissionRow[]; total: number; page: number; limit: number; from: string; to: string }
@@ -75,6 +80,14 @@ const personCondition = (userId: string | undefined, role: SubmissionPersonRole 
     if (role === "reviews") return reviews
     return sql`(${fills} OR ${reviews})`
 }
+
+/**
+ * Rating points, as the run's own Audit score counts them (pointsScore.ts): a rating is worth its scale,
+ * an open one scores nothing, and N/A or waived ones are left out of both sides.
+ */
+const POINTS_ITEM = sql`(${item.itemType} = 'RATING' AND ${item.ratingScale} > 0 AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL)`
+const pointsMaxExpr = sql<number>`COALESCE(SUM(CASE WHEN ${POINTS_ITEM} THEN ${item.ratingScale} ELSE 0 END), 0)`
+const pointsEarnedExpr = sql<number>`COALESCE(SUM(CASE WHEN ${POINTS_ITEM} AND ${item.isDone} = 1 THEN LEAST(GREATEST(COALESCE(${item.numericValue}, 0), 0), ${item.ratingScale}) ELSE 0 END), 0)`
 
 const iso = (v: unknown): string | null => (v instanceof Date ? v.toISOString() : v ? new Date(String(v)).toISOString() : null)
 const num = (v: unknown) => Number(v ?? 0)
@@ -192,6 +205,9 @@ export const checklistSubmissionsService = {
                 compliant: goodExpr,
                 weightedScored: weightedScoredExpr,
                 weightedGood: weightedGoodExpr,
+                scoringMode: ci.scoringMode,
+                pointsEarned: pointsEarnedExpr,
+                pointsMax: pointsMaxExpr,
             })
             .from(ci)
             .innerJoin(stores, eq(stores.id, ci.storeId))
@@ -214,6 +230,8 @@ export const checklistSubmissionsService = {
                 const scored = num(r.scored)
                 const compliant = num(r.compliant)
                 const weightedScored = num(r.weightedScored)
+                const pointsMax = num(r.pointsMax)
+                const pointsEarned = Math.round(num(r.pointsEarned) * 10) / 10
                 return {
                     id: r.id,
                     definitionId: r.definitionId,
@@ -240,6 +258,10 @@ export const checklistSubmissionsService = {
                     compliant,
                     nonCompliant: Math.max(0, scored - compliant),
                     compliancePct: weightedScored ? round1((num(r.weightedGood) / weightedScored) * 100) : null,
+                    scoringMode: r.scoringMode,
+                    pointsEarned,
+                    pointsMax,
+                    pointsPct: pointsMax ? round1((pointsEarned / pointsMax) * 100) : null,
                 }
             }),
         }
