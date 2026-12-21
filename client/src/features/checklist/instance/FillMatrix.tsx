@@ -8,7 +8,8 @@ import { formatWholePct } from '../../../lib/percent';
 import type { WeeklyCell, WeeklyCellState, WeeklyReport } from '../../../api/checklistInstances';
 import { STATE, groupByChecklist } from './fillMatrixState';
 import { FillCountCell } from './FillCountCell';
-import { COUNT_CELL_CLASS, COUNT_HEAD_CLASS, fillTone, formatCount } from './fillCount';
+import { AnswersOkCell } from './AnswersOkCell';
+import { ANSWERS_OK_HELP, COUNT_CELL_CLASS, COUNT_HEAD_CLASS, fillTone, formatCount } from './fillCount';
 
 type WeeklyReportRow = WeeklyReport['rows'][number];
 
@@ -141,7 +142,7 @@ const MatrixRow = memo(({ row, expandable = false, expanded = false, onToggle, n
       <FillCountCell done={row.completed} due={row.due} pct={row.completion} note={openNote(row.open)} unit={row.due === 1 ? 'day' : 'days'} />
     </td>
     <td className={cn(COUNT_CELL_CLASS, 'hidden border-l border-border/60 sm:table-cell')}>
-      <FillCountCell done={row.answersGood} due={row.answersChecked} pct={row.compliance} emptyTitle="No answers were checked in this period" />
+      <AnswersOkCell good={row.answersGood} checked={row.answersChecked} pct={row.compliance} filled={row.completed} due={row.due} unit="day" emptyTitle="No answers were checked in this period" />
     </td>
   </tr>
 ));
@@ -186,7 +187,7 @@ export const FillMatrix = ({ data, today, label, framed = true, people }: FillMa
                 </th>
               ))}
               <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-b border-border bg-surface')} title="Checklists filled out of checklists due">Completion</th>
-              <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 hidden border-l border-b border-border bg-surface sm:table-cell')} title="Good answers out of checked answers. Critical questions count twice">Compliance</th>
+              <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 hidden border-l border-b border-border bg-surface sm:table-cell')} title={ANSWERS_OK_HELP}>Compliance</th>
             </tr>
           </thead>
           <tbody>
