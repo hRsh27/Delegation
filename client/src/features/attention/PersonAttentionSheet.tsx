@@ -225,7 +225,7 @@ export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetPr
                 ) : (
                   <div className="flex items-start justify-around gap-2 rounded-xl border border-border/60 bg-surface-hover/30 px-2 py-3">
                     <Gauge value={t?.checklist.completionPct} label="Completion" caption={t?.checklist.due ? `${t.checklist.done} of ${t.checklist.due} due` : 'None closed yet'} />
-                    <Gauge value={t?.checklist.compliancePct} label="Compliance" caption={t?.checklist.answersChecked ? `of ${t.checklist.answersChecked} answers given` : 'Not checked yet'} />
+                    <Gauge value={t?.checklist.compliancePct} label="Compliance" caption={t?.checklist.answersChecked ? `${t.checklist.answersChecked} answers checked` : 'Not checked yet'} />
                     <Gauge value={t?.overall} label="Overall" caption="All work today" />
                   </div>
                 )}

@@ -22,7 +22,7 @@ import { scoreService } from "../scores/score.service.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { AppError } from "../../utils/AppError.js"
 import { isAdminOrPc } from "../../utils/roles.js"
-import { weightedGoodExpr, weightedScoredExpr } from "../checklistReports/checklistReport.service.js"
+import { criticalWeightOn, unansweredCheckableOn, weightedGoodExpr, weightedScoredExpr } from "../checklistReports/checklistReport.service.js"
 import { personFillFigures, type PersonAnswerFact, type PersonRunFact } from "./personFill.js"
 import { groupPersonExhibitions, withExhibitionDay, type PersonExhibitions } from "./exhibitionDays.js"
 
@@ -106,6 +106,7 @@ const deadlineTodaySql = sql`(${runDeadlineSql} > ${dayStartSql} AND ${runDeadli
 const openedSql = sql`(DATE(${checklistInstances.periodStart}) < DATE(${localNowSql}) OR ${checklistInstances.opensTime} IS NULL OR ${checklistInstances.opensTime} <= TIME_FORMAT(${localNowSql}, '%H:%i'))`
 const totalItemsSql = sql<number>`(SELECT COUNT(*) FROM ${checklistInstanceItems} ti WHERE ti.instanceId = ${checklistInstances.id})`
 const doneItemsSql = sql<number>`(SELECT COALESCE(SUM(ti.isDone), 0) FROM ${checklistInstanceItems} ti WHERE ti.instanceId = ${checklistInstances.id})`
+const unansweredWeightSql = sql<number>`(SELECT COALESCE(SUM(CASE WHEN ${unansweredCheckableOn("ti")} THEN ${criticalWeightOn("ti")} ELSE 0 END), 0) FROM ${checklistInstanceItems} ti WHERE ti.instanceId = ${checklistInstances.id})`
 
 const classify = (r: { submittedAt: Date | null; verificationStatus: string; missed: number; opened: number; deadlineMs: number; doneItems: number; totalItems: number }, now: number): RunState => {
     if (r.verificationStatus === "REJECTED") return "sent_back"
@@ -257,6 +258,7 @@ const loadPersonFacts = async (where: SQL | undefined, from: string, to: string,
                 deadline: sql<string>`DATE_FORMAT(${runDeadlineSql}, '%Y-%m-%dT%H:%i:%s')`,
                 totalItems: totalItemsSql,
                 doneItems: doneItemsSql,
+                unansweredWeight: unansweredWeightSql,
                 completedFirstAt: checklistInstances.completedFirstAt,
                 lastDoneAt: sql<Date | null>`${lastDoneAtSql}`.mapWith(checklistInstanceItems.completedAt),
                 missed: sql<number>`CASE WHEN ${missedFromPastDayExpr} THEN 1 ELSE 0 END`,
@@ -289,7 +291,7 @@ const loadPersonFacts = async (where: SQL | undefined, from: string, to: string,
         const complete = totalItems > 0 && doneItems >= totalItems
         const doneAt = r.completedFirstAt ?? r.lastDoneAt
         const onTime = complete && (!doneAt || doneAt.getTime() <= localToUtcMs(r.deadline))
-        const fact: PersonRunFact = { instanceId: r.instanceId, day: r.day, totalItems, doneItems, missed: Number(r.missed) > 0, filled: Number(r.filled) > 0, onTime }
+        const fact: PersonRunFact = { instanceId: r.instanceId, day: r.day, totalItems, doneItems, missed: Number(r.missed) > 0, filled: Number(r.filled) > 0, onTime, unansweredWeight: Number(r.unansweredWeight) }
         const list = runsByUser.get(r.userId)
         if (list) list.push(fact)
         else runsByUser.set(r.userId, [fact])
