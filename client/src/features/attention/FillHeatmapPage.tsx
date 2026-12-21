@@ -9,7 +9,8 @@ import { StatusFigureStats, type StatTone, type StatusFigureItem } from '../dash
 import { StatusPhoneStrip } from '../dashboard/StatusPhoneStrip';
 import { alertTone, doneTone, plainTone, type StatusPhoneItem } from '../dashboard/statusPhoneItems';
 import { FillCountCell } from '../checklist/instance/FillCountCell';
-import { COUNT_CELL_CLASS, COUNT_HEAD_CLASS, countText, fillKind, fillTone } from '../checklist/instance/fillCount';
+import { AnswersOkCell } from '../checklist/instance/AnswersOkCell';
+import { ANSWERS_OK_HELP, COUNT_CELL_CLASS, COUNT_HEAD_CLASS, countText, fillKind, fillTone } from '../checklist/instance/fillCount';
 import { ApiError } from '../../api/http';
 import { useAuth } from '../../context/AuthContext';
 import { useDepartmentsQuery, useStoresQuery } from '../tickets/hook';
@@ -381,7 +382,7 @@ export const FillHeatmapPage = () => {
                         );
                       })}
                       <th scope="col" className={cn(COUNT_HEAD_CLASS, 'w-28 min-w-28 sticky top-0 z-20 border-b border-border/60 bg-surface sm:right-28 sm:z-30', PIN_EDGE)} title="Checklists filled, on time or late, out of checklists due">Filled</th>
-                      <th scope="col" className={cn(COUNT_HEAD_CLASS, 'w-28 min-w-28 sticky top-0 z-20 border-b border-border/60 bg-surface sm:right-0 sm:z-30', PIN_EDGE)} title="Good answers out of checked answers they gave. Critical questions count twice. Separated out: it measures accuracy, not fill">Compliance</th>
+                      <th scope="col" className={cn(COUNT_HEAD_CLASS, 'w-28 min-w-28 sticky top-0 z-20 border-b border-border/60 bg-surface sm:right-0 sm:z-30', PIN_EDGE)} title={ANSWERS_OK_HELP}>Answers OK</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
@@ -415,7 +416,7 @@ export const FillHeatmapPage = () => {
                             <FillCountCell done={p.due - p.missed} due={p.due} pct={p.fillRate} unit={p.due === 1 ? 'checklist' : 'checklists'} />
                         </td>
                         <td className={cn(COUNT_CELL_CLASS, PIN_COMPLIANCE, 'w-28 min-w-28 transition-colors duration-150 group-hover:bg-surface-hover')}>
-                          <FillCountCell done={p.answersGood} due={p.answersChecked} pct={p.compliancePct} emptyTitle={`No answers of theirs were checked in this ${scopeWord}`} />
+                          <AnswersOkCell good={p.answersGood} checked={p.answersChecked} pct={p.compliancePct} filled={p.due - p.missed} due={p.due} unit="checklist" emptyTitle={`No answers of theirs were checked in this ${scopeWord}`} />
                         </td>
                       </tr>
                     ))}
