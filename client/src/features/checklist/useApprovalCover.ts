@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
 import type { Role } from '../../api/auth';
 import { approvalCoverApi, type NewApprovalCover } from '../../api/approvalCover';
-import { useEntityMutation, handleQueryRetry } from '../../lib/queryHelpers';
+import { useEntityMutation, handleQueryRetry, notifyError } from '../../lib/queryHelpers';
 
 const COVER_KEY = ['approval-cover'] as const;
 const PEOPLE_KEY = ['approval-cover', 'people'] as const;
@@ -42,11 +43,29 @@ export const useStartApprovalCoverMutation = () =>
     errorFallback: "Couldn't start the cover. Try again.",
   });
 
-export const useStopApprovalCoverMutation = () =>
-  useEntityMutation({
+export const useStopApprovalCoverMutation = () => {
+  const queryClient = useQueryClient();
+  const refresh = () => REFRESH_KEYS.forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
+  const mutation = useMutation({
     mutationFn: (id: string) => approvalCoverApi.remove(id),
-    invalidateKeys: REFRESH_KEYS,
-    successMessage: 'Cover stopped',
-    errorFallback: "Couldn't stop the cover. Try again.",
-    retryable: true,
+    onSuccess: (_result, id) => {
+      refresh();
+      toast.success('Cover stopped', {
+        duration: 8000,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            approvalCoverApi.restore(id)
+              .then(() => { refresh(); toast.success('Cover is back on'); })
+              .catch((err) => { refresh(); notifyError(err, "Couldn't bring the cover back. Set a new one instead."); });
+          },
+        },
+      });
+    },
+    onError: (err, id) => {
+      refresh();
+      notifyError(err, "Couldn't stop the cover. Try again.", { retry: () => mutation.mutate(id) });
+    },
   });
+  return mutation;
+};

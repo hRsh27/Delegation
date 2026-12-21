@@ -14,6 +14,7 @@ describe("pathFor", () => {
         ["CHECKLIST_REMINDER_NUDGE", "/checklists"],
         ["APPROVAL_COVER_STARTED", "/tickets/approvals"],
         ["APPROVAL_COVER_STOPPED", "/tickets/approvals"],
+        ["APPROVAL_COVER_RESTORED", "/tickets/approvals"],
         ["SOMETHING_ELSE", "/"],
     ])("opens the right page for %s", (type, path) => {
         expect(pathFor({ type, ...none })).toBe(path)

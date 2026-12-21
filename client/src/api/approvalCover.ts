@@ -17,7 +17,9 @@ export type ApprovalCoverRow = {
 
 export type ApprovalCoverList = { given: ApprovalCoverRow[]; received: ApprovalCoverRow[] };
 
-export type CoverPerson = { id: string; name: string; role: Role; departmentId: string | null; departmentName: string | null };
+export type CoverAway = { from: string; to: string; kind: 'LEAVE' | 'LEAVE_PENDING' | 'COVERED' };
+
+export type CoverPerson = { id: string; name: string; role: Role; departmentId: string | null; departmentName: string | null; away: CoverAway[] };
 
 export type NewApprovalCover = { toUserId: string; startsAt?: string; endsAt: string; note?: string };
 
@@ -28,6 +30,8 @@ export const approvalCoverApi = {
 
   create: (payload: NewApprovalCover) =>
     apiFetch<{ success: boolean; data: { id: string } }>('/approval-cover', { method: 'POST', body: JSON.stringify(payload) }),
+
+  restore: (id: string) => apiFetch<{ success: boolean }>(`/approval-cover/${id}/restore`, { method: 'POST' }),
 
   remove: (id: string) => apiFetch<{ success: boolean }>(`/approval-cover/${id}`, { method: 'DELETE' }),
 };

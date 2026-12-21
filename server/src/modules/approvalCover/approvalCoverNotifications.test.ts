@@ -4,7 +4,7 @@ const notifyMany = vi.fn(async () => [])
 vi.mock("../../config/env.js", () => ({ env: { CHECKLIST_TIMEZONE_OFFSET_MINUTES: 330 } }))
 vi.mock("../notifications/notificationCore.js", () => ({ notifyMany }))
 
-const { notifyCoverStarted, notifyCoverStopped } = await import("./approvalCoverNotifications.js")
+const { notifyCoverRestored, notifyCoverStarted, notifyCoverStopped } = await import("./approvalCoverNotifications.js")
 
 const cover = { fromUserId: "head", toUserId: "deputy", fromName: "Shiv Chauhan", toName: "Ravi Kumar" }
 const sentTo = () => notifyMany.mock.calls.map((call) => (call as unknown as [string[]])[0][0])
@@ -41,5 +41,14 @@ describe("approval cover notifications", () => {
         await notifyCoverStopped(cover, { id: "admin", name: "Asha Admin" })
         expect(sentTo().sort()).toEqual(["deputy", "head"])
         expect(notifyMany.mock.calls.every((call) => JSON.stringify(call).includes("Asha Admin stopped it."))).toBe(true)
+    })
+
+    it("tells only the other side when a stop is undone", async () => {
+        await notifyCoverRestored({ ...cover, endsAt: new Date("2027-01-04T18:29:59Z") }, "deputy")
+        expect(notifyMany).toHaveBeenCalledTimes(1)
+        expect(notifyMany).toHaveBeenCalledWith(["head"], expect.objectContaining({
+            type: "APPROVAL_COVER_RESTORED",
+            message: "The stop was undone. Ravi Kumar approves for you again until 4 Jan.",
+        }))
     })
 })

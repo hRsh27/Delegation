@@ -39,3 +39,23 @@ export const notifyCoverStopped = async (cover: CoverNotice, actor: { id: string
     }
     await Promise.all(sends)
 }
+
+export const notifyCoverRestored = async (cover: CoverNotice & { endsAt: Date }, actorId: string) => {
+    const until = dayText(cover.endsAt)
+    const sends: Promise<unknown>[] = []
+    if (actorId !== cover.fromUserId) {
+        sends.push(notifyMany([cover.fromUserId], {
+            type: "APPROVAL_COVER_RESTORED",
+            title: "Approval cover back on",
+            message: `The stop was undone. ${cover.toName} approves for you again until ${until}.`,
+        }))
+    }
+    if (actorId !== cover.toUserId) {
+        sends.push(notifyMany([cover.toUserId], {
+            type: "APPROVAL_COVER_RESTORED",
+            title: "Approval cover back on",
+            message: `The stop was undone. You approve for ${cover.fromName} again until ${until}.`,
+        }))
+    }
+    await Promise.all(sends)
+}

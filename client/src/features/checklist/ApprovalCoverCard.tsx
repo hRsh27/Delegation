@@ -1,11 +1,12 @@
 import { useId, useMemo, useState } from 'react';
-import { CalendarClock, Info, Plus, UserCheck, UserMinus, X } from 'lucide-react';
+import { CalendarClock, CalendarOff, Info, Plus, UserCheck, UserMinus, X } from 'lucide-react';
 import { Button, Collapse, Combobox, DateRangePicker, InlineError, Input, NoticeBanner, Skeleton, StatePill, type ComboboxOption, type DateRangeValue, type StatePillTone } from '../../components';
 import { ROLE_LABEL } from '../admin/roleBadge';
 import { endOfDay } from '../../lib/dateRange';
 import { useAuth } from '../../context/AuthContext';
 import { BuilderField } from './definition/builder/BuilderSection';
 import { formatDate } from './checklistDisplay';
+import { awayWarning, clashingAway } from './coverAway';
 import { useApprovalCoverQuery, useCoverPeopleQuery, useStartApprovalCoverMutation, useStopApprovalCoverMutation } from './useApprovalCover';
 import type { ApprovalCoverRow, CoverPerson } from '../../api/approvalCover';
 
@@ -93,6 +94,8 @@ export const ApprovalCoverCard = () => {
   const given = cover.data?.given ?? [];
   const state = cover.data ? coverState([...given, ...received]) : null;
   const canAdd = given.length < MAX_COVERS_GIVEN;
+  const picked = people.data?.find((p) => p.id === toUserId);
+  const warning = picked ? awayWarning(picked.name, clashingAway(picked.away, range.from, range.to), !!range.to) : null;
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col rounded-2xl border border-border/60 bg-surface p-4 sm:p-5">
@@ -163,6 +166,9 @@ export const ApprovalCoverCard = () => {
           <BuilderField label="Leave dates">
             <DateRangePicker value={range} onChange={setRange} minDate={new Date()} maxSpanDays={MAX_COVER_DAYS} placeholder="Pick the leave dates" />
           </BuilderField>
+        </div>
+        <div aria-live="polite" className="contents">
+          {warning && <NoticeBanner tone="warning" icon={CalendarOff}>{warning}</NoticeBanner>}
         </div>
         <Input
           label="Note (optional)"
