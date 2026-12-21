@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { CheckCircle2, Clock, Inbox } from 'lucide-react';
+import { CheckCircle2, CheckSquare, Clock, Inbox, type LucideIcon } from 'lucide-react';
 import { EmptyState, IconChip, InlineError, SearchField, Skeleton } from '../../../components';
+import { WORK_GRID_CLASS } from '../../../components/workCard';
 import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
 import { canApproveTicket, isDepartmentHeadOf, stageOf, taskApprovalSubject } from '../../../lib/ticketApproval';
 import { useApprovers } from '../../checklist/useApprovalCover';
@@ -42,6 +43,20 @@ const SHOWN_IN: Record<WorkStatus, readonly WorkStatus[]> = {
 };
 
 const matches = (title: string, q: string) => !q || title.toLowerCase().includes(q);
+
+/** A list section's title row: a soft icon tile, the name and its count, and one line of help from sm up. */
+const SectionTitle = ({ icon: Icon, title, count, hint }: { icon: LucideIcon; title: string; count: number; hint: string }) => (
+  <div className="flex flex-col gap-0.5">
+    <h2 className="flex items-center gap-2 t-section font-display font-bold text-text">
+      <span className="flex size-7 items-center justify-center rounded-lg bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300" aria-hidden="true">
+        <Icon size={15} strokeWidth={2.4} />
+      </span>
+      {title}
+      <span className="font-normal text-text-muted tabular-nums">{count}</span>
+    </h2>
+    <p className="hidden t-meta font-medium text-text-muted sm:block">{hint}</p>
+  </div>
+);
 
 export const TeamWorkApprovals = () => {
   const [params, setParams] = useSearchParams();
@@ -132,16 +147,16 @@ export const TeamWorkApprovals = () => {
 
       <SearchField value={q} onChange={(value) => setParam('q', value || null)} label="Search approvals by title" placeholder="Search by title" className="sm:max-w-sm" />
 
-      {!loading && !failed && (
+      {!loading && !failed && (oldest !== null || withPc > 0) && (
         <ul className="flex flex-wrap gap-2" aria-label="Summary">
           {oldest !== null && <li><IconChip icon={Clock} tone="bg-text-muted" label={`Oldest ${formatWaiting(oldest, now)}`} /></li>}
-          <li><IconChip icon={CheckCircle2} tone="bg-success" label={`${withPc} with the final approver (PC)`} labelClassName="tabular-nums" /></li>
+          {withPc > 0 && <li><IconChip icon={CheckCircle2} tone="bg-success" label={`${withPc} with the final approver (PC)`} labelClassName="tabular-nums" /></li>}
         </ul>
       )}
 
       {loading && (
         <div className="flex flex-col gap-3" aria-busy="true">
-          {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
+          {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-44 rounded-2xl" />)}
         </div>
       )}
 
@@ -162,54 +177,44 @@ export const TeamWorkApprovals = () => {
       )}
 
       {visibleRequests.length > 0 && (
-        <section aria-label="New requests" className="flex flex-col gap-3">
-          <div className="flex flex-col gap-0.5">
-          <h2 className="flex items-center gap-2 t-section font-display font-bold text-text">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-warning text-white" aria-hidden="true">
-              <Inbox size={15} strokeWidth={2.4} />
-            </span>
-            New requests <span className="font-normal text-text-muted tabular-nums">· {visibleRequests.length}</span>
-          </h2>
-          <p className="t-meta font-medium text-text-muted">Sent to your department. Nobody can start until you decide.</p>
+        <section aria-label="New ticket requests" className="flex flex-col gap-3">
+          <SectionTitle icon={Inbox} title="New tickets" count={visibleRequests.length} hint="Sent to your department. Nobody can start until you decide." />
+          <div className={WORK_GRID_CLASS}>
+            {visibleRequests.map((ticket, index) => (
+              <HeadRequestRow
+                key={ticket.id}
+                ticket={ticket}
+                index={index}
+                now={now}
+                departmentName={departments?.find((d) => d.id === ticket.departmentId)?.name}
+              />
+            ))}
           </div>
-          {visibleRequests.map((ticket) => (
-            <HeadRequestRow
-              key={ticket.id}
-              ticket={ticket}
-              now={now}
-              departmentName={departments?.find((d) => d.id === ticket.departmentId)?.name}
-            />
-          ))}
         </section>
       )}
 
       {visibleDelegationRequests.length > 0 && (
         <section aria-label="New delegation requests" className="flex flex-col gap-3">
-          <div className="flex flex-col gap-0.5">
-            <h2 className="flex items-center gap-2 t-section font-display font-bold text-text">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-info text-white" aria-hidden="true">
-                <Inbox size={15} strokeWidth={2.4} />
-              </span>
-              New delegation requests <span className="font-normal text-text-muted tabular-nums">· {visibleDelegationRequests.length}</span>
-            </h2>
-            <p className="t-meta font-medium text-text-muted">Given to your department. Nobody can start until you decide.</p>
+          <SectionTitle icon={Inbox} title="New delegations" count={visibleDelegationRequests.length} hint="Given to your department. Nobody can start until you decide." />
+          <div className={WORK_GRID_CLASS}>
+            {visibleDelegationRequests.map((task, index) => (
+              <HeadTaskRequestRow
+                key={task.id}
+                task={task}
+                index={index}
+                now={now}
+                raiserName={personName(task.raisedBy) ?? nameOf(task.userId)}
+                assigneeName={personName(task.assigneePerson) ?? nameOf(task.assigneeId)}
+                departmentName={departments?.find((d) => d.id === task.departmentId)?.name}
+              />
+            ))}
           </div>
-          {visibleDelegationRequests.map((task) => (
-            <HeadTaskRequestRow
-              key={task.id}
-              task={task}
-              now={now}
-              raiserName={personName(task.raisedBy) ?? nameOf(task.userId)}
-              assigneeName={personName(task.assigneePerson) ?? nameOf(task.assigneeId)}
-              departmentName={departments?.find((d) => d.id === task.departmentId)?.name}
-            />
-          ))}
         </section>
       )}
 
       {visibleTasks.length > 0 && (
-        <section aria-label="Delegations" className="flex flex-col gap-3">
-          <h2 className="t-section font-display font-bold text-text">Delegations <span className="font-normal text-text-muted tabular-nums">· {visibleTasks.length}</span></h2>
+        <section aria-label="Finished work" className="flex flex-col gap-3">
+          <SectionTitle icon={CheckSquare} title="Finished work" count={visibleTasks.length} hint="Done by your team. Check it, then approve or send it back." />
           {visibleTasks.map((task) => (
             <TaskRow key={task.id} task={task} now={now} departmentName={null} raisedByName={null} onApprove={approveTask} onSendBack={sendBackTask} />
           ))}
