@@ -15,7 +15,7 @@ import type { PreviewChecklist } from './checklistSummary';
 import { cn } from '@/lib/utils';
 import { PhotoThumbs } from './PhotoThumbs';
 import { useTaskQuery } from '../tasks/hook';
-import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
+import { PRIORITY_CONFIG, ticketCode } from '../tickets/ticketDisplay';
 import { PRIORITY_MAP } from '../tasks/taskDisplay';
 import { ChecklistCompletionPreview } from './ChecklistCompletionPreview';
 import { PhotoReviewContext } from '../checklist/instance/photoReviewContext';
@@ -26,8 +26,8 @@ import { TaskDetail } from '../tasks/TaskDetail';
 import type { Ticket } from '../../api/ticket';
 import type { Task } from '../../api/task';
 
-const SelectCheckbox = ({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) => (
-  <label className="relative flex items-center justify-center size-11 sm:size-6 shrink-0 cursor-pointer" onClick={(e) => e.stopPropagation()}>
+const SelectCheckbox = ({ checked, onChange, label, className = 'relative' }: { checked: boolean; onChange: () => void; label: string; className?: string }) => (
+  <label className={cn(className, 'flex items-center justify-center size-11 sm:size-6 shrink-0 cursor-pointer')} onClick={(e) => e.stopPropagation()}>
     <input type="checkbox" className="peer sr-only" checked={checked} onChange={onChange} aria-label={label} />
     <div
       className={cn(
@@ -143,14 +143,18 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
       <article
         onPointerEnter={onWarm}
         onFocus={onWarm}
-        className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-4 transition-colors duration-200 ease-out pointer-fine:hover:border-primary-500/40"
+        className={cn(
+          'relative flex flex-col gap-3 rounded-2xl border bg-surface p-4 transition-colors duration-200 ease-out',
+          selection?.checked ? 'border-primary-500/60' : 'border-border/60 pointer-fine:hover:border-primary-500/40',
+        )}
       >
+        {selection && <SelectCheckbox className="absolute left-1.5 top-1.5 z-10 sm:left-4 sm:top-4" checked={selection.checked} onChange={selection.onToggle} label={`Select ${title}`} />}
         <button
           type="button"
           onClick={onOpen}
           className="flex min-w-0 flex-col gap-2 rounded-lg text-left outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
         >
-          <span className="flex min-w-0 items-center gap-2">
+          <span className={cn('flex min-w-0 items-center gap-2', selection && 'pl-7')}>
             <span className={WORK_NUMBER_CLASS}>{workNumber(card.index)}</span>
             <span className={WORK_CODE_CLASS}>{card.code}</span>
             <span className="ml-auto flex shrink-0" title={waiting.title}>
@@ -365,6 +369,13 @@ interface SelectableProps {
   compact?: boolean;
 }
 
+interface CardProps {
+  /** Renders the new work-card look, numbered from this index. */
+  cardIndex?: number;
+  /** Show the "Head approves first" pill. Off where the head is the reviewer. */
+  showHeadStage?: boolean;
+}
+
 interface DecisionProps {
   now: number;
   departmentName: string | null;
@@ -373,10 +384,20 @@ interface DecisionProps {
   onSendBack: (id: string, title: string, note: string, correction?: ChecklistCorrection) => void;
 }
 
+const TICKET_PRIORITY_PILL: Record<Ticket['priority'], WorkPillTone> = { LOW: 'neutral', MEDIUM: 'warning', HIGH: 'urgent', CRITICAL: 'urgent' };
+const TASK_PRIORITY_PILL: Record<Task['priority'], WorkPillTone> = { low: 'neutral', medium: 'warning', high: 'urgent' };
+
+/** The approval-stage pill on a card. "Head approves first" is left off where the head is the one looking. */
+const StagePill = ({ label, showHeadStage }: { label: string | null; showHeadStage: boolean }) => {
+  const headFirst = !!label?.endsWith(' first');
+  if (!label || (headFirst && !showHeadStage)) return null;
+  return <WorkPill label={label} tone={headFirst ? 'warning' : 'review'} />;
+};
+
 const asEvidence = (list: { id: string; url: string; mimeType: string; originalFilename: string | null }[]): EvidenceFile[] =>
   list.map((a) => ({ id: a.id, url: a.url, mimeType: a.mimeType, name: a.originalFilename }));
 
-export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false }: { ticket: Ticket } & DecisionProps & SelectableProps) {
+export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false, cardIndex, showHeadStage = true }: { ticket: Ticket } & DecisionProps & SelectableProps & CardProps) {
   const { user: signedIn } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
@@ -387,10 +408,23 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
   const since = new Date(latest?.createdAt ?? ticket.updatedAt).getTime();
   const waiting = waitingInfo(since, now);
   const files = asEvidence([...(latest?.photos ?? []), ...ticket.attachments.filter((a) => !(latest?.photos ?? []).some((p) => p.id === a.id))]);
+  const stageLabel = ticket.departmentId ? (ticket.approvalStage === 'HOD' ? 'Head approves first' : ticket.hodApprovedAt ? 'Head approved, final check' : 'Final approval') : null;
+  const card = cardIndex === undefined ? undefined : {
+    index: cardIndex,
+    code: ticketCode(ticket.id),
+    meta: [raisedByName ? `Sent by ${raisedByName}` : null, ticket.assignee ? `Handled by ${ticket.assignee.firstName}` : 'Nobody on it yet', departmentName].filter(Boolean).join(' • '),
+    pills: (
+      <>
+        <WorkPill label={PRIORITY_CONFIG[ticket.priority].label} tone={TICKET_PRIORITY_PILL[ticket.priority]} />
+        <StagePill label={stageLabel} showHeadStage={showHeadStage} />
+      </>
+    ),
+  };
 
   return (
     <>
       <QueueRow
+        card={card}
         icon={TicketIcon}
         raiseTicketFrom={ticket.title}
         raiseTicketPath={`/tickets?open=${ticket.id}`}
@@ -429,11 +463,9 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
   );
 });
 
-const TASK_PRIORITY_PILL: Record<Task['priority'], WorkPillTone> = { low: 'neutral', medium: 'warning', high: 'urgent' };
-
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
-export const TaskRow = memo(function TaskRow({ task, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false, cardIndex }: { task: Task; cardIndex?: number } & DecisionProps & SelectableProps) {
+export const TaskRow = memo(function TaskRow({ task, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false, cardIndex, showHeadStage = true }: { task: Task } & DecisionProps & SelectableProps & CardProps) {
   const { user: signedIn } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const [warmed, setWarmed] = useState(false);
@@ -456,7 +488,7 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
     pills: (
       <>
         <WorkPill label={PRIORITY_MAP[task.priority].label} tone={TASK_PRIORITY_PILL[task.priority]} />
-        {stageLabel && stageLabel !== 'Head approves first' && <WorkPill label={stageLabel} tone="review" />}
+        <StagePill label={stageLabel} showHeadStage={showHeadStage} />
       </>
     ),
   };

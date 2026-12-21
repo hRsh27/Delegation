@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, InlineError, Skeleton } from '../../components';
+import { WORK_CARD_TITLE_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, WorkPill, workNumber, type WorkPillTone } from '../../components/workCard';
+import { haptic } from '../../lib/haptics';
+import { ROW_LINK } from './ChecklistQueueRow';
 import { avatarColorClass } from '../../lib/avatarColors';
 import { getInitials } from '../../lib/getInitials';
 import { stageLabel } from '../checklist/approvalStage';
@@ -9,18 +12,6 @@ import { groupByDepartment, issueLabel, scoreOf, timeAgo, type DepartmentGroup }
 import { ChecklistSectionHeader } from './ChecklistSectionHeader';
 import type { ChecklistSection } from './checklistSections';
 import type { ChecklistRow } from './verificationModel';
-
-const BADGE_TONE: Record<'clean' | 'issue', string> = {
-  clean: 'bg-success/15 text-success',
-  issue: 'bg-alert text-white',
-};
-
-const SCORE_TONE: Record<'clean' | 'issue', string> = {
-  clean: 'text-success',
-  issue: 'text-danger',
-};
-
-const toneOf = (clean: boolean) => (clean ? 'clean' : 'issue');
 
 interface DepartmentCardsProps {
   rows: ChecklistRow[];
@@ -43,31 +34,34 @@ interface DepartmentCardsProps {
   onApproveGroup: (group: DepartmentGroup, section?: ChecklistSection) => void;
 }
 
+const DAY = 86_400_000;
+const waitTone = (ms: number): WorkPillTone => (ms >= 3 * DAY ? 'urgent' : ms >= DAY ? 'warning' : 'neutral');
+
 const PersonRow = ({ row, now, showDate, onOpen, onApprove }: { row: ChecklistRow; now: number; showDate: boolean; onOpen: (id: string) => void; onApprove: (id: string) => void }) => {
   const name = row.assigneeNames[0] ?? 'Unassigned';
   const issue = issueLabel(row.risk);
   const stage = stageLabel(row.instance);
-  const facts = [stage, issue, (showDate || row.multiDay) && row.periodText, timeAgo(row.waitingSince, now)].filter(Boolean).join(' • ');
+  const facts = [stage, (showDate || row.multiDay) && row.periodText, timeAgo(row.waitingSince, now)].filter(Boolean).join(' • ');
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
-      <button type="button" data-queue-row={row.id} onClick={() => onOpen(row.id)} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40">
+    <li className="flex items-center gap-3 py-3">
+      <button type="button" data-queue-row={row.id} onClick={() => onOpen(row.id)} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]">
         <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full t-card font-display font-bold text-white', avatarColorClass(name))} aria-hidden="true">
           {getInitials(name).slice(0, 1)}
         </span>
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="t-card font-display font-semibold text-text line-clamp-1">{name}</span>
-          <span className="t-meta text-text-secondary line-clamp-1">{row.instance.title}</span>
-          <span className="flex min-w-0 items-baseline gap-1.5">
-            <span className={cn('t-card font-display font-bold tabular-nums', SCORE_TONE[toneOf(row.risk.clean)])}>{Math.round(scoreOf(row.risk))}%</span>
-            <span className="t-meta text-text-muted line-clamp-1">{facts}</span>
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="t-card font-display font-semibold leading-snug text-text line-clamp-2">{row.instance.title}</span>
+          <span className={WORK_META_CLASS}>{[name, facts].filter(Boolean).join(' • ')}</span>
+          <span className="flex flex-wrap items-center gap-1.5">
+            <WorkPill label={`${Math.round(scoreOf(row.risk))}%`} tone={row.risk.clean ? 'success' : 'danger'} />
+            {issue && <WorkPill label={issue} tone={row.risk.criticalFailed > 0 ? 'danger' : 'warning'} />}
           </span>
         </span>
       </button>
       <button
         type="button"
         aria-label={`Approve ${row.instance.title}`}
-        onClick={() => onApprove(row.id)}
-        className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-success text-white outline-none transition-colors duration-150 ease-out hover:bg-success/90 focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] md:hidden"
+        onClick={() => { haptic('tap'); onApprove(row.id); }}
+        className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-success-strong text-white outline-none transition-all duration-200 ease-out hover:bg-success-strong/90 focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] md:hidden"
       >
         <Check className="size-5" strokeWidth={2.75} aria-hidden="true" />
       </button>
@@ -77,49 +71,67 @@ const PersonRow = ({ row, now, showDate, onOpen, onApprove }: { row: ChecklistRo
 
 type CardActions = Pick<DepartmentCardsProps, 'now' | 'busy' | 'onOpen' | 'onApprove' | 'onApproveGroup'>;
 
-const DepartmentCard = ({ group, section, now, busy, onOpen, onApprove, onApproveGroup }: CardActions & { group: DepartmentGroup; section?: ChecklistSection }) => {
+const DepartmentCard = ({ group, index, section, now, busy, onOpen, onApprove, onApproveGroup }: CardActions & { group: DepartmentGroup; index: number; section?: ChecklistSection }) => {
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? group.rows : group.rows.slice(0, 1);
   const hidden = group.rows.length - shown.length;
   const firstFlagged = group.rows.find((r) => !r.risk.clean) ?? group.rows[0];
-  const tone = toneOf(group.clean);
+  const critical = group.rows.some((r) => r.risk.criticalFailed > 0);
+  const oldest = Math.min(...group.rows.map((r) => r.waitingSince));
   return (
-    <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/60 bg-surface">
+    <article
+      className={cn(
+        'flex min-w-0 flex-col gap-3 rounded-2xl border bg-surface p-4 transition-colors duration-200 ease-out',
+        critical ? 'border-danger/40 pointer-fine:hover:border-danger/60' : 'border-border/60 pointer-fine:hover:border-primary-500/40',
+      )}
+    >
       <button
         type="button"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((v) => !v)}
-        className="flex min-h-14 cursor-pointer items-center justify-between gap-2 border-b border-border/60 px-4 py-3 text-left outline-none transition-colors duration-150 ease-out hover:bg-surface-hover/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40"
+        aria-expanded={group.rows.length > 1 ? expanded : undefined}
+        onClick={() => (group.rows.length > 1 ? setExpanded((v) => !v) : onOpen(group.rows[0].id))}
+        className="flex min-w-0 flex-col gap-2 rounded-lg text-left outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
       >
-        <h3 className="min-w-0 t-card font-display line-clamp-1">
-          <span className="font-bold text-text">{group.department}</span>
-          {group.store && <span className="font-medium text-text-muted"> • {group.store}</span>}
-        </h3>
-        <span className={cn('shrink-0 rounded-full px-2.5 py-0.5 t-meta font-display font-semibold tabular-nums', BADGE_TONE[tone])}>{group.rows.length} pending</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className={WORK_NUMBER_CLASS}>{workNumber(index)}</span>
+          <span className="ml-auto flex shrink-0 items-center gap-1.5">
+            <WorkPill label={`Oldest ${timeAgo(oldest, now).replace(' ago', '')}`} tone={waitTone(now - oldest)} />
+            <WorkPill label={`${group.rows.length} pending`} tone={group.clean ? 'success' : 'warning'} />
+          </span>
+        </span>
+        <span className={WORK_CARD_TITLE_CLASS}>{group.department}</span>
+        {group.store && <span className={WORK_META_CLASS}>{group.store}</span>}
       </button>
 
-      <ul className="flex flex-col divide-y divide-border/60">
+      <ul className="flex flex-col divide-y divide-border/50 border-t border-border/50">
         {shown.map((row) => <PersonRow key={row.id} row={row} now={now} showDate={!section} onOpen={onOpen} onApprove={onApprove} />)}
       </ul>
 
       {hidden > 0 && (
-        <button type="button" onClick={() => setExpanded(true)} className="flex min-h-11 cursor-pointer items-center gap-3 border-t border-border/60 px-4 py-2 text-left outline-none hover:bg-surface-hover/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-hover t-meta font-display font-bold text-text-secondary tabular-nums">+{hidden}</span>
-          <span className="flex-1 t-meta font-display font-semibold text-text-secondary">{group.clean ? 'more checklists ready' : 'more checklists'}</span>
-          <ChevronDown className="size-4 text-text-muted" aria-hidden="true" />
+        <button type="button" onClick={() => setExpanded(true)} className={ROW_LINK}>
+          <ChevronDown size={14} aria-hidden="true" />
+          {group.clean ? `${hidden} more ready` : `${hidden} more ${hidden === 1 ? 'checklist' : 'checklists'}`}
         </button>
       )}
 
-      <div className="mt-auto border-t border-border/60 p-3">
+      <div className="mt-auto flex border-t border-border/50 pt-3 sm:justify-end">
         {group.clean ? (
-          <Button className="w-full bg-success text-white hover:bg-success/90 hover:text-white pointer-coarse:h-11" disabled={busy} onClick={() => onApproveGroup(group, section)}>
+          <Button
+            className="h-11 w-full gap-1.5 bg-success-strong font-display text-white transition-all duration-200 ease-out hover:bg-success-strong/90 hover:text-white sm:w-auto"
+            disabled={busy}
+            onClick={() => { haptic('tap'); onApproveGroup(group, section); }}
+          >
+            <Check size={16} aria-hidden="true" />
             Approve {group.rows.length}
           </Button>
         ) : (
-          <button type="button" onClick={() => onOpen(firstFlagged.id)} className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg px-1 t-card font-display font-semibold text-primary-700 outline-none hover:text-primary-900 focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300 dark:hover:text-primary-200 sm:min-h-9">
-            View checklist
-            <ChevronRight className="size-4" aria-hidden="true" />
-          </button>
+          <Button
+            variant="outline"
+            className="h-11 w-full gap-1.5 font-display transition-all duration-200 ease-out sm:w-auto"
+            onClick={() => onOpen(firstFlagged.id)}
+          >
+            Check the flagged checklist
+            <ChevronRight size={16} aria-hidden="true" />
+          </Button>
         )}
       </div>
     </article>
@@ -140,13 +152,13 @@ const CardSkeleton = () => (
   </div>
 );
 
-const GRID = 'grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-3';
+const GRID = 'grid grid-cols-1 items-start gap-3 md:grid-cols-2 lg:grid-cols-3';
 
 const DepartmentGrid = ({ rows, section, ...actions }: CardActions & { rows: ChecklistRow[]; section?: ChecklistSection }) => {
   const groups = useMemo(() => groupByDepartment(rows), [rows]);
   return (
     <div className={GRID}>
-      {groups.map((group) => <DepartmentCard key={group.key} group={group} section={section} {...actions} />)}
+      {groups.map((group, index) => <DepartmentCard key={group.key} group={group} index={index} section={section} {...actions} />)}
     </div>
   );
 };
