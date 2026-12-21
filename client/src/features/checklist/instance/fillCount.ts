@@ -7,7 +7,7 @@ export const COUNT_HEAD_CLASS = 'w-28 min-w-28 px-3 py-2.5 text-right t-meta fon
 export const COUNT_CELL_CLASS = 'w-28 min-w-28 px-3 py-2 text-right align-middle';
 
 /** Header help for the answers column: it judges the answers given, and missed checklists are not in it. */
-export const ANSWERS_OK_HELP = 'Of the answers given in the checklists that were filled, how many were OK. Critical questions count twice. Missed checklists are not in this figure: they show in the fill column.';
+export const ANSWERS_OK_HELP = 'Of the answers given in the checklists that were filled, how many were OK. Critical questions count twice. Missed checklists are not in this figure: they show in Completion.';
 
 /** Below this share of checklists filled, the answers figure is shown in grey: too little was filled for it to say much. */
 export const ANSWERS_OK_MIN_FILL = 0.5;

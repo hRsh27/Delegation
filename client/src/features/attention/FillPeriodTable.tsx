@@ -23,7 +23,7 @@ export const FillPeriodTable = ({ rows, loading, onOpen }: FillPeriodTableProps)
           <th scope="col" className="sticky left-0 top-0 z-30 border-b border-border/60 bg-surface px-3 py-2 text-left t-meta font-display font-semibold text-text-secondary">Person</th>
           <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-b border-border/60 bg-surface')}>Completion</th>
           <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-b border-border/60 bg-surface')}>Not filled</th>
-          <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-l border-b border-border/60 bg-surface')} title={ANSWERS_OK_HELP}>Answers OK</th>
+          <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-l border-b border-border/60 bg-surface')} title={ANSWERS_OK_HELP}>Compliance</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-border/60">

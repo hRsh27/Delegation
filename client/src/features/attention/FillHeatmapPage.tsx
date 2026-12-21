@@ -381,8 +381,8 @@ export const FillHeatmapPage = () => {
                           </th>
                         );
                       })}
-                      <th scope="col" className={cn(COUNT_HEAD_CLASS, 'w-28 min-w-28 sticky top-0 z-20 border-b border-border/60 bg-surface sm:right-28 sm:z-30', PIN_EDGE)} title="Checklists filled, on time or late, out of checklists due">Filled</th>
-                      <th scope="col" className={cn(COUNT_HEAD_CLASS, 'w-28 min-w-28 sticky top-0 z-20 border-b border-border/60 bg-surface sm:right-0 sm:z-30', PIN_EDGE)} title={ANSWERS_OK_HELP}>Answers OK</th>
+                      <th scope="col" className={cn(COUNT_HEAD_CLASS, 'w-28 min-w-28 sticky top-0 z-20 border-b border-border/60 bg-surface sm:right-28 sm:z-30', PIN_EDGE)} title="Checklists filled, on time or late, out of checklists due">Completion</th>
+                      <th scope="col" className={cn(COUNT_HEAD_CLASS, 'w-28 min-w-28 sticky top-0 z-20 border-b border-border/60 bg-surface sm:right-0 sm:z-30', PIN_EDGE)} title={ANSWERS_OK_HELP}>Compliance</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">

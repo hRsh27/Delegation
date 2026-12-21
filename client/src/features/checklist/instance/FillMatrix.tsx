@@ -187,7 +187,7 @@ export const FillMatrix = ({ data, today, label, framed = true, people }: FillMa
                 </th>
               ))}
               <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-b border-border bg-surface')} title="Checklists filled out of checklists due">Completion</th>
-              <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 hidden border-l border-b border-border bg-surface sm:table-cell')} title={ANSWERS_OK_HELP}>Answers OK</th>
+              <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 hidden border-l border-b border-border bg-surface sm:table-cell')} title={ANSWERS_OK_HELP}>Compliance</th>
             </tr>
           </thead>
           <tbody>
