@@ -245,6 +245,7 @@ export const TeamWorkApprovals = () => {
                 key={task.id}
                 task={task}
                 cardIndex={index}
+                showHeadStage={false}
                 now={now}
                 departmentName={departments?.find((d) => d.id === task.departmentId)?.name ?? null}
                 raisedByName={null}

@@ -85,7 +85,7 @@ export const ChecklistList = ({
           {headerOf(section)}
           {!collapsed.has(section.key) && (
             <ul className={ROW_GRID[kind]}>
-              {section.rows.map((row) => (kind === 'list' ? (
+              {section.rows.map((row, index) => (kind === 'list' ? (
                 <ChecklistQueueListRow
                   key={row.id}
                   row={row}
@@ -104,6 +104,7 @@ export const ChecklistList = ({
                   showDepartment={showDepartment}
                   showDate={row.multiDay}
                   inlineActions={inlineActions}
+                  index={index}
                   onOpen={onOpen}
                   onApprove={onApprove}
                   onSendBack={onSendBack}
