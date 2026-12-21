@@ -35,6 +35,8 @@ interface DateRangePickerProps {
   /** Quick choices that look back (Yesterday, Last 7 days, Last month) for reports and clean-ups, not ahead. */
   pastPresets?: boolean;
   minDate?: Date;
+  /** The longest range, in days counting both ends, that can be picked. */
+  maxSpanDays?: number;
   tiles?: boolean;
   invalid?: boolean;
 }
@@ -72,6 +74,7 @@ export function DateRangePicker({
   hidePresets = false,
   pastPresets = false,
   minDate,
+  maxSpanDays,
   tiles = false,
   invalid = false,
 }: DateRangePickerProps) {
@@ -177,7 +180,9 @@ export function DateRangePicker({
   const previewTo = pickingEnd ? hoverDate : draft.to;
 
   const getDayState = (day: Date): DayState => {
-    const disabledDay = !!minDate && day < startOfDay(minDate);
+    const spanFrom = pickingEnd && maxSpanDays && draft.from ? startOfDay(draft.from) : null;
+    const outOfSpan = !!spanFrom && !!maxSpanDays && (day > addDays(spanFrom, maxSpanDays - 1) || day < addDays(spanFrom, 1 - maxSpanDays));
+    const disabledDay = (!!minDate && day < startOfDay(minDate)) || outOfSpan;
     const isFrom = isSameDay(day, draft.from);
     const isTo = isSameDay(day, draft.to);
     if (dueOnly) return { disabled: disabledDay, solid: isTo };
@@ -226,6 +231,9 @@ export function DateRangePicker({
         { label: 'Next 7 days', from: today, to: addDays(today, 6) },
         { label: 'This month', from: today, to: new Date(today.getFullYear(), today.getMonth() + 1, 0) },
       ];
+  const fittingPresets = maxSpanDays
+    ? presets.filter((preset) => Math.round((startOfDay(preset.to).getTime() - startOfDay(preset.from).getTime()) / 86_400_000) < maxSpanDays)
+    : presets;
 
   const applyPreset = (preset: { from: Date; to: Date }) => {
     cancelClose();
@@ -294,7 +302,7 @@ export function DateRangePicker({
     ? (draft.to ? 'Due day set' : 'Pick the due day')
     : slotMode
       ? (active === 'from' ? 'Tap a day to set the start. The start is optional.' : 'Tap a day to set the end.')
-      : pickingEnd ? 'Now pick the last day' : complete ? 'Range set' : 'Pick the first day';
+      : pickingEnd ? (maxSpanDays ? `Now pick the last day, up to ${maxSpanDays} days` : 'Now pick the last day') : complete ? 'Range set' : 'Pick the first day';
 
   const slots = dueOnly
     ? ([{ key: 'to', label: 'Due', date: draft.to, active: !draft.to }] as const)
@@ -306,7 +314,7 @@ export function DateRangePicker({
   const dateColumn = (
     <div className="flex flex-col gap-3 w-full sm:w-[19.5rem] min-w-0">
       {!hidePresets && <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick choices">
-        {presets.map((preset) => (
+        {fittingPresets.map((preset) => (
           <button
             key={preset.label}
             type="button"

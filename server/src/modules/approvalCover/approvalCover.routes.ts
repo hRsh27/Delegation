@@ -22,6 +22,11 @@ approvalCoverRouter.post("/", asyncHandler(async (req: Request, res: Response) =
     res.status(201).json({ success: true, data: await approvalCoverService.create(input, req.user!) })
 }))
 
+approvalCoverRouter.post("/:id/restore", asyncHandler(async (req: Request, res: Response) => {
+    await approvalCoverService.restore(routeParam(req, "id"), req.user!)
+    res.json({ success: true })
+}))
+
 approvalCoverRouter.delete("/:id", asyncHandler(async (req: Request, res: Response) => {
     await approvalCoverService.revoke(routeParam(req, "id"), req.user!)
     res.json({ success: true })
