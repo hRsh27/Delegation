@@ -235,6 +235,17 @@ export const useTicketsAwaitingHeadQuery = (enabled = true) => {
   });
 };
 
+export const useTicketsAwaitingClaimQuery = (enabled = true) => {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['tickets', 'awaiting-claim'] as const,
+    queryFn: () => ticketApi.awaitingClaim(),
+    enabled: !!token && enabled,
+    retry: handleQueryRetry,
+    staleTime: 30_000,
+  });
+};
+
 export const useApproveAssignmentMutation = () =>
   useEntityMutation({
     mutationFn: ({ id, assigneeId, tatHours }: { id: string; assigneeId?: string; tatHours?: number }) => ticketApi.approveAssignment(id, assigneeId, tatHours).then(r => r.data),

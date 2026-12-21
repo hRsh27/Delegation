@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CalendarClock, CalendarOff, Info, Plus, UserCheck, UserMinus, X } from 'lucide-react';
 import { Button, Collapse, Combobox, DateRangePicker, InlineError, Input, NoticeBanner, Skeleton, StatePill, type ComboboxOption, type DateRangeValue, type StatePillTone } from '../../components';
 import { ROLE_LABEL } from '../admin/roleBadge';
@@ -61,7 +61,8 @@ const coverState = (rows: ApprovalCoverRow[]): { tone: StatePillTone; label: str
   return { tone: 'off', label: 'Off' };
 };
 
-export const ApprovalCoverCard = () => {
+/** `openRequest`: bump it to open the form and bring the card into view (the page's quick-action button does). */
+export const ApprovalCoverCard = ({ openRequest = 0 }: { openRequest?: number }) => {
   const { user } = useAuth();
   const allowed = !!user && COVER_ROLES.has(user.role);
   const cover = useApprovalCoverQuery();
@@ -74,6 +75,16 @@ export const ApprovalCoverCard = () => {
   const [toUserId, setToUserId] = useState('');
   const [range, setRange] = useState<DateRangeValue>({ from: null, to: null });
   const [note, setNote] = useState('');
+  const sectionRef = useRef<HTMLElement>(null);
+
+  const [seenRequest, setSeenRequest] = useState(openRequest);
+  if (seenRequest !== openRequest) {
+    setSeenRequest(openRequest);
+    setOpen(true);
+  }
+  useEffect(() => {
+    if (openRequest > 0) sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [openRequest]);
 
   const ownDepartmentId = user?.departmentId ?? null;
   const options = useMemo(() => personOptions(people.data ?? [], ownDepartmentId), [people.data, ownDepartmentId]);
@@ -98,7 +109,7 @@ export const ApprovalCoverCard = () => {
   const warning = picked ? awayWarning(picked.name, clashingAway(picked.away, range.from, range.to), !!range.to) : null;
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col rounded-2xl border border-border/60 bg-surface p-4 sm:p-5">
+    <section ref={sectionRef} aria-labelledby={titleId} className="flex scroll-mt-20 flex-col rounded-2xl border border-border/60 bg-surface p-4 sm:p-5">
       <div className="flex flex-col gap-4">
         <header className="flex items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300" aria-hidden="true">
@@ -135,14 +146,14 @@ export const ApprovalCoverCard = () => {
             {received.length > 0 && (
               <ul className="flex flex-col gap-2" aria-label="People you are covering">
                 {received.map((row) => (
-                  <CoverLine key={row.id} row={row} mine={false} onStop={(id) => stop.mutate(id)} stopping={stop.isPending} />
+                  <CoverLine key={row.id} row={row} mine={false} onStop={(id) => stop.mutate(id)} stopping={stop.isPending && stop.variables === row.id} />
                 ))}
               </ul>
             )}
             {given.length > 0 && (
               <ul className="flex flex-col gap-2" aria-label="People covering for you">
                 {given.map((row) => (
-                  <CoverLine key={row.id} row={row} mine onStop={(id) => stop.mutate(id)} stopping={stop.isPending} />
+                  <CoverLine key={row.id} row={row} mine onStop={(id) => stop.mutate(id)} stopping={stop.isPending && stop.variables === row.id} />
                 ))}
               </ul>
             )}
@@ -150,49 +161,51 @@ export const ApprovalCoverCard = () => {
         )}
       </div>
 
-      <Collapse open={open} id={formId} innerClassName="flex flex-col gap-4 pt-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <BuilderField label="Who approves for you">
-            <Combobox
-              value={toUserId}
-              onChange={setToUserId}
-              options={options}
-              isLoading={people.isPending}
-              placeholder="Pick a person"
-              label="Who approves for you"
-              searchPlaceholder="Search name, role or department"
-            />
-          </BuilderField>
-          <BuilderField label="Leave dates">
-            <DateRangePicker value={range} onChange={setRange} minDate={new Date()} maxSpanDays={MAX_COVER_DAYS} placeholder="Pick the leave dates" />
-          </BuilderField>
-        </div>
-        <div aria-live="polite" className="contents">
-          {warning && <NoticeBanner tone="warning" icon={CalendarOff}>{warning}</NoticeBanner>}
-        </div>
-        <Input
-          label="Note (optional)"
-          labelClassName="t-meta font-display font-semibold text-text-secondary"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          maxLength={191}
-          placeholder="e.g. On leave, back on the 4th"
-        />
+      <Collapse open={open} id={formId}>
+        <div className="flex flex-col gap-4 pt-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <BuilderField label="Who approves for you">
+              <Combobox
+                value={toUserId}
+                onChange={setToUserId}
+                options={options}
+                isLoading={people.isPending}
+                placeholder="Pick a person"
+                label="Who approves for you"
+                searchPlaceholder="Search name, role or department"
+              />
+            </BuilderField>
+            <BuilderField label="Leave dates">
+              <DateRangePicker value={range} onChange={setRange} minDate={new Date()} maxSpanDays={MAX_COVER_DAYS} placeholder="Pick the leave dates" />
+            </BuilderField>
+          </div>
+          <div aria-live="polite" className="contents">
+            {warning && <NoticeBanner tone="warning" icon={CalendarOff}>{warning}</NoticeBanner>}
+          </div>
+          <Input
+            label="Note (optional)"
+            labelClassName="t-meta font-display font-semibold text-text-secondary"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={191}
+            placeholder="e.g. On leave, back on the 4th"
+          />
 
-        <NoticeBanner tone="info" icon={Info}>
-          Until the end date they can decide on the checklists, tickets and delegations you can, and they get the same reminders. Nobody can approve work they do themselves. You can stop it any time.
-        </NoticeBanner>
-        {options.length === 0 && people.isSuccess && (
-          <p className="flex items-center gap-1.5 t-meta font-display text-text-muted">
-            <UserMinus size={13} aria-hidden="true" />
-            No other approver found to cover for you.
-          </p>
-        )}
+          <NoticeBanner tone="info" icon={Info}>
+            Until the end date they can decide on the checklists, tickets and delegations you can, and they get the same reminders. Nobody can approve work they do themselves. You can stop it any time.
+          </NoticeBanner>
+          {options.length === 0 && people.isSuccess && (
+            <p className="flex items-center gap-1.5 t-meta font-display text-text-muted">
+              <UserMinus size={13} aria-hidden="true" />
+              No other approver found to cover for you.
+            </p>
+          )}
 
-        <Button variant="primary" onClick={submit} isLoading={start.isPending} disabled={!canStart} className="w-full gap-1.5 font-display pointer-coarse:min-h-11 sm:w-fit">
-          {!start.isPending && <CalendarClock size={15} aria-hidden="true" />}
-          Start cover
-        </Button>
+          <Button variant="primary" onClick={submit} isLoading={start.isPending} disabled={!canStart} className="w-full gap-1.5 font-display pointer-coarse:min-h-11 sm:w-fit">
+            {!start.isPending && <CalendarClock size={15} aria-hidden="true" />}
+            Start cover
+          </Button>
+        </div>
       </Collapse>
     </section>
   );
