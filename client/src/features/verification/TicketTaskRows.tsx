@@ -1,8 +1,11 @@
 import { useAuth } from '../../context/AuthContext';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { TicketForm } from '../tickets/TicketForm';
-import { Check, CornerUpLeft, TicketPlus, ShieldCheck, Ticket as TicketIcon, CheckSquare, ChevronDown, AlertTriangle, Paperclip, UserRound, type LucideIcon } from 'lucide-react';
-import { IconChip, PriorityChip, DepartmentChip } from '../../components';
+import { Check, CornerUpLeft, TicketPlus, ShieldCheck, Ticket as TicketIcon, CheckSquare, ChevronDown, AlertTriangle, Paperclip, UserRound, MoreHorizontal, PanelRightOpen, type LucideIcon } from 'lucide-react';
+import { Button, Dropdown, IconChip, PriorityChip, DepartmentChip } from '../../components';
+import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, WorkPill, workNumber, type WorkPillTone } from '../../components/workCard';
+import { haptic } from '../../lib/haptics';
+import { taskCode } from '../tasks/taskDisplay';
 import { DecisionButtons, ROW_LINK, ROW_META, ROW_SURFACE, ROW_TITLE, WaitingTag } from './ChecklistQueueRow';
 import { CorrectionDialog } from './CorrectionDialog';
 import { previewCorrectionItems, type CorrectionItem, type SendBackPayload } from './correctionItems';
@@ -89,9 +92,13 @@ interface QueueRowProps {
   summary?: { total: number; done: number; missingPhotos: number };
   onWarm?: () => void;
   compact?: boolean;
+  /** Draw it like the Tickets and Delegation list cards (Team approvals) instead of the queue row. */
+  card?: { index: number; code: string; meta: string; pills: ReactNode };
 }
 
-const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting, facts, chips, note, evidence, onOpen, onApprove, approveLabel = 'Approve', onSendBack, rowId, correctionItems, workerNames, selection, expanded, onToggleExpanded, preview, summary, onWarm, compact = false }: QueueRowProps) => {
+const WAIT_PILL: Record<WaitingInfo['tone'], WorkPillTone> = { normal: 'neutral', slow: 'warning', late: 'urgent' };
+
+const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting, facts, chips, note, evidence, onOpen, onApprove, approveLabel = 'Approve', onSendBack, rowId, correctionItems, workerNames, selection, expanded, onToggleExpanded, preview, summary, onWarm, compact = false, card }: QueueRowProps) => {
   const [raising, setRaising] = useState(false);
   const draft = useReviewDraft(rowId);
 
@@ -123,6 +130,99 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
       wholeLabel="It goes back as a whole, nothing is reopened."
     />
   );
+
+  const raiseTicket = raiseTicketFrom && (
+    <TicketForm
+      onClose={() => setRaising(false)}
+      prefill={{ title: `Follow up: ${raiseTicketFrom}`.slice(0, 190), description: `Raised from the Verification Queue about "${raiseTicketFrom}".${raiseTicketPath ? ` Original: ${window.location.origin}${raiseTicketPath}` : ''}` }}
+    />
+  );
+
+  if (card) {
+    return (
+      <article
+        onPointerEnter={onWarm}
+        onFocus={onWarm}
+        className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-4 transition-colors duration-200 ease-out pointer-fine:hover:border-primary-500/40"
+      >
+        <button
+          type="button"
+          onClick={onOpen}
+          className="flex min-w-0 flex-col gap-2 rounded-lg text-left outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <span className={WORK_NUMBER_CLASS}>{workNumber(card.index)}</span>
+            <span className={WORK_CODE_CLASS}>{card.code}</span>
+            <span className="ml-auto flex shrink-0" title={waiting.title}>
+              <WorkPill label={`Done ${waiting.label} ago`} tone={WAIT_PILL[waiting.tone]} />
+            </span>
+          </span>
+          <span className={WORK_CARD_TITLE_CLASS}>{title}</span>
+          {card.meta && <span className={WORK_META_CLASS} title={card.meta}>{card.meta}</span>}
+        </button>
+
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {card.pills}
+          {summary && summary.total > 0 && (
+            <WorkPill
+              label={`Checklist ${summary.done}/${summary.total}${summary.missingPhotos > 0 ? `, ${summary.missingPhotos} photo${summary.missingPhotos === 1 ? '' : 's'} missing` : ''}`}
+              tone={complete ? 'success' : attentionNeeded ? 'danger' : 'muted'}
+            />
+          )}
+          {evidence.length > 0 && <WorkPill label={`${evidence.length} ${evidence.length === 1 ? 'file' : 'files'}`} tone="muted" />}
+        </div>
+
+        {note && (
+          <p className="text-sm font-display text-text-secondary leading-relaxed whitespace-pre-wrap break-words line-clamp-3 border-l-2 border-border pl-3">{note}</p>
+        )}
+        <EvidenceStrip files={evidence} />
+
+        <button type="button" aria-expanded={expanded} onClick={onToggleExpanded} className={ROW_LINK}>
+          <ChevronDown size={14} aria-hidden className={cn('transition-transform duration-150', expanded && 'rotate-180')} />
+          {expanded ? 'Hide checklist' : 'Check the checklist'}
+        </button>
+        {expanded && <div className="border-t border-border/50 pt-3">{preview(flagForCorrection)}</div>}
+
+        <div role="group" aria-label={`Actions for ${title}`} className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 border-t border-border/50 pt-3 sm:flex sm:justify-end">
+          <Dropdown
+            align="start"
+            title={title}
+            items={[
+              { label: 'Open details', icon: PanelRightOpen, onClick: onOpen },
+              ...(raiseTicketFrom ? [{ label: 'Raise a ticket about it', icon: TicketPlus, onClick: () => setRaising(true) }] : []),
+            ]}
+            trigger={
+              <button
+                type="button"
+                aria-label={`More for ${title}`}
+                className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border/70 text-text-secondary outline-none transition-colors duration-150 ease-out hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:mr-auto"
+              >
+                <MoreHorizontal size={18} aria-hidden="true" />
+              </button>
+            }
+          />
+          <Button
+            variant="outline"
+            onClick={() => { haptic('tap'); startCorrection(); }}
+            className="h-11 gap-1.5 border-danger/30 font-display text-danger transition-all duration-200 ease-out hover:border-danger/50 hover:bg-danger/10 hover:text-danger"
+          >
+            <CornerUpLeft size={16} aria-hidden="true" />
+            Send back
+          </Button>
+          <Button
+            onClick={() => { haptic('tap'); onApprove(); }}
+            className="h-11 gap-1.5 bg-success-strong font-display text-white transition-all duration-200 ease-out hover:bg-success-strong/90 hover:text-white"
+          >
+            <Check size={16} aria-hidden="true" />
+            <span className="truncate">{approveLabel}</span>
+          </Button>
+        </div>
+
+        {raising && raiseTicket}
+        {correctionDialog}
+      </article>
+    );
+  }
 
   if (compact) {
     return (
@@ -250,12 +350,7 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
         <DecisionButtons onSendBack={startCorrection} onApprove={onApprove} approveLabel={approveLabel} />
       </div>
 
-      {raising && raiseTicketFrom && (
-        <TicketForm
-          onClose={() => setRaising(false)}
-          prefill={{ title: `Follow up: ${raiseTicketFrom}`.slice(0, 190), description: `Raised from the Verification Queue about "${raiseTicketFrom}".${raiseTicketPath ? ` Original: ${window.location.origin}${raiseTicketPath}` : ''}` }}
-        />
-      )}
+      {raising && raiseTicket}
 
       {correctionDialog}
     </div>
@@ -334,7 +429,11 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
   );
 });
 
-export const TaskRow = memo(function TaskRow({ task, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false }: { task: Task } & DecisionProps & SelectableProps) {
+const TASK_PRIORITY_PILL: Record<Task['priority'], WorkPillTone> = { low: 'neutral', medium: 'warning', high: 'urgent' };
+
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
+export const TaskRow = memo(function TaskRow({ task, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false, cardIndex }: { task: Task; cardIndex?: number } & DecisionProps & SelectableProps) {
   const { user: signedIn } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const [warmed, setWarmed] = useState(false);
@@ -347,10 +446,25 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
   const latest = handIns.length ? handIns.reduce((a, b) => (new Date(b.createdAt) > new Date(a.createdAt) ? b : a)) : null;
   const since = new Date(task.submittedAt ?? latest?.createdAt ?? task.updatedAt).getTime();
   const waiting = waitingInfo(since, now);
+  const stageLabel = task.departmentId
+    ? task.approvalStage === 'HOD' ? (headsStillWaiting(task) > 1 ? `${headsStillWaiting(task)} heads approve first` : 'Head approves first') : task.hodApprovedAt ? 'Head approved, final check' : 'Final approval'
+    : null;
+  const card = cardIndex === undefined ? undefined : {
+    index: cardIndex,
+    code: taskCode(task.id),
+    meta: [task.assigneePerson ? `Done by ${task.assigneePerson.firstName}` : null, departmentName, task.dueDate ? `Due ${shortDate(task.dueDate)}` : null].filter(Boolean).join(' • '),
+    pills: (
+      <>
+        <WorkPill label={PRIORITY_MAP[task.priority].label} tone={TASK_PRIORITY_PILL[task.priority]} />
+        {stageLabel && stageLabel !== 'Head approves first' && <WorkPill label={stageLabel} tone="review" />}
+      </>
+    ),
+  };
 
   return (
     <>
       <QueueRow
+        card={card}
         icon={CheckSquare}
         raiseTicketFrom={task.title}
         raiseTicketPath={`/tasks?open=${task.id}`}

@@ -239,9 +239,20 @@ export const TeamWorkApprovals = () => {
       {visibleTasks.length > 0 && (
         <section aria-label="Finished work" className="flex flex-col gap-3">
           <SectionTitle icon={CheckSquare} title="Finished work" count={visibleTasks.length} hint="Done by your team. Check it, then approve or send it back." />
-          {visibleTasks.map((task) => (
-            <TaskRow key={task.id} task={task} now={now} departmentName={null} raisedByName={null} onApprove={approveTask} onSendBack={sendBackTask} />
-          ))}
+          <div className={WORK_GRID_CLASS}>
+            {visibleTasks.map((task, index) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                cardIndex={index}
+                now={now}
+                departmentName={departments?.find((d) => d.id === task.departmentId)?.name ?? null}
+                raisedByName={null}
+                onApprove={approveTask}
+                onSendBack={sendBackTask}
+              />
+            ))}
+          </div>
         </section>
       )}
     </div>
