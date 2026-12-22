@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Popover, PopoverTrigger, PopoverContent } from '../ui/popover';
+import { useRef, useState, type PointerEvent } from 'react';
+import { Popover, PopoverAnchor, PopoverContent } from '../ui/popover';
 
 export interface SidebarSummaryData {
   total: number;
@@ -28,6 +28,7 @@ const StatRow = ({ label, value, dotClassName }: { label: string; value: number;
   </div>
 );
 
+/** Sits inside the nav link, so a tap or click on it opens the page. The breakdown shows on mouse hover only. */
 export const SidebarSummaryBadge = ({ label, data, completedLabel = 'Completed' }: SidebarSummaryBadgeProps) => {
   const [open, setOpen] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
@@ -49,12 +50,12 @@ export const SidebarSummaryBadge = ({ label, data, completedLabel = 'Completed' 
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+      <PopoverAnchor asChild>
         <span
-          onMouseEnter={() => { cancelClose(); setOpen(true); }}
-          onMouseLeave={scheduleClose}
+          onPointerEnter={(e: PointerEvent) => { if (e.pointerType !== 'mouse') return; cancelClose(); setOpen(true); }}
+          onPointerLeave={scheduleClose}
           aria-hidden="true"
-          className={`shrink-0 min-w-[1.25rem] h-[1.125rem] px-1.5 rounded-full t-meta font-display font-bold flex items-center justify-center tabular-nums cursor-default ${
+          className={`relative z-10 ml-auto shrink-0 min-w-[1.25rem] h-[1.125rem] px-1.5 rounded-full t-meta font-display font-bold flex items-center justify-center tabular-nums ${
             data.overdue > 0
               ? 'bg-danger text-white'
               : 'bg-primary-600 text-white dark:bg-primary-500'
@@ -62,10 +63,12 @@ export const SidebarSummaryBadge = ({ label, data, completedLabel = 'Completed' 
         >
           {data.overdue > 0 ? data.overdue : data.due}
         </span>
-      </PopoverTrigger>
+      </PopoverAnchor>
       <PopoverContent
         onMouseEnter={cancelClose}
         onMouseLeave={scheduleClose}
+        onClick={(e) => e.stopPropagation()}
+        onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
         side="right"
         align="start"
