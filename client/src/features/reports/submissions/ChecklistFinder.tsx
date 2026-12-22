@@ -50,7 +50,7 @@ const CELL = cn(TD_CLASS, 'py-2.5 pointer-coarse:py-3');
 const MAX_NAMES = 2;
 /** More than this many people matching means the search is a fragment, not a person. */
 const MAX_PEOPLE_CARDS = 3;
-const FIELD_LABEL = 't-meta font-display font-semibold text-text-secondary';
+const FIELD_LABEL = 't-label';
 
 const frequencyLabel = (r: ChecklistRecurrence) => RECURRENCE_LABEL[r] ?? r;
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;

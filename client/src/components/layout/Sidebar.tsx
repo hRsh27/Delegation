@@ -418,7 +418,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
                   ].join(' ')}
                 >
                   <Icon
-                    size={19}
+                    size={20}
                     strokeWidth={isActive || hasActiveChild ? 2.4 : 2}
                     className="transition-transform duration-200 group-hover/link:scale-105"
                   />
@@ -721,7 +721,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
             title={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             className="absolute top-1/2 right-3 z-30 flex size-6 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-text-muted outline-none transition-colors duration-150 ease-out cursor-pointer hover:text-primary-600 hover:border-primary-300 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 after:absolute after:-inset-2.5 after:rounded-full after:content-['']"
           >
-            {isOpen ? <ChevronLeft size={13} strokeWidth={2.5} /> : <ChevronRight size={13} strokeWidth={2.5} />}
+            {isOpen ? <ChevronLeft size={16} strokeWidth={2.5} /> : <ChevronRight size={16} strokeWidth={2.5} />}
           </button>
         )}
       </div>

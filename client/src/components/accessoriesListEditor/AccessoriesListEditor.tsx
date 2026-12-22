@@ -104,7 +104,7 @@ export const AccessoriesListEditor = ({
               className="flex items-center justify-center size-5 pointer-coarse:size-11 rounded-full text-text-muted cursor-pointer hover:bg-danger/10 hover:text-danger transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
               aria-label={`Remove ${name}`}
             >
-              <X size={11} />
+              <X size={12} />
             </button>
           </span>
           );

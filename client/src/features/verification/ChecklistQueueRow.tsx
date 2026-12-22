@@ -161,14 +161,14 @@ export const ChecklistQueueRow = memo(function ChecklistQueueRow({
             <span className={ROW_META}>
               {row.storeName && (
                 <span className="inline-flex items-center gap-1">
-                  <Store size={11} aria-hidden /> {row.storeName}
+                  <Store size={12} aria-hidden /> {row.storeName}
                 </span>
               )}
               {showDepartment && <span>{row.deptName}</span>}
-              {showDate && <span className="inline-flex items-center gap-1 font-semibold text-text-secondary"><CalendarDays size={11} aria-hidden /> {row.periodText}</span>}
+              {showDate && <span className="inline-flex items-center gap-1 font-semibold text-text-secondary"><CalendarDays size={12} aria-hidden /> {row.periodText}</span>}
             </span>
             <span className={cn('inline-flex items-center gap-1 t-meta font-display font-medium', instance.submittedAt ? 'text-text-secondary' : 'text-text-light')}>
-              <Send size={11} aria-hidden />
+              <Send size={12} aria-hidden />
               <span className="truncate">{submitted}</span>
             </span>
           </span>
@@ -185,7 +185,7 @@ export const ChecklistQueueRow = memo(function ChecklistQueueRow({
             onClick={() => setShowQuestions((v) => !v)}
             className={ROW_LINK}
           >
-            <ChevronDown size={14} aria-hidden className={cn('transition-transform duration-150', showQuestions && 'rotate-180')} />
+            <ChevronDown size={16} aria-hidden className={cn('transition-transform duration-150', showQuestions && 'rotate-180')} />
             {showQuestions ? 'Hide questions' : `Show ${instance.items.length} ${instance.items.length === 1 ? 'question' : 'questions'}`}
           </button>
         )}

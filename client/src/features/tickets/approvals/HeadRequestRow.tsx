@@ -72,7 +72,7 @@ export const HeadRequestRow = ({ ticket, now, departmentName, embedded = false }
               <Avatar name={raiserName} />
               <span className="truncate">{raiserName ?? 'Someone'}{ticket.raisedByDepartment ? <span className="font-normal text-text-muted">, {ticket.raisedByDepartment}</span> : null}</span>
             </span>
-            <ArrowRight size={13} className="shrink-0 text-text-light" strokeWidth={2.5} aria-hidden="true" />
+            <ArrowRight size={16} className="shrink-0 text-text-light" strokeWidth={2.5} aria-hidden="true" />
             <span className="inline-flex min-w-0 items-center gap-1.5">
               <Avatar name={assigneeName} />
               <span className={`truncate ${assigneeName ? '' : 'text-text-muted'}`}>{assigneeName ?? 'No person yet'}</span>
@@ -104,7 +104,7 @@ export const HeadRequestRow = ({ ticket, now, departmentName, embedded = false }
 
       {needsPerson && (
         <div className="flex flex-col gap-1.5">
-          <span className="t-meta font-display font-semibold text-text-secondary">Give it to someone (optional). Leave it empty and anyone in {departmentName ?? 'your team'} can claim it.</span>
+          <span className="t-label">Give it to someone (optional). Leave it empty and anyone in {departmentName ?? 'your team'} can claim it.</span>
           <AssigneeField
             single
             hideLabel

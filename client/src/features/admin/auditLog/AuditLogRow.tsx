@@ -139,7 +139,7 @@ export const AuditLogRow = memo(({ log, resolvers }: { log: AuditLog; resolvers?
             className="min-h-11 self-start px-2.5 font-bold text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200 sm:min-h-8"
           >
             {expandLabel(expanded, isChangeKind, hiddenCount, rows.length)}
-            <ChevronDown size={14} strokeWidth={2.5} aria-hidden className={cn('transition-transform duration-200', expanded && 'rotate-180')} />
+            <ChevronDown size={16} strokeWidth={2.5} aria-hidden className={cn('transition-transform duration-200', expanded && 'rotate-180')} />
           </Button>
         )}
       </div>

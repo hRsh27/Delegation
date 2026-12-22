@@ -48,7 +48,7 @@ export const BuilderQuickAdd = ({ kinds, storeIds = [], onStoreCreated, onPerson
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="flex items-center gap-1.5 t-meta font-display font-medium text-text-muted">
-        <Plus size={13} aria-hidden />
+        <Plus size={14} aria-hidden />
         Missing one?
       </span>
       {allowed.map((kind) => {

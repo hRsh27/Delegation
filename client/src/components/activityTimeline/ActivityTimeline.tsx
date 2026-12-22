@@ -208,7 +208,7 @@ export const ActivityTimeline = ({ entityType, entityId, limit: initialLimit = P
           disabled={isFetching}
           className="inline-flex items-center justify-center gap-1.5 self-start min-h-9 px-3 rounded-full border border-border t-meta font-display font-semibold text-text-secondary hover:border-border-hover hover:text-text disabled:opacity-60 disabled:cursor-wait transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
         >
-          {isFetching ? <Loader2 size={13} className="animate-spin" /> : <ChevronDown size={13} strokeWidth={2.5} />}
+          {isFetching ? <Loader2 size={13} className="animate-spin" /> : <ChevronDown size={16} strokeWidth={2.5} />}
           Show older ({total - rows.length})
         </button>
       )}

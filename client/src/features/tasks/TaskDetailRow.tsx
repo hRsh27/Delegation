@@ -39,7 +39,7 @@ export const TaskPrioritySegment = ({ value, onChange, disabled }: { value: Task
             on ? PRIORITY_SEGMENT[p].on : 'text-text-muted hover:text-text',
           )}
         >
-          {on && p === 'high' && <ArrowUp className="size-3.5" strokeWidth={2.75} aria-hidden="true" />}
+          {on && p === 'high' && <ArrowUp className="size-4" strokeWidth={2.75} aria-hidden="true" />}
           {PRIORITY_SEGMENT[p].label}
         </button>
       );

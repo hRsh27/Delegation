@@ -228,7 +228,7 @@ export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
                         onChange={(e) => updateRow(row.rowIndex, { title: e.target.value })}
                         disabled={row.excluded}
                         placeholder="Title"
-                        className={`w-40 px-2.5 py-1.5 text-base sm:text-sm bg-surface border border-border rounded-lg outline-none focus:border-primary-500 disabled:opacity-60 ${requiredFieldRing(row.title.trim())}`}
+                        className={`field-box w-40 ${requiredFieldRing(row.title.trim())}`}
                       />
                     </td>
                     <td className="px-3 py-2">
@@ -285,7 +285,7 @@ export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
                       )}
                       {row.unmatchedLabelNames.length > 0 && (
                         <span className="flex items-center gap-1 text-warning font-medium mt-0.5" title={row.unmatchedLabelNames.join(', ')}>
-                          <TagIcon size={11} /> {row.unmatchedLabelNames.length} unmatched
+                          <TagIcon size={12} /> {row.unmatchedLabelNames.length} unmatched
                         </span>
                       )}
                       {!row.tagIds.length && !row.unmatchedLabelNames.length && <span className="text-text-light">None</span>}
@@ -321,7 +321,7 @@ export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
           {summary.failed.length > 0 && (
             <div className="w-full max-w-sm text-left mt-2">
               <p className="t-meta font-display font-semibold text-danger flex items-center gap-1.5 mb-1.5">
-                <AlertCircle size={13} /> {summary.failed.length} row{summary.failed.length === 1 ? '' : 's'} failed
+                <AlertCircle size={14} /> {summary.failed.length} row{summary.failed.length === 1 ? '' : 's'} failed
               </p>
               <ul className="flex flex-col gap-1 t-meta font-display text-text-muted max-h-32 overflow-y-auto">
                 {summary.failed.map((f) => (

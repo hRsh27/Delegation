@@ -231,7 +231,7 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
               <p className="t-card font-display font-bold text-text">Get the template</p>
               <p className="t-meta text-text-secondary">An Excel sheet with dropdown lists for category, team, person and priority.</p>
               <Button type="button" variant="outline" size="sm" onClick={() => void handleTemplate()} isLoading={downloading} className="mt-auto max-sm:h-11">
-                <Download size={15} aria-hidden />
+                <Download size={16} aria-hidden />
                 Download template
               </Button>
             </li>
@@ -275,7 +275,7 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
 
           <details className="rounded-lg border border-border bg-surface">
             <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 t-card font-display font-semibold text-text">
-              <ClipboardPaste size={15} aria-hidden />
+              <ClipboardPaste size={16} aria-hidden />
               Or paste rows copied from Excel or Google Sheets
             </summary>
             <div className="flex flex-col gap-3 px-4 pb-4">
@@ -285,7 +285,7 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
                 onChange={(e) => setPasted(e.target.value)}
                 rows={5}
                 placeholder="Paste here"
-                className="w-full rounded-md border border-border bg-surface p-3 t-meta text-text outline-none focus:border-primary-600"
+                className="field-box"
               />
               <div className="flex justify-end">
                 <Button type="button" size="sm" onClick={handlePaste} disabled={!pasted.trim() || previewMutation.isPending} className="max-sm:h-11">
@@ -329,7 +329,7 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
                         onChange={(e) => updateRow(row.rowIndex, { title: e.target.value })}
                         disabled={row.excluded}
                         placeholder="Title"
-                        className={`w-36 px-2.5 py-1.5 pointer-coarse:h-11 t-meta bg-surface border border-border rounded-lg outline-none focus:border-primary-500 disabled:opacity-60 ${requiredFieldRing(row.title.trim())}`}
+                        className={`field-box w-36 ${requiredFieldRing(row.title.trim())}`}
                       />
                     </td>
                     <td className="px-3 py-2">
@@ -338,7 +338,7 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
                         onChange={(e) => updateRow(row.rowIndex, { description: e.target.value })}
                         disabled={row.excluded}
                         placeholder="Description"
-                        className={`w-40 px-2.5 py-1.5 pointer-coarse:h-11 t-meta bg-surface border border-border rounded-lg outline-none focus:border-primary-500 disabled:opacity-60 ${requiredFieldRing(row.description.trim())}`}
+                        className={`field-box w-40 ${requiredFieldRing(row.description.trim())}`}
                       />
                     </td>
                     <td className="px-3 py-2">
@@ -413,7 +413,7 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
                         onChange={(e) => updateRow(row.rowIndex, { tatHours: e.target.value, tatHoursInvalid: false })}
                         disabled={row.excluded}
                         placeholder={row.raw.dueDate ? `Due ${row.raw.dueDate}` : 'Default'}
-                        className={`w-20 px-2.5 py-1.5 pointer-coarse:h-11 t-meta bg-surface border border-border rounded-lg outline-none focus:border-primary-500 disabled:opacity-60 ${row.tatHoursInvalid || tatBad(row.tatHours) ? 'ring-2 ring-danger/40' : ''}`}
+                        className={`field-box w-20 ${row.tatHoursInvalid || tatBad(row.tatHours) ? 'ring-2 ring-danger/40' : ''}`}
                       />
                     </td>
                     <td className="px-3 py-2 t-meta min-w-36">
@@ -433,7 +433,7 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
                       )}
                       {row.unmatchedLabelNames.length > 0 && (
                         <span className="flex items-center gap-1 text-warning font-medium mt-0.5" title={row.unmatchedLabelNames.join(', ')}>
-                          <TagIcon size={11} /> {row.unmatchedLabelNames.length} unmatched
+                          <TagIcon size={12} /> {row.unmatchedLabelNames.length} unmatched
                         </span>
                       )}
                       {!row.tagIds.length && !row.unmatchedLabelNames.length && <span className="text-text-light">None</span>}
@@ -469,7 +469,7 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
           {summary.failed.length > 0 && (
             <div className="w-full max-w-sm text-left mt-2">
               <p className="t-meta font-display font-semibold text-danger flex items-center gap-1.5 mb-1.5">
-                <AlertCircle size={13} /> {summary.failed.length} row{summary.failed.length === 1 ? '' : 's'} failed
+                <AlertCircle size={14} /> {summary.failed.length} row{summary.failed.length === 1 ? '' : 's'} failed
               </p>
               <ul className="flex flex-col gap-1 t-meta font-display text-text-muted max-h-32 overflow-y-auto">
                 {summary.failed.map((f) => (

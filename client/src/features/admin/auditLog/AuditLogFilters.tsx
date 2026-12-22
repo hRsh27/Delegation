@@ -22,7 +22,7 @@ const SOURCE_OPTIONS: ComboboxOption[] = AUDIT_SOURCES.map((value) => ({
   label: value === 'APP' ? 'App' : SOURCE_CONFIG[value].label,
 }));
 
-const FIELD_LABEL = 't-meta font-display font-medium text-text-secondary';
+const FIELD_LABEL = 't-label';
 const CONTROL = 'h-11 rounded-xl';
 
 const shortDay = (d: Date) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -80,10 +80,10 @@ export const AuditLogFilters = ({ filter, onChange, onClearAll, users }: AuditLo
           aria-expanded={open}
           aria-controls="audit-filter-panel"
         >
-          <SlidersHorizontal size={15} aria-hidden />
+          <SlidersHorizontal size={16} aria-hidden />
           Filters
           <CountBadge count={count} label={`${count} ${count === 1 ? 'filter' : 'filters'} on`} />
-          <ChevronDown size={15} aria-hidden className={cn('transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
+          <ChevronDown size={16} aria-hidden className={cn('transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
         </Button>
         <AppliedFilters items={applied} onClearAll={onClearAll} />
       </div>

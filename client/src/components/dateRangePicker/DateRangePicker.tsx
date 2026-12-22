@@ -243,19 +243,18 @@ export function DateRangePicker({
       disabled={disabled}
       aria-label={hasValue ? `${dueOnly ? 'Due' : 'Dates'}: ${label}` : placeholder}
       className={cn(
-        'grid w-full items-stretch gap-1.5 rounded-xl border bg-surface p-1.5 text-left transition-all cursor-pointer outline-none focus-visible:ring-4 focus-visible:ring-primary-500/15 focus-visible:border-primary-400',
-        'disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-surface-hover',
+        'field-box grid items-stretch gap-3 text-left cursor-pointer',
         tileSlots.length === 2 ? 'grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]' : 'grid-cols-1',
-        open ? 'border-primary-500' : invalid ? 'border-danger/60' : 'border-border/70 hover:border-primary-400/70',
+        invalid && !open && 'border-danger',
         hasValue && !disabled && 'pr-10 pointer-coarse:pr-12',
         triggerClassName,
       )}
     >
       {tileSlots.map((slot) => (
         <span key={slot.key} className="contents">
-          <span className="flex min-w-0 items-center gap-2 rounded-lg bg-surface-hover/60 px-2 py-1.5">
-            <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-md', slot.date ? 'bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300' : 'bg-surface text-text-light')} aria-hidden="true">
-              {slot.key === 'from' ? <CalendarIcon size={14} strokeWidth={2.4} /> : <Clock size={14} strokeWidth={2.4} />}
+          <span className="flex min-w-0 items-center gap-2">
+            <span className={"shrink-0 text-text-muted"} aria-hidden="true">
+              {slot.key === 'from' ? <CalendarIcon size={16} /> : <Clock size={16} />}
             </span>
             <span className="flex min-w-0 flex-col">
               <span className="t-meta font-display font-medium text-text-muted leading-tight">{slot.label}</span>
@@ -298,7 +297,7 @@ export function DateRangePicker({
             key={preset.label}
             type="button"
             onClick={() => applyPreset(preset)}
-            className="h-8 pointer-coarse:h-11 px-3 rounded-full border border-border/70 bg-surface-hover/60 t-meta font-display font-semibold text-text-secondary hover:border-primary-500/40 hover:bg-primary-500/10 hover:text-primary-700 dark:hover:text-primary-300 transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
+            className="h-8 pointer-coarse:h-11 px-3 rounded-full border border-border/70 bg-surface-hover/60 text-sm font-medium text-text-secondary hover:border-primary-500/40 hover:bg-primary-500/10 hover:text-primary-700 dark:hover:text-primary-300 transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
           >
             {preset.label}
           </button>
@@ -320,11 +319,11 @@ export function DateRangePicker({
           );
           const box = cn(
             'flex flex-col gap-0.5 px-3 py-1.5 rounded-xl border text-left',
-            slot.active ? 'border-primary-500/60 bg-gradient-to-br from-primary-500/12 to-transparent' : 'border-border/60 bg-surface-hover/40',
+            slot.active ? 'border-primary-500/60 bg-primary-500/10' : 'border-border/60 bg-surface-hover/40',
           );
           return (
             <div key={slot.key} className="contents">
-              {i === 1 && !slotMode && <ChevronRight size={14} className="text-text-light" aria-hidden="true" />}
+              {i === 1 && !slotMode && <ChevronRight size={16} className="text-text-light" aria-hidden="true" />}
               {slotMode ? (
                 <button
                   type="button"
@@ -460,15 +459,13 @@ export function DateRangePicker({
           type="button"
           disabled={disabled}
           className={cn(
-            'flex items-center gap-2.5 w-full min-h-11 py-1 px-2.5 rounded-xl border bg-surface text-sm text-left transition-all cursor-pointer outline-none focus-visible:ring-4 focus-visible:ring-primary-500/15 focus-visible:border-primary-400',
-            'disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-surface-hover',
-            open ? 'border-primary-500' : 'border-border/70 hover:border-primary-400/70',
+            'field-box flex items-center gap-2 text-left cursor-pointer',
             hasValue && !disabled && 'pr-10 pointer-coarse:pr-12',
             triggerClassName,
           )}
         >
-          <span className="flex items-center justify-center size-7 rounded-lg bg-primary-500/10 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300 shrink-0"><CalendarIcon size={15} strokeWidth={2.4} /></span>
-          <span className={cn('min-w-0 line-clamp-2 leading-snug font-display', (hasValue || placeholderIsValue) ? 'text-text font-medium' : 'text-text-muted font-medium')}>
+          <CalendarIcon size={16} className="shrink-0 text-text-muted" aria-hidden />
+          <span className={cn('min-w-0 line-clamp-2 leading-snug', (hasValue || placeholderIsValue) ? 'text-text' : 'text-text-light font-normal')}>
             {label}
           </span>
         </button>
@@ -477,14 +474,14 @@ export function DateRangePicker({
         <button
           type="button"
           aria-label="Clear date range"
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 text-text-light bg-surface-hover hover:bg-danger/10 hover:text-danger rounded-full transition-colors shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
+          className="absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-text-muted transition-colors duration-150 cursor-pointer outline-none hover:bg-surface-hover hover:text-danger focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
           onClick={(e) => {
             e.stopPropagation();
             setDraft({ from: null, to: null });
             onChange({ from: null, to: null });
           }}
         >
-          <X size={14} strokeWidth={2.5} />
+          <X size={16} />
         </button>
       )}
     >

@@ -39,7 +39,7 @@ const AppliedChip = ({ label, onRemove }: { label: string; onRemove: () => void 
       aria-label={`Remove filter: ${label}`}
       className="relative flex items-center justify-center size-6 shrink-0 rounded-full text-text-muted hover:text-text hover:bg-surface-hover transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5"
     >
-      <X size={13} aria-hidden />
+      <X size={14} aria-hidden />
     </button>
   </span>
 );
@@ -69,7 +69,7 @@ export const QueueToolbar = ({ params, patch, lookups, attentionAvailable, filte
           )}
         >
           <span className="sr-only">Search by title, person or store</span>
-          <Search size={15} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-text-light pointer-events-none" />
+          <Search size={16} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-text-light pointer-events-none" />
           <input
             type="search"
             value={params.q}

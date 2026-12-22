@@ -32,7 +32,7 @@ const SelectCheckbox = ({ checked, onChange, label }: { checked: boolean; onChan
         checked ? 'bg-primary-600 border-primary-600 text-white' : 'bg-surface border-border hover:border-primary-400',
       )}
     >
-      <Check size={13} strokeWidth={3} className={cn('transition-all duration-150', checked ? 'opacity-100 scale-100' : 'opacity-0 scale-50')} />
+      <Check size={14} strokeWidth={3} className={cn('transition-all duration-150', checked ? 'opacity-100 scale-100' : 'opacity-0 scale-50')} />
     </div>
   </label>
 );
@@ -193,7 +193,7 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
             </span>
             <span className={ROW_META}>
               <span className="inline-flex items-start gap-1 min-w-0">
-                <UserRound size={11} aria-hidden className="mt-0.5 shrink-0" />
+                <UserRound size={12} aria-hidden className="mt-0.5 shrink-0" />
                 <span className="min-w-0 line-clamp-2">{facts}</span>
               </span>
             </span>
@@ -211,7 +211,7 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
             'inline-flex items-center gap-1 shrink-0 t-meta font-display font-bold px-1.5 py-0.5 rounded',
             complete ? 'bg-success/10 text-success' : attentionNeeded ? 'bg-alert text-white' : 'bg-border/40 text-text-muted',
           )}>
-            {attentionNeeded && <AlertTriangle size={11} strokeWidth={2.5} aria-hidden />}
+            {attentionNeeded && <AlertTriangle size={12} strokeWidth={2.5} aria-hidden />}
             {summary.done}/{summary.total} done
             {summary.missingPhotos > 0 && `, ${summary.missingPhotos} photo${summary.missingPhotos === 1 ? '' : 's'} missing`}
           </span>
@@ -229,7 +229,7 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button type="button" aria-expanded={expanded} onClick={onToggleExpanded} className={ROW_LINK}>
-          <ChevronDown size={14} aria-hidden className={cn('transition-transform duration-150', expanded && 'rotate-180')} />
+          <ChevronDown size={16} aria-hidden className={cn('transition-transform duration-150', expanded && 'rotate-180')} />
           {expanded ? 'Hide checklist' : 'Show checklist'}
         </button>
         {raiseTicketFrom && (

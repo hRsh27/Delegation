@@ -107,7 +107,7 @@ const ComplianceRow = memo(({ instance, storeName, nameById, namesLoading }: Com
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 t-meta font-display text-text-muted">
-          {storeName && <span className="flex items-center gap-1"><Store size={11} aria-hidden /> {storeName}</span>}
+          {storeName && <span className="flex items-center gap-1"><Store size={12} aria-hidden /> {storeName}</span>}
           <span>{formatPeriodSpan(instance)}</span>
           {!complete && deadlineTime && <span>Due {deadlineTime}</span>}
         </div>
@@ -182,7 +182,7 @@ const ActiveFilterChip = ({ label, onRemove }: { label: string; onRemove: () => 
       aria-label={`Remove filter: ${label}`}
       className="relative flex size-6 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 hover:bg-surface-active hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5"
     >
-      <X size={13} aria-hidden />
+      <X size={14} aria-hidden />
     </button>
   </span>
 );
@@ -332,10 +332,10 @@ export const ChecklistComplianceBoard = () => {
             aria-expanded={filtersOpen}
             aria-controls="compliance-filter-panel"
           >
-            <SlidersHorizontal size={15} aria-hidden />
+            <SlidersHorizontal size={16} aria-hidden />
             Filters
             <CountBadge count={filterCount} label={`${filterCount} ${filterCount === 1 ? 'filter' : 'filters'} on`} />
-            <ChevronDown size={15} aria-hidden className={cn('transition-transform duration-200 motion-reduce:transition-none', filtersOpen && 'rotate-180')} />
+            <ChevronDown size={16} aria-hidden className={cn('transition-transform duration-200 motion-reduce:transition-none', filtersOpen && 'rotate-180')} />
           </Button>
 
           {storeId && <ActiveFilterChip label={storeNameById.get(storeId) ?? 'Store'} onRemove={() => setStoreId('')} />}
@@ -415,7 +415,7 @@ export const ChecklistComplianceBoard = () => {
                 htmlFor="compliance-include-deleted"
                 className={cn(
                   CONTROL_H,
-                  'flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-surface px-3 t-meta font-display font-medium text-text-secondary transition-colors duration-150 hover:border-border-hover',
+                  'flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-surface px-3 t-label transition-colors duration-150 hover:border-border-hover',
                 )}
               >
                 <Switch id="compliance-include-deleted" checked={includeDeleted} onChange={setIncludeDeleted} />

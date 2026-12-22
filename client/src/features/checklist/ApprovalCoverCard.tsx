@@ -100,7 +100,6 @@ export const ApprovalCoverCard = () => {
       </div>
       <Input
         label="Note (optional)"
-        labelClassName="t-meta font-display font-semibold text-text-secondary"
         value={note}
         onChange={(e) => setNote(e.target.value)}
         maxLength={191}
@@ -109,7 +108,7 @@ export const ApprovalCoverCard = () => {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Button variant="primary" onClick={submit} isLoading={start.isPending} disabled={!canStart} className="w-full gap-1.5 font-display pointer-coarse:min-h-11 sm:w-fit">
-          {!start.isPending && <CalendarClock size={15} aria-hidden="true" />}
+          {!start.isPending && <CalendarClock size={16} aria-hidden="true" />}
           Start cover
         </Button>
       </div>
@@ -119,7 +118,7 @@ export const ApprovalCoverCard = () => {
       </NoticeBanner>
       {options.length === 1 && !people.isPending && (
         <p className="flex items-center gap-1.5 t-meta font-display text-text-muted">
-          <UserMinus size={13} aria-hidden="true" />
+          <UserMinus size={14} aria-hidden="true" />
           No other approver found to cover for you.
         </p>
       )}

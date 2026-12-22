@@ -54,12 +54,12 @@ export const PickerShell = ({
           className="p-0 gap-0 flex flex-col rounded-t-2xl max-h-[92dvh] overflow-hidden"
         >
           <div className="shrink-0 flex items-center justify-between gap-3 pl-5 pr-2 pt-3 pb-1">
-            <DialogTitle className="text-base font-display font-semibold text-text">{title}</DialogTitle>
+            <DialogTitle className="t-section font-display font-semibold text-text">{title}</DialogTitle>
             <DialogClose
               aria-label="Close"
               className="flex items-center justify-center size-11 rounded-full text-text-muted hover:text-text hover:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
             >
-              <X size={18} strokeWidth={2.5} />
+              <X size={18} />
             </DialogClose>
           </div>
           <DialogDescription className="sr-only">Make your choice below.</DialogDescription>

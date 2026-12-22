@@ -125,7 +125,7 @@ export const LabelsPage = () => {
                       Delete ({removable.length})
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => setPicked(new Set())} aria-label="Clear selection" className="h-9 font-display font-semibold max-sm:h-11">
-                      <X size={15} aria-hidden />
+                      <X size={16} aria-hidden />
                     </Button>
                   </>
                 )}

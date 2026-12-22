@@ -186,7 +186,7 @@ export const UserImportModal = ({ onClose }: UserImportModalProps) => {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="t-card font-display font-semibold text-text">Columns we read</p>
               <Button type="button" variant="outline" size="sm" onClick={downloadTemplate} className="gap-1.5 max-sm:h-11">
-                <Download size={15} aria-hidden="true" />
+                <Download size={16} aria-hidden="true" />
                 Download template
               </Button>
             </div>
@@ -265,7 +265,7 @@ export const UserImportModal = ({ onClose }: UserImportModalProps) => {
                     </span>
                     {row.problem && (
                       <span className="flex items-start gap-1.5 t-meta font-medium text-danger">
-                        <AlertCircle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
                         Row {row.rowIndex}: {row.problem}
                       </span>
                     )}

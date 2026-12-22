@@ -175,16 +175,14 @@ export function DatePicker({
           type="button"
           disabled={disabled}
           className={cn(
-            'w-full flex items-center gap-2.5 h-10 pointer-coarse:min-h-11 px-2.5 rounded-xl border bg-surface text-sm transition-all cursor-pointer outline-none focus-visible:ring-4 focus-visible:ring-primary-500/15 focus-visible:border-primary-400',
-            'disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-surface-hover',
-            open ? 'border-primary-500' : 'border-border/70 hover:border-primary-400/70',
+            'field-box flex items-center gap-2 text-left cursor-pointer',
             value && 'pr-9 pointer-coarse:pr-11',
             className,
             triggerClassName,
           )}
         >
-          <span className="flex items-center justify-center size-6 rounded-lg bg-primary-500/10 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300 shrink-0"><CalendarIcon size={14} strokeWidth={2.4} /></span>
-          <span className={cn('truncate', value ? 'text-text font-medium' : 'text-text-light font-medium')}>
+          <CalendarIcon size={16} className="shrink-0 text-text-muted" aria-hidden />
+          <span className={cn('min-w-0 line-clamp-2 leading-snug', value ? 'text-text' : 'text-text-light font-normal')}>
             {value ? formatDay(value) + (showTime ? `, ${formatClock(value)}` : '') : placeholder}
           </span>
         </button>
@@ -193,13 +191,13 @@ export function DatePicker({
         <button
           type="button"
           aria-label="Clear date"
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 text-text-light bg-surface-hover hover:bg-danger/10 hover:text-danger rounded-full transition-colors shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
+          className="absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-text-muted transition-colors duration-150 cursor-pointer outline-none hover:bg-surface-hover hover:text-danger focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
           onClick={(e) => {
             e.stopPropagation();
             onChange(null);
           }}
         >
-          <X size={14} strokeWidth={2.5} />
+          <X size={16} />
         </button>
       )}
     >

@@ -28,7 +28,7 @@ export const ChecklistMultiPicker = ({ checklists, selectedIds, onChange, isLoad
       <span className={`min-w-0 flex-1 truncate t-card font-display font-semibold ${picked.length ? 'text-text' : 'text-text-muted'}`}>
         {picked.length === 0 ? 'Every checklist' : picked.length === 1 ? picked[0].title : `${picked.length} checklists`}
       </span>
-      <ChevronDown size={14} className="shrink-0 text-text-light" aria-hidden />
+      <ChevronDown size={16} className="shrink-0 text-text-light" aria-hidden />
     </button>
   );
 

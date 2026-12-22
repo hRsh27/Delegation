@@ -83,11 +83,11 @@ export const CalendarGrid = ({ month, onMonthChange, getDayState, onSelect, onHo
       <div className="flex items-center justify-between gap-1">
         {mode === 'days' ? (
           <button type="button" onClick={() => onMonthChange(shiftMonth(month, -1))} aria-label="Previous month" className={navButton}>
-            <ChevronLeft size={17} />
+            <ChevronLeft size={18} />
           </button>
         ) : (
           <button type="button" onClick={() => setJumpYear((y) => y - 1)} aria-label="Previous year" className={navButton}>
-            <ChevronLeft size={17} />
+            <ChevronLeft size={18} />
           </button>
         )}
 
@@ -99,16 +99,16 @@ export const CalendarGrid = ({ month, onMonthChange, getDayState, onSelect, onHo
           className="inline-flex items-center gap-1 h-9 pointer-coarse:h-11 px-3 rounded-full text-sm font-display font-bold text-text tracking-tight hover:bg-primary-500/10 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 transition-colors [-webkit-tap-highlight-color:transparent]"
         >
           {mode === 'days' ? `${MONTH_LABELS[monthIndex]} ${month.getFullYear()}` : jumpYear}
-          <ChevronDown size={14} strokeWidth={2.5} className={cn('text-text-light transition-transform duration-200', mode === 'months' && 'rotate-180')} />
+          <ChevronDown size={16} strokeWidth={2.5} className={cn('text-text-light transition-transform duration-200', mode === 'months' && 'rotate-180')} />
         </button>
 
         {mode === 'days' ? (
           <button type="button" onClick={() => onMonthChange(shiftMonth(month, 1))} aria-label="Next month" className={navButton}>
-            <ChevronRight size={17} />
+            <ChevronRight size={18} />
           </button>
         ) : (
           <button type="button" onClick={() => setJumpYear((y) => y + 1)} aria-label="Next year" className={navButton}>
-            <ChevronRight size={17} />
+            <ChevronRight size={18} />
           </button>
         )}
       </div>

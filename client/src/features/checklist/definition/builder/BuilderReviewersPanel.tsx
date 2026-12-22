@@ -27,7 +27,7 @@ export const BuilderReviewersPanel = ({ storeIds, reviewerIds, onReviewerIdsChan
         <div className="flex flex-col gap-2 rounded-xl bg-surface-hover/60 p-3">
           <span className="flex flex-wrap items-center gap-2">
             <IconChip icon={false} label="Department head" />
-            <ArrowRight size={14} className="text-text-muted" aria-hidden />
+            <ArrowRight size={16} className="text-text-muted" aria-hidden />
             <IconChip icon={false} label="PC" />
           </span>
           <span className="t-meta text-text-muted">A department head sees and approves a run only when picked below. With no head picked, it goes straight to PC.</span>
