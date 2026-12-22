@@ -94,7 +94,7 @@ export const DirectoryPage = () => {
           <TabsList className="hidden h-auto w-full flex-wrap gap-0 overflow-visible rounded-none border-b border-border bg-transparent p-0 ring-0 [&>span[aria-hidden=true]]:hidden sm:flex">
             {visibleTabs.map(({ value, label, icon: Icon }) => (
               <TabsTrigger key={value} value={value} className={TAB_CLASS}>
-                <Icon className="size-3.5" aria-hidden />
+                <Icon className="size-4 sm:size-3.5" aria-hidden />
                 {label}
               </TabsTrigger>
             ))}

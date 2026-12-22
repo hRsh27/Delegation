@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import { Dropdown, Fab, type FabAction } from '../../../../components';
 import { useIsPhone } from '../../../../lib/useMediaQuery';
 import { useAddSlot } from './addSlot';
-import { PHONE_ICON_BUTTON } from './iconButton';
+import { PHONE_ICON_BUTTON } from '../../../../components/iconButton';
 
 interface AddActionProps {
   label: string;

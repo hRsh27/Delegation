@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { toast } from 'sonner';
 import { ArrowLeft, ClipboardX } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Breadcrumbs, EmptyState, InlineError, PANEL_CLASS } from '../../../../components';
+import { Breadcrumbs, Button, EmptyState, InlineError, PANEL_CLASS } from '../../../../components';
 import { useConfirm } from '@/components/confirmDialog';
 import { ApiError } from '../../../../api/http';
 import { userApi } from '../../../../api/users';
@@ -34,13 +34,18 @@ import { BuilderReviewStep } from './wizard/BuilderReviewStep';
 import { BuilderFooter } from './wizard/BuilderFooter';
 import { EmbeddedBuilderContext } from './embeddedBuilder';
 import { BuilderHeader } from './BuilderHeader';
+import { BuilderPhoneHeader } from './phone/BuilderPhoneHeader';
+import { BuilderPhoneMenu } from './phone/BuilderPhoneMenu';
+import { BuilderSetupPhone } from './phone/BuilderSetupPhone';
+import { BuilderPeoplePhone } from './phone/BuilderPeoplePhone';
+import { useIsPhone } from '../../../../lib/useMediaQuery';
 import { rangeProblem, rosterEnvelope, rosterFromPayload, rosterProblem, rosterToPayload, summariseRange, type ExhibitionDraft } from './exhibitionRange';
 import { BuilderSkeleton } from './BuilderSkeleton';
 import { SettingSpreadPrompt } from './SettingSpreadPrompt';
 import { useSettingSpread } from './useSettingSpread';
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard';
 import {
-  ALL_WEEKDAYS, DEFAULT_WORKING_WEEKDAYS, STEPS, STEP_BLOCK_REASON, STEP_HEADING, EDIT_REVIEW_HEADING, type StepKey, BLANK_SNAPSHOT, snapshotKey, DEFAULT_OPENS_TIME, DEFAULT_CUTOFF_TIME, DEFAULT_LATE_UNTIL_TIME,
+  ALL_WEEKDAYS, DEFAULT_WORKING_WEEKDAYS, STEPS, PHONE_STEPS, phoneStepOf, STEP_BLOCK_REASON, STEP_HEADING, EDIT_REVIEW_HEADING, type StepKey, BLANK_SNAPSHOT, snapshotKey, DEFAULT_OPENS_TIME, DEFAULT_CUTOFF_TIME, DEFAULT_LATE_UNTIL_TIME,
   toItemDraft, copiedChecklistName, buildItemPayloads, firstItemProblem, type BuilderSnapshot,
 } from './builderModel';
 import { todayPeriodBoundIso, RECURRENCE_LABEL } from '../../checklistDisplay';
@@ -118,14 +123,16 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   });
   const [maxStepReached, setMaxStepReached] = useState(step);
   const [direction, setDirection] = useState<1 | -1>(1);
+  const phone = useIsPhone();
+  const phoneStep = phoneStepOf(step);
   const stepTopRef = useRef<HTMLDivElement>(null);
   const stepMountedRef = useRef(false);
   useEffect(() => {
     if (!stepMountedRef.current) { stepMountedRef.current = true; return; }
-    if (!embedded) return;
+    if (!embedded && !phone) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     stepTopRef.current?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
-  }, [step, embedded]);
+  }, [step, embedded, phone]);
 
   const spread = useSettingSpread(itemDrafts, setItemDrafts);
   const { track: trackSetting, dismiss: dismissSpread } = spread;
@@ -482,10 +489,19 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     }
   };
 
+  // On a phone one stop can hold two steps, so it is the first one with a problem that blocks.
+  const phoneStops = PHONE_STEPS.map((stop) => ({ ...stop, valid: stop.steps.every(isStepValid) }));
+  const checkedStep = phone ? PHONE_STEPS[phoneStep].steps.find((index) => !isStepValid(index)) ?? step : step;
+  const goToPhoneStep = (index: number) => goToStep(PHONE_STEPS[index].steps[0]);
+
+  const goBack = () => (phone ? goToPhoneStep(phoneStep - 1) : goToStep(step - 1));
   const handleNext = () => {
-    if (isStepValid(step)) { goToStep(step + 1); return; }
-    if (step === 0) revealAfterRender(() => document.getElementById('checklist-name'), true);
-    else if (step === 2 && itemProblem?.key) {
+    if (isStepValid(checkedStep)) {
+      if (phone) goToPhoneStep(phoneStep + 1); else goToStep(step + 1);
+      return;
+    }
+    if (checkedStep === 0) revealAfterRender(() => document.getElementById('checklist-name'), true);
+    else if (checkedStep === 2 && itemProblem?.key) {
       const key = itemProblem.key;
       revealAfterRender(() => questionFieldOf(key), true);
     }
@@ -606,11 +622,17 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
 
   if ((isEditing && (loadError || !existing)) || (isCopying && (copyFailed || !copySource))) {
     return (
-      <div className="w-full p-4 sm:p-6">
+      <div className="flex w-full flex-col items-start gap-4 p-4 sm:p-6">
         <InlineError
           message="We couldn't load this checklist. Try refreshing, or come back in a bit."
           onRetry={() => (isEditing ? refetchExisting() : refetchCopy())}
         />
+        {!embedded && (
+          <Button variant="ghost" onClick={() => leave('/admin/scheduled-checklists')} className="sm:hidden">
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back to Recurring Checklists
+          </Button>
+        )}
       </div>
     );
   }
@@ -625,51 +647,54 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   };
   const stepKey = STEPS[step].key;
   const heading = isEditing && stepKey === 'review' ? EDIT_REVIEW_HEADING : STEP_HEADING[stepKey];
+  const detailsProps = {
+    name,
+    onNameChange: setName,
+    description,
+    onDescriptionChange: setDescription,
+    icon,
+    onIconChange: setIcon,
+  };
+  const scheduleProps = {
+    storeIds,
+    onStoreIdsChange: handleStoreIdsChange,
+    recurrence,
+    onRecurrenceChange: handleRecurrenceChange,
+    startDate,
+    onStartDateChange: setStartDate,
+    opensTime,
+    onOpensTimeChange: setOpensTime,
+    cutoffTime,
+    onCutoffTimeChange: setCutoffTime,
+    lateUntilTime,
+    onLateUntilTimeChange: setLateUntilTime,
+    activeWeekdays,
+    onActiveWeekdaysChange: setActiveWeekdays,
+    occurrenceDays,
+    onOccurrenceDaysChange: setOccurrenceDays,
+    endDate,
+    onEndDateChange: setEndDate,
+    exhibitions,
+    onExhibitionsChange: changeExhibitions,
+    exhibitionReset,
+    onExhibitionResetChange: setExhibitionReset,
+    earlyDays,
+    onEarlyDaysChange: setEarlyDays,
+    lateDays,
+    onLateDaysChange: setLateDays,
+    includeOnLeave,
+    onIncludeOnLeaveChange: setIncludeOnLeave,
+    definitionId,
+  };
+  const addStore = (id: string) => setStoreIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
   const stepBody: Record<StepKey, () => ReactNode> = {
     basics: () => (
-      <ChecklistDetailsFields
-        name={name}
-        onNameChange={setName}
-        description={description}
-        onDescriptionChange={setDescription}
-        icon={icon}
-        onIconChange={setIcon}
-      />
+      <ChecklistDetailsFields {...detailsProps} />
     ),
     schedule: () => (
       <>
-        <BuilderSchedulePanel
-          storeIds={storeIds}
-          onStoreIdsChange={handleStoreIdsChange}
-          recurrence={recurrence}
-          onRecurrenceChange={handleRecurrenceChange}
-          startDate={startDate}
-          onStartDateChange={setStartDate}
-          opensTime={opensTime}
-          onOpensTimeChange={setOpensTime}
-          cutoffTime={cutoffTime}
-          onCutoffTimeChange={setCutoffTime}
-          lateUntilTime={lateUntilTime}
-          onLateUntilTimeChange={setLateUntilTime}
-          activeWeekdays={activeWeekdays}
-          onActiveWeekdaysChange={setActiveWeekdays}
-          occurrenceDays={occurrenceDays}
-          onOccurrenceDaysChange={setOccurrenceDays}
-          endDate={endDate}
-          onEndDateChange={setEndDate}
-          exhibitions={exhibitions}
-          onExhibitionsChange={changeExhibitions}
-          exhibitionReset={exhibitionReset}
-          onExhibitionResetChange={setExhibitionReset}
-          earlyDays={earlyDays}
-          onEarlyDaysChange={setEarlyDays}
-          lateDays={lateDays}
-          onLateDaysChange={setLateDays}
-          includeOnLeave={includeOnLeave}
-          onIncludeOnLeaveChange={setIncludeOnLeave}
-          definitionId={definitionId}
-        />
-        <BuilderQuickAdd kinds={['store']} onStoreCreated={(store) => setStoreIds((prev) => (prev.includes(store.id) ? prev : [...prev, store.id]))} />
+        <BuilderSchedulePanel {...scheduleProps} />
+        <BuilderQuickAdd kinds={['store']} onStoreCreated={(store) => addStore(store.id)} />
       </>
     ),
     items: () => (
@@ -748,12 +773,66 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     ),
   };
 
+  const renderPhoneStep = () => {
+    if (stepKey === 'basics' || stepKey === 'schedule') {
+      return <BuilderSetupPhone details={detailsProps} schedule={scheduleProps} endProblem={endProblem} onStoreCreated={addStore} />;
+    }
+    if (stepKey === 'reviewers' || stepKey === 'assign') {
+      return (
+        <BuilderPeoplePhone
+          storeIds={storeIds}
+          assigneeIds={assigneeIds}
+          onAssigneeIdsChange={setAssigneeIds}
+          responseMode={responseMode}
+          onResponseModeChange={setResponseMode}
+          reviewerIds={reviewerIds}
+          onReviewerIdsChange={setReviewerIds}
+          people={people}
+          isNew={!isEditing && !isCopying}
+        />
+      );
+    }
+    return stepBody[stepKey]();
+  };
+  const phoneStepperProps = {
+    ...stepperProps,
+    steps: PHONE_STEPS,
+    current: phoneStep,
+    maxReached: phoneStepOf(maxStepReached),
+    isStepValid: (index: number) => phoneStops[index].valid,
+    onSelect: goToPhoneStep,
+  };
+
   return (
     <EmbeddedBuilderContext.Provider value={embedded}>
-      <div className={cn('flex min-w-0 flex-col', !embedded && 'gap-4 pt-1 sm:pt-2.5')}>
+      <div className={cn('flex min-w-0 flex-col', !embedded && 'sm:gap-4 sm:pt-2.5')}>
         {!embedded && <Breadcrumbs items={[...TRAIL, { label: isCopying ? 'Duplicate Checklist' : existing?.name ?? 'New Checklist' }]} className="max-sm:hidden" />}
-        <div className={cn('relative flex min-w-0 flex-col', !embedded && PANEL_CLASS)}>
-          <div
+        <div className={cn('relative flex min-w-0 flex-col', !embedded && PANEL_CLASS, !embedded && 'max-sm:min-h-[calc(100svh-env(safe-area-inset-top))] max-sm:rounded-none max-sm:border-0')}>
+          {phone && (
+            <div className="sticky top-0 z-20 flex flex-col border-b border-border/60 bg-surface px-4 pt-1">
+              <BuilderPhoneHeader
+                name={name.trim() || existing?.name || 'New checklist'}
+                step={phoneStep}
+                stepCount={PHONE_STEPS.length}
+                stepLabel={PHONE_STEPS[phoneStep].label}
+                backLabel={phoneStep > 0 ? `Back to ${PHONE_STEPS[phoneStep - 1].label}` : 'Back to Recurring Checklists'}
+                onBack={embedded ? undefined : () => (phoneStep > 0 ? goBack() : leave('/admin/scheduled-checklists'))}
+                menu={
+                  <BuilderPhoneMenu
+                    name={name}
+                    itemDrafts={itemDrafts}
+                    scoringMode={scoringMode}
+                    onScoringModeChange={setScoringMode}
+                    templates={templates}
+                    onImportTemplate={handleImportTemplate}
+                    draft={!isEditing && name.trim() ? { label: savedDraftId ? 'Update draft' : 'Save draft', onSave: saveAsDraft } : undefined}
+                  />
+                }
+              />
+              <BuilderStepper {...phoneStepperProps} variant="slim" />
+            </div>
+          )}
+          {!phone && <div
             className={cn(
               'flex flex-col gap-3 border-b border-border/60 bg-surface px-4 py-3',
               embedded ? 'sticky top-0 z-20 sm:px-5' : 'rounded-t-2xl sm:gap-4 sm:px-6 sm:py-4',
@@ -769,28 +848,34 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
             )}
             {!embedded && <BuilderStepper {...stepperProps} variant="timeline" className="lg:hidden" />}
             <BuilderStepper {...stepperProps} variant="strip" className={cn(!embedded && 'max-lg:hidden')} />
-          </div>
+          </div>}
 
-          <div className={cn('flex flex-col gap-6 px-4 pt-4', embedded ? 'sm:px-5 sm:pt-5' : 'sm:px-6 sm:pt-6')}>
+          <div className={cn('flex flex-1 flex-col gap-6 px-4 pt-4', embedded ? 'sm:px-5 sm:pt-5' : 'sm:px-6 sm:pt-6')}>
             <motion.div
-              key={step}
+              key={phone ? `phone-${phoneStep}` : step}
               ref={stepTopRef}
               initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: direction * 24 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: shouldReduceMotion ? 0.05 : 0.2, ease: STEP_EASE }}
-              className={embedded ? 'scroll-mt-36 pb-6' : 'pb-28'}
+              className={embedded ? 'scroll-mt-36 pb-6' : 'max-sm:flex-1 max-sm:scroll-mt-24 max-sm:pb-6 sm:pb-28'}
             >
-              <BuilderStepFrame stepIndex={step} stepCount={STEPS.length} title={heading.title} description={heading.description}>
-                {stepBody[stepKey]()}
+              <BuilderStepFrame
+                stepIndex={phone ? phoneStep : step}
+                stepCount={phone ? PHONE_STEPS.length : STEPS.length}
+                title={phone ? PHONE_STEPS[phoneStep].label : heading.title}
+                description={heading.description}
+              >
+                {phone ? renderPhoneStep() : stepBody[stepKey]()}
               </BuilderStepFrame>
             </motion.div>
 
             <BuilderFooter
               above={stepKey === 'items' && <SettingSpreadPrompt spread={spread} />}
-              step={step}
-              stepCount={STEPS.length}
-              stepValid={isStepValid(step)}
-              blockReason={blockReasonFor(step)}
+              step={phone ? phoneStep : step}
+              stepCount={phone ? PHONE_STEPS.length : STEPS.length}
+              stepValid={isStepValid(checkedStep)}
+              blockReason={blockReasonFor(checkedStep)}
+              phoneNext={phone ? { label: PHONE_STEPS[phoneStep + 1]?.label ?? '' } : null}
               isEditing={isEditing}
               isDirty={isDirty}
               canSubmit={canSubmit}
@@ -802,7 +887,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
               hasError={mutation.isError}
               errorMessage={mutation.error instanceof Error ? mutation.error.message : "Couldn't save this checklist. Try again."}
               isConflict={isEditing && isConflict}
-              onBack={() => goToStep(step - 1)}
+              onBack={goBack}
               onNext={handleNext}
               onSaveDraft={saveAsDraft}
               onSaveStay={() => void handleSubmit({ stay: true })}

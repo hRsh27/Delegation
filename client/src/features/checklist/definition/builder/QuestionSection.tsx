@@ -4,6 +4,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Building2, Check, ChevronDown, ChevronUp, Copy, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Dropdown, Input, type DropdownAction } from '../../../../components';
+import { PHONE_ICON_BUTTON } from '../../../../components/iconButton';
 import { plural } from '../../checklistDisplay';
 import type { ItemDraft } from '../itemDraft';
 import type { SectionId } from '../itemSections';
@@ -31,6 +32,8 @@ interface QuestionSectionProps {
   settings?: SectionSettings;
   storeIds?: string[];
   actions?: SectionActions;
+  /** Phones: no box around the section, and adding sits in its header instead of a full-width row. */
+  compact?: boolean;
 }
 
 const NO_SETTINGS: SectionSettings = { floor: null, sectionOwnerId: null };
@@ -74,7 +77,7 @@ const RenameField = ({ title, taken, onDone, onRename }: { title: string; taken:
 };
 
 export const QuestionSection = ({
-  id, title, items, otherSectionNames, isActive, onSelect, onAddQuestion, renderRow, bare = false, settings = NO_SETTINGS, storeIds, actions,
+  id, title, items, otherSectionNames, isActive, onSelect, onAddQuestion, renderRow, bare = false, settings = NO_SETTINGS, storeIds, actions, compact = false,
 }: QuestionSectionProps) => {
   const { setNodeRef, isOver } = useDroppable({ id });
   const [renaming, setRenaming] = useState(false);
@@ -96,10 +99,14 @@ export const QuestionSection = ({
     <section
       aria-label={title}
       data-section-name={title}
-      className={cn('flex scroll-mt-40 flex-col overflow-clip rounded-2xl border bg-surface transition-colors duration-150', isActive && !bare ? 'border-primary-500/50' : 'border-border/60')}
+      className={cn(
+        'flex scroll-mt-40 flex-col transition-colors duration-150',
+        !compact && 'overflow-clip rounded-2xl border bg-surface',
+        !compact && (isActive && !bare ? 'border-primary-500/50' : 'border-border/60'),
+      )}
     >
       {!bare && (
-        <header className="flex min-h-12 items-center justify-between gap-2 border-b border-border/60 bg-surface-hover/50 py-1.5 pl-3 pr-1.5 sm:pl-4 sm:pr-3">
+        <header className={cn('flex min-h-12 items-center justify-between gap-2 border-b border-border/60', compact ? '-mr-3' : 'bg-surface-hover/50 py-1.5 pl-3 pr-1.5 sm:pl-4 sm:pr-3')}>
           {renaming && actions ? (
             <RenameField title={title} taken={otherSectionNames} onDone={() => setRenaming(false)} onRename={actions.rename} />
           ) : (
@@ -115,8 +122,14 @@ export const QuestionSection = ({
               {isActive && <span className="hidden rounded-full bg-primary-500/10 px-2 py-0.5 t-meta font-semibold text-primary-700 dark:text-primary-300 sm:inline">New questions go here</span>}
             </button>
           )}
-          {actions && !renaming && (
-            <div className="flex shrink-0 items-center gap-1 pointer-coarse:gap-2">
+          {!renaming && (compact || actions) && (
+            <div className={cn('flex shrink-0 items-center', !compact && 'gap-1 pointer-coarse:gap-2')}>
+              {compact && (
+                <button type="button" onClick={onAddQuestion} aria-label={`Add a question to ${title}`} className={PHONE_ICON_BUTTON}>
+                  <Plus size={18} aria-hidden />
+                </button>
+              )}
+              {actions && <>
               <Button variant="ghost" size="sm" onClick={actions.duplicate} aria-label={`Copy ${title} section with its questions`} title="Copy this section and all its questions" className="max-sm:hidden">
                 <Copy size={14} aria-hidden />
                 Copy section
@@ -135,6 +148,7 @@ export const QuestionSection = ({
                   </button>
                 }
               />
+              </>}
             </div>
           )}
         </header>
@@ -144,11 +158,11 @@ export const QuestionSection = ({
         <div className="flex flex-col divide-y divide-border/60">{items.map(renderRow)}</div>
       </SortableContext>
 
-      <div ref={setNodeRef} className={cn('flex flex-col transition-colors duration-150', items.length > 0 && 'border-t border-border/60', isOver && 'bg-primary-500/10')}>
+      <div ref={setNodeRef} className={cn('flex flex-col transition-colors duration-150', items.length > 0 && !compact && 'border-t border-border/60', isOver && 'bg-primary-500/10')}>
         {items.length === 0 && (
-          <p className="px-4 pt-5 text-center t-meta text-text-muted">{bare ? 'No questions yet. Add the first one.' : 'No questions here yet. Add one, or drag one in.'}</p>
+          <p className={cn('t-meta text-text-muted', compact ? 'py-4' : 'px-4 pt-5 text-center')}>{bare ? 'No questions yet. Add the first one.' : 'No questions here yet. Add one, or drag one in.'}</p>
         )}
-        <button
+        {!compact && <button
           type="button"
           onClick={onAddQuestion}
           aria-label={bare ? 'Add a question' : `Add a question to ${title}`}
@@ -156,7 +170,7 @@ export const QuestionSection = ({
         >
           <Plus size={16} strokeWidth={2.5} aria-hidden />
           Add question
-        </button>
+        </button>}
       </div>
 
       {settingsOpen && actions && (

@@ -2,7 +2,7 @@ import { EllipsisVertical, PanelLeft, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Dropdown } from '../../../../components';
 import { useAdminMenu } from '../../../../components/layout/adminMenuContext';
-import { PHONE_ICON_BUTTON } from './iconButton';
+import { PHONE_ICON_BUTTON } from '../../../../components/iconButton';
 
 interface PhoneTab<T extends string> {
   value: T;

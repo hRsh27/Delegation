@@ -151,7 +151,7 @@ export const UserToolbar = ({
           label="Show people"
           pressed
           size="sm"
-          className="hidden shrink-0 sm:flex"
+          className="order-3 hidden shrink-0 sm:flex"
           options={STATUS_TABS.map(({ value, label, count }) => ({ value, label, badge: counts[count] }))}
           value={filters.status}
           onChange={(status) => onFilters({ status })}

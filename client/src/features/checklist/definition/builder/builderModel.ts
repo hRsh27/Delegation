@@ -105,6 +105,16 @@ export const STEPS = [
   { key: 'review', label: 'Review', icon: ClipboardCheck, description: 'Check everything, then save.' },
 ] as const;
 
+/** Phones walk the same steps in four stops; Next lands on the first step of each. */
+export const PHONE_STEPS: readonly { label: string; steps: readonly number[] }[] = [
+  { label: 'Setup', steps: [0, 1] },
+  { label: 'Questions', steps: [2] },
+  { label: 'People', steps: [3, 4] },
+  { label: 'Check', steps: [5] },
+];
+
+export const phoneStepOf = (step: number) => PHONE_STEPS.findIndex((stop) => stop.steps.includes(step));
+
 export type StepKey = typeof STEPS[number]['key'];
 
 type StepHeading = { title: string; description: string };
