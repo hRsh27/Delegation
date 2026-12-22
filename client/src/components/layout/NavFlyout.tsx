@@ -24,9 +24,6 @@ const CLOSE_DELAY_MS = 150;
 const ITEM_CLASS =
   'relative flex w-full min-w-0 items-center min-h-9 pointer-coarse:min-h-11 rounded-lg px-3 py-2 text-left text-sm font-medium cursor-pointer transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40';
 
-/** A tap also fires enter and leave, which would close the menu it just opened. */
-const byMouse = (action: () => void) => (e: PointerEvent) => { if (e.pointerType === 'mouse') action(); };
-
 /** Sub-pages of a collapsed sidebar item: opens on hover, keyboard focus, or a tap on touch screens. */
 export const NavFlyout = ({ label, headingTo, items, children }: NavFlyoutProps) => {
   const [open, setOpen] = useState(false);
@@ -49,6 +46,10 @@ export const NavFlyout = ({ label, headingTo, items, children }: NavFlyoutProps)
     window.clearTimeout(closeTimer.current);
     closeTimer.current = window.setTimeout(() => setOpen(false), CLOSE_DELAY_MS);
   };
+
+  // Mouse only: a tap also fires enter and leave, which would close the menu it just opened.
+  const onPointerEnter = (e: PointerEvent) => { if (e.pointerType === 'mouse') show(); };
+  const onPointerLeave = (e: PointerEvent) => { if (e.pointerType === 'mouse') closeSoon(); };
 
   const targets = () => Array.from(contentRef.current?.querySelectorAll<HTMLElement>('a, button') ?? []);
   const focusAnchor = () => {
@@ -83,8 +84,8 @@ export const NavFlyout = ({ label, headingTo, items, children }: NavFlyoutProps)
         <div
           ref={anchorRef}
           className="flex flex-1 min-w-0"
-          onPointerEnter={byMouse(show)}
-          onPointerLeave={byMouse(closeSoon)}
+          onPointerEnter={onPointerEnter}
+          onPointerLeave={onPointerLeave}
           onFocus={() => { if (!returningFocus.current) show(); }}
           onBlur={(e) => { if (!contentRef.current?.contains(e.relatedTarget)) closeSoon(); }}
           onClickCapture={onAnchorClick}
@@ -113,8 +114,8 @@ export const NavFlyout = ({ label, headingTo, items, children }: NavFlyoutProps)
           focusAnchor();
         }}
         onInteractOutside={(e) => { if (anchorRef.current?.contains(e.target as Node)) e.preventDefault(); }}
-        onPointerEnter={byMouse(show)}
-        onPointerLeave={byMouse(closeSoon)}
+        onPointerEnter={onPointerEnter}
+        onPointerLeave={onPointerLeave}
         onKeyDown={onContentKeyDown}
       >
         {headingTo ? (
