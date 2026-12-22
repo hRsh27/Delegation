@@ -4,15 +4,19 @@ import { Plus, Inbox, ArrowDownAZ, Users, type LucideIcon } from "lucide-react";
 import type { Department } from "../../../api/departments";
 import { DepartmentCard, DepartmentCardSkeleton } from "./DepartmentCard";
 import { DepartmentTable } from "./DepartmentTable";
+import { DirectoryRowsSkeleton } from "../directory/phone/DirectoryRow";
+import { EntityPhoneRows, type EntitySummary } from "../directory/phone/EntityPhoneRows";
+import { peopleFact, scoreFact, weekOffFact } from "../directory/phone/facts";
 import {
   useUsersQuery,
   useUpdateDepartmentMutation,
   useDeleteDepartmentMutation,
 } from "../hook";
 import { useDepartmentsQuery, useStoresQuery } from "../../tickets/hook";
+import { peopleCount } from "../users/userDisplay";
 import { countPeopleBy, hasPeople, peopleText } from "../orgCounts";
 import { OptionSection, OptionSelect } from "../../../components/optionsSheet";
-import { useMediaQuery } from "../../../lib/useMediaQuery";
+import { useIsPhone } from "../../../lib/useMediaQuery";
 import { OrgStatusSection, OrgTableSkeleton, OrgToolbar } from "../directory/OrgToolbar";
 import { useDirectoryView } from "../directory/useDirectoryView";
 import { useOrgList } from "../directory/useOrgList";
@@ -49,7 +53,7 @@ export const DepartmentList = () => {
   const [showForm, setShowForm] = useState(false);
   const [editingDepartment, setEditingDepartment] = useState<Department | null>(null);
   const [view, setView] = useDirectoryView();
-  const isNarrow = useMediaQuery('(max-width: 639px)');
+  const isNarrow = useIsPhone();
   const showTable = view === 'table' && !isNarrow;
 
   const { data: allDepartments, isPending, isError, refetch } = useDepartmentsQuery();
@@ -150,8 +154,28 @@ export const DepartmentList = () => {
     setEditingDepartment(null);
   }, []);
 
+  const summarize = (d: Department): EntitySummary => {
+    const count = memberCounts?.get(d.id);
+    const headName = headByDepartment?.get(d.id);
+    const headMissing = !!headByDepartment && !headName && !d.headOptional;
+    const noHead = d.headOptional ? 'Not needed' : 'No head yet';
+    return {
+      line: headName ? `Head: ${headName}` : d.headOptional ? 'Head not needed' : headMissing ? 'No head yet' : '',
+      alert: headMissing,
+      aside: memberCounts && peopleCount(count?.active ?? 0),
+      facts: [
+        { label: 'Head', value: headByDepartment ? (headName ?? noHead) : '-' },
+        { label: 'Store', value: d.storeId ? (storeNameById.get(d.storeId) ?? '-') : 'No store' },
+        peopleFact('dept', d.id, memberCounts, count),
+        ...weekOffFact(d.weekOffDays),
+        scoreFact('department', d.id, d.name, scores.byId?.get(d.id), scoreWindow),
+      ],
+    };
+  };
+
   const renderContent = () => {
     if (isPending) {
+      if (isNarrow) return <DirectoryRowsSkeleton label="Loading departments" />;
       if (showTable) return <OrgTableSkeleton />;
       return (
         <div className={GRID_CLASS}>
@@ -194,6 +218,19 @@ export const DepartmentList = () => {
           scoreWindow={scoreWindow}
           updatingId={updateMut.isPending ? updateMut.variables?.id : undefined}
           deletingId={deleteMut.isPending ? deleteMut.variables : undefined}
+          onToggleActive={toggleActive}
+          onEdit={setEditingDepartment}
+          onDelete={canDelete ? handleDelete : undefined}
+        />
+      );
+    }
+
+    if (isNarrow) {
+      return (
+        <EntityPhoneRows
+          items={pageDepartments}
+          summarize={summarize}
+          busyId={updateMut.isPending ? updateMut.variables?.id : deleteMut.isPending ? deleteMut.variables : undefined}
           onToggleActive={toggleActive}
           onEdit={setEditingDepartment}
           onDelete={canDelete ? handleDelete : undefined}

@@ -61,7 +61,10 @@ const QUICK_WINDOWS: { label: string; opens: string; closes: string; late: strin
   { label: 'Overnight 10 PM to 6 AM', opens: '22:00', closes: '06:00', late: '', icon: Moon },
 ];
 
-interface BuilderSchedulePanelProps {
+/** The parts a phone opens one at a time. */
+export type SchedulePart = 'stores' | 'repeats' | 'hours' | 'starts' | 'exhibition';
+
+export interface BuilderSchedulePanelProps {
   storeIds: string[];
   onStoreIdsChange: (ids: string[]) => void;
   recurrence: ChecklistRecurrence;
@@ -92,6 +95,8 @@ interface BuilderSchedulePanelProps {
   includeOnLeave: boolean;
   onIncludeOnLeaveChange: (value: boolean) => void;
   className?: string;
+  /** Shows this part alone; left out, the whole panel shows. */
+  only?: SchedulePart;
 }
 
 const NOTE_TONE = {
@@ -156,6 +161,7 @@ export const BuilderSchedulePanel = ({
   onIncludeOnLeaveChange,
   definitionId,
   className = '',
+  only,
 }: BuilderSchedulePanelProps) => {
   const { data: stores, isPending: storesPending, isError: storesError, refetch: refetchStores } = useStoresQuery();
   const activeStores = useMemo(() => (stores ?? []).filter((s) => s.isActive !== false), [stores]);
@@ -169,6 +175,7 @@ export const BuilderSchedulePanel = ({
       ...removedPicked.map((id) => ({ id, name: 'Removed store', detail: '', note: 'removed' })),
     ];
   }, [stores, activeStores, storeIds]);
+  const shows = (part: SchedulePart) => !only || only === part;
   const hasTimeMismatch = hasScheduleTimeMismatch(opensTime, cutoffTime);
   const isOvernight = isOvernightWindow(opensTime, cutoffTime);
   const offerLate = canOfferLateWindow(recurrence, opensTime, cutoffTime);
@@ -198,7 +205,9 @@ export const BuilderSchedulePanel = ({
     timed && windowSentence(opensTime, cutoffTime, isOvernight),
     'Due at the end of the day',
   ].find(Boolean) as string;
-  const whenTitle = [isOneTime && 'When', timed && 'Starts & open hours', 'Starts'].find(Boolean) as string;
+  const showStart = shows('starts');
+  const showHours = timed && shows('hours');
+  const whenTitle = [only === 'hours' && 'Hours', isOneTime && 'When', timed && !only && 'Starts & open hours', 'Starts'].find(Boolean) as string;
   const [storeQuery, setStoreQuery] = useState('');
   const showStoreSearch = chipStores.length > 6;
   const visibleStores = useMemo(() => {
@@ -212,7 +221,7 @@ export const BuilderSchedulePanel = ({
 
   return (
     <div className={cn('flex flex-col gap-4 sm:gap-5', className)}>
-      <Section
+      {shows('stores') && <Section
         title="Stores"
         hint="Every store you pick gets its own run of this checklist."
         aside={
@@ -298,9 +307,9 @@ export const BuilderSchedulePanel = ({
         {storeIds.length === 0 && !storesPending && !storesError && activeStores.length > 0 && (
           <Note tone="muted">Pick at least one store.</Note>
         )}
-      </Section>
+      </Section>}
 
-      <Section title="Repeats" hint="How often a new run is created.">
+      {shows('repeats') && <Section title="Repeats" hint="How often a new run is created.">
         <div role="radiogroup" aria-label="How often it repeats" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {RECURRENCE_OPTIONS.map((opt) => {
             const on = recurrence === opt.value;
@@ -333,11 +342,11 @@ export const BuilderSchedulePanel = ({
             );
           })}
         </div>
-      </Section>
+      </Section>}
 
       {recurrence === 'DAILY' && (
         <>
-          <Section
+          {shows('repeats') && <Section
             title="Days it runs each week"
             hint="Leave a weekday off and no checklist is created that day."
             aside={<span className={COUNT_PILL}>{formatWeekdays(activeWeekdays)}</span>}
@@ -353,9 +362,9 @@ export const BuilderSchedulePanel = ({
             <p className="hidden sm:block t-meta font-display text-text-muted">
               People’s own week-off days are skipped too.
             </p>
-          </Section>
+          </Section>}
 
-          <Section
+          {shows('exhibition') && <Section
             title="Exhibition or event"
             hint="Optional. Set a last day and it stops by itself. Nothing to switch off afterwards."
           >
@@ -452,11 +461,11 @@ export const BuilderSchedulePanel = ({
                 ))}
               </div>
             )}
-          </Section>
+          </Section>}
         </>
       )}
 
-      {picker && (
+      {picker && shows('repeats') && (
         <Section
           {...PICKER_COPY[picker]}
           aside={<span className={COUNT_PILL}>{pickedChip(recurrence, occurrenceDays)}</span>}
@@ -470,7 +479,7 @@ export const BuilderSchedulePanel = ({
         </Section>
       )}
 
-      {recurrence === 'MONTHLY' && (
+      {recurrence === 'MONTHLY' && shows('repeats') && (
         <Section
           title="Due date each month"
           hint="Pick the date it is due every month, or leave it due on the last day."
@@ -487,12 +496,12 @@ export const BuilderSchedulePanel = ({
         </Section>
       )}
 
-      {!hasRoster && (
+      {!hasRoster && (showStart || showHours) && (
         <Section
           title={whenTitle}
           hint={timed ? 'Pick a start date, then set when staff can fill it in.' : 'Pick the date the first run begins.'}
         >
-          {timed && (
+          {showHours && (
             <div className="flex flex-col gap-2">
               <span className="t-label">Quick windows</span>
               <div role="group" aria-label="Quick time windows" className="flex flex-wrap gap-1.5">
@@ -515,7 +524,7 @@ export const BuilderSchedulePanel = ({
           )}
 
           <div className={cn('grid grid-cols-1 gap-3', timed ? 'sm:grid-cols-2' : 'sm:max-w-sm', timed && (offerLate ? 'lg:grid-cols-4' : 'lg:grid-cols-3'))}>
-            <Field label={isOneTime ? 'Due date' : 'Start date'} hint={hasRoster ? 'Set by the first exhibition' : startDateHint(recurrence, startDate)}>
+            {showStart && <Field label={isOneTime ? 'Due date' : 'Start date'} hint={hasRoster ? 'Set by the first exhibition' : startDateHint(recurrence, startDate)}>
               <DatePicker
                 value={parseDateStr(startDate)}
                 onChange={(d) => onStartDateChange(d ? toDateStr(d) : '')}
@@ -525,18 +534,18 @@ export const BuilderSchedulePanel = ({
                 className="w-full"
                 triggerClassName="w-full"
               />
-            </Field>
-            {timed && (
+            </Field>}
+            {showHours && (
               <Field label="Opens">
                 <TimePicker popover label="Opens" value={opensTime} onChange={onOpensTimeChange} placeholder="Any time" />
               </Field>
             )}
-            {timed && (
+            {showHours && (
               <Field label="Closes">
                 <TimePicker popover label="Closes" value={cutoffTime} onChange={onCutoffTimeChange} placeholder="Any time" />
               </Field>
             )}
-            {offerLate && (
+            {showHours && offerLate && (
               <Field label="Late until">
                 <TimePicker popover label="Late until" value={lateUntilTime} onChange={onLateUntilTimeChange} placeholder="None" />
               </Field>
@@ -572,25 +581,25 @@ export const BuilderSchedulePanel = ({
               {dueWindowSentence(earlyDays, lateDays)} It has no opening hours: those are only for daily and one-time checklists.
             </Note>
           )}
-          {timed && !hasTimeMismatch && <WindowTimeline opensTime={opensTime} cutoffTime={cutoffTime} lateUntilTime={offerLate ? lateUntilTime : ''} />}
-          {timed && offerLate && !lateUntilTime && (
+          {showHours && !hasTimeMismatch && <WindowTimeline opensTime={opensTime} cutoffTime={cutoffTime} lateUntilTime={offerLate ? lateUntilTime : ''} />}
+          {showHours && offerLate && !lateUntilTime && (
             <Note tone="muted" icon={Hourglass}>
               Optional: staff who miss the closing time can still fill it in until the late time. It counts as filled late.
             </Note>
           )}
-          {timed && offerLate && lateUntilTime && !lateProblem && (
+          {showHours && offerLate && lateUntilTime && !lateProblem && (
             <Note tone="muted" icon={Hourglass}>
               After {cutoffTime} staff see a red reminder and can fill it in until {lateUntilTime}. It counts as filled late.
             </Note>
           )}
-          {timed && lateProblem && <Note tone="danger" icon={AlertCircle}>{lateProblem}</Note>}
-          {!startDate && <Note tone="muted">Pick a start date to continue.</Note>}
-          {timed && hasTimeMismatch && <Note tone="danger" icon={AlertCircle}>Opening and closing can’t be the same time.</Note>}
-          {timed && !hasTimeMismatch && isOvernight && <Note tone="muted" icon={Moon}>Overnight: closes at {cutoffTime} the next morning.</Note>}
+          {showHours && lateProblem && <Note tone="danger" icon={AlertCircle}>{lateProblem}</Note>}
+          {showStart && !startDate && <Note tone="muted">Pick a start date to continue.</Note>}
+          {showHours && hasTimeMismatch && <Note tone="danger" icon={AlertCircle}>Opening and closing can’t be the same time.</Note>}
+          {showHours && !hasTimeMismatch && isOvernight && <Note tone="muted" icon={Moon}>Overnight: closes at {cutoffTime} the next morning.</Note>}
         </Section>
       )}
 
-      <section aria-label="Schedule summary" className="flex flex-col gap-3 rounded-2xl border border-primary-500/25 bg-primary-500/6 p-4 sm:p-5">
+      {!only && <section aria-label="Schedule summary" className="flex flex-col gap-3 rounded-2xl border border-primary-500/25 bg-primary-500/6 p-4 sm:p-5">
         <h3 className="t-card font-display font-bold text-text">How it will run</h3>
         <ul className="flex flex-col gap-2">
           <SummaryLine icon={Repeat} strong>{hasRoster ? EXHIBITION_RESET_COPY[exhibitionReset].repeats : repeatSentence(recurrence, startDate, formatWeekdays(activeWeekdays), occurrenceDays)}</SummaryLine>
@@ -603,7 +612,7 @@ export const BuilderSchedulePanel = ({
           {includeOnLeave && <SummaryLine icon={Plane}>People on leave or travel still fill it</SummaryLine>}
           {early && <SummaryLine icon={Eye}>{early}</SummaryLine>}
         </ul>
-      </section>
+      </section>}
     </div>
   );
 };

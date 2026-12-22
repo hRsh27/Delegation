@@ -24,6 +24,8 @@ import { twMerge } from 'tailwind-merge';
 
 import { useAuth } from "../../context/AuthContext";
 import { BottomNav } from "../../components/layout";
+import { AdminMenuContext } from "../../components/layout/adminMenuContext";
+import { hasOwnPhoneHeader, isChecklistBuilderPath } from "../../lib/appNav";
 import { BrandLogo } from "../../components/brandLogo";
 import { RouteFallback } from "../../components/skeleton";
 import { Breadcrumbs } from "../../components/breadcrumbs";
@@ -178,6 +180,9 @@ export const AdminLayout = () => {
   const mobileDrawerOpen = isMobileViewport && sidebarOpen;
   const mobileDrawerRef = useRef<HTMLElement>(null);
   const closeMobileDrawer = useCallback(() => setSidebarOpen(false), []);
+  const openMenu = useCallback(() => setSidebarOpen(true), []);
+  const ownPhoneHeader = hasOwnPhoneHeader(location.pathname);
+  const fullScreenOnPhone = isChecklistBuilderPath(location.pathname);
   const drawerSwipe = useSwipeToClose(closeMobileDrawer);
   const wasMobileDrawerOpenRef = useRef(false);
 
@@ -454,7 +459,7 @@ export const AdminLayout = () => {
         Skip to content
       </a>
       <ViewAsBanner />
-      <div inert={mobileDrawerOpen}>
+      <div inert={mobileDrawerOpen} className={cn(ownPhoneHeader && 'max-sm:hidden')}>
         <AdminHeader onToggleSidebar={() => setSidebarOpen(v => !v)} pageLabel={currentNav?.label ?? 'Overview'} />
       </div>
 
@@ -541,7 +546,7 @@ export const AdminLayout = () => {
             </div>
           )}
           <main id="main-content" tabIndex={-1} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto outline-none">
-            <div className={cn(PAGE_GUTTER, 'pb-44 md:pb-6', breadcrumbs ? 'pt-3.5 sm:pt-2' : 'pt-3.5')}>
+            <div className={cn(PAGE_GUTTER, 'pb-44 md:pb-6', breadcrumbs ? 'pt-3.5 sm:pt-2' : 'pt-3.5', ownPhoneHeader && 'max-sm:pt-1.5', fullScreenOnPhone && 'max-sm:p-0')}>
               <div
                 ref={pageRef}
                 key={location.pathname}
@@ -550,7 +555,9 @@ export const AdminLayout = () => {
                 <MaintenanceNotice settingsPath="/admin/settings" />
                 <Suspense fallback={<RouteFallback />}>
                   <PageHeaderTitleContext.Provider value={false}>
-                    <Outlet />
+                    <AdminMenuContext.Provider value={openMenu}>
+                      <Outlet />
+                    </AdminMenuContext.Provider>
                   </PageHeaderTitleContext.Provider>
                 </Suspense>
               </div>
@@ -560,7 +567,7 @@ export const AdminLayout = () => {
 
       </div>
 
-      <div inert={mobileDrawerOpen}>
+      <div inert={mobileDrawerOpen} className={cn(fullScreenOnPhone && 'max-sm:hidden')}>
         <BottomNav />
       </div>
     </div>

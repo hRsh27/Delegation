@@ -27,6 +27,8 @@ interface Props {
   onSaveStay: () => void;
   onSubmit: () => void;
   onReloadLatest: () => void;
+  /** Phones show one wide button that names the next step; drafts are saved from the header's menu. */
+  phoneNext?: { label: string } | null;
 }
 
 type SaveState = 'saving' | 'dirty' | 'saved';
@@ -52,10 +54,11 @@ const TOUCH = 'font-display pointer-coarse:h-11';
 export const BuilderFooter = ({
   above, step, stepCount, stepValid, blockReason, isEditing, isDirty, canSubmit, hasPeople, hasName, savedDraftId,
   isSaving, isSavingDraft, hasError, errorMessage, isConflict,
-  onBack, onNext, onSaveDraft, onSaveStay, onSubmit, onReloadLatest,
+  onBack, onNext, onSaveDraft, onSaveStay, onSubmit, onReloadLatest, phoneNext = null,
 }: Props) => {
   const embedded = useEmbeddedBuilder();
   const saving = isSaving || isSavingDraft;
+  const phone = phoneNext !== null;
   const isLast = step === stepCount - 1;
   const saveState: SaveState = saving ? 'saving' : isDirty ? 'dirty' : 'saved';
   return (
@@ -63,8 +66,9 @@ export const BuilderFooter = ({
       className={cn(
         'app-action-bar sticky z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border/60 bg-surface py-2.5 sm:py-3',
         embedded
-          ? 'bottom-0 -mx-4 px-4 sm:-mx-5 sm:px-5'
+          ? 'bottom-0 max-sm:pb-[max(0.625rem,env(safe-area-inset-bottom))] -mx-4 px-4 sm:-mx-5 sm:px-5'
           // Clears the bottom nav; while the keyboard is up the nav is hidden, so the bar sits on the screen edge instead of floating over the form.
+          : phone ? 'bottom-0 -mx-4 px-4 pb-[max(0.625rem,env(safe-area-inset-bottom))]'
           : 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))] [:root[data-keyboard=open]_&]:bottom-0 md:bottom-0 -mx-4 px-4 sm:-mx-6 sm:px-6 rounded-b-2xl',
       )}
     >
@@ -83,7 +87,7 @@ export const BuilderFooter = ({
         <p role="status" className="order-first w-full t-meta font-display font-semibold text-warning sm:text-right">{blockReason}</p>
       )}
 
-      {step > 0 ? (
+      {step > 0 && (!phone || embedded) ? (
         <Button
           type="button"
           variant="secondary"
@@ -94,12 +98,12 @@ export const BuilderFooter = ({
           <ChevronLeft size={16} />
           <span className={cn(embedded && 'max-sm:sr-only')}>Back</span>
         </Button>
-      ) : <span />}
+      ) : !phone && <span />}
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {isEditing && <SaveStatus state={saveState} />}
+      <div className={cn('flex items-center gap-2', phone ? 'min-w-0 flex-1' : 'flex-wrap justify-end')}>
+        {isEditing && !phone && <SaveStatus state={saveState} />}
 
-        {!isLast && !isEditing && (
+        {!isLast && !isEditing && !phone && (
           <Button
             type="button"
             variant="outline"
@@ -134,14 +138,14 @@ export const BuilderFooter = ({
             size="md"
             onClick={onNext}
             aria-disabled={!stepValid}
-            className={cn(TOUCH, 'border-sky-brand bg-sky-brand text-sky-brand-ink hover:bg-sky-brand/90 focus-visible:ring-sky-brand/40', !stepValid && 'opacity-60')}
+            className={cn(TOUCH, 'border-sky-brand bg-sky-brand text-sky-brand-ink hover:bg-sky-brand/90 focus-visible:ring-sky-brand/40', !stepValid && 'opacity-60', phone && 'min-w-0 flex-1')}
           >
-            <span>Next</span>
+            <span>{phoneNext ? `Next: ${phoneNext.label}` : 'Next'}</span>
             <ChevronRight size={16} />
           </Button>
         )}
 
-        {isLast && !isEditing && (
+        {isLast && !isEditing && !phone && (
           <Button
             type="button"
             variant="outline"
@@ -162,7 +166,7 @@ export const BuilderFooter = ({
             onClick={onSubmit}
             isLoading={isSaving}
             disabled={!canSubmit}
-            className={TOUCH}
+            className={cn(TOUCH, phone && 'flex-1')}
           >
             {submitLabel({ saving: isSaving, hasPeople, isEditing })}
           </Button>
