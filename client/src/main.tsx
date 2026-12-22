@@ -30,6 +30,10 @@ const queryClient = new QueryClient({
   },
 });
 
+// Zod loads lazily with the forms. Seed its global config (it keeps any value already there) so it skips its
+// `new Function` speed probe, which the Content-Security-Policy would otherwise report on every form page.
+Object.assign(globalThis, { __zod_globalConfig: { jitless: true } });
+
 registerServiceWorker();
 listenForInstallPrompt();
 

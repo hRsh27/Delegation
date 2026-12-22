@@ -40,6 +40,7 @@ export const paginatioinSchema = z.object({
     assigneeId : objectId.optional(),
     overdue : z.preprocess((v) => (v === "true" ? true : v === "false" ? false : v), z.boolean()).optional(),
     awaitingHead : z.preprocess((v) => (v === "true" ? true : v === "false" ? false : v), z.boolean()).optional(),
+    awaitingClaim : z.preprocess((v) => (v === "true" ? true : v === "false" ? false : v), z.boolean()).optional(),
     from : z.string().datetime().optional(),
     to : z.string().datetime().optional(),
     dateField : z.enum(["createdAt", "closedAt", "tatDueAt"]).optional().default("createdAt"),

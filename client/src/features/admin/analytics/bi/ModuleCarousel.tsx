@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import type { ExplorerRow } from '../../../../api/scores';
 import { InlineError, PANEL_CLASS, Skeleton } from '../../../../components';
 import { formatPctFixed, roundPct } from '../../../../lib/percent';
-import { CATEGORY_ICON, CATEGORY_TILE } from '../../../dashboard/categoryLook';
+import { CATEGORY_ICON } from '../../../dashboard/categoryLook';
 import { DashCardHeader } from '../../../dashboard/DashCardHeader';
 import { FigureCard } from '../../../dashboard/FigureCard';
 import { figureToneOf } from '../../../dashboard/scoreTone';
@@ -12,15 +12,9 @@ import { VividChip } from './VividChip';
 import { TONE_TEXT, toneOf } from './vivid';
 import { MODULE_LABEL, SCORE_LABEL } from '../../../../lib/scoreLabels';
 import { BI_MODULES, rowValue, type BiModule } from './biMetrics';
-import { ConcentricRings, ScoreRing } from './ScoreRing';
+import { ScoreRing } from './ScoreRing';
 
 const KEYS: readonly BiModule[] = ['all', ...BI_MODULES];
-
-const RING_COLOR = {
-  checklist: 'var(--color-activity-checklist)',
-  ticket: 'var(--color-activity-ticket)',
-  delegation: 'var(--color-activity-delegation)',
-} as const;
 
 interface ModuleCarouselProps {
   total: ExplorerRow | undefined;
@@ -81,7 +75,9 @@ export const ModuleCarousel = ({ total, selected, onSelect, updating = false, pe
         })}
       </div>
 
-      <div role="group" aria-label="Choose a module" className={cn('hidden gap-3 sm:grid sm:grid-cols-4', updating && 'opacity-70 transition-opacity')}>
+      {/* Four open cells, no box each: the one picked gets a soft tint. The Overall cell drops its module list, which only
+          repeated the three cells beside it. */}
+      <div role="group" aria-label="Choose a module" className={cn('hidden gap-2 sm:grid sm:grid-cols-4', updating && 'opacity-70 transition-opacity')}>
         {KEYS.map((key) => {
           const isAll = key === 'all';
           const value = rowValue(total, key, 'score');
@@ -94,21 +90,19 @@ export const ModuleCarousel = ({ total, selected, onSelect, updating = false, pe
               key={key}
               type="button"
               aria-pressed={isSelected}
-              aria-label={`${titleOf(key)}: ${value === null ? 'nothing due' : formatPctFixed(value)}. ${detail}.${isAll ? ` ${BI_MODULES.map((m) => `${MODULE_LABEL[m]} ${pctText(rowValue(total, m, 'score'))}`).join(', ')}.` : ''}`}
+              aria-label={`${titleOf(key)}: ${value === null ? 'nothing due' : formatPctFixed(value)}. ${detail}.`}
               onClick={() => onSelect(key)}
               className={cn(
-                'flex min-h-32 flex-col justify-between gap-3 rounded-xl border bg-surface p-4 text-left outline-none transition-colors duration-150 ease-out cursor-pointer',
+                'flex flex-col gap-3 rounded-xl p-4 text-left outline-none transition-colors duration-150 ease-out cursor-pointer',
                 'focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985]',
-                isSelected ? 'border-primary-500/60 ring-2 ring-primary-500/20' : 'border-border hover:border-border-hover',
+                isSelected ? 'bg-primary-500/[0.07] dark:bg-primary-500/15' : 'pointer-fine:hover:bg-surface-hover/60',
               )}
             >
-              <span className="flex items-center gap-2">
-                <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg text-white', isAll ? 'bg-primary-800' : CATEGORY_TILE[key])} aria-hidden="true">
-                  <Icon className="size-[1.125rem]" strokeWidth={2.25} />
-                </span>
-                <span className="t-card font-display font-bold text-text">{titleOf(key)}</span>
+              <span className={cn('flex items-center gap-2 t-card font-display font-bold', isSelected ? 'text-text' : 'text-text-secondary')}>
+                <Icon className="size-4 shrink-0 text-text-muted" strokeWidth={2.25} aria-hidden="true" />
+                {titleOf(key)}
               </span>
-              <span className="flex items-end justify-between gap-2">
+              <span className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 flex-col gap-2">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className={cn('t-stat font-display font-extrabold tabular-nums leading-none', TONE_TEXT[tone])}>{pctText(value)}</span>
@@ -116,28 +110,8 @@ export const ModuleCarousel = ({ total, selected, onSelect, updating = false, pe
                   </span>
                   <span className="t-meta font-medium text-text-muted">{detail}</span>
                 </span>
-                {isAll ? (
-                  <ConcentricRings
-                    size={56}
-                    values={BI_MODULES.map((m) => ({ key: m, label: MODULE_LABEL[m], value: rowValue(total, m, 'score'), color: RING_COLOR[m] }))}
-                  />
-                ) : (
-                  <ScoreRing value={value} size={52} stroke={6} showValue={false} label={titleOf(key)} />
-                )}
+                <ScoreRing value={value} size={48} stroke={6} showValue={false} label={titleOf(key)} />
               </span>
-              {isAll && (
-                <span className="flex flex-col gap-0.5 border-t border-border/60 pt-2" aria-hidden="true">
-                  {BI_MODULES.map((m) => (
-                    <span key={m} className="flex items-center justify-between gap-2 t-meta font-medium text-text-secondary">
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="size-2 shrink-0 rounded-full" style={{ background: RING_COLOR[m] }} />
-                        <span className="min-w-0 line-clamp-2 leading-snug">{MODULE_LABEL[m]}</span>
-                      </span>
-                      <span className="tabular-nums font-display font-semibold text-text">{pctText(rowValue(total, m, 'score'))}</span>
-                    </span>
-                  ))}
-                </span>
-              )}
             </button>
           );
         })}

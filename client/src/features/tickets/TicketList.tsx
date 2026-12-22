@@ -30,7 +30,6 @@ import { useTicketOrganizer, useTicketViewState, ticketServerQuery, type TicketS
 import { TicketSettingsMenu } from './TicketSettingsMenu';
 import { TicketActiveTags } from './TicketActiveTags';
 import type { Ticket } from '../../api/ticket';
-import { useIsMobile } from '../../lib/useMediaQuery';
 import type { Draft } from '../../api/drafts';
 import { useDraftsQuery } from '../drafts/hook';
 import { DraftsDialog } from '../drafts/DraftsDialog';
@@ -45,7 +44,6 @@ const VIEW_TABS: ViewTab<TicketView>[] = [
 export const TicketList = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const isMobile = useIsMobile();
   const [showForm, setShowForm] = useState(false);
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [showExport, setShowExport] = useState(false);
@@ -227,10 +225,10 @@ export const TicketList = () => {
           />
           <PhoneScopeSwitch
             options={[
-              user && (user.role === 'ADMIN' || user.role === 'PC') ? { value: 'ALL', label: 'Overall', shortLabel: 'All', icon: Layers } : { value: 'ALL', label: 'All', shortLabel: 'All', icon: Layers },
-              { value: 'ASSIGNED_TO_ME', label: 'Mine', shortLabel: 'Mine', icon: UserCheck },
-              { value: 'CREATED_BY_ME', label: 'By me', shortLabel: 'By me', icon: PenLine },
-              { value: 'TO_CLAIM', label: 'To claim', shortLabel: 'Claim', icon: Hand },
+              user && (user.role === 'ADMIN' || user.role === 'PC') ? { value: 'ALL', label: 'Overall', icon: Layers } : { value: 'ALL', label: 'All', icon: Layers },
+              { value: 'ASSIGNED_TO_ME', label: 'My own', icon: UserCheck },
+              { value: 'CREATED_BY_ME', label: 'By me', icon: PenLine },
+              { value: 'TO_CLAIM', label: 'To claim', icon: Hand },
             ]}
             value={organizer.scopeFilter}
             allValue="ALL"
@@ -306,13 +304,13 @@ export const TicketList = () => {
         <EmptyState
           icon={Inbox}
           size="compact"
-          title={isMobile ? 'Nothing here' : 'No tickets found'}
-          description={isMobile ? undefined : organizer.hasActiveFilters
+          title={organizer.hasActiveFilters ? 'No tickets match' : 'No tickets yet'}
+          description={organizer.hasActiveFilters
             ? organizer.quickFilter
               ? `No ${{ pending: 'pending', completed: 'completed', due: 'on time', delayed: 'delayed' }[organizer.quickFilter]} tickets right now. Clear the filter to see all of them.`
-              : 'No tickets match these filters. Clear them to see more.'
-            : 'Nothing here yet. Tickets you raise or are given show up here.'}
-          action={organizer.hasActiveFilters ? { label: 'Clear all filters', onClick: organizer.handleResetFilters } : undefined}
+              : 'Nothing fits these filters. Clear them to see more.'
+            : 'Tickets you raise or are given show up here.'}
+          action={organizer.hasActiveFilters ? { label: 'Clear all filters', onClick: organizer.handleResetFilters } : { label: 'New ticket', onClick: () => setShowForm(true) }}
         />
       )}
 

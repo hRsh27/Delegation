@@ -113,10 +113,7 @@ const ClockDial = ({ value, onChange, label, minAt, onTouch }: ClockPickerProps)
   return (
     <div className="flex flex-col items-center gap-3 min-w-0">
       {label && (
-        <div className="flex w-full items-baseline justify-between gap-2">
-          <span className="t-meta font-display font-semibold text-text-muted">{label}</span>
-          <span className="text-sm font-display font-bold text-text tabular-nums">{value ? formatClock(value) : 'Pick a day first'}</span>
-        </div>
+        <span className="w-full t-meta font-display font-semibold text-text-muted">{label}</span>
       )}
 
       <div className="grid w-full grid-cols-4 gap-1.5" role="group" aria-label="Quick times">

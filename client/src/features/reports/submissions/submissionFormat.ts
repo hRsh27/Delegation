@@ -12,10 +12,10 @@ export const submissionStatusOf = (row: Pick<ChecklistSubmissionRow, 'verificati
     case 'APPROVED':
       return { label: 'Approved', tone: 'good', icon: CheckCircle2 };
     case 'PENDING_APPROVAL':
-      return { label: 'Waiting approval', tone: 'info', icon: Clock3 };
+      return { label: 'Waiting approval', tone: 'warn', icon: Clock3 };
     case 'REJECTED':
       return row.sentBackAt
-        ? { label: 'Sent back', tone: 'warn', icon: Undo2 }
+        ? { label: 'Sent back', tone: 'bad', icon: Undo2 }
         : row.submittedAt ? { label: 'Rejected', tone: 'bad', icon: XCircle } : { label: 'Missed', tone: 'bad', icon: CircleOff };
     default:
       return { label: row.answered > 0 ? 'In progress' : 'Not started', tone: 'muted', icon: CircleDashed };
@@ -69,3 +69,23 @@ export const dayKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export const keyToDate = (key: string) => new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
+
+export interface SubmissionResult {
+  /** An audit scores points; every other checklist scores right answers. */
+  audit: boolean;
+  pct: number | null;
+  /** The count behind the percentage: "12 / 15 points" or "3 / 4 right". */
+  detail: string;
+  /** The same count for a narrow column: "12 / 15" or "3 / 4", or "-" when nothing scores. */
+  count: string;
+}
+
+/** What a submission scored: the audit score for a points checklist, compliance for the rest. */
+export const submissionResult = (r: Pick<ChecklistSubmissionRow, 'scoringMode' | 'pointsEarned' | 'pointsMax' | 'pointsPct' | 'compliancePct' | 'compliant' | 'scored'>): SubmissionResult => {
+  if (r.scoringMode === 'POINTS') {
+    const max = r.pointsMax ?? 0;
+    const earned = r.pointsEarned ?? 0;
+    return { audit: true, pct: max ? r.pointsPct ?? null : null, detail: `${earned} / ${max} points`, count: max ? `${earned} / ${max}` : '-' };
+  }
+  return { audit: false, pct: r.compliancePct, detail: `${r.compliant} / ${r.scored} right`, count: r.scored ? `${r.compliant} / ${r.scored}` : '-' };
+};

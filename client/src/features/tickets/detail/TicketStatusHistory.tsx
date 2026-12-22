@@ -11,6 +11,7 @@ import { TONE, type ActivityTone } from '../../../components/activityTimeline/ac
 import { ROLE_LABEL } from '../../admin/roleBadge';
 import type { Ticket, TicketAttachment } from '../../../api/ticket';
 import type { Role } from '../../../api/auth';
+import { formatDayYearTime } from '../../../lib/dateFormat';
 
 interface TicketStatusHistoryProps {
   ticket: Ticket;
@@ -38,10 +39,7 @@ const fullName = (p: Person) => `${p.firstName}${p.lastName ? ` ${p.lastName}` :
 const formatStamp = (iso: string) => {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  const date = d.toLocaleDateString(undefined, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
-  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  return `${date}, ${time}`;
+  return formatDayYearTime(d);
 };
 
 const formatGap = (from: string, to: string) => {
@@ -172,7 +170,7 @@ export const TicketStatusHistory = ({ ticket, departmentName, onPreview }: Ticke
       <ol className="relative flex flex-col gap-2 pl-11 before:absolute before:bottom-6 before:left-[15px] before:top-6 before:w-0.5 before:rounded-full before:bg-border">
         {steps.map((step, i) => {
           const Icon = step.icon;
-          const latest = i === nowIndex;
+          const latest = i === nowIndex && ticket.status !== 'CLOSED';
           const previous = i > 0 ? steps[i - 1] : null;
           const gap = previous?.at && step.at ? formatGap(previous.at, step.at) : null;
           const name = step.who ? fullName(step.who) : null;

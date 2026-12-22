@@ -1,5 +1,5 @@
 import {
-  TicketCheck, CheckSquare, ClipboardCheck, ShieldCheck, XCircle, AlarmClock, PauseCircle, Flag, Hourglass, Bell, MessageSquare, DoorOpen, CalendarClock, UserPlus, UserX, ArrowRightCircle, Siren, Ban, ShieldQuestion, Activity, Handshake, CalendarOff,
+  TicketCheck, CheckSquare, ClipboardCheck, ShieldCheck, XCircle, AlarmClock, PauseCircle, Flag, Hourglass, Bell, MessageSquare, DoorOpen, CalendarClock, UserPlus, UserX, ArrowRightCircle, Siren, Ban, ShieldQuestion, Activity, Handshake, CalendarOff, ListTodo, UserCheck,
   type LucideIcon,
 } from 'lucide-react';
 import type { Notification } from '@/api/notifications';
@@ -20,6 +20,7 @@ const OUTCOME: Array<{ match: string; icon: LucideIcon; tile: string }> = [
   { match: 'OPENED', icon: DoorOpen, tile: 'bg-success-strong text-white' },
   { match: 'UPCOMING', icon: CalendarClock, tile: 'bg-primary-600 text-white' },
   { match: 'REVIEWER_ADDED', icon: UserPlus, tile: 'bg-primary-600 text-white' },
+  { match: 'UNCLAIMED', icon: UserX, tile: 'bg-alert text-white' },
   { match: 'UNASSIGNED', icon: UserX, tile: 'bg-alert text-white' },
   { match: '_STATUS', icon: ArrowRightCircle, tile: 'bg-info text-white' },
   { match: 'APPROVED', icon: ShieldCheck, tile: 'bg-success-strong text-white' },
@@ -36,6 +37,8 @@ const KIND: Array<{ match: string; icon: LucideIcon; tile: string; label: string
   { match: 'TASK', icon: CheckSquare, tile: 'bg-info text-white', label: 'Delegation' },
   { match: 'CHECKLIST', icon: ClipboardCheck, tile: 'bg-coral-600 text-white', label: 'Checklist' },
   { match: 'LEAVE', icon: CalendarOff, tile: 'bg-success-strong text-white', label: 'Leave' },
+  { match: 'TODO', icon: ListTodo, tile: 'bg-primary-600 text-white', label: 'To-do' },
+  { match: 'APPROVAL_COVER', icon: UserCheck, tile: 'bg-primary-600 text-white', label: 'Approval cover' },
   { match: 'ACCESS', icon: UserPlus, tile: 'bg-primary-600 text-white', label: 'Access' },
 ];
 
@@ -54,6 +57,8 @@ export const notificationPath = (n: Pick<Notification, 'ticketId' | 'taskId' | '
   if (n.type === 'WORK_HANDED_OVER') return '/';
   if (n.type?.startsWith('LEAVE_')) return '/leave';
   if (n.type?.startsWith('ACCESS_')) return '/admin/directory?tab=users';
+  if (n.type?.startsWith('TODO_')) return '/todo';
+  if (n.type?.startsWith('APPROVAL_COVER_')) return '/tickets/approvals';
   if (n.ticketId) return `/tickets?open=${n.ticketId}`;
   if (n.taskId) return `/tasks?open=${n.taskId}`;
   if (n.checklistInstanceId) return `/checklists/${n.checklistInstanceId}`;

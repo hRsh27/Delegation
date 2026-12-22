@@ -3,7 +3,6 @@ import { cn } from '@/lib/utils';
 import type { ExplorerRow } from '../../../../api/scores';
 import { formatPct, roundPct } from '../../../../lib/percent';
 import { getInitials } from '../../../../lib/getInitials';
-import { avatarColorClass } from '../../../../lib/avatarColors';
 import { drillTargets, type DrillTarget } from '../../../scores/scoresDisplay';
 import { deltaOf, rowDue, rowValue, type BiMeasure, type BiModule } from './biMetrics';
 import { DeltaChip } from './DeltaChip';
@@ -37,7 +36,7 @@ export const RingGrid = ({ rows, module, measure, onOpen, onIntent, previous }: 
 
   return (
     <div className="flex flex-col gap-3">
-      <ul ref={listRef} onKeyDown={move} aria-label="Scores, one ring per row" className="grid grid-cols-2 gap-2 min-[560px]:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+      <ul ref={listRef} onKeyDown={move} aria-label="Scores, one ring per row" className="grid grid-cols-2 gap-1 min-[560px]:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
         {rows.map((row) => {
           const key = rowKey(row);
           const value = rowValue(row, module, measure);
@@ -56,15 +55,16 @@ export const RingGrid = ({ rows, module, measure, onOpen, onIntent, previous }: 
                 onPointerEnter={() => targets[0] && onIntent?.(row, targets[0].view)}
                 onFocus={() => targets[0] && onIntent?.(row, targets[0].view)}
                 className={cn(
-                  'flex min-h-40 w-full flex-col items-center justify-start gap-2 rounded-xl border bg-surface px-2 py-3 text-center outline-none transition-colors duration-150 cursor-pointer active:scale-[0.985]',
+                  // Open cells: the ring is the shape, so no box around each one; a border shows only on hover.
+                  'flex min-h-40 w-full flex-col items-center justify-start gap-2 rounded-xl border border-transparent px-2 py-3 text-center outline-none transition-[border-color,transform] duration-150 ease-out cursor-pointer active:scale-[0.985]',
                   'focus-visible:ring-2 focus-visible:ring-primary-500/50',
-                  'border-border/60 hover:border-border-hover',
+                  'pointer-fine:hover:border-border-hover',
                 )}
               >
                 <ScoreRing value={value} size={76} stroke={8} label={row.name} />
                 <span className="flex min-w-0 max-w-full items-center gap-1.5">
                   {isPerson && (
-                    <span aria-hidden="true" className={cn('flex size-6 shrink-0 items-center justify-center rounded-full t-meta font-display font-bold text-white', avatarColorClass(row.name))}>{getInitials(row.name)}</span>
+                    <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-500/10 t-meta font-display font-bold text-primary-700 dark:bg-primary-500/15 dark:text-primary-300">{getInitials(row.name)}</span>
                   )}
                   <span className="line-clamp-2 t-card font-display font-bold leading-snug text-text">{row.name}</span>
                 </span>

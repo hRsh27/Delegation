@@ -13,7 +13,7 @@ import { complianceToneClass } from '../../checklist/checklistDisplay';
 import { FrequencyBadge, PersonRoleBadge, ReportBadge } from './ReportBadge';
 import { SubmissionStatusTag } from './SubmissionsTable';
 import { fetchAllSubmissions, personSearch, readSubmissionFilters } from './submissionFilters';
-import { STATUS_FILTER_OPTIONS, formatDateTime, formatPeriod, formatRunPeriod, shortSubmissionId } from './submissionFormat';
+import { STATUS_FILTER_OPTIONS, formatDateTime, formatPeriod, formatRunPeriod, shortSubmissionId, submissionResult } from './submissionFormat';
 import { usePrintInLightTheme } from './usePrintInLightTheme';
 
 /** A wide table reads better across the page; this only applies while this page is mounted. */
@@ -32,10 +32,17 @@ const Figure = ({ label, value, dot }: { label: string; value: string; dot: stri
   </div>
 );
 
+const average = (values: number[]) =>
+  values.length ? Math.round((values.reduce((sum, v) => sum + v, 0) / values.length) * 10) / 10 : null;
+
 const summarize = (rows: ChecklistSubmissionRow[]) => {
-  const scored = rows.filter((r) => r.compliancePct !== null);
-  const avg = scored.length ? Math.round((scored.reduce((sum, r) => sum + (r.compliancePct ?? 0), 0) / scored.length) * 10) / 10 : null;
+  const results = rows.map(submissionResult);
+  const scoreOf = (audit: boolean) => results.filter((r) => r.audit === audit && r.pct !== null).map((r) => r.pct!);
+  const audits = scoreOf(true);
+  const avg = average(scoreOf(false));
   return {
+    // An audit's points and a checklist's right answers aren't the same measure, so each gets its own average.
+    auditAvg: audits.length ? average(audits) : null,
     total: rows.length,
     approved: rows.filter((r) => r.verificationStatus === 'APPROVED').length,
     waiting: rows.filter((r) => r.verificationStatus === 'PENDING_APPROVAL').length,
@@ -75,6 +82,7 @@ export const SubmissionsPrintPage = () => {
   const storeNames = (stores.data ?? []).filter((s) => filters.storeIds?.includes(s.id)).map((s) => s.name);
   const statusLabel = STATUS_FILTER_OPTIONS.find((o) => o.value === filters.status)?.label ?? 'Submitted';
   const summary = useMemo(() => (data ? summarize(data.rows) : null), [data]);
+  const bothScores = !!summary && summary.avg !== null && summary.auditAvg !== null;
   const manyChecklists = !filters.definitionId;
   const ready = !!data && (!filters.definitionId || !checklists.isPending);
 
@@ -140,12 +148,15 @@ export const SubmissionsPrintPage = () => {
 
           <div className="flex flex-col gap-4 px-4 pb-5 sm:px-6 sm:pb-6 print:px-0">
             {summary && (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 print:grid-cols-5 max-sm:[&>*:last-child]:col-span-2">
+              <div className={cn('grid grid-cols-2 gap-2', bothScores ? 'sm:grid-cols-6 print:grid-cols-6' : 'sm:grid-cols-5 print:grid-cols-5 max-sm:[&>*:last-child]:col-span-2')}>
                 <Figure dot="bg-primary-500" label="Submissions" value={summary.total.toLocaleString('en-IN')} />
                 <Figure dot="bg-success" label="Approved" value={summary.approved.toLocaleString('en-IN')} />
                 <Figure dot="bg-vivid-blue" label="Waiting approval" value={summary.waiting.toLocaleString('en-IN')} />
                 <Figure dot="bg-danger" label="Not compliant answers" value={summary.notCompliant.toLocaleString('en-IN')} />
-                <Figure dot="bg-warning" label="Average compliance" value={summary.avg === null ? '-' : `${summary.avg}%`} />
+{(summary.avg !== null || summary.auditAvg === null) && (
+                  <Figure dot="bg-warning" label="Average compliance" value={summary.avg === null ? '-' : `${summary.avg}%`} />
+                )}
+                {summary.auditAvg !== null && <Figure dot="bg-gold-deep" label="Average audit score" value={`${summary.auditAvg}%`} />}
               </div>
             )}
 
@@ -169,7 +180,9 @@ export const SubmissionsPrintPage = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.rows.map((r, i) => (
+                  {data.rows.map((r, i) => {
+                    const result = submissionResult(r);
+                    return (
                     <tr key={r.id} className="break-inside-avoid last:[&>*]:border-b-0">
                       <td className={cn(TD, 'text-right tabular-nums text-text-muted')}>{i + 1}</td>
                       <td className={cn(TD, 'whitespace-nowrap font-mono font-semibold text-text')}>{shortSubmissionId(r.id)}</td>
@@ -179,15 +192,17 @@ export const SubmissionsPrintPage = () => {
                       <td className={cn(TD, 'whitespace-nowrap')}>{r.submittedByName ?? '-'}</td>
                       <td className={cn(TD, 'whitespace-nowrap')}>{formatDateTime(r.completedAt)}</td>
                       <td className={TD}><SubmissionStatusTag row={r} /></td>
-                      <td className={cn(TD, 'text-right font-display font-bold tabular-nums', r.compliancePct === null ? 'text-text-muted' : complianceToneClass(r.compliancePct))}>
-                        {r.compliancePct === null ? '-' : `${r.compliancePct}%`}
+                      <td className={cn(TD, 'whitespace-nowrap text-right font-display font-bold tabular-nums', result.pct === null ? 'text-text-muted' : complianceToneClass(result.pct))}>
+                        {result.pct === null ? '-' : `${result.pct}%`}
+                        {result.audit && result.pct !== null && <span className="font-semibold text-text-muted"> audit</span>}
                       </td>
-                      <td className={cn(TD, 'whitespace-nowrap text-right tabular-nums text-text')}>{r.scored ? `${r.compliant} / ${r.scored}` : '-'}</td>
+                      <td className={cn(TD, 'whitespace-nowrap text-right tabular-nums text-text')}>{result.count}{result.audit && result.count !== '-' ? ' pts' : ''}</td>
                       <td className={cn(TD, 'text-right tabular-nums', r.nonCompliant > 0 ? 'font-bold text-danger' : 'text-text-muted')}>{r.nonCompliant}</td>
                       <td className={cn(TD, 'text-right tabular-nums text-text-muted')}>{r.notApplicable}</td>
                       <td className={TD}>{r.verifiedByName ?? '-'}</td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

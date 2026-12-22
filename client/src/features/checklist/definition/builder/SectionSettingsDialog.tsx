@@ -31,7 +31,7 @@ export const SectionSettingsDialog = ({ open, section, value, storeIds, onClose,
   };
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open={open}
       onClose={onClose}
       size="md"

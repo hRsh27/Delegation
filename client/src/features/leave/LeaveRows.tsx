@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Avatar } from '../../components';
 import { cn } from '@/lib/utils';
-import { leaveDays, leaveRange, stillOpenText, type LeaveViewProps } from './leaveDisplay';
+import { autoApproveShort, leaveDays, leaveRange, stillOpenText, type LeaveViewProps } from './leaveDisplay';
 import { LeaveActionButtons } from './LeaveActionButtons';
 import { LeaveSection } from './LeaveSection';
 import { LeaveStatusChip } from './LeaveStatusChip';
@@ -13,12 +13,13 @@ export const LeaveRows = memo(({ groups, today, isBusy, actionsFor }: LeaveViewP
         <ul className="flex flex-col gap-2">
           {group.entries.map((entry) => {
             const work = stillOpenText(entry, today);
+            const auto = autoApproveShort(entry);
             const busy = isBusy(entry.id);
             return (
               <li
                 key={entry.id}
                 aria-busy={busy || undefined}
-                className={cn('flex items-center gap-3 rounded-lg border border-border/60 bg-surface p-2.5 transition-[border-color,opacity] duration-150 ease-out hover:border-border-hover sm:px-3', busy && 'pointer-events-none opacity-60')}
+                className={cn('flex flex-wrap items-center gap-3 rounded-lg border border-border/60 bg-surface p-2.5 transition-[border-color,opacity] duration-150 ease-out hover:border-border-hover sm:px-3', busy && 'pointer-events-none opacity-60')}
               >
                 <Avatar name={entry.userName} size="sm" />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -27,6 +28,8 @@ export const LeaveRows = memo(({ groups, today, isBusy, actionsFor }: LeaveViewP
                     {leaveRange(entry)}, {leaveDays(entry)}
                     <span className="hidden sm:inline">{` · ${entry.departmentName ?? 'No department'}`}</span>
                   </span>
+                  {auto && <span className="t-meta font-display font-semibold text-text-secondary">{auto}</span>}
+                  {entry.autoApproved && <span className="t-meta font-display text-text-muted">Approved automatically</span>}
                   {work && <span className="line-clamp-2 t-meta font-display font-semibold text-vivid-red-text">Still open: {work}</span>}
                 </div>
                 <LeaveStatusChip entry={entry} today={today} iconOnlyOnMobile />

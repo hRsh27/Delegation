@@ -25,6 +25,7 @@ interface CalendarGridProps {
   onSelect: (day: Date) => void;
   onHover?: (day: Date | null) => void;
   today: Date;
+  minDate?: Date;
 }
 
 const navButton =
@@ -32,7 +33,7 @@ const navButton =
 
 const DAY_HEIGHT = 'h-10 pointer-coarse:h-11 short:h-10 short:pointer-coarse:h-10';
 
-export const CalendarGrid = ({ month, onMonthChange, getDayState, onSelect, onHover, today }: CalendarGridProps) => {
+export const CalendarGrid = ({ month, onMonthChange, getDayState, onSelect, onHover, today, minDate }: CalendarGridProps) => {
   const [mode, setMode] = useState<'days' | 'months'>('days');
   const [jumpYear, setJumpYear] = useState(month.getFullYear());
   const gridRef = useRef<HTMLDivElement>(null);
@@ -77,7 +78,8 @@ export const CalendarGrid = ({ month, onMonthChange, getDayState, onSelect, onHo
     moveFocus(day, offset);
   };
 
-  const prevDisabled = !!getDayState(new Date(month.getFullYear(), monthIndex, 0)).disabled;
+  // Only the earliest day blocks going back: a longest-range limit also switches days off, but on both sides.
+  const prevDisabled = !!minDate && new Date(month.getFullYear(), monthIndex, 0) < startOfDay(minDate);
   const step = (delta: 1 | -1) => {
     if (delta < 0 && prevDisabled) return;
     setSlide(delta > 0 ? 'animate-in fade-in slide-in-from-right-6 duration-200' : 'animate-in fade-in slide-in-from-left-6 duration-200');

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { CalendarRange, FileSpreadsheet, FileText, Table, type LucideIcon } from 'lucide-react';
-import { DateRangePicker, IconChip, Segmented, ToggleChip, type DateRangeValue } from '../../components';
+import { CalendarRange, Download, FileSpreadsheet, FileText, Table, type LucideIcon } from 'lucide-react';
+import { Button, DateRangePicker, IconChip, PANEL_CLASS, Segmented, ToggleChip, type DateRangeValue } from '../../components';
 import { PRESET_LABELS, type ReportPreset } from './dateRangePresets';
+import { cn } from '@/lib/utils';
 import type { RangeMode } from './useExportRange';
 import type { ReportFormat } from '../../api/reports';
 
@@ -45,7 +46,7 @@ const FORMAT_OPTIONS = [
 
 export const FormatField = ({ value, onChange }: { value: ReportFormat; onChange: (format: ReportFormat) => void }) => (
   <ExportField label="Format">
-    <Segmented label="File format" options={FORMAT_OPTIONS} value={value} onChange={onChange} className="flex w-full sm:inline-flex sm:w-fit [&>button]:flex-1 sm:[&>button]:flex-none" />
+    <Segmented solid label="File format" options={FORMAT_OPTIONS} value={value} onChange={onChange} className="flex w-full sm:inline-flex sm:w-fit [&>button]:flex-1 sm:[&>button]:flex-none" />
   </ExportField>
 );
 
@@ -57,16 +58,49 @@ const FORMAT_LOOK: Record<ReportFormat, { label: string; icon: LucideIcon; tone:
 
 export type ExportScopeChip = { key: string; icon: LucideIcon; label: string };
 
-export const ExportSummary = ({ period, format, scope }: { period: string; format: ReportFormat; scope: ExportScopeChip[] }) => {
+interface ExportSummaryProps {
+  period: string;
+  format: ReportFormat;
+  scope: ExportScopeChip[];
+  ready: boolean;
+  isPending: boolean;
+  onDownload: () => void;
+}
+
+/** What the file will hold, with its Download button. Stays in view beside the filters when there is room. */
+export const ExportSummary = ({ period, format, scope, ready, isPending, onDownload }: ExportSummaryProps) => {
   const look = FORMAT_LOOK[format];
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border/60 bg-surface-hover/40 p-3">
-      <span className="t-label">Your file</span>
+    <section aria-label="Your file" className={cn(PANEL_CLASS, 'flex flex-col gap-4 p-4 @3xl:sticky @3xl:top-2 @3xl:self-start')}>
+      <h3 className="t-card font-display font-bold text-text">Your file</h3>
       <div className="flex flex-wrap items-center gap-1.5">
         <IconChip icon={CalendarRange} tone="bg-primary-800 dark:bg-primary-400" label={period} />
         <IconChip icon={look.icon} tone={look.tone} label={look.label} />
         {scope.map((chip) => <IconChip key={chip.key} icon={chip.icon} tone="bg-coral-500" label={chip.label} />)}
       </div>
-    </div>
+      <Button
+        variant="primary"
+        className="w-full gap-1.5 font-display pointer-coarse:min-h-11"
+        onClick={onDownload}
+        isLoading={isPending}
+        disabled={!ready || isPending}
+      >
+        {!isPending && <Download size={16} aria-hidden="true" />}
+        {isPending ? 'Preparing download' : `Download ${period}`}
+      </Button>
+    </section>
   );
 };
+
+/** Filters and the file summary: side by side on a wide page, stacked on a phone and in the export popup. */
+export const ExportLayout = ({ description, summary, children }: { description: string; summary: ReactNode; children: ReactNode }) => (
+  <div className="@container">
+    <div className="grid grid-cols-1 gap-3 @3xl:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]">
+      <div className={cn(PANEL_CLASS, 'flex min-w-0 flex-col gap-4 p-4 sm:p-5')}>
+        <p className="t-meta text-text-muted">{description}</p>
+        {children}
+      </div>
+      {summary}
+    </div>
+  </div>
+);

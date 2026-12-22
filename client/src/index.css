@@ -22,10 +22,16 @@
   
   --color-activity-checklist: var(--color-primary-700);
  
-  --color-activity-delegation: #2f4961;
-  --color-activity-ticket: #1c4972;
+  /* Three clearly different hues (navy, violet, teal), so calendar dots and module lines can be told apart. */
+  --color-activity-delegation: #7c3aed;
+  --color-activity-ticket: #0d9488;
   --color-series-compliance: #3f6f9e;
   --color-activity-todo: #475569;
+  /* Score charts and module dots: one distinct hue per series, so a legend can tell them apart. */
+  --color-score-overall: var(--color-primary-700);
+  --color-score-checklist: #2b6cc4;
+  --color-score-ticket: #0d8a7f;
+  --color-score-delegation: #6e56cf;
 
   --color-coral-50: #f1f4f8;
   --color-coral-100: #e4eaf1;
@@ -74,6 +80,8 @@
   --color-vivid-red-text: #c81e1e;
   --color-vivid-green: #12b24b;
   --color-vivid-green-text: #0b7a33;
+  /* Fair score band (50 to 79%) as text: amber, readable on white. */
+  --color-vivid-amber-text: #b45309;
   --color-vivid-blue: #14497a;
   --color-vivid-blue-text: #003860;
   --color-vivid-sky: #4a77a3;
@@ -88,6 +96,13 @@
   --color-gold: #d1ad53;
   --color-gold-leaf: #e5c982;
   --color-gold-deep: #765a00;
+  /* Score bars: a vivid top fading to a bright base, one pair per band. */
+  --color-chart-good: #059669;
+  --color-chart-good-light: #34d399;
+  --color-chart-fair: #d97706;
+  --color-chart-fair-light: #fbbf24;
+  --color-chart-low: #dc2626;
+  --color-chart-low-light: #f87171;
   --font-display: "IBM Plex Sans Variable", "Inter Variable", "Inter Fallback", "Noto Sans Devanagari", "Helvetica Neue", Arial, sans-serif;
   --font-figure: "IBM Plex Sans Variable", "Inter Variable", "Inter Fallback", "Noto Sans Devanagari", Arial, sans-serif;
 
@@ -274,13 +289,14 @@ body {
 }
 
 :root {
-  --heat-low: #dbe6f1;
-  --heat-low-ink: #002f52;
-  --heat-fair: #a3bfdb;
-  --heat-fair-ink: #001f35;
-  --heat-good: #3f6f9e;
-  --heat-good-ink: #ffffff;
-  --heat-high: #001f35;
+  /* Score heat follows the app's score colours: red under fair, amber fair, green good, deep green top. */
+  --heat-low: #fde2e1;
+  --heat-low-ink: #9b1c1c;
+  --heat-fair: #f7e9c4;
+  --heat-fair-ink: #5c4300;
+  --heat-good: #c6ecd3;
+  --heat-good-ink: #0b5a2a;
+  --heat-high: #0b7a33;
   --heat-high-ink: #ffffff;
   --stat-navy-from: #001d33;
   --stat-navy-to: #00406e;
@@ -304,14 +320,14 @@ body {
   --color-primary-600: #3b7ab8;
   --color-primary-700: #2a679f;
   --color-gold: #d9b865;
-  --heat-low: #14324a;
-  --heat-low-ink: #cfe0f2;
-  --heat-fair: #2d5a85;
-  --heat-fair-ink: #eef4fb;
-  --heat-good: #5b93c9;
-  --heat-good-ink: #00111d;
-  --heat-high: #b8d6f7;
-  --heat-high-ink: #00111d;
+  --heat-low: rgb(239 68 68 / 0.22);
+  --heat-low-ink: #fecaca;
+  --heat-fair: rgb(217 184 101 / 0.24);
+  --heat-fair-ink: #f3dc9c;
+  --heat-good: rgb(34 197 94 / 0.22);
+  --heat-good-ink: #bbf7d0;
+  --heat-high: #22c55e;
+  --heat-high-ink: #052e16;
   --stat-navy-from: #0c2a46;
   --stat-navy-to: #1a4f80;
   --color-background: #08131d;
@@ -340,6 +356,7 @@ body {
   --color-vivid-red-text: #ff8a8a;
   --color-vivid-green: #22d35f;
   --color-vivid-green-text: #4ade80;
+  --color-vivid-amber-text: #fbbf24;
   --color-vivid-blue: #5b8cff;
   --color-vivid-blue-text: #8ab0ff;
   --color-vivid-sky: #38bdf8;
@@ -351,6 +368,10 @@ body {
   --color-activity-ticket: #3cc0b2;
   --color-series-compliance: #3cc0b2;
   --color-activity-todo: #9aa7bd;
+  --color-score-overall: #b9c7da;
+  --color-score-checklist: var(--color-primary-400);
+  --color-score-ticket: #3cc0b2;
+  --color-score-delegation: #a48bf0;
   color-scheme: dark;
 }
 
@@ -411,6 +432,19 @@ body {
   display: none;
   width: 0;
   height: 0;
+}
+
+/* Touch screens scroll by drag, so a sheet or dialog body shows no bar of its own. */
+@media (pointer: coarse) {
+  .custom-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -649,6 +683,11 @@ button, a, summary, [role="button"], [role="tab"] {
 }
 
 :root[data-keyboard='open'] .app-bottom-chrome {
+  display: none;
+}
+
+/* A page with its own bottom action bar (Next, Save) owns that spot: the floating reminder pill would sit on top of it. */
+:root:has(.app-action-bar) .app-reminder-pill {
   display: none;
 }
 

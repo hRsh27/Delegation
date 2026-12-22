@@ -1,6 +1,5 @@
-import { CheckCheck, CircleDashed, Clock3, XCircle } from 'lucide-react';
+import { CheckCheck, CircleDashed, Clock3, TimerOff, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { IconChip } from '../../components/iconChip';
 import { formatPct } from '../../lib/percent';
 import { rateToneClass } from '../checklist/checklistDisplay';
 
@@ -10,12 +9,15 @@ export const ScorePct = ({ value, strong, className }: { value: number | null; s
   </span>
 );
 
+const COUNT = 'inline-flex items-center gap-1';
+
+/** Counts as a plain line of words with small icons: only late and not done take a colour, so they read as the problem. */
 export const CountsLine = ({ due, done, late, notDone, open }: { due?: number; done: number; late: number; notDone: number; open?: number }) => (
-  <p className="flex flex-wrap items-center gap-1.5">
-    {due !== undefined && <IconChip icon={Clock3} tone="bg-primary-600" label={`${due} due`} labelClassName="tabular-nums" />}
-    <IconChip icon={CheckCheck} tone="bg-success" label={`${done} done`} labelClassName="tabular-nums" />
-    {late > 0 && <IconChip icon={Clock3} tone="bg-warning" label={`${late} late`} labelClassName="tabular-nums" />}
-    {notDone > 0 && <IconChip icon={XCircle} tone="bg-danger" label={`${notDone} not done`} labelClassName="tabular-nums" />}
-    {open ? <IconChip icon={CircleDashed} tone="bg-text-muted" label={`${open} open, not counted yet`} labelClassName="tabular-nums" /> : null}
+  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 t-meta font-medium text-text-secondary tabular-nums">
+    {due !== undefined && <span className={COUNT}><Clock3 size={14} aria-hidden="true" />{due} due</span>}
+    <span className={COUNT}><CheckCheck size={14} className="text-success" aria-hidden="true" />{done} done</span>
+    {late > 0 && <span className={cn(COUNT, 'text-danger')}><TimerOff size={14} aria-hidden="true" />{late} late</span>}
+    {notDone > 0 && <span className={cn(COUNT, 'text-danger')}><XCircle size={14} aria-hidden="true" />{notDone} not done</span>}
+    {open ? <span className={cn(COUNT, 'text-text-muted')} title="Still open: these count once their deadline passes"><CircleDashed size={14} aria-hidden="true" />{open} open, not counted yet</span> : null}
   </p>
 );

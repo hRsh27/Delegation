@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Download, Store, UserRound } from 'lucide-react';
-import { Button, SelectDropdown } from '../../components';
+import { Store, UserRound } from 'lucide-react';
+import { SelectDropdown } from '../../components';
 import { useReportExportMutation } from './useReportExport';
 import { useExportRange } from './useExportRange';
-import { ExportField, ExportSummary, FormatField, PeriodField } from './ExportFields';
+import { ExportField, ExportLayout, ExportSummary, FormatField, PeriodField } from './ExportFields';
 import { useStoresQuery, useAssignableUsersQuery } from '../checklist/hook';
 import type { ReportFormat } from '../../api/reports';
 import type { ReportPreset } from './dateRangePresets';
@@ -35,9 +35,22 @@ export const ChecklistExportPanel = ({ description }: { description: string }) =
   };
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-surface p-4 sm:p-5">
-      <p className="t-meta text-text-muted">{description}</p>
-
+    <ExportLayout
+      description={description}
+      summary={
+        <ExportSummary
+          period={range.label}
+          format={format}
+          scope={[
+            { key: 'store', icon: Store, label: stores.find((st) => st.id === storeId)?.name ?? 'All stores' },
+            { key: 'person', icon: UserRound, label: personLabel },
+          ]}
+          ready={range.ready}
+          isPending={exportMutation.isPending}
+          onDownload={handleDownload}
+        />
+      }
+    >
       <PeriodField presets={PRESETS} mode={range.mode} onMode={range.setMode} customRange={range.customRange} onCustomRange={range.setCustomRange} />
 
       <ExportField label="Scope">
@@ -61,26 +74,6 @@ export const ChecklistExportPanel = ({ description }: { description: string }) =
       </ExportField>
 
       <FormatField value={format} onChange={setFormat} />
-
-      <ExportSummary
-        period={range.label}
-        format={format}
-        scope={[
-          { key: 'store', icon: Store, label: stores.find((st) => st.id === storeId)?.name ?? 'All stores' },
-          { key: 'person', icon: UserRound, label: personLabel },
-        ]}
-      />
-
-      <Button
-        variant="primary"
-        className="w-full gap-1.5 font-display pointer-coarse:min-h-11 sm:w-fit"
-        onClick={handleDownload}
-        isLoading={exportMutation.isPending}
-        disabled={!range.ready || exportMutation.isPending}
-      >
-        {!exportMutation.isPending && <Download size={16} aria-hidden="true" />}
-        {exportMutation.isPending ? 'Preparing download' : `Download ${range.label}`}
-      </Button>
-    </div>
+    </ExportLayout>
   );
 };

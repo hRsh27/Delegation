@@ -272,6 +272,7 @@ export const settings = mysqlTable('Settings', {
   maintenanceMessage: varchar('maintenanceMessage', { length: 500 }),
   notifyTaskDeadlineReminders: boolean('notifyTaskDeadlineReminders').notNull().default(true),
   notifyChecklistOverdueReminders: boolean('notifyChecklistOverdueReminders').notNull().default(true),
+  checklistAlarmTimes: json('checklistAlarmTimes').$type<string[]>().notNull().default(['11:00', '16:00']),
   liveOnlyAttachments: boolean('liveOnlyAttachments').notNull().default(false),
   requireAdminLoginCode: boolean('requireAdminLoginCode').notNull().default(false),
   accessTokenExpiresMinutes: int('accessTokenExpiresMinutes').notNull().default(15),
@@ -533,6 +534,8 @@ export const personLeaves = mysqlTable(
     reminderSentAt: datetime('reminderSentAt', { mode: 'date' }),
     decidedBy: varchar('decidedBy', { length: 191 }),
     decidedAt: datetime('decidedAt', { mode: 'date' }),
+    // Approved by the system because nobody decided in time, rather than by decidedBy.
+    autoApproved: boolean('autoApproved').notNull().default(false),
     declineNote: varchar('declineNote', { length: 191 }),
     createdBy: varchar('createdBy', { length: 191 }).notNull(),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),

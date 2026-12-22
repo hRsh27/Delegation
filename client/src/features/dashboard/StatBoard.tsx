@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { ChevronRight, ShieldCheck } from 'lucide-react';
+import { ChevronRight, Info, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '../../components/skeleton';
 import { ModuleStatCard } from './ModuleStatCard';
@@ -29,8 +29,14 @@ export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps
 
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(15rem,1fr)_minmax(0,2fr)]">
-      {/* Phones skip the totals here (each card below carries its own) and keep only the note. */}
-      <section aria-label={`${summary.label} by area`} className={cn('flex min-w-0 flex-col gap-3 rounded-2xl bg-primary-800 p-4 text-white sm:p-5 dark:bg-primary-700 max-sm:px-4 max-sm:py-3', !note && 'max-sm:hidden')}>
+      {/* Phones skip the totals here (each card below carries its own); the note gets a quiet line of its own instead. */}
+      {note && (
+        <p className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 t-meta text-text-secondary sm:hidden">
+          <Info size={16} className="shrink-0 text-text-muted" aria-hidden="true" />
+          {note}
+        </p>
+      )}
+      <section aria-label={`${summary.label} by area`} className="flex min-w-0 flex-col gap-3 rounded-2xl bg-primary-800 p-4 text-white max-sm:hidden sm:p-5 dark:bg-primary-700">
         <StatLink
           to={summary.href}
           aria-label={`${summary.label}: ${summary.failed ? 'could not load' : summary.loading ? 'loading' : summary.total}. ${summary.caption}. Open the full list`}
@@ -88,7 +94,7 @@ export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps
           </div>
         )}
 
-        {note && <p className="t-meta text-white/60 max-sm:t-card max-sm:font-medium max-sm:text-white">{note}</p>}
+        {note && <p className="t-meta text-white/60">{note}</p>}
       </section>
 
       <div className={cn('grid grid-cols-1 gap-3', COLS[columns.length] ?? COLS[4])}>

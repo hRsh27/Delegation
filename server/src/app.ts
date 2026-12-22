@@ -60,7 +60,7 @@ import { createApiLimiter, createAiLimiter , createWebhookLimiter, createPasswor
 import { requireDiskSpace } from "./utils/diskSpace.js"
 import { whatsappRouter } from "./modules/whatsapp/whatsapp.routes.js"
 import { doubletickRouter } from "./modules/doubletick/doubletick.routes.js"
-import helmet from "helmet"
+import { apiSecurityHeaders, uploadSecurityHeaders } from "./utils/securityHeaders.js"
 import compression from "compression"
 import type { Store } from "express-rate-limit"
 import { verifyUploadSignature, signUploadPathsDeep } from "./utils/signedUpload.js"
@@ -81,7 +81,7 @@ class App {
         this.initErrorHandling()
     }
 
-    // Liveness and readiness answer before helmet, logging, compression and the rate limiter.
+    // Liveness and readiness answer before the security headers, logging, compression and the rate limiter.
     // A monitor hitting these never queues behind that stack and never spends a real user's
     // request budget, so a burst of health checks cannot throttle the people using the app.
     private initProbes(): void {
@@ -105,9 +105,7 @@ class App {
         this.app.set("trust proxy", env.TRUST_PROXY_HOPS);
         this.app.set("etag", false)
         this.initProbes()
-        this.app.use(helmet({
-            crossOriginResourcePolicy : { policy : "cross-origin"} 
-        }))
+        this.app.use(apiSecurityHeaders())
         this.app.use(requestTimer)
         this.app.use(compression())
         this.app.use(cors({
@@ -130,7 +128,7 @@ class App {
         this.app.use(createApiLimiter(rateLimitStoreFactory?.('api')))
         this.app.use(requireDiskSpace)
 
-        this.app.use('/uploads', (req: Request, res: Response, next) => {
+        this.app.use('/uploads', uploadSecurityHeaders(env.CLIENT_URL), (req: Request, res: Response, next) => {
             const fullPath = `/uploads${req.path}`
             if (!verifyUploadSignature(fullPath, req.query.exp, req.query.sig)) {
                 res.status(403).json({ success: false, message: 'This link has expired. Reopen the page to get a fresh one.' })

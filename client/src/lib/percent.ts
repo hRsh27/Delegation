@@ -7,10 +7,10 @@ export const roundPct = (value: number | null | undefined): number | null => {
   return r;
 };
 
-// One decimal, always, so a column or ring of scores lines up (80.0% beside 82.5%).
+// At most one decimal, and none for a whole number: "80%" beside "82.5%", never "100.0%".
 export const pctDigits = (value: number | null | undefined): string | null => {
   const r = roundPct(value);
-  return r === null ? null : r.toFixed(1);
+  return r === null ? null : String(r);
 };
 
 export const formatPctFixed = (value: number | null | undefined, fallback = '-'): string => {
@@ -36,3 +36,8 @@ export const formatWholePct = (value: number | null | undefined, fallback = '-')
   const r = wholePct(value);
   return r === null ? fallback : `${r}%`;
 };
+
+// A figure compared to an earlier period: "+3%"/"-2 points"/etc. See components/deltaBadge/DeltaBadge.tsx for the badge that renders it.
+export interface Delta { value: number; unit: string }
+
+export const asDelta = (value: number | null, unit: string): Delta | null => (value === null ? null : { value, unit });

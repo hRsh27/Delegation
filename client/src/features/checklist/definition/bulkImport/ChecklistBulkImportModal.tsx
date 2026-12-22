@@ -12,8 +12,8 @@ import {
 import { checklistBulkImportApi } from '../../../../api/checklistBulkImport';
 import type { BulkImportMatchedRow, BulkImportMatchConfidence, BulkImportSummary } from '../../../../api/checklistBulkImport';
 import { ImportUploadStep } from './ImportUploadStep';
-import { SheetColumns } from './TemplateGuide';
-import { ASSIGN_COLUMNS, ASSIGN_PASTE_PLACEHOLDER, ASSIGN_STEPS, parseDateStr, toDateStr } from './assignImport';
+import { SheetColumns } from '../../../../components/importDialog';
+import { ASSIGN_COLUMNS, ASSIGN_STEPS, parseDateStr, toDateStr } from './assignImport';
 
 interface ChecklistBulkImportModalProps {
   open: boolean;
@@ -255,7 +255,6 @@ export const ChecklistBulkImportModal = ({ open, onClose, onCreateInstead }: Che
           steps={ASSIGN_STEPS}
           pasteId="assign-import-paste"
           pasteLabel="Paste assignment rows from Excel or Google Sheets, with the header row"
-          pastePlaceholder={ASSIGN_PASTE_PLACEHOLDER}
           guide={(
             <section aria-labelledby="assign-guide-title" className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:p-4">
               <h3 id="assign-guide-title" className="t-card font-display font-bold text-text">What goes in the sheet</h3>
@@ -378,7 +377,7 @@ export const ChecklistBulkImportModal = ({ open, onClose, onCreateInstead }: Che
   };
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open={open}
       onClose={handleClose}
       title="Assign from a sheet"

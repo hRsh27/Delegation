@@ -3,6 +3,7 @@ import { notificationController } from "./notification.controller.js";
 import { authenticate } from "../../middleware/auth/auth.js";
 
 export const notificationRouter = Router()
+notificationRouter.post("/push/renew", notificationController.pushRenew)
 notificationRouter.use(authenticate)
 
 notificationRouter.get("/push", notificationController.pushStatus)

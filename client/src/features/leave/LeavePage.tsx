@@ -1,10 +1,12 @@
 import { startTransition, useCallback, useMemo, useState } from 'react';
+import { cn } from '@/lib/utils';
 import { useSearchParams } from 'react-router';
 import { CalendarOff, CalendarPlus, Plus, Search } from 'lucide-react';
 import { CreateButton } from '../../components/createButton';
-import { Combobox, EmptyState, Fab, InlineError, SearchField, Skeleton, ViewToggle, useConfirm, type ViewTab } from '../../components';
+import { Combobox, EmptyState, Fab, InlineError, SearchField, Skeleton, SlidingTabs, ViewToggle, useConfirm, type SlidingTabOption, type ViewTab } from '../../components';
 import { StatusFigureStats, type StatusFigureItem } from '../dashboard/StatusFigureStats';
-import { PeriodTabControl } from '../dashboard/PeriodTabControl';
+import { StatusPhoneStrip } from '../dashboard/StatusPhoneStrip';
+import { doneTone, plainTone, type StatusPhoneItem } from '../dashboard/statusPhoneItems';
 import { useAuth } from '../../context/AuthContext';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { LEAVE_RECORDER_ROLES } from '../../api/auth';
@@ -48,6 +50,14 @@ const SHOW_ITEMS: readonly StatusFigureItem<Show>[] = [
   { key: 'now', kind: 'due', label: 'On leave now', short: 'Now', help: 'People away today. Tap to show only these, tap again to show all.' },
   { key: 'coming', kind: 'pending', label: 'Coming up', short: 'Coming', help: 'Approved leave that has not started yet. Tap to show only these, tap again to show all.' },
   { key: 'recent', kind: 'completed', label: 'Last 30 days', short: 'Past', help: 'Leave that ended in the last 30 days. Tap to show only these, tap again to show all.' },
+];
+
+/** Delegation's one-row phone strip; the full cards take over from 640px up. */
+const SHOW_PHONE_ITEMS: readonly StatusPhoneItem<Show>[] = [
+  { key: 'all', label: 'All', tone: plainTone },
+  { key: 'now', label: 'Away now', tone: plainTone },
+  { key: 'coming', label: 'Coming', tone: plainTone },
+  { key: 'recent', label: 'Past', tone: doneTone, labelTone: 'text-success' },
 ];
 
 const isOneOf = <T extends string>(options: readonly T[], value: string | null): value is T => !!value && (options as readonly string[]).includes(value);
@@ -204,20 +214,20 @@ export const LeavePage = () => {
   const noMatch = ready && listed.length > 0 && groups.length === 0;
   const openForm = () => setShowForm(true);
 
-  const pillLabels = useMemo(
-    () => Object.fromEntries(STATUS_FILTERS.map((key) => [key, `${STATUS_FILTER_LABEL[key]} ${statusCounts[key]}`])) as Record<StatusFilter, string>,
+  const statusTabs = useMemo<SlidingTabOption<StatusFilter>[]>(
+    () => STATUS_FILTERS.map((key) => ({ value: key, label: `${STATUS_FILTER_LABEL[key]} ${statusCounts[key]}` })),
     [statusCounts],
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-(--container-width) flex-col gap-3 pt-2.5 sm:gap-4">
+    // Room under the last row so the floating + never sits on its buttons.
+    <div className={cn('flex flex-col gap-3 sm:gap-4', !readOnly && 'max-md:pb-20')}>
       <div className="flex flex-wrap items-center gap-2 max-sm:contents">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:contents">
-          <h1 className="max-sm:sr-only t-section font-display font-bold text-text">Leave</h1>
-          <p className="hidden t-meta font-display text-text-muted sm:block">
-            {canRecordOthers ? 'People on leave are skipped for checklists, so their score does not drop.' : 'Ask for days off here. Once your manager approves, your checklists are skipped on those days.'}
-          </p>
-        </div>
+        <p className="hidden min-w-0 flex-1 t-meta font-display text-text-muted sm:block">
+          {canRecordOthers
+            ? 'People on leave are skipped for checklists, so their score does not drop. Requests nobody decides are approved automatically.'
+            : 'Ask for days off here. Once your HOD approves, your checklists are skipped on those days. If nobody decides, it is approved automatically.'}
+        </p>
         {!readOnly && <CreateButton label={createLabel} onClick={openForm} className="hidden md:inline-flex" />}
       </div>
 
@@ -232,7 +242,10 @@ export const LeavePage = () => {
 
       {ready && hasApproved && (
         <>
-          <StatusFigureStats label="Show leave" items={showItems} counts={phaseCounts} active={show} onToggle={toggleShow} />
+          <StatusPhoneStrip label="Show leave" items={SHOW_PHONE_ITEMS} counts={phaseCounts} active={show} onToggle={toggleShow} />
+          <div className="hidden sm:block">
+            <StatusFigureStats label="Show leave" items={showItems} counts={phaseCounts} active={show} onToggle={toggleShow} phoneCompact phoneNoIcon />
+          </div>
           <WeekStrip entries={upcoming} today={today} />
         </>
       )}
@@ -255,7 +268,7 @@ export const LeavePage = () => {
               </div>
             )}
           </div>
-          <PeriodTabControl value={status} options={STATUS_FILTERS} labels={pillLabels} onChange={pickStatus} />
+          <SlidingTabs label="Status" value={status} options={statusTabs} onChange={pickStatus} size="sm" fill="stack" />
           <div className="hidden sm:ml-auto sm:block">
             <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey="view:leave" />
           </div>
@@ -268,7 +281,7 @@ export const LeavePage = () => {
           title="Nobody is on leave"
           description={canRecordOthers
             ? 'Record leave when someone is away on a working day, so their checklists are skipped and their score stays fair.'
-            : 'Need a day off? Ask here. Your manager approves it and your checklists are skipped on those days.'}
+            : 'Need a day off? Ask here. Your HOD approves it and your checklists are skipped on those days.'}
           action={readOnly ? undefined : { label: createLabel, icon: Plus, onClick: openForm }}
         />
       )}
@@ -285,7 +298,7 @@ export const LeavePage = () => {
           actions={[{
             key: 'leave',
             label: createLabel,
-            description: canRecordOthers ? 'Skip their checklists for the days they are away' : 'Your manager approves it',
+            description: canRecordOthers ? 'Skip their checklists for the days they are away' : 'Your HOD approves it',
             icon: CalendarPlus,
             onClick: openForm,
           }]}

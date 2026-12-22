@@ -2,7 +2,7 @@ import { scheduleJob } from '../utils/jobTracker.js';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import { db } from '../config/db.js';
 import { env } from '../config/env.js';
-import { users, tickets, tasks, taskAdditionalAssignees, taskDepartmentApprovals, checklistInstances, checklistInstanceAssignees, checklistInstanceItems, checklistDefinitions, checklistDefinitionAssignees, notifications } from '../db/schema/index.js';
+import { users, tickets, tasks, todos, taskAdditionalAssignees, taskDepartmentApprovals, checklistInstances, checklistInstanceAssignees, checklistInstanceItems, checklistDefinitions, checklistDefinitionAssignees, notifications } from '../db/schema/index.js';
 import { exhibitionStartingOn } from '../modules/scores/workingDayRules.js';
 import { forEachLimit } from '../utils/forEachLimit.js';
 import { notificationService } from '../modules/notifications/notification.service.js';
@@ -12,6 +12,7 @@ import { formatClock } from '../modules/checklistDefinitions/lateWindow.js';
 import { utcSql } from '../modules/checklistInstances/checklistReportRange.js';
 import { clockParts } from "../utils/clock.js"
 import { activeDepartmentHeadIds } from '../modules/tickets/ticketApproval.js';
+import { AWAITING_CLAIM } from '../modules/tickets/ticketShared.js';
 import { leaveUserIdsOn } from '../modules/leave/leaveLookup.js';
 import { orgLocalDate } from '../modules/checklistInstances/checklistReportRange.js';
 import { groupInto, groupValues } from '../utils/groupBy.js';
@@ -109,6 +110,28 @@ const tasksOverdue = async (now: Date) => {
   const people = await assigneesOfTasks(rows.map((t) => t.id), new Map(rows.map((t) => [t.id, t.assigneeId])));
   const done = await sendEach(rows, (t) => notificationService.notifyTaskOverdue({ _id: t.id, title: t.title, assigneeIds: people.get(t.id) ?? [], creatorId: t.userId }));
   if (done.length) await db.update(tasks).set({ overdueNotifiedAt: now }).where(inArray(tasks.id, done));
+};
+
+const todosDueSoon = async (now: Date) => {
+  const rows = await db.select().from(todos).where(and(
+    eq(todos.completed, false), isNull(todos.dueSoonNotifiedAt), isNotNull(todos.dueDate),
+    gt(todos.dueDate, now),
+    lte(todos.dueDate, new Date(now.getTime() + DUE_SOON_MINUTES * MINUTE_MS)),
+  )).orderBy(asc(todos.dueDate)).limit(BATCH);
+  if (!rows.length) return;
+  const done = await sendEach(rows, (t) => notificationService.notifyTodoDueSoon({ id: t.id, userId: t.userId, text: t.text, minutesLeft: minutesUntil(t.dueDate!, now), dueAt: orgClock(t.dueDate!) }));
+  if (done.length) await db.update(todos).set({ dueSoonNotifiedAt: now }).where(inArray(todos.id, done));
+};
+
+const todosOverdue = async (now: Date) => {
+  const rows = await db.select().from(todos).where(and(
+    eq(todos.completed, false), isNull(todos.overdueNotifiedAt), isNotNull(todos.dueDate),
+    lte(todos.dueDate, now),
+    gt(todos.dueDate, new Date(now.getTime() - OVERDUE_LOOKBACK_MS)),
+  )).orderBy(asc(todos.dueDate)).limit(BATCH);
+  if (!rows.length) return;
+  const done = await sendEach(rows, (t) => notificationService.notifyTodoOverdue({ id: t.id, userId: t.userId, text: t.text }));
+  if (done.length) await db.update(todos).set({ overdueNotifiedAt: now }).where(inArray(todos.id, done));
 };
 
 const unfinishedRun = sql`(
@@ -320,6 +343,7 @@ const ticketApprovalChasers = async (now: Date) => {
 };
 
 const HEAD_REMINDER_HOURS = 4;
+const CLAIM_REMINDER_HOURS = 4;
 const HEAD_ESCALATE_HOURS = 24;
 const STALE_WORK_HOURS = 24;
 const TIMER_LOOKBACK_DAYS = 7;
@@ -387,6 +411,22 @@ const taskHeadDecisionChasers = async (now: Date) => {
       await notificationService.notifyTaskHeadDecisionReminder({ _id: t.id, title: t.title, departmentId: t.departmentId, departmentIds: pendingByTask.get(t.id), userId: t.userId }, Math.floor(hours));
       await db.update(tasks).set({ headReminderSentAt: now }).where(eq(tasks.id, t.id));
     }
+  }
+};
+
+/** One reminder per hand-off: a ticket approved but still not claimed after CLAIM_REMINDER_HOURS. */
+const unclaimedTicketChasers = async (now: Date) => {
+  const openedBefore = new Date(now.getTime() - CLAIM_REMINDER_HOURS * HOUR_MS);
+  const floor = new Date(now.getTime() - HEAD_WAIT_LOOKBACK_DAYS * 24 * HOUR_MS);
+  const waiting = await db.select().from(tickets).where(and(
+    AWAITING_CLAIM,
+    lte(tickets.claimOpenedAt, openedBefore), gt(tickets.claimOpenedAt, floor),
+    or(isNull(tickets.claimReminderSentAt), lt(tickets.claimReminderSentAt, tickets.claimOpenedAt)),
+  )).limit(BATCH);
+  for (const t of waiting) {
+    const hours = Math.floor((now.getTime() - t.claimOpenedAt!.getTime()) / HOUR_MS);
+    await notificationService.notifyTicketClaimReminder({ _id: t.id, title: t.title, departmentId: t.departmentId, assigneeId: t.assigneeId }, hours);
+    await db.update(tickets).set({ claimReminderSentAt: now }).where(eq(tickets.id, t.id));
   }
 };
 
@@ -534,6 +574,8 @@ export const startDueReminders = () => {
       await safely('tickets overdue', () => ticketsOverdue(now), failures);
       await safely('delegations due soon', () => tasksDueSoon(now), failures);
       await safely('delegations overdue', () => tasksOverdue(now), failures);
+      await safely('to-dos due soon', () => todosDueSoon(now), failures);
+      await safely('to-dos overdue', () => todosOverdue(now), failures);
       await safely('overdue head reminders', () => overdueHeadChasers(now), failures);
       await safely('overdue escalations', () => overdueEscalations(now), failures);
       await safely('unassigned reminders', () => unassignedReminders(now), failures);
@@ -541,6 +583,7 @@ export const startDueReminders = () => {
       await safely('head decisions', () => headDecisionChasers(now), failures);
       await safely('delegation head decisions', () => taskHeadDecisionChasers(now), failures);
       await safely('stale work', () => staleWorkNudges(now), failures);
+      await safely('unclaimed tickets', () => unclaimedTicketChasers(now), failures);
       await safely('delegation approvals', () => taskApprovalChasers(now), failures);
     }
     if (settings.notifyChecklistOverdueReminders) {

@@ -86,11 +86,17 @@ const NotificationTabs = ({ value, onChange, unread }: { value: NotificationFilt
         aria-pressed={value === key}
         onClick={() => onChange(key)}
         className={cn(
-          'h-7 pointer-coarse:h-9 px-3 rounded-full t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
+          'inline-flex h-7 items-center gap-1.5 pointer-coarse:h-9 px-3 rounded-full t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
           value === key ? 'bg-surface text-text border border-border/70' : 'text-text-muted hover:text-text border border-transparent',
         )}
       >
-        {key === 'all' ? 'All' : `Unread${unread > 0 ? ` ${unread}` : ''}`}
+        {key === 'all' ? 'All' : 'Unread'}
+        {key === 'unread' && unread > 0 && (
+          <span className="min-w-5 rounded-full bg-alert px-1.5 text-center t-meta font-bold leading-5 tabular-nums text-white">
+            <span className="sr-only">, </span>
+            {unread > 99 ? '99+' : unread}
+          </span>
+        )}
       </button>
     ))}
   </div>
@@ -199,9 +205,6 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
             <span className="flex items-center justify-center size-8 rounded-lg bg-primary-800 text-white shrink-0" aria-hidden="true"><Bell className="size-4" strokeWidth={2.25} /></span>
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <SheetTitle className="t-card font-display font-bold text-text">Notifications</SheetTitle>
-              {unreadCount > 0 && (
-                <span className="px-1.5 py-px rounded-full bg-alert text-white t-meta font-display font-bold tabular-nums">{unreadCount} new</span>
-              )}
             </div>
             <SheetClose className="relative flex items-center justify-center size-8 rounded-lg text-text-muted hover:text-text hover:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 after:absolute after:-inset-1.5">
               <X size={18} strokeWidth={2.5} />

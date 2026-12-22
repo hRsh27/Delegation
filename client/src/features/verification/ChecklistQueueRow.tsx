@@ -1,8 +1,10 @@
 import { memo, useRef, useState, type TouchEvent } from 'react';
 import { stageLabel } from '../checklist/approvalStage';
-import { CalendarDays, Check, ChevronDown, Clock3, CornerUpLeft, Repeat, Send, Store } from 'lucide-react';
+import { Check, ChevronDown, Clock3, CornerUpLeft, Send } from 'lucide-react';
 import { Button } from '../../components';
 import { cn } from '@/lib/utils';
+import { WORK_CARD_TITLE_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, WorkPill, workNumber } from '../../components/workCard';
+import { haptic } from '../../lib/haptics';
 import { useAuth } from '../../context/AuthContext';
 import { formatDateTime } from '../checklist/checklistDisplay';
 import { RiskChips } from './RiskChips';
@@ -51,10 +53,16 @@ export const DecisionButtons = ({ onSendBack, onApprove, approveLabel = 'Approve
   </div>
 );
 
-const LiveWaitingTag = memo(function LiveWaitingTag({ since }: { since: number }) {
+/** The card's waiting time as a pill: grey under a day, amber to three days, red after. */
+const LiveWaitingPill = memo(function LiveWaitingPill({ since }: { since: number }) {
   const now = useSharedNow();
   const waiting = formatWaiting(since, now);
-  return <WaitingTag label={waiting} title={`Waiting ${waiting}`} tone={(now - since) / 86_400_000 >= 3 ? 'slow' : 'normal'} />;
+  const days = (now - since) / 86_400_000;
+  return (
+    <span className="ml-auto flex shrink-0" title={`Waiting ${waiting}`}>
+      <WorkPill label={`Waiting ${waiting}`} tone={days >= 3 ? 'urgent' : days >= 1 ? 'warning' : 'neutral'} />
+    </span>
+  );
 });
 
 interface ChecklistQueueRowProps {
@@ -63,6 +71,8 @@ interface ChecklistQueueRowProps {
   showDepartment?: boolean;
   showDate?: boolean;
   inlineActions?: 'below-lg' | 'always';
+  /** Position in its section, shown as the card number. */
+  index?: number;
   onOpen: (id: string) => void;
   onApprove: (id: string) => void;
   onSendBack: (id: string) => void;
@@ -70,7 +80,7 @@ interface ChecklistQueueRowProps {
 }
 
 export const ChecklistQueueRow = memo(function ChecklistQueueRow({
-  row, active, showDepartment = true, showDate = false, inlineActions = 'below-lg', onOpen, onApprove, onSendBack, onSendBackItem,
+  row, active, showDepartment = true, showDate = false, inlineActions = 'below-lg', index, onOpen, onApprove, onSendBack, onSendBackItem,
 }: ChecklistQueueRowProps) {
   const { id, instance, risk } = row;
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -121,12 +131,14 @@ export const ChecklistQueueRow = memo(function ChecklistQueueRow({
     ? `${instance.submittedByName ? `Submitted by ${instance.submittedByName}` : 'Submitted'} · ${formatDateTime(instance.submittedAt)}${stage ? ` · ${stage}` : ''}`
     : `Not submitted yet${row.assigneeNames.length ? ` · ${row.assigneeNames.slice(0, 2).join(', ')}${row.assigneeNames.length > 2 ? ` +${row.assigneeNames.length - 2}` : ''}` : ''}`;
 
+  const meta = [row.storeName, showDepartment ? row.deptName : null, showDate ? row.periodText : null].filter(Boolean).join(' • ');
+
   return (
-    <li className="relative rounded-xl">
-      <div ref={approveHintRef} aria-hidden className={cn('absolute inset-0 flex items-center justify-start gap-2 pl-4 rounded-xl bg-success/15 text-success t-meta font-display font-semibold opacity-0', lgHidden)}>
+    <li className="relative rounded-2xl">
+      <div ref={approveHintRef} aria-hidden className={cn('absolute inset-0 flex items-center justify-start gap-2 pl-4 rounded-2xl bg-success/15 text-success t-meta font-display font-semibold opacity-0', lgHidden)}>
         <Check size={16} /> Approve
       </div>
-      <div ref={sendBackHintRef} aria-hidden className={cn('absolute inset-0 flex items-center justify-end gap-2 pr-4 rounded-xl bg-danger/15 text-danger t-meta font-display font-semibold opacity-0', lgHidden)}>
+      <div ref={sendBackHintRef} aria-hidden className={cn('absolute inset-0 flex items-center justify-end gap-2 pr-4 rounded-2xl bg-danger/15 text-danger t-meta font-display font-semibold opacity-0', lgHidden)}>
         Send back <CornerUpLeft size={16} />
       </div>
 
@@ -137,10 +149,12 @@ export const ChecklistQueueRow = memo(function ChecklistQueueRow({
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
         className={cn(
-          ROW_SURFACE,
-          'touch-pan-y',
-          active ? 'border-border-hover' : 'border-border/60 hover:border-border-hover',
-          risk.criticalFailed > 0 && !active && 'border-danger/40',
+          'relative flex flex-col gap-3 rounded-2xl border bg-surface p-4 touch-pan-y transition-colors duration-200 ease-out',
+          active
+            ? 'border-primary-500/60'
+            : risk.criticalFailed > 0
+              ? 'border-danger/40 pointer-fine:hover:border-danger/60'
+              : 'border-border/60 pointer-fine:hover:border-primary-500/40',
         )}
       >
         <button
@@ -148,35 +162,23 @@ export const ChecklistQueueRow = memo(function ChecklistQueueRow({
           data-queue-row={id}
           aria-current={active ? 'true' : undefined}
           onClick={() => onOpen(id)}
-          className="flex items-start gap-3 min-w-0 text-left cursor-pointer outline-none rounded-md focus-visible:ring-2 focus-visible:ring-primary-500/40"
+          className="flex min-w-0 flex-col gap-2 rounded-lg text-left outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
         >
-          <Repeat size={14} aria-hidden className="mt-0.5 shrink-0 text-text-light" />
-          <span className="flex flex-col gap-1 min-w-0 flex-1">
-            <span className="flex items-start justify-between gap-3">
-              <span className={cn(ROW_TITLE, active ? 'font-bold' : 'font-semibold')}>
-                {instance.title}
-              </span>
-              <LiveWaitingTag since={row.waitingSince} />
-            </span>
-            <span className={ROW_META}>
-              {row.storeName && (
-                <span className="inline-flex items-center gap-1">
-                  <Store size={12} aria-hidden /> {row.storeName}
-                </span>
-              )}
-              {showDepartment && <span>{row.deptName}</span>}
-              {showDate && <span className="inline-flex items-center gap-1 font-semibold text-text-secondary"><CalendarDays size={12} aria-hidden /> {row.periodText}</span>}
-            </span>
-            <span className={cn('inline-flex items-center gap-1 t-meta font-display font-medium', instance.submittedAt ? 'text-text-secondary' : 'text-text-light')}>
-              <Send size={12} aria-hidden />
-              <span className="truncate">{submitted}</span>
-            </span>
+          <span className="flex min-w-0 items-center gap-2">
+            {index !== undefined && <span className={WORK_NUMBER_CLASS}>{workNumber(index)}</span>}
+            <LiveWaitingPill since={row.waitingSince} />
+          </span>
+          <span className={WORK_CARD_TITLE_CLASS}>{instance.title}</span>
+          {meta && <span className={WORK_META_CLASS} title={meta}>{meta}</span>}
+          <span className={cn('flex min-w-0 items-center gap-1.5 t-meta font-medium', instance.submittedAt ? 'text-text-secondary' : 'text-text-light')}>
+            <Send size={12} aria-hidden className="shrink-0" />
+            <span className="line-clamp-2">{submitted}</span>
           </span>
         </button>
 
         <ComplianceMeter risk={risk} compact />
 
-        <RiskChips risk={risk} hideCompliance />
+        <RiskChips risk={risk} hideCompliance soft />
 
         {instance.items.length > 0 && (
           <button
@@ -191,15 +193,33 @@ export const ChecklistQueueRow = memo(function ChecklistQueueRow({
         )}
 
         {showQuestions && (
-          <QuestionPreview
-            items={instance.items}
-            canRaiseTicket={!!user && !instance.assigneeIds.includes(user.id)}
-            onSendBackItem={onSendBackItem ? (itemId) => onSendBackItem(id, itemId) : undefined}
-          />
+          <div className="border-t border-border/50 pt-3">
+            <QuestionPreview
+              items={instance.items}
+              canRaiseTicket={!!user && !instance.assigneeIds.includes(user.id)}
+              onSendBackItem={onSendBackItem ? (itemId) => onSendBackItem(id, itemId) : undefined}
+            />
+          </div>
         )}
 
         {inlineActions && (
-          <DecisionButtons className={lgHidden} onSendBack={() => onSendBack(id)} onApprove={() => onApprove(id)} />
+          <div role="group" aria-label={`Actions for ${instance.title}`} className={cn('grid grid-cols-2 items-center gap-2 border-t border-border/50 pt-3 sm:flex sm:justify-end', lgHidden)}>
+            <Button
+              variant="outline"
+              onClick={() => { haptic('tap'); onSendBack(id); }}
+              className="h-11 gap-1.5 border-danger/30 font-display text-danger transition-all duration-200 ease-out hover:border-danger/50 hover:bg-danger/10 hover:text-danger"
+            >
+              <CornerUpLeft size={16} aria-hidden="true" />
+              Send back
+            </Button>
+            <Button
+              onClick={() => { haptic('tap'); onApprove(id); }}
+              className="h-11 gap-1.5 bg-success-strong font-display text-white transition-all duration-200 ease-out hover:bg-success-strong/90 hover:text-white"
+            >
+              <Check size={16} aria-hidden="true" />
+              Approve
+            </Button>
+          </div>
         )}
       </div>
     </li>

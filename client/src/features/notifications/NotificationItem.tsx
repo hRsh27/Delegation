@@ -26,10 +26,10 @@ export const NotificationItem = ({ notification: n, onOpen, onSwipeRead, roomy =
           <button
             onClick={() => onOpen(n)}
             className={cn(
-              'w-full flex items-start gap-2.5 px-2.5 py-2.5 rounded-xl text-left transition-colors duration-150 cursor-pointer touch-manipulation outline-none',
-              'focus-visible:ring-2 focus-visible:ring-primary-500/40',
-              roomy && 'active:bg-surface-hover',
-              n.isRead ? 'hover:bg-surface-hover' : 'bg-primary-500/[0.07] hover:bg-primary-500/[0.12]',
+              'w-full flex items-start gap-2.5 px-2.5 py-2.5 rounded-xl border text-left transition-colors duration-150 ease-out cursor-pointer touch-manipulation outline-none active:bg-surface-hover/60',
+              'focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-fine:hover:border-border-hover',
+              // Unread is told by the bold title and the dot, so a page of new items does not turn one grey slab.
+              n.isRead ? 'border-border/50' : 'border-primary-500/25',
             )}
           >
             <span className={cn('flex items-center justify-center size-8 rounded-lg shrink-0', look.tile)}>

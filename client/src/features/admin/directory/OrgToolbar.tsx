@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { CreateButton } from '../../../components/createButton';
-import { CheckCircle2, CircleOff, LayoutGrid, ListFilter, Table2, X } from 'lucide-react';
+import { CheckCircle2, CircleOff, LayoutGrid, ListFilter, Plus, Table2, X } from 'lucide-react';
 import {
   Button,
+  Fab,
   SearchField,
   Skeleton,
   ViewToggle,
@@ -70,7 +71,9 @@ export const OrgToolbar = ({
           {children}
         </OptionsSheet>
 
-        <CreateButton label={newLabel} onClick={onNew} onPreload={onPreloadForm} />
+        {/* Phones add through the floating button, the same as People, so the search row keeps its room. */}
+        <CreateButton label={newLabel} onClick={onNew} onPreload={onPreloadForm} className="hidden md:inline-flex" />
+        <Fab aria-label={newLabel} actions={[{ key: 'new', label: newLabel, icon: Plus, onClick: onNew }]} />
       </div>
 
       <span className="sr-only" aria-live="polite">{resultText ?? ''}</span>

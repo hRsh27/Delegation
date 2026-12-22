@@ -40,6 +40,8 @@ interface ModalProps {
   onClose: () => void;
   title: ReactNode;
   description?: ReactNode;
+  /** Form windows: the title and the fields say enough on a phone, so the description is kept for screen readers only. */
+  hideDescriptionOnPhone?: boolean;
   icon?: ReactNode;
   iconTone?: keyof typeof ICON_TONE_CLASS;
   size?: keyof typeof SIZE_CLASS;
@@ -64,6 +66,7 @@ export const Modal = ({
   onClose,
   title,
   description,
+  hideDescriptionOnPhone = false,
   icon,
   iconTone = 'primary',
   size = 'md',
@@ -192,7 +195,7 @@ export const Modal = ({
           onPointerCancel={onSwipeEnd}
           className="sm:hidden absolute top-0 inset-x-16 z-10 h-6 flex justify-center pt-2 touch-none cursor-grab"
         >
-          <span className="w-8 h-1 rounded-full bg-border-hover" />
+          <span className="w-12 h-1.5 rounded-full bg-text-light/55" />
         </div>
         <div
           {...dragHandleProps}
@@ -205,14 +208,15 @@ export const Modal = ({
         >
           <div className="flex items-start gap-3 min-w-0">
             {icon && (
-              <div className={cn('shrink-0 flex items-center justify-center size-9 sm:size-10 rounded-xl', ICON_TONE_CLASS[iconTone])}>
+              // On a phone sheet the title says it all; the boxed icon only crowds the header. A danger icon stays: it warns.
+              <div className={cn('shrink-0 flex items-center justify-center size-9 sm:size-10 rounded-xl', ICON_TONE_CLASS[iconTone], iconTone === 'primary' && 'max-sm:hidden')}>
                 {icon}
               </div>
             )}
             <div className="min-w-0">
               <DialogTitle className="line-clamp-2 break-words t-section font-display font-semibold">{title}</DialogTitle>
               {description ? (
-                <DialogDescription>{description}</DialogDescription>
+                <DialogDescription className={cn(hideDescriptionOnPhone && 'max-sm:sr-only')}>{description}</DialogDescription>
               ) : (
                 <DialogDescription className="sr-only" />
               )}

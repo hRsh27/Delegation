@@ -332,7 +332,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
                 className="font-display"
               >
                 {!isDraftBusy && <FileEdit size={14} strokeWidth={2.5} />}
-                {isDraftBusy ? 'Saving…' : <><span className="sm:hidden">Draft</span><span className="hidden sm:inline">Save as draft</span></>}
+                {isDraftBusy ? 'Saving…' : 'Save draft'}
               </Button>
             )}
             <Button
@@ -346,7 +346,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
               className="font-display"
             >
               {!isCreateBusy && <Check size={16} strokeWidth={2.5} />}
-              {isCreateBusy ? 'Creating…' : 'Create'}
+              {isCreateBusy ? 'Creating…' : 'Create delegation'}
             </Button>
           </div>
         </div>
@@ -474,7 +474,6 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
             <TaskQuickDue
               value={dateRange}
               onChange={setDateRange}
-              repeat={{ on: repeatOn, onToggle: () => setRepeatOn((on) => !on) }}
             />
             <DateRangePicker
               tiles

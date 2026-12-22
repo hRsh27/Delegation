@@ -1,3 +1,4 @@
+import { formatClock12, formatDayMonth, formatDayTime } from '../../lib/dateFormat';
 import type { LucideIcon } from 'lucide-react';
 import { PRIORITY_CHIP_META } from '../../components/priorityChip';
 import type { Ticket, TicketStatus } from '../../api/ticket';
@@ -17,10 +18,7 @@ export const ticketCategoryText = (ticket: Pick<Ticket, 'category' | 'subcategor
 
 export const ticketCode = (id: string) => `TICK-${id ? id.slice(0, 6).toUpperCase() : '------'}`;
 
-export const formatShortDateTime = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
-};
+export const formatShortDateTime = (iso: string) => formatDayTime(new Date(iso));
 
 export const STATUS_CONFIG: Record<TicketStatus, { label: string; className: string; dot: string }> = {
   OPEN: {
@@ -84,10 +82,7 @@ export const PRIORITY_CONFIG: Record<Ticket['priority'], { label: string; classN
 export const hoursUntil = (due: Date, now = Date.now()): number =>
   Math.max(1 / 60, Math.round(((due.getTime() - now) / 3_600_000) * 10_000) / 10_000);
 
-const formatClockShort = (d: Date) => {
-  const text = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  return d.getMinutes() === 0 ? text.replace(/:00(?=\s?[APap]\.?[Mm])/, '') : text;
-};
+const formatClockShort = (d: Date) => formatClock12(d);
 
 export const formatDueLabel = (
   ticket: Pick<Ticket, 'tatDueAt' | 'status' | 'isOverdue'>,
@@ -97,7 +92,7 @@ export const formatDueLabel = (
   const due = new Date(ticket.tatDueAt);
   if (isNaN(due.getTime())) return null;
   const days = Math.round((startOfDay(due) - startOfDay(new Date())) / 86_400_000);
-  const day = due.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const day = formatDayMonth(due);
   const overdue = ticket.isOverdue && ticket.status !== 'CLOSED' && ticket.status !== 'PENDING_APPROVAL';
   const text = overdue
     ? `Late since ${days === 0 ? formatClockShort(due) : day}`

@@ -87,7 +87,7 @@ const SKIP_CONFIRMATION_PATTERN =
 const createId = () => `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
 const formatMessageTime = (timestamp: number | string) =>
-    new Date(timestamp).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    new Date(timestamp).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: true });
 
 const CONVERSATION_STATUS_LABEL: Record<SmartTaskConversationStatus, string> = {
     in_progress: "In progress",

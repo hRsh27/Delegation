@@ -75,6 +75,8 @@ export const todoService = {
             ...(input.completed !== undefined ? { completed: input.completed } : {}),
             ...(input.dueDate !== undefined ? { dueDate: input.dueDate ? new Date(input.dueDate) : null } : {}),
             ...(input.priority !== undefined ? { priority: input.priority } : {}),
+            // A changed due date, or reopening a done to-do, means the due-soon/overdue reminders should run again.
+            ...(input.dueDate !== undefined || input.completed === false ? { dueSoonNotifiedAt: null, overdueNotifiedAt: null } : {}),
             updatedAt: new Date(),
         }).where(eq(todos.id, id));
 

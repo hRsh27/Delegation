@@ -911,6 +911,34 @@
       "when": 1795078800000,
       "tag": "0129_checklist_question_view",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "5",
+      "when": 1795165200000,
+      "tag": "0130_checklist_alarm_times",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "5",
+      "when": 1795251600000,
+      "tag": "0131_leave_auto_approve",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "5",
+      "when": 1795338000000,
+      "tag": "0132_todo_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "5",
+      "when": 1795424400000,
+      "tag": "0133_ticket_claim_reminders",
+      "breakpoints": true
     }
   ]
 }

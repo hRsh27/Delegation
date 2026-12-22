@@ -25,8 +25,8 @@ const ChartSkeleton = () => (
 );
 
 export interface KpiCardConfig {
-  icon: LucideIcon;
-  iconTint: string;
+  icon?: LucideIcon;
+  iconTint?: string;
   label: string;
   value: string | number;
   raw?: number | null;

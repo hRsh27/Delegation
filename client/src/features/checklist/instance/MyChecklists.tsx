@@ -380,7 +380,7 @@ export const MyChecklists = () => {
             <span className="min-w-0 flex-1 t-card font-display font-semibold">
               {sendBack.count === 1 ? '1 checklist was sent back to you.' : `${sendBack.count} checklists were sent back to you.`}{' '}
               {sendBack.locked ? 'Fix it to unlock your other checklists.' : 'Fix it soon, or your other checklists will lock.'}
-              {sendBack.fixBy !== null && (now >= sendBack.fixBy ? ' The fix time has passed.' : ` Fix by ${new Date(sendBack.fixBy).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.`)}
+              {sendBack.fixBy !== null && (now >= sendBack.fixBy ? ' The fix time has passed.' : ` Fix by ${new Date(sendBack.fixBy).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })}.`)}
             </span>
             <Link
               to={`/checklists/${sendBack.firstId}`}

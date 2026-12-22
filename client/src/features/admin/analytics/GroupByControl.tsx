@@ -25,6 +25,8 @@ interface GroupByControlProps {
   range: DateRangeValue;
   onRangeChange: (range: DateRangeValue) => void;
   hideRange?: boolean;
+  /** Sits on the date picker's row: beside it on phones, at the far right from `sm` up. */
+  aside?: ReactNode;
 }
 
 const useCompleteRangeOnly = (range: DateRangeValue, onRangeChange: (range: DateRangeValue) => void) => {
@@ -59,13 +61,19 @@ const GroupByTabs = memo(({ groupBy, onGroupByChange }: Pick<GroupByControlProps
 ));
 GroupByTabs.displayName = 'GroupByTabs';
 
-export const GroupByControl = ({ groupBy, onGroupByChange, range, onRangeChange, hideRange = false }: GroupByControlProps) => {
+export const GroupByControl = ({ groupBy, onGroupByChange, range, onRangeChange, hideRange = false, aside }: GroupByControlProps) => {
   const { shown, handleChange } = useCompleteRangeOnly(range, onRangeChange);
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center">
       <GroupByTabs groupBy={groupBy} onGroupByChange={onGroupByChange} />
-      {!hideRange && <DateRangePicker value={shown} onChange={handleChange} placeholder="Custom range" className="w-full sm:w-64" />}
+      {(!hideRange || aside) && (
+        <div className="flex min-w-0 items-center gap-2 sm:flex-1">
+          {!hideRange && <DateRangePicker value={shown} onChange={handleChange} placeholder="Custom range" pastPresets className="min-w-0 flex-1 sm:w-64 sm:flex-none" />}
+          <span className="hidden sm:block sm:flex-1" aria-hidden />
+          {aside}
+        </div>
+      )}
     </div>
   );
 };
@@ -81,7 +89,7 @@ interface AnalyticsControlBarProps extends Omit<GroupByControlProps, 'hideRange'
   sticky?: boolean;
 }
 
-const formatUpdated = (ms: number) => new Date(ms).toLocaleTimeString(ANALYTICS_LOCALE, { hour: 'numeric', minute: '2-digit' });
+const formatUpdated = (ms: number) => new Date(ms).toLocaleTimeString(ANALYTICS_LOCALE, { hour: 'numeric', minute: '2-digit', hour12: true });
 
 const CUSTOM_TRIGGER = 'h-11 sm:h-11.5 w-auto gap-1.5 pl-2.5 rounded-lg text-sm font-display [&>span:first-child]:size-4 [&>span:first-child]:bg-transparent [&>span:last-child]:overflow-visible [&>span:last-child]:whitespace-nowrap';
 

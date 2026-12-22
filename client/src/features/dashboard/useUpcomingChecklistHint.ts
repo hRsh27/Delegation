@@ -6,7 +6,7 @@ import { useSharedNow } from '../../lib/useSharedNow';
 
 /**
  * A line such as "1 opens Tue, 8 Dec" for the user's own checklists that are given but not open yet
- * (an exhibition run shows a week early). Today's counts leave them out, so without it the Home card
+ * (a weekly or monthly run that opens early; exhibition runs only appear on their first day). Today's counts leave them out, so without it the Home card
  * reads 0 next to a NEW chip for the same run.
  */
 export const useUpcomingChecklistHint = (): string | undefined => {

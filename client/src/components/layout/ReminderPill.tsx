@@ -8,6 +8,7 @@ import { haptic } from '../../lib/haptics';
 import { useOrgToday } from '../../features/checklist/useOrgToday';
 import { badgeSummary, type NavBadgeMap } from './useNavBadges';
 import { useVerticalSnapDrag } from './useVerticalSnapDrag';
+import { useHideOnScroll } from '../../lib/useHideOnScroll';
 import { isDismissed, parseDismissal, reminderLabel, reminderRows, reminderTone, reminderTotals, type ReminderTone } from './reminders';
 
 const DISMISS_KEY = 'reminder-pill-dismissed';
@@ -44,6 +45,8 @@ export const ReminderPill = ({ badges }: { badges: NavBadgeMap }) => {
   const sheetRef = useRef<HTMLDivElement>(null);
   const [dismissal, setDismissal] = useState(readDismissal);
   const [open, setOpen] = useState(false);
+  // Steps aside while the list scrolls down, like the + button, so it never sits on a row being read.
+  const scrolledAway = useHideOnScroll();
   const { ref: snapRef, style: snapStyle, handlers: snapHandlers } = useVerticalSnapDrag<HTMLDivElement>({ storageKey: 'reminder-pill-stop', topReserve: PILL_TOP_RESERVE_PX, bottomOffset: PILL_BOTTOM_PX, height: PILL_HEIGHT_PX });
 
   const totals = reminderTotals(badges);
@@ -75,9 +78,10 @@ export const ReminderPill = ({ badges }: { badges: NavBadgeMap }) => {
         title="Drag up or down to move it"
         {...snapHandlers}
         className={cn(
-          'app-bottom-chrome fixed left-3 z-30 flex max-w-[calc(100%-6.5rem)] touch-none select-none items-center rounded-full border motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 md:hidden',
-          'transition-[translate] duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] motion-reduce:transition-none',
+          'app-bottom-chrome app-reminder-pill fixed left-3 z-30 flex max-w-[calc(100%-6.5rem)] touch-none select-none items-center rounded-full border motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 md:hidden',
+          'transition-[translate,opacity] duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] motion-reduce:transition-none',
           look.pill,
+          scrolledAway && !open && 'pointer-events-none opacity-0',
         )}
         style={{ bottom: 'calc(6.25rem + env(safe-area-inset-bottom))', ...snapStyle }}
       >

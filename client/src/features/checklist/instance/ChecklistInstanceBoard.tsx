@@ -24,15 +24,16 @@ const COLUMNS: ColumnConfig[] = [
   { key: 'completed', label: 'Completed', icon: CheckCircle2, dot: 'bg-success', containerClass: 'border-success/20 bg-success/[0.04]', headerText: 'text-success', mobileOrder: 'order-4' },
 ];
 
-// Runs that open on a later day (an upcoming exhibition) are not due yet, so they get their own column, shown only when there are some.
+// Runs that open on a later day (an early-opening weekly or monthly run) are not due yet, so they get their own column, shown only when there are some.
 const UPCOMING: ColumnConfig = { key: 'upcoming', label: 'Opens later', icon: CalendarClock, dot: 'bg-primary-500', containerClass: 'border-primary-500/20 bg-primary-500/[0.04]', headerText: 'text-primary-700 dark:text-primary-300', mobileOrder: 'order-3' };
 
 interface BoardColumnProps {
   col: ColumnConfig;
   items: ChecklistInstance[];
+  assigneesOf?: (instance: ChecklistInstance) => string;
 }
 
-const BoardColumn = memo(({ col, items }: BoardColumnProps) => (
+const BoardColumn = memo(({ col, items, assigneesOf }: BoardColumnProps) => (
   <div
     className={`${col.mobileOrder} lg:order-none flex-col gap-2.5 lg:gap-3 lg:rounded-2xl lg:border lg:p-2.5 transition-colors duration-300 ${col.containerClass} max-lg:border-0 max-lg:bg-transparent ${items.length === 0 ? 'hidden lg:flex' : 'flex'}`}
   >
@@ -53,7 +54,7 @@ const BoardColumn = memo(({ col, items }: BoardColumnProps) => (
         <EmptyState size="compact" icon={Inbox} title="Nothing here" />
       ) : (
         items.map((instance) => (
-          <ChecklistInstanceCard key={instance.id} instance={instance} />
+          <ChecklistInstanceCard key={instance.id} instance={instance} assignees={assigneesOf?.(instance)} />
         ))
       )}
     </div>
@@ -63,9 +64,11 @@ BoardColumn.displayName = 'BoardColumn';
 
 interface ChecklistInstanceBoardProps {
   instances: ChecklistInstance[];
+  /** Team views show whose run each card is. */
+  assigneesOf?: (instance: ChecklistInstance) => string;
 }
 
-export const ChecklistInstanceBoard = ({ instances }: ChecklistInstanceBoardProps) => {
+export const ChecklistInstanceBoard = ({ instances, assigneesOf }: ChecklistInstanceBoardProps) => {
   const byStatus = useMemo(() => {
     const buckets: Record<BoardStatus, ChecklistInstance[]> = { due: [], overdue: [], completed: [], upcoming: [] };
     for (const instance of instances) {
@@ -79,9 +82,9 @@ export const ChecklistInstanceBoard = ({ instances }: ChecklistInstanceBoardProp
   return (
     <div className={`grid grid-cols-1 ${byStatus.upcoming.length ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-6 lg:gap-4 items-start animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out motion-reduce:animate-none`}>
       {COLUMNS.map((col) => (
-        <BoardColumn key={col.key} col={col} items={byStatus[col.key]} />
+        <BoardColumn key={col.key} col={col} items={byStatus[col.key]} assigneesOf={assigneesOf} />
       ))}
-      {byStatus.upcoming.length > 0 && <BoardColumn col={UPCOMING} items={byStatus.upcoming} />}
+      {byStatus.upcoming.length > 0 && <BoardColumn col={UPCOMING} items={byStatus.upcoming} assigneesOf={assigneesOf} />}
     </div>
   );
 };

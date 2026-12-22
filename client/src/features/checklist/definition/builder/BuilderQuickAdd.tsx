@@ -46,15 +46,15 @@ export const BuilderQuickAdd = ({ kinds, storeIds = [], onStoreCreated, onPerson
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="flex items-center gap-1.5 t-meta font-display font-medium text-text-muted">
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+      <span className="col-span-2 flex items-center gap-1.5 t-meta font-display font-medium text-text-muted">
         <Plus size={14} aria-hidden />
-        Missing one?
+        Not in the list? Add them
       </span>
       {allowed.map((kind) => {
         const { label, icon: Icon } = KIND_META[kind];
         return (
-          <Button key={kind} type="button" variant="outline" size="sm" onClick={() => setOpen(kind)} className="pointer-coarse:min-h-11">
+          <Button key={kind} type="button" variant="outline" size="sm" onClick={() => setOpen(kind)} className="w-full pointer-coarse:min-h-11 sm:w-auto">
             <Icon size={14} aria-hidden />
             {label}
           </Button>

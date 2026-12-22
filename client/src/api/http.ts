@@ -2,7 +2,7 @@ import { tokenStore } from '../lib/tokenStore';
 import { viewAsStore } from '../lib/viewAsStore';
 import { tokenExpiresAt } from '../lib/tokenExpiry';
 
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:5050';
+export const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:5050';
 
 const REFRESH_ATTEMPTS = 3;
 const MAX_RETRY_WAIT_MS = 5000;
@@ -17,7 +17,7 @@ export const refreshAccessToken = (staleToken: string | null): Promise<string | 
     for (let attempt = 1; attempt <= REFRESH_ATTEMPTS; attempt++) {
       let waitMs = 500 * attempt;
       try {
-        const res = await fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'include' });
+        const res = await fetch(`${API_BASE}/auth/refresh`, { method: 'POST', credentials: 'include' });
         if (res.status === 401 || res.status === 403) return null;
         if (res.ok) {
           const data = await res.json();
@@ -78,7 +78,7 @@ const retryAfterMsOf = (res: Response): number | undefined => {
 };
 
 const forceLogout = () => {
-  fetch(`${BASE}/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
+  fetch(`${API_BASE}/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
   localStorage.removeItem('tm-user');
   tokenStore.set(null);
   window.location.href = '/login';
@@ -123,7 +123,7 @@ export const apiFetch = async <T>(path: string, options: RequestInit = {}): Prom
         // Fallback for browsers without AbortSignal.timeout
       }
 
-      return fetch(`${BASE}${path}`, {
+      return fetch(`${API_BASE}${path}`, {
         ...options,
         signal: options.signal ?? timeoutSignal,
         credentials: 'include',
@@ -198,7 +198,7 @@ const parseBody = (text: string): XhrResult['data'] => {
 const xhrPost = (path: string, body: FormData, token: string | null, previewId: string | null, onProgress?: UploadProgress): Promise<XhrResult> =>
   new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `${BASE}${path}`);
+    xhr.open('POST', `${API_BASE}${path}`);
     xhr.withCredentials = true;
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     if (previewId) xhr.setRequestHeader('X-View-As', previewId);

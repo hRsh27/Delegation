@@ -1,7 +1,11 @@
-const CACHE_VERSION = 'v11';
+const CACHE_VERSION = 'v12';
 const SHELL_CACHE = `karya-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `karya-assets-${CACHE_VERSION}`;
 const SHELL_FILES = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png'];
+// Not versioned: holds the API address the page hands over, which a renewed push subscription is reported to.
+const CONFIG_CACHE = 'karya-config';
+const API_URL_KEY = '/__karya/api-url';
+const KEEP_CACHES = [SHELL_CACHE, ASSET_CACHE, CONFIG_CACHE];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_FILES)));
@@ -11,16 +15,28 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== SHELL_CACHE && k !== ASSET_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => !KEEP_CACHES.includes(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
 
+const isHttpUrl = (value) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+};
+
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data?.type === 'API_URL' && isHttpUrl(event.data.url)) {
+    event.waitUntil(caches.open(CONFIG_CACHE).then((cache) => cache.put(API_URL_KEY, new Response(event.data.url))));
+  }
 });
 
-const NEVER_CACHE = /^\/(api|socket\.io|uploads)(\/|$)/;
+// version.json says which build is live, so it must always come from the network.
+const NEVER_CACHE = /^\/(api|socket\.io|uploads)(\/|$)|^\/version\.json$/;
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
@@ -32,8 +48,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(SHELL_CACHE).then((cache) => cache.put('/index.html', copy));
+          // Cache.put() throws on a 206 (a Range request, e.g. from a prefetch or a resumed load) — only full responses are cacheable.
+          if (response.status === 200) {
+            const copy = response.clone();
+            caches.open(SHELL_CACHE).then((cache) => cache.put('/index.html', copy));
+          }
           return response;
         })
         .catch(() => caches.match('/index.html').then((cached) => cached || Response.error())),
@@ -47,7 +66,8 @@ self.addEventListener('fetch', (event) => {
         (cached) =>
           cached ||
           fetch(request).then((response) => {
-            if (response.ok) {
+            // response.ok is true for a 206 too, but Cache.put() rejects any non-200 status.
+            if (response.status === 200) {
               const copy = response.clone();
               caches.open(ASSET_CACHE).then((cache) => cache.put(request, copy));
             }
@@ -62,7 +82,7 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then((cached) => {
       const network = fetch(request)
         .then((response) => {
-          if (response.ok) {
+          if (response.status === 200) {
             const copy = response.clone();
             caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy));
           }
@@ -78,11 +98,11 @@ const SNOOZE_ACTIONS = {
   snooze10: { choice: '10m', title: 'Snooze 10 min', again: 'in 10 minutes' },
   snooze30: { choice: '30m', title: 'Snooze 30 min', again: 'in 30 minutes' },
   snooze2h: { choice: '2h', title: 'Snooze 2 h', again: 'in 2 hours' },
-  snoozeTomorrow: { choice: 'tomorrow', title: 'Until tomorrow', again: 'tomorrow morning' },
+  snoozeTomorrow: { choice: 'tomorrow', title: 'Until tomorrow', again: 'tomorrow' },
 };
 
-// Phones show two buttons next to Open, so an alarm gets its first two snooze choices: 10 or 30 min before a
-// daily checklist closes, 30 min or 2 h on a due day. Without a list it keeps the short ones.
+// Browsers cap a notification at 2 action buttons, so an alarm shows its 2 most useful snooze choices and a tap on
+// the body opens the task. Passing a 3rd action isn't just ignored on every browser - some drop the whole notification.
 const snoozeActionsFor = (choices) => {
   const wanted = Array.isArray(choices) && choices.length ? choices : ['10m', '30m'];
   return Object.entries(SNOOZE_ACTIONS)
@@ -114,7 +134,7 @@ self.addEventListener('push', (event) => {
         silent: false,
         requireInteraction: alarm || !!data.urgent,
         timestamp: Date.now(),
-        actions: alarm && data.snoozeToken ? [{ action: 'open', title: 'Open' }, ...snoozeActionsFor(data.snoozeChoices)] : [{ action: 'open', title: 'Open' }],
+        actions: alarm && data.snoozeToken ? snoozeActionsFor(data.snoozeChoices) : [{ action: 'open', title: 'Open' }],
         data: { url: data.url || '/', apiUrl: data.apiUrl, snoozeToken: data.snoozeToken },
       }),
       self.navigator && self.navigator.setAppBadge ? (badge > 0 ? self.navigator.setAppBadge(badge) : self.navigator.clearAppBadge()).catch(() => undefined) : Promise.resolve(),
@@ -156,4 +176,24 @@ self.addEventListener('notificationclick', (event) => {
       return self.clients.openWindow(target);
     }),
   );
+});
+
+const storedApiUrl = () =>
+  caches.open(CONFIG_CACHE).then((cache) => cache.match(API_URL_KEY)).then((res) => (res ? res.text() : null));
+
+// The browser renewed this device's push address. The server only knows the old one, so tell it, or alerts stop
+// until the app is next opened.
+const renewSubscription = async (oldSub, newSub) => {
+  const apiUrl = await storedApiUrl();
+  if (!apiUrl || !oldSub) return;
+  const fresh = newSub || (await self.registration.pushManager.subscribe(oldSub.options));
+  await fetch(`${apiUrl}/notifications/push/renew`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ oldEndpoint: oldSub.endpoint, subscription: fresh.toJSON() }),
+  });
+};
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(renewSubscription(event.oldSubscription, event.newSubscription).catch(() => undefined));
 });

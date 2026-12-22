@@ -1,10 +1,10 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { Link } from 'react-router';
-import { AlertTriangle, Check, ChevronDown, ClipboardCheck, Clock, Minus, SearchX, SlidersHorizontal, Store, X, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Check, Clock, Minus, SearchX, Store, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  Button, ChecklistProgressBar, Combobox, CountBadge, ENTITY_CARD_CLASS, EmptyState, IconChip, InlineError, PageHeader, PageNav,
+  ChecklistProgressBar, Combobox, ENTITY_CARD_CLASS, EmptyState, IconChip, InlineError, PageNav,
   PANEL_CLASS, Skeleton, StatusChip, Switch, ApprovalStatusChip, type DateRangeValue,
 } from '../../../components';
 import { runScores } from '../checklistCompliance';
@@ -19,6 +19,8 @@ import { ChecklistComplianceQuickStats, type ComplianceQuickFilterKey, type Comp
 import { GroupByControl, type GroupBy } from '../../admin/analytics/GroupByControl';
 import { ChecklistInstanceKpiSection } from '../../admin/analytics/ChecklistInstanceKpiSection';
 import { endOfDay } from '../../../lib/dateRange';
+import { useUrlFilters } from '../../../lib/useUrlFilters';
+import { parseDateParam, toDateParam } from '../../admin/analytics/analyticsDisplay';
 import { useOrgToday } from '../useOrgToday';
 import { windowLabel } from '../../scores/useScoreWindow';
 import { CARD_PAD, FIELD_LABEL_CLASS } from '../../scores/controlStyles';
@@ -30,9 +32,9 @@ import type { ChecklistInstance, ChecklistInstanceStatus } from '../../../api/ch
 
 const STATUS_OPTIONS: { value: '' | ChecklistInstanceStatus; label: string }[] = [
   { value: '', label: 'All' },
-  { value: 'OPEN', label: 'Not completed' },
-  { value: 'COMPLETED', label: 'Completed' },
-  { value: 'OVERDUE', label: 'Overdue' },
+  { value: 'OPEN', label: 'Still open' },
+  { value: 'COMPLETED', label: 'Filled' },
+  { value: 'OVERDUE', label: 'Missed' },
 ];
 
 const FIELD_LABEL = FIELD_LABEL_CLASS;
@@ -132,7 +134,7 @@ const ComplianceRow = memo(({ instance, storeName, nameById, namesLoading }: Com
                 key={id}
                 icon={look.icon}
                 tone={look.tone}
-                label={covered ? `${name}, not needed` : `${name}, ${completedByThem}/${total}${flaggedByThem > 0 ? `, ${flaggedByThem} flagged` : ''}`}
+                label={covered ? `${name}, not needed` : assigneeIds.length === 1 ? name : `${name}, ${completedByThem}/${total}${flaggedByThem > 0 ? `, ${flaggedByThem} flagged` : ''}`}
                 title={covered ? `Already completed by ${fillers.join(' and ')}. One person filling it covers everyone.` : undefined}
               />
             );
@@ -173,80 +175,45 @@ const ComplianceRowSkeleton = () => (
   </div>
 );
 
-const ActiveFilterChip = ({ label, onRemove }: { label: string; onRemove: () => void }) => (
-  <span className="flex h-8 items-center gap-1 rounded-full border border-border bg-surface-hover pl-3 pr-1 t-meta font-display font-medium text-text-secondary">
-    {label}
-    <button
-      type="button"
-      onClick={onRemove}
-      aria-label={`Remove filter: ${label}`}
-      className="relative flex size-6 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 hover:bg-surface-active hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5"
-    >
-      <X size={14} aria-hidden />
-    </button>
-  </span>
-);
-
-const shortDay = (d: Date) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 const personName = (p: { firstName: string; lastName: string | null; email?: string }) =>
   `${p.firstName} ${p.lastName ?? ''}`.trim() || p.email || 'Unknown';
 
 const PAGE_SIZE = 50;
 
-const QUICK_TILE_LABEL: Record<Exclude<ComplianceQuickFilterKey, 'all'>, string> = {
-  completed: 'Done',
-  due: 'On track',
-  overdue: 'Missed',
-};
+const GROUPS: readonly GroupBy[] = ['day', 'week', 'month', 'year'];
+const STATUSES = STATUS_OPTIONS.map((o) => o.value);
+const QUICKS: readonly ComplianceQuickFilterKey[] = ['all', 'completed', 'due', 'overdue'];
+
+const URL_DEFAULTS = { store: '', person: '', status: '', deleted: '', from: '', to: '', group: 'month', quick: 'all', page: '1' };
 
 export const ChecklistComplianceBoard = () => {
-  const [groupBy, setGroupBy] = useState<GroupBy>('month');
-  const [range, setRangeState] = useState<DateRangeValue>({ from: null, to: null });
+  const [f, patch] = useUrlFilters(URL_DEFAULTS);
+  const groupBy = GROUPS.find((g) => g === f.group) ?? 'month';
+  const range = useMemo<DateRangeValue>(() => ({ from: parseDateParam(f.from), to: parseDateParam(f.to) }), [f.from, f.to]);
   const reportFrom = range.from ? range.from.toISOString() : undefined;
   const reportTo = range.to ? endOfDay(range.to).toISOString() : undefined;
 
-  const [storeId, setStoreIdState] = useState('');
-  const [assigneeId, setAssigneeIdState] = useState('');
-  const [status, setStatusState] = useState<'' | ChecklistInstanceStatus>('');
-  const [includeDeleted, setIncludeDeletedState] = useState(false);
-  const [quickFilter, setQuickFilter] = useState<ComplianceQuickFilterKey>('all');
-  const [page, setPage] = useState(1);
+  const storeId = f.store;
+  const assigneeId = f.person;
+  const status = STATUSES.find((v) => v === f.status) ?? '';
+  const includeDeleted = f.deleted === '1';
+  const quickFilter = QUICKS.find((q) => q === f.quick) ?? 'all';
+  const page = Math.max(1, Number(f.page) || 1);
 
-  const setStoreId = (value: string) => { setStoreIdState(value); setPage(1); };
-  const setAssigneeId = (value: string) => { setAssigneeIdState(value); setPage(1); };
-  const setStatus = (value: '' | ChecklistInstanceStatus) => {
-    setStatusState(value);
-    if (value) setQuickFilter('all');
-    setPage(1);
-  };
-  const setIncludeDeleted = (value: boolean) => { setIncludeDeletedState(value); setPage(1); };
-  const setRange = (value: DateRangeValue) => { setRangeState(value); setPage(1); };
-  const setLastMonth = () => {
-    const now = new Date();
-    setRange({
-      from: new Date(now.getFullYear(), now.getMonth() - 1, 1),
-      to: new Date(now.getFullYear(), now.getMonth(), 0),
-    });
-  };
+  const setPage = (value: number) => patch({ page: String(value) });
+  const setGroupBy = (value: GroupBy) => patch({ group: value });
+  const setStoreId = (value: string) => patch({ store: value, page: '1' });
+  const setAssigneeId = (value: string) => patch({ person: value, page: '1' });
+  const setStatus = (value: '' | ChecklistInstanceStatus) => patch({ status: value, ...(value ? { quick: 'all' } : {}), page: '1' });
+  const setIncludeDeleted = (value: boolean) => patch({ deleted: value ? '1' : '', page: '1' });
+  const setRange = (value: DateRangeValue) => patch({ from: value.from ? toDateParam(value.from) : '', to: value.to ? toDateParam(value.to) : '', page: '1' });
   const toggleQuickFilter = (key: ComplianceQuickFilterKey) => {
     const turnsOn = key !== 'all' && quickFilter !== key;
-    setQuickFilter(turnsOn ? key : 'all');
-    if (turnsOn) setStatusState('');
-    setPage(1);
+    patch({ quick: turnsOn ? key : 'all', ...(turnsOn ? { status: '' } : {}), page: '1' });
   };
   const hasFilters = !!(storeId || assigneeId || status || includeDeleted || range.from || range.to || quickFilter !== 'all');
-  const filterCount = [storeId, assigneeId, status, includeDeleted, range.from || range.to].filter(Boolean).length;
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const clearFilters = () => {
-    setStoreIdState('');
-    setAssigneeIdState('');
-    setStatusState('');
-    setIncludeDeletedState(false);
-    setRangeState({ from: null, to: null });
-    setQuickFilter('all');
-    setPage(1);
-  };
+  const clearFilters = () => patch({ store: '', person: '', status: '', deleted: '', from: '', to: '', quick: 'all', page: '1' });
 
   const orgToday = useOrgToday();
   const listFrom = reportFrom ?? `${orgToday.slice(0, 8)}01`;
@@ -279,8 +246,7 @@ export const ChecklistComplianceBoard = () => {
   );
 
   if (assigneeId && storeId && peopleLoaded && !people.some(p => p.id === assigneeId) && !formerPeople.some(p => p.id === assigneeId)) {
-    setAssigneeIdState('');
-    setPage(1);
+    setAssigneeId('');
   }
 
   const effectiveStatus: ChecklistInstanceStatus | undefined =
@@ -317,116 +283,69 @@ export const ChecklistComplianceBoard = () => {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <PageHeader
-        icon={ClipboardCheck}
-        title="Checklist Compliance"
-        subtitle="Completion and quality trends, plus who's filled their checklist and who hasn't."
-      />
-
       <section aria-label="Filters" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            className={cn(CONTROL_H, 'gap-2 px-4')}
-            onClick={() => setFiltersOpen((v) => !v)}
-            aria-expanded={filtersOpen}
-            aria-controls="compliance-filter-panel"
+        {/* "Last month" lives in the date picker's quick choices, so one row holds the period and the dates. */}
+        <GroupByControl groupBy={groupBy} onGroupByChange={setGroupBy} range={range} onRangeChange={setRange} aside={<ChecklistReportButton />} />
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+            <div className="flex flex-col gap-1.5 sm:w-52">
+              <label htmlFor="compliance-store" className={FIELD_LABEL}>Store</label>
+              <Combobox
+                id="compliance-store"
+                value={storeId}
+                onChange={setStoreId}
+                options={storeOptions}
+                emptyOptionLabel="All stores"
+                isLoading={storesPending}
+                className={cn(CONTROL_H, 'rounded-lg')}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5 sm:w-52">
+              <label htmlFor="compliance-person" className={FIELD_LABEL}>Person</label>
+              <Combobox
+                id="compliance-person"
+                value={assigneeId}
+                onChange={setAssigneeId}
+                options={personOptions}
+                emptyOptionLabel="All people"
+                className={cn(CONTROL_H, 'rounded-lg')}
+              />
+            </div>
+          </div>
+          <div className="flex w-full flex-col gap-1.5 sm:w-fit">
+            <span id="compliance-status-label" className={FIELD_LABEL}>Status</span>
+            <Tabs value={status} onValueChange={(v) => setStatus(v as '' | ChecklistInstanceStatus)}>
+              <TabsList aria-labelledby="compliance-status-label" className={cn(CONTROL_H, 'w-full sm:w-fit max-sm:grid max-sm:grid-cols-4 max-sm:h-auto')}>
+                {STATUS_OPTIONS.map(opt => (
+                  <TabsTrigger key={opt.value || 'all'} value={opt.value} className="h-full min-h-11 px-1.5 t-meta leading-tight whitespace-normal sm:min-h-0">
+                    {opt.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </div>
+          <label
+            htmlFor="compliance-include-deleted"
+            className={cn(
+              CONTROL_H,
+              'flex cursor-pointer sm:self-end items-center gap-3 rounded-lg border border-border bg-surface px-3 t-label transition-colors duration-150 hover:border-border-hover',
+            )}
           >
-            <SlidersHorizontal size={16} aria-hidden />
-            Filters
-            <CountBadge count={filterCount} label={`${filterCount} ${filterCount === 1 ? 'filter' : 'filters'} on`} />
-            <ChevronDown size={16} aria-hidden className={cn('transition-transform duration-200 motion-reduce:transition-none', filtersOpen && 'rotate-180')} />
-          </Button>
-
-          {storeId && <ActiveFilterChip label={storeNameById.get(storeId) ?? 'Store'} onRemove={() => setStoreId('')} />}
-          {assigneeId && <ActiveFilterChip label={nameById.get(assigneeId) ?? 'Person'} onRemove={() => setAssigneeId('')} />}
-          {status && <ActiveFilterChip label={STATUS_OPTIONS.find((o) => o.value === status)?.label ?? 'Status'} onRemove={() => setStatus('')} />}
-          {quickFilter !== 'all' && (
-            <ActiveFilterChip label={QUICK_TILE_LABEL[quickFilter]} onRemove={() => toggleQuickFilter(quickFilter)} />
-          )}
-          {includeDeleted && <ActiveFilterChip label="Deleted checklists shown" onRemove={() => setIncludeDeleted(false)} />}
-          {(range.from || range.to) && (
-            <ActiveFilterChip
-              label={range.from && range.to ? `${shortDay(range.from)} to ${shortDay(range.to)}` : range.from ? `From ${shortDay(range.from)}` : `Until ${shortDay(range.to!)}`}
-              onRemove={() => setRange({ from: null, to: null })}
-            />
-          )}
+            <Switch id="compliance-include-deleted" checked={includeDeleted} onChange={setIncludeDeleted} />
+            Show deleted checklists
+          </label>
           {hasFilters && (
             <button
               type="button"
               onClick={clearFilters}
-              className="relative min-h-11 cursor-pointer rounded-lg px-3 sm:h-8 sm:min-h-0 t-meta font-display font-medium text-text-muted outline-none transition-colors duration-150 hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5"
+              className={cn(CONTROL_H, 'inline-flex cursor-pointer items-center gap-1 self-end rounded-lg px-2 t-meta font-display font-semibold text-text-muted outline-none transition-colors duration-150 hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-primary-500/40')}
             >
-              Clear all
+              <X className="size-3.5" aria-hidden />
+              Clear filters
             </button>
           )}
-
-          <span className="ml-auto shrink-0">
-            <ChecklistReportButton />
-          </span>
         </div>
-
-        {filtersOpen && (
-          <div id="compliance-filter-panel" className={cn(PANEL_CLASS, 'flex flex-col gap-4', CARD_PAD)}>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button variant="outline" className={cn(CONTROL_H, 'px-4')} onClick={setLastMonth}>
-                Last month
-              </Button>
-              <GroupByControl groupBy={groupBy} onGroupByChange={setGroupBy} range={range} onRangeChange={setRange} />
-            </div>
-
-            <div className="flex flex-wrap items-end gap-3 border-t border-border/60 pt-4">
-              <div className="flex w-full flex-col gap-1.5 sm:w-52">
-                <label htmlFor="compliance-store" className={FIELD_LABEL}>Store</label>
-                <Combobox
-                  id="compliance-store"
-                  value={storeId}
-                  onChange={setStoreId}
-                  options={storeOptions}
-                  emptyOptionLabel="All stores"
-                  isLoading={storesPending}
-                  className={cn(CONTROL_H, 'rounded-lg')}
-                />
-              </div>
-              <div className="flex w-full flex-col gap-1.5 sm:w-52">
-                <label htmlFor="compliance-person" className={FIELD_LABEL}>Person</label>
-                <Combobox
-                  id="compliance-person"
-                  value={assigneeId}
-                  onChange={setAssigneeId}
-                  options={personOptions}
-                  emptyOptionLabel="All people"
-                  className={cn(CONTROL_H, 'rounded-lg')}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5 w-full sm:w-fit">
-                <span id="compliance-status-label" className={FIELD_LABEL}>Status</span>
-                <Tabs value={status} onValueChange={(v) => setStatus(v as '' | ChecklistInstanceStatus)}>
-                  <TabsList aria-labelledby="compliance-status-label" className={cn(CONTROL_H, 'w-full sm:w-fit max-sm:grid max-sm:grid-cols-4 max-sm:h-auto')}>
-                    {STATUS_OPTIONS.map(opt => (
-                      <TabsTrigger key={opt.value || 'all'} value={opt.value} className="h-full min-h-11 px-1.5 t-meta leading-tight whitespace-normal sm:min-h-0">
-                        {opt.label}
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </Tabs>
-              </div>
-              <label
-                htmlFor="compliance-include-deleted"
-                className={cn(
-                  CONTROL_H,
-                  'flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-surface px-3 t-label transition-colors duration-150 hover:border-border-hover',
-                )}
-              >
-                <Switch id="compliance-include-deleted" checked={includeDeleted} onChange={setIncludeDeleted} />
-                Show deleted checklists
-              </label>
-            </div>
-            <p className="t-meta font-display text-text-muted">
-              Store, person and dates change the figures and the list. Status only changes the list.
-            </p>
-          </div>
-        )}
+        <p className="t-meta font-display text-text-muted max-sm:hidden">Store, person and dates change the figures and the list. Status only changes the list.</p>
       </section>
 
       <ChecklistScoringGaps />
@@ -459,11 +378,11 @@ export const ChecklistComplianceBoard = () => {
             <p>{windowLabel(counts.window.from, counts.window.to)}</p>
             <p>
               {counts.dueRuns > 0 && counts.completionPct !== null
-                ? <><span className="font-semibold tabular-nums text-text">{formatWholePct(counts.completionPct)}</span> of the {counts.dueRuns} runs that came due were completed. On track runs are not in that number.</>
+                ? <><span className="font-semibold tabular-nums text-text">{formatWholePct(counts.completionPct)}</span> of the {counts.dueRuns} checklists that came due were filled. Ones still open are not in that number.</>
                 : 'No run has come due in this period yet.'}
             </p>
             {counts.notCounted > 0 && (
-              <p>{counts.notCounted} {counts.notCounted === 1 ? 'run is' : 'runs are'} not counted in Done, On track or Missed: no questions, not opened yet, or an idle holiday run. They still show in All runs and in the list.</p>
+              <p>{counts.notCounted} {counts.notCounted === 1 ? 'checklist is' : 'checklists are'} not counted in Filled, Still open or Missed: no questions, not opened yet, or an idle holiday. They still show in All checklists and in the list.</p>
             )}
           </div>
         )}

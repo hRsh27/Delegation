@@ -8,7 +8,7 @@ import type { ChecklistSubmissionRow } from '../../../api/checklistReports';
 import type { ChecklistRecurrence } from '../../../api/checklistDefinitions';
 import { RECURRENCE_LABEL } from '../../checklist/recurrenceRegistry';
 import { ComplianceBar, ReportBadge } from './ReportBadge';
-import { formatDay, formatRunPeriod, formatTime, shortSubmissionId, submissionStatusOf } from './submissionFormat';
+import { formatDay, formatRunPeriod, formatTime, shortSubmissionId, submissionResult, submissionStatusOf } from './submissionFormat';
 
 interface SubmissionsTableProps {
   rows: ChecklistSubmissionRow[];
@@ -52,7 +52,9 @@ const When = ({ iso }: { iso: string | null }) =>
 const openLabel = (r: ChecklistSubmissionRow) => `Open report ${shortSubmissionId(r.id)}, ${r.title}, ${r.storeName}`;
 
 /** A phone card: what was filled, where and when, its status and score; the rest is one tap away in the report. */
-const SubmissionCard = ({ row: r, onOpen }: { row: ChecklistSubmissionRow; onOpen: (row: ChecklistSubmissionRow) => void }) => (
+const SubmissionCard = ({ row: r, onOpen }: { row: ChecklistSubmissionRow; onOpen: (row: ChecklistSubmissionRow) => void }) => {
+  const result = submissionResult(r);
+  return (
   <li>
     <button
       type="button"
@@ -69,13 +71,16 @@ const SubmissionCard = ({ row: r, onOpen }: { row: ChecklistSubmissionRow; onOpe
         <CardFact icon={StoreIcon}>{r.storeName}</CardFact>
         {r.submittedByName && <CardFact icon={UserRound}>{r.submittedByName}</CardFact>}
       </span>
-      {r.compliancePct === null ? (
-        <span className="t-meta text-text-muted">No scoring rules</span>
+      {result.pct === null ? (
+        <span className="t-meta text-text-muted">{result.audit ? 'No audit score yet' : 'No scoring rules'}</span>
       ) : (
-        <span className="flex items-center gap-2 t-meta">
-          <span className={cn('w-11 shrink-0 font-display font-bold tabular-nums', complianceToneClass(r.compliancePct))}>{r.compliancePct}%</span>
-          <ComplianceBar pct={r.compliancePct} className="flex-1" />
-          <span className="shrink-0 font-semibold tabular-nums text-text-secondary">{r.compliant} / {r.scored} right</span>
+        <span className="flex flex-col gap-1 t-meta">
+          {result.audit && <span className="font-display font-semibold text-text-secondary">Audit score</span>}
+          <span className="flex items-center gap-2">
+            <span className={cn('w-11 shrink-0 font-display font-bold tabular-nums', complianceToneClass(result.pct))}>{result.pct}%</span>
+            <ComplianceBar pct={result.pct} className="flex-1" />
+            <span className="shrink-0 font-semibold tabular-nums text-text-secondary">{result.detail}</span>
+          </span>
         </span>
       )}
       <span className="flex items-center justify-between gap-2 border-t border-border/50 pt-2 t-meta">
@@ -88,7 +93,8 @@ const SubmissionCard = ({ row: r, onOpen }: { row: ChecklistSubmissionRow; onOpe
       </span>
     </button>
   </li>
-);
+  );
+};
 
 const CardFact = ({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) => (
   <span className="flex min-w-0 items-center gap-1.5">
@@ -109,7 +115,7 @@ const SubmissionsTableComponent = ({ rows, onOpen }: SubmissionsTableProps) => (
           <caption className="sr-only">Checklist submissions</caption>
           <thead>
             <tr>
-              <th scope="col" className={cn(TH_CLASS, TH_CORNER_CLASS, 'py-2.5')}>Submission</th>
+              <th scope="col" className={cn(TH_CLASS, TH_CORNER_CLASS, 'border-r border-white/20 py-2.5')}>Submission</th>
               {HEADERS.map((h) => (
                 <th key={h.label} scope="col" className={cn(TH_CLASS, 'py-2.5', h.num && 'text-right')}>{h.label}</th>
               ))}
@@ -118,6 +124,7 @@ const SubmissionsTableComponent = ({ rows, onOpen }: SubmissionsTableProps) => (
           <tbody>
             {rows.map((r) => {
               const open = () => onOpen(r);
+              const result = submissionResult(r);
               return (
                 <tr
                   key={r.id}
@@ -127,7 +134,7 @@ const SubmissionsTableComponent = ({ rows, onOpen }: SubmissionsTableProps) => (
                   className={cn(TR_CLASS, 'border-b-0 [&>td]:border-t [&>td]:border-border/40 first:[&>td]:border-t-0')}
                   aria-label={openLabel(r)}
                 >
-                  <td className={cn(CELL, TD_STICKY_CLASS, 'whitespace-nowrap')}>
+                  <td className={cn(CELL, TD_STICKY_CLASS, 'border-r border-border whitespace-nowrap')}>
                     <span className="font-mono font-semibold tracking-tight text-primary-700 underline-offset-2 group-hover:underline dark:text-primary-300" title={r.id}>
                       {shortSubmissionId(r.id)}
                     </span>
@@ -150,16 +157,19 @@ const SubmissionsTableComponent = ({ rows, onOpen }: SubmissionsTableProps) => (
                   <td className={CELL}><When iso={r.completedAt} /></td>
                   <td className={CELL}><SubmissionStatusTag row={r} /></td>
                   <td className={cn(CELL, 'w-32')}>
-                    {r.compliancePct === null ? (
-                      <span className="text-text-muted">No rules</span>
+                    {result.pct === null ? (
+                      <span className="text-text-muted">{result.audit ? 'Audit, not scored' : 'No rules'}</span>
                     ) : (
                       <span className="flex flex-col gap-1">
-                        <span className={cn('font-display font-bold tabular-nums', complianceToneClass(r.compliancePct))}>{r.compliancePct}%</span>
-                        <ComplianceBar pct={r.compliancePct} />
+                        <span className="flex items-baseline gap-1.5">
+                          <span className={cn('font-display font-bold tabular-nums', complianceToneClass(result.pct))}>{result.pct}%</span>
+                          {result.audit && <span className="font-display font-semibold text-text-muted">Audit</span>}
+                        </span>
+                        <ComplianceBar pct={result.pct} />
                       </span>
                     )}
                   </td>
-                  <td className={cn(CELL, NUM_CLASS, 'whitespace-nowrap font-semibold text-text')}>{r.scored ? `${r.compliant} / ${r.scored}` : '-'}</td>
+                  <td className={cn(CELL, NUM_CLASS, 'whitespace-nowrap font-semibold text-text')}>{result.count}{result.audit && result.count !== '-' && <span className="font-medium text-text-muted"> pts</span>}</td>
                   <td className={cn(CELL, NUM_CLASS)}>
                     {r.nonCompliant > 0 ? <ReportBadge tone="bad" label={String(r.nonCompliant)} className="tabular-nums" /> : <span className="text-text-muted">0</span>}
                   </td>

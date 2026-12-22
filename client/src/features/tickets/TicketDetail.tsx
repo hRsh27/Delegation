@@ -82,7 +82,7 @@ const formatRaised = (iso: string) => {
   if (isNaN(d.getTime())) return iso;
   const sameYear = d.getFullYear() === new Date().getFullYear();
   const day = d.toLocaleDateString(undefined, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
-  return `${day}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+  return `${day}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })}`;
 };
 const dueText = (text: string) => text.replace(/^Due\s+/i, '').replace(/^./, (c) => c.toUpperCase());
 const ROUTING_ROLES: readonly Role[] = ['ADMIN', 'PC', 'MANAGER', 'SENIOR'];
@@ -319,7 +319,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
               {due?.overdue && !ticket.declinedAt && !editing && (
                 <OverdueBanner since={due.text} canPost={workerCanMove && ticket.status === 'IN_PROGRESS'} composerId={`progress-${ticket.id}`} />
               )}
-              {!awaitingHead && !ticket.declinedAt && !!ticket.assignmentApprovedAt && (
+              {!awaitingHead && !ticket.declinedAt && !!ticket.assignmentApprovedAt && ticket.status !== 'PENDING_APPROVAL' && ticket.status !== 'CLOSED' && (
                 <HeadApprovedBanner approver={ticket.assignmentApprover} approvedAt={ticket.assignmentApprovedAt} departmentName={departmentName} />
               )}
               {awaitingHead && (

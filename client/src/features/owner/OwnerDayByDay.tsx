@@ -12,7 +12,7 @@ import { PeriodTag } from './PeriodTag';
 const TREND_DAYS = 7;
 const MODULES = ['checklist', 'ticket', 'delegation'] as const;
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const GRID = 'grid grid-cols-[minmax(4.5rem,auto)_repeat(7,minmax(0,1fr))] items-center gap-1 sm:grid-cols-[minmax(6rem,auto)_repeat(7,minmax(0,1fr))] sm:gap-1.5';
+const GRID = 'grid grid-cols-[5.25rem_repeat(7,minmax(0,1fr))] items-center gap-1 sm:grid-cols-[minmax(6rem,auto)_repeat(7,minmax(0,1fr))] sm:gap-1.5';
 
 type RowKey = 'all' | (typeof MODULES)[number];
 
@@ -103,7 +103,7 @@ export const OwnerDayByDay = () => {
             const isAll = r.key === 'all';
             return (
               <div key={r.key} role="row" className={cn(GRID, isAll && 'border-b border-border/50 pb-1.5 sm:pb-2')}>
-                <span role="rowheader" className={cn('min-w-0 truncate pr-1 t-meta font-display', isAll ? 'font-bold text-text' : 'font-semibold text-text-secondary')}>
+                <span role="rowheader" className={cn('min-w-0 line-clamp-2 pr-1 t-meta font-display leading-tight', isAll ? 'font-bold text-text' : 'font-semibold text-text-secondary')}>
                   {r.label}
                 </span>
                 {buckets.map((b) => <Cell key={b.from} value={valueOf(b, r.key)} day={b.from} row={r.label} strong={isAll} />)}

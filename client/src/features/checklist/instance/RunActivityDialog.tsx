@@ -18,7 +18,7 @@ export const RunActivityDialog = ({ open, onClose, instanceId, items }: RunActiv
   const events = [...(history.data ?? [])].reverse();
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open={open}
       onClose={onClose}
       size="lg"

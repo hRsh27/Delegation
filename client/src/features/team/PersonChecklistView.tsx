@@ -33,7 +33,9 @@ interface PersonChecklistViewProps {
   onRetryReport: () => void;
 }
 
-const STAT_TILE_CLASS = 'flex flex-col gap-1 rounded-xl border border-border/60 bg-surface p-4 min-w-0';
+/** One panel split by hairlines: the gap shows the border colour between cells, so every cell is the same height. */
+const STAT_GRID_CLASS = 'grid gap-px overflow-hidden rounded-xl border border-border/60 bg-border/60';
+const STAT_CELL_CLASS = 'flex min-w-0 flex-col gap-1 bg-surface p-4';
 
 interface BigStatProps {
   label: string;
@@ -44,13 +46,15 @@ interface BigStatProps {
 }
 
 const BigStat = ({ label, value, valueClassName, detail, hint }: BigStatProps) => (
-  <div className={STAT_TILE_CLASS}>
+  <div className={STAT_CELL_CLASS}>
     <span className="t-meta font-display font-semibold text-text-muted">{label}</span>
-    <span className={cn('t-stat font-display font-bold tabular-nums', value === null ? 'text-text-light' : valueClassName ?? 'text-text')}>
-      {value ?? '-'}
-    </span>
+    {value === null ? (
+      <span className="t-card font-display font-semibold text-text-light">None</span>
+    ) : (
+      <span className={cn('t-stat font-display font-bold tabular-nums', valueClassName ?? 'text-text')}>{value}</span>
+    )}
     <span className="t-meta font-display font-medium text-text-secondary">{detail}</span>
-    {hint && <span className="t-meta font-display text-text-muted">{hint}</span>}
+    {hint && <span className="t-meta font-display text-text-muted max-sm:hidden">{hint}</span>}
   </div>
 );
 
@@ -117,7 +121,7 @@ export const PersonChecklistView = ({
     ['Due', workDue],
     ['Done', workDone],
     ['Completion % (done of due)', exportWholePct(workRate)],
-    ['Photo proof % (required photos uploaded)', exportWholePct(photo?.photoRate)],
+    ['Photo proof % (delegation checklist items with their photos)', exportWholePct(photo?.photoRate)],
     [],
     ['Created in this period', 'Done', 'Created'],
     ['Direct Task', taskStats.done, taskStats.total],
@@ -135,6 +139,9 @@ export const PersonChecklistView = ({
     { key: 'todo', label: 'Todo Task', onClick: () => navigate(`/tasks?assigneeIds=${personId}`), ...todoStats },
   ];
 
+  const workEmpty = !workLoading && !taskTotals.isPending && !taskTotals.isError
+    && workDue === 0 && photo?.photoRate == null && bars.every((bar) => bar.total === 0);
+
   const m = checklist;
   const checklistDue = m ? m.due ?? m.assigned : 0;
   const onTimeOfFinished = m ? m.onTimeOfFinishedPct ?? m.onTimePct : null;
@@ -143,8 +150,8 @@ export const PersonChecklistView = ({
     <div className={cn(PANEL_CLASS, 'p-4 sm:p-6 flex flex-col gap-6')} aria-busy={isRefreshing}>
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex flex-col gap-0.5 min-w-0">
-          <h2 className="t-section font-display font-bold text-text tracking-tight">{personName}</h2>
-          <p className="t-meta font-display font-medium text-text-muted">Store checklists, delegations, issues and tickets, {phrase}</p>
+          <h2 className="t-section font-display font-bold text-text tracking-tight">Full report</h2>
+          <p className="t-meta font-display font-medium text-text-muted max-sm:hidden">Checklists, tickets and delegations, {phrase}</p>
         </div>
 
         <ExportMenu
@@ -162,7 +169,7 @@ export const PersonChecklistView = ({
 
         {reportState === 'loading' ? (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
+            {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}
           </div>
         ) : reportState === 'error' ? (
           <InlineError message="Could not load this person's store checklist numbers." onRetry={onRetryReport} />
@@ -170,7 +177,7 @@ export const PersonChecklistView = ({
           <EmptyState icon={ClipboardCheck} size="compact" title="No store checklists were assigned in this period" />
         ) : (
           <>
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className={cn(STAT_GRID_CLASS, 'grid-cols-2 lg:grid-cols-4')}>
               <BigStat
                 label="Completion"
                 value={pctText(m.completionPct)}
@@ -178,24 +185,17 @@ export const PersonChecklistView = ({
                 detail={checklistDue > 0 ? `${m.completed} of ${checklistDue} due were filled` : 'Nothing was due yet'}
               />
               <BigStat
-                label="Met deadline"
+                label="On time"
                 value={pctText(m.metDeadlinePct ?? null)}
                 valueClassName={m.metDeadlinePct == null ? undefined : rateToneClass(m.metDeadlinePct)}
                 detail={checklistDue > 0 ? `${m.onTime} of ${checklistDue} due were filled on time` : 'Nothing was due yet'}
-                hint="Late and missed both count against it"
-              />
-              <BigStat
-                label="On time (of finished)"
-                value={pctText(onTimeOfFinished)}
-                valueClassName={onTimeOfFinished === null ? undefined : rateToneClass(onTimeOfFinished)}
-                detail={m.completed > 0 ? `${m.onTime} of ${m.completed} filled were on time` : 'Nothing filled yet'}
+                hint={onTimeOfFinished !== null && m.completed < checklistDue ? `${formatWholePct(onTimeOfFinished)} of the ones filled were on time` : undefined}
               />
               <BigStat
                 label="Answers right"
                 value={m.answersChecked > 0 ? pctText(m.compliancePct) : null}
                 valueClassName={m.compliancePct === null ? undefined : rateToneClass(m.compliancePct)}
-                detail={m.answersChecked > 0 ? `${m.answersChecked} answers checked` : 'No scored answers in this period'}
-                hint="Compliance: checked answers that were right"
+                detail={m.answersChecked > 0 ? `${m.answersChecked} answers checked` : 'No scored answers'}
               />
               <BigStat
                 label="Sent back"
@@ -221,35 +221,41 @@ export const PersonChecklistView = ({
       <section aria-labelledby="team-delegations" className="flex flex-col gap-3">
         <h3 id="team-delegations" className="t-section font-display font-bold text-text">Tickets and delegations</h3>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <BigStat
-            label="Completion"
-            value={pctText(workRate)}
-            valueClassName={workRate === null ? undefined : rateToneClass(workRate)}
-            detail={workRate === null ? `None were due ${phrase}` : `${workDone} of ${workDue} due were done`}
-            hint="Same as the Scorecard. Waiting for approval is not done yet"
-          />
-          <div className={STAT_TILE_CLASS}>
-            <span className="t-meta font-display font-semibold text-text-muted">Photo proof</span>
-            {taskTotals.isPending ? (
-              <Skeleton className="h-7 w-16" />
-            ) : (
-              <span className={cn('t-stat font-display font-bold tabular-nums', photo?.photoRate == null ? 'text-text-light' : rateToneClass(photo.photoRate))}>
-                {formatWholePct(photo?.photoRate)}
-              </span>
-            )}
-            <span className="t-meta font-display font-medium text-text-secondary">
-              {taskTotals.isError
-                ? "Photo numbers didn't load"
-                : photo?.photoRate == null
-                  ? 'No photo-evidence items in this period'
-                  : `${photo.photoOk} of ${photo.photoItems} required photos uploaded`}
-            </span>
-          </div>
-        </div>
+        {workEmpty ? (
+          <p className="t-meta font-display font-medium text-text-muted">No tickets, delegations or issues {phrase}.</p>
+        ) : (
+          <>
+            <div className={cn(STAT_GRID_CLASS, 'grid-cols-1 sm:grid-cols-2')}>
+              <BigStat
+                label="Completion"
+                value={pctText(workRate)}
+                valueClassName={workRate === null ? undefined : rateToneClass(workRate)}
+                detail={workRate === null ? `None were due ${phrase}` : `${workDone} of ${workDue} due were done`}
+                hint="Waiting for approval is not done yet"
+              />
+              <div className={STAT_CELL_CLASS}>
+                <span className="t-meta font-display font-semibold text-text-muted">Photo proof</span>
+                {taskTotals.isPending ? (
+                  <Skeleton className="h-7 w-16" />
+                ) : photo?.photoRate == null ? (
+                  <span className="t-card font-display font-semibold text-text-light">None</span>
+                ) : (
+                  <span className={cn('t-stat font-display font-bold tabular-nums', rateToneClass(photo.photoRate))}>{formatWholePct(photo.photoRate)}</span>
+                )}
+                <span className="t-meta font-display font-medium text-text-secondary">
+                  {taskTotals.isError
+                    ? "Photo numbers didn't load"
+                    : photo?.photoRate == null
+                      ? 'No delegation steps asked for a photo'
+                      : `${photo.photoOk} of ${photo.photoItems} delegation steps had their photos`}
+                </span>
+              </div>
+            </div>
 
-        <p className="t-meta font-display text-text-muted">Bars count items created {phrase}: done out of created. They can differ from Completion above, which counts what came due.</p>
-        {workLoading ? <Skeleton className="h-40 rounded-xl" /> : <CategoryBarChart bars={bars} />}
+            <p className="t-meta font-display text-text-muted max-sm:hidden">Bars count what was created {phrase}, so they can differ from Completion, which counts what came due.</p>
+            {workLoading ? <Skeleton className="h-40 rounded-xl" /> : <CategoryBarChart bars={bars} />}
+          </>
+        )}
       </section>
     </div>
   );

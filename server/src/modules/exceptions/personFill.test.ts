@@ -34,4 +34,22 @@ describe("personFillFigures", () => {
         expect(f.answersChecked).toBe(8)
         expect(f.compliancePct).toBe(87.5)
     })
+
+    it("counts the unanswered questions of a missed run as checked and not OK", () => {
+        const runs = [
+            run("a", "2026-11-04"),
+            run("b", "2026-11-05", { doneItems: 0, filled: false, missed: true, onTime: false, unansweredWeight: 10 }),
+            run("c", "2026-11-06", { doneItems: 0, filled: false, missed: true, onTime: false, unansweredWeight: 10 }),
+        ]
+        const f = personFillFigures(runs, [{ instanceId: "a", good: 10, scored: 10 }], "2026-11-07")
+        expect(f.answersGood).toBe(10)
+        expect(f.answersChecked).toBe(30)
+        expect(f.compliancePct).toBe(33.3)
+    })
+
+    it("does not charge an open run that is not missed yet", () => {
+        const runs = [run("a", "2026-11-06"), run("b", "2026-11-07", { doneItems: 0, filled: false, unansweredWeight: 10 })]
+        const f = personFillFigures(runs, [{ instanceId: "a", good: 10, scored: 10 }], "2026-11-07")
+        expect(f.compliancePct).toBe(100)
+    })
 })

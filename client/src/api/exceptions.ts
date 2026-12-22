@@ -33,7 +33,7 @@ export const exceptionApi = {
 
 export type AttentionLevel = 'red' | 'orange';
 export type RunState = 'submitted' | 'missed' | 'not_started' | 'in_progress' | 'to_submit' | 'sent_back' | 'upcoming';
-export type DayState = 'done' | 'partial' | 'missed' | 'open' | 'none';
+export type DayState = 'done' | 'partial' | 'missed' | 'open' | 'none' | 'noExhibition';
 
 export interface PersonStatus {
   userId: string;

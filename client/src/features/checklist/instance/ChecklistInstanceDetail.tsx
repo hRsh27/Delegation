@@ -208,12 +208,14 @@ export const ChecklistInstanceDetail = () => {
     if (draft.pickedSet.has(id)) draft.togglePicked(id);
     else draft.pickWith(id, pickDefaults(correctionById.get(id) ?? { problems: [], canPhotoOnly: false }));
   };
-  const headDone = instance.approvalStage === 'PC' && (user?.role === 'MANAGER' || user?.role === 'SENIOR') && !instance.reviewerIds.includes(user.id);
+  const isHeadViewer = user?.role === 'MANAGER' || user?.role === 'SENIOR';
+  const reviewsThis = !!user && instance.reviewerIds.includes(user.id);
+  const headDone = instance.approvalStage === 'PC' && isHeadViewer && !reviewsThis;
   const canReview =
     instance.verificationStatus === 'PENDING_APPROVAL' &&
     !headDone &&
     !(user?.role === 'PC' && instance.coordinatorRun) &&
-    !!user && (user.role === 'ADMIN' || !instance.assigneeIds.includes(user.id)) && (isAdminOrPC || user.role === 'MANAGER' || user.role === 'SENIOR' || instance.reviewerIds.includes(user.id));
+    !!user && (user.role === 'ADMIN' || !instance.assigneeIds.includes(user.id)) && (isAdminOrPC || instance.reviewerIds.includes(user.id));
   const rights = answerRightsOf(user?.role);
   const canWork = canWorkRaw && (rights.liveWhileReviewing || !canReview || editAnswers);
   const answersLocked = isLocked && !rights.whenApproved;
@@ -232,6 +234,7 @@ export const ChecklistInstanceDetail = () => {
   const fillProgress: FillProgress = { done, total, left, overdue, people: auditPeopleProgress(instance.items), photosMissing };
   // A run whose every question is not applicable still has to be handed in, so it counts as fillable too.
   const filling = canWork && !answersLocked && instance.items.length > 0 && !canReview;
+  const showAside = filling || canReview;
   const show: ShowMode = canReview ? 'all' : pickedShow ?? 'all';
   const lastIndex = Math.max(0, instance.items.length - 1);
   const currentIndex = Math.min(oneIndex, lastIndex);
@@ -403,7 +406,7 @@ export const ChecklistInstanceDetail = () => {
           <ChecklistHeadline done={done} total={total} progress={progress} overdue={overdue} isComplete={isComplete} compliance={compliance} />
         </div>
 
-        <div className="hidden rounded-xl border border-border/60 bg-surface p-4 sm:block lg:hidden">
+        <div className={cn('hidden rounded-xl border border-border/60 bg-surface p-4 sm:block', showAside && 'lg:hidden')}>
           <ChecklistHeadline done={done} total={total} progress={progress} overdue={overdue} isComplete={isComplete} compliance={compliance} />
         </div>
 
@@ -482,6 +485,7 @@ export const ChecklistInstanceDetail = () => {
           {instance.verificationStatus === 'PENDING_APPROVAL' && !canReview && (
             <NoticeBanner tone="info" icon={ShieldQuestion}>
               Submitted{instance.submittedByName ? ` by ${instance.submittedByName}` : ''}{isAdminOrPC && instance.submittedAt ? ` on ${formatDateTime(instance.submittedAt)}` : ''}. {instance.approvalStage === 'HOD' ? 'With the department head now. After they approve, PC gives the final OK.' : instance.hodApprovedAt ? 'The department head approved it. Waiting for the final OK from PC.' : 'Waiting for approval from PC.'}
+              {isHeadViewer && !reviewsThis && !isMine && ' You can see it because it is your team\'s checklist. Only the reviewer picked on it can approve it.'}
               {changeMsLeft > 0 && (
                 <span className="flex flex-wrap items-center justify-between gap-2 pt-2">
                   <span className="t-meta text-text-secondary">
@@ -617,7 +621,7 @@ export const ChecklistInstanceDetail = () => {
           )}
         </div>
 
-        {(filling || canReview) && (
+        {showAside && (
           <FillAside
             title={canReview ? 'Review summary' : 'Your progress'}
             progress={fillProgress}

@@ -1,3 +1,5 @@
+import { formatClock12, formatDayMonth } from '../../lib/dateFormat';
+
 export type DueLevel = 'late' | 'soon' | 'today' | 'tomorrow' | 'later';
 
 export interface DueInfo {
@@ -13,8 +15,7 @@ const startOfDay = (ms: number) => {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 };
 
-const clock = (ms: number) =>
-  new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const clock = (ms: number) => formatClock12(new Date(ms));
 
 const span = (ms: number) => {
   const minutes = Math.max(1, Math.floor(ms / MINUTE));
@@ -31,7 +32,7 @@ export const dueInfo = (at: number, now: number): DueInfo => {
   const days = Math.round((startOfDay(at) - startOfDay(now)) / 86_400_000);
   if (days <= 0) return { level: 'today', label: `Today, ${clock(at)}` };
   if (days === 1) return { level: 'tomorrow', label: `Tomorrow, ${clock(at)}` };
-  return { level: 'later', label: new Date(at).toLocaleDateString([], { day: 'numeric', month: 'short' }) };
+  return { level: 'later', label: formatDayMonth(new Date(at)) };
 };
 
 export type WaitLevel = 'fresh' | 'slow' | 'stuck';

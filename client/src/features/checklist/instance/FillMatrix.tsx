@@ -8,7 +8,7 @@ import { formatWholePct } from '../../../lib/percent';
 import type { WeeklyCell, WeeklyCellState, WeeklyReport } from '../../../api/checklistInstances';
 import { STATE, groupByChecklist } from './fillMatrixState';
 import { FillCountCell } from './FillCountCell';
-import { COUNT_CELL_CLASS, COUNT_HEAD_CLASS, fillTone, formatCount } from './fillCount';
+import { COMPLIANCE_HELP, COUNT_CELL_CLASS, COUNT_HEAD_CLASS, fillTone, formatCount } from './fillCount';
 
 type WeeklyReportRow = WeeklyReport['rows'][number];
 
@@ -186,7 +186,7 @@ export const FillMatrix = ({ data, today, label, framed = true, people }: FillMa
                 </th>
               ))}
               <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-b border-border bg-surface')} title="Checklists filled out of checklists due">Completion</th>
-              <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 hidden border-l border-b border-border bg-surface sm:table-cell')} title="Good answers out of checked answers. Critical questions count twice">Compliance</th>
+              <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 hidden border-l border-b border-border bg-surface sm:table-cell')} title={COMPLIANCE_HELP}>Compliance</th>
             </tr>
           </thead>
           <tbody>

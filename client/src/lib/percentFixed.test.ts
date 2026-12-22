@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { formatPctFixed, pctDigits } from './percent';
 
-describe('one-decimal scores', () => {
-  it('always shows one decimal so a column lines up', () => {
-    expect(formatPctFixed(80)).toBe('80.0%');
+describe('scores with at most one decimal', () => {
+  it('shows one decimal, and none for a whole number', () => {
+    expect(formatPctFixed(80)).toBe('80%');
     expect(formatPctFixed(82.5)).toBe('82.5%');
-    expect(pctDigits(79.96)).toBe('80.0');
+    expect(formatPctFixed(100)).toBe('100%');
+    expect(pctDigits(79.96)).toBe('80');
   });
 
   it('keeps the edges honest and the fallback for no data', () => {

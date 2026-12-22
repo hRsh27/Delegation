@@ -1,17 +1,18 @@
-import { useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../ui/dialog';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useCloseOnBack } from '../../lib/useCloseOnBack';
 import { cn } from '@/lib/utils';
+import { SheetGrabHandle } from '../sheetGrabHandle';
 import { PICKER_SHEET_QUERY } from './calendarCore';
 
-const SWIPE_CLOSE_PX = 80;
+const isCoarsePointer = () => window.matchMedia('(pointer: coarse)').matches;
 
 const focusSearchInput = (container: HTMLElement | null) => {
   if (!container) return;
-  if (window.matchMedia('(pointer: coarse)').matches) return;
+  if (isCoarsePointer()) return;
   container.querySelector<HTMLInputElement>('input[type="search"], input[type="text"]')?.focus();
 };
 
@@ -36,31 +37,7 @@ export const PickerShell = ({
   useCloseOnBack(open && sheet, () => onOpenChange(false));
   const bodyRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-
   const sheetRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ y: number; dy: number } | null>(null);
-  const onDragStart = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
-    drag.current = { y: e.clientY, dy: 0 };
-    e.currentTarget.setPointerCapture(e.pointerId);
-    if (sheetRef.current) sheetRef.current.style.transition = 'none';
-  };
-  const onDragMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!drag.current || !sheetRef.current) return;
-    drag.current.dy = Math.max(0, e.clientY - drag.current.y);
-    sheetRef.current.style.transform = `translateY(${drag.current.dy}px)`;
-  };
-  const onDragEnd = () => {
-    const moved = drag.current?.dy ?? 0;
-    drag.current = null;
-    if (moved > SWIPE_CLOSE_PX) {
-      onOpenChange(false);
-      return;
-    }
-    if (!sheetRef.current) return;
-    sheetRef.current.style.transition = 'transform 200ms ease-out';
-    sheetRef.current.style.transform = '';
-  };
 
   if (sheet) {
     return (
@@ -80,20 +57,19 @@ export const PickerShell = ({
             e.preventDefault();
             focusSearchInput(bodyRef.current);
           }}
+          // A finger closed the sheet: handing focus back to the field would leave it ringed in blue as if it were in error or still open.
+          onCloseAutoFocus={(e) => { if (isCoarsePointer()) e.preventDefault(); }}
           className="p-0 sm:p-0 pb-0 sm:pb-0 gap-0 flex flex-col rounded-t-2xl max-h-[92dvh] overflow-hidden sm:w-fit sm:min-w-96 sm:max-w-[calc(100vw-1.5rem)]"
         >
-          <div
-            onPointerDown={onDragStart}
-            onPointerMove={onDragMove}
-            onPointerUp={onDragEnd}
-            onPointerCancel={onDragEnd}
-            className="relative shrink-0 flex items-center justify-between gap-3 pl-5 pr-2 pt-3 pb-1 max-sm:touch-none"
-          >
-            <span className="absolute left-1/2 top-2 h-1 w-8 -translate-x-1/2 rounded-full bg-border-hover sm:hidden" aria-hidden="true" />
+          {/* Held sideways the sheet is centred, so there is nothing to drag down. */}
+          <div className="contents sm:hidden">
+            <SheetGrabHandle targetRef={sheetRef} onClose={() => onOpenChange(false)} />
+          </div>
+          <div className="shrink-0 flex items-center justify-between gap-3 pl-5 pr-2 pb-1 sm:pt-3">
             <DialogTitle className="t-section font-display font-semibold text-text">{title}</DialogTitle>
             <DialogClose
               aria-label="Close"
-              className="flex items-center justify-center size-11 rounded-full text-text-muted hover:text-text hover:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+              className="flex items-center justify-center size-11 rounded-full text-text-muted transition-colors duration-150 ease-out pointer-fine:hover:text-text pointer-fine:hover:bg-surface-hover active:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
             >
               <X size={18} />
             </DialogClose>

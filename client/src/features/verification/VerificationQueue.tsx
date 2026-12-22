@@ -18,7 +18,7 @@ import { ChecklistGroupSwitch } from './ChecklistGroupSwitch';
 import type { ChecklistSection } from './checklistSections';
 import { DepartmentCards } from './DepartmentCards';
 import type { DepartmentGroup } from './departmentGroups';
-import { DecidedToday } from './DecidedToday';
+import { ApprovalHistory } from './ApprovalHistory';
 import { QueueToolbar } from './QueueToolbar';
 import { QueueTabBar } from './QueueTabBar';
 import { taskWaitingSince, ticketWaitingSince } from './sectionStats';
@@ -30,7 +30,7 @@ import { approveRun, rejectRun, sendBackRun, type ItemRemark } from './decisionR
 import { filterTasks, filterTickets, sortByWaiting, type TicketTaskFilter } from './ticketTaskFilters';
 import { useBulkApprove } from './useBulkApprove';
 import { useChecklistSections } from './useChecklistSections';
-import { useChecklistDecisionsQuery } from './useChecklistDecisions';
+import { useDecidedTodayQuery } from './useChecklistDecisions';
 import {
   useAutoLoadPages, useChecklistQueueQuery, useChecklistRows, useNow, useQueueLookups, useVisibleChecklistRows,
 } from './useChecklistQueue';
@@ -102,9 +102,9 @@ export const VerificationQueue = () => {
   const { sections, openRows, collapsed, toggleSection } = useChecklistSections(visibleRows, params.group);
 
   const canSeeDecided = viewer?.role !== 'APPROVAL_MANAGER';
-  const decisionsQuery = useChecklistDecisionsQuery({}, canSeeDecided);
+  const decisionsQuery = useDecidedTodayQuery(canSeeDecided);
   const decidedToday = useMemo(
-    () => (decisionsQuery.data ? new Set(decisionsQuery.data.filter((d) => d.action !== 'SUBMIT').map((d) => d.instanceId)).size : null),
+    () => (decisionsQuery.data ? new Set(decisionsQuery.data.map((d) => d.instanceId)).size : null),
     [decisionsQuery.data],
   );
 
@@ -476,7 +476,7 @@ export const VerificationQueue = () => {
       )}
 
       {showChecklists && canSeeDecided && (
-        <DecidedToday waitingIds={waitingChecklistIds} />
+        <ApprovalHistory waitingIds={waitingChecklistIds} />
       )}
 
       <ShortcutsHelp open={helpOpen} onClose={closeHelp} />

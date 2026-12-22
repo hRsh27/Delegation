@@ -1,96 +1,62 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Building2, ChevronDown, Clock, Download, FileSpreadsheet, FileUp, User } from 'lucide-react';
-import { Button, Combobox, IconChip, Modal, PriorityChip, Switch } from '../../components';
+import { useMemo, useState } from 'react';
+import { Building2, ChevronDown, Clock, Download, FileUp, User } from 'lucide-react';
+import { Button, Combobox, IconChip, Modal, PriorityChip, Switch, ToggleChip } from '../../components';
+import {
+  FIELD_RING,
+  IMPORT_INPUT,
+  ImportFooter,
+  ImportIssue,
+  ImportPickBar,
+  ImportTable,
+  ImportUpload,
+  type ImportColumn,
+  type SheetColumn,
+} from '../../components/importDialog';
+import { cn } from '@/lib/utils';
+import { csvBlob, downloadBlob } from '../../lib/exportTable';
 import { notifyError } from '../../lib/queryHelpers';
-import { categoryApi, type CategoryHistoryPreview, type CategoryPriority, type CategoryProposal, type ProposalSubcategory } from '../../api/categories';
+import { categoryApi, type CategoryHistoryPreview, type CategoryPriority, type ProposalSubcategory } from '../../api/categories';
 import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
+import { EMPTY_OPTIONS, MIN_ROWS_BY_DEFAULT, defaultOptions, hasOwnValues, isActionable, newSubcategories, toRows, unmatchedTeams, type CategoryRow, type RowOptions } from './categoryImportRows';
 import { useCreateManyCategoriesMutation, useDownloadCategoriesMutation } from './hook';
 import { formatTatHours } from './tatFormat';
-import { readCategorySettings } from './categorySettings';
 
 interface ImportCategoriesModalProps {
   onClose: () => void;
 }
 
-type Row = CategoryProposal & { selected: boolean; hours: string };
+const COLUMNS: readonly SheetColumn[] = [
+  { name: 'Category', required: true, help: 'The name people will pick' },
+  { name: 'Sub Category', required: false, help: 'One per row. Repeat the category on each row' },
+  { name: 'Department', required: false, help: 'The team that handles it, named as in Karya' },
+  { name: 'Assigned To', required: false, help: 'Email or full name. Empty = the team head picks' },
+  { name: 'Priority', required: false, help: 'Low, Medium, High or Critical' },
+  { name: 'Due Hours', required: false, help: 'Like 24 or 48. Empty = the standard due time' },
+];
 
-const FIELD = 'field-box w-20';
-const MIN_ROWS_BY_DEFAULT = 3;
 const PRIORITY_VALUES: CategoryPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 const PRIORITY_OPTIONS = PRIORITY_VALUES.map((value) => ({ value, label: PRIORITY_CONFIG[value].label }));
 
-const SAMPLE_FILE = [
-  'Category,Sub Category,Department,Assigned To,Priority,Due Hours',
-  'Printer not working,Toner,IT Department,nitin@yourcompany.in,High,24',
-  'Printer not working,Paper jam,IT Department,nitin@yourcompany.in,High,24',
-  'Bank change,,Accounts Department,,Medium,48',
-].join('\r\n');
+const downloadTemplate = () =>
+  downloadBlob(
+    csvBlob([
+      COLUMNS.map((c) => c.name),
+      ['Printer not working', 'Toner', 'IT Department', 'nitin@yourcompany.in', 'High', 24],
+      ['Printer not working', 'Paper jam', 'IT Department', 'nitin@yourcompany.in', 'High', 24],
+      ['Bank change', '', 'Accounts Department', '', 'Medium', 48],
+    ]),
+    'categories-template.csv',
+  );
 
-const downloadSample = () => {
-  const url = URL.createObjectURL(new Blob(['﻿', SAMPLE_FILE], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'categories-sample.csv';
-  link.click();
-  URL.revokeObjectURL(url);
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+const addLabelOf = (categories: number, subcategories: number) => {
+  const parts = [
+    ...(categories > 0 ? [plural(categories, 'category', 'categories')] : []),
+    ...(subcategories > 0 ? [plural(subcategories, 'sub category', 'sub categories')] : []),
+  ];
+  return parts.length ? `Add ${parts.join(' and ')}` : 'Pick the ones to add';
 };
-
-const newSubcategories = (row: CategoryProposal) => row.subcategories.filter((sub) => !sub.exists);
-
-const isActionable = (row: CategoryProposal) => !row.exists || newSubcategories(row).length > 0;
-
-interface RowOptions {
-  departmentId: string;
-  fillHead: boolean;
-  defaultHours: string;
-  mapping: Record<string, string>;
-}
-
-const EMPTY_OPTIONS: RowOptions = { departmentId: '', fillHead: true, defaultHours: '', mapping: {} };
-
-const defaultOptions = (data: CategoryHistoryPreview): RowOptions => {
-  const saved = readCategorySettings();
-  return {
-    departmentId: data.departments.some((d) => d.id === saved.defaultDepartmentId) ? saved.defaultDepartmentId : '',
-    fillHead: saved.fillHead,
-    defaultHours: saved.defaultHours,
-    mapping: {},
-  };
-};
-
-const toRows = (data: CategoryHistoryPreview, options: RowOptions): Row[] => {
-  const minRows = data.isList ? 1 : MIN_ROWS_BY_DEFAULT;
-  const headNames = new Map(data.heads.map((h) => [h.departmentId, h]));
-  return data.proposals.map((p) => {
-    const mapped = p.departmentText ? options.mapping[p.departmentText] : undefined;
-    const departmentId = options.departmentId || mapped || p.departmentId;
-    const keepsPerson = p.assigneeSource === 'column';
-    const head = !keepsPerson && options.fillHead && departmentId ? headNames.get(departmentId) : undefined;
-    return {
-      ...p,
-      departmentId,
-      assigneeId: keepsPerson ? p.assigneeId : (head?.personId ?? null),
-      personName: keepsPerson ? p.personName : (head?.name ?? null),
-      subcategories: p.subcategories.map((sub) => {
-        const subMapped = sub.departmentName ? options.mapping[sub.departmentName] : undefined;
-        const subDepartmentId = subMapped || sub.departmentId;
-        const subKeepsPerson = sub.assigneeSource === 'column';
-        const subHead = !subKeepsPerson && options.fillHead && (subDepartmentId || departmentId) ? headNames.get(subDepartmentId || departmentId || '') : undefined;
-        return {
-          ...sub,
-          departmentId: subDepartmentId,
-          assigneeId: subKeepsPerson ? sub.assigneeId : (subHead?.personId ?? null),
-          personName: subKeepsPerson ? sub.personName : (subHead?.name ?? null),
-        };
-      }),
-      selected: p.exists ? newSubcategories(p).length > 0 : !!departmentId && p.rowCount >= minRows,
-      hours: p.tatHours ? String(p.tatHours) : options.defaultHours,
-    };
-  });
-};
-
-const hasOwnValues = (sub: ProposalSubcategory) =>
-  !!sub.departmentId || !!sub.priority || sub.tatHours !== null || !!sub.assigneeId;
 
 interface SubcategoryBreakdownProps {
   rowName: string;
@@ -122,15 +88,61 @@ const SubcategoryBreakdown = ({ rowName, subcategories }: SubcategoryBreakdownPr
   </ul>
 );
 
+const detailsLabel = (expanded: boolean, custom: number) => {
+  if (expanded) return 'Hide details';
+  return custom > 0 ? `See what each of ${custom} gets` : 'See details';
+};
+
+interface CategoryNameProps {
+  row: CategoryRow;
+  expanded: boolean;
+  onToggle: () => void;
+}
+
+const CategoryName = ({ row, expanded, onToggle }: CategoryNameProps) => {
+  const custom = row.subcategories.filter((sub) => !sub.exists && hasOwnValues(sub)).length;
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1.5">
+      <div className="flex min-w-0 flex-col">
+        <span className="t-card font-display font-semibold break-words text-text">{row.name}</span>
+        {row.exists && (
+          <span className="t-meta text-text-muted">
+            {newSubcategories(row).length > 0 ? 'Already added. Only the new sub categories are added.' : 'Already added'}
+          </span>
+        )}
+      </div>
+      {row.subcategories.length > 0 && (
+        <>
+          <ul className="flex flex-wrap gap-1.5" aria-label={`Sub categories of ${row.name}`}>
+            {row.subcategories.map((sub) => (
+              <li key={sub.name} className={cn('rounded-md border border-border/60 bg-surface-hover/50 px-2 py-0.5 t-meta', sub.exists ? 'text-text-muted line-through' : 'text-text-secondary')}>
+                {sub.name}
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={onToggle}
+            className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md t-meta font-display font-semibold text-primary-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:min-h-11 dark:text-primary-300"
+          >
+            <ChevronDown size={16} className={cn('transition-transform duration-150', expanded && 'rotate-180')} aria-hidden />
+            {detailsLabel(expanded, custom)}
+          </button>
+        </>
+      )}
+      {row.warnings.map((warning) => <ImportIssue key={warning} tone="check">{warning}</ImportIssue>)}
+    </div>
+  );
+};
+
 export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) => {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<CategoryHistoryPreview | null>(null);
-  const [rows, setRows] = useState<Row[]>([]);
+  const [rows, setRows] = useState<CategoryRow[]>([]);
   const [options, setOptions] = useState<RowOptions>(EMPTY_OPTIONS);
   const [reading, setReading] = useState(false);
-  const [dragOver, setDragOver] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const inputRef = useRef<HTMLInputElement>(null);
   const createMany = useCreateManyCategoriesMutation();
   const download = useDownloadCategoriesMutation();
 
@@ -158,20 +170,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
     setRows(toRows(preview, next));
   };
 
-  const unmatched = useMemo(() => {
-    const found = new Map<string, { rows: number; guess: string }>();
-    const note = (text: string | null, guess: string | null) => {
-      if (!text) return;
-      const entry = found.get(text) ?? { rows: 0, guess: guess ?? '' };
-      entry.rows += 1;
-      found.set(text, entry);
-    };
-    for (const p of preview?.proposals ?? []) {
-      if (p.departmentMatch !== 'exact') note(p.departmentText, p.departmentId);
-      for (const sub of p.subcategories) if (!sub.departmentId && !sub.exists) note(sub.departmentName, null);
-    }
-    return [...found].map(([text, entry]) => ({ text, ...entry }));
-  }, [preview]);
+  const unmatched = useMemo(() => unmatchedTeams(preview), [preview]);
 
   const toggleOpen = (key: string) =>
     setOpen((prev) => {
@@ -181,7 +180,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
       return next;
     });
 
-  const patch = (key: string, change: Partial<Row>) => setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...change } : r)));
+  const patch = (key: string, change: Partial<CategoryRow>) => setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...change } : r)));
 
   const chosen = rows.filter((r) => r.selected && isActionable(r));
   const chosenNew = chosen.filter((r) => !r.exists);
@@ -211,114 +210,147 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
     );
   };
 
-  const departmentOptions = (preview?.departments ?? []).map((d) => ({ value: d.id, label: d.name }));
-  const peopleOptions = (preview?.people ?? []).map((p) => ({ value: p.id, label: `${p.name} (${p.email})` }));
+  const departmentOptions = useMemo(() => (preview?.departments ?? []).map((d) => ({ value: d.id, label: d.name })), [preview]);
+  const peopleOptions = useMemo(() => (preview?.people ?? []).map((p) => ({ value: p.id, label: `${p.name} (${p.email})` })), [preview]);
 
-  const addLabel = !chosen.length
-    ? 'Tick the ones to add'
-    : chosenNew.length > 0
-      ? `Add ${chosenNew.length} ${chosenNew.length === 1 ? 'category' : 'categories'}${subcategoryTotal ? ` and ${subcategoryTotal} sub ${subcategoryTotal === 1 ? 'category' : 'categories'}` : ''}`
-      : `Add ${subcategoryTotal} sub ${subcategoryTotal === 1 ? 'category' : 'categories'}`;
+  const columns: ImportColumn<CategoryRow>[] = [
+    {
+      key: 'name',
+      label: 'Category',
+      wide: true,
+      className: 'lg:min-w-60 lg:max-w-72',
+      render: (row) => <CategoryName row={row} expanded={open.has(row.key)} onToggle={() => toggleOpen(row.key)} />,
+    },
+    {
+      key: 'team',
+      label: 'Team',
+      className: 'lg:min-w-44',
+      render: (row) => (
+        <Combobox
+          value={row.departmentId ?? ''}
+          onChange={(v) => patch(row.key, { departmentId: v || null })}
+          options={departmentOptions}
+          emptyOptionLabel="Choose a team"
+          placeholder="Choose a team"
+          disabled={row.exists}
+          className={FIELD_RING[row.selected && !row.departmentId && !row.exists ? 'fix' : 'ok']}
+        />
+      ),
+    },
+    {
+      key: 'person',
+      label: 'Person',
+      className: 'lg:min-w-44',
+      render: (row) => (
+        <Combobox
+          value={row.assigneeId ?? ''}
+          onChange={(v) => patch(row.key, { assigneeId: v || null })}
+          options={peopleOptions}
+          emptyOptionLabel="Nobody yet"
+          placeholder={row.personName ?? 'Nobody yet'}
+          disabled={row.exists}
+        />
+      ),
+    },
+    {
+      key: 'priority',
+      label: 'Priority',
+      className: 'lg:min-w-32',
+      render: (row) => (
+        <Combobox
+          value={row.priority ?? ''}
+          onChange={(v) => patch(row.key, { priority: (v || null) as CategoryPriority | null })}
+          options={PRIORITY_OPTIONS}
+          emptyOptionLabel="Not set"
+          placeholder="Not set"
+          disabled={row.exists}
+        />
+      ),
+    },
+    {
+      key: 'hours',
+      label: 'Due (hours)',
+      className: 'lg:min-w-28',
+      render: (row) => (
+        <>
+          <input
+            value={row.hours}
+            onChange={(e) => patch(row.key, { hours: e.target.value })}
+            disabled={row.exists}
+            inputMode="numeric"
+            placeholder="Default"
+            aria-label={`Due hours for ${row.name}`}
+            className={cn(IMPORT_INPUT, FIELD_RING[row.selected && !row.exists && row.hours.trim() && !(Number(row.hours) > 0) ? 'fix' : 'ok'])}
+          />
+          {Number(row.hours) > 0 && <span className="t-meta text-text-muted">{formatTatHours(Number(row.hours))}</span>}
+        </>
+      ),
+    },
+  ];
 
-  const footer = preview ? (
-    <>
-      <Button type="button" variant="outline" size="sm" onClick={() => { setPreview(null); setFile(null); setRows([]); }} className="max-sm:h-11">Choose another file</Button>
-      <div className="flex min-w-0 flex-col items-end gap-1 text-right">
-        {chosen.length > 0 && !canCreate && (
-          <p className="flex items-center gap-1 t-meta font-display text-danger">
-            <AlertCircle size={12} className="shrink-0" aria-hidden />
-            {needsTeam > 0 ? `${needsTeam} need a team.` : 'Check the due hours.'}
-          </p>
-        )}
-        <Button type="button" variant="primary" size="sm" disabled={!canCreate} isLoading={createMany.isPending} onClick={submit} className="max-sm:h-11">
-          {addLabel}
-        </Button>
-      </div>
-    </>
-  ) : undefined;
+  const blocker = needsTeam > 0 ? `${needsTeam} ${needsTeam === 1 ? 'needs' : 'need'} a team.` : 'Check the due hours.';
 
   return (
     <Modal
       open
       onClose={onClose}
-      icon={<FileUp className="size-5" />}
+      icon={<FileUp size={18} aria-hidden="true" />}
       title="Add categories from a file"
-      description="Upload a list of categories (Excel or CSV). Check the list, then add the ones you want."
-      footer={footer}
+      description="Upload a list of categories. Check the list, then add the ones you want."
       size="3xl"
+      dirty={!!preview}
+      footer={preview ? (
+        <ImportFooter
+          onBack={() => { setPreview(null); setFile(null); setRows([]); }}
+          label={addLabelOf(chosenNew.length, subcategoryTotal)}
+          onSubmit={submit}
+          disabled={!canCreate}
+          isPending={createMany.isPending}
+          blocker={chosen.length > 0 && !canCreate ? blocker : null}
+        />
+      ) : undefined}
     >
       {!preview ? (
-        <>
-        <label
-          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) void read(f); }}
-          className={`flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed px-4 py-12 text-center transition-colors ${dragOver ? 'border-primary-600 bg-primary-500/5' : 'border-border hover:border-primary-600'} ${reading ? 'pointer-events-none opacity-60' : ''}`}
-        >
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".csv,.xlsx"
-            className="sr-only"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f); e.target.value = ''; }}
-          />
-          <span className="flex size-12 items-center justify-center rounded-lg border border-border bg-surface-hover text-text-muted">
-            <FileSpreadsheet className="size-6" />
-          </span>
-          <div>
-            <p className="text-sm font-display font-semibold text-text">{reading ? 'Reading file…' : 'Drop your file here, or tap to choose it'}</p>
-            <p className="mt-1 t-meta text-text-muted">Excel (.xlsx) or CSV with a Category column</p>
-          </div>
-        </label>
-        <div className="mt-4 flex flex-col gap-3 rounded-lg border border-border/60 bg-surface-hover/30 p-4">
-          <p className="text-sm font-display font-semibold text-text">How to make the file</p>
-          <p className="t-meta text-text-secondary">The first row holds the column names, in this order. Repeat the category on a new row for each sub category.</p>
-          <ul className="flex flex-col gap-1.5 t-meta text-text-secondary">
-            <li><strong className="font-semibold text-text">Category</strong> (needed): the name people will pick.</li>
-            <li><strong className="font-semibold text-text">Sub Category</strong> (optional): one name per row.</li>
-            <li><strong className="font-semibold text-text">Department</strong>: the team that handles it. Use the name exactly as in Karya.</li>
-            <li><strong className="font-semibold text-text">Assigned To</strong> (optional): a person's email, or full name.</li>
-            <li><strong className="font-semibold text-text">Priority</strong> (optional): Low, Medium, High or Critical.</li>
-            <li><strong className="font-semibold text-text">Due Hours</strong> (optional): usual hours to finish, like 24 or 48.</li>
-          </ul>
-          <p className="t-meta text-text-muted">A category with no person is sent to its department head to pick. A category with no hours uses the standard due time. Names already in Karya are skipped, but new sub categories under them are added.</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={downloadSample} className="max-sm:h-11">
-              Download a sample file
-            </Button>
-            <Button type="button" variant="outline" size="sm" isLoading={download.isPending} onClick={() => download.mutate('xlsx')} className="max-sm:h-11">
-              <Download size={14} aria-hidden />
-              Download my current list
-            </Button>
-          </div>
-        </div>
-        </>
+        <ImportUpload
+          onFile={(next) => void read(next)}
+          reading={reading}
+          columns={COLUMNS}
+          note="Names already in Karya are skipped, but new sub categories under them are added."
+          actions={(
+            <>
+              <Button variant="outline" size="sm" onClick={downloadTemplate}>
+                <Download size={16} aria-hidden="true" />
+                Download template
+              </Button>
+              <Button variant="outline" size="sm" isLoading={download.isPending} onClick={() => download.mutate('xlsx')}>
+                {!download.isPending && <Download size={16} aria-hidden="true" />}
+                Download my current list
+              </Button>
+            </>
+          )}
+        />
       ) : (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p className="t-meta text-text-secondary">
-              {preview.totalRows} {preview.totalRows === 1 ? 'row' : 'rows'} read, {rows.length} categories found. {chosen.length} ticked.
-            </p>
-            {preview.columns.length > 1 && (
-              <div role="group" aria-label="Group by" className="flex flex-wrap items-center gap-1.5">
-                <span className="t-meta font-display font-semibold text-text-muted">Group by</span>
-                {preview.columns.map((column) => (
-                  <button
-                    key={column}
-                    type="button"
-                    aria-pressed={preview.nameColumn === column}
-                    disabled={reading}
-                    onClick={() => file && void read(file, column)}
-                    className={`min-h-9 cursor-pointer rounded-sm border px-2.5 t-meta font-display font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary-500/50 ${preview.nameColumn === column ? 'border-transparent bg-primary-800 text-white' : 'border-border bg-surface text-text-secondary hover:bg-surface-hover'}`}
-                  >
-                    {column}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <ImportPickBar
+            picked={chosen.length}
+            total={rows.length}
+            pickable={rows.filter(isActionable).length}
+            issue={needsTeam > 0 ? { tone: 'fix', text: `${needsTeam} without a team` } : null}
+            onPickAll={(picked) => setRows((prev) => prev.map((r) => ({ ...r, selected: picked && isActionable(r) })))}
+          />
 
-          <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-surface-hover/40 p-3 sm:flex-row sm:items-end sm:gap-4">
+          {preview.columns.length > 1 && (
+            <div role="group" aria-label="Group by" className="flex flex-wrap items-center gap-1.5">
+              <span className="t-label">Group by</span>
+              {preview.columns.map((column) => (
+                <ToggleChip key={column} on={preview.nameColumn === column} disabled={reading} onClick={() => file && void read(file, column)}>
+                  {column}
+                </ToggleChip>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-3 rounded-lg border border-border/60 bg-surface-hover/40 p-3 sm:flex-row sm:items-end sm:gap-4">
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span className="t-label">Team for every category</span>
               <Combobox
@@ -329,22 +361,22 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
                 placeholder="As written in the file"
               />
             </div>
-            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 sm:pb-0.5">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2">
               <Switch checked={options.fillHead} onChange={(next) => changeOptions({ fillHead: next })} />
               <span className="t-label">Blank person goes to the team head</span>
             </label>
           </div>
 
           {unmatched.length > 0 && (
-            <div className="flex flex-col gap-2 rounded-xl border border-warning/40 bg-warning/5 p-3">
+            <div className="flex flex-col gap-2 rounded-lg border border-late/40 bg-late/5 p-3">
               <p className="t-card font-display font-semibold text-text">
                 {unmatched.length} {unmatched.length === 1 ? 'team name in your file is' : 'team names in your file are'} not an exact match
               </p>
               <ul className="flex flex-col gap-2">
                 {unmatched.map(({ text, rows: count, guess }) => (
                   <li key={text} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-                    <span className="min-w-0 flex-1 break-words t-meta font-display font-semibold text-text-secondary">
-                      "{text}" <span className="font-medium text-text-muted">on {count} {count === 1 ? 'row' : 'rows'}</span>
+                    <span className="min-w-0 flex-1 t-meta font-display font-semibold break-words text-text-secondary">
+                      "{text}" <span className="font-medium text-text-muted">on {plural(count, 'row', 'rows')}</span>
                     </span>
                     <div className="sm:w-64">
                       <Combobox
@@ -361,137 +393,19 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
             </div>
           )}
 
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full min-w-[62rem] t-meta">
-              <thead>
-                <tr className="border-b border-border bg-surface-hover/40 text-left font-display font-semibold text-text-muted">
-                  <th className="w-10 px-3 py-2"><span className="sr-only">Add</span></th>
-                  <th className="px-3 py-2">Category</th>
-                  <th className="px-3 py-2">Team</th>
-                  <th className="px-3 py-2">Person</th>
-                  <th className="px-3 py-2">Priority</th>
-                  <th className="px-3 py-2">Due (hours)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const locked = row.exists;
-                  const fresh = newSubcategories(row);
-                  const expanded = open.has(row.key);
-                  const custom = row.subcategories.filter((sub) => !sub.exists && hasOwnValues(sub)).length;
-                  return (
-                    <Fragment key={row.key}>
-                    <tr className={`border-b border-border/60 align-top last:border-b-0 ${locked ? 'opacity-70' : ''}`}>
-                      <td className="px-3 py-2">
-                        <input
-                          type="checkbox"
-                          checked={row.selected && isActionable(row)}
-                          disabled={!isActionable(row)}
-                          onChange={(e) => patch(row.key, { selected: e.target.checked })}
-                          aria-label={`Add ${row.name}`}
-                          className="size-4 accent-primary-700"
-                        />
-                      </td>
-                      <td className="max-w-64 px-3 py-2">
-                        <span className="block break-words font-display font-semibold text-text">{row.name}</span>
-                        {locked && (
-                          <span className="t-meta text-text-muted">
-                            {fresh.length > 0 ? 'Already added. Only the new sub categories are added.' : 'Already added'}
-                          </span>
-                        )}
-                        {row.subcategories.length > 0 && (
-                          <ul className="mt-1 flex flex-wrap gap-1.5" aria-label={`Sub categories of ${row.name}`}>
-                            {row.subcategories.map((sub) => (
-                              <li key={sub.name} className={`rounded-sm border border-border bg-surface px-1.5 py-0.5 t-meta ${sub.exists ? 'text-text-muted line-through' : 'text-text-secondary'}`}>
-                                {sub.name}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        {row.subcategories.length > 0 && (
-                          <button
-                            type="button"
-                            aria-expanded={expanded}
-                            onClick={() => toggleOpen(row.key)}
-                            className="mt-1.5 flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md t-meta font-display font-semibold text-primary-700 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300"
-                          >
-                            <ChevronDown size={16} className={`transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`} aria-hidden />
-                            {expanded ? 'Hide details' : custom > 0 ? `See what each of ${custom} gets` : 'See details'}
-                          </button>
-                        )}
-                        {row.warnings.length > 0 && (
-                          <ul className="mt-1.5 flex flex-col gap-1 rounded-md border border-danger/40 bg-danger/5 px-2 py-1.5" aria-label={`Warnings for ${row.name}`}>
-                            {row.warnings.map((warning) => (
-                              <li key={warning} className="flex items-start gap-1 t-meta text-danger">
-                                <AlertCircle size={12} className="mt-0.5 shrink-0" aria-hidden />
-                                {warning}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </td>
-                      <td className="min-w-44 px-3 py-2">
-                        <Combobox
-                          value={row.departmentId ?? ''}
-                          onChange={(v) => patch(row.key, { departmentId: v || null })}
-                          options={departmentOptions}
-                          emptyOptionLabel="Choose a team"
-                          placeholder="Choose a team"
-                          disabled={locked}
-                          className={`t-meta ${row.selected && !row.departmentId && !locked ? 'ring-2 ring-danger/40' : ''}`}
-                        />
-                      </td>
-                      <td className="min-w-44 px-3 py-2">
-                        <Combobox
-                          value={row.assigneeId ?? ''}
-                          onChange={(v) => patch(row.key, { assigneeId: v || null })}
-                          options={peopleOptions}
-                          emptyOptionLabel="Nobody yet"
-                          placeholder={row.personName ?? 'Nobody yet'}
-                          disabled={locked}
-                          className="t-meta"
-                        />
-                      </td>
-                      <td className="min-w-32 px-3 py-2">
-                        <Combobox
-                          value={row.priority ?? ''}
-                          onChange={(v) => patch(row.key, { priority: (v || null) as CategoryPriority | null })}
-                          options={PRIORITY_OPTIONS}
-                          emptyOptionLabel="Not set"
-                          placeholder="Not set"
-                          disabled={locked}
-                          className="t-meta"
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <input
-                          value={row.hours}
-                          onChange={(e) => patch(row.key, { hours: e.target.value })}
-                          disabled={locked}
-                          inputMode="numeric"
-                          placeholder="Default"
-                          aria-label={`Due hours for ${row.name}`}
-                          className={FIELD}
-                        />
-                        {Number(row.hours) > 0 && <span className="mt-0.5 block t-meta text-text-light">{formatTatHours(Number(row.hours))}</span>}
-                      </td>
-                    </tr>
-                    {expanded && row.subcategories.length > 0 && (
-                      <tr className="border-b border-border/60 bg-surface-hover/20 last:border-b-0">
-                        <td />
-                        <td colSpan={6} className="px-3 py-2">
-                          <SubcategoryBreakdown rowName={row.name} subcategories={row.subcategories} />
-                        </td>
-                      </tr>
-                    )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ImportTable
+            label="Categories in your file"
+            columns={columns}
+            rows={rows}
+            rowKey={(r) => r.key}
+            rowName={(r) => r.name}
+            isPicked={(r) => r.selected && isActionable(r)}
+            canPick={isActionable}
+            onPick={(r, selected) => patch(r.key, { selected })}
+            details={(r) => open.has(r.key) && r.subcategories.length > 0 && <SubcategoryBreakdown rowName={r.name} subcategories={r.subcategories} />}
+          />
           <p className="t-meta text-text-muted">
-            {preview.isList ? 'Every category in your list is ticked.' : `Categories with fewer than ${MIN_ROWS_BY_DEFAULT} tickets are not ticked.`} Tick or untick as you like. Names already in Karya are skipped.
+            {plural(preview.totalRows, 'row', 'rows')} read. {preview.isList ? 'Every category in your list is picked.' : `Categories with fewer than ${MIN_ROWS_BY_DEFAULT} tickets are not picked.`} Names already in Karya are skipped.
           </p>
         </div>
       )}

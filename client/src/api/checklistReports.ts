@@ -166,6 +166,11 @@ export interface ChecklistSubmissionRow {
   compliant: number;
   nonCompliant: number;
   compliancePct: number | null;
+  /** POINTS for an audit: its score is rating points out of the most on offer. */
+  scoringMode?: 'RULE' | 'POINTS';
+  pointsEarned?: number;
+  pointsMax?: number;
+  pointsPct?: number | null;
 }
 
 export interface ChecklistSubmissionsPage {

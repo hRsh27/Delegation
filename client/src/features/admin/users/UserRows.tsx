@@ -15,9 +15,11 @@ interface UserRowsProps extends UserActionHandlers {
   presenceById: ReadonlyMap<string, UserPresence>;
   busyId?: string;
   selfId?: string;
+  /** Under a department heading the department chip would only repeat it. */
+  hideDepartment?: boolean;
 }
 
-export const UserRows = memo(({ users, departmentNames, storeNames, presenceById, busyId, selfId, ...handlers }: UserRowsProps) => {
+export const UserRows = memo(({ users, departmentNames, storeNames, presenceById, busyId, selfId, hideDepartment = false, ...handlers }: UserRowsProps) => {
   const customRoleNames = useCustomRoleNames();
   return (
   <ul className="flex flex-col gap-2">
@@ -43,8 +45,8 @@ export const UserRows = memo(({ users, departmentNames, storeNames, presenceById
             </button>
             <span className="flex flex-wrap items-center gap-1.5">
               <RoleChip role={user.role} label={user.customRoleId ? customRoleNames.get(user.customRoleId) : undefined} compact />
-              {department && <DepartmentChip name={department} iconOnlyOnMobile />}
-              {store && <StoreChip name={store} className="max-sm:hidden" />}
+              {department && !hideDepartment && <DepartmentChip name={department} iconOnlyOnMobile />}
+              {store && <StoreChip name={store} className={hideDepartment ? undefined : 'max-sm:hidden'} />}
             </span>
           </div>
           <span className="hidden shrink-0 md:inline-flex">

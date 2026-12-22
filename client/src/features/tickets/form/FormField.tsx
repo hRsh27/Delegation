@@ -36,7 +36,8 @@ export const StepHeading = ({ step, title, subtitle }: { step: number; title: st
     </span>
     <div className="flex flex-col min-w-0">
       <h3 className="t-card font-display font-semibold text-text leading-tight">{title}</h3>
-      {subtitle && <p className="t-meta font-display text-text-muted leading-snug">{subtitle}</p>}
+      {/* Phones keep the numbered title only; the hint under it is for wider screens. */}
+      {subtitle && <p className="t-meta font-display text-text-muted leading-snug max-sm:hidden">{subtitle}</p>}
     </div>
   </div>
 );

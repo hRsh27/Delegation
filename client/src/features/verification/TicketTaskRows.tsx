@@ -1,8 +1,11 @@
 import { useAuth } from '../../context/AuthContext';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { TicketForm } from '../tickets/TicketForm';
-import { Check, CornerUpLeft, TicketPlus, ShieldCheck, Ticket as TicketIcon, CheckSquare, ChevronDown, AlertTriangle, Paperclip, UserRound, type LucideIcon } from 'lucide-react';
-import { IconChip, PriorityChip, DepartmentChip } from '../../components';
+import { Check, CornerUpLeft, TicketPlus, ShieldCheck, Ticket as TicketIcon, CheckSquare, ChevronDown, AlertTriangle, Paperclip, UserRound, MoreHorizontal, PanelRightOpen, type LucideIcon } from 'lucide-react';
+import { Button, Dropdown, IconChip, PriorityChip, DepartmentChip } from '../../components';
+import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, WorkPill, workNumber, type WorkPillTone } from '../../components/workCard';
+import { haptic } from '../../lib/haptics';
+import { taskCode } from '../tasks/taskDisplay';
 import { DecisionButtons, ROW_LINK, ROW_META, ROW_SURFACE, ROW_TITLE, WaitingTag } from './ChecklistQueueRow';
 import { CorrectionDialog } from './CorrectionDialog';
 import { previewCorrectionItems, type CorrectionItem, type SendBackPayload } from './correctionItems';
@@ -12,7 +15,7 @@ import type { PreviewChecklist } from './checklistSummary';
 import { cn } from '@/lib/utils';
 import { PhotoThumbs } from './PhotoThumbs';
 import { useTaskQuery } from '../tasks/hook';
-import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
+import { PRIORITY_CONFIG, ticketCode } from '../tickets/ticketDisplay';
 import { PRIORITY_MAP } from '../tasks/taskDisplay';
 import { ChecklistCompletionPreview } from './ChecklistCompletionPreview';
 import { PhotoReviewContext } from '../checklist/instance/photoReviewContext';
@@ -23,8 +26,8 @@ import { TaskDetail } from '../tasks/TaskDetail';
 import type { Ticket } from '../../api/ticket';
 import type { Task } from '../../api/task';
 
-const SelectCheckbox = ({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) => (
-  <label className="relative flex items-center justify-center size-11 sm:size-6 shrink-0 cursor-pointer" onClick={(e) => e.stopPropagation()}>
+const SelectCheckbox = ({ checked, onChange, label, className = 'relative' }: { checked: boolean; onChange: () => void; label: string; className?: string }) => (
+  <label className={cn(className, 'flex items-center justify-center size-11 sm:size-6 shrink-0 cursor-pointer')} onClick={(e) => e.stopPropagation()}>
     <input type="checkbox" className="peer sr-only" checked={checked} onChange={onChange} aria-label={label} />
     <div
       className={cn(
@@ -89,9 +92,13 @@ interface QueueRowProps {
   summary?: { total: number; done: number; missingPhotos: number };
   onWarm?: () => void;
   compact?: boolean;
+  /** Draw it like the Tickets and Delegation list cards (Team approvals) instead of the queue row. */
+  card?: { index: number; code: string; meta: string; pills: ReactNode };
 }
 
-const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting, facts, chips, note, evidence, onOpen, onApprove, approveLabel = 'Approve', onSendBack, rowId, correctionItems, workerNames, selection, expanded, onToggleExpanded, preview, summary, onWarm, compact = false }: QueueRowProps) => {
+const WAIT_PILL: Record<WaitingInfo['tone'], WorkPillTone> = { normal: 'neutral', slow: 'warning', late: 'urgent' };
+
+const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting, facts, chips, note, evidence, onOpen, onApprove, approveLabel = 'Approve', onSendBack, rowId, correctionItems, workerNames, selection, expanded, onToggleExpanded, preview, summary, onWarm, compact = false, card }: QueueRowProps) => {
   const [raising, setRaising] = useState(false);
   const draft = useReviewDraft(rowId);
 
@@ -123,6 +130,103 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
       wholeLabel="It goes back as a whole, nothing is reopened."
     />
   );
+
+  const raiseTicket = raiseTicketFrom && (
+    <TicketForm
+      onClose={() => setRaising(false)}
+      prefill={{ title: `Follow up: ${raiseTicketFrom}`.slice(0, 190), description: `Raised from the Verification Queue about "${raiseTicketFrom}".${raiseTicketPath ? ` Original: ${window.location.origin}${raiseTicketPath}` : ''}` }}
+    />
+  );
+
+  if (card) {
+    return (
+      <article
+        onPointerEnter={onWarm}
+        onFocus={onWarm}
+        className={cn(
+          'relative flex flex-col gap-3 rounded-2xl border bg-surface p-4 transition-colors duration-200 ease-out',
+          selection?.checked ? 'border-primary-500/60' : 'border-border/60 pointer-fine:hover:border-primary-500/40',
+        )}
+      >
+        {selection && <SelectCheckbox className="absolute left-1.5 top-1.5 z-10 sm:left-4 sm:top-4" checked={selection.checked} onChange={selection.onToggle} label={`Select ${title}`} />}
+        <button
+          type="button"
+          onClick={onOpen}
+          className="flex min-w-0 flex-col gap-2 rounded-lg text-left outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
+        >
+          <span className={cn('flex min-w-0 items-center gap-2', selection && 'pl-7')}>
+            <span className={WORK_NUMBER_CLASS}>{workNumber(card.index)}</span>
+            <span className={WORK_CODE_CLASS}>{card.code}</span>
+            <span className="ml-auto flex shrink-0" title={waiting.title}>
+              <WorkPill label={`Done ${waiting.label} ago`} tone={WAIT_PILL[waiting.tone]} />
+            </span>
+          </span>
+          <span className={WORK_CARD_TITLE_CLASS}>{title}</span>
+          {card.meta && <span className={WORK_META_CLASS} title={card.meta}>{card.meta}</span>}
+        </button>
+
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {card.pills}
+          {summary && summary.total > 0 && (
+            <WorkPill
+              label={`Checklist ${summary.done}/${summary.total}${summary.missingPhotos > 0 ? `, ${summary.missingPhotos} photo${summary.missingPhotos === 1 ? '' : 's'} missing` : ''}`}
+              tone={complete ? 'success' : attentionNeeded ? 'danger' : 'muted'}
+            />
+          )}
+          {evidence.length > 0 && <WorkPill label={`${evidence.length} ${evidence.length === 1 ? 'file' : 'files'}`} tone="muted" />}
+        </div>
+
+        {note && (
+          <p className="text-sm font-display text-text-secondary leading-relaxed whitespace-pre-wrap break-words line-clamp-3 border-l-2 border-border pl-3">{note}</p>
+        )}
+        <EvidenceStrip files={evidence} />
+
+        <button type="button" aria-expanded={expanded} onClick={onToggleExpanded} className={ROW_LINK}>
+          <ChevronDown size={16} aria-hidden className={cn('transition-transform duration-150', expanded && 'rotate-180')} />
+          {expanded ? 'Hide checklist' : 'Check the checklist'}
+        </button>
+        {expanded && <div className="border-t border-border/50 pt-3">{preview(flagForCorrection)}</div>}
+
+        <div role="group" aria-label={`Actions for ${title}`} className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 border-t border-border/50 pt-3 sm:flex sm:justify-end">
+          <Dropdown
+            align="start"
+            title={title}
+            items={[
+              { label: 'Open details', icon: PanelRightOpen, onClick: onOpen },
+              ...(raiseTicketFrom ? [{ label: 'Raise a ticket about it', icon: TicketPlus, onClick: () => setRaising(true) }] : []),
+            ]}
+            trigger={
+              <button
+                type="button"
+                aria-label={`More for ${title}`}
+                className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border/70 text-text-secondary outline-none transition-colors duration-150 ease-out hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:mr-auto"
+              >
+                <MoreHorizontal size={18} aria-hidden="true" />
+              </button>
+            }
+          />
+          <Button
+            variant="outline"
+            onClick={() => { haptic('tap'); startCorrection(); }}
+            className="h-11 gap-1.5 border-danger/30 font-display text-danger transition-all duration-200 ease-out hover:border-danger/50 hover:bg-danger/10 hover:text-danger"
+          >
+            <CornerUpLeft size={16} aria-hidden="true" />
+            Send back
+          </Button>
+          <Button
+            onClick={() => { haptic('tap'); onApprove(); }}
+            className="h-11 gap-1.5 bg-success-strong font-display text-white transition-all duration-200 ease-out hover:bg-success-strong/90 hover:text-white"
+          >
+            <Check size={16} aria-hidden="true" />
+            <span className="truncate">{approveLabel}</span>
+          </Button>
+        </div>
+
+        {raising && raiseTicket}
+        {correctionDialog}
+      </article>
+    );
+  }
 
   if (compact) {
     return (
@@ -250,12 +354,7 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
         <DecisionButtons onSendBack={startCorrection} onApprove={onApprove} approveLabel={approveLabel} />
       </div>
 
-      {raising && raiseTicketFrom && (
-        <TicketForm
-          onClose={() => setRaising(false)}
-          prefill={{ title: `Follow up: ${raiseTicketFrom}`.slice(0, 190), description: `Raised from the Verification Queue about "${raiseTicketFrom}".${raiseTicketPath ? ` Original: ${window.location.origin}${raiseTicketPath}` : ''}` }}
-        />
-      )}
+      {raising && raiseTicket}
 
       {correctionDialog}
     </div>
@@ -270,6 +369,13 @@ interface SelectableProps {
   compact?: boolean;
 }
 
+interface CardProps {
+  /** Renders the new work-card look, numbered from this index. */
+  cardIndex?: number;
+  /** Show the "Head approves first" pill. Off where the head is the reviewer. */
+  showHeadStage?: boolean;
+}
+
 interface DecisionProps {
   now: number;
   departmentName: string | null;
@@ -278,10 +384,20 @@ interface DecisionProps {
   onSendBack: (id: string, title: string, note: string, correction?: ChecklistCorrection) => void;
 }
 
+const TICKET_PRIORITY_PILL: Record<Ticket['priority'], WorkPillTone> = { LOW: 'neutral', MEDIUM: 'priorityMedium', HIGH: 'priorityHigh', CRITICAL: 'priorityCritical' };
+const TASK_PRIORITY_PILL: Record<Task['priority'], WorkPillTone> = { low: 'neutral', medium: 'priorityMedium', high: 'priorityHigh' };
+
+/** The approval-stage pill on a card. "Head approves first" is left off where the head is the one looking. */
+const StagePill = ({ label, showHeadStage }: { label: string | null; showHeadStage: boolean }) => {
+  const headFirst = !!label?.endsWith(' first');
+  if (!label || (headFirst && !showHeadStage)) return null;
+  return <WorkPill label={label} tone={headFirst ? 'warning' : 'review'} />;
+};
+
 const asEvidence = (list: { id: string; url: string; mimeType: string; originalFilename: string | null }[]): EvidenceFile[] =>
   list.map((a) => ({ id: a.id, url: a.url, mimeType: a.mimeType, name: a.originalFilename }));
 
-export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false }: { ticket: Ticket } & DecisionProps & SelectableProps) {
+export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false, cardIndex, showHeadStage = true }: { ticket: Ticket } & DecisionProps & SelectableProps & CardProps) {
   const { user: signedIn } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
@@ -292,10 +408,23 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
   const since = new Date(latest?.createdAt ?? ticket.updatedAt).getTime();
   const waiting = waitingInfo(since, now);
   const files = asEvidence([...(latest?.photos ?? []), ...ticket.attachments.filter((a) => !(latest?.photos ?? []).some((p) => p.id === a.id))]);
+  const stageLabel = ticket.departmentId ? (ticket.approvalStage === 'HOD' ? 'Head approves first' : ticket.hodApprovedAt ? 'Head approved, final check' : 'Final approval') : null;
+  const card = cardIndex === undefined ? undefined : {
+    index: cardIndex,
+    code: ticketCode(ticket.id),
+    meta: [raisedByName ? `Sent by ${raisedByName}` : null, ticket.assignee ? `Handled by ${ticket.assignee.firstName}` : 'Nobody on it yet', departmentName].filter(Boolean).join(' • '),
+    pills: (
+      <>
+        <WorkPill label={PRIORITY_CONFIG[ticket.priority].label} tone={TICKET_PRIORITY_PILL[ticket.priority]} />
+        <StagePill label={stageLabel} showHeadStage={showHeadStage} />
+      </>
+    ),
+  };
 
   return (
     <>
       <QueueRow
+        card={card}
         icon={TicketIcon}
         raiseTicketFrom={ticket.title}
         raiseTicketPath={`/tickets?open=${ticket.id}`}
@@ -334,7 +463,9 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
   );
 });
 
-export const TaskRow = memo(function TaskRow({ task, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false }: { task: Task } & DecisionProps & SelectableProps) {
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
+export const TaskRow = memo(function TaskRow({ task, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false, cardIndex, showHeadStage = true }: { task: Task } & DecisionProps & SelectableProps & CardProps) {
   const { user: signedIn } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const [warmed, setWarmed] = useState(false);
@@ -347,10 +478,25 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
   const latest = handIns.length ? handIns.reduce((a, b) => (new Date(b.createdAt) > new Date(a.createdAt) ? b : a)) : null;
   const since = new Date(task.submittedAt ?? latest?.createdAt ?? task.updatedAt).getTime();
   const waiting = waitingInfo(since, now);
+  const stageLabel = task.departmentId
+    ? task.approvalStage === 'HOD' ? (headsStillWaiting(task) > 1 ? `${headsStillWaiting(task)} heads approve first` : 'Head approves first') : task.hodApprovedAt ? 'Head approved, final check' : 'Final approval'
+    : null;
+  const card = cardIndex === undefined ? undefined : {
+    index: cardIndex,
+    code: taskCode(task.id),
+    meta: [task.assigneePerson ? `Done by ${task.assigneePerson.firstName}` : null, departmentName, task.dueDate ? `Due ${shortDate(task.dueDate)}` : null].filter(Boolean).join(' • '),
+    pills: (
+      <>
+        <WorkPill label={PRIORITY_MAP[task.priority].label} tone={TASK_PRIORITY_PILL[task.priority]} />
+        <StagePill label={stageLabel} showHeadStage={showHeadStage} />
+      </>
+    ),
+  };
 
   return (
     <>
       <QueueRow
+        card={card}
         icon={CheckSquare}
         raiseTicketFrom={task.title}
         raiseTicketPath={`/tasks?open=${task.id}`}

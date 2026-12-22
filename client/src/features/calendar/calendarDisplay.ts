@@ -44,7 +44,8 @@ export const CALENDAR_ITEM_DOT_CLASS: Record<CalendarItemType, string> = {
   checklist: ACTIVITY_CATEGORY_DOT_CLASS.checklist,
   DEADLINE: 'bg-danger',
   ANNOUNCEMENT: 'bg-coral-500',
-  BROADCAST: 'bg-warning',
+  // Amber, so a broadcast never reads as a red deadline.
+  BROADCAST: 'bg-chart-fair',
 };
 
 export const dayKey = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;

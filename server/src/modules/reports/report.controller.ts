@@ -3,6 +3,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { reportExportQuerySchema, departmentReportQuerySchema, approvalTatQuerySchema, overdueSnapshotQuerySchema } from "./report.validation.js";
 import { overdueSnapshotService } from "./overdueSnapshot.service.js";
 import { approvalTatService } from "./approvalTat.service.js";
+import { biScopeFor } from "../../utils/biScope.js";
 import { REPORT_ROW_STREAMS, REPORT_COLUMNS, type ReportModule } from "./report.service.js";
 import { streamCsv, type CsvColumn } from "../../utils/csv.js";
 import { streamXlsx, streamWorkbook } from "../../utils/xlsx.js";
@@ -136,8 +137,9 @@ const departmentExportHandler = asyncHandler(async (req: Request, res: Response)
 
 export const reportController = {
     approvalTat: asyncHandler(async (req: Request, res: Response) => {
-        const { from, to } = approvalTatQuerySchema.parse(req.query);
-        const data = await approvalTatService.summary(new Date(from), new Date(to));
+        const { from, to, storeId, departmentId } = approvalTatQuerySchema.parse(req.query);
+        const scope = biScopeFor(req.user!, { storeId, departmentId });
+        const data = await approvalTatService.summary(new Date(from), new Date(to), Date.now(), scope.departmentId, undefined, scope.storeId);
         res.json({ success: true, data });
     }),
     overdueSnapshot: asyncHandler(async (req: Request, res: Response) => {

@@ -1,6 +1,6 @@
 import { apiFetch } from './http';
 
-/** PENDING waits for the HOD; PENDING_FINAL waits for PC or Admin to give the final approval. */
+/** PENDING waits for the HOD. PENDING_FINAL is left from the old two-step flow and is approved on its own. */
 export type LeaveStatus = 'PENDING' | 'PENDING_FINAL' | 'APPROVED' | 'DECLINED';
 
 export interface LeaveEntry {
@@ -17,6 +17,10 @@ export interface LeaveEntry {
   hodApprovedByName: string | null;
   decidedByName: string | null;
   decidedAt: string | null;
+  /** Approved by the system because nobody decided in time. */
+  autoApproved: boolean;
+  /** When a waiting request is approved automatically. */
+  autoApproveAt: string | null;
   createdAt: string;
   openTickets: number;
   openDelegations: number;
@@ -58,4 +62,24 @@ export const leaveApi = {
   decline: (id: string, note?: string) =>
     apiFetch<{ success: boolean; data: { status: LeaveStatus; removedRuns: number } }>(`/leave/${id}/decline`, { method: 'POST', body: JSON.stringify({ note }) }).then((r) => r.data),
   remove: (id: string) => apiFetch<{ success: boolean }>(`/leave/${id}`, { method: 'DELETE' }),
+};
+
+export interface LeaveDepartmentStat { id: string | null; name: string; people: number; personDays: number }
+export interface LeaveStats {
+  from: string;
+  to: string;
+  total: number;
+  approved: number;
+  pending: number;
+  declined: number;
+  people: number;
+  personDays: number;
+  byDepartment: LeaveDepartmentStat[];
+  /** Active people in the filtered team, and how many joined in the last 30 days. */
+  headcount: { active: number; joinedLast30Days: number };
+}
+
+export const leaveStatsApi = {
+  get: (from: string, to: string, scope: { storeId?: string; departmentId?: string } = {}) =>
+    apiFetch<{ success: boolean; data: LeaveStats }>(`/leave/stats?${new URLSearchParams({ from, to, ...scope }).toString()}`).then((r) => r.data),
 };

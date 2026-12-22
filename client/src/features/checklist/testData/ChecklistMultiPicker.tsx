@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ChevronDown, ListChecks } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { PickerShell } from '../../../components/dateTime/PickerShell';
 import { OptionList } from '../../../components/dropdown/OptionList';
 import { Button } from '../../../components';
@@ -22,13 +23,19 @@ export const ChecklistMultiPicker = ({ checklists, selectedIds, onChange, isLoad
   const trigger = (
     <button
       type="button"
-      className="flex w-full min-w-0 items-center gap-2 min-h-11 px-3 rounded-lg border border-border/60 bg-surface text-left cursor-pointer outline-none transition-colors duration-150 hover:border-primary-400 focus-visible:ring-2 focus-visible:ring-primary-500/40"
+      // Same face as the Store and Department fields below it (components/combobox), so the form reads as one set.
+      className={cn(
+        'press-feedback flex w-full min-w-0 items-center gap-2 min-h-10 pointer-coarse:min-h-11 py-1 pl-3 pr-2 rounded-xl border bg-surface text-sm text-left cursor-pointer outline-none transition-colors',
+        'focus-visible:ring-4 focus-visible:ring-primary-500/15 focus-visible:border-primary-400',
+        open ? 'border-primary-500' : 'border-border/70 hover:border-primary-400/70',
+      )}
     >
-      <ListChecks size={16} className="shrink-0 text-text-light" aria-hidden />
-      <span className={`min-w-0 flex-1 truncate t-card font-display font-semibold ${picked.length ? 'text-text' : 'text-text-muted'}`}>
+      <span className={cn('min-w-0 flex-1 line-clamp-2 break-words leading-snug font-medium', picked.length ? 'text-text' : 'text-text-muted')}>
         {picked.length === 0 ? 'Every checklist' : picked.length === 1 ? picked[0].title : `${picked.length} checklists`}
       </span>
-      <ChevronDown size={16} className="shrink-0 text-text-light" aria-hidden />
+      <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full transition-colors duration-200', open ? 'bg-primary-500/15 text-primary-700 dark:text-primary-300' : 'bg-surface-hover text-text-light')}>
+        <ChevronDown size={16} strokeWidth={2.4} className={cn('transition-transform duration-200', open && 'rotate-180')} aria-hidden />
+      </span>
     </button>
   );
 

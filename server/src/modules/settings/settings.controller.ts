@@ -20,6 +20,7 @@ const ADMIN_ONLY_SETTINGS = [
     "maxUploadFiles",
     "allowedImageTypes",
     "autoCloseDays",
+    "checklistAlarmTimes",
     "employeeIdPrefix",
 ] as const
 
@@ -67,7 +68,7 @@ export const settingsController = {
         if (req.user!.role !== "ADMIN") {
             const current = await settingsService.get()
             const changed = ADMIN_ONLY_SETTINGS.filter((key) => input[key] !== undefined && JSON.stringify(input[key]) !== JSON.stringify(current?.[key]))
-            if (changed.length) throw AppError.forbidden("Only an admin can change sign-in security, token lifetimes, data retention and upload limits.")
+            if (changed.length) throw AppError.forbidden("Only an admin can change sign-in security, token lifetimes, data retention, alarm times and upload limits.")
         }
         const settings = await settingsService.update(input, req.user!.sub)
         res.json({ success : true, data : settings})

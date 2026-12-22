@@ -92,7 +92,7 @@ export const UserMultiSelect = ({ departmentId, storeId, storeIds, selected, onC
     : null;
 
   return (
-    <div className={cn('flex max-h-72 flex-col overflow-hidden rounded-lg border border-border bg-surface', growOnPhone && 'max-sm:max-h-none')}>
+    <div className={cn('flex max-h-72 flex-col overflow-hidden rounded-lg border border-border bg-surface max-sm:max-h-[min(55svh,24rem)]', growOnPhone && 'max-sm:max-h-none')}>
       {showSearch && (
         <div className="shrink-0 border-b border-border/60 p-1.5">
           <div className="relative">
@@ -108,7 +108,7 @@ export const UserMultiSelect = ({ departmentId, storeId, storeIds, selected, onC
           </div>
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto custom-scrollbar p-1.5">
+      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain custom-scrollbar p-1.5 pb-5 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.25rem),transparent)]">
       {isLoading && (
         <p className="flex items-center gap-2 t-meta font-display text-text-muted px-2 py-2">
           <Loader2 size={13} className="animate-spin" /> Loading users…

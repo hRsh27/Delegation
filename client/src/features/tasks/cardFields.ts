@@ -1,3 +1,4 @@
+import { formatDayMonth, formatDayTime } from '../../lib/dateFormat';
 import { useEffect, useState } from 'react';
 import {
   SquareStack,
@@ -92,13 +93,9 @@ export const subtaskProgress = (task: { checklists?: { items: { isDone: boolean 
   return { done: items.filter(i => i.isDone).length, total: items.length };
 };
 
-export const formatShortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+export const formatShortDate = (iso: string) => formatDayMonth(new Date(iso));
 
-export const formatShortDateTime = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
-};
+export const formatShortDateTime = (iso: string) => formatDayTime(new Date(iso));
 
 export const taskAssigneeIds = (task: Pick<Task, 'assigneeId' | 'additionalAssigneeIds'>): string[] =>
   [task.assigneeId, ...(task.additionalAssigneeIds ?? [])].filter((id): id is string => !!id);

@@ -22,7 +22,8 @@ const PAGE_SIZE = 50;
 
 const EXPORT_HEADER = [
   'Submission ID', 'Checklist', 'Frequency', 'Submitted for', 'Store', 'Submitted by', 'Started', 'Completed', 'Status',
-  'Compliance %', 'Compliant', 'Scored', 'Not compliant', 'N/A', 'Questions', 'Answered', 'Reviewer', 'Reviewed at',
+  'Compliance %', 'Compliant', 'Scored', 'Not compliant', 'N/A', 'Questions', 'Answered',
+  'Audit score %', 'Audit points', 'Audit points possible', 'Reviewer', 'Reviewed at',
 ];
 
 const exportRow = (r: ChecklistSubmissionRow): CellValue[] => [
@@ -30,6 +31,7 @@ const exportRow = (r: ChecklistSubmissionRow): CellValue[] => [
   formatRunPeriod(r.periodStart, r.periodEnd), r.storeName, r.submittedByName ?? '',
   formatDateTime(r.startedAt), formatDateTime(r.completedAt), submissionStatusOf(r).label,
   r.compliancePct, r.compliant, r.scored, r.nonCompliant, r.notApplicable, r.totalQuestions, r.answered,
+  ...(r.scoringMode === 'POINTS' ? [r.pointsPct ?? null, r.pointsEarned ?? 0, r.pointsMax ?? 0] : ['', '', '']),
   r.verifiedByName ?? '', formatDateTime(r.verifiedAt),
 ];
 

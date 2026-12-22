@@ -88,6 +88,17 @@ export const planExhibitionRuns = (ranges: readonly PlanRange[], runs: readonly 
     return plan
 }
 
+/**
+ * A report day that has no run of its own, on a roster checklist: "none" between exhibitions (shown as a dash, even on
+ * a holiday), else the whole-exhibition runs that cover the day, so each exhibition day shows that same checklist.
+ * Days after today stay empty: the checklist is not due on them yet.
+ */
+export const exhibitionDayCover = <R extends { periodStart: Date; periodEnd: Date }>(ranges: readonly PlanRange[], runs: readonly R[], day: string, today: string): "none" | R[] => {
+    if (!ranges.some((r) => day >= r.start && day <= r.end)) return "none"
+    if (day > today) return []
+    return runs.filter((r) => dayKey(r.periodStart) < day && dayKey(r.periodEnd) > day)
+}
+
 export type DailyRunPlan = {
     shorten: string[]
     moveToToday: string[]

@@ -423,7 +423,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
       : 'Create an account and choose what they can see.';
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone={!created}
       open
       onClose={created ? requestCloseCreated : requestClose}
       icon={isEditing ? <UserPen className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
@@ -583,7 +583,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                       <ToggleField
                         id="can-complete-all"
                         label="Can use Complete all"
-                        description="Lets them close every open question on checklists they review, with a reason. Never on their own checklists."
+                        description="Close every open question on checklists they review, with a reason. Not on their own."
                         checked={field.value}
                         onChange={field.onChange}
                       />
@@ -656,7 +656,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                       <ToggleField
                         id="checklist-question-view"
                         label="Show questions, not checklist names"
-                        description="My Checklists lists their questions under Daily, Weekly, Monthly and Quarterly, and checklist names are hidden. For roles like an accounts head who fill many checklists."
+                        description="Their questions show under Daily, Weekly, Monthly and Quarterly instead of by checklist. Suits people who fill many."
                         checked={field.value}
                         onChange={field.onChange}
                       />

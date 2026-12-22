@@ -4,9 +4,14 @@ import { GOOD_FROM, FAIR_FROM } from './scoreBands';
 export type CellValue = string | number | null | undefined;
 export type TableRows = readonly (readonly CellValue[])[];
 
-const csvCell = (value: CellValue): string => {
+/** Text a spreadsheet would run as a formula (=, +, -, @, tab, return) gets a leading quote so it opens as plain text. */
+const FORMULA_START = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER = /^[+-]?\d[\d,]*(\.\d+)?%?$/;
+
+export const csvCell = (value: CellValue): string => {
   if (value == null) return '';
-  const text = String(value);
+  const raw = String(value);
+  const text = typeof value !== 'number' && FORMULA_START.test(raw) && !PLAIN_NUMBER.test(raw) ? `'${raw}` : raw;
   return /[",\r\n]|^\s|\s$/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 

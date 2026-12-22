@@ -5,15 +5,11 @@ import type { StatusChipStatus } from '../../components/statusChip';
 import { runScores } from './checklistCompliance';
 import { GOOD_FROM, FAIR_FROM } from '../../lib/scoreBands';
 import { ORG_TZ_OFFSET_MS, orgDayKey, startOfOrgDay } from './orgTime';
+import { formatClock12, formatDayMonth, formatDayMonthUtc, formatDayMonthYear, formatDayMonthYearUtc, formatDayTimeUtc, formatDayYearTime } from '../../lib/dateFormat';
 import { RECURRENCE_LABEL, isDatedRecurrence, leadMs, runEarlyDays, trailMs } from './recurrenceRegistry';
 
 export { RECURRENCE_LABEL };
 
-const DATE_LONG_FMT = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-const DATE_SHORT_FMT = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
-const DATE_LOCAL_FMT = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-const TIME_LOCAL_FMT = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-const DEADLINE_FMT = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
 
 export const displayTitle = (title: string): string => title.trim().replace(/\.+$/, '');
 
@@ -24,13 +20,13 @@ export const splitRunTitle = (title: string): { name: string; place: string | nu
   return at > 0 ? { name: clean.slice(0, at), place: clean.slice(at + 3) } : { name: clean, place: null };
 };
 
-export const formatDate = (iso: string) => DATE_LONG_FMT.format(new Date(iso));
+export const formatDate = (iso: string) => formatDayMonthYearUtc(new Date(iso));
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** "Exhibition" for a daily run that spans several days (one run for the whole exhibition), else the recurrence name. */
-export const runCadenceLabel = (instance: { recurrence: keyof typeof RECURRENCE_LABEL; periodStart: string; periodEnd: string }): string =>
-  instance.recurrence === 'DAILY' && new Date(instance.periodEnd).getTime() - new Date(instance.periodStart).getTime() > DAY_MS
+/** "Exhibition" for a run on an exhibition day (whole-exhibition or fresh each day), else the recurrence name. */
+export const runCadenceLabel = (instance: { recurrence: keyof typeof RECURRENCE_LABEL; periodStart: string; periodEnd: string; exhibition?: boolean }): string =>
+  instance.exhibition || (instance.recurrence === 'DAILY' && new Date(instance.periodEnd).getTime() - new Date(instance.periodStart).getTime() > DAY_MS)
     ? 'Exhibition'
     : RECURRENCE_LABEL[instance.recurrence];
 
@@ -42,23 +38,20 @@ export const formatPeriodSpan = (instance: { periodStart: string; periodEnd: str
   return `${fmt(instance.periodStart)} to ${fmt(last.toISOString())}`;
 };
 
-const formatDateShort = (iso: string) => DATE_SHORT_FMT.format(new Date(iso));
+const formatDateShort = (iso: string) => formatDayMonthUtc(new Date(iso));
 
 export const formatDateTime = (iso: string) => {
-  const date = new Date(iso);
-  return `${DATE_LOCAL_FMT.format(date)} · ${TIME_LOCAL_FMT.format(date)}`;
+  return formatDayYearTime(new Date(iso));
 };
 
-export const formatTimeOnly = (iso: string) => TIME_LOCAL_FMT.format(new Date(iso));
+export const formatTimeOnly = (iso: string) => formatClock12(new Date(iso));
 
-const DAY_LOCAL_FMT = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-
-/** The shortest readable due time for a phone row: "6:30 PM" when it falls today, else "Dec 14". */
+/** The shortest readable due time for a phone row: "6:30 PM" when it falls today, else "14 Dec". */
 export const formatShortDue = (ms: number, now: number): string =>
-  new Date(ms).toDateString() === new Date(now).toDateString() ? TIME_LOCAL_FMT.format(new Date(ms)) : DAY_LOCAL_FMT.format(new Date(ms));
+  new Date(ms).toDateString() === new Date(now).toDateString() ? formatClock12(new Date(ms)) : formatDayMonth(new Date(ms));
 
 /** The calendar date in the viewer's own time zone. */
-export const formatDateLocal = (iso: string) => DATE_LOCAL_FMT.format(new Date(iso));
+export const formatDateLocal = (iso: string) => formatDayMonthYear(new Date(iso));
 
 export type InstanceProgressStatus = 'TODO' | 'IN_PROGRESS' | 'COMPLETED';
 
@@ -191,10 +184,9 @@ export const instanceClosing = (instance: InstanceWindow): number => {
 export const isInstanceInLateWindow = (instance: InstanceWindow, isComplete: boolean, now: number = Date.now()): boolean =>
   (!!instance.lateUntilTime || !!instance.lateDays) && !isComplete && instanceDeadline(instance) <= now && now < instanceClosing(instance);
 
-const KEY_DAY_FMT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 export const instanceLateUntilLabel = (instance: InstanceWindow): string | null => {
-  if (instance.lateDays) return `the end of ${KEY_DAY_FMT.format(new Date(new Date(instance.periodStart).getTime() + instance.lateDays * DAY_MS))}`;
+  if (instance.lateDays) return `the end of ${formatDayMonthUtc(new Date(new Date(instance.periodStart).getTime() + instance.lateDays * DAY_MS))}`;
   return instance.lateUntilTime ? formatClockTime(instance.lateUntilTime) : null;
 };
 
@@ -206,9 +198,9 @@ export const instanceKeyDates = (instance: OpeningInstance & { lateDays?: number
   const early = runEarlyDays(instance);
   const late = instance.lateDays ?? 0;
   return [
-    ...(early > 0 ? [{ key: 'opens' as const, label: 'Opens', day: KEY_DAY_FMT.format(new Date(dueMs - early * DAY_MS)) }] : []),
-    { key: 'due', label: 'Due', day: KEY_DAY_FMT.format(new Date(dueMs)) },
-    ...(late > 0 ? [{ key: 'late' as const, label: 'Late till', day: KEY_DAY_FMT.format(new Date(dueMs + late * DAY_MS)) }] : []),
+    ...(early > 0 ? [{ key: 'opens' as const, label: 'Opens', day: formatDayMonthUtc(new Date(dueMs - early * DAY_MS)) }] : []),
+    { key: 'due', label: 'Due', day: formatDayMonthUtc(new Date(dueMs)) },
+    ...(late > 0 ? [{ key: 'late' as const, label: 'Late till', day: formatDayMonthUtc(new Date(dueMs + late * DAY_MS)) }] : []),
   ];
 };
 
@@ -228,7 +220,7 @@ export const formatCountdown = (ms: number): string => {
 
 export const formatDeadlineTime = (instance: InstanceWindow): string | null => {
   if (!instance.cutoffTime) return null;
-  return DEADLINE_FMT.format(new Date(instanceDeadline(instance) + ORG_TZ_OFFSET_MS));
+  return formatDayTimeUtc(new Date(instanceDeadline(instance) + ORG_TZ_OFFSET_MS));
 };
 
 export const isInstanceOverdue = (instance: InstanceWindow, isComplete: boolean, now: number = Date.now()) =>
@@ -376,7 +368,7 @@ export const getInstanceView = (instance: ViewableInstance, now: number = Date.n
     inLateWindow: isInstanceInLateWindow(instance, isComplete, now),
     lateUntil: instanceLateUntilLabel(instance),
     closed,
-    closedAt: closed ? DEADLINE_FMT.format(new Date(instanceClosing(instance) + ORG_TZ_OFFSET_MS)) : null,
+    closedAt: closed ? formatDayTimeUtc(new Date(instanceClosing(instance) + ORG_TZ_OFFSET_MS)) : null,
     opensOn: instanceOpensOnLaterDay(instance),
     dueInDays: instanceDueInDays(instance, now),
   };

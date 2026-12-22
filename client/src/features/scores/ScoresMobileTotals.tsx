@@ -2,13 +2,15 @@ import { useId, useState, type ReactNode } from 'react';
 import { CalendarClock, CheckCheck, CircleDashed, ClipboardCheck, ClipboardList, Clock3, TicketCheck, XCircle, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { IconChip, PANEL_CLASS, Skeleton, SlidingTabs, type SlidingTabOption } from '../../components';
+import { DeltaBadge } from '../../components/deltaBadge/DeltaBadge';
 import { TOGGLE_TRACK, TogglePill } from '../../components/slidingTabs/toggleStyle';
 import { ScoreToneChip } from '../dashboard/ScoreToneChip';
 import type { ExplorerRow } from '../../api/scores';
 import { GOOD_FROM } from '../../lib/scoreBands';
+import type { Delta } from '../../lib/percent';
 import { MODULE_LABEL, SCORE_LABEL, complianceLabel, type ScoreModule } from '../../lib/scoreLabels';
 import { CARD_PAD } from './controlStyles';
-import { HowCalculated } from './HowCalculated';
+import { HowCalculated, ModuleHowCalculated } from './HowCalculated';
 import { ScorePct } from './ScorePct';
 
 /** Whose numbers the phone view shows: everyone the viewer can see, or only their own work. */
@@ -46,6 +48,8 @@ interface ScoresMobileTotalsProps {
   who: ScoresWho;
   whoOptions?: readonly SlidingTabOption<ScoresWho>[];
   onWho?: (next: ScoresWho) => void;
+  /** vs. the same span of time, one period earlier. Null while it's still loading or there's nothing to compare to. */
+  overallDelta?: Delta | null;
 }
 
 const MetricRows = ({ module, row }: { module: ScoreModule; row: ExplorerRow }) => {
@@ -61,7 +65,6 @@ const MetricRows = ({ module, row }: { module: ScoreModule; row: ExplorerRow }) 
         <div key={f.key} className="flex min-h-12 items-center gap-3 px-3 py-2">
           <dt className="flex min-w-0 flex-1 items-center gap-1 t-card text-text-secondary">
             <span className="truncate">{f.label}</span>
-            <HowCalculated figure={f.key} module={module} />
           </dt>
           <dd className="flex shrink-0 items-center gap-3">
             <span className="t-card font-display"><ScorePct value={f.value} strong /></span>
@@ -120,7 +123,10 @@ const ModuleCard = ({ module, row, who }: { module: ScoreModule; row: ExplorerRo
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border/60 p-3">
       <div className="flex min-h-7 items-center justify-between gap-2">
-        <h3 className="t-section font-display font-bold text-text">{MODULE_LABEL[module]}</h3>
+        <h3 className="flex items-center gap-1 t-section font-display font-bold text-text">
+          {MODULE_LABEL[module]}
+          {due > 0 && <ModuleHowCalculated module={module} />}
+        </h3>
         {row && <IconChip icon={CalendarClock} tone="bg-primary-600" label={`${due} due`} labelClassName="tabular-nums" />}
       </div>
       <div className={cn('flex flex-col gap-3', BODY_MIN_H)}>{body[state]()}</div>
@@ -129,7 +135,7 @@ const ModuleCard = ({ module, row, who }: { module: ScoreModule; row: ExplorerRo
 };
 
 /** Phone layout of the totals: scope switch, a pill tab per module, its figures in a boxed card, then the combined score. */
-export const ScoresMobileTotals = ({ row, modules, title, capped, who, whoOptions, onWho }: ScoresMobileTotalsProps) => {
+export const ScoresMobileTotals = ({ row, modules, title, capped, who, whoOptions, onWho, overallDelta }: ScoresMobileTotalsProps) => {
   const [picked, setPicked] = useState<ScoreModule>(modules[0]);
   const active = modules.includes(picked) ? picked : modules[0];
   const baseId = useId();
@@ -168,11 +174,11 @@ export const ScoresMobileTotals = ({ row, modules, title, capped, who, whoOption
                   <Icon className={cn('relative z-10 size-4 shrink-0', selected && 'text-primary-700 dark:text-primary-300')} strokeWidth={2.4} aria-hidden="true" />
                   <span className="relative z-10 flex min-w-0 flex-col leading-tight">
                     <span className="truncate t-meta font-display font-semibold">{TAB_LABEL[m]}</span>
-                    <ScorePct
-                      value={b && b.due > 0 ? b.completion : null}
-                      strong={selected}
-                      className={cn('t-meta font-display', !selected && 'text-text-muted')}
-                    />
+                    {b && b.due > 0 ? (
+                      <ScorePct value={b.completion} strong={selected} className={cn('t-meta font-display', !selected && 'text-text-muted')} />
+                    ) : (
+                      <span className="truncate t-meta font-display font-medium text-text-light">{row === undefined ? '…' : 'No data'}</span>
+                    )}
                   </span>
                 </button>
               );
@@ -193,7 +199,10 @@ export const ScoresMobileTotals = ({ row, modules, title, capped, who, whoOption
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <span className="t-stat font-display"><ScorePct value={row?.overall ?? null} strong /></span>
+          <span className="flex items-center gap-2">
+            <span className="t-stat font-display"><ScorePct value={row?.overall ?? null} strong /></span>
+            <DeltaBadge delta={overallDelta ?? null} />
+          </span>
           <ScoreToneChip value={row?.overall} />
           <span className="flex items-center gap-0.5 t-meta text-text-muted">
             {SCORE_LABEL.overall}

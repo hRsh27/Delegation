@@ -88,7 +88,8 @@ const ApprovalWaitingStripBase = ({ from: rawFrom, to: rawTo }: ApprovalWaitingS
         count={waitingTotal}
         countLabel={waitingTotal != null ? `${waitingTotal} waiting now` : undefined}
         alert={!!over24 && over24 > 0}
-        subtitle="Waiting counts are live. Decision time follows the period picked above."
+        subtitle="Live counts. Decision time is for the period picked above."
+        subtitleAlwaysVisible
         action={
           <div className="flex items-center gap-1.5">
             <SectionExport
@@ -109,6 +110,7 @@ const ApprovalWaitingStripBase = ({ from: rawFrom, to: rawTo }: ApprovalWaitingS
           <InlineError message="Couldn't load the approval figures." onRetry={retry} />
         ) : (
           <div className="@container">
+            {/* Open figures, no box each: the panel is the only box. */}
             <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-3 [&>*:last-child:nth-child(odd)]:col-span-2 @3xl:[&>*:last-child:nth-child(odd)]:col-span-1">
               <FigureCard
                 label="Waiting for a decision"
@@ -119,6 +121,7 @@ const ApprovalWaitingStripBase = ({ from: rawFrom, to: rawTo }: ApprovalWaitingS
                 loading={loading}
                 caption={WINDOW_LABEL.live}
                 to={openHref}
+                bare
               />
               <FigureCard
                 label="Waiting over 24 hours"
@@ -129,6 +132,7 @@ const ApprovalWaitingStripBase = ({ from: rawFrom, to: rawTo }: ApprovalWaitingS
                 loading={loading}
                 caption={WINDOW_LABEL.live}
                 to={openHref}
+                bare
               />
               <FigureCard
                 label="Average decision time"
@@ -140,6 +144,7 @@ const ApprovalWaitingStripBase = ({ from: rawFrom, to: rawTo }: ApprovalWaitingS
                 loading={loading}
                 caption={periodLabel}
                 to={openHref}
+                bare
               />
             </div>
           </div>

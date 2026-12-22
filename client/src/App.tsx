@@ -10,7 +10,8 @@ import { useTicketSocket } from './features/tickets/useTicketSocket';
 import { useUndoShortcuts } from './lib/useUndoShortcuts';
 import { useResumeUploads } from './lib/useResumeUploads';
 import { useKeyboardFlag } from './lib/useKeyboardFlag';
-import { startAppPush } from './lib/nativePush';
+import { appPushPlatform, startAppPush } from './lib/nativePush';
+import { syncWebPush } from './lib/push';
 import { useTaskSocket } from './features/tasks/useTaskSocket';
 import { useChecklistSocket } from './features/checklist/useChecklistSocket';
 import { useNotificationSocket } from './features/notifications/useNotificationSocket';
@@ -41,7 +42,7 @@ const FillHub = lazy(() => import('./features/attention/FillHub').then(m => ({ d
 const DataCheckPage = lazy(() => import('./features/admin/dataCheck').then(m => ({ default: m.DataCheckPage })));
 const OwnerPage = lazy(() => import('./features/owner').then(m => ({ default: m.OwnerPage })));
 const OrgOverview = lazy(() => import('./features/admin/analytics').then(m => ({ default: m.OrgOverview })));
-const LeavePage = lazy(() => import('./features/leave/LeavePage').then(m => ({ default: m.LeavePage })));
+const TimeOffPage = lazy(() => import('./features/leave/TimeOffPage').then(m => ({ default: m.TimeOffPage })));
 const TeamApprovalsPage = lazy(() => import('./features/tickets/TeamApprovalsPage').then(m => ({ default: m.TeamApprovalsPage })));
 const VerificationQueue = lazy(() => import('./features/verification').then(m => ({ default: m.VerificationQueue })));
 const AdminTaskList = lazy(() => import('./features/admin/AdminTaskList').then(m => ({ default: m.AdminTaskList })));
@@ -60,10 +61,10 @@ const TestDataCleanupPage = lazy(() => import('./features/checklist/testData').t
 const AdminRecycleView = lazy(() => import('./features/checklist/instance/AdminRecycleView').then(m => ({ default: m.AdminRecycleView })));
 const FormerPeoplePage = lazy(() => import('./features/checklist/former').then(m => ({ default: m.FormerPeoplePage })));
 const SystemHealthPage = lazy(() => import('./features/admin/health').then(m => ({ default: m.SystemHealthPage })));
+const BiDashboardPage = lazy(() => import('./features/admin/biDashboard').then(m => ({ default: m.BiDashboardPage })));
 const AuditLogPage = lazy(() => import('./features/admin/auditLog').then(m => ({ default: m.AuditLogPage })));
 const DressTypesPage = lazy(() => import('./features/admin/dressTypes').then(m => ({ default: m.DressTypesPage })));
 const ChecklistNaPage = lazy(() => import('./features/admin/checklistNa').then(m => ({ default: m.ChecklistNaPage })));
-const HolidaysPage = lazy(() => import('./features/admin/holidays').then(m => ({ default: m.HolidaysPage })));
 const SettingsPage = lazy(() => import('./features/admin/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const ChecklistTemplateList = lazy(() => import('./features/admin/checklistTemplate').then(m => ({ default: m.ChecklistTemplateList })));
 const MyChecklists = lazy(() => import('./features/checklist/instance/MyChecklists').then(m => ({ default: m.MyChecklists })));
@@ -117,6 +118,7 @@ const AdminOnlyRoute = createRoleGuard('ADMIN');
 const AdminOrOwnerRoute = createRoleGuard('ADMIN', 'OWNER');
 
 const PcDeskRoute = createRoleGuard('ADMIN', 'PC');
+const BiDeskRoute = createRoleGuard('ADMIN', 'PC', 'OWNER');
 const VerifyQueueRoute = createRoleGuard('ADMIN', 'PC', 'APPROVAL_MANAGER');
 const TicketApprovalsRoute = createRoleGuard('MANAGER', 'SENIOR');
 const TatReportRoute = createRoleGuard('ADMIN', 'PC', 'MANAGER', 'SENIOR');
@@ -164,7 +166,9 @@ const RedirectToScores = ({ set }: { set: Record<string, string> }) => {
 
 const WeeklyRedirect = () => {
   const { search } = useLocation();
-  return <Navigate to={`/team/fill/checklists${search}`} replace />;
+  const next = new URLSearchParams(search);
+  next.set('by', 'checklist');
+  return <Navigate to={`/team/fill?${next.toString()}`} replace />;
 };
 
 const ScorecardRedirect = () => {
@@ -270,7 +274,7 @@ const router = createBrowserRouter([
             element: (
               <TaskList
                 lockCategory="delegation"
-                title="Smart Delegations"
+                title="Smart delegations"
                 emptyTitle="No smart delegations yet"
                 emptyDescription="Delegations created through the AI (Smart Add on the web, or the WhatsApp bot) will show up here."
               />
@@ -300,6 +304,7 @@ const router = createBrowserRouter([
             element: <AnalyticsRoute />,
             children: [
               { path: '/analytics', element: <OrgOverview /> },
+              { path: '/team/bi', element: <BiDashboardPage /> },
             ],
           },
           {
@@ -338,7 +343,7 @@ const router = createBrowserRouter([
               { path: '/tickets/turnaround', element: <TatLegReportPage /> },
             ],
           },
-          { path: '/leave', element: <LeavePage /> },
+          { path: '/leave', element: <TimeOffPage /> },
           { path: '/notifications', element: <NotificationsPage /> },
         ],
       },
@@ -352,7 +357,7 @@ const router = createBrowserRouter([
         element: <ScoresLayout />,
         children: [
           { index: true, element: <FillHub /> },
-          { path: 'checklists', element: <Navigate to="/team/fill?by=checklist" replace /> },
+          { path: 'checklists', element: <WeeklyRedirect /> },
           { path: 'compliance', element: <FillHub tab="compliance" /> },
         ],
       },
@@ -388,6 +393,7 @@ const router = createBrowserRouter([
               { path: '/admin/tickets', element: <TicketList /> },
               { path: '/admin/reports', element: <ReportsPage /> },
               { element: <PcDeskRoute />, children: [{ path: '/admin/reports/checklists', element: <ChecklistSubmissionsPage /> }] },
+              { element: <BiDeskRoute />, children: [{ path: '/admin/bi', element: <BiDashboardPage /> }] },
               {
                 element: <AdminOnlyRoute />,
                 children: [
@@ -397,7 +403,7 @@ const router = createBrowserRouter([
                   { path: '/admin/checklist-recycle', element: <AdminRecycleView /> },
                 ],
               },
-              { path: '/admin/holidays', element: <HolidaysPage /> },
+              { path: '/admin/holidays', element: <Navigate to="/leave?tab=holidays" replace /> },
               { path: '/admin/dress-types', element: <DressTypesPage /> },
               { path: '/admin/checklist-na', element: <ChecklistNaPage /> },
               { path: '/admin/checklist-former', element: <FormerPeoplePage /> },
@@ -418,6 +424,9 @@ export default function App() {
   const { user: signedInUser, isPreviewing } = useAuth();
   const pushUserId = isPreviewing ? undefined : signedInUser?.id;
   useEffect(() => (pushUserId ? startAppPush((url) => void router.navigate(url)) : undefined), [pushUserId]);
+  useEffect(() => {
+    if (pushUserId && !appPushPlatform()) void syncWebPush().catch(() => undefined);
+  }, [pushUserId]);
   useUndoShortcuts(signedInUser?.id);
   useKeyboardFlag();
   useTicketSocket();

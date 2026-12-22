@@ -78,9 +78,13 @@ export const DepartmentField = ({
     onChangeMany?.(activeIds.includes(pid) ? activeIds.filter((x) => x !== pid) : [...activeIds, pid]);
   };
 
+  const peopleWord = (departmentId: string) => {
+    const count = peopleCount?.(departmentId);
+    return count === undefined ? undefined : count === 0 ? 'No one picked' : `${count} ${count === 1 ? 'person' : 'people'}`;
+  };
   const subLine = multiple && extraCount > 0
     ? `${pickedList.length} departments. The first is the main team.`
-    : picked && multiple ? 'Main team' : picked ? hintOf(picked) : undefined;
+    : picked ? (multiple && peopleWord(picked.id)) || hintOf(picked) : undefined;
 
   const makeMain = (pid: string) => onChangeMany?.([pid, ...activeIds.filter((x) => x !== pid)]);
   const removeOne = (pid: string) => onChangeMany?.(activeIds.filter((x) => x !== pid));
@@ -107,7 +111,7 @@ export const DepartmentField = ({
     );
   };
 
-  const chips = multiple && pickedList.length > 0 && (
+  const chips = multiple && pickedList.length > 1 && (
     <ul className="flex flex-wrap gap-1.5" aria-label="Selected departments">
       {pickedList.map((d, index) => (
         <li key={d.id} className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border/60 bg-surface-hover/40 py-0.5 pl-1 pr-0.5">

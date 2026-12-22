@@ -1,4 +1,5 @@
 import { m, useReducedMotion } from 'framer-motion';
+import { cn } from '@/lib/utils';
 
 export const TOGGLE_TRACK = 'relative inline-flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-full bg-surface-hover/70 p-1 ring-1 ring-inset ring-border/50';
 
@@ -10,17 +11,19 @@ export const TOGGLE_SIZE_SM = 'min-h-11 t-meta sm:min-h-9';
 
 export const TOGGLE_ON = 'text-text';
 
+export const TOGGLE_ON_SOLID = 'text-white';
+
 export const TOGGLE_OFF = 'text-text-muted hover:text-text';
 
 const SPRING = { type: 'spring', stiffness: 520, damping: 40, mass: 0.7 } as const;
 
-export const TogglePill = ({ id }: { id: string }) => {
+export const TogglePill = ({ id, solid = false }: { id: string; solid?: boolean }) => {
   const reduce = useReducedMotion();
   return (
     <m.span
       layoutId={id}
       transition={reduce ? { duration: 0 } : SPRING}
-      className="absolute inset-0 rounded-full bg-surface ring-1 ring-border/60"
+      className={cn('absolute inset-0 rounded-full', solid ? 'bg-primary-700 dark:bg-primary-600' : 'bg-surface ring-1 ring-border/60')}
       aria-hidden="true"
     />
   );

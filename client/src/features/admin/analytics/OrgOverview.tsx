@@ -1,6 +1,6 @@
 import { memo, useCallback, useId } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { AlertTriangle, ArrowRight, ClipboardCheck, FileDown, Info, Repeat, TicketCheck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ClipboardCheck, FileDown, Info, LayoutList, Repeat, TicketCheck } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { Button, NoticeBanner } from '../../../components';
@@ -235,6 +235,7 @@ export const OrgOverview = () => {
         <button
           type="button"
           onClick={() => patch({ classic: classic ? null : '1' })}
+          title={classic ? 'Switch to the chart-based layout' : 'Switch to a simpler, list-based layout instead of charts'}
           className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 t-meta font-display font-semibold text-primary-700 outline-none transition-colors duration-150 ease-out cursor-pointer hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] pointer-fine:min-h-8 dark:text-primary-300"
         >
           {classic ? 'Switch to charts view' : 'Switch to classic view'}
@@ -242,13 +243,13 @@ export const OrgOverview = () => {
       </div>
       )}
 
-      {orgWide && !isOwner && !classic && !phoneOverview && (
+      {orgWide && !classic && !phoneOverview && (
         <div className="max-sm:order-1">
           <OverviewHeadline />
         </div>
       )}
 
-      {orgWide && !isOwner && !classic && !phoneOverview && scoreWindow && (
+      {orgWide && !classic && !phoneOverview && scoreWindow && (
         <div className="max-sm:order-1">
           <section aria-label="Where to look first" className="flex flex-col gap-3">
             <div className="flex flex-col gap-0.5">
@@ -286,15 +287,12 @@ export const OrgOverview = () => {
           actions={<OverviewExportMenu />}
           onOpenScores={(view) => navigate(scoresHref(view))}
           footer={(
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 border-t border-border/60 pt-4">
               {!isOwner && reportsButton}
-              <button
-                type="button"
-                onClick={() => patch({ classic: '1' })}
-                className="inline-flex min-h-11 items-center rounded-md px-2 t-meta font-display font-medium text-text-muted underline-offset-4 outline-none transition-colors duration-150 ease-out cursor-pointer hover:text-text hover:underline focus-visible:ring-2 focus-visible:ring-primary-500/40"
-              >
-                Classic
-              </button>
+              <Button variant="ghost" size="sm" onClick={() => patch({ classic: '1' })} title="A simpler, list-based layout instead of charts" className="pointer-coarse:min-h-11">
+                <LayoutList size={14} aria-hidden="true" />
+                List view
+              </Button>
             </div>
           )}
         />

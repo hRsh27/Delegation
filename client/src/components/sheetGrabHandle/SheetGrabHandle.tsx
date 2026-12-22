@@ -45,8 +45,9 @@ export const SheetGrabHandle = ({ targetRef, onClose }: SheetGrabHandleProps) =>
   };
 
   return (
-    <div className="relative h-4 shrink-0 md:hidden" aria-hidden="true">
-      <span className="mx-auto mt-2 block h-1.5 w-10 rounded-full bg-border-hover" />
+    <div className="relative h-6 shrink-0 md:hidden" aria-hidden="true">
+      {/* Dark enough to read as a handle on a white or navy sheet, not a faint line. */}
+      <span className="mx-auto mt-2.5 block h-1.5 w-12 rounded-full bg-text-light/55" />
       <div
         onPointerDown={start}
         onPointerMove={move}

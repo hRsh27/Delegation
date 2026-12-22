@@ -8,6 +8,8 @@ export type PersonRunFact = {
     missed: boolean
     filled: boolean
     onTime: boolean
+    /** Weight of the checkable questions left unanswered; counted as checked and not OK when the run was missed. */
+    unansweredWeight?: number
 }
 
 export type PersonAnswerFact = { instanceId: string; good: number; scored: number }
@@ -42,6 +44,7 @@ export const personFillFigures = (runs: readonly PersonRunFact[], answers: reado
     let questionsDone = 0
     let runsDue = 0
     let runsOnTime = 0
+    let missedWeight = 0
     for (const [day, list] of byDay) {
         if (day > today || dayIsOpen(list, day, today)) continue
         for (const r of list) {
@@ -51,10 +54,11 @@ export const personFillFigures = (runs: readonly PersonRunFact[], answers: reado
             questionsDue += r.totalItems
             questionsDone += Math.min(r.doneItems, r.totalItems)
             if (r.onTime) runsOnTime += 1
+            if (r.missed) missedWeight += r.unansweredWeight ?? 0
         }
     }
     let good = 0
-    let scored = 0
+    let scored = missedWeight
     for (const a of answers) {
         if (!counted.has(a.instanceId)) continue
         good += a.good

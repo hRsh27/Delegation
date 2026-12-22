@@ -7,16 +7,23 @@ import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { formatClock } from "../checklistDefinitions/lateWindow.js"
 import { notifyMany } from "../notifications/notificationCore.js"
 import { ALARM_TYPE } from "../notifications/urgentEmail.js"
+import { settingsService } from "../settings/settings.service.js"
 import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from "./checklistInstanceShared.js"
 import { runClosingSql } from "./checklistMissedRun.js"
 import { describeRunEnd, runClosingMs, runDeadlineMs } from "./checklistRunEnd.js"
-import { ALARM_SLOT_GRACE_MINUTES, SNOOZE_CHOICES_BY_KIND, alarmKindOf, latestAlarmSlot, snoozeFits, snoozeUntil, type SnoozeChoice } from "./alarmSnooze.js"
+import { ALARM_SLOT_GRACE_MINUTES, SNOOZE_CHOICES_BY_KIND, alarmKindOf, latestAlarmSlot, snoozeFits, snoozeUntil, type AlarmClock, type SnoozeChoice } from "./alarmSnooze.js"
 import { groupBy } from "../../utils/groupBy.js"
 
 const ALARM_BATCH_SIZE = 500
 const MINUTE_MS = 60_000
 /** A daily or one-time run also rings once this long before its cutoff, whatever the set times. */
 export const ALARM_CLOSING_LEAD_MINUTES = 30
+
+/** The alarm times an admin set in Settings, on the org's clock. */
+export const alarmClock = (): AlarmClock => ({
+    times: settingsService.getCached().checklistAlarmTimes,
+    offsetMinutes: env.CHECKLIST_TIMEZONE_OFFSET_MINUTES,
+})
 
 const timedRunExpr = inArray(checklistInstances.recurrence, ["DAILY", "ONE_TIME"])
 
@@ -114,12 +121,12 @@ const closingSoon = (now: Date) => and(
 )
 
 /**
- * Rings every open, unfinished run once at each set time of day (11 AM and 4 PM), within a short grace after it; a
+ * Rings every open, unfinished run once at each alarm time set in Settings, within a short grace after it; a
  * daily or one-time run once more 30 minutes before its cutoff; and any run again when a snooze the person chose runs
  * out. A run already rung for that moment, or still snoozed, is skipped.
  */
 export const ringDueAlarms = async (now = new Date()) => {
-    const slot = new Date(latestAlarmSlot(now.getTime(), env.CHECKLIST_TIMEZONE_OFFSET_MINUTES))
+    const slot = new Date(latestAlarmSlot(now.getTime(), alarmClock()))
     const inSlot = now.getTime() - slot.getTime() <= ALARM_SLOT_GRACE_MINUTES * MINUTE_MS
     const slotDue = or(isNull(rungAtCol), lt(rungAtCol, slot))
     const snoozeOver = and(lte(snoozedCol, now), or(isNull(rungAtCol), sql`${rungAtCol} < ${snoozedCol}`))
@@ -177,7 +184,7 @@ export const myRingingAlarms = async (user: AccessTokenPayload, now = new Date()
     const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
     const rows = await ringingRows(and(
         eq(checklistInstanceAssignees.userId, user.sub),
-        gte(checklistInstanceAssignees.alarmRungAt, new Date(latestAlarmSlot(nowMs, offset))),
+        gte(checklistInstanceAssignees.alarmRungAt, new Date(latestAlarmSlot(nowMs, alarmClock()))),
     ))
     const questions = await openQuestionsByRun(rows.map((row) => row.instanceId))
     return rows.map((row) => {
@@ -206,10 +213,11 @@ export const snoozeAlarm = async (instanceId: string, choice: SnoozeChoice, user
         .limit(1)
     if (!link) throw AppError.forbidden("Only the people filling this checklist can snooze its alarm.")
     const nowMs = Date.now()
-    if (!snoozeFits(alarmKindOf(link.recurrence), choice, nowMs, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)) {
+    const clock = alarmClock()
+    if (!snoozeFits(alarmKindOf(link.recurrence), choice, nowMs, clock)) {
         throw AppError.badRequest("This alarm can't be snoozed that long. It closes soon.")
     }
-    const snoozedUntil = snoozeUntil(choice, nowMs, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
+    const snoozedUntil = snoozeUntil(choice, nowMs, clock)
     await db.update(checklistInstanceAssignees).set({ alarmSnoozedUntil: snoozedUntil }).where(eq(checklistInstanceAssignees.id, link.id))
     return { instanceId, snoozedUntil: snoozedUntil.toISOString() }
 }

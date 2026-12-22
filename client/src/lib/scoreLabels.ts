@@ -93,7 +93,7 @@ export const howCalculated = (figure: ScoreFigure, module?: ScoreModule): HowLin
       return m === 'checklist'
         ? {
             counted: 'Checked answers that were right. Critical questions count double.',
-            dividedBy: 'All checked answers (critical double). A sent-back question counts as wrong.',
+            dividedBy: 'All checked answers (critical double), plus every checkable question in a missed checklist, which counts as wrong. A sent-back question counts as wrong.',
             dates: DATES.checklist,
             leftOut: 'Not applicable answers. It is never an average of people’s percentages: the answers are pooled.',
           }

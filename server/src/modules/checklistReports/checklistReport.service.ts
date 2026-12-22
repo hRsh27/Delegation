@@ -223,6 +223,28 @@ export const goodExpr = sql<number>`SUM(CASE
     ELSE 0 END)`
 
 const weightExpr = sql`(CASE WHEN ${item.isCritical} = 1 THEN 2 ELSE 1 END)`
+
+/** A question that would be checked if it were answered: it has an acceptable answer, range or audit list. */
+const checkableQuestion = sql`(
+    (${item.itemType} IN ('YES_NO','PASS_FAIL','MULTIPLE_CHOICE','DROPDOWN') AND JSON_LENGTH(${item.acceptableAnswers}) > 0)
+    OR (${item.itemType} IN ('NUMBER_ENTRY','RATING') AND (${item.acceptableMin} IS NOT NULL OR ${item.acceptableMax} IS NOT NULL))
+    OR ${item.itemType} = 'AUDIT'
+)`
+/** A checkable question nobody answered. On a missed run it counts as checked and not OK (see `missedRunPenalty`). */
+const unansweredCheckable = sql`(${item.isDone} = 0 AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL AND ${item.sendBackCount} = 0 AND ${checkableQuestion})`
+/** The same "checkable, unanswered" test for raw SQL over an item alias (e.g. `ti`, `cii`), and the weight of such questions on a run. */
+export const unansweredCheckableOn = (alias: string) => {
+    const c = (col: string) => sql.raw(`${alias}.${col}`)
+    return sql`(${c("isDone")} = 0 AND ${c("isNotApplicable")} = 0 AND ${c("waivedAt")} IS NULL AND ${c("sendBackCount")} = 0 AND (
+        (${c("itemType")} IN ('YES_NO','PASS_FAIL','MULTIPLE_CHOICE','DROPDOWN') AND JSON_LENGTH(${c("acceptableAnswers")}) > 0)
+        OR (${c("itemType")} IN ('NUMBER_ENTRY','RATING') AND (${c("acceptableMin")} IS NOT NULL OR ${c("acceptableMax")} IS NOT NULL))
+        OR ${c("itemType")} = 'AUDIT'
+    ))`
+}
+export const criticalWeightOn = (alias: string) => sql`(CASE WHEN ${sql.raw(`${alias}.isCritical`)} = 1 THEN 2 ELSE 1 END)`
+
+export const unansweredCountExpr = sql<number>`COALESCE(SUM(CASE WHEN ${unansweredCheckable} THEN 1 ELSE 0 END), 0)`
+export const unansweredWeightExpr = sql<number>`COALESCE(SUM(CASE WHEN ${unansweredCheckable} THEN ${weightExpr} ELSE 0 END), 0)`
 const weightedScoredBody = sql`(CASE WHEN ${sentBack} THEN ${weightExpr} WHEN ${ruleScored} THEN ${weightExpr} WHEN ${auditScored} THEN ${weightExpr} ELSE 0 END)`
 const weightedGoodBody = sql`(CASE
     WHEN ${item.waivedAt} IS NOT NULL THEN 0
@@ -266,9 +288,15 @@ export type RunRow = {
     completedFirstAt: Date | null
     assigneeCount: number
     departmentSpan: number
+    unansweredCount: number
+    unansweredWeight: number
 }
 
-export type RunFlags = RunOutcome & { skip: boolean; storeId: string; definitionId: string; title: string; recurrence: string; assigneeCount: number; departmentSpan: number; itemsTotal: number; itemsDone: number }
+export type RunFlags = RunOutcome & {
+    skip: boolean; storeId: string; definitionId: string; title: string; recurrence: string; assigneeCount: number; departmentSpan: number; itemsTotal: number; itemsDone: number
+    /** Checkable questions left unanswered; they count against compliance only when the run was missed. */
+    unansweredCount: number; unansweredWeight: number
+}
 
 export const runSelect = {
     id: checklistInstances.id,
@@ -289,6 +317,8 @@ export const runSelect = {
     completedFirstAt: checklistInstances.completedFirstAt,
     assigneeCount: sql<number>`(SELECT COUNT(*) FROM ${checklistInstanceAssignees} ac WHERE ac.instanceId = ${checklistInstances.id})`,
     departmentSpan: sql<number>`(SELECT COUNT(DISTINCT COALESCE(du.departmentId, '__none__')) FROM ${checklistInstanceAssignees} da INNER JOIN ${users} du ON du.id = da.userId WHERE da.instanceId = ${checklistInstances.id})`,
+    unansweredCount: unansweredCountExpr,
+    unansweredWeight: unansweredWeightExpr,
 }
 export const runGroupBy = [
     checklistInstances.id, checklistInstances.definitionId, checklistInstances.title, checklistInstances.storeId, checklistInstances.recurrence, checklistInstances.periodStart,
@@ -323,6 +353,8 @@ export const runFlagsOf = (r: RunRow, ctx: RunFlagContext): RunFlags => {
         departmentSpan: Number(r.departmentSpan),
         itemsTotal: total,
         itemsDone: done,
+        unansweredCount: Number(r.unansweredCount ?? 0),
+        unansweredWeight: Number(r.unansweredWeight ?? 0),
         skip,
         complete,
         onTime: complete && (() => { const doneAt = r.completedFirstAt ?? r.lastDoneAt; return !doneAt || doneAt.getTime() <= deadline })(),
@@ -353,6 +385,15 @@ export const loadExtraDayAssignees = async (runs: readonly Pick<RunRow, "id" | "
 
 const emptyItemAcc = () => ({ done: 0, na: 0, scored: 0, good: 0, wScored: 0, wGood: 0 })
 type ItemAcc = ReturnType<typeof emptyItemAcc>
+
+/**
+ * What a missed run takes off compliance: each checkable question nobody answered counts as checked and not OK,
+ * so missing checklists lowers compliance instead of leaving it at the score of the few that were filled.
+ */
+export const missedRunPenalty = (f: Pick<RunFlags, "missed" | "complete" | "unansweredCount" | "unansweredWeight">): ItemAcc | null =>
+    f.missed && !f.complete && f.unansweredCount > 0
+        ? { done: 0, na: 0, scored: f.unansweredCount, good: 0, wScored: f.unansweredWeight, wGood: 0 }
+        : null
 
 const addItems = (into: ItemAcc, from: ItemAcc) => {
     into.done += from.done
@@ -648,6 +689,40 @@ export const checklistReportService = {
             if (person) addItems(person.items, acc)
             const dept = deptByKey.get(r.deptId ?? NO_DEPARTMENT_KEY)
             if (dept) addItems(dept.items, acc)
+        }
+
+        const assigneesByInstance = new Map<string, (typeof assigneeRows)[number][]>()
+        for (const a of assigneeRows) {
+            const list = assigneesByInstance.get(a.instanceId)
+            if (list) list.push(a)
+            else assigneesByInstance.set(a.instanceId, [a])
+        }
+        for (const flags of countedRuns) {
+            const penalty = missedRunPenalty(flags)
+            if (!penalty) continue
+            const runAssignees = assigneesByInstance.get(flags.id) ?? []
+            // assigneeRows are already narrowed to the department or person asked for.
+            const inTotals = departmentId || onlyUserId ? runAssignees.length > 0 : true
+            if (inTotals) {
+                addItems(totalItems, penalty)
+                if (wantDefinitions) addTo(definitionItems, flags.definitionId, penalty)
+            }
+            if (flags.assigneeCount === 0) addItems(unassignedItems, penalty)
+            if (wantStores) addTo(storeTotalItems, flags.storeId, penalty)
+            const chargedDepartments = new Set<string>()
+            for (const a of runAssignees) {
+                const person = peopleById.get(a.userId)
+                if (person) addItems(person.items, penalty)
+                if (wantStores) {
+                    const entry = storePeople.get(`${flags.storeId}|${a.userId}`)
+                    if (entry) addItems(entry.items, penalty)
+                }
+                const key = a.departmentId ?? NO_DEPARTMENT_KEY
+                if (chargedDepartments.has(key)) continue
+                chargedDepartments.add(key)
+                const dept = deptByKey.get(key)
+                if (dept) addItems(dept.items, penalty)
+            }
         }
 
         const wantPeople = groupBy === "person" || groupBy === "both"

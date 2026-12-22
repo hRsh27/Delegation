@@ -11,3 +11,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** The build id baked in by vite.config.ts; matches /version.json of the same deploy. */
+declare const __APP_BUILD__: string;

@@ -37,6 +37,12 @@ const PRIORITY_PILL: Record<Task['priority'], { label: string; tone: WorkPillTon
   low: { label: 'Low', tone: 'neutral' },
 };
 
+/** Once the work is finished its priority is history, so it stops shouting. */
+const priorityPill = (task: Task) => {
+  const look = PRIORITY_PILL[task.priority];
+  return task.status === 'done' || task.status === 'pending_approval' ? { ...look, tone: 'muted' as const } : look;
+};
+
 const TaskTat = ({ task }: { task: Task }) => <TatText state={taskTat(task, useSharedNow()).state} />;
 
 const TaskListViewComponent = ({
@@ -53,7 +59,7 @@ const TaskListViewComponent = ({
       const department = task.departmentId ? departmentNames?.get(task.departmentId) : undefined;
       const owners = taskAssigneeIds(task).map((id) => assigneeNames?.get(id)).filter((n): n is string => !!n);
       const pill = STATUS_PILL[task.declinedAt ? 'declined' : task.status];
-      const priority = PRIORITY_PILL[task.priority];
+      const priority = priorityPill(task);
       const meta = [
         fields.assignee && (owners.length ? owners.join(', ') : 'Unassigned'),
         fields.department && department,

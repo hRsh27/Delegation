@@ -80,6 +80,7 @@ export const ticketService = {
     }
     if (overdue !== undefined) conditions.push(eq(tickets.isOverdue, overdue))
     if (query.awaitingHead) conditions.push(eq(tickets.awaitingHeadApproval, true), isNull(tickets.declinedAt))
+    if (query.awaitingClaim) conditions.push(AWAITING_CLAIM)
     const dateColumn = dateField === "closedAt" ? tickets.closedAt : dateField === "tatDueAt" ? tickets.tatDueAt : tickets.createdAt
     if (from) conditions.push(gte(dateColumn, new Date(from)))
     if (to) conditions.push(lte(dateColumn, new Date(to)))
@@ -120,7 +121,7 @@ export const ticketService = {
     const where = and(baseWhere, optionWhere, bucket ? ticketBucketCondition(bucket) : undefined)
 
     const [rows, counts] = await Promise.all([
-      db.select().from(tickets).where(where).orderBy(...(query.awaitingHead && !query.sort ? [asc(tickets.createdAt), asc(tickets.id)] : ticketListOrder(sort))).offset((page - 1) * limit).limit(limit),
+      db.select().from(tickets).where(where).orderBy(...(query.awaitingClaim && !query.sort ? [asc(tickets.claimOpenedAt), asc(tickets.id)] : query.awaitingHead && !query.sort ? [asc(tickets.createdAt), asc(tickets.id)] : ticketListOrder(sort))).offset((page - 1) * limit).limit(limit),
       ticketListCounts(baseWhere, optionWhere, bucket),
     ])
     const data = await populateTickets(rows)

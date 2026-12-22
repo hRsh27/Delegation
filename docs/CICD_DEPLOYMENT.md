@@ -77,18 +77,58 @@ CloudPanel syntax-checks the vhost before applying it and won't take the site do
 
 The built app names every file in `/assets/` with a content hash, so those files can be cached for a
 year. The HTML, the service worker and the manifest must always be re-checked, or phones keep an old
-app after a deploy. Add these blocks next to the `location /` block:
+app after a deploy. Create the security-headers file from 4c first (Nginx refuses a vhost that includes a
+missing file), then add these blocks next to the `location /` block:
 
 ```nginx
 location /assets/ {
     expires 1y;
     add_header Cache-Control "public, max-age=31536000, immutable";
+    include /etc/nginx/karya-security-headers.conf;
     try_files $uri =404;
 }
-location = /index.html            { add_header Cache-Control "no-cache"; }
-location = /sw.js                 { add_header Cache-Control "no-cache"; }
-location = /manifest.webmanifest  { add_header Cache-Control "no-cache"; }
+location = /index.html            { add_header Cache-Control "no-cache"; include /etc/nginx/karya-security-headers.conf; }
+location = /sw.js                 { add_header Cache-Control "no-cache"; include /etc/nginx/karya-security-headers.conf; }
+location = /manifest.webmanifest  { add_header Cache-Control "no-cache"; include /etc/nginx/karya-security-headers.conf; }
 ```
+
+### 4c. Security headers (client site)
+
+The API sets its own security headers in code (`server/src/utils/securityHeaders.ts`), and every
+production build of the app carries a Content-Security-Policy meta tag (`client/vite.csp.ts`). The
+headers a meta tag cannot carry come from Nginx. Create `/etc/nginx/karya-security-headers.conf` once as
+root (`sudo nano /etc/nginx/karya-security-headers.conf`):
+
+```nginx
+add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "DENY" always;
+add_header Content-Security-Policy "frame-ancestors 'none'" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(self), accelerometer=(), gyroscope=(), magnetometer=(), payment=(), usb=(), display-capture=(), browsing-topics=()" always;
+add_header Cross-Origin-Opener-Policy "same-origin" always;
+```
+
+Then, on the `karyaos.in` site's **Vhost** tab, add `include /etc/nginx/karya-security-headers.conf;`
+inside `location /` and inside each block from 4b (as shown above), and add `server_tokens off;` at the
+server level. Nginx drops inherited `add_header` lines in any block that sets its own, so the include has
+to sit in every block that has an `add_header`. Camera, microphone and location stay allowed for the app
+itself: photo capture, voice notes, QR scans and GPS check-ins need them.
+
+Check it after saving, from any computer:
+
+```bash
+curl -sI https://karyaos.in/ | grep -iE "strict-transport|content-security|x-frame|x-content|referrer|permissions|cross-origin"
+```
+
+```bash
+curl -sI https://api.karyaos.in/health/ready | grep -iE "strict-transport|content-security|x-frame|x-content|referrer|permissions"
+```
+
+On each site's **SSL/TLS** tab keep TLS 1.2 and 1.3 only. If Cloudflare proxies `karyaos.in`, also turn
+on SSL/TLS → Edge Certificates → **Always Use HTTPS** and set **Minimum TLS Version** to 1.2. Add
+`; preload` to the HSTS line and submit the domain at hstspreload.org only once every subdomain of
+`karyaos.in` serves HTTPS, because preloading cannot be undone quickly.
 
 Turn on gzip or brotli for `text/css`, `application/javascript` and `image/svg+xml` if CloudPanel has not
 already (Site → Settings). To put a CDN in front (Cloudflare free plan is enough): point the

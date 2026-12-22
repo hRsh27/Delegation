@@ -32,7 +32,11 @@ interface DateRangePickerProps {
   endTimeOnly?: boolean;
   dueOnly?: boolean;
   hidePresets?: boolean;
+  /** Quick choices that look back (Yesterday, Last 7 days, Last month) for reports and clean-ups, not ahead. */
+  pastPresets?: boolean;
   minDate?: Date;
+  /** The longest range, in days counting both ends, that can be picked. */
+  maxSpanDays?: number;
   tiles?: boolean;
   invalid?: boolean;
 }
@@ -68,7 +72,9 @@ export function DateRangePicker({
   endTimeOnly = false,
   dueOnly = false,
   hidePresets = false,
+  pastPresets = false,
   minDate,
+  maxSpanDays,
   tiles = false,
   invalid = false,
 }: DateRangePickerProps) {
@@ -174,7 +180,9 @@ export function DateRangePicker({
   const previewTo = pickingEnd ? hoverDate : draft.to;
 
   const getDayState = (day: Date): DayState => {
-    const disabledDay = !!minDate && day < startOfDay(minDate);
+    const spanFrom = pickingEnd && maxSpanDays && draft.from ? startOfDay(draft.from) : null;
+    const outOfSpan = !!spanFrom && !!maxSpanDays && (day > addDays(spanFrom, maxSpanDays - 1) || day < addDays(spanFrom, 1 - maxSpanDays));
+    const disabledDay = (!!minDate && day < startOfDay(minDate)) || outOfSpan;
     const isFrom = isSameDay(day, draft.from);
     const isTo = isSameDay(day, draft.to);
     if (dueOnly) return { disabled: disabledDay, solid: isTo };
@@ -209,12 +217,23 @@ export function DateRangePicker({
         { label: 'In 3 days', from: addDays(today, 3), to: addDays(today, 3) },
         { label: 'Next week', from: addDays(today, 7), to: addDays(today, 7) },
       ]
+    : pastPresets
+    ? [
+        { label: 'Yesterday', from: addDays(today, -1), to: addDays(today, -1) },
+        { label: 'Last 7 days', from: addDays(today, -6), to: today },
+        { label: 'Last 30 days', from: addDays(today, -29), to: today },
+        { label: 'Last month', from: new Date(today.getFullYear(), today.getMonth() - 1, 1), to: new Date(today.getFullYear(), today.getMonth(), 0) },
+        { label: 'This quarter', from: new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1), to: today },
+      ]
     : [
         { label: 'Today', from: today, to: today },
         { label: 'Tomorrow', from: addDays(today, 1), to: addDays(today, 1) },
         { label: 'Next 7 days', from: today, to: addDays(today, 6) },
         { label: 'This month', from: today, to: new Date(today.getFullYear(), today.getMonth() + 1, 0) },
       ];
+  const fittingPresets = maxSpanDays
+    ? presets.filter((preset) => Math.round((startOfDay(preset.to).getTime() - startOfDay(preset.from).getTime()) / 86_400_000) < maxSpanDays)
+    : presets;
 
   const applyPreset = (preset: { from: Date; to: Date }) => {
     cancelClose();
@@ -256,8 +275,8 @@ export function DateRangePicker({
             </span>
             <span className="flex min-w-0 flex-col">
               <span className="t-meta font-display font-medium text-text-muted leading-tight">{slot.label}</span>
-              <span className={cn('truncate text-sm font-display font-normal leading-tight', slot.date ? 'text-text' : 'text-text-light')}>
-                {slot.date ? formatDay(slot.date) : slot.key === 'from' ? 'Optional' : 'Pick a day'}
+              <span className={cn('truncate text-sm font-display leading-tight', slot.date ? 'font-medium text-text' : 'font-normal text-text-light')}>
+                {slot.date ? formatDay(slot.date) : slot.key === 'from' ? 'Optional' : 'Not set'}
               </span>
               {showTime && slot.date && !(endTimeOnly && slot.key === 'from') && (
                 <span className="t-meta font-display font-normal tabular-nums text-text-secondary leading-tight">{slot.key === 'to' ? endClock(slot.date) : formatClock(slot.date)}</span>
@@ -278,7 +297,7 @@ export function DateRangePicker({
     ? (draft.to ? 'Due day set' : 'Pick the due day')
     : slotMode
       ? (active === 'from' ? 'Tap a day to set the start. The start is optional.' : 'Tap a day to set the end.')
-      : pickingEnd ? 'Now pick the last day' : complete ? 'Range set' : 'Pick the first day';
+      : pickingEnd ? (maxSpanDays ? `Now pick the last day, up to ${maxSpanDays} days` : 'Now pick the last day') : complete ? 'Range set' : 'Pick the first day';
 
   const slots = [
     { key: 'from', label: 'Start', date: draft.from, active: slotMode ? active === 'from' : !pickingEnd },
@@ -288,7 +307,7 @@ export function DateRangePicker({
   const dateColumn = (
     <div className="flex flex-col gap-3 w-full sm:w-[19.5rem] min-w-0">
       {!hidePresets && <div className={dueOnly ? 'grid grid-cols-4 gap-1.5' : 'flex flex-wrap gap-1.5'} role="group" aria-label="Quick choices">
-        {presets.map((preset) => (
+        {fittingPresets.map((preset) => (
           <button
             key={preset.label}
             type="button"
@@ -306,7 +325,7 @@ export function DateRangePicker({
             <>
               <span className="t-meta font-display font-medium text-text-muted leading-none">{slot.label}</span>
               <span className={cn('text-sm font-display font-normal leading-tight', slot.date ? 'text-text' : 'text-text-light')}>
-                {slot.date ? formatDay(slot.date) : slot.active ? 'Pick a day' : slotMode && slot.key === 'from' ? 'Optional' : 'None'}
+                {slot.date ? formatDay(slot.date) : slotMode && slot.key === 'from' ? 'Optional' : 'Not set'}
               </span>
               {showTime && slot.date && !(endTimeOnly && slot.key === 'from') && (
                 <span className="t-meta font-display font-normal tabular-nums text-text-muted leading-tight">{slot.key === 'to' ? endClock(slot.date) : formatClock(slot.date)}</span>
@@ -351,10 +370,12 @@ export function DateRangePicker({
         onSelect={handleDayClick}
         onHover={setHoverDate}
         today={today}
+        minDate={minDate}
       />
 
+      {/* On a phone with time, the footer button already names the next step, so this row only stays for the clear-start button. */}
       <div className={cn('flex items-center justify-between gap-2 min-h-8', showTime && !(slotMode && active === 'from') && 'max-sm:sr-only')}>
-        <p className="t-meta font-display text-text-muted" role="status">{hint}</p>
+        <p className={cn('t-meta font-display text-text-muted', showTime && 'max-sm:sr-only')} role="status">{hint}</p>
         {slotMode && active === 'from' && draft.from && (
           <button
             type="button"
@@ -392,7 +413,7 @@ export function DateRangePicker({
             >
               <span className="t-meta font-display font-medium text-text-muted leading-none">{t.label} time</span>
               <span className={cn('text-sm font-display font-normal leading-tight tabular-nums', activeClock === t.key ? 'text-text' : 'text-text-secondary')}>
-                {t.date ? formatClock(t.date) : t.key === 'from' ? 'Optional' : 'Pick a day'}
+                {t.date ? formatClock(t.date) : t.key === 'from' ? 'Optional' : 'Not set'}
               </span>
             </button>
           ))}
@@ -417,8 +438,8 @@ export function DateRangePicker({
   const phoneTabs = showTime && (
     <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-hover/80 sm:hidden">
       {([
-        { key: 'date', label: 'Date', text: draft[slotMode ? active : 'to'] ? formatDay(draft[slotMode ? active : 'to']!) : 'Pick a day' },
-        { key: 'time', label: 'Time', text: slotMode ? (draft[active] ? (active === 'from' ? formatClock(draft.from!) : endClock(draft.to!)) : 'Day first') : draft.to ? endClock(draft.to) : 'Day first' },
+        { key: 'date', label: 'Date', text: draft[slotMode ? active : 'to'] ? formatDay(draft[slotMode ? active : 'to']!) : 'Not set' },
+        { key: 'time', label: 'Time', text: slotMode ? (draft[active] ? (active === 'from' ? formatClock(draft.from!) : endClock(draft.to!)) : 'Not set') : draft.to ? endClock(draft.to) : 'Not set' },
       ] as const).map((t) => (
         <button
           key={t.key}
@@ -443,7 +464,7 @@ export function DateRangePicker({
       open={open}
       onOpenChange={handleOpenChange}
       wrapperClassName={className}
-      title={dueOnly ? 'Due date' : 'Pick dates'}
+      title={dueOnly ? (showTime ? 'Due day and time' : 'Due date') : 'Pick dates'}
       popoverClassName={showTime ? undefined : 'p-3'}
       sheetFooter={showTime && (
         <Button variant="primary" onClick={() => setOpen(false)} disabled={!complete} className="w-full h-11 font-display">

@@ -1,8 +1,9 @@
-import { and, desc, eq, gte, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm"
+import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
 import { cached, cacheKey } from "../../config/queryCache.js"
 import {
+    checklistDefinitions,
     checklistInstanceAssignees,
     checklistInstanceItems,
     checklistInstances,
@@ -21,8 +22,9 @@ import { scoreService } from "../scores/score.service.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { AppError } from "../../utils/AppError.js"
 import { isAdminOrPc } from "../../utils/roles.js"
-import { weightedGoodExpr, weightedScoredExpr } from "../checklistReports/checklistReport.service.js"
+import { criticalWeightOn, unansweredCheckableOn, weightedGoodExpr, weightedScoredExpr } from "../checklistReports/checklistReport.service.js"
 import { personFillFigures, type PersonAnswerFact, type PersonRunFact } from "./personFill.js"
+import { groupPersonExhibitions, withExhibitionDay, type PersonExhibitions } from "./exhibitionDays.js"
 
 const MINUTE_MS = 60_000
 const DAY_MS = 86_400_000
@@ -34,7 +36,7 @@ const DETAIL_LIST_LIMIT = 8
 export const REMINDER_TYPE = "CHECKLIST_REMINDER_NUDGE"
 
 export type RunState = "submitted" | "missed" | "not_started" | "in_progress" | "to_submit" | "sent_back" | "upcoming"
-export type DayState = "done" | "partial" | "missed" | "open" | "none"
+export type DayState = "done" | "partial" | "missed" | "open" | "none" | "noExhibition"
 export type AttentionLevel = "red" | "orange"
 
 export type TodayRun = {
@@ -104,6 +106,7 @@ const deadlineTodaySql = sql`(${runDeadlineSql} > ${dayStartSql} AND ${runDeadli
 const openedSql = sql`(DATE(${checklistInstances.periodStart}) < DATE(${localNowSql}) OR ${checklistInstances.opensTime} IS NULL OR ${checklistInstances.opensTime} <= TIME_FORMAT(${localNowSql}, '%H:%i'))`
 const totalItemsSql = sql<number>`(SELECT COUNT(*) FROM ${checklistInstanceItems} ti WHERE ti.instanceId = ${checklistInstances.id})`
 const doneItemsSql = sql<number>`(SELECT COALESCE(SUM(ti.isDone), 0) FROM ${checklistInstanceItems} ti WHERE ti.instanceId = ${checklistInstances.id})`
+const unansweredWeightSql = sql<number>`(SELECT COALESCE(SUM(CASE WHEN ${unansweredCheckableOn("ti")} THEN ${criticalWeightOn("ti")} ELSE 0 END), 0) FROM ${checklistInstanceItems} ti WHERE ti.instanceId = ${checklistInstances.id})`
 
 const classify = (r: { submittedAt: Date | null; verificationStatus: string; missed: number; opened: number; deadlineMs: number; doneItems: number; totalItems: number }, now: number): RunState => {
     if (r.verificationStatus === "REJECTED") return "sent_back"
@@ -192,6 +195,47 @@ const loadDailyFill = async (where: SQL | undefined, from: string, to: string, t
     return out
 }
 
+const filledSql = sql`(${checklistInstances.submittedAt} IS NOT NULL OR ${checklistInstances.verificationStatus} IN ('PENDING_APPROVAL', 'APPROVED'))`
+
+/** Exhibition checklists of the people in `where` with runs between `from` and `to`, for the day-by-day grid. */
+const loadExhibitionDays = async (where: SQL | undefined, from: string, to: string): Promise<Map<string, PersonExhibitions>> => {
+    const window = and(
+        sql`${checklistInstances.periodStart} < TIMESTAMP(DATE_ADD(${to}, INTERVAL 1 DAY))`,
+        sql`${checklistInstances.periodEnd} > TIMESTAMP(${from})`,
+        sql`${checklistInstances.recurrence} <> 'ONE_TIME'`,
+        parentNotDeletedExpr,
+        where,
+    )
+    const pairs = await db
+        .select({ userId: checklistInstanceAssignees.userId, definitionId: checklistInstances.definitionId })
+        .from(checklistInstanceAssignees)
+        .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceAssignees.instanceId))
+        .innerJoin(users, eq(users.id, checklistInstanceAssignees.userId))
+        .where(window)
+        .groupBy(checklistInstanceAssignees.userId, checklistInstances.definitionId)
+    if (!pairs.length) return new Map()
+    const rosterRows = await db
+        .select({ id: checklistDefinitions.id, exhibitionRanges: checklistDefinitions.exhibitionRanges })
+        .from(checklistDefinitions)
+        .where(and(inArray(checklistDefinitions.id, [...new Set(pairs.map((p) => p.definitionId))]), isNotNull(checklistDefinitions.exhibitionRanges)))
+    const rangesByDefinition = new Map(rosterRows.filter((r) => r.exhibitionRanges?.length).map((r) => [r.id, r.exhibitionRanges ?? []]))
+    if (!rangesByDefinition.size) return new Map()
+    const spans = await db
+        .select({
+            userId: checklistInstanceAssignees.userId,
+            definitionId: checklistInstances.definitionId,
+            start: sql<string>`DATE_FORMAT(${checklistInstances.periodStart}, '%Y-%m-%d')`,
+            lastDay: sql<string>`DATE_FORMAT(DATE_SUB(${checklistInstances.periodEnd}, INTERVAL 1 DAY), '%Y-%m-%d')`,
+            filled: sql<number>`CASE WHEN ${filledSql} THEN 1 ELSE 0 END`,
+            missed: sql<number>`CASE WHEN ${missedFromPastDayExpr} THEN 1 ELSE 0 END`,
+        })
+        .from(checklistInstanceAssignees)
+        .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceAssignees.instanceId))
+        .innerJoin(users, eq(users.id, checklistInstanceAssignees.userId))
+        .where(and(window, inArray(checklistInstances.definitionId, [...rangesByDefinition.keys()]), sql`TIMESTAMPDIFF(HOUR, ${checklistInstances.periodStart}, ${checklistInstances.periodEnd}) > 24`))
+    return groupPersonExhibitions(pairs, rangesByDefinition, spans.map((r) => ({ ...r, filled: Number(r.filled) > 0, missed: Number(r.missed) > 0 })))
+}
+
 const creditedUserSql = sql<string | null>`(CASE WHEN ${checklistInstanceItems.sendBackCount} > 0 AND ${checklistInstanceItems.sentBackFrom} IS NOT NULL THEN ${checklistInstanceItems.sentBackFrom} ELSE ${checklistInstanceItems.completedBy} END)`
 const lastDoneAtSql = sql`(SELECT MAX(ti.completedAt) FROM ${checklistInstanceItems} ti WHERE ti.instanceId = ${checklistInstances.id})`
 
@@ -214,6 +258,7 @@ const loadPersonFacts = async (where: SQL | undefined, from: string, to: string,
                 deadline: sql<string>`DATE_FORMAT(${runDeadlineSql}, '%Y-%m-%dT%H:%i:%s')`,
                 totalItems: totalItemsSql,
                 doneItems: doneItemsSql,
+                unansweredWeight: unansweredWeightSql,
                 completedFirstAt: checklistInstances.completedFirstAt,
                 lastDoneAt: sql<Date | null>`${lastDoneAtSql}`.mapWith(checklistInstanceItems.completedAt),
                 missed: sql<number>`CASE WHEN ${missedFromPastDayExpr} THEN 1 ELSE 0 END`,
@@ -246,7 +291,7 @@ const loadPersonFacts = async (where: SQL | undefined, from: string, to: string,
         const complete = totalItems > 0 && doneItems >= totalItems
         const doneAt = r.completedFirstAt ?? r.lastDoneAt
         const onTime = complete && (!doneAt || doneAt.getTime() <= localToUtcMs(r.deadline))
-        const fact: PersonRunFact = { instanceId: r.instanceId, day: r.day, totalItems, doneItems, missed: Number(r.missed) > 0, filled: Number(r.filled) > 0, onTime }
+        const fact: PersonRunFact = { instanceId: r.instanceId, day: r.day, totalItems, doneItems, missed: Number(r.missed) > 0, filled: Number(r.filled) > 0, onTime, unansweredWeight: Number(r.unansweredWeight) }
         const list = runsByUser.get(r.userId)
         if (list) list.push(fact)
         else runsByUser.set(r.userId, [fact])
@@ -465,7 +510,7 @@ export const attentionService = {
         const weekFrom = addDays(today, -6)
         const self = eq(users.id, userId)
 
-        const [[u], runs, fill, ticketRows, delegationRows, reminded] = await Promise.all([
+        const [[u], runs, fill, ticketRows, delegationRows, reminded, exhibitionsByUser] = await Promise.all([
             db
                 .select({ id: users.id, firstName: users.firstName, lastName: users.lastName, avatarUrl: users.avatarUrl, role: users.role, phone: users.phone, isActive: users.isActive, departmentName: departments.name, storeName: stores.name })
                 .from(users)
@@ -488,12 +533,14 @@ export const attentionService = {
                 .orderBy(sql`${tasks.dueDate} IS NULL`, tasks.dueDate)
                 .limit(DETAIL_LIST_LIMIT),
             lastReminders([userId], now - DAY_MS),
+            loadExhibitionDays(self, weekFrom, today),
         ])
         if (!u) throw AppError.notFound("Person not found")
+        const exhibitions = exhibitionsByUser.get(userId)
 
         const byDay = fill.get(userId)
         const week: DayCell[] = []
-        for (let d = weekFrom; d <= today; d = addDays(d, 1)) week.push(cellOf(d, today, byDay?.get(d)))
+        for (let d = weekFrom; d <= today; d = addDays(d, 1)) week.push(withExhibitionDay(cellOf(d, today, byDay?.get(d)), today, exhibitions))
         const order: RunState[] = ["missed", "sent_back", "not_started", "in_progress", "to_submit", "upcoming", "submitted"]
 
         return {
@@ -521,7 +568,7 @@ export const attentionService = {
         const today = orgDay(Date.now())
         const end = to > today ? today : to
         const where = userScope(scope)
-        const [people, fill, figuresFor] = await Promise.all([
+        const [people, fill, figuresFor, exhibitions] = await Promise.all([
             db
                 .select({ id: users.id, firstName: users.firstName, lastName: users.lastName, avatarUrl: users.avatarUrl, departmentName: departments.name, storeName: stores.name })
                 .from(users)
@@ -530,6 +577,7 @@ export const attentionService = {
                 .where(where),
             loadDailyFill(where, from, end, today),
             loadPersonFacts(where, from, end, today),
+            loadExhibitionDays(where, from, to),
         ])
         const days: string[] = []
         for (let d = from; d <= to; d = addDays(d, 1)) days.push(d)
@@ -537,9 +585,11 @@ export const attentionService = {
             .filter((p) => fill.has(p.id))
             .map((p) => {
                 const byDay = fill.get(p.id)
-                const cells = days.map((d) => (d > today ? { date: d, state: "none" as DayState, total: 0, missed: 0, done: 0 } : cellOf(d, today, byDay?.get(d))))
-                const due = cells.reduce((n, c) => n + (c.state === "open" ? 0 : c.total), 0)
-                const missed = cells.reduce((n, c) => n + c.missed, 0)
+                const counted = days.map((d) => (d > today ? { date: d, state: "none" as DayState, total: 0, missed: 0, done: 0 } : cellOf(d, today, byDay?.get(d))))
+                // Totals come from the days runs are due; a whole-exhibition run shown on its other days counts once.
+                const due = counted.reduce((n, c) => n + (c.state === "open" ? 0 : c.total), 0)
+                const missed = counted.reduce((n, c) => n + c.missed, 0)
+                const cells = counted.map((c) => withExhibitionDay(c, today, exhibitions.get(p.id)))
                 return {
                     userId: p.id,
                     name: fullName(p),

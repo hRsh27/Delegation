@@ -60,7 +60,7 @@ const TicketListCardComponent = ({ ticket, index, onOpen, departmentName, hideAs
       <TicketCardNote ticket={ticket} oneLine />
 
       <div className="flex min-w-0 flex-wrap items-center gap-2 pt-1">
-        <WorkPill label={PRIORITY_CONFIG[ticket.priority].label} tone={PRIORITY_PILL[ticket.priority]} />
+        <WorkPill label={PRIORITY_CONFIG[ticket.priority].label} tone={ticket.status === 'CLOSED' || ticket.status === 'PENDING_APPROVAL' ? 'muted' : PRIORITY_PILL[ticket.priority]} />
         <TicketFlowChips ticket={ticket} />
         <TicketCardClaimChips ticket={ticket} />
         {ticket.tags.slice(0, 2).map((tag) => <TagChip key={tag.id} tag={tag} />)}

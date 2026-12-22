@@ -54,7 +54,8 @@ type KindLook = StatTone;
 /** One row per status, read once per card, so nothing here needs a branch. */
 const LOOK: Readonly<Record<StatusKind, KindLook>> = {
   pending: { icon: Clock3, tile: 'bg-primary-600', selected: 'border-primary-500/45 bg-primary-500/[0.06]' },
-  due: { icon: Hourglass, tile: 'bg-warning', selected: 'border-warning/50 bg-warning/[0.07]' },
+  // Still inside its time is calm news, so it reads blue, not the red that warning is in this theme.
+  due: { icon: Hourglass, tile: 'bg-vivid-sky', selected: 'border-vivid-sky/50 bg-vivid-sky/[0.07]' },
   late: { icon: AlertTriangle, tile: 'bg-danger', selected: 'border-danger/50 bg-danger/[0.06]' },
   completed: { icon: CheckCheck, tile: 'bg-success', selected: 'border-success/50 bg-success/[0.07]' },
   total: { icon: ListChecks, tile: 'bg-text-muted', selected: 'border-primary-500/45 bg-primary-500/[0.06]' },
@@ -103,10 +104,12 @@ export const StatusFigureStats = <K extends string>({
         const selected = active === item.key && !failed;
         const alert = (alerts?.[item.key] ?? (item.kind === 'late' && count > 0)) && !failed && !isLoading;
         const retry = failed && !!onRetry;
+        // Nothing late is good news: the late card only turns red once there is something to chase.
+        const tile = item.kind === 'late' && !item.tone && count === 0 && !isLoading ? 'bg-text-light' : look.tile;
 
         const body = (
           <>
-            <span className={cn('flex shrink-0 items-center justify-center rounded-lg text-white', phoneDense || oneRowPhone ? 'size-7 sm:size-9' : 'size-8 sm:size-9', phoneNoIcon && 'max-sm:hidden', look.tile, alert && 'live-dot')} aria-hidden="true">
+            <span className={cn('flex shrink-0 items-center justify-center rounded-lg text-white', phoneDense || oneRowPhone ? 'size-7 sm:size-9' : 'size-8 sm:size-9', phoneNoIcon && 'max-sm:hidden', tile, alert && 'live-dot')} aria-hidden="true">
               <Icon size={16} strokeWidth={2.5} />
             </span>
             <span className={cn('flex min-w-0 flex-col gap-0.5', oneRowPhone && 'max-lg:flex-col-reverse max-lg:items-center max-lg:gap-0 max-lg:max-w-full')}>

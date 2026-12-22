@@ -68,7 +68,7 @@ const PhoneList = ({ view, rows, ranks, onOpen, caption, scope }: Pick<ScoresTab
           onClick={() => onOpen(r)}
           className="flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left outline-none transition-colors duration-200 ease-out hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 active:bg-surface-hover"
         >
-          <span className="w-6 shrink-0 text-center t-meta font-display font-bold tabular-nums text-text-secondary">
+          <span className="w-6 shrink-0 text-center t-meta font-display font-bold tabular-nums text-text-muted">
             {ranks.get(r.id) ?? <span className="sr-only">Not ranked</span>}
           </span>
           <span className="min-w-0 flex-1"><NameBlock row={r} view={view} scope={scope} /></span>
@@ -92,7 +92,12 @@ export const ScoresTable = memo((props: ScoresTableProps) => (
 ScoresTable.displayName = 'ScoresTable';
 
 const FullTable = ({ view, rows, ranks, modules, sortKey, ascending, onSort, onOpen, onDrill, caption, scope }: ScoresTableProps) => (
-  <div className={cn(TABLE_FRAME_CLASS, 'max-sm:hidden')}>
+  <div
+    role="region"
+    aria-label={`${caption}, scrolls sideways`}
+    tabIndex={0}
+    className={cn(TABLE_FRAME_CLASS, 'max-sm:hidden outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40')}
+  >
     <table className="w-full border-collapse text-left">
       <caption className="sr-only">{caption}</caption>
       <thead className="sticky top-0 z-20">
@@ -120,7 +125,11 @@ const FullTable = ({ view, rows, ranks, modules, sortKey, ascending, onSort, onO
           const target = isForeignDepartment(r, scope) ? undefined : drillTargets(r)[0];
           return (
             <tr key={`${r.kind}:${r.id}`} onClick={() => onOpen(r)} className={cn('group cursor-pointer border-t border-border/60', isHomeDepartment(r, scope) && 'bg-primary-500/5')}>
-              <NumCell meta className="font-display font-bold text-text-secondary transition-colors group-hover:bg-surface-hover">{ranks.get(r.id) ?? <span className="sr-only">Not ranked</span>}</NumCell>
+              <NumCell meta className="transition-colors group-hover:bg-surface-hover">
+                <span className="font-display font-bold tabular-nums text-text-muted">
+                  {ranks.get(r.id) ?? <span className="sr-only">Not ranked</span>}
+                </span>
+              </NumCell>
               <th scope="row" className="sticky left-0 z-10 bg-surface px-3 py-2 font-normal transition-colors group-hover:bg-surface-hover">
                 <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(r); }} className="flex min-h-9 pointer-coarse:min-h-11 items-center text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40">
                   <NameBlock row={r} view={view} scope={scope} />

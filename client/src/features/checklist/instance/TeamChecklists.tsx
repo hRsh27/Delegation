@@ -19,7 +19,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useNow } from '../../../lib/useNow';
 import { handleQueryRetry } from '../../../lib/queryHelpers';
 import { useDebouncedValue } from '../../../lib/useDebouncedValue';
-import { checklistInstanceApi, type ChecklistInstanceStatus } from '../../../api/checklistInstances';
+import { checklistInstanceApi, type ChecklistInstance, type ChecklistInstanceStatus } from '../../../api/checklistInstances';
 import { useStoresQuery, useAssignableUsersQuery } from '../../tickets/hook';
 import { useChecklistInstanceSummaryQuery } from '../hook';
 import { runCadenceLabel, formatPeriodSpan, getInstanceView, todayPeriodBoundIso, displayTitle } from '../checklistDisplay';
@@ -167,6 +167,7 @@ export const TeamChecklists = () => {
   const storeNames = useMemo(() => new Map((stores ?? []).map((s) => [s.id, s.name])), [stores]);
   const storeOptions = useMemo(() => (stores ?? []).filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.name })), [stores]);
   const peopleNames = useMemo(() => new Map((people ?? []).map((u) => [u.id, `${u.firstName} ${u.lastName ?? ''}`.trim()])), [people]);
+  const assigneesOf = useCallback((instance: ChecklistInstance) => namesOf(instance.assigneeIds, peopleNames), [peopleNames]);
 
   const excludeOwn = user?.role === 'PC';
   const summary = useChecklistInstanceSummaryQuery({ scope: 'visible', storeId: storeId || undefined, cadence, from, to, excludeOwn }, { keepPrevious: true });
@@ -233,6 +234,7 @@ export const TeamChecklists = () => {
       <PageHeader
         icon={ClipboardList}
         title="Team checklists"
+        actionsDesktopOnly
         subtitle={`${scopeText}. Includes checklists nobody has started yet.`}
         actions={
           <Link to="/checklists" viewTransition className="hidden min-h-11 sm:inline-flex items-center gap-1.5 rounded-full border border-border px-3.5 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-fine:min-h-9">
@@ -350,10 +352,10 @@ export const TeamChecklists = () => {
           />
         ) : layout === 'card' ? (
           <div className={cn(CARD_GRID_CLASS, 'animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out motion-reduce:animate-none')}>
-            {visible.map((instance) => <ChecklistInstanceCard key={instance.id} instance={instance} />)}
+            {visible.map((instance) => <ChecklistInstanceCard key={instance.id} instance={instance} assignees={assigneesOf(instance)} />)}
           </div>
         ) : layout === 'board' ? (
-          <ChecklistInstanceBoard instances={visible} />
+          <ChecklistInstanceBoard instances={visible} assigneesOf={assigneesOf} />
         ) : (
           <ul className="flex flex-col divide-y divide-border/60">
             {visible.map((instance) => {

@@ -107,13 +107,13 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
   const dueOverdue = !!dueDate && dueDate < new Date() && !completed;
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={finish}
       size="md"
       icon={<ListTodo className="w-5 h-5" />}
       title={isEdit ? 'Edit to-do' : 'New to-do'}
-      description={<span className="hidden sm:inline">Only you see your to-dos.</span>}
+      description="Only you see your to-dos."
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
       headerClassName="border-b-0"
       footerClassName="border-t-0"
@@ -142,14 +142,14 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
           <textarea
             id="todo-text"
             autoFocus
-            rows={3}
+            rows={2}
             placeholder="e.g. Call the vendor about the display case"
             value={text}
             onChange={(e) => { setText(e.target.value); if (error) setError(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
             maxLength={MAX_LENGTH}
             aria-invalid={!!error}
-            className="field-box resize-none"
+            className="field-box max-h-48 resize-none [field-sizing:content]"
           />
           {text.length > COUNT_FROM && <span className="self-end t-meta tabular-nums text-text-muted">{text.length}/{MAX_LENGTH}</span>}
         </FormField>
@@ -188,7 +188,7 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
             onChange={(range: DateRangeValue) => setDueDate(range.to)}
             minDate={new Date()}
             invalid={dueOverdue}
-            placeholder="Choose a due day"
+            placeholder="Pick a day and time"
           />
         </FormField>
 

@@ -1,7 +1,10 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { ArrowDownUp, ArrowRight, Building2, RefreshCw, ShieldQuestion, Store } from 'lucide-react';
 import { Button, DateRangePicker, EmptyState, InlineError, PANEL_CLASS, Skeleton, type DateRangeValue } from '../../../components';
+import { DeltaBadge } from '../../../components/deltaBadge/DeltaBadge';
+import { asDelta, type Delta } from '../../../lib/percent';
 import { cn } from '@/lib/utils';
+import { STAT_PHONE_CENTER, STAT_ROW_PHONE_CENTER } from '../../../components/statSurface';
 import type { ExplorerRow } from '../../../api/scores';
 import { useScoreExplorer } from '../../scores/useScoreExplorer';
 import { usePcApprovalBuckets } from '../../pc/usePcApprovalBuckets';
@@ -11,19 +14,16 @@ import type { TrendSeries } from './ReportTrendChart';
 import type { OverviewScoreWindow } from './useOverviewScores';
 import { useBiMatrix } from './bi/useBiMatrix';
 import { autoPeriod, bucketText, previousWindow } from './bi/biTimeUtils';
-import { ARROW_ICON, VERDICT_TEXT, signOf, verdictOf } from './analyticsDisplay';
 import { cellValue, deltaOf, sortBiRows } from './bi/biMetrics';
 
 const ReportTrendChart = lazy(() => import('./ReportTrendChart'));
 
 export type BreakdownView = 'department' | 'store';
 
+// The three everyday periods sit in one switch; Last month, 30 days and the quarter are quick choices in the date field.
 const CHIPS: { key: PresetKey; label: string }[] = [
   { key: 'week', label: 'Week' },
   { key: 'month', label: 'Month' },
-  { key: 'lastMonth', label: 'Last month' },
-  { key: 'last30', label: '30 days' },
-  { key: 'quarter', label: 'Quarter' },
   { key: 'year', label: 'Year' },
 ];
 
@@ -36,28 +36,11 @@ const pctChange = (cur: number | null, prev: number | null | undefined): number 
   return Math.round(((cur - prev) / prev) * 100);
 };
 
-const asDelta = (value: number | null, unit: string): Delta | null => (value === null ? null : { value, unit });
-
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
 const overallOf = (row?: ExplorerRow) => (row && row.totalDue > 0 ? row.overall : null);
 const completionOf = (row?: ExplorerRow) => (row && row.checklist.due > 0 ? row.checklist.completion : null);
 const lateOf = (row?: ExplorerRow) => (row ? row.checklist.late + row.ticket.late + row.delegation.late : null);
-
-interface Delta { value: number; unit: string }
-
-const DeltaBadge = ({ delta, lowerIsBetter = false }: { delta: Delta | null; lowerIsBetter?: boolean }) => {
-  if (!delta) return null;
-  const sign = signOf(delta.value);
-  const Icon = ARROW_ICON[sign];
-  const text = `${sign === 'up' ? '+' : ''}${delta.value}${delta.unit}`;
-  return (
-    <span className={cn('inline-flex items-center gap-1 t-meta font-display font-semibold tabular-nums', VERDICT_TEXT[verdictOf(sign, lowerIsBetter)])}>
-      <Icon size={12} strokeWidth={2.5} aria-hidden="true" />
-      {text}
-    </span>
-  );
-};
 
 interface KpiTileProps {
   label: string;
@@ -69,8 +52,8 @@ interface KpiTileProps {
 }
 
 const KpiTile = ({ label, value, valueClass, delta = null, lowerIsBetter, icon }: KpiTileProps) => (
-  <div className={cn(PANEL_CLASS, 'flex min-w-0 flex-col gap-1.5 p-2 sm:gap-2 sm:p-3.5')}>
-    <div className="flex min-w-0 items-center gap-1.5">
+  <div className={cn(PANEL_CLASS, STAT_PHONE_CENTER, 'flex min-w-0 flex-col gap-1.5 p-2 sm:gap-2 sm:p-3.5')}>
+    <div className={cn(STAT_ROW_PHONE_CENTER, 'flex min-w-0 items-center gap-1.5')}>
       <span className="hidden sm:inline-flex">{icon}</span>
       <p className="line-clamp-2 t-meta font-display font-semibold text-text-muted leading-snug">{label}</p>
     </div>
@@ -154,7 +137,7 @@ export const PhoneOverview = ({ scoreWindow: win, range, onRangeChange, isRefres
             </Button>
           </div>
         </div>
-        <div role="group" aria-label="Date range" className="grid grid-cols-3 gap-2">
+        <div role="group" aria-label="Date range" className="grid grid-cols-3 gap-1 rounded-xl bg-surface-hover/60 p-1">
           {CHIPS.map(({ key, label }) => {
             const on = active === key;
             return (
@@ -164,8 +147,8 @@ export const PhoneOverview = ({ scoreWindow: win, range, onRangeChange, isRefres
                 aria-pressed={on}
                 onClick={() => onRangeChange(presetRange(key, new Date()))}
                 className={cn(
-                  'min-h-11 rounded-xl border px-2 t-meta font-display font-semibold outline-none transition-colors duration-150 ease-out cursor-pointer active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
-                  on ? 'border-primary-500/50 bg-primary-500/10 text-primary-700 dark:text-primary-300' : 'border-border/70 bg-surface text-text-secondary hover:border-border-hover hover:text-text',
+                  'min-h-11 rounded-lg px-2 t-meta font-display font-semibold outline-none transition-colors duration-150 ease-out cursor-pointer focus-visible:ring-2 focus-visible:ring-primary-500/40',
+                  on ? 'bg-surface text-text shadow-sm' : 'text-text-muted hover:text-text',
                 )}
               >
                 {label}
@@ -173,7 +156,7 @@ export const PhoneOverview = ({ scoreWindow: win, range, onRangeChange, isRefres
             );
           })}
         </div>
-        <DateRangePicker value={range} onChange={onRangeChange} placeholder="Custom dates" className="w-full" />
+        <DateRangePicker value={range} onChange={onRangeChange} placeholder="Custom dates" pastPresets className="w-full" />
       </section>
 
       <section aria-label="Key numbers" className="flex flex-col gap-3">
@@ -193,7 +176,7 @@ export const PhoneOverview = ({ scoreWindow: win, range, onRangeChange, isRefres
               delta={asDelta(deltaOf(overall, overallPrev), '%')}
             />
             <KpiTile
-              label="Checklists"
+              label="Filled"
               value={completion === null ? '–' : `${Math.round(completion)}%`}
               valueClass={TONE_TEXT[toneOf(completion)]}
               delta={asDelta(deltaOf(completion, completionPrev), '%')}
@@ -234,6 +217,7 @@ export const PhoneOverview = ({ scoreWindow: win, range, onRangeChange, isRefres
                 groupBy={period === 'day' ? 'day' : 'year'}
                 valueSuffix="%"
                 yDomain={[0, 100]}
+                chartType="bar"
                 compact
               />
             </Suspense>

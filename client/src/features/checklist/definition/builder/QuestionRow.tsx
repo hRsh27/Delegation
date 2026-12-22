@@ -29,11 +29,14 @@ interface QuestionRowProps {
   className?: string;
 }
 
+/** Each setting as its own small tag, so a long list wraps between facts instead of mid-phrase. */
+const FACT = 'inline-flex items-center rounded-md bg-surface-hover/80 px-1.5 py-0.5 t-meta leading-tight text-text-muted';
+
 const QuestionFacts = ({ draft, index }: { draft: ItemDraft; index: number }) => (
-  <span className="line-clamp-2 t-meta text-text-muted">
-    <span className="tabular-nums sm:hidden">{index + 1} · </span>
-    {draft.isCritical && <span className="font-semibold text-danger">Critical · </span>}
-    {[questionTypeOf(draft).label, ...questionFacts(draft)].join(' · ')}
+  <span className="flex flex-wrap items-center gap-1">
+    <span className="t-meta font-semibold tabular-nums text-text-muted sm:hidden">{index + 1}.</span>
+    {draft.isCritical && <span className={cn(FACT, 'bg-danger/10 font-semibold text-danger')}>Critical</span>}
+    {[questionTypeOf(draft).label, ...questionFacts(draft)].map((fact) => <span key={fact} className={FACT}>{fact}</span>)}
   </span>
 );
 

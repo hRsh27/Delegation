@@ -6,7 +6,7 @@ import type { ExplorerRow, ExplorerView } from '../../api/scores';
 import { MODULE_LABEL, SCORE_LABEL, type ScoreModule } from '../../lib/scoreLabels';
 import type { DrillSubject } from '../dashboard/scoreDrill';
 import { HowCalculated } from './HowCalculated';
-import { ModuleFigures } from './ModuleFigures';
+import { ModuleBlock } from './ModuleBlock';
 import { DRILL_LINK_CLASS } from './controlStyles';
 import { CountsLine, ScorePct } from './ScorePct';
 import { DepartmentLine } from './scoreTableParts';
@@ -28,11 +28,17 @@ interface ScoreRowDialogProps {
   onDrill: (row: ExplorerRow, view: ExplorerView) => void;
 }
 
+const listWords = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
+
 const subjectOf = (row: ExplorerRow, parentSubject: DrillSubject): DrillSubject =>
   row.kind === 'department' || row.kind === 'store' || row.kind === 'person' ? { kind: row.kind, id: row.id } : parentSubject;
 
 export const ScoreRowDialog = ({ row, modules, windowLabel, window, orgWide, parentSubject, scope, onClose, onDrill }: ScoreRowDialogProps) => {
   const foreign = !!row && isForeignDepartment(row, scope);
+  const scored = row ? modules.filter((m) => row[m].due > 0) : [];
+  const idle = row ? modules.filter((m) => row[m].due === 0) : [];
+  // With one module scored, its score is the overall score, so the header figure is enough.
+  const showModuleScore = scored.length > 1;
   return (
   <Dialog open={!!row} onOpenChange={(open) => { if (!open) onClose(); }}>
     <DialogContent className="gap-4 p-5 sm:max-w-lg sm:p-6">
@@ -43,7 +49,7 @@ export const ScoreRowDialog = ({ row, modules, windowLabel, window, orgWide, par
               <DialogTitle className="t-section font-display font-bold text-text">{row.name}</DialogTitle>
               {row.kind === 'person' && <DepartmentLine name={row.departmentName} />}
               <DialogDescription className="t-meta text-text-muted">
-                {KIND_WORD[row.kind]}{row.left ? ', has left' : row.inactive ? ', switched off' : ''}. {windowLabel}
+                {[KIND_WORD[row.kind], row.left ? 'Has left' : row.inactive ? 'Switched off' : null, windowLabel].filter(Boolean).join(' · ')}
               </DialogDescription>
             </div>
             {row.totalDue > 0 && (
@@ -55,35 +61,33 @@ export const ScoreRowDialog = ({ row, modules, windowLabel, window, orgWide, par
           </div>
 
           <div className="flex flex-col gap-3">
-            {modules.map((m) => {
+            {scored.map((m) => {
               const b = row[m];
               const links: DrillLink[] = !foreign && b.due > 0 && row.kind !== 'unassigned' && row.kind !== 'total' ? itemLinksFor(orgWide, subjectOf(row, parentSubject), window, row, m) : [];
               return (
-                <div key={m} className="flex flex-col gap-3 rounded-lg border border-border/60 p-3">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="t-card font-display font-bold text-text">{MODULE_LABEL[m]}</h3>
-                    {b.due > 0 && <span className="flex items-center gap-1.5 t-meta text-text-muted">{SCORE_LABEL.overall} <ScorePct value={b.score} strong /></span>}
-                  </div>
-                  {b.due === 0 ? (
-                    <p className="t-meta text-text-muted">Nothing due in this period</p>
-                  ) : (
-                    <>
-                      <ModuleFigures module={m} completion={b.completion} compliance={b.compliance} onTime={b.onTimeOfFinishedPct} />
-                      <CountsLine due={b.due} done={b.done} late={b.late} notDone={b.notDone} open={b.open} />
-                      {links.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          {links.map((l) => (
-                            <Link key={l.label} viewTransition to={l.href} className={DRILL_LINK_CLASS}>
-                              {l.label} <ChevronRight className="size-4" aria-hidden="true" />
-                            </Link>
-                          ))}
-                        </div>
-                      )}
-                    </>
+                <ModuleBlock
+                  key={m}
+                  module={m}
+                  block={b}
+                  headerRight={showModuleScore && <span className="flex items-center gap-1.5 t-meta text-text-muted">{SCORE_LABEL.overall} <ScorePct value={b.score} strong /></span>}
+                  counts={<CountsLine due={b.due} done={b.done} late={b.late} notDone={b.notDone} open={b.open} />}
+                  footer={links.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {links.map((l) => (
+                        <Link key={l.label} viewTransition to={l.href} className={DRILL_LINK_CLASS}>
+                          {l.label} <ChevronRight className="size-4" aria-hidden="true" />
+                        </Link>
+                      ))}
+                    </div>
                   )}
-                </div>
+                />
               );
             })}
+            {idle.length > 0 && (
+              <p className="rounded-xl bg-surface-hover/60 px-3 py-2.5 t-meta text-text-muted">
+                Nothing due for {listWords(idle.map((m) => MODULE_LABEL[m]))} in this period.
+              </p>
+            )}
           </div>
 
           {row.kind === 'checklist' && orgWide && (

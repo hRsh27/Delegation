@@ -25,13 +25,7 @@ export const buildMonthGrid = (monthDate: Date) => {
   return Array.from({ length: rows * 7 }, (_, i) => new Date(year, month, 1 - startOffset + i));
 };
 
-export const formatDay = (d: Date) => `${MONTH_LABELS[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
-
-export const formatClock = (d: Date) => {
-  const h24 = d.getHours();
-  const hour12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${hour12}:${String(d.getMinutes()).padStart(2, '0')} ${h24 >= 12 ? 'PM' : 'AM'}`;
-};
+export { formatDayMonth as formatDay, formatClock12 as formatClock } from '../../lib/dateFormat';
 
 export const fullDayLabel = (d: Date) =>
   d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });

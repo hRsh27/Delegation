@@ -96,7 +96,7 @@ export const DressTypeFormDialog = ({ onClose, dressType, onCreated, prefillName
   );
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={requestClose}
       icon={<Shirt className="w-5 h-5" />}

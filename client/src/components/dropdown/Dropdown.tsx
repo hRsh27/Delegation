@@ -65,9 +65,9 @@ export const Dropdown = ({ trigger, items, align = 'end', title = 'Actions' }: D
   if (isPhone) {
     return (
       <PickerShell bare open={open} onOpenChange={setOpen} trigger={trigger} title={title}>
-        <ul className="flex flex-col gap-0.5">
+        <ul className="flex flex-col divide-y divide-border/60">
           {items.map((item, index) => (
-            <li key={`${item.label}-${index}`} className={item.separatorBefore ? 'mt-1 border-t border-border/60 pt-1' : undefined}>
+            <li key={`${item.label}-${index}`} className={cn('py-0.5', item.separatorBefore && 'border-t-2')}>
               <PhoneRow item={item} onDone={() => setOpen(false)} />
             </li>
           ))}

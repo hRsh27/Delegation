@@ -21,6 +21,8 @@ interface OrgTileProps {
   caption: string;
   solid: string;
   captionClass?: string;
+  /** Most captions here are supplementary ("All active"); this one's isn't, e.g. it names what's missing and needs doing - keep it on a phone too, not just >=sm. */
+  captionAlwaysVisible?: boolean;
   to: string;
 }
 
@@ -31,22 +33,23 @@ const ICON_TEXT: Record<string, string> = {
   'bg-vivid-red': 'text-vivid-red-text',
 };
 
-const TILE_CLASS = cn(STAT_SURFACE, 'group flex min-h-16 min-w-0 items-center gap-3 p-3 text-left max-sm:flex-col max-sm:items-start max-sm:gap-1.5 max-sm:p-2');
+// Cells inside one shared panel, not four boxes: the panel is the outline, lines split the cells.
+const TILE_CLASS = 'group flex min-h-16 min-w-0 items-center gap-3 rounded-xl p-3 text-left max-sm:gap-2.5 max-sm:p-2.5';
+// Two by two on a phone, where four cells in a row cut the labels; one row split by lines from 640px up.
+const STRIP_CLASS = cn(STAT_SURFACE, 'grid grid-cols-2 gap-1 p-1 sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-border/60');
 
-const OrgTile = ({ icon: Icon, label, value, caption, solid, captionClass, to }: OrgTileProps) => {
+const OrgTile = ({ icon: Icon, label, value, caption, solid, captionClass, captionAlwaysVisible, to }: OrgTileProps) => {
   const navigate = useNavigate();
   const canOpen = useCanOpen();
   const body = (
     <>
-      <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface max-sm:size-8', ICON_TEXT[solid] ?? 'text-text-secondary')} aria-hidden="true">
-        <Icon className="size-5 max-sm:size-4" strokeWidth={2.25} />
-      </span>
+      <Icon className={cn('size-5 shrink-0 max-sm:size-4', ICON_TEXT[solid] ?? 'text-text-secondary')} strokeWidth={2.25} aria-hidden="true" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className={cn('t-stat text-text', STAT_FIGURE)}>{value}</span>
           <span className="line-clamp-2 t-meta font-display font-bold leading-snug text-text-secondary">{label}</span>
         </span>
-        <span className={cn('line-clamp-2 t-meta font-medium text-text-muted max-sm:hidden', captionClass)}>{caption}</span>
+        <span className={cn('line-clamp-2 t-meta font-medium text-text-muted', !captionAlwaysVisible && 'max-sm:hidden', captionClass)}>{caption}</span>
       </span>
     </>
   );
@@ -82,7 +85,7 @@ const OrgSnapshotStripBase = ({ counts, isPending, isError, onRetry }: OrgSnapsh
     return (
       <section aria-labelledby={headingId}>
         <h2 id={headingId} className="sr-only">Your organisation</h2>
-        <div className="grid grid-cols-4 gap-2 sm:gap-3 lg:grid-cols-4" role="status" aria-label="Loading the organisation counts">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" role="status" aria-label="Loading the organisation counts">
           {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
         </div>
       </section>
@@ -97,7 +100,7 @@ const OrgSnapshotStripBase = ({ counts, isPending, isError, onRetry }: OrgSnapsh
   return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId} className="sr-only">Your organisation</h2>
-      <div className="grid grid-cols-4 gap-2 sm:gap-3 lg:grid-cols-4">
+      <div className={STRIP_CLASS}>
         <OrgTile icon={Store} label="Stores" value={stores.active} caption={inactive(stores.inactive)} solid="bg-vivid-blue" to="/admin/directory?tab=stores" />
         <OrgTile icon={Building2} label="Departments" value={departments.active} caption={inactive(departments.inactive)} solid="bg-vivid-sky" to="/admin/directory?tab=departments" />
         <OrgTile
@@ -112,8 +115,9 @@ const OrgSnapshotStripBase = ({ counts, isPending, isError, onRetry }: OrgSnapsh
           icon={ShieldCheck}
           label="With a lead"
           value={`${counts.departmentsWithLead} of ${departments.active}`}
-          caption={missingLeads > 0 ? `${missingLeads} still need a lead` : 'Every department has one'}
+          caption={missingLeads > 0 ? `${missingLeads} without a manager` : 'Every department has one'}
           captionClass={missingLeads > 0 ? 'text-vivid-red-text' : 'text-vivid-green-text'}
+          captionAlwaysVisible={missingLeads > 0}
           solid={missingLeads > 0 ? 'bg-vivid-red' : 'bg-vivid-green'}
           to="/admin/directory?tab=departments"
         />

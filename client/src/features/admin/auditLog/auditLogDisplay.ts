@@ -200,7 +200,24 @@ const isShoutingEnum = (value: string): boolean => /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*
 const humanizeEnum = (value: string) =>
   value.length <= 3 ? value : value.toLowerCase().split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
 export const EMPTY_MARK = '—';
+
+/** A value formatted above as a date ("25 Dec 2026", maybe with a time), so it can carry a calendar icon. */
+export const isDateText = (text: string) => /^\d{1,2} [A-Z][a-z]{2} \d{4}/.test(text);
+
+const GOOD_VALUES = /^(approved|completed|done|yes|active|verified|resolved|closed|on|live|present|submitted)$/i;
+const BAD_VALUES = /^(rejected|no|inactive|deleted|cancelled|canceled|overdue|missed|failed|off|absent|sent back|revoked|expired)$/i;
+
+export type ValueTone = 'good' | 'bad' | 'neutral';
+
+/** Colour for a new value: green when it reads as done or allowed, red when it reads as refused or stopped. */
+export const valueTone = (text: string): ValueTone => {
+  if (GOOD_VALUES.test(text.trim())) return 'good';
+  if (BAD_VALUES.test(text.trim())) return 'bad';
+  return 'neutral';
+};
 const EMPTY_LABEL = 'Empty';
 export const displayValue = (text: string) => (text === EMPTY_MARK ? EMPTY_LABEL : text);
 
@@ -211,7 +228,11 @@ const formatScalar = (value: unknown): string => {
     const date = new Date(value);
     return Number.isNaN(date.getTime())
       ? value
-      : date.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      : date.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+  }
+  if (typeof value === 'string' && DATE_ONLY.test(value)) {
+    const [y, m, d] = value.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   }
   if (typeof value === 'string') return isShoutingEnum(value) ? humanizeEnum(value) : value;
   if (typeof value === 'number') return String(value);
@@ -340,8 +361,8 @@ export const buildFacts = (rows: DiffRow[]): FactRow[] => {
   return ranked.slice(0, MAX_FACTS).map((r) => ({ key: r.key, label: r.label, value: valueOf(r) }));
 };
 
-const CLOCK_FORMAT = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-const FULL_FORMAT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const CLOCK_FORMAT = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hour12: true });
+const FULL_FORMAT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
 const DAY_FORMAT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const DAY_YEAR_FORMAT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 

@@ -105,7 +105,7 @@ export const TaskHeadDecision = ({ task, departmentName, departments, nameOf }: 
         />
       )}
 
-      {headApproved && task.assignmentApprovedAt && (
+      {headApproved && task.assignmentApprovedAt && LIVE_STATUSES.includes(task.status) && (
         <div className="flex flex-col gap-2">
           <HeadApprovedBanner approver={task.assignmentApprover} approvedAt={task.assignmentApprovedAt} departmentName={departmentName} />
           {canDeclineLive && (

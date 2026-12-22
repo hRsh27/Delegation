@@ -22,7 +22,7 @@ import { CAN_VERIFY_BY_ROLE, coverCanVerify } from "./checklistVerifyRules.js"
 import { assertCoordinatorRunReviewer, coordinatorAssigneeIds, coordinatorRunSql } from "./checklistCoordinatorRun.js"
 import { type ChecklistItem, type ItemValueInput } from "./checklistItemValidators.js"
 import { dropScoreCache } from "../scores/scoreCache.js"
-import { eq, and, inArray, isNull, asc, sql, gt, lt, type SQL } from "drizzle-orm"
+import { eq, and, or, inArray, isNull, asc, sql, gt, lt, type SQL } from "drizzle-orm"
 import { CADENCE_RECURRENCES, type ChecklistCadence } from "./checklistCadence.js"
 import { AppError } from "../../utils/AppError.js"
 import { notificationService } from "../notifications/notification.service.js"
@@ -63,6 +63,16 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
     }
 
     const coordinatorIds = await coordinatorAssigneeIds([...new Set(assigneeLinks.map((l) => l.userId))])
+
+    // A run on an exhibition day reads as "Exhibition", whether it covers the whole exhibition or starts fresh each day.
+    const rosterRows = await db.select({ id: checklistDefinitions.id, exhibitionRanges: checklistDefinitions.exhibitionRanges })
+        .from(checklistDefinitions)
+        .where(inArray(checklistDefinitions.id, [...new Set(instanceRows.map((i) => i.definitionId))]))
+    const rangesByDefinition = new Map(rosterRows.map((r) => [r.id, r.exhibitionRanges ?? []]))
+    const onExhibitionDay = (instance: { definitionId: string; periodStart: Date }) => {
+        const day = instance.periodStart.toISOString().slice(0, 10)
+        return (rangesByDefinition.get(instance.definitionId) ?? []).some((r) => day >= r.start && day <= r.end)
+    }
 
     const reviewerLinks = await db.select().from(checklistInstanceReviewers).where(inArray(checklistInstanceReviewers.instanceId, instanceIds))
     const reviewerIdsByInstance = new Map<string, string[]>()
@@ -198,6 +208,7 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
             endedAt: new Date(runClosingMs(instance, offsetMinutes)).toISOString(),
             assigneeIds: assigneeIdsByInstance.get(instance.id) ?? [],
             coordinatorRun: (assigneeIdsByInstance.get(instance.id) ?? []).some((id) => coordinatorIds.has(id)),
+            exhibition: onExhibitionDay(instance),
             reviewerIds: reviewerIdsByInstance.get(instance.id) ?? [],
             submittedByName: instance.submittedBy ? (nameById.get(instance.submittedBy) ?? null) : null,
             verifiedByName: instance.verifiedBy ? (nameById.get(instance.verifiedBy) ?? null) : null,
@@ -363,13 +374,12 @@ export const getDepartmentIdsForUserIds = async (userIds: string[]): Promise<Set
 
 export const assertCanView = async (instance: { assigneeIds: string[]; reviewerIds: string[] }, user: AccessTokenPayload) => {
     const isAssignee = instance.assigneeIds.some((id) => id === user.sub)
-    // A department head sees a run only when picked on it (person or reviewer), not every run of their department.
     if (isAdminOrPc(user.role) || user.role === "APPROVAL_MANAGER" || isAssignee || instance.reviewerIds.includes(user.sub)) return
+    const departmentIds = await getDepartmentIdsForUserIds(instance.assigneeIds)
+    // A department head also sees, read-only, every run filled by someone in their department. Deciding stays with reviewers.
+    if (isHod(user) && user.departmentId && departmentIds.has(user.departmentId)) return
     const covers = await approvalCoverService.activeCoversFor(user.sub)
-    if (covers.length > 0) {
-        const departmentIds = await getDepartmentIdsForUserIds(instance.assigneeIds)
-        if (covers.some((cover) => coverCanVerify(cover, departmentIds, instance.reviewerIds))) return
-    }
+    if (covers.some((cover) => coverCanVerify(cover, departmentIds, instance.reviewerIds))) return
     throw AppError.forbidden()
 }
 
@@ -523,8 +533,7 @@ export const loadWaivable = async (id: string, itemId: string, user: AccessToken
     return { instance: { ...instance, assigneeIds }, item }
 }
 
-export const DECISION_ACTIONS = ["APPROVE", "REJECT", "SEND_BACK", "SUBMIT"] as const
-export const DECISIONS_MAX = 200
+export const DECISION_ACTIONS = ["APPROVE", "REJECT", "SEND_BACK"] as const
 export type ChecklistDecision = {
     id: string
     instanceId: string
@@ -535,6 +544,10 @@ export type ChecklistDecision = {
     actorName: string
     note: string | null
     itemCount: number | null
+    /** False when a newer decision on the same checklist replaced this one, even one outside the dates asked for. */
+    isLatest: boolean
+    /** True while the checklist is still approved, so an admin can reopen it. */
+    isApprovedNow: boolean
 }
 
 export type InstanceRecurrence = (typeof CHECKLIST_RECURRENCES)[number]
@@ -555,10 +568,14 @@ export type InstanceListFilter = {
     hideEnded?: boolean
     departmentId?: string
     reviewerId?: string
+    /** A department head's team: runs filled by someone in their department, plus runs they are picked on as a reviewer. */
+    teamOf?: TeamOf
     excludeUserId?: string
     from?: string
     to?: string
 }
+
+export type TeamOf = { departmentId?: string; reviewerId: string }
 
 /** Runs this person is picked on as a reviewer. */
 export const instanceReviewedByCondition = (userId: string): SQL => sql`EXISTS (
@@ -571,6 +588,15 @@ export const instanceInDepartmentCondition = (departmentId: string): SQL => sql`
     JOIN ${users} u ON u.id = a.userId
     WHERE a.instanceId = ${checklistInstances.id} AND u.departmentId = ${departmentId}
 )`
+
+export const instanceInTeamCondition = ({ departmentId, reviewerId }: TeamOf): SQL => {
+    const reviewed = instanceReviewedByCondition(reviewerId)
+    return (departmentId && or(instanceInDepartmentCondition(departmentId), reviewed)) || reviewed
+}
+
+/** The team scope for a department head, or none for anyone else. */
+export const headTeamOf = (user: AccessTokenPayload): TeamOf | undefined =>
+    isHod(user) ? { departmentId: user.departmentId, reviewerId: user.sub } : undefined
 
 export const SUMMARY_WINDOW_DAYS = 45
 export const NOT_FINISHED_STATUSES: readonly InstanceStatusFilter[] = ["OPEN", "DUE", "OVERDUE"]
@@ -620,6 +646,7 @@ export const instanceConditions = (filter: InstanceListFilter): SQL | undefined 
 
     if (filter.departmentId) conditions.push(instanceInDepartmentCondition(filter.departmentId))
     if (filter.reviewerId) conditions.push(instanceReviewedByCondition(filter.reviewerId))
+    if (filter.teamOf) conditions.push(instanceInTeamCondition(filter.teamOf))
 
     if (filter.userId && filter.hideEnded !== false) conditions.push(sql`NOT ${closedBeforeTodayExpr}`)
 
@@ -643,7 +670,15 @@ export const pendingApprovalScope = async (user: AccessTokenPayload): Promise<SQ
         SELECT 1 FROM ${checklistInstanceReviewers} r
         WHERE r.instanceId = ${checklistInstances.id} AND r.userId IN (${sql.join(reviewerIds.map((id) => sql`${id}`), sql`, `)})
     )`]
-    // Department heads approve only runs they are picked on as a reviewer, so there is no department-wide part here.
+    // A department head also sees every run still waiting on the HOD stage for anyone in their department,
+    // not only runs they were explicitly picked to review on.
+    const headDepartmentIds = [...new Set([user, ...covers].filter(isHod).map((p) => p.departmentId).filter((id): id is string => !!id))]
+    if (headDepartmentIds.length) {
+        parts.push(and(
+            eq(checklistInstances.approvalStage, "HOD"),
+            or(...headDepartmentIds.map((id) => instanceInDepartmentCondition(id)))!,
+        )!)
+    }
     return and(notOwnRun, sql`(${sql.join(parts, sql` OR `)})`)
 }
 

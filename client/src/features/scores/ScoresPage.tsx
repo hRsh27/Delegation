@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowLeft, ChevronRight, Globe2, SearchX, User, Users } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, Globe2, Info, SearchX, User, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { EmptyState, ExportMenu, InlineError, PANEL_CLASS, Skeleton, type SlidingTabOption } from '../../components';
 import { Button } from '../../components';
@@ -11,6 +11,9 @@ import { MODULE_LABEL } from '../../lib/scoreLabels';
 import { useDepartmentsQuery, useStoresQuery } from '../tickets/hook';
 import { useAnalyticsRefresh } from '../admin/analytics/useAnalyticsQueries';
 import { useSearchPatch } from '../admin/analytics/useAnalyticsWindow';
+import { previousWindow } from '../admin/analytics/bi/biTimeUtils';
+import { deltaOf } from '../admin/analytics/bi/biMetrics';
+import { asDelta } from '../../lib/percent';
 import { CARD_PAD } from './controlStyles';
 import { HintPopover } from './HowCalculated';
 import { ScoreRowDialog } from './ScoreRowDialog';
@@ -18,8 +21,10 @@ import { ScoresToolbar } from './ScoresToolbar';
 import { ScoresTable } from './ScoresTable';
 import { ScoresFillMatrix } from './ScoresFillMatrix';
 import { DepartmentStanding } from './DepartmentStanding';
+import { ScoresLeadersStrip } from './ScoresLeadersStrip';
 import { ScoresTotalCard, ScoresTotalSkeleton } from './ScoresTotalCard';
 import { ScoresMobileTotals, type ScoresWho } from './ScoresMobileTotals';
+import { ScoresTrendCard } from './ScoresTrendCard';
 import {
   RECURRENCE_OPTIONS, VIEW_LABEL, asTrailItem, exportRowsFor, modulesForFilter, parseModule, parseRecurrence, parseTrail, parseView,
   periodOf, rankById, serializeTrail, sharingLine, sortRows, viewsFor, type SortKey,
@@ -67,6 +72,20 @@ export const ScoresPage = () => {
   });
   const data = query.data;
 
+  // A trend arrow next to the headline score: the same period, one span earlier. Only the total is used.
+  const prevWindow = useMemo(() => previousWindow(win.from, win.to), [win.from, win.to]);
+  const prevQuery = useScoreExplorer({
+    from: prevWindow.from,
+    to: prevWindow.to,
+    view,
+    storeId: storeId || ancestorStore?.id || undefined,
+    departmentId: view === 'store' || parent?.kind === 'person' ? undefined : departmentId || undefined,
+    module,
+    recurrence,
+    parentId: parent?.id,
+  });
+  const overallDelta = asDelta(deltaOf(data?.total.overall ?? null, prevQuery.data?.total.overall ?? null), '%');
+
   // Phones can switch the totals to the viewer's own work. That needs the person view, fetched only when asked.
   const who: ScoresWho = params.get('who') === 'mine' ? 'mine' : 'overall';
   const mineQuery = useScoreExplorer({ from: win.from, to: win.to, view: 'person', module, recurrence }, who === 'mine');
@@ -91,7 +110,16 @@ export const ScoresPage = () => {
   const modules = useMemo(() => (shownView === 'checklist' ? (['checklist'] as const) : modulesForFilter(module)), [shownView, module]);
   const ranks = useMemo(() => rankById(data?.rows ?? []), [data]);
   const sorted = useMemo(() => sortRows(data?.rows ?? [], sortKey, ascending), [data, sortKey, ascending]);
-  const visibleRows = useMemo(() => (data?.unassigned && shownView === 'person' ? [...sorted, data.unassigned] : sorted), [sorted, data, shownView]);
+  const visibleRows = useMemo(() => {
+    if (shownView === 'module') return sorted.filter((r) => r.totalDue > 0);
+    return data?.unassigned && shownView === 'person' ? [...sorted, data.unassigned] : sorted;
+  }, [sorted, data, shownView]);
+  // By module, a module with nothing due is one line under the table, and its empty columns go too.
+  const idleModuleNames = shownView === 'module' ? sorted.filter((r) => r.totalDue === 0).map((r) => r.name.toLowerCase()) : [];
+  const tableModules = useMemo(
+    () => (shownView === 'module' ? modules.filter((m) => visibleRows.some((r) => r[m].due > 0)) : modules),
+    [shownView, modules, visibleRows],
+  );
   const openRow = visibleRows.find((r) => `${r.kind}:${r.id}` === openKey) ?? null;
 
   const sortBy = (key: SortKey) => {
@@ -138,7 +166,18 @@ export const ScoresPage = () => {
   const matrixStoreId = storeId || ancestorStore?.id || '';
   const matrixDepartmentId = departmentId || (parent?.kind === 'department' ? parent.id : '');
 
-  const exportTable = () => exportRowsFor(shownView, visibleRows, ranks, modules);
+  // The bar-chart trend follows the same scope as the totals above, but a drill into one person
+  // narrows straight to their checklists, as the explorer's own "module" view has no matrix equivalent.
+  const trendView: Exclude<ExplorerView, 'module'> = parent?.kind === 'person' ? 'checklist' : defaultView;
+  const trendScope = parent?.kind === 'person'
+    ? { storeId: undefined, departmentId: undefined, parentId: parent.id }
+    : {
+      storeId: storeId || ancestorStore?.id || undefined,
+      departmentId: view === 'store' ? undefined : departmentId || undefined,
+      parentId: parent?.id,
+    };
+
+  const exportTable = () => exportRowsFor(shownView, visibleRows, ranks, tableModules);
   const exportMeta = exportTitle({
     what: `Scores by ${VIEW_LABEL[shownView].toLowerCase()}${parent ? `, ${parentName}` : ''}`,
     from: win.from,
@@ -174,8 +213,21 @@ export const ScoresPage = () => {
             who={who}
             whoOptions={whoOptions}
             onWho={(next) => patch({ who: next === 'mine' ? 'mine' : null })}
+            overallDelta={who === 'mine' ? null : overallDelta}
           />
-          <ScoresTotalCard total={data.total} modules={modulesForFilter(module)} title={totalTitle} capped={data.window.capped} />
+          <ScoresTotalCard total={data.total} modules={modulesForFilter(module)} title={totalTitle} capped={data.window.capped} overallDelta={overallDelta} />
+
+          {/* Right under the numbers it explains, not buried at the bottom of the page. */}
+          <details className="group px-1">
+            <summary className="inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer list-none items-center gap-1.5 t-meta font-medium text-text-muted transition-colors duration-150 ease-out hover:text-text [&::-webkit-details-marker]:hidden">
+              <Info size={14} aria-hidden="true" />
+              What is counted
+              <ChevronDown size={16} className="transition-transform duration-150 ease-out group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <ul className="flex list-disc flex-col gap-1.5 pb-1 pl-5">
+              {data.notes.map((n) => <li key={n} className="t-meta text-text-muted">{n}</li>)}
+            </ul>
+          </details>
         </>
       ) : !query.isError && <ScoresTotalSkeleton />}
 
@@ -217,32 +269,44 @@ export const ScoresPage = () => {
         </div>
       ) : (
         <>
-          {data.scope.allDepartments && homeDepartmentId && shownView === 'department' && !matrix && (
-            <DepartmentStanding rows={data.rows} ranks={ranks} homeId={homeDepartmentId} total={data.total} modules={modulesForFilter(module)} />
+          {!matrix && (
+            <ScoresTrendCard
+              from={win.from}
+              to={win.to}
+              view={trendView}
+              module={module}
+              storeId={trendScope.storeId}
+              departmentId={trendScope.departmentId}
+              parentId={trendScope.parentId}
+            />
           )}
 
           <section aria-label={`By ${VIEW_LABEL[shownView].toLowerCase()}`} aria-busy={query.updating} className={cn(PANEL_CLASS, 'flex flex-col gap-4', CARD_PAD)}>
+            {data.scope.allDepartments && homeDepartmentId && shownView === 'department' && !matrix && (
+              <DepartmentStanding rows={data.rows} ranks={ranks} homeId={homeDepartmentId} total={data.total} modules={modulesForFilter(module)} />
+            )}
+
+            {/* Admin/Owner have no single "home" department to compare against, unlike a department head -
+                show the org-wide leader/laggard story instead of nothing. */}
+            {data.scope.allDepartments && !homeDepartmentId && shownView === 'department' && !matrix && (
+              <ScoresLeadersStrip rows={data.rows} onDrill={drill} />
+            )}
+
             {trail.length > 0 && (
+              // The current name already heads the totals card, so the path lists only where you came from.
               <nav aria-label="Where you are" className="flex flex-wrap items-center gap-1.5">
-                <Button type="button" variant="ghost" size="sm" onClick={goBack} aria-label="Back one level" className="pointer-coarse:min-w-11">
+                <Button type="button" variant="ghost" size="sm" onClick={goBack} aria-label={`Back to ${crumbs[crumbs.length - 2].name}`} className="pointer-coarse:min-w-11">
                   <ArrowLeft size={16} aria-hidden="true" />
-                  <span className="hidden sm:inline">Back</span>
+                  {crumbs.length === 2 && <span>{crumbs[0].name}</span>}
                 </Button>
-                {crumbs.map((item, i, all) => {
-                  const last = i === all.length - 1;
-                  return (
-                    <span key={`${item.id}-${i}`} className="inline-flex items-center gap-1.5">
-                      {i > 0 && <ChevronRight className="size-4 shrink-0 text-text-light" aria-hidden="true" />}
-                      {last ? (
-                        <span aria-current="page" className="t-card font-display font-bold text-text">{item.name}</span>
-                      ) : (
-                        <button type="button" onClick={() => goToCrumb(i - 1)} className="min-h-9 pointer-coarse:min-h-11 rounded-md px-1 t-card font-display font-semibold text-text-secondary outline-none hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40">
-                          {item.name}
-                        </button>
-                      )}
-                    </span>
-                  );
-                })}
+                {crumbs.length > 2 && crumbs.slice(0, -1).map((item, i) => (
+                  <span key={`${item.id}-${i}`} className="inline-flex items-center gap-1.5">
+                    {i > 0 && <ChevronRight className="size-4 shrink-0 text-text-light" aria-hidden="true" />}
+                    <button type="button" onClick={() => goToCrumb(i - 1)} className="min-h-9 pointer-coarse:min-h-11 rounded-md px-1 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 ease-out hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40">
+                      {item.name}
+                    </button>
+                  </span>
+                ))}
               </nav>
             )}
 
@@ -282,7 +346,7 @@ export const ScoresPage = () => {
                 view={shownView}
                 rows={visibleRows}
                 ranks={ranks}
-                modules={modules}
+                modules={tableModules}
                 sortKey={sortKey}
                 ascending={ascending}
                 onSort={sortBy}
@@ -292,6 +356,9 @@ export const ScoresPage = () => {
                 caption={`Scores by ${VIEW_LABEL[shownView].toLowerCase()}, ${win.label}`}
               />
             )}
+            {!matrix && visibleRows.length > 0 && idleModuleNames.length > 0 && (
+              <p className="t-meta text-text-muted">Nothing due in {idleModuleNames.join(', ')} this period.</p>
+            )}
           </section>
 
           {parent?.kind === 'person' && (
@@ -299,13 +366,6 @@ export const ScoresPage = () => {
               <PersonDetailSection personId={parent.id} personName={parentName} departmentFromTrail={trail.find((t) => t.kind === 'department')?.id} total={data.total} from={win.from} to={win.to} windowLabel={win.label} />
             </Suspense>
           )}
-
-          <details className={cn(PANEL_CLASS, 'px-4 py-2')}>
-            <summary className="flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center t-meta font-display font-semibold text-text-secondary">What is counted</summary>
-            <ul className="flex flex-col gap-1.5 pb-2 pt-1">
-              {data.notes.map((n) => <li key={n} className="t-meta text-text-muted">{n}</li>)}
-            </ul>
-          </details>
 
           {user?.role === 'ADMIN' && (
             <p className="t-meta text-text-muted">

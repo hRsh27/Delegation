@@ -48,9 +48,9 @@ export const VIEW_KEYS: readonly LeaveView[] = ['cards', 'list', 'table'];
 
 export const GROUP_ORDER: readonly GroupKey[] = ['decide', 'mine', 'waiting', 'now', 'coming', 'recent'];
 export const GROUP_META: Record<GroupKey, { title: string; hint?: string }> = {
-  decide: { title: 'Waiting for your decision', hint: 'The HOD approves first, then PC or Admin gives the final approval. Checklists are skipped only after the final approval.' },
+  decide: { title: 'Waiting for your decision', hint: 'Your approval is final. A request nobody decides is approved automatically at the time shown.' },
   mine: { title: 'Your requests' },
-  waiting: { title: 'Waiting for approval', hint: 'The HOD approves first, then PC or Admin gives the final approval.' },
+  waiting: { title: 'Waiting for the HOD', hint: 'Approved automatically at the time shown if nobody decides.' },
   now: { title: 'On leave now' },
   coming: { title: 'Coming up' },
   recent: { title: 'Last 30 days' },
@@ -78,11 +78,24 @@ export const groupOf = (entry: LeaveEntry, today: string): GroupKey | null => {
 
 export const isAwaitingDecision = (entry: Pick<LeaveEntry, 'status'>) => entry.status === 'PENDING' || entry.status === 'PENDING_FINAL';
 
-/** Which of the two approval steps a waiting request is on, for the request card. */
-export const approvalStepText = (entry: LeaveEntry) =>
-  entry.status === 'PENDING_FINAL'
-    ? `Step 2 of 2: PC or Admin gives the final approval.${entry.hodApprovedByName ? ` ${entry.hodApprovedByName} (HOD) approved it.` : ''}`
-    : 'Step 1 of 2: the HOD approves, then PC or Admin gives the final approval.';
+const MOMENT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+
+/** "Tue, 16 Dec, 10:00 am": when a waiting request is approved automatically. */
+export const autoApproveMoment = (entry: Pick<LeaveEntry, 'autoApproveAt'>) => (entry.autoApproveAt ? MOMENT.format(new Date(entry.autoApproveAt)) : null);
+
+const SHORT_MOMENT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+
+/** "Auto-approves 16 Dec, 10:00 am" for list and table rows (short enough for a 320px phone), or nothing once decided. */
+export const autoApproveShort = (entry: Pick<LeaveEntry, 'autoApproveAt'>) =>
+  (entry.autoApproveAt ? `Auto-approves ${SHORT_MOMENT.format(new Date(entry.autoApproveAt))}` : '');
+
+/** What happens next to a waiting request, for the request card. */
+export const autoApproveText = (entry: LeaveEntry) => {
+  const when = autoApproveMoment(entry);
+  if (!when) return entry.mine ? 'Your HOD decides on it.' : 'The HOD decides on it.';
+  if (entry.mine) return `Approved automatically on ${when} unless your HOD declines it first.`;
+  return entry.canDecide ? `Approved automatically on ${when} unless you decline it first.` : `Approved automatically on ${when} if nobody decides.`;
+};
 
 const QUIET_KEYS: ReadonlySet<StatusKey> = new Set<StatusKey>(['recent', 'declined']);
 
@@ -106,7 +119,7 @@ interface RemoveCopy {
 
 const MINE_COPY: Record<LeaveStatus, (entry: LeaveEntry) => RemoveCopy> = {
   PENDING: (entry) => ({ title: 'Withdraw this request?', description: `${leaveRange(entry)}. Your manager will no longer see it.`, confirmLabel: 'Withdraw', toast: 'Request withdrawn.' }),
-  PENDING_FINAL: (entry) => ({ title: 'Withdraw this request?', description: `${leaveRange(entry)}. Your HOD, PC and Admin will no longer see it.`, confirmLabel: 'Withdraw', toast: 'Request withdrawn.' }),
+  PENDING_FINAL: (entry) => ({ title: 'Withdraw this request?', description: `${leaveRange(entry)}. Your manager will no longer see it.`, confirmLabel: 'Withdraw', toast: 'Request withdrawn.' }),
   DECLINED: () => ({ title: 'Dismiss this request?', description: 'It is removed from your list.', confirmLabel: 'Dismiss', toast: 'Request dismissed.' }),
   APPROVED: () => ({ title: 'Cancel your leave?', description: 'Your checklists run on these days again.', confirmLabel: 'Cancel leave', toast: 'Leave cancelled. Your checklists come back.' }),
 };

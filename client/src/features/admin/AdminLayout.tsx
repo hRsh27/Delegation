@@ -16,6 +16,7 @@ import {
   Grid3x3,
   Trophy,
   Crown,
+  BarChart3,
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -31,8 +32,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "../../components/ui/too
 import { AdminHeader } from "./AdminHeader";
 import { ViewAsBanner } from "../viewAs/ViewAsBanner";
 import { getAdminBreadcrumbs } from "./adminBreadcrumbs";
-import { ROLE_META } from './roleBadge';
-import type { Role } from '../../api/auth';
+import { useExpandedGroups } from '../../components/layout/useExpandedGroups';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -59,7 +59,6 @@ interface AdminNavItem {
 
 const CHECKLIST_CHILDREN: AdminNavChild[] = [
   { to: '/admin/scheduled-checklists', label: 'Recurring Checklists' },
-  { to: '/admin/holidays', label: 'Holidays' },
   { to: '/admin/dress-types', label: 'Dress Types' },
   { to: '/admin/checklist-na', label: 'N/A rules' },
   { to: '/admin/checklist-former', label: 'Former People' },
@@ -71,6 +70,7 @@ const CHECKLIST_CHILDREN: AdminNavChild[] = [
 const NAV: AdminNavItem[] = [
   { group: 'insights', to: '/admin/owner', icon: Crown, label: 'Owner view', end: false },
   { group: 'insights', to: '/admin', icon: LayoutDashboard, label: 'Overview & Analytics', end: true },
+  { group: 'insights', to: '/admin/bi', icon: BarChart3, label: 'BI Dashboard', end: false },
   { group: 'insights', to: '/admin/scores', icon: Trophy, label: 'Scores', end: false },
   { group: 'insights', to: '/team/fill', icon: Grid3x3, label: 'Checklist Fill', end: false },
   { group: 'people', to: '/admin/directory', icon: Contact, label: 'People & Teams', end: false },
@@ -83,6 +83,8 @@ const NAV: AdminNavItem[] = [
 ];
 
 const PC_HIDDEN_PATHS = ['/admin/owner', '/admin/audit-log', '/admin/system-health'];
+
+const PAGE_GUTTER = 'mx-auto w-full max-w-(--container-width) px-3 sm:px-4 lg:px-5 xl:px-6';
 
 const NAV_LINK_BASE =
   "group relative flex flex-1 min-w-0 items-center gap-3 px-3 py-2.5 min-h-11 lg:min-h-0 rounded-xl text-sm font-medium transition-all duration-300 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 active:scale-[0.98]";
@@ -111,7 +113,27 @@ const RailTip = ({ label, children }: { label: string; children: ReactNode }) =>
   </Tooltip>
 );
 
-const roleLabel = (role: Role) => ROLE_META[role]?.label ?? role;
+const SignOutButton = ({ onSignOut, showLabel }: { onSignOut: () => void; showLabel: boolean }) => {
+  const button = (
+    <button
+      type="button"
+      onClick={onSignOut}
+      aria-label="Sign out"
+      className={cn(
+        'flex min-h-11 flex-1 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-medium text-text-secondary outline-none transition-colors duration-200 hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-danger/40 active:scale-[0.985]',
+        !showLabel && 'justify-center px-0',
+      )}
+    >
+      <LogOut className="size-[17px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      {showLabel && 'Sign out'}
+    </button>
+  );
+  return (
+    <div className="flex shrink-0 border-t border-border pt-3">
+      {showLabel ? button : <RailTip label="Sign out">{button}</RailTip>}
+    </div>
+  );
+};
 
 const matchesPath = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);
 
@@ -125,14 +147,7 @@ export const AdminLayout = () => {
   const location = useLocation();
   const pageRef = useRef<HTMLDivElement>(null);
 
-  const initials = (user?.name ?? 'U')
-    .split(' ')
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-
-  const OWNER_NAV_PATHS = ['/admin/owner', '/admin', '/admin/scores', '/team/fill'];
+  const OWNER_NAV_PATHS = ['/admin/owner', '/admin', '/admin/bi', '/admin/scores', '/team/fill'];
   const nav = user?.role === 'ADMIN'
     ? NAV
     : (user?.role === 'OWNER'
@@ -165,17 +180,9 @@ export const AdminLayout = () => {
   const drawerSwipe = useSwipeToClose(closeMobileDrawer);
   const wasMobileDrawerOpenRef = useRef(false);
 
-  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(
-    () => new Set(NAV.filter((item) => item.children?.length).map((item) => item.to))
+  const { expandedKeys, toggleExpanded } = useExpandedGroups(
+    NAV.find((item) => activeChildTo(item.children, location.pathname))?.to,
   );
-  const toggleExpanded = (key: string) => {
-    setExpandedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
 
   useEffect(() => {
     const mobileMq = window.matchMedia('(min-width: 768px)');
@@ -483,31 +490,11 @@ export const AdminLayout = () => {
             <BrandLogo className="size-9" textClassName="text-xl" tagline />
           </NavLink>
 
-          <nav className="flex flex-col gap-1 overflow-y-auto no-scrollbar pr-1 pb-2 flex-1">
+          <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto no-scrollbar pr-1 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
             {renderNav(true)}
           </nav>
 
-          {user && (
-            <div className="flex items-center gap-3 px-3 py-3 mt-2 rounded-xl bg-surface-hover border border-border shrink-0">
-              <span className="relative flex items-center justify-center size-9 rounded-full bg-primary-100 dark:bg-primary-500/20 text-primary-700 dark:text-primary-300 font-display font-bold t-meta shrink-0">
-                {initials}
-                <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-success border-2 border-surface-hover" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-display font-bold text-text truncate">{user.name}</p>
-                {user.role && <p className="t-meta font-display font-medium text-text-muted truncate">{roleLabel(user.role)}</p>}
-              </div>
-              <button
-                type="button"
-                onClick={logout}
-                aria-label="Log out"
-                title="Log out"
-                className="shrink-0 inline-flex items-center justify-center size-11 lg:size-9 rounded-lg text-text-muted hover:bg-danger/10 hover:text-danger transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
-              >
-                <LogOut className="w-[17px] h-[17px]" strokeWidth={1.75} />
-              </button>
-            </div>
-          )}
+          {user && <SignOutButton onSignOut={logout} showLabel />}
         </aside>
 
         <aside
@@ -529,69 +516,36 @@ export const AdminLayout = () => {
             <BrandLogo className="size-9" textClassName="text-xl" tagline={sidebarOpen} showWordmark={sidebarOpen} />
           </NavLink>
 
-          <nav className="flex flex-col gap-1 overflow-y-auto no-scrollbar pr-1 pb-2 flex-1">
+          <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto no-scrollbar pr-1 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
             {renderNav(false)}
           </nav>
 
-          {user && (
-            <div className={cn(
-              "flex items-center gap-3 px-3 py-3 mt-2 rounded-xl bg-surface-hover border border-border shrink-0",
-              !sidebarOpen && "flex-col gap-2 px-2"
-            )}>
-              {!sidebarOpen ? <RailTip label={user.name}><span className="relative flex items-center justify-center size-9 rounded-full bg-primary-100 dark:bg-primary-500/20 text-primary-700 dark:text-primary-300 font-display font-bold t-meta shrink-0">
-                {initials}
-                <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-success border-2 border-surface-hover" aria-hidden="true" />
-              </span></RailTip> : (
-                <span className="relative flex items-center justify-center size-9 rounded-full bg-primary-100 dark:bg-primary-500/20 text-primary-700 dark:text-primary-300 font-display font-bold t-meta shrink-0">
-                {initials}
-                <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-success border-2 border-surface-hover" aria-hidden="true" />
-              </span>
-              )}
-              <div className={cn("min-w-0 flex-1 transition-opacity duration-300", !sidebarOpen && "hidden opacity-0")}>
-                <p className="text-sm font-display font-bold text-text truncate">{user.name}</p>
-                {user.role && <p className="t-meta font-display font-medium text-text-muted truncate">{roleLabel(user.role)}</p>}
-              </div>
-              {!sidebarOpen ? <RailTip label="Log out"><button
-                type="button"
-                onClick={logout}
-                aria-label="Log out"
-                className="shrink-0 inline-flex items-center justify-center size-11 lg:size-9 rounded-lg text-text-muted hover:bg-danger/10 hover:text-danger transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
-              >
-                <LogOut className="w-[17px] h-[17px]" strokeWidth={1.75} />
-              </button></RailTip> : (
-                <button
-                type="button"
-                onClick={logout}
-                aria-label="Log out"
-                className="shrink-0 inline-flex items-center justify-center size-11 lg:size-9 rounded-lg text-text-muted hover:bg-danger/10 hover:text-danger transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
-              >
-                <LogOut className="w-[17px] h-[17px]" strokeWidth={1.75} />
-              </button>
-              )}
-            </div>
-          )}
+          {user && <SignOutButton onSignOut={logout} showLabel={sidebarOpen} />}
         </aside>
 
-        <main id="main-content" tabIndex={-1} inert={mobileDrawerOpen} className="flex-1 outline-none overflow-y-auto overflow-x-hidden min-w-0 bg-background">
-          <div className="flex flex-col gap-4 max-w-(--container-width) mx-auto w-full px-3 pt-3.5 sm:px-4 lg:px-5 xl:px-6 pb-44 md:pb-6">
-
-            {breadcrumbs && <Breadcrumbs items={breadcrumbs} />}
-
-            <div
-              ref={pageRef}
-              key={location.pathname}
-              className="w-full animate-in fade-in slide-in-from-bottom-2 duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            >
-              <MaintenanceNotice settingsPath="/admin/settings" />
-              <Suspense fallback={<RouteFallback />}>
-                <PageHeaderTitleContext.Provider value={false}>
-                  <Outlet />
-                </PageHeaderTitleContext.Provider>
-              </Suspense>
+        <div inert={mobileDrawerOpen} className="flex min-w-0 flex-1 flex-col bg-background">
+          {breadcrumbs && (
+            <div className={cn(PAGE_GUTTER, 'shrink-0 pt-3.5 pb-2 max-sm:hidden')}>
+              <Breadcrumbs items={breadcrumbs} />
             </div>
-
-          </div>
-        </main>
+          )}
+          <main id="main-content" tabIndex={-1} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto outline-none">
+            <div className={cn(PAGE_GUTTER, 'pb-44 md:pb-6', breadcrumbs ? 'pt-3.5 sm:pt-2' : 'pt-3.5')}>
+              <div
+                ref={pageRef}
+                key={location.pathname}
+                className="w-full animate-in fade-in slide-in-from-bottom-2 duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              >
+                <MaintenanceNotice settingsPath="/admin/settings" />
+                <Suspense fallback={<RouteFallback />}>
+                  <PageHeaderTitleContext.Provider value={false}>
+                    <Outlet />
+                  </PageHeaderTitleContext.Provider>
+                </Suspense>
+              </div>
+            </div>
+          </main>
+        </div>
 
       </div>
 

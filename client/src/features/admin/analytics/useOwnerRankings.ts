@@ -3,9 +3,11 @@ import { NO_DEPARTMENT_ROW_ID, NO_STORE_ROW_ID, type ScoreReportRow } from '../.
 import { MIN_RANK_VOLUME, overallOf, totalDue } from '../../dashboard/scoreMetrics';
 import { explorerRowToReportRow } from '../../scores/explorerAdapters';
 import { useOverviewScores } from './useOverviewScores';
+import { GOOD_FROM } from '../../../lib/scoreBands';
 
 export { MIN_RANK_VOLUME };
-export const NEEDS_ATTENTION_BELOW = 70;
+/** Anything under the app's "good" band is worth a look. */
+export const NEEDS_ATTENTION_BELOW = GOOD_FROM;
 
 export interface RankedRow {
   id: string;

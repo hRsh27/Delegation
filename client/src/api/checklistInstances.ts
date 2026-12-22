@@ -184,6 +184,8 @@ export type ChecklistInstance = {
   sentBackAt?:        string | null;
   sentBackFixBy?:     string | null;
   coordinatorRun?:    boolean;
+  /** A run on an exhibition day: one for the whole exhibition, or a fresh one each exhibition day. */
+  exhibition?:        boolean;
   rejectionCount?:    number;
   items:            ChecklistInstanceItem[];
 };
@@ -396,7 +398,7 @@ export type ChecklistPendingApproval = {
 };
 
 // 'partial' is a day of a folded checklist where some people filled it and some did not.
-export type WeeklyCellState = 'done' | 'late' | 'missed' | 'open' | 'partial' | 'holiday' | 'off' | 'upcoming' | 'summary';
+export type WeeklyCellState = 'done' | 'late' | 'missed' | 'open' | 'partial' | 'holiday' | 'off' | 'noExhibition' | 'upcoming' | 'summary';
 // 'scope' gives one row per person's copy of a checklist. 'checklist' folds them into one row per checklist.
 export type PeriodReportGrouping = 'scope' | 'checklist';
 export type WeeklyCell = {
@@ -473,7 +475,7 @@ export type ChecklistAlarm = {
   openQuestions: string[];
   snoozeChoices: AlarmSnoozeChoice[];
   snoozedUntil: string | null;
-  /** When the server last rang it (11 AM, 4 PM, 30 min before a daily one closes, or when a snooze ran out); the app rings once for each new value. */
+  /** When the server last rang it (an alarm time, 30 min before a daily one closes, or when a snooze ran out); the app rings once for each new value. */
   rungAt: string | null;
 };
 

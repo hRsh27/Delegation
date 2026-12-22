@@ -20,6 +20,8 @@ interface UserDepartmentGroupsProps {
   users: AdminUser[];
   departmentNames: Map<string, string>;
   renderCard: (user: AdminUser) => ReactNode;
+  /** Phones list a team as compact rows: the heading already names the department, and a full card per person is a long scroll. */
+  renderRows: (users: AdminUser[]) => ReactNode;
 }
 
 const buildGroups = (users: AdminUser[], departmentNames: Map<string, string>): Group[] => {
@@ -49,7 +51,7 @@ const headLine = (group: Group): string => {
   return `Head: ${group.heads.map(fullName).join(', ')}`;
 };
 
-const GroupSection = ({ group, renderCard }: { group: Group; renderCard: (user: AdminUser) => ReactNode }) => {
+const GroupSection = ({ group, renderCard, renderRows }: { group: Group } & Pick<UserDepartmentGroupsProps, 'renderCard' | 'renderRows'>) => {
   const [open, setOpen] = useState(false);
   const shown = open ? group.people : group.people.slice(0, PREVIEW);
   const rest = group.people.length - shown.length;
@@ -79,7 +81,8 @@ const GroupSection = ({ group, renderCard }: { group: Group; renderCard: (user: 
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="sm:hidden">{renderRows(shown)}</div>
+      <div className="hidden gap-2.5 sm:grid sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((person) => renderCard(person))}
       </div>
 
@@ -97,11 +100,11 @@ const GroupSection = ({ group, renderCard }: { group: Group; renderCard: (user: 
   );
 };
 
-export const UserDepartmentGroups = ({ users, departmentNames, renderCard }: UserDepartmentGroupsProps) => {
+export const UserDepartmentGroups = ({ users, departmentNames, renderCard, renderRows }: UserDepartmentGroupsProps) => {
   const groups = useMemo(() => buildGroups(users, departmentNames), [users, departmentNames]);
   return (
     <div className="flex flex-col gap-5">
-      {groups.map((group) => <GroupSection key={group.key} group={group} renderCard={renderCard} />)}
+      {groups.map((group) => <GroupSection key={group.key} group={group} renderCard={renderCard} renderRows={renderRows} />)}
     </div>
   );
 };

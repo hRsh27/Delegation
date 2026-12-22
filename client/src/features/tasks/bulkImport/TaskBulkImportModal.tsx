@@ -1,19 +1,37 @@
-import { useRef, useState } from 'react';
-import { UploadCloud, FileSpreadsheet, AlertCircle, X, PartyPopper, Tag as TagIcon } from 'lucide-react';
-import { Modal, Button, Combobox } from '../../../components';
+import { useMemo, useState } from 'react';
+import { Download, UploadCloud } from 'lucide-react';
+import { Button, Combobox, Modal } from '../../../components';
+import {
+  FIELD_RING,
+  IMPORT_INPUT,
+  ImportFooter,
+  ImportIssue,
+  ImportLabels,
+  ImportLegend,
+  ImportPickBar,
+  ImportResult,
+  ImportTable,
+  ImportUpload,
+  blankLabel,
+  matchState,
+  requiredState,
+  type ImportColumn,
+  type SheetColumn,
+} from '../../../components/importDialog';
+import { cn } from '@/lib/utils';
+import { csvBlob, downloadBlob } from '../../../lib/exportTable';
 import { useTaskBulkImportPreviewMutation, useTaskBulkImportPublishMutation } from '../hook';
 import type {
-  TaskBulkImportMatchedRow,
   BulkImportMatchConfidence,
   TaskBulkImportDateField,
+  TaskBulkImportMatchedRow,
+  TaskBulkImportPreviewResponse,
   TaskBulkImportSummary,
 } from '../../../api/taskBulkImport';
 
 interface TaskBulkImportModalProps {
   onClose: () => void;
 }
-
-type Step = 'upload' | 'review' | 'done';
 
 type ReviewRow = {
   rowIndex: number;
@@ -31,7 +49,16 @@ type ReviewRow = {
   excluded: boolean;
 };
 
-const ACCEPTED_EXTENSIONS = '.csv,.xlsx,.xls';
+const COLUMNS: readonly SheetColumn[] = [
+  { name: 'Title', required: true, help: 'One delegation per row' },
+  { name: 'Description', required: false, help: 'What needs to be done' },
+  { name: 'Assignee', required: false, help: 'Email or full name' },
+  { name: 'Priority', required: false, help: 'Low, Medium or High' },
+  { name: 'Start Date', required: false, help: '20/12/2026 or 2026-12-20' },
+  { name: 'Due Date', required: false, help: '24/12/2026 or 2026-12-24' },
+  { name: 'Department', required: false, help: 'Must match an existing department' },
+  { name: 'Labels', required: false, help: 'Separate with commas' },
+];
 
 const PRIORITY_OPTIONS = [
   { value: 'low', label: 'Low' },
@@ -39,79 +66,60 @@ const PRIORITY_OPTIONS = [
   { value: 'high', label: 'High' },
 ];
 
-const requiredFieldRing = (value: string) => (!value ? 'ring-2 ring-danger/40' : '');
-const optionalFieldRing = (value: string, rawText: string | undefined, confidence: BulkImportMatchConfidence) => {
-  if (!value) return rawText ? 'ring-2 ring-danger/40' : '';
-  if (confidence === 'fuzzy') return 'ring-2 ring-warning/40';
-  return '';
-};
+const downloadTemplate = () => downloadBlob(csvBlob([COLUMNS.map((c) => c.name)]), 'delegation-import-template.csv');
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
-export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
-  const [step, setStep] = useState<Step>('upload');
-  const [dragOver, setDragOver] = useState(false);
-  const [rows, setRows] = useState<ReviewRow[]>([]);
-  const [assigneeOptions, setAssigneeOptions] = useState<{ value: string; label: string }[]>([]);
-  const [departmentOptions, setDepartmentOptions] = useState<{ value: string; label: string }[]>([]);
-  const [tagNameById, setTagNameById] = useState<Map<string, string>>(new Map());
-  const [summary, setSummary] = useState<TaskBulkImportSummary | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+const toReviewRow = (r: TaskBulkImportMatchedRow): ReviewRow => ({
+  rowIndex: r.rowIndex,
+  raw: r.raw,
+  title: r.raw.title,
+  assigneeId: r.assigneeId ?? '',
+  assigneeConfidence: r.assigneeMatchConfidence,
+  departmentId: r.departmentId ?? '',
+  departmentConfidence: r.departmentMatchConfidence,
+  priority: r.priority,
+  startDate: r.startDate,
+  dueDate: r.dueDate,
+  tagIds: r.tagIds,
+  unmatchedLabelNames: r.unmatchedLabelNames,
+  excluded: false,
+});
 
+const isRowResolved = (r: ReviewRow) =>
+  !!r.title.trim()
+  && (!r.raw.assigneeName || !!r.assigneeId)
+  && (!r.raw.departmentName || !!r.departmentId)
+  && r.startDate.valid
+  && r.dueDate.valid;
+
+const DateCell = ({ date }: { date: TaskBulkImportDateField }) => {
+  if (date.iso) return <span className="whitespace-nowrap text-text lg:py-2.5">{formatDate(date.iso)}</span>;
+  if (date.raw) return <ImportIssue tone="fix">Can't read "{date.raw}"</ImportIssue>;
+  return <span className="text-text-muted lg:py-2.5">None</span>;
+};
+
+export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
+  const [lists, setLists] = useState<Omit<TaskBulkImportPreviewResponse, 'rows'> | null>(null);
+  const [rows, setRows] = useState<ReviewRow[]>([]);
+  const [summary, setSummary] = useState<TaskBulkImportSummary | null>(null);
   const previewMutation = useTaskBulkImportPreviewMutation();
   const publishMutation = useTaskBulkImportPublishMutation();
 
-  const reset = () => {
-    setStep('upload');
-    setRows([]);
-    setSummary(null);
-  };
-
-  const handleClose = () => {
-    reset();
-    onClose();
-  };
+  const assigneeOptions = useMemo(() => (lists?.assignableUsers ?? []).map((u) => ({ value: u.id, label: `${u.name} (${u.email})` })), [lists]);
+  const departmentOptions = useMemo(() => (lists?.departments ?? []).map((d) => ({ value: d.id, label: d.name })), [lists]);
+  const tagNameById = useMemo(() => new Map((lists?.tags ?? []).map((t) => [t.id, t.name])), [lists]);
 
   const handleFile = (file: File) => {
     previewMutation.mutate(file, {
-      onSuccess: (data) => {
-        setAssigneeOptions(data.assignableUsers.map((u) => ({ value: u.id, label: `${u.name} (${u.email})` })));
-        setDepartmentOptions(data.departments.map((d) => ({ value: d.id, label: d.name })));
-        setTagNameById(new Map(data.tags.map((t) => [t.id, t.name])));
-        setRows(data.rows.map((r) => ({
-          rowIndex: r.rowIndex,
-          raw: r.raw,
-          title: r.raw.title,
-          assigneeId: r.assigneeId ?? '',
-          assigneeConfidence: r.assigneeMatchConfidence,
-          departmentId: r.departmentId ?? '',
-          departmentConfidence: r.departmentMatchConfidence,
-          priority: r.priority,
-          startDate: r.startDate,
-          dueDate: r.dueDate,
-          tagIds: r.tagIds,
-          unmatchedLabelNames: r.unmatchedLabelNames,
-          excluded: false,
-        })));
-        setStep('review');
+      onSuccess: ({ rows: read, ...rest }) => {
+        setLists(rest);
+        setRows(read.map(toReviewRow));
       },
     });
   };
 
-  const onDrop: React.DragEventHandler<HTMLLabelElement> = (e) => {
-    e.preventDefault();
-    setDragOver(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) handleFile(file);
-  };
-
   const includedRows = rows.filter((r) => !r.excluded);
-  const isRowResolved = (r: ReviewRow) =>
-    !!r.title.trim()
-    && (!r.raw.assigneeName || !!r.assigneeId)
-    && (!r.raw.departmentName || !!r.departmentId)
-    && r.startDate.valid
-    && r.dueDate.valid;
   const unresolvedCount = includedRows.filter((r) => !isRowResolved(r)).length;
   const canPublish = includedRows.length > 0 && unresolvedCount === 0;
 
@@ -133,204 +141,153 @@ export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
           tagIds: r.tagIds.length ? r.tagIds : undefined,
         })),
       },
-      { onSuccess: (data) => { setSummary(data); setStep('done'); } },
+      { onSuccess: setSummary },
     );
   };
 
+  const columns: ImportColumn<ReviewRow>[] = [
+    {
+      key: 'title',
+      label: 'Title',
+      wide: true,
+      className: 'lg:min-w-44',
+      render: (row) => (
+        <input
+          value={row.title}
+          onChange={(e) => updateRow(row.rowIndex, { title: e.target.value })}
+          disabled={row.excluded}
+          placeholder="Title"
+          aria-label={`Title, row ${row.rowIndex}`}
+          className={cn(IMPORT_INPUT, FIELD_RING[requiredState(row.title)])}
+        />
+      ),
+    },
+    {
+      key: 'assignee',
+      label: 'Assignee',
+      wide: true,
+      className: 'lg:min-w-48',
+      render: (row) => (
+        <Combobox
+          value={row.assigneeId}
+          onChange={(v) => updateRow(row.rowIndex, { assigneeId: v, assigneeConfidence: 'exact' })}
+          options={assigneeOptions}
+          emptyOptionLabel={blankLabel(row.raw.assigneeName, 'Unassigned')}
+          placeholder={blankLabel(row.raw.assigneeName, 'Unassigned')}
+          disabled={row.excluded}
+          className={FIELD_RING[matchState(row.assigneeId, row.raw.assigneeName, row.assigneeConfidence)]}
+        />
+      ),
+    },
+    {
+      key: 'department',
+      label: 'Department',
+      className: 'lg:min-w-40',
+      render: (row) => (
+        <Combobox
+          value={row.departmentId}
+          onChange={(v) => updateRow(row.rowIndex, { departmentId: v, departmentConfidence: 'exact' })}
+          options={departmentOptions}
+          emptyOptionLabel={blankLabel(row.raw.departmentName, 'No department')}
+          placeholder={blankLabel(row.raw.departmentName, 'No department')}
+          disabled={row.excluded}
+          className={FIELD_RING[matchState(row.departmentId, row.raw.departmentName, row.departmentConfidence)]}
+        />
+      ),
+    },
+    {
+      key: 'priority',
+      label: 'Priority',
+      className: 'lg:min-w-28',
+      render: (row) => (
+        <Combobox
+          value={row.priority}
+          onChange={(v) => updateRow(row.rowIndex, { priority: v as ReviewRow['priority'] })}
+          options={PRIORITY_OPTIONS}
+          disabled={row.excluded}
+        />
+      ),
+    },
+    { key: 'start', label: 'Start', render: (row) => <DateCell date={row.startDate} /> },
+    { key: 'due', label: 'Due', render: (row) => <DateCell date={row.dueDate} /> },
+    {
+      key: 'labels',
+      label: 'Labels',
+      wide: true,
+      className: 'lg:min-w-24 lg:max-w-44',
+      render: (row) => (
+        <ImportLabels names={row.tagIds.map((id) => tagNameById.get(id)).filter((n): n is string => !!n)} unmatched={row.unmatchedLabelNames} />
+      ),
+    },
+  ];
+
+  const blocker = includedRows.length === 0
+    ? 'Every row is left out. Pick at least one to continue.'
+    : `Fix or untick ${unresolvedCount} ${unresolvedCount === 1 ? 'row' : 'rows'} to continue.`;
+
+  const reviewFooter = lists ? (
+    <ImportFooter
+      onBack={() => setLists(null)}
+      label={`Create ${includedRows.length || ''} ${includedRows.length === 1 ? 'delegation' : 'delegations'}`}
+      onSubmit={handlePublish}
+      disabled={!canPublish}
+      isPending={publishMutation.isPending}
+      blocker={canPublish ? null : blocker}
+    />
+  ) : undefined;
+
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
-      onClose={handleClose}
+      onClose={onClose}
       title="Bulk import delegations"
       description="Upload a file to create many delegations at once."
-      icon={<UploadCloud size={18} className="text-primary-600" />}
+      icon={<UploadCloud size={18} aria-hidden="true" />}
       size="3xl"
-      footer={
-        step === 'review' ? (
-          <>
-            <Button variant="outline" onClick={() => setStep('upload')}>Start over</Button>
-            <div className="flex flex-col items-end gap-1.5">
-              {!canPublish && (
-                <p className="t-meta font-display text-warning flex items-center gap-1">
-                  <AlertCircle size={12} className="shrink-0" />
-                  {includedRows.length === 0
-                    ? 'Every row is left out. Include at least one to continue.'
-                    : `Resolve ${unresolvedCount} row${unresolvedCount === 1 ? '' : 's'} to continue.`}
-                </p>
-              )}
-              <Button onClick={handlePublish} disabled={!canPublish} isLoading={publishMutation.isPending}>
-                Create {includedRows.length || ''} delegation{includedRows.length === 1 ? '' : 's'}
-              </Button>
-            </div>
-          </>
-        ) : step === 'done' ? (
-          <Button onClick={handleClose}>Close</Button>
-        ) : undefined
-      }
+      dirty={!!lists && !summary}
+      footer={summary ? <Button onClick={onClose} className="max-sm:h-11 max-sm:w-full">Done</Button> : reviewFooter}
     >
-      {step === 'upload' && (
-        <label
-          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={onDrop}
-          className={`flex flex-col items-center justify-center gap-3 py-14 px-6 rounded-xl border-2 cursor-pointer text-center transition-colors ${
-            dragOver ? 'border-primary-500 bg-primary-500/5' : 'border-border/80 hover:border-primary-400'
-          } ${previewMutation.isPending ? 'pointer-events-none opacity-60' : ''}`}
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept={ACCEPTED_EXTENSIONS}
-            className="sr-only"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
-          />
-          <span className="flex items-center justify-center size-12 rounded-2xl bg-surface-hover text-text-muted border border-border/60">
-            <FileSpreadsheet className="size-6" />
-          </span>
-          <div className="flex flex-col gap-1">
-            <p className="t-card font-display font-semibold text-text">
-              {previewMutation.isPending ? 'Reading file…' : 'Drop a file here, or click to browse'}
-            </p>
-            <p className="t-meta font-display text-text-muted">CSV or Excel (.xlsx)</p>
-            <p className="t-meta font-display text-text-light pt-1">
-              Columns: Title, Description, Assignee (email or name), Priority, Start Date, Due Date, Department, Labels. Only Title is required.
-            </p>
-          </div>
-        </label>
-      )}
-
-      {step === 'review' && (
-        <div className="flex flex-col gap-3">
-          <p className="t-meta font-display text-text-muted">
-            {includedRows.length} of {rows.length} row{rows.length === 1 ? '' : 's'} included · rows outlined in amber need a second look, red need fixing.
-          </p>
-
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-surface-hover/30">
-                  <th className="text-left font-display font-semibold text-text-muted t-meta tracking-wide px-3 py-2">Title</th>
-                  <th className="text-left font-display font-semibold text-text-muted t-meta tracking-wide px-3 py-2">Assignee</th>
-                  <th className="text-left font-display font-semibold text-text-muted t-meta tracking-wide px-3 py-2">Department</th>
-                  <th className="text-left font-display font-semibold text-text-muted t-meta tracking-wide px-3 py-2">Priority</th>
-                  <th className="text-left font-display font-semibold text-text-muted t-meta tracking-wide px-3 py-2">Start</th>
-                  <th className="text-left font-display font-semibold text-text-muted t-meta tracking-wide px-3 py-2">Due</th>
-                  <th className="text-left font-display font-semibold text-text-muted t-meta tracking-wide px-3 py-2">Labels</th>
-                  <th className="w-10" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.rowIndex} className={`border-b border-border/60 last:border-b-0 align-top ${row.excluded ? 'opacity-40' : ''}`}>
-                    <td className="px-3 py-2">
-                      <input
-                        value={row.title}
-                        onChange={(e) => updateRow(row.rowIndex, { title: e.target.value })}
-                        disabled={row.excluded}
-                        placeholder="Title"
-                        className={`field-box w-40 ${requiredFieldRing(row.title.trim())}`}
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <Combobox
-                        value={row.assigneeId}
-                        onChange={(v) => updateRow(row.rowIndex, { assigneeId: v, assigneeConfidence: 'exact' })}
-                        options={assigneeOptions}
-                        emptyOptionLabel="Unassigned"
-                        placeholder={row.raw.assigneeName || 'Unassigned'}
-                        disabled={row.excluded}
-                        className={optionalFieldRing(row.assigneeId, row.raw.assigneeName, row.assigneeConfidence)}
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <Combobox
-                        value={row.departmentId}
-                        onChange={(v) => updateRow(row.rowIndex, { departmentId: v, departmentConfidence: 'exact' })}
-                        options={departmentOptions}
-                        emptyOptionLabel="No department"
-                        placeholder={row.raw.departmentName || 'No department'}
-                        disabled={row.excluded}
-                        className={optionalFieldRing(row.departmentId, row.raw.departmentName, row.departmentConfidence)}
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <Combobox
-                        value={row.priority}
-                        onChange={(v) => updateRow(row.rowIndex, { priority: v as ReviewRow['priority'] })}
-                        options={PRIORITY_OPTIONS}
-                        disabled={row.excluded}
-                      />
-                    </td>
-                    <td className="px-3 py-2 t-meta">
-                      {row.startDate.iso ? (
-                        <span className="text-text-secondary">{formatDate(row.startDate.iso)}</span>
-                      ) : row.startDate.raw ? (
-                        <span className="text-danger font-medium" title={`Couldn't parse "${row.startDate.raw}"`}>Invalid date</span>
-                      ) : (
-                        <span className="text-text-light">None</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 t-meta">
-                      {row.dueDate.iso ? (
-                        <span className="text-text-secondary">{formatDate(row.dueDate.iso)}</span>
-                      ) : row.dueDate.raw ? (
-                        <span className="text-danger font-medium" title={`Couldn't parse "${row.dueDate.raw}"`}>Invalid date</span>
-                      ) : (
-                        <span className="text-text-light">None</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 t-meta max-w-40">
-                      {row.tagIds.length > 0 && (
-                        <span className="text-text-secondary">{row.tagIds.map((id) => tagNameById.get(id)).filter(Boolean).join(', ')}</span>
-                      )}
-                      {row.unmatchedLabelNames.length > 0 && (
-                        <span className="flex items-center gap-1 text-warning font-medium mt-0.5" title={row.unmatchedLabelNames.join(', ')}>
-                          <TagIcon size={12} /> {row.unmatchedLabelNames.length} unmatched
-                        </span>
-                      )}
-                      {!row.tagIds.length && !row.unmatchedLabelNames.length && <span className="text-text-light">None</span>}
-                    </td>
-                    <td className="px-3 py-2 text-center">
-                      <button
-                        type="button"
-                        onClick={() => updateRow(row.rowIndex, { excluded: !row.excluded })}
-                        title={row.excluded ? 'Include row' : 'Exclude row'}
-                        aria-label={row.excluded ? 'Include row' : 'Exclude row'}
-                        className="p-1.5 rounded-md text-text-light hover:text-danger hover:bg-danger/10 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
-                      >
-                        <X size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {step === 'done' && summary && (
-        <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-          <span className="flex items-center justify-center size-12 rounded-2xl bg-success/10 text-success border border-success/20">
-            <PartyPopper className="size-6" />
-          </span>
-          <p className="t-card font-display font-semibold text-text">
-            {summary.created} delegation{summary.created === 1 ? '' : 's'} created
-          </p>
-
-          {summary.failed.length > 0 && (
-            <div className="w-full max-w-sm text-left mt-2">
-              <p className="t-meta font-display font-semibold text-danger flex items-center gap-1.5 mb-1.5">
-                <AlertCircle size={14} /> {summary.failed.length} row{summary.failed.length === 1 ? '' : 's'} failed
-              </p>
-              <ul className="flex flex-col gap-1 t-meta font-display text-text-muted max-h-32 overflow-y-auto">
-                {summary.failed.map((f) => (
-                  <li key={f.rowIndex}>Row {f.rowIndex}: {f.message}</li>
-                ))}
-              </ul>
-            </div>
+      {!lists && (
+        <ImportUpload
+          onFile={handleFile}
+          reading={previewMutation.isPending}
+          columns={COLUMNS}
+          actions={(
+            <Button variant="outline" size="sm" onClick={downloadTemplate}>
+              <Download size={16} aria-hidden="true" />
+              Download template
+            </Button>
           )}
+        />
+      )}
+
+      {lists && !summary && (
+        <div className="flex flex-col gap-3">
+          <ImportPickBar
+            picked={includedRows.length}
+            total={rows.length}
+            issue={unresolvedCount > 0 ? { tone: 'fix', text: `${unresolvedCount} to fix` } : null}
+            onPickAll={(picked) => setRows((prev) => prev.map((r) => ({ ...r, excluded: !picked })))}
+          />
+          <ImportLegend />
+          <ImportTable
+            label="Delegations in your file"
+            columns={columns}
+            rows={rows}
+            rowKey={(r) => r.rowIndex}
+            rowName={(r) => r.title || `row ${r.rowIndex}`}
+            isPicked={(r) => !r.excluded}
+            onPick={(r, picked) => updateRow(r.rowIndex, { excluded: !picked })}
+          />
         </div>
+      )}
+
+      {summary && (
+        <ImportResult
+          created={summary.created}
+          title={`${summary.created} ${summary.created === 1 ? 'delegation' : 'delegations'} created`}
+          failed={summary.failed.map((f) => ({ key: f.rowIndex, label: `Row ${f.rowIndex}`, message: f.message }))}
+        />
       )}
     </Modal>
   );

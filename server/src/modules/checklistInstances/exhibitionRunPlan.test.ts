@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { exhibitionSpan, planDailyExhibitionRuns, planExhibitionRuns, type PlanRun } from "./exhibitionRunPlan.js"
+import { exhibitionDayCover, exhibitionSpan, planDailyExhibitionRuns, planExhibitionRuns, type PlanRun } from "./exhibitionRunPlan.js"
 
 const day = (key: string) => new Date(`${key}T00:00:00.000Z`)
 const next = (key: string) => new Date(day(key).getTime() + 86_400_000)
@@ -132,5 +132,29 @@ describe("planDailyExhibitionRuns", () => {
             run({ id: "ahead", periodKey: "2026-12-12", ...exhibitionSpan({ start: "2026-12-12", end: "2026-12-14" }) }),
         ], TODAY, NOW)
         expect(plan).toEqual({ shorten: [], moveToToday: [], remove: [] })
+    })
+})
+
+describe("exhibitionDayCover", () => {
+    const ranges = [{ start: "2026-12-10", end: "2026-12-13" }]
+    const whole = { id: "w", ...exhibitionSpan(ranges[0]!) }
+    const fresh = { id: "d", periodStart: day("2026-12-11"), periodEnd: next("2026-12-11") }
+
+    it("marks a day between exhibitions as none, so the report shows a dash", () => {
+        expect(exhibitionDayCover(ranges, [whole], "2026-12-09", "2026-12-14")).toBe("none")
+        expect(exhibitionDayCover(ranges, [whole], "2026-12-14", "2026-12-14")).toBe("none")
+    })
+
+    it("shows the whole-exhibition run on each later day of the exhibition", () => {
+        expect(exhibitionDayCover(ranges, [whole], "2026-12-11", "2026-12-14")).toEqual([whole])
+        expect(exhibitionDayCover(ranges, [whole], "2026-12-13", "2026-12-14")).toEqual([whole])
+    })
+
+    it("leaves days after today empty: not due yet", () => {
+        expect(exhibitionDayCover(ranges, [whole], "2026-12-12", "2026-12-11")).toEqual([])
+    })
+
+    it("does not stretch a fresh-each-day run onto other days", () => {
+        expect(exhibitionDayCover(ranges, [fresh], "2026-12-12", "2026-12-14")).toEqual([])
     })
 })

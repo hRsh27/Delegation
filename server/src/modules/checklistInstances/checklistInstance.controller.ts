@@ -12,11 +12,20 @@ import { followsReviewedRuns, isAdminOrPc } from "../../utils/roles.js"
 import { routeParam } from "../../utils/routeParam.js"
 import { resetRunResponses } from "./checklistRunReset.js"
 import { parseCadence } from "./checklistCadence.js"
+import { headTeamOf, type InstanceListFilter } from "./checklistInstanceShared.js"
+import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 
 const parseIdsParam = (value: unknown): string[] | undefined => {
     if (typeof value !== "string" || !value) return undefined
     const ids = value.split(",").map((v) => v.trim()).filter(Boolean)
     return ids.length ? ids : undefined
+}
+
+/** Outside Admin/PC the team list is a department head's department plus the runs they review; anyone else sees only the runs they review. */
+const teamScopeOf = (user: AccessTokenPayload): Pick<InstanceListFilter, "reviewerId" | "teamOf"> => {
+    if (isAdminOrPc(user.role)) return {}
+    const teamOf = headTeamOf(user)
+    return teamOf ? { teamOf } : { reviewerId: user.sub }
 }
 
 const wantsOthersOnly = (req: Request) => req.query.excludeOwn === "1" || req.query.excludeOwn === "true"
@@ -57,8 +66,7 @@ export const checklistInstanceController = {
             status,
             cadence: parseCadence(req.query.cadence),
             assigneeId,
-            // Outside Admin/PC, the team list is the runs this person is picked on as a reviewer, not their whole department.
-            ...(isOrgWide ? {} : { reviewerId: req.user!.sub }),
+            ...teamScopeOf(req.user!),
             excludeUserId: wantsOthersOnly(req) ? req.user!.sub : undefined,
             from,
             to,
@@ -91,7 +99,7 @@ export const checklistInstanceController = {
 
     decisions: asyncHandler(async (req: Request, res: Response) => {
         const query = decisionsQuerySchema.parse(req.query)
-        res.json({ success: true, data: await checklistInstanceService.decisions(req.user!, query) })
+        res.json({ success: true, ...(await checklistInstanceService.decisions(req.user!, query)) })
     }),
 
     reopenApproval: asyncHandler(async (req: Request, res: Response) => {
@@ -139,7 +147,7 @@ export const checklistInstanceController = {
             cadence: parseCadence(req.query.cadence),
             verificationStatus: req.query.verificationStatus as InstanceVerificationStatus | undefined,
             departmentId: isOrgWide ? (req.query.departmentId as string | undefined) : undefined,
-            reviewerId: useDepartment ? req.user!.sub : undefined,
+            ...(useDepartment ? teamScopeOf(req.user!) : {}),
             excludeUserId: wantsVisible && wantsOthersOnly(req) ? req.user!.sub : undefined,
             from,
             to,

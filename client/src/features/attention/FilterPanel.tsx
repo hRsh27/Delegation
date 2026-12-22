@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { Button, CountBadge } from '../../components';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { FilterPanelCloseContext } from './filterPanelContext';
@@ -49,8 +49,8 @@ export const FilterPanel = ({ label, count, onReset, step, children }: FilterPan
           <CountBadge count={count} label={`${count} filters applied`} />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[min(20rem,calc(100vw-2rem))] p-0 data-[state=open]:slide-in-from-top-2 duration-200 ease-out motion-reduce:animate-none">
-        <div className="flex max-h-[min(80svh,40rem)] flex-col">
+      <PopoverContent align="start" collisionPadding={16} className="w-[min(20rem,calc(100vw-2rem))] p-0 data-[state=open]:slide-in-from-top-2 duration-200 ease-out motion-reduce:animate-none">
+        <div className="flex max-h-[min(80svh,40rem,var(--radix-popover-content-available-height))] flex-col">
           <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2.5">
             <h2 className="t-card font-display font-bold text-text">Filters</h2>
             {onReset && count > 0 && (
@@ -85,35 +85,4 @@ export const FilterSection = ({ title, children }: { title: string; children: Re
     <h3 className="t-meta font-display font-semibold text-text-secondary">{title}</h3>
     {children}
   </section>
-);
-
-export interface FilterChipItem {
-  key: string;
-  label: string;
-  /** Present when the chip is a filter the person can drop with one tap. */
-  onClear?: () => void;
-}
-
-// What is applied, shown next to the button so nobody has to open the panel to find out.
-export const FilterChips = ({ chips }: { chips: readonly FilterChipItem[] }) => (
-  <>
-    {chips.map((chip) => (
-      <span
-        key={chip.key}
-        className="inline-flex h-8 max-w-full items-center gap-1 rounded-full border border-border/60 bg-surface-hover/60 pl-3 pr-3 t-meta font-display font-semibold text-text-secondary has-[button]:pr-1"
-      >
-        <span className="truncate">{chip.label}</span>
-        {chip.onClear && (
-          <button
-            type="button"
-            onClick={chip.onClear}
-            aria-label={`Clear ${chip.label}`}
-            className="relative inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 after:absolute after:-inset-2.5 after:content-[''] hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40"
-          >
-            <X className="size-3.5" aria-hidden="true" />
-          </button>
-        )}
-      </span>
-    ))}
-  </>
 );

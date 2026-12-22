@@ -12,7 +12,7 @@ export const EVENT_TYPE_LABELS: Record<EventType, string> = {
 export const EVENT_TYPE_SOLID: Record<EventType, string> = {
   DEADLINE: 'bg-danger',
   ANNOUNCEMENT: 'bg-primary-600',
-  BROADCAST: 'bg-warning',
+  BROADCAST: 'bg-chart-fair',
 };
 
 export const EVENT_TYPE_ICONS: Record<EventType, typeof CalendarClock> = {
@@ -24,7 +24,7 @@ export const EVENT_TYPE_ICONS: Record<EventType, typeof CalendarClock> = {
 export const EVENT_TYPE_GRADIENT: Record<EventType, string> = {
   DEADLINE: 'linear-gradient(135deg, var(--color-danger) 0%, color-mix(in srgb, var(--color-danger) 70%, black) 100%)',
   ANNOUNCEMENT: 'linear-gradient(135deg, var(--color-primary-500) 0%, var(--color-primary-700) 100%)',
-  BROADCAST: 'linear-gradient(135deg, var(--color-warning) 0%, color-mix(in srgb, var(--color-warning) 70%, black) 100%)',
+  BROADCAST: 'linear-gradient(135deg, var(--color-chart-fair) 0%, color-mix(in srgb, var(--color-chart-fair) 70%, black) 100%)',
 };
 
 export type EventStatus = 'upcoming' | 'today' | 'week' | 'past';
@@ -92,4 +92,4 @@ export const EVENT_TYPE_FILTER_OPTIONS: { value: EventTypeFilter; label: string 
 export const EVENT_TYPE_FILTER_KEYS = EVENT_TYPE_FILTER_OPTIONS.map((o) => o.value);
 
 export const whenLabel = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });

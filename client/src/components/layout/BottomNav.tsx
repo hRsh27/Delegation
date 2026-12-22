@@ -25,6 +25,12 @@ import {
   ListTodo,
 } from 'lucide-react';
 
+const WORK_PATHS = ['/', '/tickets', '/tasks', '/todo', '/checklists'] as const;
+/** Work pages that are themselves the decision queue: the reminder pill would only cover their tabs. */
+const NO_REMINDER_PATHS: readonly string[] = ['/tickets/approvals'];
+/** Pages that sit under a different tab than their path: Team approvals is reached from Home, which carries the approval badge. */
+const TAB_FOR_PATH: Readonly<Record<string, string>> = { '/tickets/approvals': '/' };
+
 interface NavItem {
   to: string;
   label: string;
@@ -52,8 +58,11 @@ const APPROVAL_BADGE_TAB = '/';
 
 const GRID_COLS: Record<number, string> = { 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' };
 
-const matchesTab = (pathname: string, to: string, exact: boolean) =>
-  pathname === to || (!exact && pathname.startsWith(`${to}/`));
+const matchesTab = (pathname: string, to: string, exact: boolean) => {
+  const owner = TAB_FOR_PATH[pathname];
+  if (owner) return owner === to;
+  return pathname === to || (!exact && pathname.startsWith(`${to}/`));
+};
 
 const TINTS: Record<string, { pill: string; text: string }> = {
   primary: { pill: 'bg-primary-500/15', text: 'text-primary-600 dark:text-primary-300' },
@@ -109,10 +118,13 @@ export const BottomNav = () => {
   const prefetchRoute = usePrefetchRoute();
 
   if (isRunDetailPath(location.pathname)) return null;
+  // The reminder is a nudge back to open work: on reports and settings it only sits over the figures.
+  const onWorkPage = !NO_REMINDER_PATHS.includes(location.pathname)
+    && WORK_PATHS.some((p) => (p === '/' ? location.pathname === '/' : location.pathname === p || location.pathname.startsWith(`${p}/`)));
 
   return (
     <>
-    {role !== 'OWNER' && <ReminderPill badges={badges} />}
+    {role !== 'OWNER' && onWorkPage && <ReminderPill badges={badges} />}
     <nav
       className="app-bottom-chrome md:hidden fixed inset-x-0 bottom-0 z-40 px-3 pt-2 bg-background"
       style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
@@ -144,6 +156,7 @@ export const BottomNav = () => {
               key={to}
               to={to}
               end={exact}
+              aria-current={isActive ? 'page' : 'false'}
               onTouchStart={() => { prefetchRoute(to); if (holdsQuick) void loadQuickSheet(); }}
               onClick={onTap}
               {...(onLongPress

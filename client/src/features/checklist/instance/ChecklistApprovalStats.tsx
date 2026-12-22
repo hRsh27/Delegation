@@ -8,7 +8,7 @@ export type ApprovalStatCounts = Record<ApprovalStatKey, number>;
 const ITEMS: readonly StatusFigureItem<ApprovalStatKey>[] = [
   { key: 'waiting', kind: 'total', label: 'Waiting', note: 'All in your queue', help: 'Every checklist waiting on your review. Tap to show all.' },
   { key: 'old', kind: 'late', label: 'Over a day', short: 'Over 1d', note: 'Waiting 24h+', help: 'Waiting more than 24 hours. Tap to show only these, tap again to show all.' },
-  { key: 'attention', kind: 'due', label: 'Needs a look', short: 'Look', note: 'Flagged answers', help: 'Failed checks, missing or weak photos. Tap to show only these, tap again to show all.' },
+  { key: 'attention', kind: 'due', label: 'Needs a look', short: 'Flagged', note: 'Failed checks or photos', help: 'Failed checks, missing or weak photos. Tap to show only these, tap again to show all.' },
 ];
 
 interface ChecklistApprovalStatsProps {

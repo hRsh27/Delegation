@@ -26,11 +26,12 @@ export const ChecklistScoringGaps = () => {
           <Target size={18} aria-hidden />
         </span>
         <span className="flex flex-col gap-0.5 min-w-0 flex-1">
-          <span className="text-sm font-display font-bold text-text">
+          <span className="text-sm font-display font-bold leading-snug text-text">
             {questionCount} {questionCount === 1 ? 'question has' : 'questions have'} no good answer set
           </span>
           <span className="t-meta font-display text-text-muted leading-relaxed">
-            Across {gaps.length} {gaps.length === 1 ? 'checklist' : 'checklists'}. Answer compliance cannot count them until you set the right answer.
+            In {gaps.length} {gaps.length === 1 ? 'checklist' : 'checklists'}. Tap to set them.
+            <span className="max-sm:hidden"> Answer compliance cannot count them until you do.</span>
           </span>
         </span>
         <ChevronDown size={16} aria-hidden className={cn('shrink-0 text-text-muted transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]', open && 'rotate-180')} />

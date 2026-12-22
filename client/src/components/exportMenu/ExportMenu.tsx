@@ -27,6 +27,8 @@ export interface ExportMenuProps extends ExportSource {
   'aria-label'?: string;
   className?: string;
   iconOnly?: boolean;
+  /** Keeps the word "Export" beside the icon on phones too, where the button sits among labelled ones. */
+  labelOnPhone?: boolean;
   /** Adds a PDF choice; the caller decides how the PDF is made (usually a print view). */
   pdf?: { onSelect: () => void; hint?: string };
 }
@@ -50,7 +52,7 @@ const FormatItem = ({ label, hint, icon: Icon, tile, onSelect }: { label: string
 
 const isCounted = (table: ExportTable): table is { rows: TableRows; count: number } => !Array.isArray(table);
 
-export const ExportMenu = ({ disabled, more, onExported, 'aria-label': ariaLabel = 'Export', className, iconOnly = false, pdf, ...main }: ExportMenuProps) => {
+export const ExportMenu = ({ disabled, more, onExported, 'aria-label': ariaLabel = 'Export', className, iconOnly = false, labelOnPhone = false, pdf, ...main }: ExportMenuProps) => {
   const [busy, setBusy] = useState(false);
   const sources: ExportSource[] = [main, ...(more ?? [])];
   const grouped = sources.length > 1;
@@ -89,7 +91,7 @@ export const ExportMenu = ({ disabled, more, onExported, 'aria-label': ariaLabel
           className={cn('shrink-0 gap-1.5 pointer-coarse:min-w-11 max-sm:px-2.5', iconOnly && 'size-9 px-0 pointer-coarse:size-11', className)}
         >
           {busy ? <LoaderCircle size={14} strokeWidth={2.5} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download size={14} strokeWidth={2.5} aria-hidden="true" />}
-          <span className={iconOnly ? 'sr-only' : 'hidden sm:inline'}>{busy ? 'Preparing' : 'Export'}</span>
+          <span className={iconOnly ? 'sr-only' : labelOnPhone ? undefined : 'hidden sm:inline'}>{busy ? 'Preparing' : 'Export'}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-64 p-1.5">

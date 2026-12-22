@@ -1,5 +1,5 @@
 import { answerVerdict } from '../checklistCompliance';
-import { hasWeakPhoto, isFailedPhoto } from '../photoQuality';
+import { hasWeakPhoto, isFailedPhoto, passingPhotos } from '../photoQuality';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 
 export interface ItemFlags {
@@ -24,6 +24,21 @@ const generalPhotos = (item: Pick<ChecklistInstanceItem, 'images'>) =>
 
 export const generalPhotoCount = (item: Pick<ChecklistInstanceItem, 'images'>): number => generalPhotos(item).length;
 
+/** A Yes/No or Pass/Fail answer that asked for a photo, and whether a clear one was added. Null when the answer asked for none. */
+export const conditionalPhoto = (item: ChecklistInstanceItem): { has: boolean } | null => {
+  if (item.isNotApplicable) return null;
+  if (item.itemType !== 'YES_NO' && item.itemType !== 'PASS_FAIL') return null;
+  const answer = item.booleanAnswer;
+  if (answer !== 'YES' && answer !== 'NO') return null;
+  const actions = (answer === 'YES' ? item.yesActions : item.noActions) ?? [];
+  const photoRequiredAnyway = answer === 'YES' && (item.noActions ?? []).includes('REQUIRE_PHOTO');
+  if (!actions.includes('REQUIRE_PHOTO') && !photoRequiredAnyway) return null;
+  const images = (item.images ?? []).filter((img) => img.purpose === `CONDITIONAL_${answer}`);
+  const clear = passingPhotos(images);
+  const qualifying = item.requiresLivePhoto ? clear.filter((img) => img.captureMethod === 'LIVE').length : clear.length;
+  return { has: qualifying >= 1 };
+};
+
 export const photoBreakdown = (item: PhotoItem) => {
   const all = generalPhotos(item);
   const photos = all.filter((img) => !isFailedPhoto(img));
@@ -38,7 +53,8 @@ export const itemFlags = (item: ChecklistInstanceItem): ItemFlags => {
   const sentBack = item.sendBackCount > 0 && !waived;
   const bad = verdict === 'bad' && !sentBack;
   const photos = photoBreakdown(item);
-  const missingPhotos = item.itemType !== 'AUDIT' && !item.isNotApplicable && item.requiredImageCount > 0 && photos.qualifying < item.requiredImageCount;
+  const fixedPhotosShort = item.itemType !== 'AUDIT' && item.requiredImageCount > 0 && photos.qualifying < item.requiredImageCount;
+  const missingPhotos = !item.isNotApplicable && (fixedPhotosShort || conditionalPhoto(item)?.has === false);
   const notLive = missingPhotos && item.requiresLivePhoto && photos.gallery > 0;
   const reusedPhoto = !item.isNotApplicable && (item.images ?? []).some((img) => img.reusedFromEarlier === true);
   const oldPhoto = !item.isNotApplicable && !reusedPhoto && (item.images ?? []).some((img) => img.takenBeforeRun === true);

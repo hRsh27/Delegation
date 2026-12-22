@@ -31,9 +31,11 @@ interface FigureCardProps {
   compact?: boolean;
   error?: boolean;
   onRetry?: () => void;
+  /** No outline: for figures that already sit inside a panel, so the panel is the only box. */
+  bare?: boolean;
 }
 
-export const FigureCard = ({ label, short, help, value, tone, bar, loading, text, caption, format, decimals = 0, to, onClick, selected, compact = false, error = false, onRetry }: FigureCardProps) => {
+export const FigureCard = ({ label, short, help, value, tone, bar, loading, text, caption, format, decimals = 0, to, onClick, selected, compact = false, error = false, onRetry, bare = false }: FigureCardProps) => {
   const helpId = useId();
   const formatCount = useStatCountFormat();
   const failed = error && !loading;
@@ -61,6 +63,7 @@ export const FigureCard = ({ label, short, help, value, tone, bar, loading, text
         STAT_BOX,
         STAT_PHONE_CENTER,
         compact && 'max-sm:gap-0.5 max-sm:p-2',
+        bare && 'rounded-xl ring-0 sm:p-4',
         interactive && INTERACTIVE,
         failed && onRetry && 'ring-1 ring-danger/30',
         selected && !failed && cn(STAT_SURFACE_SELECTED, STAT_BAR_SMALL),

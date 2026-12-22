@@ -10,6 +10,7 @@ import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
 import { isDuplicateName } from '../orgCounts';
 import { ROLE_LABEL } from '../roleBadge';
 import { useDiscardGuard } from '../useDiscardGuard';
+import { useFinePointer } from '../../../lib/useMediaQuery';
 import { FormField, FormPreview, FormSection, ToggleField } from '../users/FormField';
 import type { Department } from '../../../api/departments';
 import type { AdminUser } from '../../../api/admin';
@@ -76,6 +77,7 @@ const DepartmentHeads = ({ heads, isPending, headOptional }: { heads: AdminUser[
 );
 
 export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: DepartmentFormProps) => {
+  const finePointer = useFinePointer();
   const isEditing = !!department;
   const createMutation = useCreateDepartmentMutation();
   const updateMutation = useUpdateDepartmentMutation();
@@ -132,7 +134,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
   );
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
       onClose={requestClose}
       icon={<Building2 className="w-5 h-5" />}
@@ -166,14 +168,14 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
               label="Department name"
               icon={Building2}
               placeholder="e.g. Customer Support"
-              autoFocus
+              autoFocus={finePointer}
               error={errors.name?.message}
               {...register('name')}
             />
           </FormSection>
 
           <FormSection title="Placement" icon={MapPin} description="Which store it works from, and who leads it.">
-            <FormField htmlFor="storeId" label="Store (optional)" icon={Store} hint="Pick the store this department works from.">
+            <FormField htmlFor="storeId" label="Store (optional)" icon={Store}>
               <Controller
                 control={control}
                 name="storeId"
@@ -197,7 +199,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
               control={control}
               name="headOptional"
               render={({ field }) => (
-                <ToggleField id="headOptional" checked={field.value} onChange={field.onChange} label="This department does not need a head" description={'Turn this on when Admin or PC approve its work, so it stays out of the "no head" warning.'} />
+                <ToggleField id="headOptional" checked={field.value} onChange={field.onChange} label="This department does not need a head" description={'Admin or PC approve its work, so it is left out of the "no head" warning.'} />
               )}
             />
 
@@ -205,7 +207,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
               control={control}
               name="alarmReminders"
               render={({ field }) => (
-                <ToggleField id="alarmReminders" checked={field.value} onChange={field.onChange} label="Checklist alarms" description="Rings on this team's phones at 11 AM and 4 PM for every checklist that is open and not done yet, including its late days, and once more 30 minutes before a daily one closes. They can snooze it." />
+                <ToggleField id="alarmReminders" checked={field.value} onChange={field.onChange} label="Checklist alarms" description="Rings on their phones for each open checklist at the alarm times in Settings, and 30 minutes before a daily one closes. They can snooze it." />
               )}
             />
 
@@ -213,7 +215,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
               control={control}
               name="checklistNaAllowed"
               render={({ field }) => (
-                <ToggleField id="checklistNaAllowed" checked={field.value} onChange={field.onChange} label="Allow N/A on checklists" description="Staff on this team can mark any question on their checklists not applicable." />
+                <ToggleField id="checklistNaAllowed" checked={field.value} onChange={field.onChange} label="Allow N/A on checklists" description="Staff can mark a question as not applicable." />
               )}
             />
 
@@ -221,13 +223,13 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
               control={control}
               name="checklistGalleryAllowed"
               render={({ field }) => (
-                <ToggleField id="checklistGalleryAllowed" checked={field.value} onChange={field.onChange} label="Allow gallery photos" description="Staff on this team can upload existing photos from the gallery, not only use the camera." />
+                <ToggleField id="checklistGalleryAllowed" checked={field.value} onChange={field.onChange} label="Allow gallery photos" description="Staff can add a photo from the gallery, not only take one." />
               )}
             />
           </FormSection>
 
           <FormSection title="Week off" icon={CalendarOff} description="Days this team does not work.">
-            <FormField label="Weekly days off" icon={CalendarOff} hint="Default for everyone here who has no week off of their own. A person's own week off wins." error={errors.weekOffDays?.message}>
+            <FormField label="Weekly days off" icon={CalendarOff} hint="For anyone here without a week off of their own." error={errors.weekOffDays?.message}>
               <Controller
                 control={control}
                 name="weekOffDays"

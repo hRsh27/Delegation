@@ -137,7 +137,7 @@ export const EventList = () => {
           icon={CalendarClock}
           title="No events yet"
           description={canManage ? 'Add a deadline, announcement or broadcast and it shows up here and on the calendar.' : 'Deadlines, announcements and broadcasts show up here once someone adds one.'}
-          action={canManage ? { label: 'New event', onClick: () => setShowForm(true) } : undefined}
+          action={canManage ? { label: 'New event', onClick: () => setShowForm(true), desktopOnly: true } : undefined}
         />
       );
     }

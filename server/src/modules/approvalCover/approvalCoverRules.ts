@@ -3,6 +3,8 @@ import type { Role } from "../../db/schema/core.js"
 export const COVER_ELIGIBLE_ROLES: readonly Role[] = ["ADMIN", "PC", "MANAGER", "SENIOR"]
 export const MAX_COVER_DAYS = 60
 export const MAX_ACTIVE_COVERS_GIVEN = 3
+/** How long after a stop it can still be undone. */
+export const RESTORE_WINDOW_MS = 10 * 60_000
 
 const DAY_MS = 86_400_000
 

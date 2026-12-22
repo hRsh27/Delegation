@@ -58,6 +58,7 @@ export const ItemScoreCard = ({ scoreAt, noun }: ItemScoreCardProps) => {
   const score = scoreAt(now);
   const completion = COMPLETION[score.completion];
   const compliance = COMPLIANCE[score.compliance];
+  const settled = score.scored && score.completion === 'done' && !!score.finishedAt;
   const urgent = score.compliance === 'not_counted' && score.dueAt && score.dueAt.getTime() - now < 3 * 3_600_000;
   return (
     <section aria-label="Score" className="@container flex flex-col gap-2 rounded-xl border border-border/60 bg-surface-hover/40 p-2.5">
@@ -66,13 +67,17 @@ export const ItemScoreCard = ({ scoreAt, noun }: ItemScoreCardProps) => {
           <Gauge size={14} strokeWidth={2.25} />
         </span>
         <span className="t-meta font-display font-semibold text-text-secondary">Score</span>
-        <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-success/10 px-1.5 py-px t-meta font-semibold text-success" title="Updates by itself">
-          <span className="relative flex size-1.5" aria-hidden="true">
-            <span className="absolute inline-flex size-full rounded-full bg-success opacity-60 motion-safe:animate-ping" />
-            <span className="relative inline-flex size-1.5 rounded-full bg-success" />
+        {settled ? (
+          <span className="ml-auto inline-flex items-center rounded-full bg-surface-hover px-1.5 py-px t-meta font-semibold text-text-muted">Final</span>
+        ) : score.scored && (
+          <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-success/10 px-1.5 py-px t-meta font-semibold text-success" title="Updates by itself">
+            <span className="relative flex size-1.5" aria-hidden="true">
+              <span className="absolute inline-flex size-full rounded-full bg-success opacity-60 motion-safe:animate-ping" />
+              <span className="relative inline-flex size-1.5 rounded-full bg-success" />
+            </span>
+            Live
           </span>
-          Live
-        </span>
+        )}
       </div>
       <div className="grid grid-cols-1 gap-1.5 @sm:grid-cols-2">
         <Cell label="Completion" {...completion} />

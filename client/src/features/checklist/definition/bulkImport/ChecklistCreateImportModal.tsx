@@ -194,11 +194,11 @@ export const ChecklistCreateImportModal = ({ open, onClose, initialFile }: Check
   };
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open={open}
       onClose={handleClose}
       title="Bulk create checklists"
-      description="Download the template, fill it, upload it."
+      description="Make many checklists at once from one sheet."
       icon={<UploadCloud size={18} className="text-primary-600" />}
       size="3xl"
       footer={views[step].footer}

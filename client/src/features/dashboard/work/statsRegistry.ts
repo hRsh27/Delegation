@@ -53,7 +53,7 @@ type ApprovalField = 'pending' | 'old' | 'fresh';
 export const APPROVAL_STATUS_FIELD: Partial<Record<StatusKey, ApprovalField>> = { pending: 'pending', delayed: 'old', due: 'fresh', total: 'pending' };
 
 export const APPROVAL_PARAMS: readonly { key: ApprovalParam; label: string; short: string }[] = [
-  { key: 'delegation', label: 'Delegation', short: 'Del' },
+  { key: 'delegation', label: 'Delegations', short: 'Del' },
   { key: 'tickets', label: 'Tickets', short: 'Tkt' },
   { key: 'checklist', label: 'Checklists', short: 'Chk' },
 ];
@@ -105,7 +105,7 @@ export const MODULE_STATS_SCHEMA: Readonly<Record<ModuleKey, ModuleSchema>> = {
     totalLabel: 'Total tickets',
   },
   delegation: {
-    key: 'delegation', label: 'Delegation', icon: CATEGORY_ICON.delegation, tone: 'success',
+    key: 'delegation', label: 'Delegations', icon: CATEGORY_ICON.delegation, tone: 'success',
     route: STAT_ROUTES.delegation,
     routes: { [STAT_ROUTES.delegation]: { status: QUICK, solo: { name: 'mine', value: '1' } } },
     statuses: ['pending', 'delayed', 'due', 'completed'],
