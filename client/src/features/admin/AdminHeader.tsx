@@ -7,8 +7,8 @@ import {
   Eye,
   LayoutDashboard,
   LogOut,
+  Menu,
   Moon,
-  PanelLeft,
   Settings,
   Sun,
   User,
@@ -16,6 +16,7 @@ import {
 import { NotificationBell } from '../notifications/NotificationBell';
 import { ViewAsPicker } from '../viewAs/ViewAsPicker';
 import { Dropdown, type DropdownAction } from '../../components/dropdown';
+import { BrandLogo } from '../../components/brandLogo';
 import { HeaderHeading } from '../../components/layout/HeaderHeading';
 import { greeting, headerDate } from '../dashboard/dashboardDisplay';
 import { useIsMobile } from '../../lib/useMediaQuery';
@@ -73,12 +74,20 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel }: AdminHeaderProps) =>
           <button
             id="admin-sidebar-toggle"
             onClick={onToggleSidebar}
-            className={cn('inline-flex', ICON_BUTTON, 'border border-border/60 bg-surface-hover/50')}
-            title="Toggle navigation sidebar"
-            aria-label="Toggle navigation sidebar"
+            className={cn('inline-flex md:hidden', ICON_BUTTON, 'border border-border/60 bg-surface-hover/50')}
+            aria-label="Open menu"
           >
-            <PanelLeft size={20} strokeWidth={2} />
+            <Menu size={18} strokeWidth={2} />
           </button>
+
+          <Link
+            to="/"
+            viewTransition
+            title="KaryaOS home"
+            className="hidden shrink-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 md:inline-flex"
+          >
+            <BrandLogo className="size-9" textClassName="hidden lg:inline-flex text-xl" />
+          </Link>
 
           <Link
             to="/"

@@ -1,13 +1,14 @@
-import { memo, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { usePendingVerificationChecklistInstancesQuery } from '../../features/checklist/hook';
 import { Link, NavLink, useLocation } from 'react-router';
 import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
+import { useConfirm } from '../confirmDialog';
 import { useIsMobile } from '../../lib/useMediaQuery';
 import { usePrefetchRoute } from '../../lib/routePrefetch';
 import { useOrgToday } from '../../features/checklist/useOrgToday';
 import { useChecklistReportDownload } from '../../features/checklist/report/useChecklistReport';
 import { windowFor } from '../../features/dashboard/scorePeriods';
+import { formatDayMonthYear } from '../../lib/dateFormat';
 import { useSwipeToClose } from '../../lib/useSwipeToClose';
 import { useTaskSummaryQuery } from '../../features/tasks/hook';
 import { useTicketSummaryQuery } from '../../features/tickets/hook';
@@ -16,6 +17,9 @@ import { badgeSummary, settledCounts, useTodayChecklistSummary } from './useNavB
 import { SidebarSummaryBadge, type SidebarSummaryData } from './SidebarSummaryBadge';
 import { BrandLogo } from '../brandLogo/BrandLogo';
 import { NavCountBadge } from './NavCountBadge';
+import { NavFlyout } from './NavFlyout';
+import { RailTip } from './RailTip';
+import { SidebarCollapseButton } from './SidebarCollapseButton';
 import { VerifyQueueBadge } from './VerifyQueueBadge';
 import { useExpandedGroups } from './useExpandedGroups';
 import {
@@ -32,8 +36,6 @@ import {
   ClipboardCheck,
   ShieldQuestion,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ListOrdered,
   Grid3x3,
   BarChart3,
@@ -52,10 +54,10 @@ interface NavChild {
 }
 
 const FILL_EXPORT_RANGES = [
-  { key: 'week', label: 'Export weekly' },
-  { key: 'month', label: 'Export monthly' },
-  { key: 'year', label: 'Export yearly' },
-  { key: 'all', label: 'Export all time' },
+  { key: 'week', label: 'Export weekly', title: 'Download the weekly report?' },
+  { key: 'month', label: 'Export monthly', title: 'Download the monthly report?' },
+  { key: 'year', label: 'Export yearly', title: 'Download the yearly report?' },
+  { key: 'all', label: 'Export all time', title: 'Download the all-time report?' },
 ] as const;
 
 interface NavItem {
@@ -106,30 +108,12 @@ const TINTS: Record<string, { idle: string; active: string }> = {
   neutral: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'bg-primary-800' },
 };
 
+const formatDay = (day: string) => formatDayMonthYear(new Date(`${day}T00:00:00`));
+
 const isChildActive = (child: NavChild, location: { pathname: string; search: string }) =>
   child.to.includes('?')
     ? `${location.pathname}${location.search}` === child.to
     : location.pathname === child.to;
-
-const RailTip = ({ label, show, children }: { label: string; show: boolean; children: ReactNode }) => !show ? (
-  <div className="flex flex-1 min-w-0">{children}</div>
-) : (
-  <Tooltip delayDuration={0}>
-    <TooltipTrigger asChild>
-      <div className="flex flex-1 min-w-0">{children}</div>
-    </TooltipTrigger>
-    {show && (
-      <TooltipContent
-        side="right"
-        sideOffset={12}
-        hideArrow
-        className="rounded-lg border border-primary-500/30 bg-primary-700 px-3 py-2 text-sm font-semibold text-white shadow-none dark:bg-primary-600"
-      >
-        {label}
-      </TooltipContent>
-    )}
-  </Tooltip>
-);
 
 interface SidebarProps {
   isOpen: boolean;
@@ -148,14 +132,23 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
   const isManager = user?.role === 'MANAGER';
   const isSenior = user?.role === 'SENIOR';
   const isOwner = user?.role === 'OWNER';
-  // Checklist-only exports, straight from the sidebar. Each downloads one workbook for its range.
+  // Checklist-only exports, straight from the sidebar. Each downloads one workbook for its range, once confirmed.
+  const confirm = useConfirm();
   const fillToday = useOrgToday();
   const fillDownload = useChecklistReportDownload();
   const fillExportChildren: NavChild[] = FILL_EXPORT_RANGES.map((r) => ({
     to: `/team/fill?export=${r.key}`,
     label: r.label,
-    onSelect: () => {
+    onSelect: async () => {
       const range = r.key === 'all' ? { from: '2000-01-01', to: fillToday } : windowFor(r.key, 0, fillToday);
+      const confirmed = await confirm({
+        title: r.title,
+        description: r.key === 'all'
+          ? 'An Excel file with every checklist up to today.'
+          : `An Excel file with checklists from ${formatDay(range.from)} to ${formatDay(range.to)}.`,
+        confirmLabel: 'Download',
+      });
+      if (!confirmed) return;
       fillDownload.mutate({ params: { from: range.from, to: range.to, groupBy: 'both' }, format: 'xlsx' });
     },
   }));
@@ -301,11 +294,15 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
       ? [{ to: '/verify', icon: ShieldQuestion, label: 'Verification Queue', tint: 'coral' }]
       : []),
     { to: '/leave', icon: CalendarOff, label: 'Leave & holidays', tint: 'success' },
-    ...(isAdmin || isPC ? [{ to: '/admin', icon: ShieldCheck, label: 'Overview', tint: 'danger' }] : []),
+  ];
+  /** Pinned under the scrolling list, so the way into the admin area never needs a scroll. */
+  const footerItems: NavItem[] = [
+    ...(isAdmin || isPC ? [{ to: '/admin', icon: ShieldCheck, label: 'Admin area', tint: 'danger' }] : []),
+    SETTINGS_ITEM,
   ];
   const leadsTeam = isManager || isSenior || isAdmin || isPC;
 
-  const topPaths = [...navItems, ...adminNavItems, SETTINGS_ITEM].map((item) => item.to);
+  const topPaths = [...navItems, ...adminNavItems, ...footerItems].map((item) => item.to);
   const matchesPath = (path: string) => location.pathname === path || location.pathname.startsWith(`${path}/`);
   const isShadowed = (to: string) => topPaths.some((path) => path !== to && path.startsWith(`${to}/`) && matchesPath(path));
   const hasMainItems = navItems.length > 0;
@@ -316,7 +313,6 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
         { title: 'Approvals', paths: ['/tickets/approvals', '/verify'] },
         { title: 'Team', paths: leadsTeam ? ['/analytics', '/team/bi', '/admin/scores', '/team/fill', '/leave'] : ['/analytics', '/team/bi', '/admin/scores', '/team/fill'] },
         ...(leadsTeam ? [] : [{ title: 'Time off', paths: ['/leave'] }]),
-        { title: 'Admin', paths: ['/admin'], dot: true },
       ];
 
   const handleNavClick = () => {
@@ -330,6 +326,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
     const hasChildren = !!children?.length;
     const isExpanded = expandedKeys.has(to);
     const showLabel = isDrawer || isOpen;
+    const hasSummary = !!SUMMARY_BY_LABEL[label];
     const entranceProps = {
       className: 'animate-in fade-in duration-150 ease-out motion-reduce:animate-none',
       style: { animationFillMode: 'backwards' as const },
@@ -370,6 +367,74 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
       );
     }
 
+    const link = (
+      <NavLink
+        viewTransition
+        to={to}
+        end={to === '/' || isShadowed(to)}
+        aria-current={hasActiveChild && showLabel && isExpanded ? 'false' : 'page'}
+        onClick={handleNavClick}
+        onMouseEnter={() => prefetchRoute(to)}
+        onFocus={() => prefetchRoute(to)}
+        onTouchStart={() => prefetchRoute(to)}
+        className={({ isActive }) =>
+          [
+            'group/link relative flex flex-1 min-w-0 items-center rounded-xl text-sm outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40',
+            isDrawer ? 'min-h-12 px-3 py-1.5' : 'px-2.5 py-1.5',
+            showLabel ? 'justify-start' : 'md:justify-center md:px-0',
+            isActive || hasActiveChild
+              ? cn('text-primary-700 dark:text-primary-300 font-semibold', !showLabel && 'bg-primary-50 dark:bg-primary-500/15')
+              : 'text-text-secondary font-medium hover:bg-surface-hover hover:text-text',
+          ].join(' ')
+        }
+      >
+        {({ isActive }) => (
+          <>
+            {!showLabel && (isActive || hasActiveChild) && (
+              <span aria-hidden="true" className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-1/2 bg-gold" />
+            )}
+            <span
+              className={[
+                'relative z-10 flex items-center justify-center shrink-0 size-9 rounded-xl transition-[background-color,color,transform] duration-150 group-active/link:scale-95 motion-reduce:group-active/link:scale-100',
+                isActive || hasActiveChild ? `${(TINTS[tint] ?? TINTS.primary).active} text-white` : (TINTS[tint] ?? TINTS.primary).idle,
+              ].join(' ')}
+            >
+              <Icon
+                size={20}
+                strokeWidth={isActive || hasActiveChild ? 2.4 : 2}
+                className="transition-transform duration-200 group-hover/link:scale-105"
+              />
+              {!showLabel && SUMMARY_BY_LABEL[label] && (
+                <NavCountBadge badge={{ due: SUMMARY_BY_LABEL[label].due, overdue: SUMMARY_BY_LABEL[label].overdue }} className="-top-1 -right-1" />
+              )}
+              {!showLabel && label === 'Verification Queue' && <VerifyQueueBadge compact />}
+            </span>
+            <span
+              className={[
+                'relative z-10 min-w-0 transition-all duration-300 ease-in-out',
+                showLabel ? `line-clamp-2 leading-tight ${isDrawer ? 'break-normal' : 'break-words'}` : 'truncate leading-none',
+                showLabel ? `${isDrawer ? 'max-w-none' : 'max-w-[11rem]'} opacity-100 ml-3` : 'max-w-0 opacity-0 ml-0',
+              ].join(' ')}
+            >
+              {label}
+            </span>
+            {SUMMARY_BY_LABEL[label] && badgeSummary(SUMMARY_BY_LABEL[label]) && (
+              <span className="sr-only">, {badgeSummary(SUMMARY_BY_LABEL[label])}</span>
+            )}
+            {label === 'Verification Queue' && <VerifyQueueBadge srOnly />}
+            {showLabel && label === 'Verification Queue' && <VerifyQueueBadge className="ml-auto" />}
+            {showLabel && (
+              <SidebarSummaryBadge
+                label={label}
+                data={SUMMARY_BY_LABEL[label]}
+                completedLabel={label === 'Tickets' ? 'Closed' : 'Completed'}
+              />
+            )}
+          </>
+        )}
+      </NavLink>
+    );
+
     return (
       <div key={to} className={entranceProps.className} style={entranceProps.style}>
         <div
@@ -380,74 +445,16 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
               : '',
           ].join(' ')}
         >
-          <RailTip label={label} show={!showLabel}>
-          <NavLink
-            viewTransition
-            to={to}
-            end={to === '/' || isShadowed(to)}
-            aria-current={hasActiveChild && showLabel && isExpanded ? 'false' : 'page'}
-            onClick={handleNavClick}
-            onMouseEnter={() => prefetchRoute(to)}
-            onFocus={() => prefetchRoute(to)}
-            onTouchStart={() => prefetchRoute(to)}
-            className={({ isActive }) =>
-              [
-                'group/link relative flex flex-1 min-w-0 items-center rounded-xl text-sm outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40',
-                isDrawer ? 'min-h-12 px-3 py-1.5' : 'px-2.5 py-1.5',
-                showLabel ? 'justify-start' : 'md:justify-center md:px-0',
-                isActive || hasActiveChild
-                  ? cn('text-primary-700 dark:text-primary-300 font-semibold', !showLabel && 'bg-primary-50 dark:bg-primary-500/15')
-                  : 'text-text-secondary font-medium hover:bg-surface-hover hover:text-text',
-              ].join(' ')
-            }
-          >
-            {({ isActive }) => (
-              <>
-                {!showLabel && (isActive || hasActiveChild) && (
-                  <span aria-hidden="true" className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-1/2 bg-gold" />
-                )}
-                <span
-                  className={[
-                    'relative z-10 flex items-center justify-center shrink-0 size-9 rounded-xl transition-[background-color,color,transform] duration-150 group-active/link:scale-95 motion-reduce:group-active/link:scale-100',
-                    isActive || hasActiveChild ? `${(TINTS[tint] ?? TINTS.primary).active} text-white` : (TINTS[tint] ?? TINTS.primary).idle,
-                  ].join(' ')}
-                >
-                  <Icon
-                    size={20}
-                    strokeWidth={isActive || hasActiveChild ? 2.4 : 2}
-                    className="transition-transform duration-200 group-hover/link:scale-105"
-                  />
-                  {!showLabel && SUMMARY_BY_LABEL[label] && (
-                    <NavCountBadge badge={{ due: SUMMARY_BY_LABEL[label].due, overdue: SUMMARY_BY_LABEL[label].overdue }} className="-top-1 -right-1" />
-                  )}
-                  {!showLabel && label === 'Verification Queue' && <VerifyQueueBadge compact />}
-                </span>
-                <span
-                  className={[
-                    'relative z-10 min-w-0 transition-all duration-300 ease-in-out',
-                    showLabel ? `line-clamp-2 leading-tight ${isDrawer ? 'break-normal' : 'break-words'}` : 'truncate leading-none',
-                    showLabel ? `${isDrawer ? 'max-w-none' : 'max-w-[11rem]'} opacity-100 ml-3` : 'max-w-0 opacity-0 ml-0',
-                  ].join(' ')}
-                >
-                  {label}
-                </span>
-                {SUMMARY_BY_LABEL[label] && badgeSummary(SUMMARY_BY_LABEL[label]) && (
-                  <span className="sr-only">, {badgeSummary(SUMMARY_BY_LABEL[label])}</span>
-                )}
-                {label === 'Verification Queue' && <VerifyQueueBadge srOnly />}
-              </>
-            )}
-          </NavLink>
-          </RailTip>
-
-          {showLabel && label === 'Verification Queue' && <VerifyQueueBadge />}
-
-          {showLabel && (
-            <SidebarSummaryBadge
+          {hasChildren && !showLabel ? (
+            <NavFlyout
               label={label}
-              data={SUMMARY_BY_LABEL[label]}
-              completedLabel={label === 'Tickets' ? 'Closed' : 'Completed'}
-            />
+              headingTo={to}
+              items={children.filter((child) => !child.soon).map((child) => ({ ...child, active: isChildActive(child, location) }))}
+            >
+              {link}
+            </NavFlyout>
+          ) : (
+            <RailTip label={label} show={!showLabel}>{link}</RailTip>
           )}
 
           {!hasChildren && showLabel && !isDrawer && <span aria-hidden="true" className="shrink-0 size-8 pointer-coarse:size-11" />}
@@ -469,7 +476,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
           )}
 
           {quickCreateTo && showLabel && !(isDrawer && hasChildren) && (
-            <NavLink
+            <Link
               viewTransition
               to={quickCreateTo}
               onClick={handleNavClick}
@@ -478,7 +485,12 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
               className="shrink-0 flex items-center justify-center size-8 pointer-coarse:size-11 rounded-lg text-text-muted hover:text-text hover:bg-surface-hover transition-[color,background-color,opacity] md:pointer-fine:opacity-0 md:pointer-fine:group-hover/row:opacity-100 md:pointer-fine:group-focus-within/row:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40"
             >
               <Plus size={16} strokeWidth={2.5} />
-            </NavLink>
+            </Link>
+          )}
+
+          {/* Holds the empty button slot, so the count badges line up down the list. */}
+          {showLabel && hasSummary && !quickCreateTo && !(isDrawer && hasChildren) && (
+            <span aria-hidden="true" className="shrink-0 size-8 pointer-coarse:size-11" />
           )}
         </div>
 
@@ -493,7 +505,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
             <div className="min-h-0">
               <div className={cn('flex flex-col gap-1 pt-1 pb-2', isDrawer ? 'pl-12' : 'pl-11')}>
                 {isDrawer && quickCreateTo && (
-                  <NavLink
+                  <Link
                     viewTransition
                     to={quickCreateTo}
                     onClick={handleNavClick}
@@ -501,7 +513,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
                   >
                     <Plus size={14} strokeWidth={2.5} aria-hidden />
                     {createLabel}
-                  </NavLink>
+                  </Link>
                 )}
                 {children!.map((child) => {
                   if (child.onSelect) {
@@ -649,7 +661,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
       </div>
 
       <div className="shrink-0 flex flex-col gap-1 pt-3 border-t border-border">
-        {renderNavItem(SETTINGS_ITEM, isDrawer)}
+        {footerItems.map((item) => renderNavItem(item, isDrawer))}
       </div>
 
     </div>
@@ -693,17 +705,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
           {renderContent(false)}
         </aside>
 
-        {onToggleCollapse && (
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-label={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-            title={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-            className="absolute top-1/2 right-3 z-30 flex size-6 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-text-muted outline-none transition-colors duration-150 ease-out cursor-pointer hover:text-primary-600 hover:border-primary-300 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 after:absolute after:-inset-2.5 after:rounded-full after:content-['']"
-          >
-            {isOpen ? <ChevronLeft size={16} strokeWidth={2.5} /> : <ChevronRight size={16} strokeWidth={2.5} />}
-          </button>
-        )}
+        {onToggleCollapse && <SidebarCollapseButton isOpen={isOpen} onToggle={onToggleCollapse} />}
       </div>
       )}
     </>

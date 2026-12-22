@@ -23,9 +23,9 @@ const RAIL_QUERY = '(min-width: 1024px)';
 
 const readSidebarExpanded = () => {
   try {
-    return localStorage.getItem(SIDEBAR_KEY) === 'open';
+    return localStorage.getItem(SIDEBAR_KEY) !== 'closed';
   } catch {
-    return false;
+    return true;
   }
 };
 
