@@ -90,7 +90,7 @@ export function DatePicker({
   const dateColumn = (
     <div className="flex flex-col gap-3 w-full sm:w-[17.5rem] min-w-0">
       {!hideQuickPicks && (
-      <div className="grid grid-cols-4 gap-1" role="group" aria-label="Quick choices">
+      <div className="flex gap-1" role="group" aria-label="Quick choices">
         {QUICK_PICKS.map((pick) => {
           const target = startOfDay(pick.resolve(today));
           const isActive = isSameDay(value, target);
@@ -103,8 +103,8 @@ export function DatePicker({
               aria-pressed={isActive}
               onClick={() => { selectDay(target); setViewMonth(target); }}
               className={cn(
-                'h-9 pointer-coarse:h-11 px-1 rounded-lg t-meta font-display font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-40 [-webkit-tap-highlight-color:transparent]',
-                isActive ? 'bg-primary-800 text-white dark:from-primary-400 dark:to-primary-600' : 'bg-surface-hover/80 text-text-secondary hover:bg-primary-500/10 hover:text-primary-700 dark:hover:text-primary-300',
+                'h-9 pointer-coarse:h-11 flex-auto px-1 rounded-lg t-meta font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-40 [-webkit-tap-highlight-color:transparent]',
+                isActive ? 'bg-primary-800 text-white dark:bg-primary-600' : 'bg-surface-hover/80 text-text-secondary hover:bg-primary-500/10 hover:text-primary-700 dark:hover:text-primary-300',
               )}
             >
               {pick.label}
@@ -129,7 +129,7 @@ export function DatePicker({
         type="button"
         disabled={!value}
         onClick={() => setOpen(false)}
-        className="w-full h-9 pointer-coarse:h-11 rounded-lg bg-primary-800 hover:brightness-110 text-white text-sm font-display font-semibold tabular-nums transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full h-9 pointer-coarse:h-11 rounded-lg bg-primary-800 dark:bg-primary-600 hover:brightness-110 text-white text-sm font-display font-semibold tabular-nums transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {value ? `Set ${formatDay(value)}, ${formatClock(value)}` : 'Pick a day first'}
       </button>
@@ -202,10 +202,11 @@ export function DatePicker({
       )}
     >
       {phoneTabs}
-      <div className="flex flex-col sm:flex-row sm:gap-5">
-        <div className={cn(showTime && panel === 'time' && 'max-sm:hidden')}>{dateColumn}</div>
+      {/* On a phone both panels share one cell, so the sheet keeps its height when the tab changes. */}
+      <div className="grid sm:flex sm:gap-5">
+        <div className={cn('min-w-0 max-sm:[grid-area:1/1]', showTime && panel === 'time' && 'max-sm:invisible')}>{dateColumn}</div>
 
-        {showTime && isPhone && panel === 'time' && clock}
+        {showTime && isPhone && <div className={cn('min-w-0 [grid-area:1/1]', panel === 'date' && 'invisible')}>{clock}</div>}
 
         {desktopClock}
       </div>

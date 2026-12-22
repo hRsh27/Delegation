@@ -4,6 +4,8 @@
 @plugin "tailwindcss-debug-screens";
 
 @variant dark ([data-theme="dark"] &);
+/* Small phones, and any phone held sideways. */
+@custom-variant short (@media (max-height: 600px));
 
 @theme {
   --color-primary-50: #eef3f8;

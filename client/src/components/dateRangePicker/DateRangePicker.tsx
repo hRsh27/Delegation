@@ -225,7 +225,7 @@ export function DateRangePicker({
   };
 
   const hasValue = !!value.from || !!value.to;
-  const clock = (d: Date) => (showTime ? `, ${formatClock(d)}` : '');
+  const clock = (d: Date) => (showTime ? `, ${dueOnly ? endClock(d) : formatClock(d)}` : '');
   const shortSpan = !showTime && !dueOnly && value.from && value.to ? compactSpan(value.from, value.to) : null;
   const label = shortSpan ?? (hasValue
     ? [
@@ -234,17 +234,15 @@ export function DateRangePicker({
       ].filter(Boolean).join(' to ')
     : placeholder);
 
-  const tileSlots = dueOnly
-    ? [{ key: 'to' as const, label: 'Due', date: value.to }]
-    : [{ key: 'from' as const, label: 'Start', date: value.from }, { key: 'to' as const, label: 'End', date: value.to }];
+  const tileSlots = [{ key: 'from' as const, label: 'Start', date: value.from }, { key: 'to' as const, label: 'End', date: value.to }];
   const tileTriggerButton = (
     <button
       type="button"
       disabled={disabled}
-      aria-label={hasValue ? `${dueOnly ? 'Due' : 'Dates'}: ${label}` : placeholder}
+      aria-label={hasValue ? `Dates: ${label}` : placeholder}
       className={cn(
         'field-box grid items-stretch gap-3 text-left cursor-pointer',
-        tileSlots.length === 2 ? 'grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]' : 'grid-cols-1',
+        'grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]',
         invalid && !open && 'border-danger',
         hasValue && !disabled && 'pr-10 pointer-coarse:pr-12',
         triggerClassName,
@@ -253,7 +251,7 @@ export function DateRangePicker({
       {tileSlots.map((slot) => (
         <span key={slot.key} className="contents">
           <span className="flex min-w-0 items-center gap-2">
-            <span className={"shrink-0 text-text-muted"} aria-hidden="true">
+            <span className="shrink-0 text-text-muted" aria-hidden="true">
               {slot.key === 'from' ? <CalendarIcon size={16} /> : <Clock size={16} />}
             </span>
             <span className="flex min-w-0 flex-col">
@@ -282,29 +280,27 @@ export function DateRangePicker({
       ? (active === 'from' ? 'Tap a day to set the start. The start is optional.' : 'Tap a day to set the end.')
       : pickingEnd ? 'Now pick the last day' : complete ? 'Range set' : 'Pick the first day';
 
-  const slots = dueOnly
-    ? ([{ key: 'to', label: 'Due', date: draft.to, active: !draft.to }] as const)
-    : ([
-        { key: 'from', label: 'Start', date: draft.from, active: slotMode ? active === 'from' : !pickingEnd },
-        { key: 'to', label: 'End', date: draft.to, active: slotMode ? active === 'to' : pickingEnd },
-      ] as const);
+  const slots = [
+    { key: 'from', label: 'Start', date: draft.from, active: slotMode ? active === 'from' : !pickingEnd },
+    { key: 'to', label: 'End', date: draft.to, active: slotMode ? active === 'to' : pickingEnd },
+  ] as const;
 
   const dateColumn = (
     <div className="flex flex-col gap-3 w-full sm:w-[19.5rem] min-w-0">
-      {!hidePresets && <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick choices">
+      {!hidePresets && <div className={dueOnly ? 'grid grid-cols-4 gap-1.5' : 'flex flex-wrap gap-1.5'} role="group" aria-label="Quick choices">
         {presets.map((preset) => (
           <button
             key={preset.label}
             type="button"
             onClick={() => applyPreset(preset)}
-            className="h-8 pointer-coarse:h-11 px-3 rounded-full border border-border/70 bg-surface-hover/60 text-sm font-medium text-text-secondary hover:border-primary-500/40 hover:bg-primary-500/10 hover:text-primary-700 dark:hover:text-primary-300 transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
+            className={cn('h-8 pointer-coarse:h-11 px-3 whitespace-nowrap rounded-full border border-border/70 bg-surface-hover/60 text-sm font-medium text-text-secondary hover:border-primary-500/40 hover:bg-primary-500/10 hover:text-primary-700 dark:hover:text-primary-300 transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]', dueOnly && 'px-0')}
           >
             {preset.label}
           </button>
         ))}
       </div>}
 
-      <div className={cn('grid items-center gap-2', slots.length === 2 ? (slotMode ? 'grid-cols-2' : 'grid-cols-[1fr_auto_1fr]') : 'grid-cols-1')}>
+      {!dueOnly && <div className={cn('grid items-center gap-2', slotMode ? 'grid-cols-2' : 'grid-cols-[1fr_auto_1fr]')}>
         {slots.map((slot, i) => {
           const body = (
             <>
@@ -346,7 +342,7 @@ export function DateRangePicker({
             </div>
           );
         })}
-      </div>
+      </div>}
 
       <CalendarGrid
         month={viewMonth}
@@ -357,7 +353,7 @@ export function DateRangePicker({
         today={today}
       />
 
-      <div className="flex items-center justify-between gap-2 min-h-8">
+      <div className={cn('flex items-center justify-between gap-2 min-h-8', showTime && !(slotMode && active === 'from') && 'max-sm:sr-only')}>
         <p className="t-meta font-display text-text-muted" role="status">{hint}</p>
         {slotMode && active === 'from' && draft.from && (
           <button
@@ -451,15 +447,16 @@ export function DateRangePicker({
       popoverClassName={showTime ? undefined : 'p-3'}
       sheetFooter={showTime && (
         <Button variant="primary" onClick={() => setOpen(false)} disabled={!complete} className="w-full h-11 font-display">
-          {complete ? 'Done' : dueOnly ? 'Pick the due day' : slotMode ? 'Pick the end day' : pickingEnd ? 'Now pick the last day' : 'Pick the first day'}
+          {complete ? (dueOnly && draft.to ? `Set ${formatDay(draft.to)}, ${endClock(draft.to)}` : 'Done') : dueOnly ? 'Pick the due day' : slotMode ? 'Pick the end day' : pickingEnd ? 'Now pick the last day' : 'Pick the first day'}
         </Button>
       )}
-      trigger={tiles ? tileTriggerButton : (
+      trigger={tiles && !dueOnly ? tileTriggerButton : (
         <button
           type="button"
           disabled={disabled}
           className={cn(
             'field-box flex items-center gap-2 text-left cursor-pointer',
+            invalid && !open && 'border-danger',
             hasValue && !disabled && 'pr-10 pointer-coarse:pr-12',
             triggerClassName,
           )}
@@ -486,9 +483,10 @@ export function DateRangePicker({
       )}
     >
       {phoneTabs}
-      <div className={cn('sm:grid sm:gap-4', showTime && 'sm:grid-cols-[19.5rem_15rem]')}>
-        <div className={cn(showTime && tab === 'time' && 'max-sm:hidden')}>{dateColumn}</div>
-        {timeColumn && <div className={cn(tab === 'date' && 'max-sm:hidden')}>{timeColumn}</div>}
+      {/* On a phone both panels share one cell, so the sheet keeps its height when the tab changes. */}
+      <div className={cn('grid sm:gap-4', showTime && 'sm:grid-cols-[19.5rem_15rem]')}>
+        <div className={cn('min-w-0 max-sm:[grid-area:1/1]', showTime && tab === 'time' && 'max-sm:invisible')}>{dateColumn}</div>
+        {timeColumn && <div className={cn('min-w-0 max-sm:[grid-area:1/1]', tab === 'date' && 'max-sm:invisible')}>{timeColumn}</div>}
       </div>
     </PickerShell>
   );
