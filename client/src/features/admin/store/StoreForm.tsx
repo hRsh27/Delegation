@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Building2, CalendarOff, ExternalLink, Hash, MapPin, Store as StoreIcon, Users } from 'lucide-react';
-import { Input, Button, Modal, InlineError, BadgeIconTile, WeekdayPicker, badgeTone, formatWeekdays } from '../../../components';
-import { useCreateStoreMutation, useUpdateStoreMutation, useUsersQuery } from '../hook';
-import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
+import { CalendarOff, ExternalLink, Hash, MapPin, Store as StoreIcon } from 'lucide-react';
+import { Input, Button, Modal, InlineError, WeekdayPicker } from '../../../components';
+import { useCreateStoreMutation, useUpdateStoreMutation } from '../hook';
+import { useStoresQuery } from '../../tickets/hook';
 import { isDuplicateName } from '../orgCounts';
 import { useDiscardGuard } from '../useDiscardGuard';
 import { useFinePointer } from '../../../lib/useMediaQuery';
-import { FormField, FormPreview, FormSection } from '../users/FormField';
+import { FormField, FormSection } from '../users/FormField';
 import type { Store } from '../../../api/stores';
 
 const buildStoreSchema = (existing: Store[] | undefined, ignoreId: string | undefined) =>
@@ -42,8 +42,6 @@ const suggestCode = (name: string, taken: Set<string>) => {
   return stem;
 };
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 interface StoreFormProps {
   onClose: () => void;
   store?: Store;
@@ -60,8 +58,6 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
   const mutation = isEditing ? updateMutation : createMutation;
 
   const { data: stores } = useStoresQuery();
-  const { data: departments } = useDepartmentsQuery();
-  const { data: users } = useUsersQuery();
   const schema = useMemo(() => buildStoreSchema(stores, store?.id), [stores, store?.id]);
   const takenCodes = useMemo(
     () => new Set((stores ?? []).filter((s) => s.id !== store?.id && s.code).map((s) => (s.code ?? '').toUpperCase())),
@@ -83,16 +79,13 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
     defaultValues: { name: store?.name || prefillName || '', code: initialCode, address: store?.address || '', weekOffDays: store?.weekOffDays ? [...store.weekOffDays] : [] },
   });
 
-  const [nameValue, codeValue, addressValue, weekOffValue] = useWatch({ control, name: ['name', 'code', 'address', 'weekOffDays'] });
+  const [codeValue, addressValue] = useWatch({ control, name: ['code', 'address'] });
   const codeIsSuggested = !isEditing && !!codeValue && codeValue === suggestedCode;
 
   const isPending = mutation.isPending;
   const requestClose = useDiscardGuard(isDirty, isPending, onClose);
 
-  const departmentCount = store ? (departments ?? []).filter((d) => d.storeId === store.id).length : 0;
-  const peopleCount = store ? (users ?? []).filter((u) => u.isActive && u.storeId === store.id).length : 0;
   const address = addressValue?.trim();
-  const previewTone = badgeTone(store?.id ?? 'new-store');
 
   const nameField = register('name', {
     onChange: (e: { target: { value: string } }) => {
@@ -131,10 +124,10 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
   );
 
   return (
-    <Modal hideDescriptionOnPhone
+    <Modal
       open
+      hideHeader
       onClose={requestClose}
-      icon={<StoreIcon className="w-5 h-5" />}
       title={isEditing ? 'Edit store' : 'New store'}
       description={isEditing ? "Update this store's name, code and address." : 'Add a place where checklists run.'}
       footer={footer}
@@ -142,31 +135,17 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
     >
       <form id="store-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <fieldset disabled={isPending} className="flex flex-col gap-4 sm:gap-5 disabled:opacity-60">
-          {(isEditing || !!nameValue?.trim()) && <FormPreview
-            tone={previewTone}
-            leadShape="square"
-            lead={<BadgeIconTile icon={StoreIcon} tone={previewTone} size="md" />}
-            title={nameValue?.trim() || 'New store'}
-            subtitle={address || 'No address yet'}
-            facts={[
-              !!codeValue?.trim() && { icon: Hash, label: codeValue.trim().toUpperCase() },
-              isEditing && { icon: Building2, label: plural(departmentCount, 'department', 'departments') },
-              isEditing && { icon: Users, label: plural(peopleCount, 'person', 'people') },
-              weekOffValue.length > 0 && { icon: CalendarOff, label: `Off ${formatWeekdays(weekOffValue)}` },
-            ]}
-          />}
-
-          <FormSection title="Basics" icon={StoreIcon} tone="coral" description="The name and code used across checklists.">
+          <FormSection title="Basics" bare>
             <Input id="name" label="Store name" icon={StoreIcon} placeholder="e.g. Karol Bagh" autoFocus={finePointer} error={errors.name?.message} {...nameField} />
             <div className="flex flex-col gap-1">
-              <Input id="code" label="Code (optional)" icon={Hash} placeholder="e.g. KB01" autoCapitalize="characters" className="" error={errors.code?.message} {...register('code')} />
+              <Input id="code" label="Code" optional icon={Hash} placeholder="e.g. KB01" autoCapitalize="characters" className="" error={errors.code?.message} {...register('code')} />
               {codeIsSuggested && <p className="px-1 t-meta font-display text-text-muted">Filled in from the name. Type over it to use your own.</p>}
             </div>
           </FormSection>
 
-          <FormSection title="Location" icon={MapPin} tone="coral" description="Where the store is.">
+          <FormSection title="Location" bare>
             <div className="flex flex-col gap-1.5">
-              <Input id="address" label="Address (optional)" icon={MapPin} placeholder="e.g. 12 Main Market, Karol Bagh" error={errors.address?.message} {...register('address')} />
+              <Input id="address" label="Address" optional icon={MapPin} placeholder="e.g. 12 Main Market, Karol Bagh" error={errors.address?.message} {...register('address')} />
               {address && (
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
@@ -174,14 +153,14 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
                   rel="noreferrer"
                   className="inline-flex w-fit items-center gap-1.5 min-h-9 px-1 t-meta font-display font-semibold text-primary-600 dark:text-primary-400 hover:underline outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 rounded-md"
                 >
-                  <ExternalLink className="size-3.5" aria-hidden />
+                  <ExternalLink className="size-4" aria-hidden />
                   Check it on Google Maps
                 </a>
               )}
             </div>
           </FormSection>
 
-          <FormSection title="Week off" icon={CalendarOff} tone="coral" description="Days this store is closed for the team.">
+          <FormSection title="Week off" bare>
             <FormField label="Weekly days off" icon={CalendarOff} hint="For anyone here without a week off of their own. A person's own days come first, then the store's, then the department's." error={errors.weekOffDays?.message}>
               <Controller
                 control={control}

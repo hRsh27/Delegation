@@ -96,10 +96,10 @@ export const DressTypeFormDialog = ({ onClose, dressType, onCreated, prefillName
   );
 
   return (
-    <Modal hideDescriptionOnPhone
+    <Modal
       open
+      hideHeader
       onClose={requestClose}
-      icon={<Shirt className="w-5 h-5" />}
       title={isEditing ? 'Edit dress type' : 'New dress type'}
       description="A dress type has its own list of things to check in an audit."
       size="sm"

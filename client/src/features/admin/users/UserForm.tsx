@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { UserPlus, UserPen, ClipboardCheck, ShieldCheck, Building2, Store, KeyRound, User, Mail, Phone, CalendarOff, Copy, Wand2, Pencil, Shirt, Network, AlertCircle, IdCard } from 'lucide-react';
+import { UserPlus, UserPen, ShieldCheck, Building2, Store, KeyRound, User, Mail, Phone, CalendarOff, Copy, Wand2, Pencil, Shirt, Network, AlertCircle, IdCard } from 'lucide-react';
 import { Input, Button, Modal, Combobox, Avatar, AvatarUpload, WeekdayPicker, InlineError, useConfirm, ROLE_LOOK, RadioCards, Segmented, badgeTone, formatWeekdays, type RadioCardOption } from '../../../components';
 import {
   useCreateUserMutation,
@@ -30,6 +30,7 @@ import { roleRadioOption } from '../customRoles/roleLookTone';
 import { PasswordSharedPanel, PasswordVisibilityToggle, ResetPasswordSection } from './PasswordPanels';
 import { MIN_PASSWORD_LENGTH, copyText, generatePassword } from './passwordTools';
 import { fullName } from './userDisplay';
+import { useFinePointer } from '../../../lib/useMediaQuery';
 
 const buildUserSchema = (isEditing: boolean) =>
   z
@@ -130,6 +131,7 @@ const GENDER_CHOICES = [
 
 export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) => {
   const isEditing = Boolean(user);
+  const finePointer = useFinePointer();
   const confirm = useConfirm();
   const { user: me } = useAuth();
   const isPcEditing = isEditing && me?.role === 'PC';
@@ -423,8 +425,9 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
       : 'Create an account and choose what they can see.';
 
   return (
-    <Modal hideDescriptionOnPhone={!created}
+    <Modal
       open
+      hideHeader={!created}
       onClose={created ? requestCloseCreated : requestClose}
       icon={isEditing ? <UserPen className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
       title={modalTitle}
@@ -439,7 +442,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
         <>
           <form id="user-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
             <fieldset disabled={isPending} className="flex flex-col gap-4 sm:gap-5 disabled:opacity-70">
-              <FormPreview
+              {isEditing && <FormPreview
                 tone={badgeTone(departmentName ? departmentId : null)}
                 lead={
                   isEditing && user ? (
@@ -466,17 +469,17 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                     ? { icon: CalendarOff, label: `Off ${formatWeekdays(weekOffValue)}` }
                     : inheritedOff && { icon: CalendarOff, label: `Off ${formatWeekdays(inheritedOff.days)} (${inheritedOff.from})` },
                 ]}
-              />
+              />}
 
-              <FormSection title="Basics" icon={User} description="Who they are and how to reach them.">
-                <div className="grid grid-cols-2 items-end gap-2.5 sm:gap-3">
-                  <Input id="firstName" label="First name" icon={User} autoComplete="off" error={errors.firstName?.message} {...register('firstName')} />
-                  <Input id="lastName" label="Last name (optional)" icon={User} autoComplete="off" error={errors.lastName?.message} {...register('lastName')} />
+              <FormSection title="Basics" bare>
+                <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 min-[360px]:gap-3">
+                  <Input id="firstName" label="First name" icon={User} autoFocus={finePointer} autoComplete="off" error={errors.firstName?.message} {...register('firstName')} />
+                  <Input id="lastName" label="Last name" optional icon={User} autoComplete="off" error={errors.lastName?.message} {...register('lastName')} />
                 </div>
 
                 <Input id="email" label="Email address" type="email" icon={Mail} autoComplete="off" error={errors.email?.message} {...register('email')} />
 
-                <Input id="phone" label="Phone (optional)" type="tel" inputMode="tel" icon={Phone} autoComplete="off" error={errors.phone?.message} {...register('phone')} />
+                <Input id="phone" label="Phone" optional type="tel" inputMode="tel" icon={Phone} autoComplete="off" error={errors.phone?.message} {...register('phone')} />
 
                 {isEditing ? (
                   <Input
@@ -490,12 +493,12 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                     {...register('employeeId')}
                   />
                 ) : (
-                  <p className="flex items-center gap-1.5 t-meta text-text-muted"><IdCard size={14} aria-hidden />An employee ID is given automatically when you create this person.</p>
+                  <p className="flex items-center gap-1.5 t-meta text-text-muted"><IdCard size={16} aria-hidden />An employee ID is given automatically when you create this person.</p>
                 )}
               </FormSection>
 
               {!isPcEditing && (
-              <FormSection title="Access" icon={ShieldCheck} description="How they sign in and what they can see.">
+              <FormSection title="Access">
                 {!isEditing && (
                   <div className="flex flex-col gap-2">
                     <Controller
@@ -528,7 +531,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                           setShowPassword(true);
                         }}
                       >
-                        <Wand2 size={13} aria-hidden />
+                        <Wand2 size={16} aria-hidden />
                         Generate
                       </Button>
                       <Button
@@ -538,7 +541,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                         onClick={() => copyText(passwordValue ?? '')}
                         disabled={!passwordValue}
                       >
-                        <Copy size={14} aria-hidden />
+                        <Copy size={16} aria-hidden />
                         Copy
                       </Button>
                     </div>
@@ -593,7 +596,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
               </FormSection>
               )}
 
-              <FormSection title="Placement" icon={Building2} description="The department and store they work in.">
+              <FormSection title="Placement">
                 <FormField htmlFor="departmentId" label="Department" icon={Building2} warning={departmentWarning}>
                   <Controller
                     control={control}
@@ -647,7 +650,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                 </FormField>
               </FormSection>
 
-              <FormSection title="Checklist settings" icon={ClipboardCheck} description="Used by audits and daily checklists.">
+              <FormSection title="Checklist settings">
                 {canSetQuestionView && (
                   <Controller
                     control={control}
@@ -663,7 +666,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                     )}
                   />
                 )}
-                <FormField label="Gender (optional)" icon={User} hint="Used to pick the right uniform checklist in audits.">
+                <FormField label="Gender" optional icon={User} hint="Used to pick the right uniform checklist in audits.">
                   <Controller
                     control={control}
                     name="gender"
@@ -687,7 +690,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
 
                 <FormField
                   htmlFor="dressTypeId"
-                  label="Dress type (optional)"
+                  label="Dress type" optional
                   icon={Shirt}
                   hint="An audit checks them against this type's list. No type uses their gender's list."
                 >

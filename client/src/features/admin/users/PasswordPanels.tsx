@@ -33,7 +33,7 @@ export const PasswordSharedPanel = ({ password, email, codeSent = false, onDone 
             {password}
           </code>
           <Button type="button" variant="outline" size="sm" onClick={() => copyText(password)}>
-            <Copy size={14} aria-hidden />
+            <Copy size={16} aria-hidden />
             Copy
           </Button>
         </div>
@@ -121,7 +121,7 @@ export const ResetPasswordSection = ({ userId, email, defaultExpanded = false, o
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="primary" size="sm" onClick={createTemporary} isLoading={resetMutation.isPending}>
-            <Wand2 size={13} aria-hidden />
+            <Wand2 size={16} aria-hidden />
             Create temporary password
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => setManual(true)} disabled={resetMutation.isPending}>
@@ -157,11 +157,11 @@ export const ResetPasswordSection = ({ userId, email, defaultExpanded = false, o
       />
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={generate} disabled={resetMutation.isPending}>
-          <Wand2 size={13} aria-hidden />
+          <Wand2 size={16} aria-hidden />
           Generate
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={() => copyText(password)} disabled={!password || resetMutation.isPending}>
-          <Copy size={14} aria-hidden />
+          <Copy size={16} aria-hidden />
           Copy
         </Button>
         <span className="flex-1" />

@@ -2,6 +2,7 @@ import { forwardRef, type ReactNode, type InputHTMLAttributes } from "react";
 import { AlertCircle, type LucideIcon } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { OptionalMark } from "./OptionalMark";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -9,6 +10,8 @@ function cn(...inputs: ClassValue[]) {
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: ReactNode;
+  /** Adds "(optional)" after the label. */
+  optional?: boolean;
   error?: string;
   suffix?: ReactNode;
   icon?: LucideIcon;
@@ -21,6 +24,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
   (
     {
       label,
+      optional = false,
       error,
       id,
       className,
@@ -51,6 +55,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               />
             )}
             {label}
+            {optional && <OptionalMark />}
           </label>
         )}
 

@@ -14,6 +14,7 @@ import { useTicketSummaryQuery } from '../../features/tickets/hook';
 import { useTodoSummaryQuery } from '../../features/todo/hook';
 import { badgeSummary, settledCounts, useTodayChecklistSummary } from './useNavBadges';
 import { SidebarSummaryBadge, type SidebarSummaryData } from './SidebarSummaryBadge';
+import { BrandLogo } from '../brandLogo/BrandLogo';
 import { NavCountBadge } from './NavCountBadge';
 import { VerifyQueueBadge } from './VerifyQueueBadge';
 import { useExpandedGroups } from './useExpandedGroups';
@@ -392,7 +393,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
             className={({ isActive }) =>
               [
                 'group/link relative flex flex-1 min-w-0 items-center rounded-xl text-sm outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40',
-                isDrawer ? 'px-3 py-3' : 'px-2.5 py-1.5',
+                isDrawer ? 'min-h-12 px-3 py-1.5' : 'px-2.5 py-1.5',
                 showLabel ? 'justify-start' : 'md:justify-center md:px-0',
                 isActive || hasActiveChild
                   ? cn('text-primary-700 dark:text-primary-300 font-semibold', !showLabel && 'bg-primary-50 dark:bg-primary-500/15')
@@ -462,7 +463,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
               <ChevronDown
                 size={16}
                 strokeWidth={2.5}
-                className={`transition-transform duration-300 ease-out ${isExpanded ? 'rotate-180 text-text' : 'rotate-0'}`}
+                className={`transition-transform duration-150 ease-out ${isExpanded ? 'rotate-180 text-text' : 'rotate-0'}`}
               />
             </button>
           )}
@@ -562,30 +563,25 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
   const renderContent = (isDrawer: boolean) => (
     <div className="flex flex-col gap-3 h-full w-full justify-between">
       <div className="relative flex flex-col gap-3 flex-1 min-h-0 overflow-hidden">
-        {(hasMainItems || isDrawer) && (isDrawer || isOpen) && (
-        <div className="flex items-center justify-between px-3 shrink-0">
-          {hasMainItems ? (
-            <p
-              className={[
-                't-meta font-bold text-text-light tracking-wider',
-                'overflow-hidden whitespace-nowrap transition-all duration-300 ease-in-out',
-                (isDrawer || isOpen) ? 'max-h-5 opacity-100' : 'max-h-0 opacity-0',
-              ].join(' ')}
-            >
-              My work
-            </p>
-          ) : <span aria-hidden="true" />}
-          {isDrawer && (
+        {isDrawer && (
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border pb-3">
+            <Link to="/" viewTransition onClick={handleNavClick} title="KaryaOS home" className="flex min-h-11 min-w-0 items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40">
+              <BrandLogo className="size-9" textClassName="text-xl" />
+            </Link>
             <button
               ref={closeButtonRef}
               type="button"
               onClick={onNavigate}
-              className="flex items-center justify-center size-11 rounded-full text-text-muted outline-none hover:text-text hover:bg-surface-hover transition-colors focus-visible:ring-2 focus-visible:ring-primary-500/40"
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-90"
               aria-label="Close menu"
             >
-              <X size={18} strokeWidth={2.5} aria-hidden="true" />
+              <X size={18} aria-hidden="true" />
             </button>
-          )}
+          </div>
+        )}
+        {hasMainItems && (isDrawer || isOpen) && (
+        <div className="flex items-center justify-between px-3 shrink-0">
+          <p className="t-meta font-bold text-text-light tracking-wider whitespace-nowrap">My work</p>
         </div>
         )}
 
@@ -679,7 +675,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
           onKeyDown={trapDrawerFocus}
           {...swipe.handlers}
           style={swipe.dragStyle}
-          className={`fixed top-0 left-0 z-50 w-[280px] max-w-[85vw] h-dvh flex flex-col rounded-r-3xl px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[calc(1.25rem+env(safe-area-inset-bottom))] bg-surface border-r border-border transition-[translate] duration-200 ease-out will-change-transform motion-reduce:transition-none ${
+          className={`fixed top-0 left-0 z-50 w-[280px] max-w-[85vw] h-dvh flex flex-col rounded-r-3xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(1.25rem+env(safe-area-inset-bottom))] bg-surface border-r border-border transition-[translate] duration-200 ease-out will-change-transform motion-reduce:transition-none ${
             isOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
           }`}
         >

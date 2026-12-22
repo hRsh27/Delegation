@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
-import { CircleOff, Merge, Tags, Trash2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Button, EmptyState, InlineError, PageHeader, SearchField, Skeleton, ViewToggle, useConfirm, type ViewTab } from '../../../components';
+import { CircleOff, Merge, Plus, Tags, Trash2 } from 'lucide-react';
+import { Button, EmptyState, Fab, InlineError, PageHeader, SearchField, Skeleton, ViewToggle, useConfirm, type ViewTab } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { useBulkDeleteTagsMutation, useMergeTagsMutation, useTagCleanupQuery } from '../../tags/hook';
 import type { TagDuplicateGroup, TagUsage } from '../../../api/tags';
@@ -11,6 +10,7 @@ import { alertTone, doneTone, plainTone, type StatusPhoneItem } from '../../dash
 import { DuplicateGroups } from './DuplicateGroups';
 import { LabelCard } from './LabelCard';
 import { LabelRow } from './LabelRow';
+import { NewLabelDialog } from './NewLabelDialog';
 import { SelectBox } from './labelParts';
 import { LIST_COLS, isUnused, plural } from './labelUsage';
 
@@ -83,6 +83,7 @@ const LoadingState = ({ view }: { view: LabelView }) => (
 export const LabelsPage = () => {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
+  const canCreate = isAdmin || user?.role === 'PC';
   const confirm = useConfirm();
   const { data, isPending, isError, refetch } = useTagCleanupQuery();
   const bulkDelete = useBulkDeleteTagsMutation();
@@ -91,6 +92,7 @@ export const LabelsPage = () => {
   const [show, setShow] = useState<Show>('all');
   const [search, setSearch] = useState('');
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [creating, setCreating] = useState(false);
   const [mergingKey, setMergingKey] = useState<string | null>(null);
 
   const tags = useMemo(() => data?.tags ?? [], [data]);
@@ -171,12 +173,15 @@ export const LabelsPage = () => {
         subtitle="Every label people can put on a ticket or a delegation. Merge the ones written more than one way, and clear out the ones nothing uses."
       />
 
+      {canCreate && loaded && <Fab actions={[{ key: 'new', label: 'New label', icon: Plus, onClick: () => setCreating(true) }]} />}
+      {creating && <NewLabelDialog tags={tags} onClose={() => setCreating(false)} />}
+
       {failed && <InlineError message="Could not load the labels. Check your connection and try again." onRetry={() => void refetch()} />}
 
       {loading && <LoadingState view={view} />}
 
       {loaded && tags.length === 0 && (
-        <EmptyState icon={Tags} title="No labels yet" description="Labels are created while raising a ticket or a delegation. They will show up here once someone adds one." />
+        <EmptyState icon={Tags} title="No labels yet" description="Labels sort tickets and delegations. Create the first one here, or while raising a ticket or a delegation." action={canCreate ? { label: 'New label', icon: Plus, onClick: () => setCreating(true), desktopOnly: true } : undefined} />
       )}
 
       {loaded && tags.length > 0 && (
@@ -211,6 +216,12 @@ export const LabelsPage = () => {
                 {plural(shown.length, 'label', 'labels')}
               </span>
               <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey="view:labels" shortcuts={false} />
+              {canCreate && (
+                <Button variant="primary" size="sm" onClick={() => setCreating(true)} className="h-9 font-display font-semibold pointer-coarse:h-11 max-md:hidden">
+                  <Plus size={16} aria-hidden />
+                  New label
+                </Button>
+              )}
             </div>
 
             {shown.length === 0 && (
@@ -274,9 +285,9 @@ export const LabelsPage = () => {
                   disabled={removable.length === 0}
                   isLoading={bulkDelete.isPending}
                   onClick={() => { void removeSelected(); }}
-                  className={cn('font-display font-semibold pointer-coarse:h-11')}
+                  className="font-display font-semibold pointer-coarse:h-11"
                 >
-                  {!bulkDelete.isPending && <Trash2 size={15} aria-hidden />}
+                  {!bulkDelete.isPending && <Trash2 size={16} aria-hidden />}
                   Delete ({removable.length})
                 </Button>
               </span>
