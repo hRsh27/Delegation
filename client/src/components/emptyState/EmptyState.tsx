@@ -37,7 +37,7 @@ export const EmptyState = ({ icon: Icon, title, description, tone = 'neutral', a
         {description && <p className="t-meta font-display text-text-light">{description}</p>}
         {action && (
           <Button variant="outline" size="sm" onClick={action.onClick} className="min-h-11 sm:min-h-0 rounded-md font-medium">
-            {action.icon && <action.icon size={13} />}
+            {action.icon && <action.icon size={14} />}
             {action.label}
           </Button>
         )}
@@ -56,7 +56,7 @@ export const EmptyState = ({ icon: Icon, title, description, tone = 'neutral', a
       )}
       {action && (
         <Button variant="outline" size="sm" onClick={action.onClick} className="mt-5 min-h-11 rounded-md font-medium sm:min-h-0">
-          {action.icon && <action.icon size={13} />}
+          {action.icon && <action.icon size={14} />}
           {action.label}
         </Button>
       )}

@@ -64,7 +64,7 @@ export const UserBulkPicker = ({ storeIds, selected, onChange, emptyHint, everyo
     <div className="flex flex-col gap-1.5 w-full">
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={selectEveryone} isLoading={loadingEveryone}>
-          {!loadingEveryone && <UsersRound size={13} className="text-text-muted shrink-0" />}
+          {!loadingEveryone && <UsersRound size={14} className="text-text-muted shrink-0" />}
           <span>{everyoneLabel}</span>
         </Button>
 
@@ -76,7 +76,7 @@ export const UserBulkPicker = ({ storeIds, selected, onChange, emptyHint, everyo
               <Button variant="outline" size="sm" isLoading={!!loadingDeptId}>
                 {!loadingDeptId && <Building2 size={13} className="text-text-muted shrink-0" />}
                 <span>Select all in a department</span>
-                <ChevronDown size={13} className="text-text-muted shrink-0" />
+                <ChevronDown size={16} className="text-text-muted shrink-0" />
               </Button>
             }
           />

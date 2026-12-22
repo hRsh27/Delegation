@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { m, useReducedMotion } from 'framer-motion';
 
 export const TOGGLE_TRACK = 'relative inline-flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-full bg-surface-hover/70 p-1 ring-1 ring-inset ring-border/50';
 
@@ -17,7 +17,7 @@ const SPRING = { type: 'spring', stiffness: 520, damping: 40, mass: 0.7 } as con
 export const TogglePill = ({ id }: { id: string }) => {
   const reduce = useReducedMotion();
   return (
-    <motion.span
+    <m.span
       layoutId={id}
       transition={reduce ? { duration: 0 } : SPRING}
       className="absolute inset-0 rounded-full bg-surface ring-1 ring-border/60"

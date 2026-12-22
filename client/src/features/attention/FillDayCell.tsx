@@ -56,7 +56,7 @@ const RunAnswers = ({ run }: { run: ChecklistInstance }) => {
         className="inline-flex min-h-11 w-fit items-center gap-1 rounded-lg t-meta font-display font-semibold text-primary-700 outline-none hover:text-primary-900 focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:min-h-9 dark:text-primary-300"
       >
         Open checklist
-        <ChevronRight size={14} aria-hidden="true" />
+        <ChevronRight size={16} aria-hidden="true" />
       </Link>
     </section>
   );

@@ -133,7 +133,7 @@ export const DepartmentExportPanel = ({ reportModule, description, filters }: De
         isLoading={exportMutation.isPending}
         disabled={!range.ready || exportMutation.isPending}
       >
-        {!exportMutation.isPending && <Download size={15} aria-hidden="true" />}
+        {!exportMutation.isPending && <Download size={16} aria-hidden="true" />}
         {exportMutation.isPending ? 'Preparing download' : `Download ${range.label}`}
       </Button>
     </div>

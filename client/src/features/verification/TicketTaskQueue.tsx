@@ -37,7 +37,7 @@ const DepartmentGroupCard = ({ group, now, onOpen }: { group: DepartmentGroup; n
         </div>
         <h3 className="t-card font-display font-bold text-text truncate">{group.name}</h3>
       </div>
-      <ChevronRight size={15} aria-hidden className="shrink-0 text-text-light" />
+      <ChevronRight size={16} aria-hidden className="shrink-0 text-text-light" />
     </div>
 
     <div className="flex flex-wrap items-center gap-1.5">

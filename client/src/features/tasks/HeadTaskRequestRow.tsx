@@ -53,7 +53,7 @@ export const HeadTaskRequestRow = ({ task, now, raiserName, assigneeName, depart
               <Avatar name={raiser} />
               <span className="truncate">{raiser ?? 'Someone'}</span>
             </span>
-            <ArrowRight size={13} className="shrink-0 text-text-light" strokeWidth={2.5} aria-hidden="true" />
+            <ArrowRight size={16} className="shrink-0 text-text-light" strokeWidth={2.5} aria-hidden="true" />
             <span className="inline-flex min-w-0 items-center gap-1.5">
               <Avatar name={assignee} />
               <span className={`truncate ${assignee ? '' : 'text-text-muted'}`}>{assignee ?? 'No person yet'}</span>
@@ -94,7 +94,7 @@ export const HeadTaskRequestRow = ({ task, now, raiserName, assigneeName, depart
           onClick={() => approveMut.mutate({ id: task.id })}
           isLoading={approveMut.isPending}
           disabled={busy}
-          className="h-11 gap-1.5 bg-success font-display font-semibold text-white hover:from-success/90 hover:to-success/70 hover:text-white sm:h-10"
+          className="h-11 gap-1.5 bg-success font-display font-semibold text-white hover:bg-success/90 hover:text-white sm:h-10"
         >
           <CircleCheck size={16} aria-hidden="true" />
           Approve

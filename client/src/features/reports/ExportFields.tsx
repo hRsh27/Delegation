@@ -7,7 +7,7 @@ import type { ReportFormat } from '../../api/reports';
 
 export const ExportField = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => (
   <div className="flex flex-col gap-2">
-    <span className="t-meta font-display font-semibold text-text-secondary">{label}</span>
+    <span className="t-label">{label}</span>
     {children}
     {hint && <p className="t-meta text-text-muted">{hint}</p>}
   </div>
@@ -61,7 +61,7 @@ export const ExportSummary = ({ period, format, scope }: { period: string; forma
   const look = FORMAT_LOOK[format];
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border/60 bg-surface-hover/40 p-3">
-      <span className="t-meta font-display font-semibold text-text-secondary">Your file</span>
+      <span className="t-label">Your file</span>
       <div className="flex flex-wrap items-center gap-1.5">
         <IconChip icon={CalendarRange} tone="bg-primary-800 dark:bg-primary-400" label={period} />
         <IconChip icon={look.icon} tone={look.tone} label={look.label} />

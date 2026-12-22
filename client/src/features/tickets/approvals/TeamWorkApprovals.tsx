@@ -166,7 +166,7 @@ export const TeamWorkApprovals = () => {
           <div className="flex flex-col gap-0.5">
           <h2 className="flex items-center gap-2 t-section font-display font-bold text-text">
             <span className="flex size-7 items-center justify-center rounded-lg bg-warning text-white" aria-hidden="true">
-              <Inbox size={15} strokeWidth={2.4} />
+              <Inbox size={16} strokeWidth={2.4} />
             </span>
             New requests <span className="font-normal text-text-muted tabular-nums">· {visibleRequests.length}</span>
           </h2>
@@ -188,7 +188,7 @@ export const TeamWorkApprovals = () => {
           <div className="flex flex-col gap-0.5">
             <h2 className="flex items-center gap-2 t-section font-display font-bold text-text">
               <span className="flex size-7 items-center justify-center rounded-lg bg-info text-white" aria-hidden="true">
-                <Inbox size={15} strokeWidth={2.4} />
+                <Inbox size={16} strokeWidth={2.4} />
               </span>
               New delegation requests <span className="font-normal text-text-muted tabular-nums">· {visibleDelegationRequests.length}</span>
             </h2>

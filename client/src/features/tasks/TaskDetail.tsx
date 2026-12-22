@@ -208,7 +208,7 @@ const TaskFooter = ({ task, canMove, canApprove, finalApproval, nextStatus, onAd
       <DropdownMenuContent align="end" className="w-60 rounded-xl">
         {onHold && (
           <DropdownMenuItem onClick={onHold} className="gap-2 py-2 cursor-pointer">
-            <PauseCircle size={15} className="text-warning" />
+            <PauseCircle size={16} className="text-warning" />
             <span className="font-medium text-sm">Put on hold</span>
           </DropdownMenuItem>
         )}
@@ -220,7 +220,7 @@ const TaskFooter = ({ task, canMove, canApprove, finalApproval, nextStatus, onAd
         )}
         {onReopen && (
           <DropdownMenuItem onClick={onReopen} className="gap-2 py-2 cursor-pointer">
-            <RotateCcw size={15} />
+            <RotateCcw size={16} />
             <span className="font-medium text-sm">{BACK_LABEL.done}</span>
           </DropdownMenuItem>
         )}
@@ -249,7 +249,7 @@ const TaskFooter = ({ task, canMove, canApprove, finalApproval, nextStatus, onAd
         )}
         {task.status === 'pending_approval' && (
           <span className="flex items-center gap-1.5 t-meta font-semibold text-status-approve">
-            <ShieldCheck size={15} /> {STATUS_LABEL.pending_approval}
+            <ShieldCheck size={16} /> {STATUS_LABEL.pending_approval}
           </span>
         )}
       </div>
@@ -263,7 +263,7 @@ const TaskFooter = ({ task, canMove, canApprove, finalApproval, nextStatus, onAd
             disabled={isAdvancing}
             onClick={onAdvance}
           >
-            {isAdvancing ? <Loader2 size={14} className="animate-spin shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
+            {isAdvancing ? <Loader2 size={14} className="animate-spin shrink-0" /> : <ChevronRight size={16} className="shrink-0" />}
             <span className="truncate">{FORWARD_LABEL[task.status] ?? `Move to ${STATUS_LABEL[nextStatus as keyof typeof STATUS_LABEL]}`}</span>
           </Button>
         )}

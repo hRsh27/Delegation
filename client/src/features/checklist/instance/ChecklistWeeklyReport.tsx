@@ -186,7 +186,7 @@ export const ChecklistWeeklyReport = ({ leading }: { leading?: ReactNode } = {})
             <details className="group t-meta font-display text-text-muted">
               <summary className="inline-flex items-center gap-1 min-h-9 pointer-coarse:min-h-11 cursor-pointer select-none font-semibold text-text-secondary hover:text-text list-none [&::-webkit-details-marker]:hidden">
                 How these figures are counted
-                <ChevronRight className="size-3.5 transition-transform duration-200 group-open:rotate-90" aria-hidden />
+                <ChevronRight className="size-4 transition-transform duration-200 group-open:rotate-90" aria-hidden />
               </summary>
               <p className="pb-1 leading-relaxed">
                 Completion in the tiles is the share of due checklists that got filled, on time or late. It counts whole checklists. In the table, Questions done counts questions instead: a checklist with 8 questions due on 6 days has 48 questions due, and the count shows how many were answered. Only checklists whose cutoff has passed or that are filled are counted; open ones show as +open and stay out of every percentage until they are filled or their cutoff passes. Met deadline is days filled before the cutoff out of days due, so late and not-filled days both count against it. On time (of finished) is the share of filled checklists that were filled before their cutoff. Answers right is good answers out of checked answers, with critical questions counted twice and sent-back ones counted as failed.

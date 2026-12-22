@@ -225,14 +225,14 @@ export const ScoresPage = () => {
             {trail.length > 0 && (
               <nav aria-label="Where you are" className="flex flex-wrap items-center gap-1.5">
                 <Button type="button" variant="ghost" size="sm" onClick={goBack} aria-label="Back one level" className="pointer-coarse:min-w-11">
-                  <ArrowLeft size={14} aria-hidden="true" />
+                  <ArrowLeft size={16} aria-hidden="true" />
                   <span className="hidden sm:inline">Back</span>
                 </Button>
                 {crumbs.map((item, i, all) => {
                   const last = i === all.length - 1;
                   return (
                     <span key={`${item.id}-${i}`} className="inline-flex items-center gap-1.5">
-                      {i > 0 && <ChevronRight className="size-3.5 shrink-0 text-text-light" aria-hidden="true" />}
+                      {i > 0 && <ChevronRight className="size-4 shrink-0 text-text-light" aria-hidden="true" />}
                       {last ? (
                         <span aria-current="page" className="t-card font-display font-bold text-text">{item.name}</span>
                       ) : (

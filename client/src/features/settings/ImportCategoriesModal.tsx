@@ -14,7 +14,7 @@ interface ImportCategoriesModalProps {
 
 type Row = CategoryProposal & { selected: boolean; hours: string };
 
-const FIELD = 'w-20 rounded-md border border-border bg-surface px-2 py-1.5 t-meta text-text outline-none focus:border-primary-600';
+const FIELD = 'field-box w-20';
 const MIN_ROWS_BY_DEFAULT = 3;
 const PRIORITY_VALUES: CategoryPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 const PRIORITY_OPTIONS = PRIORITY_VALUES.map((value) => ({ value, label: PRIORITY_CONFIG[value].label }));
@@ -320,7 +320,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
 
           <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-surface-hover/40 p-3 sm:flex-row sm:items-end sm:gap-4">
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <span className="t-meta font-display font-semibold text-text-secondary">Team for every category</span>
+              <span className="t-label">Team for every category</span>
               <Combobox
                 value={options.departmentId}
                 onChange={(value) => changeOptions({ departmentId: value })}
@@ -331,7 +331,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
             </div>
             <label className="flex min-h-11 cursor-pointer items-center gap-2.5 sm:pb-0.5">
               <Switch checked={options.fillHead} onChange={(next) => changeOptions({ fillHead: next })} />
-              <span className="t-meta font-display font-semibold text-text-secondary">Blank person goes to the team head</span>
+              <span className="t-label">Blank person goes to the team head</span>
             </label>
           </div>
 
@@ -415,7 +415,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
                             onClick={() => toggleOpen(row.key)}
                             className="mt-1.5 flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md t-meta font-display font-semibold text-primary-700 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300"
                           >
-                            <ChevronDown size={14} className={`transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`} aria-hidden />
+                            <ChevronDown size={16} className={`transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`} aria-hidden />
                             {expanded ? 'Hide details' : custom > 0 ? `See what each of ${custom} gets` : 'See details'}
                           </button>
                         )}

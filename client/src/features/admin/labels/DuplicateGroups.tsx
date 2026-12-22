@@ -29,7 +29,7 @@ export const DuplicateGroups = ({ groups, busyKey, canMerge, onMerge }: Duplicat
               {group.merge.map((tag) => (
                 <IconChip key={tag.id} icon={false} label={tag.name} title={`${tag.tickets + tag.tasks} in use`} />
               ))}
-              <ArrowRight className="size-3.5 shrink-0 text-text-muted" aria-label="becomes" />
+              <ArrowRight className="size-4 shrink-0 text-text-muted" aria-label="becomes" />
               <span className="t-meta font-display font-bold text-text">{group.keep.name}</span>
             </div>
             {canMerge && (
@@ -40,7 +40,7 @@ export const DuplicateGroups = ({ groups, busyKey, canMerge, onMerge }: Duplicat
                 onClick={() => onMerge(group)}
                 className="h-9 w-full min-w-0 font-display font-semibold max-sm:h-11 sm:w-auto sm:max-w-56 sm:shrink-0"
               >
-                <Merge size={15} aria-hidden className="shrink-0" />
+                <Merge size={16} aria-hidden className="shrink-0" />
                 <span className="truncate">Merge into “{group.keep.name}”</span>
               </Button>
             )}
