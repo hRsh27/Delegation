@@ -2,6 +2,7 @@ import { useState, type Dispatch, type FocusEvent, type SetStateAction } from 'r
 import { PANEL_CLASS, Segmented } from '../../../../components';
 import { cn } from '@/lib/utils';
 import type { ChecklistTemplate } from '../../../../api/checklistTemplates';
+import { SCORING_HINT, SCORING_OPTIONS } from './scoringCopy';
 import type { ChecklistScoringMode } from '../../../../api/checklistDefinitions';
 import { ImportFromTemplateField } from '../form/ImportFromTemplateField';
 import type { ItemDraft } from '../itemDraft';
@@ -11,16 +12,6 @@ import { BuilderQuestionsAside } from './BuilderQuestionsAside';
 import { ChecklistPreviewSheet } from './ChecklistPhonePreview';
 import { SettingList, SettingRow } from './SettingRow';
 import { QUESTION_TYPES, type QuestionTypeEntry } from './questionTypes';
-
-const SCORING_HINT: Record<ChecklistScoringMode, string> = {
-  RULE: 'Each answer is judged against what you marked good.',
-  POINTS: 'Ratings are added up into a percentage of the points on offer.',
-};
-
-const SCORING_OPTIONS: { value: ChecklistScoringMode; label: string; shortLabel?: string }[] = [
-  { value: 'RULE', label: 'Good answers' },
-  { value: 'POINTS', label: 'Points out of 100', shortLabel: 'Points /100' },
-];
 
 interface BuilderQuestionsStepProps {
   name: string;
@@ -61,7 +52,7 @@ export const BuilderQuestionsStep = ({
 
   return (
     <div className="@container/questions flex flex-col gap-4 sm:gap-6">
-      <SettingList className={cn(PANEL_CLASS, 'border-border/60 px-4')}>
+      <SettingList className={cn(PANEL_CLASS, 'border-border/60 px-4 max-sm:hidden')}>
         <SettingRow label="How this scores">
           <Segmented label="How this scores" value={scoringMode} onChange={onScoringModeChange} options={SCORING_OPTIONS} />
           <p className="t-meta text-text-muted">{SCORING_HINT[scoringMode]}</p>

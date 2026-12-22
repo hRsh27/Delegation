@@ -41,6 +41,8 @@ interface Options {
   storeNames: Map<string, string>;
   presenceById: Map<string, UserPresence>;
   pageSize: number;
+  /** Phones have no card or table view: the plain list is their default, teams the only other choice. */
+  phone: boolean;
 }
 
 const isRole = (v: string | null): v is Role => !!v && (ROLE_ORDER as string[]).includes(v);
@@ -54,7 +56,7 @@ const lastActiveValue = (p: UserPresence | undefined) => {
   return p.lastActiveAt ? new Date(p.lastActiveAt).getTime() : -1;
 };
 
-export const useFilteredUsers = ({ users, departmentNames, storeNames, presenceById, pageSize }: Options) => {
+export const useFilteredUsers = ({ users, departmentNames, storeNames, presenceById, pageSize, phone }: Options) => {
   const [params, setParams] = useSearchParams();
 
   const urlQ = params.get('q') ?? '';
@@ -79,7 +81,9 @@ export const useFilteredUsers = ({ users, departmentNames, storeNames, presenceB
   const sort: UserSortKey = isSortKey(sortParam) ? sortParam : 'name';
   const dir: SortDir = dirParam === 'asc' || dirParam === 'desc' ? dirParam : DEFAULT_DIR[sort];
   const viewParam = params.get('view');
-  const view: UserView = viewParam === 'table' || viewParam === 'list' || viewParam === 'group' ? viewParam : 'cards';
+  const defaultView: UserView = phone ? 'list' : 'cards';
+  const isKnownView = viewParam === 'group' || viewParam === 'list' || (viewParam === 'table' && !phone);
+  const view: UserView = isKnownView ? viewParam : defaultView;
 
   const update = useCallback((patch: Record<string, string | null>, keepPage = false) => {
     setParams((prev) => {
@@ -125,7 +129,7 @@ export const useFilteredUsers = ({ users, departmentNames, storeNames, presenceB
     else update({ sort: key === 'name' ? null : key, dir: null });
   }, [sort, dir, update]);
 
-  const setView = useCallback((next: UserView) => update({ view: next === 'cards' ? null : next }, true), [update]);
+  const setView = useCallback((next: UserView) => update({ view: next === defaultView ? null : next }, true), [update, defaultView]);
   const setPage = useCallback((next: number) => update({ page: next > 1 ? String(next) : null }, true), [update]);
 
   const beforeStatus = useMemo(() => {

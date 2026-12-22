@@ -1,17 +1,15 @@
-import { useMemo } from 'react';
 import { Check, PauseCircle, Trash2, UserRound } from 'lucide-react';
-import { Link } from 'react-router';
 import { Button, IconChip, NoticeBanner, Skeleton } from '../../../../components';
 import { cn } from '@/lib/utils';
-import { useAssignableUsersQuery, useDepartmentsQuery } from '../../hook';
-import { UserBulkPicker } from '../../UserBulkPicker';
 import { SelectedPeopleChips } from '../form/SelectedPeopleChips';
 import { RESPONSE_MODE_ICON, RESPONSE_MODE_LABEL } from '../form/formConstants';
 import { HiddenPeopleNotice } from './HiddenPeopleNotice';
 import { BuilderSection } from './BuilderSection';
-import { BuilderQuickAdd } from './BuilderQuickAdd';
+import { AssignPicker } from './AssignPicker';
 import { onRadioKeyDown } from './radioGroupKeys';
-import { peopleCount, splitByVisible, type StorePeople } from './useStorePeople';
+import { useAssignSummary } from './useAssignSummary';
+import type { StorePeople } from './useStorePeople';
+import { countText } from './countText';
 import type { ChecklistResponseMode } from '../../../../api/checklistDefinitions';
 
 interface BuilderAssignPanelProps {
@@ -29,51 +27,12 @@ const MODES: { value: ChecklistResponseMode; hint: string; example: string }[] =
   { value: 'PER_USER', hint: 'Every person chosen fills and submits their own copy.', example: 'Best for personal checks like uniform or cash.' },
 ];
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-type Counts = { people: number; departments: number; stores: number };
-
-const COPIES: Record<ChecklistResponseMode, (c: Counts) => number> = {
-  SHARED: (c) => Math.max(1, c.stores),
-  PER_DEPARTMENT: (c) => c.departments,
-  PER_USER: (c) => c.people,
-};
-
-const COPIES_TEXT: Record<ChecklistResponseMode, (copies: number, people: number) => string> = {
-  SHARED: (copies, people) => `${plural(copies, 'copy', 'copies')} each time it comes round, one per store. ${plural(people, 'person', 'people')} can fill it, and the first to finish completes it for everyone.`,
-  PER_DEPARTMENT: (copies) => `${plural(copies, 'copy', 'copies')} each time it comes round, one per department. People in a department share theirs.`,
-  PER_USER: (copies) => `${plural(copies, 'copy', 'copies')} each time it comes round. Every person fills, submits and is reviewed on their own.`,
-};
-
 const orNone = (n: number, caption: string, none: string) => (n === 0 ? none : caption);
 
 export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange, responseMode, onResponseModeChange, people }: BuilderAssignPanelProps) => {
-  const storeUsers = useAssignableUsersQuery(undefined, undefined, storeIds);
-  const { data: departments = [] } = useDepartmentsQuery();
-  const { shown, hidden } = splitByVisible(assigneeIds, people.storePersonIds);
-  const { hidden: gone } = splitByVisible(hidden, people.activePersonIds);
-  const otherStore = hidden.length - gone.length;
-  const hiddenMessage = [
-    gone.length > 0 && `${peopleCount(gone.length)} left or ${gone.length === 1 ? 'was' : 'were'} deactivated`,
-    otherStore > 0 && `${peopleCount(otherStore)} ${otherStore === 1 ? 'is' : 'are'} not in the selected stores`,
-  ].filter(Boolean).join(', ') + '. Saving drops them.';
-
-  const byDepartment = useMemo(() => {
-    const picked = new Set(shown);
-    const names = new Map(departments.map((d) => [d.id, d.name]));
-    const groups = new Map<string, number>();
-    for (const u of storeUsers.data ?? []) {
-      if (!picked.has(u.id)) continue;
-      const name = u.departmentId ? names.get(u.departmentId) ?? 'Other' : 'No department';
-      groups.set(name, (groups.get(name) ?? 0) + 1);
-    }
-    return [...groups.entries()];
-  }, [shown, storeUsers.data, departments]);
-
+  const { shown, hidden, hiddenMessage, byDepartment, copies, copiesText, isPending } = useAssignSummary({ storeIds, assigneeIds, responseMode, people });
   const peopleTotal = shown.length;
   const departmentTotal = byDepartment.length;
-  const copies = peopleTotal === 0 ? 0 : COPIES[responseMode]({ people: peopleTotal, departments: departmentTotal, stores: storeIds.length });
-  const copiesText = peopleTotal === 0 ? 'Pick people to see how many copies this makes.' : COPIES_TEXT[responseMode](copies, peopleTotal);
   const tiles = [
     { label: 'People', value: peopleTotal, caption: orNone(peopleTotal, 'to fill it in', 'nobody yet') },
     { label: 'Departments', value: departmentTotal, caption: orNone(departmentTotal, departmentTotal === 1 ? 'department' : 'departments', 'none yet') },
@@ -114,7 +73,7 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
           </span>
         }
       >
-        {storeUsers.isPending && peopleTotal > 0 ? (
+        {isPending && peopleTotal > 0 ? (
           <div className="flex flex-wrap gap-1.5" aria-busy="true">
             {['w-28', 'w-32', 'w-24'].map((w, i) => <Skeleton key={i} className={cn('h-8 rounded-full', w)} />)}
           </div>
@@ -122,27 +81,7 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
           <SelectedPeopleChips ids={shown} label="Assigned people" groupByDepartment onRemove={(id) => onAssigneeIdsChange(assigneeIds.filter((a) => a !== id))} />
         )}
 
-        <UserBulkPicker
-          storeIds={storeIds}
-          selected={shown}
-          onChange={(ids) => onAssigneeIdsChange([...hidden, ...ids])}
-          emptyHint={
-            <div className="flex flex-col gap-1.5 px-2 py-2 t-meta font-display text-text-muted">
-              <span className="font-semibold text-text">Nobody works at {storeIds.length === 1 ? 'this store' : 'these stores'} yet.</span>
-              <span>
-                Set each person's store in{' '}
-                <Link to="/admin/directory" className="font-semibold text-primary-700 underline underline-offset-2 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200">People & Teams</Link>
-                , or go back and pick a different store.
-              </span>
-            </div>
-          }
-        />
-
-        <BuilderQuickAdd
-          kinds={['person', 'department']}
-          storeIds={storeIds}
-          onPersonCreated={(person) => onAssigneeIdsChange(assigneeIds.includes(person.id) ? assigneeIds : [...assigneeIds, person.id])}
-        />
+        <AssignPicker storeIds={storeIds} assigneeIds={assigneeIds} onAssigneeIdsChange={onAssigneeIdsChange} people={people} />
       </BuilderSection>
 
       <BuilderSection title="How many copies" hint="Choose who shares a copy and who gets their own.">
@@ -183,7 +122,7 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
         <div className="flex flex-col gap-2 rounded-xl bg-surface-hover/60 p-3">
           <span className="flex items-center gap-2 t-meta font-display font-semibold text-text-secondary">
             <IconChip icon={RESPONSE_MODE_ICON[responseMode]} tone="bg-primary-600" label={RESPONSE_MODE_LABEL[responseMode]} />
-            <span className="tabular-nums">{copies > 0 ? plural(copies, 'copy', 'copies') : 'No copies yet'}</span>
+            <span className="tabular-nums">{copies > 0 ? countText(copies, 'copy', 'copies') : 'No copies yet'}</span>
           </span>
           <p className="t-meta font-display leading-relaxed text-text-secondary" aria-live="polite">{copiesText}</p>
           {byDepartment.length > 0 && responseMode === 'PER_DEPARTMENT' && (
