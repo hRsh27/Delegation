@@ -218,7 +218,7 @@ export const HeadDecisionPanel = ({
               onClick={() => { haptic('tap'); onApprove(); }}
               disabled={busy || approveDisabled}
               isLoading={isApproving}
-              className="h-11 gap-1.5 bg-success font-display font-semibold text-white hover:from-success/90 hover:to-success/70 hover:text-white sm:h-10"
+              className="h-11 gap-1.5 bg-success font-display font-semibold text-white hover:bg-success/90 hover:text-white sm:h-10"
             >
               <CircleCheck size={16} aria-hidden="true" />
               {approveLabel}

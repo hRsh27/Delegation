@@ -42,6 +42,13 @@
   /* Amber for "done, but late": sits apart from warning and danger, which are both red. */
   --color-late: #b45309;
   --color-info: #1c4972;
+  /* Priority has its own scale because warning and danger are both red. Solid colours sit behind white; -ink is for text on a tint. */
+  --color-priority-low: #566779;
+  --color-priority-medium: #b45309;
+  --color-priority-medium-ink: #a84a06;
+  --color-priority-high: #dc2626;
+  --color-priority-high-ink: #c81e1e;
+  --color-priority-critical: #8f1414;
   --color-status-todo: #94a3b8;
   --color-status-progress: #e0620d;
   --color-status-verify: #6366f1;
@@ -324,6 +331,9 @@ body {
   --color-alert: #c62828;
   --color-late: #fbbf24;
   --color-info: #7aa2e8;
+  --color-priority-medium-ink: #e08a1e;
+  --color-priority-high-ink: #f26b6b;
+  --color-priority-critical: #a81c1c;
   --color-vivid-red: #ff4d4d;
   --color-vivid-red-text: #ff8a8a;
   --color-vivid-green: #22d35f;

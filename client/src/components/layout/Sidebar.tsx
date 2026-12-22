@@ -92,13 +92,13 @@ const NAV: NavItem[] = [
 const SETTINGS_ITEM: NavItem = { to: '/settings', icon: Settings, label: 'Settings', tint: 'neutral' };
 
 const TINTS: Record<string, { idle: string; active: string }> = {
-  primary: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'from-primary-800 to-primary-800' },
-  info: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'from-primary-800 to-primary-800' },
-  coral: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'from-primary-800 to-primary-800' },
-  success: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'from-primary-800 to-primary-800' },
-  warning: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'from-primary-800 to-primary-800' },
-  danger: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'from-primary-800 to-primary-800' },
-  neutral: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'from-primary-800 to-primary-800' },
+  primary: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'bg-primary-800' },
+  info: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'bg-primary-800' },
+  coral: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'bg-primary-800' },
+  success: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'bg-primary-800' },
+  warning: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'bg-primary-800' },
+  danger: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'bg-primary-800' },
+  neutral: { idle: 'bg-primary-500/10 text-primary-600 dark:text-primary-300', active: 'bg-primary-800' },
 };
 
 const isChildActive = (child: NavChild, location: { pathname: string; search: string }) =>
@@ -414,7 +414,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
                 <span
                   className={[
                     'relative z-10 flex items-center justify-center shrink-0 size-9 rounded-xl transition-[background-color,color,transform] duration-150 group-active/link:scale-95 motion-reduce:group-active/link:scale-100',
-                    isActive || hasActiveChild ? `bg-linear-to-br ${(TINTS[tint] ?? TINTS.primary).active} text-white` : (TINTS[tint] ?? TINTS.primary).idle,
+                    isActive || hasActiveChild ? `${(TINTS[tint] ?? TINTS.primary).active} text-white` : (TINTS[tint] ?? TINTS.primary).idle,
                   ].join(' ')}
                 >
                   <Icon

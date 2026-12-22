@@ -7,6 +7,9 @@ export const WORK_PILL_TONE = {
   warning: 'bg-warning/15 text-warning',
   danger: 'bg-danger/15 text-danger',
   urgent: 'bg-danger text-white',
+  priorityMedium: 'bg-priority-medium/10 text-priority-medium-ink',
+  priorityHigh: 'bg-priority-high/10 text-priority-high-ink',
+  priorityCritical: 'bg-priority-critical text-white',
 } as const;
 
 export type WorkPillTone = keyof typeof WORK_PILL_TONE;

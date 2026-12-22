@@ -12,7 +12,7 @@ import type { Todo } from '../../api/todos';
 
 const ACTION_CLASS = 'flex size-8 items-center justify-center rounded-lg text-text-muted outline-none transition-colors duration-150 cursor-pointer hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:size-11';
 
-const PRIORITY_PILL: Record<Todo['priority'], WorkPillTone> = { low: 'neutral', medium: 'warning', high: 'urgent' };
+const PRIORITY_PILL: Record<Todo['priority'], WorkPillTone> = { low: 'neutral', medium: 'priorityMedium', high: 'priorityHigh' };
 
 const TAT_OF: Record<TodoStatusKey, TatState> = { done: 'none', overdue: 'late', today: 'due_today', open: 'on_track' };
 

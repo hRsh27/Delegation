@@ -141,7 +141,7 @@ export const HeadRequestRow = ({ ticket, now, departmentName, embedded = false }
           onClick={() => { if (!tatHours) return; haptic('tap'); approveMut.mutate({ id: ticket.id, tatHours, assigneeId: pickedId || undefined }); }}
           isLoading={approveMut.isPending}
           disabled={busy || !tatHours}
-          className="h-11 gap-1.5 bg-success font-display font-semibold text-white hover:from-success/90 hover:to-success/70 hover:text-white sm:h-10"
+          className="h-11 gap-1.5 bg-success font-display font-semibold text-white hover:bg-success/90 hover:text-white sm:h-10"
         >
           <CircleCheck size={16} aria-hidden="true" />
           {headApproveLabel(!needsPerson || !!pickedId)}

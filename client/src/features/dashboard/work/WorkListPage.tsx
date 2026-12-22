@@ -226,7 +226,7 @@ export const WorkListPage = () => {
 
       {groups && groups.length > 1 && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
-          <ChoiceChip active={kind === 'all'} onClick={() => setKind('all')} lead={<ChoiceIcon icon={Hourglass} tone="bg-linear-to-br from-text-muted to-text-secondary" />}>
+          <ChoiceChip active={kind === 'all'} onClick={() => setKind('all')} lead={<ChoiceIcon icon={Hourglass} tone="bg-text-muted" />}>
             All <span className="tabular-nums">{pageTotal}</span>
           </ChoiceChip>
           {groups.map((g) => (
