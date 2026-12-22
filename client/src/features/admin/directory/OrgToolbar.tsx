@@ -3,7 +3,6 @@ import { CreateButton } from '../../../components/createButton';
 import { CheckCircle2, CircleOff, LayoutGrid, ListFilter, Plus, Table2, X } from 'lucide-react';
 import {
   Button,
-  Fab,
   SearchField,
   Skeleton,
   ViewToggle,
@@ -11,6 +10,7 @@ import {
   type ViewTab,
 } from '../../../components';
 import { OptionSection, OptionSegmented, OptionsSheet } from '../../../components/optionsSheet';
+import { AddAction } from './phone/AddAction';
 import type { DirectoryView } from './useDirectoryView';
 
 const VIEW_TABS: ViewTab<DirectoryView>[] = [
@@ -71,9 +71,9 @@ export const OrgToolbar = ({
           {children}
         </OptionsSheet>
 
-        {/* Phones add through the floating button, the same as People, so the search row keeps its room. */}
+        {/* Touch screens add from the page header or the floating button, the same as People, so the search row keeps its room. */}
         <CreateButton label={newLabel} onClick={onNew} onPreload={onPreloadForm} className="hidden md:inline-flex" />
-        <Fab aria-label={newLabel} actions={[{ key: 'new', label: newLabel, icon: Plus, onClick: onNew }]} />
+        <AddAction label={newLabel} actions={[{ key: 'new', label: newLabel, icon: Plus, onClick: onNew }]} />
       </div>
 
       <span className="sr-only" aria-live="polite">{resultText ?? ''}</span>

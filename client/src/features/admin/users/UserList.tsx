@@ -15,7 +15,10 @@ import { useStoresQuery } from '../../tickets/hook';
 import { useAuth } from '../../../context/AuthContext';
 import { UserCard, UserCardSkeleton } from './UserCard';
 import { UserTable } from './UserTable';
+import { UserPhoneRows } from './UserPhoneRows';
 import { UserRows } from './UserRows';
+import { DirectoryRowsSkeleton } from '../directory/phone/DirectoryRow';
+import { useIsPhone } from '../../../lib/useMediaQuery';
 import { UserDepartmentGroups } from './UserDepartmentGroups';
 import { UserToolbar } from './UserToolbar';
 import { UserImportModal } from './UserImportModal';
@@ -91,7 +94,8 @@ export const UserList = () => {
   const scores = useMonthScores('person');
   const scoreWindow = useMemo(() => ({ from: scores.from, to: scores.to, failed: scores.failed }), [scores.from, scores.to, scores.failed]);
 
-  const list = useFilteredUsers({ users, departmentNames, storeNames, presenceById, pageSize: PAGE_SIZE });
+  const phone = useIsPhone();
+  const list = useFilteredUsers({ users, departmentNames, storeNames, presenceById, pageSize: PAGE_SIZE, phone });
   const { filters, filtered, pageRows, view } = list;
 
   const departmentOptions = useMemo(
@@ -229,7 +233,23 @@ export const UserList = () => {
     );
   };
 
+  const renderPhoneRows = (people: AdminUser[], hideDepartment = false) => (
+    <UserPhoneRows
+      users={people}
+      departmentNames={departmentNames}
+      storeNames={storeNames}
+      presenceById={presenceById}
+      scoreById={scores.byId}
+      scoreWindow={scoreWindow}
+      busyId={busyId}
+      selfId={me?.id}
+      hideDepartment={hideDepartment}
+      {...actions}
+    />
+  );
+
   const renderContent = () => {
+    if (isPending && phone) return <DirectoryRowsSkeleton label="Loading people" round />;
     if (isPending) return view === 'table' ? <UserTableSkeleton /> : <UserGridSkeleton />;
     if (!hasData) {
       return <InlineError message="We couldn’t load your people just now. Check your connection and try again." onRetry={() => refetch()} />;
@@ -277,21 +297,10 @@ export const UserList = () => {
           users={filtered}
           departmentNames={departmentNames}
           renderCard={renderCard}
-          renderRows={(people) => (
-            <UserRows
-              users={people}
-              departmentNames={departmentNames}
-              storeNames={storeNames}
-              presenceById={presenceById}
-              busyId={busyId ?? undefined}
-              selfId={me?.id}
-              hideDepartment
-              {...actions}
-            />
-          )}
+          renderRows={(people) => renderPhoneRows(people, true)}
         />
       ),
-      list: () => (
+      list: () => phone ? renderPhoneRows(pageRows) : (
         <UserRows
           users={pageRows}
           departmentNames={departmentNames}

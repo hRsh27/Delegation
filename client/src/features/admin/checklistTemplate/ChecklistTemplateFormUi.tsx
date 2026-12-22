@@ -3,10 +3,8 @@ import { useDiscardGuard } from '../useDiscardGuard';
 import { AnimatePresence } from 'framer-motion';
 import {
   Plus,
-  ListChecks,
-  Building2,
+    Building2,
   Layers,
-  AlertCircle,
   Info,
   User,
   Image as ImageIcon,
@@ -15,7 +13,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
-import { Button, Input, Modal, ChecklistItemDraftRow, emptyChecklistItemDraft, moveDraftItem, type ChecklistItemDraft } from '../../../components';
+import { Button, InlineError, Input, Modal, ChecklistItemDraftRow, emptyChecklistItemDraft, moveDraftItem, type ChecklistItemDraft } from '../../../components';
 import { useAssignableUsersQuery } from '../../tickets/hook';
 import type { ChecklistTemplateTarget, CreateChecklistTemplateItemPayload } from '../../../api/checklistTemplates';
 import { Stepper } from './Stepper';
@@ -122,10 +120,10 @@ export const ChecklistTemplateFormUI = ({ departments, isSaving, saveError, onSu
   );
 
   return (
-    <Modal hideDescriptionOnPhone
+    <Modal
       open
+      hideHeader
       onClose={requestClose}
-      icon={<ListChecks className="w-5 h-5" />}
       title="New Task Template"
       description="A reusable set of steps you attach to one task or ticket at a time. For automated scheduling, use Recurring Checklists instead."
       footer={footer}
@@ -149,11 +147,11 @@ export const ChecklistTemplateFormUI = ({ departments, isSaving, saveError, onSu
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="template-applies-to" className="flex items-center gap-1.5 t-label">
-                <Layers className="w-3.5 h-3.5 text-text-light" strokeWidth={2.5} />
+                <Layers className="size-4 text-text-light" aria-hidden />
                 Applies To
               </label>
               <Select value={appliesTo} onValueChange={v => setAppliesTo(v as ChecklistTemplateTarget)}>
-                <SelectTrigger id="template-applies-to" className="w-full h-11 px-3 bg-surface border border-border rounded-lg text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all">
+                <SelectTrigger id="template-applies-to" className="field-box">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -165,11 +163,11 @@ export const ChecklistTemplateFormUI = ({ departments, isSaving, saveError, onSu
 
             <div className="space-y-1.5">
               <label htmlFor="template-department" className="flex items-center gap-1.5 t-label">
-                <Building2 className="w-3.5 h-3.5 text-text-light" strokeWidth={2.5} />
+                <Building2 className="size-4 text-text-light" aria-hidden />
                 Owning Department
               </label>
               <Select value={departmentId || NO_DEPARTMENT} onValueChange={handleDepartmentChange}>
-                <SelectTrigger id="template-department" className="w-full h-11 px-3 bg-surface border border-border rounded-lg text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all">
+                <SelectTrigger id="template-department" className="field-box">
                   <SelectValue placeholder="Global (No Department)" />
                 </SelectTrigger>
                 <SelectContent>
@@ -288,10 +286,7 @@ export const ChecklistTemplateFormUI = ({ departments, isSaving, saveError, onSu
           </div>
 
           {saveError && (
-            <div className="flex items-center gap-3 p-4 bg-danger/10 border border-danger/20 rounded-xl text-danger text-sm font-display font-medium">
-              <AlertCircle className="w-5 h-5 shrink-0" />
-              <span>{saveError}</span>
-            </div>
+            <InlineError message={saveError} />
           )}
         </div>
       )}

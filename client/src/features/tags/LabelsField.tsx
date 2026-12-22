@@ -4,8 +4,9 @@ import { toast } from 'sonner';
 import { Tag as TagIcon, Plus, Loader2, Trash2, Settings2, Check, ChevronLeft, X, Lock, Search } from 'lucide-react';
 import { useBulkDeleteTagsMutation, useCreateTagMutation, useDeleteTagMutation, useUpdateTagMutation } from './hook';
 import { findLabelClash } from '../../lib/labelKey';
-import { LABEL_COLORS, labelChipClass, labelColorKey, labelDotClass, suggestedLabelColor } from '../../lib/labelColors';
+import { labelChipClass, labelColorKey, labelDotClass, suggestedLabelColor } from '../../lib/labelColors';
 import { FIELD_LABEL_CLASS } from '../tasks/taskFormFieldStyles';
+import { ColorSwatches } from './ColorSwatches';
 import { PickerShell } from '../../components/dateTime/PickerShell';
 import { OptionList, type ListOption } from '../../components/dropdown/OptionList';
 import { Button } from '../../components/button';
@@ -29,36 +30,6 @@ interface LabelsFieldProps {
 }
 
 type View = 'pick' | 'create' | 'manage';
-
-const ColorSwatches = ({ value, onPick, label }: { value: string; onPick: (key: string) => void; label: string }) => (
-  <div role="radiogroup" aria-label={label} className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
-    {LABEL_COLORS.map((c) => {
-      const active = c.key === value;
-      return (
-        <button
-          key={c.key}
-          type="button"
-          role="radio"
-          aria-checked={active}
-          aria-label={c.name}
-          title={c.name}
-          onClick={() => onPick(c.key)}
-          className="group relative flex items-center justify-center size-8 pointer-coarse:size-11 rounded-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 [-webkit-tap-highlight-color:transparent]"
-        >
-          <span
-            className={cn(
-              'flex items-center justify-center size-6 rounded-full text-white transition-transform duration-150 group-hover:scale-110 group-active:scale-95',
-              c.dot,
-              active && 'ring-2 ring-offset-2 ring-offset-surface ring-primary-600 dark:ring-primary-300',
-            )}
-          >
-            {active && <Check size={14} strokeWidth={3.5} />}
-          </span>
-        </button>
-      );
-    })}
-  </div>
-);
 
 const LabelChip = ({ tag, className }: { tag: Pick<Tag, 'name' | 'color'>; className?: string }) => (
   <IconChip icon={TagIcon} tone={labelDotClass(tag)} label={tag.name} className={className} title={`Label: ${tag.name}`} />
@@ -215,7 +186,7 @@ export const LabelsField = ({ tags, selectedIds, onChange, canCreate, disabled =
 
   const heading = !hideHeading && (
     <label className={FIELD_LABEL_CLASS}>
-      <TagIcon size={14} className="shrink-0 text-text-light" aria-hidden="true" />
+      <TagIcon size={16} className="shrink-0 text-text-light" aria-hidden="true" />
       Labels
       <span className="ml-auto inline-flex h-5 min-w-9 items-center justify-center rounded-full bg-surface-hover px-2 t-meta font-display font-semibold text-text-muted tabular-nums">
         {selectedIds.length}/{MAX_LABELS}
@@ -282,7 +253,7 @@ export const LabelsField = ({ tags, selectedIds, onChange, canCreate, disabled =
         <BackBar title="New label" onBack={() => setView('pick')} />
         {tags.length > 0 && (
           <button type="button" onClick={() => setView('manage')} className="inline-flex items-center gap-1 h-8 px-2 rounded-lg t-meta font-display font-semibold text-text-secondary hover:bg-surface-hover cursor-pointer">
-            <Settings2 size={13} aria-hidden="true" />
+            <Settings2 size={16} aria-hidden="true" />
             Manage
           </button>
         )}
@@ -346,7 +317,7 @@ export const LabelsField = ({ tags, selectedIds, onChange, canCreate, disabled =
           </div>
         ) : (
           <Button type="button" size="sm" variant="outline" onClick={() => setConfirmingAll(true)} className="w-fit">
-            <Trash2 size={13} aria-hidden="true" />
+            <Trash2 size={16} aria-hidden="true" />
             Delete all labels
           </Button>
         )
@@ -381,7 +352,7 @@ export const LabelsField = ({ tags, selectedIds, onChange, canCreate, disabled =
                       aria-label="Keep this label"
                       className="flex size-8 pointer-coarse:size-10 items-center justify-center rounded-lg text-text-muted hover:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
                     >
-                      <X size={14} strokeWidth={2.75} />
+                      <X size={16} />
                     </button>
                   </span>
                 ) : canDeleteLabels ? (
@@ -391,7 +362,7 @@ export const LabelsField = ({ tags, selectedIds, onChange, canCreate, disabled =
                     aria-label={`Delete label ${tag.name}`}
                     className="flex size-8 pointer-coarse:size-10 items-center justify-center rounded-lg text-text-muted hover:bg-danger/10 hover:text-danger cursor-pointer outline-none transition-colors focus-visible:ring-2 focus-visible:ring-danger/40"
                   >
-                    <Trash2 size={14} strokeWidth={2.5} />
+                    <Trash2 size={16} />
                   </button>
                 ) : null}
               </div>

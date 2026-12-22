@@ -23,8 +23,12 @@ import {
   UNGROUPED, MAX_CHECKLIST_ITEMS, MAX_SECTION_NAME_LENGTH, type SectionId,
   groupBySection, containerOrderFor, normalizeItemOrder, cloneItemDraft, copiedSectionName,
 } from '../itemSections';
+import { useIsPhone } from '../../../../lib/useMediaQuery';
 import { DRAG_SLOP_PX } from '../../../../lib/dragSlop';
 import { revealAfterRender, questionFieldOf } from './reveal';
+import { questionProblem } from './questionProblem';
+import { QuestionEditSheet } from './phone/QuestionEditSheet';
+import { QuestionPhoneRow } from './phone/QuestionPhoneRow';
 import { QuestionRow } from './QuestionRow';
 import { QuestionSection } from './QuestionSection';
 import type { SectionSettings } from './SectionSettingsDialog';
@@ -75,6 +79,9 @@ export const BuilderItemsList = ({
   onPreviewAll,
 }: BuilderItemsListProps) => {
   const confirm = useConfirm();
+  const phone = useIsPhone();
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [namingSection, setNamingSection] = useState(false);
   const [newSectionName, setNewSectionName] = useState('');
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(() => new Set(itemDrafts.length <= OPEN_ON_LOAD_UP_TO ? itemDrafts.map((d) => d.key) : []));
@@ -125,6 +132,7 @@ export const BuilderItemsList = ({
     setSections((prev) => [...prev, trimmed]);
     setActiveSection(trimmed);
     setNewSectionName('');
+    setNamingSection(false);
   };
 
   const handleRenameSection = (oldName: string, nextName: string) => {
@@ -203,6 +211,18 @@ export const BuilderItemsList = ({
     setItemDrafts((prev) => normalizeItemOrder(prev, nextSections));
   };
 
+  /** One place up or down; at the edge of a section it crosses into the next one. */
+  const moveQuestion = (key: string, direction: -1 | 1) => setItemDrafts((prev) => {
+    const index = prev.findIndex((d) => d.key === key);
+    const moving = prev[index];
+    const neighbour = prev[index + direction];
+    if (!moving || !neighbour) return prev;
+    if (neighbour.section !== moving.section) {
+      return normalizeItemOrder(prev.map((d) => (d.key === key ? { ...d, section: neighbour.section, floor: neighbour.floor, sectionOwnerId: neighbour.sectionOwnerId } : d)), sections);
+    }
+    return arrayMove(prev, index, index + direction);
+  });
+
   const handleDragStart = (event: DragStartEvent) => setActiveKey(event.active.id as string);
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -246,7 +266,16 @@ export const BuilderItemsList = ({
     setItemDrafts(containerOrder.flatMap((id) => liveGroups[id] ?? []));
   };
 
-  const renderRow = useCallback((draft: ItemDraft) => (
+  const renderRow = useCallback((draft: ItemDraft) => phone ? (
+    <QuestionPhoneRow
+      key={draft.key}
+      draft={draft}
+      index={indexByKey.get(draft.key) ?? 0}
+      problem={questionProblem(draft, validPersonIds)}
+      onOpen={setEditingKey}
+      className={enteringKeys.has(draft.key) ? 'view-enter' : undefined}
+    />
+  ) : (
     <QuestionRow
       key={draft.key}
       draft={draft}
@@ -260,13 +289,15 @@ export const BuilderItemsList = ({
       onToggleOpen={toggleOpen}
       className={enteringKeys.has(draft.key) ? 'view-enter' : undefined}
     />
-  ), [indexByKey, onUpdateDraft, onRemoveItem, handleDuplicateItem, storeIds, validPersonIds, openKeys, toggleOpen, enteringKeys]);
+  ), [phone, indexByKey, onUpdateDraft, onRemoveItem, handleDuplicateItem, storeIds, validPersonIds, openKeys, toggleOpen, enteringKeys]);
 
+  const editing = editingKey ? itemDrafts.find((d) => d.key === editingKey) : undefined;
+  const editingIndex = editing ? indexByKey.get(editing.key) ?? 0 : 0;
   const unnamedCount = itemDrafts.reduce((n, d) => (d.label.trim() ? n : n + 1), 0);
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 max-sm:hidden">
         <h3 className="t-card font-display font-bold text-text">
           Questions <span className="font-medium tabular-nums text-text-muted">{itemDrafts.length - unnamedCount}</span>
           {unnamedCount > 0 && <span className="t-meta font-medium text-danger"> · {unnamedCount} unnamed</span>}
@@ -302,6 +333,7 @@ export const BuilderItemsList = ({
               onAddQuestion={() => onAddQuestion(null)}
               renderRow={renderRow}
               bare={sections.length === 0}
+              compact={phone}
             />
           )}
           {sections.map((name, i) => (
@@ -317,6 +349,7 @@ export const BuilderItemsList = ({
               renderRow={renderRow}
               settings={sectionSettingsOf(itemDrafts, name)}
               storeIds={storeIds}
+              compact={phone}
               actions={{
                 rename: (next) => handleRenameSection(name, next),
                 remove: () => void handleDeleteSection(name),
@@ -339,9 +372,19 @@ export const BuilderItemsList = ({
         </DragOverlay>
       </DndContext>
 
-      <div className="flex flex-col gap-1">
+      {phone && !namingSection && (
+        <div className="grid grid-cols-2 gap-2 pt-2">
+          <Button variant="outline" onClick={() => onAddQuestion(sections.at(-1) ?? null)}>
+            <Plus size={16} aria-hidden />
+            Add question
+          </Button>
+          <Button variant="ghost" onClick={() => setNamingSection(true)}>Add section</Button>
+        </div>
+      )}
+      {(!phone || namingSection) && <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <Input
+            autoFocus={phone}
             id="new-section-name"
             label="New section name"
             labelClassName="sr-only"
@@ -359,8 +402,23 @@ export const BuilderItemsList = ({
           </Button>
         </div>
         {isDuplicateSectionName && <span className="t-meta text-danger">You already have a section with that name.</span>}
-      </div>
-      {sections.length > 0 && groups[UNGROUPED].length === 0 && (
+      </div>}
+      {editing && (
+        <QuestionEditSheet
+          draft={editing}
+          index={editingIndex}
+          problem={questionProblem(editing, validPersonIds)}
+          storeIds={storeIds}
+          validPersonIds={validPersonIds}
+          onChange={onUpdateDraft}
+          onDuplicate={handleDuplicateItem}
+          onRemove={onRemoveItem}
+          onMoveUp={editingIndex > 0 ? () => moveQuestion(editing.key, -1) : undefined}
+          onMoveDown={editingIndex < itemDrafts.length - 1 ? () => moveQuestion(editing.key, 1) : undefined}
+          onClose={() => setEditingKey(null)}
+        />
+      )}
+      {!phone && sections.length > 0 && groups[UNGROUPED].length === 0 && (
         <Button variant="ghost" size="sm" onClick={() => onAddQuestion(null)} className="self-start">
           <Plus size={14} aria-hidden />
           Add a question with no section

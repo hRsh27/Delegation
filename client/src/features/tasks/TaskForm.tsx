@@ -8,7 +8,7 @@ import { endOfDay } from './taskDisplay';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckSquare, Check, FileEdit, Type, AlignLeft, Building2, UserCheck, CalendarDays, Repeat, Flag, AlertCircle, ShieldQuestion } from 'lucide-react';
+import { Check, FileEdit, Type, AlignLeft, Building2, UserCheck, CalendarDays, Repeat, Flag, AlertCircle, ShieldQuestion } from 'lucide-react';
 import { Input, Modal, DateRangePicker, Button, NoticeBanner, useConfirm } from '../../components';
 import type { DateRangeValue } from '../../components';
 import { useCreateTaskWithAttachmentsMutation, useAssignableUsersQuery } from './hook';
@@ -287,7 +287,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
       role="alert"
       className="flex items-start gap-1.5 t-meta font-display font-medium text-danger outline-none"
     >
-      <AlertCircle size={14} className="shrink-0 mt-px" aria-hidden />
+      <AlertCircle size={16} className="shrink-0 mt-px" aria-hidden />
       <span>{errorMessage(mutation.error, "Couldn't create the delegation. Try again.")}</span>
     </p>
   ) : (
@@ -303,15 +303,12 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
   return (
     <Modal
       open
+      hideHeader
       onClose={onClose}
       dirty={hasInput}
       size="2xl"
-      icon={<CheckSquare className="w-5 h-5" />}
       title="New delegation"
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
-      headerClassName="border-b-0"
-      footerClassName="border-t-0"
-      closeButtonClassName="sm:hidden"
       footer={
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full gap-3">
           <div className="min-w-0 sm:flex-1">{statusLine}</div>
@@ -331,7 +328,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
                 isLoading={isDraftBusy}
                 className="font-display"
               >
-                {!isDraftBusy && <FileEdit size={14} strokeWidth={2.5} />}
+                {!isDraftBusy && <FileEdit size={16} />}
                 {isDraftBusy ? 'Saving…' : 'Save draft'}
               </Button>
             )}
@@ -360,12 +357,10 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
         aria-busy={isBusy}
       >
         <div className="flex flex-col gap-5 min-w-0">
-          <StepHeading step={1} title="What needs to be done" />
-
           <FormField
             label="Title"
             htmlFor="title"
-            icon={<Type size={14} className="text-text-light" />}
+            icon={<Type size={16} className="text-text-light" />}
             required
             error={errors.title?.message}
           >
@@ -380,7 +375,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
 
           <FormField
             label="Description"
-            icon={<AlignLeft size={14} className="text-text-light" />}
+            icon={<AlignLeft size={16} className="text-text-light" />}
             optional
           >
             <Controller
@@ -404,7 +399,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
         </div>
 
         <div className={FORM_PANEL_CLASS}>
-          <StepHeading step={2} title="Who and when" />
+          <StepHeading title="Who and when" />
 
           {needsHeadOk && (
             <NoticeBanner tone="warning" icon={ShieldQuestion}>
@@ -420,7 +415,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
           <div id={DEPARTMENT_FIELD_ID}>
             <FormField
               label="Department"
-              icon={<Building2 size={14} className="text-text-light" />}
+              icon={<Building2 size={16} className="text-text-light" />}
               required={ownScopeOnly}
               optional={!ownScopeOnly}
               hint={ownScopeOnly ? 'For another team, its manager picks the person.' : undefined}
@@ -451,7 +446,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
           {canName && (
             <FormField
               label="Assign to"
-              icon={<UserCheck size={14} className="text-text-light" />}
+              icon={<UserCheck size={16} className="text-text-light" />}
               optional
               hint="The first person is the main owner."
             >
@@ -467,7 +462,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
 
           <FormField
             label="Due"
-            icon={<CalendarDays size={14} className="text-text-light" />}
+            icon={<CalendarDays size={16} className="text-text-light" />}
             optional
             hint="No due date, no score."
           >
@@ -489,7 +484,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
 
           <FormField
             label="Repeat"
-            icon={<Repeat size={14} className="text-text-light" />}
+            icon={<Repeat size={16} className="text-text-light" />}
             optional
           >
             <RepeatPicker
@@ -505,7 +500,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
 
           <FormField
             label="Priority"
-            icon={<Flag size={14} className="text-text-light" />}
+            icon={<Flag size={16} className="text-text-light" />}
           >
             <Controller
               control={control}

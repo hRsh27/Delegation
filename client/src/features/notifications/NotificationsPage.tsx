@@ -54,32 +54,31 @@ export const NotificationsPage = () => {
       <PageHeader
         icon={Bell}
         title="Notifications"
-        actions={
-          unreadCount > 0 && (
-            <Button variant="outline" size="sm" onClick={() => markAllRead.mutate()} isLoading={markAllRead.isPending} className="pointer-coarse:h-11">
-              <CheckCheck size={14} aria-hidden="true" />
-              Mark all read
-            </Button>
-          )
-        }
       />
 
       <EnableAlertsBanner />
 
       <div className="flex flex-col gap-3">
-        <SlidingTabs
-          label="Show notifications"
-          value={readFilter}
-          onChange={setReadFilter}
-          fill="phone"
-          options={[
-            { value: 'all', label: 'All' },
-            { value: 'unread', label: 'Unread', badge: unreadCount, badgeTone: 'danger' },
-          ]}
-        />
-        <div role="group" aria-label="Filter by kind" className="flex flex-wrap gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <SlidingTabs
+            label="Show notifications"
+            value={readFilter}
+            onChange={setReadFilter}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'unread', label: 'Unread', badge: unreadCount, badgeTone: 'danger' },
+            ]}
+          />
+          {unreadCount > 0 && (
+            <Button variant="outline" size="sm" onClick={() => markAllRead.mutate()} isLoading={markAllRead.isPending} className="shrink-0 pointer-coarse:h-11">
+              <CheckCheck size={16} aria-hidden="true" className="max-[359px]:hidden" />
+              Mark all read
+            </Button>
+          )}
+        </div>
+        <div role="group" aria-label="Filter by kind" className="-mx-3 flex gap-2 overflow-x-auto px-3 no-scrollbar sm:mx-0 sm:flex-wrap sm:px-0">
           {KIND_FILTERS.map((f) => (
-            <ToggleChip key={f.value} on={kind === f.value} onClick={() => setKind(f.value)} className="pointer-coarse:min-h-11">
+            <ToggleChip key={f.value} on={kind === f.value} onClick={() => setKind(f.value)} className="shrink-0 pointer-coarse:min-h-11">
               {f.label}
             </ToggleChip>
           ))}
@@ -95,7 +94,7 @@ export const NotificationsPage = () => {
           {groupNotifications(shown).map((group) => (
             <section key={group.label} aria-labelledby={`group-${group.label}`} className={cn(PANEL_CLASS, 'flex flex-col overflow-hidden')}>
               <h2 id={`group-${group.label}`} className="border-b border-border/60 px-4 py-2.5 t-meta font-display font-semibold text-text-secondary">{group.label}</h2>
-              <ul className="flex flex-col gap-0.5 p-2">
+              <ul className="flex flex-col gap-1.5 p-2 sm:p-3">
                 {group.items.map((n) => (
                   <NotificationItem key={n.id} notification={n} onOpen={open} onSwipeRead={swipeRead} roomy />
                 ))}

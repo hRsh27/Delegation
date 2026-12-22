@@ -2,15 +2,13 @@ import type { ReactNode } from 'react';
 import { AlertCircle, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Switch, type BadgeTone } from '../../../components';
-
-const SECTION_TONE = {
-  primary: 'bg-primary-500/10 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300',
-  coral: 'bg-coral-500/12 text-coral-700 dark:bg-coral-500/25 dark:text-coral-300',
-} as const;
+import { OptionalMark } from '../../../components/input/OptionalMark';
 
 interface FormFieldProps {
   htmlFor?: string;
   label: ReactNode;
+  /** Adds "(optional)" after the label. */
+  optional?: boolean;
   icon?: LucideIcon;
   hint?: ReactNode;
   warning?: ReactNode;
@@ -19,7 +17,7 @@ interface FormFieldProps {
   className?: string;
 }
 
-export const FormField = ({ htmlFor, label, icon: Icon, hint, warning, error, children, className }: FormFieldProps) => (
+export const FormField = ({ htmlFor, label, optional = false, icon: Icon, hint, warning, error, children, className }: FormFieldProps) => (
   <div className={cn('group/field flex flex-col gap-1.5 w-full', className)}>
     <label
       htmlFor={htmlFor}
@@ -27,6 +25,7 @@ export const FormField = ({ htmlFor, label, icon: Icon, hint, warning, error, ch
     >
       {Icon && <Icon className="size-4 text-text-light group-focus-within/field:text-primary-500 transition-colors" aria-hidden />}
       {label}
+      {optional && <OptionalMark />}
     </label>
     {children}
     {error && (
@@ -45,20 +44,10 @@ export const FormField = ({ htmlFor, label, icon: Icon, hint, warning, error, ch
   </div>
 );
 
-export const FormSection = ({ title, icon: Icon, description, tone = 'primary', children }: { title: string; icon?: LucideIcon; description?: ReactNode; tone?: keyof typeof SECTION_TONE; children: ReactNode }) => (
-  // Plain sections split by a line: the sheet is already the card, so a box inside it would nest a card in a card.
-  <section className="flex flex-col gap-4 border-t border-border/60 pt-4 first:border-t-0 first:pt-0 sm:pt-5">
-    <div className="flex items-center gap-3">
-      {Icon && (
-        <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl', SECTION_TONE[tone])} aria-hidden>
-          <Icon className="size-4" strokeWidth={2.25} />
-        </span>
-      )}
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <h3 className="t-card font-display font-bold leading-tight text-text">{title}</h3>
-        {description && <p className="t-meta font-display leading-snug text-text-muted max-sm:hidden">{description}</p>}
-      </div>
-    </div>
+/** A group of fields. `bare` drops the heading and the line above it, for a group whose labels already say it all. */
+export const FormSection = ({ title, bare = false, children }: { title: string; bare?: boolean; children: ReactNode }) => (
+  <section aria-label={title} className={cn('flex flex-col gap-4', !bare && 'border-t border-border/60 pt-4 sm:pt-5')}>
+    {!bare && <h3 className="t-card font-display font-bold text-text">{title}</h3>}
     {children}
   </section>
 );

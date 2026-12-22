@@ -214,7 +214,34 @@ const StepStrip = ({ steps, current, states, onSelect, className }: VariantProps
   </nav>
 );
 
-const VARIANT = { timeline: StepTimeline, strip: StepStrip } as const;
+/** Phones: thin bars that still take a full-size tap. The step's name sits in the header beside them. */
+const StepSlim = ({ steps, states, onSelect, className }: VariantProps) => (
+  <nav aria-label="Checklist builder progress" className={cn('min-w-0', className)}>
+    <ol className="grid gap-1" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+      {steps.map((step, index) => {
+        const state = states[index];
+        const locked = state === 'locked';
+        return (
+          <li key={step.label}>
+            <button
+              type="button"
+              onClick={() => !locked && onSelect(index)}
+              disabled={locked}
+              aria-current={state === 'current' ? 'step' : undefined}
+              aria-label={stepAria(index, step, state)}
+              className={cn('flex h-5 w-full items-center rounded-lg', FOCUS, STRIP_TONE[state])}
+            >
+              <span aria-hidden="true" className={cn('block h-1 w-full rounded-full transition-colors duration-200', BAR_TONE[state])} />
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+    <ProgressNote states={states} />
+  </nav>
+);
+
+const VARIANT = { timeline: StepTimeline, strip: StepStrip, slim: StepSlim } as const;
 
 export const BuilderStepper = ({
   steps, current, maxReached, allUnlocked, isStepValid, onSelect, variant, className,

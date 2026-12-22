@@ -107,23 +107,20 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
   const dueOverdue = !!dueDate && dueDate < new Date() && !completed;
 
   return (
-    <Modal hideDescriptionOnPhone
+    <Modal
       open
+      hideHeader
       onClose={finish}
       size="md"
-      icon={<ListTodo className="w-5 h-5" />}
       title={isEdit ? 'Edit to-do' : 'New to-do'}
       description="Only you see your to-dos."
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
-      headerClassName="border-b-0"
-      footerClassName="border-t-0"
-      closeButtonClassName="sm:hidden"
       dirty={isDirty && !isBusy}
       footer={
         <div className="flex items-center justify-end gap-2 sm:gap-3 w-full">
           {todo && (
             <Button type="button" variant="ghost" size="sm" onClick={handleDelete} disabled={isBusy} className="mr-auto font-display text-danger hover:bg-danger/10 max-sm:h-11">
-              <Trash2 size={15} aria-hidden="true" />
+              <Trash2 size={16} aria-hidden="true" />
               Delete
             </Button>
           )}

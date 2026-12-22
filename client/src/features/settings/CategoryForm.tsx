@@ -2,8 +2,8 @@ import { DepartmentField } from '../departments/DepartmentField';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Tag, Building2, Users, Clock, Route, Flag, ListTree, SlidersHorizontal, type LucideIcon } from 'lucide-react';
-import { Input, Button, UserMultiSelect, Modal, DepartmentChip, IconChip, PriorityChip } from '../../components';
+import { AlertCircle, Tag, Building2, Users, Clock, Route, Flag, ListTree, type LucideIcon } from 'lucide-react';
+import { Input, Button, UserMultiSelect, Modal, DepartmentChip, IconChip, InlineError, PriorityChip } from '../../components';
 import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
 import { cn } from '@/lib/utils';
 import { useCreateCategoryMutation, useUpdateCategoryMutation, useDepartmentsQuery, useCategoriesQuery } from './hook';
@@ -37,15 +37,15 @@ const TAT_PRESETS = [
   { hours: '72', label: '3 days' },
 ] as const;
 
-const PILL = 'h-9 pointer-coarse:h-10 px-3 rounded-lg border t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.97]';
+const PILL = 'h-9 pointer-coarse:h-11 px-3 rounded-lg border t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.97]';
 const PILL_ON = 'border-primary-500/50 bg-primary-500/10 text-primary-700 dark:text-primary-300';
 const PILL_OFF = 'border-border/60 bg-surface text-text-secondary hover:border-border-hover';
 
 const FieldLabel = ({ icon: Icon, htmlFor, children, optional }: { icon: LucideIcon; htmlFor?: string; children: string; optional?: boolean }) => (
   <label htmlFor={htmlFor} className="flex items-center gap-1.5 t-label">
-    <Icon className="size-3.5 text-text-light" strokeWidth={2.5} aria-hidden />
+    <Icon className="size-4 text-text-light" aria-hidden />
     {children}
-    {optional && <span className="font-medium text-text-light">(optional)</span>}
+    {optional && <span className="font-normal text-text-light">(optional)</span>}
   </label>
 );
 
@@ -134,15 +134,15 @@ export const CategoryForm = ({ onClose, category, onCreated }: CategoryFormProps
   return (
     <Modal
       open
+      hideHeader
       onClose={onClose}
-      icon={<Tag className="w-5 h-5" />}
       title={isEditing ? 'Edit category' : 'New category'}
       description="Picking it on a ticket fills in the team, the people and the due time."
       footer={footer}
       draggable
     >
       <form id="category-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 sm:gap-5" noValidate>
-        <FormSection title="Basics" icon={Tag} description="What people pick on a ticket.">
+        <FormSection title="Basics" bare>
         <div className="flex flex-col gap-1.5">
           <FieldLabel icon={Tag} htmlFor="category-name">Name</FieldLabel>
           <Input id="category-name" placeholder="e.g. Fan not working" autoComplete="off" error={errors.name?.message} {...register('name')} />
@@ -159,7 +159,7 @@ export const CategoryForm = ({ onClose, category, onCreated }: CategoryFormProps
         )}
         </FormSection>
 
-        <FormSection title="Routing" icon={Route} description="Which team and people it goes to.">
+        <FormSection title="Routing">
         <div className="flex flex-col gap-1.5">
           <FieldLabel icon={Building2} htmlFor="departmentId">Handled by</FieldLabel>
           <Controller
@@ -176,7 +176,7 @@ export const CategoryForm = ({ onClose, category, onCreated }: CategoryFormProps
               />
             )}
           />
-          {errors.departmentId?.message && <span role="alert" className="t-meta font-medium text-danger">{errors.departmentId.message}</span>}
+          {errors.departmentId?.message && <p role="alert" className="flex items-center gap-1.5 text-sm font-medium text-danger"><AlertCircle size={16} className="shrink-0" aria-hidden />{errors.departmentId.message}</p>}
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -192,7 +192,7 @@ export const CategoryForm = ({ onClose, category, onCreated }: CategoryFormProps
         </div>
         </FormSection>
 
-        <FormSection title="Defaults" icon={SlidersHorizontal} description="Filled in on new tickets for this category.">
+        <FormSection title="Defaults">
 
         <div className="flex flex-col gap-2">
           <FieldLabel icon={Flag} optional>Usual priority</FieldLabel>
@@ -242,7 +242,7 @@ export const CategoryForm = ({ onClose, category, onCreated }: CategoryFormProps
 
         <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-surface-hover/40 p-3" aria-live="polite">
           <p className="flex items-center gap-1.5 t-meta font-display font-semibold text-text">
-            <Route size={14} className="text-text-light" aria-hidden />
+            <Route size={16} className="text-text-light" aria-hidden />
             {name?.trim() ? `Picking "${name.trim()}" on a ticket` : 'Picking this on a ticket'}
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -254,9 +254,7 @@ export const CategoryForm = ({ onClose, category, onCreated }: CategoryFormProps
         </div>
 
         {mutation.isError && (
-          <p role="alert" className="t-meta font-medium text-danger">
-            {mutation.error instanceof Error ? mutation.error.message : `Couldn't ${isEditing ? 'save' : 'create'} the category. Try again.`}
-          </p>
+          <InlineError message={mutation.error instanceof Error ? mutation.error.message : `Couldn't ${isEditing ? 'save' : 'create'} the category. Try again.`} />
         )}
       </form>
     </Modal>

@@ -91,7 +91,7 @@ export const WeekdayPicker = ({
   return (
     <div className="flex w-full max-w-md flex-col gap-1.5">
       {picker}
-      <p className="px-1 t-meta font-display text-text-muted" aria-live="polite">
+      <p className="t-meta font-display text-text-muted" aria-live="polite">
         {value.length ? <>Off on <span className="font-semibold text-text">{formatWeekdays(value)}</span>. Tap a day to add or remove it.</> : 'Tap every day off. You can pick more than one.'}
       </p>
     </div>

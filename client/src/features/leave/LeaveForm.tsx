@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarOff, ClipboardList, Info } from 'lucide-react';
+import { ClipboardList, Info } from 'lucide-react';
 import { Button, DateRangePicker, Modal, Skeleton, Textarea, type DateRangeValue } from '../../components';
 import { useAssignableUsersQuery } from '../tickets/hook';
 import { AssigneeField } from '../assignees/AssigneeField';
@@ -109,14 +109,13 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
   return (
     <Modal
       open
+      hideHeader
       onClose={onClose}
-      icon={<CalendarOff className="size-5" />}
       title={canRecordOthers ? 'Record leave' : 'Ask for leave'}
       description={isRequest
         ? 'Approved leave skips your checklists, so your score does not drop. It is approved on its own after a day.'
         : 'Their checklists are skipped on these days, so their score does not drop.'}
       footer={footer}
-      showCloseButton={false}
       draggable
     >
       <div className="flex flex-col gap-4">
@@ -150,7 +149,7 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="t-label">Reason <span className="font-medium text-text-light">(optional)</span></span>
+          <span className="t-label">Reason <span className="font-normal text-text-light">(optional)</span></span>
           <div role="group" aria-label="Reason" className="flex flex-wrap gap-1.5">
             {REASONS.map((r) => {
               const on = kind === r;
@@ -163,7 +162,7 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
 
         <Textarea
           id="leave-remark"
-          label={<>Remark <span className="font-medium text-text-light">(optional)</span></>}
+          label={<>Remark <span className="font-normal text-text-light">(optional)</span></>}
           placeholder="Anything your approver should know, e.g. back on Monday, reachable on phone"
           rows={2}
           value={remark}
@@ -185,14 +184,14 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
             ) : (
               <>
                 <p className="flex items-start gap-2 t-meta font-display font-semibold text-text">
-                  <ClipboardList className="mt-px size-3.5 shrink-0 text-text-light" aria-hidden />
+                  <ClipboardList className="size-4 shrink-0 text-text-light" aria-hidden />
                   {preview.data.runs > 0
                     ? `${label(preview.data.runs, 'checklist', 'checklists')} nobody has started will be removed for these days${isRequest ? ' once approved' : ''}.`
                     : isRequest ? 'Once approved, new checklists are skipped on these days.' : 'No checklists to remove now. New ones are skipped on these days.'}
                 </p>
                 {(preview.data.openTickets > 0 || preview.data.openDelegations > 0) && (
                   <p className="flex items-start gap-2 t-meta font-display text-text-secondary">
-                    <Info className="mt-px size-3.5 shrink-0 text-primary-600" aria-hidden />
+                    <Info className="size-4 shrink-0 text-primary-600" aria-hidden />
                     Still open for {forSelf ? 'you' : 'them'}: {[preview.data.openTickets > 0 && label(preview.data.openTickets, 'ticket', 'tickets'), preview.data.openDelegations > 0 && label(preview.data.openDelegations, 'delegation', 'delegations')].filter(Boolean).join(' and ')}. These are not moved, so hand them over if they cannot wait.
                   </p>
                 )}

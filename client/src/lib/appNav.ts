@@ -31,6 +31,12 @@ export const isTabPath = (pathname: string) => TAB_PATHS.includes(pathname);
 
 export const isRunDetailPath = (pathname: string) => /^\/checklists\/[^/]+$/.test(pathname) && !NOT_DETAIL.has(pathname);
 
+/** Making or editing a checklist: on a phone the page takes the whole screen, with its own header and action bar. */
+export const isChecklistBuilderPath = (pathname: string) => /^\/admin\/scheduled-checklists\/builder(\/[^/]+)?$/.test(pathname);
+
+/** Admin pages that draw their own phone header in place of the top bar. */
+export const hasOwnPhoneHeader = (pathname: string) => pathname === '/admin/directory' || isChecklistBuilderPath(pathname);
+
 export const hasBackArrow = (pathname: string) => segments(pathname).length > 1 && !isTabPath(pathname);
 
 export const parentPath = (pathname: string) => {

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Ticket as TicketIcon, AlertCircle, Check, FileClock, Type, AlignLeft, Building2, Flag, Camera, Image as ImageIcon, Route, Clock, UserCheck, ShieldQuestion, ListTree, Sparkles, X } from 'lucide-react';
+import { AlertCircle, Check, FileClock, Type, AlignLeft, Building2, Flag, Camera, Image as ImageIcon, Route, Clock, UserCheck, ShieldQuestion, ListTree, Sparkles, X } from 'lucide-react';
 
 import { Button, Modal, Input, Combobox, ColorIconTile, DepartmentChip, IconChip, NoticeBanner, PriorityChip } from '../../components';
 import { cn } from '@/lib/utils';
@@ -414,7 +414,7 @@ Who is affected: `;
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full gap-2 sm:gap-3">
       {mutation.isError ? (
         <p role="alert" className="flex items-start gap-1.5 t-meta font-medium font-display text-danger min-w-0">
-          <AlertCircle size={14} className="shrink-0 mt-0.5" aria-hidden />
+          <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden />
           <span className="min-w-0 break-words">{errorMessage(mutation.error, "Couldn't create the ticket. Try again.")}</span>
         </p>
       ) : (
@@ -443,7 +443,7 @@ Who is affected: `;
   const categorySummary = selectedCategory && (
     <div className={INFO_BOX_CLASS}>
       <p className="flex items-center gap-1.5 t-meta font-display font-semibold text-text">
-        <Route size={14} className="text-text-light" aria-hidden />
+        <Route size={16} className="text-text-light" aria-hidden />
         Goes where "{selectedCategory.name}" sends it
       </p>
       <div className="flex flex-wrap items-center gap-2">
@@ -487,7 +487,7 @@ Who is affected: `;
     <div data-field="dueDate">
       <FormField
         label="Due"
-        icon={<Clock size={14} className="text-text-light" />}
+        icon={<Clock size={16} className="text-text-light" />}
         required
         hint={assignmentMode === 'MANUAL' && !assigneeId && departmentId
           ? 'With nobody picked, this sets how long they get, counted from when someone claims it.'
@@ -529,7 +529,7 @@ Who is affected: `;
     <div data-field="categoryId">
       <FormField
         label={label}
-        icon={<Route size={14} className="text-text-light" />}
+        icon={<Route size={16} className="text-text-light" />}
         required={required}
         optional={!required}
         hint={hint}
@@ -578,7 +578,7 @@ Who is affected: `;
     <div data-field="subcategoryId">
       <FormField
         label="Subcategory"
-        icon={<ListTree size={14} className="text-text-light" />}
+        icon={<ListTree size={16} className="text-text-light" />}
         required
         hint="What kind of problem it is. It can set its own priority, due time and person."
         error={errors.subcategoryId?.message}
@@ -601,7 +601,7 @@ Who is affected: `;
     <div data-field="departmentId">
       <FormField
         label="Department"
-        icon={<Building2 size={14} className="text-text-light" />}
+        icon={<Building2 size={16} className="text-text-light" />}
         required
         hint={hint}
         error={errors.departmentId?.message}
@@ -629,9 +629,9 @@ Who is affected: `;
     </div>
   );
 
-  const whereSection = (step: number) => (
+  const whereSection = () => (
             <section key={`where-${assignmentMode}`} className="view-enter flex flex-col gap-5" aria-label="Where it goes">
-              <StepHeading step={step} title="Where it goes" subtitle={assignmentMode === 'AUTO' ? 'Pick a category and the rest fills in for you.' : 'Choose the team, the person and when it is due.'} />
+              <StepHeading title="Where it goes" subtitle={assignmentMode === 'AUTO' ? 'Pick a category and the rest fills in for you.' : 'Choose the team, the person and when it is due.'} />
 
             {needsHeadOk && (
               <NoticeBanner tone="warning" icon={ShieldQuestion}>
@@ -674,7 +674,7 @@ Who is affected: `;
                     <div data-field="assigneeId">
                       <FormField
                         label="Person"
-                        icon={<UserCheck size={14} className="text-text-light" />}
+                        icon={<UserCheck size={16} className="text-text-light" />}
                         optional={!!departmentId}
                         hint={emptyTeamId && emptyTeamId === departmentId
                           ? 'Nobody is in this team yet, so this is optional. The ticket waits until someone is added.'
@@ -733,19 +733,16 @@ Who is affected: `;
   );
 
   return (
-    <Modal hideDescriptionOnPhone
+    <Modal
       open
+      hideHeader
       onClose={onClose}
       dirty={dirty}
       size="2xl"
-      icon={<TicketIcon className="w-5 h-5" />}
       title={draft ? 'Finish draft ticket' : 'New ticket'}
       description="Pick how it is routed, then describe the problem."
       footer={footer}
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
-      headerClassName="border-b-0"
-      footerClassName="border-t-0"
-      closeButtonClassName="sm:hidden"
     >
       <form
         ref={formRef}
@@ -755,18 +752,16 @@ Who is affected: `;
         noValidate
       >
         <section className="flex min-w-0 flex-col gap-3" aria-label="How to send it">
-          <StepHeading step={1} title="How to route it" />
           {modeToggle}
         </section>
 
         {modeChosen && (
           <>
-            {assignmentMode === 'AUTO' && <div className={PANEL_PLACE_CLASS}>{whereSection(2)}</div>}
+            {assignmentMode === 'AUTO' && <div className={PANEL_PLACE_CLASS}>{whereSection()}</div>}
 
             {(assignmentMode === 'MANUAL' || !!categoryId) && (
             <section key={`what-${assignmentMode}`} className="view-enter flex min-w-0 flex-col gap-5" aria-label="What happened">
               <StepHeading
-                step={assignmentMode === 'AUTO' ? 3 : 2}
                 title="What happened"
                 subtitle={assignmentMode === 'AUTO' ? 'Filled in from the category. Add the details and change anything you like.' : 'Describe the problem clearly. Photos help.'}
               />
@@ -775,7 +770,7 @@ Who is affected: `;
               <FormField
                 label="Title"
                 htmlFor="title"
-                icon={<Type size={14} className="text-text-light" />}
+                icon={<Type size={16} className="text-text-light" />}
                 required
                 hint={assignmentMode === 'AUTO' ? 'Filled from the category. You can change it.' : 'Short and specific: what is wrong and where.'}
                 error={errors.title?.message}
@@ -793,7 +788,7 @@ Who is affected: `;
               <FormField
                 label="Description"
                 htmlFor="description"
-                icon={<AlignLeft size={14} className="text-text-light" />}
+                icon={<AlignLeft size={16} className="text-text-light" />}
                 required={assignmentMode === 'MANUAL'}
                 optional={assignmentMode !== 'MANUAL'}
                 hint="What went wrong, when it started and who it affects. Tap the camera to add a photo."
@@ -824,13 +819,13 @@ Who is affected: `;
 
             {assignmentMode === 'MANUAL' && (
               <div className={PANEL_PLACE_CLASS}>
-              {whereSection(3)}
+              {whereSection()}
               <section className="view-enter flex flex-col gap-5" aria-label="Extra details">
-                <StepHeading step={4} title="Extra details" subtitle="Optional. Most tickets are Medium." />
+                <StepHeading title="Extra details" subtitle="Optional. Most tickets are Medium." />
 
                 <FormField
                   label="Priority"
-                  icon={<Flag size={14} className="text-text-light" />}
+                  icon={<Flag size={16} className="text-text-light" />}
                   hint="Critical means work has stopped. Medium is the usual choice."
                 >
                   <TicketPriorityChipPicker fullWidth value={priority} onChange={v => setValue('priority', v, { shouldDirty: true })} />

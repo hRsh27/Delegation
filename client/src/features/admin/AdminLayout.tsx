@@ -11,6 +11,7 @@ import {
   LogOut,
   Repeat,
   ChevronDown,
+  X,
   History,
   HeartPulse,
   Grid3x3,
@@ -23,6 +24,8 @@ import { twMerge } from 'tailwind-merge';
 
 import { useAuth } from "../../context/AuthContext";
 import { BottomNav } from "../../components/layout";
+import { AdminMenuContext } from "../../components/layout/adminMenuContext";
+import { hasOwnPhoneHeader, isChecklistBuilderPath } from "../../lib/appNav";
 import { BrandLogo } from "../../components/brandLogo";
 import { RouteFallback } from "../../components/skeleton";
 import { Breadcrumbs } from "../../components/breadcrumbs";
@@ -177,6 +180,9 @@ export const AdminLayout = () => {
   const mobileDrawerOpen = isMobileViewport && sidebarOpen;
   const mobileDrawerRef = useRef<HTMLElement>(null);
   const closeMobileDrawer = useCallback(() => setSidebarOpen(false), []);
+  const openMenu = useCallback(() => setSidebarOpen(true), []);
+  const ownPhoneHeader = hasOwnPhoneHeader(location.pathname);
+  const fullScreenOnPhone = isChecklistBuilderPath(location.pathname);
   const drawerSwipe = useSwipeToClose(closeMobileDrawer);
   const wasMobileDrawerOpenRef = useRef(false);
 
@@ -388,7 +394,7 @@ export const AdminLayout = () => {
               <ChevronDown
                 size={16}
                 strokeWidth={2.5}
-                className={cn("transition-transform duration-300 ease-out", isExpanded ? "rotate-180 text-text" : "rotate-0 text-text-light")}
+                className={cn("transition-transform duration-150 ease-out", isExpanded ? "rotate-180 text-text" : "rotate-0 text-text-light")}
               />
             </button>
           )}
@@ -453,7 +459,7 @@ export const AdminLayout = () => {
         Skip to content
       </a>
       <ViewAsBanner />
-      <div inert={mobileDrawerOpen}>
+      <div inert={mobileDrawerOpen} className={cn(ownPhoneHeader && 'max-sm:hidden')}>
         <AdminHeader onToggleSidebar={() => setSidebarOpen(v => !v)} pageLabel={currentNav?.label ?? 'Overview'} />
       </div>
 
@@ -462,7 +468,7 @@ export const AdminLayout = () => {
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
           className={cn(
-            'md:hidden fixed inset-0 z-30 bg-black/50 motion-safe:backdrop-blur-[2px] touch-manipulation transition-opacity duration-200 ease-out motion-reduce:transition-none',
+            'md:hidden fixed inset-0 z-[45] bg-black/50 motion-safe:backdrop-blur-[2px] touch-manipulation transition-opacity duration-200 ease-out motion-reduce:transition-none',
             sidebarOpen ? 'opacity-100' : 'opacity-0 pointer-events-none',
           )}
         />
@@ -477,18 +483,28 @@ export const AdminLayout = () => {
           inert={!sidebarOpen}
           aria-label="Navigation menu"
           className={cn(
-            "md:hidden fixed top-0 bottom-0 left-0 z-50 w-72 max-w-[80vw] h-full flex flex-col rounded-r-3xl bg-surface border-r border-border px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] transition-[translate] duration-300 ease-in-out focus:outline-none",
+            "md:hidden fixed top-0 bottom-0 left-0 z-50 w-72 max-w-[80vw] h-full flex flex-col rounded-r-3xl bg-surface border-r border-border px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] transition-[translate] duration-200 ease-out will-change-transform motion-reduce:transition-none focus:outline-none",
             sidebarOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
           )}
         >
-          <NavLink
-            to="/"
-            viewTransition
-            title="KaryaOS home"
-            className="flex min-h-11 items-center px-2 pb-4 mb-3 border-b border-border rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50"
-          >
-            <BrandLogo className="size-9" textClassName="text-xl" tagline />
-          </NavLink>
+          <div className="mb-3 flex shrink-0 items-center justify-between gap-2 border-b border-border pb-3">
+            <NavLink
+              to="/"
+              viewTransition
+              title="KaryaOS home"
+              className="flex min-h-11 min-w-0 items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50"
+            >
+              <BrandLogo className="size-9" textClassName="text-xl" />
+            </NavLink>
+            <button
+              type="button"
+              onClick={closeMobileDrawer}
+              aria-label="Close menu"
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-90"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
 
           <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto no-scrollbar pr-1 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
             {renderNav(true)}
@@ -530,7 +546,7 @@ export const AdminLayout = () => {
             </div>
           )}
           <main id="main-content" tabIndex={-1} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto outline-none">
-            <div className={cn(PAGE_GUTTER, 'pb-44 md:pb-6', breadcrumbs ? 'pt-3.5 sm:pt-2' : 'pt-3.5')}>
+            <div className={cn(PAGE_GUTTER, 'pb-44 md:pb-6', breadcrumbs ? 'pt-3.5 sm:pt-2' : 'pt-3.5', ownPhoneHeader && 'max-sm:pt-1.5', fullScreenOnPhone && 'max-sm:p-0')}>
               <div
                 ref={pageRef}
                 key={location.pathname}
@@ -539,7 +555,9 @@ export const AdminLayout = () => {
                 <MaintenanceNotice settingsPath="/admin/settings" />
                 <Suspense fallback={<RouteFallback />}>
                   <PageHeaderTitleContext.Provider value={false}>
-                    <Outlet />
+                    <AdminMenuContext.Provider value={openMenu}>
+                      <Outlet />
+                    </AdminMenuContext.Provider>
                   </PageHeaderTitleContext.Provider>
                 </Suspense>
               </div>
@@ -549,7 +567,7 @@ export const AdminLayout = () => {
 
       </div>
 
-      <div inert={mobileDrawerOpen}>
+      <div inert={mobileDrawerOpen} className={cn(fullScreenOnPhone && 'max-sm:hidden')}>
         <BottomNav />
       </div>
     </div>

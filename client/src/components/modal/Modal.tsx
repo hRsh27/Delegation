@@ -42,6 +42,8 @@ interface ModalProps {
   description?: ReactNode;
   /** Form windows: the title and the fields say enough on a phone, so the description is kept for screen readers only. */
   hideDescriptionOnPhone?: boolean;
+  /** Form windows open straight on the fields: the title and description are kept for screen readers only. */
+  hideHeader?: boolean;
   icon?: ReactNode;
   iconTone?: keyof typeof ICON_TONE_CLASS;
   size?: keyof typeof SIZE_CLASS;
@@ -67,6 +69,7 @@ export const Modal = ({
   title,
   description,
   hideDescriptionOnPhone = false,
+  hideHeader = false,
   icon,
   iconTone = 'primary',
   size = 'md',
@@ -193,21 +196,24 @@ export const Modal = ({
           onPointerMove={onSwipeMove}
           onPointerUp={onSwipeEnd}
           onPointerCancel={onSwipeEnd}
-          className="sm:hidden absolute top-0 inset-x-16 z-10 h-6 flex justify-center pt-2 touch-none cursor-grab"
+          className="sm:hidden absolute top-0 inset-x-16 z-10 h-11 flex justify-center items-start pt-2 touch-none cursor-grab"
         >
           <span className="w-12 h-1.5 rounded-full bg-text-light/55" />
         </div>
         <div
           {...dragHandleProps}
           className={cn(
-            'flex items-start justify-between gap-3 shrink-0 px-5 py-3.5 max-sm:pt-6 border-b border-border/40',
-            draggable && 'sm:pt-5',
+            'flex shrink-0 justify-between gap-3',
+            hideHeader
+              ? 'min-h-11 items-center px-3 sm:min-h-10'
+              : 'items-start border-b border-border/40 px-5 py-3.5 max-sm:pt-6',
+            draggable && !hideHeader && 'sm:pt-5',
             draggable && (isDragging ? 'sm:cursor-grabbing sm:touch-none' : 'sm:cursor-grab sm:touch-none'),
             headerClassName,
           )}
         >
-          <div className="flex items-start gap-3 min-w-0">
-            {icon && (
+          <div className={cn('flex min-w-0 items-start gap-3', hideHeader && 'sr-only')}>
+            {icon && !hideHeader && (
               // On a phone sheet the title says it all; the boxed icon only crowds the header. A danger icon stays: it warns.
               <div className={cn('shrink-0 flex items-center justify-center size-9 sm:size-10 rounded-xl', ICON_TONE_CLASS[iconTone], iconTone === 'primary' && 'max-sm:hidden')}>
                 {icon}
@@ -226,7 +232,8 @@ export const Modal = ({
           {showCloseButton && (
             <DialogClose
               className={cn(
-                'shrink-0 flex items-center justify-center size-9 pointer-coarse:size-11 -m-1 rounded-full text-text-muted hover:text-text hover:bg-surface-hover transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer active:scale-90',
+                'shrink-0 flex items-center justify-center size-9 pointer-coarse:size-11 -m-1 pointer-coarse:-my-2.5 pointer-coarse:-mr-2.5 rounded-full text-text-muted hover:text-text hover:bg-surface-hover transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer active:scale-90',
+                hideHeader && 'my-0 mr-0 ml-auto pointer-coarse:my-0 pointer-coarse:mr-0',
                 closeButtonClassName,
               )}
               aria-label="Close modal"
@@ -239,6 +246,7 @@ export const Modal = ({
         <div
           className={cn(
             'flex flex-col gap-5 px-5 py-4 overflow-y-auto overflow-x-hidden flex-1 min-h-0 custom-scrollbar',
+            hideHeader && 'pt-1',
             !footer && 'pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4',
             bodyClassName,
           )}

@@ -3,11 +3,14 @@ import { preloadWhenIdle } from '../../../lib/preloadWhenIdle';
 import { useAuth } from '../../../context/AuthContext';
 import { Plus, Store as StoreIcon, ArrowDownAZ, Users, Building2, type LucideIcon } from 'lucide-react';
 import { OptionSection, OptionSelect } from '../../../components/optionsSheet';
-import { useMediaQuery } from '../../../lib/useMediaQuery';
+import { useIsPhone } from '../../../lib/useMediaQuery';
 import { OrgStatusSection, OrgTableSkeleton, OrgToolbar } from '../directory/OrgToolbar';
 import { useDirectoryView } from '../directory/useDirectoryView';
 import { useOrgList } from '../directory/useOrgList';
 import { useMonthScores } from '../directory/orgScoreData';
+import { DirectoryRowsSkeleton } from '../directory/phone/DirectoryRow';
+import { EntityPhoneRows, type EntitySummary } from '../directory/phone/EntityPhoneRows';
+import { peopleFact, scoreFact, weekOffFact } from '../directory/phone/facts';
 import {
   EmptyState,
   FormChunkFallback,
@@ -18,6 +21,7 @@ import {
 } from '../../../components';
 import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
 import { useUsersQuery, useUpdateStoreMutation, useDeleteStoreMutation } from '../hook';
+import { peopleCount } from '../users/userDisplay';
 import { countPeopleBy, hasPeople, peopleText } from '../orgCounts';
 import { StoreCard, StoreCardSkeleton } from './StoreCard';
 import { StoreTable } from './StoreTable';
@@ -45,7 +49,7 @@ export const StoreList = () => {
   const [showForm, setShowForm] = useState(false);
   const [editingStore, setEditingStore] = useState<Store | null>(null);
   const [view, setView] = useDirectoryView();
-  const isNarrow = useMediaQuery('(max-width: 639px)');
+  const isNarrow = useIsPhone();
   const showTable = view === 'table' && !isNarrow;
 
   const { data: allStores, isPending, isError, refetch } = useStoresQuery();
@@ -141,7 +145,24 @@ export const StoreList = () => {
 
   const activeModal = showForm || editingStore;
 
+  const summarize = (s: Store): EntitySummary => {
+    const count = memberCounts?.get(s.id);
+    return {
+      line: s.address || 'No address',
+      aside: memberCounts && peopleCount(count?.active ?? 0),
+      facts: [
+        { label: 'Address', value: s.address || 'Not given' },
+        ...(s.code ? [{ label: 'Store code', value: s.code }] : []),
+        peopleFact('store', s.id, memberCounts, count),
+        { label: 'Departments', value: departmentCountByStore ? String(departmentCountByStore.get(s.id) ?? 0) : '-' },
+        ...weekOffFact(s.weekOffDays),
+        scoreFact('store', s.id, s.name, scores.byId?.get(s.id), scoreWindow),
+      ],
+    };
+  };
+
   const renderContent = () => {
+    if (isPending && isNarrow) return <DirectoryRowsSkeleton label="Loading stores" />;
     if (isPending) return showTable ? <OrgTableSkeleton /> : (
       <div className={GRID_CLASS}>
         {Array.from({ length: SKELETON_COUNT }).map((_, i) => <StoreCardSkeleton key={i} />)}
@@ -181,6 +202,19 @@ export const StoreList = () => {
           scoreWindow={scoreWindow}
           updatingId={updateMut.isPending ? updateMut.variables?.id : undefined}
           deletingId={deleteMut.isPending ? deleteMut.variables : undefined}
+          onToggleActive={toggleActive}
+          onEdit={setEditingStore}
+          onDelete={isAdminUser ? handleDelete : undefined}
+        />
+      );
+    }
+
+    if (isNarrow) {
+      return (
+        <EntityPhoneRows
+          items={pageStores}
+          summarize={summarize}
+          busyId={updateMut.isPending ? updateMut.variables?.id : deleteMut.isPending ? deleteMut.variables : undefined}
           onToggleActive={toggleActive}
           onEdit={setEditingStore}
           onDelete={isAdminUser ? handleDelete : undefined}

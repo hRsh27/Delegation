@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Building2, CalendarOff, Crown, MapPin, ShieldCheck, Store, UserCog, UserX, Users } from 'lucide-react';
-import { Input, Button, Modal, Combobox, InlineError, Skeleton, Avatar, BadgeIconTile, WeekdayPicker, badgeTone, formatWeekdays } from '../../../components';
+import { Building2, CalendarOff, Crown, Store, UserCog, UserX } from 'lucide-react';
+import { Input, Button, Modal, Combobox, InlineError, Skeleton, Avatar, WeekdayPicker } from '../../../components';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import { useCreateDepartmentMutation, useUpdateDepartmentMutation, useUsersQuery } from '../hook';
 import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
@@ -11,7 +11,7 @@ import { isDuplicateName } from '../orgCounts';
 import { ROLE_LABEL } from '../roleBadge';
 import { useDiscardGuard } from '../useDiscardGuard';
 import { useFinePointer } from '../../../lib/useMediaQuery';
-import { FormField, FormPreview, FormSection, ToggleField } from '../users/FormField';
+import { FormField, FormSection, ToggleField } from '../users/FormField';
 import type { Department } from '../../../api/departments';
 import type { AdminUser } from '../../../api/admin';
 
@@ -53,7 +53,7 @@ const DepartmentHeads = ({ heads, isPending, headOptional }: { heads: AdminUser[
       <span className="px-1 t-meta font-display text-text-muted">No head, and that is fine for this department.</span>
     ) : heads.length === 0 ? (
       <p className="flex items-start gap-1.5 px-1 t-meta font-display text-text-muted">
-        <UserX className="size-3.5 shrink-0 translate-y-0.5 text-warning" aria-hidden />
+        <UserX className="size-4 shrink-0 translate-y-0.5 text-warning" aria-hidden />
         <span><span className="font-semibold text-warning">No head yet.</span> Give a Manager or Senior this department on the People page.</span>
       </p>
     ) : (
@@ -97,13 +97,11 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
     defaultValues: { name: department?.name || prefillName || '', storeId: department?.storeId ?? '', headOptional: department?.headOptional ?? false, alarmReminders: department?.alarmReminders ?? false, checklistNaAllowed: department?.checklistNaAllowed ?? false, checklistGalleryAllowed: department?.checklistGalleryAllowed ?? false, weekOffDays: department?.weekOffDays ? [...department.weekOffDays] : [] }
   });
 
-  const [headOptional, nameValue, storeIdValue, weekOffValue] = useWatch({ control, name: ['headOptional', 'name', 'storeId', 'weekOffDays'] });
+  const headOptional = useWatch({ control, name: 'headOptional' });
   const { data: users, isPending: isUsersLoading } = useUsersQuery();
   const members = useMemo(() => (department ? (users ?? []).filter((u) => u.isActive && u.departmentId === department.id) : []), [users, department]);
   const heads = useMemo(() => members.filter((u) => u.role === 'MANAGER' || u.role === 'SENIOR'), [members]);
-  const storeName = stores?.find((st) => st.id === storeIdValue)?.name;
   const isPending = mutation.isPending;
-  const previewTone = badgeTone(department?.id ?? 'new-department');
   const requestClose = useDiscardGuard(isDirty, isPending, onClose);
 
   const onSubmit = (data: DepartmentFields) => {
@@ -134,10 +132,10 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
   );
 
   return (
-    <Modal hideDescriptionOnPhone
+    <Modal
       open
+      hideHeader
       onClose={requestClose}
-      icon={<Building2 className="w-5 h-5" />}
       title={isEditing ? 'Edit department' : 'New department'}
       description={
         isEditing
@@ -145,24 +143,11 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
           : 'Departments group your people and decide who sees which checklists.'
       }
       footer={footer}
-            draggable
+      draggable
     >
       <form id="department-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <fieldset disabled={isPending} className="flex flex-col gap-4 sm:gap-5 disabled:opacity-60">
-          {(isEditing || !!nameValue?.trim()) && <FormPreview
-            tone={previewTone}
-            leadShape="square"
-            lead={<BadgeIconTile icon={Building2} tone={previewTone} size="md" />}
-            title={nameValue?.trim() || 'New department'}
-            subtitle={storeName ? `Works from ${storeName}` : 'No store picked yet'}
-            facts={[
-              isEditing && { icon: Users, label: `${members.length} ${members.length === 1 ? 'person' : 'people'}` },
-              weekOffValue.length > 0 && { icon: CalendarOff, label: `Off ${formatWeekdays(weekOffValue)}` },
-              headOptional && { icon: ShieldCheck, label: 'No head needed' },
-            ]}
-          />}
-
-          <FormSection title="Basics" icon={Building2} description="What this team is called.">
+          <FormSection title="Basics" bare>
             <Input
               id="name"
               label="Department name"
@@ -174,8 +159,8 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
             />
           </FormSection>
 
-          <FormSection title="Placement" icon={MapPin} description="Which store it works from, and who leads it.">
-            <FormField htmlFor="storeId" label="Store (optional)" icon={Store}>
+          <FormSection title="Placement" bare>
+            <FormField htmlFor="storeId" label="Store" optional icon={Store}>
               <Controller
                 control={control}
                 name="storeId"
@@ -228,7 +213,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName }: 
             />
           </FormSection>
 
-          <FormSection title="Week off" icon={CalendarOff} description="Days this team does not work.">
+          <FormSection title="Week off" bare>
             <FormField label="Weekly days off" icon={CalendarOff} hint="For anyone here without a week off of their own." error={errors.weekOffDays?.message}>
               <Controller
                 control={control}

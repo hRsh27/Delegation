@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bell, CheckCheck, BellRing, AlertCircle, X } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { cn } from '@/lib/utils';
@@ -8,6 +8,7 @@ import { useNotificationSocket } from './useNotificationSocket';
 import { clusterNotifications, groupNotifications, notificationPath } from './notificationDisplay';
 import { NotificationItem } from './NotificationItem';
 import { NotificationCluster } from './NotificationCluster';
+import { Button, Skeleton } from '../../components';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetClose } from '../../components/ui/sheet';
 import { haptic } from '../../lib/haptics';
 import { setAppBadge } from '../../lib/push';
@@ -24,7 +25,9 @@ type NotificationFilter = 'all' | 'unread';
 
 interface NotificationListProps {
   notifications: Notification[];
+  isPending: boolean;
   isError: boolean;
+  onRetry: () => void;
   filter: NotificationFilter;
   onOpen: (n: Notification) => void;
   roomy?: boolean;
@@ -32,21 +35,39 @@ interface NotificationListProps {
   onMarkAllRead: (items: Notification[]) => void;
 }
 
-const NotificationEmpty = ({ icon: Icon, title, hint, tone = 'neutral' }: { icon: typeof BellRing; title: string; hint: string; tone?: 'neutral' | 'danger' }) => (
+const NotificationEmpty = ({ icon: Icon, title, hint, tone = 'neutral', action }: { icon: typeof BellRing; title: string; hint: string; tone?: 'neutral' | 'danger'; action?: ReactNode }) => (
   <div className="flex flex-col items-center justify-center gap-3 py-12 px-6 text-center">
     <span className={cn('flex items-center justify-center size-14 rounded-2xl', tone === 'danger' ? 'bg-alert text-white' : 'bg-primary-500/10 text-primary-600 dark:text-primary-300')}>
-      <Icon className="size-6" strokeWidth={1.75} />
+      <Icon className="size-6" aria-hidden />
     </span>
     <div className="flex flex-col gap-1">
-      <p className="t-meta font-display font-semibold text-text">{title}</p>
-      <p className="t-meta text-text-muted max-w-[16rem]">{hint}</p>
+      <p className="t-card font-display font-semibold text-text">{title}</p>
+      <p className="max-w-64 text-sm text-pretty text-text-muted">{hint}</p>
     </div>
+    {action}
   </div>
 );
 
-const NotificationList = ({ notifications, isError, filter, onOpen, onSwipeRead, onMarkAllRead, roomy = false }: NotificationListProps) => {
+const ListSkeleton = () => (
+  <div role="status" aria-label="Loading notifications" className="flex flex-col gap-1.5 px-3 pt-3">
+    {Array.from({ length: 6 }, (_, i) => (
+      <div key={i} className="flex items-start gap-3 rounded-xl border border-border/50 p-3">
+        <Skeleton className="size-9 shrink-0 rounded-xl" />
+        <div className="flex flex-1 flex-col gap-2">
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-4 w-11/12" />
+          <Skeleton className="h-3 w-24" />
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+const NotificationList = ({ notifications, isPending, isError, onRetry, filter, onOpen, onSwipeRead, onMarkAllRead, roomy = false }: NotificationListProps) => {
+  if (isPending) return <ListSkeleton />;
+
   if (isError) {
-    return <NotificationEmpty icon={AlertCircle} tone="danger" title="Couldn't load notifications" hint="We couldn't reach the server. Check your connection and refresh the page." />;
+    return <NotificationEmpty icon={AlertCircle} tone="danger" title="Couldn't load notifications" hint="Check your connection and try again." action={<Button variant="outline" size="sm" onClick={onRetry} className="pointer-coarse:h-11">Try again</Button>} />;
   }
 
   const shown = filter === 'unread' ? notifications.filter((n) => !n.isRead) : notifications;
@@ -61,8 +82,8 @@ const NotificationList = ({ notifications, isError, filter, onOpen, onSwipeRead,
     <div className="flex flex-col pb-2">
       {groupNotifications(shown).map((group) => (
         <section key={group.label} aria-label={group.label}>
-          <h4 className="px-4 pt-3 pb-1 t-meta font-display font-semibold text-text-light">{group.label}</h4>
-          <ul className="flex flex-col gap-0.5 px-2">
+          <h4 className="sticky top-0 z-10 bg-surface px-4 pt-3 pb-2 t-meta font-display font-semibold text-text-secondary">{group.label}</h4>
+          <ul className="flex flex-col gap-1.5 px-3">
             {clusterNotifications(group.items).map((entry) =>
               entry.kind === 'single' ? (
                 <NotificationItem key={entry.item.id} notification={entry.item} onOpen={onOpen} onSwipeRead={onSwipeRead} roomy={roomy} />
@@ -86,7 +107,7 @@ const NotificationTabs = ({ value, onChange, unread }: { value: NotificationFilt
         aria-pressed={value === key}
         onClick={() => onChange(key)}
         className={cn(
-          'inline-flex h-7 items-center gap-1.5 pointer-coarse:h-9 px-3 rounded-full t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
+          'inline-flex h-8 items-center gap-1.5 pointer-coarse:h-10 px-3.5 rounded-full t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
           value === key ? 'bg-surface text-text border border-border/70' : 'text-text-muted hover:text-text border border-transparent',
         )}
       >
@@ -109,7 +130,7 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
   const [justArrived, setJustArrived] = useState(false);
   const arrivalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const { data: notifications = [], isError } = useNotificationsQuery();
+  const { data: notifications = [], isPending, isError, refetch } = useNotificationsQuery();
   const markRead = useMarkNotificationReadMutation();
   const markAllRead = useMarkAllNotificationsReadMutation();
   const navigate = useNavigate();
@@ -182,11 +203,11 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
       onClick={() => markAllRead.mutate()}
       disabled={markAllRead.isPending}
       className={cn(
-        "flex items-center gap-1.5 min-h-8 pointer-coarse:min-h-11 t-meta font-display font-semibold text-primary-700 dark:text-primary-300 hover:text-primary-600",
-        "transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-md px-1.5 cursor-pointer touch-manipulation disabled:opacity-50"
+        "flex shrink-0 items-center gap-1.5 min-h-9 pointer-coarse:min-h-11 t-meta font-display font-semibold text-primary-700 dark:text-primary-300 hover:text-primary-600",
+        "transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-lg px-2 hover:bg-primary-500/10 cursor-pointer touch-manipulation disabled:opacity-50"
       )}
     >
-      <CheckCheck className="w-3.5 h-3.5" />
+      <CheckCheck size={16} aria-hidden className="max-[359px]:hidden" />
       Mark all read
     </button>
   );
@@ -200,21 +221,17 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
         ref={panelRef}
         onOpenAutoFocus={(e) => { e.preventDefault(); panelRef.current?.focus({ preventScroll: true }); }}
         className="w-full sm:max-w-[400px] p-0 flex flex-col h-full overflow-hidden font-sans shadow-none">
-        <SheetHeader className="flex flex-col gap-2.5 border-b border-border/60 px-4 pt-3 pb-3 text-left shrink-0">
-          <div className="flex items-center gap-2.5">
-            <span className="flex items-center justify-center size-8 rounded-lg bg-primary-800 text-white shrink-0" aria-hidden="true"><Bell className="size-4" strokeWidth={2.25} /></span>
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <SheetTitle className="t-card font-display font-bold text-text">Notifications</SheetTitle>
-            </div>
-            <SheetClose className="relative flex items-center justify-center size-8 rounded-lg text-text-muted hover:text-text hover:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 after:absolute after:-inset-1.5">
-              <X size={18} strokeWidth={2.5} />
+        <SheetHeader className="flex flex-col gap-2.5 border-b border-border/60 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-left shrink-0">
+          <SheetTitle className="sr-only">Notifications</SheetTitle>
+          <SheetDescription className="sr-only">Updates about your delegations, tickets and checklists</SheetDescription>
+          <div className="flex items-center gap-1">
+            <NotificationTabs value={filter} onChange={setFilter} unread={unreadCount} />
+            <span className="flex-1" />
+            {unreadCount > 0 && markAllButton}
+            <SheetClose className="flex items-center justify-center size-9 pointer-coarse:size-11 -mr-2 rounded-full transition-colors duration-150 active:scale-90 text-text-muted hover:text-text hover:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40">
+              <X size={18} aria-hidden />
               <span className="sr-only">Close</span>
             </SheetClose>
-          </div>
-          <SheetDescription className="sr-only">Updates about your delegations, tickets and checklists</SheetDescription>
-          <div className="flex items-center justify-between gap-2">
-            <NotificationTabs value={filter} onChange={setFilter} unread={unreadCount} />
-            {unreadCount > 0 && markAllButton}
           </div>
         </SheetHeader>
 
@@ -222,14 +239,14 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
         <AttentionStrip onNavigate={() => setOpen(false)} />
 
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar">
-          <NotificationList notifications={notifications} isError={isError} filter={filter} onOpen={handleClick} onSwipeRead={(n) => { haptic('tap'); markRead.mutate(n.id); }} onMarkAllRead={(items) => { haptic('tap'); items.forEach((n) => markRead.mutate(n.id)); }} roomy />
+          <NotificationList notifications={notifications} isPending={isPending} isError={isError && notifications.length === 0} onRetry={() => void refetch()} filter={filter} onOpen={handleClick} onSwipeRead={(n) => { haptic('tap'); markRead.mutate(n.id); }} onMarkAllRead={(items) => { haptic('tap'); items.forEach((n) => markRead.mutate(n.id)); }} roomy />
         </div>
 
         <div className="shrink-0 border-t border-border/60 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={() => { setOpen(false); navigate('/notifications'); }}
-            className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg t-meta font-display font-semibold text-primary-700 outline-none transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300 pointer-fine:min-h-9"
+            className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg text-sm font-display font-semibold text-primary-700 outline-none transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300 pointer-fine:min-h-9"
           >
             See all notifications
           </button>
