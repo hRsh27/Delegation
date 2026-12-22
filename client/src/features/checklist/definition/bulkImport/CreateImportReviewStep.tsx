@@ -221,7 +221,7 @@ const GroupCard = ({ group, selected, stores, actions, open, onToggle }: {
               disabled={group.excluded}
               placeholder="Checklist name"
               aria-label="Checklist name"
-              className="h-10 min-w-0 rounded-lg border border-border bg-surface px-3 text-sm font-display font-semibold text-text outline-none transition-colors duration-150 hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:opacity-60 pointer-coarse:h-11"
+              className="h-10 min-w-0 rounded-lg border border-border bg-surface px-3 text-base sm:text-sm font-display font-semibold text-text outline-none transition-colors duration-150 hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:opacity-60 pointer-coarse:h-11"
             />
             <div>
               <SelectDropdown<ChecklistRecurrence | ''>

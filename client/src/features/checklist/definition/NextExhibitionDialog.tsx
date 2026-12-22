@@ -34,7 +34,7 @@ const progressOf = (run: ChecklistInstance) => {
   return { done, total: run.items.length, open: !submitted && done < run.items.length };
 };
 
-const FIELD = 'h-10 w-full min-w-0 rounded-lg border border-border bg-surface px-3 text-sm font-display text-text outline-none transition-[border-color,box-shadow] duration-200 ease-out placeholder:text-text-light hover:border-border-hover focus:border-primary-400 focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:h-11';
+const FIELD = 'h-10 w-full min-w-0 rounded-lg border border-border bg-surface px-3 text-base sm:text-sm font-display text-text outline-none transition-[border-color,box-shadow] duration-200 ease-out placeholder:text-text-light hover:border-border-hover focus:border-primary-400 focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:h-11';
 const LABEL = 't-meta font-display font-semibold text-text-secondary';
 const DAY_MS = 24 * 60 * 60 * 1000;
 

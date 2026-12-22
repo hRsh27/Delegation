@@ -116,7 +116,7 @@ export const AccessoriesListEditor = ({
           onBlur={add}
           placeholder={accessories.length ? 'Add another…' : placeholder}
           aria-label={label}
-          className="flex-1 min-w-32 h-7 pointer-coarse:h-11 px-1.5 bg-transparent text-sm font-display text-text placeholder:text-text-light focus:outline-none"
+          className="flex-1 min-w-32 h-7 pointer-coarse:h-11 px-1.5 bg-transparent text-base sm:text-sm font-display text-text placeholder:text-text-light focus:outline-none"
         />
         {trimmed && !isDuplicate && (
           <button

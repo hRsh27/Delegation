@@ -293,7 +293,7 @@ export const DetailItemRow = memo(({
                 onChange={(e) => onNoteChange(item.id, e.target.value)}
                 placeholder="Note for this question (optional)"
                 aria-label={`Note for: ${item.label}`}
-                className="w-full h-11 sm:h-9 sm:pointer-coarse:h-11 px-3 rounded-lg border border-border bg-surface text-sm font-display text-text placeholder:text-text-light outline-none hover:border-border-hover focus:border-primary-400 focus-visible:ring-2 focus-visible:ring-primary-500/30"
+                className="w-full h-11 sm:h-9 sm:pointer-coarse:h-11 px-3 rounded-lg border border-border bg-surface text-base sm:text-sm font-display text-text placeholder:text-text-light outline-none hover:border-border-hover focus:border-primary-400 focus-visible:ring-2 focus-visible:ring-primary-500/30"
               />
             </div>
             </div>

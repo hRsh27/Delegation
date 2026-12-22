@@ -151,7 +151,7 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
             maxLength={MAX_LENGTH}
             aria-invalid={!!error}
             className={cn(
-              'w-full resize-none rounded-xl border px-4 py-3 text-sm font-medium leading-relaxed text-text placeholder:text-text-light outline-none transition-colors duration-150 focus:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20',
+              'w-full resize-none rounded-xl border px-4 py-3 text-base sm:text-sm font-medium leading-relaxed text-text placeholder:text-text-light outline-none transition-colors duration-150 focus:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20',
               error ? 'border-danger bg-danger/5 font-display' : QUIET_FIELD_CLASS,
             )}
           />

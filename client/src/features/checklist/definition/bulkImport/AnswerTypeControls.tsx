@@ -83,7 +83,7 @@ export const ItemOptionsField = ({ value, onChange, label, disabled = false, cla
         aria-label={label}
         aria-invalid={short || undefined}
         className={cn(
-          'h-9 w-full rounded-lg border bg-surface px-3 text-sm text-text outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:h-11',
+          'h-9 w-full rounded-lg border bg-surface px-3 text-base sm:text-sm text-text outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:h-11',
           short ? 'border-warning/60 focus-visible:border-warning' : 'border-border hover:border-border-hover focus-visible:border-primary-500',
         )}
       />

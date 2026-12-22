@@ -63,7 +63,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           aria-invalid={isError}
           aria-describedby={messageId}
           className={cn(
-            "w-full px-4 py-3.5 min-h-[112px] text-sm font-medium transition-colors duration-150 ease-out resize-y",
+            "w-full px-4 py-3.5 min-h-[112px] text-base sm:text-sm font-medium transition-colors duration-150 ease-out resize-y",
             "bg-surface text-text placeholder:text-text-light",
             "border rounded-xl outline-none appearance-none focus-visible:ring-2 focus-visible:ring-primary-500/20",
             "disabled:bg-muted disabled:text-text-light disabled:cursor-not-allowed disabled:border-border disabled:resize-none",

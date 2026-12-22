@@ -184,7 +184,7 @@ const SearchBar = ({ value, onSubmit, checklists, onOpen }: {
             placeholder="Search a person, checklist or ID"
             enterKeyHint="search"
             autoComplete="off"
-            className="h-11 w-full min-w-0 rounded-l-xl border border-r-0 border-border bg-surface pr-11 pl-10 text-sm font-medium text-text outline-none transition-colors duration-200 ease-out placeholder:text-text-light hover:border-border-hover focus:border-primary-400 focus-visible:ring-2 focus-visible:ring-primary-500/25 [&::-webkit-search-cancel-button]:appearance-none"
+            className="h-11 w-full min-w-0 rounded-l-xl border border-r-0 border-border bg-surface pr-11 pl-10 text-base sm:text-sm font-medium text-text outline-none transition-colors duration-200 ease-out placeholder:text-text-light hover:border-border-hover focus:border-primary-400 focus-visible:ring-2 focus-visible:ring-primary-500/25 [&::-webkit-search-cancel-button]:appearance-none"
           />
           {draft && (
             <button

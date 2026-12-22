@@ -797,7 +797,7 @@ export const SmartTaskModal = ({ onClose }: SmartTaskModalProps) => {
                         <div className="flex items-center gap-2 pt-3 border-t border-border/60">
                             <input
                                 type="text"
-                                className="flex-1 h-11 px-3.5 text-sm rounded-xl border border-border bg-surface text-text transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 focus-visible:border-primary-400 disabled:bg-surface-hover disabled:cursor-not-allowed"
+                                className="flex-1 h-11 px-3.5 text-base sm:text-sm rounded-xl border border-border bg-surface text-text transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 focus-visible:border-primary-400 disabled:bg-surface-hover disabled:cursor-not-allowed"
                                 placeholder={pendingSlot ? `Provide ${pendingSlot}...` : "Type in English or Hinglish, or record a voice note..."}
                                 value={input}
                                 disabled={parseMutation.isPending || isBotThinking || voiceRecorderBusy}

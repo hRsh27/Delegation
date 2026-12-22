@@ -178,7 +178,7 @@ const ItemRow = ({
               onChange={e => setRemarks(e.target.value)}
               placeholder="Add a note, or say why this step can't be done"
               rows={2}
-              className="w-full px-3 py-2.5 text-sm text-text bg-surface rounded-lg border border-border focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 placeholder:text-text-light resize-none transition-all outline-none"
+              className="w-full px-3 py-2.5 text-base sm:text-sm text-text bg-surface rounded-lg border border-border focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 placeholder:text-text-light resize-none transition-all outline-none"
             />
 
             {(uploadImages.isError || completeItem.isError) && (
@@ -487,7 +487,7 @@ export const ChecklistPanel = ({ ticketId, checklists, workerIds = [] }: Checkli
               value={title}
               onChange={e => setTitle(e.target.value)}
               placeholder="e.g. Pre-dispatch quality check"
-              className="w-full px-3.5 py-2.5 min-h-11 text-sm font-medium text-text bg-surface rounded-lg border border-border focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 placeholder:text-text-light outline-none transition-all"
+              className="w-full px-3.5 py-2.5 min-h-11 text-base sm:text-sm font-medium text-text bg-surface rounded-lg border border-border focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 placeholder:text-text-light outline-none transition-all"
             />
           </div>
 

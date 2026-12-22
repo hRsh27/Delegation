@@ -476,7 +476,7 @@ body {
 :root {
   --type-scale: 1;
 
-  --text-sm: max(0.75rem, calc(clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem) * var(--type-scale)));
+  --text-sm: max(0.8125rem, calc(0.875rem * var(--type-scale)));
   --text-lg: calc(1.15rem * var(--type-scale));
   --text-xl: calc(1.15rem * var(--type-scale));
   --text-2xl: calc(1.5rem * var(--type-scale));

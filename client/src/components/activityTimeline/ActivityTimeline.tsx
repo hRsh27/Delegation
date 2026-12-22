@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { History, ChevronDown, Loader2, ArrowRight, ArrowRightLeft, PencilLine, Layers, CalendarClock, CircleCheck, ShieldCheck, Send } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -322,7 +322,7 @@ const ActivityTimelineRow = ({ log, resolvers }: { log: AuditLog; resolvers: Aud
 
         <AnimatePresence initial={false}>
           {isSnapshot && expanded && (
-            <motion.div
+            <m.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
@@ -330,7 +330,7 @@ const ActivityTimelineRow = ({ log, resolvers }: { log: AuditLog; resolvers: Aud
               className="overflow-hidden"
             >
               <ChangeList log={log} rows={ordered} />
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
 

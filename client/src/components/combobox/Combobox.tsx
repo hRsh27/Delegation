@@ -244,7 +244,7 @@ export const Combobox = ({
               setHighlightedIndex(0);
             }}
             onKeyDown={handleKeyDown}
-            className="h-10 w-full rounded-lg border border-border bg-background pl-8 pr-9 text-sm text-text placeholder:text-text-light focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-400/30 pointer-fine:h-9"
+            className="h-10 w-full rounded-lg border border-border bg-background pl-8 pr-9 text-base sm:text-sm text-text placeholder:text-text-light focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-400/30 pointer-fine:h-9"
           />
           {query && (
             <button

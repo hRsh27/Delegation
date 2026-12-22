@@ -228,7 +228,7 @@ export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
                         onChange={(e) => updateRow(row.rowIndex, { title: e.target.value })}
                         disabled={row.excluded}
                         placeholder="Title"
-                        className={`w-40 px-2.5 py-1.5 text-sm bg-surface border border-border rounded-lg outline-none focus:border-primary-500 disabled:opacity-60 ${requiredFieldRing(row.title.trim())}`}
+                        className={`w-40 px-2.5 py-1.5 text-base sm:text-sm bg-surface border border-border rounded-lg outline-none focus:border-primary-500 disabled:opacity-60 ${requiredFieldRing(row.title.trim())}`}
                       />
                     </td>
                     <td className="px-3 py-2">

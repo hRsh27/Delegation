@@ -172,7 +172,7 @@ export const CorrectionDialog = ({ items, assigneeNames, draft, onSend, busy = f
                         onChange={(e) => draft.setItemNote(item.id, e.target.value)}
                         placeholder="Remark for this question"
                         aria-label={`Remark for: ${item.label}`}
-                        className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm font-display text-text outline-none placeholder:text-text-light hover:border-border-hover focus:border-primary-400 focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:opacity-60 sm:h-9 sm:pointer-coarse:h-11"
+                        className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-base sm:text-sm font-display text-text outline-none placeholder:text-text-light hover:border-border-hover focus:border-primary-400 focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:opacity-60 sm:h-9 sm:pointer-coarse:h-11"
                       />
                     </div>
                   )}
