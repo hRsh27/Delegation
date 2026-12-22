@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { CreateButton } from '../../../components/createButton';
-import { AppliedFilters, Fab, SlidingTabs, type FabAction } from '../../../components';
+import { AppliedFilters, SlidingTabs, type FabAction } from '../../../components';
+import { AddAction } from '../directory/phone/AddAction';
+import { OrgStatusSection } from '../directory/OrgToolbar';
 import {
   ArrowDownAZ, ArrowUpDown, Building2, Clock, Crown, LayoutGrid, MapPinOff, ShieldCheck, Store, Table2,
   UserCheck, Activity, Upload, Layers, MailCheck, List as ListIcon, Plus, Eye, Download, type LucideIcon,
@@ -17,7 +19,7 @@ import {
 import {
   OptionsSheet, OptionSection, OptionSelect, ChoiceChip, ChoiceIcon, ChoiceWrap, ChoiceClear,
 } from '../../../components/optionsSheet';
-import { useMediaQuery } from '../../../lib/useMediaQuery';
+import { useIsPhone } from '../../../lib/useMediaQuery';
 import { ROLE_META, ROLE_ORDER } from '../roleBadge';
 import type { SortDir, UserFilters, UserSortKey, UserView } from './useFilteredUsers';
 
@@ -52,9 +54,9 @@ const VIEW_TABS: ViewTab<UserView>[] = [
   { key: 'table', label: 'Table', icon: Table2, mobileHidden: true },
 ];
 
-type PhoneView = Exclude<UserView, 'table'>;
-const PHONE_VIEW_LABEL: Record<PhoneView, string> = { cards: 'Cards', group: 'Teams', list: 'List' };
-const PHONE_VIEW_ICON: Record<PhoneView, LucideIcon> = { cards: LayoutGrid, group: Building2, list: ListIcon };
+type PhoneView = Extract<UserView, 'list' | 'group'>;
+const PHONE_VIEW_LABEL: Record<PhoneView, string> = { list: 'List', group: 'Teams' };
+const PHONE_VIEW_ICON: Record<PhoneView, LucideIcon> = { list: ListIcon, group: Building2 };
 
 const SORT_LABEL: Record<UserSortKey, string> = {
   name: 'Name',
@@ -96,7 +98,7 @@ export const UserToolbar = ({
   departmentOptions, storeOptions, shownCount, totalPeople, resultText, onNew, onImport, onPreloadForm, exportMenu,
 }: UserToolbarProps) => {
   // Phones fit the toolbar on one row only with an icon-only Filter button.
-  const phone = useMediaQuery('(max-width: 639px)');
+  const phone = useIsPhone();
   const [showOptions, setShowOptions] = useState(false);
 
   const departments = departmentOptions.filter((o) => o.value !== '');
@@ -106,7 +108,9 @@ export const UserToolbar = ({
     { key: 'store', flag: 'noStore', label: 'Store', icon: Store, options: stores },
   ] as const;
 
+  const statusLabel = STATUS_TABS.find((t) => t.value === filters.status)?.label ?? '';
   const filterChips: { key: string; label: string; icon: LucideIcon; clear: () => void }[] = [
+    ...(phone && filters.status !== 'all' ? [{ key: 'status', label: statusLabel, icon: UserCheck, clear: () => onFilters({ status: 'all' }) }] : []),
     ...(filters.role ? [{ key: 'role', label: ROLE_META[filters.role].label, icon: ShieldCheck, clear: () => onFilters({ role: '' }) }] : []),
     ...places.filter((p) => filters[p.key]).map((p) => ({
       key: p.key,
@@ -129,7 +133,7 @@ export const UserToolbar = ({
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Same toolbar as Tickets and Delegation: views, search and scope in one row from 640px up; search and Filter, then scope, on phones. */}
+      {/* Same toolbar as Tickets and Delegation: views, search and scope in one row from 640px up; search and Filter on phones, where the scope sits inside Filter. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0">
         <div className="hidden sm:block shrink-0">
           <ViewToggle tabs={VIEW_TABS} value={view} onChange={onView} storageKey="view:people" />
@@ -139,7 +143,7 @@ export const UserToolbar = ({
           value={searchText}
           onChange={onSearchText}
           label="Search people by name, email, phone or employee ID"
-          placeholder="Search name, email, phone or ID"
+          placeholder={phone ? 'Search people' : 'Search name, email, phone or ID'}
           className="order-1 sm:order-none sm:basis-56 lg:max-w-xs"
         />
 
@@ -147,8 +151,7 @@ export const UserToolbar = ({
           label="Show people"
           pressed
           size="sm"
-          fill="phone"
-          className="order-3 max-sm:basis-full sm:w-auto sm:flex-none sm:shrink-0"
+          className="hidden shrink-0 sm:flex"
           options={STATUS_TABS.map(({ value, label, count }) => ({ value, label, badge: counts[count] }))}
           value={filters.status}
           onChange={(status) => onFilters({ status })}
@@ -168,9 +171,10 @@ export const UserToolbar = ({
         >
           {phone && (
             <OptionSection icon={Eye} label="View">
-              <OptionSelect labels={PHONE_VIEW_LABEL} icons={PHONE_VIEW_ICON} value={view === 'table' ? 'cards' : view} onChange={onView} />
+              <OptionSelect labels={PHONE_VIEW_LABEL} icons={PHONE_VIEW_ICON} value={view === 'group' ? 'group' : 'list'} onChange={onView} />
             </OptionSection>
           )}
+          {phone && <OrgStatusSection value={filters.status} onChange={(status) => onFilters({ status })} counts={counts} />}
 
           <OptionSection icon={ArrowUpDown} label="Sort by">
             <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={sort} onChange={onSort} />
@@ -243,7 +247,7 @@ export const UserToolbar = ({
             Import
           </Button>
         )}
-        {fabActions.length > 0 && <Fab sheetTitle="Add people" aria-label="Add people" sheetOnTap={fabActions.length > 1} actions={fabActions} />}
+        <AddAction label="Add people" actions={fabActions} />
         </div>
       </div>
 

@@ -12,8 +12,8 @@ import type { ExplorerRow } from '../../../api/scores';
 import { ScoreStrip } from '../directory/orgScores';
 import { scoresHref } from '../directory/orgScoreData';
 import { BadgeFact, DepartmentHeadChip, RolePill } from './UserBits';
-import { deactivatedLabel, fullName } from './userDisplay';
-import { getAppLink, shareAppLink } from '../../../lib/installPrompt';
+import { deactivatedLabel, fullName, whatsAppAppLink } from './userDisplay';
+import { shareAppLink } from '../../../lib/installPrompt';
 import { useCustomRoleNames } from '../customRoles/useCustomRoleNames';
 
 interface UserCardProps extends UserActionHandlers {
@@ -30,13 +30,6 @@ interface UserCardProps extends UserActionHandlers {
 
 const CONTACT_BUTTON =
   'relative z-10 inline-flex items-center justify-center size-8 pointer-coarse:size-11 rounded-full text-text-muted bg-surface-hover/70 hover:bg-primary-500/10 hover:text-primary-700 dark:hover:text-primary-300 transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50';
-
-const whatsAppAppLink = (phone: string, firstName: string) => {
-  const digits = phone.replace(/\D/g, '');
-  const number = digits.length === 10 ? `91${digits}` : digits;
-  const text = `Hi ${firstName}, install the KaryaOS app here: ${getAppLink()}`;
-  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
-};
 
 const UserCardComponent = ({
   user, departmentName, storeName, online, presenceText, busy, isSelf, score, scoreWindow, ...actions
