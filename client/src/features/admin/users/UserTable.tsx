@@ -51,7 +51,7 @@ const SortHeader = ({ label, active, dir, onClick }: { label: string; active: bo
 
 const UserTableComponent = ({
   users, departmentNameOf, storeNames, presenceById, selectedIds, canSelect, busyId, selfId, sort, dir,
-  onSort, onToggleSelect, onTogglePage, onEdit, onResetPassword, onDeactivate, onReactivate, onDelete,
+  onSort, onToggleSelect, onTogglePage, onEdit, onSetOccupation, onResetPassword, onDeactivate, onReactivate, onDelete,
 }: UserTableProps) => {
   const selectable = users.filter(canSelect);
   const selectedOnPage = selectable.reduce((n, u) => n + (selectedIds.has(u.id) ? 1 : 0), 0);
@@ -114,6 +114,7 @@ const UserTableComponent = ({
                 isSelf={u.id === selfId}
                 onToggleSelect={onToggleSelect}
                 onEdit={onEdit}
+                onSetOccupation={onSetOccupation}
                 onResetPassword={onResetPassword}
                 onDeactivate={onDeactivate}
                 onReactivate={onReactivate}

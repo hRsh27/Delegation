@@ -11,6 +11,8 @@ export type AssignableUser = {
     departmentId: string | null;
     storeId?:     string | null;
     avatarUrl?:   string | null;
+    /** What they do, like Security. */
+    occupation?:  string | null;
 };
 
 export type ApiResponse<T> = { success: boolean; data: T };

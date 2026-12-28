@@ -2,6 +2,7 @@ import { z } from "zod"
 import { ROLES, GENDERS } from "../../db/schema/core.js"
 import { objectId } from "../../utils/index.js"
 import { phoneSchema } from "./phone.js"
+import { occupationName } from "../departments/department.validation.js"
 
 export const passwordSchema = z.string()
     .min(8, "Password must be at least 8 characters")
@@ -83,7 +84,9 @@ export const bulkUpdateUsersSchema = z.object({
     departmentId: objectId.nullable().optional(),
     storeId: objectId.nullable().optional(),
     role: z.enum(ROLES).optional(),
-}).refine((v) => v.departmentId !== undefined || v.storeId !== undefined || v.role !== undefined, {
-    message: "Choose at least one change: department, store or role",
+    /** By name, since each department keeps its own list. Null takes it away. */
+    occupation: occupationName.nullable().optional(),
+}).refine((v) => v.departmentId !== undefined || v.storeId !== undefined || v.role !== undefined || v.occupation !== undefined, {
+    message: "Choose at least one change: department, store, role or occupation",
 });
 export type BulkUpdateUsersInput = z.infer<typeof bulkUpdateUsersSchema>;

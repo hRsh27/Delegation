@@ -12,6 +12,7 @@ export interface AuditPerson {
   name:   string;
   isMe:   boolean;
   store:  string | null;
+  occupation: string | null;
   status: AuditStatus;
   dressType: string | null;
   score: number | null;

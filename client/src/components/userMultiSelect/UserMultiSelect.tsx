@@ -40,7 +40,7 @@ export const UserMultiSelect = ({ departmentId, storeId, storeIds, selected, onC
     );
   }
 
-  const renderUserRow = (u: AssignableUser) => <UserRow key={u.id} user={u} nameIsShared={sharedNames.has(u.id)} checked={picked.has(u.id)} onToggle={toggle} />;
+  const renderUserRow = (u: AssignableUser) => <UserRow key={u.id} user={u} note={u.occupation} nameIsShared={sharedNames.has(u.id)} checked={picked.has(u.id)} onToggle={toggle} />;
 
   return (
     <div className={cn('relative flex max-h-72 flex-col overflow-hidden rounded-lg border border-border bg-surface max-sm:max-h-[min(55svh,24rem)]', growOnPhone && 'max-sm:max-h-none')}>

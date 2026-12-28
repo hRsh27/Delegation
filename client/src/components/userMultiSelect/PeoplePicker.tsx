@@ -6,10 +6,18 @@ import { cn } from '@/lib/utils';
 import { Button } from '../button';
 import { InlineError } from '../inlineError';
 import { Skeleton } from '../skeleton';
+import { SlidingTabs } from '../slidingTabs';
 import { PickerShell } from '../dateTime/PickerShell';
-import { groupByDepartment, sharedNameIds, userLabel, type PeopleGroup } from './people';
+import { groupByDepartment, groupByOccupation, sharedNameIds, userLabel, type PeopleGroup } from './people';
 import { UserRow } from './UserRow';
 import { usePickedPeople } from './usePickedPeople';
+
+type PeopleGrouping = 'department' | 'occupation';
+
+const GROUPINGS: { value: PeopleGrouping; label: string }[] = [
+  { value: 'department', label: 'By department' },
+  { value: 'occupation', label: 'By occupation' },
+];
 
 interface PeoplePickerProps {
   /** Names the list, and heads the sheet on a phone. */
@@ -23,6 +31,8 @@ interface PeoplePickerProps {
   placeholder?: string;
   everyoneLabel?: string;
   emptyHint?: ReactNode;
+  /** How the list opens. Occupation needs at least one person who has one. */
+  groupBy?: PeopleGrouping;
   /** Switches that change who is listed, under the search box. */
   tools?: ReactNode;
 }
@@ -61,6 +71,8 @@ const GroupHead = ({ label, users, picked, onSetAll }: GroupHeadProps) => {
 
 interface PeopleListProps {
   groups: PeopleGroup[];
+  /** What stands under each name. */
+  noteOf: (user: AssignableUser) => string | null | undefined;
   sharedNames: ReadonlySet<string>;
   picked: ReadonlySet<string>;
   onToggle: (id: string) => void;
@@ -71,7 +83,7 @@ interface PeopleListProps {
 const FIRST_ROWS = 24;
 
 /** The rows in view are drawn as the list opens and the rest right after, so a big store opens as fast as a small one. */
-const PeopleList = ({ groups, sharedNames, picked, onToggle, onSetAll }: PeopleListProps) => {
+const PeopleList = ({ groups, noteOf, sharedNames, picked, onToggle, onSetAll }: PeopleListProps) => {
   const limit = useDeferredValue(Infinity, FIRST_ROWS);
   const sections = useMemo(() => {
     const starts = groups.map((_, i) => groups.slice(0, i).reduce((n, group) => n + group.users.length, 0));
@@ -79,32 +91,39 @@ const PeopleList = ({ groups, sharedNames, picked, onToggle, onSetAll }: PeopleL
   }, [groups, limit]);
 
   return sections.map(({ id, name, users, rows }) => (
-    <section key={id} aria-label={name} className="flex flex-col gap-0.5 not-first:border-t not-first:border-border/60 not-first:pt-1.5">
+    <section key={id ?? 'none'} aria-label={name} className="flex flex-col gap-0.5 not-first:border-t not-first:border-border/60 not-first:pt-1.5">
       <GroupHead label={name} users={users} picked={picked} onSetAll={onSetAll} />
       <div className="grid grid-cols-1 gap-0.5 @lg/people:grid-cols-2 @lg/people:gap-x-2">
-        {rows.map((u) => <UserRow key={u.id} user={u} nameIsShared={sharedNames.has(u.id)} checked={picked.has(u.id)} onToggle={onToggle} />)}
+        {rows.map((u) => <UserRow key={u.id} user={u} note={noteOf(u)} nameIsShared={sharedNames.has(u.id)} checked={picked.has(u.id)} onToggle={onToggle} />)}
       </div>
     </section>
   ));
 };
 
 /** Pick many people from one field: a list by department that opens under it, or as a sheet on a phone. */
-export const PeoplePicker = ({ title, storeIds, people, departments, selected, onChange, placeholder = 'Pick people', everyoneLabel = 'Everyone', emptyHint, tools }: PeoplePickerProps) => {
+export const PeoplePicker = ({ title, storeIds, people, departments, selected, onChange, placeholder = 'Pick people', everyoneLabel = 'Everyone', emptyHint, groupBy = 'department', tools }: PeoplePickerProps) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [grouping, setGrouping] = useState(groupBy);
   const { data: assignable = NO_USERS, isLoading, isError, refetch } = useAssignableUsersQuery(undefined, undefined, storeIds, !people);
   const everyone = people ?? assignable;
   const { picked, toggle, setPeople } = usePickedPeople(selected, onChange);
 
+  const hasOccupations = useMemo(() => everyone.some((u) => u.occupation), [everyone]);
+  const byOccupation = hasOccupations && grouping === 'occupation';
+  const departmentNames = useMemo(() => new Map(departments.map((d) => [d.id, d.name])), [departments]);
+  // The heading says one of the two, so the row says the other.
+  const noteOf = (u: AssignableUser) => (byOccupation ? departmentNames.get(u.departmentId ?? '') : u.occupation);
+
   const needle = query.trim().toLowerCase();
   const groups = useMemo(() => {
-    const all = groupByDepartment(everyone, departments);
+    const all = byOccupation ? groupByOccupation(everyone) : groupByDepartment(everyone, departments);
     if (!needle) return all;
-    // A department's own name finds all of its people.
+    // A heading's own name finds all of its people.
     return all
-      .map((group) => (group.name.toLowerCase().includes(needle) ? group : { ...group, users: group.users.filter((u) => userLabel(u).toLowerCase().includes(needle)) }))
+      .map((group) => (group.name.toLowerCase().includes(needle) ? group : { ...group, users: group.users.filter((u) => `${userLabel(u)} ${u.occupation ?? ''}`.toLowerCase().includes(needle)) }))
       .filter((group) => group.users.length > 0);
-  }, [everyone, departments, needle]);
+  }, [everyone, departments, byOccupation, needle]);
   const sharedNames = useMemo(() => sharedNameIds(everyone), [everyone]);
 
   const onOpenChange = (next: boolean) => {
@@ -127,7 +146,7 @@ export const PeoplePicker = ({ title, storeIds, people, departments, selected, o
     return (
       <div className="flex flex-col gap-2">
         {!needle && groups.length > 1 && <GroupHead label={everyoneLabel} users={everyone} picked={picked} onSetAll={setPeople} />}
-        <PeopleList groups={groups} sharedNames={sharedNames} picked={picked} onToggle={toggle} onSetAll={needle ? undefined : setPeople} />
+        <PeopleList groups={groups} noteOf={noteOf} sharedNames={sharedNames} picked={picked} onToggle={toggle} onSetAll={needle ? undefined : setPeople} />
       </div>
     );
   };
@@ -158,13 +177,14 @@ export const PeoplePicker = ({ title, storeIds, people, departments, selected, o
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search a name or department"
+              placeholder={hasOccupations ? 'Search name or occupation' : 'Search a name or department'}
               aria-label="Search people"
               autoComplete="off"
               enterKeyHint="search"
               className="field-box pl-9"
             />
           </div>
+          {hasOccupations && <SlidingTabs label="Group people" value={byOccupation ? 'occupation' : 'department'} options={GROUPINGS} onChange={setGrouping} size="sm" fill />}
           {tools}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar">{list()}</div>

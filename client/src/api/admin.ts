@@ -66,6 +66,8 @@ export type BulkUpdateUsersPayload = {
     departmentId?: string | null;
     storeId?: string | null;
     role?: Role;
+    /** By name: each department gets it on its own list. Null takes it away. */
+    occupation?: string | null;
 };
 
 export type ApiResponse<T> = { success: boolean; data: T };

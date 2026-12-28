@@ -4,11 +4,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { invalidateScoreCaches } from '../../../lib/queryHelpers';
 import { useDebouncedValue } from '../../../lib/useDebouncedValue';
 import { toast } from 'sonner';
-import { DraftList } from '../../drafts/DraftList';
 import { DraftsDialog } from '../../drafts/DraftsDialog';
 import { useDraftsQuery } from '../../drafts/hook';
 import { ClipboardList, LayoutGrid, Plus, Repeat, Table2 } from 'lucide-react';
 import { Button, SlidingTabs, Skeleton, EmptyState, InlineError, PageHeader, SearchField, AppliedFilters, type AppliedFilter, type SlidingTabOption } from '../../../components';
+import { CHECKLIST_CARD_GRID } from './checklistCard';
+import { UnfinishedCards, UnfinishedRows } from './UnfinishedChecklists';
 import { ChecklistQuickView } from './ChecklistQuickView';
 import { useConfirm } from '@/components/confirmDialog';
 import { cn } from '@/lib/utils';
@@ -149,8 +150,10 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
     paused: statusSummary?.paused ?? 0,
   }), [instantCounts, statusSummary]);
   const statusCounts = { ...listedCounts, draft: listedCounts.draft + unfinished.length };
-  const showUnfinished = status === 'draft' && unfinished.length > 0;
+  const showUnfinished = status === 'draft' && unfinished.length > 0 && !selectMode;
   const openDraft = (id: string) => navigate(`${BUILDER_PATH}?draft=${id}`, { viewTransition: true });
+  const hasRows = definitions.length > 0 || showUnfinished;
+  const unfinishedCards = showUnfinished ? <UnfinishedCards drafts={unfinished} storeNames={storeNames} onOpen={openDraft} /> : null;
 
   const storeSections = useMemo(() => {
     if (!groupByStore) return null;
@@ -339,19 +342,9 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
         <InlineError message="We couldn't load your checklists. Check your connection and try again." onRetry={() => refetch()} />
       )}
 
-      {showUnfinished && (
-        <section aria-labelledby="unfinished-title" className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-baseline gap-x-2 px-1">
-            <h3 id="unfinished-title" className="t-card font-display font-bold text-text">Not finished yet</h3>
-            <span className="t-meta font-display text-text-muted">Only you can see these</span>
-          </div>
-          <DraftList kind="CHECKLIST" drafts={unfinished} onOpen={(draft) => openDraft(draft.id)} />
-        </section>
-      )}
-
       <div ref={stageRef} className="relative flex flex-col gap-4 empty:hidden">
         {isLoadingList && (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3" aria-busy="true">
+          <div className={CHECKLIST_CARD_GRID} aria-busy="true">
             {Array.from({ length: 6 }).map((_, i) => (
               <ChecklistCardSkeleton key={i} />
             ))}
@@ -380,16 +373,22 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
           )
         )}
 
-        {definitions.length > 0 && view === 'table' && (
+        {hasRows && view === 'table' && (
           <div className="hidden sm:block" aria-busy={isRefreshing}>
-            <ChecklistDefinitionTable definitions={definitions} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
+            <ChecklistDefinitionTable lead={showUnfinished && <UnfinishedRows drafts={unfinished} storeNames={storeNames} onOpen={openDraft} />} definitions={definitions} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
           </div>
         )}
 
-        {definitions.length > 0 && (view === 'list' || view === 'table') && (
+        {hasRows && (view === 'list' || view === 'table') && (
           <div className={cn('flex flex-col gap-5', view === 'table' && 'sm:hidden')} aria-busy={isRefreshing}>
-            {storeSections ? (
-              storeSections.map((section) => (
+            {storeSections ? (<>
+              {unfinishedCards && (
+                <div className="flex flex-col gap-2">
+                  <h3 data-view-part="" className="px-1 t-card font-display font-bold text-text">Not finished yet</h3>
+                  <ul className={CHECKLIST_CARD_GRID}>{unfinishedCards}</ul>
+                </div>
+              )}
+              {storeSections.map((section) => (
                 <div key={section.id} className="flex flex-col gap-2">
                   <div data-view-part="" className="flex items-baseline gap-2 px-1">
                     <h3 className="t-card font-display font-bold text-text">{section.name}</h3>
@@ -397,9 +396,9 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
                   </div>
                   <ChecklistDefinitionRows definitions={section.defs} people={peopleFaces} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
                 </div>
-              ))
-            ) : (
-              <ChecklistDefinitionRows definitions={definitions} people={peopleFaces} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
+              ))}
+            </>) : (
+              <ChecklistDefinitionRows lead={unfinishedCards} definitions={definitions} people={peopleFaces} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
             )}
           </div>
         )}

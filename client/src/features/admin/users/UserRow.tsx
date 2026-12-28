@@ -46,7 +46,7 @@ const Place = ({ icon: Icon, name, tone }: { icon: typeof Building2; name?: stri
 
 const UserRowComponent = ({
   user, departmentName, storeName, online, presenceText, selected, selectable, busy, isSelf, onToggleSelect,
-  onEdit, onResetPassword, onDeactivate, onReactivate, onDelete,
+  onEdit, onSetOccupation, onResetPassword, onDeactivate, onReactivate, onDelete,
 }: UserRowProps) => {
   const name = fullName(user);
   const customRoleNames = useCustomRoleNames();
@@ -135,6 +135,7 @@ const UserRowComponent = ({
           isBusy={busy}
           isSelf={isSelf}
           onEdit={onEdit}
+          onSetOccupation={onSetOccupation}
           onResetPassword={onResetPassword}
           onDeactivate={onDeactivate}
           onReactivate={onReactivate}

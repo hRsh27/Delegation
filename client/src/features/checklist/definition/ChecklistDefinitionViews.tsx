@@ -1,10 +1,11 @@
-import { memo, useMemo, type MouseEvent } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AvatarStack, DepartmentChip } from '../../../components';
 import { TABLE_FRAME_CLASS, TH_CLASS, TH_CORNER_CLASS, TD_CLASS, TR_CLASS, TD_STICKY_CLASS, NUM_CLASS, FIRST_COL_WIDTH_CLASS } from '../../../components/dataTable';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 import { plural, smallRateToneClass } from '../checklistDisplay';
+import { CHECKLIST_CARD_CLASS, CHECKLIST_CARD_GRID, CHECKLIST_CARD_TITLE_CLASS, CHECKLIST_DRAFT_CARD, onCardPress } from './checklistCard';
 import { DefinitionActions, DefinitionMenu, NobodyYet } from './DefinitionActions';
 import { storesLabel } from './list/storesLabel';
 import { useDefinitionDelete } from './useDefinitionDelete';
@@ -26,6 +27,8 @@ export interface DefinitionViewProps {
   selection: ReadonlySet<string>;
   onToggleSelected: (id: string) => void;
   onOpen: (id: string) => void;
+  /** Cards or rows that come before the checklists. */
+  lead?: ReactNode;
 }
 
 const SelectBox = ({ selected, label }: { selected: boolean; label: string }) => (
@@ -109,7 +112,7 @@ const TableRow = memo(({ definition, storeNames, selectionMode, selected, onTogg
 });
 TableRow.displayName = 'DefinitionTableRow';
 
-export const ChecklistDefinitionTable = memo(({ definitions, storeNames, selectionMode, selection, onToggleSelected, onOpen }: DefinitionViewProps) => (
+export const ChecklistDefinitionTable = memo(({ definitions, storeNames, selectionMode, selection, onToggleSelected, onOpen, lead }: DefinitionViewProps) => (
   <div className={TABLE_FRAME_CLASS}>
     <table className="w-full min-w-[52rem] border-collapse">
       <caption className="sr-only">Recurring checklists</caption>
@@ -126,6 +129,7 @@ export const ChecklistDefinitionTable = memo(({ definitions, storeNames, selecti
         </tr>
       </thead>
       <tbody>
+        {lead}
         {definitions.map((d) => (
           <TableRow key={d.id} definition={d} storeNames={storeNames} selectionMode={selectionMode} selected={selection.has(d.id)} onToggle={onToggleSelected} onOpen={onOpen} />
         ))}
@@ -179,42 +183,28 @@ const ListRow = memo(({ definition, people, storeNames, selectionMode, selected,
   const { remove, isDeleting } = useDefinitionDelete(definition);
   const state = definitionState(definition);
   const rate = rateOf(definition);
-  // The title's stretched ::after is meant to cover the card, but phone browsers send a tap on the footer text to that
-  // text instead, so the card opens nothing. Handle taps on the card itself; the title button stays the keyboard path.
-  // Taps on the menu and other controls are theirs, and clicks from portals (menu items, dialogs) are ignored.
-  const openFromCard = (e: MouseEvent<HTMLLIElement>) => {
-    const target = e.target as HTMLElement;
-    if (!e.currentTarget.contains(target)) return;
-    if (target.closest('button, a, input, label, [role="switch"], [role="menuitem"]')) return;
-    if (selectionMode) onToggle(definition.id); else onOpen(definition.id);
-  };
+  const draftCard = state === 'draft' ? CHECKLIST_DRAFT_CARD : null;
+  const press = () => (selectionMode ? onToggle(definition.id) : onOpen(definition.id));
   return (
-    <li onClick={openFromCard} className={cn(
-      // One short row on phones, so more checklists fit; a taller card from `sm` up.
-      'relative flex h-full cursor-pointer items-center gap-2 rounded-2xl border border-border/70 bg-surface py-2.5 pl-3 pr-1.5 sm:flex-col sm:items-stretch sm:gap-3 sm:p-4',
-      // Press feedback only when the card itself is pressed (its stretched title button), never when the menu is.
-      'transition-[border-color,background-color,transform] duration-200 ease-out hover:border-primary-500/40 has-[[data-card-open]:active]:scale-[0.985]',
+    <li onClick={onCardPress(press)} className={cn(
+      CHECKLIST_CARD_CLASS,
+      draftCard?.card,
       selected && 'border-primary-500 bg-primary-500/5',
       isDeleting && 'pointer-events-none opacity-50',
     )}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-none sm:gap-1">
-        <div className="flex items-center gap-2 sm:min-h-7 sm:pr-8">
-          <span title={longScheduleLabel(definition)} className="min-w-0 t-meta font-display font-semibold text-primary-700 sm:flex-1 dark:text-primary-300">{compactScheduleLabel(definition)}</span>
-          {/* On phones a draft's "Add people" button already says what it is. */}
-          <DefinitionStatePill state={state} className={state === 'draft' ? 'max-sm:hidden' : 'max-sm:h-6'} />
+        <div className={cn('flex items-center gap-2 sm:min-h-7 sm:pr-8', draftCard?.top)}>
+          <span title={longScheduleLabel(definition)} className={cn('min-w-0 t-meta font-display font-semibold text-primary-700 sm:flex-1 dark:text-primary-300', draftCard && 'flex-1')}>{compactScheduleLabel(definition)}</span>
+          <DefinitionStatePill state={state} className={draftCard ? undefined : 'max-sm:h-6'} />
         </div>
         <button
           type="button"
-          onClick={selectionMode ? () => onToggle(definition.id) : () => onOpen(definition.id)}
+          onClick={press}
           aria-pressed={selectionMode ? selected : undefined}
           title={definition.name}
           data-card-open
           data-view-key={definition.id}
-          className={cn(
-            'min-w-0 cursor-pointer break-words text-left t-card font-display font-bold leading-snug outline-none line-clamp-2',
-            'after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-primary-500/40',
-            state === 'paused' ? 'text-text-secondary' : 'text-text',
-          )}
+          className={cn(CHECKLIST_CARD_TITLE_CLASS, state === 'paused' ? 'text-text-secondary' : 'text-text')}
         >
           {definition.name}
         </button>
@@ -231,17 +221,18 @@ const ListRow = memo(({ definition, people, storeNames, selectionMode, selected,
       </div>
 
       {selectionMode ? (
-        <span className="flex px-2 sm:absolute sm:right-4 sm:top-4 sm:px-0"><SelectBox selected={selected} label={`Select ${definition.name}`} /></span>
+        <span className={cn('flex px-2 sm:absolute sm:right-4 sm:top-4 sm:px-0', draftCard && 'max-sm:absolute max-sm:right-1 max-sm:top-3.5')}><SelectBox selected={selected} label={`Select ${definition.name}`} /></span>
       ) : (
-        <span className="z-10 flex sm:absolute sm:right-1.5 sm:top-3 sm:pointer-coarse:top-2"><DefinitionMenu definition={definition} onDelete={() => { void remove(); }} deleting={isDeleting} withPause /></span>
+        <span className={cn('z-10 flex sm:absolute sm:right-1.5 sm:top-3 sm:pointer-coarse:top-2', draftCard?.corner)}><DefinitionMenu definition={definition} onDelete={() => { void remove(); }} deleting={isDeleting} withPause /></span>
       )}
     </li>
   );
 });
 ListRow.displayName = 'DefinitionListRow';
 
-export const ChecklistDefinitionRows = memo(({ definitions, people, storeNames, selectionMode, selection, onToggleSelected, onOpen }: DefinitionViewProps) => (
-  <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
+export const ChecklistDefinitionRows = memo(({ definitions, people, storeNames, selectionMode, selection, onToggleSelected, onOpen, lead }: DefinitionViewProps) => (
+  <ul className={CHECKLIST_CARD_GRID}>
+    {lead}
     {definitions.map((d) => (
       <ListRow key={d.id} definition={d} people={people} storeNames={storeNames} selectionMode={selectionMode} selected={selection.has(d.id)} onToggle={onToggleSelected} onOpen={onOpen} />
     ))}

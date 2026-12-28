@@ -195,8 +195,8 @@ export const useUpdateUserMutation = (options?: UpdateUserOptions) => {
 export const useBulkUpdateUsersMutation = () => {
     const queryClient = useQueryClient();
     return useMutation<{ updated: number }, unknown, BulkUpdateUsersPayload & { successMessage?: string }, RosterContext>({
-        mutationFn: ({ ids, departmentId, storeId, role }) =>
-            adminApi.bulkUpdate({ ids, departmentId, storeId, role }).then(r => r.data),
+        mutationFn: ({ ids, departmentId, storeId, role, occupation }) =>
+            adminApi.bulkUpdate({ ids, departmentId, storeId, role, occupation }).then(r => r.data),
         onMutate: async ({ ids, departmentId, storeId, role }) => {
             const context = await snapshotRoster(queryClient);
             const patch = definedEntries({ departmentId, storeId, role }) as Partial<AdminUser>;
@@ -204,8 +204,9 @@ export const useBulkUpdateUsersMutation = () => {
             patchRoster(queryClient, (users) => users.map(u => (selected.has(u.id) ? { ...u, ...patch } : u)));
             return context;
         },
-        onSuccess: (result, { successMessage }) => {
+        onSuccess: (result, { successMessage, occupation }) => {
             invalidateUserLists(queryClient);
+            if (occupation) void queryClient.invalidateQueries({ queryKey: DEPARTMENT_KEY.all });
             toast.success(successMessage ?? `Updated ${result.updated} ${result.updated === 1 ? 'person' : 'people'}`);
         },
         onError: (err, _vars, context) => {

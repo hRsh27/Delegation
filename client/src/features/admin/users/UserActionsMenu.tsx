@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { Eye, KeyRound, Mail, MailCheck, MoreVertical, Pencil, Phone, Share2, Trash2, UserCheck, UserMinus } from 'lucide-react';
+import { BriefcaseBusiness, Eye, KeyRound, Mail, MailCheck, MoreVertical, Pencil, Phone, Share2, Trash2, UserCheck, UserMinus } from 'lucide-react';
 import { Dropdown, Loader, type DropdownAction } from '../../../components';
 import type { AdminUser } from '../../../api/admin';
 import { useAuth } from '../../../context/AuthContext';
@@ -9,6 +9,7 @@ import { whatsAppAppLink } from './userDisplay';
 
 export interface UserActionHandlers {
   onEdit: (user: AdminUser) => void;
+  onSetOccupation: (user: AdminUser) => void;
   onResetPassword: (user: AdminUser) => void;
   onDeactivate: (user: AdminUser) => void;
   onReactivate: (user: AdminUser) => void;
@@ -21,7 +22,7 @@ interface UserActionsMenuProps extends UserActionHandlers {
   isSelf?: boolean;
 }
 
-const UserActionsMenuComponent = ({ user, isBusy, isSelf, onEdit, onResetPassword, onDeactivate, onReactivate, onDelete }: UserActionsMenuProps) => {
+const UserActionsMenuComponent = ({ user, isBusy, isSelf, onEdit, onSetOccupation, onResetPassword, onDeactivate, onReactivate, onDelete }: UserActionsMenuProps) => {
   const { user: me, realUser } = useAuth();
   const { start: startPreview } = useStartPreview();
   const lockedAdmin = me?.role === 'PC' && (user.role === 'ADMIN' || user.role === 'OWNER');
@@ -33,6 +34,7 @@ const UserActionsMenuComponent = ({ user, isBusy, isSelf, onEdit, onResetPasswor
       { label: 'Email', icon: Mail, onClick: () => window.location.assign(`mailto:${email}`) },
       ...(phone && user.isActive ? [{ label: 'Send the app link', icon: Share2, onClick: () => void window.open(whatsAppAppLink(phone, firstName), '_blank', 'noopener') }] : []),
       { label: 'Edit', icon: Pencil, separatorBefore: true, onClick: () => onEdit(user) },
+      ...(user.isActive && user.departmentId ? [{ label: 'Set occupation', icon: BriefcaseBusiness, onClick: () => onSetOccupation(user) }] : []),
     ];
     if (!isSelf && realUser?.role === 'ADMIN' && user.isActive && user.role !== 'ADMIN') {
       list.push({ label: `Preview as ${user.firstName}`, icon: Eye, onClick: () => void startPreview(user.id) });
@@ -50,7 +52,7 @@ const UserActionsMenuComponent = ({ user, isBusy, isSelf, onEdit, onResetPasswor
       }
     }
     return list;
-  }, [user, isSelf, realUser?.role, onEdit, onResetPassword, onDeactivate, onReactivate, onDelete, sendCode, startPreview, me?.role]);
+  }, [user, isSelf, realUser?.role, onEdit, onSetOccupation, onResetPassword, onDeactivate, onReactivate, onDelete, sendCode, startPreview, me?.role]);
 
   if (lockedAdmin) return null;
 

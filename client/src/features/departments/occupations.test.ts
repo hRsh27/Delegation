@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { occupationAfterMove, occupationOptions } from './occupations';
+import { occupationAfterMove, occupationOptions, occupationSuggestions } from './occupations';
 
 const departments = [
   { id: 'sales', name: 'Sales · Rohru', parentId: null, occupations: [{ id: 'o1', name: 'Cashier' }] },
@@ -19,5 +19,9 @@ describe('occupations', () => {
     expect(occupationAfterMove(departments, 'o1', 'solan')).toBe('o3');
     expect(occupationAfterMove(departments, 'o2', 'solan')).toBe('');
     expect(occupationAfterMove(departments, '', 'solan')).toBe('');
+  });
+
+  it('suggests each name once, with the usual ones in a store', () => {
+    expect(occupationSuggestions([...departments, { occupations: [{ id: 'o4', name: 'security' }] }])).toEqual(['cashier', 'Goldsmith', 'GRE', 'Housekeeping', 'Sales', 'security']);
   });
 });

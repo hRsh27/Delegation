@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AssignableUser } from '../../api/users';
-import { groupByDepartment, sharedNameIds } from './people';
+import { groupByDepartment, groupByOccupation, sharedNameIds } from './people';
 
 const person = (id: string, name: string, departmentId: string | null): AssignableUser => {
   const [firstName = '', lastName = null] = name.split(' ');
@@ -12,6 +12,13 @@ describe('groupByDepartment', () => {
   it('counts people by id, even when names and departments read the same', () => {
     const groups = groupByDepartment(users, [{ id: 'd1', name: 'Sales' }, { id: 'd2', name: 'Sales' }]);
     expect(groups.map((g) => [g.id, g.users.map((u) => u.id)])).toEqual([['d1', ['u1', 'u2']], ['d2', ['u3']], [null, ['u4']]]);
+  });
+});
+
+describe('groupByOccupation', () => {
+  it('puts the same work together across departments, and people without one last', () => {
+    const groups = groupByOccupation(users.map((u, i) => ({ ...u, occupation: ['Security', 'GRE', 'security', null][i] })));
+    expect(groups.map((g) => [g.name, g.users.map((u) => u.id)])).toEqual([['GRE', ['u2']], ['Security', ['u1', 'u3']], ['No occupation', ['u4']]]);
   });
 });
 

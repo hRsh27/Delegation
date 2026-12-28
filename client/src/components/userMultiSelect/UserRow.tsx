@@ -8,8 +8,9 @@ import { cn } from '@/lib/utils';
 import { userLabel } from './people';
 
 /** One person to tick. Redraws only when its own tick changes. */
-export const UserRow = memo(({ user, nameIsShared, checked, onToggle }: { user: AssignableUser; nameIsShared: boolean; checked: boolean; onToggle: (id: string) => void }) => {
+export const UserRow = memo(({ user, note, nameIsShared, checked, onToggle }: { user: AssignableUser; note?: string | null; nameIsShared: boolean; checked: boolean; onToggle: (id: string) => void }) => {
   const name = userLabel(user);
+  const detail = [note, nameIsShared && user.email].filter(Boolean).join(' · ');
   return (
     <button
       type="button"
@@ -28,7 +29,7 @@ export const UserRow = memo(({ user, nameIsShared, checked, onToggle }: { user: 
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{name}</span>
-        {nameIsShared && <span className="truncate t-meta text-text-muted">{user.email}</span>}
+        {detail && <span className="truncate t-meta text-text-muted">{detail}</span>}
       </span>
       {(user.role === 'MANAGER' || user.role === 'SENIOR') && (
         <IconChip icon={Crown} tone="bg-gold-deep" label="HOD" className="shrink-0" />

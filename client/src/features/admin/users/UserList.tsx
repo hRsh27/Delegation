@@ -21,11 +21,13 @@ import { UserTeams } from './UserTeams';
 import { UserToolbar } from './UserToolbar';
 import { UserImportModal } from './UserImportModal';
 import { BulkBar } from './BulkBar';
+import { OccupationDialog } from './OccupationDialog';
 import { OffboardDialog } from './OffboardDialog';
 import type { UserActionHandlers } from './UserActionsMenu';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
 import { useFilteredUsers } from './useFilteredUsers';
 import { fullName, peopleCount, type DepartmentNameOf } from './userDisplay';
+import { occupationSuggestions } from '../../departments/occupations';
 import { departmentLabelBeside, departmentOptions, departmentsInOrder } from '../../departments/departmentOptions';
 import { useOccupationNames } from '../department/useOccupationNames';
 import { presenceLabel } from '../presenceDisplay';
@@ -84,6 +86,7 @@ export const UserList = () => {
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
   const [offboarding, setOffboarding] = useState<AdminUser | null>(null);
   const [resetting, setResetting] = useState<AdminUser | null>(null);
+  const [settingOccupation, setSettingOccupation] = useState<AdminUser | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
   const { data: allUsers, isPending, isError, refetch } = useUsersQuery();
@@ -123,6 +126,7 @@ export const UserList = () => {
     () => departmentsInOrder(departments ?? [], stores ?? []).flatMap((g) => g.departments.flatMap((d) => (d.occupations ?? []).map((o) => ({ value: o.id, label: o.name, group: d.name })))),
     [departments, stores],
   );
+  const occupationsToSet = useMemo(() => occupationSuggestions(departments ?? []), [departments]);
   const storeChoices = useMemo(() => (stores ?? []).map(s => ({ value: s.id, label: s.name })), [stores]);
 
   const { mutate: updateUser } = reactivateMut;
@@ -150,6 +154,7 @@ export const UserList = () => {
 
   const actions = useMemo<UserActionHandlers>(() => ({
     onEdit: handleEdit,
+    onSetOccupation: setSettingOccupation,
     onResetPassword: handleResetPassword,
     onDeactivate: handleDeactivate,
     onReactivate: handleReactivate,
@@ -182,7 +187,7 @@ export const UserList = () => {
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
 
   const runBulk = async (
-    change: { departmentId?: string | null; storeId?: string | null; role?: Role },
+    change: { departmentId?: string | null; storeId?: string | null; role?: Role; occupation?: string | null },
     copy: { title: string; description: string; confirmLabel: string; done: string },
   ) => {
     const ids = selectedPeople.map(u => u.id);
@@ -204,6 +209,22 @@ export const UserList = () => {
       name
         ? { title: `Move ${who} to ${name}?`, description: `Their ${place} changes right away. You can move them again any time.`, confirmLabel: 'Move', done: `Moved ${who} to ${name}` }
         : { title: `Take ${who} out of their ${place}?`, description: `They will have no ${place} until you move them again.`, confirmLabel: 'Remove', done: `Removed ${who} from their ${place}` },
+    );
+  };
+
+  const setOccupation = (name: string | null) => {
+    const n = selectedPeople.length;
+    const who = peopleCount(n);
+    const unplaced = selectedPeople.filter((u) => !u.departmentId).length;
+    if (name && unplaced > 0) {
+      toast.error(`${peopleCount(unplaced)} you picked ${unplaced === 1 ? 'has' : 'have'} no department yet. Move them to one first, then set the occupation.`);
+      return;
+    }
+    runBulk(
+      { occupation: name },
+      name
+        ? { title: `Set ${who} as ${name}?`, description: `${n === 1 ? 'Their' : 'Each person’s'} occupation changes to ${name}. Their role, department and store stay the same.`, confirmLabel: 'Set occupation', done: `Set ${who} as ${name}` }
+        : { title: `Remove the occupation from ${who}?`, description: 'Their role, department and store stay the same.', confirmLabel: 'Remove', done: `Removed the occupation from ${who}` },
     );
   };
 
@@ -398,9 +419,11 @@ export const UserList = () => {
           count={selectedPeople.length}
           departments={departments ?? []}
           stores={stores ?? []}
+          occupations={occupationsToSet}
           disabled={bulkMut.isPending}
           onMoveDepartment={(id) => moveTo('department', id)}
           onMoveStore={(id) => moveTo('store', id)}
+          onSetOccupation={setOccupation}
           onChangeRole={isPc ? undefined : changeRole}
           onClear={clearSelection}
         />
@@ -418,6 +441,19 @@ export const UserList = () => {
           people={users}
           department={offboarding.departmentId ? departmentsById.get(offboarding.departmentId) : undefined}
           onClose={() => setOffboarding(null)}
+        />
+      )}
+
+      {settingOccupation && (
+        <OccupationDialog
+          user={settingOccupation}
+          choices={occupationsToSet}
+          onPick={(name) => bulkMut.mutate({
+            ids: [settingOccupation.id],
+            occupation: name,
+            successMessage: name ? `Set ${fullName(settingOccupation)} as ${name}` : `Removed the occupation from ${fullName(settingOccupation)}`,
+          })}
+          onClose={() => setSettingOccupation(null)}
         />
       )}
 

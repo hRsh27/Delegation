@@ -3,6 +3,7 @@ import { Copy, MoreVertical, Pause, Pencil, Play, Trash2, UserPlus } from 'lucid
 import { Dropdown, Switch } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { useSetChecklistDefinitionActiveMutation } from '../hook';
+import { CHECKLIST_CARD_ACTION_CLASS } from './checklistCard';
 import { addPeoplePath, definitionState } from './definitionState';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 
@@ -28,7 +29,7 @@ const AddPeopleButton = ({ id }: { id: string }) => {
     <button
       type="button"
       onClick={() => navigate(addPeoplePath(id), { viewTransition: true })}
-      className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-primary-300 hover:text-primary-700 focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:h-11 dark:hover:text-primary-300"
+      className={CHECKLIST_CARD_ACTION_CLASS}
     >
       <UserPlus size={16} aria-hidden />
       Add people

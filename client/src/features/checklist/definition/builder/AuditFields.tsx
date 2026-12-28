@@ -33,6 +33,7 @@ export const AuditFields = ({ id, setup, onChange, storeIds = [], validPersonIds
         </SmoothShow>
         <PeoplePicker
           title="Who gets checked"
+          groupBy="occupation"
           storeIds={storeIds}
           departments={departments}
           selected={shown}

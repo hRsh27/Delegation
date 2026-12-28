@@ -15,6 +15,22 @@ export const groupByDepartment = (users: readonly AssignableUser[], departments:
   return [...[...byId.values()].sort((a, b) => a.name.localeCompare(b.name)), unplaced].filter((group) => group.users.length > 0);
 };
 
+const NO_OCCUPATION = 'No occupation';
+
+/** Everyone who does the same work, whichever department or store they are in. */
+export const groupByOccupation = (users: readonly AssignableUser[]): PeopleGroup[] => {
+  const byName = new Map<string, PeopleGroup>();
+  const without: PeopleGroup = { id: null, name: NO_OCCUPATION, users: [] };
+  for (const u of users) {
+    if (!u.occupation) { without.users.push(u); continue; }
+    const id = u.occupation.toLowerCase();
+    const group = byName.get(id);
+    if (group) group.users.push(u);
+    else byName.set(id, { id, name: u.occupation, users: [u] });
+  }
+  return [...[...byName.values()].sort((a, b) => a.name.localeCompare(b.name)), without].filter((group) => group.users.length > 0);
+};
+
 /** Ids of the people whose name someone else here has too: they need their email beside it. */
 export const sharedNameIds = (users: readonly AssignableUser[]): ReadonlySet<string> => {
   const byName = new Map<string, string[]>();

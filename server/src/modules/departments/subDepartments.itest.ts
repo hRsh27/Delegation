@@ -108,6 +108,36 @@ describe("departments inside stores", () => {
         expect((await userService.getById(person)).occupationId).toBeNull()
     })
 
+    it("gives many people the same occupation at once, adding it to each department only when it is missing", async () => {
+        const [first, second] = [userIds[1]!, userIds[2]!]
+        const [floor, stock] = [await create("Floor", rohru.id), await create("Stock", solan.id)]
+        const shelf = await create("Shelf", undefined, floor.id)
+        const security = await departmentService.addOccupation(floor.id, "Security", adminId)
+        await userService.update(first, { departmentId: shelf.id }, adminId, "ADMIN")
+        await userService.update(second, { departmentId: stock.id }, adminId, "ADMIN")
+
+        await userService.bulkUpdate({ ids: [first, second], occupation: "security" }, adminId)
+        expect((await userService.getById(first)).occupationId).toBe(security.id)
+        const [added] = (await departmentService.getById(stock.id)).occupations
+        expect(added).toMatchObject({ name: "security" })
+        expect((await userService.getById(second)).occupationId).toBe(added!.id)
+        expect((await departmentService.getById(shelf.id)).occupations).toEqual([])
+        const listed = await userService.listAssignable({ sub: adminId, role: "ADMIN" } as Parameters<typeof userService.listAssignable>[0])
+        expect(listed.filter((u) => [first, second].includes(u.id)).map((u) => u.occupation).sort()).toEqual(["Security", "security"])
+        expect(await userService.bulkUpdate({ ids: [first, second], occupation: "Security" }, adminId)).toEqual({ updated: 0 })
+
+        // Moving and naming the occupation in one go uses the new department's list.
+        await userService.bulkUpdate({ ids: [second], departmentId: floor.id, occupation: "Security" }, adminId)
+        expect((await userService.getById(second)).occupationId).toBe(security.id)
+
+        await userService.bulkUpdate({ ids: [first, second], occupation: null }, adminId)
+        expect((await userService.getById(first)).occupationId).toBeNull()
+        await userService.update(second, { departmentId: null }, adminId, "ADMIN")
+        await expect(userService.bulkUpdate({ ids: [first, second], occupation: "Security" }, adminId)).rejects.toThrow("a department first")
+        expect((await userService.getById(first)).occupationId).toBeNull()
+        await departmentService.update(shelf.id, { parentId: null }, adminId)
+    })
+
     it("never picks one of two people with the same name", async () => {
         const [first, second] = [userIds[1]!, userIds[2]!]
         const [inRohru, inSolan] = [made[0]!, made[1]!]

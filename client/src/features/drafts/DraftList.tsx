@@ -1,8 +1,8 @@
 import { ChevronRight, FileClock, Trash2 } from 'lucide-react';
-import { Button, SmoothRows, useConfirm } from '../../components';
+import { Button, SmoothRows } from '../../components';
 import type { Draft, DraftKind } from '../../api/drafts';
 import { formatRelativeTime } from '../dashboard/dashboardDisplay';
-import { useDeleteDraftMutation } from './hook';
+import { useAskDeleteDraft } from './useAskDeleteDraft';
 
 interface DraftListProps {
   kind: DraftKind;
@@ -12,18 +12,7 @@ interface DraftListProps {
 
 /** Saved drafts, a row each: press one to carry on with it, or delete it. */
 export const DraftList = ({ kind, drafts, onOpen }: DraftListProps) => {
-  const remove = useDeleteDraftMutation(kind);
-  const confirm = useConfirm();
-
-  const askDelete = async (draft: Draft) => {
-    const ok = await confirm({
-      title: `Delete "${draft.title}"?`,
-      description: 'This draft will be gone for good.',
-      confirmLabel: 'Delete',
-      variant: 'danger',
-    });
-    if (ok) remove.mutate(draft.id);
-  };
+  const askDelete = useAskDeleteDraft(kind);
 
   return (
     <SmoothRows label="Drafts" items={drafts} rowKey={(draft) => draft.id} className="-mb-2 flex flex-col">

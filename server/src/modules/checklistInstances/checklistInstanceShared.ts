@@ -10,6 +10,7 @@ import {
     checklistInstanceItemSubmissionImages,
     checklistDefinitions,
     users,
+    occupations,
     dressTypes,
 
     CHECKLIST_RECURRENCES,
@@ -141,7 +142,8 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
 
     const submissionUserIds = [...new Set(submissions.map((s) => s.userId))]
     const submissionUsers = submissionUserIds.length
-        ? await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, storeId: users.storeId, isActive: users.isActive, gender: users.gender }).from(users).where(inArray(users.id, submissionUserIds))
+        ? await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, storeId: users.storeId, isActive: users.isActive, gender: users.gender, occupation: occupations.name }).from(users)
+            .leftJoin(occupations, eq(occupations.id, users.occupationId)).where(inArray(users.id, submissionUserIds))
         : []
     const submissionUserById = new Map(submissionUsers.map((u) => [u.id, u]))
 
