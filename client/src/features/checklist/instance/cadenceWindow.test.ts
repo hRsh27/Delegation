@@ -11,6 +11,7 @@ describe('cadenceRange', () => {
 
   it('covers the whole period of a longer tab, and what opens early', () => {
     expect(cadenceRange('MONTHLY', 'month', TODAY)).toEqual({ from: '2026-12-01', to: '2027-01-16' });
+    expect(cadenceRange('AUDIT', 'month', TODAY)).toEqual(cadenceRange('MONTHLY', 'month', TODAY));
     expect(cadenceRange('QUARTERLY', 'quarter', TODAY)).toEqual({ from: '2026-10-01', to: '2027-01-16' });
     expect(cadenceRange('YEARLY', 'year', '2026-03-10')).toEqual({ from: '2026-01-01', to: '2026-12-31' });
   });

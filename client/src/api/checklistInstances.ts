@@ -5,8 +5,8 @@ import { captureTimeOf } from '../lib/captureTime';
 import { arrayField, withArrayDefaults, normalizeWith, n } from './normalize';
 import type { ApiResponse, ChecklistRecurrence, ChecklistScoringMode, ChecklistItemType, ChecklistConditionalAction } from './checklistDefinitions';
 
-/** A cadence tab on the checklist lists; Weekly covers twice-weekly runs and Monthly twice-monthly ones (server-side). */
-export type ChecklistCadence = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
+/** A tab on the checklist lists; Weekly covers twice-weekly runs, Monthly twice-monthly ones, and Audit every audit (server-side). */
+export type ChecklistCadence = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY' | 'AUDIT';
 import type { CaptureMethod } from './ticket';
 
 export type ChecklistRunSort = 'recent' | 'due' | 'title';

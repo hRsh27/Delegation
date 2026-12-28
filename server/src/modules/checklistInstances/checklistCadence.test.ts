@@ -6,6 +6,7 @@ describe("checklist cadence tabs", () => {
         expect(parseCadence("WEEKLY")).toBe("WEEKLY")
         expect(parseCadence("weekly")).toBeUndefined()
         expect(parseCadence("YEARLY")).toBe("YEARLY")
+        expect(parseCadence("AUDIT")).toBe("AUDIT")
         expect(parseCadence("ONE_TIME")).toBeUndefined()
         expect(parseCadence(undefined)).toBeUndefined()
         expect(parseCadence(["DAILY"])).toBeUndefined()

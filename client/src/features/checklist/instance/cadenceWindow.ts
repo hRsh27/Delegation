@@ -16,14 +16,15 @@ export const TEAM_WINDOWS: Record<ChecklistCadence | 'ALL', readonly WindowUnit[
   MONTHLY: ['month', 'year'],
   QUARTERLY: ['quarter', 'year'],
   YEARLY: ['year'],
+  AUDIT: ['month', 'year'],
 };
 
 /** The period the figures of My Checklists count. */
 export const OWN_WINDOW: Record<ChecklistCadence | 'ALL', WindowUnit> = {
-  ALL: 'month', DAILY: 'month', WEEKLY: 'month', MONTHLY: 'month', QUARTERLY: 'quarter', YEARLY: 'year',
+  ALL: 'month', DAILY: 'month', WEEKLY: 'month', MONTHLY: 'month', QUARTERLY: 'quarter', YEARLY: 'year', AUDIT: 'month',
 };
 
-/** Weekly and longer: due on one day, but open for days around it. */
+/** Weekly and longer, and audits, which can be either: due on one day, but open for days around it. */
 export const isDatedCadence = (cadence: ChecklistCadence | undefined): cadence is Exclude<ChecklistCadence, 'DAILY'> => !!cadence && cadence !== 'DAILY';
 
 /** Runs are only made once they open, so looking this far ahead adds exactly the ones that can be filled already. */
@@ -57,7 +58,7 @@ export const cadenceRange = (cadence: ChecklistCadence | undefined, unit: Window
   const { from, to } = unitRange(unit, today);
   if (!isDatedCadence(cadence)) return { from, to: today };
   const [year, month, day] = today.split('-').map(Number);
-  const stillLate = dayKey(year, month - 1, day - RECURRENCE_REGISTRY[cadence].graceDays);
+  const stillLate = dayKey(year, month - 1, day - RECURRENCE_REGISTRY[cadence === 'AUDIT' ? 'MONTHLY' : cadence].graceDays);
   const openEarly = dayKey(year, month - 1, day + OPEN_EARLY_DAYS);
   return { from: from < stillLate ? from : stillLate, to: to > openEarly ? to : openEarly };
 };

@@ -8,7 +8,7 @@ import { ChoiceChip, ChoiceWrap, OptionSection, OptionsSheet } from '../../../co
 import { ChecklistInstanceTable } from './ChecklistInstanceTable';
 import { ChecklistInstanceCard } from './ChecklistInstanceCard';
 import { ChecklistCadenceTabs, ChecklistScopeTabs } from './ChecklistListTabs';
-import { cadenceWord, useCadenceTab } from './useCadenceTab';
+import { cadenceNoun, countRuns, useCadenceTab } from './useCadenceTab';
 import { cadenceRange, isDatedCadence, TEAM_WINDOWS, WINDOW_LABEL } from './cadenceWindow';
 import { UpcomingChecklists } from './UpcomingChecklists';
 import { ChecklistInstanceBoard } from './ChecklistInstanceBoard';
@@ -274,7 +274,7 @@ export const TeamChecklists = () => {
             onReset={resetOptions}
             canReset={activeFilterCount > 0 || sort !== 'recent'}
             triggerLabel="Filter and sort"
-            showLabel={`Show ${visible.length} ${visible.length === 1 ? 'checklist' : 'checklists'}`}
+            showLabel={`Show ${countRuns(cadenceTab, visible.length)}`}
             iconOnly
           >
             <div className="grid gap-4 sm:grid-cols-2 sm:gap-3">
@@ -321,7 +321,7 @@ export const TeamChecklists = () => {
           ) : visible.length === 0 ? (
             <EmptyState
               icon={ClipboardList}
-              title={hiddenOnThisPage > 0 ? `Nothing on page ${page} matches` : filtered ? 'No checklists match' : isDatedCadence(cadence) ? `No ${cadenceWord(cadence)} checklist here` : tab === 'pending' ? 'Nothing pending' : 'Nothing here'}
+              title={hiddenOnThisPage > 0 ? `Nothing on page ${page} matches` : filtered ? 'No checklists match' : isDatedCadence(cadence) ? `No ${cadenceNoun(cadence)} here` : tab === 'pending' ? 'Nothing pending' : 'Nothing here'}
               description={hiddenOnThisPage > 0
                 ? `${hiddenOnThisPage} on this page ${hiddenOnThisPage === 1 ? 'was' : 'were'} hidden by your search or the Not started filter. There ${totalPages - page === 1 ? 'is 1 more page' : `are ${totalPages - page} more pages`} to look through.`
                 : filtered ? 'Try clearing a filter or the search.' : emptyHint}
