@@ -41,6 +41,7 @@ import { BuilderSkeleton } from './BuilderSkeleton';
 import { SaveScopeDialog } from './SaveScopeDialog';
 import { settingChanges } from './settingShare';
 import { SettingSpreadPrompt } from './SettingSpreadPrompt';
+import { readyAuditSnapshot } from './readyAudits';
 import { useSettingSpread } from './useSettingSpread';
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard';
 import {
@@ -155,6 +156,8 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const saveDraftMutation = useSaveDraftMutation('CHECKLIST');
   const [savedDraftId, setSavedDraftId] = useState<string | undefined>(draftParam || undefined);
   const [draftHydrated, setDraftHydrated] = useState(false);
+  const [readyAudit] = useState(() => (isEditing || isCopying || draftParam ? null : readyAuditSnapshot(searchParams.get('ready'), orgTodayKey())));
+  const [readyApplied, setReadyApplied] = useState(false);
 
   const applyDefinition = (def: ChecklistDefinition, asCopy: boolean) => {
     const nextName = asCopy ? copiedChecklistName(def.name) : def.name;
@@ -229,11 +232,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     }));
   };
 
-  const draftToLoad = draftParam && !draftHydrated ? savedDrafts?.find((d) => d.id === draftParam) : undefined;
-  if (draftToLoad) {
-    setDraftHydrated(true);
-    const p = draftToLoad.payload as Partial<BuilderSnapshot> & { step?: number };
-    const restored: BuilderSnapshot = { ...BLANK_SNAPSHOT, ...p };
+  const applySnapshot = (restored: BuilderSnapshot) => {
     setName(restored.name);
     setDescription(restored.description);
     setIcon(restored.icon);
@@ -264,12 +263,23 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
       setActiveSection(restored.sections[0]);
     }
     setBaseline(snapshotKey(restored));
+  };
+
+  const draftToLoad = draftParam && !draftHydrated ? savedDrafts?.find((d) => d.id === draftParam) : undefined;
+  if (draftToLoad) {
+    setDraftHydrated(true);
+    const p = draftToLoad.payload as Partial<BuilderSnapshot> & { step?: number };
+    applySnapshot({ ...BLANK_SNAPSHOT, ...p });
     const resumeAt = Math.min(Math.max(0, p.step ?? 0), STEPS.length - 1);
     setStep(resumeAt);
     setMaxStepReached(resumeAt);
     setReviewerDefaultApplied(true);
   }
 
+  if (readyAudit && !readyApplied) {
+    setReadyApplied(true);
+    applySnapshot(readyAudit);
+  }
   if (existing && hydratedId !== existing.id) {
     setHydratedId(existing.id);
     setLoadedVersion(existing.version);
@@ -471,7 +481,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     basics: name.trim(),
     schedule: [countOf(storeIds.length, 'store', 'stores'), exhibitions.length > 0 ? countOf(exhibitions.length, 'exhibition', 'exhibitions') : RECURRENCE_LABEL[recurrence] ?? recurrence].filter(Boolean).join(' · '),
     items: countOf(namedItemCount, 'question', 'questions'),
-    reviewers: isAudit ? 'Not needed' : countOf(reviewerIds.length, 'approver', 'approvers'),
+    reviewers: isAudit ? (itemDrafts.some((d) => d.itemType === 'AUDIT') ? 'If missing' : 'Not needed') : countOf(reviewerIds.length, 'approver', 'approvers'),
     assign: countOf(visibleAssigneeCount, 'person', 'people'),
     review: '',
   };

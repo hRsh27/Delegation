@@ -305,6 +305,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
                 />
                 <NewChecklistMenu
                   onBlank={() => navigate(BUILDER_PATH, { viewTransition: true })}
+                  onUniformAudit={() => navigate(`${BUILDER_PATH}?ready=uniform`, { viewTransition: true })}
                   onFromSheet={() => setShowCreateImport(true)}
                   onContinue={() => setShowDrafts(true)}
                   unfinished={checklistDrafts?.length ?? 0}
