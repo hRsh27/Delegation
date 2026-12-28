@@ -268,9 +268,10 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const draftToLoad = draftParam && !draftHydrated ? savedDrafts?.find((d) => d.id === draftParam) : undefined;
   if (draftToLoad) {
     setDraftHydrated(true);
-    const p = draftToLoad.payload as Partial<BuilderSnapshot> & { step?: number };
-    applySnapshot({ ...BLANK_SNAPSHOT, ...p });
-    const resumeAt = Math.min(Math.max(0, p.step ?? 0), STEPS.length - 1);
+    // The step is where to carry on, not part of the checklist, so it must not count as a change.
+    const { step: savedStep = 0, ...saved } = draftToLoad.payload as Partial<BuilderSnapshot> & { step?: number };
+    applySnapshot({ ...BLANK_SNAPSHOT, ...saved });
+    const resumeAt = Math.min(Math.max(0, savedStep), STEPS.length - 1);
     setStep(resumeAt);
     setMaxStepReached(resumeAt);
     setReviewerDefaultApplied(true);
@@ -572,7 +573,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
         setSavedDraftId(saved.id);
         markClean();
         justSavedRef.current = false;
-        toast.success('Draft saved', { description: 'Open it again from Drafts on the Recurring Checklists page.' });
+        toast.success('Draft saved', { description: 'Find it under Draft on the Recurring Checklists page.' });
       },
     });
   };
