@@ -4,6 +4,7 @@ import { Camera, CameraOff, Check, Flashlight, FlashlightOff, RefreshCw, SwitchC
 import { cn } from '@/lib/utils';
 import { Button } from '../../../components';
 import { useCloseOnBack } from '../../../lib/useCloseOnBack';
+import { drawFrame, uprightTurn, watchHeldQuarter, type Quarter } from '../../../lib/phoneTilt';
 import { MAX_LIVE_PHOTOS, isTouchPhone, type CameraFacing } from './cameraSupport';
 
 interface LiveCameraDialogProps {
@@ -44,6 +45,7 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
   const streamRef = useRef<MediaStream | null>(null);
   const trackRef = useRef<MediaStreamTrack | null>(null);
   const shotsRef = useRef<Shot[]>([]);
+  const heldRef = useRef<Quarter | null>(null);
   const [state, setState] = useState<CameraState>('starting');
   const [attempt, setAttempt] = useState(0);
   const [facing, setFacing] = useState<CameraFacing>(initialFacing);
@@ -68,6 +70,9 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
   useEffect(() => () => {
     for (const shot of shotsRef.current) URL.revokeObjectURL(shot.url);
   }, []);
+
+  // Staff often hold the phone sideways while its screen stays upright, and the frame alone does not say so.
+  useEffect(() => (open ? watchHeldQuarter((held) => { heldRef.current = held; }) : undefined), [open]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -125,10 +130,8 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
     const video = videoRef.current;
     if (!video || !video.videoWidth || capturing || full) return;
     setCapturing(true);
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const turn = uprightTurn(heldRef.current, window.screen.orientation?.angle ?? 0, front);
+    const canvas = drawFrame(video, turn);
     if (new URLSearchParams(window.location.search).has('captureDebug')) {
       const orientation = window.screen.orientation;
       window.alert(JSON.stringify({
@@ -141,6 +144,7 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
         windowWidth: window.innerWidth,
         windowHeight: window.innerHeight,
         front,
+        turn,
       }, null, 2));
     }
     canvas.toBlob(

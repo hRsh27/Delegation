@@ -5,6 +5,8 @@ import { db } from "../../config/db.js"
 import { checklistInstanceItemSubmissions, checklistInstanceItemSubmissionImages, checklistInstanceItems } from "../../db/schema/index.js"
 import { and, eq, gt, inArray } from "drizzle-orm"
 import { repeatWindowStart, splitRepeatedUploads } from "../../utils/repeatedUploads.js"
+import { uprightAll } from "../../utils/imageOrientation.js"
+import { warmListVariants } from "../../utils/imageVariants.js"
 import { createId } from "@paralleldrive/cuid2"
 import { AppError } from "../../utils/AppError.js"
 import { assertCanAccess, assertSubmissionRunEditable } from "../checklistInstanceItemSubmissions/checklistInstanceItemSubmission.service.js"
@@ -61,6 +63,7 @@ export const checklistInstanceItemSubmissionImageService = {
             gt(checklistInstanceItemSubmissionImages.createdAt, repeatWindowStart()),
         )))
         if (fresh.length === 0) return already
+        await uprightAll(fresh.filter((f) => f.mimetype.startsWith("image/")).map((f) => f.path))
 
         const rows = fresh.map((file) => ({
             id: createId(),
@@ -73,6 +76,7 @@ export const checklistInstanceItemSubmissionImageService = {
             uploadedBy: user.sub,
         }))
         await db.insert(checklistInstanceItemSubmissionImages).values(rows)
+        void warmListVariants(rows.filter((r) => r.mimeType.startsWith("image/")).map((r) => r.url))
         const inserted = await db.select().from(checklistInstanceItemSubmissionImages).where(inArray(checklistInstanceItemSubmissionImages.id, rows.map((r) => r.id)))
         return [...already, ...inserted]
     },

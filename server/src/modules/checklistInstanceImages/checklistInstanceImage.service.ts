@@ -24,6 +24,7 @@ import { isAdminOrPc } from "../../utils/roles.js"
 import { perceptualHash } from "../../utils/imageHash.js"
 import { uprightAll } from "../../utils/imageOrientation.js";
 import { assessImageQuality, serializeQualityFlags } from "../../utils/imageQuality.js"
+import { warmListVariants } from "../../utils/imageVariants.js"
 import { findEarlierSimilarEach } from "./imageSimilarity.js"
 
 const RETRY_WINDOW_MS = 10 * 60_000
@@ -163,6 +164,7 @@ export const checklistInstanceImageService = {
             uploadedBy: user.sub,
         }));
         await db.insert(checklistInstanceImages).values(rows);
+        void warmListVariants(rows.filter((r) => r.mimeType.startsWith("image/")).map((r) => r.url));
         return db.select().from(checklistInstanceImages).where(inArray(checklistInstanceImages.id, rows.map((r) => r.id)));
     },
 

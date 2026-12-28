@@ -7,7 +7,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { auditLogs, departments, notifications, refreshTokens, stores, users } from "../../db/schema/core.js"
 import { checklistDefinitions } from "../../db/schema/checklistDefinition.js"
-import { checklistInstanceImages, checklistInstanceItems, checklistInstances } from "../../db/schema/checklistInstance.js"
+import { checklistInstanceImages, checklistInstanceItems, checklistInstanceItemSubmissions, checklistInstances } from "../../db/schema/checklistInstance.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { hashPassword } from "../../utils/password.js"
 import { bootApp, PASSWORD } from "../../test/integrationHarness.js"
@@ -148,6 +148,45 @@ describe("audits", () => {
         expect((await submit()).status).toBe(200)
         await db.update(checklistInstances).set({ submittedAt: new Date(Date.now() - 31 * 60_000) }).where(eq(checklistInstances.id, run.id))
         expect((await call("worker", "post", `/checklist-instances/${run.id}/revoke`).send({ keepAnswers: true })).status).toBe(400)
+    })
+
+    it("turns a photo for everyone when an admin does, also after the audit is finished", async () => {
+        const id = await create({ scoringMode: "POINTS", items: [{ label: "Entrance clean?", itemType: "YES_NO", yesActions: ["REQUIRE_PHOTO"] }] })
+        const run = await runOf(id)
+        const [item] = await itemsOf(run.id)
+        await call("worker", "patch", `/checklist-instance-items/${item!.id}`).send({ isDone: true, booleanAnswer: "YES" })
+        const [photo] = (await call("worker", "post", `/checklist-instance-items/${item!.id}/images`)
+            .field("captureMethod", "LIVE").field("purpose", "CONDITIONAL_YES").attach("images", photoFile, { filename: "entrance.jpg", contentType: "image/jpeg" })).body.data as { id: string; url: string }[]
+        expect((await call("worker", "patch", `/checklist-instances/${run.id}/submit`)).status).toBe(200)
+
+        const rowOf = async () => (await db.select().from(checklistInstanceImages).where(eq(checklistInstanceImages.id, photo!.id)))[0]!
+        const before = await rowOf()
+        const turn = (who: keyof typeof ids, quarterTurns: number) => call(who, "post", `/checklist-instance-images/${photo!.id}/rotate`).send({ quarterTurns })
+        expect((await turn("worker", 1)).status).toBe(403)
+        expect((await turn("admin", 4)).status).toBe(400)
+
+        const res = await turn("admin", 1)
+        expect(res.status).toBe(200)
+        const after = await rowOf()
+        expect(after.url).not.toBe(before.url)
+        expect(after.contentHash).toBe(before.contentHash)
+        expect((await runOf(id)).verificationStatus).toBe("APPROVED")
+
+        const shown = await request(app).get(res.body.data.url as string).buffer(true)
+        expect(await sharp(shown.body as Buffer).metadata()).toMatchObject({ width: 480, height: 640 })
+        expect((await request(app).get(photo!.url)).status).toBe(404)
+    })
+
+    it("turns a team check photo too", async () => {
+        const id = await create({ items: [{ label: "Uniform", itemType: "AUDIT", auditUserIds: [ids.worker], auditAccessories: ["Badge"] }] })
+        const [item] = await itemsOf((await runOf(id)).id)
+        const [submission] = await db.select().from(checklistInstanceItemSubmissions).where(eq(checklistInstanceItemSubmissions.itemId, item!.id))
+        const upload = await call("worker", "post", `/checklist-instance-item-submissions/${submission!.id}/images`)
+            .field("captureMethod", "GALLERY").attach("images", photoFile, { filename: "badge.jpg", contentType: "image/jpeg" })
+        expect(upload.status).toBe(201)
+        const res = await call("admin", "post", `/checklist-instance-item-submission-images/${upload.body.data[0].id}/rotate`).send({ quarterTurns: 3 })
+        expect(res.status).toBe(200)
+        expect((await request(app).get(res.body.data.url as string)).status).toBe(200)
     })
 
     it("never closes the rest of a run while an answer still owes its photo", async () => {
