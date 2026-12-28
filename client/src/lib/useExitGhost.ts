@@ -5,7 +5,7 @@ const FIELDS = 'input:not([type="file"]), textarea, select';
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 /** What a cloned node loses: typed text, ticks and how far each part was scrolled. */
-const copyLiveState = (from: HTMLElement, to: HTMLElement) => {
+export const copyLiveState = (from: HTMLElement, to: HTMLElement) => {
   const typed = to.querySelectorAll<Field>(FIELDS);
   from.querySelectorAll<Field>(FIELDS).forEach((field, i) => {
     typed[i].value = field.value;
@@ -17,16 +17,22 @@ const copyLiveState = (from: HTMLElement, to: HTMLElement) => {
   });
 };
 
-/** Leaves a lifeless copy of a popup on the page just long enough to play its closing animation. */
-const playExit = (popup: HTMLElement): HTMLElement | null => {
-  const ghost = popup.cloneNode(true) as HTMLElement;
-  ghost.dataset.state = 'closed';
+/** A copy that only gets looked at: no focus, no ids, nothing for a screen reader. Put it on the page, then `copyLiveState`. */
+export const lifelessCopy = (node: HTMLElement): HTMLElement => {
+  const ghost = node.cloneNode(true) as HTMLElement;
   ghost.dataset.exitGhost = '';
   ghost.inert = true;
   ghost.removeAttribute('role');
   ghost.removeAttribute('id');
   // Ids inside a drawing stay: its fills point at them.
   ghost.querySelectorAll('[id]:not(svg [id])').forEach((el) => el.removeAttribute('id'));
+  return ghost;
+};
+
+/** Leaves a lifeless copy of a popup on the page just long enough to play its closing animation. */
+const playExit = (popup: HTMLElement): HTMLElement | null => {
+  const ghost = lifelessCopy(popup);
+  ghost.dataset.state = 'closed';
   document.body.append(ghost);
 
   const running = ghost.getAnimations?.() ?? [];

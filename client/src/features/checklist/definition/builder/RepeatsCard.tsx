@@ -56,36 +56,42 @@ export const RepeatsCard = ({
     <BuilderSection title="How often" icon={Repeat} tone={tone}>
       <ChoiceTiles label="How often it repeats" options={OPTIONS} value={recurrence} tone={tone} onChange={onRecurrenceChange} className="grid-cols-2 @max-xs/step:grid-cols-1 @2xl/step:grid-cols-4" />
 
-      {recurrence === 'DAILY' && (
-        <BuilderField label="Days it runs" hint="Each person’s own week-off is skipped too.">
-          <div className="flex flex-col gap-2">
-            {/* The seven days below do the same job in one row, so a phone skips the shortcuts. */}
-            <div role="group" aria-label="Quick day sets" className="hidden flex-wrap gap-2 @lg/step:flex">
-              {WEEKDAY_PRESETS.map((preset) => (
-                <ToggleChip key={preset.label} on={sameDays(activeWeekdays, preset.days)} onClick={() => onActiveWeekdaysChange(preset.days)}>
-                  {preset.label}
-                </ToggleChip>
-              ))}
+      <SmoothShow show={recurrence === 'DAILY'} className="-mt-4">
+        <div className="pt-4">
+          <BuilderField label="Days it runs" hint="Each person’s own week-off is skipped too.">
+            <div className="flex flex-col gap-2">
+              {/* The seven days below do the same job in one row, so a phone skips the shortcuts. */}
+              <div role="group" aria-label="Quick day sets" className="hidden flex-wrap gap-2 @lg/step:flex">
+                {WEEKDAY_PRESETS.map((preset) => (
+                  <ToggleChip key={preset.label} on={sameDays(activeWeekdays, preset.days)} onClick={() => onActiveWeekdaysChange(preset.days)}>
+                    {preset.label}
+                  </ToggleChip>
+                ))}
+              </div>
+              <WeekdayPicker value={activeWeekdays} onChange={onActiveWeekdaysChange} minSelected={1} aria-label="Days this checklist runs" />
             </div>
-            <WeekdayPicker value={activeWeekdays} onChange={onActiveWeekdaysChange} minSelected={1} aria-label="Days this checklist runs" />
-          </div>
-        </BuilderField>
-      )}
+          </BuilderField>
+        </div>
+      </SmoothShow>
 
-      {picker === 'weekdays' && (
-        <BuilderField label="Which two days">
-          {/* The picker itself allows more, so a third tap swaps out the oldest day instead of doing nothing. */}
-          <WeekdayPicker value={occurrenceDays} onChange={(days) => onOccurrenceDaysChange(pickLatest(occurrenceDays, days, PICKER_SIZE))} aria-label="The two weekdays this checklist runs" />
-          {pickMore && <ScheduleNote>{pickMore}.</ScheduleNote>}
-        </BuilderField>
-      )}
+      <SmoothShow show={picker === 'weekdays'} className="-mt-4">
+        <div className="pt-4">
+          <BuilderField label="Which two days">
+            {/* The picker itself allows more, so a third tap swaps out the oldest day instead of doing nothing. */}
+            <WeekdayPicker value={occurrenceDays} onChange={(days) => onOccurrenceDaysChange(pickLatest(occurrenceDays, days, PICKER_SIZE))} aria-label="The two weekdays this checklist runs" />
+            {pickMore && <ScheduleNote>{pickMore}.</ScheduleNote>}
+          </BuilderField>
+        </div>
+      </SmoothShow>
 
-      {picker === 'monthDays' && (
-        <BuilderField label="Which two dates">
-          <MonthDayPicker value={occurrenceDays} onChange={onOccurrenceDaysChange} maxSelected={PICKER_SIZE} aria-label="The two dates of the month this checklist runs" />
-          {pickMore && <ScheduleNote>{pickMore}.</ScheduleNote>}
-        </BuilderField>
-      )}
+      <SmoothShow show={picker === 'monthDays'} className="-mt-4">
+        <div className="pt-4">
+          <BuilderField label="Which two dates">
+            <MonthDayPicker value={occurrenceDays} onChange={onOccurrenceDaysChange} maxSelected={PICKER_SIZE} aria-label="The two dates of the month this checklist runs" />
+            {pickMore && <ScheduleNote>{pickMore}.</ScheduleNote>}
+          </BuilderField>
+        </div>
+      </SmoothShow>
 
       <SmoothShow show={canStayOpen(recurrence)} className="-mb-3 -mt-3">
         <SettingSwitch

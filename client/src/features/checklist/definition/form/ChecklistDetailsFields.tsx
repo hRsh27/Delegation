@@ -1,18 +1,22 @@
-import { ClipboardCheck, Eye, Gauge, ListChecks, Shapes, Type } from 'lucide-react';
-import { Input, Textarea, ToggleChip } from '../../../../components';
+import { ClipboardCheck, Eye, Gauge, ListChecks, Type } from 'lucide-react';
+import { Input, SmoothShow, Textarea, ToggleChip } from '../../../../components';
 import { cn } from '@/lib/utils';
 import { useDebouncedValue } from '../../../../lib/useDebouncedValue';
 import { ChecklistIconTile } from '../ChecklistIconTile';
-import { CHECKLIST_ICON_MAP, CHECKLIST_ICON_KEYS } from '../checklistIconMap';
-import { onRadioKeyDown } from '../builder/radioGroupKeys';
+import { CHECKLIST_ICON_MAP } from '../checklistIconMap';
+import { ChecklistIconField } from './ChecklistIconField';
 import { BuilderColumns, BuilderSection } from '../builder/BuilderSection';
 import { ChoiceTiles, type ChoiceOption } from '../builder/ChoiceTile';
 import type { ChecklistIcon, ChecklistScoringMode } from '../../../../api/checklistDefinitions';
 
 const KIND_OPTIONS: readonly ChoiceOption<ChecklistScoringMode>[] = [
-  { value: 'RULE', label: 'Checklist', hint: 'Daily work. Counts in everyone’s scores', icon: ListChecks },
-  { value: 'POINTS', label: 'Audit', hint: 'Marks only: Yes = 1, No = 0. No approval', icon: ClipboardCheck },
+  { value: 'RULE', label: 'Checklist', icon: ListChecks },
+  { value: 'POINTS', label: 'Audit', icon: ClipboardCheck },
 ];
+const KIND_NOTE: Record<ChecklistScoringMode, string> = {
+  RULE: 'Regular work. It counts in everyone’s scores.',
+  POINTS: 'Marks only: Yes earns 1, No earns 0. No approval.',
+};
 
 interface ChecklistDetailsFieldsProps {
   scoringMode: ChecklistScoringMode;
@@ -41,10 +45,6 @@ const SUGGESTIONS: { name: string; icon: ChecklistIcon; label: string }[] = [
   { name: 'Keys and locks check', icon: 'key', label: 'Keys' },
   { name: 'Stock and delivery check', icon: 'package', label: 'Stock' },
 ];
-
-const ICON_NAME: Partial<Record<ChecklistIcon, string>> = {
-  check: 'tick', hash: 'number', gem: 'gem', brush: 'cleaning brush', package: 'box', truck: 'delivery van', banknote: 'cash',
-};
 
 export const ChecklistDetailsFields = ({
   scoringMode,
@@ -78,28 +78,32 @@ export const ChecklistDetailsFields = ({
         </BuilderSection>
       }
     >
-      <BuilderSection title="What it is" icon={Gauge} tone="bg-vivid-sky">
+      <BuilderSection title="What it is" hint={KIND_NOTE[scoringMode]} icon={Gauge} tone="bg-vivid-sky">
         <ChoiceTiles label="What it is" options={KIND_OPTIONS} value={scoringMode} tone="bg-vivid-sky" onChange={onScoringModeChange} className="grid-cols-2" />
       </BuilderSection>
 
       <BuilderSection title="Name and description" icon={Type} tone="bg-vivid-sky">
         <div className="flex flex-col gap-1.5">
-          <Input
-            id="checklist-name"
-            label="Name"
-            placeholder="e.g. Store opening check"
-            value={name}
-            onChange={(e) => onNameChange(e.target.value)}
-            maxLength={NAME_MAX}
-            autoFocus={!name && finePointer()}
-          />
+          <div className="flex items-end gap-2">
+            <ChecklistIconField value={icon} onChange={onIconChange} checklistName={settledName} />
+            <Input
+              id="checklist-name"
+              label="Name"
+              containerClassName="min-w-0 flex-1"
+              placeholder="e.g. Store opening check"
+              value={name}
+              onChange={(e) => onNameChange(e.target.value)}
+              maxLength={NAME_MAX}
+              autoFocus={!name && finePointer()}
+            />
+          </div>
           {name.length >= NAME_COUNT_FROM && (
             <span className={cn('self-end t-meta tabular-nums', name.length >= NAME_MAX ? 'text-danger' : 'text-text-muted')}>{name.length}/{NAME_MAX}</span>
           )}
         </div>
 
-        {showIdeas && (
-          <div className="flex flex-col gap-2">
+        <SmoothShow show={showIdeas} className="-mt-4">
+          <div className="flex flex-col gap-2 pt-4">
             <span className="t-label">Quick start</span>
             <div role="group" aria-label="Name ideas" className="flex flex-wrap gap-2">
               {SUGGESTIONS.map((s) => {
@@ -113,7 +117,7 @@ export const ChecklistDetailsFields = ({
               })}
             </div>
           </div>
-        )}
+        </SmoothShow>
 
         <Textarea
           id="checklist-description"
@@ -123,35 +127,6 @@ export const ChecklistDetailsFields = ({
           value={description}
           onChange={(e) => onDescriptionChange(e.target.value)}
         />
-      </BuilderSection>
-
-      <BuilderSection title="Icon" icon={Shapes} tone="bg-vivid-sky">
-        <div role="radiogroup" aria-label="Checklist icon" className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2">
-          {CHECKLIST_ICON_KEYS.map((key, index) => {
-            const Icon = CHECKLIST_ICON_MAP[key];
-            const isSelected = icon === key;
-            const label = ICON_NAME[key] ?? key.replace('-', ' ');
-            return (
-              <button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={isSelected}
-                aria-label={`${label} icon`}
-                title={label}
-                tabIndex={isSelected ? 0 : -1}
-                onClick={() => onIconChange(key)}
-                onKeyDown={(e) => onRadioKeyDown(e, index, CHECKLIST_ICON_KEYS.length, (next) => onIconChange(CHECKLIST_ICON_KEYS[next]))}
-                className={cn(
-                  'flex h-11 cursor-pointer items-center justify-center rounded-xl border outline-none transition-colors duration-150 ease-out active:scale-95 focus-visible:ring-2 focus-visible:ring-primary-500/40',
-                  isSelected ? 'border-transparent bg-primary-700 text-white dark:bg-primary-600' : 'border-border/60 bg-surface text-text-secondary hover:border-border-hover hover:text-text',
-                )}
-              >
-                <Icon size={18} aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
       </BuilderSection>
     </BuilderColumns>
   );

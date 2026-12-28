@@ -30,14 +30,13 @@ interface QuestionRowProps {
   className?: string;
 }
 
-const QuestionFacts = ({ draft, index }: { draft: ItemDraft; index: number }) => {
+const QuestionFacts = ({ draft }: { draft: ItemDraft }) => {
   const type = questionTypeOf(draft);
   const Icon = type.icon;
   const audit = useAuditBuilder();
   const facts = questionFacts(audit ? withoutReasons(draft) : draft);
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 t-meta text-text-muted">
-      <span className="font-semibold tabular-nums sm:hidden">{index + 1}.</span>
       <span className="inline-flex items-center gap-1.5 font-semibold text-text-secondary">
         <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full', GROUP_TILE[type.group])} aria-hidden="true"><Icon size={12} /></span>
         {type.label}
@@ -88,10 +87,11 @@ const QuestionRowImpl = ({ draft, index, onChange, onRemove, onDuplicate, storeI
           type="button"
           {...attributes}
           {...listeners}
-          className={cn(ICON_BUTTON, 'cursor-grab touch-none active:cursor-grabbing sm:w-6')}
+          className={cn(ICON_BUTTON, 'cursor-grab touch-none flex-col active:cursor-grabbing max-sm:w-9 sm:w-6')}
           aria-label={`Drag question ${number} to reorder`}
         >
           <GripVertical size={16} aria-hidden />
+          <span className="t-meta font-bold leading-none tabular-nums sm:hidden" aria-hidden="true">{number}</span>
         </button>
         <span className="hidden h-9 w-6 shrink-0 items-center justify-center t-meta font-bold tabular-nums text-text-muted sm:flex pointer-coarse:h-11" aria-hidden="true">{number}</span>
 
@@ -117,7 +117,7 @@ const QuestionRowImpl = ({ draft, index, onChange, onRemove, onDuplicate, storeI
               className="flex w-full cursor-pointer flex-col gap-0.5 rounded-lg py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
             >
               <span className={cn('line-clamp-3 t-card font-display font-semibold leading-snug', label ? 'text-text' : 'italic text-text-light')}>{label || 'Untitled question'}</span>
-              <QuestionFacts draft={draft} index={index} />
+              <QuestionFacts draft={draft} />
             </button>
           )}
           {problem && (

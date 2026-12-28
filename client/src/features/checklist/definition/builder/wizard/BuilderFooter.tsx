@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Button } from '../../../../../components';
+import { Button, SmoothShow } from '../../../../../components';
 import { cn } from '@/lib/utils';
 import { useEmbeddedBuilder } from '../embeddedBuilder';
 
@@ -82,12 +82,12 @@ export const BuilderFooter = ({
           )}
         </div>
       )}
-      {!isLast && !stepValid && blockReason && (
-        <p role="status" className={cn('order-first flex w-full items-start gap-1.5 text-sm font-medium sm:justify-end', triedNext ? 'text-danger' : 'text-text-muted')}>
+      <SmoothShow show={!isLast && !stepValid && !!blockReason} className="order-first -mb-2 w-full">
+        <p role="status" className={cn('flex items-start gap-1.5 pb-2 text-sm font-medium transition-colors duration-200 sm:justify-end', triedNext ? 'text-danger' : 'text-text-muted')}>
           {triedNext && <span className="flex h-lh shrink-0 items-center"><AlertCircle size={16} aria-hidden="true" /></span>}
           {blockReason}
         </p>
-      )}
+      </SmoothShow>
 
       {step > 0 ? (
         <Button type="button" variant="outline" size="md" onClick={onBack} className={TOUCH}>
