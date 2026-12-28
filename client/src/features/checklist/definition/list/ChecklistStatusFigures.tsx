@@ -6,7 +6,7 @@ import type { StatusFilter } from './listOptions';
 const ITEMS: readonly FilterPill<StatusFilter>[] = [
   { key: 'all', label: 'All', help: 'Every checklist', icon: Layers, tone: 'bg-primary-700 dark:bg-primary-600' },
   { key: 'active', label: 'Active', help: 'Running on schedule', icon: CheckCircle2, tone: 'bg-success-strong' },
-  { key: 'draft', label: 'Draft', help: 'Nobody added yet', icon: FileClock, tone: 'bg-coral-500' },
+  { key: 'draft', label: 'Draft', help: 'Not finished, or nobody added yet', icon: FileClock, tone: 'bg-coral-500' },
   { key: 'paused', label: 'Paused', help: 'Switched off for now', icon: PauseCircle, tone: 'bg-gold-deep' },
 ];
 

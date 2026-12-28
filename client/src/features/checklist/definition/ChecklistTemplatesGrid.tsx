@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { invalidateScoreCaches } from '../../../lib/queryHelpers';
 import { useDebouncedValue } from '../../../lib/useDebouncedValue';
 import { toast } from 'sonner';
+import { DraftList } from '../../drafts/DraftList';
 import { DraftsDialog } from '../../drafts/DraftsDialog';
 import { useDraftsQuery } from '../../drafts/hook';
 import { ClipboardList, LayoutGrid, Plus, Repeat, Table2 } from 'lucide-react';
@@ -21,6 +22,7 @@ import { RECURRENCE_LABEL, RECURRENCE_ORDER } from '../recurrenceRegistry';
 import { readOneOf, useUrlSync } from '../../../lib/useUrlSync';
 import { useViewSwap } from '../../../lib/useViewSwap';
 import { ChecklistFilterSheet } from './list/ChecklistFilterSheet';
+import { matchingDrafts } from './list/matchingDrafts';
 import { useInstantSearch } from './list/useInstantSearch';
 import { ChecklistStatusFigures } from './list/ChecklistStatusFigures';
 import { ChecklistToolsMenu } from './list/ChecklistToolsMenu';
@@ -135,12 +137,20 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const { data: statusSummary, isPending: countsPending, isError: countsFailed, isPlaceholderData: countsAreOld, refetch: refetchCounts } = useChecklistDefinitionsSummaryQuery(scope);
 
   const instantCounts = isAnswered && !countsAreOld ? null : instant.result?.counts;
-  const statusCounts = useMemo<Record<StatusFilter, number>>(() => instantCounts ?? ({
+  // Checklists this person started and saved with Save draft. They are not in the list yet, so Draft adds them.
+  const unfinished = useMemo(
+    () => matchingDrafts(checklistDrafts ?? [], { search: typed, storeId, departmentId, assigneeId, createdFrom, recurrence: recurrence === 'all' ? undefined : recurrence }),
+    [checklistDrafts, typed, storeId, departmentId, assigneeId, createdFrom, recurrence],
+  );
+  const listedCounts = useMemo<Record<StatusFilter, number>>(() => instantCounts ?? ({
     all: statusSummary?.total ?? 0,
     active: statusSummary?.active ?? 0,
     draft: statusSummary?.draft ?? 0,
     paused: statusSummary?.paused ?? 0,
   }), [instantCounts, statusSummary]);
+  const statusCounts = { ...listedCounts, draft: listedCounts.draft + unfinished.length };
+  const showUnfinished = status === 'draft' && unfinished.length > 0;
+  const openDraft = (id: string) => navigate(`${BUILDER_PATH}?draft=${id}`, { viewTransition: true });
 
   const storeSections = useMemo(() => {
     if (!groupByStore) return null;
@@ -329,6 +339,16 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
         <InlineError message="We couldn't load your checklists. Check your connection and try again." onRetry={() => refetch()} />
       )}
 
+      {showUnfinished && (
+        <section aria-labelledby="unfinished-title" className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline gap-x-2 px-1">
+            <h3 id="unfinished-title" className="t-card font-display font-bold text-text">Not finished yet</h3>
+            <span className="t-meta font-display text-text-muted">Only you can see these</span>
+          </div>
+          <DraftList kind="CHECKLIST" drafts={unfinished} onOpen={(draft) => openDraft(draft.id)} />
+        </section>
+      )}
+
       <div ref={stageRef} className="relative flex flex-col gap-4 empty:hidden">
         {isLoadingList && (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3" aria-busy="true">
@@ -338,7 +358,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
           </div>
         )}
 
-        {!isLoadingList && !isError && definitions.length === 0 && (
+        {!isLoadingList && !isError && definitions.length === 0 && !showUnfinished && (
           isFiltered ? (
             <EmptyState
               icon={ClipboardList}
@@ -418,7 +438,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
         initialFile={createImportFile}
         onClose={() => { setShowCreateImport(false); setCreateImportFile(null); }}
       />
-      <DraftsDialog kind="CHECKLIST" open={showDrafts} onClose={() => setShowDrafts(false)} onOpenDraft={(d) => { setShowDrafts(false); navigate(`${BUILDER_PATH}?draft=${d.id}`); }} />
+      <DraftsDialog kind="CHECKLIST" open={showDrafts} onClose={() => setShowDrafts(false)} onOpenDraft={(d) => { setShowDrafts(false); openDraft(d.id); }} />
     </div>
   );
 };
