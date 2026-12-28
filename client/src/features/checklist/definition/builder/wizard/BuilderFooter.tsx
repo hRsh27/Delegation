@@ -71,8 +71,8 @@ export const BuilderFooter = ({
       )}
     >
       {above}
-      {hasError && (
-        <div role="alert" className="order-first flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-sm font-medium text-danger">
+      <SmoothShow show={hasError} className="order-first -mb-2 w-full">
+        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-2 text-sm font-medium text-danger">
           <p className="flex min-w-0 flex-1 basis-56 items-start gap-1.5 break-words">
             <span className="flex h-lh shrink-0 items-center"><AlertCircle size={16} aria-hidden="true" /></span>
             {errorMessage}
@@ -81,7 +81,7 @@ export const BuilderFooter = ({
             <Button type="button" variant="outline" size="sm" onClick={onReloadLatest} className={TOUCH}>Load latest version</Button>
           )}
         </div>
-      )}
+      </SmoothShow>
       <SmoothShow show={!isLast && !stepValid && !!blockReason} className="order-first -mb-2 w-full">
         <p role="status" className={cn('flex items-start gap-1.5 pb-2 text-sm font-medium transition-colors duration-200 sm:justify-end', triedNext ? 'text-danger' : 'text-text-muted')}>
           {triedNext && <span className="flex h-lh shrink-0 items-center"><AlertCircle size={16} aria-hidden="true" /></span>}

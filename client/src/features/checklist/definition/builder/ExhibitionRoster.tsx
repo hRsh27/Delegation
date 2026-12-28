@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ClipboardPaste, Plus, Trash2 } from 'lucide-react';
-import { Button, DatePicker } from '../../../../components';
+import { Button, DatePicker, SmoothRows, SmoothShow } from '../../../../components';
 import { cn } from '@/lib/utils';
 import { parseDateStr, toDateStr } from './scheduleDates';
 import { BLANK_EXHIBITION, MAX_EXHIBITIONS, rosterEnvelope, rosterRowProblems, rosterRunDays, type ExhibitionDraft } from './exhibitionRange';
@@ -48,8 +48,8 @@ export const ExhibitionRoster = ({ rows, onChange, activeWeekdays }: ExhibitionR
 
   return (
     <div className="flex flex-col gap-3" aria-label="Exhibition roster">
-      {rows.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-border/60">
+      <SmoothShow show={rows.length > 0} className="-mb-3">
+        <div className="mb-3 overflow-hidden rounded-xl border border-border/60">
           <div className={cn(ROW_GRID, 'hidden border-b border-border/60 bg-surface-hover/40 px-3 py-1.5 sm:grid')} aria-hidden="true">
             <span />
             <Heading>Location</Heading>
@@ -59,11 +59,11 @@ export const ExhibitionRoster = ({ rows, onChange, activeWeekdays }: ExhibitionR
             <Heading>Last day</Heading>
             <span />
           </div>
-          <ol className="flex flex-col divide-y divide-border/60">
-            {rows.map((row, index) => {
+          <SmoothRows items={rows.map((row, index) => ({ row, index }))} rowKey={({ index }) => index} className="flex flex-col divide-y divide-border/60">
+            {({ row, index }) => {
               const problem = problems[index];
               return (
-                <li key={index} className="flex animate-in flex-col gap-1.5 px-3 py-3 duration-200 ease-out fade-in slide-in-from-bottom-1 motion-reduce:animate-none transition-colors hover:bg-surface-hover/40 sm:py-2">
+                <div className="flex flex-col gap-1.5 px-3 py-3 transition-colors duration-200 ease-out hover:bg-surface-hover/40 sm:py-2">
                   <div className={ROW_GRID}>
                     <span className="order-1 flex size-7 items-center justify-center rounded-full bg-status-approve t-meta font-bold tabular-nums text-white" aria-hidden="true">{index + 1}</span>
                     <input aria-label={`Exhibition ${index + 1} location`} className={cn(FIELD, 'order-2')} value={row.location} maxLength={80} placeholder="Location" onChange={(e) => patch(index, { location: e.target.value })} />
@@ -105,18 +105,16 @@ export const ExhibitionRoster = ({ rows, onChange, activeWeekdays }: ExhibitionR
                       <Trash2 size={16} aria-hidden="true" />
                     </Button>
                   </div>
-                  {problem && (
-                    <ScheduleNote tone="danger">{problem}</ScheduleNote>
-                  )}
-                </li>
+                  <SmoothShow show={!!problem} className="-mt-1.5"><div className="pt-1.5"><ScheduleNote tone="danger">{problem}</ScheduleNote></div></SmoothShow>
+                </div>
               );
-            })}
-          </ol>
+            }}
+          </SmoothRows>
         </div>
-      )}
+      </SmoothShow>
 
-      {pasting && (
-        <div className="flex animate-in flex-col gap-2 rounded-xl border border-border/60 bg-surface-hover/40 p-3 duration-200 ease-out fade-in slide-in-from-bottom-1 motion-reduce:animate-none">
+      <SmoothShow show={pasting} className="-mb-3">
+        <div className="mb-3 flex flex-col gap-2 rounded-xl border border-border/60 bg-surface-hover/40 p-3">
           <label htmlFor="roster-paste" className="t-label">
             Paste the roster, one exhibition per line: location, venue, class, dates
           </label>
@@ -155,7 +153,7 @@ export const ExhibitionRoster = ({ rows, onChange, activeWeekdays }: ExhibitionR
             </Button>
           </div>
         </div>
-      )}
+      </SmoothShow>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">

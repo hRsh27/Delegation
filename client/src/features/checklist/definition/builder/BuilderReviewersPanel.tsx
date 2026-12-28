@@ -9,7 +9,7 @@ import { useAssignableUsersQuery, useDepartmentsQuery } from '../../hook';
 import { ChecklistReviewersField } from '../form/ChecklistReviewersField';
 import { SelectedPeopleChips } from '../form/SelectedPeopleChips';
 import { approvalPathOf, headDepartmentsOf, type ApprovalPath } from './approvalPath';
-import { BuilderColumns, BuilderSection } from './BuilderSection';
+import { BuilderColumns, BuilderReveal, BuilderSection } from './BuilderSection';
 import { STEPS } from './builderModel';
 import { HiddenPeopleNotice } from './HiddenPeopleNotice';
 import { joinNames } from './rosterShare';
@@ -98,12 +98,12 @@ export const BuilderReviewersPanel = ({ storeIds, assigneeIds, responseMode, isC
         </BuilderSection>
       }
     >
-      {inactive.length > 0 && (
+      <BuilderReveal show={inactive.length > 0}>
         <HiddenPeopleNotice
           message={`${peopleCount(inactive.length)} ${inactive.length === 1 ? 'is' : 'are'} no longer active and can’t approve.`}
           onRemove={() => onReviewerIdsChange(active)}
         />
-      )}
+      </BuilderReveal>
       <BuilderSection title="Who approves it" icon={ShieldCheck} tone={TONE}>
         {everyone.isError && <InlineError message="We couldn’t load the people." onRetry={() => void everyone.refetch()} />}
         <ol className="flex flex-col">

@@ -1,4 +1,4 @@
-import { PeoplePicker } from '../../../../components';
+import { PeoplePicker, SmoothShow } from '../../../../components';
 import { useDepartmentsQuery } from '../../hook';
 import { SelectedPeopleChips } from '../form/SelectedPeopleChips';
 import { AuditUniformLists } from './AuditUniformLists';
@@ -24,12 +24,13 @@ export const AuditFields = ({ id, setup, onChange, storeIds = [], validPersonIds
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <span className="t-label">Who gets checked</span>
-        {hidden.length > 0 && (
+        <SmoothShow show={hidden.length > 0} className="-mb-1.5">
           <HiddenPeopleNotice
+            className="mb-1.5"
             message={`${peopleCount(hidden.length)} ${hidden.length === 1 ? 'is' : 'are'} not in the selected stores.`}
             onRemove={() => onChange({ auditUserIds: shown })}
           />
-        )}
+        </SmoothShow>
         <PeoplePicker
           title="Who gets checked"
           storeIds={storeIds}

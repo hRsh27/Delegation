@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { AlertCircle, CheckCircle2, FileClock, Flag, Info, Smartphone, Wrench, type LucideIcon } from 'lucide-react';
 import { Button, InlineError } from '../../../../../components';
+import { useSmoothHeight } from '../../../../../lib/useSmoothHeight';
 import { cn } from '@/lib/utils';
 import { useStoresQuery, useAssignableUsersQuery } from '../../../hook';
 import { plural } from '../../../checklistDisplay';
@@ -56,10 +57,11 @@ const ReviewCard = ({ step, hint, valid, onEdit, children }: { step: number; hin
 
 const QuestionList = ({ items }: { items: ItemDraft[] }) => {
   const [showAll, setShowAll] = useState(false);
+  const list = useSmoothHeight<HTMLOListElement>(String(showAll));
   const shown = showAll ? items : items.slice(0, QUESTIONS_SHOWN);
   return (
     <div className="flex flex-col gap-2">
-      <ol aria-label="Questions in order" className="flex flex-col">
+      <ol ref={list} aria-label="Questions in order" className="flex flex-col">
         {shown.map((item, index) => {
           const type = questionTypeOf(item);
           const Icon = type.icon;

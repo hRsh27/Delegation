@@ -7,7 +7,7 @@ import { SelectedPeopleChips } from '../form/SelectedPeopleChips';
 import { RESPONSE_MODE_ICON, RESPONSE_MODE_LABEL } from '../form/formConstants';
 import { plural } from '../../checklistDisplay';
 import { HiddenPeopleNotice } from './HiddenPeopleNotice';
-import { BuilderColumns, BuilderSection } from './BuilderSection';
+import { BuilderColumns, BuilderReveal, BuilderSection } from './BuilderSection';
 import { BuilderQuickAdd } from './BuilderQuickAdd';
 import { ChoiceTiles, type ChoiceOption } from './ChoiceTile';
 import { STEPS } from './builderModel';
@@ -86,12 +86,12 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
         </BuilderSection>
       }
     >
-      {peopleTotal === 0 && !storeUsers.isPending && (
+      <BuilderReveal show={peopleTotal === 0 && !storeUsers.isPending}>
         <NoticeBanner tone="neutral" icon={PauseCircle}>
           Nobody picked yet. You can still save it: it stays a draft and goes live once you add people.
         </NoticeBanner>
-      )}
-      {hidden.length > 0 && <HiddenPeopleNotice message={hiddenMessage} onRemove={() => onAssigneeIdsChange(shown)} />}
+      </BuilderReveal>
+      <BuilderReveal show={hidden.length > 0}><HiddenPeopleNotice message={hiddenMessage} onRemove={() => onAssigneeIdsChange(shown)} /></BuilderReveal>
 
       <BuilderSection
         title="Who fills it in"

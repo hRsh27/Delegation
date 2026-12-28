@@ -19,6 +19,7 @@ import { ExportDialog } from '../../reports';
 import { plural } from '../checklistDisplay';
 import { RECURRENCE_LABEL, RECURRENCE_ORDER } from '../recurrenceRegistry';
 import { readOneOf, useUrlSync } from '../../../lib/useUrlSync';
+import { useViewSwap } from '../../../lib/useViewSwap';
 import { ChecklistFilterSheet } from './list/ChecklistFilterSheet';
 import { useInstantSearch } from './list/useInstantSearch';
 import { ChecklistStatusFigures } from './list/ChecklistStatusFigures';
@@ -170,6 +171,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
     }, { replace: true });
     if (key !== 'view' && key !== 'group') setSelectedIds(new Set());
   };
+  const { stageRef, swapView } = useViewSwap(view, (next) => setFilter('view', next));
   const changeFilter = <K extends keyof ListFilters>(key: K, value: ListFilters[K]) => {
     if (key === 'group') setFilter('group', value ? 'store' : '');
     else setFilter(key, key === 'recurrence' ? String(value).toLowerCase() : String(value));
@@ -292,7 +294,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
         {selectMode ? selectActions : (
           <>
             <div className="hidden shrink-0 sm:mr-auto sm:block lg:ml-auto lg:mr-0">
-              <SlidingTabs label="View" value={view} options={VIEW_TABS} onChange={(next) => setFilter('view', next)} size="sm" />
+              <SlidingTabs label="View" value={view} options={VIEW_TABS} onChange={swapView} size="sm" />
             </div>
             {canManage && (
               <>
@@ -326,59 +328,61 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
         <InlineError message="We couldn't load your checklists. Check your connection and try again." onRetry={() => refetch()} />
       )}
 
-      {isLoadingList && (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3" aria-busy="true">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <ChecklistCardSkeleton key={i} />
-          ))}
-        </div>
-      )}
+      <div ref={stageRef} className="relative flex flex-col gap-4 empty:hidden">
+        {isLoadingList && (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3" aria-busy="true">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <ChecklistCardSkeleton key={i} />
+            ))}
+          </div>
+        )}
 
-      {!isLoadingList && !isError && definitions.length === 0 && (
-        isFiltered ? (
-          <EmptyState
-            icon={ClipboardList}
-            title={`No ${status === 'all' ? '' : `${status} `}${recurrence === 'all' ? '' : `${RECURRENCE_LABEL[recurrence].toLowerCase()} `}checklists`}
-            description="Try another tab, or clear the filters."
-            action={{ label: 'Clear filters', onClick: clearFilters }}
-          />
-        ) : (
-          <EmptyState
-            icon={ClipboardList}
-            title="No checklists yet"
-            description={
-              canManage
-                ? 'Make one for anything your stores repeat, like opening up or a safety round.'
-                : 'They show here once an admin makes one.'
-            }
-            action={canManage ? { label: 'New checklist', icon: Plus, onClick: () => navigate(BUILDER_PATH, { viewTransition: true }) } : undefined}
-          />
-        )
-      )}
-
-      {definitions.length > 0 && view === 'table' && (
-        <div className="hidden sm:block" aria-busy={isRefreshing}>
-          <ChecklistDefinitionTable definitions={definitions} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
-        </div>
-      )}
-
-      {definitions.length > 0 && (view === 'list' || view === 'table') && (
-        <div className={cn('flex flex-col gap-5', view === 'table' && 'sm:hidden')} aria-busy={isRefreshing}>
-          {storeSections ? (
-            storeSections.map((section) => (
-              <div key={section.id} className="flex flex-col gap-2">
-                <div className="flex items-baseline gap-2 px-1">
-                  <h3 className="t-card font-display font-bold text-text">{section.name}</h3>
-                  <span className="t-meta font-display text-text-muted">{plural(section.defs.length, 'checklist')}</span>
-                </div>
-                <ChecklistDefinitionRows definitions={section.defs} people={peopleFaces} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
-              </div>
-            ))
+        {!isLoadingList && !isError && definitions.length === 0 && (
+          isFiltered ? (
+            <EmptyState
+              icon={ClipboardList}
+              title={`No ${status === 'all' ? '' : `${status} `}${recurrence === 'all' ? '' : `${RECURRENCE_LABEL[recurrence].toLowerCase()} `}checklists`}
+              description="Try another tab, or clear the filters."
+              action={{ label: 'Clear filters', onClick: clearFilters }}
+            />
           ) : (
-            <ChecklistDefinitionRows definitions={definitions} people={peopleFaces} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
-          )}
-        </div>
-      )}
+            <EmptyState
+              icon={ClipboardList}
+              title="No checklists yet"
+              description={
+                canManage
+                  ? 'Make one for anything your stores repeat, like opening up or a safety round.'
+                  : 'They show here once an admin makes one.'
+              }
+              action={canManage ? { label: 'New checklist', icon: Plus, onClick: () => navigate(BUILDER_PATH, { viewTransition: true }) } : undefined}
+            />
+          )
+        )}
+
+        {definitions.length > 0 && view === 'table' && (
+          <div className="hidden sm:block" aria-busy={isRefreshing}>
+            <ChecklistDefinitionTable definitions={definitions} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
+          </div>
+        )}
+
+        {definitions.length > 0 && (view === 'list' || view === 'table') && (
+          <div className={cn('flex flex-col gap-5', view === 'table' && 'sm:hidden')} aria-busy={isRefreshing}>
+            {storeSections ? (
+              storeSections.map((section) => (
+                <div key={section.id} className="flex flex-col gap-2">
+                  <div data-view-part="" className="flex items-baseline gap-2 px-1">
+                    <h3 className="t-card font-display font-bold text-text">{section.name}</h3>
+                    <span className="t-meta font-display text-text-muted">{plural(section.defs.length, 'checklist')}</span>
+                  </div>
+                  <ChecklistDefinitionRows definitions={section.defs} people={peopleFaces} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
+                </div>
+              ))
+            ) : (
+              <ChecklistDefinitionRows definitions={definitions} people={peopleFaces} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
+            )}
+          </div>
+        )}
+      </div>
 
       {!preview && !isPending && !isError && hasNextPage && (
         <Button

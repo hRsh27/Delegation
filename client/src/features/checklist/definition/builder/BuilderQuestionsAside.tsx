@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Smartphone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PANEL_CLASS, SlidingTabs, type SlidingTabOption } from '../../../../components';
+import { useSlideFrom } from '../../../../lib/useSlideFrom';
 import { QuestionTypePalette } from './QuestionTypePalette';
 import { useEmbeddedBuilder } from './embeddedBuilder';
 import { ChecklistPhonePreview } from './ChecklistPhonePreview';
@@ -30,6 +31,7 @@ interface BuilderQuestionsAsideProps {
 export const BuilderQuestionsAside = ({ onPick, name, itemDrafts, activeKey }: BuilderQuestionsAsideProps) => {
   const [tab, setTab] = useState<AsideTab>('add');
   const embedded = useEmbeddedBuilder();
+  const slideFrom = useSlideFrom(TABS.findIndex(({ value }) => value === tab));
 
   return (
     <aside
@@ -38,9 +40,11 @@ export const BuilderQuestionsAside = ({ onPick, name, itemDrafts, activeKey }: B
     >
       <SlidingTabs<AsideTab> label="Add or preview" value={tab} options={TABS} onChange={setTab} size="sm" fill className="shrink-0" />
       {tab === 'add' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar"><QuestionTypePalette onPick={onPick} /></div>
+        <div style={slideFrom} className="tab-slide min-h-0 flex-1 overflow-y-auto custom-scrollbar"><QuestionTypePalette onPick={onPick} /></div>
       ) : (
-        <ChecklistPhonePreview name={name} itemDrafts={itemDrafts} activeKey={activeKey} className="min-h-0 flex-1" />
+        <div style={slideFrom} className="tab-slide flex min-h-0 flex-1 flex-col">
+          <ChecklistPhonePreview name={name} itemDrafts={itemDrafts} activeKey={activeKey} className="min-h-0 flex-1" />
+        </div>
       )}
     </aside>
   );

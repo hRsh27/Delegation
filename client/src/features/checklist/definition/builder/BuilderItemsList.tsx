@@ -17,7 +17,7 @@ import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
 import { GripVertical, Plus, Smartphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/confirmDialog';
-import { Button, Input } from '../../../../components';
+import { Button, Input, SmoothRows, SmoothShow } from '../../../../components';
 import type { ItemDraft } from '../itemDraft';
 import {
   UNGROUPED, MAX_CHECKLIST_ITEMS, MAX_SECTION_NAME_LENGTH, type SectionId,
@@ -80,7 +80,6 @@ export const BuilderItemsList = ({
   const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(() => new Set(itemDrafts.length <= OPEN_ON_LOAD_UP_TO ? itemDrafts.map((d) => d.key) : []));
   const knownKeys = useRef<ReadonlySet<string>>(new Set(itemDrafts.map((d) => d.key)));
   const loaded = useRef(itemDrafts.length > 0);
-  const [enteringKeys, setEnteringKeys] = useState<ReadonlySet<string>>(() => new Set());
   const currentKeys = itemDrafts.map((d) => d.key).join('|');
   useEffect(() => {
     const keys = currentKeys ? currentKeys.split('|') : [];
@@ -93,7 +92,6 @@ export const BuilderItemsList = ({
       return;
     }
     setOpenKeys((prev) => new Set([...prev, ...added]));
-    setEnteringKeys(new Set(added));
   }, [currentKeys]);
   const toggleOpen = useCallback((key: string) => setOpenKeys((prev) => {
     const next = new Set(prev);
@@ -117,6 +115,10 @@ export const BuilderItemsList = ({
   const itemDraftsRef = useRef(itemDrafts);
   useEffect(() => { itemDraftsRef.current = itemDrafts; });
 
+  // A renamed section keeps its key, so it stays where it is instead of closing and opening again.
+  const [sectionKeys, setSectionKeys] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const keyOf = (name: string) => sectionKeys.get(name) ?? name;
+
   const isDuplicateSectionName = newSectionName.trim().length > 0 && sections.includes(newSectionName.trim());
 
   const handleAddSection = () => {
@@ -129,6 +131,7 @@ export const BuilderItemsList = ({
 
   const handleRenameSection = (oldName: string, nextName: string) => {
     if (sections.includes(nextName)) return;
+    setSectionKeys((prev) => new Map(prev).set(nextName, prev.get(oldName) ?? oldName).set(oldName, crypto.randomUUID()));
     setSections((prev) => prev.map((s) => (s === oldName ? nextName : s)));
     setItemDrafts((prev) => prev.map((d) => (d.section === oldName ? { ...d, section: nextName } : d)));
     if (activeSection === oldName) setActiveSection(nextName);
@@ -258,9 +261,8 @@ export const BuilderItemsList = ({
       validPersonIds={validPersonIds}
       open={openKeys.has(draft.key)}
       onToggleOpen={toggleOpen}
-      className={enteringKeys.has(draft.key) ? 'view-enter' : undefined}
     />
-  ), [indexByKey, onUpdateDraft, onRemoveItem, handleDuplicateItem, storeIds, validPersonIds, openKeys, toggleOpen, enteringKeys]);
+  ), [indexByKey, onUpdateDraft, onRemoveItem, handleDuplicateItem, storeIds, validPersonIds, openKeys, toggleOpen]);
 
   const unnamedCount = itemDrafts.reduce((n, d) => (d.label.trim() ? n : n + 1), 0);
 
@@ -291,42 +293,47 @@ export const BuilderItemsList = ({
         onDragCancel={() => setActiveKey(null)}
       >
         <div className="flex flex-col gap-4">
-          {(sections.length === 0 || groups[UNGROUPED].length > 0) && (
-            <QuestionSection
-              id={UNGROUPED}
-              title="No section"
-              items={groups[UNGROUPED]}
-              otherSectionNames={sections}
-              isActive={activeSection === null}
-              onSelect={() => setActiveSection(null)}
-              onAddQuestion={() => onAddQuestion(null)}
-              renderRow={renderRow}
-              bare={sections.length === 0}
-            />
-          )}
-          {sections.map((name, i) => (
-            <QuestionSection
-              key={name}
-              id={name}
-              title={name}
-              items={groups[name] ?? []}
-              otherSectionNames={sections.filter((s) => s !== name)}
-              isActive={activeSection === name}
-              onSelect={() => setActiveSection(name)}
-              onAddQuestion={() => onAddQuestion(name)}
-              renderRow={renderRow}
-              settings={sectionSettingsOf(itemDrafts, name)}
-              storeIds={storeIds}
-              actions={{
-                rename: (next) => handleRenameSection(name, next),
-                remove: () => void handleDeleteSection(name),
-                duplicate: () => handleDuplicateSection(name),
-                saveSettings: (next) => handleSectionSettings(name, next),
-                moveUp: i > 0 ? () => moveSection(name, -1) : undefined,
-                moveDown: i < sections.length - 1 ? () => moveSection(name, 1) : undefined,
-              }}
-            />
-          ))}
+          <SmoothShow show={sections.length === 0 || groups[UNGROUPED].length > 0} className="-mb-4">
+            <div className="pb-4">
+              <QuestionSection
+                id={UNGROUPED}
+                title="No section"
+                items={groups[UNGROUPED]}
+                otherSectionNames={sections}
+                isActive={activeSection === null}
+                onSelect={() => setActiveSection(null)}
+                onAddQuestion={() => onAddQuestion(null)}
+                renderRow={renderRow}
+                bare={sections.length === 0}
+              />
+            </div>
+          </SmoothShow>
+          <SmoothRows items={sections} rowKey={keyOf} className="-mb-4 flex flex-col">
+            {(name, i) => (
+              <div className="pb-4">
+                <QuestionSection
+                  id={name}
+                  title={name}
+                  items={groups[name] ?? []}
+                  otherSectionNames={sections.filter((s) => s !== name)}
+                  isActive={activeSection === name}
+                  onSelect={() => setActiveSection(name)}
+                  onAddQuestion={() => onAddQuestion(name)}
+                  renderRow={renderRow}
+                  settings={sectionSettingsOf(itemDrafts, name)}
+                  storeIds={storeIds}
+                  actions={{
+                    rename: (next) => handleRenameSection(name, next),
+                    remove: () => void handleDeleteSection(name),
+                    duplicate: () => handleDuplicateSection(name),
+                    saveSettings: (next) => handleSectionSettings(name, next),
+                    moveUp: i > 0 ? () => moveSection(name, -1) : undefined,
+                    moveDown: i < sections.length - 1 ? () => moveSection(name, 1) : undefined,
+                  }}
+                />
+              </div>
+            )}
+          </SmoothRows>
         </div>
 
         <DragOverlay>
@@ -357,14 +364,14 @@ export const BuilderItemsList = ({
             Add section
           </Button>
         </div>
-        {isDuplicateSectionName && <span className="text-sm font-medium text-danger">You already have a section with that name.</span>}
+        <SmoothShow show={isDuplicateSectionName} className="-mt-1"><p className="pt-1 text-sm font-medium text-danger">You already have a section with that name.</p></SmoothShow>
       </div>
-      {sections.length > 0 && groups[UNGROUPED].length === 0 && (
-        <Button variant="ghost" size="sm" onClick={() => onAddQuestion(null)} className="self-start">
+      <SmoothShow show={sections.length > 0 && groups[UNGROUPED].length === 0} className="-mt-3">
+        <Button variant="ghost" size="sm" onClick={() => onAddQuestion(null)} className="mt-3 pointer-coarse:min-h-11">
           <Plus size={16} aria-hidden />
           Add a question outside a section
         </Button>
-      )}
+      </SmoothShow>
     </div>
   );
 };

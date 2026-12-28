@@ -121,7 +121,7 @@ export const OpenHoursCard = ({
             <TimePicker label="Closes" value={cutoffTime} onChange={onCutoffTimeChange} placeholder="Any time" />
           </BuilderField>
           {offerLate && (
-            <div className="col-span-full @lg/step:col-span-1">
+            <div className="view-enter col-span-full @lg/step:col-span-1">
               <BuilderField label="Late until">
                 <TimePicker label="Late until" value={lateUntilTime} onChange={onLateUntilTimeChange} placeholder="Not allowed" />
               </BuilderField>
@@ -130,13 +130,13 @@ export const OpenHoursCard = ({
         </div>
       </div>
 
-      {problem && <ScheduleNote tone="danger">{problem}</ScheduleNote>}
-      {!sameTime && (
-        <div className="hidden @lg/step:block">
+      <SmoothShow show={!!problem} className="-mt-4"><div className="pt-4"><ScheduleNote tone="danger">{problem}</ScheduleNote></div></SmoothShow>
+      <SmoothShow show={!sameTime} className="-mt-4">
+        <div className="hidden pt-4 @lg/step:block">
           <WindowTimeline opensTime={opensTime} cutoffTime={cutoffTime} lateUntilTime={offerLate ? lateUntilTime : ''} />
         </div>
-      )}
-      {!problem && lateNote && <ScheduleNote>{lateNote}</ScheduleNote>}
+      </SmoothShow>
+      <SmoothShow show={!problem && !!lateNote} className="-mt-4"><div className="pt-4"><ScheduleNote>{lateNote}</ScheduleNote></div></SmoothShow>
     </BuilderSection>
   );
 };
