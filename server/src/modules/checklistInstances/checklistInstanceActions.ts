@@ -26,12 +26,12 @@ import type { VerifyChecklistInstanceInput, RaiseChecklistTicketInput } from "./
 import { emitChecklistEvent } from "../../sockets/checklistEvent.js"
 import { assertCoordinatorRunReviewer } from "./checklistCoordinatorRun.js"
 import { env } from "../../config/env.js"
-import { stripSecretItemFields, sameStoredValue, getPopulatedInstanceById, assertInstanceOpen, assertInstanceEditable, canReopenItem, auditItemSnapshot, assertConditionalActionsSatisfied, applyConditionalSideEffects, deriveInstanceItemCompletion, syncVerificationStatus, assertNotOwnRun, assertCanVerify, countsAgainstCompliance, loadWaivable, dropChecklistSummaries } from "./checklistInstanceShared.js"
+import { stripSecretItemFields, sameStoredValue, getPopulatedInstanceById, assertInstanceOpen, assertInstanceEditable, canReopenItem, fillersOf, auditItemSnapshot, assertConditionalActionsSatisfied, applyConditionalSideEffects, deriveInstanceItemCompletion, syncVerificationStatus, assertNotOwnRun, assertCanVerify, countsAgainstCompliance, loadWaivable, dropChecklistSummaries } from "./checklistInstanceShared.js"
 import { loadAuditItemScore } from "./auditScore.js"
 import { approveOutcome, canSendBackAt, firstApprovalStage, stageAuthority, stageHeadIds, stageOf } from "./checklistApprovalStage.js"
 import { assertCanFill, mayCompleteAsHead, runFillerIds } from "./checklistHeadAccess.js"
 import { headDepartmentIdsOf } from "./checklistHeadDepartments.js"
-import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
+import { isAdminOrPc } from "../../utils/roles.js"
 import { revokeWindowOpen } from "./checklistRevokeWindow.js"
 
 export const setItemDone = async (itemId: string, isDone: boolean, user: AccessTokenPayload, values: ItemValueInput = {}) => {
@@ -56,7 +56,7 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
     }
 
     // assertCanFill let them in, so whoever is here may also change their mind before submitting.
-    const run = { verificationStatus: instanceRow.verificationStatus, assigneeIds: [...assigneeIds, ...(isDepartmentHeadRole(user.role) ? [user.sub] : [])] }
+    const run = { verificationStatus: instanceRow.verificationStatus, assigneeIds: fillersOf(assigneeIds, user) }
     if (!isDone && item.isDone && !canReopenItem(item, user, run)) {
         throw AppError.forbidden("This step is already done. Only an admin can reopen it.")
     }

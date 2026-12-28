@@ -262,6 +262,12 @@ describe("audits", () => {
         await check(second, "Shirt")
         expect((await call("worker", "patch", `/checklist-instance-items/${mirror!.id}`).send({ isDone: true, booleanAnswer: "YES" })).status).toBe(200)
 
+        // Whoever fills it may take a person's check back and give it again, as with any other answer.
+        const setChecked = (isDone: boolean) => call("worker", "patch", `${base}/${first.id}`).send({ isDone })
+        expect((await setChecked(false)).status).toBe(200)
+        expect((await itemsOf(run.id))[0]!.isDone).toBe(false)
+        expect((await setChecked(true)).status).toBe(200)
+
         const refused = await submit()
         expect(refused.status).toBe(400)
         expect(refused.body.message).toContain("Uniform")
@@ -272,7 +278,8 @@ describe("audits", () => {
         expect((await submit()).status).toBe(200)
         expect((await runOf(id)).verificationStatus).toBe("APPROVED")
 
-        // Sent in, so the photos stand.
+        // Sent in, so the checks and photos stand.
+        expect((await setChecked(false)).status).toBeGreaterThanOrEqual(400)
         expect((await addPhoto(first.id)).status).toBeGreaterThanOrEqual(400)
         expect((await call("admin", "delete", `/checklist-instance-item-submission-images/${added.body.data[0].id}`)).status).toBe(400)
 

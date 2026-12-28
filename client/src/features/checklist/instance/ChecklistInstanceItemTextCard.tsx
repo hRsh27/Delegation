@@ -1,8 +1,9 @@
-import { memo, useId, useState } from 'react';
+import { memo, useId } from 'react';
 import { useSetChecklistInstanceItemDoneMutation } from '../hook';
 import { Input } from '../../../components';
 import { ChecklistItemCardHeader } from './ChecklistItemCardHeader';
 import { ItemCardShell } from './ItemCardShell';
+import { useSavedDraft } from './useSavedDraft';
 import { ItemError } from './ItemError';
 import { ItemActionButton } from './ItemActionButton';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
@@ -17,7 +18,7 @@ interface ChecklistInstanceItemTextCardProps {
 export const ChecklistInstanceItemTextCard = memo(function ChecklistInstanceItemTextCard({ item, instanceId, canWork, isLocked }: ChecklistInstanceItemTextCardProps) {
   const inputId = useId();
   const setItemDone = useSetChecklistInstanceItemDoneMutation(instanceId);
-  const [draft, setDraft] = useState(item.textValue ?? '');
+  const [draft, setDraft] = useSavedDraft(item.textValue ?? '');
   const interactive = canWork && !isLocked;
   const editing = interactive && !item.isDone;
   const canSubmit = editing && draft.trim().length > 0;

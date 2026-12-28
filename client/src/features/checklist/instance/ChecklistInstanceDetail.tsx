@@ -21,10 +21,11 @@ import { NO_MARKS_TEXT, marksOptions, type MarksShow } from './marksFilter';
 import { AuditScorePanel, AuditSectionHeading } from './AuditScorePanel';
 import { isFinishedOnMarks, isPointsScored, markStateOf, sectionPoints, sectionStarting } from '../pointsScore';
 import { AuditRunContext } from './itemNumber';
-import { STICKY_HEAD, focusRow, rowDomId } from './focusRow';
+import { STICKY_HEAD, focusRow, rowDomId, rowInView } from './focusRow';
 import { ReviewEditsProvider } from './ReviewEditsProvider';
 import { PhotoRemovalProvider, isSubmittedStatus } from './PhotoRemovalContext';
 import { DIVIDED, ReviewEditBar } from './ReviewEditBar';
+import { UndoRedoButtons } from './UndoRedoButtons';
 import { CompleteAllAction } from './CompleteAllAction';
 import { SelfCompleteAllAction } from './SelfCompleteAllAction';
 import { useMyProfileQuery } from '../../settings/hook';
@@ -252,9 +253,12 @@ export const ChecklistInstanceDetail = () => {
     const next = instance.items.find((i) => !answered(i));
     if (next) goToItem(next);
   };
-  const goToPhoto = (id: string) => {
+  const goToQuestion = (id: string) => {
     const target = instance.items.find((i) => i.id === id);
     if (target) goToItem(target);
+  };
+  const showChanged = (id: string) => {
+    if (!rowInView(id)) goToQuestion(id);
   };
   const verificationNote = instance.verificationNote;
   const finishedOnMarks = isFinishedOnMarks(instance);
@@ -355,8 +359,7 @@ export const ChecklistInstanceDetail = () => {
       instanceId={instanceId}
       items={instance.items}
       enabled={false}
-      canUnanswer={rights.unanswer || fillerCanChange}
-      filling={fillerCanChange}
+      canUnanswer={rights.unanswer}
     >
     <FillerCanChangeContext.Provider value={fillerCanChange}>
     <PhotoRemovalProvider value={photosRemovable}>
@@ -431,7 +434,7 @@ export const ChecklistInstanceDetail = () => {
           <ChecklistHeadline done={done} total={total} progress={progress} overdue={overdue} isComplete={isComplete} compliance={compliance} className={cn(showAside && 'lg:hidden')} />
         )}
 
-        {fillerCanChange && <ReviewEditBar locked={false} filling className={cn(DIVIDED, isAudit && 'max-lg:hidden')} />}
+        {fillerCanChange && !isAudit && <ReviewEditBar runId={instance.id} onShow={showChanged} className={DIVIDED} />}
 
         {showCompleteAll && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
@@ -595,11 +598,11 @@ export const ChecklistInstanceDetail = () => {
               resubmit={resubmit}
               submit={submit}
               onNext={left > 0 ? goToNext : undefined}
-              onGoToPhoto={goToPhoto}
+              onGoToPhoto={goToQuestion}
               late={lateChip}
               selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={goBackToList} /> : undefined}
               autoSubmitAt={autoSubmitAt}
-              canUndo={isAudit && fillerCanChange}
+              history={isAudit && fillerCanChange && <UndoRedoButtons runId={instance.id} onShow={showChanged} />}
             />
           )}
 
@@ -617,9 +620,10 @@ export const ChecklistInstanceDetail = () => {
             resubmit={resubmit}
             submit={submit}
             onNext={filling && left > 0 ? goToNext : undefined}
-            onGoToPhoto={goToPhoto}
+            onGoToPhoto={goToQuestion}
             selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={goBackToList} /> : undefined}
             autoSubmitAt={autoSubmitAt}
+            history={isAudit && fillerCanChange && <UndoRedoButtons runId={instance.id} onShow={showChanged} labelled />}
           />
         )}
       </div>

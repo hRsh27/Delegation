@@ -14,3 +14,13 @@ export const focusRow = (id: string) => {
   row.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   row.focus({ preventScroll: true });
 };
+
+/** Whether a question can already be read where the page stands, clear of the panel at the top and the bar at the bottom. */
+export const rowInView = (id: string): boolean => {
+  const row = document.getElementById(rowDomId(id));
+  if (!row) return false;
+  const { top, bottom } = row.getBoundingClientRect();
+  const head = document.querySelector<HTMLElement>('[data-sticky-head]')?.getBoundingClientRect().bottom ?? 0;
+  const foot = document.querySelector<HTMLElement>('[data-sticky-foot]')?.getBoundingClientRect().top ?? window.innerHeight;
+  return top >= Math.max(0, head) && (bottom <= foot || top <= foot / 2);
+};
