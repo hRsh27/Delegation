@@ -27,7 +27,7 @@ import { PICKER_SIZE, RECURRENCE_REGISTRY, auditStaysOpen, defaultDayWindow, sta
 import { BuilderAssignPanel } from './BuilderAssignPanel';
 import { BuilderQuestionsStep } from './BuilderQuestionsStep';
 import { BuilderQuickAdd } from './BuilderQuickAdd';
-import { AuditNoApproval } from './AuditNoApproval';
+import { AuditApproval } from './AuditApproval';
 import { BuilderReviewersPanel } from './BuilderReviewersPanel';
 import { BuilderStepper } from './wizard/BuilderStepper';
 import { BuilderStepFrame } from './wizard/BuilderStepFrame';
@@ -745,7 +745,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
         validPersonIds={storePersonIds}
       />
     ),
-    reviewers: () => (isAudit ? <AuditNoApproval /> : (
+    reviewers: () => (isAudit ? <AuditApproval /> : (
       <BuilderReviewersPanel
         storeIds={storeIds}
         assigneeIds={assigneeIds}

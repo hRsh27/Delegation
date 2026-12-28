@@ -14,7 +14,6 @@ import {
 } from '../../api/checklistDefinitions';
 import { checklistInstanceApi, checklistItemHistoryApi, type AlarmSnoozeChoice, type ChecklistInstanceImage, type PhotoReviewReason, type ChecklistInstance, type ChecklistInstanceStatus, type ChecklistCadence, type ChecklistVerificationStatus, type VerifyChecklistInstancePayload, type SendBackChecklistInstancePayload } from '../../api/checklistInstances';
 import { checklistInstanceItemSubmissionApi } from '../../api/checklistInstanceItemSubmissions';
-import { isPointsScored } from './pointsScore';
 import type { ChecklistImagePurpose, ChecklistInstanceItemSubmission, ChecklistInstanceItemSubmissionAccessory, PeriodReportGrouping, TestRunFilter } from '../../api/checklistInstances';
 import type { CaptureMethod } from '../../api/ticket';
 import { checklistBulkImportApi, type BulkImportPublishPayload } from '../../api/checklistBulkImport';
@@ -971,7 +970,7 @@ export const useSubmitChecklistInstanceMutation = () =>
     mutationFn: (id: string) => checklistInstanceApi.submit(id).then(forgetSteps),
     setDetailData: (updated) => ({ key: KEYS.instanceDetail(updated.id), data: updated }),
     invalidateKeys: [['checklist-instances']],
-    successMessage: (updated) => (isPointsScored(updated) ? 'Audit submitted' : 'Submitted for approval'),
+    successMessage: (updated) => (updated.verificationStatus === 'APPROVED' ? 'Audit submitted' : 'Submitted for approval'),
     errorFallback: "Couldn't submit the checklist. Try again.",
     errorToast: false,
   });

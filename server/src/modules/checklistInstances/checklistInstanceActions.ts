@@ -11,7 +11,7 @@ import {
     users,
 
 } from "../../db/schema/index.js"
-import { teamChecksOwingPhotos } from "./teamCheckPhotos.js"
+import { hasMissingTicks, teamChecksOwingPhotos } from "./teamCheckPhotos.js"
 import { missingPhotoQuestions, missingConditionalPhotoQuestions, VALUE_VALIDATORS_BY_ITEM_TYPE, type ItemValueInput } from "./checklistItemValidators.js"
 import { eq, and, inArray, isNull, sql } from "drizzle-orm"
 import { FAILED_PHOTO_SQL } from "../checklistInstanceImages/photoFailure.js"
@@ -218,20 +218,21 @@ const commitSubmission = async (instance: typeof checklistInstances.$inferSelect
     const now = new Date()
     const assigneeDepartmentIds = await headDepartmentIdsOf(instance, assigneeIds)
     const fillerIds = await runFillerIds({ ...instance, submittedBy: actorId }, assigneeIds)
-    // An audit is only about its marks: handing it in finishes it, and nobody approves it.
-    const isAudit = instance.scoringMode === "POINTS"
-    const verificationStatus = isAudit ? "APPROVED" as const : "PENDING_APPROVAL" as const
-    const stage = isAudit ? null : instance.hodApprovedAt ? "PC" : await firstApprovalStage(instance.id, fillerIds, assigneeDepartmentIds)
+    // An audit is only about its marks, so handing it in finishes it. It goes for approval when a person
+    // it checked has something missing, and again once a reviewer sent it back.
+    const finishes = instance.scoringMode === "POINTS" && instance.rejectionCount === 0 && !(await hasMissingTicks(instance.id))
+    const verificationStatus = finishes ? "APPROVED" as const : "PENDING_APPROVAL" as const
+    const stage = finishes ? null : instance.hodApprovedAt ? "PC" : await firstApprovalStage(instance.id, fillerIds, assigneeDepartmentIds)
     const [submitted] = await db.update(checklistInstances)
         .set({
             verificationStatus, submittedAt: now, submittedBy: actorId, verificationNote: null,
-            ...(isAudit ? { verifiedBy: null, verifiedAt: null } : {}),
+            ...(finishes ? { verifiedBy: null, verifiedAt: null } : {}),
             approvalStage: stage, approvalReminderSentAt: null, approvalEscalatedAt: null, updatedAt: now,
         })
         .where(and(eq(checklistInstances.id, instance.id), inArray(checklistInstances.verificationStatus, ["NOT_SUBMITTED", "REJECTED"])))
     if (submitted.affectedRows === 0) return false
 
-    if (!isAudit) {
+    if (!finishes) {
         const target = { _id: instance.id, title: instance.title, storeId: instance.storeId, assigneeIds }
         const notify = stage === "HOD"
             ? stageHeadIds(fillerIds, assigneeDepartmentIds).then((headIds) => notificationService.notifyChecklistAwaitingHead(target, headIds))

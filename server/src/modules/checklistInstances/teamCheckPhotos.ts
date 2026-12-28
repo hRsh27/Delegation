@@ -67,3 +67,21 @@ export const teamChecksOwingPhotos = async (instanceId: string): Promise<TeamChe
             personPhotosOwed(item, { ...p, accessories: accessoriesOf.get(p.id) ?? [], images: imagesOf.get(p.id) ?? [] }) > 0))
         .map(({ id, label, isDone }) => ({ id, label, isDone }))
 }
+
+/** Whether anyone checked on a run has something missing. Keep in step with the client's hasMissingTicks. */
+export const hasMissingTicks = async (instanceId: string): Promise<boolean> => {
+    const [row] = await db.select({ id: checklistInstanceItemSubmissionAccessories.id })
+        .from(checklistInstanceItems)
+        .innerJoin(checklistInstanceItemSubmissions, eq(checklistInstanceItemSubmissions.itemId, checklistInstanceItems.id))
+        .innerJoin(checklistInstanceItemSubmissionAccessories, eq(checklistInstanceItemSubmissionAccessories.submissionId, checklistInstanceItemSubmissions.id))
+        .where(and(
+            eq(checklistInstanceItems.instanceId, instanceId),
+            eq(checklistInstanceItems.itemType, "AUDIT"),
+            eq(checklistInstanceItems.isNotApplicable, false),
+            isNull(checklistInstanceItems.waivedAt),
+            eq(checklistInstanceItemSubmissions.isDone, true),
+            eq(checklistInstanceItemSubmissions.isNotApplicable, false),
+            eq(checklistInstanceItemSubmissionAccessories.checked, false),
+        )).limit(1)
+    return !!row
+}

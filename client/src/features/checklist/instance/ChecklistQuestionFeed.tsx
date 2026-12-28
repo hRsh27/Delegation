@@ -20,7 +20,7 @@ import { photosMissingOf } from './fill/fillProgress';
 import { PhotosMissingBadge } from './fill/FillBottomBar';
 import { AuditRunContext } from './itemNumber';
 import { focusRow } from './focusRow';
-import { isPointsScored } from '../pointsScore';
+import { finishesOnMarks, isPointsScored } from '../pointsScore';
 import { submitSummaryOf, useSubmitRun } from './fill/useSubmitRun';
 import { AutoSubmitNote } from './ChecklistSubmitBar';
 import { autoSubmitAtOf } from './autoSubmit';
@@ -88,13 +88,13 @@ const RunHeader = ({ run, view, now, title, canStartOver, ownRun, canUndo }: Run
 
 const SubmitRunBar = ({ run }: { run: ChecklistInstance }) => {
   const resubmit = run.verificationStatus === 'REJECTED';
-  const isAudit = isPointsScored(run);
+  const finishes = finishesOnMarks(run);
   const summary = useCallback(() => submitSummaryOf(run), [run]);
   const onSubmitted = useCallback(() => {
     haptic('success');
-    toast.success(`${isAudit ? 'Audit submitted' : 'Sent for approval'}. Open it within 30 minutes to change an answer.`);
-  }, [isAudit]);
-  const submit = useSubmitRun(run.id, summary, onSubmitted, isAudit);
+    toast.success(`${finishes ? 'Audit submitted' : 'Sent for approval'}. Open it within 30 minutes to change an answer.`);
+  }, [finishes]);
+  const submit = useSubmitRun(run.id, summary, onSubmitted, finishes);
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-success/40 bg-success/[0.06] p-3">
       <div className="flex items-center gap-3">
