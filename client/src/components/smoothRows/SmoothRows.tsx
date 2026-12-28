@@ -1,14 +1,7 @@
 import type { Key, ReactNode } from 'react';
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/utils';
-
-const CLOSED = { height: 0, opacity: 0 };
-const OPEN = { height: 'auto', opacity: 1 };
-const GLIDE = { duration: 0.22, ease: [0.22, 1, 0.36, 1] } as const;
-const STILL = { duration: 0 };
-
-/** Clipped so a row never spills while it opens, with room left for the focus ring. */
-const ROW = 'min-w-0 overflow-clip [overflow-clip-margin:3px]';
+import { CLOSED, GLIDE, OPEN, ROW, STILL } from './glide';
 
 interface SmoothRowsProps<T> {
   label?: string;

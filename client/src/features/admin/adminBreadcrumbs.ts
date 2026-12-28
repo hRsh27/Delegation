@@ -100,9 +100,3 @@ export function getAdminBreadcrumbs(pathname: string, search = ''): BreadcrumbTr
   }
   return [DASHBOARD, ADMIN_ROOT];
 }
-
-export const TEAM_DELEGATIONS_BREADCRUMBS: BreadcrumbTrailItem[] = [
-  DASHBOARD,
-  ADMIN_ROOT,
-  { label: 'Team Delegations' },
-];
