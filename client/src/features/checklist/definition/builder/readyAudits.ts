@@ -1,4 +1,3 @@
-import { defaultDayWindow } from '../../recurrenceRegistry';
 import { emptyItemDraft } from '../itemDraft';
 import { BLANK_SNAPSHOT, type BuilderSnapshot } from './builderModel';
 
@@ -26,15 +25,17 @@ export type ReadyAuditKey = keyof typeof READY_AUDITS;
 
 const isReadyAudit = (key: string | null): key is ReadyAuditKey => !!key && Object.hasOwn(READY_AUDITS, key);
 
-/** A new weekly audit with its questions filled in. Only the stores and the people are left to pick. */
+/** A new daily audit with its questions filled in. Only the stores and the people are left to pick. */
 export const readyAuditSnapshot = (key: string | null, startDate: string): BuilderSnapshot | null => {
   if (!isReadyAudit(key)) return null;
   const { name, lists } = READY_AUDITS[key];
   return {
     ...BLANK_SNAPSHOT,
-    ...defaultDayWindow('WEEKLY'),
     name,
-    recurrence: 'WEEKLY',
+    recurrence: 'DAILY',
+    opensTime: '09:30',
+    cutoffTime: '23:59',
+    lateUntilTime: '',
     scoringMode: 'POINTS',
     startDate,
     itemDrafts: lists.map(({ label, items }) => ({ ...emptyItemDraft(), label, itemType: 'AUDIT', accessories: [...items] })),

@@ -4,7 +4,7 @@ import { checklistDefinitions, stores, users } from "../../db/schema/index.js"
 import { CHECKLIST_RECURRENCES, MAX_EARLY_LATE_DAYS, type ChecklistRecurrence, type ChecklistResponseMode } from "../../db/schema/checklistDefinition.js"
 import { env } from "../../config/env.js"
 import { AppError } from "../../utils/AppError.js"
-import { parseSheetRecords, type SheetRecord } from "../../utils/sheetRows.js"
+import { parseSheetRecords, type IsDataTab, type SheetRecord, type SheetTab } from "../../utils/sheetRows.js"
 import { matchExactOrFuzzy, type MatchConfidence } from "../../utils/fuzzyMatch.js"
 import { matchPerson, personLabel, type MatchablePerson } from "../../utils/orgMatch.js"
 import { checklistDefinitionService } from "./checklistDefinition.service.js"
@@ -17,6 +17,8 @@ import { answerItemFields, CHOICE_ANSWER_MODES, DEFAULT_ANSWER_MODE, parseOption
 
 export type CreateImportRawRow = {
     rowIndex: number
+    /** Where the row is in a file with several tabs. */
+    place?: string
     checklistName: string
     recurrenceText: string
     kindText: string
@@ -116,7 +118,7 @@ export type CreateImportSummary = {
     failed: { index: number; name: string; message: string }[]
 }
 
-const HEADER_ALIASES: Record<string, keyof Omit<CreateImportRawRow, "rowIndex">> = {
+const HEADER_ALIASES: Record<string, keyof Omit<CreateImportRawRow, "rowIndex" | "place">> = {
     "checklist name": "checklistName",
     "checklist": "checklistName",
     "type": "recurrenceText",
@@ -230,10 +232,22 @@ export const parseRecurrenceText = (raw: string): ChecklistRecurrence | null => 
     return RECURRENCE_ALIASES[key] ?? null
 }
 
-const buildRowFromRecord = (record: SheetRecord, rowIndex: number): CreateImportRawRow | null => {
-    const mapped: Partial<Record<keyof Omit<CreateImportRawRow, "rowIndex">, string>> = {}
+const canonicalHeader = (header: string) => HEADER_ALIASES[header.trim().toLowerCase()]
+
+/** A tab holds checklists when it names them and their questions, so notes and lists of people are left alone. */
+const holdsChecklists: IsDataTab = (headers) => {
+    const found = new Set(headers.map(canonicalHeader))
+    return found.has("checklistName") && found.has("question")
+}
+
+/** "Saree Girls, row 3" for each row of a file with several tabs. */
+const placesOf = (tabs: SheetTab[] = []): string[] =>
+    tabs.length > 1 ? tabs.flatMap((tab) => Array.from({ length: tab.rows }, (_, i) => `${tab.name}, row ${i + 2}`)) : []
+
+const buildRowFromRecord = (record: SheetRecord, rowIndex: number, place?: string): CreateImportRawRow | null => {
+    const mapped: Partial<Record<keyof Omit<CreateImportRawRow, "rowIndex" | "place">, string>> = {}
     for (const [key, value] of Object.entries(record)) {
-        const canonical = HEADER_ALIASES[key.trim().toLowerCase()]
+        const canonical = canonicalHeader(key)
         if (!canonical) continue
         const v = String(value ?? "").trim()
         if (v) mapped[canonical] = v
@@ -241,6 +255,7 @@ const buildRowFromRecord = (record: SheetRecord, rowIndex: number): CreateImport
     if (!mapped.checklistName && !mapped.question && !mapped.personName && !mapped.storeName) return null
     return {
         rowIndex,
+        place,
         checklistName: mapped.checklistName ?? "",
         recurrenceText: mapped.recurrenceText ?? "",
         kindText: mapped.kindText ?? "",
@@ -396,9 +411,10 @@ const shortRowList = (rows: readonly string[]) => `${rows.slice(0, 5).join(", ")
 
 export const checklistCreateImportService = {
     async parseFile(buffer: Buffer, mimetype: string): Promise<{ rows: CreateImportRawRow[]; warnings: string[] }> {
-        const { records, warnings } = await parseSheetRecords(buffer, mimetype)
+        const { records, warnings, tabs } = await parseSheetRecords(buffer, mimetype, holdsChecklists)
+        const places = placesOf(tabs)
         const rows = records
-            .map((r, i) => buildRowFromRecord(r, i + 1))
+            .map((r, i) => buildRowFromRecord(r, i + 1, places[i]))
             .filter((r): r is CreateImportRawRow => r !== null)
         return { rows: fillBlankCells(rows), warnings }
     },
@@ -424,8 +440,9 @@ export const checklistCreateImportService = {
             const auditAnswer = readAuditAnswer(raw.answerText, !!raw.optionsText || !!raw.auditPeopleText)
             const answer = auditAnswer ?? readAnswerMode(raw.answerText)
             const kind = readIsAudit(raw.kindText)
-            if (kind === null) unknownKinds.push(`row ${raw.rowIndex + 1} "${raw.kindText}"`)
-            if (!answer) unknownAnswers.push(`row ${raw.rowIndex + 1} "${raw.answerText}"`)
+            const where = raw.place ?? `row ${raw.rowIndex + 1}`
+            if (kind === null) unknownKinds.push(`${where} "${raw.kindText}"`)
+            if (!answer) unknownAnswers.push(`${where} "${raw.answerText}"`)
             return {
                 rowIndex: raw.rowIndex,
                 raw: { checklistName: raw.checklistName, recurrenceText: raw.recurrenceText, question: raw.question, personName: raw.personName, storeName: raw.storeName },

@@ -110,7 +110,7 @@ export const buildChecklistCreateImportTemplate = async (): Promise<Buffer> => {
     how.getColumn(2).width = 100
     how.addRow(["How to fill this sheet"]).font = { bold: true, size: 14 }
     how.addRow([])
-    how.addRow(["One row per question per person. To share one checklist between several people, repeat the same Checklist Name and Type on each of their rows. Fill the Checklists sheet from row 2, then upload the file. You get a review screen before anything is created."])
+    how.addRow(["One row per question per person. To share one checklist between several people, repeat the same Checklist Name and Type on each of their rows. Fill the Checklists sheet from row 2, then upload the file. You can also use more tabs with the same columns, such as one tab per checklist. You get a review screen before anything is created."])
     how.addRow([])
     for (const [name, help] of HOW_TO_FILL) {
         const row = how.addRow([name, help])
