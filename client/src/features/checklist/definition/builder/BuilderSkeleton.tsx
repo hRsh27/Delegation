@@ -14,7 +14,7 @@ export const BuilderSkeleton = ({ embedded }: { embedded: boolean }) => (
           </div>
         )}
         <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
-          {STEPS.map((step) => <Skeleton key={step.key} className="h-12 rounded-xl" />)}
+          {STEPS.map((step) => <Skeleton key={step.key} className="size-9 justify-self-center rounded-full sm:h-12 sm:w-full sm:rounded-xl" />)}
         </div>
       </div>
       <div className="flex min-h-80 flex-col gap-4 px-3 py-4 sm:px-5 sm:py-5">

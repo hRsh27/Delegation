@@ -17,14 +17,14 @@ const toCount = (raw: string, fallback: number) => {
 };
 
 export const PhotoSourceChips = ({ live, onChange, noun = 'photos' }: { live: boolean; onChange: (live: boolean) => void; noun?: 'photos' | 'videos' }) => (
-  <div role="group" aria-label="Where the file may come from" className="flex flex-wrap gap-1.5">
+  <div role="group" aria-label="Where the file may come from" className="grid w-full grid-cols-2 gap-2 @md:flex @md:flex-wrap">
     <ToggleChip on={live} onClick={() => onChange(true)}>
       {live ? <Check size={14} /> : <Camera size={14} />}
-      {noun === 'videos' ? 'Record live only' : 'Live camera only'}
+      {noun === 'videos' ? 'Record live' : 'Live camera'}
     </ToggleChip>
     <ToggleChip on={!live} onClick={() => onChange(false)}>
       {!live ? <Check size={14} /> : <ImageUp size={14} />}
-      {noun === 'videos' ? 'Record or upload' : 'Camera or gallery'}
+      {noun === 'videos' ? 'Upload too' : 'Gallery too'}
     </ToggleChip>
   </div>
 );
