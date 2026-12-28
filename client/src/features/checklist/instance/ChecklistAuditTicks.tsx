@@ -60,12 +60,32 @@ export const AuditDressTypePicker = ({ options, currentId, pendingId, pending, d
   );
 };
 
-export const AuditSectionHeader = ({ label, meta, action }: { label: string; meta?: ReactNode; action?: ReactNode }) => (
+interface AuditStepHeaderProps {
+  step:    number;
+  done:    boolean;
+  label:   string;
+  meta?:   ReactNode;
+  action?: ReactNode;
+}
+
+/** One numbered step of checking a person. The number turns into a green tick once the step is done. */
+export const AuditStepHeader = ({ step, done, label, meta, action }: AuditStepHeaderProps) => (
   <div className="flex items-center justify-between gap-3 min-h-8 pointer-coarse:min-h-11">
-    <p className="flex items-center gap-1.5 t-meta font-semibold text-text-secondary">
-      {label}
-      {meta && <span className="flex items-center gap-1 font-medium text-text-muted tabular-nums">{meta}</span>}
-    </p>
+    <div className="flex min-w-0 items-center gap-2">
+      <span
+        aria-hidden
+        className={cn(
+          'flex size-6 shrink-0 items-center justify-center rounded-full t-meta font-bold tabular-nums text-white transition-colors duration-150 ease-out',
+          done ? 'bg-success-strong' : 'bg-solid-muted',
+        )}
+      >
+        {done ? <Check className="size-3.5" /> : step}
+      </span>
+      <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 t-card font-display font-semibold leading-snug text-text">
+        {label}
+        {meta && <span className="t-meta font-medium text-text-muted tabular-nums">{meta}</span>}
+      </p>
+    </div>
     {action}
   </div>
 );
@@ -160,16 +180,20 @@ interface AuditCaptureButtonProps {
   onFiles: (files: FileList | null, method: CaptureMethod) => void;
   burst?:  boolean;
   limit?:  number;
+  /** The next thing to do, so it takes the main button's look. */
+  solid?:  boolean;
 }
 
-export const AuditCaptureButton = ({ icon: Icon, label, live, accept, onFiles, burst = false, limit }: AuditCaptureButtonProps) => {
+export const AuditCaptureButton = ({ icon: Icon, label, live, accept, onFiles, burst = false, limit, solid = false }: AuditCaptureButtonProps) => {
   const className = cn(
     'flex flex-1 sm:flex-none sm:min-w-32 items-center justify-center gap-2 h-12 sm:h-10 pointer-coarse:h-12 px-4 rounded-lg border t-card font-medium whitespace-nowrap',
     'cursor-pointer select-none transition-colors duration-200 ease-out active:scale-[0.985] [-webkit-tap-highlight-color:transparent]',
     'focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 focus-within:ring-offset-background',
-    live
-      ? 'border-primary-500/50 text-primary-700 dark:text-primary-300 hover:border-primary-500 hover:bg-primary-500/10'
-      : 'border-border text-text-secondary hover:border-border-hover hover:bg-surface-hover',
+    solid
+      ? 'border-transparent bg-primary-800 text-white hover:bg-primary-900 dark:bg-primary-500 dark:hover:bg-primary-400'
+      : live
+        ? 'border-primary-500/50 text-primary-700 dark:text-primary-300 hover:border-primary-500 hover:bg-primary-500/10'
+        : 'border-border text-text-secondary hover:border-border-hover hover:bg-surface-hover',
   );
   const content = (
     <>

@@ -1,5 +1,5 @@
 import { memo, useEffect, useId, useRef, useState } from 'react';
-import { Ban, Camera, Check, CheckCheck, ImageUp, RotateCcw, TriangleAlert, X } from 'lucide-react';
+import { Ban, Camera, Check, CheckCheck, ImageUp, MessageSquarePlus, RotateCcw, TriangleAlert, X } from 'lucide-react';
 import { Button, ChecklistProgressBar, Textarea } from '../../../components';
 import { Badge } from '../../../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '../../../components/ui/dialog';
@@ -23,12 +23,13 @@ import { MAX_LIVE_PHOTOS } from './cameraSupport';
 import { AuditAvatar, AuditPeopleList, AuditPersonPicker, AuditStatusChip } from './ChecklistAuditPeople';
 import { owesPhoto, personPhotos } from '../teamCheckPhotos';
 import { auditStatus, dressTypeChoices, uniformLabel, type AuditPerson } from './ChecklistAuditHelpers';
-import { AuditCaptureButton, AuditDressTypePicker, AuditSectionHeader, AuditTickRow, AuditUniformChip, CriticalMark } from './ChecklistAuditTicks';
+import { AuditCaptureButton, AuditDressTypePicker, AuditStepHeader, AuditTickRow, AuditUniformChip, CriticalMark } from './ChecklistAuditTicks';
 import { useLatestStep } from '@/lib/useUndoHistory';
 import { useCanReopen } from './useCanReopen';
 import { useSavedDraft } from './useSavedDraft';
 import { formatDateTime } from '../checklistDisplay';
 import { AUDIT_PASS_PCT, accessoryPoints, auditItemScore, auditMissedCritical, auditPasses, auditPct, hasCustomPoints, missedCriticalItems, personAuditScore } from '../auditScore';
+import { SmoothShow } from '../../../components/smoothRows';
 import { NoticeBanner } from '../../../components/noticeBanner';
 import type {
   ChecklistInstanceItem,
@@ -52,7 +53,8 @@ const personName = (submission: ChecklistInstanceItemSubmission) => {
 
 const firstName = (submission: ChecklistInstanceItemSubmission) => submission.userId?.firstName?.trim() || 'person';
 
-const PANEL_SCROLL_OFFSET_PX = 112;
+const TOP_BAR_PX = 70;
+const SIDE_BUTTON = 'flex-1 sm:flex-none h-11 sm:h-9 pointer-coarse:h-11 text-text-secondary';
 
 export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceItemAuditCard({ item, instanceId, canWork, currentUserId, isLocked }: ChecklistInstanceItemAuditCardProps) {
   const peopleLabelId = useId();
@@ -92,7 +94,7 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
   useEffect(() => {
     if (firstRun.current) { firstRun.current = false; return; }
     const el = detailRef.current;
-    if (el && el.getBoundingClientRect().top < PANEL_SCROLL_OFFSET_PX) el.scrollIntoView({ block: 'start' });
+    if (el && el.getBoundingClientRect().top < TOP_BAR_PX + parseFloat(getComputedStyle(el).scrollMarginTop)) el.scrollIntoView({ block: 'start' });
   }, [selectedKey]);
 
   const people: AuditPerson[] = submissions.map(s => ({
@@ -161,9 +163,11 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
         </p>
       ) : (
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-x-5 lg:items-start">
-          <div className="lg:hidden">
-            <AuditPersonPicker people={people} selectedId={selected?.id ?? null} doneCount={submittedCount} onSelect={setSelectedId} />
-          </div>
+          {people.length > 1 && (
+            <div className="lg:hidden">
+              <AuditPersonPicker people={people} selectedId={selected?.id ?? null} doneCount={submittedCount} onSelect={setSelectedId} />
+            </div>
+          )}
           <div
             role="group"
             aria-labelledby={peopleLabelId}
@@ -173,7 +177,7 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
             <AuditPeopleList people={people} selectedId={selected?.id ?? null} onSelect={setSelectedId} />
           </div>
 
-          <div ref={detailRef} className="min-w-0 scroll-mt-28 lg:pl-5 lg:border-l lg:border-border/60">
+          <div ref={detailRef} className="min-w-0 scroll-mt-38 lg:scroll-mt-28 lg:pl-5 lg:border-l lg:border-border/60">
             {selected && (
               <SubmissionPanel
                 key={selected.id}
@@ -183,6 +187,7 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
                 storeName={storeName(selected.userId?.storeId ?? null)}
                 isMe={!!currentUserId && selected.userId?.id === currentUserId}
                 interactive={interactive}
+                namedAbove={people.length > 1}
                 onSubmitted={goToNextPending}
                 onNext={findNextPending(selected.id) ? () => goToNextPending(selected.id) : undefined}
               />
@@ -273,11 +278,13 @@ interface SubmissionPanelProps {
   storeName:   string | null;
   isMe:        boolean;
   interactive: boolean;
+  /** Below lg the person switcher already shows who this is. */
+  namedAbove:  boolean;
   onSubmitted: (submissionId: string) => void;
   onNext?:     () => void;
 }
 
-const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, interactive, onSubmitted, onNext }: SubmissionPanelProps) => {
+const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, interactive, namedAbove, onSubmitted, onNext }: SubmissionPanelProps) => {
   const setDone = useSetChecklistInstanceItemSubmissionDoneMutation(instanceId);
   const updateAccessories = useUpdateChecklistInstanceItemSubmissionAccessoriesMutation(instanceId);
   const updateRemarks = useUpdateChecklistInstanceItemSubmissionRemarksMutation(instanceId);
@@ -289,6 +296,8 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   const savedRemarks = submission.remarks ?? '';
   const [remarksDraft, setRemarksDraft] = useSavedDraft(savedRemarks);
   const remarksDirty = remarksDraft !== savedRemarks;
+  const [remarksOpen, setRemarksOpen] = useState(!!savedRemarks);
+  const photoStepRef = useRef<HTMLDivElement>(null);
   const isNa = submission.isNotApplicable;
   const [naOpen, setNaOpen] = useState(false);
   const [naReason, setNaReason] = useState('');
@@ -313,8 +322,18 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   const canAddPhotos = interactive && !isNa && (!submission.isDone || notHandedIn);
   const showItemPoints = accessories.some(a => accessoryPoints(a) !== 1);
 
-  const saveAccessories = (next: ChecklistInstanceItemSubmissionAccessory[]) =>
+  // Two short names fit side by side on a phone; points and critical marks need the full width.
+  const pairTicks = !showItemPoints && !accessories.some(a => a.isCritical);
+  const photoStep = accessories.length > 0 ? 2 : 1;
+
+  const saveAccessories = (next: ChecklistInstanceItemSubmissionAccessory[]) => {
     updateAccessories.mutate({ id: submission.id, accessories: next });
+    // Everything ticked: bring the photo step into view.
+    if (next.every(a => a.checked)) {
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      photoStepRef.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+    }
+  };
   const pickDressType = (dressTypeId: string | null) => {
     if (!editable || typeSwapping) return;
     setDressType.mutate({ id: submission.id, dressTypeId });
@@ -364,28 +383,25 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   const errorText = error ? (error instanceof Error ? error.message : "Couldn't save that. Try again.") : null;
 
   const showPhotos = canAddPhotos || images.length > 0 || photoWaived;
-  const liveWord = item.requiresLivePhoto ? 'live ' : '';
   const unticked = accessories.length - checkedCount;
 
-  const photoWords = qualifying === 0 && photosNeeded === 1 ? `a ${liveWord}photo` : `${photosNeeded} more ${liveWord}photo${photosNeeded === 1 ? '' : 's'}`;
-  const helper = [
-    accessories.length > 0 && checkedCount === 0
-      ? 'Nothing ticked yet. Tick the items, or mark them not applicable.'
-      : unticked > 0 && `${unticked} not ticked. Those will be recorded as missing.`,
-    photosNeeded > 0 && `You can add ${photoWords} later.`,
-  ].filter(Boolean).join(' ');
+  const helper = accessories.length > 0 && checkedCount === 0
+    ? 'Nothing ticked yet.'
+    : unticked > 0 ? `${unticked} not ticked. ${unticked === 1 ? 'It counts' : 'They count'} as missing.` : null;
 
-  const actionBar = 'sticky z-10 bottom-[calc(4rem+var(--safe-bottom))] [:root[data-keyboard=open]_&]:bottom-0 md:bottom-0 lg:static flex flex-col gap-2 bg-surface -mx-3.5 px-3.5 sm:-mx-4 sm:px-4 lg:mx-0 lg:px-0 py-3 border-t border-border/60 lg:border-t-0 lg:py-0';
+  // Rests on the bar at the bottom of the screen, a hair under its top edge so nothing shows between the two.
+  // A tablet's bar is taller and has room to spare, so there it stays under the photo.
+  const actionBar = 'sticky z-10 bottom-[calc(4.25rem+var(--nav-gap))] [:root[data-keyboard=open]_&]:bottom-0 sm:static flex flex-col gap-2 bg-surface -mx-3.5 px-3.5 sm:-mx-4 sm:px-4 lg:mx-0 lg:px-0 py-3 border-t border-border/60 lg:border-t-0 lg:py-0';
 
   return (
     <section
       aria-label={`Check for ${name}`}
       className="flex flex-col gap-4 animate-in fade-in duration-200 ease-out"
     >
-      <div className="flex items-center gap-3 min-h-11">
-        <AuditAvatar name={name} size="panel" status={status} />
+      <div className={cn('flex items-center gap-3', namedAbove ? 'lg:min-h-11' : 'min-h-11')}>
+        <span className={cn('flex', namedAbove && 'max-lg:hidden')}><AuditAvatar name={name} size="panel" status={status} /></span>
         <div className="flex-1 min-w-0 flex flex-col gap-1">
-          <p className="t-card font-display font-semibold leading-snug text-text break-words">
+          <p className={cn('t-card font-display font-semibold leading-snug text-text break-words', namedAbove && 'max-lg:hidden')}>
             {name}{isMe && <span className="font-medium text-text-muted"> (You)</span>}
           </p>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -426,9 +442,11 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
 
       {accessories.length > 0 && !isNa && (
         <div className={cn('flex flex-col gap-2 transition-opacity duration-150', typeSwapping && 'opacity-50 pointer-events-none')} aria-busy={typeSwapping}>
-          <AuditSectionHeader
-            label="What they have"
-            meta={`${checkedCount} of ${accessories.length} ticked`}
+          <AuditStepHeader
+            step={1}
+            done={submission.isDone || allChecked}
+            label={editable ? 'Tick what they have' : 'What they have'}
+            meta={`${checkedCount} of ${accessories.length}`}
             action={editable && !allChecked && (
               <Button
                 variant="ghost"
@@ -441,7 +459,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
               </Button>
             )}
           />
-          <ul role="group" aria-label={`What ${name} has`} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
+          <ul role="group" aria-label={`What ${name} has`} className={cn('grid sm:grid-cols-2 xl:grid-cols-3 gap-2', pairTicks ? 'grid-cols-2' : 'grid-cols-1')}>
             {accessories.map(a => (
               <li key={a.name} className="flex">
                 <AuditTickRow
@@ -460,17 +478,12 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
       )}
 
       {showPhotos && !isNa && (
-        <div className="flex flex-col gap-2 max-w-2xl">
-          <AuditSectionHeader
-            label="Photos"
-            meta={(
-              <>
-                {photosNeeded === 0 && <Check size={12} strokeWidth={3} className="text-success" aria-hidden />}
-                {photoWaived
-                  ? 'No photo needed: everything present'
-                  : `Required: ${qualifying} of ${requiredPhotos}${item.requiresLivePhoto ? ', live only' : ''}`}
-              </>
-            )}
+        <div ref={photoStepRef} className="flex flex-col gap-2 max-w-2xl scroll-mb-48 lg:scroll-mb-24">
+          <AuditStepHeader
+            step={photoStep}
+            done={photosNeeded === 0}
+            label={canAddPhotos && photosNeeded > 0 ? 'Add a photo' : 'Photo'}
+            meta={photoWaived ? 'Not needed, everything is there' : `${qualifying} of ${requiredPhotos}${item.requiresLivePhoto ? ', live only' : ''}`}
           />
           {images.length > 0 && (
             <ul className="grid grid-cols-3 sm:grid-cols-4 gap-x-3 gap-y-4 pt-1">
@@ -490,7 +503,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
           {canAddPhotos && (
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
-                <AuditCaptureButton icon={Camera} label="Take photo" live burst limit={Math.max(0, Math.min(item.maxImageCount ?? MAX_LIVE_PHOTOS, MAX_LIVE_PHOTOS) - images.length)} accept="image/*" onFiles={handleFiles} />
+                <AuditCaptureButton icon={Camera} label="Take photo" live burst solid={photosNeeded > 0 && (checkedCount > 0 || accessories.length === 0)} limit={Math.max(0, Math.min(item.maxImageCount ?? MAX_LIVE_PHOTOS, MAX_LIVE_PHOTOS) - images.length)} accept="image/*" onFiles={handleFiles} />
                 {!item.requiresLivePhoto && (
                   <AuditCaptureButton icon={ImageUp} label="Gallery" live={false} accept="image/*" onFiles={handleFiles} />
                 )}
@@ -503,26 +516,38 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
       )}
 
       {editable ? (
-        <div className="flex flex-col gap-2 max-w-2xl">
-          <AuditSectionHeader
-            label="Remarks"
-            action={remarksDirty && (
-              <Button variant="ghost" size="sm" onClick={saveRemarks} isLoading={updateRemarks.isPending}>
-                Save
+        <div className="flex flex-col max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2">
+            {!remarksOpen && (
+              <Button variant="outline" onClick={() => setRemarksOpen(true)} disabled={submitting} className={SIDE_BUTTON}>
+                <MessageSquarePlus size={16} aria-hidden />
+                Add remark
               </Button>
             )}
-          />
-          <Textarea
-            id={`remarks-${submission.id}`}
-            label={`Remarks for ${name}`}
-            labelClassName="sr-only"
-            value={remarksDraft}
-            onChange={e => setRemarksDraft(e.target.value)}
-            onBlur={() => { if (remarksDirty && !updateRemarks.isPending && !setDone.isPending) saveRemarks(); }}
-            placeholder="Were they present today? Note anything missing or out of place…"
-            rows={3}
-            className="min-h-[5.5rem] px-3 py-2.5 rounded-lg text-base resize-y"
-          />
+            <Button variant="outline" onClick={openNa} disabled={submitting} className={SIDE_BUTTON}>
+              <Ban size={16} aria-hidden />
+              Absent today
+            </Button>
+          </div>
+          <SmoothShow show={remarksOpen}>
+            <div className="flex flex-col gap-2 pt-3">
+              <Textarea
+                id={`remarks-${submission.id}`}
+                label={`Remarks for ${name}`}
+                labelClassName="sr-only"
+                autoFocus={!savedRemarks}
+                value={remarksDraft}
+                onChange={e => setRemarksDraft(e.target.value)}
+                onBlur={() => {
+                  if (remarksDirty && !updateRemarks.isPending && !setDone.isPending) saveRemarks();
+                  if (!remarksDraft.trim()) setRemarksOpen(false);
+                }}
+                placeholder="Note anything missing or out of place"
+                rows={2}
+                className="min-h-0 px-3 py-2.5 rounded-lg text-base resize-none"
+              />
+            </div>
+          </SmoothShow>
         </div>
       ) : submission.remarks ? (
         <div className="flex flex-col gap-1 max-w-2xl">
@@ -532,32 +557,17 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
       ) : null}
 
       {editable && (
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg border border-border-hover px-3 py-2.5">
-          <p className="t-meta text-text-muted">Absent or on leave? You can skip this person.</p>
-          <Button
-            variant="outline"
-            onClick={openNa}
-            disabled={submitting}
-            className="w-full sm:w-auto h-11 sm:h-9 pointer-coarse:h-11 text-text-secondary"
-          >
-            <Ban size={16} aria-hidden />
-            Not applicable
-          </Button>
-        </div>
-      )}
-
-      {editable && (
         <div className={actionBar}>
           <ItemError error={errorText} fallback="Couldn't save that. Try again." />
-          <p className="min-h-4 t-meta text-text-muted text-center sm:text-right" aria-live="polite">{helper}</p>
+          <p className="t-meta text-text-muted text-center sm:text-right empty:hidden" aria-live="polite">{helper}</p>
           <div className="flex sm:justify-end">
             <Button
-              variant="primary"
+              variant={photosNeeded > 0 ? 'outline' : 'primary'}
               onClick={handleSubmit}
               isLoading={submitting}
               className="w-full sm:w-auto sm:min-w-44 h-12 sm:h-10 pointer-coarse:h-12 text-sm"
             >
-              Submit {firstName(submission)}
+              Submit {firstName(submission)}{photosNeeded > 0 && ', photo later'}
             </Button>
           </div>
         </div>
