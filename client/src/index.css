@@ -221,6 +221,11 @@
   }
 }
 
+/* A copy of a view that is leaving (lib/useViewSwap.ts): its icons must not play their entrance again. */
+[data-view-copy] * {
+  animation: none !important;
+}
+
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus,

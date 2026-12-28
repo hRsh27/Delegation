@@ -8,11 +8,11 @@ import { TodoCheck, TodoRowActions, TodoTitle } from './TodoParts';
 import type { TodoBodyProps } from './todoActions';
 
 export const TodoTableBody = ({ todos, actions }: TodoBodyProps) => (
-  <div className={TABLE_FRAME_CLASS}>
+  <div data-view-part="frame" className={TABLE_FRAME_CLASS}>
     <table className="w-full min-w-[54rem] border-collapse">
       <caption className="sr-only">To-dos</caption>
       <thead>
-        <tr>
+        <tr data-view-part="">
           <th scope="col" className={cn(TH_CLASS, 'w-14')}><span className="sr-only">Done</span></th>
           <th scope="col" className={TH_CLASS}>To-do</th>
           <th scope="col" className={TH_CLASS}>Labels</th>
@@ -27,7 +27,7 @@ export const TodoTableBody = ({ todos, actions }: TodoBodyProps) => (
         {todos.map((todo) => {
           const meta = TODO_STATUS_META[todoStatusOf(todo)];
           return (
-            <tr key={todo.id} tabIndex={0} onClick={() => actions.onEdit(todo)} onKeyDown={activateOnKey(() => actions.onEdit(todo))} className={TR_CLASS}>
+            <tr key={todo.id} data-view-part="" tabIndex={0} onClick={() => actions.onEdit(todo)} onKeyDown={activateOnKey(() => actions.onEdit(todo))} className={TR_CLASS}>
               <td className={cn(TD_CLASS, 'py-0')} onClick={(e) => e.stopPropagation()}>
                 <TodoCheck todo={todo} onToggle={actions.onToggle} />
               </td>

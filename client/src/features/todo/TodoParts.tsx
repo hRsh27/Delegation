@@ -33,13 +33,14 @@ export const TodoCheck = ({ todo, onToggle, className }: { todo: Todo; onToggle:
         todo.completed ? 'bg-success border-success text-white' : 'border-border-hover text-transparent hover:border-success hover:text-success',
       )}
     >
-      <Check key={todo.completed ? 'done' : 'undone'} size={14} strokeWidth={3.25} className="animate-in zoom-in-50 duration-200 motion-reduce:animate-none" />
+      <Check key={todo.completed ? 'done' : 'undone'} size={14} strokeWidth={3.25} className={todo.completed ? 'animate-in zoom-in-50 duration-200 motion-reduce:animate-none' : undefined} />
     </span>
   </button>
 );
 
 export const TodoTitle = ({ todo }: { todo: Todo }) => (
   <p
+    data-view-key={todo.id}
     title={todo.text}
     className={cn(
       WORK_TITLE_CLASS,

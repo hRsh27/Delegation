@@ -16,6 +16,7 @@ interface TodoCardProps {
 
 export const TodoCard = ({ todo, actions, row = false }: TodoCardProps) => (
   <div
+    data-view-part=""
     role="button"
     tabIndex={0}
     onClick={() => actions.onEdit(todo)}
