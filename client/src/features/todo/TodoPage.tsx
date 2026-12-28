@@ -21,6 +21,7 @@ import { TodoImportModal } from './TodoImportModal';
 import { useTodosQuery } from './hook';
 import { readQuickFilterParam } from '../../lib/readQuickFilterParam';
 import { readOneOf, useUrlSync } from '../../lib/useUrlSync';
+import { useViewSwap } from '../../lib/useViewSwap';
 import type { Todo, TodoPriority } from '../../api/todos';
 
 const QUICK_FILTER_VALUES = ['pending', 'completed', 'due', 'delayed'] as const;
@@ -37,6 +38,7 @@ export const TodoPage = () => {
     () => readOneOf(searchParams, 'status', QUICK_FILTER_VALUES) ?? readQuickFilterParam(searchParams, QUICK_FILTER_VALUES),
   );
   const [view, setView] = useState<TodoViewKey>(() => readOneOf(searchParams, 'view', TODO_VIEW_KEYS) ?? DEFAULT_TODO_VIEW);
+  const { stageRef, swapView } = useViewSwap(view, setView);
   const [viewFromUrl] = useState(() => searchParams.has('view'));
   const { user } = useAuth();
   const [priority, setPriority] = useState<TodoPriorityFilter>(() => readOneOf(searchParams, 'priority', PRIORITIES) ?? 'all');
@@ -148,7 +150,7 @@ export const TodoPage = () => {
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <div className="shrink-0 max-sm:hidden">
-              <ViewToggle iconOnly tabs={TODO_VIEW_TABS} value={view} onChange={setView} storageKey={viewFromUrl ? undefined : `view:todos:${user?.id ?? 'anon'}`} />
+              <ViewToggle iconOnly tabs={TODO_VIEW_TABS} value={view} onChange={swapView} storageKey={viewFromUrl ? undefined : `view:todos:${user?.id ?? 'anon'}`} />
             </div>
             <CreatedRangePicker createdRange={dueRange} label="Due date" className="hidden sm:inline-flex shrink-0" />
             <OptionsSheet
@@ -197,17 +199,19 @@ export const TodoPage = () => {
         <AppliedFilters items={applied} />
       </div>
 
-      <TodoList
-        todos={visible}
-        view={view}
-        sort={sort}
-        quickFilter={quickFilter}
-        filtered={quickFilter !== null || priority !== 'all' || needle !== ''}
-        isPending={isPending}
-        isError={isError}
-        onRetry={() => void refetch()}
-        onClearFilters={clearFilters}
-      />
+      <div ref={stageRef} className="relative">
+        <TodoList
+          todos={visible}
+          view={view}
+          sort={sort}
+          quickFilter={quickFilter}
+          filtered={quickFilter !== null || priority !== 'all' || needle !== ''}
+          isPending={isPending}
+          isError={isError}
+          onRetry={() => void refetch()}
+          onClearFilters={clearFilters}
+        />
+      </div>
 
       <CreateTodoModal open={showForm || createFromUrl} onClose={closeForm} />
       {showImport && <TodoImportModal onClose={() => setShowImport(false)} />}

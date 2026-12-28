@@ -127,7 +127,7 @@ export const TodoList = ({ todos, view, sort, quickFilter, filtered, isPending, 
           ) : grouped ? (
             groupTodosByDue(pending).map((group) => (
               <div key={group.key} role="group" aria-label={group.label} className="flex flex-col gap-2">
-                <div className="flex items-center gap-2 px-0.5 pt-1">
+                <div data-view-part="" data-view-key={group.key} className="flex items-center gap-2 px-0.5 pt-1">
                   <h4 className={cn('t-meta font-display font-semibold', group.key === 'overdue' ? 'text-danger' : 'text-text-secondary')}>{group.label}</h4>
                   <span className="t-meta font-semibold text-text-muted tabular-nums">{group.todos.length}</span>
                   <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
@@ -194,6 +194,7 @@ const CappedRows = ({ todos, max, Body, actions }: CappedRowsProps) => {
       {todos.length > max && (
         <button
           type="button"
+          data-view-part=""
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           className="flex items-center justify-center gap-1.5 w-full h-10 rounded-xl t-meta font-display font-semibold text-text-muted hover:text-text hover:bg-surface-hover transition-colors duration-200 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:h-11"
@@ -227,7 +228,7 @@ const TodoSection = ({ label, dotClassName, count, open = true, onToggle, action
   );
   return (
     <section aria-label={label} className="flex w-full min-w-0 flex-col gap-3">
-      <header className="flex items-center gap-2 px-0.5">
+      <header data-view-part="" data-view-key={label} className="flex items-center gap-2 px-0.5">
         {onToggle ? (
           <button
             type="button"
