@@ -65,7 +65,7 @@ export const FillProgressText = ({ progress, className }: { progress: FillProgre
         </>
       )}
       {people && (
-        <span className="block t-meta font-medium text-text-muted">People checked {people.done} of {people.total}</span>
+        <span className="block t-meta font-medium text-text-muted">People <span className="max-[359px]:sr-only">checked</span> {people.done} of {people.total}</span>
       )}
       <span className="sr-only">{done} done.</span>
     </p>
@@ -86,8 +86,8 @@ export const FillBottomBar = ({ progress, canSubmit, resubmit, submit, onNext, o
     <div className="hidden sm:block">
       <ChecklistProgressBar done={progress.done} total={progress.total} tone={progress.overdue ? 'danger' : 'auto'} bare thin />
     </div>
-    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
-      <FillProgressText progress={progress} className="min-w-20 flex-1" />
+    <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-2 sm:gap-x-3">
+      <FillProgressText progress={progress} className="min-w-16 flex-1" />
       {late}
       {history}
       {canSubmit ? (

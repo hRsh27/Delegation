@@ -23,26 +23,26 @@ export const CheckGroupChooser = ({ groups, onPick }: { groups: CheckGroup[]; on
   return (
     <section ref={ref} aria-label="Choose a list" className="flex flex-col gap-3 scroll-mt-28">
       <h2 data-view-part="" className="t-section font-display font-bold text-text">{allDone ? 'Everyone is checked' : 'Who are you checking?'}</h2>
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <ul className="grid grid-cols-2 gap-2 sm:gap-3">
         {groups.map((group) => (
           <li key={group.key} className="flex">
             <button
               type="button"
               onClick={() => onPick(group.key)}
               className={cn(
-                'flex min-h-20 w-full cursor-pointer items-center gap-3 rounded-xl border border-border/60 bg-surface p-4 text-left outline-none',
+                'relative flex min-h-20 w-full cursor-pointer flex-col items-start gap-2.5 rounded-xl border border-border/60 bg-surface p-3 text-left outline-none sm:flex-row sm:items-center sm:gap-3 sm:p-4',
                 'transition-[background-color,border-color,transform] duration-150 ease-out hover:border-border-hover hover:bg-surface-hover active:scale-[0.985]',
                 'focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]',
               )}
             >
-              <span aria-hidden className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl text-white', group.complete ? 'bg-success-strong' : 'bg-solid-checklist')}>
+              <span aria-hidden className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl text-white sm:size-11', group.complete ? 'bg-success-strong' : 'bg-solid-checklist')}>
                 {group.complete ? <Check size={20} /> : <Shirt size={20} />}
               </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex w-full min-w-0 flex-1 flex-col gap-0.5">
                 <span data-view-key={group.key} className="t-card font-display font-bold leading-snug text-text break-words">{group.label}</span>
                 <span className="t-meta text-text-muted tabular-nums">{progressText(group)}</span>
               </span>
-              <ChevronRight size={16} aria-hidden className="shrink-0 text-text-muted" />
+              <ChevronRight size={16} aria-hidden className="shrink-0 text-text-muted max-sm:absolute max-sm:right-3 max-sm:top-5.5" />
             </button>
           </li>
         ))}

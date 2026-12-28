@@ -229,7 +229,7 @@ const AuditScoreBadge = ({ score, missedCritical }: { score: number; missedCriti
 
 const AuditProgress = ({ done, total }: { done: number; total: number }) => (
   <div className="flex items-center gap-2">
-    <ChecklistProgressBar done={done} total={total} bare thin className="w-full max-w-48" />
+    <ChecklistProgressBar done={done} total={total} bare thin className="w-24 shrink-0 sm:w-40" />
     <span className="t-meta text-text-muted tabular-nums whitespace-nowrap">{done} of {total} checked</span>
   </div>
 );
@@ -338,8 +338,8 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   const canAddPhotos = interactive && !isNa && (!submission.isDone || notHandedIn);
   const showItemPoints = accessories.some(a => accessoryPoints(a) !== 1);
 
-  // Two short names fit side by side on a phone; points and critical marks need the full width.
-  const pairTicks = !showItemPoints && !accessories.some(a => a.isCritical);
+  // As many side by side as fit the card without squeezing a name; points and critical marks need more width.
+  const shortTicks = !showItemPoints && !accessories.some(a => a.isCritical);
   const photoStep = accessories.length > 0 ? 2 : 1;
 
   const saveAccessories = (next: ChecklistInstanceItemSubmissionAccessory[]) => {
@@ -473,7 +473,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
               </Button>
             )}
           />
-          <ul role="group" aria-label={`What ${name} has`} className={cn('grid sm:grid-cols-2 xl:grid-cols-3 gap-2', pairTicks ? 'grid-cols-2' : 'grid-cols-1')}>
+          <ul role="group" aria-label={`What ${name} has`} className={cn('grid gap-2', shortTicks ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]')}>
             {accessories.map(a => (
               <li key={a.name} className="flex">
                 <AuditTickRow
@@ -578,7 +578,8 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
       ) : null}
 
       {editable && (
-        <div className={actionBar}>
+        // Before the first tick there is nothing to submit, so the list gets the whole screen.
+        <div className={cn(actionBar, helper && 'static')}>
           <ItemError error={errorText} fallback="Couldn't save that. Try again." />
           <p className="t-meta text-text-muted text-center sm:text-right empty:hidden" aria-live="polite">{helper}</p>
           <div className="flex sm:justify-end">

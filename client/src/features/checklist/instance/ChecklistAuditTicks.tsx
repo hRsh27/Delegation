@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { Fragment, useId, type ReactNode } from 'react';
 import { Check, Loader2, ShieldAlert, Shirt, X, type LucideIcon } from 'lucide-react';
 import { IconChip } from '../../../components';
 import { cn } from '@/lib/utils';
@@ -103,6 +103,9 @@ export const CriticalMark = ({ compact = false }: { compact?: boolean }) => (
   </span>
 );
 
+/** "Eyeliner/Kajal" may go to a new line after the slash, so a narrow box never cuts a word in half. */
+const breakAtSlash = (name: string) => name.split('/').map((part, i) => <Fragment key={i}>{i > 0 && <>/<wbr /></>}{part}</Fragment>);
+
 interface AuditTickRowProps {
   name:        string;
   checked:     boolean;
@@ -115,7 +118,7 @@ interface AuditTickRowProps {
 
 export const AuditTickRow = ({ name, checked, missing, interactive, onToggle, critical = false, points = null }: AuditTickRowProps) => {
   const className = cn(
-    'flex w-full items-center gap-3 min-h-13 sm:min-h-11 pointer-coarse:min-h-13 px-3 py-2 rounded-lg border text-left select-none',
+    'flex w-full items-center gap-2.5 min-h-13 sm:min-h-11 pointer-coarse:min-h-13 px-3 py-2 rounded-lg border text-left select-none',
     'transition-[background-color,border-color,color,transform] duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
     checked
       ? 'border-success/50 bg-success/10 dark:bg-success/15 text-text'
@@ -145,7 +148,7 @@ export const AuditTickRow = ({ name, checked, missing, interactive, onToggle, cr
   );
   const label = (
     <>
-      <span className="flex-1 min-w-0 t-card font-medium leading-snug break-words">{name}</span>
+      <span className="flex-1 min-w-0 t-card font-medium leading-snug break-words">{breakAtSlash(name)}</span>
       {points != null && (
         <span className="shrink-0 rounded-full border border-border/70 px-1.5 t-meta font-display font-semibold tabular-nums text-text-secondary">
           {points} {points === 1 ? 'pt' : 'pts'}

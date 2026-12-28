@@ -1,9 +1,10 @@
-import { ChevronDown, FilePen, FileSpreadsheet, Plus } from 'lucide-react';
+import { ChevronDown, FilePen, FileSpreadsheet, Plus, Shirt } from 'lucide-react';
 import { Button, Fab, type FabAction } from '../../../../components';
 import { Dropdown } from '@/components/dropdown';
 
 interface NewChecklistMenuProps {
   onBlank: () => void;
+  onUniformAudit: () => void;
   onFromSheet: () => void;
   onContinue: () => void;
   /** Checklists started in the builder and not saved yet. */
@@ -11,9 +12,10 @@ interface NewChecklistMenuProps {
 }
 
 /** Every way to make a checklist in one place: a split button on wide screens, the floating + with a sheet elsewhere. */
-export const NewChecklistMenu = ({ onBlank, onFromSheet, onContinue, unfinished }: NewChecklistMenuProps) => {
+export const NewChecklistMenu = ({ onBlank, onUniformAudit, onFromSheet, onContinue, unfinished }: NewChecklistMenuProps) => {
   const ways: FabAction[] = [
     { key: 'blank', label: 'Start fresh', description: 'Build it step by step', icon: Plus, tone: 'bg-primary-600', onClick: onBlank },
+    { key: 'uniform', label: 'Uniform audit', description: 'Ready to use, just pick the people', icon: Shirt, tone: 'bg-vivid-sky', onClick: onUniformAudit },
     { key: 'sheet', label: 'From an Excel sheet', description: 'Many at once, one row per question', icon: FileSpreadsheet, tone: 'bg-success-strong', onClick: onFromSheet },
     ...(unfinished > 0 ? [{ key: 'continue', label: 'Continue an unfinished one', description: `${unfinished} started and not saved`, icon: FilePen, tone: 'bg-late', onClick: onContinue }] : []),
   ];
