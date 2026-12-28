@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
-import { ArrowDown, Camera, CheckCheck, Undo2 } from 'lucide-react';
+import { ArrowDown, Camera, CheckCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, ChecklistProgressBar, PANEL_CLASS } from '../../../../components';
 import { AutoSubmitNote, ChecklistSubmitButton, ChecklistSubmitError } from '../ChecklistSubmitBar';
-import { useReviewEdits } from '../reviewEdits';
 import type { SubmitRun } from './useSubmitRun';
 import type { FillProgress, PhotosMissing } from './fillProgress';
 
@@ -17,19 +16,9 @@ interface FillBottomBarProps {
   late?: ReactNode;
   selfCompleteAll?: ReactNode;
   autoSubmitAt?: number | null;
-  /** Takes back the last answer from here, for a run whose header does not stay on screen. */
-  canUndo?: boolean;
+  /** Undo and Redo, for a run whose header does not stay on screen. */
+  history?: ReactNode;
 }
-
-const UndoLast = () => {
-  const { undoable, undo, saving } = useReviewEdits();
-  if (!undoable) return null;
-  return (
-    <Button variant="outline" size="md" className="size-11 shrink-0 px-0" onClick={undo} disabled={saving} aria-label={`Undo the change to ${undoable.label}`} title="Undo">
-      <Undo2 size={16} aria-hidden />
-    </Button>
-  );
-};
 
 export const PhotosMissingBadge = ({ missing, onGoTo, className }: { missing: PhotosMissing; onGoTo?: (id: string) => void; className?: string }) => {
   const { count, firstId } = missing;
@@ -83,8 +72,9 @@ export const FillProgressText = ({ progress, className }: { progress: FillProgre
   );
 };
 
-export const FillBottomBar = ({ progress, canSubmit, resubmit, submit, onNext, onGoToPhoto, late, selfCompleteAll, autoSubmitAt = null, canUndo = false }: FillBottomBarProps) => (
+export const FillBottomBar = ({ progress, canSubmit, resubmit, submit, onNext, onGoToPhoto, late, selfCompleteAll, autoSubmitAt = null, history }: FillBottomBarProps) => (
   <div
+    data-sticky-foot=""
     className={cn(
       PANEL_CLASS,
       'app-bottom-chrome sticky bottom-[max(0.75rem,var(--safe-bottom))] z-20 flex flex-col gap-2 bg-surface px-3 py-2.5 lg:hidden',
@@ -96,10 +86,10 @@ export const FillBottomBar = ({ progress, canSubmit, resubmit, submit, onNext, o
     <div className="hidden sm:block">
       <ChecklistProgressBar done={progress.done} total={progress.total} tone={progress.overdue ? 'danger' : 'auto'} bare thin />
     </div>
-    <div className="flex items-center gap-3">
-      <FillProgressText progress={progress} className="flex-1" />
+    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+      <FillProgressText progress={progress} className="min-w-20 flex-1" />
       {late}
-      {canUndo && <UndoLast />}
+      {history}
       {canSubmit ? (
         <ChecklistSubmitButton submit={submit} resubmit={resubmit} className="shrink-0" />
       ) : progress.left > 0 && onNext ? (

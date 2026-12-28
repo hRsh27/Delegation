@@ -276,6 +276,10 @@ export const canReopenItem = (
     || item.isNotApplicable
     || (!!run && !!user.sub && run.verificationStatus === "NOT_SUBMITTED" && run.assigneeIds.includes(user.sub))
 
+/** Who counts as filling the run for `user`, once assertCanFill has let them in: its people, and a department head finishing it for them. */
+export const fillersOf = (assigneeIds: readonly string[], user: Pick<AccessTokenPayload, "role" | "sub">) =>
+    isDepartmentHeadRole(user.role) ? [...assigneeIds, user.sub] : [...assigneeIds]
+
 /** Run-level events in a run's change log; anything not listed reads as "Changed the checklist". */
 export const RUN_ACTION_LABEL: Record<string, string> = {
     SUBMIT: "Submitted for approval",

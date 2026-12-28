@@ -11,6 +11,7 @@ import {
 import { eq, sql } from "drizzle-orm"
 import { AppError } from "../../utils/AppError.js"
 import { syncVerificationStatus, assertInstanceOpen, assertInstanceEditable } from "../checklistInstances/checklistInstance.service.js"
+import { canReopenItem, fillersOf } from "../checklistInstances/checklistInstanceShared.js"
 import { assertCanFill } from "../checklistInstances/checklistHeadAccess.js"
 import { assertRunOpenForUser } from "../checklistInstances/checklistMissedRun.js"
 import { emitChecklistEvent } from "../../sockets/checklistEvent.js"
@@ -26,7 +27,9 @@ export const assertCanAccess = async (instanceId: string, user: AccessTokenPaylo
         db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees).where(eq(checklistInstanceAssignees.instanceId, instanceId)),
     ])
     if (!instance) throw AppError.notFound("Checklist not found")
-    await assertCanFill(instance, assignees.map((a) => a.userId), user)
+    const assigneeIds = assignees.map((a) => a.userId)
+    await assertCanFill(instance, assigneeIds, user)
+    return { instance, assigneeIds }
 }
 
 const assertNotLocked = (submission: { isDone: boolean }) => {
@@ -158,22 +161,21 @@ export const checklistInstanceItemSubmissionService = {
     
     async setDone(id: string, isDone: boolean, user: AccessTokenPayload, options: { notApplicable?: boolean; remarks?: string } = {}) {
         const { submission, item } = await loadSubmissionAndItem(id)
-        await assertCanAccess(item.instanceId, user)
+        const { instance, assigneeIds } = await assertCanAccess(item.instanceId, user)
         await assertSubmissionRunEditable(item.instanceId, user)
 
-        
-        if (!isDone && submission.isDone && user.role !== "ADMIN") {
-            throw AppError.forbidden("This check is already submitted. Only an admin can reopen it.")
+        // The same rule as any other answer: whoever fills the run may change their mind until they submit it.
+        const run = { verificationStatus: instance.verificationStatus, assigneeIds: fillersOf(assigneeIds, user) }
+        const assertMayReopen = (current: { isDone: boolean; isNotApplicable: boolean }) => {
+            if (!isDone && current.isDone && !canReopenItem(current, user, run)) {
+                throw AppError.forbidden("This check is already submitted. Only an admin can reopen it.")
+            }
         }
+        assertMayReopen(submission)
 
-        
         if (item.isNotApplicable) {
             throw AppError.badRequest("This audit is marked not applicable. Reopen it first to check people.")
         }
-
-        
-        const [instance] = await db.select({ opensTime: checklistInstances.opensTime, periodStart: checklistInstances.periodStart, recurrence: checklistInstances.recurrence, earlyDays: checklistInstances.earlyDays, storeId: checklistInstances.storeId })
-            .from(checklistInstances).where(eq(checklistInstances.id, item.instanceId)).limit(1)
 
         const markingNotApplicable = isDone && options.notApplicable === true
         if (options.notApplicable === true && !isDone) {
@@ -187,7 +189,7 @@ export const checklistInstanceItemSubmissionService = {
         }
 
         // The photo can come after the check. Sending in the run still refuses until it is there (teamChecksOwingPhotos).
-        if (isDone && instance) assertInstanceOpen(instance)
+        if (isDone) assertInstanceOpen(instance)
 
         const completion = deriveSubmissionCompletion(isDone)
         const { row, changed } = await db.transaction(async (tx) => {
@@ -200,9 +202,7 @@ export const checklistInstanceItemSubmissionService = {
             const alreadyThere = fresh.isDone === isDone && (!isDone || fresh.isNotApplicable === markingNotApplicable)
             if (alreadyThere) return { row: fresh, changed: false }
 
-            if (!isDone && fresh.isDone && user.role !== "ADMIN") {
-                throw AppError.forbidden("This check is already submitted. Only an admin can reopen it.")
-            }
+            assertMayReopen(fresh)
             if (markingNotApplicable && fresh.isDone) throw AppError.badRequest("This person is already submitted.")
 
             await tx.update(checklistInstanceItemSubmissions).set({
@@ -222,7 +222,7 @@ export const checklistInstanceItemSubmissionService = {
         if (!changed) return row
 
         await syncVerificationStatus(item.instanceId)
-        if (instance) emitChecklistEvent("checklist-instance:updated", { storeId: instance.storeId }, { instanceId: item.instanceId })
+        emitChecklistEvent("checklist-instance:updated", { storeId: instance.storeId }, { instanceId: item.instanceId })
         return row
     },
 }

@@ -22,16 +22,19 @@ interface FillAsideProps {
   title: string;
   selfCompleteAll?: ReactNode;
   autoSubmitAt?: number | null;
+  /** Undo and Redo, for a run whose header does not stay on screen. */
+  history?: ReactNode;
 }
 
 export const FillAside = ({
-  progress, completion, isComplete, compliance, late, canSubmit, resubmit, submit, onNext, onGoToPhoto, title, selfCompleteAll, autoSubmitAt = null,
+  progress, completion, isComplete, compliance, late, canSubmit, resubmit, submit, onNext, onGoToPhoto, title, selfCompleteAll, autoSubmitAt = null, history,
 }: FillAsideProps) => (
   <aside aria-label={title} className="hidden lg:col-span-4 lg:flex lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100dvh_-_2rem)] flex-col gap-3 overflow-hidden">
     <div className={cn(PANEL_CLASS, 'flex shrink-0 flex-col gap-4 p-4')}>
       <ChecklistHeadline done={progress.done} total={progress.total} progress={completion} overdue={progress.overdue} isComplete={isComplete} compliance={compliance} />
       {late}
       <PhotosMissingBadge missing={progress.photosMissing} onGoTo={onGoToPhoto} className="w-full justify-center" />
+      {history}
       <ChecklistSubmitError submit={submit} />
       {canSubmit ? (
         <ChecklistSubmitButton submit={submit} resubmit={resubmit} className="w-full" />

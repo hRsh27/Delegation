@@ -24,7 +24,9 @@ import { AuditAvatar, AuditPeopleList, AuditPersonPicker, AuditStatusChip } from
 import { owesPhoto, personPhotos } from '../teamCheckPhotos';
 import { auditStatus, dressTypeChoices, uniformLabel, type AuditPerson } from './ChecklistAuditHelpers';
 import { AuditCaptureButton, AuditDressTypePicker, AuditSectionHeader, AuditTickRow, AuditUniformChip, CriticalMark } from './ChecklistAuditTicks';
+import { useLatestStep } from '@/lib/useUndoHistory';
 import { useCanReopen } from './useCanReopen';
+import { useSavedDraft } from './useSavedDraft';
 import { formatDateTime } from '../checklistDisplay';
 import { AUDIT_PASS_PCT, accessoryPoints, auditItemScore, auditMissedCritical, auditPasses, auditPct, hasCustomPoints, missedCriticalItems, personAuditScore } from '../auditScore';
 import { NoticeBanner } from '../../../components/noticeBanner';
@@ -65,6 +67,13 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
     const own = submissions.find(s => s.userId?.id === currentUserId && !s.isDone);
     return (own ?? submissions.find(s => !s.isDone) ?? submissions.find(s => owesPhoto(item, s)) ?? submissions[0])?.id ?? null;
   });
+  // Undo and Redo open the person they changed.
+  const step = useLatestStep();
+  const [seenStep, setSeenStep] = useState(step);
+  if (step !== seenStep) {
+    setSeenStep(step);
+    if (step?.partId && submissions.some(s => s.id === step.partId)) setSelectedId(step.partId);
+  }
   const selected = submissions.find(s => s.id === selectedId) ?? submissions[0] ?? null;
 
   const findNextPending = (fromId: string) => {
@@ -277,13 +286,14 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   const deleteImage = useDeleteChecklistInstanceItemSubmissionImageMutation(instanceId);
   const canReopen = useCanReopen();
 
-  const [remarksDraft, setRemarksDraft] = useState(submission.remarks ?? '');
-  const remarksDirty = remarksDraft !== (submission.remarks ?? '');
+  const savedRemarks = submission.remarks ?? '';
+  const [remarksDraft, setRemarksDraft] = useSavedDraft(savedRemarks);
+  const remarksDirty = remarksDraft !== savedRemarks;
   const isNa = submission.isNotApplicable;
   const [naOpen, setNaOpen] = useState(false);
   const [naReason, setNaReason] = useState('');
   const naReasonOptional = item.naCommentRequired === false;
-  const [accessoriesDraft, setAccessoriesDraft] = useState(submission.accessories);
+  const { accessories } = submission;
 
   const name = personName(submission);
   const uniform = uniformLabel(submission);
@@ -295,33 +305,27 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   const typeSwapping = setDressType.isPending;
   const showTypePicker = editable && !submission.isNotApplicable && typeChoices.length > 0;
   const typeShownInPicker = showTypePicker && (typeId === null || typeChoices.some(o => o.id === typeId));
-  const checkedCount = accessoriesDraft.filter(a => a.checked).length;
-  const allChecked = checkedCount === accessoriesDraft.length;
-  const { waived: photoWaived, required: requiredPhotos, have: qualifying, left: photosNeeded } = personPhotos(item, { accessories: accessoriesDraft, images });
+  const checkedCount = accessories.filter(a => a.checked).length;
+  const allChecked = checkedCount === accessories.length;
+  const { waived: photoWaived, required: requiredPhotos, have: qualifying, left: photosNeeded } = personPhotos(item, { accessories, images });
   // A checked person's photo can still come later, until the run is sent in.
   const notHandedIn = usePhotosRemovable();
   const canAddPhotos = interactive && !isNa && (!submission.isDone || notHandedIn);
-  const showItemPoints = accessoriesDraft.some(a => accessoryPoints(a) !== 1);
+  const showItemPoints = accessories.some(a => accessoryPoints(a) !== 1);
 
-  const saveAccessories = (next: ChecklistInstanceItemSubmissionAccessory[]) => {
-    setAccessoriesDraft(next);
-    updateAccessories.mutate({ id: submission.id, accessories: next }, {
-      onError: () => setAccessoriesDraft(submission.accessories),
-    });
-  };
+  const saveAccessories = (next: ChecklistInstanceItemSubmissionAccessory[]) =>
+    updateAccessories.mutate({ id: submission.id, accessories: next });
   const pickDressType = (dressTypeId: string | null) => {
     if (!editable || typeSwapping) return;
-    setDressType.mutate({ id: submission.id, dressTypeId }, {
-      onSuccess: data => setAccessoriesDraft(data.accessories),
-    });
+    setDressType.mutate({ id: submission.id, dressTypeId });
   };
   const toggleAccessory = (accessoryName: string) => {
     if (!editable || typeSwapping) return;
-    saveAccessories(accessoriesDraft.map(a => (a.name === accessoryName ? { ...a, checked: !a.checked } : a)));
+    saveAccessories(accessories.map(a => (a.name === accessoryName ? { ...a, checked: !a.checked } : a)));
   };
   const tickAll = () => {
     if (!editable) return;
-    saveAccessories(accessoriesDraft.map(a => ({ ...a, checked: true })));
+    saveAccessories(accessories.map(a => ({ ...a, checked: true })));
   };
 
   const handleFiles = (files: FileList | null, captureMethod: CaptureMethod) => {
@@ -361,11 +365,11 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
 
   const showPhotos = canAddPhotos || images.length > 0 || photoWaived;
   const liveWord = item.requiresLivePhoto ? 'live ' : '';
-  const unticked = accessoriesDraft.length - checkedCount;
+  const unticked = accessories.length - checkedCount;
 
   const photoWords = qualifying === 0 && photosNeeded === 1 ? `a ${liveWord}photo` : `${photosNeeded} more ${liveWord}photo${photosNeeded === 1 ? '' : 's'}`;
   const helper = [
-    accessoriesDraft.length > 0 && checkedCount === 0
+    accessories.length > 0 && checkedCount === 0
       ? 'Nothing ticked yet. Tick the items, or mark them not applicable.'
       : unticked > 0 && `${unticked} not ticked. Those will be recorded as missing.`,
     photosNeeded > 0 && `You can add ${photoWords} later.`,
@@ -420,11 +424,11 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
         />
       )}
 
-      {accessoriesDraft.length > 0 && !isNa && (
+      {accessories.length > 0 && !isNa && (
         <div className={cn('flex flex-col gap-2 transition-opacity duration-150', typeSwapping && 'opacity-50 pointer-events-none')} aria-busy={typeSwapping}>
           <AuditSectionHeader
             label="What they have"
-            meta={`${checkedCount} of ${accessoriesDraft.length} ticked`}
+            meta={`${checkedCount} of ${accessories.length} ticked`}
             action={editable && !allChecked && (
               <Button
                 variant="ghost"
@@ -438,7 +442,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
             )}
           />
           <ul role="group" aria-label={`What ${name} has`} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
-            {accessoriesDraft.map(a => (
+            {accessories.map(a => (
               <li key={a.name} className="flex">
                 <AuditTickRow
                   name={a.name}

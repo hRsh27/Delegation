@@ -13,6 +13,7 @@ import { CompletedGroup } from './CompletedGroup';
 import { FillerCanChangeContext } from './useCanReopen';
 import { PhotoRemovalProvider, isSubmittedStatus } from './PhotoRemovalContext';
 import { CorrectionRoundContext, sentBackAtOf } from './correctionRound';
+import { UndoRedoButtons } from './UndoRedoButtons';
 import { runHasResponses, useResetRun } from './useResetRun';
 import { canWaiveRun } from './canWaive';
 import { photosMissingOf } from './fill/fillProgress';
@@ -46,10 +47,11 @@ interface RunHeaderProps {
   title: string;
   canStartOver: boolean;
   ownRun: boolean;
+  canUndo: boolean;
 }
 
 /** One line per run in the feed: name, due, progress and Start over, so the questions below need not repeat them. */
-const RunHeader = ({ run, view, now, title, canStartOver, ownRun }: RunHeaderProps) => {
+const RunHeader = ({ run, view, now, title, canStartOver, ownRun, canUndo }: RunHeaderProps) => {
   const resetRun = useResetRun();
   const status = runStatusOf(run, view, now);
   return (
@@ -64,6 +66,7 @@ const RunHeader = ({ run, view, now, title, canStartOver, ownRun }: RunHeaderPro
           <span className="tabular-nums" aria-label={`${view.done} of ${view.total} answered`}>{view.done}/{view.total}</span>
         </p>
       </div>
+      {canUndo && <UndoRedoButtons runId={run.id} />}
       {canStartOver && (
         <Button
           variant="ghost"
@@ -135,7 +138,7 @@ const FeedRun = memo(({ seed, updatedAt, hideTitle }: { seed: ChecklistInstance;
       <PhotoRemovalProvider value={!isSubmittedStatus(run.verificationStatus)}>
         <CorrectionRoundContext.Provider value={sentBackAtOf(run)}>
           <section aria-label={title} className="flex flex-col gap-2">
-            <RunHeader run={run} view={view} now={now} title={title} canStartOver={canStartOver} ownRun={!isAdminOrPC} />
+            <RunHeader run={run} view={view} now={now} title={title} canStartOver={canStartOver} ownRun={!isAdminOrPC} canUndo={isAudit && fillerCanChange && canStartOver} />
             <AuditRunContext.Provider value={isAudit}>
             {run.items.map((item, index) => (
               <DetailItemRow

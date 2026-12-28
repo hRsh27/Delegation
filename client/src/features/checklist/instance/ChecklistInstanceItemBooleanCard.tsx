@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { cn } from '@/lib/utils';
 import { ChecklistItemCardHeader } from './ChecklistItemCardHeader';
 import { ItemCardShell } from './ItemCardShell';
+import { useAskedAgain } from './useCanReopen';
 import { ANSWER_BASE } from './answerButton';
 import { ItemError } from './ItemError';
 import { EvidenceThumb } from './EvidenceThumb';
@@ -152,9 +153,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
     setEditingSaved(false);
     setPendingAnswer(null);
   }, []);
-  const { record } = edits;
   const save = useCallback((answer: Answer, reason: string | undefined) => {
-    record(item);
     setJustPicked(answer);
     // Typed words stay on screen until they are safely saved; a photo is already saved, so its sheet can go now.
     if (!reason) closeEditor();
@@ -162,7 +161,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
       { itemId, isDone: true, booleanAnswer: answer, conditionalReasonValue: reason },
       { onSuccess: () => { if (reason) closeEditor(); }, onError: () => setJustPicked(null) },
     );
-  }, [record, item, mutateDone, itemId, closeEditor]);
+  }, [mutateDone, itemId, closeEditor]);
 
   const savedDone = item.isDone;
   const savedAnswer = item.booleanAnswer;
@@ -250,7 +249,8 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
 
   const savedReason = pendingAnswer === null && item.isDone ? item.conditionalReasonValue : null;
   const showFollowUp = pendingAnswer !== null || (item.isDone && (needsReason || needsPhoto)) || !!savedReason;
-  const previousAnswer = !item.isDone && !pendingAnswer && item.booleanAnswer ? (item.booleanAnswer === 'YES' ? labels.yes : labels.no) : null;
+  const askedAgain = useAskedAgain(item);
+  const previousAnswer = askedAgain && !pendingAnswer && item.booleanAnswer ? (item.booleanAnswer === 'YES' ? labels.yes : labels.no) : null;
   const flagged = !audit && item.isDone && isFlaggedAnswer(item);
   const resetTo = edits.original(item);
   const canFollowUp = yesActions.length > 0 || noActions.length > 0 || !!item.conditionalReasonValue;

@@ -178,7 +178,7 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
         )}
 
         {canSetAnswers && (
-          <ReviewEditBar locked={false} filling className="rounded-xl border border-border/60 bg-surface-hover/30 px-3 py-2" />
+          <ReviewEditBar runId={instance.id} className="rounded-xl border border-border/60 bg-surface-hover/30 px-3 py-2" />
         )}
 
         {isAudit && (
