@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { invalidateScoreCaches } from '../../../lib/queryHelpers';
 import { useDebouncedValue } from '../../../lib/useDebouncedValue';
 import { toast } from 'sonner';
-import { DraftsDialog } from '../../drafts/DraftsDialog';
 import { useDraftsQuery } from '../../drafts/hook';
 import { ClipboardList, LayoutGrid, Plus, Repeat, Table2 } from 'lucide-react';
 import { Button, SlidingTabs, Skeleton, EmptyState, InlineError, PageHeader, SearchField, AppliedFilters, type AppliedFilter, type SlidingTabOption } from '../../../components';
@@ -68,7 +67,6 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [showCreateImport, setShowCreateImport] = useState(false);
   const [createImportFile, setCreateImportFile] = useState<File | null>(null);
-  const [showDrafts, setShowDrafts] = useState(false);
   const { data: checklistDrafts } = useDraftsQuery('CHECKLIST', canManage);
   const recurrenceParam = searchParams.get('recurrence')?.toLowerCase();
   const recurrence = RECURRENCE_TABS.find((r) => r.toLowerCase() === recurrenceParam) ?? 'all';
@@ -202,6 +200,17 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
     setSearch('');
     dropParams([...FILTER_PARAMS, 'status', 'q']);
   };
+  // Filters are let go, so every draft is there.
+  const showAllDrafts = () => {
+    setSearch('');
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const key of [...FILTER_PARAMS, 'q']) next.delete(key);
+      next.set('status', 'draft');
+      return next;
+    }, { replace: true });
+    setSelectedIds(new Set());
+  };
 
   const appliedFilters: AppliedFilter[] = [];
   if (period !== 'all') appliedFilters.push({ key: 'period', label: `Made this ${period}`, onRemove: () => setFilter('period', 'all') });
@@ -320,7 +329,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
                   onBlank={() => navigate(BUILDER_PATH, { viewTransition: true })}
                   onUniformAudit={() => navigate(`${BUILDER_PATH}?ready=uniform`, { viewTransition: true })}
                   onFromSheet={() => setShowCreateImport(true)}
-                  onContinue={() => setShowDrafts(true)}
+                  onContinue={showAllDrafts}
                   unfinished={checklistDrafts?.length ?? 0}
                 />
               </>
@@ -437,7 +446,6 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
         initialFile={createImportFile}
         onClose={() => { setShowCreateImport(false); setCreateImportFile(null); }}
       />
-      <DraftsDialog kind="CHECKLIST" open={showDrafts} onClose={() => setShowDrafts(false)} onOpenDraft={(d) => { setShowDrafts(false); openDraft(d.id); }} />
     </div>
   );
 };
