@@ -1,7 +1,7 @@
 import { and, eq, gte, inArray, isNull, or, sql } from "drizzle-orm"
 import { scheduleJob } from "../utils/jobTracker.js"
 import { db } from "../config/db.js"
-import { checklistInstances, checklistInstanceImages, checklistInstanceItems } from "../db/schema/index.js"
+import { checklistInstances, checklistInstanceImages, checklistInstanceItems, checklistInstanceItemSubmissionImages, checklistInstanceItemSubmissions } from "../db/schema/index.js"
 import { parentNotDeletedExpr } from "../modules/checklistInstances/checklistInstance.service.js"
 import { autoSubmit } from "../modules/checklistInstances/checklistInstanceActions.js"
 
@@ -29,6 +29,13 @@ export const autoSubmitForgottenRuns = async (now: Date = new Date()) => {
                 JOIN ${checklistInstanceItems} photoItem ON photoItem.id = img.checklistInstanceItemId
                 WHERE photoItem.instanceId = ${checklistInstances.id}
                   AND img.createdAt > ${sql.param(answeredBefore, checklistInstanceImages.createdAt)}
+            )`,
+            sql`NOT EXISTS (
+                SELECT 1 FROM ${checklistInstanceItemSubmissionImages} teamImg
+                JOIN ${checklistInstanceItemSubmissions} checked ON checked.id = teamImg.submissionId
+                JOIN ${checklistInstanceItems} teamItem ON teamItem.id = checked.itemId
+                WHERE teamItem.instanceId = ${checklistInstances.id}
+                  AND teamImg.createdAt > ${sql.param(answeredBefore, checklistInstanceItemSubmissionImages.createdAt)}
             )`,
         ))
         .groupBy(checklistInstances.id)

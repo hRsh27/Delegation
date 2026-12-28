@@ -1,4 +1,5 @@
 import { answerVerdict } from '../checklistCompliance';
+import { owesPhoto } from '../teamCheckPhotos';
 import { hasWeakPhoto, isFailedPhoto, passingPhotos } from '../photoQuality';
 import { actionsForAnswer } from './answerRules';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
@@ -52,7 +53,9 @@ export const itemFlags = (item: ChecklistInstanceItem): ItemFlags => {
   const sentBack = item.sendBackCount > 0 && !waived;
   const bad = verdict === 'bad' && !sentBack;
   const photos = photoBreakdown(item);
-  const fixedPhotosShort = item.itemType !== 'AUDIT' && item.requiredImageCount > 0 && photos.qualifying < item.requiredImageCount;
+  const fixedPhotosShort = item.itemType === 'AUDIT'
+    ? (item.submissions ?? []).some((person) => owesPhoto(item, person))
+    : item.requiredImageCount > 0 && photos.qualifying < item.requiredImageCount;
   const missingPhotos = !item.isNotApplicable && (fixedPhotosShort || conditionalPhoto(item)?.has === false);
   const notLive = missingPhotos && item.requiresLivePhoto && photos.gallery > 0;
   const reusedPhoto = !item.isNotApplicable && (item.images ?? []).some((img) => img.reusedFromEarlier === true);

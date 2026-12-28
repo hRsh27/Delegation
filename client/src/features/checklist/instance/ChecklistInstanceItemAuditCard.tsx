@@ -18,8 +18,10 @@ import { ItemCardShell } from './ItemCardShell';
 import { ItemError } from './ItemError';
 import { EvidenceThumb } from './EvidenceThumb';
 import { UploadingHint } from './CaptureButton';
+import { usePhotosRemovable } from './PhotoRemovalContext';
 import { MAX_LIVE_PHOTOS } from './cameraSupport';
 import { AuditAvatar, AuditPeopleList, AuditPersonPicker, AuditStatusChip } from './ChecklistAuditPeople';
+import { owesPhoto, personPhotos } from '../teamCheckPhotos';
 import { auditStatus, dressTypeChoices, uniformLabel, type AuditPerson } from './ChecklistAuditHelpers';
 import { AuditCaptureButton, AuditDressTypePicker, AuditSectionHeader, AuditTickRow, AuditUniformChip, CriticalMark } from './ChecklistAuditTicks';
 import { useCanReopen } from './useCanReopen';
@@ -61,13 +63,14 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
 
   const [selectedId, setSelectedId] = useState<string | null>(() => {
     const own = submissions.find(s => s.userId?.id === currentUserId && !s.isDone);
-    return (own ?? submissions.find(s => !s.isDone) ?? submissions[0])?.id ?? null;
+    return (own ?? submissions.find(s => !s.isDone) ?? submissions.find(s => owesPhoto(item, s)) ?? submissions[0])?.id ?? null;
   });
   const selected = submissions.find(s => s.id === selectedId) ?? submissions[0] ?? null;
 
   const findNextPending = (fromId: string) => {
     const at = submissions.findIndex(s => s.id === fromId);
-    return [...submissions.slice(at + 1), ...submissions.slice(0, at)].find(s => !s.isDone);
+    const after = [...submissions.slice(at + 1), ...submissions.slice(0, at)];
+    return after.find(s => !s.isDone) ?? after.find(s => owesPhoto(item, s));
   };
   const goToNextPending = (fromId: string) => {
     const next = findNextPending(fromId);
@@ -88,7 +91,7 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
     name:   personName(s),
     isMe:   !!currentUserId && s.userId?.id === currentUserId,
     store:  storeName(s.userId?.storeId ?? null),
-    status: auditStatus(s),
+    status: auditStatus(item, s),
     dressType: uniformLabel(s),
     score: personAuditScore(s),
     missedCritical: missedCriticalItems(s).length > 0,
@@ -284,7 +287,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
 
   const name = personName(submission);
   const uniform = uniformLabel(submission);
-  const status = auditStatus(submission);
+  const status = auditStatus(item, submission);
   const editable = interactive && !submission.isDone;
   const images = submission.images ?? [];
   const typeChoices = dressTypeChoices(item.dressTypeOptions, submission.userId?.gender);
@@ -292,12 +295,12 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   const typeSwapping = setDressType.isPending;
   const showTypePicker = editable && !submission.isNotApplicable && typeChoices.length > 0;
   const typeShownInPicker = showTypePicker && (typeId === null || typeChoices.some(o => o.id === typeId));
-  const qualifying = item.requiresLivePhoto ? images.filter(i => i.captureMethod === 'LIVE').length : images.length;
   const checkedCount = accessoriesDraft.filter(a => a.checked).length;
   const allChecked = checkedCount === accessoriesDraft.length;
-  const photoWaived = !!item.auditPhotoOnlyOnMiss && allChecked;
-  const requiredPhotos = photoWaived ? 0 : Math.max(1, item.requiredImageCount);
-  const photosNeeded = Math.max(requiredPhotos - qualifying, 0);
+  const { waived: photoWaived, required: requiredPhotos, have: qualifying, left: photosNeeded } = personPhotos(item, { accessories: accessoriesDraft, images });
+  // A checked person's photo can still come later, until the run is sent in.
+  const notHandedIn = usePhotosRemovable();
+  const canAddPhotos = interactive && !isNa && (!submission.isDone || notHandedIn);
   const showItemPoints = accessoriesDraft.some(a => accessoryPoints(a) !== 1);
 
   const saveAccessories = (next: ChecklistInstanceItemSubmissionAccessory[]) => {
@@ -356,20 +359,17 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   const error = uploadImages.error ?? setDone.error ?? updateRemarks.error;
   const errorText = error ? (error instanceof Error ? error.message : "Couldn't save that. Try again.") : null;
 
-  const showPhotos = editable || images.length > 0 || photoWaived;
+  const showPhotos = canAddPhotos || images.length > 0 || photoWaived;
   const liveWord = item.requiresLivePhoto ? 'live ' : '';
   const unticked = accessoriesDraft.length - checkedCount;
 
-  const photoReason = item.auditPhotoOnlyOnMiss ? 'Something is missing, so ' : '';
-  const helper = photosNeeded > 0
-    ? (qualifying === 0 && photosNeeded === 1
-      ? `${photoReason}${photoReason ? 'add' : 'Add'} a ${liveWord}photo to submit.`
-      : `${photoReason}${photoReason ? 'add' : 'Add'} ${photosNeeded} more ${liveWord}photo${photosNeeded === 1 ? '' : 's'} to submit.`)
-    : accessoriesDraft.length > 0 && checkedCount === 0
+  const photoWords = qualifying === 0 && photosNeeded === 1 ? `a ${liveWord}photo` : `${photosNeeded} more ${liveWord}photo${photosNeeded === 1 ? '' : 's'}`;
+  const helper = [
+    accessoriesDraft.length > 0 && checkedCount === 0
       ? 'Nothing ticked yet. Tick the items, or mark them not applicable.'
-      : unticked > 0
-        ? `${unticked} not ticked. Those will be recorded as missing.`
-        : '';
+      : unticked > 0 && `${unticked} not ticked. Those will be recorded as missing.`,
+    photosNeeded > 0 && `You can add ${photoWords} later.`,
+  ].filter(Boolean).join(' ');
 
   const actionBar = 'sticky z-10 bottom-[calc(4rem+var(--safe-bottom))] [:root[data-keyboard=open]_&]:bottom-0 md:bottom-0 lg:static flex flex-col gap-2 bg-surface -mx-3.5 px-3.5 sm:-mx-4 sm:px-4 lg:mx-0 lg:px-0 py-3 border-t border-border/60 lg:border-t-0 lg:py-0';
 
@@ -392,6 +392,8 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
                 <Ban strokeWidth={2.5} aria-hidden />
                 Not applicable
               </Badge>
+            ) : status === 'photo' ? (
+              <AuditStatusChip status={status} />
             ) : submission.isDone ? (
               <Badge variant="success" className="tabular-nums">
                 <Check strokeWidth={3} aria-hidden />
@@ -474,14 +476,14 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
                     image={img}
                     siblings={images}
                     fallbackAlt={`Photo of ${name}`}
-                    onDelete={editable ? deleteImage.mutate : undefined}
+                    onDelete={canAddPhotos ? deleteImage.mutate : undefined}
                     deleting={deleteImage.isPending}
                   />
                 </li>
               ))}
             </ul>
           )}
-          {editable && (
+          {canAddPhotos && (
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
                 <AuditCaptureButton icon={Camera} label="Take photo" live burst limit={Math.max(0, Math.min(item.maxImageCount ?? MAX_LIVE_PHOTOS, MAX_LIVE_PHOTOS) - images.length)} accept="image/*" onFiles={handleFiles} />
@@ -490,6 +492,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
                 )}
               </div>
               {uploadImages.isPending && <UploadingHint progress={uploadImages.progress} />}
+              {!editable && <ItemError error={errorText} fallback="Couldn't save that. Try again." />}
             </div>
           )}
         </div>
@@ -548,7 +551,6 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
               variant="primary"
               onClick={handleSubmit}
               isLoading={submitting}
-              disabled={photosNeeded > 0}
               className="w-full sm:w-auto sm:min-w-44 h-12 sm:h-10 pointer-coarse:h-12 text-sm"
             >
               Submit {firstName(submission)}
@@ -558,7 +560,8 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
       )}
 
       {submission.isDone && (onNext || (interactive && canReopen)) && (
-        <div className={actionBar}>
+        // While a photo is still needed the bar scrolls away, so it never covers the photo buttons.
+        <div className={cn(actionBar, status === 'photo' && 'static')}>
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             {interactive && canReopen && (
               <Button

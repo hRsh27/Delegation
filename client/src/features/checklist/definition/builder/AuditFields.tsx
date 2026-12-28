@@ -43,7 +43,7 @@ export const AuditFields = ({ id, setup, onChange, storeIds = [], validPersonIds
       <SettingSwitch
         id={`audit-photo-${id}`}
         label="Photo only when something is missing"
-        hint={setup.auditPhotoOnlyOnMiss ? 'No photo for people with everything ticked, so there is less proof.' : 'Everyone needs a photo.'}
+        hint={setup.auditPhotoOnlyOnMiss ? 'No photo for people with everything ticked, so there is less proof.' : 'Everyone needs a photo. It can be added after the check.'}
         checked={setup.auditPhotoOnlyOnMiss}
         onChange={(auditPhotoOnlyOnMiss) => onChange({ auditPhotoOnlyOnMiss })}
       />

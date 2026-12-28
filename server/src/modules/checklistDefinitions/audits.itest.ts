@@ -30,7 +30,7 @@ const made: string[] = []
 let app: Application
 let photoFile: Buffer
 
-const call = (who: keyof typeof ids, method: "get" | "post" | "patch" | "put", path: string) => request(app)[method](path).set("Authorization", `Bearer ${tokens[who]}`)
+const call = (who: keyof typeof ids, method: "get" | "post" | "patch" | "put" | "delete", path: string) => request(app)[method](path).set("Authorization", `Bearer ${tokens[who]}`)
 const body = (extra: Record<string, unknown> = {}) => ({
     name: `Housekeeping ${createId().slice(0, 6)}`,
     storeIds: [storeId],
@@ -178,7 +178,7 @@ describe("audits", () => {
     })
 
     it("turns a team check photo too", async () => {
-        const id = await create({ items: [{ label: "Uniform", itemType: "AUDIT", auditUserIds: [ids.worker], auditAccessories: ["Badge"] }] })
+        const id = await create({ items: [{ label: "Uniform", itemType: "AUDIT", auditUserIds: [ids.worker], accessories: ["Badge"] }] })
         const [item] = await itemsOf((await runOf(id)).id)
         const [submission] = await db.select().from(checklistInstanceItemSubmissions).where(eq(checklistInstanceItemSubmissions.itemId, item!.id))
         const upload = await call("worker", "post", `/checklist-instance-item-submissions/${submission!.id}/images`)
@@ -223,6 +223,62 @@ describe("audits", () => {
         const runId = await fill(await create(), ["YES", "YES", "NO"])
         const [run] = await db.select().from(checklistInstances).where(eq(checklistInstances.id, runId))
         expect(run!.verificationStatus).toBe("PENDING_APPROVAL")
+    })
+
+    it("checks a uniform first, takes the photo later, and shows the same marks everywhere", async () => {
+        const list = ["Shirt", "Badge", "Shoes", "Belt", "Hair tied"]
+        const id = await create({
+            scoringMode: "POINTS",
+            items: [
+                { label: "Uniform", itemType: "AUDIT", auditUserIds: [ids.worker, ids.admin], accessories: list, criticalAccessories: ["Shirt"], accessoryPoints: { Shoes: 3 } },
+                { label: "Mirror clean?", itemType: "YES_NO" },
+            ],
+        })
+        const run = await runOf(id)
+        const [uniform, mirror] = await itemsOf(run.id)
+        type Person = { id: string; userId: { id: string }; accessories: { name: string; checked: boolean; isCritical: boolean; points: number }[] }
+        const people = async () => {
+            const res = await call("worker", "get", `/checklist-instances/${run.id}`)
+            return (res.body.data.items as { id: string; submissions: Person[] }[]).find((i) => i.id === uniform!.id)!.submissions
+        }
+        const personAt = async (userId: string) => (await people()).find((p) => p.userId.id === userId)!
+        const base = "/checklist-instance-item-submissions"
+        const check = async (person: Person, missing: string) => {
+            const ticks = person.accessories.map((a) => ({ name: a.name, checked: a.name !== missing }))
+            expect((await call("worker", "patch", `${base}/${person.id}/accessories`).send({ accessories: ticks })).status).toBe(200)
+            expect((await call("worker", "patch", `${base}/${person.id}`).send({ isDone: true })).status).toBe(200)
+        }
+        const addPhoto = (personId: string) => call("worker", "post", `${base}/${personId}/images`)
+            .field("captureMethod", "GALLERY").attach("images", photoFile, { filename: "uniform.jpg", contentType: "image/jpeg" })
+        const submit = () => call("worker", "patch", `/checklist-instances/${run.id}/submit`)
+
+        for (const person of await people()) expect(person.accessories.map((a) => a.name)).toEqual(list)
+        const [first, second] = [await personAt(ids.worker), await personAt(ids.admin)]
+        expect(first.accessories[0]).toMatchObject({ name: "Shirt", isCritical: true, points: 1 })
+        expect(first.accessories[2]).toMatchObject({ name: "Shoes", isCritical: false, points: 3 })
+
+        // Checked with no photo yet. The first misses the badge (6 of 7 points), the second the must-have shirt (0).
+        await check(first, "Badge")
+        await check(second, "Shirt")
+        expect((await call("worker", "patch", `/checklist-instance-items/${mirror!.id}`).send({ isDone: true, booleanAnswer: "YES" })).status).toBe(200)
+
+        const refused = await submit()
+        expect(refused.status).toBe(400)
+        expect(refused.body.message).toContain("Uniform")
+        const added = await addPhoto(first.id)
+        expect(added.status).toBe(201)
+        expect((await submit()).status).toBe(400)
+        expect((await addPhoto(second.id)).status).toBe(201)
+        expect((await submit()).status).toBe(200)
+        expect((await runOf(id)).verificationStatus).toBe("APPROVED")
+
+        // Sent in, so the photos stand.
+        expect((await addPhoto(first.id)).status).toBeGreaterThanOrEqual(400)
+        expect((await call("admin", "delete", `/checklist-instance-item-submission-images/${added.body.data[0].id}`)).status).toBe(400)
+
+        const page = await checklistSubmissionsService.list(checklistSubmissionsQuerySchema.parse({ storeIds: storeId, from: today, to: today, status: "all" }))
+        // (6/7 + 0) / 2 + 1 = 1.4286 of 2 marks. The percent comes from that, not from the rounded 1.4.
+        expect(page.rows.find((r) => r.id === run.id)).toMatchObject({ pointsEarned: 1.4, pointsMax: 2, pointsPct: 71.4 })
     })
 
     it("scores an audit by its marks and leaves it out of every checklist score", async () => {

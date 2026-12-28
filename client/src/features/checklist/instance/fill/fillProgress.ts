@@ -1,4 +1,5 @@
 import type { ChecklistInstance, ChecklistInstanceItem } from '../../../../api/checklistInstances';
+import { owesPhoto } from '../../teamCheckPhotos';
 import { itemFlags } from '../reviewFlags';
 
 export interface FillProgress {
@@ -23,7 +24,7 @@ export const photosMissingOf = (items: readonly ChecklistInstanceItem[]): Photos
     const flags = itemFlags(item);
     if (flags.waived) continue;
     if (!flags.missingPhotos) continue;
-    count += 1;
+    count += item.itemType === 'AUDIT' ? item.submissions.filter((person) => owesPhoto(item, person)).length : 1;
     if (firstId === null) firstId = item.id;
   }
   return { count, firstId };

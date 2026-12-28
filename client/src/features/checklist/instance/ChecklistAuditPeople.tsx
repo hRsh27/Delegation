@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Ban, Check, ChevronLeft, ChevronRight, ChevronsUpDown, Search, Users } from 'lucide-react';
+import { Ban, Camera, Check, ChevronLeft, ChevronRight, ChevronsUpDown, Search, Users } from 'lucide-react';
 import { Modal } from '../../../components';
 import { Badge } from '../../../components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -34,6 +34,8 @@ export const AuditStatusChip = ({ status }: { status: AuditStatus }) => {
   switch (status) {
     case 'done':
       return <Badge variant="success"><Check strokeWidth={3} aria-hidden />Done</Badge>;
+    case 'photo':
+      return <Badge variant="warning"><Camera aria-hidden />Photo needed</Badge>;
     case 'flagged':
       return <Badge variant="warning">Flagged</Badge>;
     case 'na':

@@ -1,9 +1,11 @@
 import type {
   ChecklistAuditDressTypeOption,
+  ChecklistInstanceItem,
   ChecklistInstanceItemSubmission,
 } from '../../../api/checklistInstances';
+import { owesPhoto } from '../teamCheckPhotos';
 
-export type AuditStatus = 'new' | 'progress' | 'done' | 'flagged' | 'na';
+export type AuditStatus = 'new' | 'progress' | 'photo' | 'done' | 'flagged' | 'na';
 
 export interface AuditPerson {
   id:     string;
@@ -16,8 +18,9 @@ export interface AuditPerson {
   missedCritical: boolean;
 }
 
-export const auditStatus = (s: ChecklistInstanceItemSubmission): AuditStatus => {
+export const auditStatus = (item: ChecklistInstanceItem, s: ChecklistInstanceItemSubmission): AuditStatus => {
   if (s.isDone && s.isNotApplicable) return 'na';
+  if (owesPhoto(item, s)) return 'photo';
   if (s.isDone) return s.accessories.some(a => !a.checked) ? 'flagged' : 'done';
   const started = s.accessories.some(a => a.checked) || (s.images?.length ?? 0) > 0 || !!s.remarks?.trim();
   return started ? 'progress' : 'new';
