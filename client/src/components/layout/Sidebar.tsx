@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { useIsMobile } from '../../lib/useMediaQuery';
 import { usePrefetchRoute } from '../../lib/routePrefetch';
+import { isAuditTab } from '../../features/checklist/instance/useCadenceTab';
 import { useOrgToday } from '../../features/checklist/useOrgToday';
 import { useChecklistReportDownload } from '../../features/checklist/report/useChecklistReport';
 import { windowFor } from '../../features/dashboard/scorePeriods';
@@ -49,6 +50,8 @@ interface NavChild {
   soon?: boolean;
   /** An action instead of a link. `to` is then only a unique key. */
   onSelect?: () => void;
+  /** For a page that shares its path with another one, such as a tab. */
+  isActive?: (location: { pathname: string; search: string }) => boolean;
 }
 
 const FILL_EXPORT_RANGES = [
@@ -79,7 +82,8 @@ const TEAM_DELEGATIONS_CHILD: NavChild = { to: '/tasks/team', label: 'Team' };
 const ARCHIVED_DELEGATIONS_CHILD: NavChild = { to: '/tasks/archived', label: 'Archived' };
 
 const REVIEW_QUEUE_CHILD: NavChild = { to: '/checklists/approvals', label: 'To review' };
-const CHECKLIST_TEAM_CHILD: NavChild = { to: '/checklists/team', label: 'Team' };
+const CHECKLIST_TEAM_CHILD: NavChild = { to: '/checklists/team', label: 'Team', isActive: (at) => at.pathname === '/checklists/team' && !isAuditTab(at) };
+const CHECKLIST_AUDIT_CHILD: NavChild = { to: '/checklists/team?cadence=AUDIT&status=all', label: 'Audit', isActive: isAuditTab };
 const CHECKLIST_HISTORY_CHILD: NavChild = { to: '/checklists/history', label: 'History' };
 const CHECKLIST_WEEKLY_CHILD: NavChild = { to: '/checklists/weekly', label: 'Report' };
 
@@ -96,9 +100,8 @@ const NAV: NavItem[] = [
 const SETTINGS_ITEM: NavItem = { to: '/settings', icon: Settings, label: 'Settings' };
 
 const isChildActive = (child: NavChild, location: { pathname: string; search: string }) =>
-  child.to.includes('?')
-    ? `${location.pathname}${location.search}` === child.to
-    : location.pathname === child.to;
+  child.isActive?.(location)
+    ?? (child.to.includes('?') ? `${location.pathname}${location.search}` === child.to : location.pathname === child.to);
 
 const RailTip = ({ label, show, children }: { label: string; show: boolean; children: ReactNode }) => !show ? (
   <div className="flex flex-1 min-w-0">{children}</div>
@@ -244,8 +247,8 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
         ...item,
         ...(isAdmin || isPC ? { quickCreateTo: '/admin/scheduled-checklists/builder', createLabel: 'New checklist' } : {}),
         ...(isAdmin || isPC || isManager || isSenior
-          ? { children: isManager || isSenior ? [CHECKLIST_TEAM_CHILD, CHECKLIST_HISTORY_CHILD] : [CHECKLIST_TEAM_CHILD, CHECKLIST_HISTORY_CHILD, CHECKLIST_WEEKLY_CHILD] }
-          : user?.role === 'APPROVAL_MANAGER' ? { children: [CHECKLIST_TEAM_CHILD] }
+          ? { children: [CHECKLIST_TEAM_CHILD, CHECKLIST_AUDIT_CHILD, CHECKLIST_HISTORY_CHILD, ...(isAdmin || isPC ? [CHECKLIST_WEEKLY_CHILD] : [])] }
+          : user?.role === 'APPROVAL_MANAGER' ? { children: [CHECKLIST_TEAM_CHILD, CHECKLIST_AUDIT_CHILD] }
           : hasReviewsWaiting ? { children: [REVIEW_QUEUE_CHILD] } : {}),
       };
     }

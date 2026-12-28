@@ -295,4 +295,20 @@ describe("the checklist tabs", () => {
         const listed = (await as("worker").get("/checklist-instances/mine?cadence=YEARLY&limit=50")).body.data as { definitionId: string }[]
         expect(listed.map((r) => r.definitionId)).toEqual([definitionId])
     })
+
+    it("lists and counts audits under Audit, and nothing else", async () => {
+        const audit = await runDueOn(today, { scoringMode: "POINTS", isCritical: false })
+        const plain = await runDueOn(today, { isCritical: false })
+        const idsOf = async (who: Who, path: string) =>
+            ((await as(who).get(`/checklist-instances${path}cadence=AUDIT&limit=100`)).body.data as { id: string; scoringMode: string }[])
+
+        for (const [who, path] of [["worker", "/mine?"], ["admin", "?"], ["head", "?"]] as const) {
+            const listed = await idsOf(who, path)
+            expect(listed.map((r) => r.id)).toContain(audit.id)
+            expect(listed.map((r) => r.id)).not.toContain(plain.id)
+            expect(listed.every((r) => r.scoringMode === "POINTS")).toBe(true)
+        }
+        expect((await idsOf("otherHead", "?")).map((r) => r.id)).not.toContain(audit.id)
+        expect(await summaryOf("worker", "AUDIT")).toMatchObject({ pending: 1 })
+    })
 })

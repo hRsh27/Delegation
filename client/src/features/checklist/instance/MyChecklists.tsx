@@ -21,7 +21,7 @@ import { ChecklistCadenceTabs, ChecklistScopeTabs } from './ChecklistListTabs';
 import { ChecklistQuestionList } from './ChecklistQuestionList';
 import { ChecklistQuestionFeed, FeedSkeleton } from './ChecklistQuestionFeed';
 import { useMyProfileQuery } from '../../settings/hook';
-import { cadenceWord, useCadenceTab } from './useCadenceTab';
+import { cadenceNoun, countRuns, useCadenceTab } from './useCadenceTab';
 import { cadenceRange, isDatedCadence, OWN_WINDOW, WINDOW_LABEL } from './cadenceWindow';
 import { UpcomingChecklists } from './UpcomingChecklists';
 import { CompletedGroup } from './CompletedGroup';
@@ -206,7 +206,7 @@ export const MyChecklists = () => {
   const { user } = useAuth();
   // Admin/PC can switch a person (e.g. an accounts head) to questions by cadence, with no checklist names.
   const questionView = useMyProfileQuery().data?.checklistQuestionView === true;
-  const listMode: ListMode = (isPhone && cadence && 'feed') || (questionView && 'questions') || view;
+  const listMode: ListMode = (isPhone && cadence && cadence !== 'AUDIT' && 'feed') || (questionView && 'questions') || view;
   const ownScopeOnly = !!user && OWN_SCOPE_ROLES.includes(user.role);
   const canFillEnded = user?.role === 'ADMIN' || user?.role === 'PC';
   const { data: assignableUsers, isLoading: peopleLoading } = useAssignableUsersQuery(undefined, undefined, undefined, !ownScopeOnly);
@@ -403,7 +403,7 @@ export const MyChecklists = () => {
         {lateNowCount > 0 && (
           <DangerStrip icon={AlarmClock}>
             <span className="min-w-0 flex-1 t-card font-display font-semibold">
-              {lateNowCount} {lateNowCount === 1 ? 'checklist is' : 'checklists are'} overdue. Please fill {lateNowCount === 1 ? 'it' : 'them'} in now.
+              {countRuns(cadenceTab, lateNowCount)} {lateNowCount === 1 ? 'is' : 'are'} overdue. Please fill {lateNowCount === 1 ? 'it' : 'them'} in now.
             </span>
           </DangerStrip>
         )}
@@ -411,7 +411,7 @@ export const MyChecklists = () => {
         {!summaryPending && missedCount > 0 && quickFilter !== 'overdue' && (
           <DangerStrip icon={AlertCircle} onClick={() => toggleQuickFilter('overdue')}>
             <span className="min-w-0 flex-1 t-card font-display font-semibold">
-              {missedCount} {missedCount === 1 ? 'checklist' : 'checklists'} missed {WINDOW_LABEL[ownWindow].toLowerCase()}
+              {countRuns(cadenceTab, missedCount)} missed {WINDOW_LABEL[ownWindow].toLowerCase()}
             </span>
             <span className="flex shrink-0 items-center gap-0.5 t-meta font-display font-semibold">
               View
@@ -442,7 +442,7 @@ export const MyChecklists = () => {
         {/* Phones have no view toggle here, so the row says how many are listed instead of leaving the filter alone. */}
         {!isPending && (
           <p className="t-card font-display font-semibold text-text-secondary sm:hidden">
-            {listMode === 'feed' ? questionsLabel : `${instances.length} ${instances.length === 1 ? 'checklist' : 'checklists'}`}
+            {listMode === 'feed' ? questionsLabel : countRuns(cadenceTab, instances.length)}
           </p>
         )}
         {listMode === view && (
@@ -460,7 +460,7 @@ export const MyChecklists = () => {
             subtitle={summary ? `${instances.length} of ${summary.total} checklists` : `${instances.length} checklists`}
             onReset={clearOptions}
             canReset={activeOptionsCount > 0 || sort !== 'recent'}
-            showLabel={`Show ${instances.length} ${instances.length === 1 ? 'checklist' : 'checklists'}`}
+            showLabel={`Show ${countRuns(cadenceTab, instances.length)}`}
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               {listMode === 'list' && (
@@ -577,7 +577,7 @@ export const MyChecklists = () => {
               || (storeId && 'No checklists for this store')
               || (departmentId && 'No checklists shared with this department')
               || (assigneeIds.length > 0 && 'No checklists shared with this person')
-              || (dated && `No ${cadenceWord(cadence)} checklist to fill right now`)
+              || (dated && `No ${cadenceNoun(cadence)} to fill right now`)
               || 'Nothing to fill in right now'}
             description={onlyDatedTab ? 'It shows here from the day it opens.' : hasActiveFilters ? 'Try clearing the filter to see all your checklists.' : "Nothing is due today. It may be a holiday or your day off, or today's checklists have not been created yet. They show up here as soon as they are. If you were never given a checklist, ask an admin to assign one."}
             action={hasActiveFilters && !onlyDatedTab ? { label: 'Clear filters', onClick: clearAllFilters } : undefined}

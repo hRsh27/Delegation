@@ -17,7 +17,7 @@ interface UnfinishedProps {
   onOpen: (draftId: string) => void;
 }
 
-const savedText = (draft: Draft) => `Saved ${formatRelativeTime(draft.updatedAt).toLowerCase()}`;
+const savedText = (draft: Draft) => `Saved ${formatRelativeTime(draft.updatedAt).replace('Just now', 'just now')}`;
 
 const NotFinishedPill = () => <StatePill tone="draft" label="Not finished" />;
 

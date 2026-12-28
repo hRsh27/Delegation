@@ -7,7 +7,7 @@ import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { nextCycleToOpen, nextDueToOpen } from "../../utils/period.js"
 import { isAdminOrPc } from "../../utils/roles.js"
 import { staysOpenFor } from "../checklistDefinitions/lateWindow.js"
-import { CADENCE_RECURRENCES, CHECKLIST_CADENCES } from "./checklistCadence.js"
+import { CHECKLIST_CADENCES, inCadence } from "./checklistCadence.js"
 import { headLooksAfterDefinitionSql } from "./checklistHeadDepartments.js"
 import { isPastEndDate } from "../scores/workingDayRules.js"
 import { headTeamOf } from "./checklistInstanceShared.js"
@@ -41,7 +41,7 @@ const groupIds = <T extends { definitionId: string }>(rows: readonly T[], idOf: 
     return ids
 }
 
-/** Checklists of one cadence that are not open yet, each with the next day it is due and the day it opens, soonest first. */
+/** Checklists of one tab that are not open yet, each with the next day it is due and the day it opens, soonest first. */
 export const upcomingChecklists = async (user: AccessTokenPayload, { scope, cadence }: UpcomingQuery, now: Date = new Date()) => {
     const definitions = await db.select({
         id: checklistDefinitions.id,
@@ -55,7 +55,7 @@ export const upcomingChecklists = async (user: AccessTokenPayload, { scope, cade
     }).from(checklistDefinitions).where(and(
         eq(checklistDefinitions.isActive, true),
         isNull(checklistDefinitions.deletedAt),
-        inArray(checklistDefinitions.recurrence, [...CADENCE_RECURRENCES[cadence]]),
+        inCadence(checklistDefinitions, cadence),
         scope === "mine" ? assignedTo(user.sub) : teamScope(user),
     ))
 
