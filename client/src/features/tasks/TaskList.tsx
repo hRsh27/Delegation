@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PageBackButton } from '../../components';
 import { CreateButton } from '../../components/createButton';
 import { TaskTeamStrip } from './TaskTeamStrip';
@@ -52,7 +52,8 @@ const VIEW_TABS: ViewTab<TaskViewKey>[] = TASK_VIEWS.map((key) => ({
 
 interface TaskListProps {
   userId?: string;
-  hideHeader?: boolean;
+  /** Sits in the toolbar beside the search box, such as a person picker. */
+  toolbarExtra?: ReactNode;
   lockCategory?: CategoryFilterKey;
   title?: string;
   emptyTitle?: string;
@@ -114,7 +115,7 @@ const readSavedFilters = (userId?: string, lockCategory?: CategoryFilterKey): Pa
   }
 };
 
-export const TaskList = ({ userId, hideHeader = false, lockCategory, title, emptyTitle, emptyDescription }: TaskListProps = {}) => {
+export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle, emptyDescription }: TaskListProps = {}) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
@@ -587,33 +588,27 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
       <ScoreDrillBanner drill={scoreDrill} noun="delegations" />
 
       <div className="flex flex-col gap-3">
-        {!hideHeader && (
-          <>
-        
-            <h1 className="sr-only">{title ?? 'Delegations'}</h1>
+        <h1 className="sr-only">{title ?? 'Delegations'}</h1>
 
-            <TaskQuickStats
-              counts={shownQuickCounts}
-              active={quickFilter}
-              onToggle={toggleQuickFilter}
-              isLoading={isPending}
-              error={isError && loadedTasks === undefined}
-              onRetry={() => void refetchTasks()}
-            />
+        <TaskQuickStats
+          counts={shownQuickCounts}
+          active={quickFilter}
+          onToggle={toggleQuickFilter}
+          isLoading={isPending}
+          error={isError && loadedTasks === undefined}
+          onRetry={() => void refetchTasks()}
+        />
 
-            {!userId && (user?.role === 'MANAGER' || user?.role === 'SENIOR') && (
-              <TaskTeamStrip
-                pickedId={filters.assigneeIds.length === 1 ? filters.assigneeIds[0] ?? null : null}
-                onPick={(id) => updateFilters({ assigneeIds: id ? [id] : [] })}
-              />
-            )}
-          </>
+        {!userId && (user?.role === 'MANAGER' || user?.role === 'SENIOR') && (
+          <TaskTeamStrip
+            pickedId={filters.assigneeIds.length === 1 ? filters.assigneeIds[0] ?? null : null}
+            onPick={(id) => updateFilters({ assigneeIds: id ? [id] : [] })}
+          />
         )}
 
-      
         <div className="flex items-center gap-x-3 gap-y-2 flex-wrap">
           <div className="hidden sm:block">
-            <ViewToggle tabs={VIEW_TABS} value={view} onChange={swapView} storageKey={`view:tasks:${user?.id ?? "anon"}`} />
+            <ViewToggle iconOnly={!!toolbarExtra} tabs={VIEW_TABS} value={view} onChange={swapView} storageKey={`view:tasks:${user?.id ?? "anon"}`} />
           </div>
 
           <SearchField
@@ -623,6 +618,8 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
             placeholder="Search delegations"
             className="order-1 sm:order-none sm:basis-48 lg:max-w-xs"
           />
+
+          {toolbarExtra}
 
           {shownChips.length > 0 && (
             <div className="flex items-center gap-2 flex-wrap min-w-0 order-last basis-full">

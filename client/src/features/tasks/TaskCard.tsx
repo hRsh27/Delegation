@@ -228,9 +228,9 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
           {showDueCell && (
             <div className="min-w-0 flex flex-col gap-1">
               <span className="t-meta font-display font-medium text-text-muted">Due</span>
-              <span className="flex items-center gap-1.5 min-w-0">
+              <span className="flex flex-wrap items-center gap-x-1.5 min-w-0">
                 <CalendarDays size={14} strokeWidth={2.25} className={`shrink-0 ${dueTone}`} aria-hidden="true" />
-                <span className={`t-meta font-display font-semibold truncate ${dueTone}`} title={isOverdue ? 'Overdue' : 'Due date'}>
+                <span className={`t-meta font-display font-semibold whitespace-nowrap ${dueTone}`} title={isOverdue ? 'Overdue' : 'Due date'}>
                   {formatShortDate(task.dueDate!)}
                 </span>
                 {!clockStopped && (

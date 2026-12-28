@@ -1,6 +1,9 @@
 const PAGE_LABELS: { pattern: RegExp; label: string }[] = [
   { pattern: /^\/$/, label: 'Home' },
   { pattern: /^\/tasks\/smart/, label: 'Smart delegations' },
+  { pattern: /^\/tasks\/team/, label: 'Team delegations' },
+  { pattern: /^\/tasks\/draft/, label: 'Draft delegations' },
+  { pattern: /^\/tasks\/archived/, label: 'Archived delegations' },
   { pattern: /^\/tasks/, label: 'Delegations' },
   { pattern: /^\/tickets\/approvals/, label: 'Team approvals' },
   { pattern: /^\/tickets/, label: 'Tickets' },
