@@ -29,7 +29,7 @@ import { ReviewPane, ReviewSheet, type SendBackPayload } from './ReviewPane';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { ReviewRail } from './ReviewRail';
 import { TicketTaskQueue } from './TicketTaskQueue';
-import { approveRun, rejectRun, sendBackRun, type ItemRemark } from './decisionRequests';
+import { approveRun, sendBackRun, type ItemRemark } from './decisionRequests';
 import { filterTasks, filterTickets, sortByWaiting, type TicketTaskFilter } from './ticketTaskFilters';
 import { useBulkApprove } from './useBulkApprove';
 import { useChecklistSections } from './useChecklistSections';
@@ -43,6 +43,7 @@ import { useQueueShortcuts } from './useQueueShortcuts';
 import { useRefreshAfterDecision } from './useRefreshAfterDecision';
 import { useReviewDraft, type ReviewDraft } from './useReviewDraft';
 import { DAY_MS, UNASSIGNED, personKeyOf, type ChecklistRow, type ChecklistView, type QueueTab } from './verificationModel';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 // The empty-state message follows the tile the user tapped.
 const CAUGHT_UP_COPY: Record<QueueTab, string> = {
@@ -227,7 +228,7 @@ export const VerificationQueue = () => {
       kind: 'checklist',
       verb: payload.itemIds.length ? `Sent ${payload.itemIds.length} back from` : 'Sent back',
       label: row.instance.title,
-      run: payload.itemIds.length ? sendBackRun(row.id, payload.itemIds, payload.note, payload.fixByHours, payload.photoOnlyItemIds) : rejectRun(row.id, payload.note, payload.fixByHours),
+      run: sendBackRun(row.id, payload),
     });
   }, [advanceFrom, schedule]);
 
@@ -317,6 +318,7 @@ export const VerificationQueue = () => {
 
   const showChecklists = params.tab === 'all' || params.tab === 'checklists';
   const [layout, setLayout] = useApprovalLayout('board');
+  const { stageRef, swapView } = useViewSwap(layout, setLayout);
   const showBoard = showChecklists && view === 'checklist';
   const showTicketTask = params.tab !== 'checklists';
   const approvesEverything = viewer?.role === 'ADMIN';
@@ -441,13 +443,13 @@ export const VerificationQueue = () => {
             ? <ApprovalPills counts={checklistQuery.isPending ? null : pillCounts} active={pill} onPick={pickPill} />
             : <h2 className="t-section font-display font-bold text-text">Checklists</h2>}
           <div className="flex shrink-0 items-center gap-2">
-            {showBoard && <ViewToggle iconOnly shortcuts={false} tabs={BOARD_LAYOUTS} value={layout} onChange={setLayout} storageKey={LAYOUT_KEY.board} />}
+            {showBoard && <ViewToggle iconOnly shortcuts={false} tabs={BOARD_LAYOUTS} value={layout} onChange={swapView} storageKey={LAYOUT_KEY.board} />}
             <ChecklistGroupSwitch value={view} onChange={changeView} />
           </div>
         </div>
       )}
 
-      {showBoard && <ApprovalBoard search={params.q} storeId={params.store} layout={layout} />}
+      {showBoard && <div ref={stageRef} className="relative"><ApprovalBoard search={params.q} storeId={params.store} layout={layout} /></div>}
 
       {showChecklists && !showBoard && (
         <ApprovalList

@@ -104,6 +104,7 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
 
   return (
     <div
+      data-view-part=""
       {...prefetchHandlers}
       onClick={() => onOpen(task)}
       onKeyDown={(e) => {
@@ -123,7 +124,7 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
       )}
 
       <div className="flex items-start gap-2">
-        <h4 className={`flex-1 min-w-0 t-card font-display font-semibold text-text leading-snug line-clamp-2 break-words ${onMove || isVerifier ? 'pr-9' : ''}`}>
+        <h4 data-view-key={task.id} className={`flex-1 min-w-0 t-card font-display font-semibold text-text leading-snug line-clamp-2 break-words ${onMove || isVerifier ? 'pr-9' : ''}`}>
           {task.title}
         </h4>
         <TaskSourceBadge aiMeta={task.aiMeta} />

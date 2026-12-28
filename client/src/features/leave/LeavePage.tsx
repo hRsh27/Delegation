@@ -36,6 +36,7 @@ import {
   type Show,
   type StatusFilter,
 } from './leaveDisplay';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const VIEW_TABS: ViewTab<LeaveView>[] = [
   { key: 'cards', label: 'Cards' },
@@ -87,6 +88,7 @@ export const LeavePage = () => {
     });
   }, [setParams]);
   const setView = useCallback((next: LeaveView) => setParam('view', next, 'cards'), [setParam]);
+  const { stageRef, swapView } = useViewSwap(view, setView);
   const setStatus = useCallback((next: StatusFilter) => setParam('status', next, 'all'), [setParam]);
   const setQuery = useCallback((next: string) => {
     setQueryState(next);
@@ -257,7 +259,7 @@ export const LeavePage = () => {
           </div>
           <SlidingTabs label="Status" value={status} options={statusTabs} onChange={pickStatus} size="sm" fill="stack" />
           <div className="hidden sm:ml-auto sm:block">
-            <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey="view:leave" />
+            <ViewToggle tabs={VIEW_TABS} value={view} onChange={swapView} storageKey="view:leave" />
           </div>
         </div>
       )}
@@ -277,7 +279,11 @@ export const LeavePage = () => {
         <EmptyState icon={Search} title="No leave matches" description="Try another name, status or department." action={{ label: 'Clear search and filters', onClick: clearFilters }} />
       )}
 
-      {ready && groups.length > 0 && <LeaveViews view={view} groups={groups} today={today} isBusy={isBusy} actionsFor={actionsFor} />}
+      {ready && groups.length > 0 && (
+        <div ref={stageRef} className="relative">
+          <LeaveViews view={view} groups={groups} today={today} isBusy={isBusy} actionsFor={actionsFor} />
+        </div>
+      )}
 
       {!readOnly && (
         <Fab

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ChevronLeft, ChevronRight, Contrast, Download, ExternalLink, FileText, Loader2, Minus, Plus, RotateCcw, RotateCw, Sun, Undo2, X } from 'lucide-react';
 import { useCloseOnBack } from '../../lib/useCloseOnBack';
+import { useExitGhost } from '../../lib/useExitGhost';
 import { useMediaQuery } from '../../lib/useMediaQuery';
+import { SCREEN_FADE, SCREEN_LIFT } from '../ui/fullScreenMotion';
 import { withWidth } from '../thumbImage/withWidth';
 import { mediaKindFromSrc, type LightboxItem } from './mediaKind';
 
@@ -592,6 +594,8 @@ export const ImageLightbox = ({ src, onClose, images, onChange, items, tools = f
       if (beside?.kind === 'image') new Image().src = withWidth(beside.src, PREVIEW_WIDTH);
     }
   };
+  const overlayRef = useExitGhost<HTMLDivElement>();
+  const contentRef = useExitGhost<HTMLDivElement>();
   const returnFocusRef = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
@@ -612,8 +616,8 @@ export const ImageLightbox = ({ src, onClose, images, onChange, items, tools = f
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (!next) close(); }}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[90] bg-black/90" />
-        <DialogPrimitive.Content aria-label="Preview" aria-describedby={undefined} onCloseAutoFocus={restoreFocus} className="fixed inset-0 z-[90] outline-none">
+        <DialogPrimitive.Overlay ref={overlayRef} className={`fixed inset-0 z-[90] bg-black/90 ${SCREEN_FADE}`} />
+        <DialogPrimitive.Content ref={contentRef} aria-label="Preview" aria-describedby={undefined} onCloseAutoFocus={restoreFocus} className={`fixed inset-0 z-[90] outline-none ${SCREEN_LIFT}`}>
           <DialogPrimitive.Title className="sr-only">{item?.name ?? 'Preview'}</DialogPrimitive.Title>
           {item && (item.kind === 'image'
             ? <ImageFrame key={item.src} item={item} index={index} count={count} noun={noun} go={go} onClose={close} tools={tools} onTurn={onTurn} onShown={preloadBeside} />

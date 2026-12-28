@@ -34,7 +34,7 @@ const TicketListCardComponent = ({ ticket, onOpen, departmentName, hideAssignee 
       </div>
 
       <div className="flex min-w-0 flex-col gap-1">
-        <span className={WORK_CARD_TITLE_CLASS}>{ticket.title}</span>
+        <span data-view-key={ticket.id} className={WORK_CARD_TITLE_CLASS}>{ticket.title}</span>
         {meta && <span className={WORK_META_CLASS} title={meta}>{meta}</span>}
       </div>
       <TicketCardNote ticket={ticket} oneLine />

@@ -20,6 +20,7 @@ import { CATEGORY_NEEDS, NEED_KEYS, SORT_ICON, SORT_LABEL, categorySorters, matc
 import { useCategoriesQuery, useCategoryDefaults, useCategoryUsage, useDownloadCategoriesMutation, useUpdateCategoryMutation } from './hook';
 import { STARTER_CATEGORIES, normalizeCategoryName } from './starterCategories';
 import { useRemoveCategories } from './useRemoveCategories';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const loadCategoryForm = () => import('./CategoryForm');
 const loadImport = () => import('./ImportCategoriesModal');
@@ -103,6 +104,7 @@ const Categories = ({ tabs, canSeeReport, isAdmin, setParam }: CategoriesProps) 
   const rawView = params.get('view');
   const view: CategoryView = !phone && (rawView === 'list' || rawView === 'table') ? rawView : 'cards';
   const setView = (next: CategoryView) => setParam('view', next === 'cards' ? null : next);
+  const { stageRef, swapView } = useViewSwap(view, setView);
   const teamId = params.get('dept') ?? '';
   const need = NEED_KEYS.find((key) => key === params.get('need')) ?? null;
 
@@ -214,7 +216,7 @@ const Categories = ({ tabs, canSeeReport, isAdmin, setParam }: CategoriesProps) 
         searchPlaceholder="Search categories"
         {...list.toolbar}
         activeCount={Number(list.status !== 'all') + Number(!!teamId) + Number(!!activeNeed)}
-        views={{ tabs: VIEW_TABS, value: view, onChange: setView, storageKey: 'view:categories' }}
+        views={{ tabs: VIEW_TABS, value: view, onChange: swapView, storageKey: 'view:categories' }}
         newLabel="New category"
         hideFab={selection.active}
         onNew={() => setOpen({ kind: 'form' })}
@@ -261,7 +263,7 @@ const Categories = ({ tabs, canSeeReport, isAdmin, setParam }: CategoriesProps) 
       </OrgToolbar>
 
       {isError && data && <InlineError message="We couldn't refresh the categories. Showing the last list we loaded." onRetry={() => { void refetch(); }} />}
-      {renderContent()}
+      <div ref={stageRef} className="relative flex flex-col gap-3">{renderContent()}</div>
       {list.pageNav.totalPages > 1 && <PageNav {...list.pageNav} className="pt-1" />}
 
       {selection.active && (

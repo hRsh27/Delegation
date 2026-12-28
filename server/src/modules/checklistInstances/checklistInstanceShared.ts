@@ -53,6 +53,8 @@ export type ChecklistPendingApprovalRow = {
 
 export const stripSecretItemFields = <T extends { qrExpectedValue?: string | null }>(item: T): T => ({ ...item, qrExpectedValue: null })
 
+const personName = (person: { firstName: string; lastName: string | null } | null) => `${person?.firstName ?? ""} ${person?.lastName ?? ""}`.trim()
+
 export const hydrateInstances = async (instanceRows: (typeof checklistInstances.$inferSelect)[]) => {
     if (!instanceRows.length) return []
     const instanceIds = instanceRows.map((i) => i.id)
@@ -180,6 +182,7 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
                 .map((a) => ({ id: a.id, name: a.name, checked: a.checked, isCritical: a.isCritical, points: a.points })),
             images: submissionImagesBySubmission.get(submission.id) ?? [],
         }))
+    submissionViews.sort((a, b) => personName(a.userId).localeCompare(personName(b.userId)) || a.id.localeCompare(b.id))
     const submissionsByItem = groupBy(submissionViews, (view) => view.itemId)
 
     const nameUserIds = [...new Set([

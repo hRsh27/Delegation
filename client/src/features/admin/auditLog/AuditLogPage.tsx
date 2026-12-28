@@ -9,6 +9,7 @@ import { AuditLogListRow } from './AuditLogListRow';
 import { useAuditIdResolvers } from './useAuditIdResolvers';
 import { dayKey, dayHeading, countActiveFilters } from './auditLogDisplay';
 import type { AuditGroup, AuditLog, AuditLogFilter } from '../../../api/auditLogs';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const ALL = 'all';
 
@@ -88,6 +89,7 @@ const DayHeading = ({ heading, count }: { heading: string; count: number }) => (
 export const AuditLogPage = () => {
   const [filter, setFilter] = useState<AuditLogFilter>({ page: 1, limit: 30 });
   const [view, setView] = useState<AuditView>('list');
+  const { stageRef, swapView } = useViewSwap(view, setView);
   const { data, isPending, isError, isFetching, refetch } = useAuditLogsQuery(filter, { keepPrevious: true });
   const { data: users } = useUsersQuery();
   const resolvers = useAuditIdResolvers(true);
@@ -116,7 +118,7 @@ export const AuditLogPage = () => {
             onClearAll={clearPanelFilters}
             users={users}
             summary={data ? `${shown} of ${plural(data.meta.total, 'change', 'changes')}` : ''}
-            trailing={<ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey="view:audit-log" shortcuts={false} iconOnly />}
+            trailing={<ViewToggle tabs={VIEW_TABS} value={view} onChange={swapView} storageKey="view:audit-log" shortcuts={false} iconOnly />}
           />
 
           {isError && <InlineError message="We couldn't load the audit log. Check your connection and try again." onRetry={() => refetch()} />}
@@ -141,7 +143,7 @@ export const AuditLogPage = () => {
 
           {!isPending && !isError && shown > 0 && data && (
             <>
-              <div className="flex flex-col gap-5" aria-busy={isFetching}>
+              <div ref={stageRef} className="relative flex flex-col gap-5" aria-busy={isFetching}>
                 {groups.map((group) => (
                   <section key={group.key} aria-label={group.heading} className="flex flex-col gap-2">
                     <DayHeading heading={group.heading} count={group.logs.length} />

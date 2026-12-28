@@ -2,10 +2,12 @@ import { useMemo } from 'react';
 import { Camera, Check, CornerUpLeft, PencilLine, TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { IconChip, Button, Modal, Textarea, ToggleChip } from '../../components';
+import { SmoothShow } from '../../components/smoothRows';
 import { EvidenceThumb } from '../checklist/instance/EvidenceThumb';
 import { QUICK_REASONS, SEND_BACK_NOTE_MAX, composeSendBackNote, hasItemReason, hasReason, orderedItemReasons, toggleItemReason, toggleReason } from '../checklist/instance/sendBackNote';
 import type { ReviewDraft } from './useReviewDraft';
-import { pickDefaults, type CorrectionItem, type SendBackPayload } from './correctionItems';
+import { peopleNote, peopleToFix, pickDefaults, type CorrectionItem, type SendBackPayload } from './correctionItems';
+import { CorrectionPeople } from './CorrectionPeople';
 
 const QUESTION_NOTE_MAX = 200;
 
@@ -27,7 +29,7 @@ interface CorrectionDialogProps {
 }
 
 export const CorrectionDialog = ({ items, assigneeNames, draft, onSend, busy = false, allowFixBy = true, wholeLabel = 'The whole checklist goes back.' }: CorrectionDialogProps) => {
-  const { picked, pickedIds, pickedSet, photoOnlySet, note, fixByHours, sending } = draft;
+  const { picked, pickedIds, pickedSet, photoOnlySet, people, note, fixByHours, sending } = draft;
   const names = assigneeNames.length > 0 ? assigneeNames.join(', ') : 'the team';
 
   const ordered = useMemo(
@@ -36,9 +38,15 @@ export const CorrectionDialog = ({ items, assigneeNames, draft, onSend, busy = f
   );
 
   const composed = useMemo(() => {
-    const labelById = new Map(items.map((i) => [i.id, i.label]));
-    return composeSendBackNote(note, pickedIds.map((id) => ({ label: labelById.get(id) ?? 'Question', note: picked[id] ?? '' })));
-  }, [items, note, pickedIds, picked]);
+    const itemById = new Map(items.map((i) => [i.id, i]));
+    return composeSendBackNote(note, pickedIds.map((id) => {
+      const item = itemById.get(id);
+      const who = item ? peopleNote(peopleToFix(item.people, people[id]), item.people.length) : '';
+      return { label: item?.label ?? 'Question', note: [who, picked[id]?.trim()].filter(Boolean).join('. ') };
+    }));
+  }, [items, note, pickedIds, picked, people]);
+  const pickedChecks = items.filter((i) => pickedSet.has(i.id) && i.people.length > 0);
+  const nobodyChosen = pickedChecks.some((i) => peopleToFix(i.people, people[i.id]).length === 0);
   const tooLong = composed.length > SEND_BACK_NOTE_MAX;
   const count = pickedIds.length;
   const photoCount = pickedIds.filter((id) => photoOnlySet.has(id)).length;
@@ -50,10 +58,16 @@ export const CorrectionDialog = ({ items, assigneeNames, draft, onSend, busy = f
 
   const send = () => {
     if (busy) return;
-    onSend({ itemIds: pickedIds, note: composed, fixByHours: allowFixBy ? fixByHours : null, photoOnlyItemIds: pickedIds.filter((id) => photoOnlySet.has(id)) });
+    onSend({
+      itemIds: pickedIds,
+      note: composed,
+      fixByHours: allowFixBy ? fixByHours : null,
+      photoOnlyItemIds: pickedIds.filter((id) => photoOnlySet.has(id)),
+      submissionIds: pickedChecks.flatMap((i) => peopleToFix(i.people, people[i.id]).map((p) => p.id)),
+    });
   };
 
-  const summary = count === 0
+  const summary = nobodyChosen ? 'Choose who needs to be checked again.' : count === 0
     ? `Nothing ticked. ${wholeLabel}`
     : `${count} ${count === 1 ? 'question' : 'questions'}${photoCount > 0 ? `, ${photoCount} only need a new photo` : ''}`;
 
@@ -71,12 +85,12 @@ export const CorrectionDialog = ({ items, assigneeNames, draft, onSend, busy = f
       bodyClassName="flex flex-col gap-6"
       footer={(
         <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className={cn('t-meta font-display', tooLong ? 'text-danger' : 'text-text-muted')} aria-live="polite">
+          <p className={cn('t-meta font-display', tooLong || nobodyChosen ? 'text-danger' : 'text-text-muted')} aria-live="polite">
             {tooLong ? `The remarks are ${composed.length - SEND_BACK_NOTE_MAX} characters too long.` : summary}
           </p>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" className="flex-1 sm:flex-none" disabled={busy} onClick={() => draft.setSending(false)}>Cancel</Button>
-            <Button size="sm" variant="danger" className="flex-1 sm:flex-none" disabled={composed.length === 0 || tooLong} isLoading={busy} onClick={send}>
+            <Button size="sm" variant="danger" className="flex-1 sm:flex-none" disabled={composed.length === 0 || tooLong || nobodyChosen} isLoading={busy} onClick={send}>
               {!busy && <CornerUpLeft size={14} aria-hidden />}
               {count > 0 ? `Send ${count} back` : 'Send all back'}
             </Button>
@@ -125,8 +139,11 @@ export const CorrectionDialog = ({ items, assigneeNames, draft, onSend, busy = f
                     </div>
                   )}
 
-                  {on && (
+                  <SmoothShow show={on}>
                     <div className="flex flex-col gap-2.5 border-t border-border/50 px-3 py-3 sm:pl-11">
+                      {item.people.length > 0 && (
+                        <CorrectionPeople label={item.label} people={item.people} chosen={peopleToFix(item.people, people[item.id])} disabled={busy} onChange={(ids) => draft.setPeople(item.id, ids)} />
+                      )}
                       {item.canPhotoOnly && (
                         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={`What to fix for: ${item.label}`}>
                           {[
@@ -175,7 +192,7 @@ export const CorrectionDialog = ({ items, assigneeNames, draft, onSend, busy = f
                         className="field-box"
                       />
                     </div>
-                  )}
+                  </SmoothShow>
                 </li>
               );
             })}

@@ -24,6 +24,7 @@ import { readOneOf } from '../../lib/useUrlSync';
 import { EventCards, EventRows, EventTable, type EventViewProps } from './EventViews';
 import { StatusFigureStats } from '../dashboard/StatusFigureStats';
 import type { Event } from '@/api/events';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const loadEventForm = () => import('./EventForm');
 const EventForm = lazy(() =>
@@ -64,6 +65,7 @@ export const EventList = () => {
   const { mutate: deleteEvent, isPending: deleting, variables: deletingVars } = useDeleteEventMutation();
 
   const [now] = useState(() => Date.now());
+  const { stageRef, swapView } = useViewSwap(view, (next) => setParam('view', next === 'cards' ? null : next));
 
   const { counts, upcoming, past } = useMemo(() => {
     const clock = buildEventClock(now);
@@ -195,12 +197,12 @@ export const EventList = () => {
           />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:hidden">
-          <ViewToggle iconOnly tabs={EVENT_VIEW_TABS} value={view} onChange={(v) => setParam('view', v === 'cards' ? null : v)} storageKey={`view:events:${user?.id ?? 'anon'}`} />
+          <ViewToggle iconOnly tabs={EVENT_VIEW_TABS} value={view} onChange={swapView} storageKey={`view:events:${user?.id ?? 'anon'}`} />
           {canManage && <CreateButton label="New event" onClick={openForm} className="hidden md:inline-flex" />}
         </div>
       </div>
 
-      {renderContent()}
+      <div ref={stageRef} className="relative flex flex-col gap-3">{renderContent()}</div>
 
       {canManage && <Fab actions={[{ key: 'new', label: 'New event', icon: Plus, onClick: openForm }]} />}
 

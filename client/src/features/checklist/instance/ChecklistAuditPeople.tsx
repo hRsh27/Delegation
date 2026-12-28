@@ -38,6 +38,8 @@ export const AuditStatusChip = ({ status }: { status: AuditStatus }) => {
       return <Badge variant="warning"><Camera aria-hidden />Photo needed</Badge>;
     case 'flagged':
       return <Badge variant="warning">Flagged</Badge>;
+    case 'fix':
+      return <Badge variant="destructive">Sent back</Badge>;
     case 'na':
       return <Badge variant="neutral"><Ban strokeWidth={2.5} aria-hidden />Not applicable</Badge>;
     case 'progress':

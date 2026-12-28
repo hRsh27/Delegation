@@ -31,7 +31,7 @@ const TicketBoardCardComponent = ({ ticket, onOpen, departmentName }: TicketBoar
   };
 
   return (
-    <div role="button" tabIndex={0} {...prefetchHandlers} onClick={() => onOpen(ticket)} onKeyDown={openOnKey} className={WORK_BOARD_CARD_CLASS}>
+    <div data-view-part="" role="button" tabIndex={0} {...prefetchHandlers} onClick={() => onOpen(ticket)} onKeyDown={openOnKey} className={WORK_BOARD_CARD_CLASS}>
       <div className="flex min-w-0 items-center justify-between gap-2">
         <TicketCardPriority ticket={ticket} />
         <span className="shrink-0 t-meta font-medium tabular-nums text-text-muted" title={`${ticketCode(ticket.id)}, sent ${new Date(ticket.createdAt).toLocaleString()}`}>
@@ -40,7 +40,7 @@ const TicketBoardCardComponent = ({ ticket, onOpen, departmentName }: TicketBoar
       </div>
 
       <div className="flex min-w-0 flex-col gap-1">
-        <h4 className={WORK_TITLE_CLASS}>{ticket.title}</h4>
+        <h4 data-view-key={ticket.id} className={WORK_TITLE_CLASS}>{ticket.title}</h4>
         {meta && <p className="t-meta font-medium text-text-muted line-clamp-1 break-words" title={meta}>{meta}</p>}
       </div>
 

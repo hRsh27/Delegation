@@ -35,6 +35,7 @@ import {
   PageNav,
   useConfirm,
 } from "../../../components";
+import { useViewSwap } from '@/lib/useViewSwap';
 
 type SortKey = "name" | "members";
 const SORT_LABEL: Record<SortKey, string> = { name: "Name A-Z", members: "Members, most first" };
@@ -69,6 +70,7 @@ export const DepartmentList = () => {
   const [form, setForm] = useState<FormTarget | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useDirectoryView();
+  const { stageRef, swapView } = useViewSwap(view, setView);
   const isNarrow = useMediaQuery('(max-width: 639px)');
   const showTable = view === 'table' && !isNarrow;
 
@@ -326,7 +328,7 @@ export const DepartmentList = () => {
         searchLabel="Search departments"
         searchPlaceholder="Search departments"
         {...list.toolbar}
-        views={{ tabs: DIRECTORY_VIEW_TABS, value: view, onChange: setView, storageKey: 'view:directory' }}
+        views={{ tabs: DIRECTORY_VIEW_TABS, value: view, onChange: swapView, storageKey: 'view:directory' }}
         newLabel="New department"
         onNew={() => setForm({ storeId: storeId || undefined })}
         onPreloadForm={loadDepartmentForm}
@@ -355,7 +357,7 @@ export const DepartmentList = () => {
         <InlineError message="Member counts aren't loading." onRetry={() => refetchUsers()} />
       )}
 
-      {renderContent()}
+      <div ref={stageRef} className="relative flex flex-col gap-3">{renderContent()}</div>
 
       {showTable && list.pageNav.totalPages > 1 && <PageNav {...list.pageNav} className="pt-1" />}
 

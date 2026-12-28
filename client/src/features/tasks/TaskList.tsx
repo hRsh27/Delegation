@@ -39,6 +39,7 @@ import { useAuth } from "../../context/AuthContext";
 import { OWN_SCOPE_ROLES } from "../../api/auth";
 import { useNotificationsQuery, useMarkNotificationReadMutation } from "../notifications/hooks";
 import { readQuickFilterParam } from "../../lib/readQuickFilterParam";
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const QUICK_FILTER_VALUES = ["pending", "completed", "due", "delayed"] as const;
 
@@ -218,6 +219,7 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
       return params;
     }, { replace: true });
   };
+  const { stageRef, swapView } = useViewSwap(view, changeView);
 
   const [quickFilter, setQuickFilter] = useState<QuickFilterKey | null>(
     () => readQuickFilterParam(searchParams, QUICK_FILTER_VALUES),
@@ -611,7 +613,7 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
       
         <div className="flex items-center gap-x-3 gap-y-2 flex-wrap">
           <div className="hidden sm:block">
-            <ViewToggle tabs={VIEW_TABS} value={view} onChange={changeView} storageKey={`view:tasks:${user?.id ?? "anon"}`} />
+            <ViewToggle tabs={VIEW_TABS} value={view} onChange={swapView} storageKey={`view:tasks:${user?.id ?? "anon"}`} />
           </div>
 
           <SearchField
@@ -707,48 +709,7 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
           ))}
         </ul>
       )}
-      {isPending && (view === 'table' || view === 'timeline') && (
-        <div className="hidden sm:block">
-          <TableSkeleton label="Loading delegations" />
-        </div>
-      )}
-      {isPending && view === 'list' && (
-        <ul className="hidden sm:flex flex-col gap-3" role="status" aria-label="Loading delegations">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <li key={i} className="flex items-center gap-4 p-4 rounded-2xl border border-border/60 bg-surface">
-              <div className="flex flex-1 min-w-0 flex-col gap-2">
-                <Skeleton className="h-4 w-2/3 rounded-md" />
-                <Skeleton className="h-3 w-1/3 rounded-md" />
-              </div>
-              <Skeleton className="h-6 w-20 rounded-full shrink-0" />
-              <Skeleton className="size-7 rounded-full shrink-0" />
-            </li>
-          ))}
-        </ul>
-      )}
-      {isPending && view === 'board' && (
-        <div className="hidden sm:grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-start" role="status" aria-label="Loading delegations">
-          {Array.from({ length: 4 }).map((_, col) => (
-            <div key={col} className="flex flex-col gap-3 p-3 bg-surface-hover/30 border border-border/60 rounded-2xl">
-              <div className="px-2 pt-2">
-                <Skeleton className="h-6 w-32 rounded-md" />
-              </div>
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="flex flex-col gap-3 p-3.5 rounded-2xl border border-border/60 bg-surface">
-                  <Skeleton className="h-5 w-3/4 rounded-md" />
-                  <Skeleton className="h-4 w-1/2 rounded-md" />
-                  <div className="flex justify-between items-center pt-2">
-                    <Skeleton className="h-5 w-16 rounded-md" />
-                    <Skeleton className="w-7 h-7 rounded-full" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
 
-      
       {isError && (
         <InlineError message="We couldn't load your delegations. Check your connection and try again." onRetry={() => void refetchTasks()} />
       )}
@@ -768,56 +729,103 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
       )}
 
     
+      <div ref={stageRef} className="relative empty:hidden">
+        {isPending && (view === 'table' || view === 'timeline') && (
+          <div className="hidden sm:block">
+            <TableSkeleton label="Loading delegations" />
+          </div>
+        )}
+        {isPending && view === 'list' && (
+          <ul className="hidden sm:flex flex-col gap-3" role="status" aria-label="Loading delegations">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <li key={i} className="flex items-center gap-4 p-4 rounded-2xl border border-border/60 bg-surface">
+                <div className="flex flex-1 min-w-0 flex-col gap-2">
+                  <Skeleton className="h-4 w-2/3 rounded-md" />
+                  <Skeleton className="h-3 w-1/3 rounded-md" />
+                </div>
+                <Skeleton className="h-6 w-20 rounded-full shrink-0" />
+                <Skeleton className="size-7 rounded-full shrink-0" />
+              </li>
+            ))}
+          </ul>
+        )}
+        {isPending && view === 'board' && (
+          <div className="hidden sm:grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-start" role="status" aria-label="Loading delegations">
+            {Array.from({ length: 4 }).map((_, col) => (
+              <div key={col} className="flex flex-col gap-3 p-3 bg-surface-hover/30 border border-border/60 rounded-2xl">
+                <div className="px-2 pt-2">
+                  <Skeleton className="h-6 w-32 rounded-md" />
+                </div>
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="flex flex-col gap-3 p-3.5 rounded-2xl border border-border/60 bg-surface">
+                    <Skeleton className="h-5 w-3/4 rounded-md" />
+                    <Skeleton className="h-4 w-1/2 rounded-md" />
+                    <div className="flex justify-between items-center pt-2">
+                      <Skeleton className="h-5 w-16 rounded-md" />
+                      <Skeleton className="w-7 h-7 rounded-full" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {!isPending && !isError && !isEmpty && (
+          <>
+            {view === 'list' && (
+              <TaskListView
+                tasks={sorted}
+                departmentNames={departmentNames}
+                assigneeNames={assigneeNames}
+                onOpen={handleOpen}
+                fields={fieldVisibility}
+                newlyAssignedTaskIds={newlyAssignedTaskIds}
+              />
+            )}
+
+            {view === 'table' && (
+              <TaskTable
+                tasks={sorted}
+                assigneeNames={assigneeNames}
+                departmentNames={departmentNames}
+                onOpen={handleOpen}
+                fields={fieldVisibility}
+                newlyAssignedTaskIds={newlyAssignedTaskIds}
+              />
+            )}
+
+            {view === 'timeline' && (
+              <TaskTimeline
+                tasks={sorted}
+                assigneeNames={assigneeNames}
+                departmentNames={departmentNames}
+                onOpen={handleOpen}
+                fields={fieldVisibility}
+                newlyAssignedTaskIds={newlyAssignedTaskIds}
+              />
+            )}
+
+            {view === 'board' && (
+              <TaskBoard
+                tasks={sorted}
+                assigneeNames={assigneeNames}
+                departmentNames={departmentNames}
+                isVerifier={isVerifier}
+                onOpen={handleOpen}
+                onAddTask={openCreateForm}
+                fields={fieldVisibility}
+                newlyAssignedTaskIds={newlyAssignedTaskIds}
+                isFiltered={isFiltered}
+                groupBy={boardGroupBy}
+              />
+            )}
+          </>
+        )}
+      </div>
+
       {!isPending && !isError && !isEmpty && (
         <div className="pb-12">
-          {view === 'list' && (
-            <TaskListView
-              tasks={sorted}
-              departmentNames={departmentNames}
-              assigneeNames={assigneeNames}
-              onOpen={handleOpen}
-              fields={fieldVisibility}
-              newlyAssignedTaskIds={newlyAssignedTaskIds}
-            />
-          )}
-
-          {view === 'table' && (
-            <TaskTable
-              tasks={sorted}
-              assigneeNames={assigneeNames}
-              departmentNames={departmentNames}
-              onOpen={handleOpen}
-              fields={fieldVisibility}
-              newlyAssignedTaskIds={newlyAssignedTaskIds}
-            />
-          )}
-
-          {view === 'timeline' && (
-            <TaskTimeline
-              tasks={sorted}
-              assigneeNames={assigneeNames}
-              departmentNames={departmentNames}
-              onOpen={handleOpen}
-              fields={fieldVisibility}
-              newlyAssignedTaskIds={newlyAssignedTaskIds}
-            />
-          )}
-
-          {view === 'board' && (
-            <TaskBoard
-              tasks={sorted}
-              assigneeNames={assigneeNames}
-              departmentNames={departmentNames}
-              isVerifier={isVerifier}
-              onOpen={handleOpen}
-              onAddTask={openCreateForm}
-              fields={fieldVisibility}
-              newlyAssignedTaskIds={newlyAssignedTaskIds}
-              isFiltered={isFiltered}
-              groupBy={boardGroupBy}
-            />
-          )}
-
           {paged && pagedQuery.hasNextPage && (
             <div className="flex justify-center pt-4">
               <Button variant="outline" size="sm" isLoading={pagedQuery.isFetchingNextPage} onClick={() => { void pagedQuery.fetchNextPage(); }}>

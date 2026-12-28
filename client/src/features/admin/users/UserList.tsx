@@ -46,6 +46,7 @@ import {
   PageNav,
   useConfirm,
 } from '../../../components';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const PAGE_SIZE = 24;
 const BULK_LIMIT = 100;
@@ -115,6 +116,7 @@ export const UserList = () => {
   const { filters, filtered, pageRows } = list;
   // On a phone the cards are already a list, so only the by-store view stays separate.
   const view = phone && list.view !== 'group' ? 'cards' : list.view;
+  const { stageRef, swapView } = useViewSwap(view, list.setView);
 
   const departmentChoices = useMemo(() => departmentOptions(departments ?? [], stores ?? []), [departments, stores]);
   const occupationChoices = useMemo(
@@ -350,7 +352,7 @@ export const UserList = () => {
         dir={list.dir}
         onSort={list.setSort}
         view={view}
-        onView={list.setView}
+        onView={swapView}
         hasFilters={list.hasFilters}
         onClear={list.clearFilters}
         departmentOptions={departmentChoices}
@@ -383,7 +385,7 @@ export const UserList = () => {
         }
       />
 
-      {renderContent()}
+      <div ref={stageRef} className="relative flex flex-col gap-3">{renderContent()}</div>
 
       {importing && <UserImportModal onClose={() => setImporting(false)} />}
 

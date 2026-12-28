@@ -55,7 +55,7 @@ const TicketTableComponent = ({ tickets, departmentNames, storeNames, categoryNa
             >
               <td className={cn(TD_CLASS, TD_STICKY_CLASS)}>
                 <div className="flex min-w-0 flex-col gap-1">
-                  <span className="t-card font-display font-semibold text-text leading-snug line-clamp-2 break-words" title={ticket.title}>{ticket.title}</span>
+                  <span className="t-card font-display font-semibold text-text leading-snug line-clamp-2 break-words" data-view-key={ticket.id} title={ticket.title}>{ticket.title}</span>
                   <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <span className="font-mono text-text-muted">{ticketCode(ticket.id)}</span>
                     <TicketCardTags ticket={ticket} />

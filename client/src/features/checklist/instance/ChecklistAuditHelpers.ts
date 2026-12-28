@@ -5,7 +5,7 @@ import type {
 } from '../../../api/checklistInstances';
 import { owesPhoto } from '../teamCheckPhotos';
 
-export type AuditStatus = 'new' | 'progress' | 'photo' | 'done' | 'flagged' | 'na';
+export type AuditStatus = 'new' | 'fix' | 'progress' | 'photo' | 'done' | 'flagged' | 'na';
 
 export interface AuditPerson {
   id:     string;
@@ -22,6 +22,8 @@ export const auditStatus = (item: ChecklistInstanceItem, s: ChecklistInstanceIte
   if (s.isDone && s.isNotApplicable) return 'na';
   if (owesPhoto(item, s)) return 'photo';
   if (s.isDone) return s.accessories.some(a => !a.checked) ? 'flagged' : 'done';
+  // Sent back by the reviewer. Everyone the reviewer left out is still done.
+  if (item.sendBackNote) return 'fix';
   const started = s.accessories.some(a => a.checked) || (s.images?.length ?? 0) > 0 || !!s.remarks?.trim();
   return started ? 'progress' : 'new';
 };

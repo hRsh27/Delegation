@@ -236,7 +236,7 @@ describe("audits", () => {
         })
         const run = await runOf(id)
         const [uniform, mirror] = await itemsOf(run.id)
-        type Person = { id: string; userId: { id: string }; accessories: { name: string; checked: boolean; isCritical: boolean; points: number }[] }
+        type Person = { id: string; userId: { id: string; firstName: string }; accessories: { name: string; checked: boolean; isCritical: boolean; points: number }[] }
         const people = async () => {
             const res = await call("worker", "get", `/checklist-instances/${run.id}`)
             return (res.body.data.items as { id: string; submissions: Person[] }[]).find((i) => i.id === uniform!.id)!.submissions
@@ -252,6 +252,8 @@ describe("audits", () => {
             .field("captureMethod", "GALLERY").attach("images", photoFile, { filename: "uniform.jpg", contentType: "image/jpeg" })
         const submit = () => call("worker", "patch", `/checklist-instances/${run.id}/submit`)
 
+        const firstNames = (await people()).map((p) => p.userId.firstName)
+        expect(firstNames).toEqual([...firstNames].sort((a, b) => a.localeCompare(b)))
         for (const person of await people()) expect(person.accessories.map((a) => a.name)).toEqual(list)
         const [first, second] = [await personAt(ids.worker), await personAt(ids.admin)]
         expect(first.accessories[0]).toMatchObject({ name: "Shirt", isCritical: true, points: 1 })
@@ -299,6 +301,37 @@ describe("audits", () => {
         expect((await call("admin", "patch", `/checklist-instances/${run.id}/verify`).send({ action: "APPROVE" })).status).toBe(200)
         expect(await runOf(id)).toMatchObject({ verificationStatus: "APPROVED", verifiedBy: ids.admin })
         expect(await onBoard()).toMatchObject({ pending: 0, approved: 1 })
+    })
+
+    it("sends one person of a uniform check back and keeps everyone else done", async () => {
+        const id = await create({
+            scoringMode: "POINTS",
+            items: [{ label: "Uniform", itemType: "AUDIT", auditUserIds: [ids.worker, ids.admin], accessories: ["Shirt", "Badge"] }],
+        })
+        const run = await runOf(id)
+        const [uniform] = await itemsOf(run.id)
+        const people = () => db.select().from(checklistInstanceItemSubmissions).where(eq(checklistInstanceItemSubmissions.itemId, uniform!.id))
+        const base = "/checklist-instance-item-submissions"
+        for (const person of await people()) {
+            await call("worker", "patch", `${base}/${person.id}/accessories`).send({ accessories: [{ name: "Shirt", checked: true }, { name: "Badge", checked: person.userId !== ids.worker }] })
+            await call("worker", "post", `${base}/${person.id}/images`).field("captureMethod", "GALLERY").attach("images", photoFile, { filename: "uniform.jpg", contentType: "image/jpeg" })
+            expect((await call("worker", "patch", `${base}/${person.id}`).send({ isDone: true })).status).toBe(200)
+        }
+        const submit = () => call("worker", "patch", `/checklist-instances/${run.id}/submit`)
+        expect((await submit()).status).toBe(200)
+
+        const missing = (await people()).find((p) => p.userId === ids.worker)!
+        const sendBack = (submissionIds: string[]) => call("admin", "patch", `/checklist-instances/${run.id}/send-back`).send({ itemIds: [uniform!.id], note: "Get the badge", submissionIds })
+        expect((await sendBack([missing.id, "someone-else"])).status).toBe(400)
+        expect((await sendBack([missing.id])).status).toBe(200)
+        expect((await itemsOf(run.id))[0]!.isDone).toBe(false)
+        expect((await people()).map((p) => [p.userId, p.isDone]).sort()).toEqual([[ids.worker, false], [ids.admin, true]].sort())
+
+        // Only that person has to be checked again before it can go in.
+        expect((await submit()).status).toBe(400)
+        expect((await call("worker", "patch", `${base}/${missing.id}`).send({ isDone: true })).status).toBe(200)
+        expect((await submit()).status).toBe(200)
+        expect((await runOf(id)).verificationStatus).toBe("PENDING_APPROVAL")
     })
 
     it("finishes a uniform audit on its marks when nobody checked has anything missing", async () => {

@@ -3,7 +3,9 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Camera, CameraOff, Check, Flashlight, FlashlightOff, RefreshCw, SwitchCamera, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '../../../components';
+import { SCREEN_FADE, SCREEN_RISE } from '../../../components/ui/fullScreenMotion';
 import { useCloseOnBack } from '../../../lib/useCloseOnBack';
+import { useExitGhost } from '../../../lib/useExitGhost';
 import { drawFrame, uprightTurn, watchHeldQuarter, type Quarter } from '../../../lib/phoneTilt';
 import { MAX_LIVE_PHOTOS, isTouchPhone, type CameraFacing } from './cameraSupport';
 
@@ -41,6 +43,8 @@ const errorState = (err: unknown): CameraState => {
 const frameSize = () => (isTouchPhone() ? { width: { ideal: 1920 }, height: { ideal: 1080 } } : { width: { ideal: 2560 }, height: { ideal: 1440 } });
 
 export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limit = MAX_LIVE_PHOTOS, onDone, onFallback, initialFacing = 'environment' }: LiveCameraDialogProps) => {
+  const overlayRef = useExitGhost<HTMLDivElement>();
+  const contentRef = useExitGhost<HTMLDivElement>();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const trackRef = useRef<MediaStreamTrack | null>(null);
@@ -186,8 +190,8 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[90] bg-black" />
-        <DialogPrimitive.Content aria-label={title} aria-describedby={undefined} className="fixed inset-0 z-[90] flex flex-col overflow-hidden bg-black outline-none">
+        <DialogPrimitive.Overlay ref={overlayRef} className={`fixed inset-0 z-[90] bg-black/90 ${SCREEN_FADE}`} />
+        <DialogPrimitive.Content ref={contentRef} aria-label={title} aria-describedby={undefined} className={`fixed inset-0 z-[90] flex flex-col overflow-hidden bg-black outline-none ${SCREEN_RISE}`}>
           <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
 
           <div className="relative flex-1 min-h-0">
