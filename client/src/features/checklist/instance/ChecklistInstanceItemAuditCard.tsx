@@ -1,4 +1,4 @@
-import { memo, useContext, useEffect, useId, useRef, useState } from 'react';
+import { memo, useContext, useId, useRef, useState } from 'react';
 import { Ban, Camera, Check, CheckCheck, ImageUp, MessageSquarePlus, RotateCcw, TriangleAlert, X } from 'lucide-react';
 import { Button, ChecklistProgressBar, Textarea } from '../../../components';
 import { Badge } from '../../../components/ui/badge';
@@ -24,6 +24,7 @@ import { AuditAvatar, AuditPeopleList, AuditPersonPicker, AuditStatusChip } from
 import { owesPhoto, personPhotos } from '../teamCheckPhotos';
 import { auditStatus, dressTypeChoices, uniformLabel, type AuditPerson } from './ChecklistAuditHelpers';
 import { AuditCaptureButton, AuditDressTypePicker, AuditStepHeader, AuditTickRow, AuditUniformChip, CriticalMark } from './ChecklistAuditTicks';
+import { useStepSlide } from '@/lib/useStepSlide';
 import { useLatestStep } from '@/lib/useUndoHistory';
 import { useCanReopen } from './useCanReopen';
 import { useSavedDraft } from './useSavedDraft';
@@ -88,20 +89,21 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
     const after = [...submissions.slice(at + 1), ...submissions.slice(0, at)];
     return after.find(s => !s.isDone) ?? after.find(s => owesPhoto(item, s));
   };
-  const goToNextPending = (fromId: string) => {
-    const next = findNextPending(fromId);
-    if (next) setSelectedId(next.id);
-  };
 
   const detailRef = useRef<HTMLDivElement>(null);
-  const firstRun = useRef(true);
-  const selectedKey = selected?.id;
-  useEffect(() => {
-    if (firstRun.current) { firstRun.current = false; return; }
+  const { stageRef, stepRef, keepStep } = useStepSlide(selected ? submissions.indexOf(selected) : 0, () => {
     const el = detailRef.current;
     if (el && el.getBoundingClientRect().top < TOP_BAR_PX + parseFloat(getComputedStyle(el).scrollMarginTop)) el.scrollIntoView({ block: 'start' });
-  }, [selectedKey]);
-
+  });
+  const showPerson = (id: string) => {
+    if (id === selected?.id) return;
+    keepStep();
+    setSelectedId(id);
+  };
+  const goToNextPending = (fromId: string) => {
+    const next = findNextPending(fromId);
+    if (next) showPerson(next.id);
+  };
   const people: AuditPerson[] = submissions.map(s => ({
     id:     s.id,
     name:   personName(s),
@@ -151,7 +153,7 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
                 <li key={s.id}>
                   <button
                     type="button"
-                    onClick={() => setSelectedId(s.id)}
+                    onClick={() => showPerson(s.id)}
                     className="min-h-11 sm:min-h-8 pointer-coarse:min-h-11 text-left underline-offset-2 hover:underline cursor-pointer outline-none rounded-sm focus-visible:ring-2 focus-visible:ring-danger/40"
                   >
                     <span className="font-semibold">{personName(s)}, {auditPct(score)}%</span>
@@ -174,7 +176,7 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-x-5 lg:items-start">
           {people.length > 1 && (
             <div className="lg:hidden">
-              <AuditPersonPicker people={people} selectedId={selected?.id ?? null} doneCount={submittedCount} onSelect={setSelectedId} />
+              <AuditPersonPicker people={people} selectedId={selected?.id ?? null} doneCount={submittedCount} onSelect={showPerson} />
             </div>
           )}
           <div
@@ -183,24 +185,29 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
             className="hidden lg:flex lg:flex-col lg:gap-2 lg:sticky lg:top-28 lg:max-h-[calc(100dvh_-_10rem)]"
           >
             <p id={peopleLabelId} className="t-meta font-semibold text-text-secondary">People</p>
-            <AuditPeopleList people={people} selectedId={selected?.id ?? null} onSelect={setSelectedId} />
+            <AuditPeopleList people={people} selectedId={selected?.id ?? null} onSelect={showPerson} />
           </div>
 
           <div ref={detailRef} className="min-w-0 scroll-mt-38 lg:scroll-mt-28 lg:pl-5 lg:border-l lg:border-border/60">
-            {selected && (
-              <SubmissionPanel
-                key={selected.id}
-                item={item}
-                submission={selected}
-                instanceId={instanceId}
-                storeName={storeName(selected.userId?.storeId ?? null)}
-                isMe={!!currentUserId && selected.userId?.id === currentUserId}
-                interactive={interactive}
-                namedAbove={people.length > 1}
-                onSubmitted={goToNextPending}
-                onNext={findNextPending(selected.id) ? () => goToNextPending(selected.id) : undefined}
-              />
-            )}
+            {/* As wide as the card, so a person slides in from its edge. */}
+            <div ref={stageRef} className="relative -mx-3.5 sm:-mx-4 lg:mx-0">
+              <div ref={stepRef} className="px-3.5 sm:px-4 lg:px-0">
+                {selected && (
+                  <SubmissionPanel
+                    key={selected.id}
+                    item={item}
+                    submission={selected}
+                    instanceId={instanceId}
+                    storeName={storeName(selected.userId?.storeId ?? null)}
+                    isMe={!!currentUserId && selected.userId?.id === currentUserId}
+                    interactive={interactive}
+                    namedAbove={people.length > 1}
+                    onSubmitted={goToNextPending}
+                    onNext={findNextPending(selected.id) ? () => goToNextPending(selected.id) : undefined}
+                  />
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -403,7 +410,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   return (
     <section
       aria-label={`Check for ${name}`}
-      className="flex flex-col gap-4 animate-in fade-in duration-200 ease-out"
+      className="flex flex-col gap-4"
     >
       <div className={cn('flex items-center gap-3', namedAbove ? 'lg:min-h-11' : 'min-h-11')}>
         <span className={cn('flex', namedAbove && 'max-lg:hidden')}><AuditAvatar name={name} size="panel" status={status} /></span>

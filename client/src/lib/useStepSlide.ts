@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef } from 'react';
-import { copyLiveState, lifelessCopy } from '@/lib/useExitGhost';
+import { copyLiveState, lifelessCopy } from './useExitGhost';
 
 const GLIDE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 /** On a phone the steps swap like the app's pages, edge to edge. Wider, a short glide with a fade is enough. */
 const PHONE = { ms: 280, travel: '100%', fades: false } as const;
 const WIDE = { ms: 260, travel: '3rem', fades: true } as const;
+/** For a step that changed on its own, with nothing kept to leave. */
+const APPEAR_MS = 180;
 /** How far into the glide the old step has faded out and the new one starts to show, so their words never overlap. */
 const HANDOVER = 0.4;
 
@@ -41,7 +43,11 @@ export const useStepSlide = (step: number, toTop: () => void) => {
     leaving.current = null;
     const stage = stageRef.current;
     const entering = stepRef.current;
-    if (!old || !stage || !entering) return;
+    if (!stage || !entering || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!old) {
+      const appearing = entering.animate([{ opacity: 0 }, { opacity: 1 }], { duration: APPEAR_MS, easing: 'ease-out' });
+      return () => appearing.cancel();
+    }
 
     const { ms, travel, fades } = window.matchMedia('(max-width: 767px)').matches ? PHONE : WIDE;
     const timing: KeyframeAnimationOptions = { duration: ms, easing: GLIDE };

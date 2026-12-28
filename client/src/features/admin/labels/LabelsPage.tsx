@@ -11,6 +11,7 @@ import { LabelRow } from './LabelRow';
 import { SelectBox } from './labelParts';
 import type { LabelItemProps } from './labelItem';
 import { LIST_COLS, USAGE_KINDS, isUnused, plural } from './labelUsage';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 type LabelView = 'cards' | 'list';
 type Show = 'all' | 'used' | 'unused' | 'dupes';
@@ -67,6 +68,7 @@ export const LabelsPage = () => {
   const bulkDelete = useBulkDeleteTagsMutation();
   const merge = useMergeTagsMutation();
   const [view, setView] = useState<LabelView>('cards');
+  const { stageRef, swapView } = useViewSwap(view, setView);
   const [show, setShow] = useState<Show>('all');
   const [search, setSearch] = useState('');
   const [selecting, setSelecting] = useState(false);
@@ -200,7 +202,7 @@ export const LabelsPage = () => {
                   </Button>
                 )}
                 <div className="max-sm:hidden">
-                  <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey="view:labels" shortcuts={false} iconOnly />
+                  <ViewToggle tabs={VIEW_TABS} value={view} onChange={swapView} storageKey="view:labels" shortcuts={false} iconOnly />
                 </div>
                 {canEdit && (
                   <Button variant="primary" size="sm" onClick={() => setEditing('new')} aria-label="New label" className="h-9 font-display font-semibold max-sm:size-11 max-sm:p-0">
@@ -215,24 +217,26 @@ export const LabelsPage = () => {
               <EmptyState icon={Tags} title="No labels match" description="Try another word, or show every label." action={{ label: 'Show all labels', onClick: clearFilters }} />
             )}
 
-            {shown.length > 0 && view === 'cards' && (
-              <ul className={CARD_GRID}>
-                {shown.map((tag) => <LabelCard key={tag.id} {...itemProps(tag)} />)}
-              </ul>
-            )}
-
-            {shown.length > 0 && view === 'list' && (
-              <div className={LIST_FRAME}>
-                <div className="hidden items-center gap-3 bg-surface-hover/60 px-4 py-2 t-meta font-display font-semibold text-text-secondary sm:flex">
-                  <span className="flex-1">Label</span>
-                  {USAGE_KINDS.map(({ key, heading }) => <span key={key} className={LIST_COLS.count}>{heading}</span>)}
-                  <span className={LIST_COLS.status}>Status</span>
-                </div>
-                <ul className="flex flex-col divide-y divide-border/60">
-                  {shown.map((tag) => <LabelRow key={tag.id} {...itemProps(tag)} />)}
+            <div ref={stageRef} className="relative empty:hidden">
+              {shown.length > 0 && view === 'cards' && (
+                <ul className={CARD_GRID}>
+                  {shown.map((tag) => <LabelCard key={tag.id} {...itemProps(tag)} />)}
                 </ul>
-              </div>
-            )}
+              )}
+
+              {shown.length > 0 && view === 'list' && (
+                <div className={LIST_FRAME}>
+                  <div className="hidden items-center gap-3 bg-surface-hover/60 px-4 py-2 t-meta font-display font-semibold text-text-secondary sm:flex">
+                    <span className="flex-1">Label</span>
+                    {USAGE_KINDS.map(({ key, heading }) => <span key={key} className={LIST_COLS.count}>{heading}</span>)}
+                    <span className={LIST_COLS.status}>Status</span>
+                  </div>
+                  <ul className="flex flex-col divide-y divide-border/60">
+                    {shown.map((tag) => <LabelRow key={tag.id} {...itemProps(tag)} />)}
+                  </ul>
+                </div>
+              )}
+            </div>
           </section>
 
           {selecting && (

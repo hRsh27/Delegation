@@ -87,7 +87,7 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
   })();
 
   return (
-    <div className="relative h-full">
+    <div data-view-part="" className="relative h-full">
     <Link
       viewTransition
       to={`/checklists/${instance.id}`}
@@ -106,7 +106,7 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
 
       <div className="flex min-w-0 flex-col gap-1.5">
         <p className="flex flex-col gap-0.5">
-          <span className="t-card font-display font-semibold text-text leading-snug line-clamp-2">{titleParts.name}</span>
+          <span data-view-key={instance.id} className="t-card font-display font-semibold text-text leading-snug line-clamp-2">{titleParts.name}</span>
           {titleParts.place && <span className="t-meta font-medium text-text-secondary leading-snug line-clamp-1" title={titleParts.place}>{titleParts.place}</span>}
         </p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-meta font-medium text-text-secondary">

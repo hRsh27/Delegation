@@ -33,7 +33,7 @@ import { BuilderStepper } from './wizard/BuilderStepper';
 import { BuilderStepFrame } from './wizard/BuilderStepFrame';
 import { BuilderReviewStep } from './wizard/BuilderReviewStep';
 import { BuilderFooter } from './wizard/BuilderFooter';
-import { useStepSlide } from './wizard/useStepSlide';
+import { useStepSlide } from '@/lib/useStepSlide';
 import { AuditBuilderContext, EmbeddedBuilderContext } from './embeddedBuilder';
 import { BuilderHeader } from './BuilderHeader';
 import { rangeProblem, rosterEnvelope, rosterFromPayload, rosterProblem, rosterToPayload, summariseRange, type ExhibitionDraft } from './exhibitionRange';

@@ -37,6 +37,7 @@ import { PeoplePicker } from '../../../components/userMultiSelect';
 import { readCsv, readOneOf, useUrlSync } from '../../../lib/useUrlSync';
 import type { ChecklistInstance, ChecklistInstanceStatus, ChecklistVerificationStatus } from '../../../api/checklistInstances';
 import type { ChecklistRecurrence } from '../../../api/checklistDefinitions';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 type View = 'list' | 'board' | 'table';
 /** What the list area shows: a picked view, the questions-only links, or (phones, one cadence) every question to answer in place. */
@@ -179,6 +180,7 @@ export const MyChecklists = () => {
   const [pickedView, setView] = useState<View>('board');
   const isNarrow = useMediaQuery(NARROW_QUERY);
   const view: View = isNarrow ? 'board' : pickedView;
+  const { stageRef, swapView } = useViewSwap(view, setView);
   // A JS check, not a CSS toggle: the feed mounts live answer cards, so it must not also render hidden beside the cards.
   const isPhone = useIsMobile();
   const [sort, setSort] = useState<SortKey>(() => readOneOf(searchParams, 'sort', SORT_KEYS) ?? 'recent');
@@ -445,7 +447,7 @@ export const MyChecklists = () => {
         )}
         {listMode === view && (
           <div className="shrink-0">
-            <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey={`view:checklists:${user?.id ?? "anon"}`} />
+            <ViewToggle tabs={VIEW_TABS} value={view} onChange={swapView} storageKey={`view:checklists:${user?.id ?? "anon"}`} />
           </div>
         )}
 
@@ -564,8 +566,6 @@ export const MyChecklists = () => {
       )}
 
       <div className="flex flex-col gap-6">
-        {isPending && <InstancesSkeleton view={listMode} />}
-
         {isError && (
           <InlineError message="We couldn't load your checklists. Check your connection and try again." onRetry={() => refetch()} />
         )}
@@ -584,7 +584,10 @@ export const MyChecklists = () => {
           />
         )}
 
-        {!isPending && !isError && instances.length > 0 && listBody[listMode]()}
+        <div ref={stageRef} className="relative empty:hidden">
+          {isPending && <InstancesSkeleton view={listMode} />}
+          {!isPending && !isError && instances.length > 0 && listBody[listMode]()}
+        </div>
 
         {!isPending && !isError && totalPages > 1 && (
           <div className="hidden sm:block">

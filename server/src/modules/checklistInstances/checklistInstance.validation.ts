@@ -77,6 +77,8 @@ export const sendBackChecklistInstanceSchema = z.object({
     note: z.string().trim().min(1, "Say what needs fixing.").max(1000),
     fixByHours: z.number().int().min(1).max(72).optional(),
     photoOnlyItemIds: z.array(z.string().min(1)).max(200).optional(),
+    /** The people a team check goes back for. A team check with nobody named goes back for everyone on it. */
+    submissionIds: z.array(z.string().min(1)).max(500).optional(),
 })
 
 export const revokeChecklistInstanceSchema = z.object({

@@ -25,6 +25,7 @@ import { checklistInstanceApi, type ChecklistInstance, type ChecklistInstanceSta
 import { useStoresQuery, useAssignableUsersQuery } from '../../tickets/hook';
 import { useChecklistInstanceSummaryQuery } from '../hook';
 import { runCadenceLabel, formatPeriodSpan, getInstanceView, isUnderReview, todayPeriodBoundIso, displayTitle } from '../checklistDisplay';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 type Tab = 'pending' | 'due' | 'overdue' | 'completed' | 'all';
 type Window = 'current' | 'longer';
@@ -145,6 +146,7 @@ export const TeamChecklists = () => {
     }, { replace: true });
     setPage(1);
   };
+  const { stageRef, swapView } = useViewSwap(layout, (next) => patch({ view: next === 'list' ? null : next }));
 
   const todayBound = todayPeriodBoundIso();
   const { from, to } = cadenceRange(cadence, unit, todayBound.slice(0, 10));
@@ -304,107 +306,109 @@ export const TeamChecklists = () => {
               </ChoiceWrap>
             </OptionSection>
           </OptionsSheet>
-          <ViewToggle tabs={VIEW_TABS} value={layout} onChange={(next) => patch({ view: next === 'list' ? null : next })} storageKey="view:team-checklists" />
+          <ViewToggle tabs={VIEW_TABS} value={layout} onChange={swapView} storageKey="view:team-checklists" />
         </div>
       </div>
 
       <AppliedFilters items={appliedFilters} onClearAll={clearFilters} />
 
-      <section aria-label="Checklists" className={cn('flex flex-col', framed ? cn(PANEL_CLASS, 'overflow-hidden') : 'gap-4')}>
-        {list.isError && !rows ? (
-          <div className="p-4"><InlineError message="Couldn't load the checklists." onRetry={() => void list.refetch()} /></div>
-        ) : list.isPending ? (
-          <BodySkeleton view={layout} />
-        ) : visible.length === 0 ? (
-          <EmptyState
-            icon={ClipboardList}
-            title={hiddenOnThisPage > 0 ? `Nothing on page ${page} matches` : filtered ? 'No checklists match' : isDatedCadence(cadence) ? `No ${cadenceWord(cadence)} checklist here` : tab === 'pending' ? 'Nothing pending' : 'Nothing here'}
-            description={hiddenOnThisPage > 0
-              ? `${hiddenOnThisPage} on this page ${hiddenOnThisPage === 1 ? 'was' : 'were'} hidden by your search or the Not started filter. There ${totalPages - page === 1 ? 'is 1 more page' : `are ${totalPages - page} more pages`} to look through.`
-              : filtered ? 'Try clearing a filter or the search.' : emptyHint}
-            action={hiddenOnThisPage > 0 && page < totalPages
-              ? { label: 'Look on the next page', onClick: () => setPage(page + 1) }
-              : filtered
-                ? { label: 'Clear the search and filters', onClick: clearFilters }
-                : undefined}
-          />
-        ) : layout === 'table' ? (
-          <ChecklistInstanceTable
-            instances={visible}
-            storeNameById={storeNames}
-            peopleNameById={peopleNames}
-            lookupsPending={!stores || !people}
-          />
-        ) : layout === 'card' ? (
-          <div className={cn(CARD_GRID_CLASS, 'animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out motion-reduce:animate-none')}>
-            {visible.map((instance) => <ChecklistInstanceCard key={instance.id} instance={instance} assignees={assigneesOf(instance)} storeName={storeNames.get(instance.storeId)} />)}
-          </div>
-        ) : layout === 'board' ? (
-          <ChecklistInstanceBoard instances={visible} assigneesOf={assigneesOf} storeNameOf={storeNameOf} />
-        ) : (
-          <ul className="flex flex-col divide-y divide-border/60">
-            {visible.map((instance) => {
-              const view = getInstanceView(instance, now);
-              const reviewed = isUnderReview(instance, view);
-              const store = storeNames.get(instance.storeId);
-              const late = view.overdue && !view.isComplete;
-              const barTone = (late && 'bg-vivid-red') || (view.isComplete && 'bg-vivid-green') || 'bg-primary-600 dark:bg-primary-400';
-              return (
-                <li key={instance.id} className="relative">
-                  <span className={cn('absolute inset-y-2.5 left-0 w-1 rounded-r-full', barTone)} aria-hidden="true" />
-                  <Link
-                    to={`/checklists/${instance.id}`}
-                    viewTransition
-                    className="group flex min-h-16 items-center gap-3 py-3 pl-4 pr-4 outline-none transition-colors duration-150 hover:bg-surface-hover/50 focus-visible:bg-surface-hover active:bg-surface-hover sm:pl-5 sm:pr-5"
-                  >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-500/10 text-primary-700 dark:text-primary-300">
-                      <ClipboardList className="size-5" strokeWidth={2.25} aria-hidden="true" />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <span className="line-clamp-2 leading-snug t-card font-display font-semibold text-text">{displayTitle(instance.title)}</span>
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        {!reviewed && view.done > 0 && <IconChip icon={Clock3} tone="bg-priority-medium" label={`In progress ${view.done}/${view.total}`} />}
-                        <RunStatusChips instance={instance} now={now} />
+      <div ref={stageRef} className="relative">
+        <section aria-label="Checklists" className={cn('flex flex-col', framed ? cn(PANEL_CLASS, 'overflow-hidden') : 'gap-4')}>
+          {list.isError && !rows ? (
+            <div className="p-4"><InlineError message="Couldn't load the checklists." onRetry={() => void list.refetch()} /></div>
+          ) : list.isPending ? (
+            <BodySkeleton view={layout} />
+          ) : visible.length === 0 ? (
+            <EmptyState
+              icon={ClipboardList}
+              title={hiddenOnThisPage > 0 ? `Nothing on page ${page} matches` : filtered ? 'No checklists match' : isDatedCadence(cadence) ? `No ${cadenceWord(cadence)} checklist here` : tab === 'pending' ? 'Nothing pending' : 'Nothing here'}
+              description={hiddenOnThisPage > 0
+                ? `${hiddenOnThisPage} on this page ${hiddenOnThisPage === 1 ? 'was' : 'were'} hidden by your search or the Not started filter. There ${totalPages - page === 1 ? 'is 1 more page' : `are ${totalPages - page} more pages`} to look through.`
+                : filtered ? 'Try clearing a filter or the search.' : emptyHint}
+              action={hiddenOnThisPage > 0 && page < totalPages
+                ? { label: 'Look on the next page', onClick: () => setPage(page + 1) }
+                : filtered
+                  ? { label: 'Clear the search and filters', onClick: clearFilters }
+                  : undefined}
+            />
+          ) : layout === 'table' ? (
+            <ChecklistInstanceTable
+              instances={visible}
+              storeNameById={storeNames}
+              peopleNameById={peopleNames}
+              lookupsPending={!stores || !people}
+            />
+          ) : layout === 'card' ? (
+            <div className={CARD_GRID_CLASS}>
+              {visible.map((instance) => <ChecklistInstanceCard key={instance.id} instance={instance} assignees={assigneesOf(instance)} storeName={storeNames.get(instance.storeId)} />)}
+            </div>
+          ) : layout === 'board' ? (
+            <ChecklistInstanceBoard instances={visible} assigneesOf={assigneesOf} storeNameOf={storeNameOf} />
+          ) : (
+            <ul className="flex flex-col divide-y divide-border/60">
+              {visible.map((instance) => {
+                const view = getInstanceView(instance, now);
+                const reviewed = isUnderReview(instance, view);
+                const store = storeNames.get(instance.storeId);
+                const late = view.overdue && !view.isComplete;
+                const barTone = (late && 'bg-vivid-red') || (view.isComplete && 'bg-vivid-green') || 'bg-primary-600 dark:bg-primary-400';
+                return (
+                  <li key={instance.id} className="relative">
+                    <span className={cn('absolute inset-y-2.5 left-0 w-1 rounded-r-full', barTone)} aria-hidden="true" />
+                    <Link
+                      to={`/checklists/${instance.id}`}
+                      viewTransition
+                      className="group flex min-h-16 items-center gap-3 py-3 pl-4 pr-4 outline-none transition-colors duration-150 hover:bg-surface-hover/50 focus-visible:bg-surface-hover active:bg-surface-hover sm:pl-5 sm:pr-5"
+                    >
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-500/10 text-primary-700 dark:text-primary-300">
+                        <ClipboardList className="size-5" strokeWidth={2.25} aria-hidden="true" />
                       </span>
-                      <span className="line-clamp-1 t-meta font-medium text-text-muted">
-                        {[store, assigneeNames(instance.assigneeIds, peopleNames), `${runCadenceLabel(instance)}, ${formatPeriodSpan(instance, true)}`].filter(Boolean).join(' · ')}
+                      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <span data-view-key={instance.id} className="line-clamp-2 leading-snug t-card font-display font-semibold text-text">{displayTitle(instance.title)}</span>
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {!reviewed && view.done > 0 && <IconChip icon={Clock3} tone="bg-priority-medium" label={`In progress ${view.done}/${view.total}`} />}
+                          <RunStatusChips instance={instance} now={now} />
+                        </span>
+                        <span className="line-clamp-1 t-meta font-medium text-text-muted">
+                          {[store, assigneeNames(instance.assigneeIds, peopleNames), `${runCadenceLabel(instance)}, ${formatPeriodSpan(instance, true)}`].filter(Boolean).join(' · ')}
+                        </span>
                       </span>
-                    </span>
-                    <span className="flex w-24 shrink-0 flex-col items-end gap-1 max-sm:hidden">
-                      <span className="t-meta font-display font-bold tabular-nums text-text">{view.progress}%</span>
-                      <span className="h-1.5 w-full overflow-hidden rounded-full bg-border/60" aria-hidden="true">
-                        <span className={cn('block h-full rounded-full', barTone)} style={{ width: `${Math.max(0, Math.min(100, view.progress))}%` }} />
+                      <span className="flex w-24 shrink-0 flex-col items-end gap-1 max-sm:hidden">
+                        <span className="t-meta font-display font-bold tabular-nums text-text">{view.progress}%</span>
+                        <span className="h-1.5 w-full overflow-hidden rounded-full bg-border/60" aria-hidden="true">
+                          <span className={cn('block h-full rounded-full', barTone)} style={{ width: `${Math.max(0, Math.min(100, view.progress))}%` }} />
+                        </span>
                       </span>
-                    </span>
-                    <ChevronRight className="size-4 shrink-0 text-text-light" aria-hidden="true" />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {totalPages > 1 && (
-          <div className={cn('flex items-center justify-between gap-3 py-2', framed ? 'border-t border-border/60 px-4 sm:px-5' : 'rounded-xl border border-border bg-surface px-3')}>
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border px-3.5 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-default disabled:opacity-40 pointer-fine:min-h-9"
-            >
-              Previous
-            </button>
-            <span className="t-meta font-semibold tabular-nums text-text-muted">Page {page} of {totalPages}</span>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border px-3.5 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-default disabled:opacity-40 pointer-fine:min-h-9"
-            >
-              Next
-            </button>
-          </div>
-        )}
-      </section>
+                      <ChevronRight className="size-4 shrink-0 text-text-light" aria-hidden="true" />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {totalPages > 1 && (
+            <div className={cn('flex items-center justify-between gap-3 py-2', framed ? 'border-t border-border/60 px-4 sm:px-5' : 'rounded-xl border border-border bg-surface px-3')}>
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border px-3.5 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-default disabled:opacity-40 pointer-fine:min-h-9"
+              >
+                Previous
+              </button>
+              <span className="t-meta font-semibold tabular-nums text-text-muted">Page {page} of {totalPages}</span>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border px-3.5 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-default disabled:opacity-40 pointer-fine:min-h-9"
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
 
       {isDatedCadence(cadence) && !list.isPending && (
         <UpcomingChecklists key={cadence} scope="team" cadence={cadence} matches={upcomingMatches} describe={upcomingOwner} />

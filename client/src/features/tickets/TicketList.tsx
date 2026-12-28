@@ -33,6 +33,7 @@ import type { Ticket } from '../../api/ticket';
 import type { Draft } from '../../api/drafts';
 import { useDraftsQuery } from '../drafts/hook';
 import { DraftsDialog } from '../drafts/DraftsDialog';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const VIEW_TABS: ViewTab<TicketView>[] = [
   { key: 'list', label: 'List', icon: LayoutList },
@@ -88,6 +89,7 @@ export const TicketList = () => {
   const assigneeIdFilter = searchParams.get('assigneeIds') ?? undefined;
   const selfLink = !!assigneeIdFilter && assigneeIdFilter === user?.id;
   const viewState = useTicketViewState(user);
+  const { stageRef, swapView } = useViewSwap(viewState.view, viewState.setView);
   const paged = viewState.view === 'list' || viewState.view === 'table';
   const personId = selfLink ? undefined : assigneeIdFilter;
   const boardQuery = useTicketsBoardQuery(!paged, personId);
@@ -212,7 +214,7 @@ export const TicketList = () => {
 
         <div className="flex items-center gap-x-3 gap-y-2 flex-wrap min-w-0">
           <div className="hidden sm:block shrink-0">
-            <ViewToggle tabs={VIEW_TABS} value={organizer.view} onChange={organizer.setView} storageKey={`view:tickets:${user?.id ?? 'anon'}`} />
+            <ViewToggle tabs={VIEW_TABS} value={organizer.view} onChange={swapView} storageKey={`view:tickets:${user?.id ?? 'anon'}`} />
           </div>
           <SearchField
             value={organizer.search}
@@ -283,7 +285,6 @@ export const TicketList = () => {
       </div>
 
       <div ref={resultsTopRef} className="scroll-mt-24" aria-hidden />
-      {isPending && <TicketListSkeleton view={organizer.view} />}
 
       {isError && (
         <InlineError
@@ -312,37 +313,41 @@ export const TicketList = () => {
         />
       )}
 
-      {organizer.view === 'list' && !isPending && organizer.resultTotal > 0 && (
-        <TicketGroupedList
-          groups={organizer.groups}
-          groupBy={organizer.groupBy}
-          onSelectTicket={setSelectedTicket}
-          departmentNames={departmentNames}
-        />
-      )}
+      <div ref={stageRef} className="relative empty:hidden">
+        {isPending && <TicketListSkeleton view={organizer.view} />}
 
-      {organizer.view === 'board' && !isPending && organizer.resultTotal > 0 && (
-        <TicketBoard
-          tickets={organizer.sorted}
-          departmentNames={departmentNames}
-          onOpen={setSelectedTicket}
-        />
-      )}
+        {organizer.view === 'list' && !isPending && organizer.resultTotal > 0 && (
+          <TicketGroupedList
+            groups={organizer.groups}
+            groupBy={organizer.groupBy}
+            onSelectTicket={setSelectedTicket}
+            departmentNames={departmentNames}
+          />
+        )}
 
-      {organizer.view === 'table' && !isPending && organizer.resultTotal > 0 && (
-        <TicketTable
-          tickets={organizer.sorted}
-          departmentNames={departmentNames}
-          storeNames={storeNames}
-          categoryNames={categoryNames}
-          assigneeNames={assigneeNames}
-          onOpen={setSelectedTicket}
-        />
-      )}
+        {organizer.view === 'board' && !isPending && organizer.resultTotal > 0 && (
+          <TicketBoard
+            tickets={organizer.sorted}
+            departmentNames={departmentNames}
+            onOpen={setSelectedTicket}
+          />
+        )}
 
-      {organizer.view === 'timeline' && !isPending && organizer.resultTotal > 0 && (
-        <TicketTimeline tickets={organizer.sorted} onOpen={setSelectedTicket} />
-      )}
+        {organizer.view === 'table' && !isPending && organizer.resultTotal > 0 && (
+          <TicketTable
+            tickets={organizer.sorted}
+            departmentNames={departmentNames}
+            storeNames={storeNames}
+            categoryNames={categoryNames}
+            assigneeNames={assigneeNames}
+            onOpen={setSelectedTicket}
+          />
+        )}
+
+        {organizer.view === 'timeline' && !isPending && organizer.resultTotal > 0 && (
+          <TicketTimeline tickets={organizer.sorted} onOpen={setSelectedTicket} />
+        )}
+      </div>
 
       {paged && organizer.totalPages > 1 && (
         <div className="pt-4 border-t border-border/40 flex justify-center">

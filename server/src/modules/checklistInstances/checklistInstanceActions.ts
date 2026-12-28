@@ -13,7 +13,7 @@ import {
 } from "../../db/schema/index.js"
 import { hasMissingTicks, teamChecksOwingPhotos } from "./teamCheckPhotos.js"
 import { missingPhotoQuestions, missingConditionalPhotoQuestions, VALUE_VALIDATORS_BY_ITEM_TYPE, type ItemValueInput } from "./checklistItemValidators.js"
-import { eq, and, inArray, isNull, sql } from "drizzle-orm"
+import { eq, and, or, inArray, isNull, sql } from "drizzle-orm"
 import { FAILED_PHOTO_SQL } from "../checklistInstanceImages/photoFailure.js"
 import { AppError } from "../../utils/AppError.js"
 import { notificationService } from "../notifications/notification.service.js"
@@ -407,7 +407,7 @@ export const revokeSubmission = async (id: string, input: { itemId?: string; not
     return getPopulatedInstanceById(id)
 }
 
-export const sendBack = async (id: string, input: { itemIds: string[]; note: string; fixByHours?: number; photoOnlyItemIds?: string[] }, user: AccessTokenPayload) => {
+export const sendBack = async (id: string, input: { itemIds: string[]; note: string; fixByHours?: number; photoOnlyItemIds?: string[]; submissionIds?: string[] }, user: AccessTokenPayload) => {
     const [instance] = await db.select().from(checklistInstances).where(and(eq(checklistInstances.id, id), isNull(checklistInstances.deletedAt))).limit(1)
     if (!instance) throw AppError.notFound("Checklist instance not found")
     const adminReopen = user.role === "ADMIN" && instance.verificationStatus === "APPROVED"
@@ -443,6 +443,16 @@ export const sendBack = async (id: string, input: { itemIds: string[]; note: str
         if (notPhotoQuestion) throw AppError.badRequest(`"${notPhotoQuestion.label}" has no photo to retake. Send it back as a normal question instead.`)
     }
 
+    const personIds = [...new Set(input.submissionIds ?? [])]
+    const people = personIds.length
+        ? await db.select({ id: checklistInstanceItemSubmissions.id, itemId: checklistInstanceItemSubmissions.itemId })
+            .from(checklistInstanceItemSubmissions)
+            .where(and(inArray(checklistInstanceItemSubmissions.id, personIds), inArray(checklistInstanceItemSubmissions.itemId, wanted)))
+        : []
+    if (people.length !== personIds.length) throw AppError.badRequest("Some of those people aren't on the questions you picked.")
+    const checksWithPeople = new Set(people.map((p) => p.itemId))
+    const wholeCheckIds = items.filter((i) => i.itemType === "AUDIT" && !checksWithPeople.has(i.id)).map((i) => i.id)
+
     const now = new Date()
     const note = input.note.trim()
     await db.transaction(async (tx) => {
@@ -465,10 +475,12 @@ export const sendBack = async (id: string, input: { itemIds: string[]; note: str
                     sql`${checklistInstanceImages.reviewStatus} <> 'REJECTED'`,
                 ))
         }
-        const auditItemIds = items.filter((i) => i.itemType === "AUDIT").map((i) => i.id)
-        if (auditItemIds.length) {
+        if (personIds.length || wholeCheckIds.length) {
             await tx.update(checklistInstanceItemSubmissions).set({ isDone: false, isNotApplicable: false, completedAt: null, updatedAt: now })
-                .where(inArray(checklistInstanceItemSubmissions.itemId, auditItemIds))
+                .where(or(
+                    personIds.length ? inArray(checklistInstanceItemSubmissions.id, personIds) : undefined,
+                    wholeCheckIds.length ? inArray(checklistInstanceItemSubmissions.itemId, wholeCheckIds) : undefined,
+                ))
         }
         await tx.update(checklistInstances).set({
             verificationStatus: "REJECTED",
@@ -493,7 +505,7 @@ export const sendBack = async (id: string, input: { itemIds: string[]; note: str
     await auditService.record({
         entityType: "ChecklistInstance", entityId: id, action: "SEND_BACK", actorId: user.sub,
         before: { verificationStatus: instance.verificationStatus },
-        after: { verificationStatus: "REJECTED", sentBackItemIds: wanted, photoOnlyItemIds: photoOnlyIds, note },
+        after: { verificationStatus: "REJECTED", sentBackItemIds: wanted, photoOnlyItemIds: photoOnlyIds, ...(personIds.length ? { sentBackSubmissionIds: personIds } : {}), note },
     })
     await dropChecklistSummaries(assigneeLinks.map((l) => l.userId))
     emitChecklistEvent("checklist-instance:updated", { storeId: instance.storeId }, { instanceId: id })

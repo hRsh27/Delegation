@@ -21,8 +21,8 @@ export const CheckGroupChooser = ({ groups, onPick }: { groups: CheckGroup[]; on
   }, []);
   const allDone = groups.every((g) => g.complete);
   return (
-    <section ref={ref} aria-label="Choose a list" className="view-enter flex flex-col gap-3 scroll-mt-28">
-      <h2 className="t-section font-display font-bold text-text">{allDone ? 'Everyone is checked' : 'Who are you checking?'}</h2>
+    <section ref={ref} aria-label="Choose a list" className="flex flex-col gap-3 scroll-mt-28">
+      <h2 data-view-part="" className="t-section font-display font-bold text-text">{allDone ? 'Everyone is checked' : 'Who are you checking?'}</h2>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {groups.map((group) => (
           <li key={group.key} className="flex">
@@ -39,7 +39,7 @@ export const CheckGroupChooser = ({ groups, onPick }: { groups: CheckGroup[]; on
                 {group.complete ? <Check size={20} /> : <Shirt size={20} />}
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="t-card font-display font-bold leading-snug text-text break-words">{group.label}</span>
+                <span data-view-key={group.key} className="t-card font-display font-bold leading-snug text-text break-words">{group.label}</span>
                 <span className="t-meta text-text-muted tabular-nums">{progressText(group)}</span>
               </span>
               <ChevronRight size={16} aria-hidden className="shrink-0 text-text-muted" />

@@ -38,7 +38,7 @@ export const ChecklistItemCardHeader = ({ item, interactive, onReopen, reopenPen
     <div className="flex items-start gap-3">
       <ChecklistItemIconTile icon={ITEM_TYPE_ICON[item.itemType]} done={item.isDone} number={number} cut={audit && lostMarks(item)} />
       <div className="flex-1 min-w-0 flex flex-col gap-1">
-        <p className="text-sm sm:t-card font-display font-semibold leading-snug text-text break-words">{item.label}</p>
+        <p data-view-key={item.id} className="text-sm sm:t-card font-display font-semibold leading-snug text-text break-words">{item.label}</p>
         <div className="flex flex-wrap items-center gap-1.5">
           {item.isCritical && (
             <IconChip icon={Flag} tone="bg-alert" label="Critical" title={audit ? 'Critical question' : 'Critical question: a bad answer counts double against compliance'} iconOnlyOnMobile className={ICON_WINDOW_CLASS} />

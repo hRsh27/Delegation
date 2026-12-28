@@ -66,7 +66,7 @@ const TaskListViewComponent = ({
               {fields.status && <TaskStatusChip status={task.status} declined={!!task.declinedAt} className="ml-auto" />}
             </div>
 
-            <span className={WORK_CARD_TITLE_CLASS}>{task.title}</span>
+            <span data-view-key={task.id} className={WORK_CARD_TITLE_CLASS}>{task.title}</span>
 
             {meta && <span className={WORK_META_CLASS}>{meta}</span>}
 

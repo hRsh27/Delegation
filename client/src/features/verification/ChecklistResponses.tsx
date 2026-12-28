@@ -15,7 +15,7 @@ import { ApprovalCard } from './ApprovalCard';
 import { ApprovalListSkeleton } from './ApprovalList';
 import { CARD_GRID, SECTION_BOX } from './cardGrid';
 import { dayHeading } from './checklistSections';
-import { approveRun, rejectRun, sendBackRun, type ItemRemark } from './decisionRequests';
+import { approveRun, sendBackRun, type ItemRemark } from './decisionRequests';
 import { FilterPills } from '../../components/filterPills';
 import { RangeFooter } from './RangeFooter';
 import { ResponseCard } from './ResponseCard';
@@ -33,6 +33,7 @@ import { useDeferredDecisions } from './useDeferredDecisions';
 import { useRefreshAfterDecision } from './useRefreshAfterDecision';
 import { useReviewDraft } from './useReviewDraft';
 import type { ChecklistRow } from './verificationModel';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 type StatusPill = 'all' | ApprovalResponseStatus;
 
@@ -59,6 +60,7 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
   const pill: StatusPill = isStatus(wanted) ? wanted : 'all';
   const [days, setDays] = useApprovalRange();
   const [layout, setLayout] = useApprovalLayout('responses');
+  const { stageRef, swapView } = useViewSwap(layout, setLayout);
   const today = useOrgToday();
   const { user } = useAuth();
   const isHead = isHeadRole(user?.role);
@@ -132,7 +134,7 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
     schedule({ id, kind: 'checklist', verb: 'Approved', label: name, run: approveRun(id, itemRemarks) });
   }, [schedule, markSentBack, name]);
   const approveFromSheet = useCallback((row: ChecklistRow, itemRemarks?: ItemRemark[]) => approve(row.id, itemRemarks), [approve]);
-  const sendBack = useCallback(({ id }: ChecklistRow, { itemIds, note, fixByHours, photoOnlyItemIds }: SendBackPayload) => {
+  const sendBack = useCallback(({ id }: ChecklistRow, payload: SendBackPayload) => {
     setOpenId(null);
     markSentBack(id, true);
     schedule({
@@ -140,7 +142,7 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
       kind: 'checklist',
       verb: 'Sent back',
       label: name,
-      run: itemIds.length ? sendBackRun(id, itemIds, note, fixByHours, photoOnlyItemIds) : rejectRun(id, note, fixByHours),
+      run: sendBackRun(id, payload),
     });
   }, [schedule, markSentBack, name]);
 
@@ -175,7 +177,7 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
             <h1 className="t-title font-display font-bold tracking-tight text-text">{checklist.name}</h1>
             {!severalStores && <p className="t-meta font-display text-text-muted">{checklist.storeName}</p>}
           </div>
-          <div className="shrink-0"><ViewToggle iconOnly shortcuts={false} tabs={RESPONSE_LAYOUTS} value={layout} onChange={setLayout} storageKey={LAYOUT_KEY.responses} /></div>
+          <div className="shrink-0"><ViewToggle iconOnly shortcuts={false} tabs={RESPONSE_LAYOUTS} value={layout} onChange={swapView} storageKey={LAYOUT_KEY.responses} /></div>
         </header>
       ) : isPending ? (
         <div className="flex flex-col gap-2" aria-hidden><Skeleton className="h-7 w-56" /><Skeleton className="h-4 w-24" /></div>
@@ -197,39 +199,41 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
         )}
       </div>
 
-      {isPending && storeId ? (layout === 'table' ? <TableSkeleton label="Loading responses" /> : <ApprovalListSkeleton />) : query.isError && !data ? (
-        <InlineError message="We couldn't load the responses. Check your connection and try again." onRetry={() => void refetch()} />
-      ) : shown.length > 0 && layout === 'table' ? (
-        <ResponsesTable
-          name={name}
-          storeName={checklist?.storeName ?? ''}
-          lines={shown.map((row) => ({ row, heading: headingOf(row), state: waitsForMe(row.id) && !heldIds.has(row.id) ? 'pending' : stateNow(row.id) }))}
-          onOpen={setOpenId}
-          onApprove={approve}
-          onSendBack={startSendBack}
-        />
-      ) : shown.length > 0 ? (
-        <div className={SECTION_BOX} aria-busy={isPlaceholderData}>
-          <ul className={CARD_GRID}>
-            {shown.map((row) => (waitsForMe(row.id) && (!heldIds.has(row.id) || pill === 'pending') ? (
-              <ApprovalCard
-                key={row.id}
-                row={row}
-                heading={headingOf(row)}
-                active={false}
-                leaving={leavingIds.has(row.id)}
-                showDepartment={false}
-                showStore={false}
-                showPeriod={false}
-                showStage
-                onOpen={setOpenId}
-                onApprove={approve}
-                onSendBack={startSendBack}
-              />
-            ) : <ResponseCard key={row.id} row={row} heading={headingOf(row)} state={stateNow(row.id)} onOpen={setOpenId} />))}
-          </ul>
-        </div>
-      ) : !isPlaceholderData && <EmptyState icon={Inbox} title="Nothing here" description={NOTHING[pill]} />}
+      <div ref={stageRef} className="relative empty:hidden">
+        {isPending && storeId ? (layout === 'table' ? <TableSkeleton label="Loading responses" /> : <ApprovalListSkeleton />) : query.isError && !data ? (
+          <InlineError message="We couldn't load the responses. Check your connection and try again." onRetry={() => void refetch()} />
+        ) : shown.length > 0 && layout === 'table' ? (
+          <ResponsesTable
+            name={name}
+            storeName={checklist?.storeName ?? ''}
+            lines={shown.map((row) => ({ row, heading: headingOf(row), state: waitsForMe(row.id) && !heldIds.has(row.id) ? 'pending' : stateNow(row.id) }))}
+            onOpen={setOpenId}
+            onApprove={approve}
+            onSendBack={startSendBack}
+          />
+        ) : shown.length > 0 ? (
+          <div className={SECTION_BOX} aria-busy={isPlaceholderData}>
+            <ul className={CARD_GRID}>
+              {shown.map((row) => (waitsForMe(row.id) && (!heldIds.has(row.id) || pill === 'pending') ? (
+                <ApprovalCard
+                  key={row.id}
+                  row={row}
+                  heading={headingOf(row)}
+                  active={false}
+                  leaving={leavingIds.has(row.id)}
+                  showDepartment={false}
+                  showStore={false}
+                  showPeriod={false}
+                  showStage
+                  onOpen={setOpenId}
+                  onApprove={approve}
+                  onSendBack={startSendBack}
+                />
+              ) : <ResponseCard key={row.id} row={row} heading={headingOf(row)} state={stateNow(row.id)} onOpen={setOpenId} />))}
+            </ul>
+          </div>
+        ) : !isPlaceholderData && <EmptyState icon={Inbox} title="Nothing here" description={NOTHING[pill]} />}
+      </div>
 
       {hasNextPage && (
         <Button variant="outline" size="sm" className="self-center pointer-coarse:h-11" isLoading={isFetchingNextPage} onClick={() => void fetchNextPage()}>

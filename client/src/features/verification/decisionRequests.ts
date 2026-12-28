@@ -1,4 +1,5 @@
 import { apiFetch } from '../../api/http';
+import type { SendBackPayload } from './correctionItems';
 
 type RunOptions = { keepalive: boolean };
 
@@ -18,7 +19,7 @@ export const approveRun = (id: string, itemRemarks?: readonly ItemRemark[]) => (
     options,
   );
 
-export const rejectRun = (id: string, note: string, fixByHours?: number | null) => (options: RunOptions) =>
+const rejectRun = (id: string, note: string, fixByHours?: number | null) => (options: RunOptions) =>
   patch(`/checklist-instances/${id}/verify`, { action: 'REJECT', note, ...(fixByHours ? { fixByHours } : {}) }, options);
 
 export const approveTicketRun = (id: string, note?: string) => (options: RunOptions) =>
@@ -43,5 +44,14 @@ export const approveTaskRun = (id: string, note?: string) => (options: RunOption
 export const rejectTaskRun = (id: string, note: string, correction?: ChecklistCorrection) => (options: RunOptions) =>
   patch(`/tasks/${id}/verify`, { action: 'REJECT', note, ...correctionBody(correction) }, options);
 
-export const sendBackRun = (id: string, itemIds: string[], note: string, fixByHours?: number | null, photoOnlyItemIds?: string[]) => (options: RunOptions) =>
-  patch(`/checklist-instances/${id}/send-back`, { itemIds, note, ...(fixByHours ? { fixByHours } : {}), ...(photoOnlyItemIds?.length ? { photoOnlyItemIds } : {}) }, options);
+/** Sends the ticked questions back, or the whole checklist when none is ticked. */
+export const sendBackRun = (id: string, { itemIds, note, fixByHours, photoOnlyItemIds, submissionIds }: SendBackPayload) => {
+  if (itemIds.length === 0) return rejectRun(id, note, fixByHours);
+  return (options: RunOptions) => patch(`/checklist-instances/${id}/send-back`, {
+    itemIds,
+    note,
+    ...(fixByHours ? { fixByHours } : {}),
+    ...(photoOnlyItemIds?.length ? { photoOnlyItemIds } : {}),
+    ...(submissionIds?.length ? { submissionIds } : {}),
+  }, options);
+};

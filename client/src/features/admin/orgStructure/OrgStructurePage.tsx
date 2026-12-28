@@ -29,6 +29,7 @@ import {
   withSubs,
   type OrgMovePatch,
 } from './orgStructureDisplay';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 type OrgView = 'tree' | 'matrix';
 const VIEW_TABS: ViewTab<OrgView>[] = [
@@ -82,6 +83,7 @@ export const OrgStructurePage = ({ embedded = false }: OrgStructurePageProps) =>
     if (next === 'tree') out.delete('orgview'); else out.set('orgview', next);
     return out;
   }, { replace: true });
+  const { stageRef, swapView } = useViewSwap(view, setView);
   const presence = usePresenceQuery();
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
@@ -394,7 +396,7 @@ export const OrgStructurePage = ({ embedded = false }: OrgStructurePageProps) =>
             )}
             <div className="ml-auto flex shrink-0 items-center gap-2">
               {embedded && view === 'matrix' && expandCollapse}
-              <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} shortcuts={false} storageKey="view:org-structure" />
+              <ViewToggle tabs={VIEW_TABS} value={view} onChange={swapView} shortcuts={false} storageKey="view:org-structure" />
             </div>
           </div>
 
@@ -402,9 +404,11 @@ export const OrgStructurePage = ({ embedded = false }: OrgStructurePageProps) =>
             <InlineError message="Couldn't refresh the latest changes. Showing what we loaded earlier." onRetry={retryAll} />
           )}
 
-          {view === 'tree' && hasAllData ? (
-            <OrgTreeView stores={stores} departments={departments} users={users} presence={presence.data} query={deferredQuery} showDeactivated={showDeactivated} />
-          ) : renderContent()}
+          <div ref={stageRef} className="relative">
+            {view === 'tree' && hasAllData ? (
+              <OrgTreeView stores={stores} departments={departments} users={users} presence={presence.data} query={deferredQuery} showDeactivated={showDeactivated} />
+            ) : renderContent()}
+          </div>
         </div>
       </OrgScoresContext.Provider>
       </OrgMoveContext.Provider>

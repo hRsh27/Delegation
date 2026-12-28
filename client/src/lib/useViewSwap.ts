@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { lifelessCopy } from './useExitGhost';
 
-/** Mark each card, row and heading with `data-view-part`. A frame that holds rows is `data-view-part="frame"`. */
-const PART = '[data-view-part]';
+/** Rows and cards are found on their own. Mark anything else that should move, such as a heading, with `data-view-part`, and what holds rows with `data-view-part="frame"`. */
+const WHOLE_PART = '[data-view-part]:not([data-view-part="frame"]), tr, li, article';
+const PART = `${WHOLE_PART}, [data-view-part="frame"]`;
 /** Mark what both views show, such as a title, with the same `data-view-key`. */
 const KEY = '[data-view-key]';
 
@@ -14,6 +15,9 @@ const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 /** Titles that line up this closely between the views slide to their new place; further apart they would cross each other. */
 const NEAR_PX = 96;
 
+/** Over anything the views stack on their own, such as a table's fixed heading. The stage keeps it from covering the rest of the page. */
+const ON_TOP = '40';
+
 const PINNED = { position: 'absolute', margin: '0', pointerEvents: 'none' } as const;
 
 /** Three times as tall as what it covers, so moving it down hides the old view from the top with a soft edge. */
@@ -23,6 +27,12 @@ const SWEEP_MASK = { maskImage: 'linear-gradient(to bottom, transparent 45%, #00
 const SWEEP_FRAMES = [{ maskPosition: '0 85%' }, { maskPosition: '0 15%' }];
 /** When the soft edge crosses a height, from 0 at the top of the view to 1 at the bottom of the screen. */
 const sweptAt = (height: number) => (SWEEP_MS * (height + 0.2)) / 1.4;
+
+/** What moves as one piece. What is inside a card or a row moves with it. */
+const partsOf = (view: HTMLElement) => [...view.querySelectorAll<HTMLElement>(PART)].filter((el) => {
+  const outer = el.parentElement?.closest(WHOLE_PART);
+  return !outer || outer === view || !view.contains(outer);
+});
 
 const keyed = (view: HTMLElement) => [...view.querySelectorAll<HTMLElement>(KEY)];
 const onScreen = (box: DOMRect) => box.height > 0 && box.bottom > 0 && box.top < window.innerHeight;
@@ -42,11 +52,11 @@ const copyView = (view: HTMLElement): LeavingView => {
   view.querySelectorAll('th').forEach((th, i) => { headings[i].style.width = `${th.getBoundingClientRect().width}px`; });
   copy.querySelectorAll('table').forEach((table) => { table.style.tableLayout = 'fixed'; });
 
-  const parts = copy.querySelectorAll<HTMLElement>(PART);
-  view.querySelectorAll(PART).forEach((el, i) => {
+  const parts = partsOf(copy);
+  partsOf(view).forEach((el, i) => {
     const at = el.getBoundingClientRect();
     if (at.top > window.innerHeight * 2) parts[i].remove();
-    else if (at.bottom < 0) Object.assign(parts[i].style, { height: `${at.height}px`, contentVisibility: 'hidden' });
+    else if (at.bottom < -window.innerHeight) Object.assign(parts[i].style, { height: `${at.height}px`, contentVisibility: 'hidden' });
   });
 
   const places = new Map(keyed(view).map((el) => [el.dataset.viewKey!, el.getBoundingClientRect()] as const));
@@ -72,7 +82,7 @@ export const useViewSwap = <V extends string, T extends HTMLElement = HTMLDivEle
   const swapView = (next: V) => {
     const stage = stageRef.current;
     settle.current?.();
-    if (next !== view && opened.current && stage?.querySelector(PART) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (next !== view && opened.current && stage && partsOf(stage).length > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       leaving.current = copyView(stage);
     }
     onChange(next);
@@ -86,7 +96,7 @@ export const useViewSwap = <V extends string, T extends HTMLElement = HTMLDivEle
 
     // Rows do not also play their first-load rise.
     stage.querySelectorAll('.load-in').forEach((list) => list.classList.remove('load-in'));
-    const arriving = [...stage.querySelectorAll<HTMLElement>(PART)];
+    const arriving = partsOf(stage);
     const shared = keyed(stage);
 
     // On the page before anything is measured, so the browser lays the page out once and not twice.
@@ -95,12 +105,14 @@ export const useViewSwap = <V extends string, T extends HTMLElement = HTMLDivEle
     const layers = [cover, titles];
     layers.forEach((layer) => {
       layer.setAttribute('aria-hidden', 'true');
-      Object.assign(layer.style, PINNED, { left: '0', top: '0', width: '100%' });
+      Object.assign(layer.style, PINNED, { left: '0', top: '0', width: '100%', zIndex: ON_TOP });
     });
     Object.assign(cover.style, SWEEP_MASK, { height: '0', overflow: 'clip' });
-    Object.assign(old.copy.style, PINNED, { left: '0', width: '100%' });
+    // Solid, so nothing of the new view shows between the old rows before the sweep gets there.
+    Object.assign(old.copy.style, PINNED, { left: '0', width: '100%', background: 'var(--color-background)' });
     cover.append(old.copy);
     stage.append(cover, titles);
+    stage.style.isolation = 'isolate';
 
     const box = stage.getBoundingClientRect();
     // A shorter view can pull a scrolled page up: the old view moves with it, or it would slide across the toolbar.
@@ -152,6 +164,7 @@ export const useViewSwap = <V extends string, T extends HTMLElement = HTMLDivEle
       window.clearTimeout(timer);
       running.forEach((motion) => motion.cancel());
       layers.forEach((layer) => layer.remove());
+      stage.style.isolation = '';
       settle.current = null;
     };
     const timer = window.setTimeout(done, end);

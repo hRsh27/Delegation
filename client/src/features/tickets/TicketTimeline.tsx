@@ -131,7 +131,7 @@ const TicketTimelineComponent = ({ tickets, onOpen }: TicketTimelineProps) => {
                           onClick={() => onOpen(ticket)}
                           className="flex flex-col min-w-0 text-left cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 transition-all duration-200 ease-in-out"
                         >
-                          <span className="t-meta font-semibold text-text-secondary tracking-tight leading-snug line-clamp-2 break-words">
+                          <span data-view-key={ticket.id} className="t-meta font-semibold text-text-secondary tracking-tight leading-snug line-clamp-2 break-words">
                             {ticket.title}
                           </span>
                           <span className="flex flex-wrap items-center gap-1.5 pt-1 empty:hidden">
@@ -216,7 +216,7 @@ const TicketTimelineComponent = ({ tickets, onOpen }: TicketTimelineProps) => {
                 >
                   <span aria-hidden className={`absolute left-0 top-0 bottom-0 w-1 ${PRIORITY_CONFIG[ticket.priority].bar}`} />
                   <div className="flex flex-col min-w-0">
-                    <span className="t-meta font-semibold text-text-secondary tracking-tight leading-snug line-clamp-2 break-words">
+                    <span data-view-key={ticket.id} className="t-meta font-semibold text-text-secondary tracking-tight leading-snug line-clamp-2 break-words">
                       {ticket.title}
                     </span>
                     <span className="t-meta leading-4 font-medium text-text-muted break-words">

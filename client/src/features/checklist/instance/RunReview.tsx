@@ -3,7 +3,7 @@ import { Pencil, Undo2 } from 'lucide-react';
 import { Button } from '../../../components';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 import { DecidedFooter } from '../../verification/DecidedFooter';
-import { approveRun, rejectRun, sendBackRun, type ItemRemark } from '../../verification/decisionRequests';
+import { approveRun, sendBackRun, type ItemRemark } from '../../verification/decisionRequests';
 import { ReviewPane, type SendBackPayload } from '../../verification/ReviewPane';
 import { useChecklistRows, useQueueLookups } from '../../verification/useChecklistQueue';
 import { useDeferredDecisions, type DecisionRequest } from '../../verification/useDeferredDecisions';
@@ -41,14 +41,14 @@ export const RunReview = ({ instance, draft, canDecide, onDecided, onEditAnswers
     schedule({ id, kind: 'checklist', verb: 'Approved', label: run.title, run: approveRun(id, itemRemarks) });
   }, [schedule]);
   const { reset } = draft;
-  const sendBack = useCallback(({ id, instance: run }: ChecklistRow, { itemIds, note, fixByHours, photoOnlyItemIds }: SendBackPayload) => {
+  const sendBack = useCallback(({ id, instance: run }: ChecklistRow, payload: SendBackPayload) => {
     reset();
     schedule({
       id,
       kind: 'checklist',
       verb: 'Sent back',
       label: run.title,
-      run: itemIds.length ? sendBackRun(id, itemIds, note, fixByHours, photoOnlyItemIds) : rejectRun(id, note, fixByHours),
+      run: sendBackRun(id, payload),
     });
   }, [schedule, reset]);
 

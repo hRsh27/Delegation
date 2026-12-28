@@ -19,6 +19,7 @@ interface BoardColumnProps {
 export const BoardColumn = ({ nodeRef, label, noun, count, overdueCount, icon, isOver, fillsRow, children }: BoardColumnProps) => (
   <section
     ref={nodeRef}
+    data-view-part="frame"
     aria-label={`${label}, ${count} ${noun}${count === 1 ? '' : 's'}${overdueCount ? `, ${overdueCount} overdue` : ''}`}
     className={cn(BOARD_COLUMN_CLASS, fillsRow && 'xl:min-w-0', isOver ? BOARD_COLUMN_OVER : BOARD_COLUMN_IDLE)}
   >

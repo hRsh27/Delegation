@@ -35,6 +35,7 @@ interface BoardColumnProps {
 
 const BoardColumn = memo(({ col, items, assigneesOf, storeNameOf }: BoardColumnProps) => (
   <div
+    data-view-part="frame"
     className={`${col.mobileOrder} lg:order-none flex-col gap-2.5 lg:gap-3 lg:rounded-2xl lg:border lg:border-border/60 lg:bg-surface-hover/40 lg:p-2.5 ${items.length === 0 ? 'hidden lg:flex' : 'flex'}`}
   >
     <div className="flex items-center justify-between gap-2 px-0.5 lg:px-2 lg:py-1.5">

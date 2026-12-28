@@ -26,6 +26,7 @@ import { departmentsInOrder } from '../../departments/departmentOptions';
 import { StoreCard, StoreCardSkeleton } from './StoreCard';
 import { StoreTable } from './StoreTable';
 import type { Store } from '../../../api/stores';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 type SortKey = 'name' | 'staff' | 'departments';
 const SORT_LABEL: Record<SortKey, string> = { name: 'Name A-Z', staff: 'Staff, most first', departments: 'Departments, most first' };
@@ -48,6 +49,7 @@ export const StoreList = () => {
   const [showForm, setShowForm] = useState(false);
   const [editingStore, setEditingStore] = useState<Store | null>(null);
   const [view, setView] = useDirectoryView();
+  const { stageRef, swapView } = useViewSwap(view, setView);
   const isNarrow = useMediaQuery('(max-width: 639px)');
   const showTable = view === 'table' && !isNarrow;
 
@@ -221,7 +223,7 @@ export const StoreList = () => {
         searchLabel="Search stores"
         searchPlaceholder="Search stores"
         {...list.toolbar}
-        views={{ tabs: DIRECTORY_VIEW_TABS, value: view, onChange: setView, storageKey: 'view:directory' }}
+        views={{ tabs: DIRECTORY_VIEW_TABS, value: view, onChange: swapView, storageKey: 'view:directory' }}
         newLabel="New store"
         onNew={() => setShowForm(true)}
         onPreloadForm={loadStoreForm}
@@ -239,7 +241,7 @@ export const StoreList = () => {
         <InlineError message="Staff counts aren't loading." onRetry={() => refetchUsers()} />
       )}
 
-      {renderContent()}
+      <div ref={stageRef} className="relative flex flex-col gap-3">{renderContent()}</div>
 
       {list.pageNav.totalPages > 1 && <PageNav {...list.pageNav} className="pt-1" />}
 

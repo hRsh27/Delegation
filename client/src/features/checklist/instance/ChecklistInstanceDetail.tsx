@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { haptic } from '../../../lib/haptics';
 import { useRefreshOnNewDay } from '../useRefreshOnNewDay';
@@ -57,8 +57,11 @@ import { CheckGroupChooser } from './fill/CheckGroupChooser';
 import { CheckGroupContext } from './fill/checkGroups';
 import { useCheckGroup } from './fill/useCheckGroup';
 import { auditPeopleProgress, photosMissingOf, photosOwed, type FillProgress } from './fill/fillProgress';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const NO_ITEMS: ChecklistInstanceItem[] = [];
+/** No list is open, so the choice between them shows. */
+const NO_GROUP = '';
 
 type ShowMode = 'all' | 'left' | 'one' | MarksShow;
 type RunLabels = { storeName?: string | null; assigneeNames?: string[] };
@@ -142,6 +145,10 @@ export const ChecklistInstanceDetail = () => {
   const [pickedShow, setShow] = useState<ShowMode | null>(null);
   const [oneIndex, setOneIndex] = useState(0);
   const checkGroup = useCheckGroup(instance && isPointsScored(instance) ? instance.items : NO_ITEMS, questionId);
+  const { group: openedGroup, finished: listFinished, pick: pickGroup } = checkGroup;
+  const { stageRef, swapView: showGroup } = useViewSwap(openedGroup?.key ?? NO_GROUP, (key) => pickGroup(key || null));
+  const closeGroup = useEffectEvent(() => showGroup(NO_GROUP));
+  useLayoutEffect(() => { if (listFinished) closeGroup(); }, [listFinished]);
   const [editAnswers, setEditAnswers] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const goBackAfterDecision = useGoBack(user?.role === 'ADMIN' || user?.role === 'PC' ? '/verify' : '/checklists/approvals', { replace: true });
@@ -245,7 +252,7 @@ export const ChecklistInstanceDetail = () => {
         ? choosing ? instance.items.filter((i) => i.id === group?.itemId) : instance.items
         : instance.items.filter((i) => markStateOf(i) === show);
   const openGroup = (key: string) => {
-    checkGroup.pick(key);
+    showGroup(key);
     const target = groups.find((g) => g.key === key);
     if (target) requestAnimationFrame(() => requestAnimationFrame(() => focusRow(target.itemId)));
   };
@@ -554,43 +561,45 @@ export const ChecklistInstanceDetail = () => {
           <CorrectionRoundContext.Provider value={sentBackAtOf(instance)}>
           <AuditRunContext.Provider value={isAudit}>
           <CheckGroupContext.Provider value={group?.personIds ?? null}>
-            {choosing && !group && <CheckGroupChooser groups={groups} onPick={openGroup} />}
-            {group && (
-              <Button variant="ghost" size="sm" className="h-11 self-start sm:h-9 pointer-coarse:h-11" onClick={() => checkGroup.pick(null)}>
-                <ArrowLeft size={16} aria-hidden />
-                Choose another list
-              </Button>
-            )}
-            <div key={group?.key} className={cn('empty:hidden flex flex-col gap-3', !showAside && shownItems.length > 1 && 'xl:grid xl:grid-cols-2 xl:items-start')}>
-              {show === 'left' && shownItems.length === 0 && (
-                <div className={cn(PANEL_CLASS, 'flex items-center gap-3 p-4')}>
-                  <CheckCheck className="size-5 text-success shrink-0" aria-hidden />
-                  <p className="t-card font-display font-semibold text-text">Every question is answered.{canSubmit ? ' Submit it below.' : ''}</p>
-                </div>
+            <div ref={stageRef} className="relative flex flex-col gap-3">
+              {choosing && !group && <CheckGroupChooser groups={groups} onPick={openGroup} />}
+              {group && (
+                <Button data-view-part="" variant="ghost" size="sm" className="h-11 self-start sm:h-9 pointer-coarse:h-11" onClick={() => showGroup(NO_GROUP)}>
+                  <ArrowLeft size={16} aria-hidden />
+                  Choose another list
+                </Button>
               )}
-              {(show === 'full' || show === 'cut') && shownItems.length === 0 && (
-                <p className={cn(PANEL_CLASS, 'p-4 t-card font-display font-semibold text-text')}>{NO_MARKS_TEXT[show]}</p>
-              )}
-              {shownItems.map((item, index) => {
-                const heading = isAudit ? sectionStarting(item, shownItems[index - 1], sections) : null;
-                return (
-                  <Fragment key={item.id}>
-                    {heading && <AuditSectionHeading section={heading} />}
-                    <SmoothItem active={show !== 'all' && show !== 'one'}>
-                      <DetailItemRow
-                        item={item}
-                        number={instance.items.indexOf(item) + 1}
-                        instanceId={instanceId}
-                        canWork={canWork}
-                        isLocked={answersLocked}
-                        currentUserId={user?.id}
-                        overdue={overdue}
-                        canWaive={canWaive}
-                      />
-                    </SmoothItem>
-                  </Fragment>
-                );
-              })}
+              <div key={group?.key} data-view-part={group ? '' : undefined} className={cn('empty:hidden flex flex-col gap-3', !showAside && shownItems.length > 1 && 'xl:grid xl:grid-cols-2 xl:items-start')}>
+                {show === 'left' && shownItems.length === 0 && (
+                  <div className={cn(PANEL_CLASS, 'flex items-center gap-3 p-4')}>
+                    <CheckCheck className="size-5 text-success shrink-0" aria-hidden />
+                    <p className="t-card font-display font-semibold text-text">Every question is answered.{canSubmit ? ' Submit it below.' : ''}</p>
+                  </div>
+                )}
+                {(show === 'full' || show === 'cut') && shownItems.length === 0 && (
+                  <p className={cn(PANEL_CLASS, 'p-4 t-card font-display font-semibold text-text')}>{NO_MARKS_TEXT[show]}</p>
+                )}
+                {shownItems.map((item, index) => {
+                  const heading = isAudit ? sectionStarting(item, shownItems[index - 1], sections) : null;
+                  return (
+                    <Fragment key={item.id}>
+                      {heading && <AuditSectionHeading section={heading} />}
+                      <SmoothItem active={show !== 'all' && show !== 'one'}>
+                        <DetailItemRow
+                          item={item}
+                          number={instance.items.indexOf(item) + 1}
+                          instanceId={instanceId}
+                          canWork={canWork}
+                          isLocked={answersLocked}
+                          currentUserId={user?.id}
+                          overdue={overdue}
+                          canWaive={canWaive}
+                        />
+                      </SmoothItem>
+                    </Fragment>
+                  );
+                })}
+              </div>
             </div>
           </CheckGroupContext.Provider>
           </AuditRunContext.Provider>

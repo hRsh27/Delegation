@@ -11,7 +11,7 @@ import { ApprovalPills, type ApprovalPill } from '../../verification/ApprovalPil
 import { BOARD_LAYOUTS, LAYOUT_KEY, useApprovalLayout } from '../../verification/approvalLayout';
 import { ChecklistGroupSwitch } from '../../verification/ChecklistGroupSwitch';
 import { ReviewSheet, type SendBackPayload } from '../../verification/ReviewPane';
-import { approveRun, rejectRun, sendBackRun, type ItemRemark } from '../../verification/decisionRequests';
+import { approveRun, sendBackRun, type ItemRemark } from '../../verification/decisionRequests';
 import {
   useAutoLoadPages, useChecklistQueueQuery, useChecklistRows, useNow, useQueueLookups, useVisibleChecklistRows, type ChecklistFilters,
 } from '../../verification/useChecklistQueue';
@@ -23,6 +23,7 @@ import { useRefreshAfterDecision } from '../../verification/useRefreshAfterDecis
 import { useReviewDraft } from '../../verification/useReviewDraft';
 import type { ChecklistRow, ChecklistView } from '../../verification/verificationModel';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const NO_INSTANCES: ChecklistInstance[] = [];
 
@@ -48,6 +49,7 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
   const show = params.get('show');
   const pill: ApprovalPill = isPill(show) ? show : 'waiting';
   const [layout, setLayout] = useApprovalLayout('board');
+  const { stageRef, swapView } = useViewSwap(layout, setLayout);
   const byChecklist = pill === 'waiting' && params.get('by') !== 'date';
   const patch = useCallback((change: Record<string, string>) => setParams((prev) => {
     const next = new URLSearchParams(prev);
@@ -94,7 +96,7 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
       kind: 'checklist',
       verb: 'Sent back',
       label: row.instance.title,
-      run: payload.itemIds.length ? sendBackRun(row.id, payload.itemIds, payload.note, payload.fixByHours, payload.photoOnlyItemIds) : rejectRun(row.id, payload.note, payload.fixByHours),
+      run: sendBackRun(row.id, payload),
     });
   }, [schedule]);
 
@@ -133,14 +135,14 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
               ? <h2 className="t-section font-display font-bold text-text lg:sr-only">Checklists</h2>
               : <ApprovalPills counts={query.isPending ? null : counts} active={pill} onPick={pickPill} />}
             <div className="flex shrink-0 items-center gap-2">
-              {byChecklist && <ViewToggle iconOnly shortcuts={false} tabs={BOARD_LAYOUTS} value={layout} onChange={setLayout} storageKey={LAYOUT_KEY.board} />}
+              {byChecklist && <ViewToggle iconOnly shortcuts={false} tabs={BOARD_LAYOUTS} value={layout} onChange={swapView} storageKey={LAYOUT_KEY.board} />}
               <ChecklistGroupSwitch value={byChecklist ? 'checklist' : 'date'} onChange={changeView} byDepartment={false} />
             </div>
           </div>
         </div>
       )}
 
-      {byChecklist && <ApprovalBoard search={search} layout={layout} />}
+      {byChecklist && <div ref={stageRef} className="relative"><ApprovalBoard search={search} layout={layout} /></div>}
 
       {!byChecklist && !query.isPending && !loadFailed && rows.length === 0 && (filtersActive ? (
         <EmptyState

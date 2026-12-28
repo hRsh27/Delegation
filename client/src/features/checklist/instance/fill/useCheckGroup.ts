@@ -3,7 +3,7 @@ import type { ChecklistInstanceItem } from '../../../../api/checklistInstances';
 import { useLatestStep } from '@/lib/useUndoHistory';
 import { checkGroupsOf } from './checkGroups';
 
-/** Which list is open. Once everyone on it is checked it closes, so the choice comes back with what is left. */
+/** Which list is open. `finished` is true once the last person on it is checked, so the caller can close it and offer what is left. */
 export const useCheckGroup = (items: readonly ChecklistInstanceItem[], openItemId: string | null) => {
   const groups = useMemo(() => checkGroupsOf(items), [items]);
   const [picked, setPicked] = useState<string | null>(null);
@@ -22,11 +22,10 @@ export const useCheckGroup = (items: readonly ChecklistInstanceItem[], openItemI
     if (changed) setPicked(changed.key);
   }
   const group = groups.find((g) => g.key === picked) ?? null;
-  const [seen, setSeen] = useState({ key: picked, complete: group?.complete ?? false });
+  // A list opened with everyone already checked stays open, until someone on it is reopened.
   const complete = group?.complete ?? false;
-  if (seen.key !== picked || seen.complete !== complete) {
-    setSeen({ key: picked, complete });
-    if (seen.key === picked && complete) setPicked(null);
-  }
-  return { groups, group, pick: setPicked };
+  const [opened, setOpened] = useState({ key: picked, complete });
+  if (opened.key !== picked || (opened.complete && !complete)) setOpened({ key: picked, complete });
+  const finished = complete && opened.key === picked && !opened.complete;
+  return { groups, group, finished, pick: setPicked };
 };
