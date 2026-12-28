@@ -9,7 +9,6 @@ import {
     checklistInstanceItemSubmissionAccessories,
     checklistInstanceItemSubmissionImages,
     checklistDefinitions,
-    checklistDefinitionItems,
     users,
     dressTypes,
 
@@ -17,6 +16,7 @@ import {
     CHECKLIST_VERIFICATION_STATUSES,
 } from "../../db/schema/index.js"
 import { groupBy } from "../../utils/groupBy.js"
+import { accessoriesForPerson, inListOrder, loadAuditLists } from "./auditLists.js"
 import { approvalCoverService } from "../approvalCover/approvalCover.service.js"
 import { CAN_VERIFY_BY_ROLE, coverCanVerify } from "./checklistVerifyRules.js"
 import { assertCoordinatorRunReviewer, coordinatorAssigneeIds, coordinatorRunSql } from "./checklistCoordinatorRun.js"
@@ -144,13 +144,10 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
     const submissionUserById = new Map(submissionUsers.map((u) => [u.id, u]))
 
     const auditItems = items.filter((i) => i.itemType === "AUDIT")
-    const definitionItemIds = [...new Set(auditItems.map((i) => i.definitionItemId).filter((id): id is string => !!id))]
-    const typeListRows = definitionItemIds.length
-        ? await db.select({ id: checklistDefinitionItems.id, accessoriesByType: checklistDefinitionItems.accessoriesByType }).from(checklistDefinitionItems).where(inArray(checklistDefinitionItems.id, definitionItemIds))
-        : []
-    const typeIdsByDefinitionItem = new Map(typeListRows.map((r) => [
-        r.id,
-        Object.entries(r.accessoriesByType ?? {}).filter(([, list]) => Array.isArray(list) && list.length > 0).map(([typeId]) => typeId),
+    const auditLists = await loadAuditLists(auditItems.map((i) => i.definitionItemId))
+    const typeIdsByDefinitionItem = new Map([...auditLists].map(([id, lists]) => [
+        id,
+        Object.entries(lists.accessoriesByType ?? {}).filter(([, list]) => Array.isArray(list) && list.length > 0).map(([typeId]) => typeId),
     ]))
     const wantedTypeIds = [...new Set([
         ...submissions.map((s) => s.dressTypeId).filter((id): id is string => !!id),
@@ -167,13 +164,20 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
             .map((t) => ({ id: t.id, name: t.name, gender: t.gender }))
             .sort((x, y) => x.name.localeCompare(y.name))
 
+    const auditItemById = new Map(auditItems.map((item) => [item.id, item]))
+    const listFor = (submission: (typeof submissions)[number]): string[] => {
+        const lists = auditLists.get(auditItemById.get(submission.itemId)?.definitionItemId ?? "")
+        return lists ? accessoriesForPerson(lists, { gender: submissionUserById.get(submission.userId)?.gender ?? null, dressTypeId: submission.dressTypeId }) : []
+    }
+
     const submissionViews = submissions.map((submission) => ({
             ...submission,
             userId: submissionUserById.get(submission.userId) ?? null,
             dressType: submission.dressTypeId && dressTypeById.has(submission.dressTypeId)
                 ? { id: submission.dressTypeId, name: dressTypeById.get(submission.dressTypeId)!.name }
                 : null,
-            accessories: (accessoriesBySubmission.get(submission.id) ?? []).map((a) => ({ id: a.id, name: a.name, checked: a.checked })),
+            accessories: inListOrder(accessoriesBySubmission.get(submission.id) ?? [], listFor(submission))
+                .map((a) => ({ id: a.id, name: a.name, checked: a.checked, isCritical: a.isCritical, points: a.points })),
             images: submissionImagesBySubmission.get(submission.id) ?? [],
         }))
     const submissionsByItem = groupBy(submissionViews, (view) => view.itemId)

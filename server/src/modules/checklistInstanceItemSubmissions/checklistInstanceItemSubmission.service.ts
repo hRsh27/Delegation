@@ -2,7 +2,6 @@ import { db } from "../../config/db.js"
 import {
     checklistInstanceItemSubmissions,
     checklistInstanceItems,
-    checklistInstanceItemSubmissionImages,
     checklistInstanceItemSubmissionAccessories,
     checklistInstances,
     checklistInstanceAssignees,
@@ -16,7 +15,8 @@ import { assertCanFill } from "../checklistInstances/checklistHeadAccess.js"
 import { assertRunOpenForUser } from "../checklistInstances/checklistMissedRun.js"
 import { emitChecklistEvent } from "../../sockets/checklistEvent.js"
 import { auditService } from "../audit/audit.service.js"
-import { accessoriesForPerson, loadAuditListSource, typeHasList, accessoryRowFor } from "../../jobs/checklistInstanceGenerator.job.js"
+import { accessoriesForPerson, inListOrder } from "../checklistInstances/auditLists.js"
+import { loadAuditListSource, typeHasList, accessoryRowFor } from "../../jobs/checklistInstanceGenerator.job.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import type { UpdateChecklistInstanceItemSubmissionAccessoriesInput, UpdateChecklistInstanceItemSubmissionRemarksInput } from "./checklistInstanceItemSubmission.validation.js"
 
@@ -33,32 +33,22 @@ const assertNotLocked = (submission: { isDone: boolean }) => {
     if (submission.isDone) throw AppError.badRequest("Reopen this submission before editing it")
 }
 
+/** A checked person's photos can still change until the run is sent in. After that they stand as they are. */
+export const assertPersonPhotosEditable = async (submission: { isDone: boolean; isNotApplicable: boolean }, instanceId: string) => {
+    if (!submission.isDone) return
+    if (submission.isNotApplicable) throw AppError.badRequest("This person was skipped, so they need no photo.")
+    const [instance] = await db.select({ verificationStatus: checklistInstances.verificationStatus })
+        .from(checklistInstances).where(eq(checklistInstances.id, instanceId)).limit(1)
+    if (instance?.verificationStatus === "PENDING_APPROVAL" || instance?.verificationStatus === "APPROVED") {
+        throw AppError.badRequest("This checklist has been submitted, so its photos can no longer change.")
+    }
+}
+
 export const assertSubmissionRunEditable = async (instanceId: string, user: AccessTokenPayload) => {
     const [instance] = await db.select({ verificationStatus: checklistInstances.verificationStatus })
         .from(checklistInstances).where(eq(checklistInstances.id, instanceId)).limit(1)
     if (instance) assertInstanceEditable(instance, user)
     await assertRunOpenForUser(instanceId, user)
-}
-
-const assertPhotosSatisfied = async (submission: { id: string }, item: { requiredImageCount: number; requiresLivePhoto: boolean }) => {
-    if (item.requiredImageCount <= 0) return
-    const images = await db.select().from(checklistInstanceItemSubmissionImages).where(eq(checklistInstanceItemSubmissionImages.submissionId, submission.id))
-    const qualifying = item.requiresLivePhoto ? images.filter((img) => img.captureMethod === "LIVE") : images
-    if (qualifying.length < item.requiredImageCount) {
-        const missing = item.requiredImageCount - qualifying.length
-        const kind = item.requiresLivePhoto ? "live photo(s)" : "photo(s)"
-        throw AppError.badRequest(`Upload ${missing} more ${kind} before this submission can be marked done`)
-    }
-}
-
-export const everythingPresent = (accessories: readonly { checked: boolean }[]): boolean => accessories.every((a) => a.checked)
-
-const photoWaivedForSubmission = async (submission: { id: string }, item: { auditPhotoOnlyOnMiss: boolean }): Promise<boolean> => {
-    if (!item.auditPhotoOnlyOnMiss) return false
-    const rows = await db.select({ checked: checklistInstanceItemSubmissionAccessories.checked })
-        .from(checklistInstanceItemSubmissionAccessories)
-        .where(eq(checklistInstanceItemSubmissionAccessories.submissionId, submission.id))
-    return everythingPresent(rows)
 }
 
 const loadSubmissionAndItem = async (submissionId: string) => {
@@ -151,7 +141,7 @@ export const checklistInstanceItemSubmissionService = {
             ...submission,
             dressTypeId: type?.id ?? null,
             dressType: type,
-            accessories: rows.map((a) => ({ id: a.id, name: a.name, checked: a.checked, isCritical: a.isCritical, points: a.points })),
+            accessories: inListOrder(rows, names).map((a) => ({ id: a.id, name: a.name, checked: a.checked, isCritical: a.isCritical, points: a.points })),
         }
     },
 
@@ -196,14 +186,8 @@ export const checklistInstanceItemSubmissionService = {
             if (!reason && item.naCommentRequired) throw AppError.badRequest("Say why this person can't be checked before marking them not applicable.")
         }
 
-        if (isDone) {
-           
-            if (instance) assertInstanceOpen(instance)
-
-            if (!markingNotApplicable && !(await photoWaivedForSubmission(submission, item))) {
-                await assertPhotosSatisfied(submission, { ...item, requiredImageCount: Math.max(1, item.requiredImageCount) })
-            }
-        }
+        // The photo can come after the check. Sending in the run still refuses until it is there (teamChecksOwingPhotos).
+        if (isDone && instance) assertInstanceOpen(instance)
 
         const completion = deriveSubmissionCompletion(isDone)
         const { row, changed } = await db.transaction(async (tx) => {

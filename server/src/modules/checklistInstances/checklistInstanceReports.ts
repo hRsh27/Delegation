@@ -35,6 +35,9 @@ import { addRunQuestions, emptyQuestionTally, fillCountsOf, type FillCounts, typ
 import { foldDayStates } from "./foldDayStates.js"
 import { exhibitionDayCover } from "./exhibitionRunPlan.js"
 import { groupBy as groupRows } from "../../utils/groupBy.js"
+import { accessoriesForPerson, inListOrder, loadAuditLists } from "./auditLists.js"
+
+const NO_LISTS = { accessories: null, accessoriesFemale: null, accessoriesMale: null, accessoriesByType: null }
 
 export const auditHistory = async (user: AccessTokenPayload, filter: { from?: string; to?: string; storeId?: string; personId?: string; page?: number; limit?: number }) => {
     const p = paginate(filter.page, filter.limit)
@@ -71,6 +74,9 @@ export const auditHistory = async (user: AccessTokenPayload, filter: { from?: st
         personFirstName: users.firstName,
         personLastName: users.lastName,
         personIsActive: users.isActive,
+        personGender: users.gender,
+        dressTypeId: checklistInstanceItemSubmissions.dressTypeId,
+        definitionItemId: checklistInstanceItems.definitionItemId,
     })
         .from(checklistInstanceItemSubmissions)
         .innerJoin(checklistInstanceItems, eq(checklistInstanceItems.id, checklistInstanceItemSubmissions.itemId))
@@ -85,14 +91,18 @@ export const auditHistory = async (user: AccessTokenPayload, filter: { from?: st
     const submissionIds = rows.map((r) => r.id)
     const accessories = await db.select().from(checklistInstanceItemSubmissionAccessories)
         .where(inArray(checklistInstanceItemSubmissionAccessories.submissionId, submissionIds))
-        .orderBy(asc(checklistInstanceItemSubmissionAccessories.createdAt), asc(checklistInstanceItemSubmissionAccessories.id))
+    const accessoriesOf = groupRows(accessories, (a) => a.submissionId)
+    const auditLists = await loadAuditLists(rows.map((r) => r.definitionItemId))
     const images = await db.select().from(checklistInstanceItemSubmissionImages)
         .where(inArray(checklistInstanceItemSubmissionImages.submissionId, submissionIds))
         .orderBy(asc(checklistInstanceItemSubmissionImages.createdAt), asc(checklistInstanceItemSubmissionImages.id))
 
-    const data = rows.map((r) => ({
+    const data = rows.map(({ personGender, dressTypeId, definitionItemId, ...r }) => ({
         ...r,
-        accessories: accessories.filter((a) => a.submissionId === r.id).map((a) => ({ name: a.name, checked: a.checked })),
+        accessories: inListOrder(
+            accessoriesOf.get(r.id) ?? [],
+            accessoriesForPerson(auditLists.get(definitionItemId ?? "") ?? NO_LISTS, { gender: personGender, dressTypeId }),
+        ).map((a) => ({ name: a.name, checked: a.checked })),
         images: images.filter((img) => img.submissionId === r.id).map((img) => ({
             id: img.id,
             url: img.url,

@@ -9,7 +9,7 @@ import { uprightAll } from "../../utils/imageOrientation.js"
 import { warmListVariants } from "../../utils/imageVariants.js"
 import { createId } from "@paralleldrive/cuid2"
 import { AppError } from "../../utils/AppError.js"
-import { assertCanAccess, assertSubmissionRunEditable } from "../checklistInstanceItemSubmissions/checklistInstanceItemSubmission.service.js"
+import { assertCanAccess, assertPersonPhotosEditable, assertSubmissionRunEditable } from "../checklistInstanceItemSubmissions/checklistInstanceItemSubmission.service.js"
 import { auditService } from "../audit/audit.service.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 
@@ -27,9 +27,11 @@ export const checklistInstanceItemSubmissionImageService = {
         await assertCanAccess(item.instanceId, user)
         await assertSubmissionRunEditable(item.instanceId, user)
 
-        if (submission.isDone) {
+        try {
+            await assertPersonPhotosEditable(submission, item.instanceId)
+        } catch (err) {
             discardFiles(files)
-            throw AppError.badRequest("Reopen this submission before changing its photos")
+            throw err
         }
 
         if (!files.length) {
@@ -90,7 +92,7 @@ export const checklistInstanceItemSubmissionImageService = {
             const [item] = await db.select({ instanceId: checklistInstanceItems.instanceId }).from(checklistInstanceItems).where(eq(checklistInstanceItems.id, submission.itemId)).limit(1)
             if (!item) throw AppError.notFound("Checklist item not found")
             await assertCanAccess(item.instanceId, user)
-            if (submission.isDone) throw AppError.badRequest("Reopen this submission before changing its photos")
+            await assertPersonPhotosEditable(submission, item.instanceId)
             await assertSubmissionRunEditable(item.instanceId, user)
         }
 

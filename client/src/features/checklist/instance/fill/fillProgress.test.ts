@@ -156,6 +156,16 @@ describe('photosMissingOf', () => {
   });
 });
 
+describe('photosMissingOf on a team check', () => {
+  const person = (over: Partial<ChecklistInstanceItem['submissions'][number]> = {}) =>
+    ({ id: `p-${(seq += 1)}`, isDone: true, isNotApplicable: false, images: [], accessories: [{ name: 'Badge', checked: true }], ...over }) as unknown as ChecklistInstanceItem['submissions'][number];
+
+  it('counts each checked person whose photo has not come yet', () => {
+    const check = item({ itemType: 'AUDIT', requiredImageCount: 0, submissions: [person(), person({ isNotApplicable: true }), person()] });
+    expect(photosMissingOf([check])).toEqual({ count: 2, firstId: check.id });
+  });
+});
+
 describe('computeRisk photo questions', () => {
   const askedOnYes = (images: ChecklistInstanceImage[] = []) =>
     item({ itemType: 'YES_NO', requiredImageCount: 0, booleanAnswer: 'YES', yesActions: ['REQUIRE_PHOTO'], images });

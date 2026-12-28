@@ -224,7 +224,7 @@ export const checklistSubmissionsService = {
                 const compliant = num(r.compliant)
                 const weightedScored = num(r.weightedScored)
                 const pointsMax = num(r.pointsMax)
-                const pointsEarned = Math.round(num(r.pointsEarned) * 10) / 10
+                const pointsEarned = num(r.pointsEarned)
                 return {
                     id: r.id,
                     definitionId: r.definitionId,
@@ -252,7 +252,7 @@ export const checklistSubmissionsService = {
                     nonCompliant: Math.max(0, scored - compliant),
                     compliancePct: weightedScored ? round1((num(r.weightedGood) / weightedScored) * 100) : null,
                     scoringMode: r.scoringMode,
-                    pointsEarned,
+                    pointsEarned: Math.round(pointsEarned * 10) / 10,
                     pointsMax,
                     pointsPct: pointsMax ? round1((pointsEarned / pointsMax) * 100) : null,
                 }

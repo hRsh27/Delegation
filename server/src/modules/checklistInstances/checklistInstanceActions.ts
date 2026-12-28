@@ -11,6 +11,7 @@ import {
     users,
 
 } from "../../db/schema/index.js"
+import { teamChecksOwingPhotos } from "./teamCheckPhotos.js"
 import { missingPhotoQuestions, missingConditionalPhotoQuestions, VALUE_VALIDATORS_BY_ITEM_TYPE, type ItemValueInput } from "./checklistItemValidators.js"
 import { eq, and, inArray, isNull, sql } from "drizzle-orm"
 import { FAILED_PHOTO_SQL } from "../checklistInstanceImages/photoFailure.js"
@@ -258,6 +259,16 @@ const assertNoPhotosOwed = (questions: string[]) => {
     )
 }
 
+/** Every question that still owes a photo, whichever kind asked for it. A run can't be sent in until there are none. */
+const questionsOwingPhotos = async (instanceId: string): Promise<string[]> => {
+    const [fixed, onAnswer, teamChecks] = await Promise.all([
+        missingPhotoQuestions(instanceId),
+        missingConditionalPhotoQuestions(instanceId),
+        teamChecksOwingPhotos(instanceId),
+    ])
+    return [...fixed, ...onAnswer, ...teamChecks.map((check) => check.label)]
+}
+
 export const submit = async (id: string, user: AccessTokenPayload) => {
     const [instance] = await db.select().from(checklistInstances).where(and(eq(checklistInstances.id, id), isNull(checklistInstances.deletedAt))).limit(1)
     if (!instance) throw AppError.notFound("Checklist instance not found")
@@ -278,11 +289,7 @@ export const submit = async (id: string, user: AccessTokenPayload) => {
         throw AppError.badRequest(open === 1 ? "1 question is still open. Finish it, then submit." : `${open} questions are still open. Finish them, then submit.`)
     }
 
-    const [missingPhotos, missingConditionalPhotos] = await Promise.all([
-        missingPhotoQuestions(id),
-        missingConditionalPhotoQuestions(id),
-    ])
-    assertNoPhotosOwed([...missingPhotos, ...missingConditionalPhotos])
+    assertNoPhotosOwed(await questionsOwingPhotos(id))
 
     const committed = await commitSubmission(instance, assigneeIds, user.sub)
     if (!committed) throw AppError.conflict("This checklist was just submitted. Refresh to see where it stands.")
@@ -299,8 +306,7 @@ export const autoSubmit = async (id: string): Promise<boolean> => {
     const items = await db.select({ isDone: checklistInstanceItems.isDone, completedAt: checklistInstanceItems.completedAt, completedBy: checklistInstanceItems.completedBy })
         .from(checklistInstanceItems).where(eq(checklistInstanceItems.instanceId, id))
     if (!items.length || items.some((i) => !i.isDone)) return false
-    const [missingPhotos, missingConditionalPhotos] = await Promise.all([missingPhotoQuestions(id), missingConditionalPhotoQuestions(id)])
-    if (missingPhotos.length || missingConditionalPhotos.length) return false
+    if ((await questionsOwingPhotos(id)).length) return false
 
     const assigneeIds = (await db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees)
         .where(eq(checklistInstanceAssignees.instanceId, id))).map((l) => l.userId)
@@ -651,7 +657,11 @@ export const completeAll = async (id: string, input: { reason: string }, user: A
     }
     assertInstanceOpen(instance)
     // Closing the open questions also hands the run in, so the ones already answered must have their photos.
-    if (instance.verificationStatus !== "PENDING_APPROVAL") assertNoPhotosOwed(await missingConditionalPhotoQuestions(id))
+    const [answersOwing, teamChecksOwing] = await Promise.all([missingConditionalPhotoQuestions(id), teamChecksOwingPhotos(id)])
+    if (instance.verificationStatus !== "PENDING_APPROVAL") {
+        assertNoPhotosOwed([...answersOwing, ...teamChecksOwing.filter((check) => check.isDone).map((check) => check.label)])
+    }
+    const teamCheckIdsOwing = new Set(teamChecksOwing.map((check) => check.id))
 
     const now = new Date()
     const reason = input.reason.trim()
@@ -692,7 +702,7 @@ export const completeAll = async (id: string, input: { reason: string }, user: A
         for (const item of open) {
             const patch = goodAnswerPatch(item) ?? {}
             const shortOfPhotos = item.requiredImageCount > 0 && (photosOf.get(item.id) ?? 0) < item.requiredImageCount
-            if (shortOfPhotos || (patch.booleanAnswer && answerAsksPhoto(item, patch.booleanAnswer))) {
+            if (shortOfPhotos || teamCheckIdsOwing.has(item.id) || (patch.booleanAnswer && answerAsksPhoto(item, patch.booleanAnswer))) {
                 waived.push(item.id)
                 continue
             }

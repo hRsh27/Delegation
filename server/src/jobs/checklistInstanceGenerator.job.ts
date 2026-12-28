@@ -25,7 +25,6 @@ import {
 import { effectiveWeekOff } from "../modules/users/orgWeekOff.js"
 import { MAX_EARLY_LATE_DAYS, type ChecklistExhibitionReset, type ChecklistRecurrence, type ChecklistResponseMode, type ChecklistScoringMode } from "../db/schema/checklistDefinition.js"
 import { applyDepartmentPolicy, naCommentRequiredFor } from "../modules/checklistDefinitions/departmentPolicy.js"
-import type { Gender } from "../db/schema/core.js"
 import { getCurrentPeriod, getOpenCycle, getUpcomingPeriod, type Period } from "../utils/period.js"
 import { env } from "../config/env.js"
 import { emitChecklistEvent } from "../sockets/checklistEvent.js"
@@ -39,6 +38,7 @@ import { runDeadlineMs } from "../modules/checklistInstances/checklistRunEnd.js"
 import { runClosingSql } from "../modules/checklistInstances/checklistMissedRun.js"
 import { exhibitionSpan, planDailyExhibitionRuns, planExhibitionRuns, type PlanRun } from "../modules/checklistInstances/exhibitionRunPlan.js"
 import { groupBy, groupValues } from "../utils/groupBy.js"
+import { accessoriesForPerson, type AuditLists, type PersonLook } from "../modules/checklistInstances/auditLists.js"
 
 /** `earlyDays` comes with a period that is open all week or month: how long before its due day it opens. */
 type RunPeriod = Period & { earlyDays?: number }
@@ -269,18 +269,6 @@ const definitionConfig = (item: GenerationItem) => ({
     noActions: item.noActions,
 })
 
-export const accessoriesForPerson = (
-    item: Pick<GenerationItem, "accessories" | "accessoriesFemale" | "accessoriesMale" | "accessoriesByType">,
-    person: { gender: Gender | null; dressTypeId: string | null },
-): string[] => {
-    const byType = person.dressTypeId ? item.accessoriesByType?.[person.dressTypeId] : null
-    if (Array.isArray(byType) && byType.length) return byType
-    const specific = person.gender === "FEMALE" ? item.accessoriesFemale : person.gender === "MALE" ? item.accessoriesMale : null
-    return specific?.length ? specific : (item.accessories ?? [])
-}
-
-type PersonLook = { gender: Gender | null; dressTypeId: string | null }
-
 export const isCriticalAccessory = (item: { criticalAccessories?: string[] | null }, name: string): boolean =>
     !!item.criticalAccessories?.includes(name)
 
@@ -298,15 +286,13 @@ export const accessoryRowFor = (item: { criticalAccessories?: string[] | null; a
     points: accessoryPointsFor(item, name),
 })
 
-type ListSource = Parameters<typeof accessoriesForPerson>[0]
-
-export const typeHasList = (item: Pick<ListSource, "accessoriesByType">, dressTypeId: string | null | undefined): dressTypeId is string => {
+export const typeHasList = (item: Pick<AuditLists, "accessoriesByType">, dressTypeId: string | null | undefined): dressTypeId is string => {
     if (!dressTypeId) return false
     const list = item.accessoriesByType?.[dressTypeId]
     return Array.isArray(list) && list.length > 0
 }
 
-export const loadAuditListSource = async (definitionItemId: string, executor: Pick<typeof db, "select"> = db): Promise<(ListSource & { criticalAccessories: string[] | null; accessoryPoints: Record<string, number> | null }) | null> => {
+export const loadAuditListSource = async (definitionItemId: string, executor: Pick<typeof db, "select"> = db): Promise<(AuditLists & { criticalAccessories: string[] | null; accessoryPoints: Record<string, number> | null }) | null> => {
     const [row] = await executor.select({
         accessories: checklistDefinitionItems.accessories,
         accessoriesFemale: checklistDefinitionItems.accessoriesFemale,
