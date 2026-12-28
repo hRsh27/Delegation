@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
+import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Building2, Check, ChevronDown, ChevronUp, Copy, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -33,6 +34,18 @@ interface QuestionSectionProps {
   storeIds?: string[];
   actions?: SectionActions;
 }
+
+const ROW_CLOSED = { height: 0, opacity: 0, overflow: 'clip' };
+// Clipped only while it moves: a row being dragged past its neighbours leaves its own place.
+const ROW_OPEN = { height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } };
+const ROW_GLIDE = { duration: 0.22, ease: [0.22, 1, 0.36, 1] } as const;
+
+/** A question opens its own room when it is added and closes it when it is removed. */
+const SlidingRow = ({ children }: { children: ReactNode }) => (
+  <m.div initial={ROW_CLOSED} animate={ROW_OPEN} exit={ROW_CLOSED} transition={useReducedMotion() ? { duration: 0 } : ROW_GLIDE} className="min-w-0">
+    {children}
+  </m.div>
+);
 
 const NO_SETTINGS: SectionSettings = { floor: null, sectionOwnerId: null };
 
@@ -138,7 +151,11 @@ export const QuestionSection = ({
       )}
 
       <SortableContext items={itemKeys} strategy={verticalListSortingStrategy}>
-        <div className="flex flex-col divide-y divide-border/60">{items.map(renderRow)}</div>
+        <div className="flex flex-col divide-y divide-border/60">
+          <AnimatePresence initial={false}>
+            {items.map((draft) => <SlidingRow key={draft.key}>{renderRow(draft)}</SlidingRow>)}
+          </AnimatePresence>
+        </div>
       </SortableContext>
 
       <div ref={setNodeRef} className={cn('flex flex-col transition-colors duration-150', items.length > 0 && 'border-t border-border/60', isOver && 'bg-primary-500/10')}>

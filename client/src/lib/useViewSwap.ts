@@ -59,7 +59,8 @@ const copyView = (view: HTMLElement): LeavingView => {
     else if (at.bottom < -window.innerHeight) Object.assign(parts[i].style, { height: `${at.height}px`, contentVisibility: 'hidden' });
   });
 
-  const places = new Map(keyed(view).map((el) => [el.dataset.viewKey!, el.getBoundingClientRect()] as const));
+  // A title kept hidden for another screen size has no place to slide from.
+  const places = new Map(keyed(view).map((el) => [el.dataset.viewKey!, el.getBoundingClientRect()] as const).filter(([, at]) => at.height > 0));
   return { copy, box: view.getBoundingClientRect(), places, scrolled };
 };
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SmoothShow } from '../../../../components';
 import { useEmbeddedBuilder } from './embeddedBuilder';
 
 export const RoundIcon = ({ icon: Icon, tone, className }: { icon: LucideIcon; tone: string; className?: string }) => (
@@ -21,7 +22,7 @@ interface BuilderSectionProps {
 }
 
 export const BuilderSection = ({ title, hint, icon, tone = 'bg-primary-600', aside, className, children }: BuilderSectionProps) => (
-  <section aria-label={title} className={cn('flex min-w-0 flex-col gap-4 rounded-2xl border border-border/60 bg-surface p-4', className)}>
+  <section aria-label={title} data-card="" className={cn('flex min-w-0 flex-col gap-4 rounded-2xl border border-border/60 bg-surface p-4', className)}>
     <header className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <span className="flex min-w-0 flex-1 items-center gap-2">
         {icon && <RoundIcon icon={icon} tone={tone} />}
@@ -56,7 +57,14 @@ const NARROW = { first: 'order-first @4xl/step:order-none', last: 'hidden @lg/st
 
 /** On a phone the step is already inside a card, so its sections drop their own box and are split by a line. */
 export const FLAT_ON_PHONE =
-  '@max-lg/step:gap-5 @max-lg/step:[&>section]:rounded-none @max-lg/step:[&>section]:border-0 @max-lg/step:[&>section]:p-0 @max-lg/step:[&>section]:pb-5 @max-lg/step:[&>section]:border-b @max-lg/step:[&>section:last-child]:border-b-0 @max-lg/step:[&>section:last-child]:pb-0';
+  '@max-lg/step:gap-5 @max-lg/step:[&_[data-card]]:rounded-none @max-lg/step:[&_[data-card]]:border-0 @max-lg/step:[&_[data-card]]:p-0 @max-lg/step:[&_[data-card]]:pb-5 @max-lg/step:[&_[data-card]]:border-b @max-lg/step:[&>[data-card]:last-child]:border-b-0 @max-lg/step:[&>[data-card]:last-child]:pb-0 @max-lg/step:[&>:last-child_[data-card]]:border-b-0 @max-lg/step:[&>:last-child_[data-card]]:pb-0';
+
+/** A card that comes and goes with a setting. It opens its own room and closes it again, so the cards around it glide. */
+export const BuilderReveal = ({ show, children }: { show: boolean; children: ReactNode }) => (
+  <SmoothShow show={show} className="-mt-4 @max-lg/step:-mt-5">
+    <div className="pt-4 @max-lg/step:pt-5">{children}</div>
+  </SmoothShow>
+);
 
 /** Every step: the work on the left, a live summary on the right that stays in view. */
 export const BuilderColumns = ({ label, aside, children, narrow = 'last' }: BuilderColumnsProps) => {

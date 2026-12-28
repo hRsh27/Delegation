@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Eye } from 'lucide-react';
 import type { ChecklistExhibitionReset, ChecklistRecurrence } from '../../../../api/checklistDefinitions';
-import { BuilderColumns, BuilderSection } from './BuilderSection';
+import { useSmoothHeight } from '../../../../lib/useSmoothHeight';
+import { BuilderColumns, BuilderReveal, BuilderSection } from './BuilderSection';
 import { isTimedRecurrence } from './scheduleWindow';
 import { STEPS } from './builderModel';
 import { staysOpenFor } from '../../recurrenceRegistry';
@@ -58,6 +59,7 @@ interface BuilderSchedulePanelProps {
 export const BuilderSchedulePanel = (props: BuilderSchedulePanelProps) => {
   const { storeIds, recurrence, startDate, endDate, activeWeekdays, occurrenceDays, exhibitions, exhibitionReset, opensTime, cutoffTime, includeOnLeave } = props;
   const isDaily = recurrence === 'DAILY';
+  const hoursBox = useSmoothHeight<HTMLDivElement>(String(isTimedRecurrence(recurrence)));
   const staysOpen = staysOpenFor(recurrence, props.staysOpen);
   const hasRoster = isDaily && exhibitions.length > 0;
 
@@ -82,26 +84,28 @@ export const BuilderSchedulePanel = (props: BuilderSchedulePanelProps) => {
         onStaysOpenChange={props.onStaysOpenChange}
         tone={TONE}
       />
-      {!hasRoster && (
-        <OpenHoursCard
-          recurrence={recurrence}
-          startDate={startDate}
-          onStartDateChange={props.onStartDateChange}
-          opensTime={opensTime}
-          onOpensTimeChange={props.onOpensTimeChange}
-          cutoffTime={cutoffTime}
-          onCutoffTimeChange={props.onCutoffTimeChange}
-          lateUntilTime={props.lateUntilTime}
-          onLateUntilTimeChange={props.onLateUntilTimeChange}
-          earlyDays={props.earlyDays}
-          onEarlyDaysChange={props.onEarlyDaysChange}
-          lateDays={props.lateDays}
-          onLateDaysChange={props.onLateDaysChange}
-          staysOpen={staysOpen}
-          tone={TONE}
-        />
-      )}
-      {!isTimedRecurrence(recurrence) && !staysOpen && (
+      <BuilderReveal show={!hasRoster}>
+        <div ref={hoursBox}>
+          <OpenHoursCard
+            recurrence={recurrence}
+            startDate={startDate}
+            onStartDateChange={props.onStartDateChange}
+            opensTime={opensTime}
+            onOpensTimeChange={props.onOpensTimeChange}
+            cutoffTime={cutoffTime}
+            onCutoffTimeChange={props.onCutoffTimeChange}
+            lateUntilTime={props.lateUntilTime}
+            onLateUntilTimeChange={props.onLateUntilTimeChange}
+            earlyDays={props.earlyDays}
+            onEarlyDaysChange={props.onEarlyDaysChange}
+            lateDays={props.lateDays}
+            onLateDaysChange={props.onLateDaysChange}
+            staysOpen={staysOpen}
+            tone={TONE}
+          />
+        </div>
+      </BuilderReveal>
+      <BuilderReveal show={!isTimedRecurrence(recurrence) && !staysOpen}>
         <CriticalCard
           isCritical={props.isCritical}
           onCriticalChange={props.onCriticalChange}
@@ -109,8 +113,8 @@ export const BuilderSchedulePanel = (props: BuilderSchedulePanelProps) => {
           onHeadGraceDaysChange={props.onHeadGraceDaysChange}
           tone={TONE}
         />
-      )}
-      {isDaily && (
+      </BuilderReveal>
+      <BuilderReveal show={isDaily}>
         <HowLongCard
           startDate={startDate}
           endDate={endDate}
@@ -127,7 +131,7 @@ export const BuilderSchedulePanel = (props: BuilderSchedulePanelProps) => {
           definitionId={props.definitionId}
           tone={TONE}
         />
-      )}
+      </BuilderReveal>
     </BuilderColumns>
   );
 };

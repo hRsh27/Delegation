@@ -93,14 +93,16 @@ export const RepeatsCard = ({
         </div>
       </SmoothShow>
 
-      <SmoothShow show={canStayOpen(recurrence)} className="-mb-3 -mt-3">
-        <SettingSwitch
-          id="schedule-stays-open"
-          label="Stays open until done"
-          hint={staysOpenHint(recurrence, staysOpen)}
-          checked={staysOpen}
-          onChange={onStaysOpenChange}
-        />
+      <SmoothShow show={canStayOpen(recurrence)} className="-mt-4 flex flex-col">
+        <div className="-mb-3 mt-1">
+          <SettingSwitch
+            id="schedule-stays-open"
+            label="Stays open until done"
+            hint={staysOpenHint(recurrence, staysOpen)}
+            checked={staysOpen}
+            onChange={onStaysOpenChange}
+          />
+        </div>
       </SmoothShow>
 
       <SmoothShow show={recurrence === 'MONTHLY' && !staysOpen} className="-mt-4">

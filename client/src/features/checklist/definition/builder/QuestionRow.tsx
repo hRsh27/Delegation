@@ -4,6 +4,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { AlertCircle, ChevronDown, Copy, Flag, GripVertical, MoreHorizontal, Smartphone, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Collapse, Dropdown } from '../../../../components';
+import { useSmoothHeight } from '../../../../lib/useSmoothHeight';
 import { draftProblem } from '../../questionTypes/model';
 import { patchForEntry, type ItemDraft } from '../itemDraft';
 import { ItemTypeConfigFields } from './ItemTypeConfigFields';
@@ -27,7 +28,6 @@ interface QuestionRowProps {
   validPersonIds?: ReadonlySet<string> | null;
   open: boolean;
   onToggleOpen: (key: string) => void;
-  className?: string;
 }
 
 const QuestionFacts = ({ draft }: { draft: ItemDraft }) => {
@@ -57,12 +57,13 @@ const QuestionFacts = ({ draft }: { draft: ItemDraft }) => {
   );
 };
 
-const QuestionRowImpl = ({ draft, index, onChange, onRemove, onDuplicate, storeIds, validPersonIds, open, onToggleOpen, className }: QuestionRowProps) => {
+const QuestionRowImpl = ({ draft, index, onChange, onRemove, onDuplicate, storeIds, validPersonIds, open, onToggleOpen }: QuestionRowProps) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: draft.key });
   const [previewing, setPreviewing] = useState(false);
   const patch = (next: Partial<ItemDraft>) => onChange(draft.key, next);
   const label = draft.label.trim();
   const problem = label ? draftProblem(draft, { storePersonIds: validPersonIds ?? null }) : 'Type the question. A blank one isn’t saved.';
+  const titleBox = useSmoothHeight<HTMLDivElement>(`${open}${!!problem}`);
   const number = index + 1;
   const bodyId = `item-body-${draft.key}`;
   const problemId = `item-problem-${draft.key}`;
@@ -80,7 +81,7 @@ const QuestionRowImpl = ({ draft, index, onChange, onRemove, onDuplicate, storeI
       style={{ transform: CSS.Transform.toString(transform), transition }}
       aria-label={`Question ${number}`}
       data-question-key={draft.key}
-      className={cn('flex flex-col bg-surface', open && 'bg-surface-hover/30', isDragging && 'relative z-10 opacity-70 ring-2 ring-primary-500/30', className)}
+      className={cn('flex flex-col bg-surface', open && 'bg-surface-hover/30', isDragging && 'relative z-10 opacity-70 ring-2 ring-primary-500/30')}
     >
       <div className="flex items-start gap-1 px-1 py-2 sm:gap-2 sm:px-3">
         <button
@@ -95,7 +96,7 @@ const QuestionRowImpl = ({ draft, index, onChange, onRemove, onDuplicate, storeI
         </button>
         <span className="hidden h-9 w-6 shrink-0 items-center justify-center t-meta font-bold tabular-nums text-text-muted sm:flex pointer-coarse:h-11" aria-hidden="true">{number}</span>
 
-        <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1 sm:min-h-9">
+        <div ref={titleBox} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1 sm:min-h-9">
           {open ? (
             <>
               <label htmlFor={questionFieldId(draft.key)} className="sr-only">Question {number}</label>
@@ -107,14 +108,14 @@ const QuestionRowImpl = ({ draft, index, onChange, onRemove, onDuplicate, storeI
                 placeholder="Type the question staff will see"
                 aria-invalid={!label}
                 aria-describedby={problem ? problemId : undefined}
-                className="field-box field-sizing-content h-auto resize-none font-semibold leading-snug placeholder:font-normal"
+                className="view-enter field-box field-sizing-content h-auto resize-none font-semibold leading-snug placeholder:font-normal"
               />
             </>
           ) : (
             <button
               {...toggleProps}
               id={questionToggleId(draft.key)}
-              className="flex w-full cursor-pointer flex-col gap-0.5 rounded-lg py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+              className="view-enter flex w-full cursor-pointer flex-col gap-0.5 rounded-lg py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
             >
               <span className={cn('line-clamp-3 t-card font-display font-semibold leading-snug', label ? 'text-text' : 'italic text-text-light')}>{label || 'Untitled question'}</span>
               <QuestionFacts draft={draft} />

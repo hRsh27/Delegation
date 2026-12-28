@@ -67,6 +67,7 @@ const NameCell = ({ definition, selectionMode, selected, onToggle, onOpen }: {
       onClick={selectionMode ? onToggle : onOpen}
       aria-pressed={selectionMode ? selected : undefined}
       title={definition.name}
+      data-view-key={definition.id}
       className="min-w-0 cursor-pointer break-words text-left text-sm font-display font-bold leading-snug text-text outline-none line-clamp-2 focus-visible:ring-2 focus-visible:ring-primary-500/40"
     >
       {definition.name}
@@ -208,6 +209,7 @@ const ListRow = memo(({ definition, people, storeNames, selectionMode, selected,
           aria-pressed={selectionMode ? selected : undefined}
           title={definition.name}
           data-card-open
+          data-view-key={definition.id}
           className={cn(
             'min-w-0 cursor-pointer break-words text-left t-card font-display font-bold leading-snug outline-none line-clamp-2',
             'after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-primary-500/40',

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CalendarOff, CalendarRange, Repeat, Tent } from 'lucide-react';
-import { DatePicker, Segmented, ToggleChip } from '../../../../components';
+import { DatePicker, Segmented, SmoothShow, ToggleChip } from '../../../../components';
 import type { ChecklistExhibitionReset } from '../../../../api/checklistDefinitions';
 import { BuilderField, BuilderSection } from './BuilderSection';
 import { ChoiceTiles, type ChoiceOption } from './ChoiceTile';
@@ -98,13 +98,13 @@ export const HowLongCard = ({
   const firstDay = only?.start || startDate;
 
   return (
-    <BuilderSection title="How long" icon={CalendarRange} tone={tone} className="view-enter">
+    <BuilderSection title="How long" icon={CalendarRange} tone={tone}>
       <ChoiceTiles label="How long it runs" options={ENDINGS} value={ending} tone={tone} onChange={choose} className="grid-cols-1 @lg/step:grid-cols-3" />
 
       {!hasRoster && <RosterShare storeIds={storeIds} definitionId={definitionId} rows={[]} onUse={openRoster} />}
 
-      {ending === 'date' && (
-        <div className="view-enter flex flex-col gap-2">
+      <SmoothShow show={ending === 'date'} className="-mt-4">
+        <div className="flex flex-col gap-2 pt-4">
           <div className="@lg/step:max-w-xs">
             <BuilderField label="Last day">
               <DatePicker
@@ -125,28 +125,28 @@ export const HowLongCard = ({
             </ScheduleNote>
           )}
         </div>
-      )}
+      </SmoothShow>
 
-      {hasRoster && (
-        <div className="view-enter flex flex-col gap-4">
+      <SmoothShow show={hasRoster} className="-mt-4">
+        <div className="flex flex-col gap-4 pt-4">
           <BuilderField label="New checklist">
             <Segmented label="New checklist" value={exhibitionReset} onChange={onExhibitionResetChange} options={EXHIBITION_RESET_OPTIONS} className="self-start" />
             <ScheduleNote>{EXHIBITION_RESET_COPY[exhibitionReset].note}</ScheduleNote>
           </BuilderField>
           <ExhibitionRoster rows={exhibitions} onChange={changeRows} activeWeekdays={activeWeekdays} />
-          {only && firstDay && (
-            <div role="group" aria-label="How many days" className="flex flex-wrap items-center gap-2">
+          <SmoothShow show={!!only && !!firstDay} className="-mt-4">
+            <div role="group" aria-label="How many days" className="flex flex-wrap items-center gap-2 pt-4">
               <span className="t-label">Runs for</span>
               {QUICK_LENGTHS.map((n) => (
-                <ToggleChip key={n} on={!!only.start && only.end === addDays(only.start, n - 1)} onClick={() => onExhibitionsChange([{ ...only, start: firstDay, end: addDays(firstDay, n - 1) }])}>
+                <ToggleChip key={n} on={!!only?.start && only.end === addDays(only.start, n - 1)} onClick={() => only && onExhibitionsChange([{ ...only, start: firstDay, end: addDays(firstDay, n - 1) }])}>
                   {n} days
                 </ToggleChip>
               ))}
             </div>
-          )}
+          </SmoothShow>
           <RosterShare storeIds={storeIds} definitionId={definitionId} rows={exhibitions} onUse={onExhibitionsChange} />
         </div>
-      )}
+      </SmoothShow>
 
       <div className="border-t border-border/60 pt-1 *:pb-0">
         <SettingSwitch

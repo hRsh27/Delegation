@@ -5,7 +5,7 @@ import type { ChecklistConditionalAction } from '../../../../api/checklistDefini
 import type { ItemDraft } from '../itemDraft';
 import { useAuditBuilder } from './embeddedBuilder';
 import { PhotoSourceChips } from './PhotoRulesPanel';
-import { SettingRow } from './SettingRow';
+import { SettingRow, SettingShow } from './SettingRow';
 import { booleanLabelsOf, needsFollowUpPhoto } from './questionSettings';
 
 const ACTIONS: { value: ChecklistConditionalAction; label: string; hint: string; icon: LucideIcon }[] = [
@@ -76,12 +76,12 @@ export const FollowUpRules = ({ draft, onChange }: { draft: ItemDraft; onChange:
     <>
       <AnswerRules side="yes" answer={yes} actions={draft.yesActions} onChange={(yesActions) => onChange({ yesActions })} />
       <AnswerRules side="no" answer={no} actions={draft.noActions} onChange={(noActions) => onChange({ noActions })} />
-      {needsFollowUpPhoto(draft) && (
+      <SettingShow show={needsFollowUpPhoto(draft)}>
         <SettingRow label="Photo source">
           <PhotoSourceChips live={draft.requiresLivePhoto} onChange={(requiresLivePhoto) => onChange({ requiresLivePhoto })} />
         </SettingRow>
-      )}
-      {notes.length > 0 && (
+      </SettingShow>
+      <SettingShow show={notes.length > 0}>
         <ul className="flex flex-col gap-1.5 py-3">
           {notes.map(({ text, warn }) => {
             const NoteIcon = warn ? TriangleAlert : Info;
@@ -93,7 +93,7 @@ export const FollowUpRules = ({ draft, onChange }: { draft: ItemDraft; onChange:
             );
           })}
         </ul>
-      )}
+      </SettingShow>
     </>
   );
 };

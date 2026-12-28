@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { MapPin, Info, X } from 'lucide-react';
 import { AccessoriesListEditor, AddChip, Button, Input, Segmented, ToggleChip } from '../../../../components';
+import { useSmoothHeight } from '../../../../lib/useSmoothHeight';
 import { AuditFields } from './AuditFields';
 import { FollowUpRules } from './FollowUpRules';
 import { PhotoRulesPanel } from './PhotoRulesPanel';
-import { SettingBlock, SettingList, SettingRow, SettingSwitch } from './SettingRow';
+import { SettingBlock, SettingList, SettingRow, SettingShow, SettingSwitch } from './SettingRow';
 import { booleanLabelsOf } from './questionSettings';
 import { isScorableType, modelOf, type ScoringKind } from '../../questionTypes/model';
 import { useAuditBuilder } from './embeddedBuilder';
@@ -42,7 +43,7 @@ const StandardFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
         checked={asksPhoto}
         onChange={(on) => onChange(on ? { requiredImageCount: '1' } : NO_PHOTO)}
       />
-      {asksPhoto && <PhotoRulesPanel draft={draft} onChange={onChange} noun="photos" />}
+      <SettingShow show={asksPhoto}><PhotoRulesPanel draft={draft} onChange={onChange} noun="photos" /></SettingShow>
     </>
   );
 };
@@ -131,7 +132,7 @@ const RatingFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
         checked={asksPhotos}
         onChange={(on) => onChange(on ? { requiredImageCount: '1' } : NO_PHOTO)}
       />
-      {asksPhotos && <PhotoRulesPanel draft={draft} onChange={onChange} noun="photos" />}
+      <SettingShow show={asksPhotos}><PhotoRulesPanel draft={draft} onChange={onChange} noun="photos" /></SettingShow>
     </>
   );
 };
@@ -382,11 +383,14 @@ const FlagFields = ({ draft, onChange }: ItemTypeFieldsProps) => (
 export const ItemTypeConfigFields = (props: ItemTypeFieldsProps) => {
   const { itemType } = props.draft;
   const TypeFields = FIELDS_BY_TYPE[itemType];
+  const box = useSmoothHeight<HTMLDivElement>(itemType);
   return (
-    <SettingList>
-      <TypeFields {...props} />
-      <GoodAnswerFields {...props} />
-      <FlagFields {...props} />
-    </SettingList>
+    <div ref={box}>
+      <SettingList key={itemType} className="view-enter">
+        <TypeFields {...props} />
+        <GoodAnswerFields {...props} />
+        <FlagFields {...props} />
+      </SettingList>
+    </div>
   );
 };

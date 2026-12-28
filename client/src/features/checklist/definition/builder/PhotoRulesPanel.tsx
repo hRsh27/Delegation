@@ -1,5 +1,5 @@
 import { Camera, Check, ImageUp } from 'lucide-react';
-import { ToggleChip } from '../../../../components';
+import { SmoothShow, ToggleChip } from '../../../../components';
 import { CountStepper } from './CountStepper';
 import { ReferencePhotoField } from './ReferencePhotoField';
 import { SettingRow } from './SettingRow';
@@ -55,9 +55,9 @@ export const PhotoRulesPanel = ({ draft, onChange, noun }: PhotoRulesPanelProps)
       </SettingRow>
       <SettingRow label="Source">
         <PhotoSourceChips live={draft.requiresLivePhoto} onChange={(requiresLivePhoto) => onChange({ requiresLivePhoto })} noun={noun} />
-        {draft.requiresLivePhoto && (
-          <p className="t-meta text-text-muted">Old photos can’t be used. A computer opens its camera instead.</p>
-        )}
+        <SmoothShow show={draft.requiresLivePhoto} className="-mt-2">
+          <p className="pt-2 t-meta text-text-muted">Old photos can’t be used. A computer opens its camera instead.</p>
+        </SmoothShow>
       </SettingRow>
       {!isVideo && (
         <SettingRow label="Example photo" hint="Shown next to the question">
