@@ -144,7 +144,7 @@ export const useViewSwap = <V extends string, T extends HTMLElement = HTMLDivEle
       Object.assign(title.style, PINNED, { left: `${to.left - box.left}px`, top: `${to.top - box.top}px`, width: `${to.width}px`, height: `${to.height}px` });
       titles.append(title);
       play(title, [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: 'none' }], { duration: ARRIVE_MS, delay: clearedAt(to), easing: EASE_OUT, fill: 'both' });
-      play(el, [{ opacity: 0 }, { opacity: 0 }], { duration: end });
+      play(el, [{ opacity: 0 }, { opacity: 0 }], { duration: end, fill: 'forwards' });
     }
     old.scrolled.forEach((part) => part.el.scrollTo(part.left, part.top));
 
