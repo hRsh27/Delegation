@@ -23,9 +23,16 @@ const userOrIpKey = (req: Request): string => {
 
 const isRead = (req: Request) => req.method === "GET" || req.method === "HEAD"
 
-const apiLimiter = (skip: (req: Request) => boolean, store?: Store) => rateLimit({
+const isUploadRead = (req: Request) => isRead(req) && req.path.startsWith("/uploads/")
+
+const apiLimit = (req: Request) => (userOrIpKey(req).startsWith("user:") ? 300 : 600)
+
+/** Photos carry no sign-in, so a whole store shares one count here. */
+const UPLOAD_READS_PER_MINUTE = 3000
+
+const apiLimiter = (skip: (req: Request) => boolean, store?: Store, limit: number | typeof apiLimit = apiLimit) => rateLimit({
     windowMs: 60 * 1000,
-    limit: (req) => (userOrIpKey(req).startsWith("user:") ? 300 : 600),
+    limit,
     keyGenerator: userOrIpKey,
     skip,
     standardHeaders: true,
@@ -36,8 +43,10 @@ const apiLimiter = (skip: (req: Request) => boolean, store?: Store) => rateLimit
 })
 
 /** Reads and saves are counted apart, so screens refreshing in the background never block an approval or a form. */
-export const createApiReadLimiter = (store?: Store) => apiLimiter((req) => !isRead(req), store)
+export const createApiReadLimiter = (store?: Store) => apiLimiter((req) => !isRead(req) || isUploadRead(req), store)
 export const createApiSaveLimiter = (store?: Store) => apiLimiter(isRead, store)
+/** Photos are counted on their own, so a page full of them never blocks the page itself. */
+export const createUploadReadLimiter = (store?: Store) => apiLimiter((req) => !isUploadRead(req), store, UPLOAD_READS_PER_MINUTE)
 
 export const createAuthLimiter = (store?: Store) => rateLimit({
     windowMs: 15 * 60 * 1000,

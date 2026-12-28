@@ -1,4 +1,6 @@
+import crypto from "node:crypto"
 import fs from "node:fs/promises"
+import path from "node:path"
 import sharp from "sharp"
 import { withImageSlot } from "./imageWork.js"
 
@@ -46,4 +48,22 @@ export const uprightAll = async (filePaths: readonly string[]): Promise<number> 
         if (await uprightInPlace(filePath)) rewritten += 1
     }
     return rewritten
+}
+
+export type QuarterTurns = 1 | 2 | 3
+
+const TURNED_JPEG_QUALITY = 92
+
+/**
+ * Writes a copy of a photo turned clockwise, next to the original. A new name keeps every cached
+ * size of the old picture from being shown for the new one.
+ */
+export const writeTurnedCopy = async (filePath: string, quarterTurns: QuarterTurns): Promise<{ filePath: string; sizeBytes: number }> => {
+    const extension = path.extname(filePath)
+    const target = path.join(path.dirname(filePath), `${crypto.randomBytes(16).toString("hex")}${extension}`)
+    const { size } = await withImageSlot(() => {
+        const turned = sharp(filePath).autoOrient().rotate(quarterTurns * 90)
+        return (/^\.jpe?g$/i.test(extension) ? turned.jpeg({ quality: TURNED_JPEG_QUALITY }) : turned).toFile(target)
+    })
+    return { filePath: target, sizeBytes: size }
 }

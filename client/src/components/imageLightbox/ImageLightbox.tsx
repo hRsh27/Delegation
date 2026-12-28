@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { ChevronLeft, ChevronRight, Contrast, Download, ExternalLink, FileText, Minus, Plus, RotateCcw, RotateCw, Sun, Undo2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Contrast, Download, ExternalLink, FileText, Loader2, Minus, Plus, RotateCcw, RotateCw, Sun, Undo2, X } from 'lucide-react';
 import { useCloseOnBack } from '../../lib/useCloseOnBack';
 import { useMediaQuery } from '../../lib/useMediaQuery';
+import { withWidth } from '../thumbImage/withWidth';
 import { mediaKindFromSrc, type LightboxItem } from './mediaKind';
 
 interface ImageLightboxProps {
@@ -13,6 +14,8 @@ interface ImageLightboxProps {
   items?: LightboxItem[];
   /** Rotate and enhance, for the people who have to judge someone else's photo. */
   tools?: boolean;
+  /** Saves a photo turned with the tools, once the viewer moves on from it. */
+  onRotate?: (src: string, quarterTurns: number) => void;
 }
 
 interface FrameProps {
@@ -23,6 +26,8 @@ interface FrameProps {
   go: (step: number) => void;
   onClose: () => void;
   tools?: boolean;
+  onTurn?: (quarterTurns: number) => void;
+  onShown?: () => void;
 }
 
 interface View { scale: number; x: number; y: number }
@@ -38,6 +43,9 @@ const TAP_SLOP_PX = 8;
 const CLOSE_DRAG_PX = 96;
 const SWIPE_PX = 80;
 const BUTTON_STEP = 1.6;
+/** Opens on this lighter copy; the full photo loads only when zoom or a large screen would show the difference. */
+const PREVIEW_WIDTH = 1280;
+const SOFT_BY = 1.2;
 const FIT: View = { scale: 1, x: 0, y: 0 };
 const ZERO: Point = { x: 0, y: 0 };
 const PLAIN: Tune = { brightness: 1, contrast: 1 };
@@ -260,7 +268,7 @@ const MediaFrame = ({ item, index, count, noun, go }: FrameProps) => {
   );
 };
 
-const ImageFrame = ({ item, index, count, noun, go, onClose, tools = false }: FrameProps) => {
+const ImageFrame = ({ item, index, count, noun, go, onClose, tools = false, onTurn, onShown }: FrameProps) => {
   const src = item.src;
   const stageRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -278,6 +286,9 @@ const ImageFrame = ({ item, index, count, noun, go, onClose, tools = false }: Fr
   const [quarter, setQuarter] = useState(0);
   const [fit, setFit] = useState(1);
   const [tune, setTune] = useState<Tune>(PLAIN);
+  const [loaded, setLoaded] = useState(false);
+  const [full, setFull] = useState(false);
+  const fullAsked = useRef(false);
 
   const setView = useCallback((next: View) => {
     viewRef.current = next;
@@ -320,6 +331,8 @@ const ImageFrame = ({ item, index, count, noun, go, onClose, tools = false }: Fr
 
   const multiple = count > 1;
 
+  useEffect(() => { onTurn?.(quarter); }, [onTurn, quarter]);
+
   const rotate = useCallback((step: number) => {
     setSmooth(true);
     setQuarter((q) => (q + step + 4) % 4);
@@ -353,6 +366,18 @@ const ImageFrame = ({ item, index, count, noun, go, onClose, tools = false }: Fr
     watcher.observe(img);
     return () => watcher.disconnect();
   }, [quarter, src, clampView, setView]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    const img = imgRef.current;
+    if (!loaded || fullAsked.current || !stage || !img || img.naturalWidth < PREVIEW_WIDTH) return;
+    const fitted = Math.min(stage.clientWidth, (stage.clientHeight * img.naturalWidth) / img.naturalHeight);
+    if (fitted * view.scale * Math.min(window.devicePixelRatio, 2) <= img.naturalWidth * SOFT_BY) return;
+    fullAsked.current = true;
+    const sharp = new Image();
+    sharp.src = src;
+    sharp.decode().then(() => setFull(true), () => undefined);
+  }, [loaded, view.scale, src]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -480,9 +505,12 @@ const ImageFrame = ({ item, index, count, noun, go, onClose, tools = false }: Fr
         onPointerCancel={onPointerEnd}
         className="absolute inset-0 flex touch-none select-none items-center justify-center overflow-hidden overscroll-contain"
       >
+        {!loaded && <Loader2 size={28} className="pointer-events-none absolute text-white/70 motion-safe:animate-spin" aria-hidden="true" />}
         <img
           ref={imgRef}
-          src={src}
+          src={full ? src : withWidth(src, PREVIEW_WIDTH)}
+          onLoad={() => { setLoaded(true); onShown?.(); }}
+          onError={() => { if (full) setLoaded(true); else setFull(true); }}
           alt={item.name ?? (multiple ? `Photo ${index + 1} of ${count}` : 'Photo')}
           draggable={false}
           style={{
@@ -530,9 +558,9 @@ const ImageFrame = ({ item, index, count, noun, go, onClose, tools = false }: Fr
   );
 };
 
-export const ImageLightbox = ({ src, onClose, images, onChange, items, tools = false }: ImageLightboxProps) => {
+export const ImageLightbox = ({ src, onClose, images, onChange, items, tools = false, onRotate }: ImageLightboxProps) => {
   const open = !!src;
-  useCloseOnBack(open, onClose);
+  const turned = useRef(0);
   const gallery = useMemo<LightboxItem[]>(() => {
     if (!src) return [];
     if (items?.some((i) => i.src === src)) return items;
@@ -543,11 +571,27 @@ export const ImageLightbox = ({ src, onClose, images, onChange, items, tools = f
   const item = gallery[index];
   const count = onChange ? gallery.length : 1;
   const noun = gallery.every((i) => i.kind === 'image') ? 'photo' : 'file';
+  const saveTurn = useCallback(() => {
+    const quarterTurns = turned.current;
+    turned.current = 0;
+    if (quarterTurns !== 0 && item) onRotate?.(item.src, quarterTurns);
+  }, [item, onRotate]);
+  const close = useCallback(() => { saveTurn(); onClose(); }, [saveTurn, onClose]);
+  useCloseOnBack(open, close);
   const go = useCallback((step: number) => {
     if (!onChange || gallery.length < 2) return;
     const next = gallery[(index + step + gallery.length) % gallery.length];
-    if (next) onChange(next.src);
-  }, [onChange, gallery, index]);
+    if (!next) return;
+    saveTurn();
+    onChange(next.src);
+  }, [onChange, gallery, index, saveTurn]);
+  const onTurn = useCallback((quarterTurns: number) => { turned.current = quarterTurns; }, []);
+  const preloadBeside = () => {
+    if (count < 2) return;
+    for (const beside of [gallery[(index + 1) % count], gallery[(index - 1 + count) % count]]) {
+      if (beside?.kind === 'image') new Image().src = withWidth(beside.src, PREVIEW_WIDTH);
+    }
+  };
   const returnFocusRef = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
@@ -566,14 +610,14 @@ export const ImageLightbox = ({ src, onClose, images, onChange, items, tools = f
   };
 
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+    <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (!next) close(); }}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-[90] bg-black/90" />
         <DialogPrimitive.Content aria-label="Preview" aria-describedby={undefined} onCloseAutoFocus={restoreFocus} className="fixed inset-0 z-[90] outline-none">
           <DialogPrimitive.Title className="sr-only">{item?.name ?? 'Preview'}</DialogPrimitive.Title>
           {item && (item.kind === 'image'
-            ? <ImageFrame key={item.src} item={item} index={index} count={count} noun={noun} go={go} onClose={onClose} tools={tools} />
-            : <MediaFrame key={item.src} item={item} index={index} count={count} noun={noun} go={go} onClose={onClose} />)}
+            ? <ImageFrame key={item.src} item={item} index={index} count={count} noun={noun} go={go} onClose={close} tools={tools} onTurn={onTurn} onShown={preloadBeside} />
+            : <MediaFrame key={item.src} item={item} index={index} count={count} noun={noun} go={go} onClose={close} />)}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

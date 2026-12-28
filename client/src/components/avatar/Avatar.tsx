@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { getInitials } from '../../lib/getInitials';
+import { withWidth } from '../thumbImage/withWidth';
 import { SIZE_CLASS } from './avatarSize';
 
 function cn(...inputs: ClassValue[]) {
@@ -31,7 +32,7 @@ export const Avatar = ({ name, src, size = 'md', className, online }: AvatarProp
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const image = src && src !== failedSrc ? (
     <img
-      src={src}
+      src={withWidth(src, IMG_PX[size] * 2)}
       alt={name}
       onError={() => setFailedSrc(src)}
       width={IMG_PX[size]}

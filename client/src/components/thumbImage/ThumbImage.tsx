@@ -8,6 +8,6 @@ type ThumbImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'alt' |
 };
 
 export const ThumbImage = ({ src, alt, width = 320, ...rest }: ThumbImageProps) => {
-  const [failed, setFailed] = useState(false);
-  return <img loading="lazy" decoding="async" {...rest} src={failed ? src : withWidth(src, width)} alt={alt} onError={() => setFailed(true)} />;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  return <img loading="lazy" decoding="async" {...rest} src={failedSrc === src ? src : withWidth(src, width)} alt={alt} onError={() => setFailedSrc(src)} />;
 };
