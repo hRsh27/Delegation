@@ -3,9 +3,9 @@ import { firstItemProblem, buildItemPayloads } from './builderModel';
 import { readyAuditSnapshot } from './readyAudits';
 
 describe('readyAuditSnapshot', () => {
-  it('fills a weekly audit with one team check per uniform', () => {
+  it('fills a daily audit with one team check per uniform', () => {
     const ready = readyAuditSnapshot('uniform', '2026-12-28')!;
-    expect(ready).toMatchObject({ name: 'Uniform Audit', recurrence: 'WEEKLY', scoringMode: 'POINTS' });
+    expect(ready).toMatchObject({ name: 'Uniform Audit', recurrence: 'DAILY', scoringMode: 'POINTS', opensTime: '09:30', cutoffTime: '23:59' });
     expect(ready.itemDrafts.map((d) => [d.label, d.accessories.length])).toEqual([
       ['Sadri Boys', 10], ['Saree Girls', 10], ['Coat Suit Boys', 10], ['Coat Suit Girls', 10], ['Security', 5], ['Housekeeping', 6],
     ]);

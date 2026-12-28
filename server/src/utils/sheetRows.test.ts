@@ -33,4 +33,20 @@ describe("parseSheetRecords", () => {
         const { records } = await parseSheetRecords(Buffer.from(await workbook.xlsx.writeBuffer()), XLSX)
         expect(records).toEqual([{ Person: "a@example.com", "Time Slot": "9:30 AM - 11:30 PM", Closes: "1899-12-30T23:30:00.000Z", Name: "Opening" }])
     })
+
+    it("reads the first tab only, unless asked which others hold rows", async () => {
+        const workbook = new ExcelJS.Workbook()
+        const addTab = (name: string, rows: string[][], state: ExcelJS.WorksheetState = "visible") => workbook.addWorksheet(name, { state }).addRows(rows)
+        addTab("Boys", [["Name", "Question"], ["Boys", "Belt"], ["Boys", "Badge"]])
+        addTab("Notes", [["How to fill"], ["Read me"]])
+        addTab("Girls", [["Question", "Name"], ["Ponytail", "Girls"]])
+        addTab("Old", [["Name", "Question"], ["Old", "Cap"]], "hidden")
+        const file = Buffer.from(await workbook.xlsx.writeBuffer())
+
+        expect((await parseSheetRecords(file, XLSX)).records).toEqual([{ Name: "Boys", Question: "Belt" }, { Name: "Boys", Question: "Badge" }])
+
+        const { records, tabs } = await parseSheetRecords(file, XLSX, (headers) => headers.includes("Question"))
+        expect(records).toEqual([{ Name: "Boys", Question: "Belt" }, { Name: "Boys", Question: "Badge" }, { Question: "Ponytail", Name: "Girls" }])
+        expect(tabs).toEqual([{ name: "Boys", rows: 2 }, { name: "Girls", rows: 1 }])
+    })
 })
