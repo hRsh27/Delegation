@@ -207,7 +207,7 @@ export const DetailItemRow = memo(({
             </div>
           </div>
         )}
-        <div className={cn('overflow-hidden rounded-2xl border bg-surface [&>*:first-child]:rounded-none [&>*:first-child]:border-0 max-sm:[&>*:first-child]:gap-2.5 max-sm:[&>*:first-child]:p-3', !fadeLocked && '[&>*:first-child]:opacity-100', sentBack ? 'border-danger/30' : 'border-border/60')}>
+        <div className={cn('overflow-clip rounded-2xl border bg-surface [&>*:first-child]:rounded-none [&>*:first-child]:border-0 max-sm:[&>*:first-child]:gap-2.5 max-sm:[&>*:first-child]:p-3', !fadeLocked && '[&>*:first-child]:opacity-100', sentBack ? 'border-danger/30' : 'border-border/60')}>
           {item.isNotApplicable ? (
             <NotApplicableItemCard item={item} instanceId={instanceId} canEdit={canEdit} />
           ) : (
