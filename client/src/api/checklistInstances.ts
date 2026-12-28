@@ -61,6 +61,7 @@ export type ChecklistInstanceItemSubmissionUser = {
   storeId:   string | null;
   isActive?: boolean;
   gender?:   'FEMALE' | 'MALE' | null;
+  occupation?: string | null;
 };
 
 export type ChecklistAuditDressTypeOption = { id: string; name: string; gender: 'FEMALE' | 'MALE' | null };

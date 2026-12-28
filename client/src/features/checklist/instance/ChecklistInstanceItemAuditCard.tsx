@@ -109,6 +109,7 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
     name:   personName(s),
     isMe:   !!currentUserId && s.userId?.id === currentUserId,
     store:  storeName(s.userId?.storeId ?? null),
+    occupation: s.userId?.occupation ?? null,
     status: auditStatus(item, s),
     dressType: uniformLabel(s),
     score: personAuditScore(s),
@@ -321,6 +322,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   const { accessories } = submission;
 
   const name = personName(submission);
+  const place = [submission.userId?.occupation, storeName].filter(Boolean).join(' · ');
   const uniform = uniformLabel(submission);
   const status = auditStatus(item, submission);
   const editable = interactive && !submission.isDone;
@@ -420,7 +422,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
           </p>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {uniform && !typeShownInPicker && <AuditUniformChip label={uniform} />}
-            {storeName && <span className="t-meta text-text-muted line-clamp-2 leading-snug">{storeName}</span>}
+            {place && <span className="t-meta text-text-muted line-clamp-2 leading-snug">{place}</span>}
             {submission.isDone && isNa ? (
               <Badge variant="neutral">
                 <Ban strokeWidth={2.5} aria-hidden />

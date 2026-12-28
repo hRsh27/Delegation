@@ -3,6 +3,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { db } from "../../config/db.js";
 import { departments, occupations, users } from "../../db/schema/core.js";
 import { AppError } from "../../utils/AppError.js";
+import { auditService } from "../audit/audit.service.js";
 import type { OccupationInput } from "./department.validation.js";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -61,6 +62,27 @@ export const carryOccupations = async (occupationIds: readonly (string | null)[]
         (choices.find((c) => c.id === o.id) ?? choices.find((c) => c.name.toLowerCase() === o.name.toLowerCase()))?.id ?? null,
     ]));
     return (id) => (id && next.get(id)) || null;
+};
+
+/** Finds the occupation with this name for each department, or adds it. A sub-department uses the list of the department around it. */
+export const occupationNamed = async (tx: Tx, name: string, departmentIds: readonly string[], actorId: string): Promise<Map<string, string>> => {
+    const ids = [...new Set(departmentIds)];
+    if (!ids.length) return new Map();
+    const placed = await tx.select({ id: departments.id, parentId: departments.parentId }).from(departments).where(inArray(departments.id, ids));
+    const mains = [...new Set(placed.map((d) => d.parentId ?? d.id))].sort();
+    // Held until the end, so two people adding the same name can't both add it.
+    await tx.select({ id: departments.id }).from(departments).where(inArray(departments.id, mains)).orderBy(asc(departments.id)).for("update");
+    const found = await tx.select({ id: occupations.id, departmentId: occupations.departmentId }).from(occupations)
+        .where(and(inArray(occupations.departmentId, [...new Set([...ids, ...mains])]), eq(occupations.name, name))).for("update");
+    const byDepartment = new Map(found.map((o) => [o.departmentId, o.id]));
+    const missing = [...new Set(placed.filter((d) => !byDepartment.has(d.id)).map((d) => d.parentId ?? d.id))].filter((id) => !byDepartment.has(id));
+    for (const departmentId of missing) {
+        const id = createId();
+        await tx.insert(occupations).values({ id, departmentId, name });
+        await auditService.recordInTx(tx, { entityType: "Department", entityId: departmentId, action: "UPDATE", actorId, after: { occupationAdded: name } });
+        byDepartment.set(departmentId, id);
+    }
+    return new Map(placed.map((d) => [d.id, (byDepartment.get(d.id) ?? byDepartment.get(d.parentId ?? d.id))!]));
 };
 
 /** People keep only occupations their department still offers, once it leaves the department around it. */

@@ -98,8 +98,8 @@ const PersonRow = ({ person, active, onSelect }: { person: AuditPerson; active: 
       <span className="t-card font-semibold leading-snug text-text line-clamp-2 break-words">
         {person.name}{person.isMe && <span className="font-medium text-text-muted"> (You)</span>}
       </span>
-      {(person.store || person.dressType) && (
-        <span className="t-meta text-text-muted line-clamp-2 leading-snug">{[person.store, person.dressType].filter(Boolean).join(' · ')}</span>
+      {(person.occupation || person.store || person.dressType) && (
+        <span className="t-meta text-text-muted line-clamp-2 leading-snug">{[person.occupation, person.store, person.dressType].filter(Boolean).join(' · ')}</span>
       )}
     </span>
     <span className="flex shrink-0 flex-col items-end gap-1">
@@ -120,7 +120,7 @@ export const AuditPeopleList = ({ people, selectedId, onSelect, className }: Aud
   const [query, setQuery] = useState('');
   const searchable = people.length > SEARCH_FROM;
   const q = query.trim().toLowerCase();
-  const shown = q ? people.filter(p => p.name.toLowerCase().includes(q)) : people;
+  const shown = q ? people.filter(p => `${p.name} ${p.occupation ?? ''}`.toLowerCase().includes(q)) : people;
 
   return (
     <div className={cn('flex flex-col gap-2 min-h-0', className)}>
@@ -132,13 +132,13 @@ export const AuditPeopleList = ({ people, selectedId, onSelect, className }: Aud
             type="search"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Search by name"
+            placeholder={people.some(p => p.occupation) ? 'Search a name or occupation' : 'Search by name'}
             className="field-box pl-9 pr-3"
           />
         </label>
       )}
       {shown.length === 0 ? (
-        <p className="py-6 text-center text-sm text-text-muted">Nobody matches that name.</p>
+        <p className="py-6 text-center text-sm text-text-muted">Nobody matches that search.</p>
       ) : (
         <ul className="flex flex-col gap-2 min-h-0 overflow-y-auto custom-scrollbar">
           {shown.map(p => (

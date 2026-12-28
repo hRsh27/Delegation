@@ -1,7 +1,7 @@
 import path from "node:path";
 import fs from "node:fs";
 import { db } from "../../config/db.js";
-import { users, departments, stores, dressTypes, customRoles, refreshTokens, passwordResetTokens, notifications } from "../../db/schema/core.js";
+import { users, departments, occupations, stores, dressTypes, customRoles, refreshTokens, passwordResetTokens, notifications } from "../../db/schema/core.js";
 import { eq, and, or, desc, asc, sql, inArray, ne } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 import { AppError } from "../../utils/AppError.js";
@@ -28,8 +28,9 @@ import { refreshLiveChecklistsForUsers } from "./userChecklistSync.js";
 import { isAdminOrPc, isDepartmentHeadRole, isOwnScopeRole } from "../../utils/roles.js"
 import { inTeamOf } from "../departments/departmentTeams.js"
 import { assignEmployeeId } from "./employeeId.js";
-import { assertOccupation, carryOccupations } from "../departments/occupations.js";
+import { assertOccupation, carryOccupations, occupationNamed } from "../departments/occupations.js";
 import { emitOrgChanged } from "../../sockets/socket.js";
+import { invalidate } from "../../config/queryCache.js";
 
 export { assertCanDeactivate, revokeSessions };
 
@@ -384,7 +385,7 @@ export const userService = {
     },
 
     async bulkUpdate(input: BulkUpdateUsersInput, actorId: string) {
-        const { ids, departmentId, storeId, role } = input;
+        const { ids, departmentId, storeId, role, occupation } = input;
         await assertOrgRefs(departmentId, storeId);
 
         const { changed, orgChanged, leftTeam } = await db.transaction(async (tx) => {
@@ -400,6 +401,9 @@ export const userService = {
                 }
             }
 
+            const departmentAfter = (before: { departmentId: string | null }) => (departmentId === undefined ? before.departmentId : departmentId);
+            if (occupation && rows.some((r) => !departmentAfter(r))) throw AppError.badRequest("An occupation belongs to a department. Give everyone you picked a department first.");
+            const occupationIds = occupation ? await occupationNamed(tx, occupation, rows.map((r) => departmentAfter(r)!), actorId) : null;
             const occupationAfter = departmentId === undefined ? null : await carryOccupations(rows.map((r) => r.occupationId), departmentId);
             const changed: string[] = [];
             const orgChanged: string[] = [];
@@ -409,6 +413,10 @@ export const userService = {
                 if (departmentId !== undefined && departmentId !== before.departmentId) {
                     set.departmentId = departmentId;
                     if (occupationAfter) set.occupationId = occupationAfter(before.occupationId);
+                }
+                if (occupation !== undefined) {
+                    const next = occupationIds?.get(departmentAfter(before)!) ?? null;
+                    if (next !== before.occupationId || set.occupationId !== undefined) set.occupationId = next;
                 }
                 if (storeId !== undefined && storeId !== before.storeId) set.storeId = storeId;
                 if (role !== undefined && role !== before.role) {
@@ -436,6 +444,10 @@ export const userService = {
         await refreshLiveChecklistsForUsers(orgChanged, "a bulk move");
         for (const move of leftTeam) {
             await notifySafely(() => notificationService.notifyAssigneeMovedTeam(move.id, move.oldDepartmentId, departmentId ?? null));
+        }
+        if (occupation) {
+            await invalidate("lookup:Department");
+            emitOrgChanged("department");
         }
         if (changed.length) emitOrgChanged("user");
 
@@ -621,8 +633,10 @@ export const userService = {
             departmentId: users.departmentId,
             storeId: users.storeId,
             avatarUrl: users.avatarUrl,
+            occupation: occupations.name,
         })
             .from(users)
+            .leftJoin(occupations, eq(occupations.id, users.occupationId))
             .where(and(...conditions))
             .orderBy(asc(users.firstName), asc(users.lastName), asc(users.id));
     },
