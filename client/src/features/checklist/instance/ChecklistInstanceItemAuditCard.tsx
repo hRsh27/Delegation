@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useRef, useState } from 'react';
+import { memo, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Ban, Camera, Check, CheckCheck, ImageUp, MessageSquarePlus, RotateCcw, TriangleAlert, X } from 'lucide-react';
 import { Button, ChecklistProgressBar, Textarea } from '../../../components';
 import { Badge } from '../../../components/ui/badge';
@@ -27,6 +27,8 @@ import { AuditCaptureButton, AuditDressTypePicker, AuditStepHeader, AuditTickRow
 import { useLatestStep } from '@/lib/useUndoHistory';
 import { useCanReopen } from './useCanReopen';
 import { useSavedDraft } from './useSavedDraft';
+import { AuditRunContext } from './itemNumber';
+import { CheckGroupContext } from './fill/checkGroups';
 import { formatDateTime } from '../checklistDisplay';
 import { AUDIT_PASS_PCT, accessoryPoints, auditItemScore, auditMissedCritical, auditPasses, auditPct, hasCustomPoints, missedCriticalItems, personAuditScore } from '../auditScore';
 import { SmoothShow } from '../../../components/smoothRows';
@@ -61,7 +63,10 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
   const { data: stores } = useStoresQuery();
   const storeName = (id: string | null) => (id ? stores?.find(s => s.id === id)?.name ?? null : null);
 
-  const submissions = item.submissions ?? [];
+  const shownPeople = useContext(CheckGroupContext);
+  const handedIn = !usePhotosRemovable();
+  const everyone = item.submissions ?? [];
+  const submissions = shownPeople ? everyone.filter(s => shownPeople.has(s.id)) : everyone;
   const submittedCount = submissions.filter(s => s.isDone).length;
   const interactive = canWork && !isLocked;
 
@@ -110,11 +115,12 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
   const itemScore = auditItemScore(submissions);
   const showPoints = hasCustomPoints(submissions);
   const itemMissedCritical = auditMissedCritical(submissions);
-  const belowPass = submissions
+  // While it is being filled only a fail stands out. Whoever reviews it sees everyone with something missing.
+  const flagged = submissions
     .map((s) => ({ s, score: personAuditScore(s), critical: missedCriticalItems(s) }))
-    .filter((p): p is { s: ChecklistInstanceItemSubmission; score: number; critical: string[] } => p.score !== null && !auditPasses(p.score, p.critical.length > 0))
+    .filter((p): p is { s: ChecklistInstanceItemSubmission; score: number; critical: string[] } => p.score !== null && (handedIn ? p.s.accessories.some((a) => !a.checked) : !auditPasses(p.score, p.critical.length > 0)))
     .sort((a, b) => b.critical.length - a.critical.length);
-  const criticalCount = belowPass.filter((p) => p.critical.length > 0).length;
+  const criticalCount = flagged.filter((p) => p.critical.length > 0).length;
 
   return (
     <ItemCardShell isLocked={isLocked} className="gap-4">
@@ -129,15 +135,17 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
         )}
       />
 
-      {belowPass.length > 0 && (
+      {flagged.length > 0 && (
         <NoticeBanner tone="danger" icon={TriangleAlert}>
           <p className="font-semibold">
             {criticalCount > 0
-              ? `${criticalCount === 1 ? '1 person' : `${criticalCount} people`} missed a critical item${belowPass.length > criticalCount ? `, ${belowPass.length - criticalCount} more below the ${AUDIT_PASS_PCT}% pass line` : ''}`
-              : `${belowPass.length === 1 ? '1 person is' : `${belowPass.length} people are`} below the ${AUDIT_PASS_PCT}% pass line`}
+              ? `${criticalCount === 1 ? '1 person' : `${criticalCount} people`} missed a critical item${flagged.length > criticalCount ? `, ${flagged.length - criticalCount} more ${handedIn ? 'with something missing' : `below the ${AUDIT_PASS_PCT}% pass line`}` : ''}`
+              : handedIn
+                ? `${flagged.length === 1 ? '1 person has' : `${flagged.length} people have`} something missing`
+                : `${flagged.length === 1 ? '1 person is' : `${flagged.length} people are`} below the ${AUDIT_PASS_PCT}% pass line`}
           </p>
           <ul className="flex flex-col gap-1 pt-1">
-            {belowPass.map(({ s, score, critical }) => {
+            {flagged.map(({ s, score, critical }) => {
               const missing = s.accessories.filter((a) => !a.checked && !a.isCritical).map((a) => (showPoints ? `${a.name} (${accessoryPoints(a)} ${accessoryPoints(a) === 1 ? 'pt' : 'pts'})` : a.name));
               return (
                 <li key={s.id}>
@@ -149,6 +157,7 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
                     <span className="font-semibold">{personName(s)}, {auditPct(score)}%</span>
                     {critical.length > 0 && <span>. Critical missed: {critical.join(', ')}</span>}
                     {missing.length > 0 && <span>. {critical.length > 0 ? 'Also missing' : 'Missing'}: {missing.join(', ')}</span>}
+                    {handedIn && <span className="block text-text-secondary">{s.remarks?.trim() ? `Exception or remark: ${s.remarks.trim()}` : 'No exception or remark given'}</span>}
                   </button>
                 </li>
               );
@@ -382,16 +391,14 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   const error = uploadImages.error ?? setDone.error ?? updateRemarks.error;
   const errorText = error ? (error instanceof Error ? error.message : "Couldn't save that. Try again.") : null;
 
+  const goesForApproval = useContext(AuditRunContext);
+  const missingNames = checkedCount > 0 && !isNa ? accessories.filter(a => !a.checked).map(a => a.name) : [];
   const showPhotos = canAddPhotos || images.length > 0 || photoWaived;
-  const unticked = accessories.length - checkedCount;
+  const helper = accessories.length > 0 && checkedCount === 0 ? 'Nothing ticked yet.' : null;
 
-  const helper = accessories.length > 0 && checkedCount === 0
-    ? 'Nothing ticked yet.'
-    : unticked > 0 ? `${unticked} not ticked. ${unticked === 1 ? 'It counts' : 'They count'} as missing.` : null;
-
-  // Rests on the bar at the bottom of the screen, a hair under its top edge so nothing shows between the two.
+  // Rests on the bar at the bottom of the screen, tucked under its top edge so nothing shows between the two.
   // A tablet's bar is taller and has room to spare, so there it stays under the photo.
-  const actionBar = 'sticky z-10 bottom-[calc(4.25rem+var(--nav-gap))] [:root[data-keyboard=open]_&]:bottom-0 sm:static flex flex-col gap-2 bg-surface -mx-3.5 px-3.5 sm:-mx-4 sm:px-4 lg:mx-0 lg:px-0 py-3 border-t border-border/60 lg:border-t-0 lg:py-0';
+  const actionBar = 'sticky z-10 bottom-[calc(3.75rem+var(--nav-gap))] [:root[data-keyboard=open]_&]:bottom-0 sm:static flex flex-col gap-2 bg-surface -mx-3.5 px-3.5 sm:-mx-4 sm:px-4 lg:mx-0 lg:px-0 pt-3 pb-5 sm:pb-3 border-t border-border/60 lg:border-t-0 lg:py-0';
 
   return (
     <section
@@ -477,6 +484,34 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
         </div>
       )}
 
+      {editable && (
+        <SmoothShow show={missingNames.length > 0 || remarksOpen}>
+          <div className="flex max-w-2xl flex-col gap-2">
+            {missingNames.length > 0 && (
+              <div className="flex flex-col gap-0.5">
+                <p className="t-card font-semibold leading-snug text-text break-words">Missing: {missingNames.join(', ')}</p>
+                {goesForApproval && <p className="t-meta text-text-muted">This goes for approval.</p>}
+              </div>
+            )}
+            <Textarea
+              id={`remarks-${submission.id}`}
+              label={missingNames.length > 0 ? 'Exception or remark (optional)' : `Remarks for ${name}`}
+              labelClassName={missingNames.length > 0 ? 't-meta' : 'sr-only'}
+              autoFocus={remarksOpen && !savedRemarks}
+              value={remarksDraft}
+              onChange={e => setRemarksDraft(e.target.value)}
+              onBlur={() => {
+                if (remarksDirty && !updateRemarks.isPending && !setDone.isPending) saveRemarks();
+                if (!remarksDraft.trim()) setRemarksOpen(false);
+              }}
+              placeholder={missingNames.length > 0 ? `Is ${firstName(submission)} allowed this? Write why.` : 'Note anything out of place'}
+              rows={2}
+              className="min-h-0 px-3 py-2.5 rounded-lg text-base resize-none"
+            />
+          </div>
+        </SmoothShow>
+      )}
+
       {showPhotos && !isNa && (
         <div ref={photoStepRef} className="flex flex-col gap-2 max-w-2xl scroll-mb-48 lg:scroll-mb-24">
           <AuditStepHeader
@@ -516,38 +551,17 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
       )}
 
       {editable ? (
-        <div className="flex flex-col max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2">
-            {!remarksOpen && (
-              <Button variant="outline" onClick={() => setRemarksOpen(true)} disabled={submitting} className={SIDE_BUTTON}>
-                <MessageSquarePlus size={16} aria-hidden />
-                Add remark
-              </Button>
-            )}
-            <Button variant="outline" onClick={openNa} disabled={submitting} className={SIDE_BUTTON}>
-              <Ban size={16} aria-hidden />
-              Absent today
+        <div className="flex max-w-2xl flex-wrap items-center gap-2">
+          {!remarksOpen && missingNames.length === 0 && (
+            <Button variant="outline" onClick={() => setRemarksOpen(true)} disabled={submitting} className={SIDE_BUTTON}>
+              <MessageSquarePlus size={16} aria-hidden />
+              Add remark
             </Button>
-          </div>
-          <SmoothShow show={remarksOpen}>
-            <div className="flex flex-col gap-2 pt-3">
-              <Textarea
-                id={`remarks-${submission.id}`}
-                label={`Remarks for ${name}`}
-                labelClassName="sr-only"
-                autoFocus={!savedRemarks}
-                value={remarksDraft}
-                onChange={e => setRemarksDraft(e.target.value)}
-                onBlur={() => {
-                  if (remarksDirty && !updateRemarks.isPending && !setDone.isPending) saveRemarks();
-                  if (!remarksDraft.trim()) setRemarksOpen(false);
-                }}
-                placeholder="Note anything missing or out of place"
-                rows={2}
-                className="min-h-0 px-3 py-2.5 rounded-lg text-base resize-none"
-              />
-            </div>
-          </SmoothShow>
+          )}
+          <Button variant="outline" onClick={openNa} disabled={submitting} className={SIDE_BUTTON}>
+            <Ban size={16} aria-hidden />
+            Absent today
+          </Button>
         </div>
       ) : submission.remarks ? (
         <div className="flex flex-col gap-1 max-w-2xl">
@@ -574,8 +588,8 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
       )}
 
       {submission.isDone && (onNext || (interactive && canReopen)) && (
-        // While a photo is still needed the bar scrolls away, so it never covers the photo buttons.
-        <div className={cn(actionBar, status === 'photo' && 'static')}>
+        // While a photo is still needed, or someone is reviewing it, the bar scrolls away and covers nothing.
+        <div className={cn(actionBar, (status === 'photo' || !notHandedIn) && 'static')}>
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             {interactive && canReopen && (
               <Button

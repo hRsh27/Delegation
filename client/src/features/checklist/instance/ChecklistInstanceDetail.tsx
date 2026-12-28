@@ -19,7 +19,7 @@ import { canCompleteAllRun, canSelfCompleteAllRun, canWaiveRun } from './canWaiv
 import { answerRightsOf } from './answerRights';
 import { NO_MARKS_TEXT, marksOptions, type MarksShow } from './marksFilter';
 import { AuditScorePanel, AuditSectionHeading } from './AuditScorePanel';
-import { isFinishedOnMarks, isPointsScored, markStateOf, sectionPoints, sectionStarting } from '../pointsScore';
+import { finishesOnMarks, isFinishedOnMarks, isPointsScored, markStateOf, sectionPoints, sectionStarting } from '../pointsScore';
 import { AuditRunContext } from './itemNumber';
 import { STICKY_HEAD, focusRow, rowDomId, rowInView } from './focusRow';
 import { ReviewEditsProvider } from './ReviewEditsProvider';
@@ -53,6 +53,9 @@ import { FillBottomBar } from './fill/FillBottomBar';
 import { ChecklistHeadline } from './ChecklistHeadline';
 import { ChecklistScoreBreakdown } from './ChecklistScoreBreakdown';
 import { FillAside } from './fill/FillAside';
+import { CheckGroupChooser } from './fill/CheckGroupChooser';
+import { CheckGroupContext } from './fill/checkGroups';
+import { useCheckGroup } from './fill/useCheckGroup';
 import { auditPeopleProgress, photosMissingOf, photosOwed, type FillProgress } from './fill/fillProgress';
 
 const NO_ITEMS: ChecklistInstanceItem[] = [];
@@ -109,7 +112,7 @@ export const ChecklistInstanceDetail = () => {
   const draft = useReviewDraft(instanceId || null);
   const submitSummary = useCallback(() => submitSummaryOf(instance ?? { title: 'this checklist', items: NO_ITEMS }), [instance]);
   const backToTeam = useCallback(() => navigate('/checklists/team', { viewTransition: true }), [navigate]);
-  const submit = useSubmitRun(instanceId, submitSummary, instance?.canCompleteAsHead ? backToTeam : undefined, !!instance && isPointsScored(instance));
+  const submit = useSubmitRun(instanceId, submitSummary, instance?.canCompleteAsHead ? backToTeam : undefined, !!instance && finishesOnMarks(instance));
   const sentBackId = instance?.verificationStatus === 'REJECTED' && user?.role !== 'ADMIN' && user?.role !== 'PC' ? instance.id : null;
   useEffect(() => { if (sentBackId) haptic('warning'); }, [sentBackId]);
   const status = instance?.verificationStatus;
@@ -138,6 +141,7 @@ export const ChecklistInstanceDetail = () => {
   }, [instance, questionId]);
   const [pickedShow, setShow] = useState<ShowMode | null>(null);
   const [oneIndex, setOneIndex] = useState(0);
+  const checkGroup = useCheckGroup(instance && isPointsScored(instance) ? instance.items : NO_ITEMS, questionId);
   const [editAnswers, setEditAnswers] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const goBackAfterDecision = useGoBack(user?.role === 'ADMIN' || user?.role === 'PC' ? '/verify' : '/checklists/approvals', { replace: true });
@@ -226,7 +230,11 @@ export const ChecklistInstanceDetail = () => {
   const filling = canWork && !answersLocked && instance.items.length > 0;
   // Once a run is handed in with nothing left to add, the side column has no job and the questions take its room.
   const showAside = filling && (!isSubmittedStatus(instance.verificationStatus) || left > 0 || photosMissing.count > 0);
-  const show: ShowMode = pickedShow ?? 'all';
+  // A uniform audit with a boys' and a girls' list asks which one first, then shows only that one.
+  const groups = filling && !isSubmittedStatus(instance.verificationStatus) ? checkGroup.groups : [];
+  const choosing = groups.length > 0;
+  const group = choosing ? checkGroup.group : null;
+  const show: ShowMode = choosing ? 'all' : pickedShow ?? 'all';
   const lastIndex = Math.max(0, instance.items.length - 1);
   const currentIndex = Math.min(oneIndex, lastIndex);
   const shownItems = show === 'left'
@@ -234,9 +242,19 @@ export const ChecklistInstanceDetail = () => {
     : show === 'one'
       ? instance.items.slice(currentIndex, currentIndex + 1)
       : show === 'all'
-        ? instance.items
+        ? choosing ? instance.items.filter((i) => i.id === group?.itemId) : instance.items
         : instance.items.filter((i) => markStateOf(i) === show);
+  const openGroup = (key: string) => {
+    checkGroup.pick(key);
+    const target = groups.find((g) => g.key === key);
+    if (target) requestAnimationFrame(() => requestAnimationFrame(() => focusRow(target.itemId)));
+  };
   const goToItem = (target: ChecklistInstanceItem) => {
+    if (choosing) {
+      const owing = groups.find((g) => g.itemId === target.id && !g.complete) ?? groups.find((g) => g.itemId === target.id);
+      if (owing) openGroup(owing.key);
+      return;
+    }
     const move = () => requestAnimationFrame(() => focusRow(target.id));
     if (show === 'one') {
       setOneIndex(instance.items.indexOf(target));
@@ -250,6 +268,11 @@ export const ChecklistInstanceDetail = () => {
     else move();
   };
   const goToNext = () => {
+    if (choosing) {
+      const nextGroup = group && !group.complete ? group : groups.find((g) => !g.complete);
+      if (nextGroup) openGroup(nextGroup.key);
+      return;
+    }
     const next = instance.items.find((i) => !answered(i));
     if (next) goToItem(next);
   };
@@ -258,6 +281,10 @@ export const ChecklistInstanceDetail = () => {
     if (target) goToItem(target);
   };
   const showChanged = (id: string) => {
+    if (choosing) {
+      if (group?.itemId !== id) goToQuestion(id);
+      return;
+    }
     if (!rowInView(id)) goToQuestion(id);
   };
   const verificationNote = instance.verificationNote;
@@ -447,7 +474,7 @@ export const ChecklistInstanceDetail = () => {
       </div>
 
       {isAudit && <AuditScorePanel items={instance.items} done={done} total={total} />}
-      {isAudit && instance.items.length > 0 && (
+      {isAudit && !choosing && instance.items.length > 0 && (
         <SlidingTabs label="Show questions" size="sm" fill="phone" value={show} options={showOptions} onChange={changeShow} className="self-start max-sm:self-stretch" />
       )}
 
@@ -526,7 +553,15 @@ export const ChecklistInstanceDetail = () => {
 
           <CorrectionRoundContext.Provider value={sentBackAtOf(instance)}>
           <AuditRunContext.Provider value={isAudit}>
-            <div className={cn('flex flex-col gap-3', !showAside && shownItems.length > 1 && 'xl:grid xl:grid-cols-2 xl:items-start')}>
+          <CheckGroupContext.Provider value={group?.personIds ?? null}>
+            {choosing && !group && <CheckGroupChooser groups={groups} onPick={openGroup} />}
+            {group && (
+              <Button variant="ghost" size="sm" className="h-11 self-start sm:h-9 pointer-coarse:h-11" onClick={() => checkGroup.pick(null)}>
+                <ArrowLeft size={16} aria-hidden />
+                Choose another list
+              </Button>
+            )}
+            <div key={group?.key} className={cn('empty:hidden flex flex-col gap-3', !showAside && shownItems.length > 1 && 'xl:grid xl:grid-cols-2 xl:items-start')}>
               {show === 'left' && shownItems.length === 0 && (
                 <div className={cn(PANEL_CLASS, 'flex items-center gap-3 p-4')}>
                   <CheckCheck className="size-5 text-success shrink-0" aria-hidden />
@@ -557,6 +592,7 @@ export const ChecklistInstanceDetail = () => {
                 );
               })}
             </div>
+          </CheckGroupContext.Provider>
           </AuditRunContext.Provider>
           </CorrectionRoundContext.Provider>
 

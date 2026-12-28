@@ -207,7 +207,7 @@ export const BuilderReviewStep = ({
       </ReviewCard>
 
       <ReviewCard step={3} valid={sectionValidity[3]} onEdit={onEditSection} hint={!audit && activeReviewers.length > 0 ? plural(activeReviewers.length, 'approver') : undefined}>
-        {audit ? <p className="text-sm text-text-muted">Not needed. The marks are final once it is sent in.</p> : (
+        {audit ? <p className="text-sm text-text-muted">Only when a team check finds something missing. Otherwise the marks are final once it is sent in.</p> : (
           <>
             {everyone.isError && <InlineError message="We couldn’t load the people." onRetry={() => everyone.refetch()} />}
             {activeReviewers.length > 0 ? <SelectedPeopleChips ids={activeReviewers} label="People who can approve" /> : <p className="text-sm text-text-muted">No one extra. Any PC or Admin can approve it.</p>}

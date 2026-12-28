@@ -132,7 +132,16 @@ export const floorPoints = (items: readonly PointScorable[]): FloorTally[] => {
 
 export const isPointsScored = (run: { scoringMode?: string | null }): boolean => run.scoringMode === 'POINTS';
 
-/** An audit is finished once it is sent in: its marks stand and nobody approves it. */
+/** Whether anyone checked on a run has something missing. Keep in step with the server's hasMissingTicks. */
+export const hasMissingTicks = (items: readonly PointScorable[]): boolean =>
+  items.some((item) => item.itemType === 'AUDIT' && !item.isNotApplicable && !item.waivedAt
+    && !!item.submissions?.some((person) => person.isDone && !person.isNotApplicable && person.accessories.some((a) => !a.checked)));
+
+/** Whether sending a run in finishes it. An audit does, unless someone has something missing or a reviewer sent it back: then it goes for approval. */
+export const finishesOnMarks = (run: { items: readonly PointScorable[]; scoringMode?: string | null; rejectionCount?: number }): boolean =>
+  isPointsScored(run) && !run.rejectionCount && !hasMissingTicks(run.items);
+
+/** An audit that finished on its marks when it was sent in, so nobody approved it. */
 export const isFinishedOnMarks = (run: { scoringMode?: string | null; verificationStatus?: string; verifiedAt?: string | null }): boolean =>
   isPointsScored(run) && run.verificationStatus === 'APPROVED' && !run.verifiedAt;
 

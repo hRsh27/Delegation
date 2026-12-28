@@ -276,7 +276,8 @@ describe("audits", () => {
         expect((await submit()).status).toBe(400)
         expect((await addPhoto(second.id)).status).toBe(201)
         expect((await submit()).status).toBe(200)
-        expect((await runOf(id)).verificationStatus).toBe("APPROVED")
+        // Something is missing, so it waits for approval in place of finishing on its marks.
+        expect(await runOf(id)).toMatchObject({ verificationStatus: "PENDING_APPROVAL", approvalStage: "PC" })
 
         // Sent in, so the checks and photos stand.
         expect((await setChecked(false)).status).toBeGreaterThanOrEqual(400)
@@ -286,6 +287,37 @@ describe("audits", () => {
         const page = await checklistSubmissionsService.list(checklistSubmissionsQuerySchema.parse({ storeIds: storeId, from: today, to: today, status: "all" }))
         // (6/7 + 0) / 2 + 1 = 1.4286 of 2 marks. The percent comes from that, not from the rounded 1.4.
         expect(page.rows.find((r) => r.id === run.id)).toMatchObject({ pointsEarned: 1.4, pointsMax: 2, pointsPct: 71.4 })
+
+        const onBoard = async () => (await approvalBoard(viewer, { days: 7 })).find((entry) => entry.definitionId === id)
+        expect(await onBoard()).toMatchObject({ pending: 1 })
+        // Sent back and fixed: the reviewer sees it again, even with nothing missing now.
+        expect((await call("admin", "patch", `/checklist-instances/${run.id}/send-back`).send({ itemIds: [uniform!.id], note: "Get the badge" })).status).toBe(200)
+        await check(first, "")
+        await check(second, "")
+        expect((await submit()).status).toBe(200)
+        expect((await runOf(id)).verificationStatus).toBe("PENDING_APPROVAL")
+        expect((await call("admin", "patch", `/checklist-instances/${run.id}/verify`).send({ action: "APPROVE" })).status).toBe(200)
+        expect(await runOf(id)).toMatchObject({ verificationStatus: "APPROVED", verifiedBy: ids.admin })
+        expect(await onBoard()).toMatchObject({ pending: 0, approved: 1 })
+    })
+
+    it("finishes a uniform audit on its marks when nobody checked has anything missing", async () => {
+        const id = await create({
+            scoringMode: "POINTS",
+            items: [{ label: "Uniform", itemType: "AUDIT", auditUserIds: [ids.worker, ids.admin], accessories: ["Shirt", "Badge"] }],
+        })
+        const run = await runOf(id)
+        const [uniform] = await itemsOf(run.id)
+        const people = await db.select().from(checklistInstanceItemSubmissions).where(eq(checklistInstanceItemSubmissions.itemId, uniform!.id))
+        const [present, absent] = [people.find((p) => p.userId === ids.worker)!, people.find((p) => p.userId === ids.admin)!]
+        const base = "/checklist-instance-item-submissions"
+        await call("worker", "patch", `${base}/${present.id}/accessories`).send({ accessories: [{ name: "Shirt", checked: true }, { name: "Badge", checked: true }] })
+        await call("worker", "post", `${base}/${present.id}/images`).field("captureMethod", "GALLERY").attach("images", photoFile, { filename: "uniform.jpg", contentType: "image/jpeg" })
+        expect((await call("worker", "patch", `${base}/${present.id}`).send({ isDone: true })).status).toBe(200)
+        // Someone absent has nothing ticked, and that is not a missing item.
+        expect((await call("worker", "patch", `${base}/${absent.id}`).send({ isDone: true, notApplicable: true, remarks: "On leave" })).status).toBe(200)
+        expect((await call("worker", "patch", `/checklist-instances/${run.id}/submit`)).status).toBe(200)
+        expect(await runOf(id)).toMatchObject({ verificationStatus: "APPROVED", verifiedBy: null, verifiedAt: null })
     })
 
     it("scores an audit by its marks and leaves it out of every checklist score", async () => {

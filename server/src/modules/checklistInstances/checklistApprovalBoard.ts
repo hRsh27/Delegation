@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, or, sql, type SQL } from "drizzle-orm"
+import { and, desc, eq, gte, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { checklistDefinitions, checklistInstanceReviewers, checklistInstances, stores } from "../../db/schema/index.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
@@ -41,8 +41,8 @@ const scopeOf = async (user: AccessTokenPayload, days: number) => {
     const from = dayStartUtc(addDays(orgLocalDate(Date.now()), 1 - days))
     const waiting = and(eq(checklistInstances.verificationStatus, "PENDING_APPROVAL"), mine)!
     const responded = and(
-        // An audit finishes on its marks, so only one sent in for approval before that belongs here.
-        or(notAuditExpr, waiting),
+        // An audit that finished on its marks was never up for approval.
+        or(notAuditExpr, ne(checklistInstances.verificationStatus, "APPROVED"), isNotNull(checklistInstances.verifiedAt)),
         inArray(checklistInstances.verificationStatus, [...RESPONDED]),
         parentNotDeletedExpr,
         or(gte(checklistInstances.periodStart, from), gte(checklistInstances.submittedAt, from), waiting),
