@@ -1,33 +1,41 @@
 import { describe, expect, it } from 'vitest';
 import type { AdminUser } from '../../../api/admin';
-import { groupBySuggestion, occupationBatches } from './occupationPlan';
+import type { DesignationMatch } from './designationMatch';
+import { occupationGroups } from './occupationPlan';
 
-const person = (id: string, firstName: string, departmentId: string | null = 'sales') => ({ id, firstName, lastName: null, departmentId }) as AdminUser;
+const person = (id: string, firstName: string, extra: Partial<AdminUser> = {}) => ({ id, firstName, lastName: null, departmentId: 'sales', ...extra }) as AdminUser;
+const read = (sources: Parameters<typeof occupationGroups>[0]) =>
+  occupationGroups(sources).map((g) => [g.title, g.people.map((p) => `${p.user.firstName}: ${p.suggested}`)]);
+const occupationNames = new Map([['o1', 'Sadri Boys']]);
+const people = [person('a', 'Zara'), person('b', 'Asha'), person('c', 'Mohan'), person('d', 'Ravi', { departmentId: null }), person('e', 'Dev', { occupationId: 'o1' })];
+const suggestions = [
+  { userId: 'a', occupation: 'Sales', checklists: ['Sale Assistant'] },
+  { userId: 'b', occupation: 'Sales', checklists: ['Sale Assistant'] },
+  { userId: 'c', occupation: null, checklists: [] },
+  { userId: 'd', occupation: 'GRE', checklists: ['GRE'] },
+];
 
-describe('groupBySuggestion', () => {
-  it('lists the known work A-Z and the rest last, leaving out people without a department', () => {
-    const people = [person('a', 'Zara'), person('b', 'Asha'), person('c', 'Mohan'), person('d', 'Ravi', null)];
-    const groups = groupBySuggestion(
-      [
-        { userId: 'c', occupation: null, checklists: [] },
-        { userId: 'a', occupation: 'Sales', checklists: ['Sale Assistant'] },
-        { userId: 'b', occupation: 'Sales', checklists: ['Sale Assistant'] },
-        { userId: 'd', occupation: 'GRE', checklists: ['GRE'] },
-        { userId: 'gone', occupation: 'GRE', checklists: ['GRE'] },
-      ],
-      new Map(people.map((p) => [p.id, p])),
-    );
-    expect(groups.map((g) => [g.suggested, g.people.map((p) => p.user.firstName)])).toEqual([['Sales', ['Asha', 'Zara']], [null, ['Mohan']]]);
-  });
-});
-
-describe('occupationBatches', () => {
-  it('saves each occupation once, in parts, and skips people left empty', () => {
-    const chosen = [{ id: '1', occupation: 'GRE' }, { id: '2', occupation: '' }, { id: '3', occupation: 'Sales' }, { id: '4', occupation: 'GRE' }, { id: '5', occupation: 'GRE' }];
-    expect(occupationBatches(chosen, 2)).toEqual([
-      { occupation: 'GRE', ids: ['1', '4'] },
-      { occupation: 'GRE', ids: ['5'] },
-      { occupation: 'Sales', ids: ['3'] },
+describe('occupationGroups', () => {
+  it('goes by checklists alone at first, leaving out people without a department or who have one', () => {
+    expect(read({ people, suggestions, occupationNames, matches: null })).toEqual([
+      ['Sales', ['Asha: Sales', 'Zara: Sales']],
+      ['Choose for these people', ['Mohan: null']],
     ]);
+  });
+
+  it('puts the staff list first, doubtful names on top, and keeps an occupation already set', () => {
+    const say = (occupation: string | null, sure = true): DesignationMatch => ({ occupation, sure, found: [{ name: 'x', occupation: occupation ?? 'Driver' }] });
+    const matches = new Map([['a', say('Sales Assistant')], ['c', say('Driver', false)], ['e', say('Sales Assistant')]]);
+    expect(read({ people, suggestions, occupationNames, matches })).toEqual([
+      ['Check these names', ['Mohan: Driver']],
+      ['Sales', ['Asha: Sales']],
+      ['Sales Assistant', ['Zara: Sales Assistant']],
+      ['Already have an occupation', ['Dev: Sadri Boys']],
+    ]);
+  });
+
+  it('has nothing to ask when the staff list agrees', () => {
+    const matches = new Map([['e', { occupation: 'sadri boys', sure: true, found: [{ name: 'Dev', occupation: 'sadri boys' }] }]]);
+    expect(read({ people: [people[4]!], suggestions: [], occupationNames, matches })).toEqual([]);
   });
 });

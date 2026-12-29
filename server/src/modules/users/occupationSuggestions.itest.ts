@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import request from "supertest"
 import type { Application } from "express"
 import { createId } from "@paralleldrive/cuid2"
-import { inArray } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 import { db } from "../../config/db.js"
-import { auditLogs, departments, refreshTokens, users } from "../../db/schema/core.js"
+import { auditLogs, departments, occupations, refreshTokens, users } from "../../db/schema/core.js"
 import { checklistDefinitionAssignees, checklistDefinitions } from "../../db/schema/checklistDefinition.js"
 import { hashPassword } from "../../utils/password.js"
 import { bootApp, PASSWORD } from "../../test/integrationHarness.js"
@@ -78,6 +78,32 @@ describe("occupation suggestions", () => {
         const res = await request(app).patch("/users/bulk").set("Authorization", `Bearer ${tokens.pc}`).send({ ids: [ids.cleaner], occupation: "Housekeeping" })
         expect(res.status).toBe(200)
         expect((await suggestions("admin")).has(ids.cleaner)).toBe(false)
+    })
+
+    it("reads a staff list for a PC, and for nobody else", async () => {
+        const send = (who: Who) => request(app).post("/users/occupation-file").set("Authorization", `Bearer ${tokens[who]}`)
+            .attach("file", Buffer.from("Name,Designation\nAsha,Driver\n"), { filename: "staff.csv", contentType: "text/csv" })
+        const res = await send("pc")
+        expect(res.status).toBe(200)
+        expect(res.body.data).toEqual([{ name: "Asha", email: "", occupation: "Driver", active: true }])
+        expect((await send("cleaner")).status).toBe(403)
+    })
+
+    it("saves everyone's occupation together, or nobody's", async () => {
+        const save = (who: Who, people: { id: string; occupation: string }[]) =>
+            request(app).patch("/users/occupations").set("Authorization", `Bearer ${tokens[who]}`).send({ people })
+        const occupationOf = async (id: string) => (await db.select({ id: users.occupationId }).from(users).where(eq(users.id, id)))[0]!.id
+        const before = await occupationOf(ids.cleaner)
+
+        expect((await save("pc", [{ id: ids.cleaner, occupation: "Driver" }, { id: ids.admin, occupation: "Driver" }])).status).toBe(403)
+        expect((await save("cleaner", [{ id: ids.cleaner, occupation: "Driver" }])).status).toBe(403)
+        expect(await occupationOf(ids.cleaner)).toBe(before)
+
+        const res = await save("pc", [{ id: ids.cleaner, occupation: "Driver" }, { id: ids.auditor, occupation: "driver" }, { id: ids.pc, occupation: "MIS Executive" }])
+        expect(res.body.data).toEqual({ updated: 3 })
+        expect(await occupationOf(ids.auditor)).toBe(await occupationOf(ids.cleaner))
+        const names = await db.select({ name: occupations.name }).from(occupations).where(eq(occupations.departmentId, team))
+        expect(names.map((o) => o.name).sort()).toEqual(["Driver", "Housekeeping", "MIS Executive"])
     })
 
     it("still keeps a PC from changing an admin in a bulk change", async () => {

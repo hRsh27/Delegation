@@ -4,6 +4,8 @@ import { passwordOtpService } from "../../middleware/auth/passwordOtp.service.js
 import type { Request , Response} from 'express'
 import { userService } from './user.service.js'
 import { userOffboardingService } from './userOffboarding.service.js'
+import { setOccupations, setOccupationsSchema } from './occupationChange.js'
+import { readOccupationFile } from './occupationFile.js'
 import { listOccupationSuggestions } from './occupationSuggestions.js'
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { AppError } from '../../utils/AppError.js'
@@ -60,6 +62,17 @@ export const userController = {
     occupationSuggestions : asyncHandler(async (req : Request , res : Response) => {
         const data = await listOccupationSuggestions(req.user!.role);
         res.json({ success : true , data })
+    }),
+
+    setOccupations : asyncHandler(async (req : Request , res : Response) => {
+        const data = await setOccupations(setOccupationsSchema.parse(req.body), { id : req.user!.sub , role : req.user!.role });
+        res.json({ success : true , data })
+    }),
+
+    occupationFile : asyncHandler(async (req : Request , res : Response) => {
+        if (!req.file) throw AppError.badRequest("Choose a CSV or Excel (.xlsx) file.");
+        const data = await readOccupationFile(req.file.buffer, req.file.mimetype);
+        res.json({ success : true , data });
     }),
 
     importPreview : asyncHandler(async (req : Request , res : Response) => {

@@ -23,12 +23,12 @@ import { UserImportModal } from './UserImportModal';
 import { BulkBar } from './BulkBar';
 import { OccupationDialog } from './OccupationDialog';
 import { OccupationSuggestDialog } from './OccupationSuggestDialog';
-import { lacksOccupation } from './occupationPlan';
+import { canHaveOccupation } from './occupationPlan';
 import { OffboardDialog } from './OffboardDialog';
 import type { UserActionHandlers } from './UserActionsMenu';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
 import { useFilteredUsers } from './useFilteredUsers';
-import { BULK_LIMIT, fullName, peopleCount, type DepartmentNameOf } from './userDisplay';
+import { fullName, peopleCount, type DepartmentNameOf } from './userDisplay';
 import { occupationSuggestions } from '../../departments/occupations';
 import { departmentLabelBeside, departmentOptions, departmentsInOrder } from '../../departments/departmentOptions';
 import { useOccupationNames } from '../department/useOccupationNames';
@@ -54,6 +54,7 @@ import {
 import { useViewSwap } from '@/lib/useViewSwap';
 
 const PAGE_SIZE = 24;
+const BULK_LIMIT = 100;
 
 type Place = 'department' | 'store';
 
@@ -170,8 +171,8 @@ export const UserList = () => {
   const exportRowsBy = (order: PeopleExportOrder): TableRows => peopleRosterRows(filtered, order, { departmentNameOf, storeNames, peopleById, occupationNames });
 
   const canSelect = useCallback((u: AdminUser) => u.id !== me?.id && !(me?.role === 'PC' && (u.role === 'ADMIN' || u.role === 'OWNER')), [me?.id, me?.role]);
-  const lacking = useMemo(() => users.filter((u) => lacksOccupation(u, (person) => !(isPc && person.role === 'ADMIN'))), [users, isPc]);
-  const toSet = lacking.filter((u) => u.departmentId).length;
+  const occupationPeople = useMemo(() => users.filter((u) => canHaveOccupation(u, isPc)), [users, isPc]);
+  const toSet = occupationPeople.filter((u) => u.departmentId && !u.occupationId).length;
   const selectedPeople = useMemo(() => filtered.filter(u => selectedIds.has(u.id) && canSelect(u)), [filtered, selectedIds, canSelect]);
 
   const toggleSelect = useCallback((id: string) => {
@@ -474,11 +475,11 @@ export const UserList = () => {
 
       {suggesting && (
         <OccupationSuggestDialog
-          users={users}
+          people={occupationPeople}
           occupations={occupationsToSet}
+          occupationNames={occupationNames}
           departmentNameOf={departmentNameOf}
           storeNames={storeNames}
-          withoutDepartment={lacking.length - toSet}
           onClose={() => setSuggesting(false)}
         />
       )}
