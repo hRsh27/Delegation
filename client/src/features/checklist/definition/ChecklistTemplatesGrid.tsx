@@ -11,6 +11,7 @@ import { CHECKLIST_CARD_GRID } from './checklistCard';
 import { UnfinishedCards, UnfinishedRows } from './UnfinishedChecklists';
 import { ChecklistQuickView } from './ChecklistQuickView';
 import { useConfirm } from '@/components/confirmDialog';
+import { personOptions } from '../../../components/userMultiSelect/people';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../../context/AuthContext';
 import { useChecklistDefinitionsQuery, useChecklistDefinitionsSummaryQuery, useStoresQuery, useDepartmentsQuery, useAssignableUsersQuery } from '../hook';
@@ -93,7 +94,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const { data: people } = useAssignableUsersQuery();
   const storeOptions = useMemo(() => (stores ?? []).filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.name })), [stores]);
   const departmentOptions = useMemo(() => (departments ?? []).filter((d) => d.isActive).map((d) => ({ value: d.id, label: d.name })), [departments]);
-  const peopleOptions = useMemo(() => (people ?? []).map((u) => ({ value: u.id, label: `${u.firstName} ${u.lastName ?? ''}`.trim() })), [people]);
+  const peopleOptions = useMemo(() => personOptions(people ?? []), [people]);
   const storeNames = useMemo(() => new Map(storeOptions.map((o) => [o.value, o.label])), [storeOptions]);
   const departmentNames = useMemo(() => new Map(departmentOptions.map((o) => [o.value, o.label])), [departmentOptions]);
   const peopleNames = useMemo(() => new Map(peopleOptions.map((o) => [o.value, o.label])), [peopleOptions]);

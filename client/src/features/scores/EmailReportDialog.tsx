@@ -3,7 +3,7 @@ import { Mail, MailX, Send } from 'lucide-react';
 import type { ExplorerModule, ExplorerRecurrence, ScoreEmailSubject } from '../../api/scores';
 import { Button, Combobox, InlineError, Modal, NoticeBanner, PeoplePicker, Textarea, type ComboboxOption } from '../../components';
 import { Segmented } from '../../components/segmented';
-import { userLabel } from '../../components/userMultiSelect/people';
+import { underName, userLabel } from '../../components/userMultiSelect/people';
 import { useAuth } from '../../context/AuthContext';
 import { FormField } from '../admin/users/FormField';
 import { useDepartmentsQuery, useStoresQuery } from '../tickets/hook';
@@ -59,7 +59,7 @@ export const EmailReportDialog = ({ initial, from, to, periodLabel, module, recu
     if (subject.kind !== 'person') return [];
     return people
       .filter((p) => p.role !== 'OWNER' && (!pinned || (!!p.departmentId && !!ownTeam?.has(p.departmentId))))
-      .map((p) => ({ value: p.id, label: userLabel(p), hint: p.departmentId ? departmentName.get(p.departmentId) : undefined }));
+      .map((p) => ({ value: p.id, label: userLabel(p), hint: underName(p.occupation, p.departmentId && departmentName.get(p.departmentId)) }));
   }, [subject.kind, stores, departments, people, pinned, ownTeam, user?.departmentId, departmentName]);
 
   const changeSubject = (next: EmailSubject) => {

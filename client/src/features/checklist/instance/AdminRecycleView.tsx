@@ -5,6 +5,7 @@ import {
   type AppliedFilter,
 } from '../../../components';
 import { OptionSection } from '../../../components/optionsSheet';
+import { personOptions } from '../../../components/userMultiSelect/people';
 import { cn } from '@/lib/utils';
 import { useDebouncedValue } from '../../../lib/useDebouncedValue';
 import type { RecycledRun } from '../../../api/checklistInstances';
@@ -90,7 +91,7 @@ export const AdminRecycleView = () => {
     { key: 'departmentId' as const, label: 'Department', icon: Building2, any: 'All departments', find: 'Find a department', options: (departments ?? []).filter((d) => d.isActive).map((d) => ({ value: d.id, label: d.name })) },
     {
       key: 'assigneeId' as const, label: 'Person', icon: Users, any: 'Anyone', find: 'Find a person',
-      options: (people ?? []).map((u) => ({ value: u.id, label: `${u.firstName} ${u.lastName ?? ''}`.trim() })).sort((a, b) => a.label.localeCompare(b.label)),
+      options: personOptions(people ?? []).sort((a, b) => a.label.localeCompare(b.label)),
     },
   ], [stores, departments, people]);
 

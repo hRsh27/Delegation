@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, ClipboardList, Loader2, ShieldCheck, Tag, Ticket, TriangleAlert, UserMinus } from 'lucide-react';
 import { Button, Combobox, InlineError, Modal, NoticeBanner } from '../../../components';
+import { useOccupationOf } from '../department/useOccupationNames';
 import { useOffboardingQuery, useOffboardUserMutation } from '../hook';
 import type { AdminUser } from '../../../api/admin';
 import type { Department } from '../../../api/departments';
@@ -25,6 +26,7 @@ const Line = ({ icon: Icon, children }: { icon: typeof Ticket; children: React.R
 export const OffboardDialog = ({ user, people, department, onClose }: OffboardDialogProps) => {
   const { data: summary, isPending, isError, refetch } = useOffboardingQuery(user.id, true);
   const offboard = useOffboardUserMutation();
+  const occupationOf = useOccupationOf();
   const [takeoverId, setTakeoverId] = useState('');
 
   const holdsChecklists = (summary?.checklists.length ?? 0) > 0;
@@ -36,9 +38,9 @@ export const OffboardDialog = ({ user, people, department, onClose }: OffboardDi
       .map((p) => {
         const sameStore = p.storeId === user.storeId;
         const suffix = sameStore ? '' : holdsChecklists ? ' (other store, cannot take checklists)' : ' (other store)';
-        return { value: p.id, label: `${fullName(p)}${suffix}` };
+        return { value: p.id, label: `${fullName(p)}${suffix}`, hint: occupationOf(p) };
       }),
-    [people, user.id, user.storeId, holdsChecklists],
+    [people, user.id, user.storeId, holdsChecklists, occupationOf],
   );
 
   const takeover = people.find((p) => p.id === takeoverId);

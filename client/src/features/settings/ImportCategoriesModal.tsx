@@ -13,6 +13,7 @@ import {
   type ImportColumn,
   type SheetColumn,
 } from '../../components/importDialog';
+import { importPersonOptions } from '../../components/userMultiSelect/people';
 import { cn } from '@/lib/utils';
 import { csvBlob, downloadBlob } from '../../lib/exportTable';
 import { notifyError } from '../../lib/queryHelpers';
@@ -213,7 +214,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
   };
 
   const departmentOptions = useMemo(() => (preview?.departments ?? []).map((d) => ({ value: d.id, label: d.name })), [preview]);
-  const peopleOptions = useMemo(() => (preview?.people ?? []).map((p) => ({ value: p.id, label: `${p.name} (${p.email})` })), [preview]);
+  const peopleOptions = useMemo(() => importPersonOptions(preview?.people ?? []), [preview]);
 
   const columns: ImportColumn<CategoryRow>[] = [
     {

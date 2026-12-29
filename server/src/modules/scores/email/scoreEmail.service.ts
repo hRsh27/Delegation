@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, ne, or } from "drizzle-orm"
 import { db } from "../../../config/db.js"
 import { env } from "../../../config/env.js"
 import { sendMail } from "../../../config/mailer.js"
-import { users } from "../../../db/schema/core.js"
+import { occupations, users } from "../../../db/schema/core.js"
 import type { AccessTokenPayload } from "../../../middleware/auth/auth.js"
 import { AppError } from "../../../utils/AppError.js"
 import { mapLimit } from "../../../utils/mapLimit.js"
@@ -50,9 +50,10 @@ const reachableBy = (viewer: AccessTokenPayload) => {
 const recipientsQuery = (viewer: AccessTokenPayload, ids?: string[]) =>
     db.select({
         id: users.id, firstName: users.firstName, lastName: users.lastName, email: users.email, role: users.role,
-        departmentId: users.departmentId, storeId: users.storeId, avatarUrl: users.avatarUrl,
+        departmentId: users.departmentId, storeId: users.storeId, avatarUrl: users.avatarUrl, occupation: occupations.name,
     })
         .from(users)
+        .leftJoin(occupations, eq(occupations.id, users.occupationId))
         .where(and(eq(users.isActive, true), ne(users.email, ""), reachableBy(viewer), ids ? inArray(users.id, ids) : undefined))
         .orderBy(asc(users.firstName), asc(users.lastName), asc(users.id))
 

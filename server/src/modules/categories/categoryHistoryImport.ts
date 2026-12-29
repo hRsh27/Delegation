@@ -320,7 +320,7 @@ export const categoryHistoryImportService = {
             isList,
             proposals,
             departments: departmentList,
-            people: people.map((p) => ({ id: p.id, name: p.name, email: p.email })),
+            people: assignable.map((u) => ({ id: u.id, name: personLabel(u), email: u.email, occupation: u.occupation })),
             heads: [...heads].map(([departmentId, person]) => ({ departmentId, personId: person.id, name: person.name })),
         }
     },

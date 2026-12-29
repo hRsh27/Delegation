@@ -1,6 +1,7 @@
 import { useId, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { AssignableUser } from '../../api/users';
 import { dayKey, keyToDate } from '../../lib/dayKey';
 import { formatDayMonth } from '../../lib/dateFormat';
 import { Collapse } from '../collapse';
@@ -9,6 +10,7 @@ import { DatePicker } from '../datePicker';
 import { CardMenu } from '../entityCard';
 import { SmoothShow } from '../smoothRows';
 import { ToggleChip } from '../toggleChip';
+import { personOptions } from '../userMultiSelect/people';
 import { CountStepper } from '../../features/checklist/definition/builder/CountStepper';
 import { PhotoSourceChips } from '../../features/checklist/definition/builder/PhotoRulesPanel';
 
@@ -37,16 +39,10 @@ export function moveDraftItem<T>(items: T[], index: number, direction: 'up' | 'd
   return next;
 }
 
-interface AssignableUserLike {
-  id:        string;
-  firstName: string;
-  lastName?: string | null;
-}
-
 interface ChecklistItemDraftRowProps {
   index:                   number;
   draft:                   ChecklistItemDraft;
-  assignableUsers?:        AssignableUserLike[];
+  assignableUsers?:        AssignableUser[];
   canRemove:               boolean;
   onChange:                (patch: Partial<ChecklistItemDraft>) => void;
   onRemove:                () => void;
@@ -82,7 +78,7 @@ export const ChecklistItemDraftRow = ({
   const [expanded, setExpanded] = useState(false);
   const name = draft.label.trim() || `step ${index + 1}`;
 
-  const people = (assignableUsers ?? []).map((u) => ({ value: u.id, label: `${u.firstName} ${u.lastName ?? ''}`.trim() }));
+  const people = personOptions(assignableUsers ?? []);
   // Someone who can no longer be picked still shows as set, so saving does not look like it dropped them.
   if (draft.assigneeId && !people.some((p) => p.value === draft.assigneeId)) people.push({ value: draft.assigneeId, label: 'Assigned person' });
 

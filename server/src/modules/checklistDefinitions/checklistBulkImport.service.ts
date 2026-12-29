@@ -1,6 +1,6 @@
 import { lateWindowProblem } from "./lateWindow.js"
 import { db } from "../../config/db.js"
-import { departments, stores, users } from "../../db/schema/index.js"
+import { departments, occupations, stores, users } from "../../db/schema/index.js"
 import { and, eq, inArray } from "drizzle-orm"
 import { AppError } from "../../utils/AppError.js"
 import { parseSheetRecords, type SheetRecord } from "../../utils/sheetRows.js"
@@ -32,7 +32,7 @@ export type BulkImportPreviewResult = {
     rows: BulkImportMatchedRow[]
     checklists: { id: string; name: string }[]
     stores: { id: string; name: string }[]
-    users: { id: string; name: string; email: string }[]
+    users: { id: string; name: string; email: string; occupation: string | null }[]
 }
 
 export type BulkImportApplyRow = { checklistDefinitionId: string; storeId: string; userId: string }
@@ -97,7 +97,7 @@ export const checklistBulkImportService = {
             listAllChecklistDefinitions(),
             db.select({ id: stores.id, name: stores.name }).from(stores),
             db.select({ id: departments.id, name: departments.name, shortName: departments.shortName, storeId: departments.storeId }).from(departments),
-            db.select({ id: users.id, email: users.email, firstName: users.firstName, lastName: users.lastName, storeId: users.storeId, departmentId: users.departmentId }).from(users).where(eq(users.isActive, true)),
+            db.select({ id: users.id, email: users.email, firstName: users.firstName, lastName: users.lastName, storeId: users.storeId, departmentId: users.departmentId, occupation: occupations.name }).from(users).leftJoin(occupations, eq(occupations.id, users.occupationId)).where(eq(users.isActive, true)),
         ])
         const people = allUsers.map(({ firstName, lastName, ...u }) => ({ ...u, name: personLabel({ firstName, lastName }) }))
 
@@ -123,7 +123,7 @@ export const checklistBulkImportService = {
             rows,
             checklists: definitions.map((d) => ({ id: d.id, name: d.name })),
             stores: allStores,
-            users: people.map(({ id, name, email }) => ({ id, name, email })),
+            users: people.map(({ id, name, email, occupation }) => ({ id, name, email, occupation })),
         }
     },
 

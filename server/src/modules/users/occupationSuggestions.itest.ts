@@ -110,4 +110,15 @@ describe("occupation suggestions", () => {
         const res = await request(app).patch("/users/bulk").set("Authorization", `Bearer ${tokens.pc}`).send({ ids: [ids.admin], occupation: "Housekeeping" })
         expect(res.status).toBe(403)
     })
+
+    it("names what each person does wherever people are listed to pick from", async () => {
+        await request(app).patch("/users/occupations").set("Authorization", `Bearer ${tokens.admin}`).send({ people: [{ id: ids.pc, occupation: "MIS Executive" }] })
+        const occupationIn = async (path: string) => {
+            const res = await request(app).get(path).set("Authorization", `Bearer ${tokens.admin}`)
+            expect(res.status).toBe(200)
+            const people = (Array.isArray(res.body.data) ? res.body.data : res.body.data.people) as { id: string; occupation: string | null }[]
+            return people.find((p) => p.id === ids.pc)?.occupation
+        }
+        for (const path of ["/users/assignable", "/approval-cover/people", "/scores/email/recipients"]) expect(await occupationIn(path), path).toBe("MIS Executive")
+    })
 })

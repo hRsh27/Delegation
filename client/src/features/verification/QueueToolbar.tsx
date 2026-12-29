@@ -154,7 +154,7 @@ export const QueueToolbar = ({ params, patch, lookups, attentionAvailable, filte
             <Combobox
               value={params.person ?? ''}
               onChange={(v) => patch({ person: v || null })}
-              options={lookups.people.map((p) => ({ value: p.id, label: p.name }))}
+              options={lookups.people.map((p) => ({ value: p.id, label: p.name, hint: p.occupation ?? undefined }))}
               emptyOptionLabel="All people"
               placeholder="Search people..."
             />

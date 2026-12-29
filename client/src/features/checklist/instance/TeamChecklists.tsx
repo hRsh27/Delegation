@@ -17,6 +17,7 @@ import { CriticalRunsPanel } from './CriticalRunsPanel';
 import { RunStatusChips } from './RunStatusChips';
 import { assigneeNames } from './assigneeNames';
 import { PANEL_CLASS } from '../../../components/entityCard';
+import { personOptions } from '../../../components/userMultiSelect/people';
 import { useAuth } from '../../../context/AuthContext';
 import { useNow } from '../../../lib/useNow';
 import { handleQueryRetry } from '../../../lib/queryHelpers';
@@ -156,7 +157,7 @@ export const TeamChecklists = () => {
   const storeNames = useMemo(() => new Map((stores ?? []).map((s) => [s.id, s.name])), [stores]);
   const storeOptions = useMemo(() => (stores ?? []).filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.name })), [stores]);
   const peopleNames = useMemo(() => new Map((people ?? []).map((u) => [u.id, `${u.firstName} ${u.lastName ?? ''}`.trim()])), [people]);
-  const personOptions = useMemo(() => Array.from(peopleNames, ([value, label]) => ({ value, label })), [peopleNames]);
+  const peopleOptions = useMemo(() => personOptions(people ?? []), [people]);
   const assigneesOf = useCallback((instance: ChecklistInstance) => assigneeNames(instance.assigneeIds, peopleNames), [peopleNames]);
 
   const storeNameOf = useCallback((instance: ChecklistInstance) => storeNames.get(instance.storeId), [storeNames]);
@@ -199,7 +200,7 @@ export const TeamChecklists = () => {
   if (search.trim()) appliedFilters.push({ key: 'search', label: `"${search.trim()}"`, onRemove: () => setSearch('') });
 
   const pickers = [
-    { key: 'person', label: 'Person', all: 'Anyone', find: 'Find a person', options: personOptions, value: personId },
+    { key: 'person', label: 'Person', all: 'Anyone', find: 'Find a person', options: peopleOptions, value: personId },
     { key: 'store', label: 'Store', all: 'All stores', find: 'Find a store', options: storeOptions, value: storeId },
   ];
 

@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { BarChart3, Building2, Store, Trophy } from 'lucide-react';
 import type { Role } from '../../../api/auth';
 import { PageHeader } from '../../../components';
+import { useAssignableUsersQuery } from '../../tickets/hook';
 import { useAuth } from '../../../context/AuthContext';
 import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
 import { exportTitle } from '../../../lib/exportTable';
@@ -82,7 +83,8 @@ export const BiDashboardPage = () => {
     const several = new Set(rows.map((r) => r.departmentName).filter(Boolean)).size > 1;
     return rankRows(rows, (r) => (several && r.departmentName) || undefined, module);
   }, [byPerson.data, module]);
-  const pickablePeople = useMemo(() => personOptions(byPerson.data?.rows), [byPerson.data]);
+  const { data: assignable } = useAssignableUsersQuery();
+  const pickablePeople = useMemo(() => personOptions(byPerson.data?.rows, new Map(assignable?.map((u) => [u.id, u.occupation]))), [byPerson.data, assignable]);
 
   const storeName = storeOptions.find((o) => o.value === storeId)?.label;
   const shownDepartmentId = pinned ? user?.departmentId : departmentId;

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Building2, ChevronDown, Clock, Pencil, Plus, SlidersHorizontal, Trash2, User } from 'lucide-react';
 import { Button, ColorIconTile, Combobox, IconChip, Input, PriorityChip, Switch, useConfirm } from '../../components';
 import { Collapse } from '../../components/collapse';
+import { underName } from '../../components/userMultiSelect/people';
 import { cn } from '@/lib/utils';
 import type { CategoryPriority } from '../../api/categories';
 import { categoryIconOf } from '../../lib/labelIcons';
@@ -49,7 +50,7 @@ const EditorRow = ({ store, categoryDepartmentId, sub, onDone }: EditorRowProps)
   const { data: departments } = useDepartmentsQuery();
   const teamId = draft.departmentId || categoryDepartmentId;
   const { data: people = [], isLoading: peopleLoading } = useAssignableUsersQuery(teamId, undefined, undefined, showRules && !!teamId);
-  const peopleOptions = useMemo(() => people.map((p) => ({ value: p.id, label: personName(p), hint: p.email })), [people]);
+  const peopleOptions = useMemo(() => people.map((p) => ({ value: p.id, label: personName(p), hint: underName(p.occupation, p.email) })), [people]);
 
   const name = draft.name.trim();
   const clash = store.items.some((row) => row.id !== sub?.id && row.name.toLowerCase() === name.toLowerCase());

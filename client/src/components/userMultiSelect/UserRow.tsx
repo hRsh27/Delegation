@@ -5,12 +5,12 @@ import { avatarColorClass } from '../../lib/avatarColors';
 import { getInitials } from '../../lib/getInitials';
 import type { AssignableUser } from '../../api/users';
 import { cn } from '@/lib/utils';
-import { userLabel } from './people';
+import { underName, userLabel } from './people';
 
 /** One person to tick. Redraws only when its own tick changes. */
 export const UserRow = memo(({ user, note, nameIsShared, checked, onToggle }: { user: AssignableUser; note?: string | null; nameIsShared: boolean; checked: boolean; onToggle: (id: string) => void }) => {
   const name = userLabel(user);
-  const detail = [note, nameIsShared && user.email].filter(Boolean).join(' · ');
+  const detail = underName(note, nameIsShared && user.email);
   return (
     <button
       type="button"

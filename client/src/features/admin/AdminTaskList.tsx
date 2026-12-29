@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Users } from "lucide-react";
 import { Combobox } from "../../components";
+import { personOptions } from "../../components/userMultiSelect/people";
 import { useAssignableUsersQuery } from "../tasks/hook";
 import { TaskList } from "../tasks";
 
 export const AdminTaskList = () => {
   const { data: users = [] } = useAssignableUsersQuery();
   const [userId, setUserId] = useState("");
+  const options = useMemo(() => personOptions(users), [users]);
 
   return (
     <TaskList
@@ -16,7 +18,7 @@ export const AdminTaskList = () => {
         <Combobox
           value={userId}
           onChange={setUserId}
-          options={users.map((u) => ({ value: u.id, label: `${u.firstName} ${u.lastName ?? ""}`.trim() }))}
+          options={options}
           emptyOptionLabel="All people"
           label="Person"
           searchPlaceholder="Search people…"

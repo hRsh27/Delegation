@@ -51,7 +51,7 @@ export const useAutoLoadPages = ({ data, hasNextPage, isFetchingNextPage, isFetc
 export interface QueueLookups {
   stores: { id: string; name: string }[];
   departments: Pick<Department, 'id' | 'name' | 'shortName' | 'storeId' | 'parentId'>[];
-  people: { id: string; name: string; departmentId: string | null }[];
+  people: { id: string; name: string; departmentId: string | null; occupation?: string | null }[];
 }
 
 export const useQueueLookups = (): QueueLookups => {
@@ -68,7 +68,7 @@ export const useQueueLookups = (): QueueLookups => {
   );
   const people = useMemo(
     () => (peopleData ?? [])
-      .map((p) => ({ id: p.id, name: `${p.firstName}${p.lastName ? ` ${p.lastName}` : ''}`, departmentId: p.departmentId }))
+      .map((p) => ({ id: p.id, name: `${p.firstName}${p.lastName ? ` ${p.lastName}` : ''}`, departmentId: p.departmentId, occupation: p.occupation }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     [peopleData],
   );

@@ -60,7 +60,7 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
       .sort((a, b) => `${a.firstName} ${a.lastName ?? ''}`.localeCompare(`${b.firstName} ${b.lastName ?? ''}`));
     if (!user) return others;
     const me = (people ?? []).find((p) => p.id === myId);
-    const self: AssignableUser = { id: myId, firstName: `${me?.firstName ?? user.name ?? 'Me'} (me)`, lastName: me?.lastName ?? null, email: user.email, role: user.role, departmentId: user.departmentId };
+    const self: AssignableUser = { id: myId, firstName: `${me?.firstName ?? user.name ?? 'Me'} (me)`, lastName: me?.lastName ?? null, email: user.email, role: user.role, departmentId: user.departmentId, occupation: me?.occupation };
     return [self, ...others];
   }, [people, isHead, myId, user]);
 

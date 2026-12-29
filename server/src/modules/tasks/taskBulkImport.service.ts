@@ -50,7 +50,7 @@ export type TaskBulkImportMatchedRow = {
 
 export type TaskBulkImportPreviewResult = {
     rows: TaskBulkImportMatchedRow[]
-    assignableUsers: { id: string; name: string; email: string }[]
+    assignableUsers: { id: string; name: string; email: string; occupation: string | null }[]
     departments: { id: string; name: string }[]
     tags: { id: string; name: string }[]
 }
@@ -219,7 +219,7 @@ export const taskBulkImportService = {
             departmentService.list(),
             db.select({ id: tags.id, name: tags.name }).from(tags),
         ])
-        const people = assignableUsers.map((u) => ({ id: u.id, name: personLabel(u), email: u.email, storeId: u.storeId, departmentId: u.departmentId }))
+        const people = assignableUsers.map((u) => ({ id: u.id, name: personLabel(u), email: u.email, occupation: u.occupation, storeId: u.storeId, departmentId: u.departmentId }))
 
         const rows: TaskBulkImportMatchedRow[] = rawRows.map((raw) => {
             const { person: assigneeMatch, department: departmentMatch } = matchPersonAndDepartment({ person: raw.assigneeName, department: raw.departmentName }, people, departments)
@@ -254,7 +254,7 @@ export const taskBulkImportService = {
 
         return {
             rows,
-            assignableUsers: people.map(({ id, name, email }) => ({ id, name, email })),
+            assignableUsers: people.map(({ id, name, email, occupation }) => ({ id, name, email, occupation })),
             departments: departments.map((d) => ({ id: d.id, name: d.name })),
             tags: allTags,
         }

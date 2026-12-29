@@ -21,6 +21,7 @@ import {
   type ImportColumn,
   type SheetColumn,
 } from '../../../components/importDialog';
+import { importPersonOptions } from '../../../components/userMultiSelect/people';
 import { cn } from '@/lib/utils';
 import { notifyError } from '../../../lib/queryHelpers';
 import { ticketBulkImportApi, type TicketBulkImportPreviewResponse, type TicketBulkImportSummary } from '../../../api/ticketBulkImport';
@@ -73,7 +74,7 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
   const publishMutation = useTicketBulkImportPublishMutation();
 
   const pastedFile = useMemo(() => pastedRowsToCsvFile(pasted), [pasted]);
-  const assigneeOptions = useMemo(() => (lists?.assignableUsers ?? []).map((u) => ({ value: u.id, label: `${u.name} (${u.email})` })), [lists]);
+  const assigneeOptions = useMemo(() => importPersonOptions(lists?.assignableUsers ?? []), [lists]);
   const departmentOptions = useMemo(() => (lists?.departments ?? []).map((d) => ({ value: d.id, label: d.name })), [lists]);
   const storeOptions = useMemo(() => (lists?.stores ?? []).map((s) => ({ value: s.id, label: s.name })), [lists]);
   const categoryOptions = useMemo(() => (lists?.categories ?? []).map((c) => ({ value: c.id, label: c.name })), [lists]);

@@ -6,6 +6,7 @@ import { parseDateParam, toDateParam } from '../../admin/analytics/analyticsDisp
 import {
   DateRangePicker, EmptyState, InlineError, PageNav, SelectDropdown, type DateRangeValue,
 } from '../../../components';
+import { personOptions } from '../../../components/userMultiSelect/people';
 import { useChecklistInstancesBoardQuery, useStoresQuery } from '../hook';
 import { useAssignableUsersQuery } from '../../tickets/hook';
 import { ChecklistInstanceCard } from './ChecklistInstanceCard';
@@ -58,8 +59,8 @@ export const ChecklistHistory = () => {
   const storeNameById = useMemo(() => new Map(stores.map(s => [s.id, s.name])), [stores]);
   const { data: assignable } = useAssignableUsersQuery();
   const peopleNames = useMemo(() => new Map((assignable ?? []).map(u => [u.id, `${u.firstName} ${u.lastName ?? ''}`.trim()])), [assignable]);
-  const personOptions = useMemo(
-    () => [{ value: '', label: 'Everyone' }, ...(assignable ?? []).map(u => ({ value: u.id, label: `${u.firstName} ${u.lastName ?? ''}`.trim() }))],
+  const peopleOptions = useMemo(
+    () => [{ value: '', label: 'Everyone' }, ...personOptions(assignable ?? [])],
     [assignable],
   );
   const storeOptions = useMemo(
@@ -127,7 +128,7 @@ export const ChecklistHistory = () => {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <DateRangePicker value={range} onChange={setRange} placeholder="All time" placeholderIsValue />
         <SelectDropdown value={storeId} onChange={setStoreId} options={storeOptions} aria-label="Filter by store" />
-        <SelectDropdown value={personId} onChange={setPersonId} options={personOptions} aria-label="Filter by person" />
+        <SelectDropdown value={personId} onChange={setPersonId} options={peopleOptions} aria-label="Filter by person" />
         <SelectDropdown value={status} onChange={setStatus} options={STATUS_OPTIONS} aria-label="Filter by status" />
       </div>
 

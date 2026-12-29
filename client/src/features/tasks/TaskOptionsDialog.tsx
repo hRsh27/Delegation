@@ -85,7 +85,7 @@ export const TaskOptionsDialog = ({
   hideCategory = false,
 }: TaskOptionsDialogProps) => {
   const [showAddUser, setShowAddUser] = useState(false);
-  const people = (assignableUsers ?? []).map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName ?? ''}`.trim(), first: u.firstName }));
+  const people = (assignableUsers ?? []).map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName ?? ''}`.trim(), first: u.firstName, occupation: u.occupation }));
 
   const scopeValue: TaskScopeKey = scope?.value ?? 'all';
 
@@ -104,7 +104,7 @@ export const TaskOptionsDialog = ({
             </span>
           }
         >
-          {p.first}
+          {p.first}{p.occupation && <span className="font-medium opacity-75"> · {p.occupation}</span>}
         </ChoiceChip>
       ))}
     </ChoiceWrap>

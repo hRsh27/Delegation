@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or
 import { alias } from "drizzle-orm/mysql-core"
 import { createId } from "@paralleldrive/cuid2"
 import { db } from "../../config/db.js"
-import { auditLogs, departments, personLeaves, users, type Role } from "../../db/schema/core.js"
+import { auditLogs, departments, occupations, personLeaves, users, type Role } from "../../db/schema/core.js"
 import { approvalCovers } from "../../db/schema/approvalCover.js"
 import { AppError } from "../../utils/AppError.js"
 import { auditService } from "../audit/audit.service.js"
@@ -85,15 +85,16 @@ export const approvalCoverService = {
 
     async people(actor: Actor) {
         const rows = await db
-            .select({ id: users.id, firstName: users.firstName, lastName: users.lastName, role: users.role, departmentId: users.departmentId, departmentName: departments.name })
+            .select({ id: users.id, firstName: users.firstName, lastName: users.lastName, role: users.role, departmentId: users.departmentId, departmentName: departments.name, occupation: occupations.name })
             .from(users)
             .leftJoin(departments, eq(departments.id, users.departmentId))
+            .leftJoin(occupations, eq(occupations.id, users.occupationId))
             .where(and(eq(users.isActive, true), inArray(users.role, [...COVER_ELIGIBLE_ROLES])))
             .orderBy(asc(users.firstName))
         const people = rows.filter((r) => r.id !== actor.sub)
         const away = await awayFor(people.map((r) => r.id), new Date())
         return people.map((r) => ({
-            id: r.id, name: fullName(r), role: r.role, departmentId: r.departmentId, departmentName: r.departmentName, away: away.get(r.id) ?? [],
+            id: r.id, name: fullName(r), role: r.role, departmentId: r.departmentId, departmentName: r.departmentName, occupation: r.occupation, away: away.get(r.id) ?? [],
         }))
     },
 

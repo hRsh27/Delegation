@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { AUDIT_TEAM_ROLES } from '../../../api/auth';
 import { useAuth } from '../../../context/AuthContext';
+import { personOptions } from '../../../components/userMultiSelect/people';
 import { departmentOptions } from '../../departments/departmentOptions';
 import { useAssignableUsersQuery, useDepartmentsQuery, useStoresQuery } from '../hook';
 
@@ -23,7 +24,7 @@ export const useAuditLookups = () => {
       peopleNames,
       departmentNames: new Map((departments ?? []).map((d) => [d.id, d.name])),
       storeOptions: Array.from(storeNames, ([value, label]) => ({ value, label })),
-      personOptions: Array.from(peopleNames, ([value, label]) => ({ value, label })),
+      personOptions: personOptions(people ?? []),
       departmentOptions: orgWide ? departmentOptions(departments ?? [], stores ?? []) : null,
     };
   }, [stores, people, departments, orgWide, ownOnly]);

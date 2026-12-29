@@ -57,7 +57,7 @@ export const TicketSettingsMenu = ({
     organizer.setFilters((prev) => ({ ...prev, ...next }));
     organizer.setPage(1);
   };
-  const people = (assignableUsers ?? []).map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName ?? ''}`.trim(), first: u.firstName }));
+  const people = (assignableUsers ?? []).map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName ?? ''}`.trim(), first: u.firstName, occupation: u.occupation }));
   const resultCount = organizer.resultTotal;
 
   const personChips = (selected: string[], onChange: (ids: string[]) => void) => people.length > PEOPLE_CHIP_LIMIT ? (
@@ -75,7 +75,7 @@ export const TicketSettingsMenu = ({
             </span>
           }
         >
-          {p.first}
+          {p.first}{p.occupation && <span className="font-medium opacity-75"> · {p.occupation}</span>}
         </ChoiceChip>
       ))}
     </ChoiceWrap>

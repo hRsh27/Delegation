@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { UserPlus, UserPen, ClipboardCheck, ShieldCheck, Building2, Store, KeyRound, User, Mail, Phone, BriefcaseBusiness, CalendarOff, Copy, Wand2, Pencil, Shirt, Network, AlertCircle, IdCard, CheckCheck, ListChecks } from 'lucide-react';
 import { Input, Button, Modal, Combobox, Avatar, AvatarUpload, WeekdayPicker, InlineError, useConfirm, ROLE_LOOK, RadioCards, Segmented, badgeTone, formatWeekdays, type RadioCardOption } from '../../../components';
+import { useOccupationOf } from '../department/useOccupationNames';
 import {
   useAddOccupationMutation,
   useCreateUserMutation,
@@ -223,12 +224,13 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
   const [creatingDressType, setCreatingDressType] = useState<string | null>(null);
 
   const { data: allUsers, isLoading: isUsersLoading } = useUsersQuery();
+  const occupationOf = useOccupationOf();
   const reportsToOptions = useMemo(
     () =>
       (allUsers ?? [])
         .filter((u) => u.id !== user?.id && u.reportsToId !== user?.id && (u.id === user?.reportsToId || (u.isActive && (isDepartmentHead(u.role) || u.role === 'PC' || u.role === 'ADMIN'))))
-        .map((u) => ({ value: u.id, label: `${fullName(u)} (${ROLE_META[u.role].label})` })),
-    [allUsers, user?.id, user?.reportsToId],
+        .map((u) => ({ value: u.id, label: `${fullName(u)} (${ROLE_META[u.role].label})`, hint: occupationOf(u) })),
+    [allUsers, user?.id, user?.reportsToId, occupationOf],
   );
 
   /** The head of the department, or without one, the head of the department around it or the one it reports to. */

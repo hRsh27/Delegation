@@ -2,6 +2,7 @@ import { apiFetch, freshToken, refreshAccessToken } from './http';
 import { downloadBlob } from '../lib/exportTable';
 import type { Priority } from './ticket';
 import type { MatchConfidence } from './matchConfidence';
+import type { ImportPerson } from './users';
 
 export type ApiResponse<T> = { success: boolean; data: T };
 
@@ -42,7 +43,7 @@ export type TicketBulkImportMatchedRow = {
 
 export type TicketBulkImportPreviewResponse = {
   rows: TicketBulkImportMatchedRow[];
-  assignableUsers: { id: string; name: string; email: string }[];
+  assignableUsers: ImportPerson[];
   departments: { id: string; name: string }[];
   stores: { id: string; name: string }[];
   categories: { id: string; name: string; subcategories: { id: string; name: string }[] }[];

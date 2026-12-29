@@ -15,6 +15,9 @@ export type AssignableUser = {
     occupation?:  string | null;
 };
 
+/** A person an import can match a row to. */
+export type ImportPerson = Pick<AssignableUser, 'id' | 'email' | 'occupation'> & { name: string };
+
 export type ApiResponse<T> = { success: boolean; data: T };
 
 export const userApi = {

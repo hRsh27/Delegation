@@ -1,9 +1,10 @@
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { Button, Combobox, DatePicker, InlineError, TimePicker, useConfirm } from '../../../../components';
+import { Button, Combobox, DatePicker, InlineError, TimePicker, useConfirm, type ComboboxOption } from '../../../../components';
 import {
   FIELD_RING, ImportCard, ImportLegend, ImportNote, ImportPickBar, ImportResult, ImportTable, STEP_SCROLL, StepFooter, blankLabel, matchState, type ImportColumn,
 } from '../../../../components/importDialog';
+import { importPersonOptions } from '../../../../components/userMultiSelect/people';
 import { plural } from '../../checklistDisplay';
 import { useChecklistBulkImportPreviewMutation, useChecklistBulkImportPublishMutation } from '../../hook';
 import { checklistBulkImportApi, type BulkImportSummary } from '../../../../api/checklistBulkImport';
@@ -22,17 +23,16 @@ interface ChecklistBulkImportModalProps {
   onCreateInstead?: (file: File) => void;
 }
 
-type Option = { value: string; label: string };
 type RowChange = (rowIndex: number, patch: Partial<AssignRow>) => void;
 
-const NO_OPTIONS: Record<AssignFieldKey, Option[]> = { checklist: [], store: [], person: [] };
+const NO_OPTIONS: Record<AssignFieldKey, ComboboxOption[]> = { checklist: [], store: [], person: [] };
 const KEEP_SCHEDULE = { startDate: '', opensTime: '', cutoffTime: '' };
 
 const errorText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
 /** One matched name: red until picked, amber while it is a guess. Redraws only when its own row changes. */
 const MatchCell = memo(function MatchCell({ row, field, options, onChange }: {
-  row: AssignRow; field: (typeof ASSIGN_FIELDS)[number]; options: Option[]; onChange: RowChange;
+  row: AssignRow; field: (typeof ASSIGN_FIELDS)[number]; options: ComboboxOption[]; onChange: RowChange;
 }) {
   const value = row[field.value];
   const text = row.raw[field.raw];
@@ -96,7 +96,7 @@ export const ChecklistBulkImportModal = ({ open, onClose, onCreateInstead }: Che
         setOptions({
           checklist: data.checklists.map((c) => ({ value: c.id, label: c.name })),
           store: data.stores.map((s) => ({ value: s.id, label: s.name })),
-          person: data.users.map((u) => ({ value: u.id, label: u.name ? `${u.name} (${u.email})` : u.email })),
+          person: importPersonOptions(data.users),
         });
         setRows(data.rows.map(toAssignRow));
         setWarnings(data.warnings);

@@ -84,7 +84,7 @@ export const personChoices = (people: readonly AssignableUser[], departments: re
   return people.map((u) => ({
     id: u.id,
     label: personName(u),
-    hint: [u.departmentId && departmentName.get(u.departmentId), u.email].filter(Boolean).join(', '),
+    hint: [u.occupation, u.departmentId && departmentName.get(u.departmentId), u.email].filter(Boolean).join(', '),
   }));
 };
 

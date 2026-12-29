@@ -10,7 +10,7 @@ import { FIELD_LABEL_CLASS, FIELD_CARD_CLASS } from '../tasks/taskFormFieldStyle
 import { useAuth } from '../../context/AuthContext';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
 import { UserForm } from '../admin/users/UserForm';
-import { sharedNameIds } from '../../components/userMultiSelect/people';
+import { sharedNameIds, underName } from '../../components/userMultiSelect/people';
 import type { AssignableUser } from '../../api/users';
 import { useDepartmentsQuery } from '../tickets/hook';
 
@@ -29,7 +29,6 @@ interface AssigneeFieldProps {
 }
 
 const isHead = (u: AssignableUser) => u.role === 'MANAGER' || u.role === 'SENIOR';
-const roleLabel = (u: AssignableUser) => (isHead(u) ? 'Head' : 'Team member');
 
 const nameOf = (u: AssignableUser) => `${u.firstName} ${u.lastName ?? ''}`.trim();
 
@@ -111,6 +110,7 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
     : selectedUsers.length ? `Assignees: ${selectedUsers.map(nameOf).join(', ')}. Add or remove people` : 'Add people';
 
   const picked = selectedUsers[0];
+  const pickedNote = picked && underName(picked.occupation, hintOf(picked));
   const singleTrigger = (
     <button
       type="button"
@@ -129,7 +129,7 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
       )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={`truncate text-sm font-medium ${picked ? 'text-text' : 'text-text-muted'}`}>{picked ? nameOf(picked) : 'Nobody yet'}</span>
-        {picked && hintOf(picked) && <span className="truncate t-meta text-text-muted leading-tight">{hintOf(picked)}</span>}
+        {pickedNote && <span className="truncate t-meta text-text-muted leading-tight">{pickedNote}</span>}
       </span>
       <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-primary-600 dark:text-primary-300">
         {picked ? 'Change' : 'Pick'}
@@ -170,7 +170,7 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
     return {
       value: u.id,
       label: name,
-      hint: [!grouped && hintOf(u), showRoles && roleLabel(u), sharedNames.has(u.id) && u.email].filter(Boolean).join(' · '),
+      hint: underName(u.occupation, !grouped && hintOf(u), showRoles && (isHead(u) ? 'Head' : !u.occupation && 'Team member'), sharedNames.has(u.id) && u.email),
       group: grouped ? hintOf(u) ?? 'No department' : undefined,
       lead: (
         <span className={`flex items-center justify-center size-8 rounded-full t-meta font-bold text-white shrink-0 ${avatarColorClass(name)}`}>

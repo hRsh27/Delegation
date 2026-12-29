@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 /** Every query in the service ends in `orderBy` or `limit`; each takes the next prepared answer. */
 vi.mock("../../../config/db.js", () => {
     const next = () => Promise.resolve(mocks.rows.shift() ?? [])
-    const query = { from: () => query, where: () => query, orderBy: next, limit: next }
+    const query = { from: () => query, leftJoin: () => query, where: () => query, orderBy: next, limit: next }
     return { db: { select: () => query } }
 })
 vi.mock("../../../config/env.js", () => ({ env: mocks.env }))
