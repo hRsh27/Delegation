@@ -247,6 +247,17 @@ describe("completion across departments", () => {
         expect((await verify("pc", task.id, { action: "APPROVE" })).body.data.status).toBe("done")
     })
 
+    it("lets a head choose the person on a draft and then publish it", async () => {
+        const draft = await createTask("headA", { status: "draft" })
+        const picked = await as("headA", request(app).patch(`/tasks/${draft.id}`)).send({ assigneeId: people.workerA!.id, additionalAssigneeIds: [], departmentId: departmentIds.a })
+        expect(picked.status).toBe(200)
+        expect(picked.body.data.status).toBe("draft")
+        const published = await as("headA", request(app).patch(`/tasks/${draft.id}`)).send({ status: "todo", statusRemark: "Published from draft." })
+        expect(published.body.data).toMatchObject({ status: "todo", assigneeId: people.workerA!.id })
+        const told = await db.select({ to: notifications.recipientId }).from(notifications).where(eq(notifications.taskId, draft.id))
+        expect(told.map((n) => n.to)).toContain(people.workerA!.id)
+    })
+
     it("does not let a head approve work they did themself", async () => {
         const task = await createTask("headA", { departmentId: departmentIds.a, assigneeId: people.headA!.id })
         const move = (status: string) => as("headA", request(app).patch(`/tasks/${task.id}`)).send({ status, statusRemark: "moving on" })
