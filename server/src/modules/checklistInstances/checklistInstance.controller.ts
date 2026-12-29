@@ -14,7 +14,7 @@ import { followsReviewedRuns, isAdminOrPc } from "../../utils/roles.js"
 import { routeParam } from "../../utils/routeParam.js"
 import { resetRunResponses } from "./checklistRunReset.js"
 import { parseCadence } from "./checklistCadence.js"
-import { auditBoard, auditRuns, auditRunsQuerySchema } from "./auditRuns.js"
+import { auditBoard, auditRuns, auditRunsQuerySchema, auditScopeOf } from "./auditRuns.js"
 import { headTeamOf, type InstanceListFilter } from "./checklistInstanceShared.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 
@@ -101,12 +101,12 @@ export const checklistInstanceController = {
     }),
 
     auditRuns: asyncHandler(async (req: Request, res: Response) => {
-        const result = await auditRuns(teamScopeOf(req.user!), auditRunsQuerySchema.parse(req.query))
+        const result = await auditRuns(auditScopeOf(req.user!), auditRunsQuerySchema.parse(req.query))
         res.json({ success: true, ...result })
     }),
 
     auditBoard: asyncHandler(async (req: Request, res: Response) => {
-        const data = await auditBoard(teamScopeOf(req.user!), auditRunsQuerySchema.parse(req.query))
+        const data = await auditBoard(auditScopeOf(req.user!), auditRunsQuerySchema.parse(req.query))
         res.json({ success: true, data })
     }),
 

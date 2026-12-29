@@ -292,6 +292,8 @@ const router = createBrowserRouter([
           { path: '/events', element: <EventList /> },
           { path: '/checklists', element: <MyChecklists /> },
           { path: '/checklists/:instanceId', element: <ChecklistInstanceDetail /> },
+          { path: '/checklists/audit-history', element: <AuditHistory /> },
+          { path: '/checklists/audit-history/:definitionId', element: <AuditDates /> },
           { path: '/dashboard', element: <Navigate to="/" replace /> },
           { path: '/checklists/approvals', element: <ChecklistApprovalsRoute /> },
           { path: '/checklists/approvals/:definitionId', element: <ChecklistResponses /> },
@@ -303,8 +305,6 @@ const router = createBrowserRouter([
             element: <HistoryRoute />,
             children: [
               { path: '/checklists/history', element: <ChecklistHistory /> },
-              { path: '/checklists/audit-history', element: <AuditHistory /> },
-              { path: '/checklists/audit-history/:definitionId', element: <AuditDates /> },
               { path: '/checklists/weekly', element: <ChecklistWeeklyReport /> },
             ],
           },

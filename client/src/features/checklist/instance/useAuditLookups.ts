@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { AUDIT_TEAM_ROLES } from '../../../api/auth';
 import { useAuth } from '../../../context/AuthContext';
 import { departmentOptions } from '../../departments/departmentOptions';
 import { useAssignableUsersQuery, useDepartmentsQuery, useStoresQuery } from '../hook';
@@ -7,6 +8,7 @@ import { useAssignableUsersQuery, useDepartmentsQuery, useStoresQuery } from '..
 export const useAuditLookups = () => {
   const { user } = useAuth();
   const orgWide = user?.role === 'ADMIN' || user?.role === 'PC';
+  const ownOnly = !user || !AUDIT_TEAM_ROLES.includes(user.role);
   const { data: stores } = useStoresQuery();
   const { data: people } = useAssignableUsersQuery();
   const { data: departments } = useDepartmentsQuery(orgWide);
@@ -14,6 +16,8 @@ export const useAuditLookups = () => {
     const storeNames = new Map((stores ?? []).map((s) => [s.id, s.name]));
     const peopleNames = new Map((people ?? []).map((u) => [u.id, `${u.firstName} ${u.lastName ?? ''}`.trim()]));
     return {
+      /** They see only the audits they fill, so there is no one to pick. */
+      ownOnly,
       pending: !stores || !people,
       storeNames,
       peopleNames,
@@ -22,7 +26,7 @@ export const useAuditLookups = () => {
       personOptions: Array.from(peopleNames, ([value, label]) => ({ value, label })),
       departmentOptions: orgWide ? departmentOptions(departments ?? [], stores ?? []) : null,
     };
-  }, [stores, people, departments, orgWide]);
+  }, [stores, people, departments, orgWide, ownOnly]);
 };
 
 export type AuditLookups = ReturnType<typeof useAuditLookups>;
