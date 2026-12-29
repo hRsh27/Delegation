@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Ban, Camera, Check, ChevronLeft, ChevronRight, ChevronsUpDown, Circle, CircleAlert, CircleCheck, CircleDot, CornerUpLeft, Search, Users, type LucideIcon } from 'lucide-react';
-import { Modal, PersonFacts } from '../../../components';
+import { Ban, Camera, Check, ChevronLeft, ChevronRight, ChevronsUpDown, CornerUpLeft, ListChecks, Search, TriangleAlert, Users, type LucideIcon } from 'lucide-react';
+import { IconChip, Modal, PersonFacts } from '../../../components';
+import { RadialGauge } from '../../../components/radialGauge/RadialGauge';
 import { Badge } from '../../../components/ui/badge';
 import { cn } from '@/lib/utils';
 import { avatarColorClass } from '../../../lib/avatarColors';
@@ -13,7 +14,7 @@ export const AuditPersonScore = ({ score, missedCritical = false }: { score: num
   const pass = auditPasses(score, missedCritical);
   return (
     <span
-      className={cn('t-meta font-display font-bold tabular-nums', pass ? 'text-success' : 'text-danger')}
+      className={cn('shrink-0 t-card font-display font-bold tabular-nums', pass ? 'text-success' : 'text-danger')}
       aria-label={missedCritical ? `Score ${auditPct(score)}%, critical item missed` : `Score ${auditPct(score)}%, ${pass ? 'pass' : 'fail'}`}
     >
       {auditPct(score)}%
@@ -49,48 +50,52 @@ export const AuditStatusChip = ({ status }: { status: AuditStatus }) => {
   }
 };
 
-export const AuditAvatar = ({ name, size, status }: { name: string; size: 'row' | 'panel'; status?: AuditStatus }) => {
-  const finished = status === 'done' || status === 'flagged' || status === 'na';
-  const muted = status === 'na';
-  return (
-    <span className="relative shrink-0">
-      <span
-        aria-hidden
-        className={cn(
-          'flex items-center justify-center rounded-full font-bold text-white',
-          avatarColorClass(name),
-          size === 'row' ? 'size-9 t-meta' : 'size-11 sm:size-10 t-meta',
-        )}
-      >
-        {getInitials(name)}
-      </span>
-      {size === 'panel' && finished && (
-        <span
-          aria-hidden
-          className={cn(
-            'absolute -bottom-0.5 -right-0.5 flex items-center justify-center size-4 rounded-full ring-2 ring-surface',
-            muted ? 'bg-surface-active text-text-muted' : 'bg-success text-white',
-          )}
-        >
-          {muted ? <Ban size={10} strokeWidth={3} /> : <Check size={10} strokeWidth={3.5} />}
-        </span>
-      )}
-    </span>
-  );
+const RING_TONE: Record<AuditStatus, string> = {
+  new: 'text-primary-600 dark:text-primary-300',
+  progress: 'text-primary-600 dark:text-primary-300',
+  photo: 'text-late',
+  fix: 'text-danger',
+  done: 'text-success',
+  flagged: 'text-danger',
+  na: 'text-text-light',
 };
 
-const STATUS_ICON: Record<AuditStatus, { icon: LucideIcon; label: string; tone: string }> = {
-  new:      { icon: Circle,       label: 'Not started',       tone: 'text-text-light' },
-  progress: { icon: CircleDot,    label: 'In progress',       tone: 'text-primary-600 dark:text-primary-300' },
-  photo:    { icon: Camera,       label: 'Photo needed',      tone: 'text-warning' },
-  fix:      { icon: CornerUpLeft, label: 'Sent back',         tone: 'text-danger' },
-  done:     { icon: CircleCheck,  label: 'Checked',           tone: 'text-success' },
-  flagged:  { icon: CircleAlert,  label: 'Something missing', tone: 'text-danger' },
-  na:       { icon: Ban,          label: 'Not applicable',    tone: 'text-text-muted' },
+const ringPercent = ({ status, ticked, total }: Pick<AuditPerson, 'status' | 'ticked' | 'total'>) => {
+  if (status === 'na') return 0;
+  return total > 0 ? (ticked / total) * 100 : status === 'done' ? 100 : 0;
 };
+
+/** A face with how much of the list is ticked drawn around it. */
+export const AuditAvatar = ({ person }: { person: Pick<AuditPerson, 'name' | 'status' | 'ticked' | 'total'> }) => (
+  <span className="relative shrink-0" aria-hidden>
+    <RadialGauge percent={ringPercent(person)} size={46} variant="circle" gradientFrom="currentColor" gradientTo="currentColor" className={RING_TONE[person.status]}>
+      <span className={cn('flex size-8 items-center justify-center rounded-full t-meta font-bold text-white', avatarColorClass(person.name), person.status === 'na' && 'opacity-60')}>
+        {getInitials(person.name)}
+      </span>
+    </RadialGauge>
+    {person.status === 'done' && (
+      <span className="absolute -bottom-0.5 -right-0.5 flex size-4.5 items-center justify-center rounded-full bg-success-strong text-white ring-2 ring-surface">
+        <Check size={12} />
+      </span>
+    )}
+  </span>
+);
+
+const DETAIL_CHIP: Partial<Record<AuditStatus, { icon: LucideIcon; tone: string }>> = {
+  progress: { icon: ListChecks, tone: 'bg-primary-600' },
+  photo: { icon: Camera, tone: 'bg-gold-deep' },
+  fix: { icon: CornerUpLeft, tone: 'bg-alert' },
+  flagged: { icon: TriangleAlert, tone: 'bg-alert' },
+  na: { icon: Ban, tone: 'bg-solid-muted' },
+};
+
+const PersonName = ({ person: { name, isMe } }: { person: AuditPerson }) => (
+  <span className="t-card font-display font-semibold leading-snug text-text line-clamp-2 break-words">
+    {name}{isMe && <span className="font-medium text-text-muted"> (You)</span>}
+  </span>
+);
 
 const PersonRow = ({ person, active, onSelect }: { person: AuditPerson; active: boolean; onSelect: () => void }) => {
-  const { icon: Icon, label, tone } = STATUS_ICON[person.status];
   const detail = statusDetail(person);
   return (
     <button
@@ -98,27 +103,22 @@ const PersonRow = ({ person, active, onSelect }: { person: AuditPerson; active: 
       aria-current={active ? 'true' : undefined}
       onClick={onSelect}
       className={cn(
-        'flex w-full items-center gap-3 min-h-15 px-2.5 py-2.5 text-left cursor-pointer outline-none',
-        'transition-colors duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
+        'group flex w-full items-center gap-3 rounded-xl p-2 text-left cursor-pointer outline-none',
+        'transition-[background-color,transform] duration-150 ease-out active:scale-[0.985] [-webkit-tap-highlight-color:transparent]',
         'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40',
-        active ? 'bg-primary-500/10 dark:bg-primary-500/15' : 'hover:bg-surface-hover active:bg-surface-hover',
+        active ? 'bg-primary-500/10 dark:bg-primary-500/20' : 'hover:bg-surface-hover active:bg-surface-hover',
       )}
     >
-      <AuditAvatar name={person.name} size="row" />
-      <span className="flex flex-1 min-w-0 flex-col gap-0.5">
-        <span className="flex items-start gap-2">
-          <span className="flex-1 min-w-0 t-card font-semibold leading-snug text-text line-clamp-2 break-words">
-            {person.name}{person.isMe && <span className="font-medium text-text-muted"> (You)</span>}
-          </span>
-          <span className="flex h-5 shrink-0 items-center gap-1.5" title={label}>
-            <AuditPersonScore score={person.score} missedCritical={person.missedCritical} />
-            <Icon size={18} className={tone} aria-hidden />
-            {!detail && <span className="sr-only">{label}</span>}
-          </span>
-        </span>
+      <AuditAvatar person={person} />
+      <span className="flex flex-1 min-w-0 flex-col items-start gap-0.5">
+        <PersonName person={person} />
         <PersonFacts occupation={person.occupation} store={person.store} dressType={person.dressType} />
-        {detail && <span className={cn('t-meta font-semibold leading-snug tabular-nums', tone)}>{detail}</span>}
+        {detail && <IconChip {...DETAIL_CHIP[person.status]} label={detail} className="mt-1" />}
+        {!detail && <span className="sr-only">{person.status === 'done' ? 'Checked' : 'Not started'}</span>}
       </span>
+      {person.score === null
+        ? <ChevronRight size={16} aria-hidden className="shrink-0 text-text-light transition-transform duration-150 ease-out group-hover:translate-x-0.5" />
+        : <AuditPersonScore score={person.score} missedCritical={person.missedCritical} />}
     </button>
   );
 };
@@ -154,7 +154,7 @@ export const AuditPeopleList = ({ people, selectedId, onSelect, className }: Aud
       {shown.length === 0 ? (
         <p className="py-6 text-center text-sm text-text-muted">Nobody matches that search.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-border/60 min-h-0 overflow-y-auto custom-scrollbar">
+        <ul className="flex flex-col gap-1 min-h-0 overflow-y-auto custom-scrollbar">
           {shown.map(p => (
             <li key={p.id}>
               <PersonRow person={p} active={p.id === selectedId} onSelect={() => onSelect(p.id)} />
@@ -182,7 +182,7 @@ export const AuditPersonPicker = ({ people, selectedId, onSelect }: AuditPersonP
   const next = index < people.length - 1 ? people[index + 1] : undefined;
 
   return (
-    <div className="-mx-1.5 flex items-stretch gap-1 border-y border-border/60 py-1">
+    <div className="-mx-1.5 flex items-stretch gap-1 rounded-xl bg-surface-hover/60 p-1">
       <button
         type="button"
         onClick={() => prev && onSelect(prev.id)}
@@ -202,11 +202,9 @@ export const AuditPersonPicker = ({ people, selectedId, onSelect }: AuditPersonP
           'hover:bg-surface-hover active:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40',
         )}
       >
-        <AuditAvatar name={current.name} size="row" />
+        <AuditAvatar person={current} />
         <span className="flex-1 min-w-0 flex flex-col">
-          <span className="t-card font-semibold leading-snug text-text line-clamp-2 break-words">
-            {current.name}{current.isMe && <span className="font-medium text-text-muted"> (You)</span>}
-          </span>
+          <PersonName person={current} />
           <span className="t-meta text-text-muted tabular-nums whitespace-nowrap"><span className={current.score === null ? 'max-[359px]:hidden' : 'max-[479px]:hidden'}>Person </span>{index + 1} of {people.length}</span>
         </span>
         <AuditPersonScore score={current.score} missedCritical={current.missedCritical} />

@@ -425,7 +425,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
       className="flex flex-col gap-4"
     >
       <div className={cn('flex items-center gap-3', namedAbove ? 'lg:min-h-11' : 'min-h-11')}>
-        <span className={cn('flex', namedAbove && 'max-lg:hidden')}><AuditAvatar name={name} size="panel" status={status} /></span>
+        <span className={cn('flex', namedAbove && 'max-lg:hidden')}><AuditAvatar person={{ name, status, ticked: checkedCount, total: accessories.length }} /></span>
         <div className="flex-1 min-w-0 flex flex-col gap-1">
           <p className={cn('t-card font-display font-semibold leading-snug text-text break-words', namedAbove && 'max-lg:hidden')}>
             {name}{isMe && <span className="font-medium text-text-muted"> (You)</span>}
