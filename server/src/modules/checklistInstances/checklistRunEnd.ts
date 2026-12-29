@@ -2,6 +2,7 @@ import { AppError } from "../../utils/AppError.js"
 import { isAdminOrPc } from "../../utils/roles.js"
 import { clockParts } from "../../utils/clock.js"
 import { END_OF_DAY_CUTOFF, isOvernightWindow } from "../checklistDefinitions/lateWindow.js"
+import { runNoun } from "./runNoun.js"
 
 
 
@@ -111,18 +112,18 @@ export const describeRunEnd = (deadlineMs: number, offsetMinutes: number): strin
     return `${hour12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"} on ${local.getUTCDate()} ${MONTHS[local.getUTCMonth()]}`
 }
 
-export const runClosedMessage = (deadlineMs: number, offsetMinutes: number): string =>
-    `This checklist closed at ${describeRunEnd(deadlineMs, offsetMinutes)}. It can't be filled in any more. Today's checklist is in My Checklists.`
+export const runClosedMessage = (deadlineMs: number, offsetMinutes: number, noun: ReturnType<typeof runNoun> = "checklist"): string =>
+    `This ${noun} closed at ${describeRunEnd(deadlineMs, offsetMinutes)}. It can't be filled in any more. Today's ${noun} is in My Checklists.`
 
 export const canWorkEndedRun = (user: { role: string }): boolean => isAdminOrPc(user.role)
 
 export const assertRunOpen = (
-    run: RunEndInput & { totalItems: number; doneItems: number },
+    run: RunEndInput & { totalItems: number; doneItems: number; scoringMode?: string | null },
     user: { role: string },
     now: Date | number,
     offsetMinutes: number,
 ): void => {
     if (canWorkEndedRun(user)) return
     if (!isRunEnded(run, now, offsetMinutes)) return
-    throw AppError.badRequest(runClosedMessage(runClosingMs(run, offsetMinutes), offsetMinutes))
+    throw AppError.badRequest(runClosedMessage(runClosingMs(run, offsetMinutes), offsetMinutes, runNoun(run)))
 }

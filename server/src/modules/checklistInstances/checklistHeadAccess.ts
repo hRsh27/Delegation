@@ -6,6 +6,7 @@ import { AppError } from "../../utils/AppError.js"
 import { DEPARTMENT_HEAD_ROLES, isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { headLooksAfterRunSql } from "./checklistHeadDepartments.js"
 import { isHeadWindowOpen, type HeadWindowRun } from "./checklistRunEnd.js"
+import { runNoun } from "./runNoun.js"
 
 export type HeadUser = { role: string; sub?: string; departmentId?: string | null }
 
@@ -20,10 +21,10 @@ export const mayCompleteAsHead = async (run: HeadWindowRun & { id: string }, use
 }
 
 /** Who may answer a run: the people on it, admin and PC, and the department head of a missed critical one. */
-export const assertCanFill = async (run: HeadWindowRun & { id: string }, assigneeIds: readonly string[], user: HeadUser & { sub: string }): Promise<void> => {
+export const assertCanFill = async (run: HeadWindowRun & { id: string; scoringMode?: string | null }, assigneeIds: readonly string[], user: HeadUser & { sub: string }): Promise<void> => {
     if (isAdminOrPc(user.role) || assigneeIds.includes(user.sub)) return
     if (await mayCompleteAsHead(run, user)) return
-    throw AppError.forbidden("Only the people on this checklist can fill it in.")
+    throw AppError.forbidden(`Only the people on this ${runNoun(run)} can fill it in.`)
 }
 
 /** Who answered a question, also after it was sent back. */

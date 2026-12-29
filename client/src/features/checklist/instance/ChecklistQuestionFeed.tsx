@@ -19,7 +19,8 @@ import { photosMissingOf, photosOwed } from './fill/fillProgress';
 import { PhotosMissingBadge } from './fill/FillBottomBar';
 import { focusRow } from './focusRow';
 import { isPointsScored } from '../pointsScore';
-import { submitSummaryOf, useSubmitRun } from './fill/useSubmitRun';
+import { submitSummaryOf } from './fill/submitSummary';
+import { useSubmitRun } from './fill/useSubmitRun';
 import type { ChecklistInstance, ChecklistVerificationStatus } from '../../../api/checklistInstances';
 
 // The phone feed for one cadence tab: every question of every listed run, answered in place under one short header

@@ -47,7 +47,7 @@ export const SubmissionPreviewDialog = ({ instance, now, canRevoke, onClose }: S
   const revokeAll = async () => {
     const ok = await confirm({
       title: 'Take back every answer?',
-      description: 'All answers are cleared and the checklist goes back to you. Photos stay. You will need to answer and submit again.',
+      description: 'All answers are cleared and it goes back to you. Photos stay. You will need to answer and submit again.',
       confirmLabel: 'Take it back',
       cancelLabel: 'Keep it submitted',
       variant: 'danger',

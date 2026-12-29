@@ -95,6 +95,7 @@ export const assertRunOpenForUser = async (instanceId: string, user: HeadUser, n
     if (canWorkEndedRun(user)) return
     const [run] = await db.select({
         recurrence: checklistInstances.recurrence,
+        scoringMode: checklistInstances.scoringMode,
         verificationStatus: checklistInstances.verificationStatus,
         periodStart: checklistInstances.periodStart,
         periodEnd: checklistInstances.periodEnd,
@@ -112,7 +113,7 @@ export const assertRunOpenForUser = async (instanceId: string, user: HeadUser, n
         .leftJoin(checklistInstanceItems, eq(checklistInstanceItems.instanceId, checklistInstances.id))
         .where(eq(checklistInstances.id, instanceId))
         .groupBy(
-            checklistInstances.id, checklistInstances.recurrence, checklistInstances.verificationStatus,
+            checklistInstances.id, checklistInstances.recurrence, checklistInstances.scoringMode, checklistInstances.verificationStatus,
             checklistInstances.periodStart, checklistInstances.periodEnd, checklistInstances.cutoffTime, checklistInstances.opensTime, checklistInstances.lateUntilTime, checklistInstances.lateDays, checklistInstances.staysOpen,
             checklistInstances.isCritical, checklistInstances.headGraceDays,
         )

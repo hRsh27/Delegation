@@ -219,6 +219,38 @@ describe("audits", () => {
         expect(await sayNo(await create({ items }))).toBe(400)
     })
 
+    it("calls itself an audit in what it says, and stays shut once it is finished", async () => {
+        const runId = await fill(await create({ scoringMode: "POINTS" }), ["YES", "NO", "NO"])
+        const again = await call("worker", "patch", `/checklist-instances/${runId}/submit`)
+        expect([again.status, again.body.message]).toEqual([400, "This audit has already been submitted."])
+        const [item] = await itemsOf(runId)
+        const late = await call("worker", "patch", `/checklist-instance-items/${item!.id}`).send({ isDone: true, booleanAnswer: "NO" })
+        expect([late.status, late.body.message]).toEqual([403, "This audit is completed and locked. Ask an admin to reopen it if something needs to change."])
+        expect((await itemsOf(runId))[0]!.booleanAnswer).toBe("YES")
+
+        const checklistId = await fill(await create(), ["YES", "YES", "NO"])
+        expect((await call("worker", "patch", `/checklist-instances/${checklistId}/submit`)).body.message).toBe("This checklist has already been submitted.")
+    })
+
+    it("never ends up submitted with a question open or changed when two people press at once", async () => {
+        for (let round = 0; round < 6; round++) {
+            const run = await runOf(await create({ scoringMode: "POINTS" }))
+            const items = await itemsOf(run.id)
+            for (const item of items) await call("worker", "patch", `/checklist-instance-items/${item.id}`).send({ isDone: true, booleanAnswer: "YES" })
+            const change = round % 2 ? { isDone: false } : { isDone: true, booleanAnswer: "NO" }
+            const [submitted, changed] = await Promise.all([
+                call("worker", "patch", `/checklist-instances/${run.id}/submit`),
+                call("worker", "patch", `/checklist-instance-items/${items[0]!.id}`).send(change),
+            ])
+            expect([submitted.status, changed.status].every((status) => status < 500)).toBe(true)
+            const [after] = await db.select().from(checklistInstances).where(eq(checklistInstances.id, run.id))
+            const [first] = await itemsOf(run.id)
+            if (after!.verificationStatus === "APPROVED") expect(first!.isDone).toBe(true)
+            // An answer the server took back never shows as saved.
+            if (changed.status !== 200) expect(first!.booleanAnswer).toBe("YES")
+        }
+    })
+
     it("still sends a checklist for approval", async () => {
         const runId = await fill(await create(), ["YES", "YES", "NO"])
         const [run] = await db.select().from(checklistInstances).where(eq(checklistInstances.id, runId))

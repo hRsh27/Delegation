@@ -167,9 +167,9 @@ export const DetailItemRow = memo(({
               icon={flags.reusedPhoto ? Copy : History}
               tone={flags.reusedPhoto ? 'bg-alert' : 'bg-gold-deep'}
               label={flags.reusedPhoto ? 'Photo reused' : 'Old photo'}
-              title={flags.reusedPhoto ? 'This photo looks the same as one uploaded earlier for another question' : 'This photo was taken before this checklist opened'}
+              title={flags.reusedPhoto ? 'This photo looks the same as one uploaded earlier for another question' : 'This photo was taken before this opened'}
             />
-            <span className="text-text-secondary">{flags.reusedPhoto ? 'Looks the same as a photo from an earlier question. Check it is for this one.' : 'Taken before this checklist opened. Check it shows today.'}</span>
+            <span className="text-text-secondary">{flags.reusedPhoto ? 'Looks the same as a photo from an earlier question. Check it is for this one.' : 'Taken before this opened. Check it shows today.'}</span>
           </p>
         )}
         {flags.weakPhoto && !canEdit && (

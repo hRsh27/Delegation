@@ -97,6 +97,9 @@ export const holdUndoFor = (save: Promise<unknown>) => {
   queue = queue.then(() => save).then(noop, noop).then(nextTick);
 };
 
+/** Every answer and undo given so far has reached the server, or failed. */
+export const savesSettled = (): Promise<void> => queue;
+
 export const undoLast = async (scope?: string) => {
   if (!nextUndo(scope)) toast('Nothing to undo', { id: TOAST_ID });
   else await step('undo', () => nextUndo(scope));

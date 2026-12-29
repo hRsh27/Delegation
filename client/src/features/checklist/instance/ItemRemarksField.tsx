@@ -22,7 +22,7 @@ type Mode = RemarkMode;
 const COPY: Record<Mode, { title: string; hint: string; placeholder: string; save: string }> = {
   remark: {
     title: 'Remark',
-    hint: 'A note for whoever reviews this checklist.',
+    hint: 'A note for whoever reviews this.',
     placeholder: 'e.g. Shelf 3 restocked from the back store',
     save: 'Save remark',
   },

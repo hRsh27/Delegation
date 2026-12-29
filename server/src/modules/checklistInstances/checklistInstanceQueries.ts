@@ -219,7 +219,7 @@ export const itemPrevious = async (id: string, itemId: string, user: AccessToken
     if (!oversees) throw AppError.forbidden()
 
     const current = instance.items.find((item) => item.id === itemId)
-    if (!current) throw AppError.notFound("That question isn't on this checklist.")
+    if (!current) throw AppError.notFound("That question isn't on this run.")
     if (!current.definitionItemId) return null
 
     const [previous] = await db

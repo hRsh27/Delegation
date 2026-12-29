@@ -1,3 +1,4 @@
+import { runNoun } from '../pointsScore';
 import { describeInstanceEnd } from '../checklistDisplay';
 import type { ChecklistAlarm } from '../../../api/checklistInstances';
 
@@ -45,5 +46,5 @@ export const alarmStatus = (alarm: ChecklistAlarm, now: number): { headline: str
 };
 
 /** What the alarm asks for, above the checklist's name. */
-export const alarmAsk = (alarm: Pick<ChecklistAlarm, 'asHead'>): string =>
-  alarm.asHead ? 'A critical checklist needs you. Kindly complete it.' : 'This checklist is awaiting you. Kindly fill it.';
+export const alarmAsk = (alarm: Pick<ChecklistAlarm, 'asHead' | 'scoringMode'>): string =>
+  alarm.asHead ? `A critical ${runNoun(alarm)} needs you. Kindly complete it.` : `This ${runNoun(alarm)} is awaiting you. Kindly fill it.`;

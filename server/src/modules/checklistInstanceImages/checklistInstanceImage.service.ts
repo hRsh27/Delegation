@@ -26,6 +26,7 @@ import { uprightAll } from "../../utils/imageOrientation.js";
 import { assessImageQuality, serializeQualityFlags } from "../../utils/imageQuality.js"
 import { warmListVariants } from "../../utils/imageVariants.js"
 import { findEarlierSimilarEach } from "./imageSimilarity.js"
+import { runNoun } from "../checklistInstances/runNoun.js";
 
 const RETRY_WINDOW_MS = 10 * 60_000
 
@@ -175,11 +176,11 @@ export const checklistInstanceImageService = {
         const [item] = await db.select().from(checklistInstanceItems).where(eq(checklistInstanceItems.id, image.checklistInstanceItemId)).limit(1);
         const instance = item ? await assertCanUpload(user, item) : null;
         if (!item && !isAdminOrPc(user.role) && image.uploadedBy !== user.sub) {
-            throw AppError.forbidden("Only an assignee of this checklist can upload evidence for it");
+            throw AppError.forbidden(`Only an assignee of this ${runNoun(instance ?? {})} can upload evidence for it`);
         }
 
         if (instance && (instance.verificationStatus === "PENDING_APPROVAL" || instance.verificationStatus === "APPROVED")) {
-            throw AppError.badRequest("This checklist has been submitted, so its photos can no longer be removed.");
+            throw AppError.badRequest(`This ${runNoun(instance)} has been submitted, so its photos can no longer be removed.`);
         }
 
         if (isFailedPhoto(image) && !isAdminOrPc(user.role)) {
@@ -210,7 +211,7 @@ export const checklistInstanceImageService = {
         const [instance] = await db.select().from(checklistInstances).where(eq(checklistInstances.id, item.instanceId)).limit(1);
         if (!instance) throw AppError.notFound("Checklist instance not found");
         if (instance.verificationStatus !== "PENDING_APPROVAL") {
-            throw AppError.badRequest("Photos can only be reviewed while the checklist is waiting for approval.");
+            throw AppError.badRequest(`Photos can only be reviewed while the ${runNoun(instance)} is waiting for approval.`);
         }
 
         const assigneeLinks = await db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees).where(eq(checklistInstanceAssignees.instanceId, instance.id));

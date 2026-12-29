@@ -560,6 +560,7 @@ export type AlarmSnoozeChoice = '10m' | '30m' | '2h' | 'tomorrow';
 export type ChecklistAlarm = {
   instanceId: string;
   title: string;
+  scoringMode?: ChecklistInstance['scoringMode'];
   kind: 'CLOSING' | 'DUE';
   deadlineAt: string;
   closesAt: string;
