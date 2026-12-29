@@ -1,19 +1,13 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronDown, Plus, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Loader } from '../loaders/Loader';
 import { PickerShell } from '../dateTime/PickerShell';
-import { OptionList } from '../dropdown/OptionList';
+import { OptionList, type ListOption } from '../dropdown/OptionList';
 
-export interface ComboboxOption {
-  value: string;
-  label: string;
-  hint?: string;
-  group?: string;
+export interface ComboboxOption extends ListOption {
   /** Shown once picked, where the group heading is out of sight. */
   pickedLabel?: string;
-  keywords?: readonly string[];
-  lead?: ReactNode;
 }
 
 interface ComboboxProps {

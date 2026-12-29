@@ -59,10 +59,18 @@ export const departmentsInOrder = <S extends Place>(departments: readonly Depart
     departments: nestDepartments(group.departments).flatMap(({ department, subs }) => [department, ...subs]),
   }));
 
-/** Picker rows under a heading per store. The picked value reads in full, "Sales · Rohru". */
-export const departmentOptions = (departments: readonly Department[], stores: readonly Place[]) =>
-  departmentsInOrder(departments, stores).flatMap((group) =>
-    group.departments.map((d) => ({ value: d.id, label: departmentPath(d), pickedLabel: d.name, group: group.name })));
+/** Picker rows under a heading per store, sub-departments set in under their own. The picked value reads in full, "Sales · Rohru". */
+export const departmentOptions = (departments: readonly Department[], stores: readonly Place[]) => {
+  const listed = new Set(departments.map((d) => d.id));
+  return departmentsInOrder(departments, stores).flatMap((group) =>
+    group.departments.map((d) => ({
+      value: d.id,
+      label: departmentPath(d),
+      nestedLabel: d.parentId && listed.has(d.parentId) ? d.shortName : undefined,
+      pickedLabel: d.name,
+      group: group.name,
+    })));
+};
 
 /** A department's name beside a store: the store is left out when that same store is already shown. */
 export const departmentLabelBeside = (department: Pick<Department, 'name' | 'shortName' | 'storeId' | 'parentId'>, storeId: string | null): string =>

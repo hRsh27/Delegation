@@ -12,6 +12,8 @@ export interface ListOption {
   group?: string;
   keywords?: readonly string[];
   lead?: ReactNode;
+  /** Sits inside the row above it: this shorter name is shown, set in, until a search takes the rows apart. */
+  nestedLabel?: string;
 }
 
 export interface ListAction {
@@ -84,11 +86,13 @@ interface OptionRowProps {
 /** Holds no handlers of its own: the list answers for every row, so moving through it redraws two rows, not all of them. */
 const OptionRow = memo(({ id, index, option, terms, active, selected, multiple }: OptionRowProps) => {
   const via = matchedKeyword(option, terms);
+  const nested = terms.length === 0 && option.nestedLabel;
   return (
     <li
       id={id}
       role="option"
       aria-selected={selected}
+      aria-label={nested ? option.label : undefined}
       data-index={index}
       data-active={active || undefined}
       className={cn(
@@ -99,9 +103,10 @@ const OptionRow = memo(({ id, index, option, terms, active, selected, multiple }
         !option.value && !selected && 'text-text-muted',
       )}
     >
+      {nested && <span aria-hidden className="ml-3 h-3 w-2.5 shrink-0 self-start mt-2 rounded-bl-md border-b border-l border-border-hover" />}
       {option.lead}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="line-clamp-2 break-words">{highlightTerms(option.label, terms, MARK_CLASS)}</span>
+        <span className="line-clamp-2 break-words">{nested || highlightTerms(option.label, terms, MARK_CLASS)}</span>
         {option.hint && <span className="line-clamp-1 break-words t-meta font-medium text-text-secondary">{option.hint}</span>}
         {via && <span className="line-clamp-1 break-words t-meta font-normal text-text-muted">has {highlightTerms(via, terms, MARK_CLASS)}</span>}
       </span>

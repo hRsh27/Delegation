@@ -4,7 +4,7 @@ import { matchDesignations } from './designationMatch';
 
 type Person = Pick<AdminUser, 'id' | 'firstName' | 'lastName' | 'email' | 'storeId'>;
 type Place = { id: string; name: string };
-type Dept = Pick<Department, 'id' | 'shortName' | 'storeId' | 'occupations'>;
+type Dept = Pick<Department, 'id' | 'shortName' | 'storeId' | 'parentId' | 'occupations'>;
 
 /** Someone in the app who looks like a row of the file. */
 export interface LikelySame<P> {
@@ -42,22 +42,37 @@ export const guessStore = (same: Iterable<LikelySame<Person>>): string => {
 
 const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
 
-/** The department this designation belongs to: one that already lists it, here or in another store, else one named in it ("Security Guard" is Security). */
-export const guessDepartment = (occupation: string, storeId: string, departments: readonly Dept[]): string => {
+/** The main department that looks after a kind of work when none is named after it. */
+const LOOKED_AFTER_BY: readonly { work: RegExp; department: RegExp }[] = [
+  { work: /\b(house[\s-]?keep\w*|security|guard)\b/i, department: /^admin(istration)?$/i },
+  { work: /\b(cashier|billing|accountant)\b/i, department: /^accounts?$/i },
+  { work: /\bsales?\b/i, department: /^sales?$/i },
+];
+
+/**
+ * The department this designation belongs to: one that already lists it, here or in another store, else one named in it
+ * ("Security Guard" is Security), else the one that looks after that work (Admin).
+ */
+export const guessDepartment = (occupation: string, storeId: string, departments: readonly Dept[], stores: readonly Place[] = []): string => {
   if (!occupation) return '';
   const here = departments.filter((d) => !storeId || !d.storeId || d.storeId === storeId);
   const lists = (d: Dept) => (d.occupations ?? []).some((o) => o.name.toLowerCase() === occupation.toLowerCase());
   const only = (found: readonly Dept[]) => (found.length === 1 ? found[0]!.id : '');
   const namedElsewhere = new Set(departments.filter(lists).map((d) => d.shortName.toLowerCase()));
   const said = wordsOf(occupation);
+  // Some are named with their store in them, such as "Rohru Housekeeping".
+  const storeWords = new Map(stores.map((s) => [s.id, new Set(wordsOf(s.name))]));
+  const nameWords = (d: Dept) => wordsOf(d.shortName).filter((word) => !(d.storeId && storeWords.get(d.storeId)?.has(word)));
   const named = here.filter((d) => {
-    const name = wordsOf(d.shortName);
+    const name = nameWords(d);
     return name.length > 0 && name.every((word) => said.includes(word));
   });
-  const longest = Math.max(0, ...named.map((d) => wordsOf(d.shortName).length));
+  const longest = Math.max(0, ...named.map((d) => nameWords(d).length));
+  const work = LOOKED_AFTER_BY.find((l) => l.work.test(occupation));
   return only(here.filter(lists))
     || only(here.filter((d) => namedElsewhere.has(d.shortName.toLowerCase())))
-    || only(named.filter((d) => wordsOf(d.shortName).length === longest));
+    || only(named.filter((d) => nameWords(d).length === longest))
+    || (work ? only(here.filter((d) => !d.parentId && work.department.test(nameWords(d).join(' ')))) : '');
 };
 
 export interface DesignationGroup {
