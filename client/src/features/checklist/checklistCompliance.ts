@@ -7,7 +7,7 @@ export type { AnswerVerdict };
 export type Scorable = Pick<
   ChecklistInstanceItem,
   'itemType' | 'isDone' | 'isNotApplicable' | 'sendBackCount' | 'reviewTicketId' | 'booleanAnswer' | 'textValue' | 'numericValue' | 'acceptableAnswers' | 'acceptableMin' | 'acceptableMax'
-> & { isCritical?: boolean; waivedAt?: string | null; waiveReason?: string | null; submissions?: readonly AuditPerson[] };
+> & { isCritical?: boolean; waivedAt?: string | null; waiveReason?: string | null; /** Answered, with its photo still to come. */ photoOwed?: boolean; submissions?: readonly AuditPerson[] };
 
 const auditScoreOf = (item: Scorable): number | null => (item.itemType === 'AUDIT' ? auditItemScore(item.submissions) : null);
 
@@ -109,6 +109,12 @@ export const runScores = (items: readonly Scorable[]): RunScores => {
     if (!item.isNotApplicable) {
       total += 1;
       if (item.isDone) done += 1;
+    }
+    // Its photo is still to come, so the answer is checked but earns nothing yet.
+    if (item.photoOwed && answerVerdict({ ...item, isDone: true }) !== null) {
+      scored += 1;
+      weightedScored += item.isCritical ? 2 : 1;
+      continue;
     }
     const verdict = answerVerdict(item);
     if (verdict !== null) {

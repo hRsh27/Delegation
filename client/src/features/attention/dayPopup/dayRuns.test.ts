@@ -32,12 +32,19 @@ describe('runsOnDay', () => {
 
 describe('runFactsOf', () => {
   it('says how late a checklist was filled', () => {
-    const facts = runFactsOf(run('late', '2026-12-22', { items: done, completedFirstAt: '2026-12-22T15:40:00.000Z' }), NOW);
+    const facts = runFactsOf(run('late', '2026-12-22', { items: done, verificationStatus: 'PENDING_APPROVAL', completedFirstAt: '2026-12-22T15:40:00.000Z' }), NOW);
     expect(facts).toMatchObject({ filled: true, timingTone: 'late', short: 'Filled 2 h 40 min late', counts: { ok: 1, bad: 1, blank: 0 } });
   });
   it('tells an untouched miss from an unfinished one', () => {
     expect(runFactsOf(run('none', '2026-12-22'), NOW)).toMatchObject({ untouched: true, short: 'Not started', timing: 'Was due by 6:30 PM', timingTone: 'missed' });
     expect(runFactsOf(run('half', '2026-12-22', { items: [done[0], item('b', 1)] }), NOW)).toMatchObject({ untouched: false, short: 'Not finished' });
+  });
+  it('calls a run with every answer in that nobody submitted a draft, and counts the photos it owes', () => {
+    expect(runFactsOf(run('draft', '2026-12-22', { items: done }), NOW)).toMatchObject({ filled: false, short: 'Answered, not submitted', timingTone: 'missed' });
+    const owing = [done[0], item('b', 1, { isDone: true, booleanAnswer: 'YES', requiredImageCount: 1 })];
+    const facts = runFactsOf(run('owing', '2026-12-22', { items: owing }), NOW);
+    expect(facts).toMatchObject({ filled: false, short: 'Answered, not submitted, 1 photo missing', counts: { ok: 1, bad: 0, blank: 1 } });
+    expect(itemsByNeed(owing, facts.owing).map((i) => i.id)).toEqual(['b', 'a']);
   });
   it('counts down while it can still be filled', () => {
     expect(runFactsOf(run('open', '2026-12-23'), NOW)).toMatchObject({ timingTone: 'plain', timing: 'Due by 6:30 PM, 1 h left' });

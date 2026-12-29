@@ -78,7 +78,13 @@ describe('itemPoints', () => {
     const person = (checked: boolean) => ({ isDone: true, isNotApplicable: false, accessories: [{ name: 'ID card', checked }] });
     const team = itemPoints(rating({ itemType: 'AUDIT', submissions: [person(true), person(true), person(false)] }))!;
     expect(team.max).toBe(1);
-    expect(marksText(team.earned)).toBe('0.7');
+    expect(marksText(team.earned)).toBe('0.67');
+  });
+
+  it('never shows a cut mark as a full one', () => {
+    expect(marksText(23 / 24)).toBe('0.96');
+    expect(marksText(1 + 23 / 24)).toBe('1.96');
+    expect(marksText(2)).toBe('2');
   });
 
   it('holds a stored value inside its own scale', () => {

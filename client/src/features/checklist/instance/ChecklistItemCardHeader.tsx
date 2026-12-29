@@ -11,6 +11,8 @@ import { useCanReopen } from './useCanReopen';
 import { photoTimeText } from './answerTimes';
 import { AuditRunContext, ItemNumberContext } from './itemNumber';
 import { lostMarks } from '../pointsScore';
+import { owesItsPhoto } from '../photoOwed';
+import { usePhotosRemovable } from './PhotoRemovalContext';
 import { ItemMark } from './ItemMark';
 import { useAuth } from '../../../context/AuthContext';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
@@ -28,6 +30,7 @@ export const ChecklistItemCardHeader = ({ item, interactive, onReopen, reopenPen
   const canReopen = useCanReopen();
   const number = useContext(ItemNumberContext);
   const audit = useContext(AuditRunContext);
+  const submitted = !usePhotosRemovable();
   const { user } = useAuth();
   const by = item.completedByName ? ` by ${item.completedBy === user?.id ? 'you' : item.completedByName}` : '';
   // PC and Admin see both times on every screen: a photo can come well after the answer.
@@ -56,7 +59,7 @@ export const ChecklistItemCardHeader = ({ item, interactive, onReopen, reopenPen
           </p>
         )}
       </div>
-      <ItemMark item={item} detailed />
+      <ItemMark item={item} detailed photoOwed={!submitted && owesItsPhoto(item)} />
       {interactive && item.isDone && onReopen && canReopen && (
         <button
           type="button"

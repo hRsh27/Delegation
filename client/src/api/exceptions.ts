@@ -32,7 +32,7 @@ export const exceptionApi = {
 };
 
 export type AttentionLevel = 'red' | 'orange';
-export type RunState = 'submitted' | 'missed' | 'not_started' | 'in_progress' | 'to_submit' | 'sent_back' | 'upcoming';
+export type RunState = 'submitted' | 'missed' | 'not_started' | 'in_progress' | 'to_submit' | 'draft' | 'sent_back' | 'upcoming';
 export type DayState = 'done' | 'partial' | 'missed' | 'open' | 'none' | 'noExhibition';
 
 export interface PersonStatus {
@@ -49,6 +49,8 @@ export interface PersonStatus {
   notStartedRuns: number;
   inProgressRuns: number;
   toSubmitRuns: number;
+  /** Every answer is in, but the time ran out before anyone submitted it. */
+  draftRuns: number;
   sentBackRuns: number;
   closingSoon: number;
   overdueTickets: number;
@@ -67,6 +69,8 @@ export interface DayCell {
   done: number;
   /** Filled after the deadline. */
   late?: number;
+  /** Of the missed ones, those with every answer in that nobody submitted. */
+  drafts?: number;
   /** Today only: begun but not filled yet. */
   started?: number;
   /** Today only: not open for filling yet. */

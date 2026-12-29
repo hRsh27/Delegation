@@ -19,7 +19,8 @@ import {
 
 } from "../../db/schema/index.js"
 import { eq, and, inArray, desc, asc, sql, gt, gte, isNull, lte, lt, ne } from "drizzle-orm"
-import { runDeadlineMs } from "./checklistRunEnd.js"
+import { isHandedIn, runDeadlineMs } from "./checklistRunEnd.js"
+import { doneWithPhotoOn } from "./answerPhotoSql.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { env } from "../../config/env.js"
 import { checklistReportService, type ChecklistReportQuery } from "./checklistReport.service.js"
@@ -303,8 +304,10 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         cutoffTime: checklistInstances.cutoffTime,
         opensTime: checklistInstances.opensTime,
         staysOpen: checklistInstances.staysOpen,
+        verificationStatus: checklistInstances.verificationStatus,
         total: sql<number>`COUNT(${checklistInstanceItems.id})`,
-        done: sql<number>`COALESCE(SUM(${checklistInstanceItems.isDone}), 0)`,
+        answered: sql<number>`COALESCE(SUM(${checklistInstanceItems.isDone}), 0)`,
+        done: sql<number>`COALESCE(SUM(${doneWithPhotoOn("`ChecklistInstanceItem`", "`ChecklistInstance`")}), 0)`,
         lastDoneAt: sql<Date | null>`MAX(${checklistInstanceItems.completedAt})`.mapWith(checklistInstanceItems.completedAt),
         completedFirstAt: checklistInstances.completedFirstAt,
         wScored: headDepartmentId ? weightedScoredForDepartment(headDepartmentId) : weightedScoredExpr,
@@ -317,7 +320,7 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         .groupBy(
             checklistInstances.id, checklistInstances.definitionId, checklistInstances.title, checklistInstances.storeId, checklistInstances.scopeKey, checklistInstances.recurrence,
             checklistInstances.periodStart, checklistInstances.periodEnd, checklistInstances.cutoffTime, checklistInstances.opensTime,
-            checklistInstances.completedFirstAt, checklistInstances.staysOpen,
+            checklistInstances.completedFirstAt, checklistInstances.staysOpen, checklistInstances.verificationStatus,
         )
     if (!runs.length) return empty
 
@@ -350,14 +353,16 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
 
     type CellState = "done" | "late" | "missed" | "open" | "partial" | "holiday" | "off" | "noExhibition" | "upcoming" | "summary"
     type Run = typeof runs[number]
+    const isFinished = (r: Run) => Number(r.total) > 0 && Number(r.done) === Number(r.total) && isHandedIn(r.verificationStatus)
     const stateOf = (r: Run): "done" | "late" | "missed" | "open" => {
-        const total = Number(r.total), done = Number(r.done)
-        const complete = total > 0 && done === total
+        const complete = isFinished(r)
         const deadline = deadlineOf(r)
         const doneAt = r.completedFirstAt ?? r.lastDoneAt
         if (complete) return doneAt && doneAt.getTime() > deadline ? "late" : "done"
         return now >= deadline ? "missed" : "open"
     }
+    /** Every answer is in, but it was never submitted and its time is up. */
+    const isDraft = (r: Run) => stateOf(r) === "missed" && Number(r.total) > 0 && Number(r.answered) === Number(r.total)
     const pctOf = (good: number, scored: number) => pooledCompliancePct([{ weightedGood: good, weightedScored: scored }])
     /** Checked answers on a run, plus its unanswered checkable questions when it was missed (they count as not OK). */
     const scoredOf = (r: Run) => Number(r.wScored) + (stateOf(r) === "missed" ? Number(r.wUnanswered) : 0)
@@ -379,7 +384,7 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         if (total === 0) return false
         const date = r.periodStart.toISOString().slice(0, 10)
         // A run due on a day off drops out once its time is up. Until then it can still be filled, so it stays in view.
-        if (now >= deadlineOf(r) && isIdleHolidayRun(offDayRules, { date, recurrence: r.recurrence, complete: done === total, storeId: r.storeId, staysOpen: r.staysOpen }, hasExtraDay(offDayRules, date) ? assigneesByRun.get(r.id) ?? [] : [])) return false
+        if (now >= deadlineOf(r) && isIdleHolidayRun(offDayRules, { date, recurrence: r.recurrence, complete: isFinished(r), storeId: r.storeId, staysOpen: r.staysOpen }, hasExtraDay(offDayRules, date) ? assigneesByRun.get(r.id) ?? [] : [])) return false
         if (done === 0 && opensAtOf(r) > now) return false
         return true
     })
@@ -454,9 +459,11 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
             // One scope has one run a day. A folded checklist can have many, so the cell sums them.
             const last = dayRuns[dayRuns.length - 1]
             if (last && (!byChecklist || dayRuns.length === 1)) {
-                return { date, state: stateOf(last) as CellState, runId: last.id, done: Number(last.done), total: Number(last.total), compliance: pctOf(Number(last.wGood), scoredOf(last)) }
+                return { date, state: stateOf(last) as CellState, runId: last.id, done: Number(last.done), total: Number(last.total), ...(isDraft(last) ? { drafts: 1 } : {}), compliance: pctOf(Number(last.wGood), scoredOf(last)) }
             }
+            const drafts = dayRuns.filter(isDraft).length
             return {
+                ...(drafts ? { drafts } : {}),
                 date, state: foldDayStates(dayRuns.map(stateOf)) as CellState, runId: null as string | null,
                 done: dayRuns.reduce((n, r) => n + Number(r.done), 0),
                 total: dayRuns.reduce((n, r) => n + Number(r.total), 0),

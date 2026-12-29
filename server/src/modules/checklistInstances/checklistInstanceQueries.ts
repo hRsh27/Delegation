@@ -20,6 +20,7 @@ import { cached, cacheKey, versionTag } from "../../config/queryCache.js"
 import { orgDayStartUtc } from "../../utils/orgDay.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { env } from "../../config/env.js"
+import { doneWithPhotoOn } from "./answerPhotoSql.js"
 import { runSelect, runGroupBy, runFlagsOf, loadExtraDayAssignees } from "../checklistReports/checklistReport.service.js"
 import { orgLocalDate, utcSql, asOrgDay } from "./checklistReportRange.js"
 import { loadOffDayRules } from "../scores/offDayRules.js"
@@ -30,6 +31,13 @@ import type { ChecklistCadence } from "./checklistCadence.js"
 import type { RunSort } from "./checklistInstance.validation.js"
 import { isAdminOrPc } from "../../utils/roles.js"
 import { type InstanceStatusFilter, type ChecklistPendingApprovalRow, hydrateInstances, getPopulatedInstanceById, describeItemChange, RUN_ACTION_LABEL, parentNotDeletedExpr, paginate, buildMeta, countInstances, isHod, assertCanView, DECISION_ACTIONS, type ChecklistDecision, type InstanceRecurrence, type InstanceVerificationStatus, type InstanceListFilter, instanceConditions, pendingApprovalScope, SUMMARY_TTL_SECONDS, CHECKLIST_SUMMARY_PREFIX, summaryOwnerKey, SUMMARY_VERSION_ALL, summaryVersionOf } from "./checklistInstanceShared.js"
+
+/** Today's runs, then the days nearest to it, so one due in days never sits above one due today. */
+const todayFirst = (): SQL[] => [
+    sql`ABS(DATEDIFF(${checklistInstances.periodStart}, ${orgLocalDate(new Date())}))`,
+    desc(checklistInstances.periodStart),
+    desc(checklistInstances.id),
+]
 
 export const getMine = async (userId: string, options: {
     status?: InstanceStatusFilter
@@ -53,7 +61,7 @@ export const getMine = async (userId: string, options: {
     const total = await countInstances(where)
     const instanceRows = await db.select().from(checklistInstances)
         .where(where)
-        .orderBy(desc(checklistInstances.periodStart), desc(checklistInstances.id))
+        .orderBy(...todayFirst())
         .limit(p.limit).offset(p.offset)
 
     return { data: await hydrateInstances(instanceRows), meta: buildMeta(p, total) }
@@ -64,7 +72,7 @@ const selectMineRows = (userId: string, options: { status?: InstanceStatusFilter
     const where = instanceConditions({ userId, status: options.status, verificationStatus: options.verificationStatus, includeDeleted: false, hideEnded: options.hideEnded })
     return db.select().from(checklistInstances)
         .where(where)
-        .orderBy(desc(checklistInstances.periodStart), desc(checklistInstances.id))
+        .orderBy(...todayFirst())
         .limit(p.limit).offset(p.offset)
 }
 
@@ -73,7 +81,6 @@ export const getMyFocus = async (userId: string, options: { hideEnded: boolean }
     const lists = await Promise.all([
         selectMineRows(userId, { verificationStatus: "REJECTED", limit: 50, hideEnded }),
         selectMineRows(userId, { status: "OVERDUE", limit: 50, hideEnded }),
-        selectMineRows(userId, { status: "COMPLETED", verificationStatus: "NOT_SUBMITTED", limit: 50, hideEnded }),
         selectMineRows(userId, { status: "DUE", limit: 50, hideEnded }),
         selectMineRows(userId, { limit: 25, hideEnded }),
     ])
@@ -82,8 +89,7 @@ export const getMyFocus = async (userId: string, options: { hideEnded: boolean }
     return hydrateInstances([...byId.values()])
 }
 
-const RUN_ORDER: Record<RunSort, SQL[]> = {
-    recent: [desc(checklistInstances.periodStart), desc(checklistInstances.id)],
+const RUN_ORDER: Record<Exclude<RunSort, "recent">, SQL[]> = {
     // A run with no cut-off time stays open until its last day ends.
     due: [asc(checklistInstances.periodEnd), sql`COALESCE(${checklistInstances.cutoffTime}, '24:00')`, asc(checklistInstances.id)],
     title: [asc(checklistInstances.title), desc(checklistInstances.periodStart), desc(checklistInstances.id)],
@@ -95,7 +101,7 @@ export const listAll = async (filter: InstanceListFilter & { page?: number; limi
     const total = await countInstances(where)
     const instanceRows = await db.select().from(checklistInstances)
         .where(where)
-        .orderBy(...RUN_ORDER[filter.sort ?? "recent"])
+        .orderBy(...(filter.sort && filter.sort !== "recent" ? RUN_ORDER[filter.sort] : todayFirst()))
         .limit(p.limit).offset(p.offset)
 
     return { data: await hydrateInstances(instanceRows), meta: buildMeta(p, total) }
@@ -148,7 +154,7 @@ export const summary = async (filter: InstanceListFilter) => {
 
             const [items] = await db.select({
                 totalItems: sql<number>`COUNT(*)`,
-                doneItems: sql<number>`SUM(CASE WHEN ${checklistInstanceItems.isDone} THEN 1 ELSE 0 END)`,
+                doneItems: sql<number>`SUM(CASE WHEN ${doneWithPhotoOn("`ChecklistInstanceItem`", "`ChecklistInstance`")} THEN 1 ELSE 0 END)`,
             })
                 .from(checklistInstanceItems)
                 .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceItems.instanceId))

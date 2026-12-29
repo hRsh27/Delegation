@@ -1,4 +1,5 @@
 import { scoresOf } from '../checklist/pointsScore';
+import { personPhotos } from '../checklist/teamCheckPhotos';
 import { conditionalPhoto, itemFlags, photoBreakdown } from '../checklist/instance/reviewFlags';
 import type { ChecklistInstance } from '../../api/checklistInstances';
 
@@ -79,7 +80,16 @@ export const computeRisk = (instance: Pick<ChecklistInstance, 'items' | 'scoring
     sentBackTimes += Math.max(0, item.sendBackCount - raised);
     photosTaken += (item.images ?? []).length;
     const askedOnAnswer = conditionalPhoto(item);
-    if (!item.isNotApplicable && item.requiredImageCount > 0) {
+    if (item.itemType === 'AUDIT') {
+      // A team check takes its photos person by person.
+      for (const person of item.isNotApplicable ? [] : item.submissions ?? []) {
+        photosTaken += person.images?.length ?? 0;
+        const { required, left } = personPhotos(item, person);
+        if (person.isNotApplicable || required === 0) continue;
+        photosNeeded += 1;
+        if (left === 0) photosHave += 1;
+      }
+    } else if (!item.isNotApplicable && item.requiredImageCount > 0) {
       photosNeeded += 1;
       if (photoBreakdown(item).qualifying >= item.requiredImageCount) photosHave += 1;
     } else if (askedOnAnswer) {

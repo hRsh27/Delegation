@@ -437,6 +437,8 @@ export type WeeklyCell = {
   onTime?: number;
   late?: number;
   missed?: number;
+  /** Every answer is in, but nobody submitted it before the deadline. */
+  drafts?: number;
   open?: number;
   rate?: number | null;
   completion?: number | null;

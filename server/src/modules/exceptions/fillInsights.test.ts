@@ -15,7 +15,7 @@ describe("tallyByDay", () => {
             run("a", TODAY), run("b", TODAY, { onTime: false, late: true }), missed("c", TODAY),
             waiting("d", { doneItems: 4 }), waiting("e", { opened: false }), waiting("f"),
         ]).get(TODAY)
-        expect(day).toEqual({ total: 6, missed: 1, done: 2, late: 1, started: 1, upcoming: 1 })
+        expect(day).toEqual({ total: 6, missed: 1, drafts: 0, done: 2, late: 1, started: 1, upcoming: 1 })
     })
 
     it("counts a run sent in unfinished at its deadline as both sent in and missed", () => {

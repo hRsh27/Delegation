@@ -217,13 +217,15 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
 });
 
 const AuditScoreBadge = ({ score, missedCritical }: { score: number; missedCritical: boolean }) => {
+  // An audit already shows the percentage at the right of the question.
+  const marked = useContext(AuditRunContext);
   const pass = auditPasses(score, missedCritical);
   return (
     <Badge
       variant={pass ? 'success' : 'destructive'}
       title={`Average of each checked person's ticked items. Pass is ${AUDIT_PASS_PCT}% or more, and nobody may miss a critical item.`}
     >
-      <span className="tabular-nums">{auditPct(score)}%</span>, {pass ? 'Pass' : missedCritical ? 'Fail, critical item missed' : 'Fail'}
+      {!marked && `${auditPct(score)}%, `}{pass ? 'Pass' : missedCritical ? 'Fail, critical item missed' : 'Fail'}
     </Badge>
   );
 };

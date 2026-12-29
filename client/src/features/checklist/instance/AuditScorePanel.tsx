@@ -25,7 +25,7 @@ const sectionNote = (section: SectionTally, nameById: ReadonlyMap<string, string
 
 const Ring = ({ label, pct, note, tone }: { label: string; pct: number; note: string; tone: string }) => (
   <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-    <RadialGauge percent={pct} size={48} variant="circle" gradientFrom="currentColor" gradientTo="currentColor" ariaLabel={`${label} ${pct}%`} className={tone}>
+    <RadialGauge percent={pct} size={56} variant="circle" gradientFrom="currentColor" gradientTo="currentColor" ariaLabel={`${label} ${pct}%`} className={tone}>
       <span className="t-meta font-display font-bold tabular-nums">{pct}%</span>
     </RadialGauge>
     <p className="flex min-w-0 flex-col gap-0.5 font-display">

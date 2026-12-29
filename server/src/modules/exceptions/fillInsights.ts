@@ -2,18 +2,19 @@ import type { PersonRunFact } from "./personFill.js"
 import { dayIsOpen } from "./personFill.js"
 import { pct } from "../scores/scoreFormulas.js"
 
-export type DayTally = { total: number; missed: number; done: number; late: number; started: number; upcoming: number }
+export type DayTally = { total: number; missed: number; drafts: number; done: number; late: number; started: number; upcoming: number }
 
 /** What each person's runs add up to on every day they are due. */
 export const tallyByDay = (runs: readonly PersonRunFact[]): Map<string, DayTally> => {
     const out = new Map<string, DayTally>()
     for (const r of runs) {
         let t = out.get(r.day)
-        if (!t) out.set(r.day, (t = { total: 0, missed: 0, done: 0, late: 0, started: 0, upcoming: 0 }))
+        if (!t) out.set(r.day, (t = { total: 0, missed: 0, drafts: 0, done: 0, late: 0, started: 0, upcoming: 0 }))
         t.total += 1
         if (r.late) t.late += 1
         if (r.filled) t.done += 1
         if (r.missed) t.missed += 1
+        if (r.draft) t.drafts += 1
         if (r.filled || r.missed) continue
         if (r.doneItems > 0) t.started += 1
         else if (r.opened === false) t.upcoming += 1

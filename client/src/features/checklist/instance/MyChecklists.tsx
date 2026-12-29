@@ -28,9 +28,10 @@ import { CompletedGroup } from './CompletedGroup';
 import { ChecklistInstanceTable } from './ChecklistInstanceTable';
 import { ChecklistInstanceBoard } from './ChecklistInstanceBoard';
 import { isSendBackLocking } from './sendBackLock';
-import { photosOwed } from './fill/fillProgress';
+import { isSubmittedStatus } from './PhotoRemovalContext';
 import { MyChecklistsQuickStats, type MyChecklistsQuickFilterKey, type MyChecklistsQuickFilterCounts } from './MyChecklistsQuickStats';
 import { RECURRENCE_LABEL, VERIFICATION_STATUS_LABEL, VERIFICATION_CHIP, todayPeriodBoundIso, instanceDeadline, isChecklistVisibleInWindow, isInstanceEnded, isInstanceEndedToday, isInstanceInLateWindow } from '../checklistDisplay';
+import { isPointsScored } from '../pointsScore';
 import { useNow } from '../../../lib/useNow';
 import { windowLabel } from '../../scores/useScoreWindow';
 import { PeoplePicker } from '../../../components/userMultiSelect';
@@ -49,7 +50,7 @@ const VIEW_TABS: ViewTab<View>[] = [
 ];
 
 type SortKey = 'recent' | 'dueSoonest' | 'titleAsc';
-const SORT_LABEL: Record<SortKey, string> = { recent: 'Most recent', dueSoonest: 'Due soonest', titleAsc: 'Title A-Z' };
+const SORT_LABEL: Record<SortKey, string> = { recent: 'Today first', dueSoonest: 'Due soonest', titleAsc: 'Title A-Z' };
 const SORT_ICON: Record<SortKey, typeof Clock> = { recent: Clock, dueSoonest: AlarmClock, titleAsc: ArrowDownAZ };
 const SORT_COMPARATORS: Record<SortKey, (a: ChecklistInstance, b: ChecklistInstance) => number> = {
   recent: () => 0,
@@ -58,7 +59,7 @@ const SORT_COMPARATORS: Record<SortKey, (a: ChecklistInstance, b: ChecklistInsta
 };
 
 const isRunAnswered = (i: ChecklistInstance) => i.items.length > 0 && i.items.every((it) => it.isDone);
-const isRunDone = (i: ChecklistInstance) => isRunAnswered(i) && photosOwed(i) === 0;
+const isRunDone = (i: ChecklistInstance) => isRunAnswered(i) && isSubmittedStatus(i.verificationStatus);
 
 const needsAction = (i: ChecklistInstance) =>
   i.verificationStatus === 'REJECTED' ||
@@ -324,8 +325,12 @@ export const MyChecklists = () => {
     return { count: rejected.length, firstId: rejected[0]?.id ?? '', locked, fixBy };
   }, [allInstances, focusRuns, now]);
 
-  const questionTotal = instances.reduce((sum, run) => sum + run.items.length, 0);
-  const questionsLabel = `${questionTotal} ${questionTotal === 1 ? 'question' : 'questions'}`;
+  const auditTotal = instances.filter(isPointsScored).length;
+  const questionTotal = instances.reduce((sum, run) => sum + (isPointsScored(run) ? 0 : run.items.length), 0);
+  const feedLabel = [
+    auditTotal > 0 && countRuns('AUDIT', auditTotal),
+    questionTotal > 0 && `${questionTotal} ${questionTotal === 1 ? 'question' : 'questions'}`,
+  ].filter(Boolean).join(', ') || countRuns(cadenceTab, 0);
   const toggleDone = () => setDoneOpen((v) => !v);
   const listBody: Record<ListMode, () => ReactNode> = {
     feed: () => <ChecklistQuestionFeed pending={pendingRuns} done={doneRuns} updatedAt={dataUpdatedAt} doneOpen={doneOpen} onToggleDone={toggleDone} hideTitles={questionView} />,
@@ -442,7 +447,7 @@ export const MyChecklists = () => {
         {/* Phones have no view toggle here, so the row says how many are listed instead of leaving the filter alone. */}
         {!isPending && (
           <p className="t-card font-display font-semibold text-text-secondary sm:hidden">
-            {listMode === 'feed' ? questionsLabel : countRuns(cadenceTab, instances.length)}
+            {listMode === 'feed' ? feedLabel : countRuns(cadenceTab, instances.length)}
           </p>
         )}
         {listMode === view && (

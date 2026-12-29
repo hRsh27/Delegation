@@ -5,10 +5,10 @@ import { PANEL_CLASS } from '../../../components';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { formatWholePct } from '../../../lib/percent';
 import type { WeeklyCell, WeeklyCellState, WeeklyReport } from '../../../api/checklistInstances';
-import { STATE, groupByChecklist } from './fillMatrixState';
+import { STATE, cellLabel, groupByChecklist } from './fillMatrixState';
 import { useScrollToToday } from '../../../lib/useScrollToToday';
 import { RECURRENCE_LABEL, splitRunTitle } from '../checklistDisplay';
-import { DAY_LOOK, LATE_DISC } from '../../attention/attentionDisplay';
+import { DAY_LOOK, DRAFT_LOOK, LATE_DISC } from '../../attention/attentionDisplay';
 import { ChecklistDayPopup } from '../../attention/dayPopup/ChecklistDayPopup';
 import { DAY_CELL_ATTR, stepDay } from '../../attention/dayPopup/dayCell';
 import { useDayPopup } from '../../attention/dayPopup/useDayPopup';
@@ -47,9 +47,9 @@ const DISC: Partial<Record<WeeklyCellState, string>> = {
   partial: DAY_LOOK.partial.cell,
 };
 
-const StateMark = ({ state, percent, small = false }: { state: WeeklyCellState; percent: number; small?: boolean }) => {
-  const Icon = STATE[state].icon;
-  const disc = DISC[state];
+const StateMark = ({ state, percent, draft = false, small = false }: { state: WeeklyCellState; percent: number; draft?: boolean; small?: boolean }) => {
+  const Icon = draft ? DRAFT_LOOK.glyph : STATE[state].icon;
+  const disc = draft ? DRAFT_LOOK.disc : DISC[state];
   if (disc) return <span className={cn('flex shrink-0 items-center justify-center', small ? 'size-4' : 'size-7', disc)} aria-hidden>{Icon && <Icon size={small ? 10 : 14} strokeWidth={3} />}</span>;
   return <Ring percent={percent} tone={STATE[state].tone} dashed={state === 'holiday'} size={small ? 16 : 28}>{Icon && <Icon size={small ? 9 : 12} strokeWidth={3} />}</Ring>;
 };
@@ -69,9 +69,8 @@ const hasRuns = (cell: WeeklyCell) => !!cell.runId || DUE_STATES.has(cell.state)
 type OpenDay = (row: string, date: string, el: HTMLElement) => void;
 
 const FillCell = memo(({ cell, name, rowKey, selected, onOpen }: { cell: WeeklyCell; name: string; rowKey: string; selected: boolean; onOpen: OpenDay }) => {
-  const s = STATE[cell.state];
   const percent = cell.total ? Math.round((cell.done / cell.total) * 100) : 0;
-  const stateLabel = cell.state === 'open' && cell.done === 0 ? 'Not started' : s.label;
+  const stateLabel = cellLabel(cell);
   const label = `${name}, ${shortDate(cell.date)}: ${stateLabel}${cell.total ? `, ${cell.done} of ${cell.total} done` : ''}${cell.compliance !== null ? `, compliance ${formatWholePct(cell.compliance)}` : ''}`;
 
   if (cell.state === 'summary') {
@@ -108,7 +107,7 @@ const FillCell = memo(({ cell, name, rowKey, selected, onOpen }: { cell: WeeklyC
 
   if (!hasRuns(cell)) {
     return (
-      <span role="img" className={cn(CELL_BOX, 'text-text-light')} title={`${shortDate(cell.date)}: ${s.label}`} aria-label={label}>
+      <span role="img" className={cn(CELL_BOX, 'text-text-light')} title={`${shortDate(cell.date)}: ${stateLabel}`} aria-label={label}>
         {cell.state === 'holiday' ? <StateMark state="holiday" percent={0} /> : <Minus size={14} aria-hidden />}
       </span>
     );
@@ -124,7 +123,7 @@ const FillCell = memo(({ cell, name, rowKey, selected, onOpen }: { cell: WeeklyC
       onClick={(e) => onOpen(rowKey, cell.date, e.currentTarget)}
       className={cn(CELL_BOX, 'cursor-pointer rounded-lg outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40', selected && 'bg-primary-500/15 ring-2 ring-inset ring-primary-500/50')}
     >
-      <StateMark state={cell.state} percent={percent} />
+      <StateMark state={cell.state} percent={percent} draft={!!cell.drafts} />
     </button>
   );
 });
@@ -296,6 +295,10 @@ const FillLegend = ({ data }: { data: WeeklyReport }) => {
               </li>
             );
           })}
+          <li className="inline-flex items-center gap-1.5">
+            <StateMark state="missed" percent={0} draft small />
+            {DRAFT_LOOK.label}
+          </li>
         </ul>
       )}
     </>

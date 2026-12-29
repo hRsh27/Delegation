@@ -214,7 +214,7 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
     return stripSecretItemFields(finalItem)
 }
 
-const commitSubmission = async (instance: typeof checklistInstances.$inferSelect, assigneeIds: string[], actorId: string, auto = false): Promise<boolean> => {
+const commitSubmission = async (instance: typeof checklistInstances.$inferSelect, assigneeIds: string[], actorId: string): Promise<boolean> => {
     const now = new Date()
     const assigneeDepartmentIds = await headDepartmentIdsOf(instance, assigneeIds)
     const fillerIds = await runFillerIds({ ...instance, submittedBy: actorId }, assigneeIds)
@@ -226,6 +226,8 @@ const commitSubmission = async (instance: typeof checklistInstances.$inferSelect
     const [submitted] = await db.update(checklistInstances)
         .set({
             verificationStatus, submittedAt: now, submittedBy: actorId, verificationNote: null,
+            // On time or late is told by the first time it was sent, not by a later resend.
+            completedFirstAt: instance.completedFirstAt ?? now,
             ...(finishes ? { verifiedBy: null, verifiedAt: null } : {}),
             approvalStage: stage, approvalReminderSentAt: null, approvalEscalatedAt: null, updatedAt: now,
         })
@@ -242,7 +244,7 @@ const commitSubmission = async (instance: typeof checklistInstances.$inferSelect
     await auditService.record({
         entityType: "ChecklistInstance", entityId: instance.id, action: "SUBMIT", actorId,
         before: { verificationStatus: instance.verificationStatus },
-        after: { verificationStatus, submittedAt: now, approvalStage: stage, ...(auto ? { autoSubmitted: true } : {}), ...(assigneeIds.includes(actorId) ? {} : { onBehalf: true }) },
+        after: { verificationStatus, submittedAt: now, approvalStage: stage, ...(assigneeIds.includes(actorId) ? {} : { onBehalf: true }) },
     })
     await dropChecklistSummaries(assigneeIds)
     emitChecklistEvent("checklist-instance:updated", { storeId: instance.storeId }, { instanceId: instance.id })
@@ -295,38 +297,6 @@ export const submit = async (id: string, user: AccessTokenPayload) => {
     const committed = await commitSubmission(instance, assigneeIds, user.sub)
     if (!committed) throw AppError.conflict("This checklist was just submitted. Refresh to see where it stands.")
     return getPopulatedInstanceById(id)
-}
-
-/**
- * Submits a fully answered run nobody handed in, on behalf of whoever gave its last answer. Same rules as a person
- * submitting: every question done, no photos owed, and the run open to them. Returns false when any rule says no.
- */
-export const autoSubmit = async (id: string): Promise<boolean> => {
-    const [instance] = await db.select().from(checklistInstances).where(and(eq(checklistInstances.id, id), isNull(checklistInstances.deletedAt))).limit(1)
-    if (!instance || (instance.verificationStatus !== "NOT_SUBMITTED" && instance.verificationStatus !== "REJECTED")) return false
-    const items = await db.select({ isDone: checklistInstanceItems.isDone, completedAt: checklistInstanceItems.completedAt, completedBy: checklistInstanceItems.completedBy })
-        .from(checklistInstanceItems).where(eq(checklistInstanceItems.instanceId, id))
-    if (!items.length || items.some((i) => !i.isDone)) return false
-    if ((await questionsOwingPhotos(id)).length) return false
-
-    const assigneeIds = (await db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees)
-        .where(eq(checklistInstanceAssignees.instanceId, id))).map((l) => l.userId)
-    const fillerIds = await runFillerIds(instance, assigneeIds)
-    const lastAnswerer = [...items]
-        .sort((a, b) => (b.completedAt?.getTime() ?? 0) - (a.completedAt?.getTime() ?? 0))
-        .map((i) => i.completedBy)
-        .find((userId): userId is string => !!userId && fillerIds.includes(userId))
-    const actorId = lastAnswerer ?? assigneeIds[0]
-    if (!actorId) return false
-    const [actor] = await db.select({ role: users.role, departmentId: users.departmentId }).from(users).where(eq(users.id, actorId)).limit(1)
-    if (!actor) return false
-    try {
-        await assertRunOpenForUser(id, { ...actor, sub: actorId })
-    } catch (err) {
-        if (err instanceof AppError) return false
-        throw err
-    }
-    return commitSubmission(instance, assigneeIds, actorId, true)
 }
 
 /** An audit that finished when it was handed in, so nobody has approved it. */

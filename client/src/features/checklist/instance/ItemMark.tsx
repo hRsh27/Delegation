@@ -8,11 +8,13 @@ interface ItemMarkProps {
   item: ChecklistInstanceItem;
   /** Adds the marks under the percentage, "1/1", and says so when a question carries none. */
   detailed?: boolean;
+  /** Its photo is still to come, so nothing is scored yet. */
+  photoOwed?: boolean;
   className?: string;
 }
 
 /** What a question scored in an audit, "100%". Nothing outside an audit, or when the question carries no mark. */
-export const ItemMark = ({ item, detailed = false, className }: ItemMarkProps) => {
+export const ItemMark = ({ item, detailed = false, photoOwed = false, className }: ItemMarkProps) => {
   const audit = useContext(AuditRunContext);
   if (!audit) return null;
   const points = itemPoints(item);
@@ -22,6 +24,7 @@ export const ItemMark = ({ item, detailed = false, className }: ItemMarkProps) =
   if (!item.isDone) {
     return <span className={cn('shrink-0 t-meta font-display font-semibold tabular-nums text-text-muted', className)}>{worth}</span>;
   }
+  if (photoOwed) return <span className={cn('shrink-0 t-meta font-display font-semibold text-danger', className)}>Photo left</span>;
   const earned = marksText(points.earned);
   const tone = points.earned === points.max ? 'text-success' : points.earned > 0 ? 'text-warning' : 'text-danger';
   return (

@@ -10,7 +10,7 @@ import { checklistInstanceAssignees, checklistInstanceItems, checklistInstances 
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { AppError } from "../../utils/AppError.js"
 import { streamCsv, type CsvColumn } from "../../utils/csv.js"
-import { runDeadlineMs } from "../checklistInstances/checklistRunEnd.js"
+import { isHandedIn, runDeadlineMs } from "../checklistInstances/checklistRunEnd.js"
 import { hasExtraDay, isIdleHolidayRun, loadOffDayRules, type OffDayRules, type RunAssignee } from "../scores/offDayRules.js"
 import { metDeadlinePct, onTimeOfFinishedPct, pooledCompliancePct, runCompletionPct, tallyRuns, type RunOutcome, type RunTally } from "../scores/scoreFormulas.js"
 import type { ChecklistPeriodQuery, ChecklistReportGrouping, ChecklistReportQuery } from "./checklistReport.validation.js"
@@ -19,6 +19,7 @@ import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { clockParts } from "../../utils/clock.js"
 import { auditFractionSql, auditPassSql } from "../checklistInstances/auditScore.js"
 import { personItemShare } from "./personItemShare.js"
+import { doneWithPhotoOn } from "../checklistInstances/answerPhotoSql.js"
 import { countsIn, inTeamOf } from "../departments/departmentTeams.js"
 
 export type ReportMetrics = {
@@ -90,10 +91,10 @@ export const REPORT_NOTES = [
     "A person is counted on every checklist assigned to them. A department, a store and the overall total count each checklist once, even when several people share it, so a department can differ from the sum of its people.",
     "Audits are not counted here. An audit has its own score, shown on the audit and in the submissions report.",
     "Checklists due = completed + missed. A checklist is due once its cutoff has passed or it is completed. One still open before its cutoff is shown as Open and is in no percentage.",
-    "Completion % = completed / due. There is no partial credit for a checklist that is only partly filled.",
-    "On time % = completed before the cutoff / completed. Met deadline % = completed before the cutoff / due, so a missed checklist counts against it. A checklist with no cutoff is due at the end of its day.",
+    "Completion % = completed / due. There is no partial credit for a checklist that is only partly filled. A checklist is completed when every question is answered, every photo it asks for is added, and it has been submitted. One filled but never submitted counts as missed until it is sent.",
+    "On time % = submitted before the cutoff / completed. Met deadline % = completed before the cutoff / due, so a missed checklist counts against it. A checklist with no cutoff is due at the end of its day.",
     "Compliance % is pooled: the weighted good answers divided by the weighted checked answers (Answers checked counts each question once). A critical question counts double, for or against. It is never an average of people's percentages.",
-    "Only completed questions with an accepted-answer rule are checked. A question a reviewer sent back counts as a failed check for the person who had done it, even if it was redone well, and even if it has no accepted-answer rule. Not applicable and waived questions are left out.",
+    "Only completed questions with an accepted-answer rule are checked. An answer still missing its photo earns nothing. A question a reviewer sent back counts as a failed check for the person who had done it, even if it was redone well, and even if it has no accepted-answer rule. Not applicable and waived questions are left out.",
     "A team check counts as one checked answer worth its score: each person's ticked items divided by the items on their list, averaged across the people checked (people marked not applicable are left out). 80% or more is a pass and counts as an answer right; in Compliance % a 64% team check adds 0.64 of a good answer.",
     "A person's Compliance % covers the answers credited to them on the checklists assigned to them (the same on their own card and in every list), a department's the answers credited to its people, and a store's and the overall total every checked answer on those checklists, whoever gave it.",
     "This report covers every kind of checklist (daily, weekly, monthly and one-time), so its totals can be higher than the daily-only Fill report. A checklist that has not opened yet, has no questions, or is a daily one left unfinished on a holiday (with no extra working day covering it) is not counted.",
@@ -140,7 +141,7 @@ export type ChecklistPeriodReport = {
 export const PERIOD_NOTES = [
     "Audits are not counted here. An audit has its own score, shown on the audit and in the submissions report.",
     "Questions due counts every question in the checklists that ran in the period, so a daily checklist with 8 questions over 7 days is 56. A checklist that has not opened yet, has no questions, or is a daily one left on a holiday is not counted.",
-    "Questions done counts answered questions and questions marked not applicable. Questions % = questions done / questions due.",
+    "Questions done counts answered questions that have their photo, and questions marked not applicable. Questions % = questions done / questions due.",
     "Completion % = checklists completed / checklists due, the same figure the score uses.",
     "By person: a checklist only one person fills counts in full for them. A shared checklist's questions are split: each person gets the questions they answered, plus an equal share of the ones still open or answered by someone not on the checklist, so the people's questions add up to the checklist total (shown to one decimal). Checklist counts are not split: a shared checklist counts once for each person on it, so Checklists due, Checklists done and Completion % do not add up across people. Compliance % uses the same rule as the Scores page and the other reports: pooled weighted good answers over checked answers, critical questions count double, sent-back questions count as failed, waived and not applicable ones are left out, and an audit adds its audit score.",
     "Weeks run Monday to Sunday, quarters are calendar quarters (Q1 is January to March) and years are calendar years, all in the organisation's time zone. A checklist is placed in the week, month, quarter or year its period starts in.",
@@ -206,18 +207,22 @@ const textScored = sql`(${item.itemType} IN ('MULTIPLE_CHOICE','DROPDOWN') AND J
 const numScored = sql`(${item.itemType} IN ('NUMBER_ENTRY','RATING') AND (${item.acceptableMin} IS NOT NULL OR ${item.acceptableMax} IS NOT NULL) AND ${item.numericValue} IS NOT NULL)`
 
 const sentBack = sql`(${item.sendBackCount} > 0 AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL)`
-const ruleScored = sql`(${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL AND (${boolScored} OR ${textScored} OR ${numScored}))`
+const ITEM_ALIAS = "`ChecklistInstanceItem`"
+const RUN_ALIAS = "`ChecklistInstance`"
+/** Answered, with its photo. Until the photo is there the answer earns nothing. */
+const answered = doneWithPhotoOn(ITEM_ALIAS, RUN_ALIAS)
+const ruleScored = sql`(${answered} AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL AND (${boolScored} OR ${textScored} OR ${numScored}))`
 
 const auditFraction = auditFractionSql(sql`${item.id}`)
-const auditScored = sql`(CASE WHEN ${item.itemType} = 'AUDIT' AND ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL THEN ${auditFraction} IS NOT NULL ELSE 0 END)`
+const auditScored = sql`(CASE WHEN ${item.itemType} = 'AUDIT' AND ${answered} AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL THEN ${auditFraction} IS NOT NULL ELSE 0 END)`
 
 export const scoredExpr = sql<number>`SUM(CASE WHEN ${sentBack} THEN 1 WHEN ${ruleScored} THEN 1 WHEN ${auditScored} THEN 1 ELSE 0 END)`
 export const goodExpr = sql<number>`SUM(CASE
     WHEN ${item.waivedAt} IS NOT NULL THEN 0
     WHEN ${sentBack} THEN 0
-    WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${boolScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.booleanAnswer})) THEN 1
-    WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${textScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.textValue})) THEN 1
-    WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${numScored}
+    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${boolScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.booleanAnswer})) THEN 1
+    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${textScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.textValue})) THEN 1
+    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${numScored}
         AND (${item.acceptableMin} IS NULL OR ${item.numericValue} >= ${item.acceptableMin})
         AND (${item.acceptableMax} IS NULL OR ${item.numericValue} <= ${item.acceptableMax}) THEN 1
     WHEN ${auditScored} AND ${auditPassSql(sql`${item.id}`, auditFraction)} THEN 1
@@ -231,12 +236,12 @@ const checkableQuestion = sql`(
     OR (${item.itemType} IN ('NUMBER_ENTRY','RATING') AND (${item.acceptableMin} IS NOT NULL OR ${item.acceptableMax} IS NOT NULL))
     OR ${item.itemType} = 'AUDIT'
 )`
-/** A checkable question nobody answered. On a missed run it counts as checked and not OK (see `missedRunPenalty`). */
-const unansweredCheckable = sql`(${item.isDone} = 0 AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL AND ${item.sendBackCount} = 0 AND ${checkableQuestion})`
-/** The same "checkable, unanswered" test for raw SQL over an item alias (e.g. `ti`, `cii`), and the weight of such questions on a run. */
-export const unansweredCheckableOn = (alias: string) => {
+/** A checkable question nobody answered, or answered without its photo. On a missed run it counts as checked and not OK (see `missedRunPenalty`). */
+const unansweredCheckable = sql`(NOT ${answered} AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL AND ${item.sendBackCount} = 0 AND ${checkableQuestion})`
+/** The same "checkable, unanswered" test for raw SQL over an item alias (e.g. `ti`, `cii`) and its run's alias, and the weight of such questions on a run. */
+export const unansweredCheckableOn = (alias: string, run: string) => {
     const c = (col: string) => sql.raw(`${alias}.${col}`)
-    return sql`(${c("isDone")} = 0 AND ${c("isNotApplicable")} = 0 AND ${c("waivedAt")} IS NULL AND ${c("sendBackCount")} = 0 AND (
+    return sql`(NOT ${doneWithPhotoOn(alias, run)} AND ${c("isNotApplicable")} = 0 AND ${c("waivedAt")} IS NULL AND ${c("sendBackCount")} = 0 AND (
         (${c("itemType")} IN ('YES_NO','PASS_FAIL','MULTIPLE_CHOICE','DROPDOWN') AND JSON_LENGTH(${c("acceptableAnswers")}) > 0)
         OR (${c("itemType")} IN ('NUMBER_ENTRY','RATING') AND (${c("acceptableMin")} IS NOT NULL OR ${c("acceptableMax")} IS NOT NULL))
         OR ${c("itemType")} = 'AUDIT'
@@ -250,9 +255,9 @@ const weightedScoredBody = sql`(CASE WHEN ${sentBack} THEN ${weightExpr} WHEN ${
 const weightedGoodBody = sql`(CASE
     WHEN ${item.waivedAt} IS NOT NULL THEN 0
     WHEN ${sentBack} THEN 0
-    WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${boolScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.booleanAnswer})) THEN ${weightExpr}
-    WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${textScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.textValue})) THEN ${weightExpr}
-    WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${numScored}
+    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${boolScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.booleanAnswer})) THEN ${weightExpr}
+    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${textScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.textValue})) THEN ${weightExpr}
+    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${numScored}
         AND (${item.acceptableMin} IS NULL OR ${item.numericValue} >= ${item.acceptableMin})
         AND (${item.acceptableMax} IS NULL OR ${item.numericValue} <= ${item.acceptableMax}) THEN ${weightExpr}
     WHEN ${auditScored} THEN ${weightExpr} * ${auditFraction}
@@ -279,7 +284,7 @@ export const marksMaxExpr = sql<number>`COALESCE(SUM(CASE
     WHEN ${checkableQuestion} THEN 1
     ELSE 0 END), 0)`
 export const marksEarnedExpr = sql<number>`COALESCE(SUM(CASE
-    WHEN NOT ${counted} OR ${item.isDone} = 0 THEN 0
+    WHEN NOT ${counted} OR NOT ${answered} THEN 0
     WHEN ${isRating} THEN LEAST(GREATEST(COALESCE(${item.numericValue}, 0), 0), GREATEST(COALESCE(${item.ratingScale}, 0), 0))
     WHEN ${item.itemType} = 'AUDIT' THEN COALESCE(${auditFraction}, 0)
     WHEN ${ruleGood} THEN 1
@@ -341,7 +346,7 @@ export const runSelect = {
     rejectionCount: checklistInstances.rejectionCount,
     submittedAt: checklistInstances.submittedAt,
     total: sql<number>`COUNT(${item.id})`,
-    done: sql<number>`COALESCE(SUM(${item.isDone}), 0)`,
+    done: sql<number>`COALESCE(SUM(${answered}), 0)`,
     lastDoneAt: sql<Date | null>`MAX(${item.completedAt})`.mapWith(item.completedAt),
     completedFirstAt: checklistInstances.completedFirstAt,
     assigneeCount: sql<number>`(SELECT COUNT(*) FROM ${checklistInstanceAssignees} ac WHERE ac.instanceId = ${checklistInstances.id})`,
@@ -368,7 +373,7 @@ export const runFlagsOf = (r: RunRow, ctx: RunFlagContext): RunFlags => {
     const { offDayRules, assigneesByRun, offsetMs, now, fromOpening = false } = ctx
     const total = Number(r.total)
     const done = Number(r.done)
-    const complete = total > 0 && done === total
+    const complete = total > 0 && done === total && isHandedIn(r.verificationStatus)
     const deadline = runDeadlineMs(r, offsetMs / 60_000)
     const status = r.verificationStatus
     let opensAt = r.periodStart.getTime() - offsetMs
@@ -626,7 +631,7 @@ export const checklistReportService = {
         const cu = alias(users, "cu")
         const itemWhere = and(runWhere, sql`(${item.isDone} = 1 OR ${item.sendBackCount} > 0)`)
         const itemMetrics = {
-            done: sql<number>`SUM(CASE WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 THEN 1 ELSE 0 END)`,
+            done: sql<number>`SUM(CASE WHEN ${answered} AND ${item.isNotApplicable} = 0 THEN 1 ELSE 0 END)`,
             na: sql<number>`SUM(CASE WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 1 THEN 1 ELSE 0 END)`,
             scored: scoredExpr,
             good: goodExpr,

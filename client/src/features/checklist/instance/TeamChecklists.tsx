@@ -64,7 +64,7 @@ const TAB_ITEMS: readonly StatusFigureItem<Tab>[] = [
 ];
 
 const SORT_OPTIONS: readonly { value: ChecklistRunSort; label: string }[] = [
-  { value: 'recent', label: 'Newest first' },
+  { value: 'recent', label: 'Today first' },
   { value: 'due', label: 'Due first' },
   { value: 'title', label: 'A to Z' },
 ];
@@ -350,8 +350,7 @@ export const TeamChecklists = () => {
                 const view = getInstanceView(instance, now);
                 const reviewed = isUnderReview(instance, view);
                 const store = storeNames.get(instance.storeId);
-                const late = view.overdue && !view.isComplete;
-                const barTone = (late && 'bg-vivid-red') || (view.isComplete && 'bg-vivid-green') || 'bg-primary-600 dark:bg-primary-400';
+                const barTone = (view.overdue && 'bg-vivid-red') || (view.chipStatus === 'completed' && 'bg-vivid-green') || 'bg-primary-600 dark:bg-primary-400';
                 return (
                   <li key={instance.id} className="relative">
                     <span className={cn('absolute inset-y-2.5 left-0 w-1 rounded-r-full', barTone)} aria-hidden="true" />
@@ -367,7 +366,7 @@ export const TeamChecklists = () => {
                         <span data-view-key={instance.id} className="line-clamp-2 leading-snug t-card font-display font-semibold text-text">{displayTitle(instance.title)}</span>
                         <span className="flex flex-wrap items-center gap-1.5">
                           {!reviewed && view.done > 0 && <IconChip icon={Clock3} tone="bg-priority-medium" label={`In progress ${view.done}/${view.total}`} />}
-                          <RunStatusChips instance={instance} now={now} />
+                          <RunStatusChips instance={instance} now={now} lateShown={false} />
                         </span>
                         <span className="line-clamp-1 t-meta font-medium text-text-muted">
                           {[store, assigneeNames(instance.assigneeIds, peopleNames), `${runCadenceLabel(instance)}, ${formatPeriodSpan(instance, true)}`].filter(Boolean).join(' · ')}

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ArrowDown, Camera, CheckCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, ChecklistProgressBar, PANEL_CLASS } from '../../../../components';
-import { AutoSubmitNote, ChecklistSubmitButton, ChecklistSubmitError } from '../ChecklistSubmitBar';
+import { ChecklistSubmitButton, ChecklistSubmitError } from '../ChecklistSubmitBar';
 import type { SubmitRun } from './useSubmitRun';
 import type { FillProgress, PhotosMissing } from './fillProgress';
 
@@ -15,7 +15,6 @@ interface FillBottomBarProps {
   onGoToPhoto?: (id: string) => void;
   late?: ReactNode;
   selfCompleteAll?: ReactNode;
-  autoSubmitAt?: number | null;
   /** Undo and Redo, for a run whose header does not stay on screen. */
   history?: ReactNode;
 }
@@ -53,10 +52,12 @@ export const PhotosMissingBadge = ({ missing, onGoTo, className }: { missing: Ph
 };
 
 export const FillProgressText = ({ progress, className }: { progress: FillProgress; className?: string }) => {
-  const { done, total, left, overdue, people } = progress;
+  const { done, total, left, overdue, people, photosMissing } = progress;
   return (
     <p className={cn('min-w-0 t-card font-display font-semibold text-text tabular-nums', className)}>
-      {left === 0 ? (
+      {left === 0 && photosMissing.count > 0 ? (
+        <span className="text-text">All {total} answered</span>
+      ) : left === 0 ? (
         <span className="inline-flex items-center gap-1.5 text-success"><CheckCheck className="size-4 shrink-0" aria-hidden /> {total === 0 ? 'All not applicable' : `All ${total} done`}</span>
       ) : (
         <>
@@ -72,7 +73,7 @@ export const FillProgressText = ({ progress, className }: { progress: FillProgre
   );
 };
 
-export const FillBottomBar = ({ progress, canSubmit, resubmit, submit, onNext, onGoToPhoto, late, selfCompleteAll, autoSubmitAt = null, history }: FillBottomBarProps) => (
+export const FillBottomBar = ({ progress, canSubmit, resubmit, submit, onNext, onGoToPhoto, late, selfCompleteAll, history }: FillBottomBarProps) => (
   <div
     data-sticky-foot=""
     className={cn(
@@ -99,7 +100,6 @@ export const FillBottomBar = ({ progress, canSubmit, resubmit, submit, onNext, o
         </Button>
       ) : null}
     </div>
-    {canSubmit && <AutoSubmitNote at={autoSubmitAt} className="justify-end" />}
     {selfCompleteAll && <div className="hidden pt-0.5 sm:block">{selfCompleteAll}</div>}
   </div>
 );

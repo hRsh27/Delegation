@@ -58,7 +58,7 @@ const Fact = ({ icon: Icon, tone, children }: { icon: LucideIcon; tone?: string;
 export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: ChecklistInstanceCardProps) => {
   const now = useSharedNow();
   const view = getInstanceView(instance, now);
-  const { done, total, progress, isComplete, overdue, compliance, inLateWindow, closed, closedAt } = view;
+  const { done, total, progress, isComplete, draft, overdue, compliance, inLateWindow, closed, closedAt } = view;
   const notOpenYet = isNotOpenYet(view);
   const isAudit = isPointsScored(instance);
   const titleParts = splitRunTitle(instance.title);
@@ -91,7 +91,7 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
     <Link
       viewTransition
       to={`/checklists/${instance.id}`}
-      className={cn(ENTITY_CARD_CLASS, 'relative h-full justify-start gap-3 p-3 sm:p-4 active:bg-surface-hover/50 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 [-webkit-tap-highlight-color:transparent]', (inLateWindow || closed) && 'border-danger/40 hover:border-danger/70')}
+      className={cn(ENTITY_CARD_CLASS, 'relative h-full justify-start gap-3 p-3 sm:p-4 active:bg-surface-hover/50 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 [-webkit-tap-highlight-color:transparent]', (inLateWindow || closed || draft) && 'border-danger/40 hover:border-danger/70')}
     >
       {/* The preview button sits over this row's right end, so the row leaves room for it. */}
       <div className={cn('flex min-h-7 items-center justify-between gap-2', canPreview && 'sm:pr-9 sm:pointer-coarse:pr-11')}>
@@ -134,8 +134,8 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
           value={`${progress}%`}
           sub={total > 0 ? `${done}/${total}` : undefined}
           pct={progress}
-          bar={overdue ? 'bg-danger' : isComplete ? 'bg-success' : 'bg-linear-to-r from-primary-400 to-primary-600'}
-          text={instanceProgressToneClass(overdue, isComplete)}
+          bar={overdue ? 'bg-danger' : progress === 100 ? 'bg-success' : 'bg-linear-to-r from-primary-400 to-primary-600'}
+          text={instanceProgressToneClass(overdue, progress === 100)}
         />
         {compliance !== null && (
           <Metric label="Compliance" value={`${compliance}%`} pct={compliance} bar={complianceBar(compliance)} text={complianceToneClass(compliance)} />
