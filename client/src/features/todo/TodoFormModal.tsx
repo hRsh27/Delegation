@@ -3,11 +3,10 @@ import { toast } from 'sonner';
 import { haptic } from '../../lib/haptics';
 import { clearKept, readKept, writeKept } from '../../lib/keptForm';
 import { useAuth } from '../../context/AuthContext';
-import { ListTodo, Check, CalendarDays, Lock, Flag, Trash2, CircleCheck } from 'lucide-react';
-import { Button, Modal, DatePicker } from '../../components';
+import { ListTodo, Check, CalendarDays, Flag, Trash2 } from 'lucide-react';
+import { Button, Modal, DatePicker, Switch } from '../../components';
 import { FormField } from '../tickets/form/FormField';
 import { QuickDueOptions } from '../tickets/form/QuickDueOptions';
-import { cn } from '@/lib/utils';
 import { TaskPriorityChipPicker } from '../tasks/TaskPriorityChipPicker';
 import { LabelsField } from '../tags/LabelsField';
 import { useTagsQuery } from '../tags/hook';
@@ -115,13 +114,14 @@ export const TodoFormModal = ({ todo, defaultDueDate, onClose }: TodoFormModalPr
   const dueOverdue = !!dueDate && dueDate < new Date() && !completed;
 
   return (
-    <Modal hideDescriptionOnPhone
+    <Modal
       open
       onClose={finish}
       size="md"
       icon={<ListTodo className="w-5 h-5" />}
       title={isEdit ? 'Edit to-do' : 'New to-do'}
       description="Only you see your to-dos."
+      hideDescriptionOnPhone={isEdit}
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
       headerClassName="border-b-0"
       footerClassName="border-t-0"
@@ -131,7 +131,7 @@ export const TodoFormModal = ({ todo, defaultDueDate, onClose }: TodoFormModalPr
         <div className="flex items-center justify-end gap-2 sm:gap-3 w-full">
           {todo && (
             <Button type="button" variant="ghost" size="sm" onClick={handleDelete} disabled={isBusy} className="mr-auto font-display text-danger hover:bg-danger/10 max-sm:h-11">
-              <Trash2 size={15} aria-hidden="true" />
+              <Trash2 size={16} aria-hidden="true" />
               Delete
             </Button>
           )}
@@ -146,7 +146,7 @@ export const TodoFormModal = ({ todo, defaultDueDate, onClose }: TodoFormModalPr
       }
     >
       <form id="todo-form" onSubmit={handleSubmit} className="flex flex-col gap-5 px-5 pb-4 pt-0" noValidate>
-        <FormField label="To-do" htmlFor="todo-text" icon={<ListTodo className="text-text-light" />} required error={error ?? undefined}>
+        <FormField label="What needs doing" htmlFor="todo-text" icon={<ListTodo className="text-text-light" />} required error={error ?? undefined}>
           <textarea
             id="todo-text"
             autoFocus
@@ -163,20 +163,10 @@ export const TodoFormModal = ({ todo, defaultDueDate, onClose }: TodoFormModalPr
         </FormField>
 
         {isEdit && (
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={completed}
-            onClick={() => setCompleted((v) => !v)}
-            disabled={isBusy}
-            className={cn(
-              'flex items-center gap-2.5 min-h-11 px-4 rounded-xl border t-meta font-display font-semibold text-left transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]',
-              completed ? 'border-success/40 bg-success/10 text-success' : 'border-transparent bg-surface-hover/50 text-text-secondary hover:bg-surface-hover',
-            )}
-          >
-            <CircleCheck size={16} aria-hidden="true" />
-            {completed ? 'Marked as done' : 'Mark as done'}
-          </button>
+          <div className="flex min-h-11 items-center justify-between gap-3 sm:min-h-9">
+            <label htmlFor="todo-done" className="t-label">Mark as done</label>
+            <Switch id="todo-done" checked={completed} onChange={setCompleted} disabled={isBusy} />
+          </div>
         )}
 
         <FormField
@@ -203,11 +193,6 @@ export const TodoFormModal = ({ todo, defaultDueDate, onClose }: TodoFormModalPr
         </FormField>
 
         <LabelsField tags={tags} selectedIds={tagIds} onChange={setTagIds} canCreate={user?.role === 'ADMIN' || user?.role === 'PC'} />
-
-        <p className="flex items-center gap-1.5 t-meta text-text-muted sm:hidden">
-          <Lock size={12} aria-hidden="true" />
-          Only you see your to-dos.
-        </p>
       </form>
     </Modal>
   );
