@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AssignableUser } from '../../api/users';
-import { groupByDepartment, groupByOccupation, sharedNameIds } from './people';
+import { groupByDepartment, groupByOccupation, importPersonOptions, personOptions, sharedNameIds, underName } from './people';
 
 const person = (id: string, name: string, departmentId: string | null): AssignableUser => {
   const [firstName = '', lastName = null] = name.split(' ');
@@ -25,5 +25,32 @@ describe('groupByOccupation', () => {
 describe('sharedNameIds', () => {
   it('finds everyone whose name is not theirs alone', () => {
     expect([...sharedNameIds(users)]).toEqual(['u1', 'u2', 'u3']);
+  });
+});
+
+describe('personOptions', () => {
+  it('puts the designation under the name, and the email only where a name is shared', () => {
+    const [first, , , last] = users;
+    const list = [{ ...first!, occupation: 'Security' }, users[1]!, { ...last!, occupation: 'GRE' }, person('u5', 'Mina Rao', null)];
+    expect(personOptions(list).map((o) => [o.label, o.hint])).toEqual([
+      ['Ravi Verma', 'Security · u1@x.in'], ['ravi verma', 'u2@x.in'], ['Asha Negi', 'GRE'], ['Mina Rao', undefined],
+    ]);
+  });
+});
+
+describe('importPersonOptions', () => {
+  it('keeps the email with the picked name, and stands it in for a missing one', () => {
+    expect(importPersonOptions([{ id: 'u1', name: 'Asha', email: 'a@x.in', occupation: 'GRE' }, { id: 'u2', name: '', email: 'b@x.in' }])).toEqual([
+      { value: 'u1', label: 'Asha', hint: 'GRE · a@x.in', pickedLabel: 'Asha (a@x.in)' },
+      { value: 'u2', label: 'b@x.in', hint: undefined, pickedLabel: 'b@x.in' },
+    ]);
+  });
+});
+
+describe('underName', () => {
+  it('leaves out what is missing, and a designation the department already says', () => {
+    expect(underName('Cashier', null, 'Sales · Solan')).toBe('Cashier · Sales · Solan');
+    expect(underName('Accounts', 'Accounts · Solan')).toBe('Accounts · Solan');
+    expect(underName(null, false, undefined)).toBeUndefined();
   });
 });

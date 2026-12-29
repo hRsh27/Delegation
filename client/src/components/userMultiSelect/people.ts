@@ -1,6 +1,10 @@
-import type { AssignableUser } from '../../api/users';
+import type { AssignableUser, ImportPerson } from '../../api/users';
 
 export const userLabel = (u: Pick<AssignableUser, 'firstName' | 'lastName'>) => `${u.firstName} ${u.lastName ?? ''}`.trim();
+
+/** The line under a name in a list: their designation first, then whatever else tells them apart. "Accounts" in "Accounts · Solan" is said once. */
+export const underName = (...parts: (string | null | undefined | false)[]): string | undefined =>
+  parts.filter((part, i) => part && !parts.some((later, j) => j > i && later && (later === part || later.startsWith(`${part} · `)))).join(' · ') || undefined;
 
 export interface PeopleGroup {
   id: string | null;
@@ -42,3 +46,20 @@ export const sharedNameIds = (users: readonly AssignableUser[]): ReadonlySet<str
   }
   return new Set([...byName.values()].filter((ids) => ids.length > 1).flat());
 };
+
+export interface PersonOption {
+  value: string;
+  label: string;
+  hint?: string;
+  pickedLabel?: string;
+}
+
+/** Rows for a dropdown that picks one person: their designation under the name, and their email too when the name is shared. */
+export const personOptions = (users: readonly AssignableUser[]): PersonOption[] => {
+  const sharedNames = sharedNameIds(users);
+  return users.map((u) => ({ value: u.id, label: userLabel(u) || u.email, hint: underName(u.occupation, sharedNames.has(u.id) && u.email) }));
+};
+
+/** The same rows for a sheet being imported, where the email also stays beside the picked name to check the match by. */
+export const importPersonOptions = (people: readonly ImportPerson[]): PersonOption[] =>
+  people.map((p) => ({ value: p.id, label: p.name || p.email, hint: underName(p.occupation, p.name && p.email), pickedLabel: p.name ? `${p.name} (${p.email})` : p.email }));

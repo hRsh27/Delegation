@@ -7,6 +7,7 @@ import { OptionList } from './OptionList';
 export interface SelectDropdownOption<Value extends string> {
   value: Value;
   label: string;
+  hint?: string;
   lead?: ReactNode;
 }
 

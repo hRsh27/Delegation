@@ -1,6 +1,7 @@
 import { apiFetch } from "./http";
 import { downloadReport } from "./reports";
 import type { MatchConfidence } from "./matchConfidence";
+import type { ImportPerson } from "./users";
 
 export type CategoryPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
@@ -114,7 +115,7 @@ export type CategoryHistoryPreview = {
     isList: boolean;
     proposals: CategoryProposal[];
     departments: { id: string; name: string }[];
-    people: { id: string; name: string; email: string }[];
+    people: ImportPerson[];
     heads: { departmentId: string; personId: string; name: string }[];
 };
 

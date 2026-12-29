@@ -2,26 +2,27 @@ import { useCallback, useState } from 'react';
 import { ArrowDownAZ, ClipboardCheck, Plus, SearchX, Shirt, Users, type LucideIcon } from 'lucide-react';
 import { COMPACT_GRID, CompactCardSkeleton, EmptyState, InlineError, LoadIn, PageHeader, PageNav, useConfirm } from '../../../components';
 import { OptionSection, OptionSelect } from '../../../components/optionsSheet';
-import type { DressType } from '../../../api/dressTypes';
+import type { DressType, DressTypeOverview } from '../../../api/dressTypes';
 import { OrgStatusSection, OrgToolbar } from '../directory/OrgToolbar';
 import { useOrgList } from '../directory/useOrgList';
 import { peopleCount } from '../users/userDisplay';
+import { DressTypeDetailsDialog } from './DressTypeDetailsDialog';
 import { DressTypeCard } from './DressTypeCard';
 import { DressTypeFormDialog } from './DressTypeFormDialog';
-import { useDeleteDressTypeMutation, useDressTypesQuery, useUpdateDressTypeMutation } from './hook';
+import { useDeleteDressTypeMutation, useDressTypeOverviewQuery, useUpdateDressTypeMutation } from './hook';
 
 type SortKey = 'name' | 'people' | 'audits';
-const SORT_LABEL: Record<SortKey, string> = { name: 'Name A-Z', people: 'People, most first', audits: 'Team checks, most first' };
+const SORT_LABEL: Record<SortKey, string> = { name: 'Name A-Z', people: 'People, most first', audits: 'Audits, most first' };
 const SORT_ICON: Record<SortKey, LucideIcon> = { name: ArrowDownAZ, people: Users, audits: ClipboardCheck };
-const SORTERS: Record<SortKey, ((a: DressType, b: DressType) => number) | null> = {
+const SORTERS: Record<SortKey, ((a: DressTypeOverview, b: DressTypeOverview) => number) | null> = {
   name: null,
-  people: (a, b) => b.peopleCount - a.peopleCount,
-  audits: (a, b) => b.auditQuestionCount - a.auditQuestionCount,
+  people: (a, b) => b.people.length - a.people.length,
+  audits: (a, b) => b.audits.length - a.audits.length,
 };
 
 const NOUN = ['type', 'types'] as const;
-const NO_TYPES: readonly DressType[] = [];
-const matches = (type: DressType, needle: string) => type.name.toLowerCase().includes(needle);
+const NO_TYPES: readonly DressTypeOverview[] = [];
+const matches = (type: DressTypeOverview, needle: string) => [type.name, ...type.people.map((p) => p.name)].some((text) => text.toLowerCase().includes(needle));
 
 /** null: closed. "new": an empty form. */
 type Editing = DressType | 'new' | null;
@@ -29,8 +30,9 @@ type Editing = DressType | 'new' | null;
 export const DressTypesPage = () => {
   const confirm = useConfirm();
   const [editing, setEditing] = useState<Editing>(null);
+  const [viewing, setViewing] = useState<DressTypeOverview | null>(null);
 
-  const { data, isPending, isError, refetch } = useDressTypesQuery();
+  const { data, isPending, isError, refetch } = useDressTypeOverviewQuery();
   const list = useOrgList({ items: data ?? NO_TYPES, matches, sorters: SORTERS, noun: NOUN });
   const updateMut = useUpdateDressTypeMutation();
   const deleteMut = useDeleteDressTypeMutation();
@@ -90,7 +92,7 @@ export const DressTypesPage = () => {
       <EmptyState
         icon={Shirt}
         title="No dress types yet"
-        description="Add a type like Saree or Coat and pant, then give it a list of items on a team check."
+        description="Lists from your uniform audits show here on their own. You can also add a type yourself."
         action={{ label: 'New type', icon: Plus, onClick: () => setEditing('new') }}
       />
     );
@@ -100,7 +102,7 @@ export const DressTypesPage = () => {
     return (
       <LoadIn className={COMPACT_GRID}>
         {list.pageItems.map((type) => (
-          <DressTypeCard key={type.id} type={type} busy={busyId === type.id} onToggleActive={toggleActive} onEdit={setEditing} onDelete={handleDelete} />
+          <DressTypeCard key={type.id} type={type} busy={busyId === type.id} onToggleActive={toggleActive} onOpen={setViewing} onEdit={setEditing} onDelete={handleDelete} />
         ))}
       </LoadIn>
     );
@@ -110,7 +112,7 @@ export const DressTypesPage = () => {
     <div className="flex w-full flex-col gap-3 pt-2.5 max-md:pb-20">
       <PageHeader icon={Shirt} title="Dress Types" />
 
-      <OrgToolbar searchLabel="Search dress types" searchPlaceholder="Search dress types" {...list.toolbar} newLabel="New type" onNew={() => setEditing('new')}>
+      <OrgToolbar searchLabel="Search dress types" searchPlaceholder="Search a type or person" {...list.toolbar} newLabel="New type" onNew={() => setEditing('new')}>
         <OrgStatusSection value={list.status} onChange={list.changeStatus} counts={list.statusCounts} />
         <OptionSection icon={ArrowDownAZ} label="Sort by">
           <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={list.sort} onChange={list.changeSort} />
@@ -121,6 +123,7 @@ export const DressTypesPage = () => {
       {renderContent()}
       {list.pageNav.totalPages > 1 && <PageNav {...list.pageNav} className="pt-1" />}
 
+      {viewing && <DressTypeDetailsDialog type={viewing} onClose={() => setViewing(null)} />}
       {editing && <DressTypeFormDialog onClose={() => setEditing(null)} dressType={editing === 'new' ? undefined : editing} />}
     </div>
   );

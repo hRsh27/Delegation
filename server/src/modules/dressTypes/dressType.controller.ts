@@ -9,6 +9,10 @@ export const dressTypeController = {
         res.json({ success: true, data: await dressTypeService.list() })
     }),
 
+    overview: asyncHandler(async (_req: Request, res: Response) => {
+        res.json({ success: true, data: await dressTypeService.overview() })
+    }),
+
     create: asyncHandler(async (req: Request, res: Response) => {
         const input = createDressTypeSchema.parse(req.body)
         res.status(201).json({ success: true, data: await dressTypeService.create(input, req.user!.sub) })

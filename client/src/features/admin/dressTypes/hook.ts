@@ -11,6 +11,7 @@ import { ApiError } from '../../../api/http';
 import { handleQueryRetry, errorMessage } from '../../../lib/queryHelpers';
 
 const KEY = ['dress-types'] as const;
+const OVERVIEW_KEY = [...KEY, 'overview'] as const;
 
 export const useDressTypesQuery = () => {
   const { token, user } = useAuth();
@@ -21,6 +22,18 @@ export const useDressTypesQuery = () => {
     enabled: !!token && allowed,
     retry: handleQueryRetry,
     staleTime: 60_000,
+  });
+};
+
+/** The page's own list. Read again on every visit, because audits and people are changed on other pages. */
+export const useDressTypeOverviewQuery = () => {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: OVERVIEW_KEY,
+    queryFn: () => dressTypeApi.getOverview().then(r => r.data),
+    enabled: !!token,
+    retry: handleQueryRetry,
+    refetchOnMount: 'always',
   });
 };
 

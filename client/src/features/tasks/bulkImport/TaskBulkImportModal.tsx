@@ -19,6 +19,7 @@ import {
   type ImportColumn,
   type SheetColumn,
 } from '../../../components/importDialog';
+import { importPersonOptions } from '../../../components/userMultiSelect/people';
 import { cn } from '@/lib/utils';
 import { csvBlob, downloadBlob } from '../../../lib/exportTable';
 import { useTaskBulkImportPreviewMutation, useTaskBulkImportPublishMutation } from '../hook';
@@ -107,7 +108,7 @@ export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
   const previewMutation = useTaskBulkImportPreviewMutation();
   const publishMutation = useTaskBulkImportPublishMutation();
 
-  const assigneeOptions = useMemo(() => (lists?.assignableUsers ?? []).map((u) => ({ value: u.id, label: `${u.name} (${u.email})` })), [lists]);
+  const assigneeOptions = useMemo(() => importPersonOptions(lists?.assignableUsers ?? []), [lists]);
   const departmentOptions = useMemo(() => (lists?.departments ?? []).map((d) => ({ value: d.id, label: d.name })), [lists]);
   const tagNameById = useMemo(() => new Map((lists?.tags ?? []).map((t) => [t.id, t.name])), [lists]);
 

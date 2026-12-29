@@ -27,7 +27,7 @@ export const UserMultiSelect = ({ departmentId, storeId, storeIds, selected, onC
   const [query, setQuery] = useState('');
   const showSearch = allUsers.length > 8;
   const needle = query.trim().toLowerCase();
-  const users = useMemo(() => (needle ? allUsers.filter((u) => userLabel(u).toLowerCase().includes(needle)) : allUsers), [allUsers, needle]);
+  const users = useMemo(() => (needle ? allUsers.filter((u) => `${userLabel(u)} ${u.occupation ?? ''}`.toLowerCase().includes(needle)) : allUsers), [allUsers, needle]);
   const groups = useMemo(() => (departments?.length ? groupByDepartment(users, departments) : null), [users, departments]);
   const sharedNames = useMemo(() => sharedNameIds(allUsers), [allUsers]);
   const { picked, toggle } = usePickedPeople(selected, onChange);

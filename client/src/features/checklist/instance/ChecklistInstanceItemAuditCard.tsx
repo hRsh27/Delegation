@@ -1,5 +1,5 @@
 import { memo, useContext, useId, useRef, useState } from 'react';
-import { Ban, Camera, Check, CheckCheck, ImageUp, MessageSquarePlus, RotateCcw, TriangleAlert, X } from 'lucide-react';
+import { Ban, Camera, Check, CheckCheck, ImageUp, MessageSquarePlus, RotateCcw, TriangleAlert, Users, X } from 'lucide-react';
 import { Button, ChecklistProgressBar, Textarea } from '../../../components';
 import { Badge } from '../../../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '../../../components/ui/dialog';
@@ -22,7 +22,7 @@ import { usePhotosRemovable } from './PhotoRemovalContext';
 import { MAX_LIVE_PHOTOS } from './cameraSupport';
 import { AuditAvatar, AuditPeopleList, AuditPersonPicker, AuditStatusChip } from './ChecklistAuditPeople';
 import { owesPhoto, personPhotos } from '../teamCheckPhotos';
-import { auditStatus, dressTypeChoices, uniformLabel, type AuditPerson } from './ChecklistAuditHelpers';
+import { auditStatus, dressTypeChoices, peopleLeftText, uniformLabel, type AuditPerson } from './ChecklistAuditHelpers';
 import { AuditCaptureButton, AuditDressTypePicker, AuditStepHeader, AuditTickRow, AuditUniformChip, CriticalMark } from './ChecklistAuditTicks';
 import { useStepSlide } from '@/lib/useStepSlide';
 import { useLatestStep } from '@/lib/useUndoHistory';
@@ -114,6 +114,8 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
     dressType: uniformLabel(s),
     score: personAuditScore(s),
     missedCritical: missedCriticalItems(s).length > 0,
+    ticked: s.accessories.filter(a => a.checked).length,
+    total: s.accessories.length,
   }));
   const itemScore = auditItemScore(submissions);
   const showPoints = hasCustomPoints(submissions);
@@ -174,10 +176,10 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
           Nobody to check yet. Add people under "Who gets checked?" in the checklist builder.
         </p>
       ) : (
-        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-x-5 lg:items-start">
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-x-5 lg:items-start">
           {people.length > 1 && (
             <div className="lg:hidden">
-              <AuditPersonPicker people={people} selectedId={selected?.id ?? null} doneCount={submittedCount} onSelect={showPerson} />
+              <AuditPersonPicker people={people} selectedId={selected?.id ?? null} onSelect={showPerson} />
             </div>
           )}
           <div
@@ -185,7 +187,13 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
             aria-labelledby={peopleLabelId}
             className="hidden lg:flex lg:flex-col lg:gap-2 lg:sticky lg:top-28 lg:max-h-[calc(100dvh_-_10rem)]"
           >
-            <p id={peopleLabelId} className="t-meta font-semibold text-text-secondary">People</p>
+            <div className="flex items-start gap-2">
+              <Users size={16} className="mt-0.5 shrink-0 text-text-muted" aria-hidden />
+              <div className="flex min-w-0 flex-col">
+                <p id={peopleLabelId} className="t-card font-display font-semibold text-text">{submittedCount < people.length ? 'People to check' : 'People checked'}</p>
+                <p className="t-meta text-text-muted tabular-nums">{peopleLeftText(people)}</p>
+              </div>
+            </div>
             <AuditPeopleList people={people} selectedId={selected?.id ?? null} onSelect={showPerson} />
           </div>
 
@@ -417,7 +425,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
       className="flex flex-col gap-4"
     >
       <div className={cn('flex items-center gap-3', namedAbove ? 'lg:min-h-11' : 'min-h-11')}>
-        <span className={cn('flex', namedAbove && 'max-lg:hidden')}><AuditAvatar name={name} size="panel" status={status} /></span>
+        <span className={cn('flex', namedAbove && 'max-lg:hidden')}><AuditAvatar person={{ name, status, ticked: checkedCount, total: accessories.length }} /></span>
         <div className="flex-1 min-w-0 flex flex-col gap-1">
           <p className={cn('t-card font-display font-semibold leading-snug text-text break-words', namedAbove && 'max-lg:hidden')}>
             {name}{isMe && <span className="font-medium text-text-muted"> (You)</span>}

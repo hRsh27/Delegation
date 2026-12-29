@@ -134,4 +134,20 @@ describe("audits by occupation", () => {
         expect((await create({ items: [check("Sadri Boys")] })).status).toBe(400)
         expect((await create({ items: [check("Sadri Boys", { auditOccupations: [] })] })).status).toBe(400)
     })
+
+    it("shows each list on the Dress Types page with its items and people, until the audit is deleted", async () => {
+        await setOccupation(["mohan", "amit"], "Sadri Boys")
+        const label = `Sadri ${createId().slice(0, 6)}`
+        const id = (await create({ items: [check(label, { auditOccupations: ["Sadri Boys"], auditUserIds: [ids.guest] })] })).body.data.id as string
+        const shown = async () => {
+            const res = await call("get", "/dress-types/overview")
+            expect(res.status).toBe(200)
+            return (res.body.data as { name: string }[]).find((row) => row.name === label)
+        }
+        const row = await shown()
+        expect(row).toMatchObject({ source: "AUDIT", isActive: true, items: ["Badge", "Belt"], peopleCount: 3, audits: [{ id }] })
+        expect((row as unknown as { people: { name: string }[] }).people.map((p) => p.name)).toEqual(["amit", "guest", "mohan"])
+        await db.update(checklistDefinitions).set({ deletedAt: new Date() }).where(eq(checklistDefinitions.id, id))
+        expect(await shown()).toBeUndefined()
+    })
 })

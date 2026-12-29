@@ -3,6 +3,7 @@ import { SearchX } from 'lucide-react';
 import {
   AppliedFilters, Combobox, DateRangePicker, EmptyState, InlineError, PageNav, Skeleton, Switch, type AppliedFilter, type DateRangeValue,
 } from '../../../components';
+import { personOptions } from '../../../components/userMultiSelect/people';
 import {
   useStoresQuery, useAssignableUsersQuery, useChecklistInstancesBoardQuery, useChecklistInstanceSummaryQuery,
 } from '../hook';
@@ -100,9 +101,9 @@ export const ChecklistComplianceBoard = () => {
     .join(', ');
 
   const storeOptions = useMemo(() => stores.map(s => ({ value: s.id, label: s.name })), [stores]);
-  const personOptions = useMemo(
+  const peopleOptions = useMemo(
     () => [
-      ...people.map(p => ({ value: p.id, label: personName(p) })),
+      ...personOptions(people),
       ...formerPeople.map(p => ({ value: p.id, label: `${personName(p)} (left)` })),
     ],
     [people, formerPeople],
@@ -156,7 +157,7 @@ export const ChecklistComplianceBoard = () => {
               <Combobox id="compliance-store" label="Store" value={storeId} onChange={setStoreId} options={storeOptions} emptyOptionLabel="All stores" placeholder="All stores" isLoading={storesPending} />
             </FilterSection>
             <FilterSection title="Person">
-              <Combobox id="compliance-person" label="Person" value={assigneeId} onChange={setAssigneeId} options={personOptions} emptyOptionLabel="All people" placeholder="All people" />
+              <Combobox id="compliance-person" label="Person" value={assigneeId} onChange={setAssigneeId} options={peopleOptions} emptyOptionLabel="All people" placeholder="All people" />
             </FilterSection>
             <label htmlFor="compliance-include-deleted" className="flex min-h-11 cursor-pointer items-center justify-between gap-3 t-label">
               Show deleted checklists

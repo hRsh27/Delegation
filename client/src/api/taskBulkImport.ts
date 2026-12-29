@@ -1,5 +1,6 @@
 import { apiFetch } from './http';
 import type { MatchConfidence } from './matchConfidence';
+import type { ImportPerson } from './users';
 
 export type ApiResponse<T> = { success: boolean; data: T };
 
@@ -30,7 +31,7 @@ export type TaskBulkImportMatchedRow = {
 
 export type TaskBulkImportPreviewResponse = {
   rows: TaskBulkImportMatchedRow[];
-  assignableUsers: { id: string; name: string; email: string }[];
+  assignableUsers: ImportPerson[];
   departments: { id: string; name: string }[];
   tags: { id: string; name: string }[];
 };
