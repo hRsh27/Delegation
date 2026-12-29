@@ -3,13 +3,15 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ChevronDown, CirclePower, Clock, ListTree, Route, SlidersHorizontal, Tag, Users } from 'lucide-react';
-import { Button, ColorIconTile, Input, Modal, UserMultiSelect, badgeTone } from '../../components';
+import { Button, ColorIconTile, Input, Modal, badgeTone } from '../../components';
 import { Collapse } from '../../components/collapse';
 import { cn } from '@/lib/utils';
 import type { Category } from '@/api/categories';
 import { categoryIconOf } from '../../lib/labelIcons';
+import { AssigneeField } from '../assignees/AssigneeField';
 import { DepartmentField } from '../departments/DepartmentField';
 import { IconGrid } from '../tags/LabelStylePicker';
+import { useAssignableUsersQuery } from '../tickets/hook';
 import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
 import { FormField, FormPreview, FormSection, ToggleField, ToggleList } from '../admin/users/FormField';
 import { ChoicePills, DueWithin } from './ChoicePills';
@@ -90,6 +92,7 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
 
   const values = useWatch({ control }) as Fields;
   const name = values.name.trim();
+  const { data: teamPeople, isLoading: peopleLoading } = useAssignableUsersQuery(values.departmentId || undefined, undefined, undefined, !!values.departmentId);
   const teamName = departments?.find((d) => d.id === values.departmentId)?.name;
   const people = values.assigneeIds.length;
   const standard = defaults.standardHours ? `Default, ${hoursText(defaults.standardHours)}` : 'Default';
@@ -141,6 +144,7 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
         noValidate
       >
         <FormPreview
+          className="max-sm:hidden"
           tone={badgeTone(values.departmentId || null)}
           leadShape="square"
           lead={<ColorIconTile icon={categoryIconOf({ name, icon: values.icon })} name={name} className="size-11" />}
@@ -163,6 +167,7 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
               onClick={() => setShowIcons((open) => !open)}
               className="flex min-h-9 w-fit cursor-pointer items-center gap-1.5 rounded-md t-meta font-display font-semibold text-primary-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:min-h-11 dark:text-primary-300"
             >
+              <ColorIconTile icon={categoryIconOf({ name, icon: values.icon })} name={name} size="sm" className="sm:hidden" />
               {values.icon ? 'Change the icon' : 'Pick an icon'}
               <ChevronDown className={cn('size-4 transition-transform duration-150 ease-out', showIcons && 'rotate-180')} aria-hidden />
             </button>
@@ -209,7 +214,18 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
             <Controller
               control={control}
               name="assigneeIds"
-              render={({ field }) => <UserMultiSelect growOnPhone departmentId={values.departmentId || undefined} selected={field.value} onChange={field.onChange} emptyHint="Nobody is in this team yet." />}
+              render={({ field }) => (
+                <AssigneeField
+                  hideLabel
+                  allowCreate={false}
+                  pickerTitle="People"
+                  selectedIds={field.value}
+                  onChange={field.onChange}
+                  users={teamPeople}
+                  isLoading={peopleLoading}
+                  emptyText={values.departmentId ? 'Nobody is in this team yet.' : 'Pick a team first to see its people.'}
+                />
+              )}
             />
           </FormField>
         </FormSection>

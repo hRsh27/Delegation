@@ -47,7 +47,7 @@ export const FormSection = ({ title, icon: Icon, description, tone = 'bg-primary
   <section className="flex flex-col gap-4 border-t border-border/60 pt-5 first:border-t-0 first:pt-0 [[data-preview]+&]:border-t-0 [[data-preview]+&]:pt-0">
     <div className="flex items-center gap-3">
       {Icon && (
-        <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full text-white', tone)} aria-hidden>
+        <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full text-white max-sm:hidden', tone)} aria-hidden>
           <Icon className="size-4" />
         </span>
       )}
@@ -74,13 +74,14 @@ interface FormPreviewProps {
   title: ReactNode;
   subtitle?: ReactNode;
   facts?: readonly (PreviewFact | false | null | undefined)[];
+  className?: string;
 }
 
 /** The card as it will look, updated while the form is filled in. */
-export const FormPreview = ({ tone, lead, leadShape = 'round', title, subtitle, facts = [] }: FormPreviewProps) => {
+export const FormPreview = ({ tone, lead, leadShape = 'round', title, subtitle, facts = [], className }: FormPreviewProps) => {
   const shown = facts.filter((f): f is PreviewFact => !!f);
   return (
-    <div data-preview aria-label="Card preview" className={cn('badge-band flex flex-col gap-3 rounded-2xl p-4', tone.band)}>
+    <div data-preview aria-label="Card preview" className={cn('badge-band flex flex-col gap-3 rounded-2xl p-4', tone.band, className)}>
       <div className="flex items-center gap-3">
         <div className={cn('shrink-0 ring-4 ring-surface', leadShape === 'round' ? 'rounded-full' : 'rounded-xl')}>{lead}</div>
         <div className="flex min-w-0 flex-1 flex-col">

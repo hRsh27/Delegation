@@ -21,7 +21,7 @@ import { categoryApi, type CategoryHistoryPreview, type CategoryPriority, type P
 import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
 import { EMPTY_OPTIONS, MIN_ROWS_BY_DEFAULT, defaultOptions, hasOwnValues, isActionable, newSubcategories, toRows, unmatchedTeams, type CategoryRow, type RowOptions } from './categoryImportRows';
 import { useCategoryDefaults, useCreateManyCategoriesMutation, useDownloadCategoriesMutation } from './hook';
-import { formatTatHours } from './tatFormat';
+import { hoursText } from './categoryChoices';
 
 interface ImportCategoriesModalProps {
   onClose: () => void;
@@ -81,7 +81,7 @@ const SubcategoryBreakdown = ({ rowName, subcategories }: SubcategoryBreakdownPr
               <IconChip icon={Building2} tone="bg-solid-muted" label="Uses category department" title={sub.departmentName ? `"${sub.departmentName}" did not match a department` : 'No department on this row'} />
             )}
             {sub.priority && <PriorityChip meta={PRIORITY_CONFIG[sub.priority]} />}
-            {sub.tatHours !== null && <IconChip icon={Clock} label={formatTatHours(sub.tatHours)} title="Due time" />}
+            {sub.tatHours !== null && <IconChip icon={Clock} label={hoursText(sub.tatHours)} title="Due time" />}
             {(sub.personName || sub.assigneeId) && <IconChip icon={User} label={sub.personName ?? 'Person'} title="Goes to" />}
           </div>
         )}
@@ -288,7 +288,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
             aria-label={`Due hours for ${row.name}`}
             className={cn(IMPORT_INPUT, FIELD_RING[row.selected && !row.exists && row.hours.trim() && !(Number(row.hours) > 0) ? 'fix' : 'ok'])}
           />
-          {Number(row.hours) > 0 && <span className="t-meta text-text-muted">{formatTatHours(Number(row.hours))}</span>}
+          {Number(row.hours) > 0 && <span className="t-meta text-text-muted">{hoursText(Number(row.hours))}</span>}
         </>
       ),
     },

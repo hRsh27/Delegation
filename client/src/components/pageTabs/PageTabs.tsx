@@ -32,7 +32,7 @@ const PHONE_COLS: Readonly<Record<number, string>> = { 2: 'grid-cols-2', 3: 'gri
 const PHONE_ACTIVE = 'bg-primary-500/10 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300 [&_svg]:stroke-[2.4]';
 
 const TAB_CLASS = cn(
-  'flex-col gap-0.5 min-h-12 px-1 py-1.5 rounded-lg t-meta font-display font-semibold max-[359px]:px-0 max-[359px]:tracking-tight',
+  'flex-col gap-0.5 min-h-12 px-1 py-1.5 rounded-lg text-xs font-display font-semibold max-[359px]:px-0 max-[359px]:tracking-tight',
   'max-sm:data-[state=active]:bg-primary-500/10 max-sm:dark:data-[state=active]:bg-primary-500/15 max-sm:data-[state=active]:text-primary-700 max-sm:dark:data-[state=active]:text-primary-300 max-sm:data-[state=active]:[&_svg]:stroke-[2.4]',
   'sm:flex-row sm:gap-1.5 sm:min-h-11 sm:flex-[0_0_auto] sm:px-3 lg:px-4 sm:rounded-none sm:border-b-2 sm:border-transparent sm:-mb-px sm:text-sm sm:data-[state=active]:border-primary-600 sm:dark:data-[state=active]:border-primary-400 sm:hover:border-border-hover sm:data-[state=active]:hover:border-primary-600',
 );

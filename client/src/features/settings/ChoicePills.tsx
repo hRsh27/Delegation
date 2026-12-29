@@ -17,7 +17,7 @@ interface ChoicePillsProps<T extends string> {
 
 /** One choice out of a few short words, all in sight at once. */
 export const ChoicePills = <T extends string>({ label, value, options, onChange }: ChoicePillsProps<T>) => (
-  <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+  <div role="radiogroup" aria-label={label} className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
     {options.map(({ value: key, label: text, icon: Icon }) => {
       const on = key === value;
       return (
@@ -28,7 +28,7 @@ export const ChoicePills = <T extends string>({ label, value, options, onChange 
           aria-checked={on}
           onClick={() => onChange(key)}
           className={cn(
-            'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 t-meta font-display font-semibold outline-none transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:h-11',
+            'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 t-meta leading-tight max-sm:justify-center max-sm:px-1.5 font-display font-semibold outline-none transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:min-h-11',
             on ? 'border-primary-500/50 bg-primary-500/10 text-primary-700 dark:text-primary-300' : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:text-text',
           )}
         >

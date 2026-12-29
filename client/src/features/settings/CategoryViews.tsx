@@ -6,9 +6,9 @@ import { TABLE_FRAME_CLASS, TH_CLASS, TH_CORNER_CLASS, TD_CLASS, TR_CLASS, TD_ST
 import type { Category, CategoryTatRow } from '../../api/categories';
 import { categoryIconOf } from '../../lib/labelIcons';
 import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
-import { peopleText } from './categoryChoices';
+import { hoursText, peopleText } from './categoryChoices';
 import { useDepartmentsQuery } from './hook';
-import { SLA_TEXT, departmentSummary, formatTatHours, slaTone } from './tatFormat';
+import { SLA_TEXT, departmentSummary, slaTone } from './tatFormat';
 
 export interface CategorySelection {
   active: boolean;
@@ -31,7 +31,7 @@ export interface CategoryViewProps {
   onRemove?: (category: Category) => void;
 }
 
-const dueText = (c: Category): string => (c.tatHours ? formatTatHours(c.tatHours) : 'Default');
+const dueText = (c: Category): string => (c.tatHours ? hoursText(c.tatHours) : 'Default');
 
 interface CategoryActionsProps extends Pick<CategoryViewProps, 'onEdit' | 'onCopy' | 'onToggle' | 'onRemove'> {
   category: Category;

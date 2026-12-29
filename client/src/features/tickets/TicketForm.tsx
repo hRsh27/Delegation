@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { useConfirm } from '@/components/confirmDialog';
 import { leadsDepartment } from '../../lib/departmentHead';
 import { useCreateTicketMutation, useAssignableUsersQuery, useDepartmentsQuery, useDepartmentsWithHeadQuery } from './hook';
+import { hoursText } from '../settings/categoryChoices';
 import { useCategoriesQuery } from '../settings/hook';
 import { buildCategoryIndex, hasActiveSubcategory, ticketDefaultsFor } from './ticketCategoryIndex';
 import { buildProblemMatcher, type ProblemMatch } from './ticketRouting';
@@ -55,7 +56,7 @@ const toTimeInput = (d: Date) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
 const SUGGEST_DELAY_MS = 400;
 
 const dueHint = (hours: number | null | undefined): string | undefined =>
-  hours ? `Due in ${hours % 24 === 0 ? `${hours / 24}d` : `${hours}h`}` : undefined;
+  hours ? `Due in ${hoursText(hours)}` : undefined;
 
 const FIELD_ORDER = ['categoryId', 'subcategoryId', 'departmentId', 'assigneeId', 'dueDate', 'dueTime', 'startDate', 'title', 'description'] as const;
 const anchorFor = (field: (typeof FIELD_ORDER)[number]) => (field === 'dueTime' || field === 'startDate' ? 'dueDate' : field);
@@ -493,7 +494,7 @@ Who is affected: `;
         ) : (
           <IconChip icon={UserCheck} tone="bg-solid-muted" label="Nobody set yet" />
         ))}
-        <IconChip icon={Clock} tone="bg-solid-muted" label={due ? `Due ${formatDayMonthYear(due)}, ${formatClock12(due)}` : summaryTatHours ? `Due in ${summaryTatHours} hours` : 'Due in the standard time'} />
+        <IconChip icon={Clock} tone="bg-solid-muted" label={due ? `Due ${formatDayMonthYear(due)}, ${formatClock12(due)}` : dueHint(summaryTatHours) ?? 'Due in the standard time'} />
         <PriorityChip meta={PRIORITY_CONFIG[priority]} />
       </div>
       {!summaryPersonId && !needsHeadOk && (
@@ -523,7 +524,7 @@ Who is affected: `;
         <DueDateField
           due={due}
           onDueChange={setDue}
-          placeholder={assignmentMode === 'AUTO' ? (summaryTatHours ? `Standard time, ${summaryTatHours} hours` : 'Standard time') : undefined}
+          placeholder={assignmentMode === 'AUTO' ? (summaryTatHours ? `Standard time, ${hoursText(summaryTatHours)}` : 'Standard time') : undefined}
           invalid={!!dueError}
         />
       </FormField>
@@ -590,7 +591,7 @@ Who is affected: `;
           onChange={selectCategory}
           label="Category"
           placeholder="Choose a category"
-          searchPlaceholder="Search a problem, like printer or Wi-Fi"
+          searchPlaceholder="Search, like printer or Wi-Fi"
           emptyOptionLabel={required ? undefined : 'No category'}
           options={categoryOptions}
           onCreateNew={isVerifier ? () => setCreating('category') : undefined}

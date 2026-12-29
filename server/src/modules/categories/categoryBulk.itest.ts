@@ -67,6 +67,20 @@ describe("creating a category", () => {
     })
 })
 
+describe("the people of a category", () => {
+    it("stay in the picked order, so the first one is who gets the ticket", async () => {
+        const [first, second] = [accounts[0]!.id, accounts[1]!.id]
+        const saved = await create("Order", { assigneeIds: [first, second] })
+        // Ids are random, so one lucky pass proves nothing.
+        for (const order of [[second, first], [first, second], [second, first], [first, second], [second, first], [first, second]]) {
+            await as(request(app).patch(`/categories/${saved.id}`), admin).send({ assigneeIds: order }).expect(200)
+            expect((await read(saved.id)).assigneeIds).toEqual(order)
+        }
+        await bulk([saved.id], { assigneeIds: [second, first] }).expect(200)
+        expect((await read(saved.id)).assigneeIds).toEqual([second, first])
+    })
+})
+
 describe("changing many categories", () => {
     it("changes only what was sent, on every picked category", async () => {
         const [a, b] = [await create("One", { priority: "LOW", tatHours: 8 }), await create("Two", { priority: "HIGH", tatHours: 8 })]
