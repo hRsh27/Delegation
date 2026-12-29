@@ -20,7 +20,5 @@ export const DETAIL_ASIDE_CLASS =
 
 export const DETAIL_TITLE_CLASS = 't-title font-display font-bold text-text leading-snug break-words select-text';
 
-export const DETAIL_SENT_CLASS = 'flex items-center gap-1.5 pt-3 border-t border-border/50 t-meta font-medium text-text-muted';
-
 export const DETAIL_FOOTER_CLASS =
   'shrink-0 border-t border-border/60 bg-surface px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))] sm:px-6 lg:px-8';

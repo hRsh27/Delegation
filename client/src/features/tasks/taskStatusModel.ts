@@ -1,4 +1,5 @@
 import type { Task } from '../../api/task';
+import { roughSpan } from '../../lib/duration';
 import { OVERDUE_EXEMPT_STATUSES } from './taskFilters';
 
 type Status = Task['status'];
@@ -73,16 +74,6 @@ export const draftPublishProblem = (task: Task): string | null => {
 
 export const PUBLISH_REMARK = 'Published from draft.';
 
-const DAY_MS = 86_400_000;
-const HOUR_MS = 3_600_000;
-
-const span = (ms: number): string => {
-  const days = Math.floor(ms / DAY_MS);
-  if (days >= 1) return `${days} ${days === 1 ? 'day' : 'days'}`;
-  const hours = Math.max(1, Math.floor(ms / HOUR_MS));
-  return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-};
-
 export interface WaitingLine {
   who: string;
   due: { text: string; overdue: boolean } | null;
@@ -125,12 +116,12 @@ export const waitingLine = (
       break;
     case 'pending_approval': {
       const since = arrived('pending_approval');
-      who = since ? `Waiting for approval for ${span(now - new Date(since).getTime())}` : 'Waiting for approval';
+      who = since ? `Waiting for approval for ${roughSpan(now - new Date(since).getTime())}` : 'Waiting for approval';
       break;
     }
     case 'on_hold': {
       const since = arrived('on_hold');
-      who = since ? `On hold for ${span(now - new Date(since).getTime())}` : 'On hold';
+      who = since ? `On hold for ${roughSpan(now - new Date(since).getTime())}` : 'On hold';
       break;
     }
     default: {
@@ -145,7 +136,7 @@ export const waitingLine = (
   return {
     who,
     due: diff < 0
-      ? { text: `Delayed by ${span(-diff)}`, overdue: true }
-      : { text: `Due in ${span(diff)}`, overdue: false },
+      ? { text: `Delayed by ${roughSpan(-diff)}`, overdue: true }
+      : { text: `Due in ${roughSpan(diff)}`, overdue: false },
   };
 };

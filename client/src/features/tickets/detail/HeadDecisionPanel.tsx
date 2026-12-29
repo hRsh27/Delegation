@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, Ban, Check, CircleCheck, Hand, Hourglass, Play, Send, ShieldQuestion, User, UserCheck } from 'lucide-react';
+import { Ban, Check, CircleCheck, Hand, Hourglass, ShieldQuestion } from 'lucide-react';
 import { Button } from '../../../components';
-import { avatarColorClass } from '../../../lib/avatarColors';
-import { getInitials } from '../../../lib/getInitials';
 import { haptic } from '../../../lib/haptics';
 
 interface Person {
@@ -28,7 +26,6 @@ interface HeadDecisionPanelProps {
   itemTitle: string;
   noun?: 'ticket' | 'delegation';
   raiser: Person | null;
-  assignee: Person | null;
   departmentName?: string;
   departments?: DepartmentDecision[];
   canDecide: boolean;
@@ -39,59 +36,14 @@ interface HeadDecisionPanelProps {
   children?: ReactNode;
   approveLabel?: string;
   approveDisabled?: boolean;
-  decideStepLabel?: string;
   decideText?: string;
   claim?: HeadClaimControl;
 }
-
-const fullName = (p: Person) => `${p.firstName}${p.lastName ? ` ${p.lastName}` : ''}`.trim();
-
-const PersonPill = ({ person, empty }: { person: Person | null; empty: string }) => {
-  const name = person ? fullName(person) : null;
-  return (
-    <span className="flex min-w-0 items-center gap-2 rounded-lg border border-border/60 bg-surface py-1 pl-1 pr-3">
-      {name ? (
-        <span className={`flex size-7 shrink-0 items-center justify-center rounded-full t-meta font-bold text-white ${avatarColorClass(name)}`} aria-hidden="true">
-          {getInitials(name)}
-        </span>
-      ) : (
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-hover text-text-light" aria-hidden="true">
-          <User size={14} />
-        </span>
-      )}
-      <span className={`min-w-0 truncate t-card font-display font-semibold ${name ? 'text-text' : 'text-text-muted'}`}>{name ?? empty}</span>
-    </span>
-  );
-};
-
-type StepState = 'done' | 'current' | 'next';
-
-const Step = ({ icon: Icon, label, state }: { icon: typeof Send; label: string; state: StepState }) => (
-  <li className="flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center" aria-current={state === 'current' ? 'step' : undefined}>
-    <span
-      className={`flex size-8 items-center justify-center rounded-full border transition-colors duration-200 ${
-        state === 'done'
-          ? 'border-transparent bg-success text-white'
-          : state === 'current'
-            ? 'border-transparent bg-primary-600 text-white ring-4 ring-primary-500/20'
-            : 'border-border bg-surface text-text-light'
-      }`}
-    >
-      {state === 'done' ? <Check size={16} strokeWidth={3} aria-hidden="true" /> : <Icon size={16} strokeWidth={2.4} aria-hidden="true" />}
-    </span>
-    <span className={`t-meta font-display font-semibold leading-tight ${state === 'next' ? 'text-text-muted' : 'text-text'}`}>{label}</span>
-  </li>
-);
-
-const Connector = ({ filled }: { filled: boolean }) => (
-  <li aria-hidden="true" className={`mt-4 h-0.5 w-6 shrink-0 rounded-full sm:w-10 ${filled ? 'bg-success/60' : 'bg-border'}`} />
-);
 
 export const HeadDecisionPanel = ({
   itemTitle,
   noun = 'ticket',
   raiser,
-  assignee,
   departmentName,
   departments,
   canDecide,
@@ -102,7 +54,6 @@ export const HeadDecisionPanel = ({
   children,
   approveLabel = 'Approve',
   approveDisabled = false,
-  decideStepLabel,
   decideText,
   claim,
 }: HeadDecisionPanelProps) => {
@@ -126,18 +77,18 @@ export const HeadDecisionPanel = ({
   return (
     <section
       aria-label="Department head decision"
-      className="flex flex-col gap-4 rounded-xl border border-primary-500/30 bg-primary-500/5 p-3.5 sm:p-4"
+      className="flex flex-col gap-3 rounded-xl border border-primary-500/30 bg-primary-500/5 p-3.5 sm:p-4"
     >
       <div className="flex items-start gap-3">
         <span
-          className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-600 text-white"
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-600 text-white"
           aria-hidden="true"
         >
-          {showClaim ? <Hand size={20} strokeWidth={2.3} /> : acting ? <ShieldQuestion size={20} strokeWidth={2.3} /> : <Hourglass size={20} strokeWidth={2.3} />}
+          {showClaim ? <Hand size={16} /> : acting ? <ShieldQuestion size={16} /> : <Hourglass size={16} />}
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 className="t-section font-display font-bold leading-snug text-text">{heading}</h2>
-          <p className="t-card font-medium leading-snug text-text-secondary">
+          <h2 className="t-card font-display font-bold leading-snug text-text">{heading}</h2>
+          <p className="t-meta leading-relaxed text-text-secondary">
             {acting
               ? decideText ?? `${raiserName} sent "${itemTitle}" to the ${where}. Nobody can start until ${several ? 'every head has approved it' : 'you approve it'}.`
               : several
@@ -145,12 +96,6 @@ export const HeadDecisionPanel = ({
                 : 'Work starts as soon as they approve it. If they decline, you will see their reason here.'}
           </p>
         </div>
-      </div>
-
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-        <PersonPill person={raiser} empty="Unknown" />
-        <ArrowRight size={16} className="hidden shrink-0 text-text-light sm:block" strokeWidth={2.5} aria-hidden="true" />
-        <PersonPill person={assignee} empty="No person yet" />
       </div>
 
       {several && (
@@ -166,26 +111,6 @@ export const HeadDecisionPanel = ({
           ))}
         </ul>
       )}
-
-      <ol className="flex items-start justify-center" aria-label={`Where this ${noun} is`}>
-        <Step icon={Send} label="Sent" state="done" />
-        <Connector filled />
-        {claim ? (
-          <>
-            <Step icon={Hand} label="Head claims" state={mustClaim ? 'current' : 'done'} />
-            <Connector filled={!mustClaim} />
-            <Step icon={ShieldQuestion} label="Head assigns" state={mustClaim ? 'next' : 'current'} />
-            <Connector filled={false} />
-            <Step icon={UserCheck} label="Team claims" state="next" />
-          </>
-        ) : (
-          <>
-            <Step icon={ShieldQuestion} label={decideStepLabel ?? (several ? 'Heads approve' : 'Head approves')} state="current" />
-            <Connector filled={false} />
-            <Step icon={Play} label="Work starts" state="next" />
-          </>
-        )}
-      </ol>
 
       {showDecide && children}
 

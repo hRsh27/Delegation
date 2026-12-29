@@ -1,13 +1,13 @@
 import { cn } from '@/lib/utils';
 import { useNow } from '../../lib/useNow';
 import { formatSpan, type Completion, type Compliance, type ItemScore } from '../../lib/itemScore';
-import type { StatTone } from '../statRow';
 
 interface ItemScoreCardProps {
   scoreAt: (now: number) => ItemScore;
   noun: string;
 }
 
+type StatTone = 'plain' | 'good' | 'bad' | 'quiet';
 type Figure = { value: string; tone: StatTone };
 
 const COMPLETION: Record<Completion, Figure> = {

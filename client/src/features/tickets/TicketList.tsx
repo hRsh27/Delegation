@@ -191,7 +191,7 @@ export const TicketList = () => {
   const ownScopeOnly = !!user && OWN_SCOPE_ROLES.includes(user.role);
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-(--container-width) flex-col gap-4 pt-2.5">
+    <div className="mx-auto flex w-full min-w-0 max-w-(--container-width) flex-col gap-3 pt-2.5">
       <PageBackButton />
       <CreatedRangeBanner range={createdRange.range} onClear={createdRange.clear} noun="tickets" />
       <ScoreDrillBanner
@@ -200,7 +200,7 @@ export const TicketList = () => {
         scopeLabel={[scoreDrill.departmentId && departmentNames.get(scoreDrill.departmentId), scoreDrill.storeId && storeNames.get(scoreDrill.storeId)].filter(Boolean).join(', ') || undefined}
       />
 
-      <div className="flex flex-col gap-3 sm:gap-4">
+      <div className="flex flex-col gap-3">
         <h1 className="sr-only">Tickets</h1>
 
         <TicketQuickStats
@@ -284,69 +284,69 @@ export const TicketList = () => {
         />
       </div>
 
-      <div ref={resultsTopRef} className="scroll-mt-24" aria-hidden />
-
-      {isError && (
-        <InlineError
-          message="Tickets didn't load. Check your connection and try again."
-          onRetry={() => { void refetch(); }}
-        />
-      )}
-
-      {!isPending && !isError && !paged && (allTicketsData?.length ?? 0) >= BOARD_MAX_TICKETS && (
-        <NoticeBanner tone="warning" icon={AlertCircle}>
-          Showing the newest {BOARD_MAX_TICKETS.toLocaleString()} tickets. Older ones are not listed here.
-        </NoticeBanner>
-      )}
-
-      {!isPending && !isError && organizer.resultTotal === 0 && (
-        <EmptyState
-          icon={Inbox}
-          size="compact"
-          title={organizer.hasActiveFilters ? 'No tickets match' : 'No tickets yet'}
-          description={organizer.hasActiveFilters
-            ? organizer.quickFilter
-              ? `No ${{ pending: 'pending', completed: 'completed', due: 'on time', delayed: 'delayed' }[organizer.quickFilter]} tickets right now. Clear the filter to see all of them.`
-              : 'Nothing fits these filters. Clear them to see more.'
-            : 'Tickets you raise or are given show up here.'}
-          action={organizer.hasActiveFilters ? { label: 'Clear all filters', onClick: organizer.handleResetFilters } : { label: 'New ticket', onClick: () => setShowForm(true) }}
-        />
-      )}
-
-      <div ref={stageRef} className="relative empty:hidden">
-        {isPending && <TicketListSkeleton view={organizer.view} />}
-
-        {organizer.view === 'list' && !isPending && organizer.resultTotal > 0 && (
-          <TicketGroupedList
-            groups={organizer.groups}
-            groupBy={organizer.groupBy}
-            onSelectTicket={setSelectedTicket}
-            departmentNames={departmentNames}
+      <div ref={resultsTopRef} className="flex scroll-mt-24 flex-col gap-3">
+        {isError && (
+          <InlineError
+            message="Tickets didn't load. Check your connection and try again."
+            onRetry={() => { void refetch(); }}
           />
         )}
 
-        {organizer.view === 'board' && !isPending && organizer.resultTotal > 0 && (
-          <TicketBoard
-            tickets={organizer.sorted}
-            departmentNames={departmentNames}
-            onOpen={setSelectedTicket}
+        {!isPending && !isError && !paged && (allTicketsData?.length ?? 0) >= BOARD_MAX_TICKETS && (
+          <NoticeBanner tone="warning" icon={AlertCircle}>
+            Showing the newest {BOARD_MAX_TICKETS.toLocaleString()} tickets. Older ones are not listed here.
+          </NoticeBanner>
+        )}
+
+        {!isPending && !isError && organizer.resultTotal === 0 && (
+          <EmptyState
+            icon={Inbox}
+            size="compact"
+            title={organizer.hasActiveFilters ? 'No tickets match' : 'No tickets yet'}
+            description={organizer.hasActiveFilters
+              ? organizer.quickFilter
+                ? `No ${{ pending: 'pending', completed: 'completed', due: 'on time', delayed: 'delayed' }[organizer.quickFilter]} tickets right now. Clear the filter to see all of them.`
+                : 'Nothing fits these filters. Clear them to see more.'
+              : 'Tickets you raise or are given show up here.'}
+            action={organizer.hasActiveFilters ? { label: 'Clear all filters', onClick: organizer.handleResetFilters } : { label: 'New ticket', onClick: () => setShowForm(true) }}
           />
         )}
 
-        {organizer.view === 'table' && !isPending && organizer.resultTotal > 0 && (
-          <TicketTable
-            tickets={organizer.sorted}
-            departmentNames={departmentNames}
-            storeNames={storeNames}
-            categoryNames={categoryNames}
-            assigneeNames={assigneeNames}
-            onOpen={setSelectedTicket}
-          />
-        )}
+        <div ref={stageRef} className="relative empty:hidden">
+          {isPending && <TicketListSkeleton view={organizer.view} />}
 
-        {organizer.view === 'timeline' && !isPending && organizer.resultTotal > 0 && (
-          <TicketTimeline tickets={organizer.sorted} onOpen={setSelectedTicket} />
-        )}
+          {organizer.view === 'list' && !isPending && organizer.resultTotal > 0 && (
+            <TicketGroupedList
+              groups={organizer.groups}
+              groupBy={organizer.groupBy}
+              onSelectTicket={setSelectedTicket}
+              departmentNames={departmentNames}
+            />
+          )}
+
+          {organizer.view === 'board' && !isPending && organizer.resultTotal > 0 && (
+            <TicketBoard
+              tickets={organizer.sorted}
+              departmentNames={departmentNames}
+              onOpen={setSelectedTicket}
+            />
+          )}
+
+          {organizer.view === 'table' && !isPending && organizer.resultTotal > 0 && (
+            <TicketTable
+              tickets={organizer.sorted}
+              departmentNames={departmentNames}
+              storeNames={storeNames}
+              categoryNames={categoryNames}
+              assigneeNames={assigneeNames}
+              onOpen={setSelectedTicket}
+            />
+          )}
+
+          {organizer.view === 'timeline' && !isPending && organizer.resultTotal > 0 && (
+            <TicketTimeline tickets={organizer.sorted} onOpen={setSelectedTicket} />
+          )}
+        </div>
       </div>
 
       {paged && organizer.totalPages > 1 && (

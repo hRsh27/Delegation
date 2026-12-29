@@ -59,7 +59,6 @@ export const TaskHeadDecision = ({ task, departmentName, departments, nameOf }: 
   };
 
   const raiser = nameOf(task.userId);
-  const assignee = nameOf(task.assigneeId);
 
   return (
     <>
@@ -94,7 +93,6 @@ export const TaskHeadDecision = ({ task, departmentName, departments, nameOf }: 
           noun="delegation"
           itemTitle={task.title}
           raiser={raiser ? { firstName: raiser } : null}
-          assignee={assignee ? { firstName: assignee } : null}
           departmentName={departmentName}
           departments={decisions}
           canDecide={canApprove}
