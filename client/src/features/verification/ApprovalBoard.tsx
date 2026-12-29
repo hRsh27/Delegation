@@ -3,15 +3,28 @@ import { CheckCircle2, SearchX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CompactCardSkeleton, COMPACT_GRID, EmptyState, InlineError } from '../../components';
 import { TableSkeleton } from '../../components/dataTable';
-import { boardGroups } from './approvalBoard';
-import { ApprovalBoardCard } from './ApprovalBoardCard';
-import { ApprovalBoardTable } from './ApprovalBoardTable';
+import type { ApprovalBoardEntry, ApprovalCounts } from '../../api/checklistInstances';
+import { entryKey } from '../checklist/storeBoard/groupStores';
+import { StoreBoardCard } from '../checklist/storeBoard/StoreBoardCard';
+import { StoreBoardTable, type BoardColumn } from '../checklist/storeBoard/StoreBoardTable';
+import { StoreGroupCard } from '../checklist/storeBoard/StoreGroupCard';
+import { boardGroups, responsesPath } from './approvalBoard';
 import type { ApprovalLayout } from './approvalLayout';
-import { StoreGroupCard } from './StoreGroupCard';
+import { PendingChip } from './PendingChip';
 import { RangeFooter } from './RangeFooter';
 import { useApprovalBoardQuery, useApprovalRange } from './useApprovalBoard';
 
 const SKELETON_CARDS = 6;
+
+const COLUMNS: readonly BoardColumn<ApprovalCounts>[] = [
+  { label: 'Pending', value: (c) => c.pending, tone: () => 'text-gold-deep dark:text-gold' },
+  { label: 'Approved', value: (c) => c.approved, tone: () => 'text-success' },
+  { label: 'Sent back', value: (c) => c.sentBack, tone: () => 'text-danger' },
+  { label: 'Total', value: (c) => c.total, tone: () => 'text-text' },
+];
+
+const progressLine = ({ approved, total, sentBack }: ApprovalCounts) =>
+  [`${approved} of ${total} approved`, sentBack > 0 && `${sentBack} sent back`].filter(Boolean).join(' · ');
 
 interface ApprovalBoardProps {
   search: string;
@@ -27,6 +40,8 @@ export const ApprovalBoard = ({ search, storeId = null, layout }: ApprovalBoardP
   const nested = groups.some((group) => group.stores.length > 1);
   const showStore = useMemo(() => new Set(data?.map((entry) => entry.storeId)).size > 1, [data]);
 
+  const pathOf = (entry: ApprovalBoardEntry) => responsesPath(entry, days);
+
   if (isPending && layout === 'table') return <TableSkeleton label="Loading checklists" />;
   if (isPending) {
     return (
@@ -39,15 +54,32 @@ export const ApprovalBoard = ({ search, storeId = null, layout }: ApprovalBoardP
 
   return (
     <div className="flex min-w-0 flex-col gap-2" aria-busy={isPlaceholderData}>
-      {groups.length > 0 ? layout === 'table' ? <ApprovalBoardTable groups={groups} days={days} /> : (
+      {groups.length > 0 ? layout === 'table' ? <StoreBoardTable caption="Checklists sent in for approval" heading="Checklist" groups={groups} columns={COLUMNS} pathOf={pathOf} /> : (
         <ul className={cn(COMPACT_GRID, nested && 'items-start')}>
-          {groups.map((group) => (
-            <li key={group.key} className="grid min-w-0">
-              {group.stores.length > 1
-                ? <StoreGroupCard group={group} days={days} />
-                : <ApprovalBoardCard entry={group.stores[0]} days={days} showStore={showStore} />}
-            </li>
-          ))}
+          {groups.map((group) => {
+            const { key, name, stores, total, approved, sentBack } = group;
+            return (
+              <li key={key} className="grid min-w-0">
+                {stores.length > 1 ? (
+                  <StoreGroupCard
+                    name={name}
+                    line={progressLine(group)}
+                    chip={<PendingChip pending={group.pending} />}
+                    stores={stores.map((entry) => ({ key: entryKey(entry), storeName: entry.storeName, to: pathOf(entry), line: progressLine(entry), chip: <PendingChip pending={entry.pending} /> }))}
+                  />
+                ) : (
+                  <StoreBoardCard
+                    name={name}
+                    storeName={showStore ? stores[0].storeName : undefined}
+                    to={pathOf(stores[0])}
+                    line={progressLine(group)}
+                    chip={<PendingChip pending={group.pending} />}
+                    figures={[{ label: 'Total', value: total }, { label: 'Approved', value: approved, tone: 'text-success' }, { label: 'Sent back', value: sentBack, tone: 'text-danger' }]}
+                  />
+                )}
+              </li>
+            );
+          })}
         </ul>
       ) : data?.length ? (
         <EmptyState icon={SearchX} title="No checklists match" description="Try another name or store." />

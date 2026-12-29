@@ -25,7 +25,7 @@ export const RunStatusChips = ({ instance, now, withVerification = true, lateSho
     <>
       {instance.isCritical && !isComplete && <IconChip icon={ShieldAlert} tone="bg-priority-critical" label="Critical" title="The department head can complete it if it is missed" />}
       {doneLate && <IconChip icon={Clock} tone="bg-status-progress" label="Done late" />}
-      {closed && <IconChip icon={AlarmClockOff} tone="bg-alert" label="Missed" title={closedAt ? `Missed, closed ${closedAt}` : undefined} />}
+      {closed && <IconChip icon={AlarmClockOff} tone="bg-alert" label="Missed" title={closedAt ? `Missed, closed at ${closedAt}` : undefined} />}
       {opensLabel && <IconChip icon={CalendarClock} tone="bg-coral-500" label={opensLabel} />}
       {showStatus && <StatusChip status={chipStatus} title={dueTooltip(instance, chipStatus, now)} />}
       {reviewed && <RunVerificationChip instance={instance} />}

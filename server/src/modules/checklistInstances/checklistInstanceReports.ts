@@ -18,7 +18,7 @@ import {
     checklistDefinitions,
 
 } from "../../db/schema/index.js"
-import { eq, and, inArray, desc, asc, sql, gt, gte, isNull, lte, lt, ne } from "drizzle-orm"
+import { eq, and, inArray, desc, asc, sql, gt, isNull, lte, ne } from "drizzle-orm"
 import { isHandedIn, runDeadlineMs } from "./checklistRunEnd.js"
 import { doneWithPhotoOn } from "./answerPhotoSql.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
@@ -26,12 +26,12 @@ import { env } from "../../config/env.js"
 import { checklistReportService, type ChecklistReportQuery } from "./checklistReport.service.js"
 import { unansweredWeightExpr, weightedGoodExpr, weightedScoredExpr, weightedGoodForDepartment, weightedScoredForDepartment } from "../checklistReports/checklistReport.service.js"
 import type { ChecklistReportScope } from "./checklistReportScope.js"
-import { addDays, asOrgDay } from "./checklistReportRange.js"
+import { auditInDays } from "./auditDay.js"
 import { hasExtraDay, isIdleHolidayRun, loadOffDayRules, type RunAssignee } from "../scores/offDayRules.js"
 import { isRankable, metDeadlinePct, onTimeOfFinishedPct, pooledCompliancePct, runCompletionPct, tallyRuns, type RunOutcome } from "../scores/scoreFormulas.js"
 import { isAdminOrPc } from "../../utils/roles.js"
 import { clockParts } from "../../utils/clock.js"
-import { notAuditExpr, parentNotDeletedExpr, paginate, buildMeta, isHod, instanceInWholeDepartmentCondition, instanceInTeamCondition, headTeamOf, dayStartUtc } from "./checklistInstanceShared.js"
+import { notAuditExpr, parentNotDeletedExpr, paginate, buildMeta, isHod, instanceInWholeDepartmentCondition, instanceInTeamCondition, headTeamOf } from "./checklistInstanceShared.js"
 import { addRunQuestions, emptyQuestionTally, fillCountsOf, type FillCounts, type QuestionTally } from "./fillCounts.js"
 import { foldDayStates } from "./foldDayStates.js"
 import { exhibitionDayCover } from "./exhibitionRunPlan.js"
@@ -45,8 +45,8 @@ export const auditHistory = async (user: AccessTokenPayload, filter: { from?: st
     const conditions = [eq(checklistInstanceItemSubmissions.isDone, true), parentNotDeletedExpr]
     if (filter.personId) conditions.push(eq(checklistInstanceItemSubmissions.userId, filter.personId))
     if (filter.storeId) conditions.push(eq(checklistInstances.storeId, filter.storeId))
-    if (filter.from) conditions.push(gte(checklistInstances.periodStart, dayStartUtc(asOrgDay(filter.from))))
-    if (filter.to) conditions.push(lt(checklistInstances.periodStart, dayStartUtc(addDays(asOrgDay(filter.to), 1))))
+    const inDays = auditInDays(filter)
+    if (inDays) conditions.push(inDays)
     if (!isAdminOrPc(user.role)) {
         const teamOf = headTeamOf(user)
         if (!teamOf) return { data: [], meta: buildMeta(p, 0) }

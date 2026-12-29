@@ -1002,6 +1002,13 @@
       "when": 1796202000000,
       "tag": "0142_stays_open_until_done",
       "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "5",
+      "when": 1796288400000,
+      "tag": "0143_audit_yes_earns_mark",
+      "breakpoints": true
     }
   ]
 }

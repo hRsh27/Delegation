@@ -4,7 +4,8 @@ import { useSearchParams } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
 import { checklistInstanceApi, type ApprovalResponseStatus } from '../../api/checklistInstances';
 import { handleQueryRetry } from '../../lib/queryHelpers';
-import { boardGroups, entryKey, RANGE_STEPS, rangeFrom, type RangeDays } from './approvalBoard';
+import { entryKey } from '../checklist/storeBoard/groupStores';
+import { boardGroups, RANGE_STEPS, rangeFrom, type RangeDays } from './approvalBoard';
 
 const RESPONSES_PAGE_SIZE = 30;
 const STALE_MS = 30_000;

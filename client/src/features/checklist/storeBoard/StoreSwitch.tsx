@@ -1,23 +1,22 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { SlidingTabs, type SlidingTabOption } from '../../components';
-import type { ApprovalBoardEntry } from '../../api/checklistInstances';
-import { entryKey } from './approvalBoard';
+import { SlidingTabs, type SlidingTabOption } from '../../../components';
+import { entryKey, type StoreEntry } from './groupStores';
 
-interface StoreSwitchProps {
-  stores: readonly ApprovalBoardEntry[];
+interface StoreSwitchProps<E extends StoreEntry> {
+  stores: readonly (E & { pending?: number })[];
   value: string;
-  onPick: (store: ApprovalBoardEntry) => void;
+  onPick: (store: E) => void;
 }
 
-/** Moves between the stores of one checklist. The badge is how many still wait there. */
-export const StoreSwitch = ({ stores, value, onPick }: StoreSwitchProps) => {
+/** Moves between the stores of one checklist. The badge is how many still wait there, where that is known. */
+export const StoreSwitch = <E extends StoreEntry>({ stores, value, onPick }: StoreSwitchProps<E>) => {
   const options = useMemo((): SlidingTabOption<string>[] => [...stores]
     .sort((a, b) => a.storeName.localeCompare(b.storeName))
     .map((store) => ({
       value: entryKey(store),
       label: store.storeName,
       badge: store.pending,
-      ariaLabel: store.pending > 0 ? `${store.storeName}, ${store.pending} pending` : store.storeName,
+      ariaLabel: store.pending ? `${store.storeName}, ${store.pending} pending` : store.storeName,
     })), [stores]);
   const holder = useRef<HTMLDivElement>(null);
   // With many stores the row scrolls sideways, so the open one is brought into view.

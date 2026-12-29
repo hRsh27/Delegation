@@ -53,10 +53,11 @@ export const getMine = async (userId: string, options: {
     from?: string
     to?: string
     hideEnded?: boolean
+    currentOnly?: boolean
 } = {}) => {
-    const { status, page, limit, storeId, recurrence, cadence, verificationStatus, departmentId, assigneeIds, includeDeleted, from, to, hideEnded } = options
+    const { status, page, limit, storeId, recurrence, cadence, verificationStatus, departmentId, assigneeIds, includeDeleted, from, to, hideEnded, currentOnly } = options
     const p = paginate(page, limit)
-    const where = instanceConditions({ userId, status, storeId, recurrence, cadence, verificationStatus, departmentId, assigneeIds, includeDeleted, from, to, hideEnded })
+    const where = instanceConditions({ userId, status, storeId, recurrence, cadence, verificationStatus, departmentId, assigneeIds, includeDeleted, from, to, hideEnded, currentOnly })
 
     const total = await countInstances(where)
     const instanceRows = await db.select().from(checklistInstances)

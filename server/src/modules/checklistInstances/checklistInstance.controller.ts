@@ -14,6 +14,7 @@ import { followsReviewedRuns, isAdminOrPc } from "../../utils/roles.js"
 import { routeParam } from "../../utils/routeParam.js"
 import { resetRunResponses } from "./checklistRunReset.js"
 import { parseCadence } from "./checklistCadence.js"
+import { auditBoard, auditRuns, auditRunsQuerySchema } from "./auditRuns.js"
 import { headTeamOf, type InstanceListFilter } from "./checklistInstanceShared.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 
@@ -45,6 +46,7 @@ export const checklistInstanceController = {
             assigneeIds: parseIdsParam(req.query.assigneeIds),
             includeDeleted: false,
             hideEnded: !(isAdminOrPc(req.user!.role)),
+            currentOnly: req.query.current === "1",
             from,
             to,
             page,
@@ -67,6 +69,7 @@ export const checklistInstanceController = {
             storeId,
             status,
             cadence: parseCadence(req.query.cadence),
+            withoutAudits: req.query.withoutAudits === "1",
             assigneeId,
             ...teamScopeOf(req.user!),
             excludeUserId: wantsOthersOnly(req) ? req.user!.sub : undefined,
@@ -95,6 +98,16 @@ export const checklistInstanceController = {
     approvalResponses: asyncHandler(async (req: Request, res: Response) => {
         const query = approvalResponsesQuerySchema.parse(req.query)
         res.json({ success: true, ...(await approvalResponses(req.user!, routeParam(req, "definitionId"), query)) })
+    }),
+
+    auditRuns: asyncHandler(async (req: Request, res: Response) => {
+        const result = await auditRuns(teamScopeOf(req.user!), auditRunsQuerySchema.parse(req.query))
+        res.json({ success: true, ...result })
+    }),
+
+    auditBoard: asyncHandler(async (req: Request, res: Response) => {
+        const data = await auditBoard(teamScopeOf(req.user!), auditRunsQuerySchema.parse(req.query))
+        res.json({ success: true, data })
     }),
 
     auditHistory: asyncHandler(async (req: Request, res: Response) => {

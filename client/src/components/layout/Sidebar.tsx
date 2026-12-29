@@ -84,6 +84,7 @@ const ARCHIVED_DELEGATIONS_CHILD: NavChild = { to: '/tasks/archived', label: 'Ar
 const REVIEW_QUEUE_CHILD: NavChild = { to: '/checklists/approvals', label: 'To review' };
 const CHECKLIST_TEAM_CHILD: NavChild = { to: '/checklists/team', label: 'Team', isActive: (at) => at.pathname === '/checklists/team' && !isAuditTab(at) };
 const CHECKLIST_AUDIT_CHILD: NavChild = { to: '/checklists/team?cadence=AUDIT&status=all', label: 'Audit', isActive: isAuditTab };
+const CHECKLIST_AUDIT_HISTORY_CHILD: NavChild = { to: '/checklists/audit-history', label: 'Audit history' };
 const CHECKLIST_HISTORY_CHILD: NavChild = { to: '/checklists/history', label: 'History' };
 const CHECKLIST_WEEKLY_CHILD: NavChild = { to: '/checklists/weekly', label: 'Report' };
 
@@ -247,7 +248,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
         ...item,
         ...(isAdmin || isPC ? { quickCreateTo: '/admin/scheduled-checklists/builder', createLabel: 'New checklist' } : {}),
         ...(isAdmin || isPC || isManager || isSenior
-          ? { children: [CHECKLIST_TEAM_CHILD, CHECKLIST_AUDIT_CHILD, CHECKLIST_HISTORY_CHILD, ...(isAdmin || isPC ? [CHECKLIST_WEEKLY_CHILD] : [])] }
+          ? { children: [CHECKLIST_TEAM_CHILD, CHECKLIST_AUDIT_CHILD, CHECKLIST_AUDIT_HISTORY_CHILD, CHECKLIST_HISTORY_CHILD, ...(isAdmin || isPC ? [CHECKLIST_WEEKLY_CHILD] : [])] }
           : user?.role === 'APPROVAL_MANAGER' ? { children: [CHECKLIST_TEAM_CHILD, CHECKLIST_AUDIT_CHILD] }
           : hasReviewsWaiting ? { children: [REVIEW_QUEUE_CHILD] } : {}),
       };
@@ -563,7 +564,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
         {navOverflowsBelow && (
           <div
             aria-hidden="true"
-            className="absolute bottom-0 inset-x-0 h-6 bg-gradient-to-t from-surface to-transparent pointer-events-none"
+            className="absolute bottom-0 inset-x-0 h-12 bg-gradient-to-t from-surface from-35% to-transparent pointer-events-none"
           />
         )}
         </div>
