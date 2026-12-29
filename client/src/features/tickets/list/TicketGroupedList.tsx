@@ -10,6 +10,7 @@ interface TicketGroup {
   key: string;
   label: string;
   tickets: Ticket[];
+  startIndex: number;
 }
 
 interface TicketGroupedListProps {
@@ -44,10 +45,11 @@ const TicketGroupedListComponent = ({
             />
 
             <ul className={cn('grid flex-1 grid-cols-1 gap-3', groupColumns(group.tickets.length))}>
-              {group.tickets.map((ticket) => (
+              {group.tickets.map((ticket, i) => (
                 <li key={ticket.id} className="min-w-0">
                   <TicketListCard
                     ticket={ticket}
+                    index={group.startIndex + i}
                     onOpen={onSelectTicket}
                     departmentName={groupBy === 'department' ? undefined : departmentNames.get(ticket.departmentId ?? '')}
                     hideAssignee={groupBy === 'assignee'}

@@ -1,101 +1,58 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, History } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { PhotoTile } from '../../../components/thumbImage';
-import { CountBadge } from '../../../components/countBadge';
 import { TONE } from '../../../components/activityTimeline/activityTones';
-import { useSharedNow } from '../../../lib/useSharedNow';
-import { timeAgo } from '../../../lib/ticketProgress';
-import { formatDayYearTime } from '../../../lib/dateFormat';
-import { ROLE_LABEL } from '../../admin/roleBadge';
-import type { Role } from '../../../api/auth';
+import { formatDayTime } from '../../../lib/dateFormat';
+import { isProgressUpdate } from '../../../lib/ticketProgress';
 import type { Ticket } from '../../../api/ticket';
-import { UPLOADS_BASE, DETAIL_SECTION_HEADING, DETAIL_SECTION_TILE } from './detailConstants';
-import { historySteps, type HistoryStep } from './historySteps';
+import { historySteps } from './historySteps';
+import { StatusPhotos } from './StatusPhotos';
 
 interface TicketStatusHistoryProps {
   ticket: Ticket;
   departmentName?: string;
+  /** Work updates are listed on their own while the work is going on, so they are left out here. */
+  hideWorkUpdates: boolean;
+  /** The hand-in whose note and photos are already at the top of the sheet. */
+  handInId?: string;
   onPreview: (url: string, group?: string[]) => void;
 }
 
 const VISIBLE_STEPS = 4;
 
-const byLine = ({ who, whoNote }: HistoryStep) => {
-  if (!who) return whoNote ?? null;
-  const name = `${who.firstName} ${who.lastName ?? ''}`.trim();
-  const role = who.role ? ROLE_LABEL[who.role as Role] : null;
-  return role ? `${name} · ${role}` : name;
-};
-
-export const TicketStatusHistory = ({ ticket, departmentName, onPreview }: TicketStatusHistoryProps) => {
-  const now = useSharedNow();
+export const TicketStatusHistory = ({ ticket, departmentName, hideWorkUpdates, handInId, onPreview }: TicketStatusHistoryProps) => {
   const [showAll, setShowAll] = useState(false);
-  const steps = historySteps(ticket, departmentName);
+  const steps = historySteps(hideWorkUpdates ? { ...ticket, statusUpdates: ticket.statusUpdates.filter((u) => !isProgressUpdate(u)) } : ticket, departmentName);
   const hidden = steps.length - VISIBLE_STEPS;
   // One hidden step is not worth a tap.
   const collapsible = hidden > 1;
   const shown = collapsible && !showAll ? steps.slice(0, VISIBLE_STEPS) : steps;
 
   return (
-    <section className="flex min-w-0 flex-col gap-3">
-      <h3 className={DETAIL_SECTION_HEADING}>
-        <span className={DETAIL_SECTION_TILE} aria-hidden="true"><History size={14} strokeWidth={2.25} /></span>
-        Status history
-        <CountBadge count={steps.length} max={99} label={`${steps.length} steps`} />
-      </h3>
-
+    <section aria-label="Progress" className="flex min-w-0 flex-col gap-2">
+      <h3 className="t-card font-display font-bold text-text">Progress</h3>
       <ol className="flex flex-col">
-        {shown.map((step, i) => {
-          const Icon = step.icon;
-          const latest = i === 0;
-          const by = byLine(step);
-          const group = (step.photos ?? []).map((p) => `${UPLOADS_BASE}${p.url}`);
+        {shown.map(({ id, icon: Icon, tone, label, who, whoNote, at, remark, photos, pending }, index) => {
+          const isLast = index === shown.length - 1;
+          const told = id === handInId;
           return (
-            <li key={step.id} className="group/step relative flex gap-3 pb-4 last:pb-0">
-              <span className="absolute bottom-0 left-[13px] top-8 w-0.5 rounded-full bg-border group-last/step:hidden" aria-hidden="true" />
-              <span
-                className={cn(
-                  'flex size-7 shrink-0 items-center justify-center rounded-full',
-                  step.pending ? 'border border-primary-500/50 text-primary-600 dark:text-primary-300' : cn('text-white', TONE[step.tone]),
-                )}
-                aria-hidden="true"
-              >
-                <Icon size={14} strokeWidth={2.5} />
-              </span>
-
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <div className="flex flex-col">
-                  <div className="flex min-h-7 items-center justify-between gap-3">
-                    <p className={cn('min-w-0 text-sm font-display', latest ? 'font-bold text-text' : 'font-semibold text-text-secondary')}>{step.label}</p>
-                    {step.at && (
-                      <time dateTime={step.at} title={formatDayYearTime(new Date(step.at))} className="shrink-0 t-meta text-text-muted tabular-nums">
-                        {timeAgo(step.at, now)}
-                      </time>
-                    )}
-                  </div>
-                  {by && <p className="t-meta text-text-muted">{by}</p>}
-                </div>
-
-                {step.remark && (
-                  <p className="self-start rounded-lg bg-surface-hover/60 px-2.5 py-1.5 text-sm leading-relaxed text-text-secondary whitespace-pre-wrap break-words">
-                    {step.remark}
-                  </p>
-                )}
-
-                {step.photos && step.photos.length > 0 && (
-                  <div className="grid grid-cols-[repeat(auto-fill,3.5rem)] gap-1.5">
-                    {step.photos.map((photo, n) => (
-                      <PhotoTile
-                        key={photo.id}
-                        src={group[n]!}
-                        alt={`proof photo ${n + 1} of ${group.length}`}
-                        live={photo.captureMethod === 'LIVE'}
-                        onOpen={() => onPreview(group[n]!, group)}
-                      />
-                    ))}
-                  </div>
-                )}
+            <li key={id} className="flex gap-3">
+              <div className="flex flex-col items-center">
+                <span
+                  aria-hidden="true"
+                  className={cn('flex size-6 shrink-0 items-center justify-center rounded-full', pending ? 'border border-primary-500/50 text-primary-600 dark:text-primary-300' : cn('text-white', TONE[tone]))}
+                >
+                  <Icon className="size-3.5" />
+                </span>
+                {!isLast && <span className="my-1 min-h-3 w-0.5 flex-1 rounded-full bg-border" aria-hidden="true" />}
+              </div>
+              <div className={cn('flex min-w-0 flex-1 flex-col gap-1 pt-0.5', !isLast && 'pb-3')}>
+                <p className="flex flex-wrap items-baseline justify-between gap-x-3 t-meta">
+                  <span className="font-display font-semibold text-text">{label}</span>
+                  <span className="tabular-nums text-text-muted">{[who?.firstName ?? whoNote, at && formatDayTime(new Date(at))].filter(Boolean).join(', ')}</span>
+                </p>
+                {remark && !told && <p className="t-meta leading-relaxed whitespace-pre-wrap break-words text-text-secondary">{remark}</p>}
+                {!told && <StatusPhotos photos={photos} noun="proof photo" onPreview={onPreview} />}
               </div>
             </li>
           );
@@ -107,10 +64,10 @@ export const TicketStatusHistory = ({ ticket, departmentName, onPreview }: Ticke
           type="button"
           onClick={() => setShowAll((v) => !v)}
           aria-expanded={showAll}
-          className="inline-flex h-9 cursor-pointer items-center gap-1 self-start rounded-lg px-2 t-meta font-display font-semibold text-primary-700 outline-none transition-colors duration-150 hover:bg-primary-500/10 focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300 pointer-coarse:h-11"
+          className="inline-flex h-9 cursor-pointer items-center gap-1 self-start rounded-lg px-2 -ml-2 t-meta font-display font-semibold text-primary-700 outline-none transition-colors duration-150 hover:bg-primary-500/10 focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300 pointer-coarse:h-11"
         >
           {showAll ? 'Show less' : `Show ${hidden} earlier steps`}
-          {showAll ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+          <ChevronDown className={cn('size-4 transition-transform duration-150', showAll && 'rotate-180')} aria-hidden="true" />
         </button>
       )}
     </section>

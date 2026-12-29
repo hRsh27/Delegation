@@ -1,16 +1,15 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { Building2, CalendarDays, Flag, ShieldCheck, Tag as TagIcon, UserRound, UserRoundPen, type LucideIcon } from 'lucide-react';
+import { Building2, CalendarDays, Flag, ShieldCheck, Tag as TagIcon, UserRound, UserRoundPen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DatePicker } from '../../components';
 import { PriorityChip } from '../../components/priorityChip';
 import { TagChip } from '../../components/tagChip';
 import { TatChip } from '../../components/tatChip';
 import { DETAIL_ASIDE_CLASS } from '../../components/detailLayout';
+import { DETAIL_LINE_EMPTY, DETAIL_LINE_VALUE, DetailField, DetailLine, DetailLines, DetailPerson } from '../../components/detailLines';
 import { ItemScoreCard } from '../../components/itemScoreCard/ItemScoreCard';
-import { avatarColorClass } from '../../lib/avatarColors';
 import { formatDayTime } from '../../lib/dateFormat';
-import { getInitials } from '../../lib/getInitials';
 import { taskScore } from '../../lib/itemScore';
 import { useSharedNow } from '../../lib/useSharedNow';
 import { AssigneeField } from '../assignees/AssigneeField';
@@ -25,9 +24,6 @@ import { TaskPriorityChipPicker } from './TaskPriorityChipPicker';
 import { taskTat } from './taskTat';
 import type { Task, UpdateTaskPayload } from '../../api/task';
 import type { AssignableUser } from '../../api/users';
-
-const VALUE_CLASS = 't-card font-display font-semibold text-text break-words';
-const LIST_CLASS = 'flex flex-col max-lg:rounded-xl max-lg:border max-lg:border-border/60 max-lg:px-3';
 
 interface TaskPropertiesProps {
   task: Task;
@@ -48,64 +44,38 @@ interface TaskPropertiesProps {
   onChangeDepartment: (departmentId: string | null) => void;
 }
 
-const Line = ({ label, icon: Icon, children }: { label: string; icon: LucideIcon; children: ReactNode }) => (
-  <div className="flex min-h-10 items-center justify-between gap-4 border-b border-border/50 py-1.5 last:border-b-0">
-    <dt className="flex shrink-0 items-center gap-2 t-meta text-text-muted">
-      <Icon className="size-4" aria-hidden="true" />
-      {label}
-    </dt>
-    <dd className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1.5 text-right">{children}</dd>
-  </div>
-);
-
-const Field = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex min-w-0 flex-col gap-1.5">
-    <p className="t-label">{label}</p>
-    {children}
-  </div>
-);
-
-const Person = ({ name }: { name: string }) => (
-  <span className="inline-flex min-w-0 items-center gap-1.5">
-    <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full t-meta font-bold text-white', avatarColorClass(name))} aria-hidden="true">
-      {getInitials(name).slice(0, 1)}
-    </span>
-    <span className={VALUE_CLASS}>{name}</span>
-  </span>
-);
-
 const DueLine = ({ task }: { task: Task }) => {
   const tat = taskTat(task, useSharedNow());
   return (
-    <Line label="Due" icon={CalendarDays}>
+    <DetailLine label="Due" icon={CalendarDays}>
       {task.dueDate
-        ? <span className={cn(VALUE_CLASS, 'tabular-nums', tat.state === 'late' && 'text-danger')}>{formatDayTime(new Date(task.dueDate))}</span>
-        : <span className="t-meta text-text-muted">No due date</span>}
+        ? <span className={cn(DETAIL_LINE_VALUE, 'tabular-nums', tat.state === 'late' && 'text-danger')}>{formatDayTime(new Date(task.dueDate))}</span>
+        : <span className={DETAIL_LINE_EMPTY}>No due date</span>}
       <TatChip tat={tat} compact hideNone />
-    </Line>
+    </DetailLine>
   );
 };
 
 const PropertyLines = ({ task, departmentName, currentUserId, nameOf }: { departmentName?: string } & Pick<TaskPropertiesProps, 'task' | 'currentUserId' | 'nameOf'>) => {
   const people = taskAssigneeIds(task).map((id) => ({ id, name: nameOf(id) ?? 'Someone' }));
   return (
-    <dl className={LIST_CLASS}>
-      <Line label="Assigned to" icon={UserRound}>
-        {people.length ? people.map((p) => <Person key={p.id} name={p.name} />) : <span className="t-meta text-text-muted">Nobody yet</span>}
-      </Line>
+    <DetailLines>
+      <DetailLine label="Assigned to" icon={UserRound}>
+        {people.length ? people.map((p) => <DetailPerson key={p.id} name={p.name} />) : <span className={DETAIL_LINE_EMPTY}>Nobody yet</span>}
+      </DetailLine>
       <DueLine task={task} />
-      <Line label="Priority" icon={Flag}><PriorityChip meta={PRIORITY_MAP[task.priority]} /></Line>
-      {departmentName && <Line label="Team" icon={Building2}><span className={VALUE_CLASS}>{departmentName}</span></Line>}
-      <Line label="Given by" icon={UserRoundPen}><span className={VALUE_CLASS}>{task.userId === currentUserId ? 'You' : nameOf(task.userId) ?? 'Someone'}</span></Line>
+      <DetailLine label="Priority" icon={Flag}><PriorityChip meta={PRIORITY_MAP[task.priority]} /></DetailLine>
+      {departmentName && <DetailLine label="Team" icon={Building2}><span className={DETAIL_LINE_VALUE}>{departmentName}</span></DetailLine>}
+      <DetailLine label="Given by" icon={UserRoundPen}><span className={DETAIL_LINE_VALUE}>{task.userId === currentUserId ? 'You' : nameOf(task.userId) ?? 'Someone'}</span></DetailLine>
       {!!task.reviewers?.length && (
-        <Line label="Reviewers" icon={ShieldCheck}>
-          <span className={VALUE_CLASS}>{task.reviewers.map((r) => `${r.firstName}${r.lastName ? ` ${r.lastName}` : ''}`).join(', ')}</span>
-        </Line>
+        <DetailLine label="Reviewers" icon={ShieldCheck}>
+          <span className={DETAIL_LINE_VALUE}>{task.reviewers.map((r) => `${r.firstName}${r.lastName ? ` ${r.lastName}` : ''}`).join(', ')}</span>
+        </DetailLine>
       )}
       {!!task.tags?.length && (
-        <Line label="Labels" icon={TagIcon}>{task.tags.map((tag) => <TagChip key={tag.id} tag={tag} />)}</Line>
+        <DetailLine label="Labels" icon={TagIcon}>{task.tags.map((tag) => <TagChip key={tag.id} tag={tag} />)}</DetailLine>
       )}
-    </dl>
+    </DetailLines>
   );
 };
 
@@ -163,7 +133,7 @@ const PropertyFields = ({
   return (
     <div className="flex flex-col gap-4">
       {canAssign && canReassign && (
-        <Field label="Assigned to">
+        <DetailField label="Assigned to">
           <AssigneeField
             hideLabel
             selectedIds={selectedIds}
@@ -171,18 +141,18 @@ const PropertyFields = ({
             users={pickerUsers}
             isLoading={isLoadingUsers}
           />
-        </Field>
+        </DetailField>
       )}
       {canEditDetails && (
         <>
-          <Field label="Due">
+          <DetailField label="Due">
             <DatePicker due commitOnClose className="w-full" value={task.dueDate ? new Date(task.dueDate) : null} onChange={saveDue} placeholder="Add due date" />
-          </Field>
-          <Field label="Priority">
+          </DetailField>
+          <DetailField label="Priority">
             <TaskPriorityChipPicker value={task.priority} onChange={(v) => onUpdate({ priority: v })} fullWidth />
-          </Field>
+          </DetailField>
           {canReassign && (
-            <Field label="Team">
+            <DetailField label="Team">
               <TaskFormDepartmentField
                 hideLabel
                 value={task.departmentId ?? ''}
@@ -195,9 +165,9 @@ const PropertyFields = ({
                 isLoading={isLoadingDepts}
                 triggerClassName={PROPERTY_TRIGGER_CLASS}
               />
-            </Field>
+            </DetailField>
           )}
-          <Field label="Labels"><LabelsEditor task={task} canCreate={canCreateLabels} onUpdate={onUpdate} /></Field>
+          <DetailField label="Labels"><LabelsEditor task={task} canCreate={canCreateLabels} onUpdate={onUpdate} /></DetailField>
         </>
       )}
     </div>

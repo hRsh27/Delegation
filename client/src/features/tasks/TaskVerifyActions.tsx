@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Check, CheckCircle2, Undo2, Loader2 } from 'lucide-react';
-import { Button } from '../../components';
+import { Check, Undo2, Loader2 } from 'lucide-react';
+import { ApprovalButtons } from '../../components/detailActions';
 import { StatusRemarkDialog } from '../../components/statusRemarkDialog';
 import { useVerifyTaskMutation } from './hook';
 import { TaskStatusChip } from './TaskStatusChip';
@@ -76,27 +76,15 @@ export const TaskVerifyActions = ({ task, compact = false, onDecided, nested = f
   }
 
   return (
-    <div className="grid grid-cols-2 gap-2 max-sm:flex-1 sm:w-80" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-      <Button
-        className="h-11 bg-success-strong px-2 font-display text-white hover:opacity-95 focus-visible:ring-success"
-        aria-label={finalApproval ? 'Approve' : 'Approve, send to PC'}
+    <>
+      <ApprovalButtons
+        finalApproval={finalApproval}
+        isApproving={verifyMut.isPending && !sendingBack}
         disabled={verifyMut.isPending}
-        isLoading={verifyMut.isPending && !sendingBack}
-        onClick={approve}
-      >
-        {!(verifyMut.isPending && !sendingBack) && <CheckCircle2 aria-hidden="true" />}
-        Approve
-      </Button>
-      <Button
-        variant="outline"
-        className="h-11 px-2 font-display text-text"
-        disabled={verifyMut.isPending}
-        onClick={() => setSendingBack(true)}
-      >
-        <Undo2 aria-hidden="true" />
-        Send back
-      </Button>
+        onApprove={approve}
+        onSendBack={() => setSendingBack(true)}
+      />
       {sendBackDialog}
-    </div>
+    </>
   );
 };
