@@ -28,11 +28,12 @@ const reasonsOf = (d: PersonAttentionDetail) => {
   const count = (n: number, one: string, many: string) => (n > 0 ? `${n} ${n === 1 ? one : many}` : null);
   return [
     count(d.runs.filter((r) => r.state === 'missed').length, 'checklist not filled', 'checklists not filled'),
+    count(d.runs.filter((r) => r.state === 'draft').length, 'filled but not submitted', 'filled but not submitted'),
     count(d.runs.filter((r) => r.closingSoon).length, 'closes within the hour', 'close within the hour'),
     count(d.tickets.filter((t) => t.isOverdue).length, 'ticket overdue', 'tickets overdue'),
     count(d.delegations.filter((t) => t.overdue).length, 'delegation overdue', 'delegations overdue'),
     count(d.runs.filter((r) => r.state === 'not_started').length, 'not started yet', 'not started yet'),
-    count(d.runs.filter((r) => r.state === 'to_submit').length, 'ticked but not submitted', 'ticked but not submitted'),
+    count(d.runs.filter((r) => r.state === 'to_submit').length, 'ready to submit', 'ready to submit'),
     count(d.runs.filter((r) => r.state === 'sent_back').length, 'sent back to fix', 'sent back to fix'),
   ].filter(Boolean).join(', ');
 };

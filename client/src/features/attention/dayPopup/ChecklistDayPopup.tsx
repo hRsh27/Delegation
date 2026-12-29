@@ -2,7 +2,7 @@ import { ListChecks } from 'lucide-react';
 import { InlineError } from '../../../components';
 import type { ChecklistInstance, WeeklyCell, WeeklyReport } from '../../../api/checklistInstances';
 import { splitRunTitle } from '../../checklist/checklistDisplay';
-import { STATE } from '../../checklist/instance/fillMatrixState';
+import { cellLabel } from '../../checklist/instance/fillMatrixState';
 import { useStoresQuery } from '../../checklist/hook';
 import { fullDayOf } from '../attentionDisplay';
 import { useNow } from '../useAttention';
@@ -45,7 +45,7 @@ export const ChecklistDayPopup = ({ place, row, cell, today, runIds, prevDay, ne
     <DayPopupShell
       place={place}
       title={row.name}
-      subtitle={`${cell.date === today ? 'Today' : fullDayOf(cell.date)} · ${list.length > 1 ? `${filled} of ${list.length} filled` : STATE[cell.state].label}`}
+      subtitle={`${cell.date === today ? 'Today' : fullDayOf(cell.date)} · ${list.length > 1 ? `${filled} of ${list.length} filled` : cellLabel(cell)}`}
       lead={<span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-600 text-white" aria-hidden="true"><ListChecks size={16} /></span>}
       onPrev={onPrev}
       onNext={onNext}

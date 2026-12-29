@@ -287,8 +287,8 @@ describe("audits", () => {
         expect((await call("admin", "delete", `/checklist-instance-item-submission-images/${added.body.data[0].id}`)).status).toBe(400)
 
         const page = await checklistSubmissionsService.list(checklistSubmissionsQuerySchema.parse({ storeIds: storeId, from: today, to: today, status: "all" }))
-        // (6/7 + 0) / 2 + 1 = 1.4286 of 2 marks. The percent comes from that, not from the rounded 1.4.
-        expect(page.rows.find((r) => r.id === run.id)).toMatchObject({ pointsEarned: 1.4, pointsMax: 2, pointsPct: 71.4 })
+        // (6/7 + 0) / 2 + 1 = 1.4286 of 2 marks, to two decimals. The percent comes from that, not from the rounded 1.4.
+        expect(page.rows.find((r) => r.id === run.id)).toMatchObject({ pointsEarned: 1.43, pointsMax: 2, pointsPct: 71.4 })
 
         const onBoard = async () => (await approvalBoard(viewer, { days: 7 })).find((entry) => entry.definitionId === id)
         expect(await onBoard()).toMatchObject({ pending: 1 })

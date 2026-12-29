@@ -116,10 +116,10 @@ export const noticeContent = (runs: readonly PendingRun[], questionsOf: Readonly
     const question = !many && total === 1 ? shorten(questionsOf.get(lead.id)!.first, QUESTION_MAX) : null
     const subject = question ?? (many ? `${runs.length} ${word} checklists` : lead.title)
     const pending = question
-        ? `Your ${word} task "${question}" is pending; please fill it out.`
+        ? `Your ${word} task "${question}" is pending; please fill it out and submit it.`
         : many
-            ? `Your ${runs.length} ${word} checklists are pending; please fill them out.`
-            : `Your ${word} checklist is pending; please fill it out.`
+            ? `Your ${runs.length} ${word} checklists are pending; please fill them out and submit them.`
+            : `Your ${word} checklist is pending; please fill it out and submit it.`
     return {
         type: TYPE_RULES.find((rule) => rule.when(lead.daysLeft))!.type,
         title: shorten(`${whenText(lead)}: ${subject}`, TITLE_MAX),

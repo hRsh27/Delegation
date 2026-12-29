@@ -12,6 +12,8 @@ export type PersonRunFact = {
     unansweredWeight?: number
     /** Finished, but after its deadline. */
     late?: boolean
+    /** Every answer is in, but nobody submitted it in time. Also counted as missed. */
+    draft?: boolean
     /** False while its opening time today is still ahead. */
     opened?: boolean
     definitionId?: string

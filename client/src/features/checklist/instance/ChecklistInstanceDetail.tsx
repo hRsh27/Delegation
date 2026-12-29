@@ -45,11 +45,11 @@ import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 import { HeadCompleteBanner } from './HeadCompleteBanner';
 import { filledAsHead, isDepartmentHead } from './headCompletion';
 import { LateCountdownChip, LateWindowBanner } from './LateWindowBanner';
+import { countedItems } from '../photoOwed';
 import { RunVerificationChip } from './RunVerificationChip';
 import { KeyDates } from './KeyDates';
 import { useAuth } from '../../../context/AuthContext';
 import { submitSummaryOf, useSubmitRun } from './fill/useSubmitRun';
-import { autoSubmitAtOf } from './autoSubmit';
 import { FillBottomBar } from './fill/FillBottomBar';
 import { ChecklistHeadline } from './ChecklistHeadline';
 import { ChecklistScoreBreakdown } from './ChecklistScoreBreakdown';
@@ -57,7 +57,7 @@ import { FillAside } from './fill/FillAside';
 import { CheckGroupChooser } from './fill/CheckGroupChooser';
 import { CheckGroupContext } from './fill/checkGroups';
 import { useCheckGroup } from './fill/useCheckGroup';
-import { auditPeopleProgress, photosMissingOf, photosOwed, type FillProgress } from './fill/fillProgress';
+import { auditPeopleProgress, photosMissingOf, type FillProgress } from './fill/fillProgress';
 import { useViewSwap } from '@/lib/useViewSwap';
 
 const NO_ITEMS: ChecklistInstanceItem[] = [];
@@ -183,7 +183,8 @@ export const ChecklistInstanceDetail = () => {
   const labels = instance as typeof instance & RunLabels;
   const isAudit = isPointsScored(instance);
   const noun = isAudit ? 'audit' : 'checklist';
-  const sections = isAudit ? sectionPoints(instance.items) : [];
+  const counted = countedItems(instance);
+  const sections = isAudit ? sectionPoints(counted) : [];
   const isMine = !!user && instance.assigneeIds.includes(user.id);
   const inLateWindow = isInstanceInLateWindow(instance, isComplete, now);
   const isAdmin = user?.role === 'ADMIN';
@@ -223,7 +224,7 @@ export const ChecklistInstanceDetail = () => {
   const toSubmit = isComplete && !isSubmittedStatus(instance.verificationStatus);
   const overtime = (myExtraDays ?? []).find((d) => d.date === instance.periodStart.slice(0, 10));
   const answered = (i: (typeof instance.items)[number]) => i.isDone || i.isNotApplicable;
-  const left = Math.max(0, total - done);
+  const left = instance.items.filter((i) => !answered(i)).length;
   const showCompleteAll = left > 0 && photosMissing.count === 0 && !notYetOpen && canCompleteAllRun(user, instance, myProfile?.canCompleteAll === true);
   const showSelfCompleteAll = left > 0 && photosMissing.count === 0 && !notYetOpen && canWork && canSelfCompleteAllRun(user, instance);
   const fillProgress: FillProgress = { done, total, left, overdue, people: auditPeopleProgress(instance.items), photosMissing };
@@ -244,7 +245,7 @@ export const ChecklistInstanceDetail = () => {
       ? instance.items.slice(currentIndex, currentIndex + 1)
       : show === 'all'
         ? choosing ? instance.items.filter((i) => i.id === group?.itemId) : instance.items
-        : instance.items.filter((i) => markStateOf(i) === show);
+        : instance.items.filter((_, i) => markStateOf(counted[i]) === show);
   const openGroup = (key: string) => {
     showGroup(key);
     const target = groups.find((g) => g.key === key);
@@ -309,7 +310,7 @@ export const ChecklistInstanceDetail = () => {
       ].filter(Boolean);
   const showOptions: SlidingTabOption<ShowMode>[] = [
     { value: 'all', label: 'All' },
-    ...(isAudit ? marksOptions(instance.items) : []),
+    ...(isAudit ? marksOptions(counted) : []),
     ...(left > 0 || show === 'left' ? [{ value: 'left' as const, label: `Left ${left}` }] : []),
     ...(filling ? [{ value: 'one' as const, label: 'One by one', wideOnly: true }] : []),
   ];
@@ -346,7 +347,6 @@ export const ChecklistInstanceDetail = () => {
   const hasResponses = runHasResponses(instance);
   const canReset = isAdminOrPC && hasResponses;
   const canStartOver = !isAdminOrPC && isMine && fillerCanChange && hasResponses;
-  const autoSubmitAt = autoSubmitAtOf(instance.items);
   const manageActions: DropdownAction[] = [
     { label: 'Edit template', hint: 'Changes apply to future runs, not this one', icon: Pencil, onClick: () => navigate(`/admin/scheduled-checklists/builder/${instance.definitionId}`, { viewTransition: true }) },
     { label: 'Activity', hint: 'Who answered or changed what', icon: History, onClick: () => setActivityOpen(true) },
@@ -419,12 +419,10 @@ export const ChecklistInstanceDetail = () => {
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 empty:hidden">
           {doneLate && <IconChip icon={Clock} tone="bg-status-progress" label="Done late" iconOnlyOnMobile />}
           {overtime && <IconChip icon={Clock} tone="bg-status-progress" label={`Overtime: ${overtime.reason}`} iconOnlyOnMobile />}
-          {toSubmit && photosOwed(instance) > 0 && <RunVerificationChip instance={instance} />}
-          {!(isComplete && photosOwed(instance) > 0) && (isComplete || instance.verificationStatus !== 'NOT_SUBMITTED') && (
+          {toSubmit && <RunVerificationChip instance={instance} />}
+          {!toSubmit && instance.verificationStatus !== 'NOT_SUBMITTED' && (
             <ApprovalStatusChip
-              status={
-                finishedOnMarks ? 'SUBMITTED' : toSubmit ? 'READY_TO_SUBMIT' : instance.verificationStatus
-              }
+              status={finishedOnMarks ? 'SUBMITTED' : instance.verificationStatus}
               label={verification.label}
               compactOnMobile={!isAudit}
             />
@@ -458,7 +456,7 @@ export const ChecklistInstanceDetail = () => {
         </div>
 
         {!isAudit && (
-          <ChecklistHeadline done={done} total={total} progress={progress} overdue={overdue} isComplete={isComplete} compliance={compliance} className={cn(showAside && 'lg:hidden')} />
+          <ChecklistHeadline done={done} total={total} progress={progress} overdue={overdue} compliance={compliance} className={cn(showAside && 'lg:hidden')} />
         )}
 
         {fillerCanChange && !isAudit && <ReviewEditBar runId={instance.id} onShow={showChanged} className={DIVIDED} />}
@@ -473,7 +471,7 @@ export const ChecklistInstanceDetail = () => {
         )}
       </div>
 
-      {isAudit && <AuditScorePanel items={instance.items} done={done} total={total} />}
+      {isAudit && <AuditScorePanel items={counted} done={done} total={total} />}
       {isAudit && !choosing && instance.items.length > 0 && (
         <SlidingTabs label="Show questions" size="sm" fill="phone" value={show} options={showOptions} onChange={changeShow} className="self-start max-sm:self-stretch" />
       )}
@@ -640,7 +638,6 @@ export const ChecklistInstanceDetail = () => {
               onGoToPhoto={goToQuestion}
               late={isAudit ? null : lateChip}
               selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={goBackToList} /> : undefined}
-              autoSubmitAt={autoSubmitAt}
               history={isAudit && fillerCanChange && <UndoRedoButtons runId={instance.id} onShow={showChanged} />}
             />
           )}
@@ -652,7 +649,6 @@ export const ChecklistInstanceDetail = () => {
             title="Your progress"
             progress={fillProgress}
             completion={progress}
-            isComplete={isComplete}
             compliance={isAudit ? null : compliance}
             late={lateChip}
             canSubmit={canSubmit}
@@ -661,7 +657,6 @@ export const ChecklistInstanceDetail = () => {
             onNext={filling && left > 0 ? goToNext : undefined}
             onGoToPhoto={goToQuestion}
             selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={goBackToList} /> : undefined}
-            autoSubmitAt={autoSubmitAt}
             history={isAudit && fillerCanChange && <UndoRedoButtons runId={instance.id} onShow={showChanged} labelled />}
           />
         )}

@@ -8,7 +8,7 @@ import { forEachLimit } from '../utils/forEachLimit.js';
 import { notificationService } from '../modules/notifications/notification.service.js';
 import { settingsService } from '../modules/settings/settings.service.js';
 import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from '../modules/checklistInstances/checklistInstance.service.js';
-import { unfinishedRunSql } from '../modules/checklistInstances/checklistMissedRun.js';
+import { notSubmittedRunSql, unfinishedRunSql } from '../modules/checklistInstances/checklistMissedRun.js';
 import { sendPendingNotices } from '../modules/checklistInstances/pendingNotice.service.js';
 import { formatClock } from '../modules/checklistDefinitions/lateWindow.js';
 import { utcSql } from '../modules/checklistInstances/checklistReportRange.js';
@@ -149,7 +149,7 @@ const runDeadlineAt = (r: typeof checklistInstances.$inferSelect) => {
 
 const checklistsDueSoon = async (now: Date) => {
   const rows = await db.select().from(checklistInstances).where(and(
-    isNull(checklistInstances.dueSoonNotifiedAt), isNotNull(checklistInstances.cutoffTime), parentNotDeletedExpr, unfinishedRunSql,
+    isNull(checklistInstances.dueSoonNotifiedAt), isNotNull(checklistInstances.cutoffTime), parentNotDeletedExpr, notSubmittedRunSql,
     ne(checklistInstances.recurrence, 'ONE_TIME'),
     sql`${deadlineExpr} > ${localNowExpr}`,
     sql`${deadlineExpr} <= DATE_ADD(${localNowExpr}, INTERVAL ${CHECKLIST_DUE_SOON_MINUTES} MINUTE)`,
@@ -190,13 +190,13 @@ const EXHIBITION_HEADS_UP_TYPE = 'CHECKLIST_EXHIBITION_TOMORROW';
 // "due soon" reminder never fires for it. This one does, on the evening its run closes: the exhibition's last day, or
 // every exhibition day for a checklist that starts fresh each day.
 // Two notices that evening: one 6 hours before midnight and a final one 2 hours before, both only for
-// runs still unfinished. Exhibition runs have no late window, so lateReminderNotifiedAt is free to mark the final one.
+// runs still to be submitted. Exhibition runs have no late window, so lateReminderNotifiedAt is free to mark the final one.
 // Inside the last 2 hours only the final notice goes, so nobody gets both at once.
 const EXHIBITION_FINAL_CALL_HOURS = 2;
 const exhibitionClosingNotice = (finalCall: boolean) => async (now: Date) => {
   const flag = finalCall ? checklistInstances.lateReminderNotifiedAt : checklistInstances.dueSoonNotifiedAt;
   const rows = await db.select().from(checklistInstances).where(and(
-    isNull(flag), isNull(checklistInstances.cutoffTime), isNull(checklistInstances.lateUntilTime), parentNotDeletedExpr, unfinishedRunSql,
+    isNull(flag), isNull(checklistInstances.cutoffTime), isNull(checklistInstances.lateUntilTime), parentNotDeletedExpr, notSubmittedRunSql,
     eq(checklistInstances.recurrence, 'DAILY'),
     or(
       sql`${checklistInstances.periodEnd} > DATE_ADD(${checklistInstances.periodStart}, INTERVAL 1 DAY)`,

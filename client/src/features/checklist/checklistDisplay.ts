@@ -3,6 +3,8 @@ import type { ChecklistRecurrence } from '../../api/checklistDefinitions';
 import type { ChecklistVerificationStatus, ChecklistInstanceItem } from '../../api/checklistInstances';
 import type { StatusChipStatus } from '../../components/statusChip';
 import { isFinishedOnMarks, isPointsScored, scoresOf } from './pointsScore';
+import { countedItems } from './photoOwed';
+import { isSubmittedStatus } from './instance/PhotoRemovalContext';
 import { GOOD_FROM, FAIR_FROM } from '../../lib/scoreBands';
 import { ORG_TZ_OFFSET_MS, orgDayKey, startOfOrgDay } from './orgTime';
 import { formatClock12, formatDayMonth, formatDayMonthUtc, formatDayMonthYear, formatDayMonthYearUtc, formatDayTimeUtc, formatDayYearTime } from '../../lib/dateFormat';
@@ -86,9 +88,10 @@ export const VERIFICATION_CHIP: Record<ChecklistVerificationStatus, { icon: Luci
   REJECTED: { icon: ShieldX, tone: 'bg-alert' },
 };
 
-const verificationChipFor = (run: Pick<ViewableInstance, 'verificationStatus' | 'scoringMode' | 'verifiedAt'>, isComplete: boolean): { icon: LucideIcon; tone: string; label: string } => {
+const verificationChipFor = (run: Pick<ViewableInstance, 'verificationStatus' | 'scoringMode' | 'verifiedAt'>, isComplete: boolean, draft: boolean): { icon: LucideIcon; tone: string; label: string } => {
   const status = run.verificationStatus;
   if (isFinishedOnMarks(run)) return { icon: Send, tone: VERIFICATION_CHIP.APPROVED.tone, label: 'Submitted' };
+  if (draft) return { icon: Send, tone: 'bg-alert', label: 'Draft, not submitted' };
   if (isComplete && status === 'NOT_SUBMITTED') return { icon: Send, tone: 'bg-warning', label: 'Ready to submit' };
   if (isComplete && status === 'REJECTED') return { icon: Send, tone: 'bg-warning', label: 'Fixed, submit again' };
   return { ...VERIFICATION_CHIP[status], label: VERIFICATION_STATUS_LABEL[status] };
@@ -133,8 +136,8 @@ export const smallInverseRateToneClass = (rate: number) => {
 };
 
 export const instanceProgressToneClass = (overdue: boolean, isComplete: boolean) => {
-  if (isComplete) return 'text-success';
   if (overdue) return 'text-danger';
+  if (isComplete) return 'text-success';
   return 'text-primary-600 dark:text-primary-400';
 };
 
@@ -336,7 +339,10 @@ export type InstanceView = {
   done: number;
   total: number;
   progress: number;
+  /** Every question is answered. It may still have to be submitted. */
   isComplete: boolean;
+  /** Every question is answered, the deadline has passed, and nobody submitted it. */
+  draft: boolean;
   overdue: boolean;
   chipStatus: Extract<StatusChipStatus, 'completed' | 'overdue' | 'due'>;
   progressStatus: InstanceProgressStatus;
@@ -357,9 +363,11 @@ export type InstanceView = {
 type ViewableInstance = InstanceWindow & { items: ChecklistInstanceItem[]; verificationStatus: ChecklistVerificationStatus; completedFirstAt?: string | null; scoringMode?: string | null; verifiedAt?: string | null };
 
 export const getInstanceView = (instance: ViewableInstance, now: number = Date.now()): InstanceView => {
-  const scores = scoresOf(instance);
+  const scores = scoresOf({ ...instance, items: countedItems(instance) });
   const isComplete = instance.items.length > 0 && instance.items.every(i => i.isDone || i.isNotApplicable);
-  const overdue = isInstanceOverdue(instance, isComplete, now);
+  const finished = isComplete && isSubmittedStatus(instance.verificationStatus);
+  const overdue = isInstanceOverdue(instance, finished, now);
+  const draft = overdue && isComplete && instance.verificationStatus === 'NOT_SUBMITTED';
   const closed = !isComplete
     && instance.verificationStatus !== 'REJECTED'
     && (instance as { recurrence?: string }).recurrence !== 'ONE_TIME'
@@ -369,13 +377,14 @@ export const getInstanceView = (instance: ViewableInstance, now: number = Date.n
     total: scores.total,
     progress: scores.completion,
     isComplete,
+    draft,
     overdue,
-    chipStatus: isComplete ? 'completed' : overdue ? 'overdue' : 'due',
-    progressStatus: isComplete ? 'COMPLETED' : scores.done > 0 ? 'IN_PROGRESS' : 'TODO',
+    chipStatus: finished ? 'completed' : overdue ? 'overdue' : 'due',
+    progressStatus: finished ? 'COMPLETED' : scores.done > 0 ? 'IN_PROGRESS' : 'TODO',
     compliance: scores.compliance,
     scored: scores.scored,
     good: scores.good,
-    verification: verificationChipFor(instance, isComplete),
+    verification: verificationChipFor(instance, isComplete, draft),
     deadlineTime: formatDeadlineTime(instance),
     doneLate: isComplete && !!instance.completedFirstAt && new Date(instance.completedFirstAt).getTime() > instanceDeadline(instance),
     inLateWindow: isInstanceInLateWindow(instance, isComplete, now),

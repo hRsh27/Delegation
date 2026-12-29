@@ -1,6 +1,7 @@
 import type { ChecklistInstance, ChecklistInstanceItem } from '../../../api/checklistInstances';
 import { formatCountdown, formatDueShort, formatTimeOnly, getInstanceView, instanceDeadline, isNotOpenYet, orgDayKey } from '../../checklist/checklistDisplay';
 import { answerVerdict } from '../../checklist/checklistCompliance';
+import { countedItems, owingPhotoIds } from '../../checklist/photoOwed';
 
 const DAY_MS = 86_400_000;
 
@@ -21,8 +22,9 @@ export const runsOnDay = (runs: readonly ChecklistInstance[], date: string, by: 
 
 export type AnswerMark = 'ok' | 'bad' | 'blank';
 
-export const markOf = (item: ChecklistInstanceItem): AnswerMark => {
-  if (!item.isDone && !item.isNotApplicable) return 'blank';
+/** `photoOwed`: answered, with its photo still to come, so it is not done yet. */
+export const markOf = (item: ChecklistInstanceItem, photoOwed = false): AnswerMark => {
+  if (photoOwed || (!item.isDone && !item.isNotApplicable)) return 'blank';
   return answerVerdict(item) === 'bad' ? 'bad' : 'ok';
 };
 
@@ -30,6 +32,8 @@ export type RunFacts = {
   filled: boolean;
   untouched: boolean;
   counts: Record<AnswerMark, number>;
+  /** Questions answered without the photo they need. */
+  owing: ReadonlySet<string>;
   /** When it was due and what happened, in one line. */
   timing: string;
   /** The same in a few words, for a list of many. */
@@ -40,15 +44,19 @@ export type RunFacts = {
 export const runFactsOf = (run: ChecklistInstance, now: number): RunFacts => {
   const view = getInstanceView(run, now);
   const counts: Record<AnswerMark, number> = { ok: 0, bad: 0, blank: 0 };
-  for (const item of run.items) counts[markOf(item)] += 1;
+  const owing = owingPhotoIds(run);
+  for (const item of run.items) counts[markOf(item, owing.has(item.id))] += 1;
   const deadline = instanceDeadline(run);
   const doneAt = run.completedFirstAt ?? run.submittedAt;
-  const untouched = run.items.length > 0 && counts.blank === run.items.length;
+  const untouched = run.items.length > 0 && counts.blank === run.items.length && owing.size === 0;
   const due = formatDueShort(run) ?? 'end of day';
-  const base = { filled: view.isComplete, untouched, counts };
+  const filled = view.chipStatus === 'completed';
+  const base = { filled, untouched, counts, owing };
   const at = doneAt ? formatTimeOnly(doneAt) : null;
-  const progress = untouched ? 'Not started' : 'Not finished';
-  if (view.isComplete) {
+  const photos = owing.size > 0 ? `, ${owing.size} ${owing.size === 1 ? 'photo' : 'photos'} missing` : '';
+  const progress = untouched ? 'Not started' : view.isComplete ? `Answered, not submitted${photos}` : 'Not finished';
+  if (view.draft) return { ...base, timing: `Was due by ${due}. Saved as a draft, never submitted${photos}`, short: progress, timingTone: 'missed' };
+  if (filled) {
     if (view.doneLate && doneAt) {
       const late = `${formatCountdown(new Date(doneAt).getTime() - deadline)} late`;
       return { ...base, timing: `Filled ${late}, was due by ${due}`, short: `Filled ${late}`, timingTone: 'late' };
@@ -61,14 +69,15 @@ export const runFactsOf = (run: ChecklistInstance, now: number): RunFacts => {
   return { ...base, timing: `Due by ${due}, ${formatCountdown(deadline - now)} left`, short: `${progress}, ${formatCountdown(deadline - now)} left`, timingTone: 'plain' };
 };
 
+const NONE: ReadonlySet<string> = new Set();
 const ORDER: Record<AnswerMark, number> = { bad: 0, blank: 1, ok: 2 };
 
 /** What needs a look first, then the rest, each in checklist order. */
-export const itemsByNeed = (items: readonly ChecklistInstanceItem[]): ChecklistInstanceItem[] =>
-  [...items].sort((a, b) => ORDER[markOf(a)] - ORDER[markOf(b)] || a.order - b.order);
+export const itemsByNeed = (items: readonly ChecklistInstanceItem[], owing: ReadonlySet<string> = NONE): ChecklistInstanceItem[] =>
+  [...items].sort((a, b) => ORDER[markOf(a, owing.has(a.id))] - ORDER[markOf(b, owing.has(b.id))] || a.order - b.order);
 
 /** Unfilled runs first, the emptiest on top. */
 export const runsByNeed = (runs: readonly ChecklistInstance[]): ChecklistInstance[] => {
-  const share = (r: ChecklistInstance) => (r.items.length ? r.items.filter((i) => i.isDone || i.isNotApplicable).length / r.items.length : 0);
+  const share = (r: ChecklistInstance) => (r.items.length ? countedItems(r).filter((i) => i.isDone || i.isNotApplicable).length / r.items.length : 0);
   return [...runs].sort((a, b) => share(a) - share(b) || a.title.localeCompare(b.title));
 };

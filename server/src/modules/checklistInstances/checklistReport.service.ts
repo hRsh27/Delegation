@@ -1,7 +1,7 @@
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
 import { sql, type SQL } from "drizzle-orm"
-import { ANSWER_PHOTO_ASKED_SQL, ANSWER_PHOTO_COUNT_SQL } from "./answerPhotoSql.js"
+import { ANSWER_PHOTO_ASKED_SQL, ANSWER_PHOTO_COUNT_SQL, photoOwedOn } from "./answerPhotoSql.js"
 import {
     checklistInstances,
     checklistInstanceAssignees,
@@ -38,8 +38,10 @@ const RUN_DEADLINE = sql`(CASE
 END)`
 
 const ANSWERED = sql`(cii.isDone = 1 AND cii.isNotApplicable = 0)`
+/** Answered, with every photo it asks for. */
+const COUNTED = sql`(${ANSWERED} AND NOT ${photoOwedOn("cii", "ci")})`
 
-const RULE_SCORED = sql`(${ANSWERED} AND cii.waivedAt IS NULL AND (
+const RULE_SCORED = sql`(${COUNTED} AND cii.waivedAt IS NULL AND (
     (cii.itemType IN ('YES_NO', 'PASS_FAIL') AND COALESCE(JSON_LENGTH(cii.acceptableAnswers), 0) > 0 AND cii.booleanAnswer IS NOT NULL)
     OR (cii.itemType IN ('MULTIPLE_CHOICE', 'DROPDOWN') AND COALESCE(JSON_LENGTH(cii.acceptableAnswers), 0) > 0 AND cii.textValue IS NOT NULL AND cii.textValue <> '')
     OR (cii.itemType IN ('NUMBER_ENTRY', 'RATING') AND (cii.acceptableMin IS NOT NULL OR cii.acceptableMax IS NOT NULL) AND cii.numericValue IS NOT NULL)
@@ -52,7 +54,7 @@ const RULE_OK = sql`(CASE
 END)`
 
 const AUDIT_FRACTION = auditFractionSql(sql`cii.id`)
-const AUDIT_SCORED = sql`(CASE WHEN cii.itemType = 'AUDIT' AND ${ANSWERED} AND cii.waivedAt IS NULL THEN ${AUDIT_FRACTION} IS NOT NULL ELSE 0 END)`
+const AUDIT_SCORED = sql`(CASE WHEN cii.itemType = 'AUDIT' AND ${COUNTED} AND cii.waivedAt IS NULL THEN ${AUDIT_FRACTION} IS NOT NULL ELSE 0 END)`
 const AUDIT_UNSENT = sql`(${AUDIT_SCORED} AND cii.sendBackCount = 0)`
 
 const SENT_BACK = sql`(cii.isNotApplicable = 0 AND cii.sendBackCount > 0 AND cii.waivedAt IS NULL)`
@@ -129,8 +131,11 @@ const creditFilter = (scope: ChecklistReportScope, perDepartment: boolean) => sc
     )`
     : sql``
 
-/** 1 for a run whose deadline passed with questions still unanswered: its unanswered checkable questions then count as checked and not OK. */
-const MISSED_RUN = sql`(CASE WHEN ${RUN_DEADLINE} <= ${LOCAL_NOW} AND MIN(cii.isDone) = 0 THEN 1 ELSE 0 END)`
+/** 1 for a run submitted with every question answered. */
+const FINISHED = sql`(MIN(cii.isDone) = 1 AND ci.verificationStatus IN ('PENDING_APPROVAL', 'APPROVED'))`
+
+/** 1 for a run whose deadline passed before it was submitted: its unanswered checkable questions then count as checked and not OK. */
+const MISSED_RUN = sql`(CASE WHEN ${RUN_DEADLINE} <= ${LOCAL_NOW} AND NOT ${FINISHED} THEN 1 ELSE 0 END)`
 
 const runAggregateSql = (conditions: SQL[], scope: ChecklistReportScope = {}, perDepartment = false) => sql`
     SELECT
@@ -140,17 +145,17 @@ const runAggregateSql = (conditions: SQL[], scope: ChecklistReportScope = {}, pe
         ci.periodStart AS periodStart,
         ci.verificationStatus AS verificationStatus,
         ci.rejectionCount AS rejectionCount,
-        CASE WHEN ${RUN_DEADLINE} <= ${LOCAL_NOW} OR MIN(cii.isDone) = 1 THEN 1 ELSE 0 END AS isDue,
+        CASE WHEN ${RUN_DEADLINE} <= ${LOCAL_NOW} OR ${FINISHED} THEN 1 ELSE 0 END AS isDue,
         SUM(cii.isNotApplicable = 0) AS applicableItems,
-        SUM(${ANSWERED}) AS doneItems,
+        SUM(${COUNTED}) AS doneItems,
         SUM(CASE WHEN ${PHOTO_ITEM} THEN 1 ELSE 0 END) AS photoItems,
         SUM(${PHOTO_OK}) AS photoOkItems,
         SUM(CASE WHEN ${ANSWERED} AND ${GATED_BOOLEAN_ITEM_EXPR} THEN 1 ELSE 0 END) AS gatedItems,
         SUM(CASE WHEN ${ANSWERED} AND ${FLAGGED_BOOLEAN_ANSWER_EXPR} THEN 1 ELSE 0 END) AS flaggedItems,
-        SUM(CASE WHEN ${SCORED} THEN 1 ELSE 0 END) + ${MISSED_RUN} * SUM(CASE WHEN ${unansweredCheckableOn("cii")} THEN 1 ELSE 0 END) AS scoredItems,
+        SUM(CASE WHEN ${SCORED} THEN 1 ELSE 0 END) + ${MISSED_RUN} * SUM(CASE WHEN ${unansweredCheckableOn("cii", "ci")} THEN 1 ELSE 0 END) AS scoredItems,
         SUM(CASE WHEN ${GOOD} THEN 1 ELSE 0 END) AS goodItems,
         SUM(CASE WHEN ${SCORED}${creditFilter(scope, perDepartment)} THEN ${WEIGHT} ELSE 0 END)
-            + ${MISSED_RUN} * SUM(CASE WHEN ${unansweredCheckableOn("cii")} THEN ${criticalWeightOn("cii")} ELSE 0 END) AS weightedScoredItems,
+            + ${MISSED_RUN} * SUM(CASE WHEN ${unansweredCheckableOn("cii", "ci")} THEN ${criticalWeightOn("cii")} ELSE 0 END) AS weightedScoredItems,
         SUM(CASE WHEN ${SCORED}${creditFilter(scope, perDepartment)} THEN ${WEIGHT} * ${GOOD_VALUE} ELSE 0 END) AS weightedGoodItems
     FROM ${checklistInstances} ci
     JOIN ${checklistInstanceItems} cii ON cii.instanceId = ci.id

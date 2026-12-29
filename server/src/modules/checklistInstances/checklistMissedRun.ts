@@ -31,12 +31,19 @@ export const unfinishedRunSql = sql`(
     OR EXISTS (SELECT 1 FROM ${checklistInstanceItems} mi WHERE mi.instanceId = ${checklistInstances.id} AND mi.isDone = 0)
 )`
 
+/** Still to be submitted: questions left open, or a draft with every answer in that nobody sent. */
+export const notSubmittedRunSql = sql`(${inArray(checklistInstances.verificationStatus, ["NOT_SUBMITTED", "REJECTED"])} OR ${unfinishedRunSql})`
+
+/** Past its deadline and not submitted. A run whose answers are all in is a draft then, and counts as missed until it is sent. */
 export const missedFromPastDayExpr = sql`(
     ${checklistInstances.recurrence} <> 'ONE_TIME'
     AND ${checklistInstances.verificationStatus} <> 'REJECTED'
-    AND ${unfinishedRunSql}
+    AND ${notSubmittedRunSql}
     AND ${runDeadlineSql} <= ${localNowSql}
 )`
+
+/** The same, only for runs with questions left open. A draft can still be sent, so it is never closed. */
+const unfinishedFromPastDayExpr = sql`(${missedFromPastDayExpr} AND ${unfinishedRunSql})`
 
 export const closedFromPastDayExpr = sql`(
     ${checklistInstances.recurrence} <> 'ONE_TIME'
@@ -58,11 +65,12 @@ export const asleepRunSql = sql`(${checklistInstances.staysOpen} = 1 AND EXISTS 
     SELECT 1 FROM ${checklistDefinitions} sd WHERE sd.id = ${checklistInstances.definitionId} AND sd.isActive = 0
 ))`
 
+/** Runs whose deadline passed with questions left open. */
 export const missedInstanceIds = async (ids: string[]): Promise<Set<string>> => {
     const unique = [...new Set(ids)]
     if (!unique.length) return new Set()
     const rows = await db.select({ id: checklistInstances.id }).from(checklistInstances)
-        .where(and(inArray(checklistInstances.id, unique), missedFromPastDayExpr))
+        .where(and(inArray(checklistInstances.id, unique), unfinishedFromPastDayExpr))
     return new Set(rows.map((r) => r.id))
 }
 

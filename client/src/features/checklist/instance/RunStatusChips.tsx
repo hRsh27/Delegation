@@ -16,11 +16,11 @@ interface RunStatusChipsProps {
 /** Where a run stands, each fact said once: a finished run shows its approval in place of "Completed", an open one never says "Not submitted". */
 export const RunStatusChips = ({ instance, now, withVerification = true, lateShown = withVerification }: RunStatusChipsProps) => {
   const view = getInstanceView(instance, now);
-  const { chipStatus, doneLate, inLateWindow, closed, closedAt, opensOn, dueInDays, isComplete, overdue } = view;
+  const { chipStatus, doneLate, inLateWindow, closed, closedAt, opensOn, dueInDays, isComplete, draft, overdue } = view;
   const reviewed = withVerification && isUnderReview(instance, view);
   const opensLabel = isNotOpenYet(view) ? `Opens ${opensOn}` : dueInDays !== null && !isComplete ? `Due in ${dueInDays}d` : null;
-  // The late banner on the card already says "Overdue. Fill by", so the chip would only repeat it.
-  const showStatus = !closed && !opensLabel && (reviewed ? overdue && !(inLateWindow && lateShown) : !inLateWindow || !lateShown);
+  // A draft's own chip is already red and says what is left. The late banner on the card already says "Overdue. Fill by", so the chip would only repeat it.
+  const showStatus = !closed && !opensLabel && (reviewed ? overdue && !draft && !(inLateWindow && lateShown) : !inLateWindow || !lateShown);
   return (
     <>
       {instance.isCritical && !isComplete && <IconChip icon={ShieldAlert} tone="bg-priority-critical" label="Critical" title="The department head can complete it if it is missed" />}

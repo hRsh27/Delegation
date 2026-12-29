@@ -6,6 +6,7 @@ import { notificationService } from "../modules/notifications/notification.servi
 import { env } from "../config/env.js"
 import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from "../modules/checklistInstances/checklistInstance.service.js"
 import { missedFromPastDayExpr } from "../modules/checklistInstances/checklistMissedRun.js"
+import { photoOwedOn } from "../modules/checklistInstances/answerPhotoSql.js"
 import { groupValues } from "../utils/groupBy.js"
 
 const REMINDER_BATCH_SIZE = 500;
@@ -73,13 +74,14 @@ const notifyDraftInstances = async () => {
     }
 }
 
-const notifyUnsubmittedInstances = async () => {
+export const notifyUnsubmittedInstances = async () => {
     if (env.CHECKLIST_DRAFT_REMINDER_HOURS <= 0) return
 
     const rows = await db.select({
         id: checklistInstances.id,
         title: checklistInstances.title,
         storeId: checklistInstances.storeId,
+        photosMissing: sql<number>`SUM(${photoOwedOn("`ChecklistInstanceItem`", "`ChecklistInstance`")})`,
     })
         .from(checklistInstances)
         .innerJoin(checklistInstanceItems, eq(checklistInstanceItems.instanceId, checklistInstances.id))
@@ -106,7 +108,7 @@ const notifyUnsubmittedInstances = async () => {
     const notifiedIds: string[] = []
     for (const row of rows) {
         try {
-            await notificationService.notifyChecklistSubmitReminder({ _id: row.id, title: row.title, storeId: row.storeId, assigneeIds: assigneeIdsByInstance.get(row.id) ?? [] })
+            await notificationService.notifyChecklistSubmitReminder({ _id: row.id, title: row.title, storeId: row.storeId, assigneeIds: assigneeIdsByInstance.get(row.id) ?? [], photosMissing: Number(row.photosMissing) })
             notifiedIds.push(row.id)
         } catch (err) {
             console.error(`Checklist submit reminder failed for instance ${row.id}:`, err)

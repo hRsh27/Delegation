@@ -14,7 +14,7 @@ const FIRST_ANSWERS = 4;
 const MARK: Record<AnswerMark, { icon: typeof Check; disc: string; bar: string; dot: string; word: string }> = {
   ok: { icon: Check, disc: 'bg-vivid-green/15 text-vivid-green-text dark:bg-vivid-green/20', bar: 'bg-vivid-green', dot: 'bg-vivid-green', word: 'OK' },
   bad: { icon: X, disc: 'bg-vivid-red/12 text-vivid-red-text dark:bg-vivid-red/20', bar: 'bg-vivid-red', dot: 'bg-vivid-red', word: 'not OK' },
-  blank: { icon: Minus, disc: 'border border-border text-text-light', bar: 'bg-transparent', dot: 'bg-border-hover', word: 'blank' },
+  blank: { icon: Minus, disc: 'border border-border text-text-light', bar: 'bg-transparent', dot: 'bg-border-hover', word: 'not done' },
 };
 const MARKS: readonly AnswerMark[] = ['ok', 'bad', 'blank'];
 
@@ -45,8 +45,8 @@ const AnswerBar = ({ counts }: { counts: Record<AnswerMark, number> }) => {
   );
 };
 
-const AnswerRow = ({ item }: { item: ChecklistInstanceItem }) => {
-  const mark = markOf(item);
+const AnswerRow = ({ item, photoOwed }: { item: ChecklistInstanceItem; photoOwed: boolean }) => {
+  const mark = markOf(item, photoOwed);
   const { icon: Icon, disc } = MARK[mark];
   const answer = item.isNotApplicable ? 'Not applicable' : answerText(item) ?? (item.isDone ? 'Done' : 'Not answered');
   return (
@@ -56,7 +56,8 @@ const AnswerRow = ({ item }: { item: ChecklistInstanceItem }) => {
         <span className="t-meta font-display font-semibold leading-snug text-text">{item.label}</span>
         <span className={cn('flex flex-wrap items-center gap-x-2 t-meta leading-snug', mark === 'bad' ? 'font-semibold text-vivid-red-text' : mark === 'blank' ? 'text-text-muted' : 'text-text-secondary')}>
           <span className="min-w-0 break-words">{answer}</span>
-          {item.images.length > 0 && <span className="inline-flex items-center gap-1 font-medium text-text-muted"><Camera size={12} aria-hidden="true" />{item.images.length} {item.images.length === 1 ? 'photo' : 'photos'}</span>}
+          {photoOwed && <span className="inline-flex items-center gap-1 font-semibold text-vivid-red-text"><Camera size={12} aria-hidden="true" />Photo missing</span>}
+          {!photoOwed && item.images.length > 0 && <span className="inline-flex items-center gap-1 font-medium text-text-muted"><Camera size={12} aria-hidden="true" />{item.images.length} {item.images.length === 1 ? 'photo' : 'photos'}</span>}
         </span>
         {item.remarks && <span className="line-clamp-2 t-meta italic leading-snug text-text-muted">{item.remarks}</span>}
       </span>
@@ -80,7 +81,7 @@ export const DayRunCard = ({ run, title, now, collapsible, defaultOpen, ownerId 
   const [all, setAll] = useState(false);
   const canOpen = useCanOpen();
   const facts = runFactsOf(run, now);
-  const items = itemsByNeed(run.items);
+  const items = itemsByNeed(run.items, facts.owing);
   const shown = all ? items : items.slice(0, FIRST_ANSWERS);
   const filledBy = run.submittedByName && ownerId && run.submittedBy !== ownerId ? run.submittedByName : null;
   const href = `/checklists/${run.id}`;
@@ -128,7 +129,7 @@ export const DayRunCard = ({ run, title, now, collapsible, defaultOpen, ownerId 
           {items.length > 0 && (
             <div className="flex flex-col">
               <ul className="flex flex-col divide-y divide-border/50 border-y border-border/50">
-                {shown.map((item) => <AnswerRow key={item.id} item={item} />)}
+                {shown.map((item) => <AnswerRow key={item.id} item={item} photoOwed={facts.owing.has(item.id)} />)}
               </ul>
               {items.length > FIRST_ANSWERS && (
                 <button

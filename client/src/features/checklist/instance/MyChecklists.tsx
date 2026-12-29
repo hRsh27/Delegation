@@ -28,7 +28,7 @@ import { CompletedGroup } from './CompletedGroup';
 import { ChecklistInstanceTable } from './ChecklistInstanceTable';
 import { ChecklistInstanceBoard } from './ChecklistInstanceBoard';
 import { isSendBackLocking } from './sendBackLock';
-import { photosOwed } from './fill/fillProgress';
+import { isSubmittedStatus } from './PhotoRemovalContext';
 import { MyChecklistsQuickStats, type MyChecklistsQuickFilterKey, type MyChecklistsQuickFilterCounts } from './MyChecklistsQuickStats';
 import { RECURRENCE_LABEL, VERIFICATION_STATUS_LABEL, VERIFICATION_CHIP, todayPeriodBoundIso, instanceDeadline, isChecklistVisibleInWindow, isInstanceEnded, isInstanceEndedToday, isInstanceInLateWindow } from '../checklistDisplay';
 import { isPointsScored } from '../pointsScore';
@@ -59,7 +59,7 @@ const SORT_COMPARATORS: Record<SortKey, (a: ChecklistInstance, b: ChecklistInsta
 };
 
 const isRunAnswered = (i: ChecklistInstance) => i.items.length > 0 && i.items.every((it) => it.isDone);
-const isRunDone = (i: ChecklistInstance) => isRunAnswered(i) && photosOwed(i) === 0;
+const isRunDone = (i: ChecklistInstance) => isRunAnswered(i) && isSubmittedStatus(i.verificationStatus);
 
 const needsAction = (i: ChecklistInstance) =>
   i.verificationStatus === 'REJECTED' ||

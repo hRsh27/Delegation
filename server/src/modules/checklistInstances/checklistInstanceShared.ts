@@ -349,8 +349,9 @@ export const deadlineExpr = runDeadlineSql
 export const completionCondition = (status: InstanceStatusFilter) => {
     const anyItem = sql`EXISTS (SELECT 1 FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id})`
     const anyUnfinished = sql`EXISTS (SELECT 1 FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id} AND i.isDone = 0)`
-    const complete = sql`${anyItem} AND NOT ${anyUnfinished}`
-    const incomplete = sql`NOT ${anyItem} OR ${anyUnfinished}`
+    const handedIn = inArray(checklistInstances.verificationStatus, ["PENDING_APPROVAL", "APPROVED"])
+    const complete = sql`${anyItem} AND NOT ${anyUnfinished} AND ${handedIn}`
+    const incomplete = sql`NOT ${anyItem} OR ${anyUnfinished} OR NOT ${handedIn}`
 
     if (status === "COMPLETED") return sql`(${complete})`
     if (status === "OVERDUE") return sql`((${incomplete}) AND ${deadlineExpr} <= ${localNowExpr})`
@@ -471,10 +472,6 @@ export const syncVerificationStatus = async (instanceId: string) => {
     ])
     const allDone = items.length > 0 && items.every((i) => i.isDone)
     if (!instance) return
-
-    if (allDone && !instance.completedFirstAt) {
-        await db.update(checklistInstances).set({ completedFirstAt: new Date() }).where(eq(checklistInstances.id, instanceId))
-    }
 
     if (!allDone && (instance.verificationStatus === "PENDING_APPROVAL" || instance.verificationStatus === "APPROVED")) {
         const missed = (await missedInstanceIds([instanceId])).size > 0

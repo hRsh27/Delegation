@@ -350,8 +350,7 @@ export const TeamChecklists = () => {
                 const view = getInstanceView(instance, now);
                 const reviewed = isUnderReview(instance, view);
                 const store = storeNames.get(instance.storeId);
-                const late = view.overdue && !view.isComplete;
-                const barTone = (late && 'bg-vivid-red') || (view.isComplete && 'bg-vivid-green') || 'bg-primary-600 dark:bg-primary-400';
+                const barTone = (view.overdue && 'bg-vivid-red') || (view.chipStatus === 'completed' && 'bg-vivid-green') || 'bg-primary-600 dark:bg-primary-400';
                 return (
                   <li key={instance.id} className="relative">
                     <span className={cn('absolute inset-y-2.5 left-0 w-1 rounded-r-full', barTone)} aria-hidden="true" />

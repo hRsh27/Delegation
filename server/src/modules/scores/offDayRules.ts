@@ -65,7 +65,8 @@ export const notIdleHolidayRunSql = (run: string): SQL => {
         ${ci}.recurrence <> 'ONE_TIME'
         AND ${ci}.staysOpen = 0
         AND (EXISTS (SELECT 1 FROM ${holidays} h WHERE h.date = ${day}) OR DAYOFWEEK(${ci}.periodStart) = 1)
-        AND (NOT EXISTS (SELECT 1 FROM ${checklistInstanceItems} hi WHERE hi.instanceId = ${ci}.id)
+        AND (${ci}.verificationStatus IN ('NOT_SUBMITTED', 'REJECTED')
+             OR NOT EXISTS (SELECT 1 FROM ${checklistInstanceItems} hi WHERE hi.instanceId = ${ci}.id)
              OR EXISTS (SELECT 1 FROM ${checklistInstanceItems} hi WHERE hi.instanceId = ${ci}.id AND hi.isDone = 0))
         AND NOT EXISTS (
             SELECT 1 FROM ${extraWorkingDays} xd WHERE xd.date = ${day} AND (

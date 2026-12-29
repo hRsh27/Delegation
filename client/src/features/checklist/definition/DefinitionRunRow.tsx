@@ -31,6 +31,7 @@ const STATE_RULES: readonly { when: (v: InstanceView, run: ChecklistInstance) =>
   { when: (v, r) => v.isComplete && r.verificationStatus === 'APPROVED', label: () => 'Approved', tone: 'good' },
   { when: (v, r) => v.isComplete && r.verificationStatus === 'PENDING_APPROVAL', label: () => 'Waiting for approval', tone: 'info' },
   { when: (_v, r) => r.verificationStatus === 'REJECTED', label: () => 'Sent back', tone: 'warn' },
+  { when: (v) => v.draft, label: () => 'Draft, not submitted', tone: 'bad' },
   { when: (v) => v.isComplete, label: () => 'Ready to submit', tone: 'info' },
   { when: (v) => v.inLateWindow, label: (v) => (v.lateUntil ? `Late, until ${v.lateUntil}` : 'Late'), tone: 'bad' },
   { when: (v) => v.overdue, label: () => 'Overdue', tone: 'bad' },

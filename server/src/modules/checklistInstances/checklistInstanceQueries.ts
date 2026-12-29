@@ -20,6 +20,7 @@ import { cached, cacheKey, versionTag } from "../../config/queryCache.js"
 import { orgDayStartUtc } from "../../utils/orgDay.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { env } from "../../config/env.js"
+import { doneWithPhotoOn } from "./answerPhotoSql.js"
 import { runSelect, runGroupBy, runFlagsOf, loadExtraDayAssignees } from "../checklistReports/checklistReport.service.js"
 import { orgLocalDate, utcSql, asOrgDay } from "./checklistReportRange.js"
 import { loadOffDayRules } from "../scores/offDayRules.js"
@@ -80,7 +81,6 @@ export const getMyFocus = async (userId: string, options: { hideEnded: boolean }
     const lists = await Promise.all([
         selectMineRows(userId, { verificationStatus: "REJECTED", limit: 50, hideEnded }),
         selectMineRows(userId, { status: "OVERDUE", limit: 50, hideEnded }),
-        selectMineRows(userId, { status: "COMPLETED", verificationStatus: "NOT_SUBMITTED", limit: 50, hideEnded }),
         selectMineRows(userId, { status: "DUE", limit: 50, hideEnded }),
         selectMineRows(userId, { limit: 25, hideEnded }),
     ])
@@ -154,7 +154,7 @@ export const summary = async (filter: InstanceListFilter) => {
 
             const [items] = await db.select({
                 totalItems: sql<number>`COUNT(*)`,
-                doneItems: sql<number>`SUM(CASE WHEN ${checklistInstanceItems.isDone} THEN 1 ELSE 0 END)`,
+                doneItems: sql<number>`SUM(CASE WHEN ${doneWithPhotoOn("`ChecklistInstanceItem`", "`ChecklistInstance`")} THEN 1 ELSE 0 END)`,
             })
                 .from(checklistInstanceItems)
                 .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceItems.instanceId))

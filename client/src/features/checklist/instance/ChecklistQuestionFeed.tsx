@@ -20,8 +20,6 @@ import { PhotosMissingBadge } from './fill/FillBottomBar';
 import { focusRow } from './focusRow';
 import { isPointsScored } from '../pointsScore';
 import { submitSummaryOf, useSubmitRun } from './fill/useSubmitRun';
-import { AutoSubmitNote } from './ChecklistSubmitBar';
-import { autoSubmitAtOf } from './autoSubmit';
 import type { ChecklistInstance, ChecklistVerificationStatus } from '../../../api/checklistInstances';
 
 // The phone feed for one cadence tab: every question of every listed run, answered in place under one short header
@@ -36,8 +34,8 @@ const runStatusOf = (run: ChecklistInstance, view: InstanceView, now: number): {
   if (view.inLateWindow) return { icon: AlarmClock, text: view.lateUntil ? `Late, by ${view.lateUntil}` : 'Late', late: true };
   if (!view.isComplete) return { icon: Clock, text: `Due ${formatShortDue(instanceDeadline(run), now)}` };
   const photos = photosOwed(run);
-  if (photos > 0) return { icon: Camera, text: `${photos} ${photos === 1 ? 'photo' : 'photos'} left`, late: true };
-  return { icon: view.verification.icon, text: view.verification.label };
+  if (photos > 0) return { icon: Camera, text: `${view.draft ? 'Draft, ' : ''}${photos} ${photos === 1 ? 'photo' : 'photos'} left`, late: true };
+  return { icon: view.verification.icon, text: view.verification.label, late: view.draft };
 };
 
 interface RunHeaderProps {
@@ -62,7 +60,7 @@ const RunHeader = ({ run, view, now, title, canStartOver, ownRun }: RunHeaderPro
             <status.icon className="size-3.5 shrink-0" aria-hidden />
             {status.text}
           </span>
-          <span className="tabular-nums" aria-label={`${view.done} of ${view.total} answered`}>{view.done}/{view.total}</span>
+          <span className="tabular-nums" aria-label={`${view.done} of ${view.total} done`}>{view.done}/{view.total}</span>
         </p>
       </div>
       {canStartOver && (
@@ -101,7 +99,6 @@ const SubmitRunBar = ({ run }: { run: ChecklistInstance }) => {
           {resubmit ? 'Resubmit' : 'Submit'}
         </Button>
       </div>
-      <AutoSubmitNote at={autoSubmitAtOf(run.items)} />
       {submit.failed && <p role="alert" className="t-meta font-display font-semibold text-danger">{submit.errorText}</p>}
     </div>
   );

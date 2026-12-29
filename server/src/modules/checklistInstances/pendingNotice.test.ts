@@ -81,12 +81,12 @@ describe("noticeContent", () => {
         expect(noticeContent([run()], questions({ a: 1 }))).toEqual({
             type: "CHECKLIST_UPCOMING",
             title: "Due in 5 days: GST paid?",
-            message: 'Your monthly task "GST paid?" is pending; please fill it out. It is due on Sun, 10 Jan. You can submit it early.',
+            message: 'Your monthly task "GST paid?" is pending; please fill it out and submit it. It is due on Sun, 10 Jan. You can submit it early.',
             checklistInstanceId: "a",
         })
         expect(noticeContent([run()], questions({ a: 10 }))).toMatchObject({
             title: "Due in 5 days: Store audit",
-            message: "Your monthly checklist is pending; please fill it out. It is due on Sun, 10 Jan. You can submit it early.",
+            message: "Your monthly checklist is pending; please fill it out and submit it. It is due on Sun, 10 Jan. You can submit it early.",
         })
     })
 
@@ -94,7 +94,7 @@ describe("noticeContent", () => {
         expect(noticeContent([run({ daysLeft: 1 }), run({ id: "b" })], questions({ a: 1, b: 1 }))).toEqual({
             type: "CHECKLIST_DUE_COUNTDOWN",
             title: "Due tomorrow: 2 monthly checklists",
-            message: "Your 2 monthly checklists are pending; please fill them out. The first is due on Sun, 10 Jan. You can submit them early.",
+            message: "Your 2 monthly checklists are pending; please fill them out and submit them. The first is due on Sun, 10 Jan. You can submit them early.",
             checklistInstanceId: undefined,
         })
     })
@@ -102,7 +102,7 @@ describe("noticeContent", () => {
     it("says until when a late one can still be submitted", () => {
         const late = noticeContent([run({ recurrence: "WEEKLY", daysLeft: -1 })], questions({ a: 4 }))
         expect(late).toMatchObject({ type: "CHECKLIST_OVERDUE", title: "Overdue: Store audit" })
-        expect(late.message).toBe("Your weekly checklist is pending; please fill it out. It was due on Sun, 10 Jan. You can still submit it until the end of Wed, 13 Jan; it counts as filled late.")
+        expect(late.message).toBe("Your weekly checklist is pending; please fill it out and submit it. It was due on Sun, 10 Jan. You can still submit it until the end of Wed, 13 Jan; it counts as filled late.")
         expect(noticeContent([run({ daysLeft: -5 })], questions({ a: 4 })).title).toBe("Overdue, last day: Store audit")
     })
 

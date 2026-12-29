@@ -17,7 +17,7 @@ import {
 import { eq, and, asc, desc, count, gte, inArray, isNull, lte, sql, type SQL } from "drizzle-orm"
 import type { DefinitionSort } from "./checklistDefinition.validation.js"
 import { cached, cacheKey } from "../../config/queryCache.js"
-import { ANSWER_PHOTO_ASKED_SQL, ANSWER_PHOTO_COUNT_SQL } from "../checklistInstances/answerPhotoSql.js"
+import { ANSWER_PHOTO_ASKED_SQL, ANSWER_PHOTO_COUNT_SQL, doneWithPhotoOn } from "../checklistInstances/answerPhotoSql.js"
 import { env } from "../../config/env.js"
 import { AppError } from "../../utils/AppError.js"
 import type { UpdateChecklistDefinitionInput } from "./checklistDefinition.validation.js"
@@ -181,9 +181,9 @@ export const statsByDefinition = async (definitionIds: string[]): Promise<Map<st
                 SELECT
                     ci.definitionId AS definitionId,
                     COUNT(*) AS totalItems,
-                    SUM(cii.isDone) AS doneItems,
+                    SUM(${doneWithPhotoOn("cii", "ci")}) AS doneItems,
                     SUM(CASE WHEN ci.periodStart <= ${localNow} AND ci.periodEnd >= ${localNow} THEN 1 ELSE 0 END) AS currentItems,
-                    SUM(CASE WHEN ci.periodStart <= ${localNow} AND ci.periodEnd >= ${localNow} THEN cii.isDone ELSE 0 END) AS currentDone,
+                    SUM(CASE WHEN ci.periodStart <= ${localNow} AND ci.periodEnd >= ${localNow} THEN ${doneWithPhotoOn("cii", "ci")} ELSE 0 END) AS currentDone,
                     SUM(cii.requiredImageCount > 0 OR (cii.isDone = 1 AND ${ANSWER_PHOTO_ASKED_SQL})) AS itemsRequiringPhotos,
                     SUM(
                         CASE

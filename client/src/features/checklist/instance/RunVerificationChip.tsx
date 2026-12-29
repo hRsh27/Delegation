@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Camera } from 'lucide-react';
+import { Camera, Send } from 'lucide-react';
 import { ApprovalStatusChip, IconChip } from '../../../components';
 import { getInstanceView } from '../checklistDisplay';
 import { isFinishedOnMarks } from '../pointsScore';
@@ -13,11 +13,13 @@ export const RunVerificationChip = memo(function RunVerificationChip({
   instance: ChecklistInstance;
   className?: string;
 }) {
-  const { verification, isComplete } = getInstanceView(instance);
+  const { verification, isComplete, draft } = getInstanceView(instance);
   const photos = isComplete ? photosOwed(instance) : 0;
   if (photos > 0) {
-    return <IconChip icon={Camera} tone="bg-alert" label={photos === 1 ? '1 photo left' : `${photos} photos left`} title="Every question is answered. Add the photos, then submit" className={className} />;
+    const left = photos === 1 ? '1 photo left' : `${photos} photos left`;
+    return <IconChip icon={Camera} tone="bg-alert" label={draft ? `Draft, ${left}` : left} title="Every question is answered. Add the photos, then submit" className={className} />;
   }
+  if (draft) return <IconChip icon={Send} tone="bg-alert" label={verification.label} title="Every question is answered. It still has to be submitted" className={className} />;
   const statusKey = isFinishedOnMarks(instance)
     ? 'SUBMITTED'
     : isComplete && (instance.verificationStatus === 'NOT_SUBMITTED' || instance.verificationStatus === 'REJECTED')

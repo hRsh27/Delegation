@@ -136,7 +136,14 @@ export const notifyAreaManagersOfChecklistFlag = async (instance: VerifiableChec
   });
 }
 
-export const notifyChecklistOverdue = async (instance: VerifiableChecklistInstance & { closed?: boolean; fillUntil?: string }) => {
+/** What is left on a checklist whose questions are all answered but that nobody submitted. */
+const draftTask = (photosMissing: number) =>
+  photosMissing > 0
+    ? `${photosMissing} ${photosMissing === 1 ? 'question still needs its photo' : 'questions still need their photos'}. Add ${photosMissing === 1 ? 'it' : 'them'}, then submit.`
+    : 'You forgot to submit it. Open it and press Submit.';
+
+/** `draft` is set when every question was answered but the checklist was never submitted: its answers are kept and it can still be sent. */
+export const notifyChecklistOverdue = async (instance: VerifiableChecklistInstance & { closed?: boolean; fillUntil?: string; draft?: { photosMissing: number } }) => {
   const assigneeIds = instance.closed ? [] : (instance.assigneeIds ?? []).map((id) => id.toString());
   const pcs = instance.storeId
     ? await db
@@ -151,8 +158,10 @@ export const notifyChecklistOverdue = async (instance: VerifiableChecklistInstan
     results.push(
       ...(await notifyMany(assigneeIds, {
         type: 'CHECKLIST_OVERDUE',
-        title: 'Checklist overdue',
-        message: instance.fillUntil
+        title: instance.draft ? 'Checklist not submitted' : 'Checklist overdue',
+        message: instance.draft
+          ? `"${instance.title}" is saved as a draft and counts as missed. ${draftTask(instance.draft.photosMissing)}`
+          : instance.fillUntil
           ? `"${instance.title}" is overdue. You can still fill it in until ${instance.fillUntil}.`
           : `"${instance.title}" is overdue. Fill it in as soon as you can.`,
         checklistInstanceId: instance._id.toString(),
@@ -163,8 +172,10 @@ export const notifyChecklistOverdue = async (instance: VerifiableChecklistInstan
     results.push(
       ...(await notifyMany(pcIds, {
         type: 'CHECKLIST_OVERDUE_ESCALATION',
-        title: 'Checklist overdue',
-        message: instance.closed
+        title: instance.draft ? 'Checklist not submitted' : 'Checklist overdue',
+        message: instance.draft
+          ? `"${instance.title}" was filled in but never submitted${instance.draft.photosMissing > 0 ? ', and photos are missing' : ''}.`
+          : instance.closed
           ? `"${instance.title}" closed without being filled in.`
           : `"${instance.title}" is overdue and still hasn't been filled in.`,
         checklistInstanceId: instance._id.toString(),
@@ -197,7 +208,7 @@ export const notifyChecklistDueSoon = async (instance: { _id: string; title: str
   return notifyMany(instance.assigneeIds, {
     type: 'CHECKLIST_DUE_SOON',
     title: 'Checklist closing soon',
-    message: `"${instance.title}" closes at ${instance.closesAt}, in about ${instance.minutesLeft} min. Fill it in before then.`,
+    message: `"${instance.title}" closes at ${instance.closesAt}, in about ${instance.minutesLeft} min. Finish it and submit it before then.`,
     checklistInstanceId: instance._id,
   });
 }
@@ -251,13 +262,13 @@ export const notifyChecklistDraftReminder = async (instance: VerifiableChecklist
   });
 }
 
-export const notifyChecklistSubmitReminder = async (instance: VerifiableChecklistInstance) => {
+export const notifyChecklistSubmitReminder = async (instance: VerifiableChecklistInstance & { photosMissing: number }) => {
   const assigneeIds = (instance.assigneeIds ?? []).map((id) => id.toString());
   if (!assigneeIds.length) return [];
   return notifyMany(assigneeIds, {
     type: 'CHECKLIST_DRAFT_REMINDER',
     title: 'Submit your checklist',
-    message: `"${instance.title}" is answered but not submitted. Add any photo it still needs, then submit it.`,
+    message: `"${instance.title}" is saved as a draft, not submitted. ${draftTask(instance.photosMissing)}`,
     checklistInstanceId: instance._id.toString(),
   });
 }

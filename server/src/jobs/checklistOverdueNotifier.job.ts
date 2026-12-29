@@ -5,7 +5,8 @@ import { checklistInstances, checklistInstanceAssignees, checklistInstanceItems 
 import { notificationService } from "../modules/notifications/notification.service.js"
 import { settingsService } from "../modules/settings/settings.service.js"
 import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from "../modules/checklistInstances/checklistInstance.service.js"
-import { asleepRunSql, missedInstanceIds } from "../modules/checklistInstances/checklistMissedRun.js"
+import { asleepRunSql, missedInstanceIds, notSubmittedRunSql, unfinishedRunSql } from "../modules/checklistInstances/checklistMissedRun.js"
+import { photoOwedOn } from "../modules/checklistInstances/answerPhotoSql.js"
 import { hasRunClosingPassed, runClosingMs } from "../modules/checklistInstances/checklistRunEnd.js"
 import { formatClock } from "../modules/checklistDefinitions/lateWindow.js"
 import { env } from "../config/env.js"
@@ -13,15 +14,16 @@ import { groupValues } from "../utils/groupBy.js"
 
 const NOTIFIER_BATCH_SIZE = 500;
 
-const isOverdueAndIncomplete = sql`(
-    NOT EXISTS (SELECT 1 FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id})
-    OR EXISTS (SELECT 1 FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id} AND i.isDone = 0)
-) AND ${deadlineExpr} <= ${localNowExpr}
+/** Questions on a run answered without their photo. */
+const photosMissingSql = sql`(SELECT COALESCE(SUM(${photoOwedOn("i", "`ChecklistInstance`")}), 0) FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id})`
+
+const isOverdue = sql`${deadlineExpr} <= ${localNowExpr}
   AND ${parentNotDeletedExpr}
   AND NOT ${asleepRunSql}
   AND ${checklistInstances.periodStart} >= DATE_SUB(DATE(${localNowExpr}), INTERVAL (3 + ${checklistInstances.lateDays}) DAY)`
+const isOverdueAndIncomplete = and(unfinishedRunSql, isOverdue)
 
-const notifyOverdueInstances = async () => {
+export const notifyOverdueInstances = async () => {
     if (!settingsService.getCached().notifyChecklistOverdueReminders) return
 
     const rows = await db.select({
@@ -35,9 +37,11 @@ const notifyOverdueInstances = async () => {
         lateUntilTime: checklistInstances.lateUntilTime,
         lateDays: checklistInstances.lateDays,
         staysOpen: checklistInstances.staysOpen,
+        unfinished: sql<number>`CASE WHEN ${unfinishedRunSql} THEN 1 ELSE 0 END`,
+        photosMissing: sql<number>`${photosMissingSql}`,
     })
         .from(checklistInstances)
-        .where(and(isOverdueAndIncomplete, isNull(checklistInstances.overdueNotifiedAt)))
+        .where(and(notSubmittedRunSql, isOverdue, isNull(checklistInstances.overdueNotifiedAt)))
         .limit(NOTIFIER_BATCH_SIZE)
 
     if (rows.length === NOTIFIER_BATCH_SIZE) {
@@ -69,6 +73,7 @@ const notifyOverdueInstances = async () => {
                 // A run with late days, or one that stays open, reminds its people through sendPendingNotices; here only the store's PC hears of it.
                 assigneeIds: row.lateDays > 0 || row.staysOpen ? [] : assigneeIdsByInstance.get(row.id) ?? [],
                 closed: closedIds.has(row.id),
+                draft: Number(row.unfinished) ? undefined : { photosMissing: Number(row.photosMissing) },
                 fillUntil: !closedIds.has(row.id) && row.lateUntilTime ? formatClock(row.lateUntilTime) : undefined,
             })
             notifiedIds.push(row.id)

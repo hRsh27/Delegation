@@ -6,7 +6,7 @@ import { useScrollToToday } from '../../lib/useScrollToToday';
 import { FillCountCell } from '../checklist/instance/FillCountCell';
 import { COMPLIANCE_HELP, COUNT_CELL_CLASS, COUNT_HEAD_CLASS, fillTone } from '../checklist/instance/fillCount';
 import { LevelAvatar } from './AttentionParts';
-import { dayLookOf, dayMonthOf, weekdayOf } from './attentionDisplay';
+import { DRAFT_LOOK, dayLookOf, dayMonthOf, weekdayOf } from './attentionDisplay';
 import { PersonDayPopup } from './dayPopup/PersonDayPopup';
 import { stepDay } from './dayPopup/dayCell';
 import { useDayPopup } from './dayPopup/useDayPopup';
@@ -18,6 +18,7 @@ const LEGEND = [
   dayLookOf({ state: 'done', done: 1, late: 1 }),
   dayLookOf({ state: 'partial', done: 1 }),
   dayLookOf({ state: 'missed', done: 0 }),
+  DRAFT_LOOK,
   dayLookOf({ state: 'open', done: 0 }),
 ];
 

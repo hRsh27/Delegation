@@ -204,7 +204,7 @@ describe("accounts deadlines: early and late days, alarms and snooze", () => {
             await sendPendingNotices(localAt(today, 10))
             const [first] = await notices()
             expect(first).toMatchObject({ title: `Due in 5 days: ${run.title}`, checklistInstanceId: run.id })
-            expect(first!.message).toMatch(/^Your monthly checklist is pending; please fill it out\. It is due on .* You can submit it early\.$/)
+            expect(first!.message).toMatch(/^Your monthly checklist is pending; please fill it out and submit it\. It is due on .* You can submit it early\.$/)
             expect(first!.message).not.toContain("Question 1")
 
             await waiting(shift(today, 4))
@@ -214,14 +214,20 @@ describe("accounts deadlines: early and late days, alarms and snooze", () => {
             expect(all.find((n) => n.id !== first!.id)).toMatchObject({ title: "Due in 4 days: 2 monthly checklists", checklistInstanceId: null })
         })
 
-        it("stops once it is filled, and the last-day reminder still opens a run that can be filled", async () => {
+        it("stops once it is submitted, not when it is only filled, and the last-day reminder still opens a run that can be filled", async () => {
             const run = await waiting(shift(today, -5))
             await sendPendingNotices(localAt(today, 10))
             expect(await titles()).toEqual(["Overdue, last day: Challan paid and saved?"])
             expect((await tickFirstItem(run.id)).status).toBe(200)
             await db.update(checklistInstances).set({ dueNoticeDaysLeft: null }).where(eq(checklistInstances.id, run.id))
             await sendPendingNotices(localAt(today, 11))
-            expect(await notices()).toHaveLength(1)
+            expect(await notices()).toHaveLength(2)
+
+            const sent = await request(app).patch(`/checklist-instances/${run.id}/submit`).set("Authorization", `Bearer ${workerToken}`)
+            expect(sent.status).toBe(200)
+            await db.update(checklistInstances).set({ dueNoticeDaysLeft: null }).where(eq(checklistInstances.id, run.id))
+            await sendPendingNotices(localAt(today, 11))
+            expect((await notices()).filter((n) => n.type !== "CHECKLIST_PENDING_VERIFICATION")).toHaveLength(2)
         })
 
         it("gives a new checklist the days of its recurrence when none are sent", async () => {

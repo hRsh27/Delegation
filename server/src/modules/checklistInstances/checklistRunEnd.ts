@@ -17,6 +17,9 @@ export type RunEndInput = {
     staysOpen?: boolean | null
 }
 
+/** Submitted, and not sent back. Until then a run is a draft, however many of its questions are answered. */
+export const isHandedIn = (verificationStatus: string): boolean => verificationStatus === "PENDING_APPROVAL" || verificationStatus === "APPROVED"
+
 const MINUTE_MS = 60_000
 const DAY_MS = 24 * 60 * MINUTE_MS
 

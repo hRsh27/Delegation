@@ -15,7 +15,8 @@ import {
     tickets,
     users,
 } from "../../db/schema/index.js"
-import { closedFromPastDayExpr, localNowSql, missedFromPastDayExpr, runClosingSql, runDeadlineSql } from "../checklistInstances/checklistMissedRun.js"
+import { closedFromPastDayExpr, localNowSql, missedFromPastDayExpr, runClosingSql, runDeadlineSql, unfinishedRunSql } from "../checklistInstances/checklistMissedRun.js"
+import { doneWithPhotoOn } from "../checklistInstances/answerPhotoSql.js"
 import { isHod, parentNotDeletedExpr } from "../checklistInstances/checklistInstance.service.js"
 import { notAuditExpr } from "../checklistInstances/checklistInstanceShared.js"
 import { notificationService } from "../notifications/notification.service.js"
@@ -39,7 +40,7 @@ const PEOPLE_LIMIT = 300
 const DETAIL_LIST_LIMIT = 8
 export const REMINDER_TYPE = "CHECKLIST_REMINDER_NUDGE"
 
-export type RunState = "submitted" | "missed" | "not_started" | "in_progress" | "to_submit" | "sent_back" | "upcoming"
+export type RunState = "submitted" | "missed" | "not_started" | "in_progress" | "to_submit" | "draft" | "sent_back" | "upcoming"
 export type DayState = "done" | "partial" | "missed" | "open" | "none" | "noExhibition"
 export type AttentionLevel = "red" | "orange"
 
@@ -71,6 +72,8 @@ export type PersonAttention = {
     notStartedRuns: number
     inProgressRuns: number
     toSubmitRuns: number
+    /** Every answer is in, but the time ran out before anyone submitted it. */
+    draftRuns: number
     sentBackRuns: number
     closingSoon: number
     overdueTickets: number
@@ -91,6 +94,8 @@ export type DayCell = {
     late?: number
     /** Begun but not filled yet. */
     started?: number
+    /** Of the missed ones, those with every answer in that nobody submitted. */
+    drafts?: number
     /** Not open for filling yet today. */
     upcoming?: number
 }
@@ -121,14 +126,14 @@ const dayStartSql = sql`TIMESTAMP(DATE(${localNowSql}))`
 const deadlineTodaySql = sql`(${runDeadlineSql} > ${dayStartSql} AND ${runDeadlineSql} <= DATE_ADD(${dayStartSql}, INTERVAL 1 DAY))`
 const openedSql = sql`(DATE(${checklistInstances.periodStart}) < DATE(${localNowSql}) OR ${checklistInstances.opensTime} IS NULL OR ${checklistInstances.opensTime} <= TIME_FORMAT(${localNowSql}, '%H:%i'))`
 const totalItemsSql = sql<number>`(SELECT COUNT(*) FROM ${checklistInstanceItems} ti WHERE ti.instanceId = ${checklistInstances.id})`
-const doneItemsSql = sql<number>`(SELECT COALESCE(SUM(ti.isDone), 0) FROM ${checklistInstanceItems} ti WHERE ti.instanceId = ${checklistInstances.id})`
-const unansweredWeightSql = sql<number>`(SELECT COALESCE(SUM(CASE WHEN ${unansweredCheckableOn("ti")} THEN ${criticalWeightOn("ti")} ELSE 0 END), 0) FROM ${checklistInstanceItems} ti WHERE ti.instanceId = ${checklistInstances.id})`
+const doneItemsSql = sql<number>`(SELECT COALESCE(SUM(${doneWithPhotoOn("ti", "`ChecklistInstance`")}), 0) FROM ${checklistInstanceItems} ti WHERE ti.instanceId = ${checklistInstances.id})`
+const unansweredWeightSql = sql<number>`(SELECT COALESCE(SUM(CASE WHEN ${unansweredCheckableOn("ti", "`ChecklistInstance`")} THEN ${criticalWeightOn("ti")} ELSE 0 END), 0) FROM ${checklistInstanceItems} ti WHERE ti.instanceId = ${checklistInstances.id})`
 
-const classify = (r: { submittedAt: Date | null; verificationStatus: string; missed: number; opened: number; deadlineMs: number; doneItems: number; totalItems: number }, now: number): RunState => {
+const classify = (r: { submittedAt: Date | null; verificationStatus: string; missed: number; opened: number; unfinished: number; deadlineMs: number; doneItems: number; totalItems: number }, now: number): RunState => {
     if (r.verificationStatus === "REJECTED") return "sent_back"
     if (r.submittedAt || r.verificationStatus === "PENDING_APPROVAL" || r.verificationStatus === "APPROVED") return "submitted"
+    if (r.totalItems > 0 && !Number(r.unfinished)) return r.deadlineMs <= now ? "draft" : "to_submit"
     if (Number(r.missed) > 0) return "missed"
-    if (r.totalItems > 0 && r.doneItems >= r.totalItems) return "to_submit"
     if (!Number(r.opened)) return "upcoming"
     if (r.deadlineMs <= now) return "missed"
     return r.doneItems > 0 ? "in_progress" : "not_started"
@@ -148,6 +153,7 @@ const loadTodayRuns = async (where: SQL | undefined, now: number): Promise<Today
             deadline: sql<string>`DATE_FORMAT(${runClosingSql}, '%Y-%m-%dT%H:%i:%s')`,
             missed: sql<number>`CASE WHEN ${closedFromPastDayExpr} THEN 1 ELSE 0 END`,
             opened: sql<number>`CASE WHEN ${openedSql} THEN 1 ELSE 0 END`,
+            unfinished: sql<number>`CASE WHEN ${unfinishedRunSql} THEN 1 ELSE 0 END`,
             totalItems: totalItemsSql,
             doneItems: doneItemsSql,
         })
@@ -290,6 +296,7 @@ const loadRunFacts = async (where: SQL | undefined, from: string, to: string, to
             missed: sql<number>`CASE WHEN ${missedFromPastDayExpr} THEN 1 ELSE 0 END`,
             filled: sql<number>`CASE WHEN ${filledSql} THEN 1 ELSE 0 END`,
             opened: sql<number>`CASE WHEN ${openedSql} THEN 1 ELSE 0 END`,
+            unfinished: sql<number>`CASE WHEN ${unfinishedRunSql} THEN 1 ELSE 0 END`,
         })
         .from(checklistInstanceAssignees)
         .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceAssignees.instanceId))
@@ -302,7 +309,9 @@ const loadRunFacts = async (where: SQL | undefined, from: string, to: string, to
         if (r.day > today) continue
         const totalItems = Number(r.totalItems)
         const doneItems = Number(r.doneItems)
-        const complete = totalItems > 0 && doneItems >= totalItems
+        const filled = Number(r.filled) > 0
+        const missed = Number(r.missed) > 0
+        const complete = filled && totalItems > 0 && doneItems >= totalItems
         const doneAt = r.completedFirstAt ?? r.lastDoneAt
         const onTime = complete && (!doneAt || doneAt.getTime() <= localToUtcMs(r.deadline))
         const fact: PersonRunFact = {
@@ -310,8 +319,9 @@ const loadRunFacts = async (where: SQL | undefined, from: string, to: string, to
             day: r.day,
             totalItems,
             doneItems,
-            missed: Number(r.missed) > 0,
-            filled: Number(r.filled) > 0,
+            missed,
+            filled,
+            draft: missed && !Number(r.unfinished),
             onTime,
             late: complete && !onTime,
             opened: Number(r.opened) > 0,
@@ -352,7 +362,7 @@ const loadAnswerFacts = async (where: SQL | undefined, from: string, to: string)
     return answersByUser
 }
 
-type DayCounts = { total: number; missed: number; done: number; late?: number; started?: number; upcoming?: number }
+type DayCounts = { total: number; missed: number; done: number; late?: number; drafts?: number; started?: number; upcoming?: number }
 
 const cellOf = (date: string, today: string, c: DayCounts | undefined): DayCell => {
     if (!c || c.total === 0) return { date, state: "none", total: 0, missed: 0, done: 0 }
@@ -364,6 +374,7 @@ const cellOf = (date: string, today: string, c: DayCounts | undefined): DayCell 
     return {
         date, state, total: c.total, missed: c.missed, done: finished,
         ...(c.late ? { late: c.late } : {}),
+        ...(c.drafts ? { drafts: c.drafts } : {}),
         ...(date === today && c.started ? { started: c.started } : {}),
         ...(date === today && c.upcoming ? { upcoming: c.upcoming } : {}),
     }
@@ -398,6 +409,7 @@ const reasonLine = (p: PersonAttention) =>
     [
         p.missedRuns > 0 && `${p.missedRuns} checklist${p.missedRuns === 1 ? "" : "s"} not filled`,
         p.notStartedRuns > 0 && `${p.notStartedRuns} checklist${p.notStartedRuns === 1 ? "" : "s"} not started`,
+        p.draftRuns > 0 && `${p.draftRuns} filled but never submitted`,
         p.toSubmitRuns > 0 && `${p.toSubmitRuns} waiting for you to submit`,
         p.sentBackRuns > 0 && `${p.sentBackRuns} sent back to fix`,
         p.overdueTickets > 0 && `${p.overdueTickets} ticket${p.overdueTickets === 1 ? "" : "s"} overdue`,
@@ -487,7 +499,7 @@ export const attentionService = {
         const tally = new Map<string, Tally>()
         const slot = (id: string) => {
             let t = tally.get(id)
-            if (!t) tally.set(id, (t = { dueToday: 0, submittedRuns: 0, missedRuns: 0, notStartedRuns: 0, inProgressRuns: 0, toSubmitRuns: 0, sentBackRuns: 0, closingSoon: 0, overdueTickets: 0, openTickets: 0, overdueDelegations: 0, openDelegations: 0 }))
+            if (!t) tally.set(id, (t = { dueToday: 0, submittedRuns: 0, missedRuns: 0, notStartedRuns: 0, inProgressRuns: 0, toSubmitRuns: 0, draftRuns: 0, sentBackRuns: 0, closingSoon: 0, overdueTickets: 0, openTickets: 0, overdueDelegations: 0, openDelegations: 0 }))
             return t
         }
         for (const r of runs) {
@@ -499,6 +511,7 @@ export const attentionService = {
             else if (r.state === "not_started") t.notStartedRuns += 1
             else if (r.state === "in_progress") t.inProgressRuns += 1
             else if (r.state === "to_submit") t.toSubmitRuns += 1
+            else if (r.state === "draft") t.draftRuns += 1
             else if (r.state === "sent_back") t.sentBackRuns += 1
             if (r.closingSoon) t.closingSoon += 1
         }
@@ -516,7 +529,7 @@ export const attentionService = {
         }
 
         const flagged = [...tally.entries()].filter(([, t]) =>
-            t.missedRuns + t.notStartedRuns + t.toSubmitRuns + t.sentBackRuns + t.closingSoon + t.overdueTickets + t.overdueDelegations > 0)
+            t.missedRuns + t.draftRuns + t.notStartedRuns + t.toSubmitRuns + t.sentBackRuns + t.closingSoon + t.overdueTickets + t.overdueDelegations > 0)
         if (!flagged.length) return []
 
         const ids = flagged.map(([id]) => id)
@@ -531,12 +544,12 @@ export const attentionService = {
         ])
         const infoOf = new Map(info.map((u) => [u.id, u]))
 
-        const severity = (p: PersonAttention) => p.missedRuns * 3 + p.overdueTickets * 2 + p.overdueDelegations * 2 + p.closingSoon * 2 + p.notStartedRuns + p.sentBackRuns + p.toSubmitRuns
+        const severity = (p: PersonAttention) => (p.missedRuns + p.draftRuns) * 3 + p.overdueTickets * 2 + p.overdueDelegations * 2 + p.closingSoon * 2 + p.notStartedRuns + p.sentBackRuns + p.toSubmitRuns
         return flagged
             .filter(([id]) => infoOf.has(id))
             .map(([id, t]): PersonAttention => {
                 const u = infoOf.get(id)!
-                const red = t.missedRuns > 0 || t.overdueTickets > 0 || t.overdueDelegations > 0 || t.closingSoon > 0
+                const red = t.missedRuns > 0 || t.draftRuns > 0 || t.overdueTickets > 0 || t.overdueDelegations > 0 || t.closingSoon > 0
                 return {
                     userId: id,
                     name: fullName(u),

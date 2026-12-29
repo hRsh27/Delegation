@@ -19,6 +19,7 @@ export const LEVEL_LOOK: Record<AttentionLevel, { ring: string; dot: string; tex
 export const attentionChips = (p: PersonStatus): AttentionChip[] => {
   const chips: AttentionChip[] = [];
   if (p.missedRuns > 0) chips.push({ key: 'missed', icon: ClipboardX, label: `${plural(p.missedRuns, 'checklist')} not filled`, tone: 'bg-alert' });
+  if (p.draftRuns > 0) chips.push({ key: 'draft', icon: Send, label: `${p.draftRuns} not submitted`, tone: 'bg-alert' });
   if (p.closingSoon > 0) chips.push({ key: 'soon', icon: Timer, label: p.closingSoon === 1 ? 'Closes within the hour' : `${p.closingSoon} close within the hour`, tone: 'bg-alert' });
   if (p.overdueTickets > 0) chips.push({ key: 'tickets', icon: TicketX, label: `${plural(p.overdueTickets, 'ticket')} overdue`, tone: 'bg-alert' });
   if (p.overdueDelegations > 0) chips.push({ key: 'delegations', icon: CalendarX2, label: `${plural(p.overdueDelegations, 'delegation')} overdue`, tone: 'bg-alert' });
@@ -34,7 +35,8 @@ export const RUN_LOOK: Record<RunState, { label: string; icon: LucideIcon; tone:
   sent_back: { label: 'Sent back', icon: Undo2, tone: 'bg-alert', text: 'text-vivid-sky-text' },
   not_started: { label: 'Not started', icon: CircleDashed, tone: 'bg-gold-deep', text: 'text-vivid-sky-text' },
   in_progress: { label: 'In progress', icon: Hourglass, tone: 'bg-primary-600 dark:bg-primary-400' },
-  to_submit: { label: 'Not submitted', icon: Send, tone: 'bg-priority-medium', text: 'text-vivid-sky-text' },
+  draft: { label: 'Draft, not submitted', icon: Send, tone: 'bg-alert', text: 'text-vivid-red-text' },
+  to_submit: { label: 'Ready to submit', icon: Send, tone: 'bg-priority-medium', text: 'text-vivid-sky-text' },
   upcoming: { label: 'Opens later', icon: Clock3, tone: 'bg-solid-muted' },
   submitted: { label: 'Submitted', icon: CheckCircle2, tone: 'bg-success-strong', text: 'text-vivid-green-text' },
 };
@@ -62,12 +64,15 @@ export const DAY_DISC: Record<DayState, string> = {
 };
 
 export const LATE_DISC = 'rounded-full bg-status-progress/15 text-late dark:bg-status-progress/25';
+/** Everything was answered and the time ran out before anyone submitted it: solid red, so it stands out from a plain miss. */
+export const DRAFT_LOOK = { disc: 'rounded-full bg-alert text-white', label: 'Filled, not submitted', glyph: Send };
 const LATE_LOOK = { disc: LATE_DISC, label: 'Filled late', glyph: Clock3 };
 
 type DayLook = { disc: string; label: string; glyph: LucideIcon | null };
 
 /** How a day reads in the grid: a finished day with a late one in it says so, and a day begun but not finished does too. */
-export const dayLookOf = (cell: Pick<DayCell, 'state' | 'late' | 'started' | 'done'>): DayLook => {
+export const dayLookOf = (cell: Pick<DayCell, 'state' | 'late' | 'started' | 'done' | 'drafts'>): DayLook => {
+  if (cell.drafts) return DRAFT_LOOK;
   if (cell.state === 'done' && cell.late) return LATE_LOOK;
   const look = { disc: DAY_DISC[cell.state], label: DAY_LOOK[cell.state].label, glyph: DAY_LOOK[cell.state].glyph };
   return cell.state === 'open' && (cell.started || cell.done > 0) ? { ...look, label: 'Started, still open' } : look;
@@ -106,7 +111,7 @@ export const agoLabel = (iso: string, now: number) => {
 };
 
 export const levelOfDetail = (d: PersonAttentionDetail): AttentionLevel | null => {
-  const red = d.runs.some((r) => r.state === 'missed' || r.closingSoon) || d.tickets.some((t) => t.isOverdue) || d.delegations.some((t) => t.overdue);
+  const red = d.runs.some((r) => r.state === 'missed' || r.state === 'draft' || r.closingSoon) || d.tickets.some((t) => t.isOverdue) || d.delegations.some((t) => t.overdue);
   if (red) return 'red';
   const orange = d.runs.some((r) => r.state === 'not_started' || r.state === 'to_submit' || r.state === 'sent_back');
   return orange ? 'orange' : null;

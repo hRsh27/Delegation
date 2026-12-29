@@ -6,7 +6,7 @@ import { groupBy, groupValues } from "../../utils/groupBy.js"
 import { DATED_RECURRENCES, type DatedRecurrence } from "../checklistDefinitions/dayWindow.js"
 import { notifyMany } from "../notifications/notificationCore.js"
 import { parentNotDeletedExpr } from "./checklistInstanceShared.js"
-import { asleepRunSql, unfinishedRunSql } from "./checklistMissedRun.js"
+import { asleepRunSql } from "./checklistMissedRun.js"
 import { addDays, orgLocalDate } from "./checklistReportRange.js"
 import { marksToSave, noticeContent, planNotices, reminderDue, type PendingNotice, type PendingRun, type RunQuestions } from "./pendingNotice.js"
 
@@ -15,7 +15,7 @@ const DAY_MS = 86_400_000
 
 const orgHour = (now: Date) => new Date(now.getTime() + env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000).getUTCHours()
 
-/** Every weekly or longer run that can be filled today and isn't finished. */
+/** Every weekly or longer run that can be filled today and isn't submitted. */
 const openRunsOn = async (today: string): Promise<PendingRun[]> => {
     const daysLeft = sql<number>`DATEDIFF(${checklistInstances.periodStart}, ${today})`
     const rows = await db.select({
@@ -38,7 +38,6 @@ const openRunsOn = async (today: string): Promise<PendingRun[]> => {
         or(eq(checklistInstances.staysOpen, true), sql`${daysLeft} >= -${checklistInstances.lateDays}`),
         sql`NOT ${asleepRunSql}`,
         parentNotDeletedExpr,
-        unfinishedRunSql,
     ))
     const todayMs = Date.parse(today)
     return rows.map((row) => ({ ...row, recurrence: row.recurrence as DatedRecurrence, daysLeft: Math.round((row.dueOn.getTime() - todayMs) / DAY_MS) }))
