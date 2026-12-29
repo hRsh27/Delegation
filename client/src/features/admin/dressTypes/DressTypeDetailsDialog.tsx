@@ -1,27 +1,28 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Check, ChevronRight, ClipboardCheck, ListChecks, Shirt, Users, type LucideIcon } from 'lucide-react';
-import { Avatar, IconChip, Modal, PersonFacts } from '../../../components';
+import { Check, ChevronRight, ClipboardCheck, ListChecks, Shirt, UserRoundPen, Users, type LucideIcon } from 'lucide-react';
+import { Avatar, Button, IconChip, Modal, PersonFacts } from '../../../components';
 import { avatarColorClass } from '../../../lib/avatarColors';
 import type { DressTypeOverview } from '../../../api/dressTypes';
 import { peopleCount } from '../users/userDisplay';
 import { auditPath, offText, wearerText } from './dressTypeDisplay';
 
-const Section = ({ icon: Icon, title, subtitle, children }: { icon: LucideIcon; title: string; subtitle: string; children?: ReactNode }) => (
+const Section = ({ icon: Icon, title, subtitle, action, children }: { icon: LucideIcon; title: string; subtitle: string; action?: ReactNode; children?: ReactNode }) => (
   <section aria-label={title} className="flex flex-col gap-2">
     <div className="flex items-start gap-2">
       <Icon size={16} className="mt-0.5 shrink-0 text-text-muted" aria-hidden />
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <h3 className="t-card font-display font-semibold text-text">{title}</h3>
         <p className="t-meta text-text-muted tabular-nums">{subtitle}</p>
       </div>
+      {action}
     </div>
     {children}
   </section>
 );
 
 /** One dress type opened up: what is checked, who is checked for it, and the audits it comes from. */
-export const DressTypeDetailsDialog = ({ type, onClose }: { type: DressTypeOverview; onClose: () => void }) => {
+export const DressTypeDetailsDialog = ({ type, onEditPeople, onClose }: { type: DressTypeOverview; onEditPeople: (type: DressTypeOverview) => void; onClose: () => void }) => {
   const { name, items, people, audits, source } = type;
   return (
     <Modal
@@ -46,7 +47,8 @@ export const DressTypeDetailsDialog = ({ type, onClose }: { type: DressTypeOverv
       <Section
         icon={Users}
         title="People"
-        subtitle={people.length > 0 ? `${peopleCount(people.length)}, checked on this list` : source === 'AUDIT' ? 'Nobody yet. Give people this occupation on People & Teams.' : 'Nobody has this type yet'}
+        subtitle={people.length > 0 ? `${peopleCount(people.length)}, checked on this list` : source === 'AUDIT' ? 'Nobody yet. Pick who is checked on this list.' : 'Nobody has this type yet'}
+        action={<Button variant="outline" size="sm" onClick={() => onEditPeople(type)} className="shrink-0 pointer-coarse:h-11"><UserRoundPen aria-hidden />{people.length > 0 ? 'Edit people' : 'Pick people'}</Button>}
       >
         {people.length > 0 && (
           <ul className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
@@ -64,7 +66,7 @@ export const DressTypeDetailsDialog = ({ type, onClose }: { type: DressTypeOverv
       </Section>
 
       {audits.length > 0 && (
-        <Section icon={ClipboardCheck} title="Used in" subtitle="Open the audit to change the list or who is checked">
+        <Section icon={ClipboardCheck} title="Used in" subtitle="Open the audit to change what is checked">
           <ul className="-mx-2 flex flex-col gap-1">
             {audits.map((audit) => (
               <li key={audit.id}>

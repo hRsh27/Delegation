@@ -228,6 +228,7 @@ export const checklistDefinitionService = {
                     allowNotApplicable: item.allowNotApplicable ?? true,
                     itemType: item.itemType ?? "STANDARD",
                     auditOccupations: item.itemType === "AUDIT" ? item.auditOccupations ?? null : null,
+                    auditLeftOut: item.itemType === "AUDIT" && item.auditLeftOut?.length ? item.auditLeftOut : null,
                     accessories: item.accessories ?? null,
                     accessoriesFemale: item.accessoriesFemale ?? null,
                     accessoriesMale: item.accessoriesMale ?? null,
@@ -390,6 +391,8 @@ export const checklistDefinitionService = {
                     allowNotApplicable: item.allowNotApplicable ?? true,
                     itemType: item.itemType ?? "STANDARD",
                     auditOccupations: item.itemType === "AUDIT" ? item.auditOccupations ?? null : null,
+                    // Not sent means an app that does not know about it yet, so it stays as it is.
+                    auditLeftOut: item.itemType === "AUDIT" ? item.auditLeftOut : null,
                     accessories: item.accessories ?? null,
                     accessoriesFemale: item.accessoriesFemale ?? null,
                     accessoriesMale: item.accessoriesMale ?? null,

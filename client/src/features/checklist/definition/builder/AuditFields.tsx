@@ -23,13 +23,21 @@ export const AuditFields = ({ id, setup, onChange, storeIds = [], validPersonIds
   const { data: departments = [] } = useDepartmentsQuery();
   const { data: storePeople } = useAssignableUsersQuery(undefined, undefined, storeIds, storeIds.length > 0);
   const people = storeIds.length > 0 ? storePeople : undefined;
-  const byOccupation = people ? peopleWith(people, setup.auditOccupations).map((p) => p.id) : [];
+  const byOccupation = people ? peopleWith(people, setup.auditOccupations).filter((p) => !setup.auditLeftOut.includes(p.id)).map((p) => p.id) : [];
   const { shown, hidden } = splitByVisible(setup.auditUserIds, validPersonIds);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <span className="t-label">Who gets checked</span>
-        <AuditOccupations names={setup.auditOccupations} onChange={(auditOccupations) => onChange({ auditOccupations })} storeIds={storeIds} departments={departments} people={people} />
+        <AuditOccupations
+          names={setup.auditOccupations}
+          onChange={(auditOccupations) => onChange({ auditOccupations })}
+          leftOut={setup.auditLeftOut.filter((personId) => !setup.auditUserIds.includes(personId))}
+          onPutBack={() => onChange({ auditLeftOut: [] })}
+          storeIds={storeIds}
+          departments={departments}
+          people={people}
+        />
         <SmoothShow show={hidden.length > 0} className="-mb-1.5">
           <HiddenPeopleNotice
             className="mb-1.5"

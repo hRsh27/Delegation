@@ -25,7 +25,7 @@ const made: string[] = []
 let app: Application
 let token = ""
 
-const call = (method: "get" | "post" | "patch" | "put", path: string) => request(app)[method](path).set("Authorization", `Bearer ${token}`)
+const call = (method: "get" | "post" | "patch" | "put" | "delete", path: string) => request(app)[method](path).set("Authorization", `Bearer ${token}`)
 const check = (label: string, extra: Record<string, unknown> = {}) => ({ label, itemType: "AUDIT", accessories: ["Badge", "Belt"], ...extra })
 const create = async (extra: Record<string, unknown>) => {
     const res = await call("post", "/checklist-definitions").send({
@@ -149,5 +149,41 @@ describe("audits by occupation", () => {
         expect((row as unknown as { people: { name: string }[] }).people.map((p) => p.name)).toEqual(["amit", "guest", "mohan"])
         await db.update(checklistDefinitions).set({ deletedAt: new Date() }).where(eq(checklistDefinitions.id, id))
         expect(await shown()).toBeUndefined()
+    })
+
+    it("changes a list's people from the Dress Types page, in today's audit too", async () => {
+        await setOccupation(["mohan", "amit"], "Sadri Boys")
+        await setOccupation(["neha", "guest"], null)
+        const tag = createId().slice(0, 6)
+        const [sadri, saree] = [`Sadri ${tag}`, `Saree ${tag}`]
+        const id = (await create({ items: [check(sadri, { auditOccupations: ["Sadri Boys"] }), check(saree, { auditOccupations: ["Saree Girls"] })] })).body.data.id as string
+        const change = (label: string, body: Record<string, unknown>) => call("patch", "/dress-types/people").send({ id: `audit:${label.toLowerCase()}`, ...body })
+
+        expect((await change(saree, { join: [ids.neha, ids.mohan, ids.guest] })).body.data).toEqual({ audits: 1 })
+        expect(await askedAt(id, rohru)).toEqual({ [saree]: ["mohan", "neha"] })
+        expect(await askedAt(id, solan)).toEqual({ [sadri]: ["amit"], [saree]: ["guest"] })
+
+        // Back on the list their occupation belongs to, and off the other one.
+        expect((await change(sadri, { join: [ids.mohan], leave: [ids.amit] })).status).toBe(200)
+        expect(await askedAt(id, rohru)).toEqual({ [sadri]: ["mohan"], [saree]: ["neha"] })
+        expect(await askedAt(id, solan)).toEqual({ [saree]: ["guest"] })
+
+        const stored = (await call("get", `/checklist-definitions/${id}`)).body.data
+        expect(stored.items[0].auditLeftOut).toEqual([ids.amit])
+        const [open] = await db.select({ version: checklistDefinitions.version }).from(checklistDefinitions).where(eq(checklistDefinitions.id, id))
+        expect(open!.version).toBe(3)
+
+        expect((await change(`gone ${tag}`, { join: [ids.neha] })).status).toBe(404)
+        expect((await change(sadri, { join: [], leave: [] })).status).toBe(400)
+    })
+
+    it("sets the type on people when it was added by hand", async () => {
+        const type = (await call("post", "/dress-types").send({ name: `Hand ${createId().slice(0, 6)}` })).body.data as { id: string }
+        const holders = async () => ((await call("get", "/dress-types/overview")).body.data as { id: string; people: { name: string }[] }[]).find((t) => t.id === type.id)!.people.map((p) => p.name)
+        expect((await call("patch", "/dress-types/people").send({ id: type.id, join: [ids.neha, ids.guest] })).status).toBe(200)
+        expect(await holders()).toEqual(["guest", "neha"])
+        expect((await call("patch", "/dress-types/people").send({ id: type.id, leave: [ids.neha, ids.guest] })).status).toBe(200)
+        expect(await holders()).toEqual([])
+        expect((await call("delete", `/dress-types/${type.id}`)).status).toBe(200)
     })
 })

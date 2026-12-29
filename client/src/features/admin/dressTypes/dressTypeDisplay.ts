@@ -1,4 +1,4 @@
-import { MUTED_TONE, type BadgeTone } from '../../../components';
+import { MUTED_TONE, type BadgeTone } from '../../../components/idBadge/idBadgeTone';
 import type { DressTypeOverview } from '../../../api/dressTypes';
 
 const WEARER = { FEMALE: 'Women', MALE: 'Men' } as const;
@@ -16,6 +16,17 @@ const WEARER_TONE: Record<'FEMALE' | 'MALE' | 'ANY', BadgeTone> = {
 /** Women, men and everyone each keep one colour, so a long list reads at a glance. */
 export const wearerTone = ({ gender, isActive }: Pick<DressTypeOverview, 'gender' | 'isActive'>): BadgeTone =>
   isActive ? WEARER_TONE[gender ?? 'ANY'] : MUTED_TONE;
+
+/** The other lists each person is on in the same audits, by person. */
+export const otherListsByPerson = (type: DressTypeOverview, types: readonly DressTypeOverview[]): ReadonlyMap<string, string> => {
+  const audits = new Set(type.audits.map((audit) => audit.id));
+  const names = new Map<string, string>();
+  for (const other of types) {
+    if (other.id === type.id || !other.audits.some((audit) => audits.has(audit.id))) continue;
+    for (const { id } of other.people) names.set(id, names.has(id) ? `${names.get(id)}, ${other.name}` : other.name);
+  }
+  return names;
+};
 
 export const thingsToCheck = (count: number) => `${count} ${count === 1 ? 'thing' : 'things'} to check`;
 

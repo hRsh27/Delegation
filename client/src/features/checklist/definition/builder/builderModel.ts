@@ -25,6 +25,7 @@ export const toItemDraft = (item: ChecklistDefinitionItem): ItemDraft => ({
   itemType: item.itemType,
   auditUserIds: item.auditUserIds,
   auditOccupations: item.auditOccupations,
+  auditLeftOut: item.auditLeftOut,
   accessories: item.accessories,
   accessoriesFemale: item.accessoriesFemale,
   accessoriesMale: item.accessoriesMale,

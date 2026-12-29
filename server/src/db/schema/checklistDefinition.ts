@@ -205,6 +205,8 @@ export const checklistDefinitionItems = mysqlTable(
     itemType: mysqlEnum('itemType', CHECKLIST_ITEM_TYPES).notNull().default('STANDARD'),
     /** Occupations a team check follows by name: everyone who has one is checked, besides the people picked. */
     auditOccupations: json('auditOccupations').$type<string[]>(),
+    /** People left out by hand although they have one of those occupations. Picking someone by name wins over it. */
+    auditLeftOut: json('auditLeftOut').$type<string[]>(),
     accessories: json('accessories').$type<string[]>(),
     accessoriesFemale: json('accessoriesFemale').$type<string[]>(),
     accessoriesMale: json('accessoriesMale').$type<string[]>(),

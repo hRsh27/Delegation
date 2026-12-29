@@ -8,6 +8,7 @@ import { useOrgList } from '../directory/useOrgList';
 import { peopleCount } from '../users/userDisplay';
 import { DressTypeDetailsDialog } from './DressTypeDetailsDialog';
 import { DressTypeCard } from './DressTypeCard';
+import { DressTypePeopleDialog } from './DressTypePeopleDialog';
 import { DressTypeFormDialog } from './DressTypeFormDialog';
 import { useDeleteDressTypeMutation, useDressTypeOverviewQuery, useUpdateDressTypeMutation } from './hook';
 
@@ -30,15 +31,19 @@ type Editing = DressType | 'new' | null;
 export const DressTypesPage = () => {
   const confirm = useConfirm();
   const [editing, setEditing] = useState<Editing>(null);
-  const [viewing, setViewing] = useState<DressTypeOverview | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [peopleOf, setPeopleOf] = useState<DressTypeOverview | null>(null);
 
   const { data, isPending, isError, refetch } = useDressTypeOverviewQuery();
+  const viewing = data?.find((type) => type.id === viewingId);
   const list = useOrgList({ items: data ?? NO_TYPES, matches, sorters: SORTERS, noun: NOUN });
   const updateMut = useUpdateDressTypeMutation();
   const deleteMut = useDeleteDressTypeMutation();
   const { mutate: updateType } = updateMut;
   const { mutate: deleteType } = deleteMut;
   const busyId = updateMut.isPending ? updateMut.variables?.id : deleteMut.isPending ? deleteMut.variables : undefined;
+
+  const openType = useCallback((type: DressTypeOverview) => setViewingId(type.id), []);
 
   const toggleActive = useCallback(async (type: DressType) => {
     if (type.isActive) {
@@ -102,7 +107,7 @@ export const DressTypesPage = () => {
     return (
       <LoadIn className={COMPACT_GRID}>
         {list.pageItems.map((type) => (
-          <DressTypeCard key={type.id} type={type} busy={busyId === type.id} onToggleActive={toggleActive} onOpen={setViewing} onEdit={setEditing} onDelete={handleDelete} />
+          <DressTypeCard key={type.id} type={type} busy={busyId === type.id} onToggleActive={toggleActive} onOpen={openType} onEditPeople={setPeopleOf} onEdit={setEditing} onDelete={handleDelete} />
         ))}
       </LoadIn>
     );
@@ -123,7 +128,8 @@ export const DressTypesPage = () => {
       {renderContent()}
       {list.pageNav.totalPages > 1 && <PageNav {...list.pageNav} className="pt-1" />}
 
-      {viewing && <DressTypeDetailsDialog type={viewing} onClose={() => setViewing(null)} />}
+      {viewing && !peopleOf && <DressTypeDetailsDialog type={viewing} onEditPeople={setPeopleOf} onClose={() => setViewingId(null)} />}
+      {peopleOf && <DressTypePeopleDialog type={peopleOf} types={data ?? NO_TYPES} onClose={() => setPeopleOf(null)} />}
       {editing && <DressTypeFormDialog onClose={() => setEditing(null)} dressType={editing === 'new' ? undefined : editing} />}
     </div>
   );

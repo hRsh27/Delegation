@@ -22,14 +22,15 @@ export const loadPeopleByOccupation = async (storeIds: string[], names: string[]
     return byName
 }
 
-/** Who a team check looks at: the people picked by name, then everyone in these stores with one of its occupations. */
+/** Who a team check looks at: the people picked by name, then everyone in these stores with one of its occupations, except those left out. */
 export const peopleToCheck = (
     picked: readonly PlacedPerson[],
     names: readonly string[] | null,
     byOccupation: ReadonlyMap<string, readonly PlacedPerson[]>,
     storeIds: readonly string[],
+    leftOut: readonly string[] | null = null,
 ): PlacedPerson[] => {
-    const following = (names ?? []).flatMap((name) => byOccupation.get(nameKey(name)) ?? []).filter((p) => p.storeId && storeIds.includes(p.storeId))
+    const following = (names ?? []).flatMap((name) => byOccupation.get(nameKey(name)) ?? []).filter((p) => p.storeId && storeIds.includes(p.storeId) && !leftOut?.includes(p.id))
     return [...new Map([...picked, ...following].map((p) => [p.id, p])).values()]
 }
 

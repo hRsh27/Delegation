@@ -2,11 +2,11 @@ import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-o
 import { createId } from "@paralleldrive/cuid2"
 import { db } from "../../config/db.js"
 import { dressTypes, occupations, stores, users } from "../../db/schema/core.js"
-import { checklistDefinitionItemAuditUsers, checklistDefinitionItems, checklistDefinitions, checklistDefinitionStores } from "../../db/schema/checklistDefinition.js"
+import { checklistDefinitionItems, checklistDefinitions } from "../../db/schema/checklistDefinition.js"
 import { AppError } from "../../utils/AppError.js"
-import { loadPeopleByOccupation, peopleToCheck } from "../../jobs/auditPeople.js"
 import { auditService } from "../audit/audit.service.js"
 import { dressTypeOverview, type DressPerson, type UniformQuestion } from "./dressTypeOverview.js"
+import { groupValues, loadTeamChecks } from "./teamChecks.js"
 import type { CreateDressTypeInput, UpdateDressTypeInput } from "./dressType.validation.js"
 
 const DUPLICATE_MESSAGE = "A dress type with that name already exists."
@@ -54,46 +54,6 @@ const auditQuestionCounts = async (): Promise<Map<string, number>> => {
     return counts
 }
 
-const groupValues = <T, V>(rows: readonly T[], key: (row: T) => string, value: (row: T) => V): Map<string, V[]> => {
-    const groups = new Map<string, V[]>()
-    for (const row of rows) groups.set(key(row), [...(groups.get(key(row)) ?? []), value(row)])
-    return groups
-}
-
-/** Every live team check, with who it checks today: the people picked by name and those with its occupations. */
-const loadTeamChecks = async () => {
-    const [rows, storeLinks, picked] = await Promise.all([
-        db.select({
-            id: checklistDefinitionItems.id,
-            label: checklistDefinitionItems.label,
-            items: checklistDefinitionItems.accessories,
-            itemsByType: checklistDefinitionItems.accessoriesByType,
-            occupations: checklistDefinitionItems.auditOccupations,
-            definitionId: checklistDefinitions.id,
-            name: checklistDefinitions.name,
-            isActive: checklistDefinitions.isActive,
-            scoringMode: checklistDefinitions.scoringMode,
-        }).from(checklistDefinitionItems)
-            .innerJoin(checklistDefinitions, eq(checklistDefinitions.id, checklistDefinitionItems.definitionId))
-            .where(and(isNull(checklistDefinitions.deletedAt), eq(checklistDefinitionItems.itemType, "AUDIT")))
-            .orderBy(asc(checklistDefinitions.createdAt), asc(checklistDefinitionItems.order)),
-        db.select({ definitionId: checklistDefinitionStores.definitionId, storeId: checklistDefinitionStores.storeId }).from(checklistDefinitionStores)
-            .innerJoin(checklistDefinitions, and(eq(checklistDefinitions.id, checklistDefinitionStores.definitionId), isNull(checklistDefinitions.deletedAt))),
-        db.select({ itemId: checklistDefinitionItemAuditUsers.itemId, id: users.id, storeId: users.storeId }).from(checklistDefinitionItemAuditUsers)
-            .innerJoin(users, and(eq(users.id, checklistDefinitionItemAuditUsers.userId), eq(users.isActive, true))),
-    ])
-    const storesOf = groupValues(storeLinks, (l) => l.definitionId, (l) => l.storeId)
-    const pickedFor = groupValues(picked, (p) => p.itemId, ({ id, storeId }) => ({ id, storeId }))
-    const byOccupation = await loadPeopleByOccupation(
-        [...new Set(rows.filter((r) => r.occupations?.length).flatMap((r) => storesOf.get(r.definitionId) ?? []))],
-        [...new Set(rows.flatMap((r) => r.occupations ?? []))],
-    )
-    return rows.map((row) => ({
-        ...row,
-        personIds: peopleToCheck(pickedFor.get(row.id) ?? [], row.occupations, byOccupation, storesOf.get(row.definitionId) ?? []).map((p) => p.id),
-    }))
-}
-
 export const dressTypeService = {
     /** The Dress Types page: types added by hand together with the lists the uniform audits already have. */
     async overview() {
@@ -110,12 +70,8 @@ export const dressTypeService = {
             [id, { id, name: `${firstName} ${lastName ?? ""}`.trim(), gender, occupation, store }]))
         const holders = groupValues(rows.filter((r) => r.dressTypeId), (r) => r.dressTypeId!, (r) => people.get(r.id)!)
         return dressTypeOverview(types, holders, checks.map((check): UniformQuestion => ({
-            label: check.label,
-            items: check.items ?? [],
-            itemsByType: check.itemsByType ?? {},
+            ...check,
             people: check.personIds.flatMap((id) => people.get(id) ?? []),
-            audit: { id: check.definitionId, name: check.name, isActive: check.isActive },
-            isUniformList: check.scoringMode === "POINTS",
         })))
     },
 

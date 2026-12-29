@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import { Link } from 'react-router';
-import { ChevronRight, CircleOff, CirclePower, Eye, Shirt } from 'lucide-react';
+import { ChevronRight, CircleOff, CirclePower, Eye, Shirt, UserRoundPen } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { AvatarStack, BadgeIconTile, CompactCard, COMPACT_CARD_TITLE, EntityCardActions, IconChip, Switch } from '../../../components';
+import { AvatarStack, BadgeIconTile, CardMenu, CompactCard, COMPACT_CARD_TITLE, EntityCardActions, IconChip, Switch } from '../../../components';
 import type { DressType, DressTypeOverview } from '../../../api/dressTypes';
 import { peopleCount } from '../users/userDisplay';
 import { auditPath, offText, thingsToCheck, wearerText, wearerTone } from './dressTypeDisplay';
@@ -17,12 +17,13 @@ interface DressTypeCardProps {
   type: DressTypeOverview;
   busy: boolean;
   onOpen: (type: DressTypeOverview) => void;
+  onEditPeople: (type: DressTypeOverview) => void;
   onToggleActive: (type: DressType) => void;
   onEdit: (type: DressType) => void;
   onDelete: (type: DressType) => void;
 }
 
-export const DressTypeCard = memo(({ type, busy, onOpen, onToggleActive, onEdit, onDelete }: DressTypeCardProps) => {
+export const DressTypeCard = memo(({ type, busy, onOpen, onEditPeople, onToggleActive, onEdit, onDelete }: DressTypeCardProps) => {
   const { name, isActive, items, people, audits, source } = type;
   const summary = [wearerText(type), items.length > 0 && thingsToCheck(items.length), offText(type)].filter(Boolean).join(' · ');
   // The faces sit above the card's own tap area, so they open it themselves.
@@ -33,6 +34,10 @@ export const DressTypeCard = memo(({ type, busy, onOpen, onToggleActive, onEdit,
   );
   const peopleText = people.length === 0 ? 'Nobody yet' : peopleCount(people.length);
   const onlyAudit = audits.length === 1 ? audits[0] : undefined;
+  const peopleActions = [
+    { label: 'Edit people', icon: UserRoundPen, onClick: () => onEditPeople(type) },
+    { label: 'See its list and people', icon: Eye, onClick: () => onOpen(type) },
+  ];
 
   return (
     <CompactCard
@@ -46,14 +51,14 @@ export const DressTypeCard = memo(({ type, busy, onOpen, onToggleActive, onEdit,
       tags={<span className="t-meta font-display text-text-muted tabular-nums">{summary}</span>}
       phoneLine={[summary]}
       phoneAside={faces}
-      menu={source === 'TYPE' && (
+      menu={source === 'AUDIT' ? <CardMenu name={name} items={peopleActions} /> : (
         <EntityCardActions
           onEdit={() => onEdit(type)}
           onDelete={() => onDelete(type)}
           isDeleting={busy}
           editLabel={`Edit ${name}`}
           deleteLabel={`Delete ${name}`}
-          extraItems={[{ label: 'See its list and people', icon: Eye, onClick: () => onOpen(type) }, { label: isActive ? 'Turn off' : 'Turn on', icon: isActive ? CircleOff : CirclePower, onClick: () => onToggleActive(type) }]}
+          extraItems={[...peopleActions, { label: isActive ? 'Turn off' : 'Turn on', icon: isActive ? CircleOff : CirclePower, onClick: () => onToggleActive(type) }]}
         />
       )}
       footer={source === 'TYPE' ? (

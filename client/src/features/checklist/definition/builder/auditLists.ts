@@ -3,7 +3,7 @@ import type { ItemDraft } from '../itemDraft';
 /** Everything an Audit question holds. The builder and the bulk upload edit it with the same fields. */
 export type AuditSetup = Pick<
   ItemDraft,
-  'auditUserIds' | 'auditOccupations' | 'accessories' | 'accessoriesFemale' | 'accessoriesMale' | 'accessoriesByType' | 'criticalAccessories' | 'accessoryPoints' | 'auditPhotoOnlyOnMiss'
+  'auditUserIds' | 'auditOccupations' | 'auditLeftOut' | 'accessories' | 'accessoriesFemale' | 'accessoriesMale' | 'accessoriesByType' | 'criticalAccessories' | 'accessoryPoints' | 'auditPhotoOnlyOnMiss'
 >;
 
 /** The lists every question has. Any other list id is a dress type's id. */

@@ -11,6 +11,7 @@ export type UniformQuestion = {
     /** The items of each dress type that has a list of its own on this question. */
     itemsByType: Readonly<Record<string, readonly string[]>>
     people: readonly DressPerson[]
+    storeIds: readonly string[]
     audit: { id: string; name: string; isActive: boolean }
     /** An audit's own list is a dress type by itself. A plain checklist's team check is not. */
     isUniformList: boolean
@@ -22,9 +23,17 @@ export type DressTypeOverview = DressTypeRow & {
     items: string[]
     people: DressPerson[]
     audits: UniformQuestion["audit"][]
+    /** The stores its people can be picked from. Null: any. */
+    storeIds: string[] | null
 }
 
-const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase()
+export const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase()
+
+const LIST_PREFIX = "audit:"
+const listId = (key: string) => `${LIST_PREFIX}${key}`
+
+/** The name of the audit list this id stands for, or null when it is a dress type added by hand. */
+export const listKeyOf = (id: string): string | null => (id.startsWith(LIST_PREFIX) ? id.slice(LIST_PREFIX.length) : null)
 
 /** The first of each, whatever its capitals. */
 const uniqueBy = <T>(rows: readonly T[], key: (row: T) => string): T[] => {
@@ -34,7 +43,7 @@ const uniqueBy = <T>(rows: readonly T[], key: (row: T) => string): T[] => {
 }
 
 /** A paused audit only speaks for a list that no running audit has. */
-const inUse = (questions: readonly UniformQuestion[]) => {
+export const inUse = <Q extends Pick<UniformQuestion, "audit">>(questions: readonly Q[]): readonly Q[] => {
     const running = questions.filter((q) => q.audit.isActive)
     return running.length ? running : questions
 }
@@ -51,6 +60,9 @@ const sharedGender = (people: readonly DressPerson[]): Gender | null => {
     return people.every((p) => p.gender === gender) ? gender : null
 }
 
+/** Whether this question is a dress type by itself, under its own name. */
+export const isList = (question: Pick<UniformQuestion, "isUniformList" | "items">) => question.isUniformList && question.items.length > 0
+
 /** Every dress type with its list and people: the ones added by hand, and the lists the uniform audits already have. Same name, one entry. */
 export const dressTypeOverview = (
     types: readonly DressTypeRow[],
@@ -59,7 +71,7 @@ export const dressTypeOverview = (
 ): DressTypeOverview[] => {
     const lists = new Map<string, UniformQuestion[]>()
     for (const question of questions) {
-        if (!question.isUniformList || !question.items.length) continue
+        if (!isList(question)) continue
         const key = nameKey(question.label)
         lists.set(key, [...(lists.get(key) ?? []), question])
     }
@@ -73,6 +85,7 @@ export const dressTypeOverview = (
         return {
             ...type,
             source: "TYPE",
+            storeIds: null,
             ...details(
                 [...inUse(using).flatMap((q) => q.itemsByType[type.id] ?? []), ...namedNow.flatMap((q) => q.items)],
                 [...(holders.get(type.id) ?? []), ...namedNow.flatMap((q) => q.people)],
@@ -85,13 +98,14 @@ export const dressTypeOverview = (
         const now = inUse(list)
         const found = details(now.flatMap((q) => q.items), now.flatMap((q) => q.people), list.map((q) => q.audit))
         return {
-            id: `audit:${key}`,
+            id: listId(key),
             name: list[0]!.label.trim(),
             gender: sharedGender(found.people),
             isActive: list.some((q) => q.audit.isActive),
             peopleCount: found.people.length,
             auditQuestionCount: list.length,
             source: "AUDIT",
+            storeIds: [...new Set(now.flatMap((q) => q.storeIds))],
             ...found,
         }
     })

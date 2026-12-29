@@ -137,6 +137,7 @@ export const namesWhoToCheck = (audit: { auditUserIds?: string[]; auditOccupatio
 export const auditFields = {
     auditUserIds: dedupedIdArray.optional(),
     auditOccupations: z.array(occupationName).max(20, "At most 20 occupations per question").nullable().optional().transform((v) => (v?.length ? dedupedNames(v) : undefined)),
+    auditLeftOut: dedupedIdArray.nullable().optional(),
     accessories: accessoryList.nullable().optional().transform((v) => v ?? undefined),
     accessoriesFemale: accessoryList.nullable().optional().transform((v) => v ?? undefined),
     accessoriesMale: accessoryList.nullable().optional().transform((v) => v ?? undefined),
