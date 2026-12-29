@@ -21,21 +21,21 @@ interface TaskDetailHeaderProps {
 export const TaskDetailHeader = ({ task, raisedBy, onShowActivity, onEdit, editing = false, onDelete, isDeleting = false, onStopRepeat }: TaskDetailHeaderProps) => (
   <SheetHeader className={DETAIL_HEADER_CLASS}>
     <div className="flex items-center gap-2">
-      <div className="flex flex-1 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-        <CodeChip code={taskCode(task.id)} noun="delegation" />
+      <div className="flex flex-1 min-w-0 items-center gap-2">
         <TaskStatusChip status={task.status} declined={!!task.declinedAt} />
+        <span className="max-sm:hidden"><CodeChip code={taskCode(task.id)} noun="delegation" /></span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center sm:gap-1">
         {onEdit && (
           <button
             type="button"
             onClick={onEdit}
-            aria-label={editing ? 'Done editing' : 'Edit title and details'}
-            title={editing ? 'Done editing' : 'Edit title and details'}
+            aria-label={editing ? 'Done editing' : 'Edit'}
+            title={editing ? 'Done editing' : 'Edit'}
             className={DETAIL_ICON_BUTTON_CLASS}
           >
-            {editing ? <Check size={18} strokeWidth={2.75} className="text-success" /> : <Pencil size={16} strokeWidth={2.25} />}
+            {editing ? <Check size={18} className="text-success" /> : <Pencil size={16} />}
           </button>
         )}
         <Dropdown
@@ -47,12 +47,12 @@ export const TaskDetailHeader = ({ task, raisedBy, onShowActivity, onEdit, editi
           ]}
           trigger={(
             <button type="button" disabled={isDeleting} aria-label="More actions" title="More actions" className={DETAIL_ICON_BUTTON_CLASS}>
-              {isDeleting ? <Loader2 size={16} className="animate-spin" /> : <MoreHorizontal size={18} strokeWidth={2.5} />}
+              {isDeleting ? <Loader2 size={16} className="animate-spin" /> : <MoreHorizontal size={18} />}
             </button>
           )}
         />
         <SheetClose className={DETAIL_ICON_BUTTON_CLASS}>
-          <X size={18} strokeWidth={2.5} />
+          <X size={18} />
           <span className="sr-only">Close</span>
         </SheetClose>
       </div>

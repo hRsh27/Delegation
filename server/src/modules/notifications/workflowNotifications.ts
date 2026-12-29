@@ -23,7 +23,7 @@ export const notifyPendingVerification = async (entity: VerifiableEntity, kind: 
   const idFieldOf = () => (kind === 'TICKET' ? { ticketId: entity._id.toString() } : { taskId: entity._id.toString() });
   if (stage === 'HOD') {
     const headDepartments = entity.departmentIds?.length ? entity.departmentIds : entity.departmentId ? [entity.departmentId.toString()] : [];
-    const headIds = await departmentHeadIds(headDepartments, [entity.assigneeId, entity.userId, ...(entity.additionalAssigneeIds ?? [])]);
+    const headIds = await departmentHeadIds(headDepartments, [entity.assigneeId, kind === 'TICKET' ? entity.userId : null, ...(entity.additionalAssigneeIds ?? [])]);
     if (headIds.length) {
       return notifyMany(headIds, {
         type: `${kind}_PENDING_VERIFICATION`,

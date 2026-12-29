@@ -193,11 +193,8 @@ export const isInvolvedHead = async (taskId: string, user: Actor): Promise<boole
     return !!row
 }
 
-export const canApproveCompletion = (
-    task: { userId: string },
-    rows: ApprovalRow[],
-    user: Actor,
-): boolean => task.userId !== user.sub && completionPendingDepartments(rows).some((d) => leadsDepartment(user, d))
+export const canApproveCompletion = (rows: ApprovalRow[], user: Actor): boolean =>
+    completionPendingDepartments(rows).some((d) => leadsDepartment(user, d))
 
 export const approvalsByTask = async (taskIds: string[]) => {
     const byTask = new Map<string, {

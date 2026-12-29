@@ -225,16 +225,50 @@ describe("completion across departments", () => {
         const { id, submitted } = await liveAndSubmitted()
         expect(submitted.approvalStage).toBe("HOD")
         const pending = (submitted.departmentApprovals as { departmentId: string; completion: string }[]).filter((r) => r.completion === "pending").map((r) => r.departmentId).sort()
-        expect(pending).toEqual([departmentIds.b, departmentIds.c].sort())
+        expect(pending).toEqual(Object.values(departmentIds).sort())
         expect(await pendingIds("headB")).toContain(id)
         expect(await pendingIds("headC")).toContain(id)
-        expect(await pendingIds("headA")).not.toContain(id)
+        expect(await pendingIds("headA")).toContain(id)
+    })
+
+    it("lets a head approve the work they gave to their own team", async () => {
+        const task = await createTask("headA", { departmentId: departmentIds.a, assigneeId: people.workerA!.id })
+        const move = (status: string) => as("workerA", request(app).patch(`/tasks/${task.id}`)).send({ status, statusRemark: "moving on" })
+        expect((await move("in_progress")).status).toBe(200)
+        expect((await move("pending_approval")).body.data.approvalStage).toBe("HOD")
+        const told = await db.select({ to: notifications.recipientId }).from(notifications).where(eq(notifications.taskId, task.id))
+        expect(told.map((n) => n.to)).toContain(people.headA!.id)
+
+        expect((await verify("workerA", task.id, { action: "APPROVE" })).status).toBe(403)
+        expect((await verify("headB", task.id, { action: "APPROVE" })).status).not.toBe(200)
+        const approved = await verify("headA", task.id, { action: "APPROVE" })
+        expect(approved.status).toBe(200)
+        expect(approved.body.data.approvalStage).toBe("PC")
+        expect((await verify("pc", task.id, { action: "APPROVE" })).body.data.status).toBe("done")
+    })
+
+    it("lets a head choose the person on a draft and then publish it", async () => {
+        const draft = await createTask("headA", { status: "draft" })
+        const picked = await as("headA", request(app).patch(`/tasks/${draft.id}`)).send({ assigneeId: people.workerA!.id, additionalAssigneeIds: [], departmentId: departmentIds.a })
+        expect(picked.status).toBe(200)
+        expect(picked.body.data.status).toBe("draft")
+        const published = await as("headA", request(app).patch(`/tasks/${draft.id}`)).send({ status: "todo", statusRemark: "Published from draft." })
+        expect(published.body.data).toMatchObject({ status: "todo", assigneeId: people.workerA!.id })
+        const told = await db.select({ to: notifications.recipientId }).from(notifications).where(eq(notifications.taskId, draft.id))
+        expect(told.map((n) => n.to)).toContain(people.workerA!.id)
+    })
+
+    it("does not let a head approve work they did themself", async () => {
+        const task = await createTask("headA", { departmentId: departmentIds.a, assigneeId: people.headA!.id })
+        const move = (status: string) => as("headA", request(app).patch(`/tasks/${task.id}`)).send({ status, statusRemark: "moving on" })
+        expect((await move("in_progress")).status).toBe(200)
+        expect((await move("pending_approval")).body.data.approvalStage).toBe("PC")
+        expect((await verify("headA", task.id, { action: "APPROVE" })).status).toBe(403)
     })
 
     it("hands over to the PC only after the last head approves", async () => {
         const { id } = await liveAndSubmitted()
-        expect((await verify("headA", id, { action: "APPROVE" })).status).toBe(403)
-
+        expect((await verify("headA", id, { action: "APPROVE" })).body.data.approvalStage).toBe("HOD")
         const first = await verify("headB", id, { action: "APPROVE" })
         expect(first.status).toBe(200)
         expect(first.body.data.status).toBe("pending_approval")
@@ -265,7 +299,7 @@ describe("completion across departments", () => {
 
         const again = await as("workerA", request(app).patch(`/tasks/${id}`)).send({ status: "pending_approval", statusRemark: "fixed" })
         expect(again.status).toBe(200)
-        expect(again.body.data.departmentApprovals.filter((r: { completion: string }) => r.completion === "pending")).toHaveLength(2)
+        expect(again.body.data.departmentApprovals.filter((r: { completion: string }) => r.completion === "pending")).toHaveLength(3)
     })
 
     it("keeps the PC out until the heads are done", async () => {

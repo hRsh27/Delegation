@@ -1,36 +1,29 @@
-import { TatChip } from '../../components/tatChip';
-import { useSharedNow } from '../../lib/useSharedNow';
-import { taskTat } from './taskTat';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { UPLOADS_BASE } from '../../lib/uploadsBase';
 import { toast } from 'sonner';
-import { Loader2, ChevronRight, MoreHorizontal, Undo2, PauseCircle, CircleDot, Clock, Eye, CheckCircle2, ShieldCheck, ShieldX, CalendarDays, Check, Milestone, RotateCcw, Info, UserRound, Flag, Building2 } from 'lucide-react';
-import { Button, DatePicker, ImageLightbox, NoticeBanner, useConfirm } from '../../components';
+import { ShieldCheck, ShieldX } from 'lucide-react';
+import { Button, ImageLightbox, NoticeBanner, useConfirm } from '../../components';
 import { isViewableKind, mediaKindFromMime, type LightboxItem } from '../../components/imageLightbox';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { CodeChip } from '../../components/codeChip';
 import { ActivitySheet } from '../../components/activitySheet';
 import { useTaskQuery, useUpdateTaskMutation, useDeleteTaskMutation, useStopRepeatMutation, useAssignableUsersQuery } from './hook';
-import { assignableUsersQueryOptions, useDepartmentsQuery } from '../tickets/hook';
-import { useQueries } from '@tanstack/react-query';
-import { TaskVerifyActions } from './TaskVerifyActions';
+import { useDepartmentsQuery } from '../tickets/hook';
 import { TaskForm } from './TaskForm';
-import { TaskFormDepartmentField } from './TaskFormDepartmentField';
-import { AssigneeField } from '../assignees/AssigneeField';
 import { TaskDescriptionField } from './TaskDescriptionField';
 import { TaskChecklistPanel } from './TaskChecklistPanel';
 import { TicketDescription } from '../tickets/detail/TicketDescription';
-import { STATUS_LABEL, NEXT_STATUS, endOfDay, PRIORITY_MAP, taskCode } from './taskDisplay';
+import { STATUS_LABEL, NEXT_STATUS, taskCode } from './taskDisplay';
 import { TaskDetailHeader } from './TaskDetailHeader';
-import { TaskStatusCard } from './TaskStatusCard';
+import { TaskStatusLine } from './TaskStatusLine';
+import { TaskProgress } from './TaskProgress';
+import { TaskHandIn } from './TaskHandIn';
+import { TaskProperties } from './TaskProperties';
+import { TaskFooter } from './TaskFooter';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
-import { FORWARD_LABEL, BACK_STATUS, BACK_LABEL, CAN_HOLD, PUBLISH_REMARK, draftPublishProblem } from './taskStatusModel';
-import { Dropdown } from '@/components/dropdown';
-import { DETAIL_HEADING_CLASS } from './taskFormFieldStyles';
+import { BACK_STATUS, CAN_HOLD, PUBLISH_REMARK, draftPublishProblem } from './taskStatusModel';
 import { TaskStatusRemarkDialog } from './TaskStatusRemarkDialog';
 import { TaskAttachments } from './TaskAttachments';
-import { DetailLabelsField } from '../tags/DetailLabelsField';
-import { taskScore } from '../../lib/itemScore';
-import { ItemScoreCard } from '../../components/itemScoreCard/ItemScoreCard';
 import { taskAssigneeIds } from './cardFields';
 import { useAuth } from '../../context/AuthContext';
 import type { Task, UpdateTaskPayload } from '../../api/task';
@@ -41,13 +34,8 @@ import { useApprovers } from '../checklist/useApprovalCover';
 import { TaskApprovalTrail } from './TaskApprovalTrail';
 import { TaskHeadDecision } from './TaskHeadDecision';
 import { canAssignTask, canEditTaskContent, canMoveTask, viewOnlyReason } from './taskPermissions';
-import { DETAIL_SHEET_CLASS, DETAIL_BODY_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_ASIDE_CLASS, DETAIL_TITLE_CLASS, DETAIL_SENT_CLASS, DETAIL_FOOTER_CLASS } from '../../components/detailLayout';
-import { DETAIL_VALUE_CLASS, DetailRow } from '../../components/detailRow';
-import { TaskPriorityChipPicker } from './TaskPriorityChipPicker';
-import { PROPERTY_TRIGGER_CLASS, dueTone } from '../tickets/detail/propertyStyles';
+import { DETAIL_SHEET_CLASS, DETAIL_BODY_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_TITLE_CLASS, DETAIL_FOOTER_CLASS } from '../../components/detailLayout';
 import { cn } from '@/lib/utils';
-import { formatDayMonthYear, formatDayYearTime } from '../../lib/dateFormat';
-import { DETAIL_SECTION_HEADING, DETAIL_SECTION_TILE } from '../tickets/detail/detailConstants';
 
 type SaveState = 'idle' | 'saving' | 'error';
 
@@ -147,22 +135,9 @@ const TitleEditor = ({ value, onSave, onDirtyChange, isViewMode }: EditorProps &
   );
 };
 
-const PlainDescriptionEditor = ({ value, disabled, onSave, onDirtyChange, children }: EditorProps & { disabled: boolean; children?: ReactNode }) => {
+const PlainDescriptionEditor = ({ value, onSave, onDirtyChange }: EditorProps) => {
   const { text, setText, state, commit, dirty } = useAutoSavedText(value, onSave);
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
-
-  if (disabled) {
-    return (
-      <div className="flex flex-col gap-3">
-        {value.trim() ? (
-          <p className="text-sm text-text leading-relaxed whitespace-pre-wrap break-words select-text">{value}</p>
-        ) : (
-          <p className="text-sm text-text-light italic">No description added.</p>
-        )}
-        {children}
-      </div>
-    );
-  }
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -172,361 +147,38 @@ const PlainDescriptionEditor = ({ value, disabled, onSave, onDirtyChange, childr
         onBlur={() => { if (text !== value || state === 'error') commit(text); }}
         rows={3}
         placeholder="Add more detail…"
-      >
-        {children}
-      </TaskDescriptionField>
+      />
       {state === 'error' && <NotSaved onRetry={() => commit(text)} />}
     </div>
   );
 };
 
-interface TaskFooterProps {
-  task: Task;
-  canMove: boolean;
-  canApprove: boolean;
-  finalApproval: boolean;
-  nextStatus: Task['status'] | null;
-  onAdvance: () => void;
-  onBack: (() => void) | null;
-  onHold: (() => void) | null;
-  onReopen: (() => void) | null;
-  onSendAgain: (() => void) | null;
-  isAdvancing: boolean;
-  onClose: () => void;
-}
-
-const TaskFooter = ({ task, canMove, canApprove, finalApproval, nextStatus, onAdvance, onBack, onHold, onReopen, onSendAgain, isAdvancing, onClose }: TaskFooterProps) => {
-  const needsDecision = canApprove && task.status === 'pending_approval';
-  const showAdvance = !!nextStatus && canMove;
-  const actions = canMove
-    ? [
-        onHold && { key: 'hold', label: 'Put on hold', icon: PauseCircle, onSelect: onHold },
-        onBack && { key: 'back', label: BACK_LABEL[task.status] ?? 'Move back', icon: Undo2, onSelect: onBack },
-        onReopen && { key: 'reopen', label: BACK_LABEL.done ?? 'Reopen', icon: RotateCcw, onSelect: onReopen },
-      ].filter((a): a is { key: string; label: string; icon: typeof Undo2; onSelect: () => void } => !!a)
-    : [];
-  const single = actions.length === 1 ? actions[0] : null;
-  const menu = single ? (
-    <Button variant="outline" size="sm" onClick={single.onSelect} className="shrink-0 gap-1.5 font-display max-sm:flex-1">
-      <single.icon size={14} className="shrink-0" aria-hidden="true" />
-      {single.label}
-    </Button>
-  ) : actions.length > 1 ? (
-    <Dropdown
-      title="Change status"
-      items={actions.map((a) => ({ label: a.label, icon: a.icon, onClick: a.onSelect }))}
-      trigger={(
-        <Button variant="outline" size="sm" className="shrink-0 px-2.5 pointer-coarse:min-w-11" aria-label="More status actions">
-          <MoreHorizontal size={16} />
-        </Button>
-      )}
-    />
-  ) : null;
-
-  if (needsDecision) {
-    return (
-      <div className="flex items-start gap-2 w-full">
-        <div className="flex-1 min-w-0">
-          <TaskVerifyActions task={task} onDecided={onClose} nested finalApproval={finalApproval} />
-        </div>
-        {menu}
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center justify-between w-full gap-3">
-      <div className="hidden sm:flex items-center gap-3 flex-wrap">
-        {task.status === 'done' && !task.declinedAt && (
-          <span className="flex items-center gap-1.5 t-meta font-semibold text-success">
-            <CheckCircle2 size={15} /> Approved
-          </span>
-        )}
-        {task.status === 'pending_approval' && (
-          <span className="flex items-center gap-1.5 t-meta font-semibold text-status-approve">
-            <ShieldCheck size={16} /> {STATUS_LABEL.pending_approval}
-          </span>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2 max-sm:flex-1 sm:flex-wrap">
-        {showAdvance && (
-          <Button
-            variant="primary"
-            size="sm"
-            className="max-sm:flex-1 max-sm:min-w-0 font-display"
-            disabled={isAdvancing}
-            onClick={onAdvance}
-          >
-            {isAdvancing ? <Loader2 size={14} className="animate-spin shrink-0" /> : <ChevronRight size={16} className="shrink-0" />}
-            <span className="truncate">{FORWARD_LABEL[task.status] ?? `Move to ${STATUS_LABEL[nextStatus as keyof typeof STATUS_LABEL]}`}</span>
-          </Button>
-        )}
-        {onSendAgain && (
-          <Button variant="primary" size="sm" className="max-sm:flex-1 max-sm:min-w-0 font-display" onClick={onSendAgain}>
-            <RotateCcw size={14} className="shrink-0" />
-            <span className="truncate">Edit and send again</span>
-          </Button>
-        )}
-        {menu}
-        {!showAdvance && (
-          <Button variant="outline" size="sm" onClick={onClose} className="sm:hidden flex-1">
-            Close
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-};
-
-const STATUS_ORDER: Task['status'][] = ['todo', 'in_progress', 'pending_approval', 'done'];
-
-const TIMELINE_STEP_DESCRIPTION: Record<Task['status'], string> = {
-  draft: 'Delegation drafted, not yet published.',
-  todo: 'Delegation created and assigned.',
-  in_progress: 'Work is underway.',
-  pending_approval: 'Marked completed, waiting for a reviewer.',
-  done: 'Approved and closed.',
-  on_hold: 'Work is paused.',
-};
-
-const STEP_ICON: Record<Task['status'], typeof Check> = {
-  draft: CircleDot,
-  todo: CircleDot,
-  in_progress: Clock,
-  pending_approval: Eye,
-  done: CheckCircle2,
-  on_hold: PauseCircle,
-};
-
-
-const StepRow = ({
-  label, icon: StepIcon, done, current, reached, isLast, stamp, author, note,
-}: {
-  label: string;
-  icon: typeof Check;
-  done: boolean;
-  current: boolean;
-  reached: boolean;
-  isLast: boolean;
-  stamp: Date | null;
-  author?: string;
-  note: string;
-}) => (
-  <li className="flex gap-3" aria-current={current ? 'step' : undefined}>
-    <div className="flex flex-col items-center">
-      <span
-        className={`flex items-center justify-center size-6 rounded-full shrink-0 transition-colors duration-200 ${
-          done
-            ? 'bg-success text-white'
-            : current
-              ? 'border-2 border-text-secondary bg-surface text-text'
-              : 'border-2 border-border bg-surface text-text-light'
-        }`}
-      >
-        {done ? <Check size={12} strokeWidth={3} /> : <StepIcon size={12} strokeWidth={2.5} />}
-      </span>
-      {!isLast && <span className={`w-0.5 flex-1 min-h-5 my-1 rounded-full ${done ? 'bg-success/50' : 'bg-border'}`} />}
-    </div>
-
-    <div className={`flex-1 min-w-0 ${isLast ? '' : 'pb-3'}`}>
-      <div className={`flex flex-col gap-1 ${current ? 'rounded-lg border border-primary-500/25 bg-surface px-3 py-2 -mt-1' : 'pt-0.5'}`}>
-        <p className={`t-meta font-display leading-tight ${current ? 'font-bold text-text' : reached ? 'font-semibold text-text' : 'font-semibold text-text-light'}`}>
-          {label}
-        </p>
-        {stamp && (
-          <p className="flex flex-col sm:flex-row sm:gap-1 t-meta font-medium text-text-muted tabular-nums leading-tight">
-            {author && <span>{author}<span className="hidden sm:inline">,</span></span>}
-            <span>{formatDayYearTime(stamp)}</span>
-          </p>
-        )}
-        <p className={`t-meta leading-relaxed whitespace-pre-wrap break-words ${reached ? 'text-text-secondary' : 'text-text-light'}`}>{note}</p>
-      </div>
-    </div>
-  </li>
-);
-
-const TaskStatusStepper = ({ task, nameOf }: { task: Task; nameOf: (id: string | null | undefined) => string | undefined }) => {
-  const isDraft = task.status === 'draft';
-  const latest = (status: Task['status']) => (task.statusUpdates ?? []).find((u) => u.toStatus === status) ?? null;
-
-  const hold = task.status === 'on_hold' ? latest('on_hold') : null;
-  const heldFrom: Task['status'] = hold?.fromStatus === 'in_progress' ? 'in_progress' : 'todo';
-  const currentIndex = task.status === 'on_hold' ? STATUS_ORDER.indexOf(heldFrom) : STATUS_ORDER.indexOf(task.status);
-  const closed = task.status === 'done';
-  const startApproval = (closed || task.status === 'pending_approval') && task.assignmentApprovedAt && task.assignmentApprover
-    ? `${nameOf(task.assignmentApprover.id) ?? task.assignmentApprover.firstName} approved it to start, ${formatDayYearTime(new Date(task.assignmentApprovedAt))}.`
-    : null;
-
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className={DETAIL_SECTION_HEADING}>
-        <span className={DETAIL_SECTION_TILE} aria-hidden="true"><Milestone size={14} strokeWidth={2.25} /></span>
-        Progress
-      </h3>
-      {isDraft && (
-        <p className="t-meta font-display text-text-muted rounded-lg border border-border/60 bg-surface-hover/40 px-3 py-2">
-          This is a draft, not published yet. Publish it to start the steps below.
-        </p>
-      )}
-
-      <ol className="flex flex-col">
-        {STATUS_ORDER.map((s, i) => {
-          const isOnHold = task.status === 'on_hold';
-          const reached = i <= currentIndex;
-          const done = isOnHold || closed ? reached : i < currentIndex;
-          const current = !isOnHold && !closed && i === currentIndex;
-          const arrival = reached ? latest(s) : null;
-          const approval = s === 'done' && task.status === 'done' && task.verifiedAt ? task : null;
-          const stamp = arrival ? new Date(arrival.createdAt)
-            : approval ? new Date(approval.verifiedAt as string)
-            : reached && s === 'todo' ? new Date(task.createdAt)
-            : null;
-          const author = arrival?.changedByUser ? nameOf(arrival.changedByUser.id) ?? arrival.changedByUser.firstName : approval ? nameOf(approval.verifiedBy) : undefined;
-          const baseNote = arrival?.remark || (approval ? approval.verificationNote : null) || TIMELINE_STEP_DESCRIPTION[s];
-          const note = s === 'todo' && startApproval ? `${baseNote} ${startApproval}` : baseNote;
-
-          const row = (
-            <StepRow
-              key={s}
-              label={STATUS_LABEL[s]}
-              icon={STEP_ICON[s]}
-              done={done}
-              current={current}
-              reached={reached}
-              isLast={i === STATUS_ORDER.length - 1}
-              stamp={stamp}
-              author={author}
-              note={note}
-            />
-          );
-
-          if (!isOnHold || i !== currentIndex) return row;
-          const since = hold ? new Date(hold.createdAt) : null;
-          return [
-            row,
-            <StepRow
-              key="on_hold"
-              label={since ? `On hold since ${formatDayMonthYear(since)}` : STATUS_LABEL.on_hold}
-              icon={PauseCircle}
-              done={false}
-              current
-              reached
-              isLast={false}
-              stamp={since}
-              author={hold?.changedByUser ? nameOf(hold.changedByUser.id) ?? hold.changedByUser.firstName : undefined}
-              note={hold?.remark || TIMELINE_STEP_DESCRIPTION.on_hold}
-            />,
-          ];
-        })}
-      </ol>
-    </section>
-  );
-};
-
-const TaskDueRow = ({ task, onUpdate, isViewOnly }: { task: Task; onUpdate: (payload: UpdateTaskPayload) => void; isViewOnly: boolean }) => {
-  const late = taskIsLate(task);
-  const tat = taskTat(task, useSharedNow());
-  return (
-    <DetailRow label="Due" icon={CalendarDays} tone={dueTone(late)} aside={<TatChip tat={tat} hideNone />}>
-      {!isViewOnly ? (
-        <TaskTimelineField task={task} onUpdate={onUpdate} />
-      ) : task.dueDate ? (
-        <span className={cn(DETAIL_VALUE_CLASS, late && 'text-danger')}>
-          {task.startDate && !late ? `${formatRangeDate(task.startDate)} to ${taskDueWords(task.dueDate)}` : late ? `Late since ${formatRangeDate(task.dueDate)}` : taskDueWords(task.dueDate)}
-        </span>
-      ) : <span className="t-meta text-text-muted">No due date</span>}
-    </DetailRow>
-  );
-};
-
-const TaskTimelineField = ({ task, onUpdate }: { task: Task; onUpdate: (payload: UpdateTaskPayload) => void }) => {
-  const save = (due: Date | null) => {
-    if (!due) { onUpdate({ startDate: null, dueDate: null }); return; }
-    const start = task.startDate && new Date(task.startDate) <= due ? task.startDate : null;
-    onUpdate({ startDate: start, dueDate: (due.getHours() || due.getMinutes() ? due : endOfDay(due)).toISOString() });
-  };
-
-  return <DatePicker due commitOnClose className="w-full" value={task.dueDate ? new Date(task.dueDate) : null} onChange={save} placeholder="Add due date" />;
-};
-
-const formatRangeDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-
-const taskIsLate = (task: Task) =>
-  !!task.dueDate && !(['done', 'pending_approval', 'draft'] as Task['status'][]).includes(task.status) && new Date(task.dueDate).getTime() < Date.now();
-
-const taskDueWords = (iso: string) => {
-  const day = new Date(iso);
-  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const diff = Math.round((startOf(day) - startOf(new Date())) / 86_400_000);
-  return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : formatRangeDate(iso);
-};
-
 const personName = (u: AssignableUser) => `${u.firstName}${u.lastName ? ` ${u.lastName}` : ''}`;
 
-interface TaskEditLayoutProps {
+interface TaskDetailBodyProps {
   task: Task;
-  isVerifier: boolean;
-  isViewOnly: boolean;
-  readOnlyReason: string | null;
-  canEditText: boolean;
   editing: boolean;
+  canEditText: boolean;
+  /** Said only while editing, to explain which fields are missing. */
+  editNote: string | null;
   canAttach: boolean;
   canRemoveFiles: boolean;
+  isVerifier: boolean;
   currentUserId?: string;
-  canReassign: boolean;
-  canAssign: boolean;
-  allUsers: AssignableUser[] | undefined;
-  isLoadingUsers: boolean;
+  nameOf: (id: string | null | undefined) => string | undefined;
   departments: ReturnType<typeof useDepartmentsQuery>['data'];
-  isLoadingDepts: boolean;
   saveLabel: string | null;
   onSaveTitle: (title: string) => Promise<unknown>;
   onSaveDescription: (description: string) => Promise<unknown>;
   onDirtyChange: (field: 'title' | 'description', dirty: boolean) => void;
-  onUpdate: (payload: UpdateTaskPayload) => void;
-  onChangeDepartment: (departmentId: string | null) => void;
+  properties: ReactNode;
 }
 
-const TaskEditLayout = ({
-  task, isVerifier, isViewOnly, readOnlyReason, canEditText, editing, canAttach, canRemoveFiles, currentUserId, canReassign, canAssign,
-  allUsers, isLoadingUsers, departments, isLoadingDepts, saveLabel,
-  onSaveTitle, onSaveDescription, onDirtyChange, onUpdate, onChangeDepartment,
-}: TaskEditLayoutProps) => {
+const TaskDetailBody = ({
+  task, editing, canEditText, editNote, canAttach, canRemoveFiles, isVerifier, currentUserId, nameOf, departments,
+  saveLabel, onSaveTitle, onSaveDescription, onDirtyChange, properties,
+}: TaskDetailBodyProps) => {
   const departmentName = task.departmentId ? departments?.find((d) => d.id === task.departmentId)?.name : undefined;
-  const selectedIds = taskAssigneeIds(task);
-  const [extraDepartmentIds, setExtraDepartmentIds] = useState<string[]>(() =>
-    (task.departmentApprovals ?? []).map((a) => a.departmentId).filter((id) => id !== task.departmentId),
-  );
-  const extraPeople = useQueries({
-    queries: extraDepartmentIds.map((id) => ({ ...assignableUsersQueryOptions(id), enabled: canAssign && canReassign })),
-    combine: (results) => results.flatMap((r) => r.data ?? []),
-  });
-  const peoplePool = useMemo(() => [...new Map([...(allUsers ?? []), ...extraPeople].map((u) => [u.id, u])).values()], [allUsers, extraPeople]);
-  const scopeDepartmentIds = [task.departmentId, ...extraDepartmentIds].filter((id): id is string => !!id);
-  const pickerUsers = task.departmentId
-    ? peoplePool.filter((u) => (!!u.departmentId && scopeDepartmentIds.includes(u.departmentId)) || selectedIds.includes(u.id))
-    : peoplePool;
-  const changeDepartments = (ids: string[]) => {
-    const [primary = '', ...extras] = ids;
-    const dropped = extraDepartmentIds.filter((d) => d !== primary && !extras.includes(d));
-    setExtraDepartmentIds(extras);
-    if (dropped.length) {
-      const keep = selectedIds.filter((id) => !dropped.includes(peoplePool.find((u) => u.id === id)?.departmentId ?? ''));
-      if (keep.length !== selectedIds.length) onUpdate({ assigneeId: keep[0] ?? null, additionalAssigneeIds: keep.slice(1) });
-    }
-    if (primary !== (task.departmentId ?? '')) {
-      if (primary && scopeDepartmentIds.includes(primary)) onUpdate({ departmentId: primary });
-      else onChangeDepartment(primary || null);
-    }
-  };
-
-  const nameOf = (id: string | null | undefined) => {
-    const person = id ? allUsers?.find((u) => u.id === id) : undefined;
-    return person ? personName(person) : undefined;
-  };
-  const raisedBy = task.userId === currentUserId ? 'You' : nameOf(task.userId);
-  const created = new Date(task.createdAt);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const previewItems = useMemo<LightboxItem[]>(() => (task.attachments ?? []).flatMap((a) => {
     const kind = mediaKindFromMime(a.mimeType);
@@ -534,86 +186,28 @@ const TaskEditLayout = ({
   }), [task.attachments]);
   const onTitleDirty = useCallback((d: boolean) => onDirtyChange('title', d), [onDirtyChange]);
   const onDescriptionDirty = useCallback((d: boolean) => onDirtyChange('description', d), [onDirtyChange]);
-  const approvedOrSentBack = task.verificationNote
-    ? (task.status === 'done' && task.autoClosedAt ? 'autoClosed' : task.status === 'done' && task.verifiedBy ? 'approved' : task.status !== 'done' ? 'sentBack' : null)
-    : null;
 
-  const propertiesBlock = (
-    <aside
-      aria-label="Delegation properties"
-      className={DETAIL_ASIDE_CLASS}
-    >
-      <div className="flex flex-col gap-2">
-        <dl className="flex flex-col divide-y divide-border/60 max-lg:rounded-2xl max-lg:border max-lg:border-border/60 max-lg:bg-surface max-lg:px-3 max-lg:py-1">
-          <DetailRow label="Assignee" icon={UserRound} tone="bg-primary-800">
-            <AssigneeField
-              hideLabel
-              selectedIds={selectedIds}
-              onChange={(ids) => onUpdate({ assigneeId: ids[0] ?? null, additionalAssigneeIds: ids.slice(1) })}
-              users={pickerUsers}
-              isLoading={isLoadingUsers}
-              disabled={!canAssign}
-            />
-          </DetailRow>
+  const finished = task.status === 'pending_approval' || task.status === 'done';
+  const sentBackNote = finished ? null : task.verificationNote;
+  const closingNote = task.status === 'done' ? task.verificationNote : null;
 
-          <DetailRow label="Priority" icon={Flag} tone={PRIORITY_MAP[task.priority].solid}>
-            <TaskPriorityChipPicker value={task.priority} onChange={(v) => onUpdate({ priority: v })} disabled={isViewOnly} fullWidth />
-          </DetailRow>
-
-          <DetailRow label="Team" icon={Building2} tone="bg-coral-500">
-            {isViewOnly || !canReassign ? (
-              departmentName ? <span className={DETAIL_VALUE_CLASS}>{departmentName}</span> : <span className="t-meta text-text-light">None</span>
-            ) : (
-              <div className="w-full min-w-0">
-                <TaskFormDepartmentField
-                  hideLabel
-                  value={task.departmentId ?? ''}
-                  onChange={(v) => onChangeDepartment(v || null)}
-                  multiple={canAssign}
-                  selectedIds={scopeDepartmentIds}
-                  onChangeMany={changeDepartments}
-                  peopleCount={(id) => selectedIds.filter((p) => peoplePool.find((u) => u.id === p)?.departmentId === id).length}
-                  departments={departments}
-                  isLoading={isLoadingDepts}
-                  triggerClassName={PROPERTY_TRIGGER_CLASS}
-                />
-              </div>
-            )}
-          </DetailRow>
-
-          <TaskDueRow task={task} onUpdate={onUpdate} isViewOnly={isViewOnly} />
-        </dl>
-
-        {!isViewOnly && !canReassign && (
-          <p className="t-meta font-medium text-text-light">Only a manager or above can change the people or the department.</p>
-        )}
-
-        {(task.reviewers?.length ?? 0) > 0 && (
-          <div className="flex items-center gap-2 t-meta text-text-secondary">
-            <ShieldCheck size={14} className="text-text-light shrink-0" />
-            <span>Reviewers: {task.reviewers!.map((r) => `${r.firstName}${r.lastName ? ` ${r.lastName}` : ''}`).join(', ')}</span>
-          </div>
-        )}
-      </div>
-
-      {!task.declinedAt && !task.awaitingHeadApproval && <ItemScoreCard scoreAt={(now) => taskScore(task, now)} noun="delegation" />}
-
-      <DetailLabelsField
-        current={task.tags ?? []}
-        onSave={(tagIds) => onUpdate({ tagIds })}
-        canCreate={isVerifier}
-        readOnly={isViewOnly}
-        iconOnly
-        headingClassName={DETAIL_HEADING_CLASS}
-      />
-    </aside>
+  const files = (
+    <TaskAttachments
+      taskId={task.id}
+      attachments={task.attachments ?? []}
+      canEdit={canAttach}
+      canRemove={canRemoveFiles}
+      onPreview={setPreviewImage}
+    />
   );
+  // Once the work is handed in, the photos are the proof, so they come before the details.
+  const filesFirst = finished && !!task.attachments?.length;
 
   return (
     <>
       <div className={DETAIL_GRID_CLASS}>
         <div className={DETAIL_MAIN_CLASS}>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1.5">
             <TitleEditor
               value={task.title}
               isViewMode={!canEditText || !editing}
@@ -625,43 +219,45 @@ const TaskEditLayout = ({
             {canEditText && editing ? (
               <PlainDescriptionEditor
                 value={task.description ?? ''}
-                disabled={false}
                 onSave={onSaveDescription}
                 onDirtyChange={onDescriptionDirty}
               />
             ) : (
-              <TicketDescription description={task.description ?? ''} />
+              task.description?.trim() && <TicketDescription description={task.description} />
             )}
           </div>
 
-          {readOnlyReason && (
-            <NoticeBanner tone="neutral" icon={Info}>{readOnlyReason}</NoticeBanner>
-          )}
+          {editing && editNote && <p className="t-meta text-text-muted">{editNote}</p>}
 
-          {task.status !== 'done' && task.status !== 'pending_approval' && <TaskStatusCard task={task} nameOf={nameOf} departmentName={departmentName} hideChip />}
+          <div className={cn('flex flex-col gap-3 empty:hidden sm:gap-4', editing && 'max-lg:hidden')}>
+            {!finished && !task.awaitingHeadApproval && !task.declinedAt && <TaskStatusLine task={task} nameOf={nameOf} departmentName={departmentName} />}
 
-          <TaskHeadDecision task={task} departmentName={departmentName} departments={departments} nameOf={nameOf} />
+            <TaskHeadDecision task={task} departmentName={departmentName} departments={departments} nameOf={nameOf} />
 
-          {!task.declinedAt && (task.status === 'pending_approval' || (task.status === 'done' && !!task.verifiedAt)) && <TaskApprovalTrail task={task} />}
+            {sentBackNote && (
+              <NoticeBanner tone="warning" icon={ShieldX}>
+                <p className="font-bold">Sent back for changes</p>
+                <p className="whitespace-pre-wrap break-words">{sentBackNote}</p>
+              </NoticeBanner>
+            )}
 
-          {approvedOrSentBack && (
-            <NoticeBanner tone={approvedOrSentBack === 'sentBack' ? 'warning' : 'success'} icon={approvedOrSentBack === 'sentBack' ? ShieldX : ShieldCheck}>
-              <p className="font-bold">{approvedOrSentBack === 'autoClosed' ? 'Closed automatically' : approvedOrSentBack === 'approved' ? 'Approved' : 'Sent back for changes'}</p>
-              <p className="whitespace-pre-wrap break-words">{task.verificationNote}</p>
-            </NoticeBanner>
-          )}
+            {finished && !task.declinedAt && <TaskHandIn task={task} nameOf={nameOf} />}
+            {filesFirst && files}
+            {finished && !task.declinedAt && <TaskApprovalTrail task={task} />}
+
+            {closingNote && (
+              <NoticeBanner tone="success" icon={ShieldCheck}>
+                <p className="font-bold">{task.autoClosedAt ? 'Closed automatically' : 'Approved'}</p>
+                <p className="whitespace-pre-wrap break-words">{closingNote}</p>
+              </NoticeBanner>
+            )}
+          </div>
         </div>
 
-        {propertiesBlock}
+        {properties}
 
-        <div className={DETAIL_MAIN_CLASS}>
-          <TaskAttachments
-            taskId={task.id}
-            attachments={task.attachments ?? []}
-            canEdit={canAttach}
-            canRemove={canRemoveFiles}
-            onPreview={setPreviewImage}
-          />
+        <div className={cn(DETAIL_MAIN_CLASS, editing && 'max-lg:hidden')}>
+          {!filesFirst && files}
 
           {(task.checklists?.length ?? 0) > 0 && (
             <TaskChecklistPanel
@@ -673,12 +269,8 @@ const TaskEditLayout = ({
             />
           )}
 
-          {!task.declinedAt && <TaskStatusStepper task={task} nameOf={nameOf} />}
-
-          <p className={DETAIL_SENT_CLASS}>
-            <CalendarDays size={12} className="shrink-0 text-text-light" strokeWidth={2.25} aria-hidden="true" />
-            {raisedBy ? `Raised by ${raisedBy}` : 'Raised'}, {formatDayYearTime(created)}
-          </p>
+          {!task.declinedAt && <TaskProgress task={task} nameOf={nameOf} />}
+          <span className="sm:hidden"><CodeChip code={taskCode(task.id)} noun="delegation" /></span>
         </div>
       </div>
 
@@ -693,7 +285,7 @@ interface TaskDetailProps {
   initialMode?: 'view' | 'edit';
 }
 
-export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
+export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }: TaskDetailProps) => {
   const { data: fresh } = useTaskQuery(initialTask.id);
   const task = fresh ?? initialTask;
   const { user } = useAuth();
@@ -702,7 +294,7 @@ export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
 
   const [sendingAgain, setSendingAgain] = useState(false);
   const [advanceTo, setAdvanceTo] = useState<Task['status'] | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [editWanted, setEditWanted] = useState(initialMode === 'edit');
   const [activityOpen, setActivityOpen] = useState(false);
   const [dirtyFields, setDirtyFields] = useState<{ title: boolean; description: boolean }>({ title: false, description: false });
   const handleDirtyChange = useCallback((field: 'title' | 'description', dirty: boolean) => {
@@ -713,13 +305,14 @@ export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
 
   const canMove = canMoveTask(task, user);
   const isViewOnly = !canEditTaskContent(task, user);
-  const readOnlyReason = viewOnlyReason(task, user);
   const isVerifier = isPC || user?.role === 'ADMIN';
   const canReassign = user?.role !== 'AGENT' && user?.role !== 'USER';
   const canAssign = canReassign && canAssignTask(task, user);
   const canEditText = !isViewOnly;
+  const canEdit = canEditText || canAssign;
+  const isWorker = !!user && taskAssigneeIds(task).includes(user.id);
   const canAttach = user?.role !== 'APPROVAL_MANAGER' && (
-    user?.role === 'ADMIN' || user?.role === 'PC' || task.userId === user?.id || (!!user && taskAssigneeIds(task).includes(user.id))
+    user?.role === 'ADMIN' || user?.role === 'PC' || task.userId === user?.id || isWorker
   );
   const canRemoveFiles = canAttach && ((task.status !== 'done' && task.status !== 'pending_approval') || user?.role === 'ADMIN');
   const nextStatus = NEXT_STATUS[task.status as keyof typeof NEXT_STATUS];
@@ -747,6 +340,9 @@ export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
   const handleUpdate = (payload: UpdateTaskPayload) => {
     fieldMutation.mutate({ id: task.id, payload });
   };
+
+  // The editors stay open while a change is saving, and after a failed save, so typed words are never lost.
+  const editing = canEdit && (editWanted || textMutation.isPending || textMutation.isError);
 
   const saveTitle = (title: string) => textMutation.mutateAsync({ id: task.id, payload: { title } });
   const saveDescription = (description: string) => textMutation.mutateAsync({ id: task.id, payload: { description } });
@@ -826,7 +422,10 @@ export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
     });
     if (ok) stopRepeatMutation.mutate(task.seriesId);
   };
-  const raisedByName = task.userId === user?.id ? 'You' : allUsers?.find((u) => u.id === task.userId)?.firstName;
+  const nameOf = (id: string | null | undefined) => {
+    const person = id ? allUsers?.find((u) => u.id === id) : undefined;
+    return person ? personName(person) : undefined;
+  };
   const sheetRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -840,9 +439,9 @@ export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
       >
         <TaskDetailHeader
           task={task}
-          raisedBy={raisedByName}
+          raisedBy={task.userId === user?.id ? 'You' : nameOf(task.userId)}
           onShowActivity={() => setActivityOpen(true)}
-          onEdit={canEditText ? () => setEditing((v) => !v) : undefined}
+          onEdit={canEdit ? () => setEditWanted(!editing) : undefined}
           editing={editing}
           onDelete={user?.role === 'ADMIN' ? () => void askDelete() : undefined}
           isDeleting={deleteMutation.isPending}
@@ -851,36 +450,52 @@ export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
 
         <div className={DETAIL_BODY_CLASS}>
           <PhotoReviewContext.Provider value={task.status === 'pending_approval' && canApproveTicket(approvers, taskApprovalSubject(task)) ? { kind: 'task', ownerId: task.id } : null}>
-          <TaskEditLayout
+          <TaskDetailBody
             task={task}
-            isVerifier={isVerifier}
-            isViewOnly={isViewOnly}
-            readOnlyReason={readOnlyReason}
-            canEditText={canEditText}
             editing={editing}
+            canEditText={canEditText}
+            editNote={viewOnlyReason(task, user)}
             canAttach={canAttach}
             canRemoveFiles={canRemoveFiles}
+            isVerifier={isVerifier}
             currentUserId={user?.id}
-            canReassign={canReassign}
-            canAssign={canAssign}
-            allUsers={allUsers}
-            isLoadingUsers={isLoadingUsers}
+            nameOf={nameOf}
             departments={departments}
-            isLoadingDepts={isLoadingDepts}
             saveLabel={saveLabel}
             onSaveTitle={saveTitle}
             onSaveDescription={saveDescription}
             onDirtyChange={handleDirtyChange}
-            onUpdate={handleUpdate}
-            onChangeDepartment={(id) => void changeDepartment(id)}
+            properties={(
+              <TaskProperties
+                task={task}
+                currentUserId={user?.id}
+                editing={editing}
+                canEditDetails={!isViewOnly}
+                canAssign={canAssign}
+                canReassign={canReassign}
+                canCreateLabels={isVerifier}
+                nameOf={nameOf}
+                allUsers={allUsers}
+                isLoadingUsers={isLoadingUsers}
+                departments={departments}
+                isLoadingDepts={isLoadingDepts}
+                onUpdate={handleUpdate}
+                onChangeDepartment={(id) => void changeDepartment(id)}
+              />
+            )}
           />
           </PhotoReviewContext.Provider>
         </div>
 
-        <div className={DETAIL_FOOTER_CLASS}>
+        {editing && task.status !== 'draft' ? (
+          <div className={cn(DETAIL_FOOTER_CLASS, 'flex justify-end')}>
+            <Button size="sm" className="font-display max-sm:flex-1" isLoading={anyFieldSaving} onClick={() => setEditWanted(false)}>Done</Button>
+          </div>
+        ) : (
           <TaskFooter
             task={task}
             canMove={canMove}
+            isWorker={isWorker}
             canApprove={canApproveTicket(approvers, taskApprovalSubject(task))}
             finalApproval={isFinalApproval(approvers, task)}
             nextStatus={nextStatus}
@@ -895,7 +510,7 @@ export const TaskDetail = ({ task: initialTask, onClose }: TaskDetailProps) => {
             isAdvancing={statusMutation.isPending}
             onClose={onClose}
           />
-        </div>
+        )}
 
         <ActivitySheet entityType="Task" entityId={task.id} code={taskCode(task.id)} open={activityOpen} onOpenChange={setActivityOpen} />
       </SheetContent>

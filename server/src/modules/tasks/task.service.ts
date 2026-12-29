@@ -503,7 +503,8 @@ export const taskService = {
                 { departmentId: (rest.departmentId !== undefined ? rest.departmentId : existing.departmentId) ?? null, assigneeId: submitAssigneeId },
                 workers,
             );
-            completionDepartments = await departmentsNeedingCompletion(involvedForCompletion, [submitAssigneeId, existing.userId, ...workers]);
+            // A head who gave the work out approves it too; only the people who did it can't.
+            completionDepartments = await departmentsNeedingCompletion(involvedForCompletion, [submitAssigneeId, ...workers]);
             update.approvalStage = completionDepartments.length > 0 ? "HOD" : "PC";
             update.hodApprovedBy = null;
             update.hodApprovedAt = null;

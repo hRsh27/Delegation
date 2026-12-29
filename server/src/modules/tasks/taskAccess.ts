@@ -81,7 +81,7 @@ export const assertCanVerify = async (
     if (stage === "HOD" && user.role !== "ADMIN") {
         const rows = await approvalRowsOf(task.id);
         if (completionPendingDepartments(rows).length > 0) {
-            if (canApproveCompletion(task, rows, user)) return;
+            if (canApproveCompletion(rows, user)) return;
             throw AppError.forbidden("This delegation is waiting for the heads of the departments involved. Your department has already approved it, or it is not yours to approve.");
         }
     }

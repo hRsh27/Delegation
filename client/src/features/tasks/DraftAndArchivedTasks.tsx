@@ -64,7 +64,7 @@ export const DraftDelegationsPage = () => {
         busyId={busyId}
         problem={problem}
       />
-      {selected && <TaskDetail task={selected} onClose={() => setSelected(null)} initialMode="edit" />}
+      {selected && <TaskDetail task={selected} onClose={() => setSelected(null)} initialMode={selected.status === 'draft' ? 'edit' : 'view'} />}
     </>
   );
 };

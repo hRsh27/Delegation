@@ -1,7 +1,7 @@
-import { CircleCheckBig, Hourglass, ShieldCheck } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { useNow } from '../../lib/useNow';
 import { formatSpan, type Completion, type Compliance, type ItemScore } from '../../lib/itemScore';
-import { StatBox, StatRow, type StatTone } from '../statRow';
+import type { StatTone } from '../statRow';
 
 interface ItemScoreCardProps {
   scoreAt: (now: number) => ItemScore;
@@ -31,21 +31,33 @@ const timeFigure = ({ dueAt, finishedAt }: ItemScore & { dueAt: Date }, now: num
   return gap <= 0 ? { label: 'Time left', value, tone: 'plain' } : { label: 'Overdue', value, tone: 'bad' };
 };
 
+const TONE: Record<StatTone, string> = {
+  plain: 'text-text',
+  good: 'text-success-strong dark:text-success',
+  bad: 'text-alert dark:text-danger',
+  quiet: 'text-text-muted',
+};
+
+const ScoreCell = ({ label, value, tone }: Figure & { label: string }) => (
+  <div className="flex min-w-0 flex-col gap-0.5 px-2.5 py-2">
+    <dt className="truncate t-meta text-text-muted">{label}</dt>
+    <dd className={cn('truncate t-card font-display font-bold tabular-nums', TONE[tone])}>{value}</dd>
+  </div>
+);
+
 export const ItemScoreCard = ({ scoreAt, noun }: ItemScoreCardProps) => {
   const now = useNow(30_000);
   const score = scoreAt(now);
   const { dueAt } = score;
   const time = dueAt && timeFigure({ ...score, dueAt }, now);
-  const settled = score.completion === 'done' && !!score.finishedAt;
   return (
     <section aria-label="Score" className="flex flex-col gap-2">
-      <h3 className="t-card font-display font-bold text-text">Score</h3>
       {score.scored && time ? (
-        <StatRow count={3}>
-          <StatBox label="Completion" icon={CircleCheckBig} iconTone="bg-success-strong" {...COMPLETION[score.completion]} />
-          <StatBox label="Compliance" icon={ShieldCheck} iconTone="bg-priority-medium" {...COMPLIANCE[score.compliance]} />
-          <StatBox {...time} icon={Hourglass} iconTone="bg-priority-critical" live={!settled} />
-        </StatRow>
+        <dl className="grid grid-cols-3 divide-x divide-border/60 rounded-xl border border-border/60">
+          <ScoreCell label="Completion" {...COMPLETION[score.completion]} />
+          <ScoreCell label="Compliance" {...COMPLIANCE[score.compliance]} />
+          <ScoreCell {...time} />
+        </dl>
       ) : (
         <p className="t-meta text-text-muted">No due time, so this {noun} does not count in the scores.</p>
       )}

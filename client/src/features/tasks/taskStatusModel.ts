@@ -88,6 +88,10 @@ export interface WaitingLine {
   due: { text: string; overdue: boolean } | null;
 }
 
+/** The update that handed the work in. A head's approval also lands on "pending_approval", but it is not the team's own note. */
+export const handInOf = (task: Pick<Task, 'statusUpdates'>) =>
+  (task.statusUpdates ?? []).find((u) => u.toStatus === 'pending_approval' && u.fromStatus !== 'pending_approval') ?? null;
+
 export const waitingLine = (
   task: Task,
   now: number,

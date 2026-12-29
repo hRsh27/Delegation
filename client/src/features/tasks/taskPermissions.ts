@@ -29,7 +29,8 @@ export const viewOnlyReason = (task: Task, user: Viewer): string | null => {
 };
 
 export const canAssignTask = (task: Task, user: Viewer): boolean => {
-  if (!user || task.declinedAt || task.status === 'draft') return false;
+  if (!user || task.declinedAt) return false;
+  if (task.status === 'draft') return canEditTaskContent(task, user);
   if (task.status === 'done' && user.role !== 'ADMIN') return false;
   return canEditTaskContent(task, user) || leadsDepartment(user, task.departmentId);
 };

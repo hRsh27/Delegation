@@ -10,13 +10,11 @@ const BTN_CLASS =
 interface AttachFilesToolbarProps {
   onFiles: (files: FileList) => void;
   disabled?: boolean;
-  bordered?: boolean;
 }
 
-export const AttachFilesToolbar = ({ onFiles, disabled, bordered = false }: AttachFilesToolbarProps) => {
+export const AttachFilesToolbar = ({ onFiles, disabled }: AttachFilesToolbarProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const liveOnly = useLiveOnlyAttachments();
-  const btnClass = `${BTN_CLASS} border ${bordered ? 'border-border hover:border-border-hover' : 'border-transparent'}`;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.length) onFiles(e.target.files);
@@ -24,20 +22,20 @@ export const AttachFilesToolbar = ({ onFiles, disabled, bordered = false }: Atta
   };
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1">
       <input ref={fileInputRef} type="file" accept={liveOnly ? ACCEPTED_ATTACHMENT_TYPES.replace(',image/*', '').replace(',video/*', '') : ACCEPTED_ATTACHMENT_TYPES} multiple className="hidden" onChange={handleChange} />
 
-      <button type="button" disabled={disabled} className={btnClass} onClick={() => fileInputRef.current?.click()}>
+      <button type="button" disabled={disabled} className={BTN_CLASS} onClick={() => fileInputRef.current?.click()}>
         <Paperclip size={16} aria-hidden />
         File
       </button>
       {disabled ? (
-        <button type="button" disabled className={btnClass}>
+        <button type="button" disabled className={BTN_CLASS}>
           <Camera size={16} aria-hidden />
           Photo
         </button>
       ) : (
-        <LivePhotoTrigger className={btnClass} multiple={false} onFiles={(files) => { if (files?.length) onFiles(files); }}>
+        <LivePhotoTrigger className={BTN_CLASS} multiple={false} onFiles={(files) => { if (files?.length) onFiles(files); }}>
           <Camera size={16} aria-hidden />
           Photo
         </LivePhotoTrigger>
