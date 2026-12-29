@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
-import { Button, Modal, UserMultiSelect } from '../../components';
+import { Button, Modal } from '../../components';
 import { Collapse } from '../../components/collapse';
 import type { BulkCategoryChange, Category, CategoryPriority } from '../../api/categories';
 import { FormField } from '../admin/users/FormField';
+import { AssigneeField } from '../assignees/AssigneeField';
 import { DepartmentField } from '../departments/DepartmentField';
+import { useAssignableUsersQuery } from '../tickets/hook';
 import { ChoicePills, DueWithin, type PillChoice } from './ChoicePills';
 import { HOURS_ERROR, PRIORITY_CHOICES, hoursText, isHours } from './categoryChoices';
 import { useBulkUpdateCategoriesMutation, useCategoryDefaults, useDepartmentsQuery } from './hook';
@@ -39,6 +41,7 @@ export const CategoryBulkForm = ({ categories, onClose, onDone }: CategoryBulkFo
   const teams = new Set(categories.map((c) => c.departmentId?.id));
   // A person can only be picked from the category's own team, so all of them must share one.
   const teamId = departmentId || (teams.size === 1 ? [...teams][0] : undefined);
+  const { data: teamPeople, isLoading: peopleLoading } = useAssignableUsersQuery(teamId, undefined, undefined, peopleMode === 'pick' && !!teamId);
   const hoursError = hours !== KEEP && hours && !isHours(hours) ? HOURS_ERROR : undefined;
 
   const change: BulkCategoryChange = {
@@ -86,7 +89,7 @@ export const CategoryBulkForm = ({ categories, onClose, onDone }: CategoryBulkFo
           <Collapse open={peopleMode === 'pick'}>
             <div className="pt-1.5">
               {teamId ? (
-                <UserMultiSelect growOnPhone departmentId={teamId} selected={people} onChange={setPeople} emptyHint="Nobody is in this team yet." />
+                <AssigneeField hideLabel allowCreate={false} pickerTitle="People" selectedIds={people} onChange={setPeople} users={teamPeople} isLoading={peopleLoading} emptyText="Nobody is in this team yet." />
               ) : (
                 <p className="rounded-lg border border-border bg-surface-hover/40 p-3 t-meta text-text-muted">These belong to different teams. Pick one team above to choose its people.</p>
               )}

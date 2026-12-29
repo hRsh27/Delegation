@@ -52,7 +52,7 @@ export const CategoryCard = memo(({ category: c, standardHours, usage, showUsage
     <CompactCard
       busy={busy}
       selected={selected}
-      lead={<ColorIconTile icon={categoryIconOf(c)} name={c.name} className={cn('size-11', !c.isActive && 'bg-text-muted')} />}
+      lead={<ColorIconTile icon={categoryIconOf(c)} name={c.name} className={cn('sm:size-11', !c.isActive && 'bg-text-muted')} />}
       title={
         <button
           type="button"

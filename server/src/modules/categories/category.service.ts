@@ -14,6 +14,12 @@ const dropCache = () => invalidate(CACHE_PREFIX);
 
 type CategoryRow = typeof categories.$inferSelect;
 
+/** The first person gets the ticket, and the saved time is what keeps the order. That column holds whole seconds, so each is one apart. */
+const peopleInOrder = (categoryId: string, userIds: readonly string[]) => {
+    const start = Date.now();
+    return [...new Set(userIds)].map((userId, i) => ({ categoryId, userId, createdAt: new Date(start + i * 1000) }));
+};
+
 const attachRelations = async (rows: CategoryRow[]) => {
     if (rows.length === 0) return [];
 
@@ -33,7 +39,8 @@ const attachRelations = async (rows: CategoryRow[]) => {
     })
         .from(categoryAssignees)
         .innerJoin(users, eq(categoryAssignees.userId, users.id))
-        .where(inArray(categoryAssignees.categoryId, categoryIds));
+        .where(inArray(categoryAssignees.categoryId, categoryIds))
+        .orderBy(asc(categoryAssignees.createdAt), asc(categoryAssignees.id));
 
     const subcategoryRows = await db.select().from(categorySubcategories)
         .where(inArray(categorySubcategories.categoryId, categoryIds))
@@ -226,10 +233,7 @@ export const categoryService = {
             }
 
             if (input.assigneeIds?.length) {
-                const uniqueAssigneeIds = [...new Set(input.assigneeIds)];
-                await tx.insert(categoryAssignees).values(
-                    uniqueAssigneeIds.map((userId) => ({ categoryId: id, userId })),
-                );
+                await tx.insert(categoryAssignees).values(peopleInOrder(id, input.assigneeIds));
             }
         });
 
@@ -253,12 +257,7 @@ export const categoryService = {
 
             if (assigneeIds !== undefined) {
                 await tx.delete(categoryAssignees).where(eq(categoryAssignees.categoryId, id));
-                if (assigneeIds.length) {
-                    const uniqueAssigneeIds = [...new Set(assigneeIds)];
-                    await tx.insert(categoryAssignees).values(
-                        uniqueAssigneeIds.map((userId) => ({ categoryId: id, userId })),
-                    );
-                }
+                if (assigneeIds.length) await tx.insert(categoryAssignees).values(peopleInOrder(id, assigneeIds));
             }
         });
 
@@ -286,7 +285,7 @@ export const categoryService = {
             }
             if (people) {
                 await tx.delete(categoryAssignees).where(inArray(categoryAssignees.categoryId, ids));
-                if (people.length) await tx.insert(categoryAssignees).values(ids.flatMap((categoryId) => people.map((userId) => ({ categoryId, userId }))));
+                if (people.length) await tx.insert(categoryAssignees).values(ids.flatMap((categoryId) => peopleInOrder(categoryId, people)));
             }
         });
 
