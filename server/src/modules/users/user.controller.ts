@@ -83,7 +83,7 @@ export const userController = {
 
     importMany : asyncHandler(async (req : Request , res : Response) => {
         const input = importUsersSchema.parse(req.body);
-        const data = await userImportService.importMany(input, req.user!.sub);
+        const data = await userImportService.importMany(input, { id : req.user!.sub , role : req.user!.role });
         res.status(201).json({ success : true , data });
     }),
 

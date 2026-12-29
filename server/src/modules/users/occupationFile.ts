@@ -1,8 +1,8 @@
 import { AppError } from "../../utils/AppError.js"
 import { readTable } from "../../utils/readTable.js"
+import { MAX_OCCUPATION_NAME } from "../departments/department.validation.js"
 
 export const OCCUPATION_FILE_MAX_ROWS = 1000
-const OCCUPATION_MAX = 80
 
 type Field = "name" | "firstName" | "lastName" | "email" | "occupation" | "status"
 
@@ -19,6 +19,9 @@ export type OccupationFileRow = { name: string; email: string; occupation: strin
 
 const clean = (value: string) => value.trim().replace(/\s+/g, " ")
 
+/** What a staff list writes for someone who no longer works there. */
+export const hasLeft = (status: string | undefined) => /^(inactive|left|resigned|no)$/i.test(status?.trim() ?? "")
+
 export const occupationRowsFromRecords = (records: readonly Record<string, string>[]): OccupationFileRow[] =>
     records.flatMap((record) => {
         const f: Partial<Record<Field, string>> = {}
@@ -28,7 +31,7 @@ export const occupationRowsFromRecords = (records: readonly Record<string, strin
         }
         const name = f.name || clean(`${f.firstName ?? ""} ${f.lastName ?? ""}`)
         if (!f.occupation || !(name || f.email)) return []
-        return [{ name, email: (f.email ?? "").toLowerCase(), occupation: f.occupation.slice(0, OCCUPATION_MAX), active: !/^(inactive|left|resigned|no)$/i.test(f.status ?? "") }]
+        return [{ name, email: (f.email ?? "").toLowerCase(), occupation: f.occupation.slice(0, MAX_OCCUPATION_NAME), active: !hasLeft(f.status) }]
     }).slice(0, OCCUPATION_FILE_MAX_ROWS)
 
 export const readOccupationFile = async (buffer: Buffer, mimetype: string): Promise<OccupationFileRow[]> => {

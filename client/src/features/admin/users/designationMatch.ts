@@ -8,7 +8,7 @@ export interface DesignationMatch {
   /** True for the same email or full name in the same store; anything less is for a person to check. */
   sure: boolean;
   /** The names in the list, with their designations. */
-  found: { name: string; occupation: string }[];
+  found: { name: string; occupation: string; email?: string }[];
 }
 
 type Person = Pick<AdminUser, 'id' | 'firstName' | 'lastName' | 'email' | 'storeId'>;

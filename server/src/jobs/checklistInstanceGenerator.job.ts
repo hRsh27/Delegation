@@ -205,7 +205,7 @@ export const loadDefinitionsForGeneration = async (definitionIds: string[]): Pro
             reviewerIds: (reviewersByDef.get(row.id) ?? []).map((l) => l.userId),
             items: (itemsByDef.get(row.id) ?? []).map((item) => ({
                 ...item,
-                auditPeople: peopleToCheck((pickedByItem.get(item.id) ?? []).map(({ id, storeId }) => ({ id, storeId })), item.auditOccupations, byOccupation, storeIds),
+                auditPeople: peopleToCheck((pickedByItem.get(item.id) ?? []).map(({ id, storeId }) => ({ id, storeId })), item.auditOccupations, byOccupation, storeIds, item.auditLeftOut),
             })),
         })
     }

@@ -2,7 +2,8 @@ import { z } from "zod"
 import { objectId } from "../../utils/index.js"
 import { MAX_DEPARTMENT_NAME } from "../../utils/departmentName.js"
 
-export const occupationName = z.string().trim().min(1, "Occupation name is required").max(80, "Keep the occupation under 80 letters")
+export const MAX_OCCUPATION_NAME = 80
+export const occupationName = z.string().trim().min(1, "Occupation name is required").max(MAX_OCCUPATION_NAME, `Keep the occupation under ${MAX_OCCUPATION_NAME} letters`)
 
 /** An id keeps the people who have it when the name changes. */
 const occupationSchema = z.object({ id: objectId.optional(), name: occupationName })

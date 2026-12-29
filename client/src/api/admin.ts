@@ -82,6 +82,10 @@ export type UserImportRow = {
     role: ImportRole;
     roleText: string | null;
     roleMatched: boolean;
+    /** What they do, from the Designation column. */
+    occupation: string | null;
+    /** The file says they have left. */
+    left: boolean;
     departmentText: string | null;
     departmentId: string | null;
     /** Several stores have a department of this name and the file does not say which store. */
@@ -106,11 +110,16 @@ export type UserImportPreview = {
     stores: string[];
 };
 
-export type ImportUserPayload = Pick<UserImportRow, 'rowIndex' | 'email' | 'firstName' | 'lastName' | 'role' | 'departmentId' | 'storeId' | 'phone' | 'gender'>;
+export type ImportUserPayload = Pick<UserImportRow, 'rowIndex' | 'email' | 'firstName' | 'lastName' | 'role' | 'departmentId' | 'storeId' | 'phone' | 'gender' | 'occupation'>;
+
+/** Everyone signs in the first time with the same temporary password, or with a code sent to their own email. */
+export type ImportSignIn = { password: string } | { sendSetupCode: true };
 
 export type UserImportResult = {
     created: number;
     setupCodesSent: number;
+    /** People added, but whose designation could not be saved. */
+    withoutOccupation: number;
     failed: { rowIndex: number; email: string; reason: string }[];
 };
 
@@ -162,8 +171,8 @@ export const adminApi = {
         body.append('file', file);
         return apiFetch<ApiResponse<UserImportPreview>>('/users/import/preview', { method: 'POST', body });
     },
-    importMany: (users: ImportUserPayload[], sendSetupCode: boolean) =>
-        apiFetch<ApiResponse<UserImportResult>>('/users/import', { method: 'POST', body: JSON.stringify({ users, sendSetupCode }) }),
+    importMany: (users: ImportUserPayload[], signIn: ImportSignIn) =>
+        apiFetch<ApiResponse<UserImportResult>>('/users/import', { method: 'POST', body: JSON.stringify({ users, ...signIn }) }),
 
     create: (payload: CreateUserPayload) =>
         apiFetch<ApiResponse<AdminUser> & { setupCodeSent?: boolean }>("/users", { method: "POST", body: JSON.stringify(payload) }),

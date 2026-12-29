@@ -19,11 +19,21 @@ export type DressTypeOverview = DressType & {
   items: string[];
   people: DressTypePerson[];
   audits: { id: string; name: string; isActive: boolean }[];
+  /** The stores its people can be picked from. Null: any. */
+  storeIds: string[] | null;
 };
 
 export type CreateDressTypePayload = {
   name: string;
   gender?: DressTypeGender | null;
+};
+
+export type ChangeDressTypePeoplePayload = {
+  id: string;
+  join: string[];
+  leave: string[];
+  /** Whoever joins comes off the other lists of the same audit. */
+  onlyHere: boolean;
 };
 
 export type UpdateDressTypePayload = {
@@ -44,6 +54,9 @@ export const dressTypeApi = {
 
   update: (id: string, payload: UpdateDressTypePayload) =>
     apiFetch<ApiResponse<DressType>>(`/dress-types/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+
+  changePeople: (payload: ChangeDressTypePeoplePayload) =>
+    apiFetch<ApiResponse<{ audits: number }>>('/dress-types/people', { method: 'PATCH', body: JSON.stringify(payload) }),
 
   delete: (id: string) =>
     apiFetch<ApiResponse<{ deleted: boolean }>>(`/dress-types/${id}`, { method: 'DELETE' }),

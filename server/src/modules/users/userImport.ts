@@ -2,6 +2,8 @@ import { readTable } from "../../utils/readTable.js"
 import { AppError } from "../../utils/AppError.js"
 import { GENDERS } from "../../db/schema/core.js"
 import { matchDepartment, type MatchableDepartment } from "../../utils/orgMatch.js"
+import { MAX_OCCUPATION_NAME } from "../departments/department.validation.js"
+import { hasLeft } from "./occupationFile.js"
 import { normalizePhone } from "./phone.js"
 
 export const USER_IMPORT_MAX_ROWS = 300
@@ -10,7 +12,7 @@ export const IMPORT_ROLES = ["USER", "AGENT", "MANAGER", "SENIOR", "APPROVAL_MAN
 export type ImportRole = (typeof IMPORT_ROLES)[number]
 type Gender = (typeof GENDERS)[number]
 
-type Field = "email" | "firstName" | "lastName" | "name" | "role" | "department" | "store" | "phone" | "gender"
+type Field = "email" | "firstName" | "lastName" | "name" | "role" | "department" | "store" | "phone" | "gender" | "designation" | "occupation" | "status"
 
 const HEADER_ALIASES: Record<string, Field> = {
     "email": "email",
@@ -28,7 +30,11 @@ const HEADER_ALIASES: Record<string, Field> = {
     "full name": "name",
     "employee name": "name",
     "role": "role",
-    "designation": "role",
+    "designation": "designation",
+    "occupation": "occupation",
+    "job title": "occupation",
+    "position": "occupation",
+    "status": "status",
     "department": "department",
     "dept": "department",
     "team": "department",
@@ -69,6 +75,10 @@ export type UserImportRow = {
     role: ImportRole
     roleText: string | null
     roleMatched: boolean
+    /** What they do, such as "Cashier". */
+    occupation: string | null
+    /** The file says they have left. */
+    left: boolean
     departmentText: string | null
     departmentId: string | null
     /** Several stores have this department and the row does not say which. */
@@ -146,7 +156,11 @@ export const userRowsFromRecords = (records: Record<string, string>[], lookup: O
             return
         }
         const email = (f.email ?? "").trim().toLowerCase()
-        const roleHit = f.role ? ROLE_WORDS[norm(f.role)] : undefined
+        // Some files write the app role under "Designation"; anything else there is what the person does.
+        const designationIsRole = !f.role && !!f.designation && Object.hasOwn(ROLE_WORDS, norm(f.designation))
+        const roleText = f.role ?? (designationIsRole ? f.designation! : null)
+        const roleHit = roleText ? ROLE_WORDS[norm(roleText)] : undefined
+        const occupation = f.occupation ?? (designationIsRole ? null : f.designation ?? null)
         const { phone, invalid } = phoneOf(f.phone)
         const storeId = f.store ? storeIds.get(norm(f.store)) ?? null : null
         const department = matchDepartment(f.department ?? "", lookup.departments, storeId)
@@ -158,8 +172,10 @@ export const userRowsFromRecords = (records: Record<string, string>[], lookup: O
             firstName,
             lastName: (f.lastName ?? split?.lastName ?? null)?.slice(0, 191) ?? null,
             role: roleHit ?? "USER",
-            roleText: f.role ?? null,
-            roleMatched: !f.role || !!roleHit,
+            roleText,
+            roleMatched: !roleText || !!roleHit,
+            occupation: occupation?.replace(/\s+/g, " ").slice(0, MAX_OCCUPATION_NAME) ?? null,
+            left: hasLeft(f.status),
             departmentText: f.department ?? null,
             departmentId,
             departmentShared: department.confidence === "shared",
@@ -207,4 +223,4 @@ export const readUserFile = async (buffer: Buffer, mimetype: string, lookup: Org
     return preview
 }
 
-export const USER_IMPORT_TEMPLATE = "Name,Email,Role,Department,Store,Phone,Gender\nAsha Verma,asha@example.com,USER,Sales,Solan,9876543210,Female\n"
+export const USER_IMPORT_TEMPLATE = "Name,Email,Designation,Role,Department,Store,Phone,Gender\nAsha Verma,asha@example.com,Sales Assistant,USER,Sales,Solan,9876543210,Female\n"

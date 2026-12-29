@@ -217,6 +217,7 @@ const QUESTION_MODELS: Record<ChecklistItemType, QuestionTypeModel> = {
     payload: (d, ctx) => ({
       auditUserIds: splitByVisible(d.auditUserIds, ctx.storePersonIds).shown,
       auditOccupations: d.auditOccupations,
+      auditLeftOut: d.auditLeftOut,
       accessories: d.accessories,
       accessoriesFemale: d.accessoriesFemale,
       accessoriesMale: d.accessoriesMale,

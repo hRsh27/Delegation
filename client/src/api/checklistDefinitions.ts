@@ -41,6 +41,7 @@ export type ChecklistDefinitionItem = {
   itemType: ChecklistItemType;
   auditUserIds: string[];
   auditOccupations: string[];
+  auditLeftOut: string[];
   accessories: string[];
   accessoriesFemale: string[];
   accessoriesMale: string[];
@@ -126,6 +127,7 @@ export type CreateChecklistDefinitionItemPayload = {
   itemType?: ChecklistItemType;
   auditUserIds?: string[];
   auditOccupations?: string[];
+  auditLeftOut?: string[];
   accessories?: string[];
   accessoriesFemale?: string[];
   accessoriesMale?: string[];
@@ -260,6 +262,7 @@ const buildQuery = (params: Record<string, string | undefined>) => {
 const definitionItemDefaults = withArrayDefaults({
   auditUserIds: arrayField(n.string()),
   auditOccupations: arrayField(n.string()),
+  auditLeftOut: arrayField(n.string()),
   accessories: arrayField(n.string()),
   accessoriesFemale: arrayField(n.string()),
   accessoriesMale: arrayField(n.string()),
