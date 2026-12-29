@@ -301,6 +301,17 @@ export const isChecklistVisibleInWindow = (
     || isInstanceInLateWindow(instance, complete, now);
 };
 
+/** An audit that was sent in or closed on an earlier day. From then on it is read in the audit history. */
+export const isPastAudit = (
+  instance: EndableInstance & { scoringMode?: string | null; submittedAt?: string | null },
+  now: number = Date.now(),
+): boolean => {
+  if (!isPointsScored(instance)) return false;
+  const today = instanceStartOfOrgDay(now);
+  const sentIn = isSubmittedStatus(instance.verificationStatus) && !!instance.submittedAt && Date.parse(instance.submittedAt) < today;
+  return sentIn || (isInstanceEnded(instance, now) && instanceClosing(instance) <= today);
+};
+
 const END_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export const describeInstanceEnd = (deadlineMs: number): string => {

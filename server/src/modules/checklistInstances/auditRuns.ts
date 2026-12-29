@@ -1,11 +1,12 @@
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm"
 import { z } from "zod"
 import { db } from "../../config/db.js"
-import { checklistDefinitions, checklistInstanceItems, checklistInstances } from "../../db/schema/index.js"
+import { checklistDefinitions, checklistInstanceItems, checklistInstances, stores } from "../../db/schema/index.js"
 import { CHECKLIST_RECURRENCES } from "../../db/schema/checklistDefinition.js"
 import { CHECKLIST_VERIFICATION_STATUSES } from "../../db/schema/checklistInstance.js"
 import { marksEarnedExpr, marksMaxExpr } from "../checklistReports/checklistReport.service.js"
 import { round1 } from "../scores/scoreFormulas.js"
+import { AUDIT_DAY, auditInDays } from "./auditDay.js"
 import { listChecklistInstancesQuerySchema } from "./checklistInstance.validation.js"
 import { instanceSearchCondition } from "./checklistInstanceSearch.js"
 import { buildMeta, completionCondition, countInstances, hydrateInstances, instanceConditions, paginate, type InstanceListFilter } from "./checklistInstanceShared.js"
@@ -28,7 +29,7 @@ const RUN_MARKS = sql`SELECT ${marksEarnedExpr} / NULLIF(${marksMaxExpr}, 0) FRO
 /** The share of its marks a finished audit scored, 0 to 1. Null while it is open: its marks are not final yet. */
 const FINAL_SHARE = sql<number | null>`CASE WHEN ${FINISHED} THEN (${RUN_MARKS}) END`
 
-const NEWEST = [desc(checklistInstances.periodStart), desc(checklistInstances.id)]
+const NEWEST = [desc(AUDIT_DAY), desc(checklistInstances.id)]
 const ORDER: Readonly<Record<(typeof AUDIT_SORTS)[number], SQL[]>> = {
     recent: NEWEST,
     low: [sql`${FINAL_SHARE} IS NULL`, sql`${FINAL_SHARE} ASC`, ...NEWEST],
@@ -37,23 +38,32 @@ const ORDER: Readonly<Record<(typeof AUDIT_SORTS)[number], SQL[]>> = {
 }
 
 const count = (condition: SQL) => sql<number>`COALESCE(SUM(CASE WHEN ${condition} THEN 1 ELSE 0 END), 0)`.mapWith(Number)
+const AVERAGE_PCT = sql<number | null>`AVG(${FINAL_SHARE}) * 100`.mapWith((value: string) => round1(Number(value)))
 
-/** Every audit in reach, newest first, with the figures of the whole filtered set and the audits it can be narrowed to. */
-export const auditRuns = async (scope: Pick<InstanceListFilter, "reviewerId" | "teamOf">, query: AuditRunsQuery) => {
-    const p = paginate(query.page, query.limit)
-    const { from, to, storeId, departmentId, assigneeId, recurrence, definitionId } = query
+type AuditScope = Pick<InstanceListFilter, "reviewerId" | "teamOf">
+
+/** `picked` is what a figure or a chip narrows to. The figures leave it out, so choosing one never changes the others. */
+const conditionsOf = (scope: AuditScope, query: AuditRunsQuery) => {
+    const { storeId, departmentId, assigneeId, recurrence, definitionId } = query
     const inReach = and(
-        instanceConditions({ ...scope, cadence: "AUDIT", from, to, storeId, departmentId, assigneeId, recurrence }),
+        instanceConditions({ ...scope, cadence: "AUDIT", storeId, departmentId, assigneeId, recurrence }),
+        auditInDays(query),
         query.q ? instanceSearchCondition(query.q) : undefined,
     )
-    // The figures leave out what a figure itself picks, so choosing one never changes the others.
     const counted = and(inReach, definitionId ? eq(checklistInstances.definitionId, definitionId) : undefined)
-    const listed = and(
-        counted,
+    const picked = and(
         query.status ? completionCondition(query.status) : undefined,
         query.approval ? eq(checklistInstances.verificationStatus, query.approval) : undefined,
         query.marks ? sql`${FINAL_SHARE} ${query.marks === "full" ? sql`>= 1` : sql`< 1`}` : undefined,
     )
+    return { inReach, counted, picked }
+}
+
+/** Every audit in reach, newest first, with the figures of the whole filtered set and the audits it can be narrowed to. */
+export const auditRuns = async (scope: AuditScope, query: AuditRunsQuery) => {
+    const p = paginate(query.page, query.limit)
+    const { inReach, counted, picked } = conditionsOf(scope, query)
+    const listed = and(counted, picked)
 
     const [total, [figures], audits, rows] = await Promise.all([
         countInstances(listed),
@@ -62,7 +72,7 @@ export const auditRuns = async (scope: Pick<InstanceListFilter, "reviewerId" | "
             finished: count(FINISHED),
             due: count(completionCondition("DUE")),
             overdue: count(completionCondition("OVERDUE")),
-            averagePct: sql<string | null>`AVG(${FINAL_SHARE}) * 100`,
+            averagePct: AVERAGE_PCT,
         }).from(checklistInstances).where(counted),
         db.selectDistinct({ id: checklistDefinitions.id, name: checklistDefinitions.name })
             .from(checklistInstances)
@@ -72,6 +82,29 @@ export const auditRuns = async (scope: Pick<InstanceListFilter, "reviewerId" | "
         db.select().from(checklistInstances).where(listed).orderBy(...ORDER[query.sort]).limit(p.limit).offset(p.offset),
     ])
 
-    const averagePct = figures?.averagePct == null ? null : round1(Number(figures.averagePct))
-    return { data: await hydrateInstances(rows), meta: buildMeta(p, total), figures: { ...figures, averagePct }, audits }
+    return { data: await hydrateInstances(rows), meta: buildMeta(p, total), figures, audits }
+}
+
+/** One entry per audit and store: its latest date, how many were filled or missed, and the marks they averaged. */
+export const auditBoard = async (scope: AuditScope, query: AuditRunsQuery) => {
+    const { counted, picked } = conditionsOf(scope, query)
+    return db.select({
+        definitionId: checklistInstances.definitionId,
+        storeId: checklistInstances.storeId,
+        name: checklistDefinitions.name,
+        storeName: stores.name,
+        latestDay: sql`MAX(${AUDIT_DAY})`.mapWith(checklistInstances.periodStart),
+        total: sql<number>`COUNT(*)`.mapWith(Number),
+        filled: count(FINISHED),
+        open: count(completionCondition("DUE")),
+        missed: count(completionCondition("OVERDUE")),
+        scored: sql<number>`COUNT(${FINAL_SHARE})`.mapWith(Number),
+        averagePct: AVERAGE_PCT,
+    })
+        .from(checklistInstances)
+        .innerJoin(checklistDefinitions, eq(checklistDefinitions.id, checklistInstances.definitionId))
+        .innerJoin(stores, eq(stores.id, checklistInstances.storeId))
+        .where(counted)
+        .groupBy(checklistInstances.definitionId, checklistInstances.storeId, checklistDefinitions.name, stores.name)
+        .having(picked && sql`${count(picked)} > 0`)
 }

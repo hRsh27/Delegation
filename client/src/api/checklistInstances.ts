@@ -352,6 +352,20 @@ export type AuditRunsPage = ApiResponse<ChecklistInstance[]> & {
   audits: { id: string; name: string }[];
 };
 
+export type AuditCounts = {
+  total: number;
+  filled: number;
+  /** Still inside their time. */
+  open: number;
+  missed: number;
+  /** How many of them have marks, and what those averaged. */
+  scored: number;
+  averagePct: number | null;
+};
+
+/** One audit at one store, with how it went over the chosen days. */
+export type AuditBoardEntry = AuditCounts & { definitionId: string; storeId: string; name: string; storeName: string; latestDay: string };
+
 export type ApprovalResponseStatus = 'pending' | 'approved' | 'sent_back';
 
 export type ApprovalCounts = { total: number; pending: number; approved: number; sentBack: number };
@@ -672,6 +686,9 @@ export const checklistInstanceApi = {
   getAuditRuns: (filter: AuditRunsFilter & PageParams = {}) =>
     apiFetch<AuditRunsPage>(`/checklist-instances/audits${buildQuery(filter)}`)
       .then(r => ({ ...r, data: normalizeInstances(r.data) })),
+
+  getAuditBoard: (filter: AuditRunsFilter = {}) =>
+    apiFetch<ApiResponse<AuditBoardEntry[]>>(`/checklist-instances/audits/board${buildQuery(filter)}`).then((r) => r.data),
 
   getPendingVerification: (paging: PageParams = {}) =>
     apiFetch<ApiResponse<ChecklistInstance[]> & { meta: ChecklistInstancePage }>(

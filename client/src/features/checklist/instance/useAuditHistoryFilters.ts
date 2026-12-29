@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import type { DateRangeValue } from '../../../components';
-import type { AuditRunSort, AuditRunsFilter, ChecklistInstanceStatus, ChecklistVerificationStatus } from '../../../api/checklistInstances';
+import type { AuditBoardEntry, AuditRunSort, AuditRunsFilter, ChecklistInstanceStatus, ChecklistVerificationStatus } from '../../../api/checklistInstances';
 import type { ChecklistRecurrence } from '../../../api/checklistDefinitions';
+import { useIsMobile } from '../../../lib/useMediaQuery';
 import { useUrlFilters } from '../../../lib/useUrlFilters';
 import { parseDateParam, toDateParam } from '../../admin/analytics/analyticsDisplay';
 import { RECURRENCE_LABEL, RECURRENCE_ORDER } from '../recurrenceRegistry';
@@ -24,9 +25,15 @@ export const APPROVAL_CHOICES: readonly Choice<ChecklistVerificationStatus>[] = 
 ];
 export const REPEAT_CHOICES: readonly Choice<ChecklistRecurrence>[] = RECURRENCE_ORDER.map((value) => ({ value, label: RECURRENCE_LABEL[value] }));
 export const STATUS_CHOICES: readonly Choice<ChecklistInstanceStatus>[] = [
-  { value: 'COMPLETED', label: 'Finished' },
-  { value: 'DUE', label: 'Not finished' },
-  { value: 'OVERDUE', label: 'Overdue' },
+  { value: 'COMPLETED', label: 'Filled' },
+  { value: 'DUE', label: 'Still open' },
+  { value: 'OVERDUE', label: 'Not filled' },
+];
+
+export const TAB_CHOICES: readonly Choice<'audits' | 'dates' | 'people'>[] = [
+  { value: 'audits', label: 'By audit' },
+  { value: 'dates', label: 'By date' },
+  { value: 'people', label: 'People' },
 ];
 
 const DEFAULTS = {
@@ -58,6 +65,7 @@ const known = <V extends string>(choices: readonly Choice<V>[], value: string): 
 
 /** What the audit history shows, kept in the address so it is still there after opening an audit and coming back. */
 export const useAuditHistoryFilters = () => {
+  const isPhone = useIsMobile();
   const [values, patchUrl] = useUrlFilters(DEFAULTS);
   const { dates, from, to } = values;
   const range = useMemo(() => rangeOf({ dates, from, to }), [dates, from, to]);
@@ -79,8 +87,9 @@ export const useAuditHistoryFilters = () => {
   };
 
   return {
-    tab: values.tab === 'people' ? 'people' as const : 'audits' as const,
-    view: values.view === 'table' ? 'table' as const : 'card' as const,
+    tab: known(TAB_CHOICES, values.tab) ?? 'audits',
+    // Columns to read across on a wide screen, one short row each on a phone.
+    view: isPhone || values.view === 'card' ? 'card' as const : 'table' as const,
     page: Math.max(1, Number.parseInt(values.page, 10) || 1),
     range,
     runs,
@@ -90,6 +99,11 @@ export const useAuditHistoryFilters = () => {
       ? { dates: '', from: toDateParam(next.from), to: toDateParam(next.to) }
       : { dates: 'all', from: '', to: '' }),
     reset: () => patchUrl(RESET),
+    /** The dates of one audit at one store, for the same days and status as here. */
+    pathOf: ({ definitionId, storeId }: Pick<AuditBoardEntry, 'definitionId' | 'storeId'>) => {
+      const kept = Object.entries({ store: storeId, dates, from, to, status: values.status }).filter(([, value]) => value);
+      return `/checklists/audit-history/${definitionId}?${new URLSearchParams(kept)}`;
+    },
   };
 };
 

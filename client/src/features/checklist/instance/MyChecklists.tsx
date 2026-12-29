@@ -30,7 +30,7 @@ import { ChecklistInstanceBoard } from './ChecklistInstanceBoard';
 import { isSendBackLocking } from './sendBackLock';
 import { isSubmittedStatus } from './PhotoRemovalContext';
 import { MyChecklistsQuickStats, type MyChecklistsQuickFilterKey, type MyChecklistsQuickFilterCounts } from './MyChecklistsQuickStats';
-import { RECURRENCE_LABEL, VERIFICATION_STATUS_LABEL, VERIFICATION_CHIP, todayPeriodBoundIso, instanceDeadline, isChecklistVisibleInWindow, isInstanceEnded, isInstanceEndedToday, isInstanceInLateWindow } from '../checklistDisplay';
+import { RECURRENCE_LABEL, VERIFICATION_STATUS_LABEL, VERIFICATION_CHIP, todayPeriodBoundIso, instanceDeadline, isChecklistVisibleInWindow, isInstanceEnded, isInstanceEndedToday, isInstanceInLateWindow, isPastAudit } from '../checklistDisplay';
 import { isPointsScored } from '../pointsScore';
 import { useNow } from '../../../lib/useNow';
 import { windowLabel } from '../../scores/useScoreWindow';
@@ -288,7 +288,7 @@ export const MyChecklists = () => {
   const instances = useMemo(() => {
     const open = canFillEnded ? sortedInstances : sortedInstances.filter((i) => !isInstanceEnded(i, now) || isInstanceEndedToday(i, now));
     if (quickFilter) return open;
-    return open.filter((i) => isChecklistVisibleInWindow(i, now) || needsAction(i));
+    return open.filter((i) => !isPastAudit(i, now) && (isChecklistVisibleInWindow(i, now) || needsAction(i)));
   }, [sortedInstances, now, quickFilter, canFillEnded]);
 
   const { pending: pendingRuns, done: doneRuns } = useDoneLast(instances, isRunDone);

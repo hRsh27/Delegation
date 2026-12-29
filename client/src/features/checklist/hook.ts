@@ -471,6 +471,18 @@ export const useMyFocusChecklistsQuery = (options: DashboardQueryOptions = {}) =
   });
 };
 
+export const useAuditBoardQuery = (filter: AuditRunsFilter, { enabled = true }: { enabled?: boolean } = {}) => {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['checklist-instances', 'audit-board', filter] as const,
+    queryFn: () => checklistInstanceApi.getAuditBoard(filter),
+    enabled: !!token && enabled,
+    retry: handleQueryRetry,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+};
+
 export const useAuditRunsQuery = (filter: AuditRunsFilter & { page?: number; limit?: number }) => {
   const { token } = useAuth();
   return useQuery({

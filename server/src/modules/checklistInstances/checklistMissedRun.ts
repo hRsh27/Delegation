@@ -60,13 +60,22 @@ const trailDaysSql = sql`CASE WHEN ${inArray(checklistInstances.recurrence, [...
 
 export const closedBeforeTodayExpr = sql`(${closedFromPastDayExpr} AND ${runClosingSql} < DATE_SUB(DATE(${localNowSql}), INTERVAL ${trailDaysSql} DAY))`
 
+/** An audit that was sent in or closed on an earlier day. From then on it is read in the audit history. */
+const pastAuditSql = sql`(
+    ${checklistInstances.scoringMode} = 'POINTS'
+    AND (
+        (${checklistInstances.verificationStatus} IN ('PENDING_APPROVAL', 'APPROVED') AND DATE_ADD(${checklistInstances.submittedAt}, INTERVAL ${env.CHECKLIST_TIMEZONE_OFFSET_MINUTES} MINUTE) < DATE(${localNowSql}))
+        OR (${closedFromPastDayExpr} AND ${runClosingSql} <= DATE(${localNowSql}))
+    )
+)`
+
 /** What a person's own list shows: due, sent back, not handed in and still open to fill, or just finished. */
-export const currentRunSql = sql`(
+export const currentRunSql = sql`(NOT COALESCE(${pastAuditSql}, FALSE) AND (
     ${runDeadlineSql} > ${localNowSql}
     OR ${checklistInstances.verificationStatus} = 'REJECTED'
     OR (${checklistInstances.verificationStatus} = 'NOT_SUBMITTED' AND NOT ${closedBeforeTodayExpr})
     OR ${checklistInstances.completedFirstAt} >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ${TRAIL_DAYS} DAY)
-)`
+))`
 
 /** A run that stays open sleeps while its checklist is paused, so nobody is reminded of it. */
 export const asleepRunSql = sql`(${checklistInstances.staysOpen} = 1 AND EXISTS (

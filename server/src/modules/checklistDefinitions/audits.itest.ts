@@ -12,7 +12,7 @@ import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { hashPassword } from "../../utils/password.js"
 import { bootApp, PASSWORD } from "../../test/integrationHarness.js"
 import { approvalBoard } from "../checklistInstances/checklistApprovalBoard.js"
-import { orgLocalDate } from "../checklistInstances/checklistReportRange.js"
+import { addDays, orgLocalDate } from "../checklistInstances/checklistReportRange.js"
 import { periodReport } from "../checklistInstances/checklistInstanceReports.js"
 import { checklistReportService } from "../checklistReports/checklistReport.service.js"
 import { checklistSubmissionsService } from "../checklistReports/checklistSubmissions.service.js"
@@ -395,6 +395,12 @@ describe("audits", () => {
         expect((await audits("&q=Full audit&marks=cut")).figures).toMatchObject({ total: 1, averagePct: 100 })
         expect((await call("worker", "get", "/checklist-instances/audits")).status).toBe(403)
 
+        const board = async (query: string) => (await call("admin", "get", `/checklist-instances/audits/board?storeId=${storeId}&from=${today}&to=${today}&${query}`)).body.data as Record<string, unknown>[]
+        expect(await board("q=Cut audit")).toEqual([expect.objectContaining({ name: "Cut audit", storeId, total: 1, filled: 1, open: 0, missed: 0, scored: 1, averagePct: 66.7 })])
+        expect(await board("q=Cut audit&marks=full")).toEqual([])
+        expect((await board("")).map((entry) => entry.name)).not.toContain("Plain list")
+        expect((await call("worker", "get", "/checklist-instances/audits/board")).status).toBe(403)
+
         const listed = async (query: string) => ids((await call("admin", "get", `/checklist-instances?storeId=${storeId}&from=${today}&to=${today}&limit=200&${query}`)).body.data as { id: string }[])
         for (const query of ["withoutAudits=1", "cadence=DAILY"]) {
             const runs = await listed(query)
@@ -402,5 +408,31 @@ describe("audits", () => {
             expect(runs).not.toContain(full)
         }
         expect(await listed("")).toEqual(expect.arrayContaining([checklist, full]))
+    })
+
+    it("shows an audit in the history from the day it was filled, even before its due day", async () => {
+        const run = await fill(await create({ name: "Early audit", scoringMode: "POINTS" }), ["YES", "YES", "NO"])
+        await db.update(checklistInstances).set({ periodStart: new Date(`${addDays(today, 3)}T00:00:00.000Z`), periodEnd: new Date(`${addDays(today, 4)}T00:00:00.000Z`) }).where(eq(checklistInstances.id, run))
+        const on = async (day: string) => (await call("admin", "get", `/checklist-instances/audits/board?storeId=${storeId}&from=${day}&to=${day}&q=Early audit`)).body.data as { latestDay: string }[]
+        expect((await on(today)).map((entry) => entry.latestDay)).toEqual([`${today}T00:00:00.000Z`])
+        expect(await on(addDays(today, 3))).toEqual([])
+        expect(await on(addDays(today, -1))).toEqual([])
+    })
+
+    it("takes an audit off the person's own list the day after it was filled or missed", async () => {
+        const mine = async () => ((await call("worker", "get", "/checklist-instances/mine?current=1&limit=200")).body.data as { id: string }[]).map((r) => r.id)
+        const runOf = async (definitionId: string) => (await db.select({ id: checklistInstances.id }).from(checklistInstances).where(eq(checklistInstances.definitionId, definitionId)))[0]!.id
+        const filled = await fill(await create({ scoringMode: "POINTS" }), ["YES", "YES", "NO"])
+        const checklist = await fill(await create(), ["YES", "YES", "NO"])
+        const missed = await runOf(await create({ scoringMode: "POINTS" }))
+        expect(await mine()).toEqual(expect.arrayContaining([filled, checklist, missed]))
+
+        const dayAgo = new Date(Date.now() - 86_400_000)
+        await db.update(checklistInstances).set({ submittedAt: dayAgo, completedFirstAt: dayAgo }).where(inArray(checklistInstances.id, [filled, checklist]))
+        await db.update(checklistInstances).set({ periodStart: new Date(`${addDays(today, -1)}T00:00:00.000Z`), periodEnd: new Date(`${today}T00:00:00.000Z`) }).where(eq(checklistInstances.id, missed))
+        const later = await mine()
+        expect(later).toContain(checklist)
+        expect(later).not.toContain(filled)
+        expect(later).not.toContain(missed)
     })
 })

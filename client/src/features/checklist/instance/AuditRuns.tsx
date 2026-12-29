@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ClipboardCheck, LayoutGrid, Star, Table2 } from 'lucide-react';
+import { ClipboardCheck, Star } from 'lucide-react';
 import {
-  AppliedFilters, Combobox, DateRangePicker, EmptyState, InlineError, LoadIn, PageNav, SearchField, ViewToggle, type AppliedFilter, type ViewTab,
+  AppliedFilters, Combobox, DateRangePicker, EmptyState, InlineError, LoadIn, PageNav, SearchField, ViewToggle, type AppliedFilter,
 } from '../../../components';
 import { ExportMenu } from '../../../components/exportMenu';
 import { ChoiceChip, ChoiceWrap, OptionSection, OptionsSheet } from '../../../components/optionsSheet';
@@ -11,44 +11,48 @@ import { useViewSwap } from '../../../lib/useViewSwap';
 import type { AuditRunsFilter, ChecklistInstanceStatus } from '../../../api/checklistInstances';
 import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
 import { useAuditRunsQuery } from '../hook';
+import { AuditBoard } from './AuditBoard';
+import { auditsText } from './auditGroups';
 import { AuditRunsTable } from './AuditRunsTable';
 import { assigneeNames } from './assigneeNames';
 import { auditExportRows } from './auditExport';
 import { ChecklistInstanceCard } from './ChecklistInstanceCard';
 import { HistorySkeleton } from './HistorySkeleton';
 import { APPROVAL_CHOICES, MARKS_CHOICES, REPEAT_CHOICES, SORT_CHOICES, STATUS_CHOICES, type AuditHistoryFilters } from './useAuditHistoryFilters';
+import { AUDIT_VIEWS, AUDIT_VIEW_KEY, type AuditView } from './auditViews';
 import type { AuditLookups } from './useAuditLookups';
 
 const PAGE_SIZE = 21;
 
-type View = AuditHistoryFilters['view'];
-const VIEW_TABS: ViewTab<View>[] = [
-  { key: 'card', label: 'Cards', icon: LayoutGrid },
-  { key: 'table', label: 'Table', icon: Table2, mobileHidden: true },
-];
-
 type Figure = 'ALL' | Extract<ChecklistInstanceStatus, 'COMPLETED' | 'DUE' | 'OVERDUE'> | 'AVERAGE';
 const FIGURES: readonly StatusFigureItem<Figure>[] = [
   { key: 'ALL', kind: 'total', label: 'All audits', short: 'All', help: 'Every audit in these days.' },
-  { key: 'COMPLETED', kind: 'completed', label: 'Finished', short: 'Done', help: 'Audits that were filled and sent in.' },
-  { key: 'DUE', kind: 'due', label: 'Not finished', short: 'Open', help: 'Audits still inside their time.' },
-  { key: 'OVERDUE', kind: 'late', label: 'Overdue', short: 'Late', help: 'Audits that were not sent in on time.' },
-  { key: 'AVERAGE', kind: 'total', look: { icon: Star, tone: 'primary' }, label: 'Average marks', short: 'Marks', help: 'The average score of the finished audits.', fixed: true },
+  { key: 'COMPLETED', kind: 'completed', label: 'Filled', short: 'Filled', help: 'Audits that were filled and sent in.' },
+  { key: 'DUE', kind: 'due', label: 'Still open', short: 'Open', help: 'Audits still inside their time.' },
+  { key: 'OVERDUE', kind: 'late', label: 'Not filled', short: 'Missed', help: 'Audits that were not sent in on time.' },
+  { key: 'AVERAGE', kind: 'total', look: { icon: Star, tone: 'primary' }, label: 'Average marks', short: 'Marks', help: 'The average score of the filled audits.', fixed: true },
 ];
 
 const labelOf = <V extends string>(choices: readonly { value: V; label: string }[], value: V | undefined) => choices.find((c) => c.value === value)?.label;
 
+interface AuditRunsProps {
+  filters: AuditHistoryFilters;
+  lookups: AuditLookups;
+  /** One entry per audit and store, in place of every date on its own. */
+  grouped: boolean;
+}
+
 /** Every audit and the marks it got, with its filters, figures and download. */
-export const AuditRuns = ({ filters, lookups }: { filters: AuditHistoryFilters; lookups: AuditLookups }) => {
+export const AuditRuns = ({ filters, lookups, grouped }: AuditRunsProps) => {
   const { range, runs, page, view, patch, setRange, setPage, reset } = filters;
   const { storeNames, peopleNames, departmentNames } = lookups;
   const [search, setSearch] = useState('');
   const q = useDebouncedValue(search, 300).trim() || undefined;
   const [showFilters, setShowFilters] = useState(false);
-  const { stageRef, swapView } = useViewSwap(view, (next: View) => patch({ view: next === 'card' ? '' : next }));
+  const { stageRef, swapView } = useViewSwap(view, (next: AuditView) => patch({ view: next }));
 
   const filter: AuditRunsFilter = { ...runs, q };
-  const { data, isPending, isError, isPlaceholderData, refetch } = useAuditRunsQuery({ ...filter, page, limit: PAGE_SIZE });
+  const { data, isPending, isError, isPlaceholderData, refetch } = useAuditRunsQuery(grouped ? { ...filter, sort: 'recent', limit: 1 } : { ...filter, page, limit: PAGE_SIZE });
   const rows = data?.data ?? [];
   const figures = data?.figures;
   const auditOptions = (data?.audits ?? []).map((a) => ({ value: a.id, label: a.name }));
@@ -76,6 +80,14 @@ export const AuditRuns = ({ filters, lookups }: { filters: AuditHistoryFilters; 
   const clearAll = () => { setSearch(''); reset(); };
 
   const total = data?.meta.total ?? 0;
+  const empty = (
+    <EmptyState
+      icon={ClipboardCheck}
+      title={narrowed ? 'No audits match' : 'No audits in these days'}
+      description={narrowed ? 'Try clearing a filter or picking more days.' : 'Pick more days to see earlier audits.'}
+      action={narrowed ? { label: 'Clear filters', onClick: clearAll } : undefined}
+    />
+  );
 
   return (
     <>
@@ -99,11 +111,11 @@ export const AuditRuns = ({ filters, lookups }: { filters: AuditHistoryFilters; 
             isOpen={showFilters}
             setIsOpen={setShowFilters}
             activeCount={applied.length}
-            subtitle={`${total} ${total === 1 ? 'audit' : 'audits'}`}
+            subtitle={auditsText(total)}
             onReset={clearAll}
             canReset={narrowed || sorted}
             triggerLabel="Filter and sort"
-            showLabel={`Show ${total} ${total === 1 ? 'audit' : 'audits'}`}
+            showLabel={`Show ${auditsText(total)}`}
             iconOnly
           >
             <div className="grid gap-4 sm:grid-cols-2 sm:gap-3">
@@ -151,23 +163,18 @@ export const AuditRuns = ({ filters, lookups }: { filters: AuditHistoryFilters; 
             disabled={!total || lookups.pending}
             iconOnly
           />
-          <ViewToggle tabs={VIEW_TABS} value={view} onChange={swapView} storageKey="view:audit-history" />
+          <ViewToggle tabs={AUDIT_VIEWS} value={view} onChange={swapView} storageKey={AUDIT_VIEW_KEY} />
         </div>
       </div>
 
       <AppliedFilters items={applied} onClearAll={clearAll} />
 
       <div ref={stageRef} className="relative" aria-busy={isPlaceholderData}>
-        {isError && !data ? <InlineError message="Couldn't load the audits." onRetry={() => void refetch()} />
+        {grouped ? <AuditBoard filter={filter} view={view} pathOf={filters.pathOf} empty={empty} />
+          : isError && !data ? <InlineError message="Couldn't load the audits." onRetry={() => void refetch()} />
           : isPending ? <HistorySkeleton />
-          : rows.length === 0 ? (
-            <EmptyState
-              icon={ClipboardCheck}
-              title={narrowed ? 'No audits match' : 'No audits in these days'}
-              description={narrowed ? 'Try clearing a filter or picking more days.' : 'Pick more days to see earlier audits.'}
-              action={narrowed ? { label: 'Clear filters', onClick: clearAll } : undefined}
-            />
-          ) : view === 'table' ? (
+          : rows.length === 0 ? empty
+          : view === 'table' ? (
             <AuditRunsTable runs={rows} storeNames={storeNames} peopleNames={peopleNames} />
           ) : (
             <LoadIn className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -175,7 +182,7 @@ export const AuditRuns = ({ filters, lookups }: { filters: AuditHistoryFilters; 
             </LoadIn>
           )}
       </div>
-      <PageNav page={page} totalPages={data?.meta.totalPages ?? 1} onPageChange={setPage} />
+      {!grouped && <PageNav page={page} totalPages={data?.meta.totalPages ?? 1} onPageChange={setPage} />}
     </>
   );
 };
