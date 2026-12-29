@@ -1,10 +1,12 @@
 import { PeoplePicker, SmoothShow } from '../../../../components';
-import { useDepartmentsQuery } from '../../hook';
+import { useAssignableUsersQuery, useDepartmentsQuery } from '../../hook';
 import { SelectedPeopleChips } from '../form/SelectedPeopleChips';
+import { AuditOccupations } from './AuditOccupations';
 import { AuditUniformLists } from './AuditUniformLists';
 import { HiddenPeopleNotice } from './HiddenPeopleNotice';
 import { SettingSwitch } from './SettingRow';
 import type { AuditSetup } from './auditLists';
+import { peopleWith } from './occupationPeople';
 import { peopleCount, splitByVisible } from './peopleSplit';
 
 interface AuditFieldsProps {
@@ -19,11 +21,15 @@ interface AuditFieldsProps {
 /** Sets up an Audit question: who is checked, what is ticked for them, and when a photo is needed. */
 export const AuditFields = ({ id, setup, onChange, storeIds = [], validPersonIds = null }: AuditFieldsProps) => {
   const { data: departments = [] } = useDepartmentsQuery();
+  const { data: storePeople } = useAssignableUsersQuery(undefined, undefined, storeIds, storeIds.length > 0);
+  const people = storeIds.length > 0 ? storePeople : undefined;
+  const byOccupation = people ? peopleWith(people, setup.auditOccupations).map((p) => p.id) : [];
   const { shown, hidden } = splitByVisible(setup.auditUserIds, validPersonIds);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <span className="t-label">Who gets checked</span>
+        <AuditOccupations names={setup.auditOccupations} onChange={(auditOccupations) => onChange({ auditOccupations })} storeIds={storeIds} departments={departments} people={people} />
         <SmoothShow show={hidden.length > 0} className="-mb-1.5">
           <HiddenPeopleNotice
             className="mb-1.5"
@@ -33,6 +39,7 @@ export const AuditFields = ({ id, setup, onChange, storeIds = [], validPersonIds
         </SmoothShow>
         <PeoplePicker
           title="Who gets checked"
+          placeholder={setup.auditOccupations.length > 0 ? 'Add more people' : 'Pick people'}
           groupBy="occupation"
           storeIds={storeIds}
           departments={departments}
@@ -41,7 +48,7 @@ export const AuditFields = ({ id, setup, onChange, storeIds = [], validPersonIds
         />
         <SelectedPeopleChips ids={shown} label="People to check" onRemove={(personId) => onChange({ auditUserIds: setup.auditUserIds.filter((x) => x !== personId) })} />
       </div>
-      <AuditUniformLists setup={setup} onChange={onChange} personIds={shown} />
+      <AuditUniformLists setup={setup} onChange={onChange} personIds={[...new Set([...byOccupation, ...shown])]} />
       <SettingSwitch
         id={`audit-photo-${id}`}
         label="Photo only when something is missing"

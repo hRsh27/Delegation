@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { CHECKLIST_RECURRENCES, CHECKLIST_RESPONSE_MODES, MAX_EARLY_LATE_DAYS } from "../../db/schema/checklistDefinition.js"
 import { ANSWER_MODES, CHOICE_ANSWER_MODES } from "./checklistCreateAnswer.js"
-import { auditFields } from "./checklistDefinition.validation.js"
+import { auditFields, namesWhoToCheck } from "./checklistDefinition.validation.js"
 
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Expected HH:mm")
 const dedupedIdArray = z.array(z.string().min(1)).max(500, "Too many ids").transform((ids) => [...new Set(ids)])
@@ -20,8 +20,8 @@ export const checklistCreateImportPublishSchema = z.object({
         }).refine((item) => !CHOICE_ANSWER_MODES.has(item.answer) || new Set(item.options ?? []).size >= 2, {
             message: "A multiple choice or dropdown question needs at least two options",
             path: ["options"],
-        }).refine((item) => item.answer !== "AUDIT" || !!item.audit?.auditUserIds?.length, {
-            message: "Pick at least one person to check",
+        }).refine((item) => item.answer !== "AUDIT" || namesWhoToCheck(item.audit), {
+            message: "Pick an occupation or at least one person to check",
             path: ["audit"],
         })).min(1, "Needs at least one question").max(200, "A checklist can have at most 200 items"),
         opensTime: timeOfDay.optional(),

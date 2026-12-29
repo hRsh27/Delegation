@@ -36,6 +36,7 @@ import { orgLocalDate } from "../modules/checklistInstances/checklistReportRange
 import { loadExtraDays, loadHolidays, withSubDepartments, type HolidayRule } from "../modules/scores/offDayRules.js"
 import { runDeadlineMs } from "../modules/checklistInstances/checklistRunEnd.js"
 import { runClosingSql } from "../modules/checklistInstances/checklistMissedRun.js"
+import { checkedAtStore, loadPeopleByOccupation, peopleToCheck, type PlacedPerson } from "./auditPeople.js"
 import { exhibitionSpan, planDailyExhibitionRuns, planExhibitionRuns, type PlanRun } from "../modules/checklistInstances/exhibitionRunPlan.js"
 import { groupBy, groupValues } from "../utils/groupBy.js"
 import { accessoriesForPerson, type AuditLists, type PersonLook } from "../modules/checklistInstances/auditLists.js"
@@ -94,7 +95,7 @@ type GenerationItem = {
     acceptableMax: number | null
     yesActions: (typeof checklistDefinitionItems.$inferSelect)["yesActions"]
     noActions: (typeof checklistDefinitionItems.$inferSelect)["noActions"]
-    auditUserIds: string[]
+    auditPeople: PlacedPerson[]
 }
 
 export type GenerationDefinition = {
@@ -120,6 +121,8 @@ export type GenerationDefinition = {
     responseMode: ChecklistResponseMode
     storeIds: string[]
     assigneeIds: string[]
+    /** The stores its own people work in: each checks its own team. */
+    auditorStoreIds: string[]
     reviewerIds: string[]
     items: GenerationItem[]
 }
@@ -135,7 +138,7 @@ export const loadDefinitionsForGeneration = async (definitionIds: string[]): Pro
     const storeLinks = await db.select({ definitionId: checklistDefinitionStores.definitionId, storeId: checklistDefinitionStores.storeId })
         .from(checklistDefinitionStores)
         .where(inArray(checklistDefinitionStores.definitionId, definitionIds))
-    const assigneeLinks = await db.select({ definitionId: checklistDefinitionAssignees.definitionId, userId: checklistDefinitionAssignees.userId })
+    const assigneeLinks = await db.select({ definitionId: checklistDefinitionAssignees.definitionId, userId: checklistDefinitionAssignees.userId, storeId: users.storeId })
         .from(checklistDefinitionAssignees)
         .innerJoin(users, eq(users.id, checklistDefinitionAssignees.userId))
         .where(and(inArray(checklistDefinitionAssignees.definitionId, definitionIds), eq(users.isActive, true)))
@@ -149,14 +152,12 @@ export const loadDefinitionsForGeneration = async (definitionIds: string[]): Pro
         .orderBy(asc(checklistDefinitionItems.order))
     const itemIds = itemRows.map((i) => i.id)
     const auditLinks = itemIds.length
-        ? await db.select().from(checklistDefinitionItemAuditUsers).where(inArray(checklistDefinitionItemAuditUsers.itemId, itemIds))
+        ? await db.select({ itemId: checklistDefinitionItemAuditUsers.itemId, id: users.id, storeId: users.storeId }).from(checklistDefinitionItemAuditUsers)
+            .innerJoin(users, eq(users.id, checklistDefinitionItemAuditUsers.userId))
+            .where(inArray(checklistDefinitionItemAuditUsers.itemId, itemIds))
         : []
-    const auditUserIdsByItem = new Map<string, string[]>()
-    for (const link of auditLinks) {
-        const list = auditUserIdsByItem.get(link.itemId) ?? []
-        list.push(link.userId)
-        auditUserIdsByItem.set(link.itemId, list)
-    }
+    const followedNames = itemRows.flatMap((i) => i.auditOccupations ?? [])
+    const byOccupation = await loadPeopleByOccupation([...new Set(storeLinks.map((l) => l.storeId))], followedNames)
 
     const groupBy = <T,>(rows: T[], key: (row: T) => string): Map<string, T[]> => {
         const map = new Map<string, T[]>()
@@ -171,8 +172,11 @@ export const loadDefinitionsForGeneration = async (definitionIds: string[]): Pro
     const assigneesByDef = groupBy(assigneeLinks, (l) => l.definitionId)
     const reviewersByDef = groupBy(reviewerLinks, (l) => l.definitionId)
     const itemsByDef = groupBy(itemRows, (i) => i.definitionId)
+    const pickedByItem = groupBy(auditLinks, (l) => l.itemId)
 
     for (const row of rows) {
+        const storeIds = (storesByDef.get(row.id) ?? []).map((l) => l.storeId)
+        const assignees = assigneesByDef.get(row.id) ?? []
         result.set(row.id, {
             id: row.id,
             name: row.name,
@@ -195,10 +199,14 @@ export const loadDefinitionsForGeneration = async (definitionIds: string[]): Pro
             exhibitionReset: row.exhibitionReset,
             includeOnLeave: row.includeOnLeave,
             responseMode: row.responseMode,
-            storeIds: (storesByDef.get(row.id) ?? []).map((l) => l.storeId),
-            assigneeIds: (assigneesByDef.get(row.id) ?? []).map((l) => l.userId),
+            storeIds,
+            assigneeIds: assignees.map((l) => l.userId),
+            auditorStoreIds: storeIds.length > 1 ? storeIds.filter((id) => assignees.some((l) => l.storeId === id)) : [],
             reviewerIds: (reviewersByDef.get(row.id) ?? []).map((l) => l.userId),
-            items: (itemsByDef.get(row.id) ?? []).map((item) => ({ ...item, auditUserIds: auditUserIdsByItem.get(item.id) ?? [] })),
+            items: (itemsByDef.get(row.id) ?? []).map((item) => ({
+                ...item,
+                auditPeople: peopleToCheck((pickedByItem.get(item.id) ?? []).map(({ id, storeId }) => ({ id, storeId })), item.auditOccupations, byOccupation, storeIds),
+            })),
         })
     }
     return result
@@ -379,7 +387,7 @@ const stampItems = async (tx: Tx, instanceId: string, items: GenerationItem[]) =
 
     for (const [index, item] of items.entries()) {
         const itemId = itemIds[index]
-        if (item.itemType === "AUDIT" && itemId) await stampAuditPeople(tx, itemId, item.auditUserIds, item)
+        if (item.itemType === "AUDIT" && itemId) await stampAuditPeople(tx, itemId, item.auditPeople.map((p) => p.id), item)
     }
 }
 
@@ -436,6 +444,14 @@ export const buildScopeResolver = async (definition: GenerationDefinition): Prom
     }
 }
 
+/** The copy of a checklist one store's scope gets: its own team in each team check, without the ones nobody there is in. Null when that leaves nothing to ask. */
+const copyFor = (definition: GenerationDefinition, storeId: string, scope: RunScope): GenerationDefinition | null => {
+    const items = definition.items
+        .map((item) => (item.itemType === "AUDIT" ? { ...item, auditPeople: checkedAtStore(item.auditPeople, storeId, definition.auditorStoreIds) } : item))
+        .filter((item) => item.itemType !== "AUDIT" || item.auditPeople.length > 0)
+    return items.length || !definition.items.length ? { ...definition, items, assigneeIds: scope.assigneeIds } : null
+}
+
 const generateInstanceForStore = async (
     definition: GenerationDefinition,
     storeId: string,
@@ -443,6 +459,8 @@ const generateInstanceForStore = async (
     now: Date,
     scope: RunScope,
 ): Promise<{ id: string } | null> => {
+    const copy = copyFor(definition, storeId, scope)
+    if (!copy) return null
     const instanceId = createId()
     try {
         await db.transaction(async (tx) => {
@@ -461,7 +479,7 @@ const generateInstanceForStore = async (
                 generatedAt: now,
             })
 
-            await stampInstanceContents(tx, instanceId, { ...definition, assigneeIds: scope.assigneeIds })
+            await stampInstanceContents(tx, instanceId, copy)
         })
     } catch (err) {
         if (isDuplicateEntryError(err)) return null
@@ -861,11 +879,11 @@ const syncAuditPeople = async (
     submissions: SubmissionRow[],
     accessoriesBySubmission: Map<string, { id: string; name: string; isCritical: boolean; points: number }[]>,
 ): Promise<boolean> => {
-    const wanted = new Set(def.auditUserIds)
+    const wanted = new Set(def.auditPeople.map((p) => p.id))
     const haveUsers = new Set(submissions.map((s) => s.userId))
     const people = await peopleOf(tx, submissions.map((s) => s.userId))
 
-    const added = def.auditUserIds.filter((userId) => !haveUsers.has(userId))
+    const added = [...wanted].filter((userId) => !haveUsers.has(userId))
     await stampAuditPeople(tx, itemId, added, def)
 
     const dropped = submissions.filter((s) => !wanted.has(s.userId) && !s.isDone).map((s) => s.id)
@@ -1225,7 +1243,8 @@ export const syncLiveInstances = async (definition: GenerationDefinition, now: D
                 if (!run) return null
 
                 const scope = scopesAt?.(run.storeId).find((sc) => sc.key === run.scopeKey)
-                const scoped = working && scope ? { ...working, assigneeIds: scope.assigneeIds, name: scope.title } : null
+                const copy = working && scope ? copyFor(working, run.storeId, scope) : null
+                const scoped = copy && scope ? { ...copy, name: scope.title } : null
 
                 // Nobody on the checklist can finish this one any more, so it closes the way any other missed run does.
                 if (isWaiting.has(target) && (!scoped || !definition.storeIds.includes(run.storeId))) {

@@ -1,5 +1,6 @@
 import { MAX_EVENT_DAYS, MAX_EXHIBITIONS, countEventRunDays, eventSpanDays, exhibitionRosterProblem, dayKeyMs, type ExhibitionRange } from "../scores/workingDayRules.js"
 import { z } from "zod"
+import { occupationName } from "../departments/department.validation.js"
 import { lateWindowProblem, sameOpenAndCloseProblem, type LateWindowInput } from "./lateWindow.js"
 import {
     CHECKLIST_RECURRENCES,
@@ -17,6 +18,9 @@ const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Expected HH:m
 const dedupedIdArray = z.array(z.string().min(1)).max(500, "Too many ids").transform((ids) => [...new Set(ids)])
 
 const uniqueIdArray = (message: string) => dedupedIdArray.pipe(z.array(z.string()).min(1, message))
+
+/** Each name once, whatever its capitals. */
+const dedupedNames = (names: string[]) => [...new Map(names.map((name) => [name.toLowerCase(), name])).values()]
 
 const accessoryName = z.string().max(191, "Keep each item under 192 characters").transform((v) => v.trim())
 const accessoryList = z.array(accessoryName).transform((names) => [...new Set(names.filter((n) => n !== ""))])
@@ -125,9 +129,14 @@ export const exhibitionRosterQuerySchema = z.object({
     excludeId: z.string().max(191).optional(),
 })
 
+/** A team check knows who to look at: people picked by name, or everyone with an occupation. */
+export const namesWhoToCheck = (audit: { auditUserIds?: string[]; auditOccupations?: string[] } | undefined): boolean =>
+    !!audit?.auditUserIds?.length || !!audit?.auditOccupations?.length
+
 /** What an Audit question holds besides its text. The bulk upload sends the same fields. */
 export const auditFields = {
     auditUserIds: dedupedIdArray.optional(),
+    auditOccupations: z.array(occupationName).max(20, "At most 20 occupations per question").nullable().optional().transform((v) => (v?.length ? dedupedNames(v) : undefined)),
     accessories: accessoryList.nullable().optional().transform((v) => v ?? undefined),
     accessoriesFemale: accessoryList.nullable().optional().transform((v) => v ?? undefined),
     accessoriesMale: accessoryList.nullable().optional().transform((v) => v ?? undefined),
@@ -178,8 +187,8 @@ const definitionItemShape = z.object({
         acceptableMin: RANGE_RULE_TYPES.includes(type) ? item.acceptableMin : null,
         acceptableMax: RANGE_RULE_TYPES.includes(type) ? item.acceptableMax : null,
     }
-}).refine(item => item.itemType !== "AUDIT" || (item.auditUserIds?.length ?? 0) >= 1, {
-    message: "Pick at least one person to audit",
+}).refine(item => item.itemType !== "AUDIT" || namesWhoToCheck(item), {
+    message: "Pick an occupation or at least one person to audit",
     path: ["auditUserIds"],
 }).refine(item => item.maxImageCount == null || (item.requiredImageCount ?? 0) <= item.maxImageCount, {
     message: "Minimum photos can't be more than the maximum",

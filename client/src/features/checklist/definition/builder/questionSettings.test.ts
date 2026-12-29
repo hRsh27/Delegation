@@ -95,6 +95,22 @@ describe('applying and undoing', () => {
   });
 });
 
+describe('who a team check looks at', () => {
+  const sadri = draft('a', { itemType: 'AUDIT', auditOccupations: ['Sadri Boys'] });
+  const saree = draft('b', { itemType: 'AUDIT', auditOccupations: ['Saree Girls'] });
+
+  it('never offers one uniform to the others, alone or beside another change', () => {
+    expect(plan(sadri, { auditOccupations: ['Sadri Boys', 'GRE'] }, [saree])).toBeNull();
+    const both = plan(sadri, { auditOccupations: ['GRE'], isCritical: true }, [saree]);
+    expect(both?.texts).toEqual(['Critical']);
+    expect(both?.targets[0].patch).toEqual({ isCritical: true });
+  });
+
+  it('says the occupations on the question itself', () => {
+    expect(questionFacts(sadri)).toEqual(['Checks: Sadri Boys']);
+  });
+});
+
 describe('touchesSetting', () => {
   it('ignores the question text, section and example photo', () => {
     expect(touchesSetting({ label: 'x' })).toBe(false);

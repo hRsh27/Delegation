@@ -22,6 +22,6 @@ describe('occupations', () => {
   });
 
   it('suggests each name once, with the usual ones in a store', () => {
-    expect(occupationSuggestions([...departments, { occupations: [{ id: 'o4', name: 'security' }] }])).toEqual(['cashier', 'Goldsmith', 'GRE', 'Housekeeping', 'Sales', 'security']);
+    expect(occupationSuggestions([...departments, { occupations: [{ id: 'o4', name: 'security' }] }])).toEqual(['cashier', 'Coat Suit Boys', 'Coat Suit Girls', 'Goldsmith', 'GRE', 'Housekeeping', 'Sadri Boys', 'Sales', 'Saree Girls', 'security']);
   });
 });

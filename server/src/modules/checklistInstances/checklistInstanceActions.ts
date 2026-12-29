@@ -228,21 +228,25 @@ const commitSubmission = async (instance: typeof checklistInstances.$inferSelect
     const finishes = instance.scoringMode === "POINTS" && instance.rejectionCount === 0 && !(await hasMissingTicks(instance.id))
     const verificationStatus = finishes ? "APPROVED" as const : "PENDING_APPROVAL" as const
     const stage = finishes ? null : instance.hodApprovedAt ? "PC" : await firstApprovalStage(instance.id, fillerIds, assigneeDepartmentIds)
-    const [submitted] = await db.update(checklistInstances)
-        .set({
-            verificationStatus, submittedAt: now, submittedBy: actorId, verificationNote: null,
-            // On time or late is told by the first time it was sent, not by a later resend.
-            completedFirstAt: instance.completedFirstAt ?? now,
-            ...(finishes ? { verifiedBy: null, verifiedAt: null } : {}),
-            approvalStage: stage, approvalReminderSentAt: null, approvalEscalatedAt: null, updatedAt: now,
-        })
-        .where(and(
-            eq(checklistInstances.id, instance.id),
-            inArray(checklistInstances.verificationStatus, ["NOT_SUBMITTED", "REJECTED"]),
-            // Someone else may have cleared an answer since the questions were checked.
-            notExists(db.select({ id: checklistInstanceItems.id }).from(checklistInstanceItems)
-                .where(and(eq(checklistInstanceItems.instanceId, instance.id), eq(checklistInstanceItems.isDone, false)))),
-        ))
+    const [submitted] = await db.transaction(async (tx) => {
+        // The run is held before its questions are looked at, in the order an answer takes them, so the two can't block each other.
+        await tx.select({ id: checklistInstances.id }).from(checklistInstances).where(eq(checklistInstances.id, instance.id)).for("update")
+        return tx.update(checklistInstances)
+            .set({
+                verificationStatus, submittedAt: now, submittedBy: actorId, verificationNote: null,
+                // On time or late is told by the first time it was sent, not by a later resend.
+                completedFirstAt: instance.completedFirstAt ?? now,
+                ...(finishes ? { verifiedBy: null, verifiedAt: null } : {}),
+                approvalStage: stage, approvalReminderSentAt: null, approvalEscalatedAt: null, updatedAt: now,
+            })
+            .where(and(
+                eq(checklistInstances.id, instance.id),
+                inArray(checklistInstances.verificationStatus, ["NOT_SUBMITTED", "REJECTED"]),
+                // Someone else may have cleared an answer since the questions were checked.
+                notExists(tx.select({ id: checklistInstanceItems.id }).from(checklistInstanceItems)
+                    .where(and(eq(checklistInstanceItems.instanceId, instance.id), eq(checklistInstanceItems.isDone, false)))),
+            ))
+    })
     if (submitted.affectedRows === 0) return false
 
     if (!finishes) {

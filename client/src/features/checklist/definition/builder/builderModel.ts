@@ -24,6 +24,7 @@ export const toItemDraft = (item: ChecklistDefinitionItem): ItemDraft => ({
   allowNotApplicable: item.allowNotApplicable ?? true,
   itemType: item.itemType,
   auditUserIds: item.auditUserIds,
+  auditOccupations: item.auditOccupations,
   accessories: item.accessories,
   accessoriesFemale: item.accessoriesFemale,
   accessoriesMale: item.accessoriesMale,

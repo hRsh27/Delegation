@@ -14,6 +14,7 @@ import { emitOrgChanged } from "../../sockets/socket.js";
 import { fitsInName, fullDepartmentName, shortDepartmentName } from "../../utils/departmentName.js";
 import { dropParentOccupations, saveOccupations, withOccupations } from "./occupations.js";
 import { normalizeWeekOff, refreshAfterOrgWeekOffChange, sameWeekOff } from "../users/orgWeekOff.js";
+import { refreshAuditsByOccupation } from "../users/userChecklistSync.js";
 
 const CACHE_PREFIX = "lookup:Department";
 const CACHE_TTL_SECONDS = 300;
@@ -226,6 +227,7 @@ export const departmentService = {
         await auditService.record({ entityType: "Department", entityId: id, action: "UPDATE", actorId, before, after });
         await dropCache();
         emitOrgChanged("department", id);
+        if (wantedOccupations || before.parentId !== after.parentId) await refreshAuditsByOccupation(`updating department ${id}`);
         if (!sameWeekOff(before.weekOffDays, after.weekOffDays)) await refreshAfterOrgWeekOffChange("department", id, after.name);
         return after;
     },

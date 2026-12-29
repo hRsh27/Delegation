@@ -1009,6 +1009,13 @@
       "when": 1796288400000,
       "tag": "0143_audit_yes_earns_mark",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "5",
+      "when": 1796374800000,
+      "tag": "0144_audit_by_occupation",
+      "breakpoints": true
     }
   ]
 }

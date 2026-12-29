@@ -3,7 +3,7 @@ import { BLANK_SNAPSHOT, type BuilderSnapshot } from './builderModel';
 
 interface ReadyAudit {
   name: string;
-  /** One question per uniform, with what to tick on it. */
+  /** One question per uniform, with what to tick on it. It checks everyone whose occupation has the same name. */
   lists: ReadonlyArray<{ label: string; items: readonly string[] }>;
 }
 
@@ -25,7 +25,7 @@ export type ReadyAuditKey = keyof typeof READY_AUDITS;
 
 const isReadyAudit = (key: string | null): key is ReadyAuditKey => !!key && Object.hasOwn(READY_AUDITS, key);
 
-/** A new daily audit with its questions filled in. Only the stores and the people are left to pick. */
+/** A new daily audit with its questions filled in. Only the stores and who does the audit are left to pick. */
 export const readyAuditSnapshot = (key: string | null, startDate: string): BuilderSnapshot | null => {
   if (!isReadyAudit(key)) return null;
   const { name, lists } = READY_AUDITS[key];
@@ -38,6 +38,6 @@ export const readyAuditSnapshot = (key: string | null, startDate: string): Build
     lateUntilTime: '',
     scoringMode: 'POINTS',
     startDate,
-    itemDrafts: lists.map(({ label, items }) => ({ ...emptyItemDraft(), label, itemType: 'AUDIT', accessories: [...items] })),
+    itemDrafts: lists.map(({ label, items }) => ({ ...emptyItemDraft(), label, itemType: 'AUDIT', auditOccupations: [label], accessories: [...items] })),
   };
 };

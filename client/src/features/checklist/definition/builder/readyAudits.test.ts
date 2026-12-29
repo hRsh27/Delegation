@@ -12,12 +12,12 @@ describe('readyAuditSnapshot', () => {
     for (const { accessories } of ready.itemDrafts) expect(new Set(accessories).size).toBe(accessories.length);
   });
 
-  it('only needs people before it can be saved', () => {
+  it('checks everyone in the uniform each question is named after, so no one has to be picked by hand', () => {
     const { itemDrafts } = readyAuditSnapshot('uniform', '2026-12-28')!;
-    expect(firstItemProblem(itemDrafts, null)?.key).toBe(itemDrafts[0].key);
-    const withPeople = itemDrafts.map((d) => ({ ...d, auditUserIds: ['someone'] }));
-    expect(firstItemProblem(withPeople, null)).toBeNull();
-    expect(buildItemPayloads(withPeople, [], null)).toHaveLength(6);
+    expect(firstItemProblem(itemDrafts, null)).toBeNull();
+    const sent = buildItemPayloads(itemDrafts, [], null);
+    expect(sent.map((item) => item.auditOccupations)).toEqual(itemDrafts.map((d) => [d.label]));
+    expect(firstItemProblem(itemDrafts.map((d) => ({ ...d, auditOccupations: [] })), null)?.key).toBe(itemDrafts[0].key);
   });
 
   it('ignores an address it does not know', () => {
