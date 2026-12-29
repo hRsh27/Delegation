@@ -59,7 +59,7 @@ export type { StatusTileKey } from './quickFilterStats';
 export { ViewToggle } from './viewToggle';
 export type { ViewTab } from './viewToggle';
 export { RadialGauge } from './radialGauge';
-export { PersonRow } from './personRow';
+export { PersonFacts, PersonRow } from './personRow';
 export { FormLoadError } from './formLoadError';
 export { Avatar, AvatarUpload, AvatarStack } from './avatar';
 export { BrandLogo } from './brandLogo';

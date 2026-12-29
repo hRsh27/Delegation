@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Ban, BriefcaseBusiness, Camera, Check, ChevronLeft, ChevronRight, ChevronsUpDown, Circle, CircleAlert, CircleCheck, CircleDot, CornerUpLeft, Search, Shirt, Store, Users, type LucideIcon } from 'lucide-react';
-import { Modal } from '../../../components';
+import { Ban, Camera, Check, ChevronLeft, ChevronRight, ChevronsUpDown, Circle, CircleAlert, CircleCheck, CircleDot, CornerUpLeft, Search, Users, type LucideIcon } from 'lucide-react';
+import { Modal, PersonFacts } from '../../../components';
 import { Badge } from '../../../components/ui/badge';
 import { cn } from '@/lib/utils';
 import { avatarColorClass } from '../../../lib/avatarColors';
@@ -89,23 +89,6 @@ const STATUS_ICON: Record<AuditStatus, { icon: LucideIcon; label: string; tone: 
   na:       { icon: Ban,          label: 'Not applicable',    tone: 'text-text-muted' },
 };
 
-const PersonFact = ({ icon: Icon, children }: { icon: LucideIcon; children: string }) => (
-  <span className="inline-flex min-w-0 items-start gap-1">
-    <Icon size={14} className="mt-0.5 shrink-0 text-text-light" aria-hidden />
-    <span className="min-w-0 break-words">{children}</span>
-  </span>
-);
-
-/** Who someone is, under their name: occupation, store and uniform, each with its small icon. */
-const PersonFacts = ({ person: { occupation, store, dressType } }: { person: AuditPerson }) =>
-  occupation || store || dressType ? (
-    <span className="flex flex-wrap gap-x-2.5 t-meta leading-snug text-text-muted">
-      {occupation && <PersonFact icon={BriefcaseBusiness}>{occupation}</PersonFact>}
-      {store && <PersonFact icon={Store}>{store}</PersonFact>}
-      {dressType && <PersonFact icon={Shirt}>{dressType}</PersonFact>}
-    </span>
-  ) : null;
-
 const PersonRow = ({ person, active, onSelect }: { person: AuditPerson; active: boolean; onSelect: () => void }) => {
   const { icon: Icon, label, tone } = STATUS_ICON[person.status];
   const detail = statusDetail(person);
@@ -133,7 +116,7 @@ const PersonRow = ({ person, active, onSelect }: { person: AuditPerson; active: 
             {!detail && <span className="sr-only">{label}</span>}
           </span>
         </span>
-        <PersonFacts person={person} />
+        <PersonFacts occupation={person.occupation} store={person.store} dressType={person.dressType} />
         {detail && <span className={cn('t-meta font-semibold leading-snug tabular-nums', tone)}>{detail}</span>}
       </span>
     </button>
