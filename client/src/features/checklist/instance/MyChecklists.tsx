@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useDoneLast } from '../../../lib/useDoneLast';
 import { useRefreshOnNewDay } from '../useRefreshOnNewDay';
-import { AlertCircle, Undo2, ClipboardCheck, Store, ChevronRight, Clock, AlarmClock, ArrowDownAZ, Repeat, User, LayoutList, Table2, Kanban, Rows3, ArrowUpDown, Building2, ShieldCheck, Users, X, type LucideIcon } from 'lucide-react';
+import { AlertCircle, Undo2, ClipboardCheck, History, Store, ChevronRight, Clock, AlarmClock, ArrowDownAZ, Repeat, User, LayoutList, Table2, Kanban, Rows3, ArrowUpDown, Building2, ShieldCheck, Users, X, type LucideIcon } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { IconChip, Skeleton, PageNav, ViewToggle, EmptyState, InlineError, PANEL_CLASS, type ViewTab, PageBackButton } from '../../../components';
 import { CreatedRangeBanner, CreatedRangePicker } from '../../../components/createdRangeBanner';
@@ -12,7 +12,7 @@ import {
 import { useIsMobile, useMediaQuery } from '../../../lib/useMediaQuery';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../../context/AuthContext';
-import { OWN_SCOPE_ROLES } from '../../../api/auth';
+import { AUDIT_TEAM_ROLES, OWN_SCOPE_ROLES } from '../../../api/auth';
 import { useMyChecklistInstancesPageQuery, useMyFocusChecklistsQuery, useChecklistInstanceSummaryQuery, useAssignableUsersQuery, useDepartmentsQuery } from '../hook';
 import { useStoresQuery } from '../../tickets/hook';
 import { toFilterPeople } from '../../../lib/filterPeople';
@@ -602,6 +602,19 @@ export const MyChecklists = () => {
           <div className="hidden sm:block">
             <PageNav page={page} totalPages={totalPages} onPageChange={setPage} />
           </div>
+        )}
+
+        {cadence === 'AUDIT' && user && (
+          <Link
+            // A head's history opens on their whole team, so theirs starts on their own name.
+            to={`/checklists/audit-history${AUDIT_TEAM_ROLES.includes(user.role) ? `?person=${user.id}` : ''}`}
+            viewTransition
+            className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 outline-none transition-all duration-150 ease-out hover:border-primary-500/40 focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] motion-reduce:transition-none"
+          >
+            <History size={16} className="shrink-0 text-text-muted" aria-hidden />
+            <span className="min-w-0 flex-1 t-card font-display font-semibold text-text">See your earlier audits</span>
+            <ChevronRight size={16} className="shrink-0 text-text-muted" aria-hidden />
+          </Link>
         )}
 
         {onlyDatedTab && !isPending && <UpcomingChecklists key={cadence} scope="mine" cadence={cadence} />}

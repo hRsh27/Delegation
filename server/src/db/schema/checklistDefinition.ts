@@ -203,6 +203,8 @@ export const checklistDefinitionItems = mysqlTable(
     allowNotApplicable: boolean('allowNotApplicable').notNull().default(true),
     /** Per-place overrides of the photo source and N/A, first match wins. Null means the question's own settings. */
     itemType: mysqlEnum('itemType', CHECKLIST_ITEM_TYPES).notNull().default('STANDARD'),
+    /** Occupations a team check follows by name: everyone who has one is checked, besides the people picked. */
+    auditOccupations: json('auditOccupations').$type<string[]>(),
     accessories: json('accessories').$type<string[]>(),
     accessoriesFemale: json('accessoriesFemale').$type<string[]>(),
     accessoriesMale: json('accessoriesMale').$type<string[]>(),

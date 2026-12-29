@@ -425,13 +425,11 @@ describe("audits", () => {
         expect(some.figures).toMatchObject({ total: 1, finished: 1, due: 0, overdue: 0, averagePct: 66.7 })
         expect(ids((await audits("&q=Full audit&marks=full")).data)).toEqual([full])
         expect((await audits("&q=Full audit&marks=cut")).figures).toMatchObject({ total: 1, averagePct: 100 })
-        expect((await call("worker", "get", "/checklist-instances/audits")).status).toBe(403)
 
         const board = async (query: string) => (await call("admin", "get", `/checklist-instances/audits/board?storeId=${storeId}&from=${today}&to=${today}&${query}`)).body.data as Record<string, unknown>[]
         expect(await board("q=Cut audit")).toEqual([expect.objectContaining({ name: "Cut audit", storeId, total: 1, filled: 1, open: 0, missed: 0, scored: 1, averagePct: 66.7 })])
         expect(await board("q=Cut audit&marks=full")).toEqual([])
         expect((await board("")).map((entry) => entry.name)).not.toContain("Plain list")
-        expect((await call("worker", "get", "/checklist-instances/audits/board")).status).toBe(403)
 
         const listed = async (query: string) => ids((await call("admin", "get", `/checklist-instances?storeId=${storeId}&from=${today}&to=${today}&limit=200&${query}`)).body.data as { id: string }[])
         for (const query of ["withoutAudits=1", "cadence=DAILY"]) {
@@ -440,6 +438,24 @@ describe("audits", () => {
             expect(runs).not.toContain(full)
         }
         expect(await listed("")).toEqual(expect.arrayContaining([checklist, full]))
+    })
+
+    it("shows staff their own audits in the history and nobody else's, whoever they ask for", async () => {
+        const mine = await fill(await create({ name: "Mine to fill", scoringMode: "POINTS" }), ["YES", "NO", "NO"])
+        const theirs = await runOf(await create({ name: "Someone else's", scoringMode: "POINTS", assigneeIds: [ids.admin] }))
+        const days = `from=${today}&to=${today}`
+        for (const query of [days, `${days}&assigneeId=${ids.admin}`, `${days}&storeId=${storeId}&departmentId=${departmentId}`]) {
+            const { data, audits } = (await call("worker", "get", `/checklist-instances/audits?${query}&limit=100`)).body as { data: { id: string }[]; audits: { name: string }[] }
+            expect(data.map((run) => run.id)).toContain(mine)
+            expect(data.map((run) => run.id)).not.toContain(theirs.id)
+            expect(audits.map((audit) => audit.name)).not.toContain("Someone else's")
+            const board = (await call("worker", "get", `/checklist-instances/audits/board?${query}`)).body.data as { name: string }[]
+            expect(board.map((entry) => entry.name)).toContain("Mine to fill")
+            expect(board.map((entry) => entry.name)).not.toContain("Someone else's")
+        }
+        expect((await call("worker", "get", `/checklist-instances/${mine}`)).status).toBe(200)
+        expect((await call("worker", "get", `/checklist-instances/${theirs.id}`)).status).toBe(403)
+        expect((await call("worker", "get", "/checklist-instances/audit-history")).status).toBe(403)
     })
 
     it("shows an audit in the history from the day it was filled, even before its due day", async () => {

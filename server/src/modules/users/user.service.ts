@@ -24,7 +24,7 @@ import {
 } from "./userGuards.js";
 import { userOffboardingService } from "./userOffboarding.service.js";
 import { notificationService, notifySafely } from "../notifications/notification.service.js";
-import { refreshLiveChecklistsForUsers } from "./userChecklistSync.js";
+import { refreshAuditsByOccupation, refreshLiveChecklistsForUsers } from "./userChecklistSync.js";
 import { isAdminOrPc, isDepartmentHeadRole, isOwnScopeRole } from "../../utils/roles.js"
 import { inTeamOf } from "../departments/departmentTeams.js"
 import { assignEmployeeId } from "./employeeId.js";
@@ -251,6 +251,7 @@ export const userService = {
             actorId,
             after: userSnapshot(user),
         });
+        if (user.occupationId) await refreshAuditsByOccupation(`adding ${id}`);
         emitOrgChanged("user", user.id);
 
         return user;
@@ -379,6 +380,8 @@ export const userService = {
         if (!sameDays(user.weekOffDays, before.weekOffDays) || user.departmentId !== before.departmentId || user.storeId !== before.storeId) {
             await refreshLiveChecklistsForUsers([id], `updating ${id}`);
         }
+        const checkedElsewhere = user.occupationId !== before.occupationId || user.storeId !== before.storeId || user.isActive !== before.isActive;
+        if (checkedElsewhere && (user.occupationId || before.occupationId)) await refreshAuditsByOccupation(`updating ${id}`);
         emitOrgChanged("user", id);
 
         return user;
@@ -442,6 +445,7 @@ export const userService = {
         await invalidateAuthUsers(...changed);
         for (const id of changed) disconnectUserSockets(id);
         await refreshLiveChecklistsForUsers(orgChanged, "a bulk move");
+        if (orgChanged.length || (occupation !== undefined && changed.length)) await refreshAuditsByOccupation("a bulk change");
         for (const move of leftTeam) {
             await notifySafely(() => notificationService.notifyAssigneeMovedTeam(move.id, move.oldDepartmentId, departmentId ?? null));
         }

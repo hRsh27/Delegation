@@ -250,7 +250,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
         ...(isAdmin || isPC || isManager || isSenior
           ? { children: [CHECKLIST_TEAM_CHILD, CHECKLIST_AUDIT_CHILD, CHECKLIST_AUDIT_HISTORY_CHILD, CHECKLIST_HISTORY_CHILD, ...(isAdmin || isPC ? [CHECKLIST_WEEKLY_CHILD] : [])] }
           : user?.role === 'APPROVAL_MANAGER' ? { children: [CHECKLIST_TEAM_CHILD, CHECKLIST_AUDIT_CHILD] }
-          : hasReviewsWaiting ? { children: [REVIEW_QUEUE_CHILD] } : {}),
+          : { children: [...(hasReviewsWaiting ? [REVIEW_QUEUE_CHILD] : []), CHECKLIST_AUDIT_HISTORY_CHILD] }),
       };
     }
     if (item.label === 'Delegations') {

@@ -110,6 +110,8 @@ const SETTINGS: readonly QuestionSetting[] = [
   { fields: ['cashExpectedAmount'], fits: bothOf('CASH_TALLY'), text: (d) => `Expected: ${d.cashExpectedAmount || 'not set'}` },
   { fields: ['gpsTargetLat', 'gpsTargetLng', 'gpsRadiusMeters'], fits: bothOf('GPS'), text: (d) => (d.gpsTargetLat ? `Within ${d.gpsRadiusMeters || '?'} m of a set spot` : 'Any location') },
   { fields: ['qrExpectedValue'], fits: bothOf('QR_SCAN'), text: (d) => (d.qrExpectedValue.trim() ? `Code: ${d.qrExpectedValue.trim()}` : 'Any code') },
+  // Each question checks its own uniform, so this is never offered to the others.
+  { fields: ['auditOccupations'], fits: (from, to) => from.key === to.key && to.itemType === 'AUDIT', text: (d) => (d.auditOccupations.length ? `Checks: ${d.auditOccupations.join(', ')}` : 'No occupation') },
   { fields: ['auditUserIds'], fits: bothOf('AUDIT'), text: (d) => `People to check: ${d.auditUserIds.length}` },
   {
     fields: ['accessories', 'accessoriesFemale', 'accessoriesMale', 'accessoriesByType', 'criticalAccessories', 'accessoryPoints'],
@@ -158,9 +160,10 @@ const targetOf = (origin: ItemDraft, source: ItemDraft, settings: readonly Quest
 export const planSpread = (origin: ItemDraft, drafts: readonly ItemDraft[]): SpreadPlan | null => {
   const source = drafts.find((draft) => draft.key === origin.key);
   if (!source || source.itemType !== origin.itemType) return null;
-  const changed = ownSettings(source).filter((setting) => setting.fields.some(differs(origin, source)));
-  const targets = drafts
-    .filter((draft) => draft.key !== source.key)
+  const others = drafts.filter((draft) => draft.key !== source.key);
+  const changed = ownSettings(source)
+    .filter((setting) => setting.fields.some(differs(origin, source)) && others.some((draft) => setting.fits(origin, draft)));
+  const targets = others
     .map(targetOf(origin, source, changed))
     .filter((target): target is SpreadTarget => target !== null);
   return targets.length ? { texts: textsOf(source, changed), targets } : null;

@@ -5,11 +5,13 @@ import { checklistDefinitions, checklistInstanceItems, checklistInstances, store
 import { CHECKLIST_RECURRENCES } from "../../db/schema/checklistDefinition.js"
 import { CHECKLIST_VERIFICATION_STATUSES } from "../../db/schema/checklistInstance.js"
 import { marksEarnedExpr, marksMaxExpr } from "../checklistReports/checklistReport.service.js"
+import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
+import { isAdminOrPc } from "../../utils/roles.js"
 import { round1 } from "../scores/scoreFormulas.js"
 import { AUDIT_DAY, auditInDays } from "./auditDay.js"
 import { listChecklistInstancesQuerySchema } from "./checklistInstance.validation.js"
 import { instanceSearchCondition } from "./checklistInstanceSearch.js"
-import { buildMeta, completionCondition, countInstances, hydrateInstances, instanceConditions, paginate, type InstanceListFilter } from "./checklistInstanceShared.js"
+import { buildMeta, completionCondition, countInstances, headTeamOf, hydrateInstances, instanceConditions, paginate, type InstanceListFilter } from "./checklistInstanceShared.js"
 
 const AUDIT_SORTS = ["recent", "low", "high", "title"] as const
 
@@ -40,11 +42,20 @@ const ORDER: Readonly<Record<(typeof AUDIT_SORTS)[number], SQL[]>> = {
 const count = (condition: SQL) => sql<number>`COALESCE(SUM(CASE WHEN ${condition} THEN 1 ELSE 0 END), 0)`.mapWith(Number)
 const AVERAGE_PCT = sql<number | null>`AVG(${FINAL_SHARE}) * 100`.mapWith((value: string) => round1(Number(value)))
 
-type AuditScope = Pick<InstanceListFilter, "reviewerId" | "teamOf">
+type AuditScope = Pick<InstanceListFilter, "assigneeId" | "teamOf">
+
+/** Admin and PC see every audit, a department head their team's, and everyone else only their own. */
+export const auditScopeOf = (user: AccessTokenPayload): AuditScope => {
+    if (isAdminOrPc(user.role)) return {}
+    const teamOf = headTeamOf(user)
+    return teamOf ? { teamOf } : { assigneeId: user.sub }
+}
 
 /** `picked` is what a figure or a chip narrows to. The figures leave it out, so choosing one never changes the others. */
 const conditionsOf = (scope: AuditScope, query: AuditRunsQuery) => {
-    const { storeId, departmentId, assigneeId, recurrence, definitionId } = query
+    const { storeId, departmentId, recurrence, definitionId } = query
+    // Someone limited to their own audits stays limited, whoever they ask for.
+    const assigneeId = scope.assigneeId ?? query.assigneeId
     const inReach = and(
         instanceConditions({ ...scope, cadence: "AUDIT", storeId, departmentId, assigneeId, recurrence }),
         auditInDays(query),

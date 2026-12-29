@@ -22,8 +22,8 @@ export const occupationAfterMove = (departments: readonly Source[], occupationId
 export const occupationNames = (departments: readonly Pick<Department, 'occupations'>[]): Map<string, string> =>
   new Map(departments.flatMap((d) => (d.occupations ?? []).map((o) => [o.id, o.name])));
 
-/** The usual ones in a store, offered before any department has them. */
-const COMMON_OCCUPATIONS = ['GRE', 'Housekeeping', 'Sales', 'Security'];
+/** The usual ones in a store, uniforms included, offered before any department has them. */
+const COMMON_OCCUPATIONS = ['Coat Suit Boys', 'Coat Suit Girls', 'GRE', 'Housekeeping', 'Sadri Boys', 'Sales', 'Saree Girls', 'Security'];
 
 /** Every occupation in use once, whichever department it is in, and the usual ones, A-Z. */
 export const occupationSuggestions = (departments: readonly Pick<Department, 'occupations'>[]): string[] => {

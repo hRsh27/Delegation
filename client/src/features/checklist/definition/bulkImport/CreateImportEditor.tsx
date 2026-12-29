@@ -126,7 +126,7 @@ const AuditPanel = ({ item, groupKey, storeIds, actions }: { item: EditableItem;
   const { storePersonIds } = useStorePeople(storeIds);
   const elsewhere = splitByVisible(audit.auditUserIds, storePersonIds).hidden.length;
   const count = new Set(listIdsOf(audit).flatMap((id) => listItems(audit, id))).size;
-  const [open, setOpen] = useState(() => audit.auditUserIds.length === 0 || count === 0);
+  const [open, setOpen] = useState(() => (audit.auditUserIds.length === 0 && audit.auditOccupations.length === 0) || count === 0);
   const bodyId = `audit-${item.id}`;
   return (
     <div className="flex min-w-0 flex-col px-3 sm:pl-12">
@@ -137,7 +137,7 @@ const AuditPanel = ({ item, groupKey, storeIds, actions }: { item: EditableItem;
         aria-controls={bodyId}
         className="flex min-h-9 cursor-pointer items-center gap-1.5 self-start rounded-lg text-left max-sm:ml-10 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:min-h-11"
       >
-        {peopleCount(audit.auditUserIds.length)} to check, {plural(count, 'item')} to tick
+        {[...audit.auditOccupations, ...(audit.auditUserIds.length || !audit.auditOccupations.length ? [peopleCount(audit.auditUserIds.length)] : [])].join(', ')} to check, {plural(count, 'item')} to tick
         {elsewhere > 0 && <span className="text-warning">· {elsewhere} not in these stores</span>}
         <ChevronDown className={cn('size-4 shrink-0 transition-transform duration-150', open && 'rotate-180')} aria-hidden />
       </button>

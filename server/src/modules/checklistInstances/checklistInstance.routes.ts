@@ -13,8 +13,8 @@ checklistInstanceRouter.get("/mine/alarms", checklistInstanceController.myAlarms
 checklistInstanceRouter.get("/team/critical", requireRole("MANAGER", "SENIOR"), checklistInstanceController.headCritical)
 checklistInstanceRouter.get("/mine/due-dates", checklistInstanceController.myDueDates)
 checklistInstanceRouter.get("/upcoming", checklistInstanceController.upcoming)
-checklistInstanceRouter.get("/audits", requireRole("ADMIN", "PC", "MANAGER", "SENIOR"), checklistInstanceController.auditRuns)
-checklistInstanceRouter.get("/audits/board", requireRole("ADMIN", "PC", "MANAGER", "SENIOR"), checklistInstanceController.auditBoard)
+checklistInstanceRouter.get("/audits", checklistInstanceController.auditRuns)
+checklistInstanceRouter.get("/audits/board", checklistInstanceController.auditBoard)
 checklistInstanceRouter.get("/audit-history", requireRole("ADMIN", "PC", "MANAGER", "SENIOR"), checklistInstanceController.auditHistory)
 checklistInstanceRouter.get("/pending-verification", checklistInstanceController.listPendingVerification)
 // Open to everyone who signs in, like the waiting list: each person sees only the runs they approve or look after.

@@ -339,6 +339,7 @@ export const toItemInput = (item: StoredDefinitionItem): UpdateChecklistDefiniti
     const { createdAt: _createdAt, updatedAt: _updatedAt, definitionId: _definitionId, ...columns } = item
     return {
         ...columns,
+        auditOccupations: item.auditOccupations ?? undefined,
         accessories: item.accessories ?? undefined,
         accessoriesFemale: item.accessoriesFemale ?? undefined,
         accessoriesMale: item.accessoriesMale ?? undefined,

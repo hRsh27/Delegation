@@ -128,7 +128,7 @@ export const needsMoreOptions = (item: Pick<EditableItem, 'answer' | 'optionsTex
 
 const auditMissing = ({ answer, audit }: EditableItem): string | null => {
   if (answer !== 'AUDIT') return null;
-  if (audit.auditUserIds.length === 0) return 'pick who gets checked';
+  if (audit.auditUserIds.length === 0 && audit.auditOccupations.length === 0) return 'pick who gets checked';
   return firstFilledList(audit) ? null : 'add at least one item to tick';
 };
 

@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, notInArray, or, sql } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 import { db } from "../../config/db.js";
+import { checklistDefinitionItems } from "../../db/schema/checklistDefinition.js";
 import { departments, occupations, users } from "../../db/schema/core.js";
 import { AppError } from "../../utils/AppError.js";
 import { auditService } from "../audit/audit.service.js";
@@ -19,6 +20,24 @@ export const withOccupations = async <T extends { id: string }>(rows: T[]): Prom
     return rows.map((row) => ({ ...row, occupations: byDepartment.get(row.id) ?? [] }));
 };
 
+/** Audits follow an occupation by name, so they learn its new one. The old name goes once no department has it. */
+const renameInAudits = async (tx: Tx, renamed: readonly { from: string; to: string }[]) => {
+    if (!renamed.length) return;
+    const items = await tx.select({ id: checklistDefinitionItems.id, names: checklistDefinitionItems.auditOccupations }).from(checklistDefinitionItems)
+        .where(isNotNull(checklistDefinitionItems.auditOccupations));
+    if (!items.length) return;
+    const inUse = new Set((await tx.selectDistinct({ name: occupations.name }).from(occupations)).map((o) => o.name.toLowerCase()));
+    const newName = new Map(renamed.map(({ from, to }) => [from.toLowerCase(), to]));
+    for (const { id, names } of items) {
+        if (!names?.some((name) => newName.has(name.toLowerCase()))) continue;
+        const next = new Map(names.flatMap((name) => {
+            const to = newName.get(name.toLowerCase());
+            return !to ? [name] : inUse.has(name.toLowerCase()) ? [name, to] : [to];
+        }).map((name) => [name.toLowerCase(), name]));
+        await tx.update(checklistDefinitionItems).set({ auditOccupations: [...next.values()] }).where(eq(checklistDefinitionItems.id, id));
+    }
+};
+
 /** Makes a department's occupations match the list: renamed ones keep their people, removed ones leave theirs without one. */
 export const saveOccupations = async (tx: Tx, departmentId: string, wanted: readonly OccupationInput[]) => {
     const current = await tx.select({ id: occupations.id, name: occupations.name }).from(occupations).where(eq(occupations.departmentId, departmentId)).for("update");
@@ -31,6 +50,7 @@ export const saveOccupations = async (tx: Tx, departmentId: string, wanted: read
     // Old names are let go first, so two occupations can swap theirs.
     for (const { id } of renamed) await rename(id, id);
     for (const { id, name } of renamed) await rename(id, name);
+    await renameInAudits(tx, renamed.map(({ id, name }) => ({ from: names.get(id)!, to: name })));
     const added = wanted.filter(({ id }) => !id || !names.has(id));
     if (added.length) await tx.insert(occupations).values(added.map(({ name }) => ({ id: createId(), departmentId, name })));
 };
