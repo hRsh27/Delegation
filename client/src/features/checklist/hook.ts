@@ -970,7 +970,7 @@ export const useSubmitChecklistInstanceMutation = () =>
     mutationFn: (id: string) => checklistInstanceApi.submit(id).then(forgetSteps),
     setDetailData: (updated) => ({ key: KEYS.instanceDetail(updated.id), data: updated }),
     invalidateKeys: [['checklist-instances']],
-    successMessage: (updated) => (updated.verificationStatus === 'APPROVED' ? 'Audit submitted' : 'Submitted for approval'),
+    successMessage: (updated) => `${updated.verificationStatus === 'APPROVED' ? 'Audit submitted' : 'Sent for approval'}. Open it within 30 minutes to change an answer.`,
     errorFallback: "Couldn't submit the checklist. Try again.",
     errorToast: false,
   });

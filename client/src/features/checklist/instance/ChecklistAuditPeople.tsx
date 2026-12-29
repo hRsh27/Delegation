@@ -194,7 +194,7 @@ export const AuditPersonPicker = ({ people, selectedId, doneCount, onSelect }: A
           <span className="t-card font-semibold leading-snug text-text line-clamp-2 break-words">
             {current.name}{current.isMe && <span className="font-medium text-text-muted"> (You)</span>}
           </span>
-          <span className="t-meta text-text-muted tabular-nums"><span className="max-[359px]:hidden">Person </span>{index + 1} of {people.length}</span>
+          <span className="t-meta text-text-muted tabular-nums whitespace-nowrap"><span className={current.score === null ? 'max-[359px]:hidden' : 'max-[479px]:hidden'}>Person </span>{index + 1} of {people.length}</span>
         </span>
         <AuditPersonScore score={current.score} missedCritical={current.missedCritical} />
         <ChevronsUpDown size={18} className="shrink-0 text-text-muted" aria-hidden />

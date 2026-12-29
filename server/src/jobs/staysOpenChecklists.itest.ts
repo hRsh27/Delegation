@@ -186,4 +186,19 @@ describe("checklists that stay open until they are submitted", () => {
         const [definition] = await db.select().from(checklistDefinitions).where(eq(checklistDefinitions.id, definitionId))
         expect(definition!.staysOpen).toBe(false)
     })
+
+    it("lists today's runs before one due later and one from an earlier day", async () => {
+        const daily = { recurrence: "DAILY", staysOpen: false, startDate: today, assigneeIds: [people.other.id] }
+        const placed = async (offset: number) => {
+            const [run] = await runsOf(await startedOn(today, daily))
+            const day = new Date(Date.parse(`${shift(today, offset)}T00:00:00Z`))
+            await db.update(checklistInstances).set({ periodStart: day, periodEnd: day, periodKey: shift(today, offset), earlyDays: 5, lateDays: 5 }).where(eq(checklistInstances.id, run!.id))
+            return run!.id
+        }
+        const [later, now, earlier] = [await placed(5), await placed(0), await placed(-2)]
+        const expected = [now, earlier, later]
+        const idsFrom = async (who: Who, path: string) => ((await call(who, "get", path)).body.data as { id: string }[]).map((r) => r.id).filter((id) => expected.includes(id))
+        expect(await idsFrom("other", "/checklist-instances/mine?limit=100")).toEqual(expected)
+        expect(await idsFrom("admin", `/checklist-instances?limit=100&assigneeId=${people.other.id}`)).toEqual(expected)
+    })
 })

@@ -252,7 +252,7 @@ export const checklistSubmissionsService = {
                     nonCompliant: Math.max(0, scored - compliant),
                     compliancePct: weightedScored ? round1((num(r.weightedGood) / weightedScored) * 100) : null,
                     scoringMode: r.scoringMode,
-                    pointsEarned: Math.round(pointsEarned * 10) / 10,
+                    pointsEarned: Math.round(pointsEarned * 100) / 100,
                     pointsMax,
                     pointsPct: pointsMax ? round1((pointsEarned / pointsMax) * 100) : null,
                 }

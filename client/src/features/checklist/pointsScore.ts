@@ -70,8 +70,8 @@ export const markStateOf = (item: PointScorable): MarkState | null => {
   return lostMarks(item) ? 'cut' : 'full';
 };
 
-/** A team check can score part of a mark, so marks show at most one decimal. */
-export const marksText = (marks: number): string => String(Math.round(marks * 10) / 10);
+/** A team check can score part of a mark. Two decimals, so one missing item never reads as a full mark. */
+export const marksText = (marks: number): string => String(Math.round(marks * 100) / 100);
 
 export const totalPoints = (items: readonly PointScorable[]): PointsTally =>
   items.reduce<PointsTally>((sum, item) => {

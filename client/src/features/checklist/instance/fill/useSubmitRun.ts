@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
-import { useNavigate } from 'react-router';
 import { useConfirm } from '@/components/confirmDialog';
+import { haptic } from '../../../../lib/haptics';
 import { errorMessage } from '../../../../lib/queryHelpers';
 import { displayTitle } from '../../checklistDisplay';
 import { useSubmitChecklistInstanceMutation } from '../../hook';
@@ -22,10 +22,9 @@ export const submitSummaryOf = (run: Pick<ChecklistInstance, 'title' | 'items' |
   };
 };
 
-/** onSubmitted defaults to going back to My Checklists; a page that already lists the run, or a head's team run, passes its own. */
+/** onSubmitted leaves the run's own page. A page that lists the run stays where it is. */
 export const useSubmitRun = (instanceId: string, summary?: () => SubmitSummary, onSubmitted?: () => void, finishes = false) => {
   const submit = useSubmitChecklistInstanceMutation();
-  const navigate = useNavigate();
   const confirm = useConfirm();
   const { mutate } = submit;
   const send = useCallback(async () => {
@@ -34,8 +33,8 @@ export const useSubmitRun = (instanceId: string, summary?: () => SubmitSummary, 
       const ok = await confirm({ title, description, confirmLabel: 'Submit', cancelLabel: 'Check again' });
       if (!ok) return;
     }
-    mutate(instanceId, { onSuccess: onSubmitted ?? (() => navigate('/checklists', { viewTransition: true })) });
-  }, [mutate, instanceId, navigate, confirm, summary, onSubmitted]);
+    mutate(instanceId, { onSuccess: () => { haptic('success'); onSubmitted?.(); } });
+  }, [mutate, instanceId, confirm, summary, onSubmitted]);
   return {
     send,
     /** An audit with nothing missing finishes when it is sent in; everything else goes for approval. */

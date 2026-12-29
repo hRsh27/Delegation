@@ -64,7 +64,7 @@ const TAB_ITEMS: readonly StatusFigureItem<Tab>[] = [
 ];
 
 const SORT_OPTIONS: readonly { value: ChecklistRunSort; label: string }[] = [
-  { value: 'recent', label: 'Newest first' },
+  { value: 'recent', label: 'Today first' },
   { value: 'due', label: 'Due first' },
   { value: 'title', label: 'A to Z' },
 ];
@@ -367,7 +367,7 @@ export const TeamChecklists = () => {
                         <span data-view-key={instance.id} className="line-clamp-2 leading-snug t-card font-display font-semibold text-text">{displayTitle(instance.title)}</span>
                         <span className="flex flex-wrap items-center gap-1.5">
                           {!reviewed && view.done > 0 && <IconChip icon={Clock3} tone="bg-priority-medium" label={`In progress ${view.done}/${view.total}`} />}
-                          <RunStatusChips instance={instance} now={now} />
+                          <RunStatusChips instance={instance} now={now} lateShown={false} />
                         </span>
                         <span className="line-clamp-1 t-meta font-medium text-text-muted">
                           {[store, assigneeNames(instance.assigneeIds, peopleNames), `${runCadenceLabel(instance)}, ${formatPeriodSpan(instance, true)}`].filter(Boolean).join(' · ')}
