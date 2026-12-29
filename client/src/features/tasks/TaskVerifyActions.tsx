@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ShieldCheck, Undo2, Loader2 } from 'lucide-react';
+import { Check, CheckCircle2, Undo2, Loader2 } from 'lucide-react';
 import { Button } from '../../components';
 import { StatusRemarkDialog } from '../../components/statusRemarkDialog';
 import { useVerifyTaskMutation } from './hook';
@@ -17,10 +17,8 @@ interface TaskVerifyActionsProps {
 const SEND_BACK_SUGGESTIONS = ['Photos are missing', 'Not finished yet', 'Please redo this part'];
 
 const iconButtonClass = (tone: 'success' | 'danger') =>
-  `flex items-center justify-center size-7 pointer-coarse:size-11 rounded-full transition-colors duration-150 ease-out disabled:opacity-50 outline-none focus-visible:ring-2 shrink-0 cursor-pointer ${
-    tone === 'success'
-      ? 'bg-success/10 text-success hover:bg-success hover:text-white focus-visible:ring-success/40'
-      : 'bg-danger/10 text-danger hover:bg-danger hover:text-white focus-visible:ring-danger/40'
+  `flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:opacity-50 pointer-coarse:size-11 ${
+    tone === 'success' ? 'bg-success-strong text-white hover:opacity-95' : 'border border-border text-text-secondary hover:border-border-hover hover:text-text'
   }`;
 
 export const TaskVerifyActions = ({ task, compact = false, onDecided, nested = false, finalApproval = true }: TaskVerifyActionsProps) => {
@@ -60,7 +58,7 @@ export const TaskVerifyActions = ({ task, compact = false, onDecided, nested = f
           onClick={approve}
           className={iconButtonClass('success')}
         >
-          {verifyMut.isPending && !sendingBack ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={14} strokeWidth={2.5} />}
+          {verifyMut.isPending && !sendingBack ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
         </button>
         <button
           type="button"
@@ -70,7 +68,7 @@ export const TaskVerifyActions = ({ task, compact = false, onDecided, nested = f
           onClick={() => setSendingBack(true)}
           className={iconButtonClass('danger')}
         >
-          <Undo2 size={13} strokeWidth={2.5} />
+          <Undo2 size={16} />
         </button>
         {sendBackDialog}
       </div>
@@ -78,23 +76,24 @@ export const TaskVerifyActions = ({ task, compact = false, onDecided, nested = f
   }
 
   return (
-    <div className="flex items-center gap-3" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+    <div className="grid grid-cols-2 gap-2 max-sm:flex-1 sm:w-80" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
       <Button
-        className="flex-1 gap-2 h-11 bg-success hover:bg-success/90 text-white font-display font-semibold focus-visible:ring-success"
+        className="h-11 bg-success-strong px-2 font-display text-white hover:opacity-95 focus-visible:ring-success"
+        aria-label={finalApproval ? 'Approve' : 'Approve, send to PC'}
         disabled={verifyMut.isPending}
         isLoading={verifyMut.isPending && !sendingBack}
         onClick={approve}
       >
-        {!(verifyMut.isPending && !sendingBack) && <ShieldCheck size={16} strokeWidth={2.5} />}
-        {finalApproval ? 'Approve' : 'Approve, send to PC'}
+        {!(verifyMut.isPending && !sendingBack) && <CheckCircle2 aria-hidden="true" />}
+        Approve
       </Button>
       <Button
         variant="outline"
-        className="flex-1 gap-2 h-11 border-danger/30 text-danger hover:border-danger/50 hover:bg-danger/10 font-display font-semibold focus-visible:ring-danger"
+        className="h-11 px-2 font-display text-text"
         disabled={verifyMut.isPending}
         onClick={() => setSendingBack(true)}
       >
-        <Undo2 size={16} strokeWidth={2.5} />
+        <Undo2 aria-hidden="true" />
         Send back
       </Button>
       {sendBackDialog}

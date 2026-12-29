@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { PageBackButton } from '../../components';
 import { CreateButton } from '../../components/createButton';
 import { TaskTeamStrip } from './TaskTeamStrip';
+import { WaitingForMe } from './WaitingForMe';
+import { isHeadRole } from '../../lib/departmentHead';
 import { useSearchParams } from "react-router";
 import { readKept, writeKept } from "../../lib/keptForm";
 import { toast } from "sonner";
@@ -590,6 +592,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
       <div className="flex flex-col gap-3">
         <h1 className="sr-only">{title ?? 'Delegations'}</h1>
 
+        {isHeadRole(user?.role) && <WaitingForMe />}
         <TaskQuickStats
           counts={shownQuickCounts}
           active={quickFilter}

@@ -37,7 +37,7 @@ const canApproveAs = (user: Approver | null | undefined, ticket: ApprovalTicket)
   if (ticket.assigneeId === user.id || ticket.assigneeIds?.includes(user.id)) return false;
   if (stageOf(ticket) === 'HOD') {
     if (ticket.completionPendingDepartmentIds?.length) {
-      return ticket.userId !== user.id && ticket.completionPendingDepartmentIds.some((id) => leadsDepartment(user, id));
+      return ticket.completionPendingDepartmentIds.some((id) => leadsDepartment(user, id));
     }
     return isDepartmentHead(user, ticket) && ticket.userId !== user.id;
   }
