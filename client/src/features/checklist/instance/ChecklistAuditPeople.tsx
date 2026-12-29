@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Ban, Camera, Check, ChevronLeft, ChevronRight, ChevronsUpDown, Search, Users } from 'lucide-react';
+import { Ban, BriefcaseBusiness, Camera, Check, ChevronLeft, ChevronRight, ChevronsUpDown, Circle, CircleAlert, CircleCheck, CircleDot, CornerUpLeft, Search, Shirt, Store, Users, type LucideIcon } from 'lucide-react';
 import { Modal } from '../../../components';
 import { Badge } from '../../../components/ui/badge';
 import { cn } from '@/lib/utils';
 import { avatarColorClass } from '../../../lib/avatarColors';
 import { getInitials } from '../../../lib/getInitials';
-import type { AuditPerson, AuditStatus } from './ChecklistAuditHelpers';
+import { peopleLeftText, statusDetail, type AuditPerson, type AuditStatus } from './ChecklistAuditHelpers';
 import { auditPasses, auditPct } from '../auditScore';
 
 export const AuditPersonScore = ({ score, missedCritical = false }: { score: number | null; missedCritical?: boolean }) => {
@@ -16,7 +16,7 @@ export const AuditPersonScore = ({ score, missedCritical = false }: { score: num
       className={cn('t-meta font-display font-bold tabular-nums', pass ? 'text-success' : 'text-danger')}
       aria-label={missedCritical ? `Score ${auditPct(score)}%, critical item missed` : `Score ${auditPct(score)}%, ${pass ? 'pass' : 'fail'}`}
     >
-      {auditPct(score)}%{missedCritical ? ', critical missed' : ''}
+      {auditPct(score)}%
     </span>
   );
 };
@@ -24,9 +24,9 @@ export const AuditPersonScore = ({ score, missedCritical = false }: { score: num
 const SEARCH_FROM = 8;
 
 const STEP_BUTTON = cn(
-  'flex w-11 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-surface text-text-secondary cursor-pointer outline-none',
-  'transition-[background-color,border-color,transform] duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
-  'hover:border-border-hover hover:text-text active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
+  'flex w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary cursor-pointer outline-none',
+  'transition-[background-color,color,transform] duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
+  'hover:bg-surface-hover hover:text-text active:bg-surface-hover active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
   'disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100',
 );
 
@@ -79,35 +79,66 @@ export const AuditAvatar = ({ name, size, status }: { name: string; size: 'row' 
   );
 };
 
-const PersonRow = ({ person, active, onSelect }: { person: AuditPerson; active: boolean; onSelect: () => void }) => (
-  <button
-    type="button"
-    aria-current={active ? 'true' : undefined}
-    onClick={onSelect}
-    className={cn(
-      'flex w-full items-center gap-3 min-h-14 py-2 px-2.5 rounded-lg border text-left cursor-pointer outline-none',
-      'transition-[background-color,border-color] duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
-      'focus-visible:ring-2 focus-visible:ring-primary-500/40 active:bg-surface-hover',
-      active
-        ? 'border-primary-600 dark:border-primary-400 bg-primary-500/10 dark:bg-primary-500/15'
-        : 'border-border/60 bg-surface hover:border-border-hover',
-    )}
-  >
-    <AuditAvatar name={person.name} size="row" />
-    <span className="flex-1 min-w-0 flex flex-col">
-      <span className="t-card font-semibold leading-snug text-text line-clamp-2 break-words">
-        {person.name}{person.isMe && <span className="font-medium text-text-muted"> (You)</span>}
-      </span>
-      {(person.occupation || person.store || person.dressType) && (
-        <span className="t-meta text-text-muted line-clamp-2 leading-snug">{[person.occupation, person.store, person.dressType].filter(Boolean).join(' · ')}</span>
-      )}
-    </span>
-    <span className="flex shrink-0 flex-col items-end gap-1">
-      <AuditStatusChip status={person.status} />
-      <AuditPersonScore score={person.score} missedCritical={person.missedCritical} />
-    </span>
-  </button>
+const STATUS_ICON: Record<AuditStatus, { icon: LucideIcon; label: string; tone: string }> = {
+  new:      { icon: Circle,       label: 'Not started',       tone: 'text-text-light' },
+  progress: { icon: CircleDot,    label: 'In progress',       tone: 'text-primary-600 dark:text-primary-300' },
+  photo:    { icon: Camera,       label: 'Photo needed',      tone: 'text-warning' },
+  fix:      { icon: CornerUpLeft, label: 'Sent back',         tone: 'text-danger' },
+  done:     { icon: CircleCheck,  label: 'Checked',           tone: 'text-success' },
+  flagged:  { icon: CircleAlert,  label: 'Something missing', tone: 'text-danger' },
+  na:       { icon: Ban,          label: 'Not applicable',    tone: 'text-text-muted' },
+};
+
+const PersonFact = ({ icon: Icon, children }: { icon: LucideIcon; children: string }) => (
+  <span className="inline-flex min-w-0 items-start gap-1">
+    <Icon size={14} className="mt-0.5 shrink-0 text-text-light" aria-hidden />
+    <span className="min-w-0 break-words">{children}</span>
+  </span>
 );
+
+/** Who someone is, under their name: occupation, store and uniform, each with its small icon. */
+const PersonFacts = ({ person: { occupation, store, dressType } }: { person: AuditPerson }) =>
+  occupation || store || dressType ? (
+    <span className="flex flex-wrap gap-x-2.5 t-meta leading-snug text-text-muted">
+      {occupation && <PersonFact icon={BriefcaseBusiness}>{occupation}</PersonFact>}
+      {store && <PersonFact icon={Store}>{store}</PersonFact>}
+      {dressType && <PersonFact icon={Shirt}>{dressType}</PersonFact>}
+    </span>
+  ) : null;
+
+const PersonRow = ({ person, active, onSelect }: { person: AuditPerson; active: boolean; onSelect: () => void }) => {
+  const { icon: Icon, label, tone } = STATUS_ICON[person.status];
+  const detail = statusDetail(person);
+  return (
+    <button
+      type="button"
+      aria-current={active ? 'true' : undefined}
+      onClick={onSelect}
+      className={cn(
+        'flex w-full items-center gap-3 min-h-15 px-2.5 py-2.5 text-left cursor-pointer outline-none',
+        'transition-colors duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
+        'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40',
+        active ? 'bg-primary-500/10 dark:bg-primary-500/15' : 'hover:bg-surface-hover active:bg-surface-hover',
+      )}
+    >
+      <AuditAvatar name={person.name} size="row" />
+      <span className="flex flex-1 min-w-0 flex-col gap-0.5">
+        <span className="flex items-start gap-2">
+          <span className="flex-1 min-w-0 t-card font-semibold leading-snug text-text line-clamp-2 break-words">
+            {person.name}{person.isMe && <span className="font-medium text-text-muted"> (You)</span>}
+          </span>
+          <span className="flex h-5 shrink-0 items-center gap-1.5" title={label}>
+            <AuditPersonScore score={person.score} missedCritical={person.missedCritical} />
+            <Icon size={18} className={tone} aria-hidden />
+            {!detail && <span className="sr-only">{label}</span>}
+          </span>
+        </span>
+        <PersonFacts person={person} />
+        {detail && <span className={cn('t-meta font-semibold leading-snug tabular-nums', tone)}>{detail}</span>}
+      </span>
+    </button>
+  );
+};
 
 interface AuditPeopleListProps {
   people:     AuditPerson[];
@@ -140,7 +171,7 @@ export const AuditPeopleList = ({ people, selectedId, onSelect, className }: Aud
       {shown.length === 0 ? (
         <p className="py-6 text-center text-sm text-text-muted">Nobody matches that search.</p>
       ) : (
-        <ul className="flex flex-col gap-2 min-h-0 overflow-y-auto custom-scrollbar">
+        <ul className="flex flex-col divide-y divide-border/60 min-h-0 overflow-y-auto custom-scrollbar">
           {shown.map(p => (
             <li key={p.id}>
               <PersonRow person={p} active={p.id === selectedId} onSelect={() => onSelect(p.id)} />
@@ -155,11 +186,10 @@ export const AuditPeopleList = ({ people, selectedId, onSelect, className }: Aud
 interface AuditPersonPickerProps {
   people:     AuditPerson[];
   selectedId: string | null;
-  doneCount:  number;
   onSelect:   (id: string) => void;
 }
 
-export const AuditPersonPicker = ({ people, selectedId, doneCount, onSelect }: AuditPersonPickerProps) => {
+export const AuditPersonPicker = ({ people, selectedId, onSelect }: AuditPersonPickerProps) => {
   const [open, setOpen] = useState(false);
   const index = Math.max(people.findIndex(p => p.id === selectedId), 0);
   const current = people[index];
@@ -169,7 +199,7 @@ export const AuditPersonPicker = ({ people, selectedId, doneCount, onSelect }: A
   const next = index < people.length - 1 ? people[index + 1] : undefined;
 
   return (
-    <div className="flex items-stretch gap-2">
+    <div className="-mx-1.5 flex items-stretch gap-1 border-y border-border/60 py-1">
       <button
         type="button"
         onClick={() => prev && onSelect(prev.id)}
@@ -184,9 +214,9 @@ export const AuditPersonPicker = ({ people, selectedId, doneCount, onSelect }: A
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
         className={cn(
-          'flex flex-1 min-w-0 items-center gap-3 min-h-14 py-2 px-2.5 rounded-lg border border-border/60 bg-surface text-left cursor-pointer outline-none',
-          'transition-[background-color,border-color] duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
-          'hover:border-border-hover active:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40',
+          'flex flex-1 min-w-0 items-center gap-3 min-h-14 py-1.5 px-2 rounded-lg text-left cursor-pointer outline-none',
+          'transition-colors duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
+          'hover:bg-surface-hover active:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40',
         )}
       >
         <AuditAvatar name={current.name} size="row" />
@@ -213,7 +243,7 @@ export const AuditPersonPicker = ({ people, selectedId, doneCount, onSelect }: A
         open={open}
         onClose={() => setOpen(false)}
         title="Choose a person"
-        description={`${doneCount} of ${people.length} checked`}
+        description={peopleLeftText(people)}
         icon={<Users size={18} aria-hidden />}
         size="md"
         bodyClassName="gap-3 px-3 sm:px-5"

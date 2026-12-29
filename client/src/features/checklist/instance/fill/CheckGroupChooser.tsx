@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { Check, ChevronRight, Shirt } from 'lucide-react';
+import { Check, ChevronRight, Shirt, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { PANEL_CLASS } from '../../../../components';
 import type { CheckGroup } from './checkGroups';
 
 const TOP_BAR_PX = 70;
@@ -21,28 +22,34 @@ export const CheckGroupChooser = ({ groups, onPick }: { groups: CheckGroup[]; on
   }, []);
   const allDone = groups.every((g) => g.complete);
   return (
-    <section ref={ref} aria-label="Choose a list" className="flex flex-col gap-3 scroll-mt-28">
-      <h2 data-view-part="" className="t-section font-display font-bold text-text">{allDone ? 'Everyone is checked' : 'Who are you checking?'}</h2>
-      <ul className="grid grid-cols-2 gap-2 sm:gap-3">
+    <section ref={ref} aria-label="Choose a list" className={cn(PANEL_CLASS, 'flex flex-col gap-1 p-3.5 pb-1 sm:p-4 sm:pb-1.5 scroll-mt-28')}>
+      <div data-view-part="" className="flex items-start gap-2.5 pb-1.5">
+        <Users size={18} className="mt-0.5 shrink-0 text-text-muted" aria-hidden />
+        <div className="flex min-w-0 flex-col">
+          <h2 className="t-section font-display font-bold text-text">{allDone ? 'Everyone is checked' : 'Who are you checking?'}</h2>
+          <p className="t-meta text-text-muted">{allDone ? 'Open a list to look at it again' : 'Pick a list to see its people'}</p>
+        </div>
+      </div>
+      <ul className="flex flex-col divide-y divide-border/60 border-t border-border/60">
         {groups.map((group) => (
           <li key={group.key} className="flex">
             <button
               type="button"
               onClick={() => onPick(group.key)}
               className={cn(
-                'relative flex min-h-20 w-full cursor-pointer flex-col items-start gap-2.5 rounded-xl border border-border/60 bg-surface p-3 text-left outline-none sm:flex-row sm:items-center sm:gap-3 sm:p-4',
-                'transition-[background-color,border-color,transform] duration-150 ease-out hover:border-border-hover hover:bg-surface-hover active:scale-[0.985]',
-                'focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]',
+                'flex min-h-15 w-full cursor-pointer items-center gap-3 px-1.5 py-2.5 text-left outline-none',
+                'transition-colors duration-150 ease-out hover:bg-surface-hover active:bg-surface-hover',
+                'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]',
               )}
             >
-              <span aria-hidden className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl text-white sm:size-11', group.complete ? 'bg-success-strong' : 'bg-solid-checklist')}>
-                {group.complete ? <Check size={20} /> : <Shirt size={20} />}
+              <span aria-hidden className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl text-white', group.complete ? 'bg-success-strong' : 'bg-solid-checklist')}>
+                {group.complete ? <Check size={18} /> : <Shirt size={18} />}
               </span>
-              <span className="flex w-full min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span data-view-key={group.key} className="t-card font-display font-bold leading-snug text-text break-words">{group.label}</span>
                 <span className="t-meta text-text-muted tabular-nums">{progressText(group)}</span>
               </span>
-              <ChevronRight size={16} aria-hidden className="shrink-0 text-text-muted max-sm:absolute max-sm:right-3 max-sm:top-5.5" />
+              <ChevronRight size={16} aria-hidden className="shrink-0 text-text-muted" />
             </button>
           </li>
         ))}
