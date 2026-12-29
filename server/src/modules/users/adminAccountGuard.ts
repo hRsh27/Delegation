@@ -24,8 +24,9 @@ export const protectAdminAccounts = asyncHandler(async (req: Request, _res: Resp
         }
     }
 
-    const targetId = routeParam(req, "id")
-    if (targetId) {
+    // Creating and bulk changes name nobody in the address.
+    if (req.params.id !== undefined) {
+        const targetId = routeParam(req, "id")
         const [target] = await db.select({ role: users.role }).from(users).where(eq(users.id, targetId)).limit(1)
         if (isProtectedRole(target?.role)) throw AppError.forbidden(MESSAGE)
     }

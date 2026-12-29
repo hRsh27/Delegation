@@ -126,6 +126,21 @@ export type UserPresence = {
     lastActiveAt: string | null;
 };
 
+/** Someone without an occupation, and the one their checklists point to, if any. */
+export type OccupationSuggestion = {
+    userId: string;
+    occupation: string | null;
+    checklists: string[];
+};
+
+/** One person in a staff list. `active` is false only when the list itself says they have left. */
+export type OccupationFileRow = {
+    name: string;
+    email: string;
+    occupation: string;
+    active: boolean;
+};
+
 export type OffboardingSummary = {
     openTickets: number;
     openTasks: number;
@@ -161,6 +176,17 @@ export const adminApi = {
 
     bulkUpdate: (payload: BulkUpdateUsersPayload) =>
         apiFetch<ApiResponse<{ updated: number }>>("/users/bulk", { method: "PATCH", body: JSON.stringify(payload) }),
+
+    getOccupationSuggestions: () => apiFetch<ApiResponse<OccupationSuggestion[]>>("/users/occupation-suggestions"),
+
+    setOccupations: (people: { id: string; occupation: string }[]) =>
+        apiFetch<ApiResponse<{ updated: number }>>("/users/occupations", { method: "PATCH", body: JSON.stringify({ people }) }),
+
+    readOccupationFile: (file: File) => {
+        const body = new FormData();
+        body.append('file', file);
+        return apiFetch<ApiResponse<OccupationFileRow[]>>('/users/occupation-file', { method: 'POST', body });
+    },
 
     delete: (id: string) =>
         apiFetch<ApiResponse<{ deleted: boolean }>>(`/users/${id}`, { method: "DELETE" }),

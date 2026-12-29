@@ -19,6 +19,7 @@ const errorMessage = (err: unknown, fallback: string) => (err instanceof Error ?
 const USER_KEYS = {
     all: ["admin-users"] as const,
     detail: (id: string) => ["admin-users", id] as const,
+    occupationSuggestions: ["admin-users", "occupation-suggestions"] as const,
 };
 
 const PRESENCE_KEY = {
@@ -212,6 +213,39 @@ export const useBulkUpdateUsersMutation = () => {
         onError: (err, _vars, context) => {
             restoreRoster(queryClient, context);
             toast.error(errorMessage(err, "Couldn't update these people"));
+        },
+    });
+};
+
+export const useOccupationSuggestionsQuery = () => {
+    const { token } = useAuth();
+    return useQuery({
+        queryKey: USER_KEYS.occupationSuggestions,
+        queryFn: () => adminApi.getOccupationSuggestions().then(r => r.data),
+        enabled: !!token,
+        retry: handleQueryRetry,
+        staleTime: 0,
+        refetchOnWindowFocus: false,
+    });
+};
+
+/** The people in each staff list, one array per file. */
+export const useReadOccupationFilesMutation = () =>
+    useMutation({
+        mutationFn: (files: File[]) => Promise.all(files.map((file) => adminApi.readOccupationFile(file).then((r) => r.data))),
+        onError: (err) => toast.error(errorMessage(err, "Couldn't read that file. Check it is a CSV or Excel (.xlsx) file and try again.")),
+    });
+
+/** Gives many people their own occupations in one save. */
+export const useSetOccupationsMutation = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (people: { id: string; occupation: string }[]) => adminApi.setOccupations(people).then((r) => r.data.updated),
+        onSuccess: (updated) => toast.success(`Set the occupation of ${updated} ${updated === 1 ? 'person' : 'people'}`),
+        onError: (err) => toast.error(errorMessage(err, "Couldn't save the occupations. Try again.")),
+        onSettled: () => {
+            invalidateUserLists(queryClient);
+            void queryClient.invalidateQueries({ queryKey: DEPARTMENT_KEY.all });
         },
     });
 };
