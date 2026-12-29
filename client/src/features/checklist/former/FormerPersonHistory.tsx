@@ -10,7 +10,7 @@ import { ROLE_META } from '../../admin/roleBadge';
 import { RoleChip } from '../../../components/roleChip';
 import { formatDate } from '../checklistDisplay';
 import { useAuditHistoryQuery, usePersonRunsQuery } from '../hook';
-import { AuditRowCard } from '../instance/ChecklistHistory';
+import { AuditRowCard } from '../instance/AuditRowCard';
 import { RunSummaryCard } from '../instance/RunSummaryCard';
 import { filledText, leftAgo, type FormerPersonRow } from './formerPeople';
 

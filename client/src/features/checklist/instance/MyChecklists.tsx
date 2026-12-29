@@ -68,6 +68,8 @@ const needsAction = (i: ChecklistInstance) =>
 
 type GroupByKey = 'recurrence' | 'store' | 'person';
 const GROUP_BY_LABEL: Record<GroupByKey, string> = { recurrence: 'Recurrence', store: 'Store', person: 'Person' };
+/** Audits stand on their own, after the checklists, however often they repeat. */
+const AUDITS_GROUP = 'Audits';
 const GROUP_BY_ICON: Record<GroupByKey, typeof Repeat> = { recurrence: Repeat, store: Store, person: User };
 const SORT_KEYS = Object.keys(SORT_LABEL) as SortKey[];
 const GROUP_KEYS = Object.keys(GROUP_BY_LABEL) as GroupByKey[];
@@ -238,6 +240,8 @@ export const MyChecklists = () => {
     status: quickFilter ? QUICK_FILTER_STATUS[quickFilter] : undefined,
     from: rangeFrom ?? listed?.from,
     to: rangeTo ?? listed?.to,
+    // Without a figure picked the list is what there is to do now, so older pages have nothing to show.
+    current: !quickFilter || undefined,
   };
   const { data: instancePage, isPending, isError, refetch, dataUpdatedAt } = useMyChecklistInstancesPageQuery(instanceFilter, { page, limit: PAGE_SIZE });
   const allInstances = instancePage?.data ?? NO_INSTANCES;
@@ -309,10 +313,10 @@ export const MyChecklists = () => {
     const groupsOf: Record<GroupByKey, (i: ChecklistInstance) => string[]> = {
       person: (i) => (i.assigneeIds.length ? i.assigneeIds.map((id) => peopleNameById.get(id) ?? (peopleLoading ? 'Loading people' : 'Unknown')) : ['Unassigned']),
       store: (i) => [i.storeId ? (storeNameById.get(i.storeId) ?? (storesLoading ? 'Loading stores' : 'Unknown store')) : 'No store'],
-      recurrence: (i) => [RECURRENCE_LABEL[i.recurrence]],
+      recurrence: (i) => [isPointsScored(i) ? AUDITS_GROUP : RECURRENCE_LABEL[i.recurrence]],
     };
     for (const instance of pendingRuns) for (const key of groupsOf[groupBy](instance)) addTo(key, instance);
-    return [...groups.entries()];
+    return [...groups.entries()].sort(([a], [b]) => Number(a === AUDITS_GROUP) - Number(b === AUDITS_GROUP));
   }, [listMode, pendingRuns, groupBy, peopleNameById, storeNameById, peopleLoading, storesLoading]);
 
   const sendBack = useMemo(() => {
@@ -354,7 +358,7 @@ export const MyChecklists = () => {
             id="my-checklists-completed"
             count={doneRuns.length}
             total={instances.length}
-            hint="Finished checklists move here, whatever their group"
+            hint="What you finished moves here"
             open={doneOpen}
             onToggle={toggleDone}
             bodyClassName={CARD_GRID}
@@ -416,7 +420,7 @@ export const MyChecklists = () => {
         {!summaryPending && missedCount > 0 && quickFilter !== 'overdue' && (
           <DangerStrip icon={AlertCircle} onClick={() => toggleQuickFilter('overdue')}>
             <span className="min-w-0 flex-1 t-card font-display font-semibold">
-              {countRuns(cadenceTab, missedCount)} missed {WINDOW_LABEL[ownWindow].toLowerCase()}
+              {cadenceTab === 'ALL' ? missedCount : countRuns(cadenceTab, missedCount)} missed {WINDOW_LABEL[ownWindow].toLowerCase()}
             </span>
             <span className="flex shrink-0 items-center gap-0.5 t-meta font-display font-semibold">
               View

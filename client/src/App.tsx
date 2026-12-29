@@ -77,6 +77,7 @@ const ChecklistBuilder = lazy(() => import('./features/checklist/definition/buil
 const TeamChecklists = lazy(() => import('./features/checklist/instance/TeamChecklists').then(m => ({ default: m.TeamChecklists })));
 const ChecklistResponses = lazy(() => import('./features/verification/ChecklistResponses').then(m => ({ default: m.ChecklistResponses })));
 const ChecklistApprovals = lazy(() => import('./features/checklist/instance/ChecklistApprovals').then(m => ({ default: m.ChecklistApprovals })));
+const AuditHistory = lazy(() => import('./features/checklist/instance/AuditHistory').then(m => ({ default: m.AuditHistory })));
 const ChecklistHistory = lazy(() => import('./features/checklist/instance/ChecklistHistory').then(m => ({ default: m.ChecklistHistory })));
 const ChecklistWeeklyReport = lazy(() => import('./features/checklist/instance/ChecklistWeeklyReport').then(m => ({ default: m.ChecklistWeeklyReport })));
 
@@ -301,6 +302,7 @@ const router = createBrowserRouter([
             element: <HistoryRoute />,
             children: [
               { path: '/checklists/history', element: <ChecklistHistory /> },
+              { path: '/checklists/audit-history', element: <AuditHistory /> },
               { path: '/checklists/weekly', element: <ChecklistWeeklyReport /> },
             ],
           },

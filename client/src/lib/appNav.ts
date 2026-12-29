@@ -16,7 +16,7 @@ export const TAB_PATHS: readonly string[] = [
   '/team/fill',
 ];
 
-const NOT_DETAIL = new Set(['/checklists/approvals', '/checklists/history', '/checklists/weekly', '/checklists/team']);
+const NOT_DETAIL = new Set(['/checklists/approvals', '/checklists/history', '/checklists/audit-history', '/checklists/weekly', '/checklists/team']);
 
 const segments = (pathname: string) => pathname.split('/').filter(Boolean);
 

@@ -20,7 +20,7 @@ import { SubmissionPreviewDialog } from './SubmissionPreviewDialog';
 import { AdminRunActionsDialog } from './AdminRunActionsDialog';
 import { RunStatusChips } from './RunStatusChips';
 import { takeBackMsLeft } from './revokeWindow';
-import { isPointsScored } from '../pointsScore';
+import { isPointsScored, marksText, totalPoints } from '../pointsScore';
 import { isDatedRecurrence } from '../recurrenceRegistry';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
@@ -61,6 +61,7 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
   const { done, total, progress, isComplete, draft, overdue, compliance, inLateWindow, closed, closedAt } = view;
   const notOpenYet = isNotOpenYet(view);
   const isAudit = isPointsScored(instance);
+  const marks = isAudit && compliance !== null ? totalPoints(instance.items) : null;
   const titleParts = splitRunTitle(instance.title);
   const due = formatDueShort(instance);
   // Only where someone is checking the work: the person filling it already sees each answer.
@@ -113,7 +114,7 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
           {storeName && <Fact icon={Store}>{storeName}</Fact>}
           {assignees && <Fact icon={User}>{assignees}</Fact>}
           {flagged > 0 && <Fact icon={AlertTriangle} tone="text-danger">{flagged} flagged {flagged === 1 ? 'answer' : 'answers'}</Fact>}
-          {closed && closedAt ? <Fact icon={Clock}>Closed {closedAt}</Fact> : !isComplete && due && !notOpenYet && <Fact icon={Clock}>{isDatedRecurrence(instance.recurrence) ? 'By' : 'Due'} {due}</Fact>}
+          {closed && closedAt ? <Fact icon={Clock}>Closed at {closedAt}</Fact> : !isComplete && due && !notOpenYet && <Fact icon={Clock}>{isDatedRecurrence(instance.recurrence) ? 'By' : 'Due'} {due}</Fact>}
           {instance.verificationStatus === 'APPROVED' && instance.verifiedAt && isAdminOrPC && <Fact icon={ShieldCheck}>Verified {formatDayTime(new Date(instance.verifiedAt))}</Fact>}
         </div>
         <KeyDates instance={instance} />
@@ -138,7 +139,7 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
           text={instanceProgressToneClass(overdue, progress === 100)}
         />
         {compliance !== null && (
-          <Metric label="Compliance" value={`${compliance}%`} pct={compliance} bar={complianceBar(compliance)} text={complianceToneClass(compliance)} />
+          <Metric label={isAudit ? 'Marks' : 'Compliance'} value={`${compliance}%`} sub={marks ? `${marksText(marks.earned)}/${marks.max}` : undefined} pct={compliance} bar={complianceBar(compliance)} text={complianceToneClass(compliance)} />
         )}
       </div>
       )}

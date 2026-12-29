@@ -12,7 +12,7 @@ import {
   type LiveRunsSummary,
   type ChecklistDefinition, type SharedSetting,
 } from '../../api/checklistDefinitions';
-import { checklistInstanceApi, checklistItemHistoryApi, type AlarmSnoozeChoice, type ChecklistInstanceImage, type PhotoReviewReason, type ChecklistInstance, type ChecklistInstanceStatus, type ChecklistCadence, type ChecklistVerificationStatus, type VerifyChecklistInstancePayload, type SendBackChecklistInstancePayload } from '../../api/checklistInstances';
+import { checklistInstanceApi, checklistItemHistoryApi, type AlarmSnoozeChoice, type AuditRunsFilter, type ChecklistInstanceImage, type PhotoReviewReason, type ChecklistInstance, type ChecklistInstanceStatus, type ChecklistCadence, type ChecklistVerificationStatus, type VerifyChecklistInstancePayload, type SendBackChecklistInstancePayload } from '../../api/checklistInstances';
 import { checklistInstanceItemSubmissionApi } from '../../api/checklistInstanceItemSubmissions';
 import type { ChecklistImagePurpose, ChecklistInstanceItemSubmission, ChecklistInstanceItemSubmissionAccessory, PeriodReportGrouping, TestRunFilter } from '../../api/checklistInstances';
 import type { CaptureMethod } from '../../api/ticket';
@@ -430,6 +430,7 @@ type MyInstancesFilter = {
   assigneeIds?: string[];
   from?: string;
   to?: string;
+  current?: boolean;
 };
 
 const myInstancesQuery = (filter: MyInstancesFilter, paging: { page?: number; limit?: number }) => ({
@@ -467,6 +468,18 @@ export const useMyFocusChecklistsQuery = (options: DashboardQueryOptions = {}) =
     enabled: !!token,
     retry: handleQueryRetry,
     ...options,
+  });
+};
+
+export const useAuditRunsQuery = (filter: AuditRunsFilter & { page?: number; limit?: number }) => {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['checklist-instances', 'audits', filter] as const,
+    queryFn: () => checklistInstanceApi.getAuditRuns(filter),
+    enabled: !!token,
+    retry: handleQueryRetry,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
   });
 };
 
@@ -556,7 +569,7 @@ export const usePeriodReportQuery = (from: string, to: string, storeId?: string,
 };
 
 export const useChecklistInstancesBoardQuery = (
-  filter: { storeId?: string; assigneeId?: string; status?: ChecklistInstanceStatus; from?: string; to?: string; includeDeleted?: boolean; page?: number; limit?: number } = {},
+  filter: { storeId?: string; assigneeId?: string; status?: ChecklistInstanceStatus; withoutAudits?: boolean; from?: string; to?: string; includeDeleted?: boolean; page?: number; limit?: number } = {},
   options: { enabled?: boolean } = {},
 ) => {
   const { token } = useAuth();

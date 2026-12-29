@@ -373,4 +373,34 @@ describe("audits", () => {
         await fill(await create(), ["YES", "NO", "NO"])
         expect(await seen()).not.toBe(before)
     })
+    it("keeps audits in a history of their own, with the figures and filters by marks", async () => {
+        const full = await fill(await create({ name: "Full audit", scoringMode: "POINTS" }), ["YES", "YES", "NO"])
+        const cut = await fill(await create({ name: "Cut audit", scoringMode: "POINTS" }), ["YES", "NO", "NO"])
+        const checklist = await fill(await create({ name: "Plain list" }), ["YES", "YES", "YES"])
+
+        const audits = async (query = "") => (await call("admin", "get", `/checklist-instances/audits?storeId=${storeId}&from=${today}&to=${today}${query}`)).body as
+            { data: { id: string }[]; meta: { total: number }; figures: Record<string, number | null>; audits: { name: string }[] }
+        const ids = (runs: { id: string }[]) => runs.map((r) => r.id)
+
+        const all = await audits("&sort=low")
+        expect(ids(all.data)).toEqual(expect.arrayContaining([full, cut]))
+        expect(ids(all.data)).not.toContain(checklist)
+        expect(ids(all.data).indexOf(cut)).toBeLessThan(ids(all.data).indexOf(full))
+        expect(all.audits.map((a) => a.name)).toEqual(expect.arrayContaining(["Cut audit", "Full audit"]))
+
+        const some = await audits("&q=ut audit&status=COMPLETED&marks=cut")
+        expect(ids(some.data)).toEqual([cut])
+        expect(some.figures).toMatchObject({ total: 1, finished: 1, due: 0, overdue: 0, averagePct: 66.7 })
+        expect(ids((await audits("&q=Full audit&marks=full")).data)).toEqual([full])
+        expect((await audits("&q=Full audit&marks=cut")).figures).toMatchObject({ total: 1, averagePct: 100 })
+        expect((await call("worker", "get", "/checklist-instances/audits")).status).toBe(403)
+
+        const listed = async (query: string) => ids((await call("admin", "get", `/checklist-instances?storeId=${storeId}&from=${today}&to=${today}&limit=200&${query}`)).body.data as { id: string }[])
+        for (const query of ["withoutAudits=1", "cadence=DAILY"]) {
+            const runs = await listed(query)
+            expect(runs).toContain(checklist)
+            expect(runs).not.toContain(full)
+        }
+        expect(await listed("")).toEqual(expect.arrayContaining([checklist, full]))
+    })
 })

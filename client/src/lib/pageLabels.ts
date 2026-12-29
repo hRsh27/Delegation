@@ -11,6 +11,7 @@ const PAGE_LABELS: { pattern: RegExp; label: string }[] = [
   { pattern: /^\/work/, label: 'Work list' },
   { pattern: /^\/events/, label: 'Events' },
   { pattern: /^\/checklists\/team/, label: 'Team checklists' },
+  { pattern: /^\/checklists\/audit-history/, label: 'Audit history' },
   { pattern: /^\/checklists\/history/, label: 'Checklist history' },
   { pattern: /^\/checklists\/approvals/, label: 'Approvals' },
   { pattern: /^\/checklists\/weekly/, label: 'Checklist report' },

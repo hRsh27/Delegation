@@ -326,6 +326,32 @@ export type ChecklistInstancePage = {
 
 type PageParams = { page?: number; limit?: number };
 
+export type AuditRunSort = 'recent' | 'low' | 'high' | 'title';
+
+/** What the audit history can be narrowed by. Days are plain dates, such as 2026-12-29. */
+export type AuditRunsFilter = {
+  from?: string;
+  to?: string;
+  q?: string;
+  storeId?: string;
+  departmentId?: string;
+  assigneeId?: string;
+  definitionId?: string;
+  recurrence?: ChecklistRecurrence;
+  status?: ChecklistInstanceStatus;
+  approval?: ChecklistVerificationStatus;
+  /** Finished audits that kept every mark, or lost some. */
+  marks?: 'full' | 'cut';
+  sort?: AuditRunSort;
+};
+
+export type AuditRunsPage = ApiResponse<ChecklistInstance[]> & {
+  meta: ChecklistInstancePage;
+  figures: { total: number; finished: number; due: number; overdue: number; averagePct: number | null };
+  /** The audits to choose from in this period and these places. */
+  audits: { id: string; name: string }[];
+};
+
 export type ApprovalResponseStatus = 'pending' | 'approved' | 'sent_back';
 
 export type ApprovalCounts = { total: number; pending: number; approved: number; sentBack: number };
@@ -541,12 +567,15 @@ export const checklistInstanceApi = {
     filter: {
       status?: ChecklistInstanceStatus; storeId?: string; recurrence?: ChecklistRecurrence; cadence?: ChecklistCadence; verificationStatus?: ChecklistVerificationStatus; departmentId?: string; assigneeIds?: string[];
       from?: string; to?: string;
+      /** Leaves out runs that closed or finished on an earlier day. */
+      current?: boolean;
     } = {},
     paging: PageParams = {},
   ) =>
     apiFetch<ApiResponse<ChecklistInstance[]> & { meta: ChecklistInstancePage }>(
       `/checklist-instances/mine${buildQuery({
         ...filter,
+        current: filter.current ? '1' : undefined,
         assigneeIds: filter.assigneeIds?.length ? filter.assigneeIds.join(',') : undefined,
         ...paging,
       })}`,
@@ -629,15 +658,20 @@ export const checklistInstanceApi = {
       `/checklist-instances${buildQuery({ definitionId, ...paging })}`,
     ).then(r => ({ ...r, data: normalizeInstances(r.data) })),
 
-  list: (filter: { storeId?: string; assigneeId?: string; definitionId?: string; status?: ChecklistInstanceStatus; cadence?: ChecklistCadence; from?: string; to?: string; includeDeleted?: boolean; excludeOwn?: boolean; sort?: ChecklistRunSort; q?: string } & PageParams = {}) =>
+  list: (filter: { storeId?: string; assigneeId?: string; definitionId?: string; status?: ChecklistInstanceStatus; cadence?: ChecklistCadence; withoutAudits?: boolean; from?: string; to?: string; includeDeleted?: boolean; excludeOwn?: boolean; sort?: ChecklistRunSort; q?: string } & PageParams = {}) =>
     apiFetch<ApiResponse<ChecklistInstance[]> & { meta: ChecklistInstancePage }>(
       `/checklist-instances${buildQuery({
         ...filter,
+        withoutAudits: filter.withoutAudits ? '1' : undefined,
         excludeOwn: filter.excludeOwn ? '1' : undefined,
         from: filter.from ? toDayParam(filter.from) : undefined,
         to: filter.to ? toDayParam(filter.to) : undefined,
       })}`,
     ).then(r => ({ ...r, data: normalizeInstances(r.data) })),
+
+  getAuditRuns: (filter: AuditRunsFilter & PageParams = {}) =>
+    apiFetch<AuditRunsPage>(`/checklist-instances/audits${buildQuery(filter)}`)
+      .then(r => ({ ...r, data: normalizeInstances(r.data) })),
 
   getPendingVerification: (paging: PageParams = {}) =>
     apiFetch<ApiResponse<ChecklistInstance[]> & { meta: ChecklistInstancePage }>(

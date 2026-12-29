@@ -28,7 +28,7 @@ import { inCadence, type ChecklistCadence } from "./checklistCadence.js"
 import { AppError } from "../../utils/AppError.js"
 import { notificationService } from "../notifications/notification.service.js"
 import { ticketService } from "../tickets/ticket.service.js"
-import { closedBeforeTodayExpr, missedInstanceIds, localNowSql, runDeadlineSql } from "./checklistMissedRun.js"
+import { closedBeforeTodayExpr, currentRunSql, missedInstanceIds, localNowSql, runDeadlineSql } from "./checklistMissedRun.js"
 import { headClosingMs, hasRunDeadlinePassed, isRunEnded, runClosingMs, runPhase } from "./checklistRunEnd.js"
 import { completedAsHeadSql, runFillerIds } from "./checklistHeadAccess.js"
 import { headDepartmentIdsOf, headLooksAfterRunSql } from "./checklistHeadDepartments.js"
@@ -566,6 +566,10 @@ export type InstanceListFilter = {
     recurrence?: InstanceRecurrence
     /** A tab of the checklist lists: a group of recurrences, e.g. Weekly covers weekly and twice-weekly runs, or every audit. */
     cadence?: ChecklistCadence
+    /** Checklists only: audits have a history of their own. */
+    withoutAudits?: boolean
+    /** Leaves out runs that closed or finished on an earlier day. */
+    currentOnly?: boolean
     verificationStatus?: InstanceVerificationStatus
     assigneeId?: string
     includeDeleted?: boolean
@@ -630,6 +634,8 @@ export const instanceConditions = (filter: InstanceListFilter): SQL | undefined 
     if (filter.status && NOT_FINISHED_STATUSES.includes(filter.status) && !filter.from) conditions.push(inWindowExpr())
     if (filter.recurrence) conditions.push(eq(checklistInstances.recurrence, filter.recurrence))
     if (filter.cadence) conditions.push(inCadence(checklistInstances, filter.cadence))
+    if (filter.currentOnly) conditions.push(currentRunSql)
+    if (filter.withoutAudits) conditions.push(eq(checklistInstances.scoringMode, "RULE"))
     if (filter.verificationStatus) conditions.push(eq(checklistInstances.verificationStatus, filter.verificationStatus))
     if (filter.from) conditions.push(gt(checklistInstances.periodEnd, dayStartUtc(asOrgDay(filter.from))))
     if (filter.to) conditions.push(lt(checklistInstances.periodStart, dayStartUtc(addDays(asOrgDay(filter.to), 1))))

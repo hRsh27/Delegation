@@ -42,7 +42,7 @@ const STATE_RULES: readonly { when: (v: InstanceView, run: ChecklistInstance) =>
 
 const metaOf = (v: InstanceView, run: ChecklistInstance, storeName: string | undefined) => [
   storeName ? formatDate(run.periodStart) : null,
-  v.closedAt ? `Closed ${v.closedAt}` : !v.isComplete && v.deadlineTime ? `Due ${v.deadlineTime}` : null,
+  v.closedAt ? `Closed at ${v.closedAt}` : !v.isComplete && v.deadlineTime ? `Due ${v.deadlineTime}` : null,
   v.doneLate ? 'Done late' : null,
 ].filter(Boolean).join(' · ');
 

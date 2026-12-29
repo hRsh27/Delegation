@@ -390,7 +390,7 @@ export const getInstanceView = (instance: ViewableInstance, now: number = Date.n
     inLateWindow: isInstanceInLateWindow(instance, isComplete, now),
     lateUntil: instanceLateUntilLabel(instance),
     closed,
-    closedAt: closed ? formatDayTimeUtc(new Date(instanceClosing(instance) + ORG_TZ_OFFSET_MS)) : null,
+    closedAt: closed ? describeInstanceEnd(instanceClosing(instance)) : null,
     opensOn: instanceOpensOnLaterDay(instance),
     dueInDays: instanceDueInDays(instance, now),
   };
