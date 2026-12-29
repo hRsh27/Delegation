@@ -202,13 +202,14 @@ export const LabelsField = ({ tags, selectedIds, onChange, canCreate, disabled =
 
   const heading = !hideHeading && (
     <label className={FIELD_LABEL_CLASS}>
-      <TagIcon size={14} className="shrink-0 text-text-light" aria-hidden="true" />
+      <TagIcon size={14} className="shrink-0 text-text-light max-sm:hidden" aria-hidden="true" />
       Labels
-      <span className="ml-auto inline-flex h-5 min-w-9 items-center justify-center rounded-full bg-surface-hover px-2 t-meta font-display font-semibold text-text-muted tabular-nums">
-        {selectedIds.length}/{MAX_LABELS}
-      </span>
+      {selectedIds.length > 0 && <span className="ml-auto t-meta font-display text-text-muted tabular-nums">{selectedIds.length} of {MAX_LABELS}</span>}
     </label>
   );
+
+  // Nothing to pick and no right to make one: the field would only be a heading.
+  if (!hideHeading && !canCreate && tags.length === 0) return null;
 
   if (disabled) {
     return (

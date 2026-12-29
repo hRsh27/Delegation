@@ -8,8 +8,8 @@ import { endOfDay } from './taskDisplay';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckSquare, Check, FileEdit, Type, AlignLeft, Building2, UserCheck, CalendarDays, Repeat, Flag, AlertCircle, ShieldQuestion } from 'lucide-react';
-import { Input, Modal, DatePicker, Button, NoticeBanner, useConfirm } from '../../components';
+import { CheckSquare, Check, FileEdit, Type, AlignLeft, Building2, UserCheck, CalendarDays, Flag, AlertCircle, ShieldQuestion } from 'lucide-react';
+import { Input, Modal, DatePicker, Button, useConfirm } from '../../components';
 import type { DateRangeValue } from '../../components';
 import { useCreateTaskWithAttachmentsMutation, useAssignableUsersQuery } from './hook';
 import { assignableUsersQueryOptions } from '../tickets/hook';
@@ -316,7 +316,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full gap-3">
           <div className="min-w-0 sm:flex-1">{statusLine}</div>
 
-          <div className={`grid ${canSaveDraft ? 'grid-cols-2' : 'grid-cols-1'} sm:flex sm:items-center sm:justify-end gap-2 sm:gap-3 shrink-0`}>
+          <div className={`grid ${canSaveDraft ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-1'} sm:flex sm:items-center sm:justify-end gap-2 sm:gap-3 shrink-0`}>
             <Button type="button" variant="outline" size="sm" onClick={() => void cancel()} disabled={isBusy} className="hidden sm:inline-flex font-display">
               Cancel
             </Button>
@@ -391,7 +391,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
                   value={field.value ?? ''}
                   onChange={field.onChange}
                   rows={5}
-                  placeholder="e.g. Check every counter's hallmark records against the register, note any gaps, and send the list to the manager by Friday."
+                  placeholder="e.g. Check the hallmark records against the register and note any gaps."
                   toolbar={<AttachFilesToolbar onFiles={(list) => setFiles((prev) => [...prev, ...Array.from(list)])} disabled={isBusy} />}
                 >
                   {files.length > 0 && (
@@ -405,17 +405,6 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
 
         <div className={FORM_PANEL_CLASS}>
           <StepHeading step={2} title="Who and when" />
-
-          {needsHeadOk && (
-            <NoticeBanner tone="warning" icon={ShieldQuestion}>
-              <span className="font-semibold">
-                {approvalDepartmentNames.length > 1
-                  ? `The ${approvalNamesLabel} heads each approve this first.`
-                  : approvalNamesLabel ? `The ${approvalNamesLabel} head approves this first.` : 'The department head approves this first.'}
-              </span>{' '}
-              Work starts once {approvalDepartmentNames.length > 1 ? 'every head says' : 'they say'} yes. If one declines, you will see why.
-            </NoticeBanner>
-          )}
 
           <div id={DEPARTMENT_FIELD_ID}>
             <FormField
@@ -447,6 +436,20 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
               />
             </FormField>
           </div>
+
+          {needsHeadOk && (
+            <p role="status" className="flex items-start gap-1.5 t-meta font-display text-text-secondary">
+              <ShieldQuestion className="mt-0.5 size-4 shrink-0 text-text-muted" aria-hidden />
+              <span className="min-w-0">
+                <span className="font-semibold text-text">
+                  {approvalDepartmentNames.length > 1
+                    ? `The ${approvalNamesLabel} heads each approve this first.`
+                    : approvalNamesLabel ? `The ${approvalNamesLabel} head approves this first.` : 'The department head approves this first.'}
+                </span>{' '}
+                Work starts after that.
+              </span>
+            </p>
+          )}
 
           {canName && (
             <FormField
@@ -485,21 +488,15 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
             />
           </FormField>
 
-          <FormField
-            label="Repeat"
-            icon={<Repeat size={14} className="text-text-light" />}
-            optional
-          >
-            <RepeatPicker
-              enabled={repeatOn}
-              onEnabledChange={setRepeatOn}
-              draft={repeat}
-              onDraftChange={setRepeat}
-              result={repeatResult}
-              dueDate={dueIso}
-              disabled={isBusy}
-            />
-          </FormField>
+          <RepeatPicker
+            enabled={repeatOn}
+            onEnabledChange={setRepeatOn}
+            draft={repeat}
+            onDraftChange={setRepeat}
+            result={repeatResult}
+            dueDate={dueIso}
+            disabled={isBusy}
+          />
 
           <FormField
             label="Priority"

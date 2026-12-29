@@ -1,3 +1,4 @@
+import { Repeat } from 'lucide-react';
 import { DatePicker, MonthDayPicker, Segmented, Switch, ToggleChip, WeekdayPicker } from '../../../components';
 import { RepeatDates } from './RepeatDates';
 import { RepeatPreview } from './RepeatPreview';
@@ -73,8 +74,9 @@ export const RepeatPicker = ({ enabled, onEnabledChange, draft, onDraftChange, r
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <label htmlFor="task-repeat-switch" className="t-card font-display font-semibold text-text">
+      <div className="flex min-h-11 items-center justify-between gap-3 sm:min-h-9">
+        <label htmlFor="task-repeat-switch" className="flex items-center gap-1.5 t-label">
+          <Repeat className="size-4 text-text-light max-sm:hidden" aria-hidden />
           Repeat this delegation
         </label>
         <Switch id="task-repeat-switch" checked={enabled} onChange={onEnabledChange} disabled={disabled} />
