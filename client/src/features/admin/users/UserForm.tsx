@@ -34,7 +34,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { FormField, FormPreview, FormSection, ToggleField, ToggleList } from './FormField';
 import { roleRadioOption } from '../customRoles/roleLookTone';
 import { PasswordSharedPanel, PasswordVisibilityToggle, ResetPasswordSection } from './PasswordPanels';
-import { MIN_PASSWORD_LENGTH, copyText, generatePassword } from './passwordTools';
+import { MIN_PASSWORD_LENGTH, copyText, generatePassword, passwordProblem } from './passwordTools';
 import { fullName } from './userDisplay';
 
 const buildUserSchema = (isEditing: boolean) =>
@@ -64,13 +64,7 @@ const buildUserSchema = (isEditing: boolean) =>
     })
     .superRefine((data, ctx) => {
       if (isEditing) return;
-      const pw = data.password ?? '';
-      const message =
-        pw.length < MIN_PASSWORD_LENGTH ? `Use at least ${MIN_PASSWORD_LENGTH} characters`
-        : pw.length > 72 ? 'Use at most 72 characters'
-        : !/[A-Z]/.test(pw) ? 'Add a capital letter'
-        : !/[0-9]/.test(pw) ? 'Add a number'
-        : null;
+      const message = passwordProblem(data.password ?? '');
       if (message) ctx.addIssue({ code: 'custom', path: ['password'], message });
     });
 

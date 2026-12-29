@@ -24,6 +24,16 @@ export const generatePassword = (length = 12) => {
 };
 
 export const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 72;
+
+/** What a new password still needs, in plain words, or null when it is fine. */
+export const passwordProblem = (password: string): string | null => {
+  if (password.length < MIN_PASSWORD_LENGTH) return `Use at least ${MIN_PASSWORD_LENGTH} characters`;
+  if (new TextEncoder().encode(password).length > MAX_PASSWORD_LENGTH) return `Use at most ${MAX_PASSWORD_LENGTH} characters`;
+  if (!/[A-Z]/.test(password)) return 'Add a capital letter';
+  if (!/[0-9]/.test(password)) return 'Add a number';
+  return null;
+};
 
 export const copyText = async (text: string, what = 'Password') => {
   try {

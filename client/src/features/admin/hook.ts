@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../context/AuthContext";
-import { adminApi, type AdminUser, type BulkUpdateUsersPayload, type CreateUserPayload, type ImportUserPayload, type UpdateUserPayload } from "../../api/admin";
+import { adminApi, type AdminUser, type BulkUpdateUsersPayload, type CreateUserPayload, type ImportSignIn, type ImportUserPayload, type UpdateUserPayload } from "../../api/admin";
 import { departmentApi, type CreateDepartmentPayload, type UpdateDepartmentPayload } from "../../api/departments";
 import { customRoleApi, type CreateCustomRolePayload, type UpdateCustomRolePayload } from "../../api/customRoles";
 import { storeApi, type CreateStorePayload, type UpdateStorePayload } from "../../api/stores";
@@ -155,12 +155,13 @@ export const useUserImportPreviewMutation = () =>
 export const useImportUsersMutation = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ users, sendSetupCode }: { users: ImportUserPayload[]; sendSetupCode: boolean }) => adminApi.importMany(users, sendSetupCode).then((r) => r.data),
+        mutationFn: ({ users, signIn }: { users: ImportUserPayload[]; signIn: ImportSignIn }) => adminApi.importMany(users, signIn).then((r) => r.data),
         onError: (err) => toast.error(errorMessage(err, "Couldn't add these people. Try again.")),
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: USER_KEYS.all });
             queryClient.invalidateQueries({ queryKey: ['assignable-users'] });
             queryClient.invalidateQueries({ queryKey: ['org-structure'] });
+            queryClient.invalidateQueries({ queryKey: DEPARTMENT_KEY.all });
         },
     });
 };

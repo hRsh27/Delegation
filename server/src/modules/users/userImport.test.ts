@@ -55,6 +55,21 @@ describe("userRowsFromRecords", () => {
         ])
     })
 
+    it("reads a designation as what the person does, unless it names an app role", () => {
+        const { rows, unknownColumns } = rowsOf([
+            { Name: "A", Email: "a@example.com", Designation: "Sales  Assistant", Status: "Active" },
+            { Name: "B", Email: "b@example.com", Designation: "Manager", Status: "Inactive" },
+            { Name: "C", Email: "c@example.com", Designation: "Manager", Role: "User" },
+        ])
+        expect(rows.map((r) => [r.role, r.roleMatched, r.occupation, r.left])).toEqual([
+            ["USER", true, "Sales Assistant", false],
+            ["MANAGER", true, null, true],
+            ["USER", true, "Manager", false],
+        ])
+        expect(rows.map(rowProblem)).toEqual([null, null, null])
+        expect(unknownColumns).toEqual([])
+    })
+
     it("never maps to admin, owner or PC roles", () => {
         const { rows } = rowsOf([{ Name: "A", Email: "a@example.com", Role: "Admin" }, { Name: "B", Email: "b@example.com", Role: "PC" }])
         expect(rows.every((r) => !r.roleMatched)).toBe(true)

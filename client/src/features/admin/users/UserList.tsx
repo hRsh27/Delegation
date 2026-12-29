@@ -424,7 +424,7 @@ export const UserList = () => {
 
       <div ref={stageRef} className="relative flex flex-col gap-3">{renderContent()}</div>
 
-      {importing && <UserImportModal onClose={() => setImporting(false)} />}
+      {importing && <UserImportModal people={users} departments={departments ?? []} stores={stores ?? []} onClose={() => setImporting(false)} />}
 
       {view !== 'group' && (
         <PageNav page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} className="pt-1" />
