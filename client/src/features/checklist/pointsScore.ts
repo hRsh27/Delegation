@@ -132,6 +132,12 @@ export const floorPoints = (items: readonly PointScorable[]): FloorTally[] => {
 
 export const isPointsScored = (run: { scoringMode?: string | null }): boolean => run.scoringMode === 'POINTS';
 
+/** What to call a run in a sentence. */
+export const runNoun = (run: { scoringMode?: string | null }, capital = false): string => {
+  const noun = isPointsScored(run) ? 'audit' : 'checklist';
+  return capital ? noun[0].toUpperCase() + noun.slice(1) : noun;
+};
+
 /** Whether anyone checked on a run has something missing. Keep in step with the server's hasMissingTicks. */
 export const hasMissingTicks = (items: readonly PointScorable[]): boolean =>
   items.some((item) => item.itemType === 'AUDIT' && !item.isNotApplicable && !item.waivedAt

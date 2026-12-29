@@ -19,7 +19,7 @@ import { canCompleteAllRun, canSelfCompleteAllRun, canWaiveRun } from './canWaiv
 import { answerRightsOf } from './answerRights';
 import { NO_MARKS_TEXT, marksOptions, type MarksShow } from './marksFilter';
 import { AuditScorePanel, AuditSectionHeading } from './AuditScorePanel';
-import { finishesOnMarks, isFinishedOnMarks, isPointsScored, markStateOf, sectionPoints, sectionStarting } from '../pointsScore';
+import { finishesOnMarks, isFinishedOnMarks, isPointsScored, markStateOf, runNoun, sectionPoints, sectionStarting } from '../pointsScore';
 import { AuditRunContext } from './itemNumber';
 import { STICKY_HEAD, focusRow, rowDomId, rowInView } from './focusRow';
 import { ReviewEditsProvider } from './ReviewEditsProvider';
@@ -49,11 +49,13 @@ import { countedItems } from '../photoOwed';
 import { RunVerificationChip } from './RunVerificationChip';
 import { KeyDates } from './KeyDates';
 import { useAuth } from '../../../context/AuthContext';
-import { submitSummaryOf, useSubmitRun } from './fill/useSubmitRun';
+import { submitSummaryOf } from './fill/submitSummary';
+import { useSubmitRun } from './fill/useSubmitRun';
 import { FillBottomBar } from './fill/FillBottomBar';
 import { ChecklistHeadline } from './ChecklistHeadline';
 import { ChecklistScoreBreakdown } from './ChecklistScoreBreakdown';
 import { FillAside } from './fill/FillAside';
+import { useAuditCompleted } from './fill/useAuditCompleted';
 import { CheckGroupChooser } from './fill/CheckGroupChooser';
 import { CheckGroupContext } from './fill/checkGroups';
 import { useCheckGroup } from './fill/useCheckGroup';
@@ -117,7 +119,8 @@ export const ChecklistInstanceDetail = () => {
   const submitSummary = useCallback(() => submitSummaryOf(instance ?? { title: 'this checklist', items: NO_ITEMS }), [instance]);
   const backToTeam = useCallback(() => navigate('/checklists/team', { viewTransition: true }), [navigate]);
   const goBackToList = useGoBack('/checklists', { replace: true });
-  const submit = useSubmitRun(instanceId, submitSummary, instance?.canCompleteAsHead ? backToTeam : goBackToList, !!instance && finishesOnMarks(instance));
+  const { onSubmitted, popup: completedPopup } = useAuditCompleted(instance?.canCompleteAsHead ? backToTeam : goBackToList);
+  const submit = useSubmitRun(instanceId, submitSummary, onSubmitted, !!instance && finishesOnMarks(instance));
   const sentBackId = instance?.verificationStatus === 'REJECTED' && user?.role !== 'ADMIN' && user?.role !== 'PC' ? instance.id : null;
   useEffect(() => { if (sentBackId) haptic('warning'); }, [sentBackId]);
   const { data: myExtraDays } = useMyExtraWorkingDaysQuery();
@@ -159,9 +162,9 @@ export const ChecklistInstanceDetail = () => {
         <span className="flex items-center justify-center size-12 rounded-lg border border-border/60 bg-muted/60 text-text-muted">
           <ClipboardX className="size-6" strokeWidth={2.25} aria-hidden />
         </span>
-        <h1 className="t-section font-display font-bold text-text">This checklist run is no longer available</h1>
+        <h1 className="t-section font-display font-bold text-text">This is no longer available</h1>
         <p className="text-sm font-display text-text-muted max-w-sm">
-          It may have been part of a checklist that's since been deleted.
+          Its checklist or audit may have been deleted.
         </p>
         <Button variant="outline" size="sm" onClick={() => navigate('/checklists', { viewTransition: true })}>
           <ArrowLeft size={16} aria-hidden />
@@ -174,7 +177,7 @@ export const ChecklistInstanceDetail = () => {
   if (isError || !instance) {
     return (
       <div className="w-full">
-        <InlineError message="We couldn't load this checklist. Check your connection and try again." onRetry={() => refetch()} />
+        <InlineError message="We couldn't load this. Check your connection and try again." onRetry={() => refetch()} />
       </div>
     );
   }
@@ -182,7 +185,7 @@ export const ChecklistInstanceDetail = () => {
   const { done, total, progress, isComplete, overdue, chipStatus, compliance, verification, doneLate } = getInstanceView(instance, now);
   const labels = instance as typeof instance & RunLabels;
   const isAudit = isPointsScored(instance);
-  const noun = isAudit ? 'audit' : 'checklist';
+  const noun = runNoun(instance);
   const counted = countedItems(instance);
   const sections = isAudit ? sectionPoints(counted) : [];
   const isMine = !!user && instance.assigneeIds.includes(user.id);
@@ -326,7 +329,7 @@ export const ChecklistInstanceDetail = () => {
   const changeAnswers = changeMsLeft > 0 && (
     <span className="flex flex-wrap items-center justify-between gap-2 pt-2">
       <span className="t-meta text-text-secondary">
-        Spotted a mistake? You can change answers for {changeMinutesLeft} more {changeMinutesLeft === 1 ? 'minute' : 'minutes'}. Every answer is kept; submit again when done.
+        Spotted a mistake? You can change answers for {changeMinutesLeft} more {changeMinutesLeft === 1 ? 'minute' : 'minutes'}, then submit again.
       </span>
       <Button
         variant="outline"
@@ -377,6 +380,7 @@ export const ChecklistInstanceDetail = () => {
             </div>
           ) : undefined}
         />
+        {completedPopup}
         {isAdminOrPC && <RunActivityDialog open={activityOpen} onClose={() => setActivityOpen(false)} instanceId={instance.id} items={instance.items} />}
       </div>
     );
@@ -420,9 +424,9 @@ export const ChecklistInstanceDetail = () => {
           {doneLate && <IconChip icon={Clock} tone="bg-status-progress" label="Done late" iconOnlyOnMobile />}
           {overtime && <IconChip icon={Clock} tone="bg-status-progress" label={`Overtime: ${overtime.reason}`} iconOnlyOnMobile />}
           {toSubmit && <RunVerificationChip instance={instance} />}
-          {!toSubmit && instance.verificationStatus !== 'NOT_SUBMITTED' && (
+          {!toSubmit && !finishedOnMarks && instance.verificationStatus !== 'NOT_SUBMITTED' && (
             <ApprovalStatusChip
-              status={finishedOnMarks ? 'SUBMITTED' : instance.verificationStatus}
+              status={instance.verificationStatus}
               label={verification.label}
               compactOnMobile={!isAudit}
             />
@@ -433,7 +437,7 @@ export const ChecklistInstanceDetail = () => {
           {isLocked && instance.verifiedAt && isAdminOrPC && (
             <VerifiedAtChip timestamp={instance.verifiedAt} />
           )}
-          {instance.submittedAt && instance.verificationStatus !== 'NOT_SUBMITTED' && instance.verificationStatus !== 'REJECTED' && !instance.verifiedAt && (
+          {instance.submittedAt && !finishedOnMarks && instance.verificationStatus !== 'NOT_SUBMITTED' && instance.verificationStatus !== 'REJECTED' && !instance.verifiedAt && (
             <span className="hidden t-meta font-medium text-text-muted sm:inline">
               Submitted{isAdminOrPC ? ` ${formatDateTime(instance.submittedAt)}` : ''}{instance.submittedByName ? ` by ${instance.submittedByName}` : ''}
             </span>
@@ -466,14 +470,16 @@ export const ChecklistInstanceDetail = () => {
             <p className="t-meta font-display text-text-muted">
               {left} {left === 1 ? 'question is' : 'questions are'} still open.
             </p>
-            <CompleteAllAction instanceId={instance.id} openCount={left} />
+            <CompleteAllAction instanceId={instance.id} openCount={left} onDone={isAudit ? onSubmitted : undefined} />
           </div>
         )}
       </div>
 
       {isAudit && <AuditScorePanel items={counted} done={done} total={total} />}
       {isAudit && !choosing && instance.items.length > 0 && (
-        <SlidingTabs label="Show questions" size="sm" fill="phone" value={show} options={showOptions} onChange={changeShow} className="self-start max-sm:self-stretch" />
+        <SlidingTabs label="Show questions" size="sm" fill="phone" value={show} options={showOptions} onChange={changeShow}
+          // While it is being filled on a phone, Next finds the open questions. The marks filter comes once there is something to look back on.
+          className={cn('self-start max-sm:self-stretch', filling && left > 0 && show === 'all' && 'max-sm:hidden')} />
       )}
 
       {showBanners && (
@@ -511,14 +517,14 @@ export const ChecklistInstanceDetail = () => {
             <NoticeBanner tone="info" icon={ShieldQuestion}>
               Submitted{instance.submittedByName ? ` by ${instance.submittedByName}` : ''}{isAdminOrPC && instance.submittedAt ? ` on ${formatDateTime(instance.submittedAt)}` : ''}. {instance.approvalStage === 'HOD' ? 'With the department head now. After they approve, PC gives the final OK.' : instance.hodApprovedAt ? 'The department head approved it. Waiting for the final OK from PC.' : 'Waiting for approval from PC.'}
               {filledItAsHead && !isMine && ' You completed it for your team, so someone else approves it.'}
-              {isHeadViewer && !reviewsThis && !isMine && !filledItAsHead && ' You can see it because it is your team\'s checklist. Only the reviewer picked on it can approve it.'}
+              {isHeadViewer && !reviewsThis && !isMine && !filledItAsHead && ' You can see it because it is your team\'s. Only the reviewer picked on it can approve it.'}
               {changeAnswers}
             </NoticeBanner>
           )}
 
           {finishedOnMarks && (
             <NoticeBanner tone="success" icon={ClipboardCheck}>
-              Submitted{instance.submittedByName ? ` by ${instance.submittedByName}` : ''}{isAdminOrPC && instance.submittedAt ? ` on ${formatDateTime(instance.submittedAt)}` : ''}. The marks are final, no approval needed.
+              <span className="font-semibold">Audit completed</span>{instance.submittedByName ? ` by ${instance.submittedByName}` : ''}{isAdminOrPC && instance.submittedAt ? ` on ${formatDateTime(instance.submittedAt)}` : ''}. No approval needed.
               {changeAnswers}
             </NoticeBanner>
           )}
@@ -543,7 +549,7 @@ export const ChecklistInstanceDetail = () => {
           {instance.items.length === 0 && (
             <EmptyState
               icon={ListTodo}
-              title="No questions in this checklist"
+              title={`No questions in this ${noun}`}
               description={isAdminOrPC ? 'Add questions to the template. New runs pick them up.' : 'There is nothing to fill in here. Ask your coordinator if that looks wrong.'}
               action={isAdminOrPC ? { label: 'Edit template', icon: Pencil, onClick: () => navigate(`/admin/scheduled-checklists/builder/${instance.definitionId}`, { viewTransition: true }) } : undefined}
             />
@@ -637,7 +643,7 @@ export const ChecklistInstanceDetail = () => {
               onNext={left > 0 ? goToNext : undefined}
               onGoToPhoto={goToQuestion}
               late={isAudit ? null : lateChip}
-              selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={goBackToList} /> : undefined}
+              selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={onSubmitted} /> : undefined}
               history={isAudit && fillerCanChange && <UndoRedoButtons runId={instance.id} onShow={showChanged} />}
             />
           )}
@@ -648,7 +654,7 @@ export const ChecklistInstanceDetail = () => {
           <FillAside
             title="Your progress"
             progress={fillProgress}
-            completion={progress}
+            completion={isAudit ? null : progress}
             compliance={isAudit ? null : compliance}
             late={lateChip}
             canSubmit={canSubmit}
@@ -656,12 +662,13 @@ export const ChecklistInstanceDetail = () => {
             submit={submit}
             onNext={filling && left > 0 ? goToNext : undefined}
             onGoToPhoto={goToQuestion}
-            selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={goBackToList} /> : undefined}
+            selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={onSubmitted} /> : undefined}
             history={isAudit && fillerCanChange && <UndoRedoButtons runId={instance.id} onShow={showChanged} labelled />}
           />
         )}
       </div>
     </div>
+    {completedPopup}
     {isAdminOrPC && (
       <RunActivityDialog open={activityOpen} onClose={() => setActivityOpen(false)} instanceId={instance.id} items={instance.items} />
     )}

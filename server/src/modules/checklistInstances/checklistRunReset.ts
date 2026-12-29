@@ -17,6 +17,7 @@ import { emitChecklistEvent } from "../../sockets/checklistEvent.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { dropChecklistSummaries, getPopulatedInstanceById } from "./checklistInstanceShared.js"
 import { assertRunOpenForUser } from "./checklistMissedRun.js"
+import { runNoun } from "./runNoun.js"
 
 /** Every answer a person can give on a question, back to empty. The questions, people and settings stay. */
 export const CLEARED_ITEM = {
@@ -57,15 +58,15 @@ type ResetMode = "full" | "filler"
  * it is still theirs to fill: not submitted yet and not closed.
  */
 const resetModeFor = async (
-    instance: { id: string; verificationStatus: string },
+    instance: { id: string; verificationStatus: string; scoringMode: string },
     user: AccessTokenPayload,
 ): Promise<ResetMode> => {
     if (isAdminOrPc(user.role)) return "full"
     const assignee = await db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees)
         .where(and(eq(checklistInstanceAssignees.instanceId, instance.id), eq(checklistInstanceAssignees.userId, user.sub))).limit(1)
-    if (!assignee.length) throw AppError.forbidden("Only the people on this checklist, PC or an admin can reset it.")
+    if (!assignee.length) throw AppError.forbidden(`Only the people on this ${runNoun(instance)}, PC or an admin can reset it.`)
     if (instance.verificationStatus !== "NOT_SUBMITTED") {
-        throw AppError.badRequest("This checklist is already submitted. Use Change answers within 30 minutes, or ask PC or an admin.")
+        throw AppError.badRequest(`This ${runNoun(instance)} is already submitted. Use Change answers within 30 minutes, or ask PC or an admin.`)
     }
     await assertRunOpenForUser(instance.id, user)
     return "filler"

@@ -3,8 +3,16 @@ import { users } from '../../db/schema/core.js';
 import { eq, and, inArray } from 'drizzle-orm';
 import { coordinatorReviewerIds, isCoordinatorRun } from '../checklistInstances/checklistCoordinatorRun.js';
 import { headDepartmentIdsOf } from '../checklistInstances/checklistHeadDepartments.js';
+import { checklistInstances } from '../../db/schema/index.js';
+import { runNoun } from '../checklistInstances/runNoun.js';
 import { notifyMany, formatWaiting, type VerifiableChecklistInstance } from './notificationCore.js';
 import type { ChecklistExhibitionReset } from '../../db/schema/checklistDefinition.js';
+
+/** "Checklist" or "Audit", for the title of a notice about a run. */
+const runTitleOf = async (instance: { _id: string }): Promise<'Checklist' | 'Audit'> => {
+  const [run] = await db.select({ scoringMode: checklistInstances.scoringMode }).from(checklistInstances).where(eq(checklistInstances.id, instance._id)).limit(1);
+  return run && runNoun(run) === 'audit' ? 'Audit' : 'Checklist';
+};
 
 export const notifyChecklistPendingVerification = async (instance: VerifiableChecklistInstance) => {
   let recipientIds: string[];
@@ -22,7 +30,7 @@ export const notifyChecklistPendingVerification = async (instance: VerifiableChe
 
   return notifyMany(recipientIds, {
     type: 'CHECKLIST_PENDING_VERIFICATION',
-    title: 'Checklist awaiting verification',
+    title: `${await runTitleOf(instance)} awaiting verification`,
     message: `"${instance.title}" is ready for your review.`,
     checklistInstanceId: instance._id.toString(),
   });
@@ -32,7 +40,7 @@ export const notifyChecklistAwaitingHead = async (instance: VerifiableChecklistI
   if (!headIds.length) return notifyChecklistPendingVerification(instance);
   return notifyMany(headIds, {
     type: 'CHECKLIST_PENDING_VERIFICATION',
-    title: 'Checklist waiting for you',
+    title: `${await runTitleOf(instance)} waiting for you`,
     message: `"${instance.title}" was submitted by your team. Approve it to send it on to PC, or send it back.`,
     checklistInstanceId: instance._id.toString(),
   });
@@ -67,7 +75,7 @@ export const notifyChecklistApprovalReminder = async (instance: VerifiableCheckl
 
   const sent = await notifyMany(recipientIds, {
     type: 'CHECKLIST_PENDING_VERIFICATION',
-    title: 'Checklist waiting for approval',
+    title: `${await runTitleOf(instance)} waiting for approval`,
     message: `"${instance.title}" has been waiting for approval for ${formatWaiting(instance.hoursWaiting)}.`,
     checklistInstanceId: instance._id.toString(),
   });
@@ -104,7 +112,7 @@ export const notifyChecklistApprovalEscalation = async (instance: VerifiableChec
 
   return notifyMany(recipientIds, {
     type: 'CHECKLIST_PENDING_VERIFICATION',
-    title: 'Checklist still waiting for approval',
+    title: `${await runTitleOf(instance)} still waiting for approval`,
     message: `"${instance.title}" has been waiting for approval for ${formatWaiting(instance.hoursWaiting)} and nobody has reviewed it yet.`,
     checklistInstanceId: instance._id.toString(),
   });
@@ -130,7 +138,7 @@ export const notifyAreaManagersOfChecklistFlag = async (instance: VerifiableChec
 
   return notifyMany(recipientIds, {
     type: 'CHECKLIST_CONDITIONAL_FLAG',
-    title: 'Checklist flagged for review',
+    title: `${await runTitleOf(instance)} flagged for review`,
     message: `"${item.label}" on "${instance.title}" needs attention.`,
     checklistInstanceId: instance._id.toString(),
   });
@@ -153,12 +161,13 @@ export const notifyChecklistOverdue = async (instance: VerifiableChecklistInstan
     : [];
   const pcIds = pcs.map((p) => p.id);
 
+  const noun = await runTitleOf(instance);
   const results = [];
   if (assigneeIds.length) {
     results.push(
       ...(await notifyMany(assigneeIds, {
         type: 'CHECKLIST_OVERDUE',
-        title: instance.draft ? 'Checklist not submitted' : 'Checklist overdue',
+        title: instance.draft ? `${noun} not submitted` : `${noun} overdue`,
         message: instance.draft
           ? `"${instance.title}" is saved as a draft and counts as missed. ${draftTask(instance.draft.photosMissing)}`
           : instance.fillUntil
@@ -172,7 +181,7 @@ export const notifyChecklistOverdue = async (instance: VerifiableChecklistInstan
     results.push(
       ...(await notifyMany(pcIds, {
         type: 'CHECKLIST_OVERDUE_ESCALATION',
-        title: instance.draft ? 'Checklist not submitted' : 'Checklist overdue',
+        title: instance.draft ? `${noun} not submitted` : `${noun} overdue`,
         message: instance.draft
           ? `"${instance.title}" was filled in but never submitted${instance.draft.photosMissing > 0 ? ', and photos are missing' : ''}.`
           : instance.closed
@@ -189,7 +198,7 @@ export const notifyChecklistLateWindowClosing = async (instance: { _id: string; 
   if (!instance.assigneeIds.length) return [];
   return notifyMany(instance.assigneeIds, {
     type: 'CHECKLIST_OVERDUE',
-    title: 'Checklist closing soon',
+    title: `${await runTitleOf(instance)} closing soon`,
     message: `"${instance.title}" closes at ${instance.closesAt}, about ${instance.minutesLeft} min from now. Fill it in before then.`,
     checklistInstanceId: instance._id,
   });
@@ -198,7 +207,7 @@ export const notifyChecklistLateWindowClosing = async (instance: { _id: string; 
 export const notifyChecklistOpened = async (instance: { _id: string; title: string; assigneeIds: string[]; closesAt: string | null }) => {
   return notifyMany(instance.assigneeIds, {
     type: 'CHECKLIST_OPENED',
-    title: 'Checklist is open',
+    title: `${await runTitleOf(instance)} is open`,
     message: instance.closesAt ? `"${instance.title}" is open now. It closes at ${instance.closesAt}.` : `"${instance.title}" is open now.`,
     checklistInstanceId: instance._id,
   });
@@ -207,7 +216,7 @@ export const notifyChecklistOpened = async (instance: { _id: string; title: stri
 export const notifyChecklistDueSoon = async (instance: { _id: string; title: string; assigneeIds: string[]; minutesLeft: number; closesAt: string }) => {
   return notifyMany(instance.assigneeIds, {
     type: 'CHECKLIST_DUE_SOON',
-    title: 'Checklist closing soon',
+    title: `${await runTitleOf(instance)} closing soon`,
     message: `"${instance.title}" closes at ${instance.closesAt}, in about ${instance.minutesLeft} min. Finish it and submit it before then.`,
     checklistInstanceId: instance._id,
   });
@@ -256,7 +265,7 @@ export const notifyChecklistDraftReminder = async (instance: VerifiableChecklist
   if (!assigneeIds.length) return [];
   return notifyMany(assigneeIds, {
     type: 'CHECKLIST_DRAFT_REMINDER',
-    title: 'Finish your checklist',
+    title: `Finish your ${(await runTitleOf(instance)).toLowerCase()}`,
     message: `You started "${instance.title}" but haven't finished it. ${instance.remaining} item${instance.remaining === 1 ? '' : 's'} left.`,
     checklistInstanceId: instance._id.toString(),
   });
@@ -267,7 +276,7 @@ export const notifyChecklistSubmitReminder = async (instance: VerifiableChecklis
   if (!assigneeIds.length) return [];
   return notifyMany(assigneeIds, {
     type: 'CHECKLIST_DRAFT_REMINDER',
-    title: 'Submit your checklist',
+    title: `Submit your ${(await runTitleOf(instance)).toLowerCase()}`,
     message: `"${instance.title}" is saved as a draft, not submitted. ${draftTask(instance.photosMissing)}`,
     checklistInstanceId: instance._id.toString(),
   });

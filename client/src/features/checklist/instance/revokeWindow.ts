@@ -15,5 +15,6 @@ export const revokeMsLeft = (submittedAt: string | null | undefined, now: number
   if (!submittedAt) return 0;
   const sent = new Date(submittedAt).getTime();
   if (!Number.isFinite(sent)) return 0;
-  return Math.max(0, sent + REVOKE_WINDOW_MS - now);
+  // A phone's clock can run a little behind the server's; it still never shows more than the whole window.
+  return Math.min(REVOKE_WINDOW_MS, Math.max(0, sent + REVOKE_WINDOW_MS - now));
 };

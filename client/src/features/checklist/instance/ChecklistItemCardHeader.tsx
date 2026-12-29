@@ -36,10 +36,11 @@ export const ChecklistItemCardHeader = ({ item, interactive, onReopen, reopenPen
   // PC and Admin see both times on every screen: a photo can come well after the answer.
   const isVerifier = user?.role === 'ADMIN' || user?.role === 'PC';
   const photoTime = isVerifier && item.isDone ? photoTimeText(item) : null;
-  const requirementBadges = itemRequirementBadges(item).filter((badge) => !hidePhotoBadge || badge.label === 'Can mark N/A');
+  // An audit card has its N/A button right there, so a chip saying the same is left out.
+  const requirementBadges = itemRequirementBadges(item).filter((badge) => (badge.label === 'Can mark N/A' ? !audit : !hidePhotoBadge));
   return (
     <div className="flex items-start gap-3">
-      <ChecklistItemIconTile icon={ITEM_TYPE_ICON[item.itemType]} done={item.isDone} number={number} cut={audit && lostMarks(item)} />
+      <ChecklistItemIconTile icon={ITEM_TYPE_ICON[item.itemType]} done={item.isDone} number={number} audit={audit} cut={audit && lostMarks(item)} />
       <div className="flex-1 min-w-0 flex flex-col gap-1">
         <p data-view-key={item.id} className="text-sm sm:t-card font-display font-semibold leading-snug text-text break-words">{item.label}</p>
         <div className="flex flex-wrap items-center gap-1.5">

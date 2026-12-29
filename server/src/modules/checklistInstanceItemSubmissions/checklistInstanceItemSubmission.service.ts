@@ -20,6 +20,7 @@ import { accessoriesForPerson, inListOrder } from "../checklistInstances/auditLi
 import { loadAuditListSource, typeHasList, accessoryRowFor } from "../../jobs/checklistInstanceGenerator.job.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import type { UpdateChecklistInstanceItemSubmissionAccessoriesInput, UpdateChecklistInstanceItemSubmissionRemarksInput } from "./checklistInstanceItemSubmission.validation.js"
+import { runNoun } from "../checklistInstances/runNoun.js"
 
 export const assertCanAccess = async (instanceId: string, user: AccessTokenPayload) => {
     const [[instance], assignees] = await Promise.all([
@@ -40,15 +41,15 @@ const assertNotLocked = (submission: { isDone: boolean }) => {
 export const assertPersonPhotosEditable = async (submission: { isDone: boolean; isNotApplicable: boolean }, instanceId: string) => {
     if (!submission.isDone) return
     if (submission.isNotApplicable) throw AppError.badRequest("This person was skipped, so they need no photo.")
-    const [instance] = await db.select({ verificationStatus: checklistInstances.verificationStatus })
+    const [instance] = await db.select({ verificationStatus: checklistInstances.verificationStatus, scoringMode: checklistInstances.scoringMode })
         .from(checklistInstances).where(eq(checklistInstances.id, instanceId)).limit(1)
     if (instance?.verificationStatus === "PENDING_APPROVAL" || instance?.verificationStatus === "APPROVED") {
-        throw AppError.badRequest("This checklist has been submitted, so its photos can no longer change.")
+        throw AppError.badRequest(`This ${runNoun(instance)} has been submitted, so its photos can no longer change.`)
     }
 }
 
 export const assertSubmissionRunEditable = async (instanceId: string, user: AccessTokenPayload) => {
-    const [instance] = await db.select({ verificationStatus: checklistInstances.verificationStatus })
+    const [instance] = await db.select({ verificationStatus: checklistInstances.verificationStatus, scoringMode: checklistInstances.scoringMode, verifiedAt: checklistInstances.verifiedAt })
         .from(checklistInstances).where(eq(checklistInstances.id, instanceId)).limit(1)
     if (instance) assertInstanceEditable(instance, user)
     await assertRunOpenForUser(instanceId, user)

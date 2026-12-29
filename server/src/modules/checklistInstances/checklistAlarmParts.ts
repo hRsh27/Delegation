@@ -21,6 +21,7 @@ export const openItemsExpr = sql<number>`(SELECT COUNT(*) FROM ${checklistInstan
 export const ALARM_RUN_COLUMNS = {
     instanceId: checklistInstances.id,
     title: checklistInstances.title,
+    scoringMode: checklistInstances.scoringMode,
     recurrence: checklistInstances.recurrence,
     periodStart: checklistInstances.periodStart,
     periodEnd: checklistInstances.periodEnd,

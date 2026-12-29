@@ -19,7 +19,10 @@ import type { CaptureMethod } from '../../api/ticket';
 import { checklistBulkImportApi, type BulkImportPublishPayload } from '../../api/checklistBulkImport';
 import { checklistCreateImportApi, type CreateImportPublishPayload } from '../../api/checklistCreateImport';
 import { useEntityMutation, notifyError, handleQueryRetry, invalidateScoreCaches } from '../../lib/queryHelpers';
-import { clearUndo, holdUndoFor, pushUndo } from '../../lib/undoRedo';
+import { clearUndo, holdUndoFor, pushUndo, savesSettled } from '../../lib/undoRedo';
+import { hasNewerSave, saveInOrder, undoAnswer } from './answerSaves';
+import { isPointsScored, runNoun } from './pointsScore';
+import { submitRun } from './submitRun';
 import { answerBefore, answerChangeLabel, personChangeLabel, personFieldLabel, ticksChangeLabel, type AnswerChange } from './answerHistory';
 import { describeAnswer } from './instance/reviewEdits';
 import { useCanReopen } from './instance/useCanReopen';
@@ -617,9 +620,9 @@ export const useSetChecklistInstanceItemDoneMutation = (instanceId: string) => {
 
   const mutation = useMutation<unknown, unknown, SetAnswerVars, { previous?: ChecklistInstance; wasComplete: boolean }>({
     mutationFn: ({ itemId, isDone, numericValue, booleanAnswer, textValue, dateValue, gpsLat, gpsLng, gpsAccuracy, signatureValue, secondSignatureValue, conditionalReasonValue, remarks, notApplicable, replay }) => {
-      const save = checklistInstanceApi.setItemDone(itemId, isDone, {
+      const save = saveInOrder(itemId, () => checklistInstanceApi.setItemDone(itemId, isDone, {
         numericValue, booleanAnswer, textValue, dateValue, gpsLat, gpsLng, gpsAccuracy, signatureValue, secondSignatureValue, conditionalReasonValue, remarks, notApplicable,
-      }).then(r => r.data);
+      }).then(r => r.data));
       if (!replay) holdUndoFor(save);
       return save;
     },
@@ -673,7 +676,13 @@ export const useSetChecklistInstanceItemDoneMutation = (instanceId: string) => {
       }
     },
     onError: (err, vars, context) => {
-      if (context?.previous) queryClient.setQueryData(instanceKey, context.previous);
+      const { itemId, notApplicable: _notApplicable, replay: _replay, ...patch } = vars;
+      const before = context?.previous?.items.find((i) => i.id === itemId);
+      if (before && !hasNewerSave(itemId)) {
+        const changed = [...Object.keys(patch), 'completedAt', 'isNotApplicable'] as (keyof typeof before)[];
+        queryClient.setQueryData<ChecklistInstance>(instanceKey, (current) => current && { ...current, items: undoAnswer(current.items, before, changed) });
+      }
+      void savesSettled().then(() => queryClient.invalidateQueries({ queryKey: instanceKey }));
       if (vars.replay) return;
       notifyError(err, "Couldn't save your answer. Try again.", {
         id: `answer-not-saved-${vars.itemId}`,
@@ -979,7 +988,7 @@ export const useVerifyChecklistInstanceMutation = () =>
       checklistInstanceApi.verify(id, payload).then(r => r.data),
     setDetailData: (updated) => ({ key: KEYS.instanceDetail(updated.id), data: updated }),
     invalidateKeys: [['checklist-instances']],
-    successMessage: (updated) => (updated.verificationStatus === 'APPROVED' ? 'Checklist verified' : 'Checklist sent back'),
+    successMessage: (updated) => `${runNoun(updated, true)} ${updated.verificationStatus === 'APPROVED' ? 'verified' : 'sent back'}`,
     errorFallback: "Couldn't save the review. Try again.",
     retryable: true,
   });
@@ -992,11 +1001,12 @@ const forgetSteps = ({ data }: { data: ChecklistInstance }): ChecklistInstance =
 
 export const useSubmitChecklistInstanceMutation = () =>
   useEntityMutation({
-    mutationFn: (id: string) => checklistInstanceApi.submit(id).then(forgetSteps),
+    mutationFn: (id: string) => savesSettled().then(() => submitRun(id)).then(forgetSteps),
     setDetailData: (updated) => ({ key: KEYS.instanceDetail(updated.id), data: updated }),
     invalidateKeys: [['checklist-instances']],
-    successMessage: (updated) => `${updated.verificationStatus === 'APPROVED' ? 'Audit submitted' : 'Sent for approval'}. Open it within 30 minutes to change an answer.`,
-    errorFallback: "Couldn't submit the checklist. Try again.",
+    // A finished audit opens its own popup.
+    successMessage: (updated) => (isPointsScored(updated) ? null : 'Sent for approval. Open it within 30 minutes to change an answer.'),
+    errorFallback: "Couldn't submit it. Try again.",
     errorToast: false,
   });
 
@@ -1105,8 +1115,8 @@ export const useCompleteAllMutation = () =>
     mutationFn: ({ id, reason }: { id: string; reason: string }) => checklistInstanceApi.completeAll(id, reason).then(forgetSteps),
     setDetailData: (updated) => ({ key: KEYS.instanceDetail(updated.id), data: updated }),
     invalidateKeys: [['checklist-instances'], ['checklist-reports'], ['scores']],
-    successMessage: 'Checklist completed',
-    errorFallback: "Couldn't complete the checklist. Try again.",
+    successMessage: (updated) => (isPointsScored(updated) ? null : 'Checklist completed'),
+    errorFallback: "Couldn't complete it. Try again.",
     retryable: true,
   });
 

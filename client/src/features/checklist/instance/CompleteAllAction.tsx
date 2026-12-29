@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { ListChecks } from 'lucide-react';
 import { Button, Modal } from '../../../components';
 import { useCompleteAllMutation } from '../hook';
+import type { ChecklistInstance } from '../../../api/checklistInstances';
 
 const MIN_REASON = 5;
 
-export const CompleteAllAction = ({ instanceId, openCount }: { instanceId: string; openCount: number }) => {
+export const CompleteAllAction = ({ instanceId, openCount, onDone }: { instanceId: string; openCount: number; onDone?: (run: ChecklistInstance) => void }) => {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const completeAll = useCompleteAllMutation();
@@ -16,7 +17,7 @@ export const CompleteAllAction = ({ instanceId, openCount }: { instanceId: strin
   const close = () => { if (!completeAll.isPending) { setOpen(false); setReason(''); } };
   const submit = () => {
     if (trimmed.length < MIN_REASON) return;
-    completeAll.mutate({ id: instanceId, reason: trimmed }, { onSuccess: () => { setOpen(false); setReason(''); } });
+    completeAll.mutate({ id: instanceId, reason: trimmed }, { onSuccess: (run) => { setOpen(false); setReason(''); onDone?.(run); } });
   };
 
   return (

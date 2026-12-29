@@ -3,6 +3,7 @@ import { AlarmClock, Camera, Check, ChevronRight, CornerUpLeft, Lock, PencilLine
 import { cn } from '@/lib/utils';
 import { IconChip, ChecklistProgressBar } from '../../../components';
 import { formatDateTime } from '../checklistDisplay';
+import { runNoun } from '../pointsScore';
 import { isInCorrectionRound, sentBackAtOf } from './correctionRound';
 import { isSendBackLocking } from './sendBackLock';
 import type { ChecklistInstance, ChecklistInstanceItem } from '../../../api/checklistInstances';
@@ -119,7 +120,7 @@ export const SendBackSummary = ({ instance, now, showLockNote, onGoTo }: SendBac
             })}
           </ol>
         ) : (
-          <p className="t-meta text-text-secondary">The whole checklist was sent back. Check your answers, fix what the reviewer asked, then submit it again.</p>
+          <p className="t-meta text-text-secondary">The whole {runNoun(instance)} was sent back. Check your answers, fix what the reviewer asked, then submit it again.</p>
         )}
 
         {showLockNote && !allFixed && (

@@ -14,6 +14,7 @@ import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from "./checklistIns
 import { asleepRunSql, runClosingSql } from "./checklistMissedRun.js"
 import { describeRunEnd, runClosingMs, runDeadlineMs } from "./checklistRunEnd.js"
 import { SNOOZE_CHOICES_BY_KIND, alarmKindOf, latestAlarmSlot, snoozeFits, snoozeUntil, type SnoozeChoice } from "./alarmSnooze.js"
+import { runNoun } from "./runNoun.js"
 import { groupBy } from "../../utils/groupBy.js"
 
 export { alarmClock } from "./checklistAlarmParts.js"
@@ -63,18 +64,19 @@ const isPastDueDay = (row: RingingRow, nowMs: number) => runDeadlineMs(row, env.
 const alarmText = (row: RingingRow, nowMs: number): { title: string; message: string } => {
     const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
     const open = Number(row.openItems)
+    const noun = runNoun(row) === "audit" ? "Audit" : "Checklist"
     if (alarmKindOf(row.recurrence) === "CLOSING") {
         const dueAt = row.cutoffTime ? formatClock(row.cutoffTime) : "the end of the day"
         if (isPastDueDay(row, nowMs)) {
             return {
-                title: `Checklist awaiting you (overdue): ${row.title}`,
+                title: `${noun} awaiting you (overdue): ${row.title}`,
                 message: `Kindly fill it now. It was due at ${dueAt} and ${questionsOpen(open)}. You can still finish it until ${describeRunEnd(runClosingMs(row, offset), offset)}. It will count as filled late.`,
             }
         }
         const minutesLeft = Math.round((runDeadlineMs(row, offset) - nowMs) / MINUTE_MS)
         const soon = minutesLeft <= 60 ? ` (in ${Math.max(1, minutesLeft)} min)` : ""
         return {
-            title: `Checklist awaiting you: ${row.title}`,
+            title: `${noun} awaiting you: ${row.title}`,
             message: `Kindly fill it. It is due at ${dueAt}${soon}, and ${questionsOpen(open)}.`,
         }
     }
@@ -82,13 +84,13 @@ const alarmText = (row: RingingRow, nowMs: number): { title: string; message: st
     if (isPastDueDay(row, nowMs)) {
         const until = row.staysOpen ? "It stays open until you submit it." : `You can still finish it until ${lastChance}.`
         return {
-            title: `Checklist awaiting you (overdue): ${row.title}`,
+            title: `${noun} awaiting you (overdue): ${row.title}`,
             message: `Kindly fill it now. It was due on ${dueDayText(row.periodStart)} and ${questionsOpen(open)}. ${until} It will count as filled late.`,
         }
     }
     const lateNote = row.staysOpen ? " After today it counts as late." : row.lateDays > 0 ? ` After today it counts as late, and it closes at ${lastChance}.` : ""
     return {
-        title: `Checklist awaiting you: ${row.title}`,
+        title: `${noun} awaiting you: ${row.title}`,
         message: `Kindly fill it today to stay on time; ${questionsOpen(open)}.${lateNote}`,
     }
 }
@@ -138,7 +140,7 @@ const ringDueFillerAlarms = async (now: Date) => {
 /** The people on each run, then the heads of a missed critical one. */
 export const ringDueAlarms = async (now = new Date()) => await ringDueFillerAlarms(now) + await ringDueHeadAlarms(now)
 
-type AlarmRow = Pick<RingingRow, "instanceId" | "title" | "recurrence" | "periodStart" | "periodEnd" | "cutoffTime" | "opensTime" | "rungAt" | "snoozedUntil" | "openItems" | "staysOpen">
+type AlarmRow = Pick<RingingRow, "instanceId" | "title" | "scoringMode" | "recurrence" | "periodStart" | "periodEnd" | "cutoffTime" | "opensTime" | "rungAt" | "snoozedUntil" | "openItems" | "staysOpen">
 
 const toAlarm = (row: AlarmRow, nowMs: number, extra: { closesAtMs: number; openQuestions: string[]; asHead: boolean }) => {
     const kind = alarmKindOf(row.recurrence)
@@ -146,6 +148,7 @@ const toAlarm = (row: AlarmRow, nowMs: number, extra: { closesAtMs: number; open
     return {
         instanceId: row.instanceId,
         title: row.title,
+        scoringMode: row.scoringMode,
         kind,
         /** Their team missed this critical run and it is theirs to complete now. */
         asHead: extra.asHead,

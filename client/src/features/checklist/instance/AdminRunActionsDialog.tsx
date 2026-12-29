@@ -4,6 +4,7 @@ import { Button, Modal, Textarea, ToggleChip } from '../../../components';
 import { useConfirm } from '@/components/confirmDialog';
 import { cn } from '@/lib/utils';
 import { useDeleteChecklistRunMutation, useRevokeChecklistSubmissionMutation, useSendBackChecklistInstanceMutation } from '../hook';
+import { runNoun } from '../pointsScore';
 import { answerText } from './answerText';
 import { QUICK_REASONS, hasReason, toggleReason } from './sendBackNote';
 import { RunVerificationChip } from './RunVerificationChip';
@@ -52,7 +53,7 @@ export const AdminRunActionsDialog = ({ instance, onClose }: AdminRunActionsDial
   const revokeAll = async () => {
     if (!ready) return;
     const ok = await confirm({
-      title: 'Revoke the whole checklist?',
+      title: `Revoke the whole ${runNoun(instance)}?`,
       description: `Every answer is cleared and it goes back to the team${approved ? ', even though it was approved' : ''}. Your note is saved in the audit log.`,
       confirmLabel: 'Revoke',
       cancelLabel: 'Keep it',
@@ -81,7 +82,7 @@ export const AdminRunActionsDialog = ({ instance, onClose }: AdminRunActionsDial
       ? `That's the most you can send back at once (${MAX_RECORRECT_ITEMS}). Untick one to pick another.`
       : recorrecting
         ? `Only the ${count} ticked ${count === 1 ? 'question goes' : 'questions go'} back.`
-        : 'Nothing ticked, so the whole checklist goes back.';
+        : `Nothing ticked, so the whole ${runNoun(instance)} goes back.`;
 
   return (
     <Modal

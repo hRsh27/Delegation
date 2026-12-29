@@ -40,6 +40,7 @@ import { orgLocalDate, addDays, utcSql, asOrgDay } from "./checklistReportRange.
 import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { clockParts } from "../../utils/clock.js"
 import { runEarlyDays } from "../checklistDefinitions/lateWindow.js"
+import { isFinishedOnMarks, runNoun } from "./runNoun.js"
 
 export type InstanceStatusFilter = "OPEN" | "DUE" | "COMPLETED" | "OVERDUE"
 
@@ -244,7 +245,7 @@ export const getPopulatedInstanceById = async (id: string) => {
     return hydrated
 }
 
-export const assertInstanceOpen = (instance: { opensTime: string | null; periodStart: Date; recurrence?: string; earlyDays?: number }) => {
+export const assertInstanceOpen = (instance: { opensTime: string | null; periodStart: Date; recurrence?: string; earlyDays?: number; scoringMode?: string | null }) => {
     const leadMs = runEarlyDays(instance) * 86_400_000
     const [hours, minutes] = instance.opensTime ? clockParts(instance.opensTime) : [0, 0]
     const opensAt = new Date(instance.periodStart.getTime() - leadMs)
@@ -256,14 +257,14 @@ export const assertInstanceOpen = (instance: { opensTime: string | null; periodS
     const opensOnLaterDay = opensDay > Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate())
     if (opensOnLaterDay) {
         const day = new Date(opensDay).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
-        throw AppError.badRequest(`This checklist opens on ${day}. You can see it early, but it can only be filled from then.`)
+        throw AppError.badRequest(`This ${runNoun(instance)} opens on ${day}. You can see it early, but it can only be filled from then.`)
     }
-    throw AppError.badRequest(`This checklist doesn't open until ${instance.opensTime}. Come back then.`)
+    throw AppError.badRequest(`This ${runNoun(instance)} doesn't open until ${instance.opensTime}. Come back then.`)
 }
 
-export const assertInstanceEditable = (instance: { verificationStatus: string }, user: AccessTokenPayload) => {
+export const assertInstanceEditable = (instance: { verificationStatus: string; scoringMode?: string | null; verifiedAt?: Date | null }, user: AccessTokenPayload) => {
     if (instance.verificationStatus === "APPROVED" && user.role !== "ADMIN") {
-        throw AppError.forbidden("This checklist is approved and locked. Ask an admin to reopen it if something needs to change.")
+        throw AppError.forbidden(`This ${runNoun(instance)} is ${isFinishedOnMarks(instance) ? "completed" : "approved"} and locked. Ask an admin to reopen it if something needs to change.`)
     }
 }
 
@@ -483,7 +484,7 @@ export const syncVerificationStatus = async (instanceId: string) => {
 
 export const assertNotOwnRun = (fillerIds: readonly string[], user: AccessTokenPayload) => {
     if (user.role !== "ADMIN" && fillerIds.includes(user.sub)) {
-        throw AppError.forbidden("You filled this checklist in yourself, so you can't review it. Ask another reviewer.")
+        throw AppError.forbidden("You filled this in yourself, so you can't review it. Ask another reviewer.")
     }
 }
 
@@ -529,13 +530,13 @@ export const loadWaivable = async (id: string, itemId: string, user: AccessToken
     await assertCanVerify(await headDepartmentIdsOf(instance, assigneeIds), reviewerLinks.map((l) => l.userId), user)
     await assertCoordinatorRunReviewer(id, user)
     if (!["ADMIN", "PC", "MANAGER", "SENIOR"].includes(user.role)) throw AppError.forbidden("Only a department head, PC or Admin can waive a question.")
-    if ((await runFillerIds(instance, assigneeIds)).includes(user.sub)) throw AppError.forbidden("You cannot waive a question on a checklist you fill in yourself.")
+    if ((await runFillerIds(instance, assigneeIds)).includes(user.sub)) throw AppError.forbidden(`You cannot waive a question on your own ${runNoun(instance)}.`)
     const orgWide = isAdminOrPc(user.role)
     if (!orgWide && instance.verificationStatus !== "PENDING_APPROVAL" && instance.verificationStatus !== "REJECTED") {
-        throw AppError.badRequest("A question can only be waived while the checklist is being reviewed. Ask an admin.")
+        throw AppError.badRequest(`A question can only be waived while the ${runNoun(instance)} is being reviewed. Ask an admin.`)
     }
     const [item] = await db.select().from(checklistInstanceItems).where(and(eq(checklistInstanceItems.id, itemId), eq(checklistInstanceItems.instanceId, id))).limit(1)
-    if (!item) throw AppError.notFound("That question is not on this checklist.")
+    if (!item) throw AppError.notFound(`That question is not on this ${runNoun(instance)}.`)
     return { instance: { ...instance, assigneeIds }, item }
 }
 

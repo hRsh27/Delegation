@@ -1,29 +1,12 @@
 import { useCallback } from 'react';
 import { useConfirm } from '@/components/confirmDialog';
-import { haptic } from '../../../../lib/haptics';
 import { errorMessage } from '../../../../lib/queryHelpers';
-import { displayTitle } from '../../checklistDisplay';
 import { useSubmitChecklistInstanceMutation } from '../../hook';
-import { finishesOnMarks, isPointsScored } from '../../pointsScore';
+import type { SubmitSummary } from './submitSummary';
 import type { ChecklistInstance } from '../../../../api/checklistInstances';
 
-export type SubmitSummary = { title: string; description: string };
-
-/** What the person is asked before a run goes in, and what happens to it next. */
-export const submitSummaryOf = (run: Pick<ChecklistInstance, 'title' | 'items' | 'scoringMode'> & { rejectionCount?: number }): SubmitSummary => {
-  const na = run.items.filter((i) => i.isNotApplicable).length;
-  const answered = run.items.length - na;
-  const next = finishesOnMarks(run) ? 'Its marks are final once it is sent in.'
-    : isPointsScored(run) ? run.rejectionCount ? 'It goes back to the reviewer for approval.' : 'Someone has an item missing, so it goes for approval.'
-      : 'It goes to its reviewers for approval.';
-  return {
-    title: `Submit "${displayTitle(run.title)}"?`,
-    description: `${answered} ${answered === 1 ? 'question' : 'questions'} answered${na ? `, ${na} not applicable` : ''}. ${next} You have 30 minutes to take it back yourself if you spot a mistake.`,
-  };
-};
-
-/** onSubmitted leaves the run's own page. A page that lists the run stays where it is. */
-export const useSubmitRun = (instanceId: string, summary?: () => SubmitSummary, onSubmitted?: () => void, finishes = false) => {
+/** onSubmitted moves on from the run's own page. A page that lists the run stays where it is. */
+export const useSubmitRun = (instanceId: string, summary?: () => SubmitSummary, onSubmitted?: (run: ChecklistInstance) => void, finishes = false) => {
   const submit = useSubmitChecklistInstanceMutation();
   const confirm = useConfirm();
   const { mutate } = submit;
@@ -33,7 +16,7 @@ export const useSubmitRun = (instanceId: string, summary?: () => SubmitSummary, 
       const ok = await confirm({ title, description, confirmLabel: 'Submit', cancelLabel: 'Check again' });
       if (!ok) return;
     }
-    mutate(instanceId, { onSuccess: () => { haptic('success'); onSubmitted?.(); } });
+    mutate(instanceId, { onSuccess: onSubmitted });
   }, [mutate, instanceId, confirm, summary, onSubmitted]);
   return {
     send,

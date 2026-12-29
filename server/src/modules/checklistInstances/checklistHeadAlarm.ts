@@ -13,6 +13,7 @@ import { parentNotDeletedExpr } from "./checklistInstanceShared.js"
 import { headLooksAfterRunSql } from "./checklistHeadDepartments.js"
 import { headClosingSql, localNowSql, runClosingSql, runDeadlineSql } from "./checklistMissedRun.js"
 import { describeRunEnd, headClosingMs } from "./checklistRunEnd.js"
+import { runNoun } from "./runNoun.js"
 
 const RING = { rungAt: checklistInstanceHeadAlarms.rungAt, snoozedUntil: checklistInstanceHeadAlarms.snoozedUntil }
 
@@ -49,7 +50,7 @@ type HeadAlarmRow = Awaited<ReturnType<typeof headAlarmRows>>[number]
 const closesForHeadMs = (row: HeadAlarmRow) => headClosingMs(row, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
 
 const headAlarmText = (row: HeadAlarmRow) => ({
-    title: `Critical checklist missed: ${row.title}`,
+    title: `Critical ${runNoun(row)} missed: ${row.title}`,
     message: `Your team didn't finish it by ${dueDayText(row.periodStart)} and ${questionsOpen(Number(row.openItems))}. You can complete it until ${describeRunEnd(closesForHeadMs(row), env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)}.`,
 })
 

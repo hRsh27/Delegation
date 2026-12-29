@@ -52,7 +52,7 @@ export const AuditScorePanel = memo(function AuditScorePanel({ items, done, tota
       {marks.pct !== null && (
         <Ring label="Compliance" pct={marks.pct} note={`${marksText(marks.earned)}/${marksText(marks.max)} marks`} tone={complete ? complianceToneClass(marks.pct) : NEUTRAL} />
       )}
-      <Ring label="Completion" pct={questions > 0 ? Math.floor((done / questions) * 100) : 0} note={`${done}/${questions} done`} tone={complete ? 'text-success' : NEUTRAL} />
+      <Ring label="Completion" pct={questions > 0 ? Math.floor((done / questions) * 100) : 100} note={questions > 0 ? `${done}/${questions} done` : 'All not applicable'} tone={complete ? 'text-success' : NEUTRAL} />
     </section>
   );
 });

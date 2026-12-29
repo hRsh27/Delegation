@@ -4,13 +4,14 @@ import { cn } from '@/lib/utils';
 import { Button, PANEL_CLASS } from '../../../../components';
 import { ChecklistHeadline } from '../ChecklistHeadline';
 import { ChecklistSubmitButton, ChecklistSubmitError } from '../ChecklistSubmitBar';
-import { PhotosMissingBadge } from './FillBottomBar';
+import { FillProgressText, PhotosMissingBadge } from './FillBottomBar';
 import type { SubmitRun } from './useSubmitRun';
 import type { FillProgress } from './fillProgress';
 
 interface FillAsideProps {
   progress: FillProgress;
-  completion: number;
+  /** Null for an audit: its score panel already shows how much is done, so this only says what is left. */
+  completion: number | null;
   compliance: number | null;
   late?: ReactNode;
   canSubmit: boolean;
@@ -29,7 +30,9 @@ export const FillAside = ({
 }: FillAsideProps) => (
   <aside aria-label={title} className="hidden lg:col-span-4 lg:flex lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100dvh_-_2rem)] flex-col gap-3 overflow-hidden">
     <div className={cn(PANEL_CLASS, 'flex shrink-0 flex-col gap-4 p-4')}>
-      <ChecklistHeadline done={progress.done} total={progress.total} progress={completion} overdue={progress.overdue} compliance={compliance} />
+      {completion === null
+        ? <FillProgressText progress={progress} />
+        : <ChecklistHeadline done={progress.done} total={progress.total} progress={completion} overdue={progress.overdue} compliance={compliance} />}
       {late}
       <PhotosMissingBadge missing={progress.photosMissing} onGoTo={onGoToPhoto} className="w-full justify-center" />
       {history}
