@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, lazy, Suspense, type ReactNode } from 'react';
 import { preloadWhenIdle } from '../../../lib/preloadWhenIdle';
 import { toast } from 'sonner';
-import { Plus, SearchX, Users } from 'lucide-react';
+import { BriefcaseBusiness, Plus, SearchX, Users } from 'lucide-react';
 import type { AdminUser, Role } from '../../../api/admin';
 import {
   useUsersQuery,
@@ -22,11 +22,13 @@ import { UserToolbar } from './UserToolbar';
 import { UserImportModal } from './UserImportModal';
 import { BulkBar } from './BulkBar';
 import { OccupationDialog } from './OccupationDialog';
+import { OccupationSuggestDialog } from './OccupationSuggestDialog';
+import { lacksOccupation } from './occupationPlan';
 import { OffboardDialog } from './OffboardDialog';
 import type { UserActionHandlers } from './UserActionsMenu';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
 import { useFilteredUsers } from './useFilteredUsers';
-import { fullName, peopleCount, type DepartmentNameOf } from './userDisplay';
+import { BULK_LIMIT, fullName, peopleCount, type DepartmentNameOf } from './userDisplay';
 import { occupationSuggestions } from '../../departments/occupations';
 import { departmentLabelBeside, departmentOptions, departmentsInOrder } from '../../departments/departmentOptions';
 import { useOccupationNames } from '../department/useOccupationNames';
@@ -38,6 +40,7 @@ import { exportTitle, type TableRows } from '../../../lib/exportTable';
 import { peopleRosterRows, type PeopleExportOrder } from './peopleExport';
 import { TableSkeleton } from '../../../components/dataTable';
 import {
+  Button,
   COMPACT_GRID,
   EmptyState,
   ExportMenu,
@@ -51,7 +54,6 @@ import {
 import { useViewSwap } from '@/lib/useViewSwap';
 
 const PAGE_SIZE = 24;
-const BULK_LIMIT = 100;
 
 type Place = 'department' | 'store';
 
@@ -87,6 +89,7 @@ export const UserList = () => {
   const [offboarding, setOffboarding] = useState<AdminUser | null>(null);
   const [resetting, setResetting] = useState<AdminUser | null>(null);
   const [settingOccupation, setSettingOccupation] = useState<AdminUser | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
   const { data: allUsers, isPending, isError, refetch } = useUsersQuery();
@@ -167,6 +170,8 @@ export const UserList = () => {
   const exportRowsBy = (order: PeopleExportOrder): TableRows => peopleRosterRows(filtered, order, { departmentNameOf, storeNames, peopleById, occupationNames });
 
   const canSelect = useCallback((u: AdminUser) => u.id !== me?.id && !(me?.role === 'PC' && (u.role === 'ADMIN' || u.role === 'OWNER')), [me?.id, me?.role]);
+  const lacking = useMemo(() => users.filter((u) => lacksOccupation(u, (person) => !(isPc && person.role === 'ADMIN'))), [users, isPc]);
+  const toSet = lacking.filter((u) => u.departmentId).length;
   const selectedPeople = useMemo(() => filtered.filter(u => selectedIds.has(u.id) && canSelect(u)), [filtered, selectedIds, canSelect]);
 
   const toggleSelect = useCallback((id: string) => {
@@ -406,6 +411,16 @@ export const UserList = () => {
         }
       />
 
+      {toSet > 0 && (
+        <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-surface py-2 pl-3 pr-2">
+          <BriefcaseBusiness className="size-4 shrink-0 text-text-muted" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm text-text-secondary">
+            <span className="font-semibold tabular-nums text-text">{peopleCount(toSet)}</span> without an occupation
+          </p>
+          <Button variant="outline" size="sm" onClick={() => setSuggesting(true)} className="shrink-0 pointer-coarse:h-11">Set occupations</Button>
+        </div>
+      )}
+
       <div ref={stageRef} className="relative flex flex-col gap-3">{renderContent()}</div>
 
       {importing && <UserImportModal onClose={() => setImporting(false)} />}
@@ -454,6 +469,17 @@ export const UserList = () => {
             successMessage: name ? `Set ${fullName(settingOccupation)} as ${name}` : `Removed the occupation from ${fullName(settingOccupation)}`,
           })}
           onClose={() => setSettingOccupation(null)}
+        />
+      )}
+
+      {suggesting && (
+        <OccupationSuggestDialog
+          users={users}
+          occupations={occupationsToSet}
+          departmentNameOf={departmentNameOf}
+          storeNames={storeNames}
+          withoutDepartment={lacking.length - toSet}
+          onClose={() => setSuggesting(false)}
         />
       )}
 

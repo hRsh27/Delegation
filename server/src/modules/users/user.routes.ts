@@ -23,6 +23,7 @@ userRouter.post("/import/preview", requireRole('ADMIN'), checklistBulkImportUplo
 userRouter.post("/import", requireRole('ADMIN'), userController.importMany)
 userRouter.get("/", userController.list)
 userRouter.get("/presence", userController.presence)
+userRouter.get("/occupation-suggestions", userController.occupationSuggestions)
 userRouter.patch("/bulk", protectAdminAccounts, limitPcUserChanges, userController.bulkUpdate)
 userRouter.get("/:id", userController.getOne)
 userRouter.post("/", requireRole('ADMIN'), protectAdminAccounts, userController.create)

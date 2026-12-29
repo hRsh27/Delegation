@@ -4,6 +4,7 @@ import { passwordOtpService } from "../../middleware/auth/passwordOtp.service.js
 import type { Request , Response} from 'express'
 import { userService } from './user.service.js'
 import { userOffboardingService } from './userOffboarding.service.js'
+import { listOccupationSuggestions } from './occupationSuggestions.js'
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { AppError } from '../../utils/AppError.js'
 import { createUserSchema, updateUserSchema, listUsersQuerySchema, resetUserPasswordSchema, updateOwnProfileSchema, changeOwnPasswordSchema, offboardUserSchema, bulkUpdateUsersSchema } from './user.validation.js'
@@ -53,6 +54,11 @@ export const userController = {
 
     presence : asyncHandler(async (_req : Request , res : Response) => {
         const data = await userService.presence();
+        res.json({ success : true , data })
+    }),
+
+    occupationSuggestions : asyncHandler(async (req : Request , res : Response) => {
+        const data = await listOccupationSuggestions(req.user!.role);
         res.json({ success : true , data })
     }),
 

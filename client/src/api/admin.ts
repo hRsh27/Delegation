@@ -126,6 +126,13 @@ export type UserPresence = {
     lastActiveAt: string | null;
 };
 
+/** Someone without an occupation, and the one their checklists point to, if any. */
+export type OccupationSuggestion = {
+    userId: string;
+    occupation: string | null;
+    checklists: string[];
+};
+
 export type OffboardingSummary = {
     openTickets: number;
     openTasks: number;
@@ -161,6 +168,8 @@ export const adminApi = {
 
     bulkUpdate: (payload: BulkUpdateUsersPayload) =>
         apiFetch<ApiResponse<{ updated: number }>>("/users/bulk", { method: "PATCH", body: JSON.stringify(payload) }),
+
+    getOccupationSuggestions: () => apiFetch<ApiResponse<OccupationSuggestion[]>>("/users/occupation-suggestions"),
 
     delete: (id: string) =>
         apiFetch<ApiResponse<{ deleted: boolean }>>(`/users/${id}`, { method: "DELETE" }),

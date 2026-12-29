@@ -18,6 +18,9 @@ export const deactivatedLabel = (u: Pick<AdminUser, 'deactivatedAt'>) =>
 
 export const peopleCount = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
+/** The most people one bulk change takes. */
+export const BULK_LIMIT = 100;
+
 /** Opens WhatsApp with the install link already written. */
 export const whatsAppAppLink = (phone: string, firstName: string): string => {
   const digits = phone.replace(/\D/g, '');

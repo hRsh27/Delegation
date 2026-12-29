@@ -28,6 +28,8 @@ interface ComboboxProps {
   className?: string;
   onCreateNew?: (query: string) => void;
   createNewLabel?: string;
+  /** Offers to create only once something is typed, for lists that add the typed name straight away. */
+  createFromTyped?: boolean;
   label?: string;
   searchPlaceholder?: string;
   /** Shows the search box however short the list is, for lists where typing a new one is the usual way in. */
@@ -38,7 +40,7 @@ interface ComboboxProps {
 
 /** Pick one from a list that comes from the data. Long lists get a search box. */
 export const Combobox = ({
-  id, value, onChange, options, placeholder = 'Search...', emptyOptionLabel, isLoading, disabled, className, onCreateNew, createNewLabel = 'Create new', label, searchPlaceholder, searchable, icon: Icon,
+  id, value, onChange, options, placeholder = 'Search...', emptyOptionLabel, isLoading, disabled, className, onCreateNew, createNewLabel = 'Create new', createFromTyped = false, label, searchPlaceholder, searchable, icon: Icon,
 }: ComboboxProps) => {
   const [open, setOpen] = useState(false);
   const allOptions = useMemo<ComboboxOption[]>(
@@ -84,7 +86,7 @@ export const Combobox = ({
           key: 'create',
           icon: Plus,
           tone: 'primary',
-          label: (query) => (!query ? createNewLabel : allOptions.some((o) => o.label.trim().toLowerCase() === query.toLowerCase()) ? null : `${createNewLabel} "${query}"`),
+          label: (query) => (!query ? (createFromTyped ? null : createNewLabel) : allOptions.some((o) => o.label.trim().toLowerCase() === query.toLowerCase()) ? null : `${createNewLabel} "${query}"`),
           onSelect: (query) => {
             setOpen(false);
             onCreateNew(query);

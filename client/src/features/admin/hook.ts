@@ -19,6 +19,7 @@ const errorMessage = (err: unknown, fallback: string) => (err instanceof Error ?
 const USER_KEYS = {
     all: ["admin-users"] as const,
     detail: (id: string) => ["admin-users", id] as const,
+    occupationSuggestions: ["admin-users", "occupation-suggestions"] as const,
 };
 
 const PRESENCE_KEY = {
@@ -212,6 +213,36 @@ export const useBulkUpdateUsersMutation = () => {
         onError: (err, _vars, context) => {
             restoreRoster(queryClient, context);
             toast.error(errorMessage(err, "Couldn't update these people"));
+        },
+    });
+};
+
+export const useOccupationSuggestionsQuery = () => {
+    const { token } = useAuth();
+    return useQuery({
+        queryKey: USER_KEYS.occupationSuggestions,
+        queryFn: () => adminApi.getOccupationSuggestions().then(r => r.data),
+        enabled: !!token,
+        retry: handleQueryRetry,
+        staleTime: 0,
+        refetchOnWindowFocus: false,
+    });
+};
+
+/** Gives many people their occupations, one at a time. What was saved before a failure stays saved. */
+export const useSetOccupationsMutation = () => {
+    const queryClient = useQueryClient();
+    return useMutation<number, unknown, { occupation: string; ids: string[] }[]>({
+        mutationFn: async (batches) => {
+            let updated = 0;
+            for (const batch of batches) updated += (await adminApi.bulkUpdate(batch)).data.updated;
+            return updated;
+        },
+        onSuccess: (updated) => toast.success(`Set the occupation of ${updated} ${updated === 1 ? 'person' : 'people'}`),
+        onError: (err) => toast.error(errorMessage(err, "Couldn't save everyone. Try again for the people still listed.")),
+        onSettled: () => {
+            invalidateUserLists(queryClient);
+            void queryClient.invalidateQueries({ queryKey: DEPARTMENT_KEY.all });
         },
     });
 };
