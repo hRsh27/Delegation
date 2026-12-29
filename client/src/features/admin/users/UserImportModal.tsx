@@ -7,7 +7,7 @@ import {
 import { csvBlob, downloadBlob } from '../../../lib/exportTable';
 import type { AdminUser, UserImportPreview, UserImportResult, UserImportRow } from '../../../api/admin';
 import type { Department } from '../../../api/departments';
-import { departmentOptions } from '../../departments/departmentOptions';
+import { DepartmentField } from '../../departments/DepartmentField';
 import { useImportUsersMutation, useUserImportPreviewMutation } from '../hook';
 import { FormField } from './FormField';
 import { PasswordToCopy } from './PasswordPanels';
@@ -125,11 +125,10 @@ export const UserImportModal = ({ people, departments, stores, onClose }: UserIm
 
   const groups = useMemo(() => designationGroups(chosen, fileStore).map((group) => {
     const inStore = departments.filter((d) => !group.storeId || !d.storeId || d.storeId === group.storeId);
-    const options = departmentOptions(inStore, stores);
     const picked = departmentOf.get(group.key);
-    const guess = guessDepartment(group.occupation, group.storeId, departments);
-    const department = picked !== undefined && (!picked || options.some((o) => o.value === picked)) ? picked : guess;
-    return { ...group, options, department, guessed: !!department && picked !== department };
+    const guess = guessDepartment(group.occupation, group.storeId, departments, stores);
+    const department = picked !== undefined && (!picked || inStore.some((d) => d.id === picked)) ? picked : guess;
+    return { ...group, inStore, department, guessed: !!department && picked !== department };
   }), [chosen, fileStore, departments, stores, departmentOf]);
   const groupByKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups]);
   const severalStores = new Set(groups.map((g) => g.storeId)).size > 1;
@@ -261,14 +260,12 @@ export const UserImportModal = ({ people, departments, stores, onClose }: UserIm
                         </span>
                       </span>
                       <div className="w-full shrink-0 sm:w-64">
-                        <Combobox
+                        <DepartmentField
                           label={`Department for ${g.occupation || 'people without a designation'}`}
-                          icon={Building2}
                           value={g.department}
                           onChange={(id) => setDepartmentOf((prev) => new Map(prev).set(g.key, id))}
-                          placeholder="Choose a department"
-                          options={g.options}
-                          emptyOptionLabel={g.occupation ? undefined : 'No department'}
+                          departments={g.inStore}
+                          noneLabel={g.occupation ? undefined : 'No department'}
                           className={g.occupation && !g.department ? FIELD_RING.fix : g.guessed ? FIELD_RING.check : undefined}
                         />
                       </div>

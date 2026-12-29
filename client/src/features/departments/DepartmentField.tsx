@@ -23,6 +23,8 @@ interface DepartmentFieldProps {
   onCreateNew?: () => void;
   peopleCount?: (departmentId: string) => number;
   className?: string;
+  /** What it is for, when a screen has several: "Department for Cashier". */
+  label?: string;
 }
 
 export const DepartmentTile = ({ name, size }: { name: string | null; size: 'sm' | 'md' }) => (
@@ -39,7 +41,7 @@ export const DepartmentTile = ({ name, size }: { name: string | null; size: 'sm'
 );
 
 export const DepartmentField = ({
-  id, value = '', onChange, selectedIds = [], onChangeMany, multiple = false, departments, isLoading = false, disabled = false, noneLabel, onCreateNew, peopleCount, className,
+  id, value = '', onChange, selectedIds = [], onChangeMany, multiple = false, departments, isLoading = false, disabled = false, noneLabel, onCreateNew, peopleCount, className, label,
 }: DepartmentFieldProps) => {
   const [open, setOpen] = useState(false);
   const { data: stores } = useStoresQuery();
@@ -163,7 +165,7 @@ export const DepartmentField = ({
     <button
       id={id}
       type="button"
-      aria-label={picked ? `Department: ${pickedList.map((d) => d.name).join(', ')}. Change` : 'Choose a department'}
+      aria-label={picked ? `${label ?? 'Department'}: ${pickedList.map((d) => d.name).join(', ')}. Change` : label ?? 'Choose a department'}
       title="Change department"
       className={cn(
         'group/dept field-box flex min-w-0 cursor-pointer items-center gap-2 py-0.5 pl-1.5 text-left [-webkit-tap-highlight-color:transparent]',
@@ -202,7 +204,7 @@ export const DepartmentField = ({
       open={open}
       onOpenChange={setOpen}
       trigger={trigger}
-      title={multiple ? 'Choose departments' : 'Choose a department'}
+      title={label ?? (multiple ? 'Choose departments' : 'Choose a department')}
       sheetFooter={multiple && (
         <Button variant="primary" onClick={() => setOpen(false)} className="w-full h-11 font-display">
           {activeIds.length ? `Done, ${activeIds.length} selected` : 'Done'}

@@ -46,6 +46,24 @@ describe('guessDepartment', () => {
   });
 });
 
+describe('guessDepartment, by who looks after the work', () => {
+  const stores = [{ id: 'rohru', name: 'Rohru' }];
+  const sub = (id: string, shortName: string, parentId: string) => ({ ...dept(id, shortName, 'rohru'), parentId });
+  const main = [dept('sales', 'Sales Rohru', 'rohru'), dept('acc', 'Account', 'rohru'), dept('admin', 'Admin', 'rohru')];
+  it.each([
+    ['Housekeeping Supervisor', 'admin', 'hk'],
+    ['Security Guard', 'admin', 'sec'],
+    ['Security', 'admin', 'sec'],
+    ['Billing Executive', 'acc', 'acc'],
+    ['Cashier', 'acc', 'acc'],
+    ['Sales Assistant', 'sales', 'sales'],
+    ['Store Manager', '', ''],
+  ])('puts %s in the main department, or in its own sub-department once there is one', (occupation, withoutSubs, withSubs) => {
+    expect(guessDepartment(occupation, 'rohru', main, stores)).toBe(withoutSubs);
+    expect(guessDepartment(occupation, 'rohru', [...main, sub('hk', 'Rohru Housekeeping', 'admin'), sub('sec', 'Security', 'admin')], stores)).toBe(withSubs);
+  });
+});
+
 describe('designationGroups', () => {
   it('groups people without a department, the biggest first and those without a designation last', () => {
     const rows = [row('A', 'a'), row('B', 'b', 'Cashier'), row('C', 'c', 'GRE'), row('D', 'd', 'gre'), row('E', 'e', 'GRE', { departmentId: 'x' })];

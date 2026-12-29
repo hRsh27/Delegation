@@ -39,6 +39,12 @@ describe('sub-departments', () => {
     expect(departmentOptions(all, stores).filter((o) => o.group === 'Rohru').map((o) => o.label)).toEqual(['Accounts', 'Sales', 'Sales › Gold', 'Sales Support']);
   });
 
+  it('are set in only while their department is above them', () => {
+    const nested = (list: Department[]) => departmentOptions(list, stores).find((o) => o.value === 'd5')?.nestedLabel;
+    expect(nested(all)).toBe('Gold');
+    expect(nested([gold])).toBeUndefined();
+  });
+
   it('stand on their own when their department is filtered away', () => {
     expect(nestDepartments(all).find((b) => b.department.id === 'd2')?.subs).toEqual([gold]);
     expect(nestDepartments([gold])).toEqual([{ department: gold, subs: [] }]);
