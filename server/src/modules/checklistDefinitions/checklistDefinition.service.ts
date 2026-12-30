@@ -91,6 +91,11 @@ const refreshLiveRuns = async (target: { id: string; isActive: boolean }, now: D
     }
 }
 
+const hasRuns = async (definitionId: string): Promise<boolean> => {
+    const [run] = await db.select({ id: checklistInstances.id }).from(checklistInstances).where(eq(checklistInstances.definitionId, definitionId)).limit(1)
+    return !!run
+}
+
 export const checklistDefinitionService = {
     async scoringGaps() {
         const rows = await db
@@ -460,17 +465,18 @@ export const checklistDefinitionService = {
                 console.error(`[checklistDefinition.update] paused ${id} but could not clear today's runs`, err)
             }
         }
-        let syncOneTimeRun = false
-        if (!isActiveAfter && input.recurrence === "ONE_TIME" && activePeopleCount > 0) {
-            const [ran] = await db.select({ total: count() }).from(checklistInstances).where(eq(checklistInstances.definitionId, id))
-            syncOneTimeRun = Number(ran?.total ?? 0) > 0
-        }
+        const syncOneTimeRun = !isActiveAfter && input.recurrence === "ONE_TIME" && activePeopleCount > 0 && await hasRuns(id)
         if (isActiveAfter || syncOneTimeRun) {
             try {
                 const definitionForGeneration = await loadDefinitionForGeneration(id)
                 if (definitionForGeneration) {
                     const now = new Date()
                     liveRuns = await syncLiveInstances(definitionForGeneration, now)
+                    // Moved to a later day, a one-time checklist loses the run nobody started. It goes live again, to make a new one that day.
+                    if (syncOneTimeRun && !(await hasRuns(id))) {
+                        await db.update(checklistDefinitions).set({ isActive: true, updatedAt: now }).where(eq(checklistDefinitions.id, id))
+                        isActiveAfter = true
+                    }
                     if (isActiveAfter) await generateInstanceForDefinition(definitionForGeneration, now)
                 }
             } catch (err) {
@@ -662,8 +668,7 @@ export const checklistDefinitionService = {
         const [existing] = await db.select({ id: checklistDefinitions.id, recurrence: checklistDefinitions.recurrence }).from(checklistDefinitions).where(and(eq(checklistDefinitions.id, id), NOT_DELETED)).limit(1)
         if (!existing) throw AppError.notFound("Checklist not found")
         if (input.isActive && existing.recurrence === "ONE_TIME") {
-            const [ran] = await db.select({ total: count() }).from(checklistInstances).where(eq(checklistInstances.definitionId, id))
-            if (Number(ran?.total ?? 0) > 0) throw AppError.badRequest("This one-time checklist has already run. Duplicate it to run it again.")
+            if (await hasRuns(id)) throw AppError.badRequest("This one-time checklist has already run. Duplicate it to run it again.")
         }
         if (input.isActive) {
             const assigned = await db.select({ userId: checklistDefinitionAssignees.userId }).from(checklistDefinitionAssignees).where(eq(checklistDefinitionAssignees.definitionId, id))
@@ -703,6 +708,7 @@ export const checklistDefinitionService = {
         if (!row) throw AppError.notFound("That checklist is not deleted")
         await db.update(checklistDefinitions).set({ deletedAt: null, updatedAt: new Date() }).where(eq(checklistDefinitions.id, id))
         const restored = await this.getById(id)
+        await refreshLiveRuns(restored, new Date())
         await auditService.record({ entityType: "ChecklistDefinition", entityId: id, action: "RESTORE", actorId, after: restored })
         emitToStores("checklist-definition:updated", restored.storeIds, { definitionId: id })
         return restored

@@ -378,7 +378,7 @@ export const userService = {
             await notifySafely(() => notificationService.notifyAssigneeMovedTeam(id, oldDepartmentId, user.departmentId ?? null));
         }
 
-        if (!sameDays(user.weekOffDays, before.weekOffDays) || user.departmentId !== before.departmentId || user.storeId !== before.storeId) {
+        if (!sameDays(user.weekOffDays, before.weekOffDays) || user.departmentId !== before.departmentId || user.storeId !== before.storeId || user.isActive !== before.isActive) {
             await refreshLiveChecklistsForUsers([id], `updating ${id}`);
         }
         const checkedElsewhere = user.occupationId !== before.occupationId || user.storeId !== before.storeId || user.isActive !== before.isActive;
