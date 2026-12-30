@@ -502,6 +502,24 @@ describe("audits", () => {
         expect(pending - fillable).toBe(1)
     })
 
+    it("announces a missed run for one day, and keeps it among the missed ones after that", async () => {
+        const definitionId = await create()
+        const [run] = await db.select({ id: checklistInstances.id }).from(checklistInstances).where(eq(checklistInstances.definitionId, definitionId))
+        const listed = async (status: string) => ((await call("worker", "get", `/checklist-instances/mine?status=${status}&limit=200`)).body.data as { id: string }[]).map((r) => r.id)
+        const closeAt = (msAgo: number, day: string) => {
+            const closing = new Date(Date.now() + 330 * 60_000 - msAgo)
+            return db.update(checklistInstances).set({ periodStart: new Date(`${day}T00:00:00.000Z`), periodEnd: closing, cutoffTime: null }).where(eq(checklistInstances.id, run!.id))
+        }
+        expect(await listed("JUST_MISSED")).not.toContain(run!.id)
+        // A Sunday is a day off, when nothing is missed.
+        const workday = [2, 3, 4].map((n) => addDays(today, -n)).find((day) => new Date(`${day}T00:00:00.000Z`).getUTCDay() !== 0)!
+        await closeAt(0, workday)
+        expect(await listed("JUST_MISSED")).toContain(run!.id)
+        await closeAt(2 * 86_400_000, workday)
+        expect(await listed("JUST_MISSED")).not.toContain(run!.id)
+        expect(await listed("MISSED")).toContain(run!.id)
+    })
+
     describe("a missed audit", () => {
         const holiday = `Audit holiday ${createId()}`
         const place = (runId: string, day: string) => db.update(checklistInstances)

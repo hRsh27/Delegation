@@ -2,7 +2,7 @@ import { PriorityChip, StatusChip, TagChips } from '../../components';
 import { TABLE_FRAME_CLASS, TH_CLASS, TD_CLASS, TR_CLASS, activateOnKey } from '../../components/dataTable';
 import { cn } from '@/lib/utils';
 import { PRIORITY_MAP } from '../tasks/taskDisplay';
-import { addedLabel, dueLabel } from './todoDate';
+import { dueLabel, relativeDayLabel } from './todoDate';
 import { TODO_STATUS_META, todoStatusOf } from './todoStatus';
 import { TodoCheck, TodoRowActions, TodoTitle } from './TodoParts';
 import type { TodoBodyProps } from './todoActions';
@@ -25,7 +25,8 @@ export const TodoTableBody = ({ todos, actions }: TodoBodyProps) => (
       </thead>
       <tbody>
         {todos.map((todo) => {
-          const meta = TODO_STATUS_META[todoStatusOf(todo)];
+          const status = todoStatusOf(todo);
+          const meta = TODO_STATUS_META[status];
           return (
             <tr key={todo.id} data-view-part="" tabIndex={0} onClick={() => actions.onEdit(todo)} onKeyDown={activateOnKey(() => actions.onEdit(todo))} className={TR_CLASS}>
               <td className={cn(TD_CLASS, 'py-0')} onClick={(e) => e.stopPropagation()}>
@@ -41,8 +42,8 @@ export const TodoTableBody = ({ todos, actions }: TodoBodyProps) => (
               </td>
               <td className={TD_CLASS}><PriorityChip meta={PRIORITY_MAP[todo.priority]} /></td>
               <td className={TD_CLASS}><StatusChip status={meta.chip} label={meta.label} /></td>
-              <td className={cn(TD_CLASS, 'whitespace-nowrap tabular-nums')}>{todo.dueDate ? dueLabel(todo.dueDate) : <span className="text-text-muted">No due date</span>}</td>
-              <td className={cn(TD_CLASS, 'whitespace-nowrap')} title={new Date(todo.createdAt).toLocaleString()}>{addedLabel(todo.createdAt)}</td>
+              <td className={cn(TD_CLASS, 'whitespace-nowrap tabular-nums', status === 'overdue' && 'font-semibold text-danger')}>{todo.dueDate ? dueLabel(todo.dueDate) : <span className="text-text-muted">None</span>}</td>
+              <td className={cn(TD_CLASS, 'whitespace-nowrap')} title={new Date(todo.createdAt).toLocaleString()}>{relativeDayLabel(new Date(todo.createdAt))}</td>
               <td className={TD_CLASS} onClick={(e) => e.stopPropagation()}>
                 <TodoRowActions todo={todo} actions={actions} />
               </td>

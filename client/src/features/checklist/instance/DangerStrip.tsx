@@ -37,19 +37,19 @@ interface MissedStripProps {
   count: number;
   /** The newest ones, to name. */
   latest: readonly ChecklistInstance[];
-  /** Such as "this month". */
-  period: string;
+  /** What was missed, such as "2 checklists". */
+  missed: string;
   onView: () => void;
 }
 
-/** What the person missed, audits and checklists alike. It stays for the whole period, long after they left the list. */
-export const MissedStrip = ({ count, latest, period, onView }: MissedStripProps) => {
+/** What the person missed in the last day, audits and checklists alike. */
+export const MissedStrip = ({ count, latest, missed, onView }: MissedStripProps) => {
   const named = latest.slice(0, NAMED);
   const more = count - named.length;
   return (
     <DangerStrip icon={CalendarX2} onClick={onView}>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="t-card font-display font-semibold">You missed {count} {period}</span>
+        <span className="t-card font-display font-semibold">You missed {missed}</span>
         <span className="t-meta font-medium max-sm:hidden">
           {named.map((run) => `${splitRunTitle(run.title).name}, ${formatPeriodSpan(run, true)}`).join(' · ')}{more > 0 && ` and ${more} more`}
         </span>

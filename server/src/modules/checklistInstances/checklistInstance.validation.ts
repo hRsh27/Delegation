@@ -120,7 +120,7 @@ export const listChecklistInstancesQuerySchema = z.object({
     limit: z.coerce.number().int().min(1).max(200).optional(),
     from: optionalBoundary,
     to: optionalBoundary,
-    status: z.enum(["OPEN", "FILLABLE", "MISSED", "DUE", "COMPLETED", "OVERDUE"]).optional(),
+    status: z.enum(["OPEN", "FILLABLE", "MISSED", "JUST_MISSED", "DUE", "COMPLETED", "OVERDUE"]).optional(),
     definitionId: objectId.optional(),
     storeId: objectId.optional(),
     assigneeId: objectId.optional(),

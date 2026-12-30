@@ -23,6 +23,9 @@ export const runClosingSql = sql`CASE
     ELSE ${runDeadlineSql}
 END`
 
+/** Closed less than a day ago: how long a missed run is announced. It stays among the missed ones after that. */
+export const closedWithinADaySql = sql`${runClosingSql} > DATE_SUB(${localNowSql}, INTERVAL 1 DAY)`
+
 /** When a critical run closes for the department head too: headClosingMs, in SQL. */
 export const headClosingSql = sql`DATE_ADD(${runClosingSql}, INTERVAL ${checklistInstances.headGraceDays} DAY)`
 

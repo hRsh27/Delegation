@@ -7,7 +7,7 @@ export type TodoStatusKey = 'done' | 'overdue' | 'today' | 'open';
 
 export const TODO_STATUS_META: Record<TodoStatusKey, { label: string; chip: StatusChipStatus }> = {
   done: { label: 'Done', chip: 'completed' },
-  overdue: { label: 'Overdue', chip: 'overdue' },
+  overdue: { label: 'Late', chip: 'overdue' },
   today: { label: 'Due today', chip: 'due' },
   open: { label: 'Open', chip: 'open' },
 };

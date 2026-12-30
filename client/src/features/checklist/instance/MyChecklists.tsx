@@ -22,7 +22,7 @@ import { ChecklistQuestionList } from './ChecklistQuestionList';
 import { ChecklistQuestionFeed, FeedSkeleton } from './ChecklistQuestionFeed';
 import { useMyProfileQuery } from '../../settings/hook';
 import { cadenceNoun, countRuns, useCadenceTab } from './useCadenceTab';
-import { cadenceRange, isDatedCadence, OWN_WINDOW, WINDOW_LABEL } from './cadenceWindow';
+import { cadenceRange, isDatedCadence, OWN_WINDOW, withYesterday } from './cadenceWindow';
 import { UpcomingChecklists } from './UpcomingChecklists';
 import { CompletedGroup } from './CompletedGroup';
 import { ChecklistInstanceTable } from './ChecklistInstanceTable';
@@ -204,7 +204,8 @@ export const MyChecklists = () => {
   const ownWindow = OWN_WINDOW[cadenceTab];
   const figures = cadenceRange(cadence, ownWindow, windowTo);
   const doneWindow = dated ? figures : { from: windowTo, to: windowTo };
-  const listed = quickFilter === 'completed' ? doneWindow : quickFilter ? figures : undefined;
+  const missedWindow = withYesterday(figures, windowTo);
+  const listed = quickFilter === 'completed' ? doneWindow : quickFilter === 'overdue' ? missedWindow : quickFilter ? figures : undefined;
   const createdRange = useCreatedRange();
   const rangeFrom = createdRange.range ? new Date(createdRange.range.from).toISOString() : undefined;
   const rangeTo = createdRange.range ? new Date(createdRange.range.to - 1).toISOString() : undefined;
@@ -252,8 +253,10 @@ export const MyChecklists = () => {
 
   const { data: summary, isPending: summaryIsPending, isError: summaryIsError, refetch: refetchSummary } = useChecklistInstanceSummaryQuery({ mine: true, ...scope, ...figures });
   const { data: todaySummary, isPending: todaySummaryIsPending, isError: todaySummaryIsError, refetch: refetchTodaySummary } = useChecklistInstanceSummaryQuery({ mine: true, ...scope, ...doneWindow });
-  // The newest few are named in the banner, and the total is the figure.
-  const missedRuns = useMyChecklistInstancesPageQuery({ ...scope, status: 'MISSED', ...figures }, { page: 1, limit: 3 });
+  const missedRuns = useMyChecklistInstancesPageQuery({ ...scope, status: 'MISSED', ...missedWindow }, { page: 1, limit: 1 });
+  // The banner is only for the last day. After that a missed one stays under Missed.
+  const justMissed = useMyChecklistInstancesPageQuery({ ...scope, status: 'JUST_MISSED' }, { page: 1, limit: 2 }).data;
+  const justMissedCount = justMissed?.meta.total ?? 0;
   const missedCount = missedRuns.data?.meta.total ?? 0;
   const summaryPending = summaryIsPending || todaySummaryIsPending || missedRuns.isPending;
   const summaryFailed = (summaryIsError && !summary) || (todaySummaryIsError && !todaySummary) || (missedRuns.isError && !missedRuns.data);
@@ -409,8 +412,8 @@ export const MyChecklists = () => {
           </DangerStrip>
         </SmoothShow>
 
-        <SmoothShow show={missedCount > 0 && quickFilter !== 'overdue'} className="-mt-3 pt-3">
-          <MissedStrip count={missedCount} latest={missedRuns.data?.data ?? NO_INSTANCES} period={WINDOW_LABEL[ownWindow].toLowerCase()} onView={() => toggleQuickFilter('overdue')} />
+        <SmoothShow show={justMissedCount > 0 && quickFilter !== 'overdue'} className="-mt-3 pt-3">
+          <MissedStrip count={justMissedCount} latest={justMissed?.data ?? NO_INSTANCES} missed={countRuns(cadenceTab, justMissedCount)} onView={() => toggleQuickFilter('overdue')} />
         </SmoothShow>
 
         <MyChecklistsQuickStats

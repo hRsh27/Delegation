@@ -3,7 +3,7 @@ import { activateOnKey } from '../../components/dataTable';
 import { WORK_CARD_CLASS } from '../../components/workCard';
 import { cn } from '@/lib/utils';
 import { todoStatusOf } from './todoStatus';
-import { TodoCheck, TodoFacts, TodoMeta, TodoRowActions, TodoTitle } from './TodoParts';
+import { TodoCheck, TodoDue, TodoMeta, TodoRowActions, TodoTitle } from './TodoParts';
 import type { TodoActions, TodoBodyProps } from './todoActions';
 import type { Todo } from '../../api/todos';
 
@@ -28,10 +28,10 @@ export const TodoCard = ({ todo, actions, row = false }: TodoCardProps) => (
     <div className={cn('grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1fr] items-start gap-x-2 gap-y-2 self-stretch', row && '@2xl:grid-cols-[minmax(0,1fr)_auto_auto] @2xl:grid-rows-1 @2xl:items-center @2xl:gap-x-4')}>
       <div className="flex min-w-0 flex-col gap-0.5">
         <TodoTitle todo={todo} />
-        <TodoFacts todo={todo} />
+        <TodoDue todo={todo} status={todoStatusOf(todo)} />
       </div>
       <TodoRowActions todo={todo} actions={actions} className="-my-1" />
-      <TodoMeta todo={todo} status={todoStatusOf(todo)} className={cn('col-span-2 self-end', row && '@2xl:order-first @2xl:col-span-1 @2xl:col-start-2 @2xl:row-start-1 @2xl:self-center')} />
+      <TodoMeta todo={todo} className={cn('col-span-2 self-end', row && '@2xl:order-first @2xl:col-span-1 @2xl:col-start-2 @2xl:row-start-1 @2xl:self-center')} />
     </div>
   </div>
 );

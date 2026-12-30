@@ -24,6 +24,13 @@ export const OWN_WINDOW: Record<ChecklistCadence | 'ALL', WindowUnit> = {
   ALL: 'month', DAILY: 'month', WEEKLY: 'month', MONTHLY: 'month', QUARTERLY: 'quarter', YEARLY: 'year', AUDIT: 'month',
 };
 
+/** The missed ones of a period, with yesterday's: on the 1st they were missed last month, and are still announced. */
+export const withYesterday = ({ from, to }: DayRange, today: string): DayRange => {
+  const [year, month, day] = today.split('-').map(Number);
+  const yesterday = dayKey(year, month - 1, day - 1);
+  return { from: from < yesterday ? from : yesterday, to };
+};
+
 /** Weekly and longer, and audits, which can be either: due on one day, but open for days around it. */
 export const isDatedCadence = (cadence: ChecklistCadence | undefined): cadence is Exclude<ChecklistCadence, 'DAILY'> => !!cadence && cadence !== 'DAILY';
 

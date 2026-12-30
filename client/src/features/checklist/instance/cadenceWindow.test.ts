@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cadenceRange } from './cadenceWindow';
+import { cadenceRange, withYesterday } from './cadenceWindow';
 
 const TODAY = '2026-12-16';
 
@@ -20,5 +20,12 @@ describe('cadenceRange', () => {
     // Monday: last week's checklist may still be open for its late days.
     expect(cadenceRange('WEEKLY', 'week', '2026-12-14').from).toBe('2026-12-11');
     expect(cadenceRange('MONTHLY', 'month', '2027-01-02').from).toBe('2026-12-28');
+  });
+});
+
+describe('withYesterday', () => {
+  it('reaches back to yesterday only when the period has just begun', () => {
+    expect(withYesterday({ from: '2027-01-01', to: '2027-01-01' }, '2027-01-01')).toEqual({ from: '2026-12-31', to: '2027-01-01' });
+    expect(withYesterday({ from: '2026-12-01', to: TODAY }, TODAY)).toEqual({ from: '2026-12-01', to: TODAY });
   });
 });
