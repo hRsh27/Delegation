@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UserImportRow } from '../../../api/admin';
-import { alreadyInApp, designationGroups, guessDepartment, guessStore } from './userImportPlan';
+import { alreadyInApp, designationGroups, guessDepartment, guessStore, guessStoreNamed, pickedByAll, planRow } from './userImportPlan';
 
 const row = (firstName: string, email: string, occupation: string | null = null, more: Partial<UserImportRow> = {}): UserImportRow => ({
   rowIndex: 2, email, firstName, lastName: null, role: 'USER', roleText: null, roleMatched: true, occupation, left: false,
@@ -12,12 +12,14 @@ const dept = (id: string, shortName: string, storeId: string | null, ...occupati
 
 describe('alreadyInApp', () => {
   const people = [person('a', 'Asha', 'Verma'), person('r', 'Rohan', null)];
-  const same = alreadyInApp([row('Asha', 'x1@old.com', 'GRE', { lastName: 'Verma' }), row('Rohan', 'x2@old.com', 'Driver', { lastName: 'Sharma' }), row('Kiran', 'x3@old.com')], people);
+  const same = alreadyInApp([
+    row('Asha', 'x1@old.com', 'GRE', { rowIndex: 2, lastName: 'Verma' }), row('Rohan', 'x2@old.com', 'Driver', { rowIndex: 3, lastName: 'Sharma' }), row('Kiran', 'x3@old.com', null, { rowIndex: 4 }),
+  ], people);
 
   it('finds the same person under another email, and doubts a name that is only close', () => {
-    expect(same.get('x1@old.com')).toEqual({ person: people[0], sure: true });
-    expect(same.get('x2@old.com')).toEqual({ person: people[1], sure: false });
-    expect(same.has('x3@old.com')).toBe(false);
+    expect(same.get(2)).toEqual({ person: people[0], sure: true });
+    expect(same.get(3)).toEqual({ person: people[1], sure: false });
+    expect(same.has(4)).toBe(false);
   });
 
   it('takes the store from the people it is sure about', () => {
@@ -55,6 +57,7 @@ describe('guessDepartment, by who looks after the work', () => {
     ['Security Guard', 'admin', 'sec'],
     ['Security', 'admin', 'sec'],
     ['Billing Executive', 'acc', 'acc'],
+    ['Account Executive', 'acc', 'acc'],
     ['Cashier', 'acc', 'acc'],
     ['Sales Assistant', 'sales', 'sales'],
     ['Store Manager', '', ''],
@@ -64,9 +67,55 @@ describe('guessDepartment, by who looks after the work', () => {
   });
 });
 
+describe('planRow', () => {
+  const inApp = { ...person('a', 'Asha', 'Verma'), isActive: true, role: 'USER' as const };
+  const plan = (r: UserImportRow, current: string | null = null, sure = true, who = inApp) => planRow(r, { person: who, sure }, () => current);
+  const asha = (occupation: string | null, more: Partial<UserImportRow> = {}) => row('Asha', 'a@work.com', occupation, { lastName: 'Verma', alreadyExists: true, ...more });
+
+  it('adds a new person, and gives a designation to someone who has none', () => {
+    expect(planRow(row('Kiran', 'k@work.com', 'Cashier'), undefined, () => null)).toMatchObject({ kind: 'add', action: 'add' });
+    expect(plan(asha('Cashier'))).toMatchObject({ kind: 'update', action: 'update', current: null });
+  });
+
+  it('asks before it changes a designation, or when the name is someone else’s', () => {
+    const changed = plan(asha('Cashier'), 'GRE');
+    expect(changed).toMatchObject({ kind: 'update', action: null, current: 'GRE' });
+    expect(pickedByAll(changed)).toBe('update');
+    const renamed = plan(asha('Cashier', { firstName: 'Sourav', lastName: null }));
+    expect(renamed).toMatchObject({ kind: 'update', action: null, otherName: true });
+    expect(pickedByAll(renamed)).toBeNull();
+  });
+
+  it('leaves alone those with nothing to change', () => {
+    for (const planned of [plan(asha('cashier'), 'Cashier'), plan(asha(null)), plan(asha('Cashier', { left: true })), plan(asha('Cashier'), null, true, { ...inApp, isActive: false })]) {
+      expect(planned).toMatchObject({ kind: 'done', action: null });
+    }
+  });
+
+  it('asks who a close name is, and blocks a row that can not be added', () => {
+    expect(plan(row('Asha', 'x@old.com', 'GRE'), null, false)).toMatchObject({ kind: 'check', action: null, problem: null });
+    expect(planRow(row('Kiran', '', 'GRE'), undefined, () => null)).toMatchObject({ kind: 'blocked', problem: 'Email is missing' });
+    expect(planRow(row('Kiran', 'k@work.com', 'GRE', { storeText: 'VJ Rohru' }), undefined, () => null).kind).toBe('add');
+  });
+});
+
+describe('guessStoreNamed', () => {
+  const stores = [{ id: 'solan', name: 'Solan' }, { id: 'rohru', name: 'Rohru' }];
+  it.each([['VJ Gold Solan', 'solan'], ['VJ Rohru', 'rohru'], ['Solan and Rohru', ''], ['Accounts Department', '']])('reads %s', (text, id) => {
+    expect(guessStoreNamed(text, stores)).toBe(id);
+  });
+});
+
 describe('designationGroups', () => {
-  it('groups people without a department, the biggest first and those without a designation last', () => {
-    const rows = [row('A', 'a'), row('B', 'b', 'Cashier'), row('C', 'c', 'GRE'), row('D', 'd', 'gre'), row('E', 'e', 'GRE', { departmentId: 'x' })];
-    expect(designationGroups(rows, 'rohru').map((g) => [g.occupation, g.count, g.storeId])).toEqual([['GRE', 2, 'rohru'], ['Cashier', 1, 'rohru'], ['', 1, 'rohru']]);
+  const place = (occupation: string, departmentId: string | null = null, role: 'USER' | 'MANAGER' | null = 'USER') => ({ occupation, storeId: 'rohru', departmentId, role });
+
+  it('groups people by designation, the biggest first and those without one last', () => {
+    expect(designationGroups([place(''), place('Cashier'), place('GRE'), place('gre')]).map((g) => [g.occupation, g.count, g.storeId])).toEqual([['GRE', 2, 'rohru'], ['Cashier', 1, 'rohru'], ['', 1, 'rohru']]);
+  });
+
+  it('asks for a department only where one is missing, and for access only for new people', () => {
+    expect(designationGroups([place('GRE', 'x'), place('GRE', 'x', 'MANAGER')])).toMatchObject([{ needsDepartment: false, role: '' }]);
+    expect(designationGroups([place('GRE', null, null)])).toMatchObject([{ needsDepartment: true, role: null }]);
+    expect(designationGroups([place('GRE', 'x', null)])).toEqual([]);
   });
 });

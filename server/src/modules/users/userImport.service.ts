@@ -1,13 +1,16 @@
 import { randomBytes } from "node:crypto"
+import { inArray } from "drizzle-orm"
 import { z } from "zod"
 import { db } from "../../config/db.js"
 import { departments, stores, users } from "../../db/schema/core.js"
 import { AppError } from "../../utils/AppError.js"
+import { groupBy } from "../../utils/groupBy.js"
 import { mapLimit } from "../../utils/mapLimit.js"
 import { passwordOtpService } from "../../middleware/auth/passwordOtp.service.js"
 import { userService } from "./user.service.js"
 import { occupationName } from "../departments/department.validation.js"
 import { setOccupations } from "./occupationChange.js"
+import { objectId } from "../../utils/index.js"
 import { emailSchema, passwordSchema } from "./user.validation.js"
 import { GENDERS } from "../../db/schema/core.js"
 import { IMPORT_ROLES, USER_IMPORT_MAX_ROWS, readUserFile, type OrgLookup, type UserImportPreview } from "./userImport.js"
@@ -29,8 +32,15 @@ export const importUsersSchema = z.object({
         phone: z.string().max(40).nullable().optional(),
         gender: z.enum(GENDERS).nullable().optional(),
         occupation: occupationName.nullable().optional(),
-    }).refine((u) => !u.occupation || !!u.departmentId, { message: "Someone with a designation needs a department", path: ["departmentId"] })).min(1).max(USER_IMPORT_MAX_ROWS),
-})
+    }).refine((u) => !u.occupation || !!u.departmentId, { message: "Someone with a designation needs a department", path: ["departmentId"] })).max(USER_IMPORT_MAX_ROWS),
+    /** People of the file who are in the app already: they only get their designation, and a department if they have none. */
+    designations: z.array(z.object({
+        id: objectId,
+        occupation: occupationName,
+        departmentId: objectId.nullable().optional(),
+    })).max(USER_IMPORT_MAX_ROWS).default([]),
+}).refine((v) => v.users.length + v.designations.length > 0, { message: "Choose at least one person" })
+    .refine((v) => new Set(v.designations.map((d) => d.id)).size === v.designations.length, { message: "Each person can have only one designation" })
 
 export type ImportUsersInput = z.infer<typeof importUsersSchema>
 
@@ -39,6 +49,9 @@ export type ImportUsersResult = {
     setupCodesSent: number
     /** People added, but whose designation could not be saved. */
     withoutOccupation: number
+    /** People already in the app who got their designation, and those who could not. */
+    updated: number
+    notUpdated: number
     failed: { rowIndex: number; email: string; reason: string }[]
 }
 
@@ -51,6 +64,27 @@ const loadLookup = async (): Promise<OrgLookup> => {
         db.select({ email: users.email }).from(users),
     ])
     return { departments: deptRows, stores: storeRows, existingEmails: new Set(emailRows.map((r) => r.email.toLowerCase())) }
+}
+
+type Designation = ImportUsersInput["designations"][number]
+
+/** Puts those without a department in the one chosen for them, and returns everyone who can now be given a designation. */
+const placeExisting = async (designations: readonly Designation[], actorId: string): Promise<{ id: string; occupation: string }[]> => {
+    if (!designations.length) return []
+    const rows = await db.select({ id: users.id, departmentId: users.departmentId }).from(users).where(inArray(users.id, designations.map((d) => d.id)))
+    const placed = new Set(rows.filter((r) => r.departmentId).map((r) => r.id))
+    const unplaced = new Set(rows.filter((r) => !r.departmentId).map((r) => r.id))
+    const moves = groupBy(designations.filter((d) => d.departmentId && unplaced.has(d.id)), (d) => d.departmentId!)
+    for (const [departmentId, people] of moves) {
+        const ids = people.map((p) => p.id)
+        try {
+            await userService.bulkUpdate({ ids, departmentId }, actorId)
+            for (const id of ids) placed.add(id)
+        } catch (err) {
+            console.error("[users] Department could not be set during import:", err)
+        }
+    }
+    return designations.filter((d) => placed.has(d.id)).map(({ id, occupation }) => ({ id, occupation }))
 }
 
 export const userImportService = {
@@ -97,12 +131,15 @@ export const userImportService = {
             }
         })
 
+        const existing = await placeExisting(input.designations, actor.id)
+        let updated = 0
         let withoutOccupation = 0
-        if (toSet.length) {
+        if (toSet.length || existing.length) {
             // In one go, so today's audits are refreshed once and not for every person. In file order, so the first spelling of a name is the one kept.
             toSet.sort((a, b) => a.rowIndex - b.rowIndex)
             try {
-                await setOccupations({ people: toSet.map(({ id, occupation }) => ({ id, occupation })) }, actor)
+                await setOccupations({ people: [...toSet.map(({ id, occupation }) => ({ id, occupation })), ...existing] }, actor)
+                updated = existing.length
             } catch (err) {
                 withoutOccupation = toSet.length
                 console.error("[users] Designations failed during import:", err)
@@ -110,6 +147,6 @@ export const userImportService = {
         }
 
         failed.sort((a, b) => a.rowIndex - b.rowIndex)
-        return { created, setupCodesSent, withoutOccupation, failed }
+        return { created, setupCodesSent, withoutOccupation, updated, notUpdated: input.designations.length - updated, failed }
     },
 }

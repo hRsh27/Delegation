@@ -137,7 +137,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
   const canSetQuestionView = isEditing && (me?.role === 'ADMIN' || me?.role === 'PC');
   const roleChoices = ROLE_ORDER.filter((r) => !(me?.role === 'PC' && (r === 'ADMIN' || r === 'OWNER')));
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatarUrl ?? null);
-  const [showPassword, setShowPassword] = useState(false);
+  const [showPassword, setShowPassword] = useState(true);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ user: AdminUser; password: string; codeSent: boolean } | null>(null);
   const [emailCode, setEmailCode] = useState(true);
@@ -188,7 +188,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
       weekOffDays: user?.weekOffDays ? [...user.weekOffDays] : [],
       canCompleteAll: user?.canCompleteAll ?? false,
       checklistQuestionView: user?.checklistQuestionView ?? false,
-      password: '',
+      password: isEditing ? '' : generatePassword(),
     },
   });
 
@@ -538,112 +538,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                 )}
               </FormSection>
 
-              {!isPcEditing && (
-              <FormSection title="Access" icon={ShieldCheck} tone="bg-gold-deep" description="How they sign in and what they can see.">
-                {!isEditing && (
-                  <div className="flex flex-col gap-2">
-                    <Controller
-                      control={control}
-                      name="password"
-                      render={({ field }) => (
-                        <Input
-                          id="password"
-                          label="Password"
-                          type={showPassword ? 'text' : 'password'}
-                          placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-                          icon={KeyRound}
-                          autoComplete="new-password"
-                          error={errors.password?.message}
-                          suffix={<PasswordVisibilityToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
-                          value={field.value ?? ''}
-                          onChange={field.onChange}
-                          onBlur={field.onBlur}
-                          ref={field.ref}
-                        />
-                      )}
-                    />
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setValue('password', generatePassword(), { shouldDirty: true, shouldValidate: true });
-                          setShowPassword(true);
-                        }}
-                      >
-                        <Wand2 aria-hidden />
-                        Generate
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => copyText(passwordValue ?? '')}
-                        disabled={!passwordValue}
-                      >
-                        <Copy aria-hidden />
-                        Copy
-                      </Button>
-                    </div>
-                    <ToggleList>
-                      <ToggleField
-                        id="send-setup-code"
-                        icon={Mail}
-                        label="Email them a code to set their own password"
-                        description="A 6-digit code, good for 24 hours. The password above works too."
-                        checked={emailCode}
-                        onChange={setEmailCode}
-                      />
-                    </ToggleList>
-                  </div>
-                )}
-
-                <FormField label="Role" hint={pickedCustomRole ? pickedCustomRole.description ?? undefined : ROLE_META[role].description}>
-                  <Controller
-                    control={control}
-                    name="role"
-                    render={({ field }) => (
-                      <RolePicker
-                        role={field.value}
-                        customRoleId={customRoleId}
-                        customRoles={customRoles ?? []}
-                        roleChoices={roleChoices}
-                        onRoleChange={(next) => {
-                          field.onChange(next);
-                          if (customRoleId) setValue('customRoleId', '', { shouldDirty: true });
-                        }}
-                        onPickCustomRole={(cr) => {
-                          field.onChange(cr.baseRole);
-                          setValue('customRoleId', cr.id, { shouldDirty: true });
-                        }}
-                      />
-                    )}
-                  />
-                </FormField>
-
-                {isEditing && me?.role === 'ADMIN' && (
-                  <Controller
-                    control={control}
-                    name="canCompleteAll"
-                    render={({ field }) => (
-                      <ToggleList>
-                        <ToggleField
-                          id="can-complete-all"
-                          icon={CheckCheck}
-                          label="Can use Complete all"
-                          description="Close every open question on checklists they review, with a reason."
-                          checked={field.value}
-                          onChange={field.onChange}
-                        />
-                      </ToggleList>
-                    )}
-                  />
-                )}
-              </FormSection>
-              )}
-
-              <FormSection title="Placement" icon={Building2} tone="bg-status-approve" description="Their store, department, sub-department and occupation, and who they report to.">
+              <FormSection title="Placement" icon={Building2} tone="bg-status-approve" description="Where they work and what they do. This does not change what they can see.">
                 <FormField htmlFor="storeId" label="Store" warning={storeWarning}>
                   <Controller
                     control={control}
@@ -792,6 +687,112 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                   )}
                 </FormField>
               </FormSection>
+
+              {!isPcEditing && (
+              <FormSection title="Access" icon={ShieldCheck} tone="bg-gold-deep" description="What they can see, and how they sign in. This does not change what they do.">
+                {!isEditing && (
+                  <div className="flex flex-col gap-2">
+                    <Controller
+                      control={control}
+                      name="password"
+                      render={({ field }) => (
+                        <Input
+                          id="password"
+                          label="Temporary password"
+                          type={showPassword ? 'text' : 'password'}
+                          placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+                          icon={KeyRound}
+                          autoComplete="new-password"
+                          error={errors.password?.message}
+                          suffix={<PasswordVisibilityToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
+                          value={field.value ?? ''}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      )}
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setValue('password', generatePassword(), { shouldDirty: true, shouldValidate: true });
+                          setShowPassword(true);
+                        }}
+                      >
+                        <Wand2 aria-hidden />
+                        Generate
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => copyText(passwordValue ?? '')}
+                        disabled={!passwordValue}
+                      >
+                        <Copy aria-hidden />
+                        Copy
+                      </Button>
+                    </div>
+                    <p className="t-meta text-text-muted">They sign in with this once, then must choose their own.</p>
+                    <ToggleList>
+                      <ToggleField
+                        id="send-setup-code"
+                        icon={Mail}
+                        label="Email them a code to set their own password"
+                        description="A 6-digit code, good for 24 hours. The password above works too."
+                        checked={emailCode}
+                        onChange={setEmailCode}
+                      />
+                    </ToggleList>
+                  </div>
+                )}
+
+                <FormField label="Role" hint={pickedCustomRole ? pickedCustomRole.description ?? undefined : ROLE_META[role].description}>
+                  <Controller
+                    control={control}
+                    name="role"
+                    render={({ field }) => (
+                      <RolePicker
+                        role={field.value}
+                        customRoleId={customRoleId}
+                        customRoles={customRoles ?? []}
+                        roleChoices={roleChoices}
+                        onRoleChange={(next) => {
+                          field.onChange(next);
+                          if (customRoleId) setValue('customRoleId', '', { shouldDirty: true });
+                        }}
+                        onPickCustomRole={(cr) => {
+                          field.onChange(cr.baseRole);
+                          setValue('customRoleId', cr.id, { shouldDirty: true });
+                        }}
+                      />
+                    )}
+                  />
+                </FormField>
+
+                {isEditing && me?.role === 'ADMIN' && (
+                  <Controller
+                    control={control}
+                    name="canCompleteAll"
+                    render={({ field }) => (
+                      <ToggleList>
+                        <ToggleField
+                          id="can-complete-all"
+                          icon={CheckCheck}
+                          label="Can use Complete all"
+                          description="Close every open question on checklists they review, with a reason."
+                          checked={field.value}
+                          onChange={field.onChange}
+                        />
+                      </ToggleList>
+                    )}
+                  />
+                )}
+              </FormSection>
+              )}
 
               <FormSection title="Checklist settings" icon={ClipboardCheck} tone="bg-success-strong" description="Used by audits and daily checklists.">
                 {canSetQuestionView && (

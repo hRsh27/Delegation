@@ -112,14 +112,27 @@ export type UserImportPreview = {
 
 export type ImportUserPayload = Pick<UserImportRow, 'rowIndex' | 'email' | 'firstName' | 'lastName' | 'role' | 'departmentId' | 'storeId' | 'phone' | 'gender' | 'occupation'>;
 
+/** Someone in the app already. The department is used only when they have none. */
+export type ImportDesignationPayload = { id: string; occupation: string; departmentId: string | null };
+
 /** Everyone signs in the first time with the same temporary password, or with a code sent to their own email. */
 export type ImportSignIn = { password: string } | { sendSetupCode: true };
+
+export type ImportPeoplePayload = {
+    users: ImportUserPayload[];
+    designations: ImportDesignationPayload[];
+    /** Left out when nobody new is added. */
+    signIn?: ImportSignIn;
+};
 
 export type UserImportResult = {
     created: number;
     setupCodesSent: number;
     /** People added, but whose designation could not be saved. */
     withoutOccupation: number;
+    /** People already in the app who got their designation, and those who could not. */
+    updated: number;
+    notUpdated: number;
     failed: { rowIndex: number; email: string; reason: string }[];
 };
 
@@ -171,8 +184,8 @@ export const adminApi = {
         body.append('file', file);
         return apiFetch<ApiResponse<UserImportPreview>>('/users/import/preview', { method: 'POST', body });
     },
-    importMany: (users: ImportUserPayload[], signIn: ImportSignIn) =>
-        apiFetch<ApiResponse<UserImportResult>>('/users/import', { method: 'POST', body: JSON.stringify({ users, ...signIn }) }),
+    importMany: ({ users, designations, signIn }: ImportPeoplePayload) =>
+        apiFetch<ApiResponse<UserImportResult>>('/users/import', { method: 'POST', body: JSON.stringify({ users, designations, ...signIn }) }),
 
     create: (payload: CreateUserPayload) =>
         apiFetch<ApiResponse<AdminUser> & { setupCodeSent?: boolean }>("/users", { method: "POST", body: JSON.stringify(payload) }),

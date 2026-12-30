@@ -30,6 +30,9 @@ const HEADER_ALIASES: Record<string, Field> = {
     "full name": "name",
     "employee name": "name",
     "role": "role",
+    "access": "role",
+    "access level": "role",
+    "app role": "role",
     "designation": "designation",
     "occupation": "occupation",
     "job title": "occupation",
@@ -156,11 +159,10 @@ export const userRowsFromRecords = (records: Record<string, string>[], lookup: O
             return
         }
         const email = (f.email ?? "").trim().toLowerCase()
-        // Some files write the app role under "Designation"; anything else there is what the person does.
-        const designationIsRole = !f.role && !!f.designation && Object.hasOwn(ROLE_WORDS, norm(f.designation))
-        const roleText = f.role ?? (designationIsRole ? f.designation! : null)
+        // A designation is only what someone does. What they can see comes from the Access column, never from a title such as "Manager".
+        const roleText = f.role ?? null
         const roleHit = roleText ? ROLE_WORDS[norm(roleText)] : undefined
-        const occupation = f.occupation ?? (designationIsRole ? null : f.designation ?? null)
+        const occupation = f.occupation ?? f.designation ?? null
         const { phone, invalid } = phoneOf(f.phone)
         const storeId = f.store ? storeIds.get(norm(f.store)) ?? null : null
         const department = matchDepartment(f.department ?? "", lookup.departments, storeId)
@@ -223,4 +225,4 @@ export const readUserFile = async (buffer: Buffer, mimetype: string, lookup: Org
     return preview
 }
 
-export const USER_IMPORT_TEMPLATE = "Name,Email,Designation,Role,Department,Store,Phone,Gender\nAsha Verma,asha@example.com,Sales Assistant,USER,Sales,Solan,9876543210,Female\n"
+export const USER_IMPORT_TEMPLATE = "Name,Email,Designation,Access,Department,Store,Phone,Gender\nAsha Verma,asha@example.com,Sales Assistant,USER,Sales,Solan,9876543210,Female\n"
