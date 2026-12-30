@@ -15,6 +15,8 @@ import { ChecklistInstanceBoard } from './ChecklistInstanceBoard';
 import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
 import { CriticalRunsPanel } from './CriticalRunsPanel';
 import { standInOf } from '../standIn';
+import { PhoneRunLine } from './PhoneRunLine';
+import { RunName } from './RunName';
 import { RunStatusChips } from './RunStatusChips';
 import { assigneeNames } from './assigneeNames';
 import { PANEL_CLASS } from '../../../components/entityCard';
@@ -362,17 +364,18 @@ export const TeamChecklists = () => {
                       viewTransition
                       className="group flex min-h-16 items-center gap-3 py-3 pl-4 pr-4 outline-none transition-colors duration-150 hover:bg-surface-hover/50 focus-visible:bg-surface-hover active:bg-surface-hover sm:pl-5 sm:pr-5"
                     >
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-500/10 text-primary-700 dark:text-primary-300">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-500/10 text-primary-700 max-sm:hidden dark:text-primary-300">
                         <ClipboardList className="size-5" strokeWidth={2.25} aria-hidden="true" />
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        <span data-view-key={instance.id} className="line-clamp-2 leading-snug t-card font-display font-semibold text-text">{displayTitle(instance.title)}</span>
+                        <span data-view-key={instance.id} className="line-clamp-2 leading-snug t-card font-display font-semibold text-text"><RunName name={displayTitle(instance.title)} storeName={store} /></span>
                         <span className="flex flex-wrap items-center gap-1.5">
                           {!reviewed && view.done > 0 && <IconChip icon={Clock3} tone="bg-priority-medium" label={`In progress ${view.done}/${view.total}`} />}
                           <RunStatusChips instance={instance} now={now} lateShown={false} />
                         </span>
-                        <span className="line-clamp-2 t-meta font-medium text-text-muted">
-                          {[store, assigneeNames(instance.assigneeIds, peopleNames), `${runCadenceLabel(instance)}, ${formatPeriodSpan(instance, true)}`, showsTimes && isUnderReview(instance, view) && instance.submittedAt && `Sent ${formatDateTime(instance.submittedAt)}`].filter(Boolean).join(' · ')}
+                        <PhoneRunLine instance={instance} view={view} facts={[store, assigneeNames(instance.assigneeIds, peopleNames)]} showsSent={showsTimes && reviewed} />
+                        <span className="line-clamp-2 t-meta font-medium text-text-muted max-sm:hidden">
+                          {[store, assigneeNames(instance.assigneeIds, peopleNames), `${runCadenceLabel(instance)}, ${formatPeriodSpan(instance, true)}`, showsTimes && reviewed && instance.submittedAt && `Sent ${formatDateTime(instance.submittedAt)}`].filter(Boolean).join(' · ')}
                         </span>
                       </span>
                       <span className="flex w-24 shrink-0 flex-col items-end gap-1 max-sm:hidden">

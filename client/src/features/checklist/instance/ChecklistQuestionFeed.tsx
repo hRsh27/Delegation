@@ -7,6 +7,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useChecklistInstanceQuery } from '../hook';
 import { displayTitle, formatShortDue, getInstanceView, instanceDeadline, isInstanceEnded, isInstanceNotYetOpen, runCadenceLabel, type InstanceView } from '../checklistDisplay';
 import { ChecklistInstanceCard } from './ChecklistInstanceCard';
+import { RunName } from './RunName';
 import { ChecklistQuestionList } from './ChecklistQuestionList';
 import { DetailItemRow } from './ChecklistDetailItemRow';
 import { CompletedGroup } from './CompletedGroup';
@@ -55,7 +56,7 @@ const RunHeader = ({ run, view, now, title, canStartOver, ownRun }: RunHeaderPro
   return (
     <div className="flex items-center gap-2 px-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        <h3 className="line-clamp-2 t-card font-display font-bold leading-snug text-text break-words">{title}</h3>
+        <h3 className="line-clamp-2 t-card font-display font-bold leading-snug text-text break-words"><RunName name={title} /></h3>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 t-meta font-display font-medium text-text-muted">
           <span className={cn('flex items-center gap-1', status.late && 'font-semibold text-warning')}>
             <status.icon className="size-3.5 shrink-0" aria-hidden />

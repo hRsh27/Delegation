@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Collapse, CompactCard, COMPACT_CARD_NAME } from '../../../components';
+import { RunName } from '../instance/RunName';
 
 const STORES_SHOWN = 3;
 const ROW = 'flex min-h-11 w-full items-center gap-2 border-t border-border/50 px-3 outline-none transition-colors duration-150 ease-out hover:bg-surface-hover/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/50 sm:px-4 [-webkit-tap-highlight-color:transparent]';
@@ -48,7 +49,7 @@ export const StoreGroupCard = ({ name, line, chip, stores }: StoreGroupCardProps
   const summary = `${stores.length} stores · ${line}`;
   return (
     <CompactCard
-      title={<span className={cn(COMPACT_CARD_NAME, 'text-text')}>{name}</span>}
+      title={<span className={cn(COMPACT_CARD_NAME, 'text-text')}><RunName name={name} /></span>}
       tags={<span className="t-meta font-display text-text-muted">{summary}</span>}
       phoneLine={[summary]}
       phoneAside={chip}

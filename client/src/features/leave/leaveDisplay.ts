@@ -48,9 +48,9 @@ export const VIEW_KEYS: readonly LeaveView[] = ['cards', 'list', 'table'];
 
 export const GROUP_ORDER: readonly GroupKey[] = ['decide', 'mine', 'waiting', 'now', 'coming', 'recent'];
 export const GROUP_META: Record<GroupKey, { title: string; hint?: string }> = {
-  decide: { title: 'Waiting for your decision', hint: 'Decide within a day. A request nobody decides is approved automatically at the time shown.' },
+  decide: { title: 'Waiting for your decision', hint: 'Please decide within a day. After that it stays in red until someone decides.' },
   mine: { title: 'Your requests' },
-  waiting: { title: 'Waiting for approval', hint: 'Approved automatically at the time shown if nobody decides.' },
+  waiting: { title: 'Waiting for approval', hint: 'Should be decided within a day. After that it stays in red until someone decides.' },
   now: { title: 'On leave now' },
   coming: { title: 'Coming up' },
   recent: { title: 'Last 30 days' },
@@ -77,25 +77,6 @@ export const groupOf = (entry: LeaveEntry, today: string): GroupKey | null => {
 };
 
 export const isAwaitingDecision = (entry: Pick<LeaveEntry, 'status'>) => entry.status === 'PENDING' || entry.status === 'PENDING_FINAL';
-
-const MOMENT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
-
-/** "Tue, 16 Dec, 10:00 am": when a waiting request is approved automatically. */
-export const autoApproveMoment = (entry: Pick<LeaveEntry, 'autoApproveAt'>) => (entry.autoApproveAt ? MOMENT.format(new Date(entry.autoApproveAt)) : null);
-
-const SHORT_MOMENT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
-
-/** "Auto-approves 16 Dec, 10:00 am" for list and table rows (short enough for a 320px phone), or nothing once decided. */
-export const autoApproveShort = (entry: Pick<LeaveEntry, 'autoApproveAt'>) =>
-  (entry.autoApproveAt ? `Auto-approves ${SHORT_MOMENT.format(new Date(entry.autoApproveAt))}` : '');
-
-/** What happens next to a waiting request, for the request card. */
-export const autoApproveText = (entry: LeaveEntry) => {
-  const when = autoApproveMoment(entry);
-  if (!when) return entry.mine ? 'Your HOD, Admin or PC decides on it.' : 'The HOD, Admin or PC decides on it.';
-  if (entry.mine) return `Approved automatically on ${when} unless it is declined first.`;
-  return entry.canDecide ? `Approved automatically on ${when} unless you decline it first.` : `Approved automatically on ${when} if nobody decides.`;
-};
 
 const HOUR_MS = 3_600_000;
 

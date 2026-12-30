@@ -6,6 +6,7 @@ import { ApprovalStatusChip, CardFact, CardFacts, CompactCard, COMPACT_CARD_NAME
 import { APPROVAL_STATUS_CONFIG, FALLBACK_APPROVAL_CONFIG } from '../../../components/verificationChips/constants';
 import type { ChecklistVerificationStatus } from '../../../api/checklistInstances';
 import { formatDate, splitRunTitle } from '../checklistDisplay';
+import { RunName } from './RunName';
 
 export interface RunSummary {
   title: string;
@@ -49,8 +50,8 @@ export const RunSummaryCard = ({ run, to, phoneNote, menu, footer, busy, childre
       busy={busy}
       lead={<StatusDisc status={run.verificationStatus} />}
       title={to
-        ? <Link viewTransition to={to} className={cn(COMPACT_CARD_TITLE, 'text-text group-hover:text-primary-600 dark:group-hover:text-primary-300')}>{name}</Link>
-        : <span className={cn(COMPACT_CARD_NAME, 'text-text')}>{name}</span>}
+        ? <Link viewTransition to={to} className={cn(COMPACT_CARD_TITLE, 'text-text group-hover:text-primary-600 dark:group-hover:text-primary-300')}><RunName name={name} storeName={where ?? undefined} /></Link>
+        : <span className={cn(COMPACT_CARD_NAME, 'text-text')}><RunName name={name} storeName={where ?? undefined} /></span>}
       tags={<ApprovalStatusChip status={run.verificationStatus} />}
       phoneLine={[where, day, phoneNote]}
       menu={menu}

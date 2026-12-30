@@ -12,6 +12,7 @@ import { displayTitle } from '../checklistDisplay';
 import { useHeadCriticalRunsQuery } from '../hook';
 import { RECURRENCE_LABEL } from '../recurrenceRegistry';
 import { byHeadUrgency, criticalStatus } from './criticalRuns';
+import { RunName } from './RunName';
 import { isDepartmentHead } from './headCompletion';
 
 const PREVIEW = 4;
@@ -26,7 +27,7 @@ const CriticalRow = ({ run, now }: { run: HeadCriticalRun; now: number }) => {
         className="flex min-h-16 items-center gap-3 px-4 py-3 outline-none transition-colors duration-150 ease-out hover:bg-surface-hover/50 focus-visible:bg-surface-hover active:bg-surface-hover sm:px-5"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="line-clamp-2 t-card font-display font-semibold leading-snug text-text">{displayTitle(run.title)}</span>
+          <span className="line-clamp-2 t-card font-display font-semibold leading-snug text-text"><RunName name={displayTitle(run.title)} /></span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <IconChip label={status.label} tone={status.urgent ? 'bg-alert' : 'bg-coral-500'} />
             <span className="min-w-0 truncate t-meta font-medium text-text-muted">

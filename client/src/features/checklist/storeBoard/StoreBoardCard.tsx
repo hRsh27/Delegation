@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
 import { CompactCard, COMPACT_CARD_TITLE } from '../../../components';
+import { RunName } from '../instance/RunName';
 
 export interface BoardFigure {
   label: string;
@@ -26,7 +27,7 @@ interface StoreBoardCardProps {
 /** One checklist at one store with its figures. The whole card opens it, date by date. */
 export const StoreBoardCard = ({ name, storeName, note, to, line, chip, figures }: StoreBoardCardProps) => (
   <CompactCard
-    title={<Link viewTransition to={to} data-view-key={to} className={cn(COMPACT_CARD_TITLE, 'text-text group-hover:text-primary-600 dark:group-hover:text-primary-300')}>{name}</Link>}
+    title={<Link viewTransition to={to} data-view-key={to} className={cn(COMPACT_CARD_TITLE, 'text-text group-hover:text-primary-600 dark:group-hover:text-primary-300')}><RunName name={name} storeName={storeName} /></Link>}
     tags={storeName || note ? <span className="truncate t-meta font-display text-text-muted max-sm:hidden">{[storeName, note].filter(Boolean).join(' · ')}</span> : undefined}
     phoneLine={[storeName, line]}
     phoneAside={chip}

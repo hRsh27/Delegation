@@ -22,7 +22,7 @@ describe('reminder totals and tone', () => {
   });
 
   it('writes a short label', () => {
-    expect(reminderLabel({ overdue: 2, due: 1 })).toBe('2 overdue · 1 open item');
+    expect(reminderLabel({ overdue: 2, due: 1 })).toBe('2 overdue · 1 open');
     expect(reminderLabel({ overdue: 0, due: 3 })).toBe('3 open items');
   });
 });

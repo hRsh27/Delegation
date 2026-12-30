@@ -50,7 +50,7 @@ export const MissedStrip = ({ count, latest, period, onView }: MissedStripProps)
     <DangerStrip icon={CalendarX2} onClick={onView}>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="t-card font-display font-semibold">You missed {count} {period}</span>
-        <span className="t-meta font-medium">
+        <span className="t-meta font-medium max-sm:hidden">
           {named.map((run) => `${splitRunTitle(run.title).name}, ${formatPeriodSpan(run, true)}`).join(' · ')}{more > 0 && ` and ${more} more`}
         </span>
       </span>

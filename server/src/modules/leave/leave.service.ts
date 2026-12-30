@@ -1,7 +1,6 @@
 import { and, asc, eq, gte, inArray, isNull, ne, notInArray, or } from "drizzle-orm"
 import { createId } from "@paralleldrive/cuid2"
 import { db } from "../../config/db.js"
-import { env } from "../../config/env.js"
 import { departments, personLeaves, users } from "../../db/schema/core.js"
 import { tasks } from "../../db/schema/task.js"
 import { tickets } from "../../db/schema/ticket.js"
@@ -14,10 +13,10 @@ import { dropRunsOfPeopleOnLeaveOn, generateDueInstances } from "../../jobs/chec
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import type { CreateLeaveInput } from "./leave.validation.js"
 import {
-    autoApproveAtOf, canAskForOwnLeave, canDecideLeave, isAwaitingDecision, canManageLeave, canRemoveLeave, decideByOf, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave,
+    canAskForOwnLeave, canDecideLeave, isAwaitingDecision, canManageLeave, canRemoveLeave, decideByOf, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave,
     type LeaveActor, type LeaveTarget,
 } from "./leaveRules.js"
-import { notifyLeaveAutoApproved, notifyLeaveDecided, notifyLeaveRequested } from "./leaveNotifications.js"
+import { notifyLeaveDecided, notifyLeaveRequested } from "./leaveNotifications.js"
 
 const LIST_LOOKBACK_DAYS = 30
 const DAY_MS = 86_400_000
@@ -110,7 +109,8 @@ export const leaveService = {
             .from(personLeaves)
             .innerJoin(users, eq(users.id, personLeaves.userId))
             .leftJoin(departments, eq(departments.id, users.departmentId))
-            .where(and(gte(personLeaves.endDate, since), scopeWhere(actor)))
+            // A request nobody decided stays listed however old it is.
+            .where(and(or(gte(personLeaves.endDate, since), inArray(personLeaves.status, ["PENDING", "PENDING_FINAL"])), scopeWhere(actor)))
             .orderBy(asc(personLeaves.startDate))
 
         const who = actorOf(actor)
@@ -143,7 +143,6 @@ export const leaveService = {
                 decidedByName: limited || !r.decidedBy ? null : nameById.get(r.decidedBy) ?? null,
                 decidedAt: limited ? null : r.decidedAt?.toISOString() ?? null,
                 autoApproved: !limited && r.autoApproved,
-                autoApproveAt: isAwaitingDecision(r.status) ? autoApproveAtOf(r, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES).toISOString() : null,
                 decideBy: limited ? null : decideByOf(r).toISOString(),
                 createdAt: r.createdAt.toISOString(),
                 openTickets: showOpen ? open.get(r.userId)?.tickets ?? 0 : 0,
@@ -186,8 +185,7 @@ export const leaveService = {
         await auditService.record({ entityType: "PersonLeave", entityId: id, action: "CREATE", actorId: actor.sub, after: leave })
 
         if (status === "PENDING") {
-            const autoApproveAt = autoApproveAtOf({ createdAt: now, startDate: input.startDate }, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
-            void notifySafely(() => notifyLeaveRequested(personOf(target), input.startDate, input.endDate, autoApproveAt))
+            void notifySafely(() => notifyLeaveRequested(personOf(target), input.startDate, input.endDate))
             return { leave, status, removedRuns: 0, openTickets: 0, openDelegations: 0 }
         }
         const removedRuns = await dropRunsFor(input.userId, input.startDate, input.endDate)
@@ -215,29 +213,6 @@ export const leaveService = {
         void notifySafely(() => notifyLeaveDecided(personOf(target), approve, by, leave.startDate, leave.endDate, declineNote))
         const removedRuns = approve ? await dropRunsFor(leave.userId, leave.startDate, leave.endDate) : 0
         return { status, removedRuns }
-    },
-
-    /**
-     * Approves a request nobody decided in time. A request left over from the old two-step flow was already
-     * approved by its HOD, so it is recorded as theirs. Returns false when someone decided it first.
-     */
-    async approveAutomatically(id: string) {
-        const { leave, target } = await loadLeave(id)
-        if (!isAwaitingDecision(leave.status)) return false
-        const byHod = leave.status === "PENDING_FINAL" && !!leave.hodApprovedBy
-        const changes = { status: "APPROVED" as const, decidedAt: new Date(), decidedBy: byHod ? leave.hodApprovedBy : null, autoApproved: !byHod }
-        const [result] = await db.update(personLeaves).set(changes).where(and(eq(personLeaves.id, id), eq(personLeaves.status, leave.status)))
-        if (result.affectedRows === 0) return false
-        await auditService.record({ entityType: "PersonLeave", entityId: id, action: byHod ? "APPROVE" : "AUTO_APPROVE", actorId: byHod ? leave.hodApprovedBy! : "system", before: leave, after: { ...leave, ...changes } })
-
-        if (byHod) {
-            const hod = await loadTarget(leave.hodApprovedBy!)
-            void notifySafely(() => notifyLeaveDecided(personOf(target), true, { id: leave.hodApprovedBy!, name: hod ? nameOf(hod) : "Your HOD" }, leave.startDate, leave.endDate, null))
-        } else {
-            void notifySafely(() => notifyLeaveAutoApproved(personOf(target), leave.startDate, leave.endDate))
-        }
-        await dropRunsFor(leave.userId, leave.startDate, leave.endDate)
-        return true
     },
 
     async remove(id: string, actor: AccessTokenPayload) {
