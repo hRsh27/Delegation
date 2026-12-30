@@ -14,7 +14,7 @@ export const nextRange = (days: RangeDays): RangeDays | undefined => RANGE_STEPS
 export const rangeText = (days: RangeDays): string => (days === 365 ? 'Last 12 months' : `Last ${days} days`);
 
 /** One checklist with its counts over every store, the store with most waiting first. */
-export type ApprovalGroup = StoreGroup<ApprovalBoardEntry> & ApprovalCounts;
+export type ApprovalGroup = StoreGroup<ApprovalBoardEntry> & ApprovalCounts & Pick<ApprovalBoardEntry, 'lastSentAt'>;
 
 export const boardGroups = (entries: readonly ApprovalBoardEntry[], search = '', storeId: string | null = null): ApprovalGroup[] => {
   const needle = search.trim().toLowerCase();
@@ -23,6 +23,7 @@ export const boardGroups = (entries: readonly ApprovalBoardEntry[], search = '',
     .map((group) => ({
       ...group,
       stores: [...group.stores].sort((a, b) => b.pending - a.pending),
+      lastSentAt: group.stores.reduce<string | null>((last, { lastSentAt }) => (lastSentAt && (!last || lastSentAt > last) ? lastSentAt : last), null),
       total: sumOf(group.stores, 'total'),
       pending: sumOf(group.stores, 'pending'),
       approved: sumOf(group.stores, 'approved'),

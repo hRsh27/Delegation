@@ -20,6 +20,7 @@ import { PANEL_CLASS } from '../../components/entityCard';
 import { Segmented } from '../../components/segmented/Segmented';
 import { ACTIVITY_CATEGORY_LABEL } from './dashboardDisplay';
 import { CATEGORY_ICON, CATEGORY_TILE } from './categoryLook';
+import { formatDayYearTime } from '../../lib/dateFormat';
 import { DashCardHeader, DashCardLink } from './DashCardHeader';
 
 type ApprovalCategory = ApprovalKind;
@@ -34,6 +35,8 @@ export interface ApprovalRow {
   category: ApprovalCategory;
   title: string;
   meta: string | null;
+  /** When a checklist was sent for approval. */
+  sentAt?: string | null;
   waitingSince: string;
   link: string;
 }
@@ -65,6 +68,7 @@ export const ApprovalLink = memo(({ row, now, selected = false, actions }: Appro
         <div className="flex flex-wrap items-center gap-1.5">
           <IconChip icon={CATEGORY_ICON[row.category]} tone={CATEGORY_TILE[row.category]} label={ACTIVITY_CATEGORY_LABEL[row.category]} className="shrink-0" />
           <WaitChip since={row.waitingSince} now={now} plain />
+          {row.sentAt && <span className="t-meta font-medium tabular-nums text-text-secondary">Sent {formatDayYearTime(new Date(row.sentAt))}</span>}
           {row.meta && <span className="min-w-0 truncate t-meta font-medium text-text-secondary max-sm:hidden">{row.meta}</span>}
         </div>
       </div>
@@ -103,7 +107,7 @@ export const NeedsApprovalCard = ({ hideStats = false, full = false }: { hideSta
         id: t.id, category: 'delegation', title: t.title, meta: t.submittedBy, waitingSince: t.waitingSince, link: `/tasks?open=${t.id}`,
       })),
       ...(checklists.data?.rows ?? []).map((c): ApprovalRow => ({
-        id: c.id, category: 'checklist', title: c.title, meta: c.storeName, waitingSince: c.waitingSince, link: `/checklists/${c.id}`,
+        id: c.id, category: 'checklist', title: c.title, meta: c.storeName, sentAt: c.submittedAt, waitingSince: c.waitingSince, link: `/checklists/${c.id}`,
       })),
     ];
     return combined

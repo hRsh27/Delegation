@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { ListChecks } from 'lucide-react';
-import { Button, Modal } from '../../../components';
+import { Button, Modal, ToggleChip } from '../../../components';
 import { useCompleteAllMutation } from '../hook';
+import { hasReason, toggleReason } from './sendBackNote';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
 const MIN_REASON = 5;
+const REASONS = ['Device not working', 'Technical issue', 'No internet', 'On leave'] as const;
 
 export const CompleteAllAction = ({ instanceId, openCount, onDone }: { instanceId: string; openCount: number; onDone?: (run: ChecklistInstance) => void }) => {
   const [open, setOpen] = useState(false);
@@ -32,7 +34,7 @@ export const CompleteAllAction = ({ instanceId, openCount, onDone }: { instanceI
         size="md"
         icon={<ListChecks className="size-5" />}
         title={`Close ${openCount} open ${openCount === 1 ? 'question' : 'questions'}`}
-        description="They are marked done by you and waived, so they don't count against anyone's compliance. It is then submitted. The reason is shown on each question and kept in the audit log."
+        description="They are marked done by you and waived, so they don't count against anyone's compliance. It is then submitted and shown in purple as done by you. The reason is shown on each question and kept in the audit log."
         footer={
           <div className="flex w-full items-center justify-end gap-2">
             <Button variant="ghost" onClick={close} disabled={completeAll.isPending}>Cancel</Button>
@@ -44,6 +46,9 @@ export const CompleteAllAction = ({ instanceId, openCount, onDone }: { instanceI
       >
         <div className="flex flex-col gap-3">
           <label htmlFor="complete-all-reason" className="t-label">Why are you closing them?</label>
+          <div role="group" aria-label="Quick reasons" className="flex flex-wrap gap-1.5">
+            {REASONS.map((r) => <ToggleChip key={r} on={hasReason(reason, r)} onClick={() => setReason(toggleReason(reason, r))}>{r}</ToggleChip>)}
+          </div>
           <textarea
             id="complete-all-reason"
             value={reason}

@@ -18,21 +18,29 @@ export interface BoardColumn<F> {
   unit?: '%';
 }
 
+/** A date and time shown after the latest date. */
+export interface TimeColumn<F> {
+  label: string;
+  value: (figures: F) => string | null;
+}
+
 interface CellsProps<F> {
   store: string;
   latestDay: string;
   today: string;
   figures: F;
   columns: readonly BoardColumn<F>[];
+  timeColumn?: TimeColumn<F>;
 }
 
 /** The store, the latest date and the figures: the same cells for a checklist and for each store inside it. */
-const FigureCells = <F,>({ store, latestDay, today, figures, columns }: CellsProps<F>) => {
+const FigureCells = <F,>({ store, latestDay, today, figures, columns, timeColumn }: CellsProps<F>) => {
   const { label: day, detail } = dayHeading(latestDay.slice(0, 10), today);
   return (
     <>
       <td className={cn(TD_CLASS, 'whitespace-nowrap')}>{store}</td>
       <td className={cn(TD_CLASS, 'whitespace-nowrap')}>{day}, {detail}</td>
+      {timeColumn && <td className={cn(TD_CLASS, 'whitespace-nowrap tabular-nums')}>{timeColumn.value(figures) ?? '–'}</td>}
       {columns.map(({ label, value, tone, unit = '' }) => {
         const shown = value(figures);
         return <td key={label} className={cn(TD_CLASS, NUM_CLASS, 'font-display font-semibold', shown === null || (shown === 0 && !unit) ? 'text-text-light' : tone(shown))}>{shown === null ? '–' : `${shown}${unit}`}</td>;
@@ -46,10 +54,11 @@ interface EntryRowProps<E extends StoreEntry> {
   to: string;
   today: string;
   columns: readonly BoardColumn<E>[];
+  timeColumn?: TimeColumn<E>;
   nested?: boolean;
 }
 
-const EntryRow = <E extends StoreEntry>({ entry, to, today, columns, nested = false }: EntryRowProps<E>) => {
+const EntryRow = <E extends StoreEntry>({ entry, to, today, columns, timeColumn, nested = false }: EntryRowProps<E>) => {
   const navigate = useNavigate();
   return (
     <tr onClick={(e) => { if (!e.defaultPrevented) void navigate(to, { viewTransition: true }); }} className={TR_CLASS}>
@@ -58,7 +67,7 @@ const EntryRow = <E extends StoreEntry>({ entry, to, today, columns, nested = fa
           {entry.name}
         </Link>
       </td>
-      <FigureCells store={entry.storeName} latestDay={entry.latestDay} today={today} figures={entry} columns={columns} />
+      <FigureCells store={entry.storeName} latestDay={entry.latestDay} today={today} figures={entry} columns={columns} timeColumn={timeColumn} />
     </tr>
   );
 };
@@ -69,11 +78,12 @@ interface StoreBoardTableProps<F, E extends StoreEntry & F> {
   heading: string;
   groups: readonly (StoreGroup<E> & F)[];
   columns: readonly BoardColumn<F>[];
+  timeColumn?: TimeColumn<F>;
   pathOf: (entry: E) => string;
 }
 
 /** The checklists as rows: name, store, the latest date and the figures. One with several stores keeps a row for each under its total. */
-export const StoreBoardTable = <F, E extends StoreEntry & F>({ caption, heading, groups, columns, pathOf }: StoreBoardTableProps<F, E>) => {
+export const StoreBoardTable = <F, E extends StoreEntry & F>({ caption, heading, groups, columns, timeColumn, pathOf }: StoreBoardTableProps<F, E>) => {
   const today = useOrgToday();
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
   const toggle = (key: string) => setClosed((prev) => {
@@ -90,13 +100,14 @@ export const StoreBoardTable = <F, E extends StoreEntry & F>({ caption, heading,
             <th scope="col" className={cn(TH_CLASS, TH_CORNER_CLASS)}>{heading}</th>
             <th scope="col" className={TH_CLASS}>Store</th>
             <th scope="col" className={TH_CLASS}>Latest date</th>
+            {timeColumn && <th scope="col" className={TH_CLASS}>{timeColumn.label}</th>}
             {columns.map(({ label }) => <th key={label} scope="col" className={cn(TH_CLASS, 'text-right')}>{label}</th>)}
           </tr>
         </thead>
         <tbody>
           {groups.map((group) => {
             const { key, name, stores, latestDay } = group;
-            if (stores.length === 1) return <EntryRow key={key} entry={stores[0]} to={pathOf(stores[0])} today={today} columns={columns} />;
+            if (stores.length === 1) return <EntryRow key={key} entry={stores[0]} to={pathOf(stores[0])} today={today} columns={columns} timeColumn={timeColumn} />;
             const open = !closed.has(key);
             return (
               <Fragment key={key}>
@@ -107,9 +118,9 @@ export const StoreBoardTable = <F, E extends StoreEntry & F>({ caption, heading,
                       <span className="line-clamp-2">{name}</span>
                     </button>
                   </td>
-                  <FigureCells store={`${stores.length} stores`} latestDay={latestDay} today={today} figures={group} columns={columns} />
+                  <FigureCells store={`${stores.length} stores`} latestDay={latestDay} today={today} figures={group} columns={columns} timeColumn={timeColumn} />
                 </tr>
-                {open && stores.map((entry) => <EntryRow key={entryKey(entry)} nested entry={entry} to={pathOf(entry)} today={today} columns={columns} />)}
+                {open && stores.map((entry) => <EntryRow key={entryKey(entry)} nested entry={entry} to={pathOf(entry)} today={today} columns={columns} timeColumn={timeColumn} />)}
               </Fragment>
             );
           })}

@@ -1,6 +1,7 @@
-import { AlarmClockOff, CalendarClock, Clock, ShieldAlert } from 'lucide-react';
+import { AlarmClockOff, CalendarClock, Clock, ShieldAlert, UserCheck } from 'lucide-react';
 import { IconChip, StatusChip } from '../../../components';
 import { dueTooltip, getInstanceView, isNotOpenYet, isUnderReview } from '../checklistDisplay';
+import { standInLabel, standInOf } from '../standIn';
 import { RunVerificationChip } from './RunVerificationChip';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
@@ -11,10 +12,13 @@ interface RunStatusChipsProps {
   withVerification?: boolean;
   /** Off where nothing beside the chips says the run is late, such as a list row. */
   lateShown?: boolean;
+  /** Off where a line beside the chips already names who filled it for the person. */
+  standInShown?: boolean;
 }
 
 /** Where a run stands, each fact said once: a finished run shows its approval in place of "Completed", an open one never says "Not submitted". */
-export const RunStatusChips = ({ instance, now, withVerification = true, lateShown = withVerification }: RunStatusChipsProps) => {
+export const RunStatusChips = ({ instance, now, withVerification = true, lateShown = withVerification, standInShown = true }: RunStatusChipsProps) => {
+  const standIn = standInShown ? standInOf(instance) : null;
   const view = getInstanceView(instance, now);
   const { chipStatus, doneLate, inLateWindow, closed, closedAt, opensOn, dueInDays, isComplete, draft, overdue } = view;
   const reviewed = withVerification && isUnderReview(instance, view);
@@ -29,6 +33,7 @@ export const RunStatusChips = ({ instance, now, withVerification = true, lateSho
       {opensLabel && <IconChip icon={CalendarClock} tone="bg-coral-500" label={opensLabel} />}
       {showStatus && <StatusChip status={chipStatus} title={dueTooltip(instance, chipStatus, now)} />}
       {reviewed && <RunVerificationChip instance={instance} />}
+      {standIn && <IconChip icon={UserCheck} tone="bg-vivid-purple" label={standInLabel(standIn)} title={[standInLabel(standIn), standIn.reason].filter(Boolean).join('. ')} />}
     </>
   );
 };

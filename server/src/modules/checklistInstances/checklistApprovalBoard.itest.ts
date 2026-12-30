@@ -72,6 +72,7 @@ describe("approval board", () => {
     it("counts what came in over the days asked for, and every run still waiting", async () => {
         expect(await mineOf(admin)).toMatchObject([{ name: "Shutter opening", storeId, total: 6, pending: 3, approved: 2, sentBack: 1 }])
         expect((await mineOf(admin))[0]?.latestDay).toEqual(new Date(`${today}T00:00:00.000Z`))
+        expect((await mineOf(admin))[0]?.lastSentAt).toEqual(new Date(`${today}T01:00:00.000Z`))
         expect(await mineOf(admin, 90)).toMatchObject([{ total: 7, pending: 3, approved: 3, sentBack: 1 }])
     })
 

@@ -4,6 +4,7 @@ import { Camera, Check, ChevronDown, ChevronRight, Clock3, Minus, UserCheck, X }
 import { cn } from '@/lib/utils';
 import type { ChecklistInstance, ChecklistInstanceItem } from '../../../api/checklistInstances';
 import { runCadenceLabel } from '../../checklist/checklistDisplay';
+import { standInOf } from '../../checklist/standIn';
 import { RunStatusChips } from '../../checklist/instance/RunStatusChips';
 import { answerText } from '../../checklist/instance/answerText';
 import { useCanOpen } from '../../owner/useReadOnlyViewer';
@@ -83,7 +84,8 @@ export const DayRunCard = ({ run, title, now, collapsible, defaultOpen, ownerId 
   const facts = runFactsOf(run, now);
   const items = itemsByNeed(run.items, facts.owing);
   const shown = all ? items : items.slice(0, FIRST_ANSWERS);
-  const filledBy = run.submittedByName && ownerId && run.submittedBy !== ownerId ? run.submittedByName : null;
+  // Someone standing in for the person already has a purple chip.
+  const filledBy = !standInOf(run) && run.submittedByName && ownerId && run.submittedBy !== ownerId ? run.submittedByName : null;
   const href = `/checklists/${run.id}`;
   const heading = (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">

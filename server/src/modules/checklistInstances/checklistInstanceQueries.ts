@@ -329,6 +329,7 @@ export const pendingApprovalPreview = async (user: AccessTokenPayload, limit = 8
             submitterId: checklistInstances.submittedBy,
             submitterFirst: users.firstName,
             submitterLast: users.lastName,
+            submittedAt: checklistInstances.submittedAt,
             updatedAt: checklistInstances.updatedAt,
         })
             .from(checklistInstances)
@@ -346,6 +347,7 @@ export const pendingApprovalPreview = async (user: AccessTokenPayload, limit = 8
             storeName: r.storeName ?? null,
             submittedById: r.submitterId ?? null,
             submittedBy: r.submitterFirst ? `${r.submitterFirst}${r.submitterLast ? ` ${r.submitterLast}` : ""}` : null,
+            submittedAt: r.submittedAt?.toISOString() ?? null,
             waitingSince: r.updatedAt.toISOString(),
         })),
         meta: { total, over24h },

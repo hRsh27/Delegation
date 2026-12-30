@@ -41,6 +41,7 @@ import { useNow } from '../../../lib/useNow';
 import { useDoneLast } from '../../../lib/useDoneLast';
 import { useRowActivity } from '../../../lib/useRowActivity';
 import { SmoothItem } from '../../../components/smoothItem';
+import { StandInNote } from './StandInNote';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 import { HeadCompleteBanner } from './HeadCompleteBanner';
 import { filledAsHead, isDepartmentHead } from './headCompletion';
@@ -512,6 +513,8 @@ export const ChecklistInstanceDetail = () => {
               {instanceOpensOnLaterDay(instance, now) ? `This ${noun} opens on ${instanceOpensOnLaterDay(instance, now)}. You can see it early, but it can only be filled from then.` : `This ${noun} opens at ${instance.opensTime}. Items can't be ticked off before then.`}
             </NoticeBanner>
           )}
+
+          <StandInNote instance={instance} own={isMine} />
 
           {instance.verificationStatus === 'PENDING_APPROVAL' && (
             <NoticeBanner tone="info" icon={ShieldQuestion}>

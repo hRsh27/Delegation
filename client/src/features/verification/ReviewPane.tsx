@@ -24,6 +24,7 @@ import { ReviewProgress } from './ReviewProgress';
 import type { ItemRemark } from './decisionRequests';
 import { projectReviewScores } from './reviewScore';
 import { isPlainAnswer, reviewQuestions } from './reviewQuestions';
+import { StandInNote } from '../checklist/instance/StandInNote';
 import { sentLine } from './sentLine';
 import { pickDefaults, runCorrectionItems, type CorrectionItem, type PickDefaults, type SendBackPayload } from './correctionItems';
 import type { ReviewDraft } from './useReviewDraft';
@@ -306,6 +307,7 @@ export const ReviewPane = ({ row, draft, onApprove, onSendBack, showKeys, readOn
       <div className="flex min-w-0 flex-col gap-0.5">
         <Heading className="line-clamp-2 t-section font-display font-bold text-text">{row.instance.title}</Heading>
         <p className="t-meta text-text-muted">{sentLine(row)}</p>
+        <StandInNote instance={row.instance} />
       </div>
       {menu && <div className="-mr-2 -mt-1 shrink-0">{menu}</div>}
     </header>
@@ -339,6 +341,7 @@ export const ReviewSheet = memo(function ReviewSheet({ row, draft, onApprove, on
       contentClassName="max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none"
       footer={run ? <ReviewPaneFooter row={run} draft={draft} showKeys={showKeys} onApprove={onApprove} onSendBack={onSendBack} /> : undefined}
     >
+      {run && <StandInNote instance={run.instance} className="pb-3" />}
       {run && <ReviewPaneBody key={run.id} {...bodyProps(run, draft)} />}
     </Modal>
   );

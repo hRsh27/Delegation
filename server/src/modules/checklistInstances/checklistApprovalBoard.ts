@@ -67,6 +67,7 @@ export const approvalBoard = async (user: AccessTokenPayload, { days }: { days: 
         name: checklistDefinitions.name,
         storeName: stores.name,
         latestDay: sql`MAX(${checklistInstances.periodStart})`.mapWith(checklistInstances.periodStart),
+        lastSentAt: sql`MAX(${checklistInstances.submittedAt})`.mapWith(checklistInstances.submittedAt),
         ...countsOf(waiting),
     })
         .from(checklistInstances)

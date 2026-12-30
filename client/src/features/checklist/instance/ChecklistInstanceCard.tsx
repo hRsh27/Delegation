@@ -1,5 +1,5 @@
 import { KeyDates } from './KeyDates';
-import { AlertTriangle, ClipboardCheck, Clock, Eye, ShieldCheck, Store, User, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ClipboardCheck, Clock, Eye, Send, ShieldCheck, Store, User, type LucideIcon } from 'lucide-react';
 import { memo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
@@ -18,6 +18,8 @@ import { useSharedNow } from '../../../lib/useSharedNow';
 import { LateWindowOverlay } from './LateWindowOverlay';
 import { SubmissionPreviewDialog } from './SubmissionPreviewDialog';
 import { AdminRunActionsDialog } from './AdminRunActionsDialog';
+import { StandInNote } from './StandInNote';
+import { standInOf } from '../standIn';
 import { RunStatusChips } from './RunStatusChips';
 import { takeBackMsLeft } from './revokeWindow';
 import { finalMarks } from './finalMarks';
@@ -78,9 +80,10 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
   const submitterCanChange = takeBackMsLeft(instance, user?.id, now) > 0;
   const showAdminDialog = isAdmin && !isSubmitter;
   const canChange = showAdminDialog || submitterCanChange;
+  const standIn = standInOf(instance);
   const doneByOthers = (() => {
     // Only on a person's own list: a team view is not asking the reader to fill anything.
-    if (assignees !== undefined || !isComplete || !user) return null;
+    if (standIn || assignees !== undefined || !isComplete || !user) return null;
     const names = new Map<string, string>();
     for (const item of instance.items) {
       if (item.completedBy === user.id) return null;
@@ -94,7 +97,7 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
     <Link
       viewTransition
       to={`/checklists/${instance.id}`}
-      className={cn(ENTITY_CARD_CLASS, 'relative h-full justify-start gap-3 p-3 sm:p-4 active:bg-surface-hover/50 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 [-webkit-tap-highlight-color:transparent]', (inLateWindow || closed || draft) && 'border-danger/40 hover:border-danger/70')}
+      className={cn(ENTITY_CARD_CLASS, 'relative h-full justify-start gap-3 p-3 sm:p-4 active:bg-surface-hover/50 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 [-webkit-tap-highlight-color:transparent]', (inLateWindow || closed || draft) && 'border-danger/40 hover:border-danger/70', standIn && 'border-vivid-purple/40 hover:border-vivid-purple/70')}
     >
       {/* The preview button sits over this row's right end, so the row leaves room for it. */}
       <div className={cn('flex min-h-7 items-center justify-between gap-2', canPreview && 'sm:pr-9 sm:pointer-coarse:pr-11')}>
@@ -102,7 +105,7 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
           {isAudit && <ClipboardCheck className="size-3.5 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden />}
           <span className={cn(isAudit && 'font-semibold text-primary-700 dark:text-primary-300')}>{runCadenceLabel(instance)}</span>{!isDatedRecurrence(instance.recurrence) && <> · {formatPeriodSpan(instance, true)}</>}
         </span>
-        <span className="flex min-w-0 flex-wrap items-center justify-end gap-1.5"><RunStatusChips instance={instance} now={now} /></span>
+        <span className="flex min-w-0 flex-wrap items-center justify-end gap-1.5"><RunStatusChips instance={instance} now={now} standInShown={false} /></span>
       </div>
 
       {inLateWindow && <LateWindowOverlay instance={instance} now={now} />}
@@ -117,11 +120,13 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
           {assignees && <Fact icon={User}>{assignees}</Fact>}
           {flagged > 0 && <Fact icon={AlertTriangle} tone="text-danger">{flagged} flagged {flagged === 1 ? 'answer' : 'answers'}</Fact>}
           {closed && closedAt ? <Fact icon={Clock}>Closed at {closedAt}</Fact> : !isComplete && due && !notOpenYet && <Fact icon={Clock}>{isDatedRecurrence(instance.recurrence) ? 'By' : 'Due'} {due}</Fact>}
+          {submittedRun && isAdminOrPC && <Fact icon={Send}>Sent {formatDayTime(new Date(instance.submittedAt!))}</Fact>}
           {instance.verificationStatus === 'APPROVED' && instance.verifiedAt && isAdminOrPC && <Fact icon={ShieldCheck}>Verified {formatDayTime(new Date(instance.verifiedAt))}</Fact>}
         </div>
         <KeyDates instance={instance} />
       </div>
 
+      <StandInNote instance={instance} own={assignees === undefined && !!user && instance.assigneeIds.includes(user.id)} />
       {doneByOthers && (
         <p className="t-meta font-medium text-text-muted">Done by {doneByOthers}. You do not need to fill it.</p>
       )}
@@ -137,8 +142,8 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
           value={`${progress}%`}
           sub={total > 0 ? `${done}/${total}` : undefined}
           pct={progress}
-          bar={overdue ? 'bg-danger' : progress === 100 ? 'bg-success' : 'bg-linear-to-r from-primary-400 to-primary-600'}
-          text={instanceProgressToneClass(overdue, progress === 100)}
+          bar={standIn ? 'bg-vivid-purple' : overdue ? 'bg-danger' : progress === 100 ? 'bg-success' : 'bg-linear-to-r from-primary-400 to-primary-600'}
+          text={standIn ? 'text-vivid-purple-text' : instanceProgressToneClass(overdue, progress === 100)}
         />
         {compliance !== null && (
           <Metric label={isAudit ? 'Marks' : 'Compliance'} value={`${compliance}%`} sub={marks ? `${marksText(marks.earned)}/${marks.max}` : undefined} pct={compliance} bar={complianceBar(compliance)} text={complianceToneClass(compliance)} />
