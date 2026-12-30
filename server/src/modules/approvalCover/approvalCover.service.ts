@@ -2,17 +2,18 @@ import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or
 import { alias } from "drizzle-orm/mysql-core"
 import { createId } from "@paralleldrive/cuid2"
 import { db } from "../../config/db.js"
-import { auditLogs, departments, personLeaves, users, type Role } from "../../db/schema/core.js"
+import { auditLogs, departments, occupations, personLeaves, users, type Role } from "../../db/schema/core.js"
 import { approvalCovers } from "../../db/schema/approvalCover.js"
 import { AppError } from "../../utils/AppError.js"
 import { auditService } from "../audit/audit.service.js"
+import { reportingDepartmentIdsOf } from "../departments/departmentTeams.js"
 import { notifySafely } from "../notifications/notificationCore.js"
 import { orgLocalDate } from "../checklistInstances/checklistReportRange.js"
 import { notifyCoverRestored, notifyCoverStarted, notifyCoverStopped } from "./approvalCoverNotifications.js"
 import { COVER_ELIGIBLE_ROLES, MAX_ACTIVE_COVERS_GIVEN, RESTORE_WINDOW_MS, isCoverEligibleRole, validateCoverWindow } from "./approvalCoverRules.js"
 import type { CreateApprovalCoverInput } from "./approvalCover.validation.js"
 
-export type CoverApprover = { id: string; role: Role; departmentId: string | null; storeId: string | null }
+export type CoverApprover = { id: string; role: Role; departmentId: string | null; storeId: string | null; reportingDepartmentIds: string[] }
 
 type Actor = { sub: string; role: Role }
 
@@ -52,7 +53,7 @@ const awayFor = async (userIds: string[], now: Date): Promise<Map<string, CoverA
 
 export const approvalCoverService = {
     async activeCoversFor(toUserId: string, now: Date = new Date()): Promise<CoverApprover[]> {
-        return db
+        const rows = await db
             .select({ id: users.id, role: users.role, departmentId: users.departmentId, storeId: users.storeId })
             .from(approvalCovers)
             .innerJoin(users, eq(users.id, approvalCovers.fromUserId))
@@ -63,6 +64,7 @@ export const approvalCoverService = {
                 gte(approvalCovers.endsAt, now),
                 eq(users.isActive, true),
             ))
+        return Promise.all(rows.map(async (row) => ({ ...row, reportingDepartmentIds: await reportingDepartmentIdsOf(row) })))
     },
 
     async expandWithDelegates(userIds: string[], now: Date = new Date()): Promise<string[]> {
@@ -83,15 +85,16 @@ export const approvalCoverService = {
 
     async people(actor: Actor) {
         const rows = await db
-            .select({ id: users.id, firstName: users.firstName, lastName: users.lastName, role: users.role, departmentId: users.departmentId, departmentName: departments.name })
+            .select({ id: users.id, firstName: users.firstName, lastName: users.lastName, role: users.role, departmentId: users.departmentId, departmentName: departments.name, occupation: occupations.name })
             .from(users)
             .leftJoin(departments, eq(departments.id, users.departmentId))
+            .leftJoin(occupations, eq(occupations.id, users.occupationId))
             .where(and(eq(users.isActive, true), inArray(users.role, [...COVER_ELIGIBLE_ROLES])))
             .orderBy(asc(users.firstName))
         const people = rows.filter((r) => r.id !== actor.sub)
         const away = await awayFor(people.map((r) => r.id), new Date())
         return people.map((r) => ({
-            id: r.id, name: fullName(r), role: r.role, departmentId: r.departmentId, departmentName: r.departmentName, away: away.get(r.id) ?? [],
+            id: r.id, name: fullName(r), role: r.role, departmentId: r.departmentId, departmentName: r.departmentName, occupation: r.occupation, away: away.get(r.id) ?? [],
         }))
     },
 

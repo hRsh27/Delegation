@@ -48,9 +48,9 @@ export const VIEW_KEYS: readonly LeaveView[] = ['cards', 'list', 'table'];
 
 export const GROUP_ORDER: readonly GroupKey[] = ['decide', 'mine', 'waiting', 'now', 'coming', 'recent'];
 export const GROUP_META: Record<GroupKey, { title: string; hint?: string }> = {
-  decide: { title: 'Waiting for your decision', hint: 'Your approval is final. A request nobody decides is approved automatically at the time shown.' },
+  decide: { title: 'Waiting for your decision', hint: 'Please decide within a day. After that it stays in red until someone decides.' },
   mine: { title: 'Your requests' },
-  waiting: { title: 'Waiting for the HOD', hint: 'Approved automatically at the time shown if nobody decides.' },
+  waiting: { title: 'Waiting for approval', hint: 'Should be decided within a day. After that it stays in red until someone decides.' },
   now: { title: 'On leave now' },
   coming: { title: 'Coming up' },
   recent: { title: 'Last 30 days' },
@@ -78,23 +78,30 @@ export const groupOf = (entry: LeaveEntry, today: string): GroupKey | null => {
 
 export const isAwaitingDecision = (entry: Pick<LeaveEntry, 'status'>) => entry.status === 'PENDING' || entry.status === 'PENDING_FINAL';
 
-const MOMENT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+const HOUR_MS = 3_600_000;
 
-/** "Tue, 16 Dec, 10:00 am": when a waiting request is approved automatically. */
-export const autoApproveMoment = (entry: Pick<LeaveEntry, 'autoApproveAt'>) => (entry.autoApproveAt ? MOMENT.format(new Date(entry.autoApproveAt)) : null);
+/** A length of time in its two largest units, such as "1 day 4 h", "5 h" or "20 min". */
+const spanText = (ms: number): string => {
+  const hours = Math.floor(ms / HOUR_MS);
+  if (hours < 1) return `${Math.max(1, Math.floor(ms / 60_000))} min`;
+  const days = Math.floor(hours / 24);
+  const rest = hours % 24;
+  return [days > 0 && plural(days, 'day', 'days'), rest > 0 && `${rest} h`].filter(Boolean).join(' ');
+};
 
-const SHORT_MOMENT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+export interface DecisionTime {
+  late: boolean;
+  text: string;
+}
 
-/** "Auto-approves 16 Dec, 10:00 am" for list and table rows (short enough for a 320px phone), or nothing once decided. */
-export const autoApproveShort = (entry: Pick<LeaveEntry, 'autoApproveAt'>) =>
-  (entry.autoApproveAt ? `Auto-approves ${SHORT_MOMENT.format(new Date(entry.autoApproveAt))}` : '');
-
-/** What happens next to a waiting request, for the request card. */
-export const autoApproveText = (entry: LeaveEntry) => {
-  const when = autoApproveMoment(entry);
-  if (!when) return entry.mine ? 'Your HOD decides on it.' : 'The HOD decides on it.';
-  if (entry.mine) return `Approved automatically on ${when} unless your HOD declines it first.`;
-  return entry.canDecide ? `Approved automatically on ${when} unless you decline it first.` : `Approved automatically on ${when} if nobody decides.`;
+/** How a decision stands against its one day: the time left while it waits, how late it is, or how late it was. Null when it was decided in time. */
+export const decisionTime = (entry: Pick<LeaveEntry, 'status' | 'decideBy' | 'decidedAt'>, now: number): DecisionTime | null => {
+  if (!entry.decideBy) return null;
+  const waiting = isAwaitingDecision(entry);
+  if (!waiting && !entry.decidedAt) return null;
+  const over = (waiting ? now : Date.parse(entry.decidedAt!)) - Date.parse(entry.decideBy);
+  if (over > 0) return { late: true, text: waiting ? `Late by ${spanText(over)}` : `Decided ${spanText(over)} late` };
+  return waiting ? { late: false, text: `${spanText(-over)} left` } : null;
 };
 
 const QUIET_KEYS: ReadonlySet<StatusKey> = new Set<StatusKey>(['recent', 'declined']);

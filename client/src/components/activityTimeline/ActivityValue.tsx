@@ -1,8 +1,11 @@
+import { Tag as TagIcon } from 'lucide-react';
 import { StatusChip, type StatusChipStatus } from '../statusChip/StatusChip';
 import { PriorityChip } from '../priorityChip/PriorityChip';
 import { PRIORITY_MAP, STATUS_LABEL } from '../../features/tasks/taskDisplay';
 import { PRIORITY_CONFIG } from '../../features/tickets/ticketDisplay';
-import { labelChipClass } from '../../lib/labelColors';
+import { IconChip } from '../iconChip';
+import { cn } from '../../lib/utils';
+import { labelDotClass } from '../../lib/labelColors';
 import type { AuditEntityType } from '../../api/auditLogs';
 
 const EMPTY = '—';
@@ -67,9 +70,7 @@ export const ActivityValue = ({
     return (
       <span className={`inline-flex flex-wrap items-center gap-1 ${dim}`}>
         {text.split(', ').map((name) => (
-          <span key={name} className={`inline-flex items-center h-6 px-2 rounded-full border t-meta font-display font-semibold ${name.startsWith('+') || name.startsWith('#') ? 'border-border/60 bg-surface-hover/60 text-text-muted' : labelChipClass(name)}`}>
-            {name}
-          </span>
+          <IconChip key={name} icon={TagIcon} tone={name.startsWith('+') || name.startsWith('#') ? 'bg-solid-muted' : labelDotClass(name)} label={name} />
         ))}
       </span>
     );
@@ -80,15 +81,6 @@ export const ActivityValue = ({
   }
 
   return (
-    <span
-      title={text}
-      className={`inline-flex items-center min-w-0 max-w-[16rem] px-2.5 py-1 rounded-full border t-meta font-display font-semibold truncate ${
-        side === 'before'
-          ? 'border-border/60 bg-surface-hover/60 text-text-muted'
-          : 'border-primary-500/25 bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
-      }`}
-    >
-      <span className="truncate">{text}</span>
-    </span>
+    <IconChip label={text} title={text} className={cn('max-w-64', side === 'before' && 'text-text-muted')} />
   );
 };

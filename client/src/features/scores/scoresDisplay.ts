@@ -1,10 +1,8 @@
 import type { ExplorerBlock, ExplorerModule, ExplorerParent, ExplorerRecurrence, ExplorerRow, ExplorerView } from '../../api/scores';
-import type { TableRows } from '../../lib/exportTable';
-import { exportPct } from '../../lib/exportTable';
-import { MODULE_LABEL, complianceLabel, SCORE_LABEL, type ScoreModule } from '../../lib/scoreLabels';
+import type { ScoreModule } from '../../lib/scoreLabels';
 import { windowFor, type ScorePeriod } from '../dashboard/scorePeriods';
 import { checklistDrillHref, delegationDrillHref, ticketDrillHref, type DrillKind, type DrillSubject } from '../dashboard/scoreDrill';
-import { FAIR_FROM, GOOD_FROM } from '../../lib/scoreBands';
+import { TONE_BAR, toneOf } from '../dashboard/scoreTone';
 
 const MODULES: readonly ScoreModule[] = ['checklist', 'ticket', 'delegation'];
 export type Measure = 'completion' | 'compliance';
@@ -58,7 +56,7 @@ export const viewsFor = (parentKind: TrailItem['kind'] | null, orgWide: boolean)
   if (parentKind === 'person') return ['checklist', 'module'];
   if (parentKind === 'department') return ['person', 'checklist', 'module'];
   if (parentKind === 'store') return ['department', 'person', 'checklist', 'module'];
-  return orgWide ? ['department', 'store', 'person', 'checklist', 'module'] : ['department', 'person', 'checklist', 'module'];
+  return orgWide ? ['department', 'store', 'person', 'checklist', 'module'] : ['person', 'checklist', 'module'];
 };
 
 export interface DrillTarget { view: ExplorerView; label: string }
@@ -69,14 +67,6 @@ export const drillTargets = (row: Pick<ExplorerRow, 'kind'>): DrillTarget[] => {
   if (row.kind === 'person') return [{ view: 'checklist', label: 'See checklists' }, { view: 'module', label: 'See by module' }];
   return [];
 };
-
-export type ScoreScope = { departmentLocked: boolean; departmentId?: string };
-
-export const isHomeDepartment = (row: ExplorerRow, scope: ScoreScope | undefined): boolean =>
-  !!scope?.departmentLocked && row.kind === 'department' && row.id === scope.departmentId;
-
-export const isForeignDepartment = (row: ExplorerRow, scope: ScoreScope | undefined): boolean =>
-  !!scope?.departmentLocked && row.kind === 'department' && row.id !== scope.departmentId;
 
 export const asTrailItem = (row: Pick<ExplorerRow, 'id' | 'name' | 'kind'>): TrailItem | null =>
   row.kind === 'department' || row.kind === 'store' || row.kind === 'person' ? { id: row.id, kind: row.kind, name: row.name } : null;
@@ -163,29 +153,6 @@ export const itemLinksFor = (orgWide: boolean, subject: DrillSubject, win: ItemL
   return links;
 };
 
-export const exportRowsFor = (view: ExplorerView, rows: readonly ExplorerRow[], ranks: ReadonlyMap<string, number>, modules: readonly ScoreModule[]): TableRows => {
-  const withDepartment = view === 'person';
-  const head: string[] = [NAME_HEAD[view], ...(withDepartment ? ['Department'] : []), 'Rank', SCORE_LABEL.overall, 'Items due'];
-  for (const m of modules) {
-    const name = MODULE_LABEL[m];
-    head.push(
-      `${name} due`, `${name} done`, `${name} ${SCORE_LABEL.completion.toLowerCase()} %`, `${name} ${complianceLabel(m).toLowerCase()} %`,
-      `${name} ${SCORE_LABEL.onTime.toLowerCase()} %`, `${name} late`, `${name} not done`,
-    );
-  }
-  head.push('Runs shared with others', 'Status');
-  const body = rows.map((r) => {
-    const cells: (string | number | null)[] = [r.name, ...(withDepartment ? [r.departmentName ?? ''] : []), ranks.get(r.id) ?? null, exportPct(r.overall), r.totalDue];
-    for (const m of modules) {
-      const b = r[m];
-      cells.push(b.due, b.done, exportPct(b.completion), exportPct(b.compliance), exportPct(b.onTimeOfFinishedPct), b.late, b.notDone);
-    }
-    cells.push(r.shared.runsSharedWithOthers, r.left ? 'Left' : r.inactive ? 'Inactive' : '');
-    return cells;
-  });
-  return [head, ...body];
-};
-
 export const modulesForFilter = (module: ExplorerModule | undefined): readonly ScoreModule[] => (module ? [module] : MODULES);
 
 export const sharingLine = (view: ExplorerView, s: { runsWithSeveralAssignees: number; runsAcrossDepartments: number; runsWithoutAssignee: number }): string | null => {
@@ -203,4 +170,4 @@ export const sharingLine = (view: ExplorerView, s: { runsWithSeveralAssignees: n
 };
 
 /** Bar colour for a score: good, fair or low, or a plain track when there is no score. */
-export const barTone = (value: number | null) => (value === null ? 'bg-border-hover' : value >= GOOD_FROM ? 'bg-success' : value >= FAIR_FROM ? 'bg-warning' : 'bg-danger');
+export const barTone = (value: number | null) => TONE_BAR[toneOf(value)];

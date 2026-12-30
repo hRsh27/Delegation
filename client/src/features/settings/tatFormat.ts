@@ -14,11 +14,6 @@ export const formatMinutes = (minutes: number | null): string => {
   return hours ? `${days}d ${hours}h` : `${days}d`;
 };
 
-export const formatTatHours = (hours: number | null): string => {
-  if (hours === null) return 'Default due time';
-  return hours % 24 === 0 ? `${hours / 24}d` : `${hours}h`;
-};
-
 export type SlaTone = 'good' | 'fair' | 'low' | 'none';
 
 export const slaTone = (percent: number | null): SlaTone => {

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Download, UploadCloud } from 'lucide-react';
-import { Button, Combobox, Modal } from '../../../components';
+import { Download } from 'lucide-react';
+import { Button, Combobox } from '../../../components';
 import {
   FIELD_RING,
   IMPORT_INPUT,
   ImportCards,
   ImportFooter,
+  ImportModal,
   ImportIssue,
   ImportLabels,
   ImportLegend,
@@ -20,6 +21,7 @@ import {
   type ImportColumn,
   type SheetColumn,
 } from '../../../components/importDialog';
+import { importPersonOptions } from '../../../components/userMultiSelect/people';
 import { cn } from '@/lib/utils';
 import { notifyError } from '../../../lib/queryHelpers';
 import { ticketBulkImportApi, type TicketBulkImportPreviewResponse, type TicketBulkImportSummary } from '../../../api/ticketBulkImport';
@@ -72,7 +74,7 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
   const publishMutation = useTicketBulkImportPublishMutation();
 
   const pastedFile = useMemo(() => pastedRowsToCsvFile(pasted), [pasted]);
-  const assigneeOptions = useMemo(() => (lists?.assignableUsers ?? []).map((u) => ({ value: u.id, label: `${u.name} (${u.email})` })), [lists]);
+  const assigneeOptions = useMemo(() => importPersonOptions(lists?.assignableUsers ?? []), [lists]);
   const departmentOptions = useMemo(() => (lists?.departments ?? []).map((d) => ({ value: d.id, label: d.name })), [lists]);
   const storeOptions = useMemo(() => (lists?.stores ?? []).map((s) => ({ value: s.id, label: s.name })), [lists]);
   const categoryOptions = useMemo(() => (lists?.categories ?? []).map((c) => ({ value: c.id, label: c.name })), [lists]);
@@ -154,21 +156,23 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
       render: (row) => (
         <>
           <Combobox
+            label="Category"
             value={row.categoryId}
             onChange={(v) => updateRow(row.rowIndex, { categoryId: v, categoryConfidence: 'exact', subcategoryId: '', subcategoryConfidence: 'none' })}
             options={categoryOptions}
-            emptyOptionLabel={blankLabel(row.raw.categoryName, 'No category')}
-            placeholder={blankLabel(row.raw.categoryName, 'No category')}
+            emptyOptionLabel={blankLabel(row.raw.categoryName, 'No category', row.categoryConfidence)}
+            placeholder={blankLabel(row.raw.categoryName, 'No category', row.categoryConfidence)}
             disabled={row.excluded}
             className={FIELD_RING[matchState(row.categoryId, row.raw.categoryName, row.categoryConfidence)]}
           />
           {row.categoryId && subcategoryOptions.has(row.categoryId) && (
             <Combobox
+              label="Subcategory"
               value={row.subcategoryId}
               onChange={(v) => updateRow(row.rowIndex, { subcategoryId: v, subcategoryConfidence: 'exact' })}
               options={subcategoryOptions.get(row.categoryId) ?? []}
-              emptyOptionLabel={blankLabel(row.raw.subcategoryName, 'Choose a subcategory')}
-              placeholder={blankLabel(row.raw.subcategoryName, 'Choose a subcategory')}
+              emptyOptionLabel={blankLabel(row.raw.subcategoryName, 'Choose a subcategory', row.subcategoryConfidence)}
+              placeholder={blankLabel(row.raw.subcategoryName, 'Choose a subcategory', row.subcategoryConfidence)}
               disabled={row.excluded}
               className={FIELD_RING[subcategoryState(row)]}
             />
@@ -181,11 +185,12 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
       label: 'Department',
       render: (row) => (
         <Combobox
+          label="Department"
           value={row.departmentId}
           onChange={(v) => updateRow(row.rowIndex, { departmentId: v, departmentConfidence: 'exact' })}
           options={departmentOptions}
-          emptyOptionLabel={blankLabel(row.raw.departmentName, 'No department')}
-          placeholder={blankLabel(row.raw.departmentName, 'No department')}
+          emptyOptionLabel={blankLabel(row.raw.departmentName, 'No department', row.departmentConfidence)}
+          placeholder={blankLabel(row.raw.departmentName, 'No department', row.departmentConfidence)}
           disabled={row.excluded}
           className={FIELD_RING[matchState(row.departmentId, row.raw.departmentName, row.departmentConfidence)]}
         />
@@ -198,11 +203,12 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
       className: 'lg:col-span-1',
       render: (row) => (
         <Combobox
+          label="Assignee"
           value={row.assigneeId}
           onChange={(v) => updateRow(row.rowIndex, { assigneeId: v, assigneeConfidence: 'exact' })}
           options={assigneeOptions}
-          emptyOptionLabel={blankLabel(row.raw.assigneeName, 'Unassigned')}
-          placeholder={blankLabel(row.raw.assigneeName, 'Unassigned')}
+          emptyOptionLabel={blankLabel(row.raw.assigneeName, 'Unassigned', row.assigneeConfidence)}
+          placeholder={blankLabel(row.raw.assigneeName, 'Unassigned', row.assigneeConfidence)}
           disabled={row.excluded}
           className={FIELD_RING[matchState(row.assigneeId, row.raw.assigneeName, row.assigneeConfidence)]}
         />
@@ -213,11 +219,12 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
       label: 'Store',
       render: (row) => (
         <Combobox
+          label="Store"
           value={row.storeId}
           onChange={(v) => updateRow(row.rowIndex, { storeId: v, storeConfidence: 'exact' })}
           options={storeOptions}
-          emptyOptionLabel={blankLabel(row.raw.storeName, 'No store')}
-          placeholder={blankLabel(row.raw.storeName, 'No store')}
+          emptyOptionLabel={blankLabel(row.raw.storeName, 'No store', row.storeConfidence)}
+          placeholder={blankLabel(row.raw.storeName, 'No store', row.storeConfidence)}
           disabled={row.excluded}
           className={FIELD_RING[matchState(row.storeId, row.raw.storeName, row.storeConfidence)]}
         />
@@ -228,6 +235,7 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
       label: 'Priority',
       render: (row) => (
         <Combobox
+          label="Priority"
           value={row.priority}
           onChange={(v) => updateRow(row.rowIndex, { priority: v as Priority })}
           options={PRIORITY_OPTIONS}
@@ -288,13 +296,11 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
   ) : undefined;
 
   return (
-    <Modal hideDescriptionOnPhone
-      open
+    <ImportModal
       onClose={onClose}
       title="Bulk import tickets"
       description="Download the template, fill one ticket per row, then upload it."
-      icon={<UploadCloud size={18} aria-hidden="true" />}
-      size="3xl"
+      step={summary ? 2 : lists ? 1 : 0}
       dirty={!!lists && !summary}
       footer={summary ? <Button onClick={onClose} className="max-sm:h-11 max-sm:w-full">Done</Button> : reviewFooter}
     >
@@ -353,6 +359,6 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
           failed={summary.failed.map((f) => ({ key: f.rowIndex, label: `Row ${f.rowIndex}`, message: f.message }))}
         />
       )}
-    </Modal>
+    </ImportModal>
   );
 };

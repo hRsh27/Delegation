@@ -1,30 +1,28 @@
 import { Fragment, useState, type ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
 import { NavLink } from 'react-router';
+import { MENU_ROW, MenuActionContent, SHEET_ROW, type MenuActionContentProps } from './MenuActionContent';
 import { PickerShell } from '../dateTime/PickerShell';
+import { PICKER_SHEET_QUERY } from '../dateTime/calendarCore';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { haptic } from '../../lib/haptics';
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
 } from '../ui/dropdown-menu';
 
-function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
-
-export interface DropdownAction {
+export interface DropdownAction extends Pick<MenuActionContentProps, 'hint' | 'icon' | 'tone' | 'variant'> {
   label: string;
   to?: string;
-  icon?: LucideIcon;
   onClick?: () => void;
-  variant?: 'default' | 'destructive';
   separatorBefore?: boolean;
+  disabled?: boolean;
+  /** Heads the rows from this one on. */
+  heading?: string;
 }
 
 interface DropdownProps {
@@ -34,41 +32,36 @@ interface DropdownProps {
   title?: string;
 }
 
-const PhoneRow = ({ item, onDone }: { item: DropdownAction; onDone: () => void }) => {
-  const Icon = item.icon;
-  const destructive = item.variant === 'destructive';
-  const rowClass = cn(
-    'flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-base font-display font-semibold outline-none transition-colors duration-150 cursor-pointer active:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40',
-    destructive ? 'text-danger active:bg-danger/10' : 'text-text',
-  );
-  const icon = Icon ? <Icon size={18} strokeWidth={2.25} className={destructive ? 'text-danger' : 'text-text-muted'} aria-hidden="true" /> : null;
-  if (item.to) {
-    return (
-      <NavLink to={item.to} onClick={() => { haptic('tap'); onDone(); }} className={rowClass}>
-        {icon}
-        {item.label}
-      </NavLink>
-    );
-  }
-  return (
-    <button type="button" onClick={() => { haptic('tap'); onDone(); item.onClick?.(); }} className={rowClass}>
-      {icon}
-      {item.label}
-    </button>
-  );
+const ActionContent = ({ item: { label, hint, icon, tone, variant }, size }: { item: DropdownAction; size: MenuActionContentProps['size'] }) => (
+  <MenuActionContent label={label} hint={hint} icon={icon} tone={tone} variant={variant} size={size} />
+);
+
+const SheetRow = ({ item, onDone }: { item: DropdownAction; onDone: () => void }) => {
+  const rowClass = cn(SHEET_ROW, item.variant === 'destructive' && 'active:bg-danger/10');
+  const run = () => {
+    haptic('tap');
+    onDone();
+    item.onClick?.();
+  };
+  const content = <ActionContent item={item} size="sheet" />;
+  return item.to
+    ? <NavLink to={item.to} onClick={run} className={rowClass}>{content}</NavLink>
+    : <button type="button" onClick={run} disabled={item.disabled} className={rowClass}>{content}</button>;
 };
 
+/** A short list of actions: a menu beside its button, or a bottom sheet on phones. */
 export const Dropdown = ({ trigger, items, align = 'end', title = 'Actions' }: DropdownProps) => {
-  const isPhone = useMediaQuery('(max-width: 639px)');
+  const asSheet = useMediaQuery(PICKER_SHEET_QUERY);
   const [open, setOpen] = useState(false);
 
-  if (isPhone) {
+  if (asSheet) {
     return (
       <PickerShell bare open={open} onOpenChange={setOpen} trigger={trigger} title={title}>
-        <ul className="flex flex-col divide-y divide-border/60">
+        <ul className="flex flex-col gap-0.5">
           {items.map((item, index) => (
-            <li key={`${item.label}-${index}`} className={cn('py-0.5', item.separatorBefore && 'border-t-2')}>
-              <PhoneRow item={item} onDone={() => setOpen(false)} />
+            <li key={`${item.label}-${index}`} className={cn(item.separatorBefore && 'mt-1.5 border-t border-border/60 pt-1.5')}>
+              {item.heading && <p className={cn('px-2 pb-1 t-meta font-display font-semibold text-text-muted', index > 0 && 'pt-1.5')}>{item.heading}</p>}
+              <SheetRow item={item} onDone={() => setOpen(false)} />
             </li>
           ))}
         </ul>
@@ -77,58 +70,22 @@ export const Dropdown = ({ trigger, items, align = 'end', title = 'Actions' }: D
   }
 
   return (
-  <DropdownMenu>
-    <DropdownMenuTrigger asChild className="focus:outline-none">
-      {trigger}
-    </DropdownMenuTrigger>
-    
-    <DropdownMenuContent 
-      align={align} 
-      className="w-56 p-1.5 rounded-xl border border-border bg-surface animate-in fade-in-80 zoom-in-95 duration-200"
-    >
-      {items.map((item, index) => {
-        const Icon = item.icon;
-        const isDestructive = item.variant === 'destructive';
-        
-        const itemClasses = cn(
-          "flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer outline-none active:scale-[0.98]",
-          isDestructive
-            ? "text-danger focus:bg-danger/10 focus:text-danger"
-            : "text-text-secondary focus:bg-surface-hover focus:text-text"
-        );
-
-        const iconClasses = cn(
-          "shrink-0 transition-colors",
-          isDestructive ? "text-danger" : "text-text-light group-focus:text-text-muted"
-        );
-
-        return (
-          <Fragment key={`${item.label}-${index}`}>
-            {item.separatorBefore && (
-              <DropdownMenuSeparator className="my-1.5 bg-border" />
-            )}
-            
-            {item.to ? (
-              <DropdownMenuItem asChild variant={item.variant} className="group p-0">
-                <NavLink to={item.to} className={itemClasses}>
-                  {Icon && <Icon size={16} strokeWidth={2.5} className={iconClasses} />}
-                  {item.label}
-                </NavLink>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild className="focus:outline-none">{trigger}</DropdownMenuTrigger>
+      <DropdownMenuContent align={align} className={items.some((item) => item.hint) ? 'w-72' : 'w-56'}>
+        {items.map((item, index) => {
+          const content = <ActionContent item={item} size="menu" />;
+          return (
+            <Fragment key={`${item.label}-${index}`}>
+              {item.separatorBefore && <DropdownMenuSeparator className="bg-border/60" />}
+              {item.heading && <DropdownMenuLabel className="px-2 pb-1 t-meta font-display font-semibold text-text-muted">{item.heading}</DropdownMenuLabel>}
+              <DropdownMenuItem disabled={item.disabled} asChild={!!item.to} onClick={item.onClick} variant={item.variant} className={MENU_ROW}>
+                {item.to ? <NavLink to={item.to}>{content}</NavLink> : content}
               </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem
-                onClick={item.onClick}
-                variant={item.variant}
-                className={cn("group", itemClasses)}
-              >
-                {Icon && <Icon size={16} strokeWidth={2.5} className={iconClasses} />}
-                {item.label}
-              </DropdownMenuItem>
-            )}
-          </Fragment>
-        );
-      })}
-    </DropdownMenuContent>
-  </DropdownMenu>
+            </Fragment>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 };

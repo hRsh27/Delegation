@@ -84,7 +84,7 @@ export const AttentionAllSheet = ({ open, onClose, people, onOpenPerson }: Atten
         ref={contentRef}
         side={isMobile ? 'bottom' : 'right'}
         showCloseButton={false}
-        className={cn('p-0 flex flex-col overflow-hidden font-sans shadow-none gap-0', isMobile ? 'max-h-[92dvh] rounded-t-2xl' : 'w-full sm:max-w-[520px] h-full')}
+        className={cn('p-0 flex flex-col overflow-clip font-sans shadow-none gap-0', isMobile ? 'max-h-[92dvh] rounded-t-2xl' : 'w-full sm:max-w-[520px] h-full')}
       >
         {isMobile && <SheetGrabHandle targetRef={contentRef} onClose={onClose} />}
         <header className="flex flex-col gap-3 border-b border-border/60 px-4 pt-3 pb-3 sm:px-6 sm:pt-5">
@@ -121,7 +121,7 @@ export const AttentionAllSheet = ({ open, onClose, people, onOpenPerson }: Atten
         </div>
 
         {people.length > 0 && !readOnly && (
-          <footer className="flex items-center gap-2 border-t border-border/60 bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6">
+          <footer className="flex items-center gap-2 border-t border-border/60 bg-surface px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))] sm:px-6">
             {selecting ? (
               <>
                 <Button type="button" variant="ghost" size="md" className="h-11 pointer-fine:h-10" onClick={() => setSelected(allShownSelected ? new Set() : new Set(shown.map((p) => p.userId)))}>

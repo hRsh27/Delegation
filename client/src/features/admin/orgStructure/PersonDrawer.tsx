@@ -4,9 +4,12 @@ import { ArrowUpRight, ClipboardList, Network, Repeat, Store, Ticket, UserRound,
 import { cn } from '@/lib/utils';
 import { SheetGrabHandle } from '@/components/sheetGrabHandle';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../../../components/ui/sheet';
-import { Avatar, DepartmentChip, IconChip, InlineError, PresenceChip, RoleChip, SelectDropdown, Skeleton, StoreChip } from '../../../components';
+import { Avatar, Combobox, DepartmentChip, IconChip, InlineError, PresenceChip, RoleChip, SelectDropdown, Skeleton, StoreChip } from '../../../components';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import { useIsMobile } from '../../../lib/useMediaQuery';
+import { departmentOptions } from '../../departments/departmentOptions';
+import { occupationOptions } from '../../departments/occupations';
+import { OccupationTag } from '../users/UserBits';
 import type { Department } from '../../../api/departments';
 import type { Store as StoreRow } from '../../../api/stores';
 import { useUpdateUserMutation } from '../hook';
@@ -80,7 +83,9 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
   }
 
   const storeOptions = [{ value: NONE, label: 'No store' }, ...stores.filter((s) => s.isActive || s.id === user?.storeId).map((s) => ({ value: s.id, label: s.name }))];
-  const departmentOptions = [{ value: NONE, label: 'No department' }, ...departments.filter((d) => d.isActive || d.id === user?.departmentId).map((d) => ({ value: d.id, label: d.name }))];
+  const departmentChoices = departmentOptions(departments.filter((d) => d.isActive || d.id === user?.departmentId), stores);
+
+  const occupationChoices = occupationOptions(departments, user?.departmentId);
 
   const changeStore = (next: string) => user && update.mutate({ id: user.id, payload: { storeId: next || null } });
   const changeDepartment = (next: string) => {
@@ -88,6 +93,8 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
     const placeInStore = departments.find((d) => d.id === next)?.storeId;
     update.mutate({ id: user.id, payload: { departmentId: next || null, ...(placeInStore ? { storeId: placeInStore } : {}) } });
   };
+
+  const changeOccupation = (next: string) => user && update.mutate({ id: user.id, payload: { occupationId: next || null } });
 
   const d = detail.data;
   const runsOpen = d ? d.runs.filter((r) => r.state !== 'submitted' && r.state !== 'upcoming').length : 0;
@@ -102,7 +109,7 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
         ref={contentRef}
         side={isMobile ? 'bottom' : 'right'}
         showCloseButton={!isMobile}
-        className={cn('flex gap-0 overflow-hidden p-0 font-sans shadow-none', isMobile ? 'max-h-[92dvh] rounded-t-2xl' : 'h-full w-full sm:max-w-[480px]')}
+        className={cn('flex gap-0 overflow-clip p-0 font-sans shadow-none', isMobile ? 'max-h-[92dvh] rounded-t-2xl' : 'h-full w-full sm:max-w-[480px]')}
       >
         <SheetTitle className="sr-only">{name}</SheetTitle>
         <SheetDescription className="sr-only">Reporting line, store and department, and open work for this person.</SheetDescription>
@@ -118,13 +125,14 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
                   <RoleChip role={user.role} label={user.customRoleId ? customRoleNames.get(user.customRoleId) : undefined} />
                   {store && <StoreChip name={store} />}
                   {department && <DepartmentChip name={department} />}
+                  <OccupationTag id={user.occupationId} />
                   <PresenceChip online={online.has(user.id)} text="" deactivated={!user.isActive} />
                 </div>
                 <p className="truncate t-meta text-text-muted">{user.email}</p>
               </div>
             </header>
 
-            <Section icon={Network} title="Reporting line" aside={node && node.reports.length > 0 ? <IconChip icon={false} label={`${node.reports.length} direct`} labelClassName="tabular-nums" /> : undefined}>
+            <Section icon={Network} title="Reporting line" aside={node && node.reports.length > 0 ? <IconChip icon={false} label={`${node.reports.length} direct`} /> : undefined}>
               {chain.length === 0 && (!node || node.reports.length === 0) && <p className="t-meta font-display text-text-muted">Reports to nobody in this department and has no direct reports.</p>}
               {chain.length > 0 && (
                 <div className="flex flex-col gap-2">
@@ -149,13 +157,19 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <span className="t-meta font-display font-semibold text-text-secondary">Department</span>
-                  <SelectDropdown aria-label="Department" value={user.departmentId ?? NONE} options={departmentOptions} onChange={changeDepartment} disabled={readOnly || update.isPending} />
+                  <Combobox label="Department" value={user.departmentId ?? ''} options={departmentChoices} emptyOptionLabel="No department" placeholder="Search departments..." onChange={changeDepartment} disabled={readOnly || update.isPending} />
                 </div>
+                {occupationChoices.length > 0 && (
+                  <div className="flex flex-col gap-1.5 sm:col-span-2">
+                    <span className="t-meta font-display font-semibold text-text-secondary">Occupation</span>
+                    <Combobox label="Occupation" value={user.occupationId ?? ''} options={occupationChoices} emptyOptionLabel="No occupation" placeholder="Search occupations..." onChange={changeOccupation} disabled={readOnly || update.isPending} />
+                  </div>
+                )}
               </div>
               <p className="t-meta font-display text-text-muted">Picking a department also moves them to that department&apos;s store.</p>
             </Section>
 
-            <Section icon={ClipboardList} title="Today's checklists" aside={d ? <IconChip icon={false} label={`${runsDone} done, ${runsOpen} open`} labelClassName="tabular-nums" /> : undefined}>
+            <Section icon={ClipboardList} title="Today's checklists" aside={d ? <IconChip icon={false} label={`${runsDone} done, ${runsOpen} open`} /> : undefined}>
               {detail.isPending ? <Skeleton className="h-16 rounded-xl" /> : detail.isError ? (
                 <InlineError message="Couldn't load their work." onRetry={() => { void detail.refetch(); }} />
               ) : d && d.runs.length > 0 ? (
@@ -168,7 +182,7 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
               ) : <p className="t-meta font-display text-text-muted">No checklists today.</p>}
             </Section>
 
-            <Section icon={Ticket} title="Open tickets" aside={d ? <IconChip icon={false} label={String(d.tickets.length)} labelClassName="tabular-nums" /> : undefined}>
+            <Section icon={Ticket} title="Open tickets" aside={d ? <IconChip icon={false} label={String(d.tickets.length)} /> : undefined}>
               {d && d.tickets.length > 0 ? (
                 <div className="flex flex-col gap-2">
                   {d.tickets.slice(0, MAX_ROWS).map((t) => <WorkRow key={t.id} to={`/tickets?open=${t.id}`} title={t.title} meta={t.isOverdue ? 'Overdue' : 'Open'} tone={t.isOverdue ? 'danger' : undefined} />)}
@@ -176,7 +190,7 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
               ) : <p className="t-meta font-display text-text-muted">{detail.isPending ? 'Loading' : 'No open tickets.'}</p>}
             </Section>
 
-            <Section icon={Repeat} title="Open delegations" aside={d ? <IconChip icon={false} label={String(d.delegations.length)} labelClassName="tabular-nums" /> : undefined}>
+            <Section icon={Repeat} title="Open delegations" aside={d ? <IconChip icon={false} label={String(d.delegations.length)} /> : undefined}>
               {d && d.delegations.length > 0 ? (
                 <div className="flex flex-col gap-2">
                   {d.delegations.slice(0, MAX_ROWS).map((t) => <WorkRow key={t.id} to={`/tasks?open=${t.id}`} title={t.title} meta={t.overdue ? 'Overdue' : 'Open'} tone={t.overdue ? 'danger' : undefined} />)}

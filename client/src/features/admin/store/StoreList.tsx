@@ -3,36 +3,36 @@ import { preloadWhenIdle } from '../../../lib/preloadWhenIdle';
 import { useAuth } from '../../../context/AuthContext';
 import { Plus, Store as StoreIcon, ArrowDownAZ, Users, Building2, type LucideIcon } from 'lucide-react';
 import { OptionSection, OptionSelect } from '../../../components/optionsSheet';
-import { useIsPhone } from '../../../lib/useMediaQuery';
+import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { OrgStatusSection, OrgTableSkeleton, OrgToolbar } from '../directory/OrgToolbar';
-import { useDirectoryView } from '../directory/useDirectoryView';
+import { DIRECTORY_VIEW_TABS, useDirectoryView } from '../directory/useDirectoryView';
 import { useOrgList } from '../directory/useOrgList';
 import { useMonthScores } from '../directory/orgScoreData';
-import { DirectoryRowsSkeleton } from '../directory/phone/DirectoryRow';
-import { EntityPhoneRows, type EntitySummary } from '../directory/phone/EntityPhoneRows';
-import { peopleFact, scoreFact, weekOffFact } from '../directory/phone/facts';
 import {
+  COMPACT_GRID,
   EmptyState,
   FormChunkFallback,
   FormLoadError,
   InlineError,
+  LoadIn,
   PageNav,
   useConfirm,
 } from '../../../components';
 import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
 import { useUsersQuery, useUpdateStoreMutation, useDeleteStoreMutation } from '../hook';
-import { peopleCount } from '../users/userDisplay';
+import { facesBy } from '../orgFaces';
 import { countPeopleBy, hasPeople, peopleText } from '../orgCounts';
+import { departmentsInOrder } from '../../departments/departmentOptions';
 import { StoreCard, StoreCardSkeleton } from './StoreCard';
 import { StoreTable } from './StoreTable';
 import type { Store } from '../../../api/stores';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 type SortKey = 'name' | 'staff' | 'departments';
 const SORT_LABEL: Record<SortKey, string> = { name: 'Name A-Z', staff: 'Staff, most first', departments: 'Departments, most first' };
 const SORT_ICON: Record<SortKey, LucideIcon> = { name: ArrowDownAZ, staff: Users, departments: Building2 };
 
 const SKELETON_COUNT = 6;
-const GRID_CLASS = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[112rem]:grid-cols-4 gap-3';
 const NOUN = ['store', 'stores'] as const;
 const matches = (st: Store, needle: string) => [st.name, st.code, st.address].some((v) => (v ?? '').toLowerCase().includes(needle));
 
@@ -49,7 +49,8 @@ export const StoreList = () => {
   const [showForm, setShowForm] = useState(false);
   const [editingStore, setEditingStore] = useState<Store | null>(null);
   const [view, setView] = useDirectoryView();
-  const isNarrow = useIsPhone();
+  const { stageRef, swapView } = useViewSwap(view, setView);
+  const isNarrow = useMediaQuery('(max-width: 639px)');
   const showTable = view === 'table' && !isNarrow;
 
   const { data: allStores, isPending, isError, refetch } = useStoresQuery();
@@ -65,14 +66,12 @@ export const StoreList = () => {
 
   const memberCounts = useMemo(() => (users ? countPeopleBy(users, 'storeId') : undefined), [users]);
 
-  const departmentCountByStore = useMemo(() => {
-    if (!departments) return undefined;
-    const counts = new Map<string, number>();
-    departments.forEach(d => {
-      if (d.storeId) counts.set(d.storeId, (counts.get(d.storeId) ?? 0) + 1);
-    });
-    return counts;
-  }, [departments]);
+  const facesByStore = useMemo(() => (users ? facesBy(users, 'storeId') : undefined), [users]);
+
+  const departmentsByStore = useMemo(
+    () => departments && new Map(departmentsInOrder(departments, stores).map((g) => [g.id, g.departments])),
+    [departments, stores],
+  );
 
   const scores = useMonthScores('store');
   const scoreWindow = useMemo(() => ({ from: scores.from, to: scores.to, failed: scores.failed }), [scores.from, scores.to, scores.failed]);
@@ -80,8 +79,8 @@ export const StoreList = () => {
   const sorters = useMemo<Record<SortKey, ((a: Store, b: Store) => number) | null>>(() => ({
     name: null,
     staff: (a, b) => (memberCounts?.get(b.id)?.active ?? 0) - (memberCounts?.get(a.id)?.active ?? 0),
-    departments: (a, b) => (departmentCountByStore?.get(b.id) ?? 0) - (departmentCountByStore?.get(a.id) ?? 0),
-  }), [memberCounts, departmentCountByStore]);
+    departments: (a, b) => (departmentsByStore?.get(b.id)?.length ?? 0) - (departmentsByStore?.get(a.id)?.length ?? 0),
+  }), [memberCounts, departmentsByStore]);
   const list = useOrgList({ items: stores, matches, sorters, noun: NOUN });
   const { pageItems: pageStores } = list;
 
@@ -100,8 +99,8 @@ export const StoreList = () => {
 
   const handleDelete = useCallback(async (store: Store) => {
     const people = memberCounts?.get(store.id);
-    const deptCount = departmentCountByStore?.get(store.id) ?? 0;
-    const peopleKnown = !!memberCounts && !!departmentCountByStore;
+    const deptCount = departmentsByStore?.get(store.id)?.length ?? 0;
+    const peopleKnown = !!memberCounts && !!departmentsByStore;
 
     if ((people && hasPeople(people)) || deptCount > 0) {
       const parts: string[] = [];
@@ -136,7 +135,7 @@ export const StoreList = () => {
       variant: 'danger',
     });
     if (ok) deleteStore(store.id);
-  }, [memberCounts, departmentCountByStore, confirm, updateStore, deleteStore]);
+  }, [memberCounts, departmentsByStore, confirm, updateStore, deleteStore]);
 
   const closeForm = useCallback(() => {
     setShowForm(false);
@@ -145,26 +144,9 @@ export const StoreList = () => {
 
   const activeModal = showForm || editingStore;
 
-  const summarize = (s: Store): EntitySummary => {
-    const count = memberCounts?.get(s.id);
-    return {
-      line: s.address || 'No address',
-      aside: memberCounts && peopleCount(count?.active ?? 0),
-      facts: [
-        { label: 'Address', value: s.address || 'Not given' },
-        ...(s.code ? [{ label: 'Store code', value: s.code }] : []),
-        peopleFact('store', s.id, memberCounts, count),
-        { label: 'Departments', value: departmentCountByStore ? String(departmentCountByStore.get(s.id) ?? 0) : '-' },
-        ...weekOffFact(s.weekOffDays),
-        scoreFact('store', s.id, s.name, scores.byId?.get(s.id), scoreWindow),
-      ],
-    };
-  };
-
   const renderContent = () => {
-    if (isPending && isNarrow) return <DirectoryRowsSkeleton label="Loading stores" />;
     if (isPending) return showTable ? <OrgTableSkeleton /> : (
-      <div className={GRID_CLASS}>
+      <div className={COMPACT_GRID}>
         {Array.from({ length: SKELETON_COUNT }).map((_, i) => <StoreCardSkeleton key={i} />)}
       </div>
     );
@@ -197,7 +179,7 @@ export const StoreList = () => {
           stores={pageStores}
           memberCounts={memberCounts}
           membersFailed={usersError}
-          departmentCountByStore={departmentCountByStore}
+          departmentsByStore={departmentsByStore}
           scoreById={scores.byId}
           scoreWindow={scoreWindow}
           updatingId={updateMut.isPending ? updateMut.variables?.id : undefined}
@@ -209,21 +191,8 @@ export const StoreList = () => {
       );
     }
 
-    if (isNarrow) {
-      return (
-        <EntityPhoneRows
-          items={pageStores}
-          summarize={summarize}
-          busyId={updateMut.isPending ? updateMut.variables?.id : deleteMut.isPending ? deleteMut.variables : undefined}
-          onToggleActive={toggleActive}
-          onEdit={setEditingStore}
-          onDelete={isAdminUser ? handleDelete : undefined}
-        />
-      );
-    }
-
     return (
-      <div className={GRID_CLASS}>
+      <LoadIn className={COMPACT_GRID}>
         {pageStores.map(s => {
           const count = memberCounts?.get(s.id);
           return (
@@ -232,7 +201,8 @@ export const StoreList = () => {
               store={s}
               activeCount={memberCounts ? (count?.active ?? 0) : usersError ? null : undefined}
               inactiveCount={count?.inactive ?? 0}
-              departmentCount={departmentCountByStore ? (departmentCountByStore.get(s.id) ?? 0) : undefined}
+              departments={departmentsByStore?.get(s.id)}
+              faces={facesByStore?.get(s.id)}
               score={scores.byId ? (scores.byId.get(s.id) ?? null) : scores.failed ? null : undefined}
               scoreWindow={scoreWindow}
               isUpdating={updateMut.isPending && updateMut.variables?.id === s.id}
@@ -243,7 +213,7 @@ export const StoreList = () => {
             />
           );
         })}
-      </div>
+      </LoadIn>
     );
   };
 
@@ -253,8 +223,7 @@ export const StoreList = () => {
         searchLabel="Search stores"
         searchPlaceholder="Search stores"
         {...list.toolbar}
-        view={view}
-        onView={setView}
+        views={{ tabs: DIRECTORY_VIEW_TABS, value: view, onChange: swapView, storageKey: 'view:directory' }}
         newLabel="New store"
         onNew={() => setShowForm(true)}
         onPreloadForm={loadStoreForm}
@@ -272,7 +241,7 @@ export const StoreList = () => {
         <InlineError message="Staff counts aren't loading." onRetry={() => refetchUsers()} />
       )}
 
-      {renderContent()}
+      <div ref={stageRef} className="relative flex flex-col gap-3">{renderContent()}</div>
 
       {list.pageNav.totalPages > 1 && <PageNav {...list.pageNav} className="pt-1" />}
 

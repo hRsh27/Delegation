@@ -1,12 +1,12 @@
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Building2, ChevronDown, Plus, X } from 'lucide-react';
 import { PickerShell } from '../../components/dateTime/PickerShell';
 import { OptionList, type ListOption } from '../../components/dropdown/OptionList';
 import { Button } from '../../components/button';
 import { avatarColorClass } from '../../lib/avatarColors';
 import { cn } from '@/lib/utils';
-import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useStoresQuery } from '../tickets/hook';
+import { departmentOptions, departmentPath } from './departmentOptions';
 import type { Department } from '../../api/departments';
 
 interface DepartmentFieldProps {
@@ -23,6 +23,8 @@ interface DepartmentFieldProps {
   onCreateNew?: () => void;
   peopleCount?: (departmentId: string) => number;
   className?: string;
+  /** What it is for, when a screen has several: "Department for Cashier". */
+  label?: string;
 }
 
 export const DepartmentTile = ({ name, size }: { name: string | null; size: 'sm' | 'md' }) => (
@@ -39,12 +41,9 @@ export const DepartmentTile = ({ name, size }: { name: string | null; size: 'sm'
 );
 
 export const DepartmentField = ({
-  id, value = '', onChange, selectedIds = [], onChangeMany, multiple = false, departments, isLoading = false, disabled = false, noneLabel, onCreateNew, peopleCount, className,
+  id, value = '', onChange, selectedIds = [], onChangeMany, multiple = false, departments, isLoading = false, disabled = false, noneLabel, onCreateNew, peopleCount, className, label,
 }: DepartmentFieldProps) => {
   const [open, setOpen] = useState(false);
-  const panelId = useId();
-  const [triggerEl, setTriggerEl] = useState<HTMLButtonElement | null>(null);
-  const isPhone = useMediaQuery('(max-width: 639px)');
   const { data: stores } = useStoresQuery();
   const storeName = useMemo(() => new Map((stores ?? []).map((s) => [s.id, s.name])), [stores]);
 
@@ -59,14 +58,12 @@ export const DepartmentField = ({
   const options = useMemo<ListOption[]>(
     () => [
       ...(!multiple && noneLabel ? [{ value: '', label: noneLabel, lead: <DepartmentTile name={null} size="md" /> }] : []),
-      ...(departments ?? []).map((d) => ({
-        value: d.id,
-        label: d.name,
-        hint: d.storeId ? storeName.get(d.storeId) : undefined,
-        lead: <DepartmentTile name={d.name} size="md" />,
+      ...departmentOptions(departments ?? [], stores ?? []).map((option) => ({
+        ...option,
+        lead: <DepartmentTile name={option.label} size="md" />,
       })),
     ],
-    [departments, multiple, noneLabel, storeName],
+    [departments, multiple, noneLabel, stores],
   );
 
   const toggle = (pid: string) => {
@@ -91,10 +88,10 @@ export const DepartmentField = ({
 
   const body = (
     <>
-      <DepartmentTile name={picked?.name ?? null} size="sm" />
+      <DepartmentTile name={picked ? departmentPath(picked) : null} size="sm" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={cn('truncate text-sm font-medium', picked ? 'text-text' : 'text-text-muted')}>
-          {isLoading ? 'Loading…' : picked ? (multiple ? pickedList.map((d) => d.name).join(', ') : picked.name) : noneLabel ?? 'Choose a department'}
+        <span className={cn('truncate text-sm font-medium leading-tight', picked ? 'text-text' : 'text-text-muted')}>
+          {isLoading ? 'Loading…' : picked ? (multiple ? pickedList.map((d) => d.name).join(', ') : hintOf(picked) ? departmentPath(picked) : picked.name) : noneLabel ?? 'Choose a department'}
         </span>
         {picked && subLine && <span className="truncate t-meta leading-tight text-text-muted">{subLine}</span>}
       </span>
@@ -115,7 +112,7 @@ export const DepartmentField = ({
     <ul className="flex flex-wrap gap-1.5" aria-label="Selected departments">
       {pickedList.map((d, index) => (
         <li key={d.id} className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border/60 bg-surface-hover/40 py-0.5 pl-1 pr-0.5">
-          <DepartmentTile name={d.name} size="sm" />
+          <DepartmentTile name={departmentPath(d)} size="sm" />
           <span className="min-w-0 truncate t-meta font-display font-semibold text-text">{d.name}</span>
           {peopleNote(d.id)}
           {index === 0 ? (
@@ -152,7 +149,7 @@ export const DepartmentField = ({
           <ul className="flex flex-wrap gap-1.5" aria-label="Selected departments">
             {pickedList.map((d, index) => (
               <li key={d.id} className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border/60 bg-surface-hover/40 py-0.5 pl-1 pr-2">
-                <DepartmentTile name={d.name} size="sm" />
+                <DepartmentTile name={departmentPath(d)} size="sm" />
                 <span className="min-w-0 truncate t-meta font-display font-semibold text-text">{d.name}</span>
                 {peopleNote(d.id)}
                 {index === 0 && <span className="shrink-0 rounded-sm bg-primary-800 px-1.5 t-meta font-display font-semibold text-white">Main</span>}
@@ -164,29 +161,19 @@ export const DepartmentField = ({
     );
   }
 
-  const inline = multiple && !isPhone;
-
   const trigger = (
     <button
       id={id}
-      ref={setTriggerEl}
       type="button"
-      aria-expanded={inline ? open : undefined}
-      aria-haspopup="listbox"
-      aria-controls={inline && open ? `${panelId}` : undefined}
-      onClick={inline ? () => setOpen((o) => !o) : undefined}
-      aria-label={picked ? `Department: ${pickedList.map((d) => d.name).join(', ')}. Change` : 'Choose a department'}
+      aria-label={picked ? `${label ?? 'Department'}: ${pickedList.map((d) => d.name).join(', ')}. Change` : label ?? 'Choose a department'}
       title="Change department"
       className={cn(
-        'group/dept flex h-10 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface pl-1.5 pr-3 text-left outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 [-webkit-tap-highlight-color:transparent] pointer-coarse:h-11',
+        'group/dept field-box flex min-w-0 cursor-pointer items-center gap-2 py-0.5 pl-1.5 text-left [-webkit-tap-highlight-color:transparent]',
         className,
       )}
     >
       {body}
-      <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-primary-600 dark:text-primary-300">
-        {picked ? 'Change' : 'Pick'}
-        <ChevronDown size={16} strokeWidth={2.5} className="transition-transform duration-150 group-aria-expanded/dept:rotate-180" aria-hidden="true" />
-      </span>
+      <ChevronDown size={16} className="shrink-0 text-text-muted transition-transform duration-150 group-aria-expanded/dept:rotate-180" aria-hidden="true" />
     </button>
   );
 
@@ -210,48 +197,15 @@ export const DepartmentField = ({
     />
   );
 
-  if (inline) {
-    return (
-      <div
-        className="flex w-full min-w-0 flex-col gap-1.5"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && open) {
-            e.stopPropagation();
-            setOpen(false);
-            triggerEl?.focus();
-          }
-        }}
-      >
-        {trigger}
-        {open && (
-          <div id={panelId} className="flex flex-col gap-2 rounded-lg border border-border/60 bg-surface p-2">
-            <div className="max-h-72 overflow-y-auto overscroll-contain">{list}</div>
-            <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2">
-              <span className="t-meta font-display font-medium text-text-muted">{activeIds.length === 0 ? 'None selected' : `${activeIds.length} selected`}</span>
-              <div className="flex items-center gap-1.5">
-                {activeIds.length > 0 && (
-                  <Button variant="ghost" size="sm" onClick={() => onChangeMany?.([])} className="font-display">Clear</Button>
-                )}
-                <Button variant="primary" size="sm" onClick={() => setOpen(false)} className="font-display">Done</Button>
-              </div>
-            </div>
-          </div>
-        )}
-        {chips}
-      </div>
-    );
-  }
-
   const picker = (
     <PickerShell
       bare
+      list
       open={open}
       onOpenChange={setOpen}
       trigger={trigger}
-      title={multiple ? 'Choose departments' : 'Choose a department'}
-      collisionBoundary={triggerEl?.closest<HTMLElement>('[role="dialog"], [data-slot="dialog-content"]')}
-      popoverClassName="w-[min(22rem,calc(100vw-2rem))] max-h-80"
-      sheetFooter={isPhone && multiple && (
+      title={label ?? (multiple ? 'Choose departments' : 'Choose a department')}
+      sheetFooter={multiple && (
         <Button variant="primary" onClick={() => setOpen(false)} className="w-full h-11 font-display">
           {activeIds.length ? `Done, ${activeIds.length} selected` : 'Done'}
         </Button>

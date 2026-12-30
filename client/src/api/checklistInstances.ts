@@ -5,11 +5,13 @@ import { captureTimeOf } from '../lib/captureTime';
 import { arrayField, withArrayDefaults, normalizeWith, n } from './normalize';
 import type { ApiResponse, ChecklistRecurrence, ChecklistScoringMode, ChecklistItemType, ChecklistConditionalAction } from './checklistDefinitions';
 
-/** A cadence tab on the checklist lists; Weekly covers twice-weekly runs and Monthly twice-monthly ones (server-side). */
-export type ChecklistCadence = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'QUARTERLY';
+/** A tab on the checklist lists; Weekly covers twice-weekly runs, Monthly twice-monthly ones, and Audit every audit (server-side). */
+export type ChecklistCadence = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY' | 'AUDIT';
 import type { CaptureMethod } from './ticket';
 
-export type ChecklistInstanceStatus = 'OPEN' | 'DUE' | 'COMPLETED' | 'OVERDUE';
+export type ChecklistRunSort = 'recent' | 'due' | 'title';
+
+export type ChecklistInstanceStatus = 'OPEN' | 'FILLABLE' | 'MISSED' | 'JUST_MISSED' | 'DUE' | 'COMPLETED' | 'OVERDUE';
 export type ChecklistVerificationStatus = 'NOT_SUBMITTED' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 
 export type ChecklistImagePurpose = 'GENERAL' | 'CONDITIONAL_YES' | 'CONDITIONAL_NO';
@@ -59,6 +61,7 @@ export type ChecklistInstanceItemSubmissionUser = {
   storeId:   string | null;
   isActive?: boolean;
   gender?:   'FEMALE' | 'MALE' | null;
+  occupation?: string | null;
 };
 
 export type ChecklistAuditDressTypeOption = { id: string; name: string; gender: 'FEMALE' | 'MALE' | null };
@@ -158,6 +161,13 @@ export type ChecklistInstance = {
   lateUntilTime?:   string | null;
   earlyDays?:       number;
   lateDays?:        number;
+  /** Never closes by itself: it can be filled, late after its due date, until it is submitted. */
+  staysOpen?:       boolean;
+  /** Its department head may complete it once their team misses it. */
+  isCritical?:      boolean;
+  headClosesAt?:    string | null;
+  /** The viewer is that head and may complete it now. Only the run's own page sends it. */
+  canCompleteAsHead?: boolean;
   assigneeIds:      string[];
   reviewerIds:      string[];
   periodKey:        string;
@@ -170,6 +180,8 @@ export type ChecklistInstance = {
   submittedBy:        string | null;
   submittedByName:    string | null;
   isMissed?:          boolean;
+  /** An audit missed since missed ones count: 0% in the averages. Only set in the audit history. */
+  scoresZero?:        boolean;
   isEnded?:           boolean;
   isLate?:            boolean;
   endedAt?:           string;
@@ -316,10 +328,67 @@ export type ChecklistInstancePage = {
 
 type PageParams = { page?: number; limit?: number };
 
+export type AuditRunSort = 'recent' | 'low' | 'high' | 'title';
+
+/** What the audit history can be narrowed by. Days are plain dates, such as 2026-12-29. */
+export type AuditRunsFilter = {
+  from?: string;
+  to?: string;
+  q?: string;
+  storeId?: string;
+  departmentId?: string;
+  assigneeId?: string;
+  definitionId?: string;
+  recurrence?: ChecklistRecurrence;
+  status?: ChecklistInstanceStatus;
+  approval?: ChecklistVerificationStatus;
+  /** Finished audits that kept every mark, or lost some. */
+  marks?: 'full' | 'cut';
+  sort?: AuditRunSort;
+};
+
+export type AuditRunsPage = ApiResponse<ChecklistInstance[]> & {
+  meta: ChecklistInstancePage;
+  figures: { total: number; finished: number; due: number; overdue: number; averagePct: number | null };
+  /** The audits to choose from in this period and these places. */
+  audits: { id: string; name: string }[];
+};
+
+export type AuditCounts = {
+  total: number;
+  filled: number;
+  /** Still inside their time. */
+  open: number;
+  missed: number;
+  /** How many of them have marks, and what those averaged. */
+  scored: number;
+  averagePct: number | null;
+};
+
+/** One audit at one store, with how it went over the chosen days. */
+export type AuditBoardEntry = AuditCounts & { definitionId: string; storeId: string; name: string; storeName: string; latestDay: string };
+
+export type ApprovalResponseStatus = 'pending' | 'approved' | 'sent_back';
+
+export type ApprovalCounts = { total: number; pending: number; approved: number; sentBack: number };
+
+/** One checklist at one store, with how many responses came in and how many still wait for the viewer. */
+export type ApprovalBoardEntry = ApprovalCounts & { definitionId: string; storeId: string; name: string; storeName: string; latestDay: string; lastSentAt: string | null };
+
+/** canDecide: it is this viewer's turn to approve it or send it back. */
+export type ApprovalResponse = ChecklistInstance & { canDecide: boolean };
+
+export type ApprovalResponsesPage = {
+  data: ApprovalResponse[];
+  meta: ChecklistInstancePage & { checklist: { name: string; storeName: string } | null; counts: ApprovalCounts };
+};
+
 export type ChecklistInstanceSummary = {
   total: number;
   completed: number;
   pending: number;
+  /** Pending without the ones that have closed. */
+  fillable: number;
   due: number;
   overdue: number;
   olderOpen?: number;
@@ -412,6 +481,8 @@ export type WeeklyCell = {
   onTime?: number;
   late?: number;
   missed?: number;
+  /** Every answer is in, but nobody submitted it before the deadline. */
+  drafts?: number;
   open?: number;
   rate?: number | null;
   completion?: number | null;
@@ -447,7 +518,7 @@ export type WeeklyReport = {
   columns: { key: string; label: string }[];
   days: string[];
   holidays: Record<string, string>;
-  rows: (ReportScore & { definitionId: string; scopeKey: string; name: string; storeId: string; storeName: string; cells: WeeklyCell[] })[];
+  rows: (ReportScore & { definitionId: string; scopeKey: string; name: string; recurrence?: ChecklistRecurrence; storeId: string; storeName: string; cells: WeeklyCell[] })[];
   byStore: StoreScore[];
   summary: ReportScore;
 };
@@ -461,15 +532,46 @@ export type ChecklistDueDate = {
   lateDays: number;
 };
 
+/** A weekly or longer checklist that is not open yet: the next day it opens and is due. */
+export type UpcomingChecklist = {
+  definitionId: string;
+  name: string;
+  recurrence: ChecklistRecurrence;
+  opensOn: string;
+  dueOn: string;
+  assigneeIds: string[];
+  storeIds: string[];
+};
+
+/** A critical checklist of a head's department that isn't handed in yet. */
+export type HeadCriticalRun = {
+  id: string;
+  title: string;
+  recurrence: ChecklistRecurrence;
+  storeName: string | null;
+  assigneeNames: string[];
+  dueOn: string;
+  sentBack: boolean;
+  /** The team missed it, so the head may complete it. */
+  canComplete: boolean;
+  headClosesAt: string;
+  totalItems: number;
+  doneItems: number;
+};
+
 export type AlarmSnoozeChoice = '10m' | '30m' | '2h' | 'tomorrow';
 
 export type ChecklistAlarm = {
   instanceId: string;
   title: string;
+  scoringMode?: ChecklistInstance['scoringMode'];
   kind: 'CLOSING' | 'DUE';
   deadlineAt: string;
   closesAt: string;
   late: boolean;
+  staysOpen: boolean;
+  /** The viewer's team missed this critical checklist, and it is theirs to complete now. */
+  asHead: boolean;
   openItems: number;
   /** The open questions in checklist order; at most 30, so `openItems` can be larger. */
   openQuestions: string[];
@@ -484,12 +586,15 @@ export const checklistInstanceApi = {
     filter: {
       status?: ChecklistInstanceStatus; storeId?: string; recurrence?: ChecklistRecurrence; cadence?: ChecklistCadence; verificationStatus?: ChecklistVerificationStatus; departmentId?: string; assigneeIds?: string[];
       from?: string; to?: string;
+      /** Leaves out runs that closed or finished on an earlier day. */
+      current?: boolean;
     } = {},
     paging: PageParams = {},
   ) =>
     apiFetch<ApiResponse<ChecklistInstance[]> & { meta: ChecklistInstancePage }>(
       `/checklist-instances/mine${buildQuery({
         ...filter,
+        current: filter.current ? '1' : undefined,
         assigneeIds: filter.assigneeIds?.length ? filter.assigneeIds.join(',') : undefined,
         ...paging,
       })}`,
@@ -560,8 +665,9 @@ export const checklistInstanceApi = {
     apiFetch<ApiResponse<ChecklistInstance>>(`/checklist-instances/${id}`)
       .then(r => ({ ...r, data: normalizeInstance(r.data) })),
 
-  getPeriodReport: (from: string, to: string, storeId?: string, departmentId?: string, groupBy?: PeriodReportGrouping) =>
-    apiFetch<ApiResponse<WeeklyReport>>(`/checklist-instances/reports/period${buildQuery({ from, to, storeId, departmentId, groupBy })}`),
+  /** Every repeating checklist, or only the daily ones with `daily`. */
+  getPeriodReport: (from: string, to: string, storeId?: string, departmentId?: string, groupBy?: PeriodReportGrouping, daily = false) =>
+    apiFetch<ApiResponse<WeeklyReport>>(`/checklist-instances/reports/period${buildQuery({ from, to, storeId, departmentId, groupBy, daily: daily ? '1' : undefined })}`),
 
   getDepartmentScores: (from: string, to: string, storeId?: string) =>
     apiFetch<ApiResponse<DepartmentScore[]>>(`/checklist-instances/reports/departments${buildQuery({ from, to, storeId })}`),
@@ -571,20 +677,35 @@ export const checklistInstanceApi = {
       `/checklist-instances${buildQuery({ definitionId, ...paging })}`,
     ).then(r => ({ ...r, data: normalizeInstances(r.data) })),
 
-  list: (filter: { storeId?: string; assigneeId?: string; status?: ChecklistInstanceStatus; cadence?: ChecklistCadence; from?: string; to?: string; includeDeleted?: boolean; excludeOwn?: boolean; q?: string } & PageParams = {}) =>
+  list: (filter: { storeId?: string; assigneeId?: string; definitionId?: string; status?: ChecklistInstanceStatus; cadence?: ChecklistCadence; withoutAudits?: boolean; from?: string; to?: string; includeDeleted?: boolean; excludeOwn?: boolean; sort?: ChecklistRunSort; q?: string } & PageParams = {}) =>
     apiFetch<ApiResponse<ChecklistInstance[]> & { meta: ChecklistInstancePage }>(
       `/checklist-instances${buildQuery({
         ...filter,
+        withoutAudits: filter.withoutAudits ? '1' : undefined,
         excludeOwn: filter.excludeOwn ? '1' : undefined,
         from: filter.from ? toDayParam(filter.from) : undefined,
         to: filter.to ? toDayParam(filter.to) : undefined,
       })}`,
     ).then(r => ({ ...r, data: normalizeInstances(r.data) })),
 
+  getAuditRuns: (filter: AuditRunsFilter & PageParams = {}) =>
+    apiFetch<AuditRunsPage>(`/checklist-instances/audits${buildQuery(filter)}`)
+      .then(r => ({ ...r, data: normalizeInstances(r.data) })),
+
+  getAuditBoard: (filter: AuditRunsFilter = {}) =>
+    apiFetch<ApiResponse<AuditBoardEntry[]>>(`/checklist-instances/audits/board${buildQuery(filter)}`).then((r) => r.data),
+
   getPendingVerification: (paging: PageParams = {}) =>
     apiFetch<ApiResponse<ChecklistInstance[]> & { meta: ChecklistInstancePage }>(
       `/checklist-instances/pending-verification${buildQuery(paging)}`,
     ).then(r => ({ ...r, data: normalizeInstances(r.data) })),
+
+  getApprovalBoard: (days: number) =>
+    apiFetch<ApiResponse<ApprovalBoardEntry[]>>(`/checklist-instances/approvals/checklists${buildQuery({ days })}`).then((r) => r.data),
+
+  getApprovalResponses: (definitionId: string, query: PageParams & { storeId: string; days: number; status?: ApprovalResponseStatus }) =>
+    apiFetch<{ success: boolean } & ApprovalResponsesPage>(`/checklist-instances/approvals/checklists/${definitionId}${buildQuery(query)}`)
+      .then((r) => ({ ...r, data: r.data.map((run) => ({ ...normalizeInstance(run), canDecide: run.canDecide })) })),
 
   setItemDone: (itemId: string, isDone: boolean, values?: {
     numericValue?: number;
@@ -666,10 +787,15 @@ export const checklistInstanceApi = {
       body: JSON.stringify({ reason }),
     }).then(r => ({ ...r, data: normalizeInstance(r.data) })),
 
+  headCritical: () => apiFetch<ApiResponse<HeadCriticalRun[]>>('/checklist-instances/team/critical').then(r => r.data),
+
   myAlarms: () => apiFetch<ApiResponse<ChecklistAlarm[]>>('/checklist-instances/mine/alarms').then(r => r.data),
 
   myDueDates: (from: string, to: string) =>
     apiFetch<ApiResponse<ChecklistDueDate[]>>(`/checklist-instances/mine/due-dates?${new URLSearchParams({ from, to })}`).then(r => r.data),
+
+  upcoming: (scope: 'mine' | 'team', cadence: ChecklistCadence) =>
+    apiFetch<ApiResponse<UpcomingChecklist[]>>(`/checklist-instances/upcoming?${new URLSearchParams({ scope, cadence })}`).then(r => r.data),
 
   snoozeAlarm: (id: string, choice: AlarmSnoozeChoice) =>
     apiFetch<ApiResponse<{ instanceId: string; snoozedUntil: string }>>(`/checklist-instances/${id}/alarm/snooze`, {

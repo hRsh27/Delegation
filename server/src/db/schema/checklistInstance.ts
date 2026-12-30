@@ -45,10 +45,16 @@ export const checklistInstances = mysqlTable(
     lateEndNotifiedAt: datetime('lateEndNotifiedAt', { mode: 'date' }),
     lateReminderNotifiedAt: datetime('lateReminderNotifiedAt', { mode: 'date' }),
     dueSoonNotifiedAt: datetime('dueSoonNotifiedAt', { mode: 'date' }),
+    /** No longer written: dueNoticeDaysLeft tracks every reminder. */
     upcomingNotifiedAt: datetime('upcomingNotifiedAt', { mode: 'date' }),
     openedNotifiedAt: datetime('openedNotifiedAt', { mode: 'date' }),
     earlyDays: int('earlyDays').notNull().default(DEFAULT_EARLY_DAYS),
     lateDays: int('lateDays').notNull().default(0),
+    /** Never closes by itself: it stays fillable, late after its due date, until it is submitted. */
+    staysOpen: boolean('staysOpen').notNull().default(false),
+    isCritical: boolean('isCritical').notNull().default(false),
+    headGraceDays: int('headGraceDays').notNull().default(0),
+    /** The last reminder day sent, counted down to the due day: 5, 2, 1, -1, -5. Null before the first. */
     dueNoticeDaysLeft: int('dueNoticeDaysLeft'),
     periodKey: varchar('periodKey', { length: 191 }).notNull(),
     scopeKey: varchar('scopeKey', { length: 191 }).notNull().default(''),
@@ -92,6 +98,8 @@ export const checklistInstances = mysqlTable(
     index('ChecklistInstance_overdueNotifiedAt_idx').on(table.overdueNotifiedAt),
     index('ChecklistInstance_draftReminderSentAt_idx').on(table.draftReminderSentAt),
     index('ChecklistInstance_deletedAt_idx').on(table.deletedAt),
+    index('ChecklistInstance_staysOpen_verificationStatus_idx').on(table.staysOpen, table.verificationStatus),
+    index('ChecklistInstance_isCritical_periodStart_idx').on(table.isCritical, table.periodStart),
   ],
 );
 
@@ -110,6 +118,24 @@ export const checklistInstanceAssignees = mysqlTable(
   (table) => [
     uniqueIndex('ChecklistInstanceAssignee_instanceId_userId_key').on(table.instanceId, table.userId),
     index('ChecklistInstanceAssignee_userId_idx').on(table.userId),
+  ],
+);
+
+/** The alarm of a missed critical run, per department head: heads aren't on the run, so their ring and snooze live here. */
+export const checklistInstanceHeadAlarms = mysqlTable(
+  'ChecklistInstanceHeadAlarm',
+  {
+    id: varchar('id', { length: 191 }).primaryKey().$defaultFn(() => createId()),
+    instanceId: varchar('instanceId', { length: 191 }).notNull(),
+    userId: varchar('userId', { length: 191 }).notNull(),
+    rungAt: datetime('rungAt', { mode: 'date' }).notNull(),
+    snoozedUntil: datetime('snoozedUntil', { mode: 'date' }),
+  },
+  (table) => [
+    uniqueIndex('ChecklistInstanceHeadAlarm_instanceId_userId_key').on(table.instanceId, table.userId),
+    index('ChecklistInstanceHeadAlarm_userId_idx').on(table.userId),
+    foreignKey({ columns: [table.instanceId], foreignColumns: [checklistInstances.id], name: 'ChklistHeadAlarm_instanceId_fk' }).onDelete('cascade'),
+    foreignKey({ columns: [table.userId], foreignColumns: [users.id], name: 'ChklistHeadAlarm_userId_fk' }).onDelete('cascade'),
   ],
 );
 

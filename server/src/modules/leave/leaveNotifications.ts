@@ -1,7 +1,5 @@
-import { and, eq, inArray, ne } from "drizzle-orm"
-import { db } from "../../config/db.js"
-import { env } from "../../config/env.js"
-import { users } from "../../db/schema/core.js"
+import { departmentHeadIds } from "../departments/departmentTeams.js"
+import { leaveUserIdsOn } from "./leaveLookup.js"
 import { activeVerifierIds, formatWaiting, notifyMany } from "../notifications/notificationCore.js"
 
 const DAY = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })
@@ -11,72 +9,51 @@ export const leaveRangeText = (startDate: string, endDate: string) => {
     return startDate === endDate ? from : `${from} to ${DAY.format(new Date(`${endDate}T00:00:00Z`))}`
 }
 
-const headsFor = async (userId: string, departmentId: string | null) => {
-    if (!departmentId) return []
-    const rows = await db.select({ id: users.id }).from(users).where(and(
-        inArray(users.role, ["MANAGER", "SENIOR"]),
-        eq(users.departmentId, departmentId),
-        eq(users.isActive, true),
-        ne(users.id, userId),
-    ))
-    return rows.map((r) => r.id)
+type Person = { id: string; name: string; departmentId: string | null }
+
+/** Everyone who can decide on this person's leave: the heads of the department, Admin and PC. */
+const approversFor = async (person: Pick<Person, "id" | "departmentId">) => {
+    const [heads, desk] = await Promise.all([
+        person.departmentId ? departmentHeadIds([person.departmentId], [person.id]) : [],
+        activeVerifierIds(),
+    ])
+    return [...new Set([...heads, ...desk])].filter((id) => id !== person.id)
 }
 
-const MOMENT = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "UTC" })
-
-/** An org-local "Tue, 16 Dec, 10:00 am" for the automatic approval time. */
-export const leaveMomentText = (at: Date) => MOMENT.format(new Date(at.getTime() + env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000))
-
-const finalApproversFor = async (personId: string) => (await activeVerifierIds()).filter((id) => id !== personId)
-
-/** The department's heads, or PC and Admin when it has none. */
-const approversFor = async (person: { id: string; departmentId: string | null }) => {
-    const heads = await headsFor(person.id, person.departmentId)
-    return heads.length ? heads : finalApproversFor(person.id)
-}
-
-export const notifyLeaveRequested = async (person: { id: string; name: string; departmentId: string | null }, startDate: string, endDate: string, autoApproveAt: Date) => {
+export const notifyLeaveRequested = async (person: Person, startDate: string, endDate: string) => {
     await notifyMany(await approversFor(person), {
         type: "LEAVE_REQUESTED",
         title: "Leave request",
-        message: `${person.name} asked for leave on ${leaveRangeText(startDate, endDate)}. Approve or decline it on the Leave page. If nobody decides, it is approved automatically on ${leaveMomentText(autoApproveAt)}.`,
+        message: `${person.name} asked for leave on ${leaveRangeText(startDate, endDate)}. Please approve or decline it within a day on the Leave page.`,
     })
 }
 
-export const notifyLeaveDecided = async (personId: string, approved: boolean, deciderName: string, startDate: string, endDate: string, note: string | null) => {
+/** Tells the person, and the other approvers so that nobody opens a request that is already settled. */
+export const notifyLeaveDecided = async (person: Person, approved: boolean, by: { id: string; name: string }, startDate: string, endDate: string, note: string | null) => {
     const range = leaveRangeText(startDate, endDate)
-    await notifyMany([personId], {
+    await notifyMany([person.id], {
         type: approved ? "LEAVE_APPROVED" : "LEAVE_DECLINED",
         title: approved ? "Leave approved" : "Leave declined",
         message: approved
-            ? `${deciderName} approved your leave on ${range}. Your checklists are skipped on those days.`
-            : `${deciderName} declined your leave on ${range}.${note ? ` Note: ${note}` : ""}`,
+            ? `${by.name} approved your leave on ${range}. Your checklists are skipped on those days.`
+            : `${by.name} declined your leave on ${range}.${note ? ` Note: ${note}` : ""}`,
+    })
+    await notifyMany((await approversFor(person)).filter((id) => id !== by.id), {
+        type: "LEAVE_DECIDED",
+        title: approved ? "Leave approved" : "Leave declined",
+        message: `${by.name} ${approved ? "approved" : "declined"} ${person.name}'s leave on ${range}.`,
     })
 }
 
-/** Nobody decided in time: tell the person and whoever should have decided. */
-export const notifyLeaveAutoApproved = async (person: { id: string; name: string; departmentId: string | null }, startDate: string, endDate: string) => {
-    const range = leaveRangeText(startDate, endDate)
-    await notifyMany([person.id], {
-        type: "LEAVE_APPROVED",
-        title: "Leave approved automatically",
-        message: `Your leave on ${range} was approved automatically because nobody decided in time. Your checklists are skipped on those days.`,
-    })
-    await notifyMany(await approversFor(person), {
-        type: "LEAVE_AUTO_APPROVED",
-        title: "Leave approved automatically",
-        message: `${person.name}'s leave on ${range} was approved automatically because nobody decided in time. You can still remove it on the Leave page.`,
-    })
-}
+type WaitingLeave = { person: Person; startDate: string; endDate: string; hours: number }
 
-type WaitingLeave = { personId: string; personName: string; startDate: string; endDate: string; hours: number; autoApproveAt: Date }
-
-/** Reminds the HODs who are not away today, or PC and Admin when there is none to ask. */
-export const notifyLeaveHodReminder = async (leave: WaitingLeave, headIds: string[]) => {
-    const recipients = headIds.length ? headIds : await finalApproversFor(leave.personId)
-    await notifyMany(recipients, {
+/** Reminds everyone who can decide, apart from those who are on leave themselves today. */
+export const notifyLeaveReminder = async (leave: WaitingLeave, today: string) => {
+    const approvers = await approversFor(leave.person)
+    const away = await leaveUserIdsOn(today, approvers)
+    await notifyMany(approvers.filter((id) => !away.has(id)), {
         type: "LEAVE_REMINDER",
         title: "Leave request still waiting",
-        message: `${leave.personName} asked for leave on ${leaveRangeText(leave.startDate, leave.endDate)} and has waited ${formatWaiting(leave.hours)}. It is approved automatically on ${leaveMomentText(leave.autoApproveAt)} unless you decline it first.`,
+        message: `${leave.person.name} asked for leave on ${leaveRangeText(leave.startDate, leave.endDate)} and has waited ${formatWaiting(leave.hours)}. Please approve or decline it on the Leave page.`,
     })
 }

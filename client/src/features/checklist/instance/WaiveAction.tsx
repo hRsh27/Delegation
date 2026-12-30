@@ -11,18 +11,17 @@ const MIN_REASON = 5;
 interface WaiveActionProps {
   instanceId: string;
   item: Pick<ChecklistInstanceItem, 'id' | 'label' | 'waivedAt'>;
-  /** Sits in a question's review row: a round pill, icon-only below md. */
-  inRow?: boolean;
 }
 
-export const WaiveAction = ({ instanceId, item, inRow = false }: WaiveActionProps) => {
+/** Sits in a question's action row: a round pill, icon-only below md. */
+export const WaiveAction = ({ instanceId, item }: WaiveActionProps) => {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const waive = useWaiveChecklistItemMutation();
   const unwaive = useUnwaiveChecklistItemMutation();
   const trimmed = reason.trim();
 
-  if (item.waivedAt && inRow) {
+  if (item.waivedAt) {
     return (
       <button
         type="button"
@@ -38,15 +37,6 @@ export const WaiveAction = ({ instanceId, item, inRow = false }: WaiveActionProp
     );
   }
 
-  if (item.waivedAt) {
-    return (
-      <Button variant="ghost" size="sm" onClick={() => unwaive.mutate({ id: instanceId, itemId: item.id })} disabled={unwaive.isPending} className="pointer-coarse:min-h-11">
-        <Undo2 size={14} aria-hidden="true" />
-        {unwaive.isPending ? 'Taking back' : 'Take the waiver back'}
-      </Button>
-    );
-  }
-
   const close = () => { if (!waive.isPending) { setOpen(false); setReason(''); } };
   const submit = () => {
     if (trimmed.length < MIN_REASON) return;
@@ -55,24 +45,17 @@ export const WaiveAction = ({ instanceId, item, inRow = false }: WaiveActionProp
 
   return (
     <>
-      {inRow ? (
-        <button type="button" onClick={() => setOpen(true)} aria-label={`Waive: ${item.label}`} title="Waive" className={cn(ROW_PILL, ROW_PILL_NEUTRAL)}>
-          <ShieldCheck size={14} aria-hidden="true" />
-          <ActionLabel>Waive</ActionLabel>
-        </button>
-      ) : (
-        <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="pointer-coarse:min-h-11">
-          <ShieldCheck size={14} aria-hidden="true" />
-          Waive
-        </Button>
-      )}
+      <button type="button" onClick={() => setOpen(true)} aria-label={`Waive: ${item.label}`} title="Waive" className={cn(ROW_PILL, ROW_PILL_NEUTRAL)}>
+        <ShieldCheck size={14} aria-hidden="true" />
+        <ActionLabel>Waive</ActionLabel>
+      </button>
       <Modal
         open={open}
         onClose={close}
         size="md"
         icon={<ShieldCheck className="size-5" />}
         title="Waive this question"
-        description="It will no longer count against compliance. The reason is shown to the person and kept in the audit log."
+        description="It will no longer count against compliance. The person sees your reason."
         footer={
           <div className="flex w-full items-center justify-end gap-2">
             <Button variant="ghost" onClick={close} disabled={waive.isPending}>Cancel</Button>

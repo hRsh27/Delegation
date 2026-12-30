@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Building2, ChevronDown, ShieldCheck, Store, X } from 'lucide-react';
+import { BriefcaseBusiness, Building2, ChevronDown, ShieldCheck, Store, X } from 'lucide-react';
 import { Button, Dropdown, PANEL_CLASS, type DropdownAction } from '../../../components';
 import type { Role } from '../../../api/admin';
 import { ROLE_META, ROLE_ORDER } from '../roleBadge';
@@ -9,14 +9,16 @@ interface BulkBarProps {
   count: number;
   departments: { id: string; name: string }[];
   stores: { id: string; name: string }[];
+  occupations: readonly string[];
   disabled: boolean;
   onMoveDepartment: (departmentId: string) => void;
   onMoveStore: (storeId: string) => void;
+  onSetOccupation: (name: string | null) => void;
   onChangeRole?: (role: Role) => void;
   onClear: () => void;
 }
 
-export const BulkBar = ({ count, departments, stores, disabled, onMoveDepartment, onMoveStore, onChangeRole, onClear }: BulkBarProps) => {
+export const BulkBar = ({ count, departments, stores, occupations, disabled, onMoveDepartment, onMoveStore, onSetOccupation, onChangeRole, onClear }: BulkBarProps) => {
   const departmentItems = useMemo<DropdownAction[]>(
     () => [
       { label: 'No department', onClick: () => onMoveDepartment('') },
@@ -31,6 +33,13 @@ export const BulkBar = ({ count, departments, stores, disabled, onMoveDepartment
     ],
     [stores, onMoveStore],
   );
+  const occupationItems = useMemo<DropdownAction[]>(
+    () => [
+      { label: 'No occupation', onClick: () => onSetOccupation(null) },
+      ...occupations.map((name) => ({ label: name, onClick: () => onSetOccupation(name) })),
+    ],
+    [occupations, onSetOccupation],
+  );
   const roleItems = useMemo<DropdownAction[]>(
     () => ROLE_ORDER.map((r) => ({ label: ROLE_META[r].label, onClick: () => onChangeRole?.(r) })),
     [onChangeRole],
@@ -40,7 +49,7 @@ export const BulkBar = ({ count, departments, stores, disabled, onMoveDepartment
     <div
       role="region"
       aria-label="Actions for selected people"
-      className={cn(PANEL_CLASS, 'sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-3 z-30 flex flex-wrap items-center gap-2 p-3')}
+      className={cn(PANEL_CLASS, 'sticky bottom-[calc(4.5rem+var(--nav-gap))] md:bottom-3 z-30 flex flex-wrap items-center gap-2 p-3')}
     >
       <span className="text-sm font-display font-semibold text-text pr-1" aria-live="polite">
         {count} selected
@@ -63,6 +72,17 @@ export const BulkBar = ({ count, departments, stores, disabled, onMoveDepartment
           <Button type="button" variant="outline" size="sm" disabled={disabled}>
             <Store className="size-3.5" aria-hidden />
             Move to store
+            <ChevronDown className="size-4 text-text-light" aria-hidden />
+          </Button>
+        }
+      />
+      <Dropdown
+        align="start"
+        items={occupationItems}
+        trigger={
+          <Button type="button" variant="outline" size="sm" disabled={disabled}>
+            <BriefcaseBusiness className="size-3.5" aria-hidden />
+            Set occupation
             <ChevronDown className="size-4 text-text-light" aria-hidden />
           </Button>
         }

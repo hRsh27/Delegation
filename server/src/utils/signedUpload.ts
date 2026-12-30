@@ -5,11 +5,14 @@ const SIGNING_KEY = `${env.JWT_ACCESS_SECRET}:uploads`
 
 const TTL_SECONDS = 24 * 60 * 60
 
+/** A file keeps the same link for this long, so a refreshed list reuses the photos the browser already has. */
+const SAME_LINK_SECONDS = 12 * 60 * 60
+
 const sign = (relPath: string, exp: number) =>
     crypto.createHmac("sha256", SIGNING_KEY).update(`${relPath}:${exp}`).digest("hex")
 
 export const signUploadPath = (relPath: string): string => {
-    const exp = Math.floor(Date.now() / 1000) + TTL_SECONDS
+    const exp = Math.floor(Date.now() / 1000 / SAME_LINK_SECONDS) * SAME_LINK_SECONDS + TTL_SECONDS
     const sig = sign(relPath, exp)
     const sep = relPath.includes("?") ? "&" : "?"
     return `${relPath}${sep}exp=${exp}&sig=${sig}`

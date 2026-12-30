@@ -23,7 +23,7 @@ export const RunActivityDialog = ({ open, onClose, instanceId, items }: RunActiv
       onClose={onClose}
       size="lg"
       title="Activity"
-      description="Every answer, N/A and undo on this checklist, and who did it. Only admins and PCs see this."
+      description="Every answer, N/A and undo here, and who did it. Only admins and PCs see this."
       icon={<History size={18} aria-hidden />}
       bodyClassName="flex flex-col gap-3"
     >
@@ -41,7 +41,7 @@ export const RunActivityDialog = ({ open, onClose, instanceId, items }: RunActiv
             <li key={event.id} className="flex flex-col gap-0.5 py-2.5 first:pt-0 last:pb-0">
               <p className="t-card font-display font-semibold text-text break-words">{event.summary}</p>
               <p className="t-meta text-text-secondary break-words line-clamp-2">
-                {event.itemId ? labelOf.get(event.itemId) ?? 'A question no longer on this checklist' : 'Whole checklist'}
+                {event.itemId ? labelOf.get(event.itemId) ?? 'A question that was removed' : 'All of it'}
               </p>
               <p className="t-meta text-text-muted">
                 {event.actorName} · <time dateTime={event.at}>{formatDateTime(event.at)}</time>

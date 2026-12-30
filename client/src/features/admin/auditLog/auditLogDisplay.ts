@@ -42,7 +42,7 @@ export const ACTION_CONFIG: Record<KnownAuditAction, { label: string; icon: Luci
   APPROVE: { label: 'Approved', icon: ShieldCheck, tone: 'bg-success' },
   REJECT: { label: 'Rejected', icon: ShieldX, tone: 'bg-danger' },
   ACTIVATE: { label: 'Activated', icon: Power, tone: 'bg-success' },
-  DEACTIVATE: { label: 'Deactivated', icon: PowerOff, tone: 'bg-text-muted' },
+  DEACTIVATE: { label: 'Deactivated', icon: PowerOff, tone: 'bg-solid-muted' },
   PASSWORD_RESET: { label: 'Password reset', icon: KeyRound, tone: 'bg-warning' },
   SUBMIT: { label: 'Submitted', icon: Send, tone: 'bg-primary-600' },
   SEND_BACK: { label: 'Sent back', icon: Undo2, tone: 'bg-warning' },
@@ -63,7 +63,7 @@ export const ACTION_CONFIG: Record<KnownAuditAction, { label: string; icon: Luci
   RESTORE: { label: 'Restored', icon: ArchiveRestore, tone: 'bg-success' },
   REVOKE: { label: 'Taken back', icon: Undo2, tone: 'bg-warning' },
   RESET: { label: 'Answers reset', icon: RotateCcw, tone: 'bg-danger' },
-  CLEAN_LONG_RUNS: { label: 'Cleaned old runs', icon: Eraser, tone: 'bg-text-muted' },
+  CLEAN_LONG_RUNS: { label: 'Cleaned old runs', icon: Eraser, tone: 'bg-solid-muted' },
 };
 
 export const ACTION_KEYS = Object.keys(ACTION_CONFIG) as KnownAuditAction[];
@@ -106,7 +106,7 @@ export const actionVerb = (action: string) =>
 export const SOURCE_CONFIG: Record<string, { label: string; icon: LucideIcon; tone: string }> = {
   WHATSAPP: { label: 'WhatsApp', icon: MessageCircle, tone: 'bg-success' },
   MCP: { label: 'Claude (MCP)', icon: Bot, tone: 'bg-primary-600' },
-  SYSTEM: { label: 'Automatic', icon: Bot, tone: 'bg-text-muted' },
+  SYSTEM: { label: 'Automatic', icon: Bot, tone: 'bg-solid-muted' },
   APP: { label: 'App', icon: UserRound, tone: 'bg-primary-600' },
 };
 
@@ -114,7 +114,7 @@ export const entityTypeConfig = (entityType: string) =>
   ENTITY_TYPE_CONFIG[entityType as AuditEntityType] ?? { label: entityType, icon: ClipboardList };
 
 export const actionConfig = (action: string) =>
-  ACTION_CONFIG[action as KnownAuditAction] ?? { label: action, icon: Pencil, tone: 'bg-text-muted' };
+  ACTION_CONFIG[action as KnownAuditAction] ?? { label: action, icon: Pencil, tone: 'bg-solid-muted' };
 
 const KEY_LABEL_OVERRIDES: Record<string, string> = {
   tagIds: 'Labels',
@@ -123,6 +123,7 @@ const KEY_LABEL_OVERRIDES: Record<string, string> = {
   assigneeId: 'Assignee',
   categoryId: 'Category',
   departmentId: 'Department',
+  openDepartmentIds: 'Departments Working',
   storeId: 'Store',
   ownerId: 'Owner',
   userId: 'User',
@@ -182,6 +183,7 @@ const ID_FIELD_RESOLVER: Record<string, keyof AuditIdResolvers> = {
   deletedBy: 'users',
   categoryId: 'categories',
   departmentId: 'departments',
+  openDepartmentIds: 'departments',
   storeId: 'stores',
 };
 
@@ -274,9 +276,12 @@ export const diffAuditLog = (
 
     const beforeText = formatDiffValue(key, beforeVal, resolvers);
     const afterText = formatDiffValue(key, afterVal, resolvers);
-    if (beforeText === afterText) continue;
-
-    rows.push({ key, label: humanizeKey(key), before: beforeText, after: afterText });
+    if (beforeText !== afterText) {
+      rows.push({ key, label: humanizeKey(key), before: beforeText, after: afterText });
+    } else if (isIdLikeKey(key) && typeof beforeVal === 'string' && typeof afterVal === 'string') {
+      // Two people can share a name: handing over from one to the other is still a change.
+      rows.push({ key, label: humanizeKey(key), before: `${beforeText} (${shortId(beforeVal)})`, after: `${afterText} (${shortId(afterVal)})` });
+    }
   }
 
   return rows;
@@ -285,7 +290,6 @@ export const diffAuditLog = (
 const asText = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim() : null;
 
-const shortEntityId = (id: string) => `#${id.slice(0, 8)}`;
 
 export const entityLink = (log: Pick<AuditLog, 'entityType' | 'entityId' | 'action'>): string | null => {
   if (log.action === 'DELETE') return null;
@@ -319,7 +323,7 @@ export const resolveEntityName = (log: AuditLog, rows: DiffRow[]): EntityName =>
     return { text: `${labels.join(', ')}${extra > 0 ? ` +${extra} more` : ''}`, isId: false };
   }
 
-  return { text: shortEntityId(log.entityId), isId: true };
+  return { text: shortId(log.entityId), isId: true };
 };
 
 const STATUS_CHIP_KEYS = new Set<string>([

@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { ImageLightbox, ThumbImage } from '../../../components';
@@ -7,6 +7,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { formatTimeOnly } from '../checklistDisplay';
 import { REVIEW_REASONS, failureLabel, failureTitle, isFailedPhoto, qualityFlagsOf, qualityLabel, qualityTitle } from '../photoQuality';
 import { usePhotoReviewMutation } from '../usePhotoReviewMutation';
+import { canSaveRotation, useRotatePhotoMutation } from '../useRotatePhotoMutation';
 import { usePhotoReview, type PhotoReviewState } from './photoReviewContext';
 import { usePhotosRemovable } from './PhotoRemovalContext';
 import { answerRightsOf } from './answerRights';
@@ -111,18 +112,31 @@ const PhotoReviewActions = ({ image, state }: { image: EvidenceImage; state: Pho
   );
 };
 
+const srcOf = (image: EvidenceImage) => `${UPLOADS_BASE}${image.url}`;
+
+/** Mounted only while open, so a page full of thumbnails carries none of this. */
+const EvidenceLightbox = ({ image, siblings, tools, onClose }: { image: EvidenceImage; siblings: EvidenceImage[]; tools: boolean; onClose: () => void }) => {
+  const rotatePhoto = useRotatePhotoMutation();
+  const [current, setCurrent] = useState(() => srcOf(image));
+  const gallery = useMemo(() => siblings.filter((i) => !i.mimeType.startsWith('video/')).map(srcOf), [siblings]);
+
+  const saveRotation = (src: string, quarterTurns: number) => {
+    const turned = [image, ...siblings].find((i) => srcOf(i) === src);
+    if (turned && canSaveRotation(turned.url)) rotatePhoto.mutate({ id: turned.id, url: turned.url, quarterTurns });
+  };
+
+  return createPortal(
+    <ImageLightbox src={current} images={gallery} onChange={setCurrent} onClose={onClose} tools={tools} onRotate={tools ? saveRotation : undefined} />,
+    document.body,
+  );
+};
+
 export const EvidenceThumb = memo(function EvidenceThumb({ image, fallbackAlt = 'Evidence', onDelete, deleting, siblings, large = false, earlier = false }: EvidenceThumbProps) {
-  const src = `${UPLOADS_BASE}${image.url}`;
+  const src = srcOf(image);
   const { user } = useAuth();
   const review = usePhotoReview();
   const [open, setOpen] = useState(false);
-  const [current, setCurrent] = useState(src);
   const [orientation, setOrientation] = useState<Orientation>('square');
-  const closeLightbox = useCallback(() => setOpen(false), []);
-  const gallery = useMemo(
-    () => (siblings ?? [image]).filter((i) => !i.mimeType.startsWith('video/')).map((i) => `${UPLOADS_BASE}${i.url}`),
-    [siblings, image],
-  );
   const isVideo = image.mimeType.startsWith('video/');
   const alt = image.originalFilename ?? fallbackAlt;
   const isVerifier = user?.role === 'ADMIN' || user?.role === 'PC';
@@ -149,7 +163,7 @@ export const EvidenceThumb = memo(function EvidenceThumb({ image, fallbackAlt = 
         ) : (
           <button
             type="button"
-            onClick={() => { setCurrent(src); setOpen(true); }}
+            onClick={() => setOpen(true)}
             aria-label={`View ${alt} larger`}
             className="block rounded-lg outline-none cursor-zoom-in focus-visible:ring-2 focus-visible:ring-primary-500/40"
           >
@@ -171,7 +185,7 @@ export const EvidenceThumb = memo(function EvidenceThumb({ image, fallbackAlt = 
           {image.captureMethod === 'LIVE' ? 'Live' : 'Gallery'}
         </span>
         {(image.reusedFromEarlier || image.takenBeforeRun) ? (
-          <span className="pointer-events-none absolute -top-1 -right-1 px-1.5 rounded-full bg-danger t-meta font-display font-semibold text-white" title={image.reusedFromEarlier ? 'This photo looks the same as one uploaded earlier for another question' : 'This photo was taken before this checklist opened'}>
+          <span className={`pointer-events-none absolute ${showDelete ? 'top-5 -left-1' : '-top-1 -right-1'} px-1.5 rounded-full bg-danger t-meta font-display font-semibold text-white`} title={image.reusedFromEarlier ? 'This photo looks the same as one uploaded earlier for another question' : 'This photo was taken before this checklist opened'}>
             {image.reusedFromEarlier ? 'Reused' : 'Old'}
           </span>
         ) : earlier && !showDelete && (
@@ -206,7 +220,7 @@ export const EvidenceThumb = memo(function EvidenceThumb({ image, fallbackAlt = 
           </button>
         )}
 
-        {open && !isVideo && createPortal(<ImageLightbox src={current} images={gallery} onChange={setCurrent} onClose={closeLightbox} tools={photoTools} />, document.body)}
+        {open && !isVideo && <EvidenceLightbox image={image} siblings={siblings ?? [image]} tools={photoTools} onClose={() => setOpen(false)} />}
       </div>
 
       {review && !isVideo && <PhotoReviewActions image={image} state={review} />}

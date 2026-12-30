@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../context/AuthContext";
-import { adminApi, type AdminUser, type BulkUpdateUsersPayload, type CreateUserPayload, type ImportUserPayload, type UpdateUserPayload } from "../../api/admin";
+import { adminApi, type AdminUser, type BulkUpdateUsersPayload, type CreateUserPayload, type ImportPeoplePayload, type UpdateUserPayload } from "../../api/admin";
 import { departmentApi, type CreateDepartmentPayload, type UpdateDepartmentPayload } from "../../api/departments";
 import { customRoleApi, type CreateCustomRolePayload, type UpdateCustomRolePayload } from "../../api/customRoles";
 import { storeApi, type CreateStorePayload, type UpdateStorePayload } from "../../api/stores";
@@ -9,8 +9,6 @@ import {
     type ChecklistTemplateTarget,
     type CreateChecklistTemplatePayload,
     type UpdateChecklistTemplatePayload,
-    type CreateChecklistTemplateItemPayload,
-    type UpdateChecklistTemplateItemPayload,
 } from "../../api/checklistTemplates";
 import { settingApi , type Settings, type UpdateSettingsPayload } from "../../api/settings";
 import { handleQueryRetry } from "../../lib/queryHelpers";
@@ -21,6 +19,7 @@ const errorMessage = (err: unknown, fallback: string) => (err instanceof Error ?
 const USER_KEYS = {
     all: ["admin-users"] as const,
     detail: (id: string) => ["admin-users", id] as const,
+    occupationSuggestions: ["admin-users", "occupation-suggestions"] as const,
 };
 
 const PRESENCE_KEY = {
@@ -156,12 +155,13 @@ export const useUserImportPreviewMutation = () =>
 export const useImportUsersMutation = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ users, sendSetupCode }: { users: ImportUserPayload[]; sendSetupCode: boolean }) => adminApi.importMany(users, sendSetupCode).then((r) => r.data),
-        onError: (err) => toast.error(errorMessage(err, "Couldn't add these people. Try again.")),
+        mutationFn: (payload: ImportPeoplePayload) => adminApi.importMany(payload).then((r) => r.data),
+        onError: (err) => toast.error(errorMessage(err, "Couldn't save these people. Try again.")),
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: USER_KEYS.all });
             queryClient.invalidateQueries({ queryKey: ['assignable-users'] });
             queryClient.invalidateQueries({ queryKey: ['org-structure'] });
+            queryClient.invalidateQueries({ queryKey: DEPARTMENT_KEY.all });
         },
     });
 };
@@ -197,8 +197,8 @@ export const useUpdateUserMutation = (options?: UpdateUserOptions) => {
 export const useBulkUpdateUsersMutation = () => {
     const queryClient = useQueryClient();
     return useMutation<{ updated: number }, unknown, BulkUpdateUsersPayload & { successMessage?: string }, RosterContext>({
-        mutationFn: ({ ids, departmentId, storeId, role }) =>
-            adminApi.bulkUpdate({ ids, departmentId, storeId, role }).then(r => r.data),
+        mutationFn: ({ ids, departmentId, storeId, role, occupation }) =>
+            adminApi.bulkUpdate({ ids, departmentId, storeId, role, occupation }).then(r => r.data),
         onMutate: async ({ ids, departmentId, storeId, role }) => {
             const context = await snapshotRoster(queryClient);
             const patch = definedEntries({ departmentId, storeId, role }) as Partial<AdminUser>;
@@ -206,13 +206,47 @@ export const useBulkUpdateUsersMutation = () => {
             patchRoster(queryClient, (users) => users.map(u => (selected.has(u.id) ? { ...u, ...patch } : u)));
             return context;
         },
-        onSuccess: (result, { successMessage }) => {
+        onSuccess: (result, { successMessage, occupation }) => {
             invalidateUserLists(queryClient);
+            if (occupation) void queryClient.invalidateQueries({ queryKey: DEPARTMENT_KEY.all });
             toast.success(successMessage ?? `Updated ${result.updated} ${result.updated === 1 ? 'person' : 'people'}`);
         },
         onError: (err, _vars, context) => {
             restoreRoster(queryClient, context);
             toast.error(errorMessage(err, "Couldn't update these people"));
+        },
+    });
+};
+
+export const useOccupationSuggestionsQuery = () => {
+    const { token } = useAuth();
+    return useQuery({
+        queryKey: USER_KEYS.occupationSuggestions,
+        queryFn: () => adminApi.getOccupationSuggestions().then(r => r.data),
+        enabled: !!token,
+        retry: handleQueryRetry,
+        staleTime: 0,
+        refetchOnWindowFocus: false,
+    });
+};
+
+/** The people in each staff list, one array per file. */
+export const useReadOccupationFilesMutation = () =>
+    useMutation({
+        mutationFn: (files: File[]) => Promise.all(files.map((file) => adminApi.readOccupationFile(file).then((r) => r.data))),
+        onError: (err) => toast.error(errorMessage(err, "Couldn't read that file. Check it is a CSV or Excel (.xlsx) file and try again.")),
+    });
+
+/** Gives many people their own occupations in one save. */
+export const useSetOccupationsMutation = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (people: { id: string; occupation: string }[]) => adminApi.setOccupations(people).then((r) => r.data.updated),
+        onSuccess: (updated) => toast.success(`Set the occupation of ${updated} ${updated === 1 ? 'person' : 'people'}`),
+        onError: (err) => toast.error(errorMessage(err, "Couldn't save the occupations. Try again.")),
+        onSettled: () => {
+            invalidateUserLists(queryClient);
+            void queryClient.invalidateQueries({ queryKey: DEPARTMENT_KEY.all });
         },
     });
 };
@@ -341,6 +375,15 @@ export const useUpdateDepartmentMutation = () => {
             toast.success('Department updated');
         },
         onError: (err) => toast.error(errorMessage(err, 'Failed to update department')),
+    })
+}
+
+export const useAddOccupationMutation = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ departmentId, name }: { departmentId: string; name: string }) => departmentApi.addOccupation(departmentId, name).then(r => r.data),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: DEPARTMENT_KEY.all }),
+        onError: (err) => toast.error(errorMessage(err, 'Failed to add the occupation')),
     })
 }
 
@@ -506,38 +549,4 @@ export const useDeleteChecklistTemplateMutation = () => {
     })
 };
 
-export const useAddChecklistTemplateItemMutation = () => {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: ({ templateId, payload }: { templateId: string; payload: CreateChecklistTemplateItemPayload }) =>
-            checklistTemplateApi.addItem(templateId, payload).then(r => r.data),
-        onSuccess: () => {
-            invalidateAllTemplateLists(queryClient);
-            toast.success('Item added');
-        },
-        onError: (err) => toast.error(errorMessage(err, 'Failed to add item')),
-    })
-};
-
-export const useUpdateChecklistTemplateItemMutation = () => {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: ({ id, payload }: { id: string; payload: UpdateChecklistTemplateItemPayload }) =>
-            checklistTemplateApi.updateItem(id, payload).then(r => r.data),
-        onSuccess: () => invalidateAllTemplateLists(queryClient),
-        onError: (err) => toast.error(errorMessage(err, 'Failed to update item')),
-    })
-};
-
-export const useDeleteChecklistTemplateItemMutation = () => {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: (id: string) => checklistTemplateApi.deleteItem(id),
-        onSuccess: () => {
-            invalidateAllTemplateLists(queryClient);
-            toast.success('Item deleted');
-        },
-        onError: (err) => toast.error(errorMessage(err, 'Failed to delete item')),
-    })
-};
 

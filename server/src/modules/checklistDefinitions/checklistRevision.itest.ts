@@ -75,14 +75,29 @@ describe("checklist revisions", () => {
         ])
     })
 
+    it("says what settings copied from another checklist changed", async () => {
+        const source = await call("post", "").send({ ...body, name: "Closing", opensTime: "10:00", cutoffTime: "19:00" }).expect(201)
+        const sourceId = source.body.data.id as string
+        try {
+            await call("post", `/${sourceId}/share-settings`).send({ settings: ["times"], definitionIds: [definitionId] }).expect(200)
+            const page = await revisions()
+            expect(page.revisionCount).toBe(3)
+            const copied = page.entries.find((e: { version: number; action: string }) => e.action === "revised" && e.version === 4)
+            expect(copied.changes).toContainEqual({ group: "setup", kind: "changed", label: "Opens", from: null, to: "10:00 AM" })
+        } finally {
+            await db.delete(auditLogs).where(eq(auditLogs.entityId, sourceId))
+            await db.delete(checklistDefinitions).where(eq(checklistDefinitions.id, sourceId))
+        }
+    })
+
     it("pages through a long history", async () => {
         await db.insert(auditLogs).values(Array.from({ length: 20 }, (_, i) => ({
             entityType: "ChecklistDefinition", entityId: definitionId, action: "UPDATE", actorId: userIds[0]!, createdAt: new Date(2020, 0, i + 1), after: { name: `Name ${i}`, version: i + 1 },
         })))
         const first = await revisions()
         const second = await revisions("?page=2")
-        expect([first.entries.length, first.nextPage, second.entries.length, second.nextPage]).toEqual([15, 2, 9, null])
-        expect(first.entries.at(-1).changes).toEqual([{ group: "setup", kind: "changed", label: "Name", from: "Name 8", to: "Name 9" }])
+        expect([first.entries.length, first.nextPage, second.entries.length, second.nextPage]).toEqual([15, 2, 10, null])
+        expect(first.entries.at(-1).changes).toEqual([{ group: "setup", kind: "changed", label: "Name", from: "Name 9", to: "Name 10" }])
         expect(second.entries.at(-1).changes).toBeNull()
     })
 

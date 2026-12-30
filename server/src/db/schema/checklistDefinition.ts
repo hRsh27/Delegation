@@ -29,6 +29,7 @@ export type ChecklistExhibitionReset = (typeof CHECKLIST_EXHIBITION_RESETS)[numb
 
 export const DEFAULT_EARLY_DAYS = 3;
 export const MAX_EARLY_LATE_DAYS = 30;
+export const DEFAULT_HEAD_GRACE_DAYS = 5;
 
 export const CHECKLIST_RECURRENCES = ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY', 'ONE_TIME', 'TWICE_WEEKLY', 'TWICE_MONTHLY'] as const;
 export type ChecklistRecurrence = (typeof CHECKLIST_RECURRENCES)[number];
@@ -119,6 +120,12 @@ export const checklistDefinitions = mysqlTable(
     includeOnLeave: boolean('includeOnLeave').notNull().default(false),
     earlyDays: int('earlyDays').notNull().default(DEFAULT_EARLY_DAYS),
     lateDays: int('lateDays').notNull().default(0),
+    /** Weekly or monthly only: open any day until it is submitted, and the next one waits for it. */
+    staysOpen: boolean('staysOpen').notNull().default(false),
+    /** Missed by its people, a critical checklist (weekly or longer) can still be completed by their department head. */
+    isCritical: boolean('isCritical').notNull().default(false),
+    /** How many days the head has after it closes for its people. */
+    headGraceDays: int('headGraceDays').notNull().default(DEFAULT_HEAD_GRACE_DAYS),
     version: int('version').notNull().default(1),
     createdBy: varchar('createdBy', { length: 191 }).notNull().references(() => users.id),
     deletedAt: datetime('deletedAt', { mode: 'date' }),
@@ -196,6 +203,10 @@ export const checklistDefinitionItems = mysqlTable(
     allowNotApplicable: boolean('allowNotApplicable').notNull().default(true),
     /** Per-place overrides of the photo source and N/A, first match wins. Null means the question's own settings. */
     itemType: mysqlEnum('itemType', CHECKLIST_ITEM_TYPES).notNull().default('STANDARD'),
+    /** Occupations a team check follows by name: everyone who has one is checked, besides the people picked. */
+    auditOccupations: json('auditOccupations').$type<string[]>(),
+    /** People left out by hand although they have one of those occupations. Picking someone by name wins over it. */
+    auditLeftOut: json('auditLeftOut').$type<string[]>(),
     accessories: json('accessories').$type<string[]>(),
     accessoriesFemale: json('accessoriesFemale').$type<string[]>(),
     accessoriesMale: json('accessoriesMale').$type<string[]>(),

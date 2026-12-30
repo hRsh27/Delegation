@@ -9,6 +9,14 @@ export interface SendBackPayload {
   note: string;
   fixByHours?: number | null;
   photoOnlyItemIds?: string[];
+  /** Who each team check goes back for, by their submission id. */
+  submissionIds?: string[];
+}
+
+export interface CorrectionPerson {
+  id: string;
+  name: string;
+  missing: string[];
 }
 
 export interface CorrectionItem {
@@ -17,6 +25,8 @@ export interface CorrectionItem {
   problems: string[];
   photos: EvidenceImage[];
   canPhotoOnly: boolean;
+  /** The people a team check covers. Empty for every other question. */
+  people: CorrectionPerson[];
 }
 
 const PHOTO_PROBLEMS = new Set(['Photo not clear', 'Old photo']);
@@ -45,6 +55,30 @@ export const pickDefaults = (item: Pick<CorrectionItem, 'problems' | 'canPhotoOn
   note: item.problems.filter((p) => p !== 'Not done').slice(0, 2).join('; '),
 });
 
+const correctionPeople = (item: ChecklistInstanceItem): CorrectionPerson[] =>
+  item.itemType !== 'AUDIT' ? [] : item.submissions.map((s) => ({
+    id: s.id,
+    name: `${s.userId?.firstName ?? ''} ${s.userId?.lastName ?? ''}`.trim() || 'Unknown person',
+    missing: s.isNotApplicable ? [] : s.accessories.filter((a) => !a.checked).map((a) => a.name),
+  }));
+
+/** Who a team check goes back for until the reviewer chooses: whoever has something missing, or everyone when nobody does. */
+export const peopleToFix = (people: readonly CorrectionPerson[], chosen: readonly string[] | undefined): CorrectionPerson[] => {
+  if (chosen) return people.filter((p) => chosen.includes(p.id));
+  const missing = people.filter((p) => p.missing.length > 0);
+  return missing.length > 0 ? missing : [...people];
+};
+
+const PEOPLE_NOTE_MAX = 300;
+
+/** Names who has to be checked again, with what they were missing, so the auditor knows it from the remark alone. */
+export const peopleNote = (people: readonly CorrectionPerson[], total: number): string => {
+  if (people.length === 0) return '';
+  if (people.length === total && people.every((p) => p.missing.length === 0)) return 'Everyone';
+  const named = people.map((p) => (p.missing.length > 0 ? `${p.name} (missing ${p.missing.join(', ')})` : p.name)).join('; ');
+  return named.length <= PEOPLE_NOTE_MAX ? named : `${people.length} people`;
+};
+
 export const runCorrectionItems = (items: readonly ChecklistInstanceItem[]): CorrectionItem[] =>
   [...items].sort((a, b) => a.order - b.order).map((item) => ({
     id: item.id,
@@ -52,6 +86,7 @@ export const runCorrectionItems = (items: readonly ChecklistInstanceItem[]): Cor
     photos: (item.images ?? []).filter((img) => (img.purpose ?? 'GENERAL') === 'GENERAL'),
     canPhotoOnly: canRetakePhotoOnly(item),
     problems: itemProblems(item),
+    people: correctionPeople(item),
   }));
 
 export const previewCorrectionItems = (items: readonly PreviewItem[]): CorrectionItem[] =>
@@ -75,6 +110,7 @@ export const previewCorrectionItems = (items: readonly PreviewItem[]): Correctio
       id: item.id,
       label: item.label,
       photos,
+      people: [],
       canPhotoOnly: photos.length > 0 || item.requiredImageCount > 0,
       problems: [
         ...(weak ? ['Photo not clear'] : []),

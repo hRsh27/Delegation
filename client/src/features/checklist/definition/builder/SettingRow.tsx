@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Switch } from '../../../../components';
+import { SmoothShow, Switch } from '../../../../components';
 import { cn } from '@/lib/utils';
 
 const LABEL = 'flex items-center gap-1.5 text-sm font-display font-semibold text-text';
@@ -9,6 +9,11 @@ export const SettingList = ({ className, children }: { className?: string; child
   <div className={cn('@container', className)}>
     <div className="flex flex-col divide-y divide-border/60">{children}</div>
   </div>
+);
+
+/** Settings that come and go with another one, inside a `SettingList`. */
+export const SettingShow = ({ show, children }: { show: boolean; children: ReactNode }) => (
+  <SmoothShow show={show}><div className="flex flex-col divide-y divide-border/60">{children}</div></SmoothShow>
 );
 
 interface SettingRowProps {

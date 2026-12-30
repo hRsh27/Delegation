@@ -77,6 +77,8 @@ export const sendBackChecklistInstanceSchema = z.object({
     note: z.string().trim().min(1, "Say what needs fixing.").max(1000),
     fixByHours: z.number().int().min(1).max(72).optional(),
     photoOnlyItemIds: z.array(z.string().min(1)).max(200).optional(),
+    /** The people a team check goes back for. A team check with nobody named goes back for everyone on it. */
+    submissionIds: z.array(z.string().min(1)).max(500).optional(),
 })
 
 export const revokeChecklistInstanceSchema = z.object({
@@ -110,16 +112,20 @@ export type VerifyChecklistInstanceInput = z.infer<typeof verifyChecklistInstanc
 export type RaiseChecklistTicketInput = z.infer<typeof raiseChecklistTicketSchema>
 export type ChecklistInstanceComplianceReportQuery = z.infer<typeof checklistInstanceComplianceReportQuerySchema>
 
+const RUN_SORTS = ["recent", "due", "title"] as const
+export type RunSort = (typeof RUN_SORTS)[number]
+
 export const listChecklistInstancesQuerySchema = z.object({
     page: z.coerce.number().int().min(1).optional(),
     limit: z.coerce.number().int().min(1).max(200).optional(),
     from: optionalBoundary,
     to: optionalBoundary,
-    status: z.enum(["OPEN", "DUE", "COMPLETED", "OVERDUE"]).optional(),
+    status: z.enum(["OPEN", "FILLABLE", "MISSED", "JUST_MISSED", "DUE", "COMPLETED", "OVERDUE"]).optional(),
     definitionId: objectId.optional(),
     storeId: objectId.optional(),
     assigneeId: objectId.optional(),
     personId: objectId.optional(),
+    sort: z.enum(RUN_SORTS).optional(),
     q: z.string().trim().max(100).optional().transform((s) => s || undefined),
 })
 
@@ -133,9 +139,22 @@ export const listPendingVerificationQuerySchema = z.object({
     limit: z.coerce.number().int().min(1).max(200).optional(),
 })
 
+const approvalDays = z.coerce.number().int().min(1).max(366).default(30)
+
+export const approvalBoardQuerySchema = z.object({ days: approvalDays })
+
+export const approvalResponsesQuerySchema = z.object({
+    storeId: z.string().min(1).max(191),
+    days: approvalDays,
+    status: z.enum(["pending", "approved", "sent_back"]).optional(),
+    page: z.coerce.number().int().min(1).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+})
+
 export const decisionsQuerySchema = z.object({
     from: reportBoundary.optional(),
     to: reportBoundary.optional(),
+    result: z.enum(["approved", "sent_back"]).optional(),
     page: z.coerce.number().int().min(1).optional(),
     limit: z.coerce.number().int().min(1).max(200).optional(),
 })
@@ -147,6 +166,8 @@ export const periodReportQuerySchema = z.object({
     storeId: z.string().min(1).optional(),
     departmentId: z.string().min(1).optional(),
     groupBy: z.enum(["scope", "checklist"]).optional(),
+    /** "1" keeps the report to daily checklists; otherwise every repeating checklist is in it. */
+    daily: z.enum(["0", "1"]).optional().transform((v) => v === "1"),
 }).refine((q) => q.from <= q.to, "From must be on or before To")
   .refine((q) => Date.parse(q.to + "T00:00:00Z") - Date.parse(q.from + "T00:00:00Z") <= 366 * 86_400_000, "Pick at most one year")
 

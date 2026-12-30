@@ -102,6 +102,9 @@ const SETUP_FIELDS: Field[] = [
     { key: "lateUntilTime", label: "Late until", format: clock },
     { key: "earlyDays", label: "Shows early", format: days },
     { key: "lateDays", label: "Can finish late", format: days },
+    { key: "staysOpen", label: "Stays open until done", format: onOff },
+    { key: "isCritical", label: "Critical checklist", format: onOff },
+    { key: "headGraceDays", label: "Extra days for the head", format: days },
     { key: "includeOnLeave", label: "Include people on leave", format: onOff },
     { key: "scoringMode", label: "Scoring", format: labelled(SCORING) },
     { key: "responseMode", label: "Copies", format: labelled(COPIES) },
@@ -135,6 +138,8 @@ const ITEM_FIELDS: Field[] = [
     { key: "gpsTargetLng", label: "Longitude", format: text },
     { key: "gpsRadiusMeters", label: "Radius (m)", format: text },
     { key: "auditUserIds", label: "People checked", format: (v, _row, nameOf) => idsOf(v).map(nameOf).sort().join(", ") || null },
+    { key: "auditOccupations", label: "Occupations checked", format: (v) => joined(v) },
+    { key: "auditLeftOut", label: "People left out", format: (v, _row, nameOf) => idsOf(v).map(nameOf).sort().join(", ") || null },
     { key: "accessories", label: "Audit list", format: (v) => joined(v) },
     { key: "accessoriesFemale", label: "Audit list (women)", format: (v) => joined(v) },
     { key: "accessoriesMale", label: "Audit list (men)", format: (v) => joined(v) },
@@ -216,6 +221,16 @@ const diffItems = (before: RevisionSnapshot, after: RevisionSnapshot, nameOf: Na
     ]
 }
 
+/** The Dress Types page logs the people it moved by name, under the list they were moved on. */
+const dressTypeChanges = (after: RevisionSnapshot): RevisionChange[] => {
+    const label = text(after.list)
+    if (!label) return []
+    return ([["added", after.peopleAdded], ["removed", after.peopleTakenOff]] as const).flatMap(([kind, value]) => {
+        const names = text(value)?.split(", ")
+        return names ? [{ group: "people" as const, kind, label, names }] : []
+    })
+}
+
 /** What one save changed, in words an admin reads. A field that either side never recorded is left out. */
 export const diffRevision = (before: RevisionSnapshot, after: RevisionSnapshot, nameOf: NameOf): RevisionChange[] => {
     // A roster sets the start and last day itself, so those two would only repeat it.
@@ -227,6 +242,7 @@ export const diffRevision = (before: RevisionSnapshot, after: RevisionSnapshot, 
         ...diffItems(before, after, nameOf),
         ...diffIds("people", "Fills it in", "assigneeIds", before, after, nameOf),
         ...diffIds("people", "Reviews it", "reviewerIds", before, after, nameOf),
+        ...dressTypeChanges(after),
     ]
 }
 
@@ -236,7 +252,7 @@ export const revisionIds = (snapshot: RevisionSnapshot): { stores: string[]; peo
     people: [
         ...idsOf(snapshot.assigneeIds),
         ...idsOf(snapshot.reviewerIds),
-        ...itemsOf(snapshot).flatMap((item) => [...idsOf(item.auditUserIds), ...idsOf([item.sectionOwnerId])]),
+        ...itemsOf(snapshot).flatMap((item) => [...idsOf(item.auditUserIds), ...idsOf(item.auditLeftOut), ...idsOf([item.sectionOwnerId])]),
     ],
 })
 

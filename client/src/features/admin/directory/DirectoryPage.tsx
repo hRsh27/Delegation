@@ -1,51 +1,43 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useSearchParams } from 'react-router';
 import { Contact, Users, Building2, Store, Network, Radio, Tag, ShieldCheck, SlidersHorizontal } from 'lucide-react';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { COMPACT_GRID, CompactCardSkeleton, PageHeader, PageTabPanel, PageTabs, Skeleton } from '../../../components';
 import { cn } from '@/lib/utils';
-import { PageHeader, Skeleton } from '../../../components';
+import { preloadWhenIdle } from '../../../lib/preloadWhenIdle';
 import { useAuth } from '../../../context/AuthContext';
 import { UserList } from '../users';
 import { AccessRequestsPanel } from '../accessRequests/AccessRequestsPanel';
-import { useDepartmentsQuery, useUsersQuery } from '../hook';
-import { useStoresQuery } from '../../tickets/hook';
 import { DirectoryStats } from './DirectoryStats';
-import { countOrg } from './orgCounts';
-import { DirectoryPhoneHeader } from './phone/DirectoryPhoneHeader';
-import { PlacingNotice } from './phone/PlacingNotice';
-import { AddSlotContext } from './phone/addSlot';
 import { DepartmentList } from '../department';
 import { StoreList } from '../store';
 
 const PresenceOverview = lazy(() => import('../presence').then((m) => ({ default: m.PresenceOverview })));
-const RolesPage = lazy(() => import('../customRoles/RolesPage').then((m) => ({ default: m.RolesPage })));
+const loadRoles = () => import('../customRoles/RolesPage');
+const loadCategories = () => import('../../settings/CategoryList');
+const loadSettings = () => import('./PeopleSettings');
+const RolesPage = lazy(() => loadRoles().then((m) => ({ default: m.RolesPage })));
 const OrgStructurePage = lazy(() => import('../orgStructure').then((m) => ({ default: m.OrgStructurePage })));
-const CategoryList = lazy(() => import('../../settings/CategoryList').then((m) => ({ default: m.CategoryList })));
-const PeopleSettings = lazy(() => import('./PeopleSettings').then((m) => ({ default: m.PeopleSettings })));
+const CategoryList = lazy(() => loadCategories().then((m) => ({ default: m.CategoryList })));
+const PeopleSettings = lazy(() => loadSettings().then((m) => ({ default: m.PeopleSettings })));
 
 const TABS = [
-  { value: 'users', label: 'Users', icon: Users },
-  { value: 'departments', label: 'Departments', icon: Building2 },
-  { value: 'stores', label: 'Stores', icon: Store },
-  { value: 'structure', label: 'Org structure', icon: Network },
-  { value: 'online', label: "Who's online", icon: Radio },
-  { value: 'categories', label: 'Ticket categories', icon: Tag },
-  { value: 'roles', label: 'Roles', icon: ShieldCheck },
-  { value: 'settings', label: 'Settings', icon: SlidersHorizontal },
+  { value: 'users', label: 'Users', short: 'People', icon: Users },
+  { value: 'departments', label: 'Departments', short: 'Depts', icon: Building2 },
+  { value: 'stores', label: 'Stores', short: 'Stores', icon: Store },
+  { value: 'structure', label: 'Org structure', short: 'Structure', icon: Network },
+  { value: 'online', label: "Who's online", short: 'Online', icon: Radio },
+  { value: 'categories', label: 'Ticket categories', short: 'Tickets', icon: Tag },
+  { value: 'roles', label: 'Roles', short: 'Roles', icon: ShieldCheck },
+  { value: 'settings', label: 'Settings', short: 'Settings', icon: SlidersHorizontal },
 ] as const;
 
 type TabValue = (typeof TABS)[number]['value'];
 
-/** Phones show these three as tabs; the rest sit in the header's menu. */
-const PHONE_TABS: readonly TabValue[] = ['users', 'departments', 'stores'];
+/** Phones show these four as tabs; the rest sit behind "More" so the bar stays one row. */
+const PHONE_TABS: readonly TabValue[] = ['users', 'departments', 'stores', 'structure'];
 
-const TAB_CLASS = cn(
-  'flex-row gap-1.5 min-h-11 flex-[0_0_auto] px-4 rounded-none border-b-2 border-transparent -mb-px text-sm font-display font-semibold',
-  'data-[state=active]:border-primary-600 dark:data-[state=active]:border-primary-400 hover:border-border-hover data-[state=active]:hover:border-primary-600',
-);
-
-/** Each tab's content fades and rises in as it opens; skipped under reduced motion. */
-const TAB_PANEL = 'animate-in fade-in-0 slide-in-from-bottom-1 duration-200 ease-out';
+/** The counts say nothing about the other tabs, so phones give that room to the list. */
+const COUNTED_TABS: readonly TabValue[] = [...PHONE_TABS, 'online'];
 
 const TAB_ROLES: Partial<Record<TabValue, readonly string[]>> = {
   categories: ['ADMIN', 'PC'],
@@ -53,91 +45,66 @@ const TAB_ROLES: Partial<Record<TabValue, readonly string[]>> = {
   settings: ['ADMIN'],
 };
 
+const CardsLoading = () => (
+  <div className={COMPACT_GRID} role="status" aria-label="Loading">
+    {Array.from({ length: 6 }, (_, i) => <CompactCardSkeleton key={i} square />)}
+  </div>
+);
+
 export const DirectoryPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const visibleTabs = TABS.filter((t) => !TAB_ROLES[t.value] || (!!user && TAB_ROLES[t.value]!.includes(user.role)));
   const tabParam = searchParams.get('tab');
   const tab: TabValue = visibleTabs.find((t) => t.value === tabParam)?.value ?? 'users';
+  const isAdmin = user?.role === 'ADMIN';
+  // The other tabs are fetched while nothing else is going on, so switching to one shows it at once.
+  useEffect(() => (isAdmin ? preloadWhenIdle(loadCategories, loadRoles, loadSettings) : undefined), [isAdmin]);
   const setTab = (next: TabValue) => setSearchParams(new URLSearchParams({ tab: next }), { replace: true });
-  const moreTabs = visibleTabs.filter((t) => !PHONE_TABS.includes(t.value));
-  const moreActive = moreTabs.find((t) => t.value === tab);
-  const [addSlot, setAddSlot] = useState<HTMLElement | null>(null);
-
-  const { data: users } = useUsersQuery();
-  const { data: departments } = useDepartmentsQuery();
-  const { data: stores } = useStoresQuery();
-  const counts = useMemo(() => countOrg(users, departments, stores), [users, departments, stores]);
-  const phoneTabs = [
-    { value: 'users' as const, label: 'People', icon: Users, count: users?.length },
-    { value: 'departments' as const, label: 'Departments', icon: Building2, count: departments?.length },
-    { value: 'stores' as const, label: 'Stores', icon: Store, count: stores?.length },
-  ];
 
   return (
-    <AddSlotContext.Provider value={addSlot}>
-      <div className="flex flex-col gap-3 w-full sm:gap-5">
-        <DirectoryPhoneHeader
-          title={moreActive?.label ?? 'People & Teams'}
-          tabs={phoneTabs}
-          more={moreTabs}
-          active={tab}
-          onSelect={setTab}
-          onAddSlot={setAddSlot}
-        />
-        <div className="hidden flex-col gap-5 sm:flex">
-          <PageHeader icon={Contact} title="People & Teams" />
-          <DirectoryStats />
-        </div>
+    <div className="flex flex-col gap-3 sm:gap-5 w-full">
+      <PageHeader icon={Contact} title="People & Teams" />
 
-        <Tabs value={tab} onValueChange={(v) => setTab(v as TabValue)} className="gap-4">
-          <TabsList className="hidden h-auto w-full flex-wrap gap-0 overflow-visible rounded-none border-b border-border bg-transparent p-0 ring-0 [&>span[aria-hidden=true]]:hidden sm:flex">
-            {visibleTabs.map(({ value, label, icon: Icon }) => (
-              <TabsTrigger key={value} value={value} className={TAB_CLASS}>
-                <Icon className="size-4 sm:size-3.5" aria-hidden />
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+      <DirectoryStats className={cn(!COUNTED_TABS.includes(tab) && 'max-sm:hidden')} />
 
-          <TabsContent value="users" className={cn(TAB_PANEL, 'flex flex-col gap-4 max-md:pb-20')}>
-            <AccessRequestsPanel />
-            <PlacingNotice counts={counts} />
-            <UserList />
-          </TabsContent>
-          <TabsContent value="departments" className={cn(TAB_PANEL, 'max-md:pb-20')}>
-            <DepartmentList />
-          </TabsContent>
-          <TabsContent value="stores" className={cn(TAB_PANEL, 'max-md:pb-20')}>
-            <StoreList />
-          </TabsContent>
-          <TabsContent value="online" className={TAB_PANEL}>
-            <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
-              <PresenceOverview />
-            </Suspense>
-          </TabsContent>
-          <TabsContent value="categories" className={TAB_PANEL}>
-            <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
-              <CategoryList />
-            </Suspense>
-          </TabsContent>
-          <TabsContent value="roles" className={TAB_PANEL}>
-            <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
-              <RolesPage />
-            </Suspense>
-          </TabsContent>
-          <TabsContent value="settings" className={TAB_PANEL}>
-            <Suspense fallback={<Skeleton className="h-48 max-w-xl rounded-2xl" />}>
-              <PeopleSettings />
-            </Suspense>
-          </TabsContent>
-          <TabsContent value="structure" className={TAB_PANEL}>
-            <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
-              <OrgStructurePage embedded />
-            </Suspense>
-          </TabsContent>
-        </Tabs>
-      </div>
-    </AddSlotContext.Provider>
+      <PageTabs label="People and teams" tabs={visibleTabs} value={tab} onChange={setTab} phoneTabs={PHONE_TABS}>
+        <PageTabPanel value="users" className="flex flex-col gap-4 max-md:pb-20">
+          <AccessRequestsPanel />
+          <UserList />
+        </PageTabPanel>
+        <PageTabPanel value="departments" className="max-md:pb-20">
+          <DepartmentList />
+        </PageTabPanel>
+        <PageTabPanel value="stores" className="max-md:pb-20">
+          <StoreList />
+        </PageTabPanel>
+        <PageTabPanel value="online">
+          <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
+            <PresenceOverview />
+          </Suspense>
+        </PageTabPanel>
+        <PageTabPanel value="categories">
+          <Suspense fallback={<CardsLoading />}>
+            <CategoryList />
+          </Suspense>
+        </PageTabPanel>
+        <PageTabPanel value="roles">
+          <Suspense fallback={<CardsLoading />}>
+            <RolesPage />
+          </Suspense>
+        </PageTabPanel>
+        <PageTabPanel value="settings">
+          <Suspense fallback={<Skeleton className="h-80 rounded-2xl" />}>
+            <PeopleSettings />
+          </Suspense>
+        </PageTabPanel>
+        <PageTabPanel value="structure">
+          <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
+            <OrgStructurePage embedded />
+          </Suspense>
+        </PageTabPanel>
+      </PageTabs>
+    </div>
   );
 };

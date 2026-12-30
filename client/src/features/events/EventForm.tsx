@@ -1,8 +1,8 @@
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { AlertCircle, AlignLeft, Clock3, Tag, Type } from 'lucide-react';
-import { Input, Textarea, Button, Modal, DatePicker, InlineError } from '../../components';
+import { CalendarClock, AlertCircle, Tag, Clock3 } from 'lucide-react';
+import { Input, Textarea, Button, Modal, DatePicker } from '../../components';
 import { useCreateEventMutation, useUpdateEventMutation } from './hook';
 import { EVENT_TYPE_LABELS, EVENT_TYPE_ICONS, EVENT_TYPE_SOLID } from './eventDisplay';
 import type { Event, EventType } from '@/api/events';
@@ -35,7 +35,7 @@ export const EventForm = ({ onClose, event }: EventFormProps) => {
     register,
     handleSubmit,
     control,
-    formState: { errors, isDirty },
+    formState: { errors },
   } = useForm<EventFields>({
     resolver: zodResolver(eventSchema),
     defaultValues: {
@@ -71,12 +71,14 @@ export const EventForm = ({ onClose, event }: EventFormProps) => {
   );
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
-      hideHeader
       onClose={onClose}
-      dirty={isDirty && !mutation.isPending}
+      showCloseButton={false}
       draggable
+      headerClassName="border-b-0"
+      footerClassName="border-t-0"
+      icon={<CalendarClock className="w-5 h-5" />}
       title={isEditing ? 'Edit event' : 'New event'}
       description="Deadlines, announcements, and broadcasts show up on everyone's dashboard."
       footer={footer}
@@ -85,7 +87,6 @@ export const EventForm = ({ onClose, event }: EventFormProps) => {
         <Input
           id="title"
           label="Title"
-          icon={Type}
           placeholder="e.g. Payroll cutoff"
           error={errors.title?.message}
           {...register('title')}
@@ -93,7 +94,7 @@ export const EventForm = ({ onClose, event }: EventFormProps) => {
 
         <div className="group/field flex flex-col gap-1.5">
           <label htmlFor="type" className={FIELD_LABEL_CLASS}>
-            <Tag className="size-4 text-text-light group-focus-within/field:text-primary-500 transition-colors" aria-hidden />
+            <Tag className="w-3.5 h-3.5 text-text-light group-focus-within/field:text-primary-500 transition-colors" strokeWidth={2.5} />
             Type
           </label>
           <Controller
@@ -111,7 +112,7 @@ export const EventForm = ({ onClose, event }: EventFormProps) => {
                       role="radio"
                       aria-checked={on}
                       onClick={() => field.onChange(t)}
-                      className={`flex min-w-0 items-center justify-center gap-1.5 h-11 sm:pointer-fine:h-10 px-1.5 rounded-lg border t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 ${
+                      className={`flex min-w-0 items-center justify-center gap-1.5 h-10 px-1.5 rounded-lg border t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 ${
                         on ? 'border-primary-500/50 bg-primary-500/10 text-primary-700 dark:text-primary-300' : 'border-border/60 bg-surface text-text-secondary hover:border-border-hover'
                       }`}
                     >
@@ -129,7 +130,7 @@ export const EventForm = ({ onClose, event }: EventFormProps) => {
 
         <div className="group/field flex flex-col gap-1.5">
           <label className={FIELD_LABEL_CLASS}>
-            <Clock3 className="size-4 text-text-light group-focus-within/field:text-primary-500 transition-colors" aria-hidden />
+            <Clock3 className="w-3.5 h-3.5 text-text-light group-focus-within/field:text-primary-500 transition-colors" strokeWidth={2.5} />
             Date &amp; time
           </label>
           <Controller
@@ -145,8 +146,8 @@ export const EventForm = ({ onClose, event }: EventFormProps) => {
             )}
           />
           {errors.eventDate?.message && (
-            <p role="alert" className="flex items-center gap-1.5 text-sm font-medium text-danger">
-              <AlertCircle className="size-4 shrink-0" aria-hidden />
+            <p role="alert" className="flex items-center gap-1.5 t-meta font-semibold text-danger px-1">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
               {errors.eventDate.message}
             </p>
           )}
@@ -155,15 +156,16 @@ export const EventForm = ({ onClose, event }: EventFormProps) => {
         <Textarea
           id="description"
           label="Description"
-          optional
-          icon={AlignLeft}
           rows={3}
-          placeholder="e.g. Send your hours before 5 PM"
+          placeholder="Optional details"
           {...register('description')}
         />
 
         {mutation.isError && (
-          <InlineError message={mutation.error instanceof Error ? mutation.error.message : `Couldn't ${isEditing ? 'save' : 'create'} this event. Try again.`} />
+          <div className="p-3 rounded-md bg-danger/10 border border-danger/20 t-meta text-danger font-display flex items-center gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {mutation.error instanceof Error ? mutation.error.message : `Failed to ${isEditing ? 'update' : 'create'} event.`}
+          </div>
         )}
       </form>
     </Modal>

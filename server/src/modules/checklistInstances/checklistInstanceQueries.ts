@@ -20,14 +20,26 @@ import { cached, cacheKey, versionTag } from "../../config/queryCache.js"
 import { orgDayStartUtc } from "../../utils/orgDay.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { env } from "../../config/env.js"
+import { doneWithPhotoOn } from "./answerPhotoSql.js"
 import { runSelect, runGroupBy, runFlagsOf, loadExtraDayAssignees } from "../checklistReports/checklistReport.service.js"
 import { orgLocalDate, utcSql, asOrgDay } from "./checklistReportRange.js"
 import { loadOffDayRules } from "../scores/offDayRules.js"
 import { runCompletionPct } from "../scores/scoreFormulas.js"
+import { mayCompleteAsHead } from "./checklistHeadAccess.js"
 import { instanceSearchCondition } from "./checklistInstanceSearch.js"
 import type { ChecklistCadence } from "./checklistCadence.js"
-import { isAdminOrPc } from "../../utils/roles.js"
-import { type InstanceStatusFilter, type ChecklistPendingApprovalRow, hydrateInstances, getPopulatedInstanceById, describeItemChange, RUN_ACTION_LABEL, parentNotDeletedExpr, paginate, buildMeta, countInstances, isHod, assertCanView, DECISION_ACTIONS, type ChecklistDecision, type InstanceRecurrence, type InstanceVerificationStatus, type InstanceListFilter, instanceConditions, pendingApprovalScope, SUMMARY_TTL_SECONDS, CHECKLIST_SUMMARY_PREFIX, summaryOwnerKey, SUMMARY_VERSION_ALL, summaryVersionOf } from "./checklistInstanceShared.js"
+import type { RunSort } from "./checklistInstance.validation.js"
+import { missedTooLongAgo } from "./checklistMissedRun.js"
+import { runNoun } from "./runNoun.js"
+import { isAdminOrPc, isOwnScopeRole } from "../../utils/roles.js"
+import { type InstanceStatusFilter, type ChecklistPendingApprovalRow, completionCondition, hydrateInstances, getPopulatedInstanceById, describeItemChange, RUN_ACTION_LABEL, parentNotDeletedExpr, paginate, buildMeta, countInstances, isHod, assertCanView, DECISION_ACTIONS, type ChecklistDecision, type InstanceRecurrence, type InstanceVerificationStatus, type InstanceListFilter, instanceConditions, pendingApprovalScope, SUMMARY_TTL_SECONDS, CHECKLIST_SUMMARY_PREFIX, summaryOwnerKey, SUMMARY_VERSION_ALL, summaryVersionOf } from "./checklistInstanceShared.js"
+
+/** Today's runs, then the days nearest to it, so one due in days never sits above one due today. */
+const todayFirst = (): SQL[] => [
+    sql`ABS(DATEDIFF(${checklistInstances.periodStart}, ${orgLocalDate(new Date())}))`,
+    desc(checklistInstances.periodStart),
+    desc(checklistInstances.id),
+]
 
 export const getMine = async (userId: string, options: {
     status?: InstanceStatusFilter
@@ -43,15 +55,16 @@ export const getMine = async (userId: string, options: {
     from?: string
     to?: string
     hideEnded?: boolean
+    currentOnly?: boolean
 } = {}) => {
-    const { status, page, limit, storeId, recurrence, cadence, verificationStatus, departmentId, assigneeIds, includeDeleted, from, to, hideEnded } = options
+    const { status, page, limit, storeId, recurrence, cadence, verificationStatus, departmentId, assigneeIds, includeDeleted, from, to, hideEnded, currentOnly } = options
     const p = paginate(page, limit)
-    const where = instanceConditions({ userId, status, storeId, recurrence, cadence, verificationStatus, departmentId, assigneeIds, includeDeleted, from, to, hideEnded })
+    const where = instanceConditions({ userId, status, storeId, recurrence, cadence, verificationStatus, departmentId, assigneeIds, includeDeleted, from, to, hideEnded, currentOnly })
 
     const total = await countInstances(where)
     const instanceRows = await db.select().from(checklistInstances)
         .where(where)
-        .orderBy(desc(checklistInstances.periodStart), desc(checklistInstances.id))
+        .orderBy(...todayFirst())
         .limit(p.limit).offset(p.offset)
 
     return { data: await hydrateInstances(instanceRows), meta: buildMeta(p, total) }
@@ -62,7 +75,7 @@ const selectMineRows = (userId: string, options: { status?: InstanceStatusFilter
     const where = instanceConditions({ userId, status: options.status, verificationStatus: options.verificationStatus, includeDeleted: false, hideEnded: options.hideEnded })
     return db.select().from(checklistInstances)
         .where(where)
-        .orderBy(desc(checklistInstances.periodStart), desc(checklistInstances.id))
+        .orderBy(...todayFirst())
         .limit(p.limit).offset(p.offset)
 }
 
@@ -71,7 +84,6 @@ export const getMyFocus = async (userId: string, options: { hideEnded: boolean }
     const lists = await Promise.all([
         selectMineRows(userId, { verificationStatus: "REJECTED", limit: 50, hideEnded }),
         selectMineRows(userId, { status: "OVERDUE", limit: 50, hideEnded }),
-        selectMineRows(userId, { status: "COMPLETED", verificationStatus: "NOT_SUBMITTED", limit: 50, hideEnded }),
         selectMineRows(userId, { status: "DUE", limit: 50, hideEnded }),
         selectMineRows(userId, { limit: 25, hideEnded }),
     ])
@@ -80,13 +92,19 @@ export const getMyFocus = async (userId: string, options: { hideEnded: boolean }
     return hydrateInstances([...byId.values()])
 }
 
-export const listAll = async (filter: InstanceListFilter & { page?: number; limit?: number; q?: string }) => {
+const RUN_ORDER: Record<Exclude<RunSort, "recent">, SQL[]> = {
+    // A run with no cut-off time stays open until its last day ends.
+    due: [asc(checklistInstances.periodEnd), sql`COALESCE(${checklistInstances.cutoffTime}, '24:00')`, asc(checklistInstances.id)],
+    title: [asc(checklistInstances.title), desc(checklistInstances.periodStart), desc(checklistInstances.id)],
+}
+
+export const listAll = async (filter: InstanceListFilter & { page?: number; limit?: number; q?: string; sort?: RunSort }) => {
     const p = paginate(filter.page, filter.limit)
     const where = filter.q ? and(instanceConditions(filter), instanceSearchCondition(filter.q)) : instanceConditions(filter)
     const total = await countInstances(where)
     const instanceRows = await db.select().from(checklistInstances)
         .where(where)
-        .orderBy(desc(checklistInstances.periodStart), desc(checklistInstances.id))
+        .orderBy(...(filter.sort && filter.sort !== "recent" ? RUN_ORDER[filter.sort] : todayFirst()))
         .limit(p.limit).offset(p.offset)
 
     return { data: await hydrateInstances(instanceRows), meta: buildMeta(p, total) }
@@ -99,6 +117,7 @@ const windowOf = (filter: InstanceListFilter) => {
     return { fromDay, toDay, windowed: { ...filter, from: fromDay, to: toDay } as InstanceListFilter }
 }
 
+/** Under a cadence tab a run counts as soon as it is open, so the figures match the list, which shows it days before it is due. */
 export const runFlagsInWindow = async (filter: InstanceListFilter, now: Date = new Date()) => {
     const { fromDay, toDay, windowed } = windowOf(filter)
     const built = instanceConditions(windowed)
@@ -109,7 +128,7 @@ export const runFlagsInWindow = async (filter: InstanceListFilter, now: Date = n
         .where(built)
         .groupBy(...runGroupBy)
     const assigneesByRun = await loadExtraDayAssignees(runRows, offDayRules)
-    const flagCtx = { offDayRules, assigneesByRun, offsetMs: env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000, now: now.getTime() }
+    const flagCtx = { offDayRules, assigneesByRun, offsetMs: env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000, now: now.getTime(), fromOpening: !!filter.cadence }
     return { built, fromDay, toDay, runRows, flags: runRows.map((r) => runFlagsOf(r, flagCtx)) }
 }
 
@@ -133,12 +152,15 @@ export const summary = async (filter: InstanceListFilter) => {
             const onTrack = counted.length - completed - missed
             const dueRuns = completed + missed
 
+            const fillable = new Set((await db.select({ id: checklistInstances.id }).from(checklistInstances)
+                .where(and(built, completionCondition("FILLABLE")))).map((r) => r.id))
+
             const [fresh] = await db.select({ newToday: sql<number>`SUM(CASE WHEN ${checklistInstances.generatedAt} >= ${utcSql(orgDayStartUtc(now))} THEN 1 ELSE 0 END)` })
                 .from(checklistInstances).where(built)
 
             const [items] = await db.select({
                 totalItems: sql<number>`COUNT(*)`,
-                doneItems: sql<number>`SUM(CASE WHEN ${checklistInstanceItems.isDone} THEN 1 ELSE 0 END)`,
+                doneItems: sql<number>`SUM(CASE WHEN ${doneWithPhotoOn("`ChecklistInstanceItem`", "`ChecklistInstance`")} THEN 1 ELSE 0 END)`,
             })
                 .from(checklistInstanceItems)
                 .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceItems.instanceId))
@@ -148,6 +170,7 @@ export const summary = async (filter: InstanceListFilter) => {
                 total: runRows.length,
                 completed,
                 pending: missed + onTrack,
+                fillable: counted.filter((f) => fillable.has(f.id)).length,
                 due: onTrack,
                 overdue: missed,
                 missed,
@@ -202,7 +225,7 @@ export const itemPrevious = async (id: string, itemId: string, user: AccessToken
     if (!oversees) throw AppError.forbidden()
 
     const current = instance.items.find((item) => item.id === itemId)
-    if (!current) throw AppError.notFound("That question isn't on this checklist.")
+    if (!current) throw AppError.notFound("That question isn't on this run.")
     if (!current.definitionItemId) return null
 
     const [previous] = await db
@@ -272,7 +295,9 @@ export const getById = async (id: string, user: AccessTokenPayload) => {
     const instance = await getPopulatedInstanceById(id)
     if (!instance) throw AppError.notFound("Checklist instance not found")
     await assertCanView(instance, user)
-    return { ...instance, ...(await runLabels(instance.storeId, instance.assigneeIds)) }
+    if (isOwnScopeRole(user.role) && missedTooLongAgo(instance)) throw AppError.forbidden(`This ${runNoun(instance)} closed before it was finished, so only an Admin or PC can open it now.`)
+    const [labels, canCompleteAsHead] = await Promise.all([runLabels(instance.storeId, instance.assigneeIds), mayCompleteAsHead(instance, user)])
+    return { ...instance, ...labels, canCompleteAsHead }
 }
 
 export const listPendingVerification = async (user: AccessTokenPayload, page?: number, limit?: number) => {
@@ -342,7 +367,7 @@ export const myApprovalStatus = async (user: AccessTokenPayload) => {
     const withApprover = Number(row?.withApprover ?? 0)
     // Who it is waiting with: the department heads picked as reviewers on this person's waiting runs.
     const heads = withApprover > 0
-        ? await db.selectDistinct({ firstName: users.firstName, lastName: users.lastName }).from(users)
+        ? await db.selectDistinct({ id: users.id, firstName: users.firstName, lastName: users.lastName }).from(users)
             .innerJoin(checklistInstanceReviewers, eq(checklistInstanceReviewers.userId, users.id))
             .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceReviewers.instanceId))
             .where(and(
@@ -364,11 +389,14 @@ const newerDecisionExists = sql`EXISTS (
         AND newer.action IN ('APPROVE', 'REJECT', 'SEND_BACK') AND newer.createdAt > ${auditLogs.createdAt}
 )`
 
-/** Approvals and send-backs between two dates (today when no date is given), newest first, with totals for the whole span. */
-export const decisions = async (user: AccessTokenPayload, query: { from?: string; to?: string; page?: number; limit?: number } = {}) => {
+/**
+ * Approvals and send-backs between two dates (today when no date is given), newest first. `result` narrows the list
+ * and its total; the approved and sent-back counts, per day and overall, always cover the whole span.
+ */
+export const decisions = async (user: AccessTokenPayload, query: { from?: string; to?: string; result?: "approved" | "sent_back"; page?: number; limit?: number } = {}) => {
     const paging = paginate(query.page, query.limit)
     const orgWide = isAdminOrPc(user.role)
-    if (!orgWide && !isHod(user)) return { data: [], meta: { ...buildMeta(paging, 0), approved: 0, sentBack: 0 } }
+    if (!orgWide && !isHod(user)) return { data: [], meta: { ...buildMeta(paging, 0), approved: 0, sentBack: 0, days: [] } }
 
     const offsetMs = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000
     const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v)
@@ -392,13 +420,21 @@ export const decisions = async (user: AccessTokenPayload, query: { from?: string
         )`)
     }
 
-    const countQuery = db.select({
+    const resultCondition = query.result
+        ? query.result === "approved" ? eq(auditLogs.action, "APPROVE") : ne(auditLogs.action, "APPROVE")
+        : undefined
+
+    const localDay = sql<string>`DATE_FORMAT(DATE_ADD(${auditLogs.createdAt}, INTERVAL ${sql.raw(String(env.CHECKLIST_TIMEZONE_OFFSET_MINUTES))} MINUTE), '%Y-%m-%d')`
+    const dayCountsQuery = db.select({
+        day: localDay,
         total: sql<number>`COUNT(*)`,
         approved: sql<number>`COALESCE(SUM(${auditLogs.action} = 'APPROVE'), 0)`,
     })
         .from(auditLogs)
         .innerJoin(checklistInstances, eq(checklistInstances.id, auditLogs.entityId))
         .where(and(...conditions))
+        .groupBy(localDay)
+        .orderBy(desc(localDay))
 
     const rowsQuery = db.select({
         id: auditLogs.id,
@@ -418,14 +454,16 @@ export const decisions = async (user: AccessTokenPayload, query: { from?: string
         .innerJoin(checklistInstances, eq(checklistInstances.id, auditLogs.entityId))
         .leftJoin(stores, eq(stores.id, checklistInstances.storeId))
         .leftJoin(users, eq(users.id, auditLogs.actorId))
-        .where(and(...conditions))
+        .where(and(...conditions, resultCondition))
         .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
         .limit(paging.limit)
         .offset(paging.offset)
 
-    const [[counts], rows] = await Promise.all([countQuery, rowsQuery])
-    const total = Number(counts?.total ?? 0)
-    const approved = Number(counts?.approved ?? 0)
+    const [dayCounts, rows] = await Promise.all([dayCountsQuery, rowsQuery])
+    const days = dayCounts.map((d) => ({ day: d.day, approved: Number(d.approved), sentBack: Number(d.total) - Number(d.approved) }))
+    const approved = days.reduce((sum, d) => sum + d.approved, 0)
+    const sentBack = days.reduce((sum, d) => sum + d.sentBack, 0)
+    const total = query.result === "approved" ? approved : query.result === "sent_back" ? sentBack : approved + sentBack
 
     const data = rows.map((r): ChecklistDecision => {
         let after: unknown = r.after
@@ -449,5 +487,5 @@ export const decisions = async (user: AccessTokenPayload, query: { from?: string
             isApprovedNow: r.verificationStatus === "APPROVED",
         }
     })
-    return { data, meta: { ...buildMeta(paging, total), approved, sentBack: total - approved } }
+    return { data, meta: { ...buildMeta(paging, total), approved, sentBack, days } }
 }

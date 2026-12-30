@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Bell, BellRing, CheckCheck } from 'lucide-react';
-import { Button, EmptyState, InlineError, PageHeader, PANEL_CLASS, Skeleton, SlidingTabs, ToggleChip } from '../../components';
+import { Button, EmptyState, FilterPills, InlineError, PageHeader, PANEL_CLASS, Skeleton, SlidingTabs } from '../../components';
 import { cn } from '@/lib/utils';
 import type { Notification } from '../../api/notifications';
 import { haptic } from '../../lib/haptics';
@@ -37,7 +37,7 @@ export const NotificationsPage = () => {
   const open = (n: Notification) => {
     if (!n.isRead) markRead.mutate(n.id);
     const path = notificationPath(n);
-    if (path) navigate(path);
+    if (path) navigate(path, { viewTransition: true });
   };
 
   const swipeRead = (n: Notification) => {
@@ -76,13 +76,7 @@ export const NotificationsPage = () => {
             </Button>
           )}
         </div>
-        <div role="group" aria-label="Filter by kind" className="-mx-3 flex gap-2 overflow-x-auto px-3 no-scrollbar sm:mx-0 sm:flex-wrap sm:px-0">
-          {KIND_FILTERS.map((f) => (
-            <ToggleChip key={f.value} on={kind === f.value} onClick={() => setKind(f.value)} className="shrink-0 pointer-coarse:min-h-11">
-              {f.label}
-            </ToggleChip>
-          ))}
-        </div>
+        <FilterPills label="Filter by kind" pills={KIND_FILTERS} active={kind} onPick={setKind} />
       </div>
 
       {loading && <ListSkeleton />}

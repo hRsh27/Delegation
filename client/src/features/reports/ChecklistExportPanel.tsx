@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Store, UserRound } from 'lucide-react';
 import { SelectDropdown } from '../../components';
+import { personOptions } from '../../components/userMultiSelect/people';
 import { useReportExportMutation } from './useReportExport';
 import { useExportRange } from './useExportRange';
 import { ExportField, ExportLayout, ExportSummary, FormatField, PeriodField } from './ExportFields';
@@ -66,7 +67,7 @@ export const ChecklistExportPanel = ({ description }: { description: string }) =
             onChange={setAssigneeId}
             options={[
               { value: NO_PERSON_FILTER, label: 'All people' },
-              ...people.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName ?? ''}`.trim() })),
+              ...personOptions(people),
             ]}
             aria-label="Scope export to a person"
           />

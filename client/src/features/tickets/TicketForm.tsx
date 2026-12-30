@@ -9,12 +9,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AlertCircle, Check, FileClock, Type, AlignLeft, Building2, Flag, Camera, Image as ImageIcon, Route, Clock, UserCheck, ShieldQuestion, ListTree, Sparkles, X } from 'lucide-react';
 
-import { Button, Modal, Input, Combobox, ColorIconTile, DepartmentChip, IconChip, NoticeBanner, PriorityChip } from '../../components';
+import { Button, Modal, Input, Combobox, ColorIconTile, DepartmentChip, IconChip, PriorityChip } from '../../components';
 import { cn } from '@/lib/utils';
 import { useConfirm } from '@/components/confirmDialog';
+import { leadsDepartment } from '../../lib/departmentHead';
 import { useCreateTicketMutation, useAssignableUsersQuery, useDepartmentsQuery, useDepartmentsWithHeadQuery } from './hook';
+import { hoursText } from '../settings/categoryChoices';
 import { useCategoriesQuery } from '../settings/hook';
-import { buildCategoryIndex, departmentIdOf, hasActiveSubcategory } from './ticketCategoryIndex';
+import { buildCategoryIndex, hasActiveSubcategory, ticketDefaultsFor } from './ticketCategoryIndex';
 import { buildProblemMatcher, type ProblemMatch } from './ticketRouting';
 import { useTagsQuery } from '../tags/hook';
 import { LabelsField } from '../tags/LabelsField';
@@ -31,7 +33,10 @@ import { DueDateField } from './form/DueDateField';
 import { FormField, StepHeading } from './form/FormField';
 import { FormProgress } from './form/FormProgress';
 import { TicketPriorityChipPicker } from './form/TicketPriorityChipPicker';
+import { autoTitleFor } from './form/autoTitle';
 import { FORM_GRID_CLASS, FORM_PANEL_CLASS } from './form/formConstants';
+import { formatClock12, formatDayMonthYear } from '../../lib/dateFormat';
+import { categoryIconOf } from '../../lib/labelIcons';
 import { hoursUntil, PRIORITY_CONFIG } from './ticketDisplay';
 import { TaskDescriptionField } from '../tasks/TaskDescriptionField';
 import { StagedFileChips } from '../tasks/StagedFileChips';
@@ -42,8 +47,6 @@ import { errorMessage, invalidateScoreCaches } from '../../lib/queryHelpers';
 import type { Draft } from '../../api/drafts';
 import { useDeleteDraftMutation, useSaveDraftMutation } from '../drafts/hook';
 
-const PANEL_PLACE_CLASS = cn(FORM_PANEL_CLASS, 'lg:col-start-2 lg:row-start-1 lg:row-span-2');
-
 const INFO_BOX_CLASS = 'flex flex-col gap-2 p-3 rounded-xl border border-border/60 bg-surface-hover/40';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -53,9 +56,9 @@ const toTimeInput = (d: Date) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
 const SUGGEST_DELAY_MS = 400;
 
 const dueHint = (hours: number | null | undefined): string | undefined =>
-  hours ? `Due in ${hours % 24 === 0 ? `${hours / 24}d` : `${hours}h`}` : undefined;
+  hours ? `Due in ${hoursText(hours)}` : undefined;
 
-const FIELD_ORDER = ['title', 'description', 'categoryId', 'subcategoryId', 'departmentId', 'assigneeId', 'dueDate', 'dueTime', 'startDate'] as const;
+const FIELD_ORDER = ['categoryId', 'subcategoryId', 'departmentId', 'assigneeId', 'dueDate', 'dueTime', 'startDate', 'title', 'description'] as const;
 const anchorFor = (field: (typeof FIELD_ORDER)[number]) => (field === 'dueTime' || field === 'startDate' ? 'dueDate' : field);
 
 interface TicketFormProps {
@@ -82,15 +85,12 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
   const deleteDraft = useDeleteDraftMutation('TICKET');
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState<'category' | 'department' | null>(null);
-  const headCanPick = useCallback((departmentId: string | undefined) => !!departmentId, []);
   const subcategoryRequired = useCallback(
     (id: string | undefined) => !!id && hasActiveSubcategory(categoryIndex.byId.get(id)),
     [categoryIndex],
   );
-  const schema = useMemo(() => buildTicketSchema({ requirePerson: !ownScopeOnly, headCanPick, subcategoryRequired }), [ownScopeOnly, headCanPick, subcategoryRequired]);
+  const schema = useMemo(() => buildTicketSchema({ subcategoryRequired }), [subcategoryRequired]);
   const formRef = useRef<HTMLFormElement>(null);
-
-  const [autoFocusTitle] = useState(() => !window.matchMedia('(pointer: coarse)').matches);
 
   const [photos, setPhotos] = useState<File[]>([]);
   const addPhotos = (files: FileList | null) => {
@@ -111,6 +111,10 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
       : {},
   );
 
+  const basePriority = prefill?.priority ?? 'MEDIUM';
+  const withText = (values: Partial<TicketFields>) => ({ ...values, title: values.title ?? '', description: values.description ?? '' });
+  const blankValues = withText({ priority: basePriority, assignmentMode: 'AUTO', ...initialDue, ...prefill });
+
   const {
     register,
     handleSubmit,
@@ -119,10 +123,12 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
     getValues,
     subscribe,
     reset,
+    clearErrors,
     formState: { errors, isDirty, submitCount },
   } = useForm<TicketFields>({
     resolver: zodResolver(schema),
-    defaultValues: { priority: 'MEDIUM', assignmentMode: 'AUTO', ...initialDue, ...prefill, ...(kept ?? {}), ...(draft?.payload as Partial<TicketFields> | undefined) },
+    shouldFocusError: false,
+    defaultValues: withText({ ...blankValues, ...(kept ?? {}), ...(draft?.payload as Partial<TicketFields> | undefined) }),
   });
 
   useEffect(() => {
@@ -144,15 +150,16 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
     };
   }, [subscribe, draft, keptKey]);
 
+  const [restored, setRestored] = useState(!!kept);
   useEffect(() => {
     if (!kept) return;
     toast.info('Brought back what you were typing.', {
-      action: { label: 'Start over', onClick: () => { clearKept(keptKey); reset(); } },
+      action: { label: 'Start over', onClick: () => { clearKept(keptKey); setRestored(false); reset(blankValues); } },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const validateOnChange = submitCount > 0;
-  const dirty = isDirty || photos.length > 0;
+  const dirty = isDirty || restored || photos.length > 0;
 
   const assignmentMode = useWatch({ control, name: 'assignmentMode' });
   const modeChosen = assignmentMode === 'AUTO' || assignmentMode === 'MANUAL';
@@ -169,9 +176,6 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
   const dueTime = useWatch({ control, name: 'dueTime' });
   const { data: assignableUsers, isLoading: isLoadingAssignableUsers } = useAssignableUsersQuery(departmentId || undefined, undefined, undefined, !ownScopeOnly);
   const emptyTeamId = departmentId && !isLoadingAssignableUsers && assignableUsers?.length === 0 ? departmentId : null;
-  useEffect(() => {
-    setValue('teamEmpty', !!emptyTeamId);
-  }, [emptyTeamId, setValue]);
 
   const subcategoryId = useWatch({ control, name: 'subcategoryId' });
   const [justCreated, setJustCreated] = useState<Category | null>(null);
@@ -181,7 +185,6 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
     const known = assignableUsers?.find(u => u.id === a.id);
     return known ?? { id: a.id, firstName: a.firstName, lastName: a.lastName, email: a.email, role: 'USER', departmentId: null };
   }), [selectedCategory, assignableUsers]);
-  const assigneeChoices = categoryPeople.length ? categoryPeople : assignableUsers;
 
   const lastDepartmentRef = useRef(departmentId);
   const keepAssignee = useRef(false);
@@ -192,12 +195,12 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
       keepAssignee.current = false;
       return;
     }
-    if (categoryId) return;
     setValue('assigneeId', '');
-  }, [departmentId, categoryId, setValue]);
+  }, [departmentId, setValue]);
 
   const autoTitle = useRef('');
   const autoDescription = useRef('');
+  const autoDueDate = useRef('');
 
   const clearAutoFill = () => {
     if (autoTitle.current && getValues('title') === autoTitle.current) setValue('title', '', { shouldDirty: true });
@@ -208,27 +211,30 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
 
   const applyOverrides = useCallback((category: Category, subcategory: Subcategory | null) => {
     const opts = { shouldValidate: true, shouldDirty: true };
-    const priority = subcategory?.priority ?? category.priority;
-    if (priority) setValue('priority', priority, opts);
-    setValue('assigneeId', subcategory?.assigneeId ?? category.assigneeIds?.[0]?.id ?? '', opts);
-    const tatHours = subcategory?.tatHours ?? category.tatHours;
-    if (tatHours) {
+    const { departmentId, assigneeId, tatHours, priority } = ticketDefaultsFor(category, subcategory);
+    if (getValues('departmentId') !== departmentId) keepAssignee.current = true;
+    setValue('departmentId', departmentId, opts);
+    setValue('priority', priority ?? basePriority, opts);
+    setValue('assigneeId', assigneeId ?? '', opts);
+    // Auto keeps the due time empty and says what the category allows. Manual needs one, so it starts there unless one was picked.
+    if (tatHours && getValues('assignmentMode') === 'MANUAL' && (!getValues('dueDate') || getValues('dueDate') === autoDueDate.current)) {
       const due = new Date(Date.now() + tatHours * 60 * 60 * 1000);
-      setValue('dueDate', toDateInput(due), opts);
-      setValue('dueTime', toTimeInput(due), opts);
+      autoDueDate.current = toDateInput(due);
+      // The time goes in first: the day's check reads both, and must not see the old time.
+      setValue('dueTime', toTimeInput(due), { shouldDirty: true });
+      setValue('dueDate', autoDueDate.current, opts);
     }
-  }, [setValue]);
+  }, [getValues, setValue, basePriority]);
 
   const applyCategory = useCallback((category: Category) => {
-    const deptId = departmentIdOf(category);
     const opts = { shouldValidate: true, shouldDirty: true };
     const sameCategory = getValues('categoryId') === category.id;
     if (!sameCategory) setValue('subcategoryId', '', { shouldDirty: true });
     const keptSubcategory = sameCategory ? category.subcategories.find((s) => s.id === getValues('subcategoryId') && s.isActive) ?? null : null;
     const currentTitle = getValues('title') ?? '';
     if (!currentTitle.trim() || currentTitle === autoTitle.current) {
-      autoTitle.current = category.name;
-      setValue('title', category.name, opts);
+      autoTitle.current = autoTitleFor(category.name);
+      setValue('title', autoTitle.current, opts);
     }
     const currentDescription = getValues('description') ?? '';
     if (!currentDescription.trim() || currentDescription === autoDescription.current) {
@@ -236,7 +242,6 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
       setValue('description', autoDescription.current, opts);
     }
     setValue('categoryId', category.id, opts);
-    setValue('departmentId', deptId, opts);
     applyOverrides(category, keptSubcategory);
   }, [getValues, setValue, applyOverrides]);
 
@@ -253,7 +258,7 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
   useEffect(() => {
     if (seededAutoFill.current || !selectedCategory) return;
     seededAutoFill.current = true;
-    if (getValues('title') === selectedCategory.name) autoTitle.current = selectedCategory.name;
+    if (getValues('title') === autoTitleFor(selectedCategory.name)) autoTitle.current = autoTitleFor(selectedCategory.name);
     const template = `Problem: ${selectedCategory.name}
 Where: 
 Since when: 
@@ -279,6 +284,8 @@ Who is affected: `;
       if (hasActiveSubcategory(category) && getValues('subcategoryId') === '') focusField('subcategoryId');
     } else {
       setValue('categoryId', id, { shouldValidate: true, shouldDirty: true });
+      setValue('subcategoryId', '', { shouldValidate: true, shouldDirty: true });
+      clearAutoFill();
     }
   };
 
@@ -296,20 +303,26 @@ Who is affected: `;
     applyOverrides(entry.category, entry.subcategory);
   };
 
-  const sendToDepartment = (yes: boolean) => {
+  const switchMode = (mode: TicketFields['assignmentMode']) => {
+    if (mode === assignmentMode) return;
     const opts = { shouldDirty: true };
     clearAutoFill();
-    setValue('assignmentMode', yes ? 'MANUAL' : 'AUTO', opts);
+    setValue('assignmentMode', mode, opts);
     setValue('categoryId', '', opts);
     setValue('subcategoryId', '', opts);
-    setValue('departmentId', '', opts);
+    setValue('departmentId', prefill?.departmentId ?? '', opts);
     setValue('assigneeId', '', opts);
+    setValue('priority', basePriority, opts);
+    setValue('dueDate', initialDue.dueDate ?? '', opts);
+    setValue('dueTime', initialDue.dueTime ?? '', opts);
+    clearErrors();
+    focusField(mode === 'AUTO' ? 'categoryId' : 'departmentId');
   };
 
   const pickPerson = (ids: string[]) => {
     const id = ids[0] ?? '';
     setValue('assigneeId', id, { shouldValidate: validateOnChange, shouldDirty: true });
-    const person = id ? assigneeChoices?.find((u) => u.id === id) : undefined;
+    const person = id ? assignableUsers?.find((u) => u.id === id) : undefined;
     if (person?.departmentId && !getValues('departmentId')) {
       keepAssignee.current = true;
       setValue('departmentId', person.departmentId, { shouldValidate: validateOnChange, shouldDirty: true });
@@ -319,8 +332,8 @@ Who is affected: `;
   const due = dueDate ? new Date(`${dueDate}T${dueTime || '18:00'}`) : null;
   const setDue = (d: Date | null) => {
     const opts = { shouldValidate: validateOnChange, shouldDirty: true };
+    setValue('dueTime', d ? toTimeInput(d) : '', { shouldDirty: true });
     setValue('dueDate', d ? toDateInput(d) : '', opts);
-    setValue('dueTime', d ? toTimeInput(d) : '', opts);
   };
 
   const onSubmit = async (data: TicketFields) => {
@@ -328,7 +341,7 @@ Who is affected: `;
     submittingRef.current = true;
     setSubmitting(true);
 
-    const tatHours = data.assignmentMode === 'MANUAL' && data.dueDate && data.dueTime
+    const tatHours = data.dueDate && data.dueTime
       ? hoursUntil(new Date(`${data.dueDate}T${data.dueTime}`))
       : undefined;
 
@@ -340,10 +353,11 @@ Who is affected: `;
         priority: data.priority,
         assignmentMode: data.assignmentMode,
         categoryId: data.categoryId !== '' ? data.categoryId : undefined,
-        subcategoryId: data.assignmentMode === 'AUTO' && data.subcategoryId ? data.subcategoryId : undefined,
+        subcategoryId: data.categoryId && data.subcategoryId ? data.subcategoryId : undefined,
         departmentId: data.departmentId !== '' ? data.departmentId : undefined,
-        assigneeId: data.assigneeId || undefined,
-        tatHours: tatHours ?? (data.assignmentMode === 'AUTO' ? (selectedSubcategory?.tatHours ?? selectedCategory?.tatHours ?? undefined) : undefined),
+        // In Manual an empty person means "anyone in the team", not "use the category's person".
+        assigneeId: data.assigneeId || (data.assignmentMode === 'MANUAL' ? null : undefined),
+        tatHours: tatHours ?? (data.assignmentMode === 'AUTO' ? summary?.tatHours ?? undefined : undefined),
         startDate: data.assignmentMode === 'MANUAL' && !ownScopeOnly && data.startDate ? new Date(data.startDate.includes('T') ? data.startDate : `${data.startDate}T00:00`).toISOString() : undefined,
         tagIds: !ownScopeOnly && data.tagIds?.length ? data.tagIds : undefined,
       });
@@ -398,6 +412,11 @@ Who is affected: `;
     onClose();
   };
 
+  const discard = () => {
+    clearKept(keptKey);
+    onClose();
+  };
+
   const handleCancel = async () => {
     if (dirty && !(await confirm({
       title: 'Discard changes?',
@@ -406,19 +425,18 @@ Who is affected: `;
       cancelLabel: 'Keep editing',
       variant: 'danger',
     }))) return;
-    clearKept(keptKey);
-    onClose();
+    discard();
   };
 
   const footer = (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full gap-2 sm:gap-3">
       {mutation.isError ? (
         <p role="alert" className="flex items-start gap-1.5 t-meta font-medium font-display text-danger min-w-0">
-          <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden />
+          <AlertCircle size={14} className="shrink-0 mt-0.5" aria-hidden />
           <span className="min-w-0 break-words">{errorMessage(mutation.error, "Couldn't create the ticket. Try again.")}</span>
         </p>
       ) : (
-        <FormProgress control={control} requirePerson={!ownScopeOnly} showOnPhone={submitCount > 0} />
+        <FormProgress control={control} subcategoryRequired={subcategoryRequired} showOnPhone={submitCount > 0} />
       )}
 
       <div className="flex items-center justify-end gap-2 sm:gap-3 shrink-0">
@@ -440,63 +458,73 @@ Who is affected: `;
   const activeSubcategories = useMemo(() => (selectedCategory?.subcategories ?? []).filter((s) => s.isActive || s.id === subcategoryId), [selectedCategory, subcategoryId]);
   const selectedSubcategory = activeSubcategories.find((s) => s.id === subcategoryId) ?? null;
 
-  const categorySummary = selectedCategory && (
-    <div className={INFO_BOX_CLASS}>
-      <p className="flex items-center gap-1.5 t-meta font-display font-semibold text-text">
-        <Route size={16} className="text-text-light" aria-hidden />
-        Goes where "{selectedCategory.name}" sends it
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        {selectedCategory.departmentId.name ? <DepartmentChip name={selectedCategory.departmentId.name} /> : null}
-        {!ownScopeOnly && (selectedCategory.assigneeIds.length > 0 ? (
-          <IconChip
-            icon={UserCheck}
-            tone="bg-success"
-            label={`${[selectedCategory.assigneeIds[0].firstName, selectedCategory.assigneeIds[0].lastName].filter(Boolean).join(' ')}${selectedCategory.assigneeIds.length > 1 ? ` +${selectedCategory.assigneeIds.length - 1}` : ''}`}
-            title="Person set for this category"
-          />
-        ) : (
-          <IconChip icon={UserCheck} tone="bg-warning" label="Nobody set yet" />
-        ))}
-        {selectedSubcategory && <IconChip icon={ListTree} tone="bg-primary-600" label={selectedSubcategory.name} />}
-        <IconChip icon={Clock} tone="bg-text-muted" label={(selectedSubcategory?.tatHours ?? selectedCategory.tatHours) ? `Due in ${selectedSubcategory?.tatHours ?? selectedCategory.tatHours} hours` : 'Due in the standard time'} />
-        {(selectedSubcategory?.priority ?? selectedCategory.priority) && <PriorityChip meta={PRIORITY_CONFIG[(selectedSubcategory?.priority ?? selectedCategory.priority)!]} />}
-      </div>
-      <p className="t-meta font-display text-text-muted">
-        {ownScopeOnly
-          ? (selectedCategory.assigneeIds.length === 0 ? 'The department head gives it to someone, or the team claims it.' : 'Nothing else to choose.')
-          : selectedCategory.assigneeIds.length === 0
-            ? (assignmentMode === 'AUTO'
-              ? 'Nobody is set for this category yet. The department head sets the time, then gives it to someone or lets the team claim it. Switch to Manual to pick a person now.'
-              : 'Nobody is set for this category yet. Pick a person below, or leave it open for the team to claim.')
-            : assignmentMode === 'AUTO'
-              ? 'Nothing else to choose. Switch to Manual for a different person.'
-              : 'Filled in for you. You can change the person or the due time.'}
-      </p>
-    </div>
-  );
+  const summary = selectedCategory ? ticketDefaultsFor(selectedCategory, selectedSubcategory) : null;
+  const summaryPersonId = summary?.assigneeId;
+  const summaryDepartmentName = departments?.find((d) => d.id === summary?.departmentId)?.name ?? selectedCategory?.departmentId.name;
+  const summaryPerson = summaryPersonId ? [...categoryPeople, ...(assignableUsers ?? [])].find((u) => u.id === summaryPersonId) : undefined;
+  const summaryPersonName = [summaryPerson?.firstName, summaryPerson?.lastName].filter(Boolean).join(' ') || 'Person already set';
+  const summaryTatHours = summary?.tatHours;
 
-  const targetDepartmentId = departmentId || (selectedCategory ? departmentIdOf(selectedCategory) : '');
-  const isTargetHead = (user?.role === 'MANAGER' || user?.role === 'SENIOR') && user.departmentId === targetDepartmentId;
+  const targetDepartmentId = (assignmentMode === 'MANUAL' && departmentId) || summary?.departmentId || '';
+  const isTargetHead = leadsDepartment(user, targetDepartmentId);
   const noActiveHead = !!headDepartmentIds && !!targetDepartmentId && !headDepartmentIds.has(targetDepartmentId);
   const needsHeadOk = !!targetDepartmentId && !isTargetHead && !noActiveHead;
   const targetDepartmentName = departments?.find((d) => d.id === targetDepartmentId)?.name;
+
+  const headNote = needsHeadOk && (
+    <p role="status" className="flex items-start gap-1.5 t-meta font-display text-text-secondary">
+      <ShieldQuestion className="mt-0.5 size-4 shrink-0 text-text-muted" aria-hidden />
+      <span className="min-w-0">
+        <span className="font-semibold text-text">{targetDepartmentName ? `The ${targetDepartmentName} head checks this first` : 'The department head checks this first'}</span>
+        {assigneeId ? ' and confirms the person and time.' : ', sets the time, then gives it to someone or lets the team claim it.'}
+      </span>
+    </p>
+  );
+
+  const categorySummary = selectedCategory && (
+    <div className={INFO_BOX_CLASS}>
+      <p className="flex items-center gap-1.5 t-meta font-display font-semibold text-text">
+        <Route size={14} className="text-text-light" aria-hidden />
+        Goes to
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {summaryDepartmentName ? <DepartmentChip name={summaryDepartmentName} /> : null}
+        {!ownScopeOnly && (summaryPersonId ? (
+          <IconChip icon={UserCheck} tone="bg-success-strong" label={summaryPersonName} title="Person this ticket goes to" />
+        ) : (
+          <IconChip icon={UserCheck} tone="bg-solid-muted" label="Nobody set yet" />
+        ))}
+        <IconChip icon={Clock} tone="bg-solid-muted" label={due ? `Due ${formatDayMonthYear(due)}, ${formatClock12(due)}` : dueHint(summaryTatHours) ?? 'Due in the standard time'} />
+        <PriorityChip meta={PRIORITY_CONFIG[priority]} />
+      </div>
+      {!summaryPersonId && !needsHeadOk && (
+        <p className="t-meta font-display text-text-muted">
+          {ownScopeOnly ? 'Anyone in the team can claim it.' : 'Anyone in the team can claim it. Switch to Manual to pick a person now.'}
+        </p>
+      )}
+      {headNote}
+    </div>
+  );
 
   const dueError = errors.dueDate?.message ?? errors.dueTime?.message ?? errors.startDate?.message;
   const dueField = (
     <div data-field="dueDate">
       <FormField
         label="Due"
-        icon={<Clock size={16} className="text-text-light" />}
-        required
-        hint={assignmentMode === 'MANUAL' && !assigneeId && departmentId
-          ? 'With nobody picked, this sets how long they get, counted from when someone claims it.'
-          : 'Pick a quick option or an exact day and time. Quick options are due at 6 PM.'}
+        icon={<Clock size={14} className="text-text-light" />}
+        required={assignmentMode === 'MANUAL'}
+        optional={assignmentMode === 'AUTO'}
+        hint={assignmentMode === 'AUTO'
+          ? undefined
+          : !assigneeId && departmentId
+          ? 'The time starts when someone claims it.'
+          : 'Quick options are due at 6 PM.'}
         error={dueError}
       >
         <DueDateField
           due={due}
           onDueChange={setDue}
+          placeholder={assignmentMode === 'AUTO' ? (summaryTatHours ? `Standard time, ${hoursText(summaryTatHours)}` : 'Standard time') : undefined}
           invalid={!!dueError}
         />
       </FormField>
@@ -512,7 +540,7 @@ Who is affected: `;
         group: c.departmentId?.name || 'No department',
         hint: dueHint(c.tatHours),
         keywords: c.subcategories.filter((s) => s.isActive).map((s) => s.name),
-        lead: <ColorIconTile icon={Route} name={c.name} size="xs" />,
+        lead: <ColorIconTile icon={categoryIconOf(c)} name={c.name} size="xs" />,
       }))
       .sort((a, b) => (a.group === 'No department' ? 1 : b.group === 'No department' ? -1 : a.group.localeCompare(b.group)) || a.label.localeCompare(b.label)),
     [categories, categoryId],
@@ -522,14 +550,14 @@ Who is affected: `;
     value: s.id,
     label: s.name,
     hint: dueHint(s.tatHours ?? selectedCategory?.tatHours ?? null),
-    lead: <ColorIconTile icon={ListTree} name={s.name} size="xs" />,
+    lead: <ColorIconTile icon={categoryIconOf({ name: s.name })} name={s.name} size="xs" />,
   }));
 
-  const categoryField = (label: string, hint: string, required: boolean) => (
+  const categoryField = (label: string, hint: string | undefined, required: boolean) => (
     <div data-field="categoryId">
       <FormField
         label={label}
-        icon={<Route size={16} className="text-text-light" />}
+        icon={<Route size={14} className="text-text-light" />}
         required={required}
         optional={!required}
         hint={hint}
@@ -563,8 +591,8 @@ Who is affected: `;
           onChange={selectCategory}
           label="Category"
           placeholder="Choose a category"
-          searchPlaceholder="Search a problem, like printer or Wi-Fi"
-          emptyOptionLabel={required ? 'Choose one' : 'No category'}
+          searchPlaceholder="Search, like printer or Wi-Fi"
+          emptyOptionLabel={required ? undefined : 'No category'}
           options={categoryOptions}
           onCreateNew={isVerifier ? () => setCreating('category') : undefined}
           createNewLabel="New category"
@@ -578,9 +606,8 @@ Who is affected: `;
     <div data-field="subcategoryId">
       <FormField
         label="Subcategory"
-        icon={<ListTree size={16} className="text-text-light" />}
+        icon={<ListTree size={14} className="text-text-light" />}
         required
-        hint="What kind of problem it is. It can set its own priority, due time and person."
         error={errors.subcategoryId?.message}
       >
         <Combobox
@@ -589,7 +616,6 @@ Who is affected: `;
           label="Subcategory"
           placeholder="Choose the problem"
           searchPlaceholder="Search the problem"
-          emptyOptionLabel="Choose one"
           options={subcategoryOptions}
           className={`w-full ${errors.subcategoryId ? 'border-danger/60' : ''}`}
         />
@@ -597,20 +623,25 @@ Who is affected: `;
     </div>
   ) : null;
 
-  const departmentField = (hint: string) => (
+  const manualCategory = (
+    <>
+      {categoryField('Category', undefined, false)}
+      {subcategoryField}
+    </>
+  );
+
+  const departmentField = (
     <div data-field="departmentId">
       <FormField
         label="Department"
-        icon={<Building2 size={16} className="text-text-light" />}
+        icon={<Building2 size={14} className="text-text-light" />}
         required
-        hint={hint}
         error={errors.departmentId?.message}
       >
         <DepartmentField
           value={departmentId ?? ''}
           onChange={v => setValue('departmentId', v, { shouldValidate: validateOnChange, shouldDirty: true })}
           departments={departments}
-          disabled={!ownScopeOnly && !!selectedCategory}
           onCreateNew={isVerifier ? () => setCreating('department') : undefined}
           className={errors.departmentId ? 'border-danger/60' : ''}
         />
@@ -618,38 +649,22 @@ Who is affected: `;
     </div>
   );
 
-  const autoDueNote = (
-    <div className={`${INFO_BOX_CLASS} flex-row items-center`} role="status">
-      <Clock size={16} className="shrink-0 text-text-light" aria-hidden />
-      <p className="t-meta font-display text-text-secondary">
-        {selectedCategory?.tatHours
-          ? <>Due in <strong className="font-semibold text-text">{selectedCategory.tatHours} hours</strong>, set by this category.</>
-          : 'Due in the standard time set by your admin.'}
-      </p>
-    </div>
-  );
-
-  const whereSection = () => (
-            <section key={`where-${assignmentMode}`} className="view-enter flex flex-col gap-5" aria-label="Where it goes">
-              <StepHeading title="Where it goes" subtitle={assignmentMode === 'AUTO' ? 'Pick a category and the rest fills in for you.' : 'Choose the team, the person and when it is due.'} />
-
-            {needsHeadOk && (
-              <NoticeBanner tone="warning" icon={ShieldQuestion}>
-                <span className="font-semibold">{targetDepartmentName ? `The ${targetDepartmentName} head checks this first.` : 'The department head checks this first.'}</span> {assigneeId ? 'They confirm the person and set the time.' : 'They set the time, then give it to someone or open it for the team to claim.'} If they decline, you will see why.
-              </NoticeBanner>
-            )}
+  const whereSection = (
+            <section key={`where-${assignmentMode}`} className="view-enter flex flex-col gap-4" aria-label="Where it goes">
+              <StepHeading step={1} title="Where it goes" />
 
             {ownScopeOnly ? (
               assignmentMode === 'AUTO' ? (
                 <>
                   {categoryField('What is it about?', 'Pick the closest match. Not listed? Switch to Manual.', true)}
                   {subcategoryField}
+                  {selectedCategory && dueField}
                   {categorySummary}
-                  {selectedCategory ? null : autoDueNote}
                 </>
               ) : (
                 <>
-                  {departmentField('Which team should handle this?')}
+                  {manualCategory}
+                  {departmentField}
                   {dueField}
                 </>
               )
@@ -658,30 +673,33 @@ Who is affected: `;
                 {assignmentMode === 'AUTO' && categoryField(
                   'Category',
                   isVerifier
-                    ? 'Sends the ticket to the right team and sets the due time.'
-                    : "Sends the ticket to the right team and sets the due time. Can't find yours? Ask an admin to add it.",
+                    ? undefined
+                    : "Can't find yours? Ask an admin to add it.",
                   true,
                 )}
 
                 {assignmentMode === 'AUTO' && subcategoryField}
 
+                {assignmentMode === 'AUTO' && selectedCategory && dueField}
+
                 {assignmentMode === 'AUTO' && categorySummary}
 
-                {assignmentMode === 'MANUAL' ? (
+                {assignmentMode === 'MANUAL' && (
                   <>
-                    {departmentField('Which team should handle this?')}
+                    {manualCategory}
+                    {departmentField}
 
                     <div data-field="assigneeId">
                       <FormField
                         label="Person"
-                        icon={<UserCheck size={16} className="text-text-light" />}
-                        optional={!!departmentId}
+                        icon={<UserCheck size={14} className="text-text-light" />}
+                        optional
                         hint={emptyTeamId && emptyTeamId === departmentId
                           ? 'Nobody is in this team yet, so this is optional. The ticket waits until someone is added.'
                           : !departmentId
                           ? 'Pick a team first to see its people.'
                           : needsHeadOk
-                          ? `Leave it empty and the ${targetDepartmentName ?? 'team'} head sets the time, then gives it to someone or lets the team claim it.`
+                          ? undefined
                           : `Leave it empty and anyone in ${targetDepartmentName ?? 'the team'} can claim it. Their time starts when they claim.`}
                         error={errors.assigneeId?.message}
                       >
@@ -690,7 +708,7 @@ Who is affected: `;
                           hideLabel
                           selectedIds={assigneeId ? [assigneeId] : []}
                           onChange={pickPerson}
-                          users={assigneeChoices}
+                          users={assignableUsers}
                           isLoading={isLoadingAssignableUsers}
                           emptyText={departmentId ? 'Nobody is in this team yet. Pick another team.' : 'No assignable users'}
                         />
@@ -699,11 +717,16 @@ Who is affected: `;
 
                     {dueField}
                   </>
-                ) : (
-                  selectedCategory ? null : autoDueNote
                 )}
               </>
             )}
+
+              {assignmentMode === 'MANUAL' && (
+                <FormField label="Priority" icon={<Flag size={14} className="text-text-light" />}>
+                  <TicketPriorityChipPicker fullWidth value={priority} onChange={v => setValue('priority', v, { shouldDirty: true })} />
+                </FormField>
+              )}
+              {assignmentMode === 'MANUAL' && headNote && <div className={INFO_BOX_CLASS}>{headNote}</div>}
             </section>
   );
 
@@ -711,75 +734,54 @@ Who is affected: `;
     <AssignmentModeToggle
       frontLine={ownScopeOnly}
       hideLabel
+      hideHelp
       mode={assignmentMode}
-      onChange={(m) => {
-        if (m === assignmentMode) return;
-        if (ownScopeOnly) {
-          sendToDepartment(m === 'MANUAL');
-          if (m === 'AUTO') focusField('categoryId');
-          return;
-        }
-        setValue('assignmentMode', m, { shouldDirty: true });
-        if (m === 'AUTO') focusField('categoryId');
-        if (m === 'AUTO' && selectedCategory) applyCategory(selectedCategory);
-        if (m === 'MANUAL') {
-          setValue('subcategoryId', '', { shouldDirty: true });
-          setValue('categoryId', '', { shouldDirty: true });
-          setValue('assigneeId', '', { shouldDirty: true });
-          clearAutoFill();
-        }
-      }}
+      onChange={switchMode}
     />
   );
 
   return (
     <Modal
       open
-      hideHeader
-      onClose={onClose}
+      onClose={discard}
       dirty={dirty}
       size="2xl"
+      header={<div className="w-full sm:max-w-xs">{modeToggle}</div>}
       title={draft ? 'Finish draft ticket' : 'New ticket'}
       description="Pick how it is routed, then describe the problem."
       footer={footer}
+      contentClassName="h-[90dvh] sm:h-[min(90dvh,46rem)]"
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
     >
       <form
         ref={formRef}
         id="ticket-form"
         onSubmit={(e) => handleSubmit(onSubmit, onInvalid)(e)}
-        className={cn(FORM_GRID_CLASS, 'lg:grid-rows-[auto_1fr]')}
+        className={cn(FORM_GRID_CLASS, 'max-sm:pt-4 sm:pb-3 md:grid-cols-2 lg:grid-cols-2 lg:gap-6')}
         noValidate
       >
-        <section className="flex min-w-0 flex-col gap-3" aria-label="How to send it">
-          {modeToggle}
-        </section>
+        <div className="flex min-w-0 flex-col gap-6">
+          {modeChosen && whereSection}
+        </div>
 
         {modeChosen && (
-          <>
-            {assignmentMode === 'AUTO' && <div className={PANEL_PLACE_CLASS}>{whereSection()}</div>}
-
-            {(assignmentMode === 'MANUAL' || !!categoryId) && (
-            <section key={`what-${assignmentMode}`} className="view-enter flex min-w-0 flex-col gap-5" aria-label="What happened">
-              <StepHeading
-                title="What happened"
-                subtitle={assignmentMode === 'AUTO' ? 'Filled in from the category. Add the details and change anything you like.' : 'Describe the problem clearly. Photos help.'}
-              />
+          <div className={cn(FORM_PANEL_CLASS, 'gap-4')}>
+            <section className="flex min-w-0 flex-col gap-4" aria-label="What happened">
+              <StepHeading step={2} title="What happened" />
 
             <div data-field="title">
               <FormField
                 label="Title"
                 htmlFor="title"
-                icon={<Type size={16} className="text-text-light" />}
+                icon={<Type size={14} className="text-text-light" />}
                 required
-                hint={assignmentMode === 'AUTO' ? 'Filled from the category. You can change it.' : 'Short and specific: what is wrong and where.'}
+                hint={assignmentMode === 'AUTO' && !categoryId ? 'Filled in when you pick a category. You can change it.' : undefined}
                 error={errors.title?.message}
               >
                 <Input
                   id="title"
                   placeholder="e.g. Card machine at counter 2 not printing"
                   {...register('title')}
-                  autoFocus={autoFocusTitle}
                 />
               </FormField>
             </div>
@@ -788,10 +790,9 @@ Who is affected: `;
               <FormField
                 label="Description"
                 htmlFor="description"
-                icon={<AlignLeft size={16} className="text-text-light" />}
+                icon={<AlignLeft size={14} className="text-text-light" />}
                 required={assignmentMode === 'MANUAL'}
                 optional={assignmentMode !== 'MANUAL'}
-                hint="What went wrong, when it started and who it affects. Tap the camera to add a photo."
                 error={errors.description?.message}
               >
                 <Controller
@@ -803,7 +804,7 @@ Who is affected: `;
                       value={field.value ?? ''}
                       onChange={field.onChange}
                       onBlur={field.onBlur}
-                      rows={5}
+                      rows={assignmentMode === 'MANUAL' ? 4 : 5}
                       placeholder="e.g. Since this morning the printer shows an error light and no bills come out. Customers are waiting at the counter."
                       toolbar={<PhotoToolbar onAdd={addPhotos} />}
                       containerClassName={errors.description ? 'border-danger' : undefined}
@@ -815,34 +816,18 @@ Who is affected: `;
               </FormField>
             </div>
             </section>
-            )}
 
-            {assignmentMode === 'MANUAL' && (
-              <div className={PANEL_PLACE_CLASS}>
-              {whereSection()}
-              <section className="view-enter flex flex-col gap-5" aria-label="Extra details">
-                <StepHeading title="Extra details" subtitle="Optional. Most tickets are Medium." />
-
-                <FormField
-                  label="Priority"
-                  icon={<Flag size={16} className="text-text-light" />}
-                  hint="Critical means work has stopped. Medium is the usual choice."
-                >
-                  <TicketPriorityChipPicker fullWidth value={priority} onChange={v => setValue('priority', v, { shouldDirty: true })} />
-                </FormField>
-
-                {!ownScopeOnly && (
-                  <LabelsField
-                    tags={tags ?? []}
-                    selectedIds={tagIds ?? []}
-                    onChange={v => setValue('tagIds', v, { shouldDirty: true })}
-                    canCreate={isVerifier}
-                  />
-                )}
+            {assignmentMode === 'MANUAL' && !ownScopeOnly && (
+              <section className="view-enter" aria-label="Labels">
+                <LabelsField
+                  tags={tags ?? []}
+                  selectedIds={tagIds ?? []}
+                  onChange={v => setValue('tagIds', v, { shouldDirty: true })}
+                  canCreate={isVerifier}
+                />
               </section>
-              </div>
             )}
-          </>
+          </div>
         )}
       </form>
 

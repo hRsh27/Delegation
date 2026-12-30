@@ -6,7 +6,7 @@ import { Button, Dropdown, IconChip, PriorityChip, DepartmentChip } from '../../
 import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, WorkPill, workNumber, type WorkPillTone } from '../../components/workCard';
 import { haptic } from '../../lib/haptics';
 import { taskCode } from '../tasks/taskDisplay';
-import { DecisionButtons, ROW_LINK, ROW_META, ROW_SURFACE, ROW_TITLE, WaitingTag } from './ChecklistQueueRow';
+import { DecisionButtons, ROW_LINK, ROW_META, ROW_SURFACE, ROW_TITLE, WaitingTag } from './rowParts';
 import { CorrectionDialog } from './CorrectionDialog';
 import { previewCorrectionItems, type CorrectionItem, type SendBackPayload } from './correctionItems';
 import { useReviewDraft } from './useReviewDraft';
@@ -308,7 +308,7 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
       <div className="flex flex-wrap items-center gap-1.5">
         {chips}
         {evidence.length > 0 && (
-          <IconChip icon={Paperclip} tone="bg-text-muted" label={`${evidence.length} ${evidence.length === 1 ? 'file' : 'files'}`} />
+          <IconChip icon={Paperclip} tone="bg-solid-muted" label={`${evidence.length} ${evidence.length === 1 ? 'file' : 'files'}`} />
         )}
         {summary && summary.total > 0 && (
           <span className={cn(
@@ -384,9 +384,6 @@ interface DecisionProps {
   onSendBack: (id: string, title: string, note: string, correction?: ChecklistCorrection) => void;
 }
 
-const TICKET_PRIORITY_PILL: Record<Ticket['priority'], WorkPillTone> = { LOW: 'neutral', MEDIUM: 'priorityMedium', HIGH: 'priorityHigh', CRITICAL: 'priorityCritical' };
-const TASK_PRIORITY_PILL: Record<Task['priority'], WorkPillTone> = { low: 'neutral', medium: 'priorityMedium', high: 'priorityHigh' };
-
 /** The approval-stage pill on a card. "Head approves first" is left off where the head is the one looking. */
 const StagePill = ({ label, showHeadStage }: { label: string | null; showHeadStage: boolean }) => {
   const headFirst = !!label?.endsWith(' first');
@@ -415,7 +412,7 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
     meta: [raisedByName ? `Sent by ${raisedByName}` : null, ticket.assignee ? `Handled by ${ticket.assignee.firstName}` : 'Nobody on it yet', departmentName].filter(Boolean).join(' • '),
     pills: (
       <>
-        <WorkPill label={PRIORITY_CONFIG[ticket.priority].label} tone={TICKET_PRIORITY_PILL[ticket.priority]} />
+        <PriorityChip meta={PRIORITY_CONFIG[ticket.priority]} />
         <StagePill label={stageLabel} showHeadStage={showHeadStage} />
       </>
     ),
@@ -435,7 +432,7 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
           <>
             <PriorityChip meta={PRIORITY_CONFIG[ticket.priority]} />
             {departmentName && <DepartmentChip name={departmentName} />}
-            {ticket.departmentId && <IconChip icon={ShieldCheck} tone={ticket.approvalStage === 'HOD' ? 'bg-warning' : 'bg-primary-600'} label={ticket.approvalStage === 'HOD' ? 'Head approves first' : ticket.hodApprovedAt ? 'Head approved, final check' : 'Final approval'} />}
+            {ticket.departmentId && <IconChip icon={ShieldCheck} tone={ticket.approvalStage === 'HOD' ? 'bg-status-verify' : 'bg-primary-600'} label={ticket.approvalStage === 'HOD' ? 'Head approves first' : ticket.hodApprovedAt ? 'Head approved, final check' : 'Final approval'} />}
           </>
         }
         note={latest?.remark?.trim() || null}
@@ -487,7 +484,7 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
     meta: [task.assigneePerson ? `Done by ${task.assigneePerson.firstName}` : null, departmentName, task.dueDate ? `Due ${shortDate(task.dueDate)}` : null].filter(Boolean).join(' • '),
     pills: (
       <>
-        <WorkPill label={PRIORITY_MAP[task.priority].label} tone={TASK_PRIORITY_PILL[task.priority]} />
+        <PriorityChip meta={PRIORITY_MAP[task.priority]} />
         <StagePill label={stageLabel} showHeadStage={showHeadStage} />
       </>
     ),
@@ -507,7 +504,7 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
           <>
             <PriorityChip meta={PRIORITY_MAP[task.priority]} />
             {departmentName && <DepartmentChip name={departmentName} />}
-            {task.departmentId && <IconChip icon={ShieldCheck} tone={task.approvalStage === 'HOD' ? 'bg-warning' : 'bg-primary-600'} label={task.approvalStage === 'HOD' ? (headsStillWaiting(task) > 1 ? `${headsStillWaiting(task)} heads approve first` : 'Head approves first') : task.hodApprovedAt ? 'Head approved, final check' : 'Final approval'} />}
+            {task.departmentId && <IconChip icon={ShieldCheck} tone={task.approvalStage === 'HOD' ? 'bg-status-verify' : 'bg-primary-600'} label={task.approvalStage === 'HOD' ? (headsStillWaiting(task) > 1 ? `${headsStillWaiting(task)} heads approve first` : 'Head approves first') : task.hodApprovedAt ? 'Head approved, final check' : 'Final approval'} />}
           </>
         }
         note={latest?.remark?.trim() || null}

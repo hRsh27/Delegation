@@ -1,9 +1,11 @@
 import type { Request, Response } from "express"
 import { checklistInstanceService, type InstanceRecurrence, type InstanceVerificationStatus } from "./checklistInstance.service.js"
-import { setChecklistInstanceItemDoneSchema, verifyChecklistInstanceSchema, sendBackChecklistInstanceSchema, revokeChecklistInstanceSchema, waiveChecklistItemSchema, completeAllChecklistSchema, snoozeAlarmSchema, raiseChecklistTicketSchema, checklistInstanceComplianceReportQuerySchema, checklistInstanceByStoreReportQuerySchema, checklistInstanceScoreRunsQuerySchema, listChecklistInstancesQuerySchema, listPendingVerificationQuerySchema, periodReportQuerySchema, decisionsQuerySchema, summaryQuerySchema, testRunPreviewSchema, testRunDeleteSchema, testRunPeopleSchema, deleteRunSchema, recycledRunsQuerySchema } from "./checklistInstance.validation.js"
+import { setChecklistInstanceItemDoneSchema, verifyChecklistInstanceSchema, sendBackChecklistInstanceSchema, revokeChecklistInstanceSchema, waiveChecklistItemSchema, completeAllChecklistSchema, snoozeAlarmSchema, raiseChecklistTicketSchema, checklistInstanceComplianceReportQuerySchema, checklistInstanceByStoreReportQuerySchema, checklistInstanceScoreRunsQuerySchema, listChecklistInstancesQuerySchema, listPendingVerificationQuerySchema, approvalBoardQuerySchema, approvalResponsesQuerySchema, periodReportQuerySchema, decisionsQuerySchema, summaryQuerySchema, testRunPreviewSchema, testRunDeleteSchema, testRunPeopleSchema, deleteRunSchema, recycledRunsQuerySchema } from "./checklistInstance.validation.js"
 import { dayRange, deleteRun, deleteTestRuns, peopleForCleanup, previewTestRuns, runChecklistsForCleanup, restoreRun, listRecycledRuns, purgeRun } from "./checklistRunDeletion.js"
+import { approvalBoard, approvalResponses } from "./checklistApprovalBoard.js"
 import { myRingingAlarms, snoozeAlarm } from "./checklistAlarm.js"
 import { dueDatesQuerySchema, myDueDates } from "./checklistDueDates.js"
+import { upcomingChecklists, upcomingQuerySchema } from "./checklistUpcoming.js"
 import { asyncHandler } from "../../utils/asyncHandler.js"
 import { resolveChecklistReportScope } from "./checklistReportScope.js"
 import { checklistReportService } from "./checklistReport.service.js"
@@ -12,6 +14,7 @@ import { followsReviewedRuns, isAdminOrPc } from "../../utils/roles.js"
 import { routeParam } from "../../utils/routeParam.js"
 import { resetRunResponses } from "./checklistRunReset.js"
 import { parseCadence } from "./checklistCadence.js"
+import { auditBoard, auditRuns, auditRunsQuerySchema, auditScopeOf } from "./auditRuns.js"
 import { headTeamOf, type InstanceListFilter } from "./checklistInstanceShared.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 
@@ -43,6 +46,7 @@ export const checklistInstanceController = {
             assigneeIds: parseIdsParam(req.query.assigneeIds),
             includeDeleted: false,
             hideEnded: !(isAdminOrPc(req.user!.role)),
+            currentOnly: req.query.current === "1",
             from,
             to,
             page,
@@ -57,7 +61,7 @@ export const checklistInstanceController = {
     }),
 
     list: asyncHandler(async (req: Request, res: Response) => {
-        const { page, limit, from, to, status, definitionId, storeId, assigneeId, q } = listChecklistInstancesQuerySchema.parse(req.query)
+        const { page, limit, from, to, status, definitionId, storeId, assigneeId, sort, q } = listChecklistInstancesQuerySchema.parse(req.query)
         const isOrgWide = isAdminOrPc(req.user!.role)
         const includeDeleted = isOrgWide && (req.query.includeDeleted === "1" || req.query.includeDeleted === "true")
         const result = await checklistInstanceService.listAll({
@@ -65,12 +69,14 @@ export const checklistInstanceController = {
             storeId,
             status,
             cadence: parseCadence(req.query.cadence),
+            withoutAudits: req.query.withoutAudits === "1",
             assigneeId,
             ...teamScopeOf(req.user!),
             excludeUserId: wantsOthersOnly(req) ? req.user!.sub : undefined,
             from,
             to,
             includeDeleted,
+            sort,
             q,
             page,
             limit,
@@ -82,6 +88,26 @@ export const checklistInstanceController = {
         const { page, limit } = listPendingVerificationQuerySchema.parse(req.query)
         const result = await checklistInstanceService.listPendingVerification(req.user!, page, limit)
         res.json({ success: true, ...result })
+    }),
+
+    approvalBoard: asyncHandler(async (req: Request, res: Response) => {
+        const data = await approvalBoard(req.user!, approvalBoardQuerySchema.parse(req.query))
+        res.json({ success: true, data })
+    }),
+
+    approvalResponses: asyncHandler(async (req: Request, res: Response) => {
+        const query = approvalResponsesQuerySchema.parse(req.query)
+        res.json({ success: true, ...(await approvalResponses(req.user!, routeParam(req, "definitionId"), query)) })
+    }),
+
+    auditRuns: asyncHandler(async (req: Request, res: Response) => {
+        const result = await auditRuns(auditScopeOf(req.user!), auditRunsQuerySchema.parse(req.query))
+        res.json({ success: true, ...result })
+    }),
+
+    auditBoard: asyncHandler(async (req: Request, res: Response) => {
+        const data = await auditBoard(auditScopeOf(req.user!), auditRunsQuerySchema.parse(req.query))
+        res.json({ success: true, data })
     }),
 
     auditHistory: asyncHandler(async (req: Request, res: Response) => {
@@ -159,8 +185,8 @@ export const checklistInstanceController = {
     }),
 
     periodReport: asyncHandler(async (req: Request, res: Response) => {
-        const { from, to, storeId, departmentId, groupBy } = periodReportQuerySchema.parse(req.query)
-        res.json({ success: true, data: await cachedReport("period", req, () => checklistInstanceService.periodReport(req.user!, from, to, storeId, departmentId, groupBy)) })
+        const { from, to, storeId, departmentId, groupBy, daily } = periodReportQuerySchema.parse(req.query)
+        res.json({ success: true, data: await cachedReport("period", req, () => checklistInstanceService.periodReport(req.user!, from, to, storeId, departmentId, groupBy, daily)) })
     }),
     departmentScores: asyncHandler(async (req: Request, res: Response) => {
         const { from, to, storeId } = periodReportQuerySchema.parse(req.query)
@@ -259,9 +285,15 @@ export const checklistInstanceController = {
     myAlarms: asyncHandler(async (req: Request, res: Response) => {
         res.json({ success: true, data: await myRingingAlarms(req.user!) })
     }),
+    headCritical: asyncHandler(async (req: Request, res: Response) => {
+        res.json({ success: true, data: await checklistInstanceService.headCriticalRuns(req.user!) })
+    }),
     myDueDates: asyncHandler(async (req: Request, res: Response) => {
         const { from, to } = dueDatesQuerySchema.parse(req.query)
         res.json({ success: true, data: await myDueDates(req.user!.sub, from, to) })
+    }),
+    upcoming: asyncHandler(async (req: Request, res: Response) => {
+        res.json({ success: true, data: await upcomingChecklists(req.user!, upcomingQuerySchema.parse(req.query)) })
     }),
     snoozeAlarm: asyncHandler(async (req: Request, res: Response) => {
         const { choice } = snoozeAlarmSchema.parse(req.body)

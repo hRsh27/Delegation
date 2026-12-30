@@ -1,12 +1,13 @@
 import { lateWindowProblem } from "./lateWindow.js"
 import { db } from "../../config/db.js"
-import { stores, users } from "../../db/schema/index.js"
+import { departments, occupations, stores, users } from "../../db/schema/index.js"
 import { and, eq, inArray } from "drizzle-orm"
 import { AppError } from "../../utils/AppError.js"
 import { parseSheetRecords, type SheetRecord } from "../../utils/sheetRows.js"
 import { checklistDefinitionService, listAllChecklistDefinitions, toItemInput } from "./checklistDefinition.service.js"
 import type { UpdateChecklistDefinitionInput } from "./checklistDefinition.validation.js"
-import { matchExactOrFuzzy, looksLikeEmail, type MatchConfidence } from "../../utils/fuzzyMatch.js"
+import { matchExactOrFuzzy, type MatchConfidence } from "../../utils/fuzzyMatch.js"
+import { matchPersonAndDepartment, personLabel } from "../../utils/orgMatch.js"
 
 export type BulkImportRawRow = {
     rowIndex: number
@@ -31,7 +32,7 @@ export type BulkImportPreviewResult = {
     rows: BulkImportMatchedRow[]
     checklists: { id: string; name: string }[]
     stores: { id: string; name: string }[]
-    users: { id: string; name: string; email: string }[]
+    users: { id: string; name: string; email: string; occupation: string | null }[]
 }
 
 export type BulkImportApplyRow = { checklistDefinitionId: string; storeId: string; userId: string }
@@ -92,19 +93,19 @@ export const checklistBulkImportService = {
     },
 
     async matchRows(rawRows: BulkImportRawRow[]): Promise<BulkImportPreviewResult> {
-        const [definitions, allStores, allUsers] = await Promise.all([
+        const [definitions, allStores, allDepartments, allUsers] = await Promise.all([
             listAllChecklistDefinitions(),
             db.select({ id: stores.id, name: stores.name }).from(stores),
-            db.select({ id: users.id, email: users.email, firstName: users.firstName, lastName: users.lastName }).from(users),
+            db.select({ id: departments.id, name: departments.name, shortName: departments.shortName, storeId: departments.storeId }).from(departments),
+            db.select({ id: users.id, email: users.email, firstName: users.firstName, lastName: users.lastName, storeId: users.storeId, departmentId: users.departmentId, occupation: occupations.name }).from(users).leftJoin(occupations, eq(occupations.id, users.occupationId)).where(eq(users.isActive, true)),
         ])
-        const userLabel = (u: { firstName: string; lastName: string | null }) => `${u.firstName} ${u.lastName ?? ""}`.trim()
+        const people = allUsers.map(({ firstName, lastName, ...u }) => ({ ...u, name: personLabel({ firstName, lastName }) }))
 
         const rows: BulkImportMatchedRow[] = rawRows.map((raw) => {
-            const checklistMatch = matchExactOrFuzzy(raw.checklistName, definitions, (d) => d.name)
             const storeMatch = matchExactOrFuzzy(raw.storeName, allStores, (s) => s.name)
-            const userMatch = looksLikeEmail(raw.personName)
-                ? matchExactOrFuzzy(raw.personName, allUsers, (u) => u.email)
-                : matchExactOrFuzzy(raw.personName, allUsers, userLabel)
+            const storeId = storeMatch.match?.id
+            const checklistMatch = matchExactOrFuzzy(raw.checklistName, definitions, (d) => d.name, (d) => !!storeId && d.storeIds.includes(storeId))
+            const { person: userMatch } = matchPersonAndDepartment({ person: raw.personName, department: raw.department }, people, allDepartments, storeId)
 
             return {
                 rowIndex: raw.rowIndex,
@@ -122,7 +123,7 @@ export const checklistBulkImportService = {
             rows,
             checklists: definitions.map((d) => ({ id: d.id, name: d.name })),
             stores: allStores,
-            users: allUsers.map((u) => ({ id: u.id, name: userLabel(u), email: u.email })),
+            users: people.map(({ id, name, email, occupation }) => ({ id, name, email, occupation })),
         }
     },
 
@@ -142,7 +143,6 @@ export const checklistBulkImportService = {
         let assigneesAdded = 0
         const failed: { definitionId: string; message: string }[] = []
 
-    
         for (const [definitionId, group] of groups) {
             try {
                 const existing = await checklistDefinitionService.getById(definitionId)
@@ -155,23 +155,28 @@ export const checklistBulkImportService = {
                 const validIds = new Set(stillValid.filter((u) => u.storeId && storeSet.has(u.storeId)).map((u) => u.id))
                 const unionedAssigneeIds = candidateAssigneeIds.filter((id) => validIds.has(id))
 
-             
+
                 const nextOpens = schedule.opensTime ?? existing.opensTime ?? undefined
                 const nextCutoff = schedule.cutoffTime ?? existing.cutoffTime ?? undefined
                 const keptLateUntil = existing.lateUntilTime
                     && !lateWindowProblem({ recurrence: existing.recurrence, opensTime: nextOpens, cutoffTime: nextCutoff, lateUntilTime: existing.lateUntilTime })
                     ? existing.lateUntilTime
                     : undefined
+                if (schedule.startDate && existing.endDate && new Date(schedule.startDate) > new Date(existing.endDate)) {
+                    throw AppError.badRequest(`${existing.name} ends before the new start date. Change its last day first.`)
+                }
                 const input: UpdateChecklistDefinitionInput = {
-                   
                     version: existing.version,
                     name: existing.name,
                     description: existing.description ?? undefined,
                     storeIds: unionedStoreIds,
                     recurrence: existing.recurrence,
                     startDate: schedule.startDate ?? new Date(existing.startDate).toISOString(),
-                    opensTime: schedule.opensTime ?? existing.opensTime ?? undefined,
-                    cutoffTime: schedule.cutoffTime ?? existing.cutoffTime ?? undefined,
+                    endDate: existing.endDate ? new Date(existing.endDate).toISOString() : null,
+                    exhibitionRanges: existing.exhibitionRanges?.map(({ start, end, location, venue, venueClass }) => ({ start, end, location, venue, venueClass })),
+                    occurrenceDays: existing.occurrenceDays,
+                    opensTime: nextOpens,
+                    cutoffTime: nextCutoff,
                     lateUntilTime: keptLateUntil,
                     assigneeIds: unionedAssigneeIds,
                     reviewerIds: existing.reviewerIds.length ? existing.reviewerIds : undefined,

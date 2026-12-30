@@ -87,8 +87,8 @@ export const PersonChecklistView = ({
   );
 
   const goToTasks = (category: 'task' | 'issue' | 'delegation') =>
-    navigate(`/tasks?assigneeIds=${personId}&category=${category}`);
-  const goToTickets = () => navigate(`/tickets?assigneeIds=${personId}`);
+    navigate(`/tasks?assigneeIds=${personId}&category=${category}`, { viewTransition: true });
+  const goToTickets = () => navigate(`/tickets?assigneeIds=${personId}`, { viewTransition: true });
 
   const countDoneTotal = (list: Task[]) => ({ done: list.filter((t) => t.status === 'done').length, total: list.length });
   const taskStats = countDoneTotal(periodTasks.filter(CATEGORY_PREDICATES.task));
@@ -115,7 +115,7 @@ export const PersonChecklistView = ({
     ['Still open (not counted yet)', checklist?.open ?? 0],
     ['Sent back', checklist?.sentBack ?? 0],
     ['Answers checked', checklist?.answersChecked ?? 0],
-    ['Answers right % (compliance)', checklist && checklist.answersChecked > 0 ? exportWholePct(checklist.compliancePct) : null],
+    ['Compliance % (checked answers that were right)', checklist && checklist.answersChecked > 0 ? exportWholePct(checklist.compliancePct) : null],
     [],
     ['Tickets and delegations due in this period', 'Value'],
     ['Due', workDue],
@@ -136,7 +136,7 @@ export const PersonChecklistView = ({
     { key: 'issue', label: 'Issue', onClick: () => goToTasks('issue'), ...issueStats },
     { key: 'delegation', label: 'Delegation', onClick: () => goToTasks('delegation'), ...delegationStats },
     { key: 'ticket', label: 'Ticket', onClick: goToTickets, ...ticketStats },
-    { key: 'todo', label: 'Todo Task', onClick: () => navigate(`/tasks?assigneeIds=${personId}`), ...todoStats },
+    { key: 'todo', label: 'Todo Task', onClick: () => navigate(`/tasks?assigneeIds=${personId}`, { viewTransition: true }), ...todoStats },
   ];
 
   const workEmpty = !workLoading && !taskTotals.isPending && !taskTotals.isError
@@ -192,7 +192,7 @@ export const PersonChecklistView = ({
                 hint={onTimeOfFinished !== null && m.completed < checklistDue ? `${formatWholePct(onTimeOfFinished)} of the ones filled were on time` : undefined}
               />
               <BigStat
-                label="Answers right"
+                label="Compliance"
                 value={m.answersChecked > 0 ? pctText(m.compliancePct) : null}
                 valueClassName={m.compliancePct === null ? undefined : rateToneClass(m.compliancePct)}
                 detail={m.answersChecked > 0 ? `${m.answersChecked} answers checked` : 'No scored answers'}

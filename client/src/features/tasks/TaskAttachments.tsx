@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Paperclip } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useConfirm } from '../../components';
 import { AttachmentGrid, type AttachmentGridItem } from '../../components/attachmentGrid';
@@ -10,7 +9,6 @@ import { useFileDrop } from '../../lib/useFileDrop';
 import { useUploadTaskAttachmentsMutation, useDeleteTaskAttachmentMutation } from './hook';
 import { AttachFilesToolbar } from './AttachFilesToolbar';
 import type { TaskAttachment } from '../../api/task';
-import { DETAIL_SECTION_HEADING, DETAIL_SECTION_TILE } from '../tickets/detail/detailConstants';
 
 interface TaskAttachmentsProps {
   taskId: string;
@@ -72,11 +70,12 @@ export const TaskAttachments = ({ taskId, attachments, canEdit, canRemove = canE
       aria-label="Files"
       {...drop.bind}
     >
-      <h3 className={DETAIL_SECTION_HEADING}>
-        <span className={DETAIL_SECTION_TILE} aria-hidden="true"><Paperclip size={14} strokeWidth={2.25} /></span>
-        Files
-        {attachments.length > 0 && <span className="tabular-nums font-semibold text-text-light">({attachments.length})</span>}
-      </h3>
+      <div className="flex min-h-8 items-center justify-between gap-2 -mr-2.5 pointer-coarse:-mr-3.5">
+        <h3 className="t-card font-display font-bold text-text">
+          Files{attachments.length > 0 && <span className="font-semibold tabular-nums text-text-muted"> {attachments.length}</span>}
+        </h3>
+        {canEdit && <AttachFilesToolbar onFiles={(list) => send(Array.from(list))} disabled={upload.isPending} />}
+      </div>
 
       {gridItems.length > 0 && (
         <AttachmentGrid
@@ -87,17 +86,9 @@ export const TaskAttachments = ({ taskId, attachments, canEdit, canRemove = canE
         />
       )}
 
-      {canEdit && (
-        <div className="flex flex-wrap items-center gap-2">
-          <AttachFilesToolbar bordered onFiles={(list) => send(Array.from(list))} disabled={upload.isPending} />
-          {upload.isPending ? (
-            <UploadProgress count={sending} fraction={progress} />
-          ) : (
-            <span className="t-meta text-text-muted max-sm:hidden">
-              Drop files here. {TASK_FILE_RULE.summary}
-            </span>
-          )}
-        </div>
+      {upload.isPending && <UploadProgress count={sending} fraction={progress} />}
+      {canEdit && !upload.isPending && attachments.length === 0 && (
+        <p className="t-meta text-text-muted max-sm:hidden">Drop files here. {TASK_FILE_RULE.summary}</p>
       )}
     </section>
   );

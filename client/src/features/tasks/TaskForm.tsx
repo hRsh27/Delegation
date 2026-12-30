@@ -8,8 +8,8 @@ import { endOfDay } from './taskDisplay';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Check, FileEdit, Type, AlignLeft, Building2, UserCheck, CalendarDays, Repeat, Flag, AlertCircle, ShieldQuestion } from 'lucide-react';
-import { Input, Modal, DateRangePicker, Button, NoticeBanner, useConfirm } from '../../components';
+import { CheckSquare, Check, FileEdit, Type, AlignLeft, Building2, UserCheck, CalendarDays, Flag, AlertCircle, ShieldQuestion } from 'lucide-react';
+import { Input, Modal, DatePicker, Button, useConfirm } from '../../components';
 import type { DateRangeValue } from '../../components';
 import { useCreateTaskWithAttachmentsMutation, useAssignableUsersQuery } from './hook';
 import { assignableUsersQueryOptions } from '../tickets/hook';
@@ -19,6 +19,7 @@ import { LabelsField } from '../tags/LabelsField';
 import { TaskDescriptionField } from './TaskDescriptionField';
 import { AttachFilesToolbar } from './AttachFilesToolbar';
 import { StagedFileChips } from './StagedFileChips';
+import { leadsDepartment } from '../../lib/departmentHead';
 import { useDepartmentsQuery, useDepartmentsWithHeadQuery } from '../tickets/hook';
 import { useAuth } from '../../context/AuthContext';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
@@ -193,9 +194,8 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
     else setAssigneeIds([]);
   };
 
-  const headOfDepartment = (user?.role === 'MANAGER' || user?.role === 'SENIOR') ? user.departmentId ?? null : null;
   const involvedDepartmentIds = [...new Set([departmentId, ...assigneeIds.map(userDepartmentOf)].filter((id): id is string => !!id))];
-  const approvalDepartmentIds = involvedDepartmentIds.filter((id) => id !== headOfDepartment && (!headDepartmentIds || headDepartmentIds.has(id)));
+  const approvalDepartmentIds = involvedDepartmentIds.filter((id) => !leadsDepartment(user, id) && (!headDepartmentIds || headDepartmentIds.has(id)));
   const needsHeadOk = approvalDepartmentIds.length > 0 && !saveAsDraft;
   const approvalDepartmentNames = approvalDepartmentIds.map((id) => departments?.find((d) => d.id === id)?.name).filter((n): n is string => !!n);
   const approvalNamesLabel = approvalDepartmentNames.length > 1
@@ -287,7 +287,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
       role="alert"
       className="flex items-start gap-1.5 t-meta font-display font-medium text-danger outline-none"
     >
-      <AlertCircle size={16} className="shrink-0 mt-px" aria-hidden />
+      <AlertCircle size={14} className="shrink-0 mt-px" aria-hidden />
       <span>{errorMessage(mutation.error, "Couldn't create the delegation. Try again.")}</span>
     </p>
   ) : (
@@ -303,17 +303,20 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
   return (
     <Modal
       open
-      hideHeader
       onClose={onClose}
       dirty={hasInput}
       size="2xl"
+      icon={<CheckSquare className="w-5 h-5" />}
       title="New delegation"
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
+      headerClassName="border-b-0"
+      footerClassName="border-t-0"
+      closeButtonClassName="sm:hidden"
       footer={
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full gap-3">
           <div className="min-w-0 sm:flex-1">{statusLine}</div>
 
-          <div className={`grid ${canSaveDraft ? 'grid-cols-2' : 'grid-cols-1'} sm:flex sm:items-center sm:justify-end gap-2 sm:gap-3 shrink-0`}>
+          <div className={`grid ${canSaveDraft ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-1'} sm:flex sm:items-center sm:justify-end gap-2 sm:gap-3 shrink-0`}>
             <Button type="button" variant="outline" size="sm" onClick={() => void cancel()} disabled={isBusy} className="hidden sm:inline-flex font-display">
               Cancel
             </Button>
@@ -328,7 +331,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
                 isLoading={isDraftBusy}
                 className="font-display"
               >
-                {!isDraftBusy && <FileEdit size={16} />}
+                {!isDraftBusy && <FileEdit size={14} strokeWidth={2.5} />}
                 {isDraftBusy ? 'Saving…' : 'Save draft'}
               </Button>
             )}
@@ -357,10 +360,12 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
         aria-busy={isBusy}
       >
         <div className="flex flex-col gap-5 min-w-0">
+          <StepHeading step={1} title="What needs to be done" />
+
           <FormField
             label="Title"
             htmlFor="title"
-            icon={<Type size={16} className="text-text-light" />}
+            icon={<Type size={14} className="text-text-light" />}
             required
             error={errors.title?.message}
           >
@@ -375,7 +380,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
 
           <FormField
             label="Description"
-            icon={<AlignLeft size={16} className="text-text-light" />}
+            icon={<AlignLeft size={14} className="text-text-light" />}
             optional
           >
             <Controller
@@ -386,7 +391,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
                   value={field.value ?? ''}
                   onChange={field.onChange}
                   rows={5}
-                  placeholder="e.g. Check every counter's hallmark records against the register, note any gaps, and send the list to the manager by Friday."
+                  placeholder="e.g. Check the hallmark records against the register and note any gaps."
                   toolbar={<AttachFilesToolbar onFiles={(list) => setFiles((prev) => [...prev, ...Array.from(list)])} disabled={isBusy} />}
                 >
                   {files.length > 0 && (
@@ -399,23 +404,12 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
         </div>
 
         <div className={FORM_PANEL_CLASS}>
-          <StepHeading title="Who and when" />
-
-          {needsHeadOk && (
-            <NoticeBanner tone="warning" icon={ShieldQuestion}>
-              <span className="font-semibold">
-                {approvalDepartmentNames.length > 1
-                  ? `The ${approvalNamesLabel} heads each approve this first.`
-                  : approvalNamesLabel ? `The ${approvalNamesLabel} head approves this first.` : 'The department head approves this first.'}
-              </span>{' '}
-              Work starts once {approvalDepartmentNames.length > 1 ? 'every head says' : 'they say'} yes. If one declines, you will see why.
-            </NoticeBanner>
-          )}
+          <StepHeading step={2} title="Who and when" />
 
           <div id={DEPARTMENT_FIELD_ID}>
             <FormField
               label="Department"
-              icon={<Building2 size={16} className="text-text-light" />}
+              icon={<Building2 size={14} className="text-text-light" />}
               required={ownScopeOnly}
               optional={!ownScopeOnly}
               hint={ownScopeOnly ? 'For another team, its manager picks the person.' : undefined}
@@ -443,10 +437,24 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
             </FormField>
           </div>
 
+          {needsHeadOk && (
+            <p role="status" className="flex items-start gap-1.5 t-meta font-display text-text-secondary">
+              <ShieldQuestion className="mt-0.5 size-4 shrink-0 text-text-muted" aria-hidden />
+              <span className="min-w-0">
+                <span className="font-semibold text-text">
+                  {approvalDepartmentNames.length > 1
+                    ? `The ${approvalNamesLabel} heads each approve this first.`
+                    : approvalNamesLabel ? `The ${approvalNamesLabel} head approves this first.` : 'The department head approves this first.'}
+                </span>{' '}
+                Work starts after that.
+              </span>
+            </p>
+          )}
+
           {canName && (
             <FormField
               label="Assign to"
-              icon={<UserCheck size={16} className="text-text-light" />}
+              icon={<UserCheck size={14} className="text-text-light" />}
               optional
               hint="The first person is the main owner."
             >
@@ -462,7 +470,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
 
           <FormField
             label="Due"
-            icon={<CalendarDays size={16} className="text-text-light" />}
+            icon={<CalendarDays size={14} className="text-text-light" />}
             optional
             hint="No due date, no score."
           >
@@ -470,37 +478,29 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
               value={dateRange}
               onChange={setDateRange}
             />
-            <DateRangePicker
-              tiles
-              showTime
-              value={dateRange}
-              onChange={setDateRange}
-              dueOnly
-              hidePresets
+            <DatePicker
+              due
+              hideQuickPicks
+              value={dateRange.to}
+              onChange={(to) => setDateRange((range) => ({ from: to && range.from && range.from > to ? null : range.from, to }))}
               placeholder="Choose a due day"
               minDate={new Date()}
             />
           </FormField>
 
-          <FormField
-            label="Repeat"
-            icon={<Repeat size={16} className="text-text-light" />}
-            optional
-          >
-            <RepeatPicker
-              enabled={repeatOn}
-              onEnabledChange={setRepeatOn}
-              draft={repeat}
-              onDraftChange={setRepeat}
-              result={repeatResult}
-              dueDate={dueIso}
-              disabled={isBusy}
-            />
-          </FormField>
+          <RepeatPicker
+            enabled={repeatOn}
+            onEnabledChange={setRepeatOn}
+            draft={repeat}
+            onDraftChange={setRepeat}
+            result={repeatResult}
+            dueDate={dueIso}
+            disabled={isBusy}
+          />
 
           <FormField
             label="Priority"
-            icon={<Flag size={16} className="text-text-light" />}
+            icon={<Flag size={14} className="text-text-light" />}
           >
             <Controller
               control={control}

@@ -158,7 +158,7 @@ const TaskTimelineComponent = ({
                                   title="Newly assigned to you"
                                 />
                               )}
-                              <span className="t-meta font-semibold text-text-secondary tracking-tight truncate">
+                              <span data-view-key={task.id} className="t-meta font-semibold text-text-secondary tracking-tight truncate">
                                 {task.title}
                               </span>
                             </span>
@@ -245,7 +245,7 @@ const TaskTimelineComponent = ({
                       className={`absolute left-0 top-0 bottom-0 w-1 ${PRIORITY_MAP[task.priority].bar}`}
                     />
                     <div className="flex flex-col min-w-0">
-                      <span className="t-meta font-semibold text-text-secondary tracking-tight truncate">
+                      <span data-view-key={task.id} className="t-meta font-semibold text-text-secondary tracking-tight truncate">
                         {task.title}
                       </span>
                       <span className="t-meta font-medium text-text-muted truncate">

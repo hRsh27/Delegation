@@ -5,8 +5,6 @@ import { CalendarOff, CalendarPlus, Plus, Search } from 'lucide-react';
 import { CreateButton } from '../../components/createButton';
 import { Combobox, EmptyState, Fab, InlineError, SearchField, Skeleton, SlidingTabs, ViewToggle, useConfirm, type SlidingTabOption, type ViewTab } from '../../components';
 import { StatusFigureStats, type StatusFigureItem } from '../dashboard/StatusFigureStats';
-import { StatusPhoneStrip } from '../dashboard/StatusPhoneStrip';
-import { doneTone, plainTone, type StatusPhoneItem } from '../dashboard/statusPhoneItems';
 import { useAuth } from '../../context/AuthContext';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { LEAVE_RECORDER_ROLES } from '../../api/auth';
@@ -38,6 +36,7 @@ import {
   type Show,
   type StatusFilter,
 } from './leaveDisplay';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const VIEW_TABS: ViewTab<LeaveView>[] = [
   { key: 'cards', label: 'Cards' },
@@ -52,15 +51,11 @@ const SHOW_ITEMS: readonly StatusFigureItem<Show>[] = [
   { key: 'recent', kind: 'completed', label: 'Last 30 days', short: 'Past', help: 'Leave that ended in the last 30 days. Tap to show only these, tap again to show all.' },
 ];
 
-/** Delegation's one-row phone strip; the full cards take over from 640px up. */
-const SHOW_PHONE_ITEMS: readonly StatusPhoneItem<Show>[] = [
-  { key: 'all', label: 'All', tone: plainTone },
-  { key: 'now', label: 'Away now', tone: plainTone },
-  { key: 'coming', label: 'Coming', tone: plainTone },
-  { key: 'recent', label: 'Past', tone: doneTone, labelTone: 'text-success' },
-];
-
 const isOneOf = <T extends string>(options: readonly T[], value: string | null): value is T => !!value && (options as readonly string[]).includes(value);
+
+/** What needs the person looking, ahead of the figures and the calendar: requests to decide, then their own. */
+const FIRST_GROUPS: ReadonlySet<GroupKey> = new Set(['decide', 'mine']);
+const longestWaitingFirst = (a: LeaveEntry, b: LeaveEntry) => a.createdAt.localeCompare(b.createdAt);
 
 export const LeavePage = () => {
   const confirm = useConfirm();
@@ -97,6 +92,7 @@ export const LeavePage = () => {
     });
   }, [setParams]);
   const setView = useCallback((next: LeaveView) => setParam('view', next, 'cards'), [setParam]);
+  const { stageRef, swapView } = useViewSwap(view, setView);
   const setStatus = useCallback((next: StatusFilter) => setParam('status', next, 'all'), [setParam]);
   const setQuery = useCallback((next: string) => {
     setQueryState(next);
@@ -107,13 +103,13 @@ export const LeavePage = () => {
   const listed = useMemo(() => all.filter((e) => groupOf(e, today) !== null), [all, today]);
 
   const departmentOptions = useMemo(() => {
-    const names = [...new Set(listed.map((e) => e.departmentName).filter((n): n is string => !!n))].sort((a, b) => a.localeCompare(b));
-    return names.map((n) => ({ value: n, label: n }));
+    const names = new Map(listed.flatMap((e) => (e.departmentId && e.departmentName ? [[e.departmentId, e.departmentName] as const] : [])));
+    return [...names].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
   }, [listed]);
 
   const { scoped, statusCounts, phaseCounts, hasApproved, upcoming } = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const inScope = listed.filter((e) => (!department || e.departmentName === department)
+    const inScope = listed.filter((e) => (!department || e.departmentId === department)
       && (!needle || [e.userName, e.departmentName, e.reason].some((v) => v?.toLowerCase().includes(needle))));
     const byStatus: Record<StatusFilter, number> = { all: inScope.length, pending: 0, approved: 0, declined: 0 };
     const byPhase: Record<Show, number> = { all: 0, now: 0, coming: 0, recent: 0 };
@@ -137,13 +133,17 @@ export const LeavePage = () => {
     scoped.forEach((e) => {
       const key = groupOf(e, today);
       if (!key) return;
-      if (status !== 'all' && STATUS_FILTER_OF[e.status] !== status) return;
-      if (show !== 'all' && key !== show) return;
+      // What needs the person looking stays put while the filters below it change.
+      if (!FIRST_GROUPS.has(key) && ((status !== 'all' && STATUS_FILTER_OF[e.status] !== status) || (show !== 'all' && key !== show))) return;
       buckets[key].push(e);
     });
     buckets.recent.reverse();
+    buckets.decide.sort(longestWaitingFirst);
     return GROUP_ORDER.map((key) => ({ key, entries: buckets[key] })).filter((g) => g.entries.length > 0);
   }, [scoped, status, show, today]);
+
+  const firstGroups = useMemo(() => groups.filter((g) => FIRST_GROUPS.has(g.key)), [groups]);
+  const restGroups = useMemo(() => groups.filter((g) => !FIRST_GROUPS.has(g.key)), [groups]);
 
   const showItems = useMemo<StatusFigureItem<Show>[]>(() => {
     const weekEnd = addDays(today, WEEK);
@@ -225,8 +225,8 @@ export const LeavePage = () => {
       <div className="flex flex-wrap items-center gap-2 max-sm:contents">
         <p className="hidden min-w-0 flex-1 t-meta font-display text-text-muted sm:block">
           {canRecordOthers
-            ? 'People on leave are skipped for checklists, so their score does not drop. Requests nobody decides are approved automatically.'
-            : 'Ask for days off here. Once your HOD approves, your checklists are skipped on those days. If nobody decides, it is approved automatically.'}
+            ? 'People on leave are skipped for checklists, so their score does not drop. A request waits until someone decides on it.'
+            : 'Ask for days off here. Once your HOD, Admin or PC approves, your checklists are skipped on those days.'}
         </p>
         {!readOnly && <CreateButton label={createLabel} onClick={openForm} className="hidden md:inline-flex" />}
       </div>
@@ -240,12 +240,15 @@ export const LeavePage = () => {
 
       {isError && <InlineError message="We couldn't load the leave list. Check your connection and try again." onRetry={() => { void refetch(); }} />}
 
+      {firstGroups.length > 0 && (
+        <div className="flex flex-col gap-4">
+          <LeaveViews view={view} groups={firstGroups} today={today} isBusy={isBusy} actionsFor={actionsFor} />
+        </div>
+      )}
+
       {ready && hasApproved && (
         <>
-          <StatusPhoneStrip label="Show leave" items={SHOW_PHONE_ITEMS} counts={phaseCounts} active={show} onToggle={toggleShow} />
-          <div className="hidden sm:block">
-            <StatusFigureStats label="Show leave" items={showItems} counts={phaseCounts} active={show} onToggle={toggleShow} phoneCompact phoneNoIcon />
-          </div>
+          <StatusFigureStats label="Show leave" items={showItems} counts={phaseCounts} active={show} onToggle={toggleShow} />
           <WeekStrip entries={upcoming} today={today} />
         </>
       )}
@@ -270,7 +273,7 @@ export const LeavePage = () => {
           </div>
           <SlidingTabs label="Status" value={status} options={statusTabs} onChange={pickStatus} size="sm" fill="stack" />
           <div className="hidden sm:ml-auto sm:block">
-            <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey="view:leave" />
+            <ViewToggle tabs={VIEW_TABS} value={view} onChange={swapView} storageKey="view:leave" />
           </div>
         </div>
       )}
@@ -281,7 +284,7 @@ export const LeavePage = () => {
           title="Nobody is on leave"
           description={canRecordOthers
             ? 'Record leave when someone is away on a working day, so their checklists are skipped and their score stays fair.'
-            : 'Need a day off? Ask here. Your HOD approves it and your checklists are skipped on those days.'}
+            : 'Need a day off? Ask here. Your HOD, Admin or PC approves it and your checklists are skipped on those days.'}
           action={readOnly ? undefined : { label: createLabel, icon: Plus, onClick: openForm }}
         />
       )}
@@ -290,7 +293,11 @@ export const LeavePage = () => {
         <EmptyState icon={Search} title="No leave matches" description="Try another name, status or department." action={{ label: 'Clear search and filters', onClick: clearFilters }} />
       )}
 
-      {ready && groups.length > 0 && <LeaveViews view={view} groups={groups} today={today} isBusy={isBusy} actionsFor={actionsFor} />}
+      {ready && restGroups.length > 0 && (
+        <div ref={stageRef} className="relative flex flex-col gap-4">
+          <LeaveViews view={view} groups={restGroups} today={today} isBusy={isBusy} actionsFor={actionsFor} />
+        </div>
+      )}
 
       {!readOnly && (
         <Fab
@@ -298,7 +305,7 @@ export const LeavePage = () => {
           actions={[{
             key: 'leave',
             label: createLabel,
-            description: canRecordOthers ? 'Skip their checklists for the days they are away' : 'Your HOD approves it',
+            description: canRecordOthers ? 'Skip their checklists for the days they are away' : 'Your HOD, Admin or PC approves it',
             icon: CalendarPlus,
             onClick: openForm,
           }]}

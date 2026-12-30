@@ -17,6 +17,7 @@ type P = ReturnType<typeof person>
 const ctx = (over: Partial<Parameters<typeof workingPeople<P>>[1]> = {}) => ({
     daily: true,
     holiday: false,
+    openDepartmentIds: new Set<string>(),
     weekday: MONDAY,
     activeWeekdays: null,
     extras: [] as ExtraDayRule[],
@@ -69,6 +70,14 @@ describe("who works on a given day", () => {
         expect(ids(workingPeople(team, ctx({ holiday: true, extras })))).toEqual(["bob"])
     })
 
+    it("keeps only the open departments working on a holiday, each person still taking their own week off", () => {
+        const store = [person("anna"), person("gita", { departmentId: "sales" }), person("hari", { departmentId: "sales", off: [MONDAY] }), person("ivan", { departmentId: null })]
+        const openDepartmentIds = new Set(["sales"])
+        expect(ids(workingPeople(store, ctx({ holiday: true, openDepartmentIds })))).toEqual(["gita"])
+        expect(ids(workingPeople(store, ctx({ holiday: true, openDepartmentIds, daily: false })))).toEqual(["gita", "hari"])
+        expect(workingPeople(store, ctx({ holiday: true, openDepartmentIds, activeWeekdays: [2, 3] }))).toEqual([])
+    })
+
     it("lets an extra day override a person's week off and the checklist's own days", () => {
         const extras: ExtraDayRule[] = [{ scope: "ALL", targetIds: [] }]
         expect(ids(workingPeople(team, ctx({ weekday: SUNDAY, activeWeekdays: [1, 2, 3, 4, 5, 6], extras })))).toEqual(["anna", "bob"])
@@ -101,7 +110,7 @@ describe("store-only checklists on an off day", () => {
 
 describe("holiday runs left out of scores", () => {
     const anna = person("anna")
-    const run = (over: Partial<{ recurrence: string; complete: boolean; onHoliday: boolean }> = {}) =>
+    const run = (over: Partial<{ recurrence: string; complete: boolean; onHoliday: boolean; staysOpen: boolean }> = {}) =>
         ({ recurrence: "DAILY", complete: false, storeId: "solan", onHoliday: true, ...over })
 
     it("leaves out an unfinished run on a holiday nobody was asked to work", () => {
@@ -116,6 +125,7 @@ describe("holiday runs left out of scores", () => {
         expect(isIdleHolidayRunFor(run({ recurrence: "ONE_TIME" }), [], [anna])).toBe(false)
         expect(isIdleHolidayRunFor(run({ complete: true }), [], [anna])).toBe(false)
         expect(isIdleHolidayRunFor(run({ onHoliday: false }), [], [anna])).toBe(false)
+        expect(isIdleHolidayRunFor(run({ recurrence: "WEEKLY", staysOpen: true }), [], [anna])).toBe(false)
     })
 
     it("counts the run when an extra day covers its people or its store", () => {

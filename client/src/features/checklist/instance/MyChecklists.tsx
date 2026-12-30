@@ -1,21 +1,19 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useDoneLast } from '../../../lib/useDoneLast';
 import { useRefreshOnNewDay } from '../useRefreshOnNewDay';
-import { AlertCircle, Undo2, ClipboardCheck, Store, ChevronRight, Clock, AlarmClock, ArrowDownAZ, Repeat, User, LayoutList, Table2, Kanban, Rows3, ArrowUpDown, Building2, ShieldCheck, Users, X, type LucideIcon } from 'lucide-react';
+import { useRefreshOnClosing } from '../useRefreshOnClosing';
+import { Undo2, ClipboardCheck, History, Store, ChevronRight, Clock, AlarmClock, ArrowDownAZ, Repeat, User, LayoutList, Table2, Kanban, Rows3, ArrowUpDown, Building2, ShieldCheck, Users, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
-import { Skeleton, PageNav, ViewToggle, EmptyState, InlineError, PANEL_CLASS, type ViewTab, PageBackButton } from '../../../components';
+import { IconChip, Skeleton, SmoothShow, PageNav, ViewToggle, EmptyState, InlineError, PANEL_CLASS, type ViewTab, PageBackButton } from '../../../components';
 import { CreatedRangeBanner, CreatedRangePicker } from '../../../components/createdRangeBanner';
 import { useCreatedRange } from '../../../lib/createdRange';
 import {
   OptionsSheet, OptionSection, OptionSegmented, OptionSelect, ChoiceChip, ChoiceIcon, ChoiceWrap, ChoiceClear,
 } from '../../../components/optionsSheet';
-import { avatarColorClass } from '../../../lib/avatarColors';
-import { getInitials } from '../../../lib/getInitials';
-import { toggleValue } from '../../../lib/toggleValue';
 import { useIsMobile, useMediaQuery } from '../../../lib/useMediaQuery';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../../context/AuthContext';
-import { OWN_SCOPE_ROLES } from '../../../api/auth';
+import { ADMIN_AREA_ROLES, AUDIT_TEAM_ROLES, OWN_SCOPE_ROLES } from '../../../api/auth';
 import { useMyChecklistInstancesPageQuery, useMyFocusChecklistsQuery, useChecklistInstanceSummaryQuery, useAssignableUsersQuery, useDepartmentsQuery } from '../hook';
 import { useStoresQuery } from '../../tickets/hook';
 import { toFilterPeople } from '../../../lib/filterPeople';
@@ -24,19 +22,25 @@ import { ChecklistCadenceTabs, ChecklistScopeTabs } from './ChecklistListTabs';
 import { ChecklistQuestionList } from './ChecklistQuestionList';
 import { ChecklistQuestionFeed, FeedSkeleton } from './ChecklistQuestionFeed';
 import { useMyProfileQuery } from '../../settings/hook';
-import { useCadenceTab } from './useCadenceTab';
+import { cadenceNoun, countRuns, useCadenceTab } from './useCadenceTab';
+import { cadenceRange, isDatedCadence, OWN_WINDOW, withYesterday, type DayRange } from './cadenceWindow';
+import { UpcomingChecklists } from './UpcomingChecklists';
 import { CompletedGroup } from './CompletedGroup';
 import { ChecklistInstanceTable } from './ChecklistInstanceTable';
 import { ChecklistInstanceBoard } from './ChecklistInstanceBoard';
 import { isSendBackLocking } from './sendBackLock';
+import { DangerStrip, MissedStrip } from './DangerStrip';
+import { isSubmittedStatus } from './PhotoRemovalContext';
 import { MyChecklistsQuickStats, type MyChecklistsQuickFilterKey, type MyChecklistsQuickFilterCounts } from './MyChecklistsQuickStats';
-import { RECURRENCE_LABEL, VERIFICATION_STATUS_LABEL, VERIFICATION_CHIP, todayPeriodBoundIso, instanceDeadline, isChecklistVisibleInWindow, isInstanceEnded, isInstanceEndedToday, isInstanceInLateWindow } from '../checklistDisplay';
+import { RECURRENCE_LABEL, VERIFICATION_STATUS_LABEL, VERIFICATION_CHIP, todayPeriodBoundIso, instanceDeadline, isChecklistVisibleInWindow, isInstanceEnded, isInstanceInLateWindow, isPastAudit, getInstanceView } from '../checklistDisplay';
+import { isPointsScored } from '../pointsScore';
 import { useNow } from '../../../lib/useNow';
 import { windowLabel } from '../../scores/useScoreWindow';
-import { UserMultiSelect } from '../../../components/userMultiSelect';
+import { PeoplePicker } from '../../../components/userMultiSelect';
 import { readCsv, readOneOf, useUrlSync } from '../../../lib/useUrlSync';
 import type { ChecklistInstance, ChecklistInstanceStatus, ChecklistVerificationStatus } from '../../../api/checklistInstances';
 import type { ChecklistRecurrence } from '../../../api/checklistDefinitions';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 type View = 'list' | 'board' | 'table';
 /** What the list area shows: a picked view, the questions-only links, or (phones, one cadence) every question to answer in place. */
@@ -48,7 +52,7 @@ const VIEW_TABS: ViewTab<View>[] = [
 ];
 
 type SortKey = 'recent' | 'dueSoonest' | 'titleAsc';
-const SORT_LABEL: Record<SortKey, string> = { recent: 'Most recent', dueSoonest: 'Due soonest', titleAsc: 'Title A-Z' };
+const SORT_LABEL: Record<SortKey, string> = { recent: 'Today first', dueSoonest: 'Due soonest', titleAsc: 'Title A-Z' };
 const SORT_ICON: Record<SortKey, typeof Clock> = { recent: Clock, dueSoonest: AlarmClock, titleAsc: ArrowDownAZ };
 const SORT_COMPARATORS: Record<SortKey, (a: ChecklistInstance, b: ChecklistInstance) => number> = {
   recent: () => 0,
@@ -56,15 +60,18 @@ const SORT_COMPARATORS: Record<SortKey, (a: ChecklistInstance, b: ChecklistInsta
   titleAsc: (a, b) => a.title.localeCompare(b.title),
 };
 
-const isRunDone = (i: ChecklistInstance) => i.items.length > 0 && i.items.every((it) => it.isDone);
+const isRunAnswered = (i: ChecklistInstance) => i.items.length > 0 && i.items.every((it) => it.isDone);
+const isRunDone = (i: ChecklistInstance) => isRunAnswered(i) && isSubmittedStatus(i.verificationStatus);
 
 const needsAction = (i: ChecklistInstance) =>
   i.verificationStatus === 'REJECTED' ||
-  (i.verificationStatus === 'NOT_SUBMITTED' && isRunDone(i)) ||
-  (i.recurrence === 'ONE_TIME' && !isRunDone(i));
+  (i.verificationStatus === 'NOT_SUBMITTED' && isRunAnswered(i)) ||
+  (i.recurrence === 'ONE_TIME' && !isRunAnswered(i));
 
 type GroupByKey = 'recurrence' | 'store' | 'person';
 const GROUP_BY_LABEL: Record<GroupByKey, string> = { recurrence: 'Recurrence', store: 'Store', person: 'Person' };
+/** Audits stand on their own, after the checklists, however often they repeat. */
+const AUDITS_GROUP = 'Audits';
 const GROUP_BY_ICON: Record<GroupByKey, typeof Repeat> = { recurrence: Repeat, store: Store, person: User };
 const SORT_KEYS = Object.keys(SORT_LABEL) as SortKey[];
 const GROUP_KEYS = Object.keys(GROUP_BY_LABEL) as GroupByKey[];
@@ -76,31 +83,8 @@ const QUICK_FILTER_LABEL: Record<MyChecklistsQuickFilterKey, string> = {
   pending: 'Not done', completed: 'Done today', due: 'In time', overdue: 'Missed',
 };
 const QUICK_FILTER_KEYS = Object.keys(QUICK_FILTER_LABEL) as MyChecklistsQuickFilterKey[];
-const QUICK_FILTER_STATUS: Record<MyChecklistsQuickFilterKey, ChecklistInstanceStatus> = {
-  pending: 'OPEN', completed: 'COMPLETED', due: 'DUE', overdue: 'OVERDUE',
-};
 
 const CARD_GRID = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
-
-const DANGER_STRIP = 'flex min-h-11 w-full items-center gap-3 rounded-lg bg-alert py-2 pl-2 pr-3 text-left text-white';
-
-const DangerStrip = ({ icon: Icon, children, onClick }: { icon: LucideIcon; children: ReactNode; onClick?: () => void }) => {
-  const body = (
-    <>
-      <span className="flex items-center justify-center size-8 rounded-full bg-white/20 text-white shrink-0">
-        <Icon size={16} strokeWidth={2.5} aria-hidden />
-      </span>
-      {children}
-    </>
-  );
-  return onClick ? (
-    <button type="button" onClick={onClick} className={cn(DANGER_STRIP, 'cursor-pointer outline-none transition-[filter,transform] duration-150 ease-out hover:brightness-110 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-alert/40 focus-visible:ring-offset-2 [-webkit-tap-highlight-color:transparent]')}>
-      {body}
-    </button>
-  ) : (
-    <div role="alert" className={DANGER_STRIP}>{body}</div>
-  );
-};
 
 const PAGE_SIZE = 50;
 const NO_INSTANCES: ChecklistInstance[] = [];
@@ -178,6 +162,7 @@ export const MyChecklists = () => {
   const [pickedView, setView] = useState<View>('board');
   const isNarrow = useMediaQuery(NARROW_QUERY);
   const view: View = isNarrow ? 'board' : pickedView;
+  const { stageRef, swapView } = useViewSwap(view, setView);
   // A JS check, not a CSS toggle: the feed mounts live answer cards, so it must not also render hidden beside the cards.
   const isPhone = useIsMobile();
   const [sort, setSort] = useState<SortKey>(() => readOneOf(searchParams, 'sort', SORT_KEYS) ?? 'recent');
@@ -203,16 +188,29 @@ export const MyChecklists = () => {
   const { user } = useAuth();
   // Admin/PC can switch a person (e.g. an accounts head) to questions by cadence, with no checklist names.
   const questionView = useMyProfileQuery().data?.checklistQuestionView === true;
-  const listMode: ListMode = (isPhone && cadence && 'feed') || (questionView && 'questions') || view;
+  const listMode: ListMode = (isPhone && cadence && cadence !== 'AUDIT' && 'feed') || (questionView && 'questions') || view;
   const ownScopeOnly = !!user && OWN_SCOPE_ROLES.includes(user.role);
-  const canFillEnded = user?.role === 'ADMIN' || user?.role === 'PC';
   const { data: assignableUsers, isLoading: peopleLoading } = useAssignableUsersQuery(undefined, undefined, undefined, !ownScopeOnly);
   const people = useMemo(() => toFilterPeople(assignableUsers), [assignableUsers]);
   const peopleNameById = useMemo(() => new Map(people.map((p) => [p.id, p.name])), [people]);
 
   const todayBound = todayPeriodBoundIso();
   const windowTo = todayBound.slice(0, 10);
-  const windowFrom = `${windowTo.slice(0, 8)}01`;
+  // Weekly and longer tabs count their own period, with what is already open ahead of its due day.
+  const dated = isDatedCadence(cadence);
+  const ownWindow = OWN_WINDOW[cadenceTab];
+  const figures = cadenceRange(cadence, ownWindow, windowTo);
+  const doneWindow = dated ? figures : { from: windowTo, to: windowTo };
+  // Only Admin and PC look back at what was missed. Everyone else sees a missed one for a day.
+  const seesOldMissed = !!user && ADMIN_AREA_ROLES.includes(user.role);
+  const missed = seesOldMissed ? { status: 'MISSED', ...withYesterday(figures, windowTo) } as const : { status: 'JUST_MISSED' } as const;
+  const lists: Record<MyChecklistsQuickFilterKey, Partial<DayRange> & { status: ChecklistInstanceStatus }> = {
+    pending: { status: 'FILLABLE', ...figures },
+    completed: { status: 'COMPLETED', ...doneWindow },
+    due: { status: 'DUE', ...figures },
+    overdue: missed,
+  };
+  const listed = quickFilter ? lists[quickFilter] : undefined;
   const createdRange = useCreatedRange();
   const rangeFrom = createdRange.range ? new Date(createdRange.range.from).toISOString() : undefined;
   const rangeTo = createdRange.range ? new Date(createdRange.range.to - 1).toISOString() : undefined;
@@ -226,11 +224,13 @@ export const MyChecklists = () => {
   };
   const instanceFilter = {
     ...scope,
-    status: quickFilter ? QUICK_FILTER_STATUS[quickFilter] : undefined,
-    from: rangeFrom ?? (quickFilter === 'completed' ? windowTo : quickFilter ? windowFrom : undefined),
-    to: rangeTo ?? (quickFilter ? windowTo : undefined),
+    status: listed?.status,
+    from: rangeFrom ?? listed?.from,
+    to: rangeTo ?? listed?.to,
+    // Without a figure picked the list is what there is to do now, so older pages have nothing to show.
+    current: !quickFilter || undefined,
   };
-  const { data: instancePage, isPending, isError, refetch, dataUpdatedAt } = useMyChecklistInstancesPageQuery(instanceFilter, { page, limit: PAGE_SIZE });
+  const { data: instancePage, isPending, isPlaceholderData, isError, refetch, dataUpdatedAt } = useMyChecklistInstancesPageQuery(instanceFilter, { page, limit: PAGE_SIZE });
   const allInstances = instancePage?.data ?? NO_INSTANCES;
   const { data: focusRuns } = useMyFocusChecklistsQuery();
   const serverPages = instancePage?.meta.totalPages;
@@ -253,41 +253,47 @@ export const MyChecklists = () => {
     setQuickFilter((prev) => (prev === key ? null : key));
     setPage(1);
   }, []);
-  const clearQuickFilter = useCallback(() => setQuickFilter(null), []);
 
   const clearAllFilters = () => { clearOptions(); setQuickFilter(null); setCadenceTab('ALL'); };
 
-  const { data: summary, isPending: summaryIsPending, isError: summaryIsError, refetch: refetchSummary } = useChecklistInstanceSummaryQuery({ mine: true, ...scope, from: windowFrom, to: windowTo });
-  const { data: todaySummary, isPending: todaySummaryIsPending, isError: todaySummaryIsError, refetch: refetchTodaySummary } = useChecklistInstanceSummaryQuery({ mine: true, ...scope, from: windowTo, to: windowTo });
-  const summaryPending = summaryIsPending || todaySummaryIsPending;
-  const summaryFailed = (summaryIsError && !summary) || (todaySummaryIsError && !todaySummary);
-  const retrySummaries = () => { void refetchSummary(); void refetchTodaySummary(); };
+  const { data: summary, isPending: summaryIsPending, isError: summaryIsError, refetch: refetchSummary } = useChecklistInstanceSummaryQuery({ mine: true, ...scope, ...figures });
+  const { data: todaySummary, isPending: todaySummaryIsPending, isError: todaySummaryIsError, refetch: refetchTodaySummary } = useChecklistInstanceSummaryQuery({ mine: true, ...scope, ...doneWindow });
+  const missedRuns = useMyChecklistInstancesPageQuery({ ...scope, ...missed }, { page: 1, limit: 2 });
+  // The banner is only for the last day.
+  const justMissed = useMyChecklistInstancesPageQuery({ ...scope, status: 'JUST_MISSED' }, { page: 1, limit: 2 }).data;
+  const justMissedCount = justMissed?.meta.total ?? 0;
+  const missedCount = missedRuns.data?.meta.total ?? 0;
+  const summaryPending = summaryIsPending || todaySummaryIsPending || missedRuns.isPending;
+  const summaryFailed = (summaryIsError && !summary) || (todaySummaryIsError && !todaySummary) || (missedRuns.isError && !missedRuns.data);
+  const retrySummaries = () => { void refetchSummary(); void refetchTodaySummary(); void missedRuns.refetch(); };
   const counts = useMemo<MyChecklistsQuickFilterCounts>(() => ({
-    pending: summary?.pending ?? 0,
+    pending: summary?.fillable ?? 0,
     completed: todaySummary?.completed ?? 0,
     due: summary?.due ?? 0,
-    overdue: summary?.missed ?? 0,
-  }), [summary, todaySummary]);
+    overdue: missedCount,
+  }), [summary, todaySummary, missedCount]);
 
   const sortedInstances = useMemo(() => [...allInstances].sort(SORT_COMPARATORS[sort]), [allInstances, sort]);
 
   const now = useNow();
   useRefreshOnNewDay();
+  useRefreshOnClosing(isPlaceholderData || quickFilter === 'overdue' ? 0 : sortedInstances.filter((i) => isInstanceEnded(i, now)).length);
   const instances = useMemo(() => {
-    const open = canFillEnded ? sortedInstances : sortedInstances.filter((i) => !isInstanceEnded(i, now) || isInstanceEndedToday(i, now));
+    if (quickFilter === 'overdue') return sortedInstances;
+    // A missed one leaves the list as soon as it closes. It counts under Missed, and the banner names it for a day.
+    const open = sortedInstances.filter((i) => !isInstanceEnded(i, now));
     if (quickFilter) return open;
-    return open.filter((i) => isChecklistVisibleInWindow(i, now) || needsAction(i));
-  }, [sortedInstances, now, quickFilter, canFillEnded]);
+    return open.filter((i) => !isPastAudit(i, now) && (isChecklistVisibleInWindow(i, now) || needsAction(i)));
+  }, [sortedInstances, now, quickFilter]);
 
   const { pending: pendingRuns, done: doneRuns } = useDoneLast(instances, isRunDone);
   const [doneOpen, setDoneOpen] = useState(true);
 
   const lateNowCount = useMemo(
-    () => instances.filter((i) => isInstanceInLateWindow(i, isRunDone(i), now)).length,
+    () => instances.filter((i) => isInstanceInLateWindow(i, isRunAnswered(i), now)).length,
     [instances, now],
   );
-  const missedCount = Math.max(0, counts.overdue - lateNowCount);
-  const shownCounts = useMemo(() => ({ ...counts, overdue: missedCount }), [counts, missedCount]);
+  const draftCount = useMemo(() => instances.filter((i) => getInstanceView(i, now).draft).length, [instances, now]);
 
   const totalPages = Math.max(1, serverPages ?? 1);
 
@@ -301,10 +307,10 @@ export const MyChecklists = () => {
     const groupsOf: Record<GroupByKey, (i: ChecklistInstance) => string[]> = {
       person: (i) => (i.assigneeIds.length ? i.assigneeIds.map((id) => peopleNameById.get(id) ?? (peopleLoading ? 'Loading people' : 'Unknown')) : ['Unassigned']),
       store: (i) => [i.storeId ? (storeNameById.get(i.storeId) ?? (storesLoading ? 'Loading stores' : 'Unknown store')) : 'No store'],
-      recurrence: (i) => [RECURRENCE_LABEL[i.recurrence]],
+      recurrence: (i) => [isPointsScored(i) ? AUDITS_GROUP : RECURRENCE_LABEL[i.recurrence]],
     };
     for (const instance of pendingRuns) for (const key of groupsOf[groupBy](instance)) addTo(key, instance);
-    return [...groups.entries()];
+    return [...groups.entries()].sort(([a], [b]) => Number(a === AUDITS_GROUP) - Number(b === AUDITS_GROUP));
   }, [listMode, pendingRuns, groupBy, peopleNameById, storeNameById, peopleLoading, storesLoading]);
 
   const sendBack = useMemo(() => {
@@ -317,8 +323,12 @@ export const MyChecklists = () => {
     return { count: rejected.length, firstId: rejected[0]?.id ?? '', locked, fixBy };
   }, [allInstances, focusRuns, now]);
 
-  const questionTotal = instances.reduce((sum, run) => sum + run.items.length, 0);
-  const questionsLabel = `${questionTotal} ${questionTotal === 1 ? 'question' : 'questions'}`;
+  const auditTotal = instances.filter(isPointsScored).length;
+  const questionTotal = instances.reduce((sum, run) => sum + (isPointsScored(run) ? 0 : run.items.length), 0);
+  const feedLabel = [
+    auditTotal > 0 && countRuns('AUDIT', auditTotal),
+    questionTotal > 0 && `${questionTotal} ${questionTotal === 1 ? 'question' : 'questions'}`,
+  ].filter(Boolean).join(', ') || countRuns(cadenceTab, 0);
   const toggleDone = () => setDoneOpen((v) => !v);
   const listBody: Record<ListMode, () => ReactNode> = {
     feed: () => <ChecklistQuestionFeed pending={pendingRuns} done={doneRuns} updatedAt={dataUpdatedAt} doneOpen={doneOpen} onToggleDone={toggleDone} hideTitles={questionView} />,
@@ -329,7 +339,7 @@ export const MyChecklists = () => {
           <section key={groupLabel} aria-label={groupLabel} className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
               <h2 className="t-card font-display font-bold text-text">{groupLabel}</h2>
-              <span className="rounded-full bg-surface px-2 py-0.5 t-meta font-display font-semibold tabular-nums text-text-secondary ring-1 ring-inset ring-border/60">{group.length}</span>
+              <IconChip label={group.length} />
               <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
             </div>
             <div className={CARD_GRID}>
@@ -342,7 +352,7 @@ export const MyChecklists = () => {
             id="my-checklists-completed"
             count={doneRuns.length}
             total={instances.length}
-            hint="Finished checklists move here, whatever their group"
+            hint="What you finished moves here"
             open={doneOpen}
             onToggle={toggleDone}
             bodyClassName={CARD_GRID}
@@ -352,7 +362,7 @@ export const MyChecklists = () => {
         )}
       </div>
     ),
-    board: () => <ChecklistInstanceBoard instances={instances} />,
+    board: () => <ChecklistInstanceBoard instances={instances} missedOnly={quickFilter === 'overdue'} />,
     table: () => (
       <ChecklistInstanceTable
         instances={instances}
@@ -364,6 +374,7 @@ export const MyChecklists = () => {
   };
 
   const hasActiveFilters = !!quickFilter || activeOptionsCount > 0 || !!cadence;
+  const onlyDatedTab = dated && !quickFilter && activeOptionsCount === 0;
 
   return (
     <div className="flex flex-col gap-3 pt-2.5 mx-auto w-full max-w-(--container-width)">
@@ -377,9 +388,12 @@ export const MyChecklists = () => {
         <h1 className="sr-only">My Checklists</h1>
         {sendBack.count > 0 && (
           <DangerStrip icon={Undo2}>
-            <span className="min-w-0 flex-1 t-card font-display font-semibold">
+            <span className="min-w-0 flex-1 t-card font-display font-semibold sm:hidden">
+              {sendBack.count} sent back{sendBack.locked ? ', others are locked' : ''}
+            </span>
+            <span className="min-w-0 flex-1 t-card font-display font-semibold max-sm:hidden">
               {sendBack.count === 1 ? '1 checklist was sent back to you.' : `${sendBack.count} checklists were sent back to you.`}{' '}
-              {sendBack.locked ? 'Fix it to unlock your other checklists.' : 'Fix it soon, or your other checklists will lock.'}
+              {sendBack.locked ? `Fix ${sendBack.count === 1 ? 'it' : 'them'} to unlock your other checklists.` : `Fix ${sendBack.count === 1 ? 'it' : 'them'} soon, or your other checklists will lock.`}
               {sendBack.fixBy !== null && (now >= sendBack.fixBy ? ' The fix time has passed.' : ` Fix by ${new Date(sendBack.fixBy).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })}.`)}
             </span>
             <Link
@@ -392,37 +406,36 @@ export const MyChecklists = () => {
           </DangerStrip>
         )}
 
-        {lateNowCount > 0 && (
+        <SmoothShow show={lateNowCount + draftCount > 0} className="-mt-3 pt-3">
           <DangerStrip icon={AlarmClock}>
-            <span className="min-w-0 flex-1 t-card font-display font-semibold">
-              {lateNowCount} {lateNowCount === 1 ? 'checklist is' : 'checklists are'} overdue. Please fill {lateNowCount === 1 ? 'it' : 'them'} in now.
+            <span className="min-w-0 flex-1 t-card font-display font-semibold sm:hidden">
+              {[lateNowCount > 0 && `${lateNowCount} overdue`, draftCount > 0 && `${draftCount} not submitted`].filter(Boolean).join(' · ')}
+            </span>
+            <span className="min-w-0 flex-1 t-card font-display font-semibold max-sm:hidden">
+              {[
+                lateNowCount > 0 && `${countRuns(cadenceTab, lateNowCount)} ${lateNowCount === 1 ? 'is' : 'are'} overdue. Please fill ${lateNowCount === 1 ? 'it' : 'them'} in now.`,
+                draftCount > 0 && `${countRuns(cadenceTab, draftCount)} ${draftCount === 1 ? 'is' : 'are'} filled but not submitted. Please submit ${draftCount === 1 ? 'it' : 'them'}.`,
+              ].filter(Boolean).join(' ')}
             </span>
           </DangerStrip>
-        )}
+        </SmoothShow>
 
-        {!summaryPending && missedCount > 0 && quickFilter !== 'overdue' && (
-          <DangerStrip icon={AlertCircle} onClick={() => toggleQuickFilter('overdue')}>
-            <span className="min-w-0 flex-1 t-card font-display font-semibold">
-              {missedCount} {missedCount === 1 ? 'checklist' : 'checklists'} missed this month
-            </span>
-            <span className="flex shrink-0 items-center gap-0.5 t-meta font-display font-semibold">
-              View
-              <ChevronRight size={16} strokeWidth={2.5} aria-hidden />
-            </span>
-          </DangerStrip>
-        )}
+        <SmoothShow show={justMissedCount > 0 && quickFilter !== 'overdue'} className="-mt-3 pt-3">
+          <MissedStrip count={justMissedCount} latest={justMissed?.data ?? NO_INSTANCES} missed={countRuns(cadenceTab, justMissedCount)} onView={() => toggleQuickFilter('overdue')} />
+        </SmoothShow>
 
         <MyChecklistsQuickStats
-          counts={shownCounts}
+          counts={counts}
+          unit={ownWindow}
+          doneToday={!dated}
+          missedForADay={!seesOldMissed}
           active={quickFilter}
           onToggle={toggleQuickFilter}
-          onClear={clearQuickFilter}
           isLoading={summaryPending}
-          total={summary?.total}
           error={summaryFailed}
           onRetry={retrySummaries}
         />
-        {summary && (
+        {summary && !dated && (
           <p className="hidden t-meta font-display text-text-muted sm:block">
             {windowLabel(summary.window.from, summary.window.to)}
             {summary.notCounted > 0 && ` (${summary.notCounted} not counted: no questions, not opened yet, or a holiday)`}
@@ -434,12 +447,12 @@ export const MyChecklists = () => {
         {/* Phones have no view toggle here, so the row says how many are listed instead of leaving the filter alone. */}
         {!isPending && (
           <p className="t-card font-display font-semibold text-text-secondary sm:hidden">
-            {listMode === 'feed' ? questionsLabel : `${instances.length} ${instances.length === 1 ? 'checklist' : 'checklists'}`}
+            {listMode === 'feed' ? feedLabel : countRuns(cadenceTab, instances.length)}
           </p>
         )}
         {listMode === view && (
           <div className="shrink-0">
-            <ViewToggle tabs={VIEW_TABS} value={view} onChange={setView} storageKey={`view:checklists:${user?.id ?? "anon"}`} />
+            <ViewToggle tabs={VIEW_TABS} value={view} onChange={swapView} storageKey={`view:checklists:${user?.id ?? "anon"}`} />
           </div>
         )}
 
@@ -452,7 +465,7 @@ export const MyChecklists = () => {
             subtitle={summary ? `${instances.length} of ${summary.total} checklists` : `${instances.length} checklists`}
             onReset={clearOptions}
             canReset={activeOptionsCount > 0 || sort !== 'recent'}
-            showLabel={`Show ${instances.length} ${instances.length === 1 ? 'checklist' : 'checklists'}`}
+            showLabel={`Show ${countRuns(cadenceTab, instances.length)}`}
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               {listMode === 'list' && (
@@ -535,26 +548,7 @@ export const MyChecklists = () => {
 
             {!!people.length && (
               <OptionSection icon={Users} label="Shared with" aside={assigneeIds.length > 0 && <ChoiceClear onClick={() => changeAssignees([])} />}>
-                {people.length > 12 ? (
-                  <UserMultiSelect all selected={assigneeIds} onChange={changeAssignees} />
-                ) : (
-                  <ChoiceWrap>
-                    {people.map((p) => (
-                      <ChoiceChip
-                        key={p.id}
-                        active={assigneeIds.includes(p.id)}
-                        onClick={() => changeAssignees(toggleValue(assigneeIds, p.id))}
-                        lead={
-                          <span className={cn('flex items-center justify-center size-6 rounded-full text-white t-meta font-bold shrink-0', avatarColorClass(p.name))}>
-                            {getInitials(p.name)}
-                          </span>
-                        }
-                      >
-                        {p.name.split(' ')[0]}
-                      </ChoiceChip>
-                    ))}
-                  </ChoiceWrap>
-                )}
+                <PeoplePicker title="Shared with" placeholder="Anyone" departments={departmentOptions} selected={assigneeIds} onChange={changeAssignees} />
               </OptionSection>
             )}
           </OptionsSheet>
@@ -577,8 +571,6 @@ export const MyChecklists = () => {
       )}
 
       <div className="flex flex-col gap-6">
-        {isPending && <InstancesSkeleton view={listMode} />}
-
         {isError && (
           <InlineError message="We couldn't load your checklists. Check your connection and try again." onRetry={() => refetch()} />
         )}
@@ -590,19 +582,38 @@ export const MyChecklists = () => {
               || (storeId && 'No checklists for this store')
               || (departmentId && 'No checklists shared with this department')
               || (assigneeIds.length > 0 && 'No checklists shared with this person')
+              || (dated && `No ${cadenceNoun(cadence)} to fill right now`)
               || 'Nothing to fill in right now'}
-            description={hasActiveFilters ? 'Try clearing the filter to see all your checklists.' : "Nothing is due today. It may be a holiday or your day off, or today's checklists have not been created yet. They show up here as soon as they are. If you were never given a checklist, ask an admin to assign one."}
-            action={hasActiveFilters ? { label: 'Clear filters', onClick: clearAllFilters } : undefined}
+            description={onlyDatedTab ? 'It shows here from the day it opens.' : hasActiveFilters ? 'Try clearing the filter to see all your checklists.' : "Nothing is due today. It may be a holiday or your day off, or today's checklists have not been created yet. They show up here as soon as they are. If you were never given a checklist, ask an admin to assign one."}
+            action={hasActiveFilters && !onlyDatedTab ? { label: 'Clear filters', onClick: clearAllFilters } : undefined}
           />
         )}
 
-        {!isPending && !isError && instances.length > 0 && listBody[listMode]()}
+        <div ref={stageRef} className="relative empty:hidden">
+          {isPending && <InstancesSkeleton view={listMode} />}
+          {!isPending && !isError && instances.length > 0 && listBody[listMode]()}
+        </div>
 
         {!isPending && !isError && totalPages > 1 && (
           <div className="hidden sm:block">
             <PageNav page={page} totalPages={totalPages} onPageChange={setPage} />
           </div>
         )}
+
+        {cadence === 'AUDIT' && user && (
+          <Link
+            // A head's history opens on their whole team, so theirs starts on their own name.
+            to={`/checklists/audit-history${AUDIT_TEAM_ROLES.includes(user.role) ? `?person=${user.id}` : ''}`}
+            viewTransition
+            className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 outline-none transition-all duration-150 ease-out hover:border-primary-500/40 focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] motion-reduce:transition-none"
+          >
+            <History size={16} className="shrink-0 text-text-muted" aria-hidden />
+            <span className="min-w-0 flex-1 t-card font-display font-semibold text-text">See your earlier audits</span>
+            <ChevronRight size={16} className="shrink-0 text-text-muted" aria-hidden />
+          </Link>
+        )}
+
+        {onlyDatedTab && !isPending && <UpcomingChecklists key={cadence} scope="mine" cadence={cadence} />}
       </div>
     </div>
   );

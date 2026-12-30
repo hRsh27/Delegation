@@ -1,7 +1,9 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { Button, CountBadge } from '../../components';
-import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
+import { PickerShell } from '../../components/dateTime/PickerShell';
+import { PICKER_SHEET_QUERY } from '../../components/dateTime/calendarCore';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import { FilterPanelCloseContext } from './filterPanelContext';
 
 export interface FilterPanelStep {
@@ -30,6 +32,8 @@ const STEP_BUTTON = 'hidden size-11 shrink-0 cursor-pointer items-center justify
 export const FilterPanel = ({ label, count, onReset, step, children }: FilterPanelProps) => {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
+  const asSheet = useMediaQuery(PICKER_SHEET_QUERY);
+  const resettable = !!onReset && count > 0;
   return (
     <FilterPanelCloseContext.Provider value={close}>
     {step && (
@@ -37,23 +41,35 @@ export const FilterPanel = ({ label, count, onReset, step, children }: FilterPan
         <ChevronLeft className="size-4" aria-hidden="true" />
       </button>
     )}
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <PickerShell
+      bare
+      open={open}
+      onOpenChange={setOpen}
+      title="Filters"
+      popoverClassName="flex w-[min(20rem,calc(100vw-2rem))] flex-col overflow-hidden p-0"
+      trigger={(
         <button
           type="button"
-          aria-label={`Period and filters${count ? `, ${count} applied` : ''}`}
+          aria-label={`${label === 'Filters' ? label : 'Period and filters'}${count ? `, ${count} applied` : ''}`}
           className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-border/60 bg-surface px-3.5 t-meta font-display font-semibold text-text outline-none transition-colors duration-150 hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 data-[state=open]:border-primary-500/50"
         >
           <SlidersHorizontal className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
           <span className="whitespace-nowrap max-sm:sr-only">{label}</span>
           <CountBadge count={count} label={`${count} filters applied`} />
         </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" collisionPadding={16} className="w-[min(20rem,calc(100vw-2rem))] p-0 data-[state=open]:slide-in-from-top-2 duration-200 ease-out motion-reduce:animate-none">
-        <div className="flex max-h-[min(80svh,40rem,var(--radix-popover-content-available-height))] flex-col">
-          <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2.5">
+      )}
+      sheetFooter={(
+        <div className="flex gap-2">
+          {resettable && <Button type="button" variant="outline" className="h-11 flex-1 font-display" onClick={onReset}>Reset</Button>}
+          <Button type="button" className="h-11 flex-1 font-display" onClick={close}>Done</Button>
+        </div>
+      )}
+    >
+      {asSheet ? <div className="flex flex-col gap-4 pt-1">{children}</div> : (
+        <>
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-2.5">
             <h2 className="t-card font-display font-bold text-text">Filters</h2>
-            {onReset && count > 0 && (
+            {resettable && (
               <button
                 type="button"
                 onClick={onReset}
@@ -63,13 +79,13 @@ export const FilterPanel = ({ label, count, onReset, step, children }: FilterPan
               </button>
             )}
           </div>
-          <div className="flex flex-col gap-4 overflow-y-auto p-3">{children}</div>
-          <div className="border-t border-border/60 p-2.5">
-            <Button type="button" className="h-11 w-full" onClick={() => setOpen(false)}>Done</Button>
+          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain p-3 custom-scrollbar">{children}</div>
+          <div className="shrink-0 border-t border-border/60 p-2.5">
+            <Button type="button" className="h-11 w-full" onClick={close}>Done</Button>
           </div>
-        </div>
-      </PopoverContent>
-    </Popover>
+        </>
+      )}
+    </PickerShell>
     {step && (
       <button type="button" onClick={step.onNext} disabled={step.nextDisabled} aria-label={step.nextLabel} title={step.nextLabel} className={STEP_BUTTON}>
         <ChevronRight className="size-4" aria-hidden="true" />

@@ -4,28 +4,23 @@ interface BuilderStepFrameProps {
   stepIndex: number;
   stepCount: number;
   title: string;
-  description: string;
   children: ReactNode;
 }
 
-/** The stepper above already names the step, so its heading and hint are for screen readers only. */
-export const BuilderStepFrame = ({ stepIndex, stepCount, title, description, children }: BuilderStepFrameProps) => {
+/** The step row already names the step on screen, so its heading is for screen readers and keyboard focus only. */
+export const BuilderStepFrame = ({ stepIndex, stepCount, title, children }: BuilderStepFrameProps) => {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const active = document.activeElement;
     if (!active || active === document.body || frameRef.current?.contains(active)) return;
-    headingRef.current?.focus();
+    headingRef.current?.focus({ preventScroll: true });
   }, [stepIndex]);
 
   return (
-    <div ref={frameRef} className="flex flex-col gap-4 sm:gap-5">
-      <header className="sr-only">
-        <span>Step {stepIndex + 1} of {stepCount}</span>
-        <h2 ref={headingRef} tabIndex={-1}>{title}</h2>
-        <p>{description}</p>
-      </header>
+    <div ref={frameRef} className="@container/step flex min-w-0 flex-col">
+      <h2 ref={headingRef} tabIndex={-1} className="sr-only">Step {stepIndex + 1} of {stepCount}: {title}</h2>
       {children}
     </div>
   );

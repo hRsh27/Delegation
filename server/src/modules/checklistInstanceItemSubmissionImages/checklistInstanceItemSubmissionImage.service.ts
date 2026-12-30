@@ -5,9 +5,11 @@ import { db } from "../../config/db.js"
 import { checklistInstanceItemSubmissions, checklistInstanceItemSubmissionImages, checklistInstanceItems } from "../../db/schema/index.js"
 import { and, eq, gt, inArray } from "drizzle-orm"
 import { repeatWindowStart, splitRepeatedUploads } from "../../utils/repeatedUploads.js"
+import { uprightAll } from "../../utils/imageOrientation.js"
+import { warmListVariants } from "../../utils/imageVariants.js"
 import { createId } from "@paralleldrive/cuid2"
 import { AppError } from "../../utils/AppError.js"
-import { assertCanAccess, assertSubmissionRunEditable } from "../checklistInstanceItemSubmissions/checklistInstanceItemSubmission.service.js"
+import { assertCanAccess, assertPersonPhotosEditable, assertSubmissionRunEditable } from "../checklistInstanceItemSubmissions/checklistInstanceItemSubmission.service.js"
 import { auditService } from "../audit/audit.service.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 
@@ -25,9 +27,11 @@ export const checklistInstanceItemSubmissionImageService = {
         await assertCanAccess(item.instanceId, user)
         await assertSubmissionRunEditable(item.instanceId, user)
 
-        if (submission.isDone) {
+        try {
+            await assertPersonPhotosEditable(submission, item.instanceId)
+        } catch (err) {
             discardFiles(files)
-            throw AppError.badRequest("Reopen this submission before changing its photos")
+            throw err
         }
 
         if (!files.length) {
@@ -61,6 +65,7 @@ export const checklistInstanceItemSubmissionImageService = {
             gt(checklistInstanceItemSubmissionImages.createdAt, repeatWindowStart()),
         )))
         if (fresh.length === 0) return already
+        await uprightAll(fresh.filter((f) => f.mimetype.startsWith("image/")).map((f) => f.path))
 
         const rows = fresh.map((file) => ({
             id: createId(),
@@ -73,6 +78,7 @@ export const checklistInstanceItemSubmissionImageService = {
             uploadedBy: user.sub,
         }))
         await db.insert(checklistInstanceItemSubmissionImages).values(rows)
+        void warmListVariants(rows.filter((r) => r.mimeType.startsWith("image/")).map((r) => r.url))
         const inserted = await db.select().from(checklistInstanceItemSubmissionImages).where(inArray(checklistInstanceItemSubmissionImages.id, rows.map((r) => r.id)))
         return [...already, ...inserted]
     },
@@ -86,7 +92,7 @@ export const checklistInstanceItemSubmissionImageService = {
             const [item] = await db.select({ instanceId: checklistInstanceItems.instanceId }).from(checklistInstanceItems).where(eq(checklistInstanceItems.id, submission.itemId)).limit(1)
             if (!item) throw AppError.notFound("Checklist item not found")
             await assertCanAccess(item.instanceId, user)
-            if (submission.isDone) throw AppError.badRequest("Reopen this submission before changing its photos")
+            await assertPersonPhotosEditable(submission, item.instanceId)
             await assertSubmissionRunEditable(item.instanceId, user)
         }
 

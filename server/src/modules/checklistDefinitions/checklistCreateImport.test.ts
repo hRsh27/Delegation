@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { buildGroupPreviews, dueScheduleFor, groupKeyOf, parseRecurrenceText, readRowTimes, scheduleTimesFor, type CreateImportMatchedRow } from "./checklistCreateImport.service.js"
-import { ANSWER_MODES, ANSWER_MODE_TEXT, answerItemFields, parseAnswerMode, parseOptions, readAnswerMode, type AnswerMode } from "./checklistCreateAnswer.js"
+import { buildGroupPreviews, dueScheduleFor, fillBlankCells, groupKeyOf, parseRecurrenceText, readRowTimes, scheduleTimesFor, type CreateImportMatchedRow, type CreateImportRawRow } from "./checklistCreateImport.service.js"
+import { ANSWER_MODES, ANSWER_MODE_TEXT, answerItemFields, parseAnswerMode, parseOptions, readAnswerMode, readAuditAnswer, readAuditItems, readIsAudit, type AnswerMode } from "./checklistCreateAnswer.js"
+import { checklistCreateImportPublishSchema } from "./checklistCreateImport.validation.js"
 
-const row = (over: Partial<CreateImportMatchedRow["raw"]> & { rowIndex: number; answer?: AnswerMode; options?: string[]; personId?: string | null; storeId?: string | null }): CreateImportMatchedRow => ({
+const row = (over: Partial<CreateImportMatchedRow["raw"]> & { rowIndex: number; answer?: AnswerMode; options?: string[]; auditPeople?: CreateImportMatchedRow["auditPeople"]; isAudit?: boolean; personId?: string | null; storeId?: string | null }): CreateImportMatchedRow => ({
     rowIndex: over.rowIndex,
     raw: {
         checklistName: over.checklistName ?? "Stock & Tagging",
@@ -13,6 +14,8 @@ const row = (over: Partial<CreateImportMatchedRow["raw"]> & { rowIndex: number; 
     },
     answer: over.answer ?? "YES_PHOTO_NO_REMARKS",
     options: over.options ?? [],
+    auditPeople: over.auditPeople,
+    isAudit: over.isAudit,
     recurrence: parseRecurrenceText(over.recurrenceText ?? "Daily"),
     personId: over.personId === undefined ? "u1" : over.personId,
     personMatchConfidence: over.personId === null ? "none" : "exact",
@@ -172,8 +175,8 @@ describe("grouping rows into checklists", () => {
     })
 })
 
-const NO_SCHEDULE_TEXT = { opensText: "", closesText: "", lateText: "", slotText: "", dueText: "", earlyText: "", lateDaysText: "" }
-const NO_DUE = { dueDate: null, earlyDays: null, lateDays: null }
+const NO_SCHEDULE_TEXT = { opensText: "", closesText: "", lateText: "", slotText: "", dueText: "", earlyText: "", lateDaysText: "", staysOpenText: "" }
+const NO_DUE = { dueDate: null, earlyDays: null, lateDays: null, staysOpen: null }
 
 describe("times from the sheet", () => {
     it("reads Opens/Closes columns and a time slot column", () => {
@@ -187,11 +190,27 @@ describe("times from the sheet", () => {
         expect(readRowTimes({ ...NO_SCHEDULE_TEXT, closesText: "evening" }).problems).toEqual(['Closes "evening"'])
     })
 
+    it("only reports a column the checklist uses", () => {
+        const unreadable = { ...NO_SCHEDULE_TEXT, slotText: "evening", dueText: "soon", earlyText: "few" }
+        expect(readRowTimes(unreadable, "DAILY").problems).toEqual(['Time slot "evening"'])
+        expect(readRowTimes(unreadable, "WEEKLY").problems).toEqual(['Due date "soon"', 'Shows early "few"'])
+        expect(readRowTimes(unreadable, "ONE_TIME").problems).toEqual(['Time slot "evening"', 'Due date "soon"'])
+        expect(readRowTimes(unreadable, null).problems).toHaveLength(3)
+    })
+
     it("reads the due date and the early and late days", () => {
         expect(readRowTimes({ ...NO_SCHEDULE_TEXT, dueText: "07/01/2027", earlyText: "5", lateDaysText: "5 days" }))
             .toMatchObject({ dueDate: "2027-01-07", earlyDays: 5, lateDays: 5, problems: [] })
         expect(readRowTimes({ ...NO_SCHEDULE_TEXT, dueText: "2027-03-31T00:00:00.000Z" }).dueDate).toBe("2027-03-31")
         expect(readRowTimes({ ...NO_SCHEDULE_TEXT, dueText: "15 Jun 2027" }).dueDate).toBe("2027-06-15")
+    })
+
+    it("reads whether it stays open, where that applies", () => {
+        const stays = (staysOpenText: string, recurrence: "WEEKLY" | "DAILY") => readRowTimes({ ...NO_SCHEDULE_TEXT, staysOpenText }, recurrence)
+        expect(stays("Yes", "WEEKLY").staysOpen).toBe(true)
+        expect(stays("no", "WEEKLY").staysOpen).toBe(false)
+        expect(stays("maybe", "WEEKLY").problems).toEqual(['Stays open until done "maybe"'])
+        expect(stays("maybe", "DAILY").problems).toEqual([])
     })
 
     it("lists a due date or day count it could not read", () => {
@@ -215,17 +234,23 @@ describe("times from the sheet", () => {
 })
 
 describe("times used when creating", () => {
-    it("falls back to 9:30, 6:30 PM and late till 9 PM for daily checklists", () => {
-        expect(scheduleTimesFor({ recurrence: "DAILY" }, {})).toEqual({ opensTime: "09:30", cutoffTime: "18:30", lateUntilTime: "21:00" })
+    const batch = { opensTime: "10:00", cutoffTime: "19:00", lateUntilTime: "21:00" }
+
+    it("never makes up a time: none given means open all day", () => {
+        expect(scheduleTimesFor({ recurrence: "DAILY" }, {})).toEqual({ opensTime: undefined, cutoffTime: undefined, lateUntilTime: undefined })
+        expect(scheduleTimesFor({ recurrence: "DAILY" }, { opensTime: "09:30" }).cutoffTime).toBeUndefined()
     })
 
-    it("lets the sheet beat the batch and the batch beat the default", () => {
-        expect(scheduleTimesFor({ recurrence: "DAILY", cutoffTime: "17:00" }, { opensTime: "10:00", cutoffTime: "19:00" }))
-            .toEqual({ opensTime: "10:00", cutoffTime: "17:00", lateUntilTime: "21:00" })
+    it("uses the batch times only for a checklist with no time of its own", () => {
+        expect(scheduleTimesFor({ recurrence: "DAILY" }, batch)).toEqual(batch)
+        expect(scheduleTimesFor({ recurrence: "DAILY", opensTime: "09:30", cutoffTime: "23:30" }, batch))
+            .toEqual({ opensTime: "09:30", cutoffTime: "23:30", lateUntilTime: undefined })
+        expect(scheduleTimesFor({ recurrence: "ONE_TIME", cutoffTime: "17:00", lateUntilTime: "18:00" }, batch))
+            .toEqual({ opensTime: undefined, cutoffTime: "17:00", lateUntilTime: "18:00" })
     })
 
     it("drops a late window that would not be valid instead of failing", () => {
-        expect(scheduleTimesFor({ recurrence: "DAILY", opensTime: "18:00", cutoffTime: "23:00" }, {}).lateUntilTime).toBeUndefined()
+        expect(scheduleTimesFor({ recurrence: "DAILY" }, { ...batch, cutoffTime: "23:00" }).lateUntilTime).toBeUndefined()
     })
 
     it("uses the sheet's due date as the start, and its day of the month for monthly checklists", () => {
@@ -237,5 +262,71 @@ describe("times used when creating", () => {
 
     it("never sets times on weekly or monthly checklists", () => {
         expect(scheduleTimesFor({ recurrence: "WEEKLY", cutoffTime: "17:00" }, {})).toEqual({ opensTime: undefined, cutoffTime: undefined, lateUntilTime: undefined })
+    })
+})
+
+describe("cells left empty under a checklist's first row", () => {
+    const raw = (checklistName: string, recurrenceText: string) => ({ checklistName, recurrenceText }) as CreateImportRawRow
+    const filled = (...rows: CreateImportRawRow[]) => fillBlankCells(rows).map((r) => [r.checklistName, r.recurrenceText])
+
+    it("take the name above and the type that checklist already has", () => {
+        expect(filled(raw("Opening", "Daily"), raw("", ""), raw("GST", "Monthly"), raw("opening", ""), raw("", "")))
+            .toEqual([["Opening", "Daily"], ["Opening", "Daily"], ["GST", "Monthly"], ["opening", "Daily"], ["opening", "Daily"]])
+    })
+
+    it("never borrow another checklist's type, or a name from below", () => {
+        expect(filled(raw("", "Daily"), raw("Opening", "Daily"), raw("GST", ""))).toEqual([["", "Daily"], ["Opening", "Daily"], ["GST", ""]])
+    })
+})
+
+describe("audits in the sheet", () => {
+    it("reads the answer Audit as a Yes/No with a mark, unless it names items or people to check", () => {
+        expect(readAuditAnswer("Audit", false)).toBe("YES_NO")
+        expect(readAuditAnswer(" audit ", true)).toBe("AUDIT")
+        expect(readAuditAnswer("Yes/No", false)).toBeNull()
+        expect(readAnswerMode("Team check")).toBe("AUDIT")
+    })
+
+    it("reads the Kind column", () => {
+        expect(["Audit", "checklist", "", "weekly"].map(readIsAudit)).toEqual([true, false, false, null])
+    })
+
+    it("makes the whole checklist an audit when one of its rows is", () => {
+        const [group] = buildGroupPreviews([row({ rowIndex: 1 }), row({ rowIndex: 2, question: "Lights off", isAudit: true })])
+        expect(group).toMatchObject({ isAudit: true, items: [{ answer: "YES_PHOTO_NO_REMARKS" }, { label: "Lights off" }] })
+        expect(buildGroupPreviews([row({ rowIndex: 1 })])[0]!.isAudit).toBe(false)
+    })
+})
+
+describe("team check rows", () => {
+    const audit = (rowIndex: number, auditPeople: CreateImportMatchedRow["auditPeople"], options: string[] = []) => row({ rowIndex, question: "Uniform", answer: "AUDIT", options, auditPeople })
+
+    it("reads a star as critical and keeps a comma inside brackets", () => {
+        expect(readAuditItems(parseOptions("ID card, Shoes (black, polished)*, *"))).toEqual({
+            accessories: ["ID card", "Shoes (black, polished)"],
+            criticalAccessories: ["Shoes (black, polished)"],
+        })
+    })
+
+    it("adds the people of repeated rows, and lists the names that matched no one", () => {
+        const [group] = buildGroupPreviews([
+            audit(1, { ids: ["u1"], unmatched: ["Asha S"] }, ["ID card", "Tie*"]),
+            audit(2, { ids: ["u2", "u1"], unmatched: ["Asha S"] }),
+        ])
+        expect(group!.items).toEqual([{
+            label: "Uniform", answer: "AUDIT", options: ["ID card", "Tie*"], conflict: false,
+            audit: { accessories: ["ID card", "Tie"], criticalAccessories: ["Tie"], auditUserIds: ["u1", "u2"] },
+        }])
+        expect(group!.unmatchedPeople).toEqual(["Asha S"])
+    })
+
+    it("needs people, and tidies the lists it is sent", () => {
+        const publish = (setup?: object) => checklistCreateImportPublishSchema.safeParse({
+            groups: [{ name: "Opening", recurrence: "DAILY", storeIds: ["s1"], assigneeIds: ["u1"], items: [{ label: "Uniform", answer: "AUDIT", audit: setup }] }],
+        })
+        expect(publish().success).toBe(false)
+        expect(publish({ auditUserIds: [] }).success).toBe(false)
+        expect(publish({ auditUserIds: ["u1"], accessories: ["x".repeat(192)] }).success).toBe(false)
+        expect(publish({ auditUserIds: ["u1"], accessories: [" Tie ", "Tie", " "] }).data?.groups[0]!.items[0]!.audit?.accessories).toEqual(["Tie"])
     })
 })

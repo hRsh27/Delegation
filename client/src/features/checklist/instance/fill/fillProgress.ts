@@ -1,4 +1,5 @@
-import type { ChecklistInstanceItem } from '../../../../api/checklistInstances';
+import type { ChecklistInstance, ChecklistInstanceItem } from '../../../../api/checklistInstances';
+import { owesPhoto } from '../../teamCheckPhotos';
 import { itemFlags } from '../reviewFlags';
 
 export interface FillProgress {
@@ -23,11 +24,15 @@ export const photosMissingOf = (items: readonly ChecklistInstanceItem[]): Photos
     const flags = itemFlags(item);
     if (flags.waived) continue;
     if (!flags.missingPhotos) continue;
-    count += 1;
+    count += item.itemType === 'AUDIT' ? item.submissions.filter((person) => owesPhoto(item, person)).length : 1;
     if (firstId === null) firstId = item.id;
   }
   return { count, firstId };
 };
+
+/** Photos a fully or partly answered run still owes before it can be submitted. None once it is handed in. */
+export const photosOwed = (run: Pick<ChecklistInstance, 'verificationStatus' | 'items'>): number =>
+  (run.verificationStatus === 'NOT_SUBMITTED' || run.verificationStatus === 'REJECTED' ? photosMissingOf(run.items).count : 0);
 
 export const auditPeopleProgress = (items: ChecklistInstanceItem[]): FillProgress['people'] => {
   const audits = items.filter((i) => i.itemType === 'AUDIT' && !i.isNotApplicable);

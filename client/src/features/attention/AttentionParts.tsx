@@ -47,7 +47,9 @@ export const AttentionPersonRow = memo(({ person, onOpen, selectable = false, se
   const chips = attentionChips(person);
   const shown = chips.slice(0, MAX_CHIPS);
   const extra = chips.length - shown.length;
-  const meta = [person.departmentName, person.storeName].filter(Boolean).join(' · ');
+  // Many departments are already named after their store ("Sales · Rohru"), so the store is added only when it says something new.
+  const storeKnown = !!person.storeName && !!person.departmentName?.endsWith(person.storeName);
+  const meta = [person.departmentName, storeKnown ? null : person.storeName].filter(Boolean).join(' · ');
   return (
     <div className={cn('flex items-center gap-2 px-3 sm:px-4 transition-colors duration-150', selected && 'bg-primary-500/5')}>
       {selectable && (
@@ -77,7 +79,7 @@ export const AttentionPersonRow = memo(({ person, onOpen, selectable = false, se
           </span>
           {meta && <span className="line-clamp-1 t-meta font-medium text-text-muted">{meta}</span>}
           <span className="flex flex-wrap gap-1.5">
-            {shown.map((c) => <IconChip key={c.key} icon={c.icon} tone={c.tone} label={c.label} labelClassName={c.text} />)}
+            {shown.map((c) => <IconChip key={c.key} icon={c.icon} tone={c.tone} label={c.label} />)}
             {extra > 0 && <IconChip icon={false} label={`+${extra}`} />}
           </span>
         </span>

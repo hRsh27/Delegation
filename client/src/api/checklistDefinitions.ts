@@ -40,6 +40,8 @@ export type ChecklistDefinitionItem = {
   allowNotApplicable?: boolean;
   itemType: ChecklistItemType;
   auditUserIds: string[];
+  auditOccupations: string[];
+  auditLeftOut: string[];
   accessories: string[];
   accessoriesFemale: string[];
   accessoriesMale: string[];
@@ -89,6 +91,9 @@ export type ChecklistDefinition = {
   exhibitionReset?: ChecklistExhibitionReset;
   earlyDays?: number;
   lateDays?: number;
+  staysOpen?: boolean;
+  isCritical?: boolean;
+  headGraceDays?: number;
   includeOnLeave?: boolean;
   responseMode: ChecklistResponseMode;
   departmentNames: string[];
@@ -145,6 +150,8 @@ export type CreateChecklistDefinitionItemPayload = {
   allowNotApplicable?: boolean;
   itemType?: ChecklistItemType;
   auditUserIds?: string[];
+  auditOccupations?: string[];
+  auditLeftOut?: string[];
   accessories?: string[];
   accessoriesFemale?: string[];
   accessoriesMale?: string[];
@@ -174,10 +181,33 @@ export type CreateChecklistDefinitionItemPayload = {
 export type ExhibitionRange = { start: string; end: string; location?: string; venue?: string; venueClass?: string };
 
 /** The other daily checklists on some stores, and the roster the most recently edited one carries. */
+export type ExhibitionSibling = {
+  id: string;
+  name: string;
+  isActive: boolean;
+  hasRoster: boolean;
+  exhibitionRanges: ExhibitionRange[] | null;
+  storeIds: string[];
+};
+
 export type ExhibitionSiblings = {
   roster: ExhibitionRange[] | null;
-  definitions: { id: string; name: string; isActive: boolean; hasRoster: boolean }[];
+  definitions: ExhibitionSibling[];
 };
+
+/** Settings one checklist can hand to others. Questions, people and stores always stay each checklist's own. */
+export type SharedSetting = 'times' | 'activeWeekdays' | 'dayWindow' | 'critical' | 'includeOnLeave' | 'responseMode' | 'scoringMode' | 'reviewers';
+
+/** Another checklist that runs as often, with the stores it is in and the departments that fill it. */
+export type ChecklistSibling = {
+  id: string;
+  name: string;
+  isActive: boolean;
+  storeIds: string[];
+  departmentIds: string[];
+};
+
+export type ShareSettingsResult = Record<'applied' | 'failed', { id: string; name: string }[]>;
 
 export type CreateChecklistDefinitionPayload = {
   name: string;
@@ -200,6 +230,9 @@ export type CreateChecklistDefinitionPayload = {
   exhibitionReset?: ChecklistExhibitionReset;
   earlyDays?: number;
   lateDays?: number;
+  staysOpen?: boolean;
+  isCritical?: boolean;
+  headGraceDays?: number;
   includeOnLeave?: boolean;
   responseMode?: ChecklistResponseMode;
   items: CreateChecklistDefinitionItemPayload[];
@@ -252,6 +285,8 @@ const buildQuery = (params: Record<string, string | undefined>) => {
 
 const definitionItemDefaults = withArrayDefaults({
   auditUserIds: arrayField(n.string()),
+  auditOccupations: arrayField(n.string()),
+  auditLeftOut: arrayField(n.string()),
   accessories: arrayField(n.string()),
   accessoriesFemale: arrayField(n.string()),
   accessoriesMale: arrayField(n.string()),
@@ -296,11 +331,17 @@ export const checklistDefinitionApi = {
   getExhibitionSiblings: (storeIds: string[], excludeId?: string) =>
     apiFetch<ApiResponse<ExhibitionSiblings>>(`/checklist-definitions/exhibition-roster${buildQuery({ storeIds: storeIds.join(','), excludeId })}`).then((r) => r.data),
 
-  applyExhibitionRoster: (payload: { storeIds: string[]; excludeId?: string; exhibitionRanges: ExhibitionRange[] }) =>
+  applyExhibitionRoster: (payload: { storeIds: string[]; excludeId?: string; definitionIds: string[]; exhibitionRanges: ExhibitionRange[] }) =>
     apiFetch<ApiResponse<{ applied: { id: string; name: string }[] }>>('/checklist-definitions/exhibition-roster', { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.data),
 
   startNextExhibition: (id: string, payload: { end: string; location?: string; venue?: string; venueClass?: string }) =>
     apiFetch<ApiResponse<{ applied: { id: string; name: string }[]; exhibitionRanges: ExhibitionRange[] }>>(`/checklist-definitions/${id}/next-exhibition`, { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.data),
+
+  getSiblings: (id: string) =>
+    apiFetch<ApiResponse<ChecklistSibling[]>>(`/checklist-definitions/${id}/siblings`).then((r) => r.data),
+
+  shareSettings: (id: string, payload: { settings: SharedSetting[]; definitionIds: string[] }) =>
+    apiFetch<ApiResponse<ShareSettingsResult>>(`/checklist-definitions/${id}/share-settings`, { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.data),
 
   getScoringGaps: () => apiFetch<ApiResponse<ChecklistScoringGap[]>>('/checklist-definitions/scoring-gaps'),
 

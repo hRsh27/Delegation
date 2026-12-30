@@ -39,7 +39,6 @@ export const TicketHeadDecision = ({ ticket, departmentName, canDecide, isDeclin
     <HeadDecisionPanel
       itemTitle={ticket.title}
       raiser={ticket.raisedBy ?? null}
-      assignee={pickedId ? people?.find((p) => p.id === pickedId) ?? ticket.assignee : ticket.assignee}
       departmentName={departmentName}
       canDecide={canDecide && (!claimedByOther || orgWide)}
       isApproving={approveMut.isPending}
@@ -59,7 +58,7 @@ export const TicketHeadDecision = ({ ticket, departmentName, canDecide, isDeclin
         : `${raiserName} sent "${ticket.title}" to ${departmentName ?? 'your department'}. Claim it to take charge, then assign it.`}
     >
       {mayAssign && (
-        <div className="flex flex-col gap-4 rounded-xl border border-border/60 bg-surface p-3 sm:p-4">
+        <div className="flex flex-col gap-3">
           <TatHoursPicker
             value={tatHours}
             onChange={setTatHours}

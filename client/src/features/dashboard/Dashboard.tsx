@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useCallback, useEffect, useMemo, useRef, type MouseEvent } from 'react';
+import { lazy, Suspense, useState, useCallback, useEffect, useMemo, type MouseEvent } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
@@ -6,12 +6,13 @@ import { Construction } from 'lucide-react';
 import { Header, Sidebar, BottomNav } from '../../components/layout';
 import { ViewAsBanner } from '../viewAs/ViewAsBanner';
 import { RouteFallback } from '../../components/skeleton';
+import { PageFrame } from '../../components/pageFrame';
 import { PullToRefresh } from '../../components/pullToRefresh';
 import { MaintenanceNotice } from '../../components/offlineBanner/MaintenanceNotice';
 import { PageMaintenance } from '../../components/error/PageMaintenance';
 import { isPathUnderMaintenance, maintenancePageLabel } from '../../lib/maintenance';
 import { invalidateDashboardQueries } from '../../lib/dashboardQuery';
-import { directionBetween, hasBackArrow, type NavDirection } from '../../lib/appNav';
+import { hasBackArrow } from '../../lib/appNav';
 import { useEdgeSwipeOpen } from '../../lib/useEdgeSwipeOpen';
 import { useEdgeSwipeBack } from '../../lib/useEdgeSwipeBack';
 
@@ -32,7 +33,6 @@ const readSidebarExpanded = () => {
 export const Dashboard = () => {
   const { user } = useAuth();
   const location = useLocation();
-  const pageRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const [sidebarOpen, setSidebarOpen] = useState(
     () => typeof window !== 'undefined' && window.matchMedia(RAIL_QUERY).matches && readSidebarExpanded(),
@@ -40,16 +40,11 @@ export const Dashboard = () => {
   const [isMobileViewport, setIsMobileViewport] = useState(
     () => typeof window !== 'undefined' && !window.matchMedia('(min-width: 768px)').matches,
   );
-  const [nav, setNav] = useState<{ path: string; dir: NavDirection }>({ path: location.pathname, dir: 'tab' });
-  if (nav.path !== location.pathname) {
-    setNav({ path: location.pathname, dir: directionBetween(nav.path, location.pathname) });
+  const [shownPath, setShownPath] = useState(location.pathname);
+  if (shownPath !== location.pathname) {
+    setShownPath(location.pathname);
     if (isMobileViewport && sidebarOpen) setSidebarOpen(false);
   }
-  const enterClass = nav.dir === 'forward'
-    ? 'max-md:slide-in-from-right-6 md:slide-in-from-bottom-2'
-    : nav.dir === 'back'
-      ? 'max-md:slide-in-from-left-6 md:slide-in-from-bottom-2'
-      : 'slide-in-from-bottom-2';
   const mobileDrawerOpen = isMobileViewport && sidebarOpen;
 
   useEffect(() => {
@@ -107,7 +102,7 @@ export const Dashboard = () => {
     <main id="main-content" tabIndex={-1} inert={mobileDrawerOpen} className="flex-1 min-w-0 relative outline-none">
       <PullToRefresh onRefresh={handleRefresh} scrollKey={pathname} className="relative z-10 h-full overflow-y-auto overflow-x-hidden overscroll-contain pointer-coarse:[scrollbar-width:none] pointer-coarse:[&::-webkit-scrollbar]:hidden">
         <div className="min-h-full flex flex-col">
-          <div className={`px-3 pt-3.5 sm:px-4 lg:px-5 xl:px-6 ${isHome ? 'pb-[calc(10rem+env(safe-area-inset-bottom))]' : 'pb-[calc(13rem+env(safe-area-inset-bottom))]'} md:pb-8 max-w-(--container-width) mx-auto w-full flex-1 flex flex-col`}>
+          <div className={`px-3 pt-3.5 sm:px-4 md:px-3 ${isHome ? 'pb-[calc(10rem+var(--safe-bottom))]' : 'pb-[calc(13rem+var(--safe-bottom))]'} md:pb-8 max-w-(--container-width) mx-auto w-full flex-1 flex flex-col`}>
             <MaintenanceNotice settingsPath="/admin/settings" />
             <div className="flex-1 flex flex-col gap-4">
               {maintenanceMatch && isAdmin && (
@@ -126,20 +121,16 @@ export const Dashboard = () => {
                 <AlertsPermissionPrompt />
               </Suspense>
               <Suspense fallback={<RouteFallback />}>
-                <div
-                  ref={pageRef}
-                  key={pathname}
-                  className={`flex-1 flex flex-col h-full animate-in fade-in ${enterClass} duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none`}
-                >
+                <PageFrame key={pathname} className="flex-1 flex flex-col h-full">
                   {pageUnderMaintenance ? <PageMaintenance pageName={maintenancePageLabel(pathname)} /> : <Outlet />}
-                </div>
+                </PageFrame>
               </Suspense>
             </div>
           </div>
         </div>
       </PullToRefresh>
     </main>
-  ), [handleRefresh, pathname, isHome, maintenanceMatch, isAdmin, enterClass, pageUnderMaintenance, mobileDrawerOpen]);
+  ), [handleRefresh, pathname, isHome, maintenanceMatch, isAdmin, pageUnderMaintenance, mobileDrawerOpen]);
 
   const skipToContent = (e: MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
@@ -148,7 +139,7 @@ export const Dashboard = () => {
 
   return (
     <div
-      className="flex flex-col h-svh w-full overflow-hidden text-text pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+      className="flex flex-col h-(--app-height) w-full overflow-hidden text-text pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       style={{ background: 'var(--color-background)' }}
     >
       <a

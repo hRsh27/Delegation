@@ -50,16 +50,18 @@ interface FixContext {
   day: string;
   today: string;
   canSeeHistory: boolean;
+  /** Only Admin and PC look back at checklists missed on an earlier day. */
+  canSeeMissed: boolean;
 }
 
-export const dayFixLink = (s: ModuleDayStat, { userId, day, today, canSeeHistory }: FixContext): DayFixLink | null => {
+export const dayFixLink = (s: ModuleDayStat, { userId, day, today, canSeeHistory, canSeeMissed }: FixContext): DayFixLink | null => {
   const me: DrillSubject = { kind: 'person', id: userId };
   if (s.open > 0) {
     const label = `Open ${s.open} unfinished`;
     if (s.module === 'ticket') return { href: ticketDrillHref(false, me, day, day, 'notDone'), label };
     if (s.module === 'delegation') return { href: delegationDrillHref(me, day, day, 'notDone'), label };
     if (day === today) return { href: '/checklists', label: "Fill today's checklists" };
-    return canSeeHistory ? { href: checklistDrillHref(false, me, day, day, 'notDone'), label } : null;
+    return canSeeMissed ? { href: checklistDrillHref(false, me, day, day, 'notDone'), label } : null;
   }
   if (s.late > 0) {
     const label = `See ${s.late} done late`;

@@ -2,14 +2,15 @@ import type { AdminUser } from '../../../api/admin';
 import type { TableRows } from '../../../lib/exportTable';
 import { formatWeekdays } from '../../../components/weekdayPicker/WeekdayPicker';
 import { ROLE_LABEL } from '../roleBadge';
-import { fullName } from './userDisplay';
+import { fullName, type DepartmentNameOf } from './userDisplay';
 
 export type PeopleExportOrder = 'department' | 'store';
 
 type Lookups = {
-  departmentNames: Map<string, string>;
+  departmentNameOf: DepartmentNameOf;
   storeNames: Map<string, string>;
   peopleById: Map<string, AdminUser>;
+  occupationNames: ReadonlyMap<string, string>;
 };
 
 const NO_DEPARTMENT = 'No department';
@@ -17,11 +18,11 @@ const NO_STORE = 'No store';
 
 const byText = (a: string, b: string, last: string) => (a === b ? 0 : a === last ? 1 : b === last ? -1 : a.localeCompare(b));
 
-export const peopleRosterRows = (people: readonly AdminUser[], order: PeopleExportOrder, { departmentNames, storeNames, peopleById }: Lookups): TableRows => {
+export const peopleRosterRows = (people: readonly AdminUser[], order: PeopleExportOrder, { departmentNameOf, storeNames, peopleById, occupationNames }: Lookups): TableRows => {
   const rows = people.map((u) => {
     const head = u.reportsToId ? peopleById.get(u.reportsToId) : undefined;
     return {
-      department: (u.departmentId && departmentNames.get(u.departmentId)) || NO_DEPARTMENT,
+      department: departmentNameOf(u) ?? NO_DEPARTMENT,
       store: (u.storeId && storeNames.get(u.storeId)) || NO_STORE,
       name: fullName(u),
       reportsTo: head ? fullName(head) : '',
@@ -36,7 +37,7 @@ export const peopleRosterRows = (people: readonly AdminUser[], order: PeopleExpo
   });
   const lead = order === 'department' ? ['Department', 'Store'] : ['Store', 'Department'];
   return [
-    [...lead, 'Employee ID', 'First name', 'Last name', 'Email', 'Phone', 'Role', 'Reports to', 'Status', 'Week off'],
+    [...lead, 'Employee ID', 'First name', 'Last name', 'Email', 'Phone', 'Role', 'Occupation', 'Reports to', 'Status', 'Week off'],
     ...rows.map(({ department, store, reportsTo, user: u }) => [
       ...(order === 'department' ? [department, store] : [store, department]),
       u.employeeId ?? '',
@@ -45,6 +46,7 @@ export const peopleRosterRows = (people: readonly AdminUser[], order: PeopleExpo
       u.email,
       u.phone ?? '',
       ROLE_LABEL[u.role],
+      occupationNames.get(u.occupationId ?? '') ?? '',
       reportsTo,
       u.isActive ? 'Active' : 'Deactivated',
       u.weekOffDays?.length ? formatWeekdays(u.weekOffDays) : '',

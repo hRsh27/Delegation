@@ -1,9 +1,12 @@
 import { memo, type ReactNode } from 'react';
 import { Building2, ChevronDown, Network, Store, TriangleAlert, UserX } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Avatar, ColorIconTile, RoleChip } from '../../../components';
+import { Avatar, ColorIconTile, RoleChip, StatePill } from '../../../components';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
+import { OccupationTag } from '../users/UserBits';
 import { useCustomRoleNames } from '../customRoles/useCustomRoleNames';
+import { WHOLE_COMPANY, needsOwnHead } from '../../departments/departmentOptions';
+import { ReportsTo } from '../../departments/ReportsTo';
 import { fullName, isDepartmentHead } from './orgStructureDisplay';
 import type { DepartmentBranch, PersonNode, StoreBranch } from './peopleTree';
 import './orgChart.css';
@@ -47,7 +50,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const titleOf = (entry: ChartEntry): string => {
   switch (entry.kind) {
     case 'org': return entry.name;
-    case 'store': return entry.branch.store?.name ?? 'No store';
+    case 'store': return entry.branch.store?.name ?? WHOLE_COMPANY;
     case 'dept': return entry.branch.department.name;
     case 'loose': return 'Not in a department';
     case 'person': return fullName(entry.node.user);
@@ -90,15 +93,11 @@ const OrgCard = ({ entry, ctx }: { entry: Extract<ChartEntry, { kind: 'org' }>; 
 
 const StoreCard = ({ entry, ctx }: { entry: Extract<ChartEntry, { kind: 'store' }>; ctx: ChartContext }) => {
   const { store, departments, headcount } = entry.branch;
-  const name = store?.name ?? 'No store';
+  const name = store?.name ?? WHOLE_COMPANY;
   return (
-    <button type="button" onClick={() => ctx.onToggle(entry.key)} className={cn(NODE, NODE_BUTTON, store ? 'border-border' : 'border-warning/40 bg-warning/5')}>
+    <button type="button" onClick={() => ctx.onToggle(entry.key)} className={cn(NODE, NODE_BUTTON, 'border-border')}>
       <span className="flex items-center gap-2">
-        {store ? (
-          <ColorIconTile icon={Store} name={name} size="sm" />
-        ) : (
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-alert text-white"><TriangleAlert className="size-4" aria-hidden /></span>
-        )}
+        <ColorIconTile icon={store ? Store : Building2} name={name} size="sm" />
         <span className="min-w-0 flex-1 line-clamp-2 break-words t-card font-display font-bold leading-snug text-text">{name}</span>
       </span>
       <Meta>
@@ -110,14 +109,14 @@ const StoreCard = ({ entry, ctx }: { entry: Extract<ChartEntry, { kind: 'store' 
 };
 
 const DeptCard = ({ entry, ctx }: { entry: Extract<ChartEntry, { kind: 'dept' }>; ctx: ChartContext }) => {
-  const { department, headcount } = entry.branch;
+  const { department, subs, headcount } = entry.branch;
   const head = entry.head?.user;
-  const needsHead = !head && !department.headOptional;
+  const needsHead = !head && needsOwnHead(department);
   const body = (
     <>
       <span className="flex items-center gap-2">
         <ColorIconTile icon={Building2} name={department.name} size="sm" />
-        <span className="min-w-0 flex-1 line-clamp-2 break-words t-card font-display font-bold leading-snug text-text">{department.name}</span>
+        <span className="min-w-0 flex-1 line-clamp-2 break-words t-card font-display font-bold leading-snug text-text">{department.shortName}</span>
       </span>
       {head ? (
         <span className="flex min-w-0 items-center gap-1.5">
@@ -130,8 +129,9 @@ const DeptCard = ({ entry, ctx }: { entry: Extract<ChartEntry, { kind: 'dept' }>
           No head yet
         </span>
       ) : null}
+      <ReportsTo id={department.reportsToId} className="t-meta font-display text-text-muted" />
       <Meta>
-        <span>{plural(headcount, 'person', 'people')}</span>
+        <span>{subs.length > 0 && `${plural(subs.length, 'sub-department', 'sub-departments')} · `}{plural(headcount, 'person', 'people')}</span>
         <OnlineMeta count={ctx.onlineIn(entry)} />
       </Meta>
     </>
@@ -179,7 +179,8 @@ const PersonCard = ({ entry, ctx }: { entry: Extract<ChartEntry, { kind: 'person
         <span className="flex flex-wrap items-center gap-1">
           <RoleChip role={user.role} label={user.customRoleId ? customRoleNames.get(user.customRoleId) : undefined} compact />
           {isDepartmentHead(user) && <span className="t-meta font-display font-semibold text-primary-700 dark:text-primary-300">Head</span>}
-          {!user.isActive && <span className="t-meta font-display text-text-muted">Deactivated</span>}
+          {!user.isActive && <StatePill tone="off" label="Deactivated" />}
+          <OccupationTag id={user.occupationId} />
         </span>
       </span>
     </button>

@@ -1,6 +1,7 @@
 import { CalendarOff, Check, Clock, Minus, X } from 'lucide-react';
 import { exportWholePct, type TableRows } from '../../../lib/exportTable';
 import type { WeeklyCell, WeeklyCellState, WeeklyReport } from '../../../api/checklistInstances';
+import { DRAFT_LOOK } from '../../attention/attentionDisplay';
 import { countText } from './fillCount';
 
 export const STATE: Record<WeeklyCellState, { label: string; tone: string; icon: typeof Check | null }> = {
@@ -28,9 +29,15 @@ export const groupByChecklist = (rows: readonly ReportRow[] | undefined): Map<st
   return byChecklist;
 };
 
+/** What a day's cell says. A run with every answer in that nobody submitted is told apart from one left unfilled. */
+export const cellLabel = (cell: WeeklyCell): string => {
+  if (cell.drafts) return DRAFT_LOOK.label;
+  return cell.state === 'open' && cell.done === 0 ? 'Not started' : STATE[cell.state].label;
+};
+
 const cellText = (cell: WeeklyCell): string | number | null => {
   if (cell.state === 'summary') return exportWholePct(cell.completion ?? null);
-  const state = cell.state === 'open' && cell.done === 0 ? 'Not started' : STATE[cell.state].label;
+  const state = cellLabel(cell);
   return cell.total && cell.runId ? `${state} (${cell.done}/${cell.total})` : state;
 };
 
@@ -39,7 +46,7 @@ export const fillMatrixRows = (data: WeeklyReport): TableRows => {
     'Checklist', 'Store', ...data.columns.map((c) => (data.kind === 'month' ? c.label : c.key)),
     'Questions done', 'Questions due', 'Questions done %',
     'Met deadline (days)', 'Met deadline %',
-    'Answers right (good/checked)', 'Answers right %',
+    'Answers right (good/checked)', 'Compliance %',
     'Checklists filled %', 'Still open',
   ];
   const body = data.rows.map((r) => [

@@ -1,13 +1,14 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
+import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Building2, Check, ChevronDown, ChevronUp, Copy, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Dropdown, Input, type DropdownAction } from '../../../../components';
-import { PHONE_ICON_BUTTON } from '../../../../components/iconButton';
 import { plural } from '../../checklistDisplay';
 import type { ItemDraft } from '../itemDraft';
 import type { SectionId } from '../itemSections';
+import { useEmbeddedBuilder } from './embeddedBuilder';
 import { SectionSettingsDialog, type SectionSettings } from './SectionSettingsDialog';
 
 export interface SectionActions {
@@ -32,9 +33,19 @@ interface QuestionSectionProps {
   settings?: SectionSettings;
   storeIds?: string[];
   actions?: SectionActions;
-  /** Phones: adding sits in the section's header instead of a full-width row. */
-  compact?: boolean;
 }
+
+const ROW_CLOSED = { height: 0, opacity: 0, overflow: 'clip' };
+// Clipped only while it moves: a row being dragged past its neighbours leaves its own place.
+const ROW_OPEN = { height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } };
+const ROW_GLIDE = { duration: 0.22, ease: [0.22, 1, 0.36, 1] } as const;
+
+/** A question opens its own room when it is added and closes it when it is removed. */
+const SlidingRow = ({ children }: { children: ReactNode }) => (
+  <m.div initial={ROW_CLOSED} animate={ROW_OPEN} exit={ROW_CLOSED} transition={useReducedMotion() ? { duration: 0 } : ROW_GLIDE} className="min-w-0">
+    {children}
+  </m.div>
+);
 
 const NO_SETTINGS: SectionSettings = { floor: null, sectionOwnerId: null };
 
@@ -65,21 +76,22 @@ const RenameField = ({ title, taken, onDone, onRename }: { title: string; taken:
             if (e.key === 'Escape') onDone();
           }}
           aria-invalid={isDuplicate}
-          className={cn('h-11 rounded-lg px-3 font-display font-semibold sm:h-9', isDuplicate && 'border-danger focus:border-danger')}
+          className="font-semibold"
         />
         <Button variant="ghost" size="sm" onClick={save} disabled={!canSave} className="size-9 px-0 pointer-coarse:size-11 text-success hover:bg-success/10 hover:text-success" aria-label="Save section name">
           <Check size={16} aria-hidden />
         </Button>
       </div>
-      {isDuplicate && <span className="t-meta text-danger">You already have a section with that name</span>}
+      {isDuplicate && <span className="text-sm font-medium text-danger">You already have a section with that name.</span>}
     </div>
   );
 };
 
 export const QuestionSection = ({
-  id, title, items, otherSectionNames, isActive, onSelect, onAddQuestion, renderRow, bare = false, settings = NO_SETTINGS, storeIds, actions, compact = false,
+  id, title, items, otherSectionNames, isActive, onSelect, onAddQuestion, renderRow, bare = false, settings = NO_SETTINGS, storeIds, actions,
 }: QuestionSectionProps) => {
   const { setNodeRef, isOver } = useDroppable({ id });
+  const embedded = useEmbeddedBuilder();
   const [renaming, setRenaming] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -99,14 +111,10 @@ export const QuestionSection = ({
     <section
       aria-label={title}
       data-section-name={title}
-      className={cn(
-        'flex scroll-mt-40 flex-col transition-colors duration-150',
-        'overflow-clip rounded-2xl border bg-surface',
-        isActive && !bare && !compact ? 'border-primary-500/50' : 'border-border/60',
-      )}
+      className={cn('flex flex-col overflow-clip rounded-2xl border bg-surface transition-colors duration-150', embedded ? 'scroll-mt-4' : 'scroll-mt-40', isActive && !bare ? 'border-primary-500/50' : 'border-border/60')}
     >
       {!bare && (
-        <header className={'flex min-h-12 items-center justify-between gap-2 border-b border-border/50 bg-surface-hover/40 py-1 pl-3 pr-1 sm:py-1.5 sm:pl-4 sm:pr-3'}>
+        <header className="flex min-h-12 items-center justify-between gap-2 border-b border-border/60 bg-surface-hover/40 py-1.5 pl-3 pr-1.5 sm:pl-4 sm:pr-3">
           {renaming && actions ? (
             <RenameField title={title} taken={otherSectionNames} onDone={() => setRenaming(false)} onRename={actions.rename} />
           ) : (
@@ -119,21 +127,10 @@ export const QuestionSection = ({
             >
               <span className="line-clamp-2 t-card font-display font-bold leading-snug text-text">{title}</span>
               <span className="t-meta tabular-nums text-text-muted">{plural(items.length, 'question')}</span>
-              {isActive && <span className="hidden rounded-full bg-primary-500/10 px-2 py-0.5 t-meta font-semibold text-primary-700 dark:text-primary-300 lg:inline" title="New questions go here">Adding here</span>}
             </button>
           )}
-          {!renaming && (compact || actions) && (
-            <div className={cn('flex shrink-0 items-center', !compact && 'gap-1 pointer-coarse:gap-2')}>
-              {compact && (
-                <button type="button" onClick={onAddQuestion} aria-label={`Add a question to ${title}`} className={PHONE_ICON_BUTTON}>
-                  <Plus size={18} aria-hidden />
-                </button>
-              )}
-              {actions && <>
-              <Button variant="ghost" size="sm" onClick={actions.duplicate} aria-label={`Copy ${title} section with its questions`} title="Copy this section and all its questions" className="max-sm:hidden">
-                <Copy size={14} aria-hidden />
-                Copy
-              </Button>
+          {actions && !renaming && (
+            <div className="flex shrink-0 items-center gap-1 pointer-coarse:gap-2">
               <Dropdown
                 align="end"
                 title={`${title} section`}
@@ -142,27 +139,30 @@ export const QuestionSection = ({
                   <button
                     type="button"
                     aria-label={`More options for ${title}`}
-                    className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 max-sm:size-11 pointer-coarse:size-11"
+                    className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 max-sm:size-11 pointer-coarse:size-11"
                   >
                     <MoreHorizontal size={16} aria-hidden />
                   </button>
                 }
               />
-              </>}
             </div>
           )}
         </header>
       )}
 
       <SortableContext items={itemKeys} strategy={verticalListSortingStrategy}>
-        <div className="flex flex-col divide-y divide-border/60">{items.map(renderRow)}</div>
+        <div className="flex flex-col divide-y divide-border/60">
+          <AnimatePresence initial={false}>
+            {items.map((draft) => <SlidingRow key={draft.key}>{renderRow(draft)}</SlidingRow>)}
+          </AnimatePresence>
+        </div>
       </SortableContext>
 
-      <div ref={setNodeRef} className={cn('flex flex-col transition-colors duration-150', items.length > 0 && !compact && 'border-t border-border/60', isOver && 'bg-primary-500/10')}>
+      <div ref={setNodeRef} className={cn('flex flex-col transition-colors duration-150', items.length > 0 && 'border-t border-border/60', isOver && 'bg-primary-500/10')}>
         {items.length === 0 && (
-          <p className={cn('t-meta text-text-muted', compact ? 'px-3 py-4' : 'px-4 pt-5 text-center')}>{bare ? 'No questions yet. Add the first one.' : 'Empty. Add a question or drag one in.'}</p>
+          <p className="px-4 pt-5 text-center text-sm text-text-muted">{bare ? 'No questions yet. Add the first one.' : 'Nothing here yet. Add a question, or drag one in.'}</p>
         )}
-        {!compact && <button
+        <button
           type="button"
           onClick={onAddQuestion}
           aria-label={bare ? 'Add a question' : `Add a question to ${title}`}
@@ -170,7 +170,7 @@ export const QuestionSection = ({
         >
           <Plus size={16} aria-hidden />
           Add question
-        </button>}
+        </button>
       </div>
 
       {settingsOpen && actions && (

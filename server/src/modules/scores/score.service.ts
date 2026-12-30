@@ -12,6 +12,7 @@ import {
     foldChecklist,
     foldTasks,
     foldTickets,
+    overallOfBlocks,
     rankFields,
     type ChecklistScore,
     type DelegationScore,
@@ -23,6 +24,7 @@ import {
 } from "./scoreBlocks.js"
 import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { withScoreSlot } from "./scoreSlots.js"
+import { answersFor, countsIn, inTeamOf } from "../departments/departmentTeams.js"
 
 export type { ChecklistScore, DelegationScore, ModuleBlocks, TicketScore }
 
@@ -145,14 +147,17 @@ const bucketsFor = (period: TrendPeriod, from: string, to: string): { label: str
     return out
 }
 
-type Target = { name: string; taskWhere: SQL | undefined; ticketWhere: SQL | undefined; checklistFor: (viewer: AccessTokenPayload, from: string, to: string) => Promise<ReportMetrics | null> }
+type DayWindow = { from: string; to: string }
+type Target = { name: string; taskWhere: SQL | undefined; ticketWhere: SQL | undefined; checklistFor: (viewer: AccessTokenPayload, windows: readonly DayWindow[]) => Promise<(ReportMetrics | null)[]> }
 
-const personMetrics = (viewer: AccessTokenPayload, from: string, to: string, userId: string) =>
-    checklistReportService.build(viewer, { from, to, groupBy: "person" }, userId).then((r) => r.people.find((p) => p.userId === userId) ?? null)
-const totalsMetrics = (viewer: AccessTokenPayload, from: string, to: string, storeId?: string) =>
-    checklistReportService.build(viewer, { from, to, groupBy: "department", storeId }).then((r) => r.totals)
-const departmentMetrics = (viewer: AccessTokenPayload, from: string, to: string, departmentId: string) =>
-    checklistReportService.build(isDepartmentHeadRole(viewer.role) ? { ...viewer, role: "PC" } : viewer, { from, to, groupBy: "department", departmentId }).then((r) => r.departments.find((d) => d.departmentId === departmentId) ?? null)
+const personMetrics = (viewer: AccessTokenPayload, windows: readonly DayWindow[], userId: string) =>
+    checklistReportService.buildWindows(viewer, { groupBy: "person" }, windows, userId).then((reports) => reports.map((r) => r.people.find((p) => p.userId === userId) ?? null))
+const totalsMetrics = (viewer: AccessTokenPayload, windows: readonly DayWindow[], storeId?: string) =>
+    checklistReportService.buildWindows(viewer, { groupBy: "department", storeId }, windows).then((reports) => reports.map((r) => r.totals))
+const departmentMetrics = (viewer: AccessTokenPayload, windows: readonly DayWindow[], departmentId: string) =>
+    checklistReportService
+        .buildWindows(isDepartmentHeadRole(viewer.role) ? { ...viewer, role: "PC" } : viewer, { groupBy: "department", departmentId }, windows)
+        .then((reports) => reports.map((r) => r.departments.find((d) => d.departmentId === departmentId) ?? null))
 
 export type OrgCounts = {
     stores: { active: number; inactive: number }
@@ -212,13 +217,13 @@ export const scoreService = {
                 .where(eq(users.id, id))
                 .limit(1)
             if (!target) throw AppError.notFound("Person not found")
-            const allowed = viewer.sub === id || orgWide || (hod && !!viewer.departmentId && viewer.departmentId === target.departmentId)
+            const allowed = viewer.sub === id || orgWide || (hod && await answersFor(viewer.departmentId, target.departmentId))
             if (!allowed) throw AppError.forbidden()
             return {
                 name: `${target.firstName} ${target.lastName ?? ""}`.trim(),
                 taskWhere: or(eq(tasks.assigneeId, id), inArray(tasks.id, db.select({ taskId: taskAdditionalAssignees.taskId }).from(taskAdditionalAssignees).where(eq(taskAdditionalAssignees.userId, id)))),
                 ticketWhere: eq(tickets.assigneeId, id),
-                checklistFor: (v, from, to) => personMetrics(v, from, to, id),
+                checklistFor: (v, windows) => personMetrics(v, windows, id),
             }
         }
 
@@ -228,19 +233,19 @@ export const scoreService = {
                 name: "Whole organisation",
                 taskWhere: undefined,
                 ticketWhere: undefined,
-                checklistFor: (v, from, to) => totalsMetrics(v, from, to),
+                checklistFor: (v, windows) => totalsMetrics(v, windows),
             }
         }
 
         if (scope === "department") {
-            if (!orgWide && !hod) throw AppError.forbidden()
+            if (!orgWide && !(hod && await answersFor(viewer.departmentId, id))) throw AppError.forbidden()
             const [dept] = await db.select({ name: departments.name }).from(departments).where(eq(departments.id, id)).limit(1)
             if (!dept) throw AppError.notFound("Department not found")
             return {
                 name: dept.name,
-                taskWhere: eq(tasks.departmentId, id),
-                ticketWhere: eq(tickets.departmentId, id),
-                checklistFor: (v, from, to) => departmentMetrics(v, from, to, id),
+                taskWhere: inTeamOf(tasks.departmentId, id),
+                ticketWhere: inTeamOf(tickets.departmentId, id),
+                checklistFor: (v, windows) => departmentMetrics(v, windows, id),
             }
         }
 
@@ -251,47 +256,49 @@ export const scoreService = {
             name: store.name,
             taskWhere: inArray(tasks.departmentId, db.select({ id: departments.id }).from(departments).where(eq(departments.storeId, id))),
             ticketWhere: eq(tickets.storeId, id),
-            checklistFor: (v, from, to) => totalsMetrics(v, from, to, id),
+            checklistFor: (v, windows) => totalsMetrics(v, windows, id),
         }
     },
 
-    async forScope(viewer: AccessTokenPayload, scope: ScoreScope, id: string, from: string, to: string, resolved?: Target): Promise<Scores> {
-        const target = resolved ?? (await this.resolve(viewer, scope, id))
-        const win = windowOf(from, to)
+    async forScope(viewer: AccessTokenPayload, scope: ScoreScope, id: string, from: string, to: string): Promise<Scores> {
+        const target = await this.resolve(viewer, scope, id)
+        const [blocks] = await this.blocksForWindows(viewer, target, [{ from, to }])
+        return { scope, id, name: target.name, from, to, ...blocks!, ...rankFields(blocks!) }
+    },
+
+    /** Loads the rows for the whole span once, then scores each window from them. */
+    async blocksForWindows(viewer: AccessTokenPayload, target: Target, windows: readonly DayWindow[]): Promise<ModuleBlocks[]> {
+        if (!windows.length) return []
+        const spans = windows.map((w) => windowOf(w.from, w.to))
+        const start = new Date(Math.min(...spans.map((w) => w.start.getTime())))
+        const end = new Date(Math.max(...spans.map((w) => w.end.getTime())))
         const now = new Date()
 
         const [checklistMetrics, taskRows, ticketRows] = await Promise.all([
-            target.checklistFor(viewer, from, to).catch((err: unknown) => {
+            target.checklistFor(viewer, windows).catch((err: unknown) => {
                 console.error("scores: checklist part failed", err)
-                return null
+                return []
             }),
             db
                 .select(taskCols)
                 .from(tasks)
-                .where(and(DELEGATION_ONLY, gte(tasks.dueDate, win.start), lt(tasks.dueDate, win.end), target.taskWhere)),
+                .where(and(DELEGATION_ONLY, gte(tasks.dueDate, start), lt(tasks.dueDate, end), target.taskWhere)),
             db
                 .select(ticketCols)
                 .from(tickets)
-                .where(and(isNull(tickets.deletedAt), isNull(tickets.declinedAt), eq(tickets.awaitingHeadApproval, false), gte(tickets.tatDueAt, win.start), lt(tickets.tatDueAt, win.end), target.ticketWhere)),
+                .where(and(isNull(tickets.deletedAt), isNull(tickets.declinedAt), eq(tickets.awaitingHeadApproval, false), gte(tickets.tatDueAt, start), lt(tickets.tatDueAt, end), target.ticketWhere)),
         ])
 
-        const blocks = blocksFor({ now, win }, checklistMetrics, ticketRows, taskRows.map((t) => ({ ...t, finishedAt: finishedAt(t) })))
-        return { scope, id, name: target.name, from, to, ...blocks, ...rankFields(blocks) }
+        const finishedTasks = taskRows.map((t) => ({ ...t, finishedAt: finishedAt(t) }))
+        // foldTickets and foldTasks keep only the rows due inside their own window.
+        return spans.map((win, i) => blocksFor({ now, win }, checklistMetrics[i], ticketRows, finishedTasks))
     },
 
     async trend(viewer: AccessTokenPayload, scope: ScoreScope, id: string, period: TrendPeriod, from: string, to: string): Promise<ScoreTrend> {
         const target = await this.resolve(viewer, scope, id)
         const buckets = bucketsFor(period, from, to)
-        const out: TrendBucket[] = []
-        for (let i = 0; i < buckets.length; i += 4) {
-            const slice = buckets.slice(i, i + 4)
-            const scored = await Promise.all(slice.map((b) => withScoreSlot(() => this.forScope(viewer, scope, id, b.from, b.to, target))))
-            scored.forEach((s, k) => {
-                const bucket = slice[k]
-                if (bucket) out.push({ label: bucket.label, from: bucket.from, to: bucket.to, checklist: s.checklist, ticket: s.ticket, delegation: s.delegation, overall: s.overall })
-            })
-        }
-        return { scope, id, name: target.name, period, buckets: out }
+        const scored = await withScoreSlot(() => this.blocksForWindows(viewer, target, buckets))
+        return { scope, id, name: target.name, period, buckets: buckets.map((b, i) => ({ ...b, ...scored[i]!, overall: overallOfBlocks(scored[i]!) })) }
     },
 
     async report(viewer: AccessTokenPayload, from: string, to: string, parts: { people?: boolean; stores?: boolean } = {}): Promise<ScoreReport> {
@@ -319,8 +326,8 @@ export const scoreService = {
         const ctx: FoldContext = { now, win }
         const storeTaskFilter = filter.storeId ? inArray(tasks.departmentId, db.select({ id: departments.id }).from(departments).where(eq(departments.storeId, filter.storeId))) : undefined
         const storeTicketFilter = filter.storeId ? eq(tickets.storeId, filter.storeId) : undefined
-        const taskWhere = and(DELEGATION_ONLY, gte(tasks.dueDate, win.start), lt(tasks.dueDate, win.end), onlyDepartment ? eq(tasks.departmentId, onlyDepartment) : undefined, storeTaskFilter)
-        const ticketWhere = and(isNull(tickets.deletedAt), isNull(tickets.declinedAt), eq(tickets.awaitingHeadApproval, false), gte(tickets.tatDueAt, win.start), lt(tickets.tatDueAt, win.end), onlyDepartment ? eq(tickets.departmentId, onlyDepartment) : undefined, storeTicketFilter)
+        const taskWhere = and(DELEGATION_ONLY, gte(tasks.dueDate, win.start), lt(tasks.dueDate, win.end), onlyDepartment ? inTeamOf(tasks.departmentId, onlyDepartment) : undefined, storeTaskFilter)
+        const ticketWhere = and(isNull(tickets.deletedAt), isNull(tickets.declinedAt), eq(tickets.awaitingHeadApproval, false), gte(tickets.tatDueAt, win.start), lt(tickets.tatDueAt, win.end), onlyDepartment ? inTeamOf(tickets.departmentId, onlyDepartment) : undefined, storeTicketFilter)
 
         const userCols = { id: users.id, firstName: users.firstName, lastName: users.lastName, role: users.role, departmentId: users.departmentId, isActive: users.isActive }
         const [checklist, userRows, deptRows, taskRows, extraAssigneeRows, ticketRows] = await Promise.all([
@@ -331,8 +338,8 @@ export const scoreService = {
             db
                 .select(userCols)
                 .from(users)
-                .where(and(ne(users.role, "OWNER"), onlyDepartment ? eq(users.departmentId, onlyDepartment) : eq(users.isActive, true))),
-            db.select({ id: departments.id, name: departments.name }).from(departments).where(onlyDepartment ? eq(departments.id, onlyDepartment) : undefined),
+                .where(and(ne(users.role, "OWNER"), onlyDepartment ? inTeamOf(users.departmentId, onlyDepartment) : eq(users.isActive, true))),
+            db.select({ id: departments.id, name: departments.name, reportsToId: departments.reportsToId }).from(departments).where(onlyDepartment ? inTeamOf(departments.id, onlyDepartment) : undefined),
             db
                 .select({ id: tasks.id, ...taskCols, assigneeId: tasks.assigneeId, departmentId: tasks.departmentId })
                 .from(tasks)
@@ -380,6 +387,8 @@ export const scoreService = {
         }
 
         const deptName = new Map(deptRows.map((d) => [d.id, d.name]))
+        const homeOf = new Map(deptRows.map((d) => [d.id, countsIn(d, { departmentId: onlyDepartment, storeId: filter.storeId })]))
+        const homeOfRow = (row: { departmentId: string | null }) => row.departmentId && (homeOf.get(row.departmentId) ?? row.departmentId)
         const nameOfDept = (id: string | null) => (id ? deptName.get(id) ?? "Unknown" : "No department")
         const checklistByPerson = new Map((checklist?.people ?? []).map((p) => [p.userId, p]))
         const checklistByDept = new Map((checklist?.departments ?? []).map((d) => [d.departmentId, d]))
@@ -396,8 +405,8 @@ export const scoreService = {
             else tasksByPerson.set(extra.userId, [task])
         }
         const ticketsByPerson = groupRows(personTicketRows, (t) => t.assigneeId)
-        const tasksByDept = groupRows(deptTasks, (t) => t.departmentId)
-        const ticketsByDept = groupRows(ticketRows, (t) => t.departmentId)
+        const tasksByDept = groupRows(deptTasks, homeOfRow)
+        const ticketsByDept = groupRows(ticketRows, homeOfRow)
 
         const workIds = new Set<string>()
         for (const p of checklist?.people ?? []) workIds.add(p.userId)
@@ -428,7 +437,7 @@ export const scoreService = {
             .filter(hasData)
             .sort((a, b) => (a.id === UNASSIGNED_ROW_ID ? 1 : 0) - (b.id === UNASSIGNED_ROW_ID ? 1 : 0) || a.department.localeCompare(b.department) || a.name.localeCompare(b.name))
 
-        const depts = deptRows.map((d) => {
+        const depts = deptRows.filter((d) => homeOf.get(d.id) === d.id).map((d) => {
             const c = checklistByDept.get(d.id)
             return rowFor(ctx, d.id, d.name, d.name, undefined, c, ticketsByDept.get(d.id) ?? [], tasksByDept.get(d.id) ?? [])
         })

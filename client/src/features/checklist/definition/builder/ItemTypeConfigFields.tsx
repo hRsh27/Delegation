@@ -1,15 +1,14 @@
 import { useState, type ReactNode } from 'react';
-import { MapPin, Info, X, AlertTriangle } from 'lucide-react';
+import { MapPin, Info, X } from 'lucide-react';
 import { AccessoriesListEditor, AddChip, Button, Input, Segmented, ToggleChip } from '../../../../components';
-import { AuditUniformLists } from './AuditUniformLists';
-import { UserBulkPicker } from '../../UserBulkPicker';
+import { useSmoothHeight } from '../../../../lib/useSmoothHeight';
+import { AuditFields } from './AuditFields';
 import { FollowUpRules } from './FollowUpRules';
 import { PhotoRulesPanel } from './PhotoRulesPanel';
-import { HiddenPeopleNotice } from './HiddenPeopleNotice';
-import { SettingBlock, SettingList, SettingRow, SettingSwitch } from './SettingRow';
+import { SettingBlock, SettingList, SettingRow, SettingShow, SettingSwitch } from './SettingRow';
 import { booleanLabelsOf } from './questionSettings';
-import { peopleCount, splitByVisible } from './useStorePeople';
 import { isScorableType, modelOf, type ScoringKind } from '../../questionTypes/model';
+import { useAuditBuilder } from './embeddedBuilder';
 import type { ChecklistItemType } from '../../../../api/checklistDefinitions';
 import type { ItemDraft } from '../itemDraft';
 
@@ -20,7 +19,6 @@ export interface ItemTypeFieldsProps {
   validPersonIds?: ReadonlySet<string> | null;
 }
 
-const LABEL = 't-label';
 const INPUT = 'tabular-nums';
 
 const fid = (draft: ItemDraft, name: string) => `${name}-${draft.key}`;
@@ -45,53 +43,18 @@ const StandardFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
         checked={asksPhoto}
         onChange={(on) => onChange(on ? { requiredImageCount: '1' } : NO_PHOTO)}
       />
-      {asksPhoto && <PhotoRulesPanel draft={draft} onChange={onChange} noun="photos" />}
+      <SettingShow show={asksPhoto}><PhotoRulesPanel draft={draft} onChange={onChange} noun="photos" /></SettingShow>
     </>
   );
 };
 
 const VideoFields = ({ draft, onChange }: ItemTypeFieldsProps) => <PhotoRulesPanel draft={draft} onChange={onChange} noun="videos" />;
 
-const hasNoAuditList = (d: ItemDraft) =>
-  d.accessories.length === 0 && d.accessoriesFemale.length === 0 && d.accessoriesMale.length === 0
-  && Object.values(d.accessoriesByType).every((list) => list.length === 0);
-
-const AuditFields = ({ draft, onChange, storeIds, validPersonIds }: ItemTypeFieldsProps) => {
-  const { shown, hidden } = splitByVisible(draft.auditUserIds, validPersonIds ?? null);
-  return (
+const AuditTypeFields = ({ draft, onChange, storeIds, validPersonIds }: ItemTypeFieldsProps) => (
   <SettingBlock>
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className={LABEL}>Who gets audited?</span>
-        {shown.length > 0 && (
-          <span className="t-meta font-display font-medium text-text-muted">
-            {peopleCount(shown.length)}
-          </span>
-        )}
-      </div>
-      {hidden.length > 0 && (
-        <HiddenPeopleNotice
-          message={`${peopleCount(hidden.length)} ${hidden.length === 1 ? 'is' : 'are'} not in the selected stores.`}
-          onRemove={() => onChange({ auditUserIds: shown })}
-        />
-      )}
-      <UserBulkPicker
-        storeIds={storeIds ?? []}
-        selected={shown}
-        onChange={(ids) => onChange({ auditUserIds: [...hidden, ...ids] })}
-        everyoneLabel="Select everyone at this store"
-      />
-    </div>
-    <AuditUniformLists draft={draft} onChange={onChange} />
-    {hasNoAuditList(draft) && (
-      <p className="flex items-center gap-1.5 t-meta font-display font-medium text-warning">
-        <AlertTriangle size={14} className="shrink-0" aria-hidden />
-        Nobody has anything to tick yet.
-      </p>
-    )}
+    <AuditFields id={draft.key} setup={draft} onChange={onChange} storeIds={storeIds} validPersonIds={validPersonIds} />
   </SettingBlock>
-  );
-};
+);
 
 const NumberFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
   const isCash = draft.itemType === 'CASH_TALLY';
@@ -169,7 +132,7 @@ const RatingFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
         checked={asksPhotos}
         onChange={(on) => onChange(on ? { requiredImageCount: '1' } : NO_PHOTO)}
       />
-      {asksPhotos && <PhotoRulesPanel draft={draft} onChange={onChange} noun="photos" />}
+      <SettingShow show={asksPhotos}><PhotoRulesPanel draft={draft} onChange={onChange} noun="photos" /></SettingShow>
     </>
   );
 };
@@ -182,7 +145,7 @@ const GpsFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
       <SettingBlock>
         <Note icon={MapPin}>Records where staff are when they answer.</Note>
         <div className="w-fit">
-          <AddChip onClick={() => { setOpen(true); onChange({ gpsRadiusMeters: '100' }); }}>Only accept near a set spot</AddChip>
+          <AddChip onClick={() => { setOpen(true); onChange({ gpsRadiusMeters: '100' }); }}>Only near a set spot</AddChip>
         </div>
       </SettingBlock>
     );
@@ -230,9 +193,9 @@ const GpsFields = ({ draft, onChange }: ItemTypeFieldsProps) => {
           variant="ghost"
           size="sm"
           onClick={() => { setOpen(false); onChange({ gpsTargetLat: '', gpsTargetLng: '', gpsRadiusMeters: '' }); }}
-          className="h-11 sm:h-9 pointer-coarse:h-11 self-end col-span-2 sm:col-span-1 hover:text-danger hover:bg-danger/10"
+          className="h-11 sm:h-9 pointer-coarse:h-11 self-end hover:text-danger hover:bg-danger/10"
         >
-          <X size={14} /> Remove spot
+          <X size={16} aria-hidden /> Remove spot
         </Button>
       </div>
       <Note icon={MapPin}>Tip: open the store in Google Maps, long-press it and copy the two numbers.</Note>
@@ -244,7 +207,7 @@ const QrFields = ({ draft, onChange }: ItemTypeFieldsProps) => (
   <SettingBlock>
     <Input
       id={fid(draft, 'qr')}
-      label="Code it must match (optional)"
+      label={<>Code it must match <span className="font-normal text-text-muted">(optional)</span></>}
       containerClassName="sm:max-w-sm"
       className={INPUT}
       value={draft.qrExpectedValue}
@@ -265,15 +228,34 @@ const OptionsFields = ({ draft, onChange }: ItemTypeFieldsProps) => (
   </SettingBlock>
 );
 
+const MARK_HINT = '1 mark. None picked = no mark';
+
 type GoodAnswer = 'NONE' | 'YES' | 'NO';
+
+/** An audit always marks a Yes/No, so there is no "Not scored" to pick. Yes is the good answer until No is. */
+const MarkedBoolean = ({ draft, onChange }: ItemTypeFieldsProps) => {
+  const { yes, no } = booleanLabelsOf(draft);
+  const noIsGood = draft.acceptableAnswers[0] === 'NO';
+  return (
+    <SettingRow label="Good answer">
+      <Segmented<'YES' | 'NO'>
+        label="Which answer earns the mark"
+        value={noIsGood ? 'NO' : 'YES'}
+        onChange={(next) => onChange({ acceptableAnswers: [next] })}
+        options={[{ value: 'YES', label: yes }, { value: 'NO', label: no }]}
+      />
+      <p className="t-meta text-text-muted">{noIsGood ? `${no} earns 1 mark, ${yes} earns 0.` : `${yes} earns 1 mark, ${no} earns 0.`}</p>
+    </SettingRow>
+  );
+};
 
 const GoodBoolean = ({ draft, onChange }: ItemTypeFieldsProps) => {
   const { yes, no } = booleanLabelsOf(draft);
   const value = (['YES', 'NO'] as const).find((answer) => draft.acceptableAnswers[0] === answer) ?? 'NONE';
   const hint: Record<GoodAnswer, string> = {
-    NONE: 'Any answer is fine. It doesn’t count in the compliance %.',
-    YES: `${no} counts against compliance.`,
-    NO: `${yes} counts against compliance.`,
+    NONE: 'Any answer is fine. It isn’t scored.',
+    YES: `${no} lowers the score.`,
+    NO: `${yes} lowers the score.`,
   };
   return (
     <SettingRow label="Good answer">
@@ -289,12 +271,13 @@ const GoodBoolean = ({ draft, onChange }: ItemTypeFieldsProps) => {
 };
 
 const GoodOptions = ({ draft, onChange }: ItemTypeFieldsProps) => {
+  const audit = useAuditBuilder();
   const { options, acceptableAnswers: accepted } = draft;
   if (options.length < 2) return null;
   const toggle = (option: string) =>
     onChange({ acceptableAnswers: accepted.includes(option) ? accepted.filter((answer) => answer !== option) : [...accepted, option] });
   return (
-    <SettingRow label="Good answers" hint="For the compliance %">
+    <SettingRow label="Good answers" hint={audit ? MARK_HINT : 'Others lower the score'}>
       <div className="flex flex-wrap gap-2">
         {options.map((option) => (
           <ToggleChip key={option} tone="good" on={accepted.includes(option)} onClick={() => toggle(option)}>{option}</ToggleChip>
@@ -305,7 +288,7 @@ const GoodOptions = ({ draft, onChange }: ItemTypeFieldsProps) => {
 };
 
 const GoodRange = ({ draft, onChange }: ItemTypeFieldsProps) => (
-  <SettingRow label="Good answers" hint="For the compliance %">
+  <SettingRow label="Good answers" hint={useAuditBuilder() ? MARK_HINT : 'Others lower the score'}>
     <div className="flex flex-wrap items-end gap-3">
       <Input
         id={fid(draft, 'good-min')}
@@ -340,7 +323,7 @@ const note = (text: string) => () => <SettingBlock><Note>{text}</Note></SettingB
 const FIELDS_BY_TYPE: Record<ChecklistItemType, FieldRenderer> = {
   STANDARD: StandardFields,
   VIDEO_UPLOAD: VideoFields,
-  AUDIT: AuditFields,
+  AUDIT: AuditTypeFields,
   NUMBER_ENTRY: NumberFields,
   CASH_TALLY: NumberFields,
   RATING: RatingFields,
@@ -362,19 +345,35 @@ const GOOD_ANSWER_BY_SCORING: Record<ScoringKind, FieldRenderer> = {
   range: GoodRange,
 };
 
+const GoodAnswerFields = (props: ItemTypeFieldsProps) => {
+  const audit = useAuditBuilder();
+  const { itemType } = props.draft;
+  const { scoring } = modelOf(itemType);
+  // In an audit a rating's stars are its marks, so it has no good answer to set.
+  if (!scoring || (audit && itemType === 'RATING')) return null;
+  if (audit && scoring === 'boolean') return <MarkedBoolean {...props} />;
+  const Fields = GOOD_ANSWER_BY_SCORING[scoring];
+  return <Fields {...props} />;
+};
+
+const criticalHint = (itemType: ChecklistItemType, audit: boolean) => {
+  if (audit) return 'Flagged for the reviewer. It carries the same mark.';
+  return isScorableType(itemType) ? 'A bad answer counts double.' : 'Counts double if sent back.';
+};
+
 const FlagFields = ({ draft, onChange }: ItemTypeFieldsProps) => (
   <>
     <SettingSwitch
       id={fid(draft, 'critical')}
       label="Critical"
-      hint={isScorableType(draft.itemType) ? 'A bad answer counts double.' : 'Counts double if sent back.'}
+      hint={criticalHint(draft.itemType, useAuditBuilder())}
       checked={draft.isCritical}
       onChange={(isCritical) => onChange({ isCritical })}
     />
     <SettingSwitch
       id={fid(draft, 'na')}
       label="Allow N/A"
-      hint={draft.allowNotApplicable ? 'Staff can mark it not applicable with a reason.' : 'Staff must answer; there is no N/A button.'}
+      hint={draft.allowNotApplicable ? 'Staff can skip it with a reason.' : 'Staff must answer it.'}
       checked={draft.allowNotApplicable}
       onChange={(allowNotApplicable) => onChange({ allowNotApplicable })}
     />
@@ -383,14 +382,15 @@ const FlagFields = ({ draft, onChange }: ItemTypeFieldsProps) => (
 
 export const ItemTypeConfigFields = (props: ItemTypeFieldsProps) => {
   const { itemType } = props.draft;
-  const { scoring } = modelOf(itemType);
   const TypeFields = FIELDS_BY_TYPE[itemType];
-  const GoodAnswerFields = scoring && GOOD_ANSWER_BY_SCORING[scoring];
+  const box = useSmoothHeight<HTMLDivElement>(itemType);
   return (
-    <SettingList>
-      <TypeFields {...props} />
-      {GoodAnswerFields && <GoodAnswerFields {...props} />}
-      <FlagFields {...props} />
-    </SettingList>
+    <div ref={box}>
+      <SettingList key={itemType} className="view-enter">
+        <TypeFields {...props} />
+        <GoodAnswerFields {...props} />
+        <FlagFields {...props} />
+      </SettingList>
+    </div>
   );
 };

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { AlarmClock, BellDot, ChevronRight, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SheetGrabHandle } from '@/components/sheetGrabHandle';
@@ -42,6 +42,7 @@ const saveDismissal = (value: object) => {
 export const ReminderPill = ({ badges }: { badges: NavBadgeMap }) => {
   const today = useOrgToday();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const sheetRef = useRef<HTMLDivElement>(null);
   const [dismissal, setDismissal] = useState(readDismissal);
   const [open, setOpen] = useState(false);
@@ -51,11 +52,13 @@ export const ReminderPill = ({ badges }: { badges: NavBadgeMap }) => {
 
   const totals = reminderTotals(badges);
   const tone = reminderTone(totals);
-  if (!tone || isDismissed(dismissal, today, totals)) return null;
+  const rows = reminderRows(badges);
+  // Nothing waits anywhere but on this very page, whose own figures already say so.
+  const allHere = rows.every((row) => pathname.startsWith(row.to));
+  if (!tone || allHere || isDismissed(dismissal, today, totals)) return null;
 
   const look = TONE[tone];
   const Icon = look.icon;
-  const rows = reminderRows(badges);
 
   const dismiss = () => {
     haptic('tap');
@@ -83,7 +86,7 @@ export const ReminderPill = ({ badges }: { badges: NavBadgeMap }) => {
           look.pill,
           scrolledAway && !open && 'pointer-events-none opacity-0',
         )}
-        style={{ bottom: 'calc(6.25rem + env(safe-area-inset-bottom))', ...snapStyle }}
+        style={{ bottom: 'calc(5.5rem + var(--nav-gap))', ...snapStyle }}
       >
         <button
           type="button"
@@ -108,7 +111,7 @@ export const ReminderPill = ({ badges }: { badges: NavBadgeMap }) => {
       </div>
 
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent ref={sheetRef} side="bottom" showCloseButton={false} className="gap-0 rounded-t-2xl p-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-none">
+        <SheetContent ref={sheetRef} side="bottom" showCloseButton={false} className="gap-0 rounded-t-2xl p-0 pb-[calc(0.75rem+var(--safe-bottom))] shadow-none">
           <SheetGrabHandle targetRef={sheetRef} onClose={() => setOpen(false)} />
           <SheetTitle className="px-4 pt-3 pb-1 t-section font-display font-bold text-text">Needs you today</SheetTitle>
           <SheetDescription className="px-4 pb-2 t-meta text-text-muted">Open work across your modules. Tap one to go there.</SheetDescription>

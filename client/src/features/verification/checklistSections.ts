@@ -16,7 +16,7 @@ const DAY_YEAR_FMT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month:
 
 const NEAR_DAYS: Record<number, string> = { 0: 'Today', 1: 'Yesterday' };
 
-const dayHeading = (dayKey: string, today: string): Pick<ChecklistSection, 'label' | 'detail'> => {
+export const dayHeading = (dayKey: string, today: string): Pick<ChecklistSection, 'label' | 'detail'> => {
   const day = new Date(`${dayKey}T00:00:00.000Z`);
   const daysAgo = Math.round((Date.parse(`${today}T00:00:00.000Z`) - day.getTime()) / DAY_MS);
   const sameYear = dayKey.slice(0, 4) === today.slice(0, 4);
@@ -32,12 +32,14 @@ export const isMultiDay = (instance: { periodStart: string; periodEnd: string })
 export const reviewDayOf = (instance: { periodStart: string; periodEnd: string; submittedAt?: string | null }): string =>
   isMultiDay(instance) && instance.submittedAt ? orgDayKey(Date.parse(instance.submittedAt)) : instance.periodStart.slice(0, 10);
 
-export const buildSections = (rows: readonly ChecklistRow[], today: string): ChecklistSection[] => {
+type SectionHead = Pick<ChecklistSection, 'key' | 'label' | 'detail'>;
+
+const sectionsBy = (rows: readonly ChecklistRow[], headOf: (row: ChecklistRow) => SectionHead): ChecklistSection[] => {
   const sections = new Map<string, ChecklistSection>();
   for (const row of rows) {
-    const key = row.dayKey;
-    const section = sections.get(key) ?? { key, ...dayHeading(key, today), rows: [], cleanIds: [], issues: { critical: 0, attention: 0 } };
-    sections.set(key, section);
+    const head = headOf(row);
+    const section = sections.get(head.key) ?? { ...head, rows: [], cleanIds: [], issues: { critical: 0, attention: 0 } };
+    sections.set(head.key, section);
     section.rows.push(row);
     if (row.risk.clean) section.cleanIds.push(row.id);
     const group = groupOf(row);
@@ -45,3 +47,10 @@ export const buildSections = (rows: readonly ChecklistRow[], today: string): Che
   }
   return [...sections.values()];
 };
+
+export const buildSections = (rows: readonly ChecklistRow[], today: string): ChecklistSection[] =>
+  sectionsBy(rows, ({ dayKey }) => ({ key: dayKey, ...dayHeading(dayKey, today) }));
+
+/** One section per department and store, kept in the queue's own order so the riskiest lead. */
+export const buildDepartmentSections = (rows: readonly ChecklistRow[]): ChecklistSection[] =>
+  sectionsBy(rows, ({ deptIds, deptName, storeName, instance }) => ({ key: `${deptIds.join(',')}|${instance.storeId}`, label: deptName, detail: storeName ?? '' }));

@@ -16,6 +16,10 @@ export type ItemDraft = {
   allowNotApplicable: boolean;
   itemType: ChecklistItemType;
   auditUserIds: string[];
+  /** Occupation names: everyone who has one is checked too. */
+  auditOccupations: string[];
+  /** People left out although they have one of those occupations. */
+  auditLeftOut: string[];
   accessories: string[];
   accessoriesFemale: string[];
   accessoriesMale: string[];
@@ -54,6 +58,8 @@ export const emptyItemDraft = (): ItemDraft => ({
   allowNotApplicable: true,
   itemType: 'STANDARD',
   auditUserIds: [],
+  auditOccupations: [],
+  auditLeftOut: [],
   accessories: [],
   accessoriesFemale: [],
   accessoriesMale: [],

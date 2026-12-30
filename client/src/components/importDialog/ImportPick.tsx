@@ -37,7 +37,7 @@ type PickLook = 'picked' | 'left' | 'blocked';
 
 const ROW_LOOK: Record<PickLook, string> = {
   picked: 'cursor-pointer border-border/70 bg-surface hover:border-primary-500/40',
-  left: 'cursor-pointer border-border/40 bg-surface-hover/30 opacity-60',
+  left: 'cursor-pointer border-border/40 bg-surface-hover/30 opacity-80',
   blocked: 'cursor-not-allowed border-danger/30 bg-danger/5',
 };
 

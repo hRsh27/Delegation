@@ -1,5 +1,6 @@
 import type { ExhibitionDraft } from './exhibitionRange';
-import { DEFAULT_EARLY_DAYS, DEFAULT_LATE_DAYS } from './dueWindow';
+import { DEFAULT_HEAD_GRACE_DAYS } from './dueWindow';
+import { defaultDayWindow } from '../../recurrenceRegistry';
 import { Type, CalendarClock, ListChecks, ShieldCheck, Users, ClipboardCheck } from 'lucide-react';
 import { draftPayload, draftProblem } from '../../questionTypes/model';
 import type { ItemDraft } from '../itemDraft';
@@ -23,6 +24,8 @@ export const toItemDraft = (item: ChecklistDefinitionItem): ItemDraft => ({
   allowNotApplicable: item.allowNotApplicable ?? true,
   itemType: item.itemType,
   auditUserIds: item.auditUserIds,
+  auditOccupations: item.auditOccupations,
+  auditLeftOut: item.auditLeftOut,
   accessories: item.accessories,
   accessoriesFemale: item.accessoriesFemale,
   accessoriesMale: item.accessoriesMale,
@@ -96,48 +99,26 @@ export const firstItemProblem = (
 export const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 export const DEFAULT_WORKING_WEEKDAYS = [1, 2, 3, 4, 5, 6];
 
+/** Each step keeps one colour for its round icon: in the step row, on its cards and on the Review step. */
 export const STEPS = [
-  { key: 'basics', label: 'Basics', icon: Type, description: 'Give this checklist a name your team will recognize.' },
-  { key: 'schedule', label: 'Schedule', icon: CalendarClock, description: 'Choose which stores run this checklist and how often.' },
-  { key: 'items', label: 'Questions', icon: ListChecks, description: 'Add the questions your team needs to answer, in order.' },
-  { key: 'reviewers', label: 'Reviewers', icon: ShieldCheck, description: 'Pick who reviews a filled-in run and approves it.' },
-  { key: 'assign', label: 'Assign', icon: Users, description: 'Pick who fills it in. You can add people later.' },
-  { key: 'review', label: 'Review', icon: ClipboardCheck, description: 'Check everything, then save.' },
+  { key: 'basics', label: 'Basics', icon: Type, tone: 'bg-vivid-sky' },
+  { key: 'schedule', label: 'Schedule', icon: CalendarClock, tone: 'bg-status-approve' },
+  { key: 'items', label: 'Questions', icon: ListChecks, tone: 'bg-status-verify' },
+  { key: 'reviewers', label: 'Approval', icon: ShieldCheck, tone: 'bg-late' },
+  { key: 'assign', label: 'People', icon: Users, tone: 'bg-priority-critical' },
+  { key: 'review', label: 'Review', icon: ClipboardCheck, tone: 'bg-success-strong' },
 ] as const;
-
-/** Phones walk the same steps in four stops; Next lands on the first step of each. */
-export const PHONE_STEPS: readonly { label: string; steps: readonly number[] }[] = [
-  { label: 'Setup', steps: [0, 1] },
-  { label: 'Questions', steps: [2] },
-  { label: 'People', steps: [3, 4] },
-  { label: 'Check', steps: [5] },
-];
-
-export const phoneStepOf = (step: number) => PHONE_STEPS.findIndex((stop) => stop.steps.includes(step));
 
 export type StepKey = typeof STEPS[number]['key'];
 
-type StepHeading = { title: string; description: string };
-
-export const STEP_HEADING: Record<StepKey, StepHeading> = {
-  basics: { title: 'Basics', description: 'Give this checklist a name your team will recognize.' },
-  schedule: { title: 'Schedule', description: 'Choose which stores run this checklist and how often.' },
-  items: { title: 'Questions', description: 'Add the questions your team needs to answer or complete, in order.' },
-  reviewers: { title: 'Reviewers', description: 'Pick who reviews a filled-in run and approves or sends it back, usually the department head or a PC.' },
-  assign: { title: 'Assign', description: 'Pick who fills it in. Their account not ready yet? Leave it empty and save as a draft. Add them later and it goes live.' },
-  review: { title: 'Review & Create', description: 'Double-check everything below, then create the checklist.' },
-};
-
-export const EDIT_REVIEW_HEADING: StepHeading = { title: 'Review & Save changes', description: 'Double-check everything below, then save your changes.' };
-
 export const STEP_BLOCK_REASON: Record<number, string> = {
-  0: 'Give this checklist a name to continue.',
+  0: 'Give the checklist a name to continue.',
 };
 
 export type BuilderSnapshot = {
   name: string; description: string; icon: ChecklistIcon; storeIds: string[]; recurrence: ChecklistRecurrence;
   scoringMode: ChecklistScoringMode;
-  startDate: string; opensTime: string; cutoffTime: string; lateUntilTime: string; activeWeekdays: number[]; occurrenceDays: number[]; endDate: string; exhibitions: ExhibitionDraft[]; exhibitionReset: ChecklistExhibitionReset; earlyDays: number; lateDays: number; includeOnLeave: boolean; responseMode: ChecklistResponseMode;
+  startDate: string; opensTime: string; cutoffTime: string; lateUntilTime: string; activeWeekdays: number[]; occurrenceDays: number[]; endDate: string; exhibitions: ExhibitionDraft[]; exhibitionReset: ChecklistExhibitionReset; earlyDays: number; lateDays: number; staysOpen: boolean; isCritical: boolean; headGraceDays: number; includeOnLeave: boolean; responseMode: ChecklistResponseMode;
   assigneeIds: string[]; reviewerIds: string[]; itemDrafts: ItemDraft[]; sections: string[];
 };
 export const snapshotKey = (f: BuilderSnapshot) => JSON.stringify(f);
@@ -148,6 +129,6 @@ export const DEFAULT_LATE_UNTIL_TIME = '21:00';
 
 export const BLANK_SNAPSHOT: BuilderSnapshot = {
   name: '', description: '', icon: 'store', storeIds: [], recurrence: 'DAILY', scoringMode: 'RULE', startDate: '',
-  opensTime: DEFAULT_OPENS_TIME, cutoffTime: DEFAULT_CUTOFF_TIME, lateUntilTime: DEFAULT_LATE_UNTIL_TIME, activeWeekdays: DEFAULT_WORKING_WEEKDAYS, occurrenceDays: [], endDate: '', exhibitions: [], exhibitionReset: 'EXHIBITION', earlyDays: DEFAULT_EARLY_DAYS, lateDays: DEFAULT_LATE_DAYS, includeOnLeave: false, responseMode: 'SHARED',
+  opensTime: DEFAULT_OPENS_TIME, cutoffTime: DEFAULT_CUTOFF_TIME, lateUntilTime: DEFAULT_LATE_UNTIL_TIME, activeWeekdays: DEFAULT_WORKING_WEEKDAYS, occurrenceDays: [], endDate: '', exhibitions: [], exhibitionReset: 'EXHIBITION', ...defaultDayWindow('DAILY'), staysOpen: false, isCritical: false, headGraceDays: DEFAULT_HEAD_GRACE_DAYS, includeOnLeave: false, responseMode: 'SHARED',
   assigneeIds: [], reviewerIds: [], itemDrafts: [], sections: [],
 };

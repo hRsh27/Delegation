@@ -2,64 +2,57 @@ import { db } from "../../config/db.js"
 import {
     checklistInstanceItemSubmissions,
     checklistInstanceItems,
-    checklistInstanceItemSubmissionImages,
     checklistInstanceItemSubmissionAccessories,
     checklistInstances,
     checklistInstanceAssignees,
     dressTypes,
     users,
 } from "../../db/schema/index.js"
-import { and, eq, sql } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { AppError } from "../../utils/AppError.js"
 import { syncVerificationStatus, assertInstanceOpen, assertInstanceEditable } from "../checklistInstances/checklistInstance.service.js"
+import { canReopenItem, fillersOf } from "../checklistInstances/checklistInstanceShared.js"
+import { assertCanFill } from "../checklistInstances/checklistHeadAccess.js"
 import { assertRunOpenForUser } from "../checklistInstances/checklistMissedRun.js"
 import { emitChecklistEvent } from "../../sockets/checklistEvent.js"
 import { auditService } from "../audit/audit.service.js"
-import { accessoriesForPerson, loadAuditListSource, typeHasList, accessoryRowFor } from "../../jobs/checklistInstanceGenerator.job.js"
+import { accessoriesForPerson, inListOrder } from "../checklistInstances/auditLists.js"
+import { loadAuditListSource, typeHasList, accessoryRowFor } from "../../jobs/checklistInstanceGenerator.job.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import type { UpdateChecklistInstanceItemSubmissionAccessoriesInput, UpdateChecklistInstanceItemSubmissionRemarksInput } from "./checklistInstanceItemSubmission.validation.js"
-import { isAdminOrPc } from "../../utils/roles.js"
+import { runNoun } from "../checklistInstances/runNoun.js"
 
 export const assertCanAccess = async (instanceId: string, user: AccessTokenPayload) => {
-    if (isAdminOrPc(user.role)) return
-    const [assignee] = await db.select({ userId: checklistInstanceAssignees.userId })
-        .from(checklistInstanceAssignees)
-        .where(and(eq(checklistInstanceAssignees.instanceId, instanceId), eq(checklistInstanceAssignees.userId, user.sub)))
-        .limit(1)
-    if (assignee) return
-    throw AppError.forbidden("Only someone assigned to this checklist can fill in this audit")
+    const [[instance], assignees] = await Promise.all([
+        db.select().from(checklistInstances).where(eq(checklistInstances.id, instanceId)).limit(1),
+        db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees).where(eq(checklistInstanceAssignees.instanceId, instanceId)),
+    ])
+    if (!instance) throw AppError.notFound("Checklist not found")
+    const assigneeIds = assignees.map((a) => a.userId)
+    await assertCanFill(instance, assigneeIds, user)
+    return { instance, assigneeIds }
 }
 
 const assertNotLocked = (submission: { isDone: boolean }) => {
     if (submission.isDone) throw AppError.badRequest("Reopen this submission before editing it")
 }
 
-export const assertSubmissionRunEditable = async (instanceId: string, user: AccessTokenPayload) => {
-    const [instance] = await db.select({ verificationStatus: checklistInstances.verificationStatus })
+/** A checked person's photos can still change until the run is sent in. After that they stand as they are. */
+export const assertPersonPhotosEditable = async (submission: { isDone: boolean; isNotApplicable: boolean }, instanceId: string) => {
+    if (!submission.isDone) return
+    if (submission.isNotApplicable) throw AppError.badRequest("This person was skipped, so they need no photo.")
+    const [instance] = await db.select({ verificationStatus: checklistInstances.verificationStatus, scoringMode: checklistInstances.scoringMode })
         .from(checklistInstances).where(eq(checklistInstances.id, instanceId)).limit(1)
-    if (instance) assertInstanceEditable(instance, user)
-    await assertRunOpenForUser(instanceId, user)
-}
-
-const assertPhotosSatisfied = async (submission: { id: string }, item: { requiredImageCount: number; requiresLivePhoto: boolean }) => {
-    if (item.requiredImageCount <= 0) return
-    const images = await db.select().from(checklistInstanceItemSubmissionImages).where(eq(checklistInstanceItemSubmissionImages.submissionId, submission.id))
-    const qualifying = item.requiresLivePhoto ? images.filter((img) => img.captureMethod === "LIVE") : images
-    if (qualifying.length < item.requiredImageCount) {
-        const missing = item.requiredImageCount - qualifying.length
-        const kind = item.requiresLivePhoto ? "live photo(s)" : "photo(s)"
-        throw AppError.badRequest(`Upload ${missing} more ${kind} before this submission can be marked done`)
+    if (instance?.verificationStatus === "PENDING_APPROVAL" || instance?.verificationStatus === "APPROVED") {
+        throw AppError.badRequest(`This ${runNoun(instance)} has been submitted, so its photos can no longer change.`)
     }
 }
 
-export const everythingPresent = (accessories: readonly { checked: boolean }[]): boolean => accessories.every((a) => a.checked)
-
-const photoWaivedForSubmission = async (submission: { id: string }, item: { auditPhotoOnlyOnMiss: boolean }): Promise<boolean> => {
-    if (!item.auditPhotoOnlyOnMiss) return false
-    const rows = await db.select({ checked: checklistInstanceItemSubmissionAccessories.checked })
-        .from(checklistInstanceItemSubmissionAccessories)
-        .where(eq(checklistInstanceItemSubmissionAccessories.submissionId, submission.id))
-    return everythingPresent(rows)
+export const assertSubmissionRunEditable = async (instanceId: string, user: AccessTokenPayload) => {
+    const [instance] = await db.select({ verificationStatus: checklistInstances.verificationStatus, scoringMode: checklistInstances.scoringMode, verifiedAt: checklistInstances.verifiedAt })
+        .from(checklistInstances).where(eq(checklistInstances.id, instanceId)).limit(1)
+    if (instance) assertInstanceEditable(instance, user)
+    await assertRunOpenForUser(instanceId, user)
 }
 
 const loadSubmissionAndItem = async (submissionId: string) => {
@@ -152,7 +145,7 @@ export const checklistInstanceItemSubmissionService = {
             ...submission,
             dressTypeId: type?.id ?? null,
             dressType: type,
-            accessories: rows.map((a) => ({ id: a.id, name: a.name, checked: a.checked, isCritical: a.isCritical, points: a.points })),
+            accessories: inListOrder(rows, names).map((a) => ({ id: a.id, name: a.name, checked: a.checked, isCritical: a.isCritical, points: a.points })),
         }
     },
 
@@ -169,22 +162,21 @@ export const checklistInstanceItemSubmissionService = {
     
     async setDone(id: string, isDone: boolean, user: AccessTokenPayload, options: { notApplicable?: boolean; remarks?: string } = {}) {
         const { submission, item } = await loadSubmissionAndItem(id)
-        await assertCanAccess(item.instanceId, user)
+        const { instance, assigneeIds } = await assertCanAccess(item.instanceId, user)
         await assertSubmissionRunEditable(item.instanceId, user)
 
-        
-        if (!isDone && submission.isDone && user.role !== "ADMIN") {
-            throw AppError.forbidden("This check is already submitted. Only an admin can reopen it.")
+        // The same rule as any other answer: whoever fills the run may change their mind until they submit it.
+        const run = { verificationStatus: instance.verificationStatus, assigneeIds: fillersOf(assigneeIds, user) }
+        const assertMayReopen = (current: { isDone: boolean; isNotApplicable: boolean }) => {
+            if (!isDone && current.isDone && !canReopenItem(current, user, run)) {
+                throw AppError.forbidden("This check is already submitted. Only an admin can reopen it.")
+            }
         }
+        assertMayReopen(submission)
 
-        
         if (item.isNotApplicable) {
             throw AppError.badRequest("This audit is marked not applicable. Reopen it first to check people.")
         }
-
-        
-        const [instance] = await db.select({ opensTime: checklistInstances.opensTime, periodStart: checklistInstances.periodStart, recurrence: checklistInstances.recurrence, earlyDays: checklistInstances.earlyDays, storeId: checklistInstances.storeId })
-            .from(checklistInstances).where(eq(checklistInstances.id, item.instanceId)).limit(1)
 
         const markingNotApplicable = isDone && options.notApplicable === true
         if (options.notApplicable === true && !isDone) {
@@ -197,14 +189,8 @@ export const checklistInstanceItemSubmissionService = {
             if (!reason && item.naCommentRequired) throw AppError.badRequest("Say why this person can't be checked before marking them not applicable.")
         }
 
-        if (isDone) {
-           
-            if (instance) assertInstanceOpen(instance)
-
-            if (!markingNotApplicable && !(await photoWaivedForSubmission(submission, item))) {
-                await assertPhotosSatisfied(submission, { ...item, requiredImageCount: Math.max(1, item.requiredImageCount) })
-            }
-        }
+        // The photo can come after the check. Sending in the run still refuses until it is there (teamChecksOwingPhotos).
+        if (isDone) assertInstanceOpen(instance)
 
         const completion = deriveSubmissionCompletion(isDone)
         const { row, changed } = await db.transaction(async (tx) => {
@@ -217,9 +203,7 @@ export const checklistInstanceItemSubmissionService = {
             const alreadyThere = fresh.isDone === isDone && (!isDone || fresh.isNotApplicable === markingNotApplicable)
             if (alreadyThere) return { row: fresh, changed: false }
 
-            if (!isDone && fresh.isDone && user.role !== "ADMIN") {
-                throw AppError.forbidden("This check is already submitted. Only an admin can reopen it.")
-            }
+            assertMayReopen(fresh)
             if (markingNotApplicable && fresh.isDone) throw AppError.badRequest("This person is already submitted.")
 
             await tx.update(checklistInstanceItemSubmissions).set({
@@ -239,7 +223,7 @@ export const checklistInstanceItemSubmissionService = {
         if (!changed) return row
 
         await syncVerificationStatus(item.instanceId)
-        if (instance) emitChecklistEvent("checklist-instance:updated", { storeId: instance.storeId }, { instanceId: item.instanceId })
+        emitChecklistEvent("checklist-instance:updated", { storeId: instance.storeId }, { instanceId: item.instanceId })
         return row
     },
 }

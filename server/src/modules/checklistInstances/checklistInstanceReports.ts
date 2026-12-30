@@ -18,31 +18,35 @@ import {
     checklistDefinitions,
 
 } from "../../db/schema/index.js"
-import { eq, and, inArray, desc, asc, sql, gt, gte, lte, lt } from "drizzle-orm"
-import { runDeadlineMs } from "./checklistRunEnd.js"
+import { eq, and, inArray, desc, asc, sql, gt, isNull, lte, ne } from "drizzle-orm"
+import { isHandedIn, runDeadlineMs } from "./checklistRunEnd.js"
+import { doneWithPhotoOn } from "./answerPhotoSql.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { env } from "../../config/env.js"
 import { checklistReportService, type ChecklistReportQuery } from "./checklistReport.service.js"
 import { unansweredWeightExpr, weightedGoodExpr, weightedScoredExpr, weightedGoodForDepartment, weightedScoredForDepartment } from "../checklistReports/checklistReport.service.js"
 import type { ChecklistReportScope } from "./checklistReportScope.js"
-import { addDays, asOrgDay } from "./checklistReportRange.js"
+import { auditInDays } from "./auditDay.js"
 import { hasExtraDay, isIdleHolidayRun, loadOffDayRules, type RunAssignee } from "../scores/offDayRules.js"
 import { isRankable, metDeadlinePct, onTimeOfFinishedPct, pooledCompliancePct, runCompletionPct, tallyRuns, type RunOutcome } from "../scores/scoreFormulas.js"
 import { isAdminOrPc } from "../../utils/roles.js"
 import { clockParts } from "../../utils/clock.js"
-import { parentNotDeletedExpr, paginate, buildMeta, isHod, instanceInDepartmentCondition, instanceInTeamCondition, headTeamOf, dayStartUtc } from "./checklistInstanceShared.js"
+import { notAuditExpr, parentNotDeletedExpr, paginate, buildMeta, isHod, instanceInWholeDepartmentCondition, instanceInTeamCondition, headTeamOf } from "./checklistInstanceShared.js"
 import { addRunQuestions, emptyQuestionTally, fillCountsOf, type FillCounts, type QuestionTally } from "./fillCounts.js"
 import { foldDayStates } from "./foldDayStates.js"
 import { exhibitionDayCover } from "./exhibitionRunPlan.js"
 import { groupBy as groupRows } from "../../utils/groupBy.js"
+import { accessoriesForPerson, inListOrder, loadAuditLists } from "./auditLists.js"
+
+const NO_LISTS = { accessories: null, accessoriesFemale: null, accessoriesMale: null, accessoriesByType: null }
 
 export const auditHistory = async (user: AccessTokenPayload, filter: { from?: string; to?: string; storeId?: string; personId?: string; page?: number; limit?: number }) => {
     const p = paginate(filter.page, filter.limit)
     const conditions = [eq(checklistInstanceItemSubmissions.isDone, true), parentNotDeletedExpr]
     if (filter.personId) conditions.push(eq(checklistInstanceItemSubmissions.userId, filter.personId))
     if (filter.storeId) conditions.push(eq(checklistInstances.storeId, filter.storeId))
-    if (filter.from) conditions.push(gte(checklistInstances.periodStart, dayStartUtc(asOrgDay(filter.from))))
-    if (filter.to) conditions.push(lt(checklistInstances.periodStart, dayStartUtc(addDays(asOrgDay(filter.to), 1))))
+    const inDays = auditInDays(filter)
+    if (inDays) conditions.push(inDays)
     if (!isAdminOrPc(user.role)) {
         const teamOf = headTeamOf(user)
         if (!teamOf) return { data: [], meta: buildMeta(p, 0) }
@@ -71,6 +75,9 @@ export const auditHistory = async (user: AccessTokenPayload, filter: { from?: st
         personFirstName: users.firstName,
         personLastName: users.lastName,
         personIsActive: users.isActive,
+        personGender: users.gender,
+        dressTypeId: checklistInstanceItemSubmissions.dressTypeId,
+        definitionItemId: checklistInstanceItems.definitionItemId,
     })
         .from(checklistInstanceItemSubmissions)
         .innerJoin(checklistInstanceItems, eq(checklistInstanceItems.id, checklistInstanceItemSubmissions.itemId))
@@ -85,14 +92,18 @@ export const auditHistory = async (user: AccessTokenPayload, filter: { from?: st
     const submissionIds = rows.map((r) => r.id)
     const accessories = await db.select().from(checklistInstanceItemSubmissionAccessories)
         .where(inArray(checklistInstanceItemSubmissionAccessories.submissionId, submissionIds))
-        .orderBy(asc(checklistInstanceItemSubmissionAccessories.createdAt), asc(checklistInstanceItemSubmissionAccessories.id))
+    const accessoriesOf = groupRows(accessories, (a) => a.submissionId)
+    const auditLists = await loadAuditLists(rows.map((r) => r.definitionItemId))
     const images = await db.select().from(checklistInstanceItemSubmissionImages)
         .where(inArray(checklistInstanceItemSubmissionImages.submissionId, submissionIds))
         .orderBy(asc(checklistInstanceItemSubmissionImages.createdAt), asc(checklistInstanceItemSubmissionImages.id))
 
-    const data = rows.map((r) => ({
+    const data = rows.map(({ personGender, dressTypeId, definitionItemId, ...r }) => ({
         ...r,
-        accessories: accessories.filter((a) => a.submissionId === r.id).map((a) => ({ name: a.name, checked: a.checked })),
+        accessories: inListOrder(
+            accessoriesOf.get(r.id) ?? [],
+            accessoriesForPerson(auditLists.get(definitionItemId ?? "") ?? NO_LISTS, { gender: personGender, dressTypeId }),
+        ).map((a) => ({ name: a.name, checked: a.checked })),
         images: images.filter((img) => img.submissionId === r.id).map((img) => ({
             id: img.id,
             url: img.url,
@@ -207,7 +218,7 @@ export const personRuns = async (personId: string, filter: { page?: number; limi
 // groupBy "checklist" folds every scope and store of one checklist into a single row.
 export type PeriodReportGrouping = "scope" | "checklist"
 
-export const periodReport = async (user: AccessTokenPayload, from: string, to: string, storeId?: string, departmentId?: string, groupBy: PeriodReportGrouping = "scope") => {
+export const periodReport = async (user: AccessTokenPayload, from: string, to: string, storeId?: string, departmentId?: string, groupBy: PeriodReportGrouping = "scope", dailyOnly = false) => {
     const byChecklist = groupBy === "checklist"
     const DAY = 86_400_000
     const startMs = Date.parse(`${from}T00:00:00.000Z`)
@@ -264,18 +275,19 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
     }
 
     const conditions = [
-        eq(checklistInstances.recurrence, "DAILY"),
+        dailyOnly ? eq(checklistInstances.recurrence, "DAILY") : ne(checklistInstances.recurrence, "ONE_TIME"),
         // Overlap, not start: a whole-exhibition run that began before the window still covers its days in it.
         gt(checklistInstances.periodEnd, new Date(startMs)),
         lte(checklistInstances.periodStart, new Date(endMs)),
         parentNotDeletedExpr,
+        notAuditExpr,
     ]
     if (storeId) conditions.push(eq(checklistInstances.storeId, storeId))
     if (!isAdminOrPc(user.role)) {
         if (!isHod(user) || !user.departmentId) return empty
-        conditions.push(instanceInDepartmentCondition(user.departmentId))
+        conditions.push(instanceInWholeDepartmentCondition(user.departmentId))
     } else if (departmentId) {
-        conditions.push(instanceInDepartmentCondition(departmentId))
+        conditions.push(instanceInWholeDepartmentCondition(departmentId))
     }
 
     const headDepartmentId = (!isAdminOrPc(user.role) ? user.departmentId : departmentId) || undefined
@@ -286,12 +298,16 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         title: checklistInstances.title,
         storeId: checklistInstances.storeId,
         scopeKey: checklistInstances.scopeKey,
+        recurrence: checklistInstances.recurrence,
         periodStart: checklistInstances.periodStart,
         periodEnd: checklistInstances.periodEnd,
         cutoffTime: checklistInstances.cutoffTime,
         opensTime: checklistInstances.opensTime,
+        staysOpen: checklistInstances.staysOpen,
+        verificationStatus: checklistInstances.verificationStatus,
         total: sql<number>`COUNT(${checklistInstanceItems.id})`,
-        done: sql<number>`COALESCE(SUM(${checklistInstanceItems.isDone}), 0)`,
+        answered: sql<number>`COALESCE(SUM(${checklistInstanceItems.isDone}), 0)`,
+        done: sql<number>`COALESCE(SUM(${doneWithPhotoOn("`ChecklistInstanceItem`", "`ChecklistInstance`")}), 0)`,
         lastDoneAt: sql<Date | null>`MAX(${checklistInstanceItems.completedAt})`.mapWith(checklistInstanceItems.completedAt),
         completedFirstAt: checklistInstances.completedFirstAt,
         wScored: headDepartmentId ? weightedScoredForDepartment(headDepartmentId) : weightedScoredExpr,
@@ -302,9 +318,9 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         .leftJoin(checklistInstanceItems, eq(checklistInstanceItems.instanceId, checklistInstances.id))
         .where(and(...conditions))
         .groupBy(
-            checklistInstances.id, checklistInstances.definitionId, checklistInstances.title, checklistInstances.storeId, checklistInstances.scopeKey,
+            checklistInstances.id, checklistInstances.definitionId, checklistInstances.title, checklistInstances.storeId, checklistInstances.scopeKey, checklistInstances.recurrence,
             checklistInstances.periodStart, checklistInstances.periodEnd, checklistInstances.cutoffTime, checklistInstances.opensTime,
-            checklistInstances.completedFirstAt,
+            checklistInstances.completedFirstAt, checklistInstances.staysOpen, checklistInstances.verificationStatus,
         )
     if (!runs.length) return empty
 
@@ -337,14 +353,16 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
 
     type CellState = "done" | "late" | "missed" | "open" | "partial" | "holiday" | "off" | "noExhibition" | "upcoming" | "summary"
     type Run = typeof runs[number]
+    const isFinished = (r: Run) => Number(r.total) > 0 && Number(r.done) === Number(r.total) && isHandedIn(r.verificationStatus)
     const stateOf = (r: Run): "done" | "late" | "missed" | "open" => {
-        const total = Number(r.total), done = Number(r.done)
-        const complete = total > 0 && done === total
+        const complete = isFinished(r)
         const deadline = deadlineOf(r)
         const doneAt = r.completedFirstAt ?? r.lastDoneAt
         if (complete) return doneAt && doneAt.getTime() > deadline ? "late" : "done"
         return now >= deadline ? "missed" : "open"
     }
+    /** Every answer is in, but it was never submitted and its time is up. */
+    const isDraft = (r: Run) => stateOf(r) === "missed" && Number(r.total) > 0 && Number(r.answered) === Number(r.total)
     const pctOf = (good: number, scored: number) => pooledCompliancePct([{ weightedGood: good, weightedScored: scored }])
     /** Checked answers on a run, plus its unanswered checkable questions when it was missed (they count as not OK). */
     const scoredOf = (r: Run) => Number(r.wScored) + (stateOf(r) === "missed" ? Number(r.wUnanswered) : 0)
@@ -365,7 +383,8 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         const total = Number(r.total), done = Number(r.done)
         if (total === 0) return false
         const date = r.periodStart.toISOString().slice(0, 10)
-        if (isIdleHolidayRun(offDayRules, { date, recurrence: "DAILY", complete: done === total, storeId: r.storeId }, hasExtraDay(offDayRules, date) ? assigneesByRun.get(r.id) ?? [] : [])) return false
+        // A run due on a day off drops out once its time is up. Until then it can still be filled, so it stays in view.
+        if (now >= deadlineOf(r) && isIdleHolidayRun(offDayRules, { date, recurrence: r.recurrence, complete: isFinished(r), storeId: r.storeId, staysOpen: r.staysOpen }, hasExtraDay(offDayRules, date) ? assigneesByRun.get(r.id) ?? [] : [])) return false
         if (done === 0 && opensAtOf(r) > now) return false
         return true
     })
@@ -403,7 +422,9 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
     const figuresOfTally = (t: Tally | undefined): Figures => figuresOf(t?.outcomes ?? [], t?.good ?? 0, t?.scored ?? 0, t?.questions)
     const totals = newTally()
     const storeTotals = new Map<string, Tally>()
-    const rows = [...grouped.values()].map((g) => {
+    // A run from before the window is only here to fill in the days of an exhibition that carries on into it.
+    const inWindow = (g: Group) => exhibitionsOf.has(g.definitionId) || g.runs.some((r) => r.periodStart.getTime() >= startMs)
+    const rows = [...grouped.values()].filter(inWindow).map((g) => {
         const acc = newTally()
         const dayOf = (r: Run) => r.periodStart.toISOString().slice(0, 10)
         const byDay = groupRows(g.runs, dayOf)
@@ -438,9 +459,11 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
             // One scope has one run a day. A folded checklist can have many, so the cell sums them.
             const last = dayRuns[dayRuns.length - 1]
             if (last && (!byChecklist || dayRuns.length === 1)) {
-                return { date, state: stateOf(last) as CellState, runId: last.id, done: Number(last.done), total: Number(last.total), compliance: pctOf(Number(last.wGood), scoredOf(last)) }
+                return { date, state: stateOf(last) as CellState, runId: last.id, done: Number(last.done), total: Number(last.total), ...(isDraft(last) ? { drafts: 1 } : {}), compliance: pctOf(Number(last.wGood), scoredOf(last)) }
             }
+            const drafts = dayRuns.filter(isDraft).length
             return {
+                ...(drafts ? { drafts } : {}),
                 date, state: foldDayStates(dayRuns.map(stateOf)) as CellState, runId: null as string | null,
                 done: dayRuns.reduce((n, r) => n + Number(r.done), 0),
                 total: dayRuns.reduce((n, r) => n + Number(r.total), 0),
@@ -452,6 +475,7 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
             definitionId: g.definitionId,
             scopeKey: g.scopeKey,
             name: g.name,
+            recurrence: g.runs[g.runs.length - 1]?.recurrence ?? "DAILY",
             storeId: onlyStore,
             storeName: g.storeIds.size > 1 ? `${g.storeIds.size} stores` : storeNames.get(g.storeId) ?? "Store",
             cells,
@@ -476,7 +500,7 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
 export const periodDepartmentScores = async (user: AccessTokenPayload, from: string, to: string, storeId?: string) => {
     const isOrgWide = isAdminOrPc(user.role)
     const list = await db.select({ id: departments.id, name: departments.name }).from(departments)
-        .where(isOrgWide ? undefined : eq(departments.id, user.departmentId ?? ""))
+        .where(isOrgWide ? isNull(departments.reportsToId) : eq(departments.id, user.departmentId ?? ""))
         .orderBy(asc(departments.name))
     const reports = await Promise.all(list.map((dep) => periodReport(user, from, to, storeId, dep.id)))
     return list.map((dep, i) => ({ departmentId: dep.id, departmentName: dep.name, ...reports[i]?.summary }))

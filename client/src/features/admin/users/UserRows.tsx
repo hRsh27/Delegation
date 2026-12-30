@@ -4,27 +4,30 @@ import { Avatar, DepartmentChip, PresenceChip, RoleChip, StoreChip } from '../..
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import type { AdminUser, UserPresence } from '../../../api/admin';
 import { presenceLabel } from '../presenceDisplay';
+import { OccupationTag } from './UserBits';
 import { UserActionsMenu, type UserActionHandlers } from './UserActionsMenu';
-import { deactivatedLabel, fullName } from './userDisplay';
+import { deactivatedLabel, fullName, type DepartmentNameOf } from './userDisplay';
 import { useCustomRoleNames } from '../customRoles/useCustomRoleNames';
 
 interface UserRowsProps extends UserActionHandlers {
   users: readonly AdminUser[];
-  departmentNames: ReadonlyMap<string, string>;
+  departmentNameOf: DepartmentNameOf;
   storeNames: ReadonlyMap<string, string>;
   presenceById: ReadonlyMap<string, UserPresence>;
   busyId?: string;
   selfId?: string;
+  /** Under a team's heading its department is already named, and so is its store unless this person works in another. */
+  team?: { storeId: string | null };
 }
 
-export const UserRows = memo(({ users, departmentNames, storeNames, presenceById, busyId, selfId, ...handlers }: UserRowsProps) => {
+export const UserRows = memo(({ users, departmentNameOf, storeNames, presenceById, busyId, selfId, team, ...handlers }: UserRowsProps) => {
   const customRoleNames = useCustomRoleNames();
   return (
   <ul className="flex flex-col gap-2">
     {users.map((user) => {
       const name = fullName(user);
       const presence = presenceById.get(user.id);
-      const department = user.departmentId ? departmentNames.get(user.departmentId) : undefined;
+      const department = departmentNameOf(user);
       const store = user.storeId ? storeNames.get(user.storeId) : undefined;
       return (
         <li
@@ -37,14 +40,16 @@ export const UserRows = memo(({ users, departmentNames, storeNames, presenceById
               type="button"
               onClick={() => handlers.onEdit(user)}
               aria-label={`Edit ${name}`}
-              className="w-fit max-w-full cursor-pointer rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+              className="flex w-fit max-w-full cursor-pointer flex-wrap items-baseline gap-x-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
             >
               <span className={cn('line-clamp-2 break-words t-card font-display font-bold leading-snug', user.isActive ? 'text-text' : 'text-text-secondary')}>{name}</span>
+              {user.employeeId && <span className="t-meta tabular-nums text-text-muted"><span className="sr-only">Employee ID </span>{user.employeeId}</span>}
             </button>
             <span className="flex flex-wrap items-center gap-1.5">
               <RoleChip role={user.role} label={user.customRoleId ? customRoleNames.get(user.customRoleId) : undefined} compact />
-              {department && <DepartmentChip name={department} iconOnlyOnMobile />}
-              {store && <StoreChip name={store} className="max-sm:hidden" />}
+              <OccupationTag id={user.occupationId} />
+              {department && !team && <DepartmentChip name={department} iconOnlyOnMobile />}
+              {store && (!team || team.storeId !== user.storeId) && <StoreChip name={store} className={team ? undefined : 'max-sm:hidden'} />}
             </span>
           </div>
           <span className="hidden shrink-0 md:inline-flex">

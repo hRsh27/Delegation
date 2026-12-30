@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { WorkPill, type WorkPillTone } from '../../components/workCard';
+import { PriorityChip } from '../../components/priorityChip';
 import { DeclineTicketDialog } from '../tickets/detail/DeclineTicketDialog';
 import { useApproveTaskAssignmentMutation, useDeclineTaskMutation, useRedirectTaskMutation } from './hook';
 import { useAuth } from '../../context/AuthContext';
@@ -9,6 +9,7 @@ import { RequestCard } from '../tickets/approvals/RequestCard';
 import { formatShortDate } from './cardFields';
 import { PRIORITY_MAP, taskCode } from './taskDisplay';
 import { TaskDetail } from './TaskDetail';
+import { leadsDepartment } from '../../lib/departmentHead';
 import type { Task } from '../../api/task';
 
 interface HeadTaskRequestRowProps {
@@ -20,7 +21,6 @@ interface HeadTaskRequestRowProps {
   departmentName?: string;
 }
 
-const PRIORITY_PILL: Record<Task['priority'], WorkPillTone> = { low: 'neutral', medium: 'priorityMedium', high: 'priorityHigh' };
 
 export const HeadTaskRequestRow = ({ task, index, now, raiserName, assigneeName, departmentName }: HeadTaskRequestRowProps) => {
   const [open, setOpen] = useState(false);
@@ -31,7 +31,7 @@ export const HeadTaskRequestRow = ({ task, index, now, raiserName, assigneeName,
   const redirectMut = useRedirectTaskMutation();
   const { user } = useAuth();
   const { data: departments } = useDepartmentsQuery();
-  const canRedirect = !!task.departmentId && (user?.role === 'ADMIN' || user?.role === 'PC' || user?.departmentId === task.departmentId);
+  const canRedirect = !!task.departmentId && (user?.role === 'ADMIN' || user?.role === 'PC' || leadsDepartment(user, task.departmentId));
   const busy = approveMut.isPending || declineMut.isPending || redirectMut.isPending;
   const meta = [
     `${raiserName ?? 'Someone'} → ${assigneeName ?? 'nobody yet'}`,
@@ -48,7 +48,7 @@ export const HeadTaskRequestRow = ({ task, index, now, raiserName, assigneeName,
         meta={meta}
         waitingSince={task.createdAt}
         now={now}
-        pills={<WorkPill label={PRIORITY_MAP[task.priority].label} tone={PRIORITY_PILL[task.priority]} />}
+        pills={<PriorityChip meta={PRIORITY_MAP[task.priority]} />}
         onOpen={() => setOpen(true)}
         onDecline={() => setDeclining(true)}
         onApprove={() => approveMut.mutate({ id: task.id })}

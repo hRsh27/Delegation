@@ -37,7 +37,7 @@ export const reminderTotals = (badges: NavBadgeMap): ReminderTotals =>
 export const reminderTone = (totals: ReminderTotals): ReminderTone | null => TONE_RULES.find(([, applies]) => applies(totals))?.[0] ?? null;
 
 export const reminderLabel = (totals: ReminderTotals) =>
-  [totals.overdue > 0 && `${totals.overdue} overdue`, totals.due > 0 && plural(totals.due, 'open item', 'open items')].filter(Boolean).join(' · ');
+  [totals.overdue > 0 && `${totals.overdue} overdue`, totals.due > 0 && (totals.overdue > 0 ? `${totals.due} open` : plural(totals.due, 'open item', 'open items'))].filter(Boolean).join(' · ');
 
 export const reminderRows = (badges: NavBadgeMap): ReminderRow[] =>
   (Object.keys(MODULE_LABEL) as (keyof NavBadgeMap)[])
