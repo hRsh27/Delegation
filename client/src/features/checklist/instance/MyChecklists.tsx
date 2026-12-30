@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useDoneLast } from '../../../lib/useDoneLast';
 import { useRefreshOnNewDay } from '../useRefreshOnNewDay';
-import { AlertCircle, Undo2, ClipboardCheck, History, Store, ChevronRight, Clock, AlarmClock, ArrowDownAZ, Repeat, User, LayoutList, Table2, Kanban, Rows3, ArrowUpDown, Building2, ShieldCheck, Users, X, type LucideIcon } from 'lucide-react';
+import { Undo2, ClipboardCheck, History, Store, ChevronRight, Clock, AlarmClock, ArrowDownAZ, Repeat, User, LayoutList, Table2, Kanban, Rows3, ArrowUpDown, Building2, ShieldCheck, Users, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
-import { IconChip, Skeleton, PageNav, ViewToggle, EmptyState, InlineError, PANEL_CLASS, type ViewTab, PageBackButton } from '../../../components';
+import { IconChip, Skeleton, SmoothShow, PageNav, ViewToggle, EmptyState, InlineError, PANEL_CLASS, type ViewTab, PageBackButton } from '../../../components';
 import { CreatedRangeBanner, CreatedRangePicker } from '../../../components/createdRangeBanner';
 import { useCreatedRange } from '../../../lib/createdRange';
 import {
@@ -28,9 +28,10 @@ import { CompletedGroup } from './CompletedGroup';
 import { ChecklistInstanceTable } from './ChecklistInstanceTable';
 import { ChecklistInstanceBoard } from './ChecklistInstanceBoard';
 import { isSendBackLocking } from './sendBackLock';
+import { DangerStrip, MissedStrip } from './DangerStrip';
 import { isSubmittedStatus } from './PhotoRemovalContext';
 import { MyChecklistsQuickStats, type MyChecklistsQuickFilterKey, type MyChecklistsQuickFilterCounts } from './MyChecklistsQuickStats';
-import { RECURRENCE_LABEL, VERIFICATION_STATUS_LABEL, VERIFICATION_CHIP, todayPeriodBoundIso, instanceDeadline, isChecklistVisibleInWindow, isInstanceEnded, isInstanceEndedToday, isInstanceInLateWindow, isPastAudit } from '../checklistDisplay';
+import { RECURRENCE_LABEL, VERIFICATION_STATUS_LABEL, VERIFICATION_CHIP, todayPeriodBoundIso, instanceDeadline, isChecklistVisibleInWindow, isInstanceEnded, isInstanceEndedToday, isInstanceInLateWindow, isPastAudit, getInstanceView } from '../checklistDisplay';
 import { isPointsScored } from '../pointsScore';
 import { useNow } from '../../../lib/useNow';
 import { windowLabel } from '../../scores/useScoreWindow';
@@ -82,30 +83,10 @@ const QUICK_FILTER_LABEL: Record<MyChecklistsQuickFilterKey, string> = {
 };
 const QUICK_FILTER_KEYS = Object.keys(QUICK_FILTER_LABEL) as MyChecklistsQuickFilterKey[];
 const QUICK_FILTER_STATUS: Record<MyChecklistsQuickFilterKey, ChecklistInstanceStatus> = {
-  pending: 'FILLABLE', completed: 'COMPLETED', due: 'DUE', overdue: 'OVERDUE',
+  pending: 'FILLABLE', completed: 'COMPLETED', due: 'DUE', overdue: 'MISSED',
 };
 
 const CARD_GRID = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
-
-const DANGER_STRIP = 'flex min-h-11 w-full items-center gap-3 rounded-lg bg-alert py-2 pl-2 pr-3 text-left text-white';
-
-const DangerStrip = ({ icon: Icon, children, onClick }: { icon: LucideIcon; children: ReactNode; onClick?: () => void }) => {
-  const body = (
-    <>
-      <span className="flex items-center justify-center size-8 rounded-full bg-white/20 text-white shrink-0">
-        <Icon size={16} strokeWidth={2.5} aria-hidden />
-      </span>
-      {children}
-    </>
-  );
-  return onClick ? (
-    <button type="button" onClick={onClick} className={cn(DANGER_STRIP, 'cursor-pointer outline-none transition-[filter,transform] duration-150 ease-out hover:brightness-110 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-alert/40 focus-visible:ring-offset-2 [-webkit-tap-highlight-color:transparent]')}>
-      {body}
-    </button>
-  ) : (
-    <div role="alert" className={DANGER_STRIP}>{body}</div>
-  );
-};
 
 const PAGE_SIZE = 50;
 const NO_INSTANCES: ChecklistInstance[] = [];
@@ -271,22 +252,25 @@ export const MyChecklists = () => {
 
   const { data: summary, isPending: summaryIsPending, isError: summaryIsError, refetch: refetchSummary } = useChecklistInstanceSummaryQuery({ mine: true, ...scope, ...figures });
   const { data: todaySummary, isPending: todaySummaryIsPending, isError: todaySummaryIsError, refetch: refetchTodaySummary } = useChecklistInstanceSummaryQuery({ mine: true, ...scope, ...doneWindow });
-  const summaryPending = summaryIsPending || todaySummaryIsPending;
-  const summaryFailed = (summaryIsError && !summary) || (todaySummaryIsError && !todaySummary);
-  const retrySummaries = () => { void refetchSummary(); void refetchTodaySummary(); };
+  // The newest few are named in the banner, and the total is the figure.
+  const missedRuns = useMyChecklistInstancesPageQuery({ ...scope, status: 'MISSED', ...figures }, { page: 1, limit: 3 });
+  const missedCount = missedRuns.data?.meta.total ?? 0;
+  const summaryPending = summaryIsPending || todaySummaryIsPending || missedRuns.isPending;
+  const summaryFailed = (summaryIsError && !summary) || (todaySummaryIsError && !todaySummary) || (missedRuns.isError && !missedRuns.data);
+  const retrySummaries = () => { void refetchSummary(); void refetchTodaySummary(); void missedRuns.refetch(); };
   const counts = useMemo<MyChecklistsQuickFilterCounts>(() => ({
     pending: summary?.fillable ?? 0,
     completed: todaySummary?.completed ?? 0,
     due: summary?.due ?? 0,
-    overdue: summary?.missed ?? 0,
-  }), [summary, todaySummary]);
+    overdue: missedCount,
+  }), [summary, todaySummary, missedCount]);
 
   const sortedInstances = useMemo(() => [...allInstances].sort(SORT_COMPARATORS[sort]), [allInstances, sort]);
 
   const now = useNow();
   useRefreshOnNewDay();
   const instances = useMemo(() => {
-    const open = canFillEnded ? sortedInstances : sortedInstances.filter((i) => !isInstanceEnded(i, now) || isInstanceEndedToday(i, now));
+    const open = canFillEnded || quickFilter === 'overdue' ? sortedInstances : sortedInstances.filter((i) => !isInstanceEnded(i, now) || isInstanceEndedToday(i, now));
     if (quickFilter) return open;
     return open.filter((i) => !isPastAudit(i, now) && (isChecklistVisibleInWindow(i, now) || needsAction(i)));
   }, [sortedInstances, now, quickFilter, canFillEnded]);
@@ -298,8 +282,7 @@ export const MyChecklists = () => {
     () => instances.filter((i) => isInstanceInLateWindow(i, isRunAnswered(i), now)).length,
     [instances, now],
   );
-  const missedCount = Math.max(0, counts.overdue - lateNowCount);
-  const shownCounts = useMemo(() => ({ ...counts, overdue: missedCount }), [counts, missedCount]);
+  const draftCount = useMemo(() => instances.filter((i) => getInstanceView(i, now).draft).length, [instances, now]);
 
   const totalPages = Math.max(1, serverPages ?? 1);
 
@@ -368,7 +351,7 @@ export const MyChecklists = () => {
         )}
       </div>
     ),
-    board: () => <ChecklistInstanceBoard instances={instances} />,
+    board: () => <ChecklistInstanceBoard instances={instances} missedOnly={quickFilter === 'overdue'} />,
     table: () => (
       <ChecklistInstanceTable
         instances={instances}
@@ -409,28 +392,23 @@ export const MyChecklists = () => {
           </DangerStrip>
         )}
 
-        {lateNowCount > 0 && (
+        <SmoothShow show={lateNowCount + draftCount > 0} className="-mt-3 pt-3">
           <DangerStrip icon={AlarmClock}>
             <span className="min-w-0 flex-1 t-card font-display font-semibold">
-              {countRuns(cadenceTab, lateNowCount)} {lateNowCount === 1 ? 'is' : 'are'} overdue. Please fill {lateNowCount === 1 ? 'it' : 'them'} in now.
+              {[
+                lateNowCount > 0 && `${countRuns(cadenceTab, lateNowCount)} ${lateNowCount === 1 ? 'is' : 'are'} overdue. Please fill ${lateNowCount === 1 ? 'it' : 'them'} in now.`,
+                draftCount > 0 && `${countRuns(cadenceTab, draftCount)} ${draftCount === 1 ? 'is' : 'are'} filled but not submitted. Please submit ${draftCount === 1 ? 'it' : 'them'}.`,
+              ].filter(Boolean).join(' ')}
             </span>
           </DangerStrip>
-        )}
+        </SmoothShow>
 
-        {!summaryPending && missedCount > 0 && quickFilter !== 'overdue' && (
-          <DangerStrip icon={AlertCircle} onClick={() => toggleQuickFilter('overdue')}>
-            <span className="min-w-0 flex-1 t-card font-display font-semibold">
-              {cadenceTab === 'ALL' ? missedCount : countRuns(cadenceTab, missedCount)} missed {WINDOW_LABEL[ownWindow].toLowerCase()}
-            </span>
-            <span className="flex shrink-0 items-center gap-0.5 t-meta font-display font-semibold">
-              View
-              <ChevronRight size={16} strokeWidth={2.5} aria-hidden />
-            </span>
-          </DangerStrip>
-        )}
+        <SmoothShow show={missedCount > 0 && quickFilter !== 'overdue'} className="-mt-3 pt-3">
+          <MissedStrip count={missedCount} latest={missedRuns.data?.data ?? NO_INSTANCES} period={WINDOW_LABEL[ownWindow].toLowerCase()} onView={() => toggleQuickFilter('overdue')} />
+        </SmoothShow>
 
         <MyChecklistsQuickStats
-          counts={shownCounts}
+          counts={counts}
           unit={ownWindow}
           doneToday={!dated}
           active={quickFilter}

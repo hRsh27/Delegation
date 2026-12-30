@@ -11,7 +11,7 @@ import type { CaptureMethod } from './ticket';
 
 export type ChecklistRunSort = 'recent' | 'due' | 'title';
 
-export type ChecklistInstanceStatus = 'OPEN' | 'FILLABLE' | 'DUE' | 'COMPLETED' | 'OVERDUE';
+export type ChecklistInstanceStatus = 'OPEN' | 'FILLABLE' | 'MISSED' | 'DUE' | 'COMPLETED' | 'OVERDUE';
 export type ChecklistVerificationStatus = 'NOT_SUBMITTED' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 
 export type ChecklistImagePurpose = 'GENERAL' | 'CONDITIONAL_YES' | 'CONDITIONAL_NO';
@@ -180,6 +180,8 @@ export type ChecklistInstance = {
   submittedBy:        string | null;
   submittedByName:    string | null;
   isMissed?:          boolean;
+  /** An audit missed since missed ones count: 0% in the averages. Only set in the audit history. */
+  scoresZero?:        boolean;
   isEnded?:           boolean;
   isLate?:            boolean;
   endedAt?:           string;

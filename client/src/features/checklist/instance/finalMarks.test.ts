@@ -16,4 +16,7 @@ describe('finalMarks', () => {
   it('gives none before that, even with every answer in', () => {
     expect(finalMarks(run({ verificationStatus: 'NOT_SUBMITTED' }), now)).toBeNull();
   });
+  it('gives a missed one that counts 0, whatever was answered', () => {
+    expect(finalMarks(run({ verificationStatus: 'NOT_SUBMITTED', scoresZero: true }), now)).toEqual({ earned: 0, max: 2, pct: 0 });
+  });
 });

@@ -46,7 +46,7 @@ const Row = memo(({ run, store, people }: { run: ChecklistInstance; store?: stri
       <td className={cn(TD_CLASS, NUM_CLASS)}>{answered}/{totalQuestions}</td>
       <td className={cn(TD_CLASS, NUM_CLASS)}>{marks ? `${marksText(marks.earned)}/${marks.max}` : '–'}</td>
       <td className={cn(TD_CLASS, NUM_CLASS, 'font-display font-bold', marks?.pct != null && complianceToneClass(marks.pct))}>{marks?.pct != null ? `${marks.pct}%` : '–'}</td>
-      <td className={cn(TD_CLASS, 'whitespace-nowrap', issue ? 'text-text' : 'text-text-muted')}>{issue ?? (marks ? 'None' : '–')}</td>
+      <td className={cn(TD_CLASS, 'whitespace-nowrap', issue ? 'text-text' : 'text-text-muted')}>{issue ?? (marks && run.submittedAt ? 'None' : '–')}</td>
       <td className={TD_CLASS}><span className="flex flex-wrap gap-1.5"><RunStatusChips instance={run} now={now} lateShown={false} /></span></td>
       <td className={TD_CLASS}><span className="line-clamp-2">{checkedBy ?? '–'}</span></td>
     </tr>

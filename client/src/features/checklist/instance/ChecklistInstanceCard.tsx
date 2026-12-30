@@ -20,6 +20,7 @@ import { SubmissionPreviewDialog } from './SubmissionPreviewDialog';
 import { AdminRunActionsDialog } from './AdminRunActionsDialog';
 import { RunStatusChips } from './RunStatusChips';
 import { takeBackMsLeft } from './revokeWindow';
+import { finalMarks } from './finalMarks';
 import { isPointsScored, marksText, totalPoints } from '../pointsScore';
 import { isDatedRecurrence } from '../recurrenceRegistry';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
@@ -58,10 +59,11 @@ const Fact = ({ icon: Icon, tone, children }: { icon: LucideIcon; tone?: string;
 export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: ChecklistInstanceCardProps) => {
   const now = useSharedNow();
   const view = getInstanceView(instance, now);
-  const { done, total, progress, isComplete, draft, overdue, compliance, inLateWindow, closed, closedAt } = view;
+  const { done, total, progress, isComplete, draft, overdue, inLateWindow, closed, closedAt } = view;
+  const compliance = instance.scoresZero ? 0 : view.compliance;
   const notOpenYet = isNotOpenYet(view);
   const isAudit = isPointsScored(instance);
-  const marks = isAudit && compliance !== null ? totalPoints(instance.items) : null;
+  const marks = isAudit && compliance !== null ? finalMarks(instance, now) ?? totalPoints(instance.items) : null;
   const titleParts = splitRunTitle(instance.title);
   const due = formatDueShort(instance);
   // Only where someone is checking the work: the person filling it already sees each answer.
