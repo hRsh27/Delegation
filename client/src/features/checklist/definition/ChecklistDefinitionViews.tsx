@@ -177,7 +177,7 @@ const AssigneeFaces = ({ ids, people }: { ids: readonly string[]; people?: Reado
   const label = `Assigned to ${namesLabel(faces.map((f) => f.name))}`;
   return (
     <span role="img" aria-label={label} title={label} className="flex shrink-0">
-      <AvatarStack people={faces} max={faces.length > MAX_FACES ? CARD_FACES : MAX_FACES} size="sm" className="-space-x-1.5" />
+      <AvatarStack people={faces} max={faces.length > MAX_FACES ? CARD_FACES : MAX_FACES} size="sm" className="-space-x-1" />
     </span>
   );
 };
