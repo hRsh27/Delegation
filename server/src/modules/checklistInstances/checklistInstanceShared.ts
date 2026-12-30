@@ -52,7 +52,6 @@ export type ChecklistPendingApprovalRow = {
     storeName: string | null
     submittedBy: string | null
     submittedById: string | null
-    submittedAt: string | null
     waitingSince: string
 }
 

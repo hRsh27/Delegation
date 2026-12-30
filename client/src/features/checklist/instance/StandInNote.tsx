@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 import { standInLabel, standInOf } from '../standIn';
 
-/** Says in purple that someone else filled this for the person it was given to, and why. Their score is not touched by it. */
+/** Says in purple that someone else filled this for the person it was given to, and why. */
 export const StandInNote = ({ instance, own = false, className }: { instance: ChecklistInstance; own?: boolean; className?: string }) => {
   const standIn = standInOf(instance);
   if (!standIn) return null;
