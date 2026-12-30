@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CreateButton } from '../../components/createButton';
 import { useSearchParams } from 'react-router';
-import { Plus, Upload, AlertCircle, Inbox, LayoutList, Kanban, Table2, GanttChartSquare, UserCheck, PenLine, FileClock, Hand, Layers } from 'lucide-react';
+import { Plus, FileSpreadsheet, AlertCircle, Inbox, LayoutList, Kanban, Table2, GanttChartSquare, UserCheck, PenLine, FileClock, Hand, Layers } from 'lucide-react';
 import { PageNav, Fab, ViewToggle, EmptyState, InlineError, Button, SearchField, type ViewTab, PageBackButton } from '../../components';
 import { CreatedRangeBanner, CreatedRangePicker, ScoreDrillBanner } from '../../components/createdRangeBanner';
 import { useCreatedRange } from '../../lib/createdRange';
@@ -33,6 +33,7 @@ import type { Ticket } from '../../api/ticket';
 import type { Draft } from '../../api/drafts';
 import { useDraftsQuery } from '../drafts/hook';
 import { DraftsDialog } from '../drafts/DraftsDialog';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const VIEW_TABS: ViewTab<TicketView>[] = [
   { key: 'list', label: 'List', icon: LayoutList },
@@ -88,6 +89,7 @@ export const TicketList = () => {
   const assigneeIdFilter = searchParams.get('assigneeIds') ?? undefined;
   const selfLink = !!assigneeIdFilter && assigneeIdFilter === user?.id;
   const viewState = useTicketViewState(user);
+  const { stageRef, swapView } = useViewSwap(viewState.view, viewState.setView);
   const paged = viewState.view === 'list' || viewState.view === 'table';
   const personId = selfLink ? undefined : assigneeIdFilter;
   const boardQuery = useTicketsBoardQuery(!paged, personId);
@@ -189,7 +191,7 @@ export const TicketList = () => {
   const ownScopeOnly = !!user && OWN_SCOPE_ROLES.includes(user.role);
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-(--container-width) flex-col gap-4 pt-2.5">
+    <div className="mx-auto flex w-full min-w-0 max-w-(--container-width) flex-col gap-3 pt-2.5">
       <PageBackButton />
       <CreatedRangeBanner range={createdRange.range} onClear={createdRange.clear} noun="tickets" />
       <ScoreDrillBanner
@@ -198,15 +200,13 @@ export const TicketList = () => {
         scopeLabel={[scoreDrill.departmentId && departmentNames.get(scoreDrill.departmentId), scoreDrill.storeId && storeNames.get(scoreDrill.storeId)].filter(Boolean).join(', ') || undefined}
       />
 
-      <div className="flex flex-col gap-3 sm:gap-4">
+      <div className="flex flex-col gap-3">
         <h1 className="sr-only">Tickets</h1>
 
         <TicketQuickStats
           counts={organizer.quickCounts}
-          total={organizer.scopedTotal}
           active={organizer.quickFilter}
           onToggle={organizer.toggleQuickFilter}
-          onClear={organizer.clearQuickFilter}
           isLoading={isPending}
           error={isError && (paged ? !pageQuery.data : !boardQuery.data)}
           onRetry={() => void refetch()}
@@ -214,7 +214,7 @@ export const TicketList = () => {
 
         <div className="flex items-center gap-x-3 gap-y-2 flex-wrap min-w-0">
           <div className="hidden sm:block shrink-0">
-            <ViewToggle tabs={VIEW_TABS} value={organizer.view} onChange={organizer.setView} storageKey={`view:tickets:${user?.id ?? 'anon'}`} />
+            <ViewToggle tabs={VIEW_TABS} value={organizer.view} onChange={swapView} storageKey={`view:tickets:${user?.id ?? 'anon'}`} />
           </div>
           <SearchField
             value={organizer.search}
@@ -261,14 +261,14 @@ export const TicketList = () => {
               label="New ticket"
               onClick={() => setShowForm(true)}
               className="hidden md:inline-flex"
-              menu={isVerifier ? [{ key: 'bulk', label: 'Bulk import', hint: 'Add many from an Excel sheet', icon: Upload, onSelect: () => setShowBulkImport(true) }] : undefined}
+              menu={isVerifier ? [{ key: 'bulk', label: 'Bulk import', hint: 'Add many from an Excel or CSV file', icon: FileSpreadsheet, tone: 'bg-success-strong', onSelect: () => setShowBulkImport(true) }] : undefined}
               menuLabel="More ways to add tickets"
             />
             <Fab
               sheetTitle="Create"
               actions={[
                 { key: 'create', label: 'New ticket', description: 'Report an issue or ask for help', icon: Plus, onClick: () => setShowForm(true) },
-                ...(isVerifier ? [{ key: 'bulk-import', label: 'Bulk import', description: 'Add many from an Excel sheet', icon: Upload, onClick: () => setShowBulkImport(true) }] : []),
+                ...(isVerifier ? [{ key: 'bulk-import', label: 'Bulk import', description: 'Add many from an Excel or CSV file', icon: FileSpreadsheet, tone: 'bg-success-strong', onClick: () => setShowBulkImport(true) }] : []),
               ]}
             />
           </div>
@@ -284,67 +284,70 @@ export const TicketList = () => {
         />
       </div>
 
-      <div ref={resultsTopRef} className="scroll-mt-24" aria-hidden />
-      {isPending && <TicketListSkeleton view={organizer.view} />}
+      <div ref={resultsTopRef} className="flex scroll-mt-24 flex-col gap-3">
+        {isError && (
+          <InlineError
+            message="Tickets didn't load. Check your connection and try again."
+            onRetry={() => { void refetch(); }}
+          />
+        )}
 
-      {isError && (
-        <InlineError
-          message="Tickets didn't load. Check your connection and try again."
-          onRetry={() => { void refetch(); }}
-        />
-      )}
+        {!isPending && !isError && !paged && (allTicketsData?.length ?? 0) >= BOARD_MAX_TICKETS && (
+          <NoticeBanner tone="warning" icon={AlertCircle}>
+            Showing the newest {BOARD_MAX_TICKETS.toLocaleString()} tickets. Older ones are not listed here.
+          </NoticeBanner>
+        )}
 
-      {!isPending && !isError && !paged && (allTicketsData?.length ?? 0) >= BOARD_MAX_TICKETS && (
-        <NoticeBanner tone="warning" icon={AlertCircle}>
-          Showing the newest {BOARD_MAX_TICKETS.toLocaleString()} tickets. Older ones are not listed here.
-        </NoticeBanner>
-      )}
+        {!isPending && !isError && organizer.resultTotal === 0 && (
+          <EmptyState
+            icon={Inbox}
+            size="compact"
+            title={organizer.hasActiveFilters ? 'No tickets match' : 'No tickets yet'}
+            description={organizer.hasActiveFilters
+              ? organizer.quickFilter
+                ? `No ${{ pending: 'pending', completed: 'completed', due: 'on time', delayed: 'delayed' }[organizer.quickFilter]} tickets right now. Clear the filter to see all of them.`
+                : 'Nothing fits these filters. Clear them to see more.'
+              : 'Tickets you raise or are given show up here.'}
+            action={organizer.hasActiveFilters ? { label: 'Clear all filters', onClick: organizer.handleResetFilters } : { label: 'New ticket', onClick: () => setShowForm(true) }}
+          />
+        )}
 
-      {!isPending && !isError && organizer.resultTotal === 0 && (
-        <EmptyState
-          icon={Inbox}
-          size="compact"
-          title={organizer.hasActiveFilters ? 'No tickets match' : 'No tickets yet'}
-          description={organizer.hasActiveFilters
-            ? organizer.quickFilter
-              ? `No ${{ pending: 'pending', completed: 'completed', due: 'on time', delayed: 'delayed' }[organizer.quickFilter]} tickets right now. Clear the filter to see all of them.`
-              : 'Nothing fits these filters. Clear them to see more.'
-            : 'Tickets you raise or are given show up here.'}
-          action={organizer.hasActiveFilters ? { label: 'Clear all filters', onClick: organizer.handleResetFilters } : { label: 'New ticket', onClick: () => setShowForm(true) }}
-        />
-      )}
+        <div ref={stageRef} className="relative empty:hidden">
+          {isPending && <TicketListSkeleton view={organizer.view} />}
 
-      {organizer.view === 'list' && !isPending && organizer.resultTotal > 0 && (
-        <TicketGroupedList
-          groups={organizer.groups}
-          groupBy={organizer.groupBy}
-          onSelectTicket={setSelectedTicket}
-          departmentNames={departmentNames}
-        />
-      )}
+          {organizer.view === 'list' && !isPending && organizer.resultTotal > 0 && (
+            <TicketGroupedList
+              groups={organizer.groups}
+              groupBy={organizer.groupBy}
+              onSelectTicket={setSelectedTicket}
+              departmentNames={departmentNames}
+            />
+          )}
 
-      {organizer.view === 'board' && !isPending && organizer.resultTotal > 0 && (
-        <TicketBoard
-          tickets={organizer.sorted}
-          departmentNames={departmentNames}
-          onOpen={setSelectedTicket}
-        />
-      )}
+          {organizer.view === 'board' && !isPending && organizer.resultTotal > 0 && (
+            <TicketBoard
+              tickets={organizer.sorted}
+              departmentNames={departmentNames}
+              onOpen={setSelectedTicket}
+            />
+          )}
 
-      {organizer.view === 'table' && !isPending && organizer.resultTotal > 0 && (
-        <TicketTable
-          tickets={organizer.sorted}
-          departmentNames={departmentNames}
-          storeNames={storeNames}
-          categoryNames={categoryNames}
-          assigneeNames={assigneeNames}
-          onOpen={setSelectedTicket}
-        />
-      )}
+          {organizer.view === 'table' && !isPending && organizer.resultTotal > 0 && (
+            <TicketTable
+              tickets={organizer.sorted}
+              departmentNames={departmentNames}
+              storeNames={storeNames}
+              categoryNames={categoryNames}
+              assigneeNames={assigneeNames}
+              onOpen={setSelectedTicket}
+            />
+          )}
 
-      {organizer.view === 'timeline' && !isPending && organizer.resultTotal > 0 && (
-        <TicketTimeline tickets={organizer.sorted} onOpen={setSelectedTicket} />
-      )}
+          {organizer.view === 'timeline' && !isPending && organizer.resultTotal > 0 && (
+            <TicketTimeline tickets={organizer.sorted} onOpen={setSelectedTicket} />
+          )}
+        </div>
+      </div>
 
       {paged && organizer.totalPages > 1 && (
         <div className="pt-4 border-t border-border/40 flex justify-center">

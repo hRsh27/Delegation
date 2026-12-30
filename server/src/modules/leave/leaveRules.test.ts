@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { autoApproveAtOf, autoApproveDue, leaveReminderDue, canAskForOwnLeave, canDecideLeave, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave } from "./leaveRules.js"
+import { decideByOf, leaveReminderDue, canAskForOwnLeave, canDecideLeave, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave } from "./leaveRules.js"
 
 describe("eachDay", () => {
     it("lists every day, ends included", () => {
@@ -51,6 +51,12 @@ describe("canManageLeave", () => {
         expect(canManageLeave({ sub: "h", role: "SENIOR", departmentId: "d2" }, person)).toBe(false)
         expect(canManageLeave({ sub: "p1", role: "MANAGER", departmentId: "d1" }, person)).toBe(false)
         expect(canManageLeave({ sub: "h", role: "MANAGER", departmentId: "d1" }, { ...person, role: "PC" })).toBe(false)
+    })
+    it("lets a head manage the departments that report to theirs", () => {
+        const head = { sub: "h", role: "MANAGER", departmentId: "d2", reportingDepartmentIds: ["d1"] }
+        expect(canManageLeave(head, person)).toBe(true)
+        expect(canManageLeave({ ...head, role: "USER" }, person)).toBe(false)
+        expect(canManageLeave(head, { ...person, departmentId: "d3" })).toBe(false)
     })
     it("keeps everyone else out", () => {
         expect(canManageLeave({ sub: "u", role: "USER", departmentId: "d1" }, person)).toBe(false)
@@ -107,42 +113,36 @@ describe("leave requests", () => {
     })
 })
 
-describe("automatic approval", () => {
+describe("a request nobody decides", () => {
     const IST = 330
     // 10:00 IST on 10 Dec.
     const created = new Date("2026-12-10T04:30:00Z")
     const at = (hours: number) => new Date(created.getTime() + hours * 3_600_000)
     const waiting = { status: "PENDING" as const, createdAt: created, startDate: "2026-12-20", reminderSentAt: null }
 
-    it("approves a day after the request when the leave is further off", () => {
-        expect(autoApproveAtOf(waiting, IST)).toEqual(at(24))
-        expect(autoApproveDue(waiting, at(23.9), IST)).toBe(false)
-        expect(autoApproveDue(waiting, at(24), IST)).toBe(true)
+    it("is late a day after it was asked", () => {
+        expect(decideByOf(waiting)).toEqual(at(24))
     })
-    it("approves at 9 AM on the first day when that comes sooner", () => {
-        expect(autoApproveAtOf({ ...waiting, startDate: "2026-12-11" }, IST)).toEqual(new Date("2026-12-11T03:30:00Z"))
-    })
-    it("gives the HOD at least 2 hours, even for leave on the same day", () => {
-        expect(autoApproveAtOf({ ...waiting, startDate: "2026-12-10" }, IST)).toEqual(at(2))
-    })
-    it("moves a night-time deadline to 9 AM", () => {
-        // 20:30 IST: a day later is also 20:30, inside the day; 2 hours after 20:00 IST is 22:00, moved to 9 AM next day.
-        const late = new Date("2026-12-10T14:30:00Z")
-        expect(autoApproveAtOf({ createdAt: late, startDate: "2026-12-10" }, IST)).toEqual(new Date("2026-12-11T03:30:00Z"))
-        const early = new Date("2026-12-09T23:00:00Z") // 04:30 IST
-        expect(autoApproveAtOf({ createdAt: early, startDate: "2026-12-20" }, IST)).toEqual(new Date("2026-12-11T03:30:00Z"))
-    })
-    it("approves an old two-step request straight away and never a decided one", () => {
-        expect(autoApproveDue({ ...waiting, status: "PENDING_FINAL" }, at(0), IST)).toBe(true)
-        expect(autoApproveDue({ ...waiting, status: "APPROVED" }, at(100), IST)).toBe(false)
-        expect(autoApproveDue({ ...waiting, status: "DECLINED" }, at(100), IST)).toBe(false)
-    })
-    it("reminds once, 4 hours before the automatic approval", () => {
+    it("brings a reminder 4 hours before it is late", () => {
         expect(leaveReminderDue(waiting, at(19.9), IST)).toBe(false)
         expect(leaveReminderDue(waiting, at(20), IST)).toBe(true)
-        expect(leaveReminderDue({ ...waiting, reminderSentAt: at(20) }, at(21), IST)).toBe(false)
     })
-    it("skips the reminder when the request came in too close to the deadline", () => {
-        expect(leaveReminderDue({ ...waiting, startDate: "2026-12-10" }, at(1.9), IST)).toBe(false)
+    it("brings the next ones a day apart, for as long as it waits", () => {
+        const reminded = { ...waiting, reminderSentAt: at(20) }
+        expect(leaveReminderDue(reminded, at(43.9), IST)).toBe(false)
+        expect(leaveReminderDue(reminded, at(44), IST)).toBe(true)
+        expect(leaveReminderDue({ ...reminded, status: "PENDING_FINAL" }, at(400), IST)).toBe(true)
+        expect(leaveReminderDue({ ...reminded, status: "APPROVED" }, at(400), IST)).toBe(false)
+        expect(leaveReminderDue({ ...reminded, status: "DECLINED" }, at(400), IST)).toBe(false)
+    })
+    it("reminds on the morning the leave starts when that comes sooner", () => {
+        const evening = new Date("2026-12-10T14:30:00Z") // 20:00 IST
+        const tomorrow = { ...waiting, createdAt: evening, startDate: "2026-12-11" }
+        expect(leaveReminderDue(tomorrow, new Date("2026-12-11T03:29:00Z"), IST)).toBe(false)
+        expect(leaveReminderDue(tomorrow, new Date("2026-12-11T03:30:00Z"), IST)).toBe(true)
+    })
+    it("leaves an hour after leave asked for the same day", () => {
+        expect(leaveReminderDue({ ...waiting, startDate: "2026-12-10" }, at(0.9), IST)).toBe(false)
+        expect(leaveReminderDue({ ...waiting, startDate: "2026-12-10" }, at(1), IST)).toBe(true)
     })
 })

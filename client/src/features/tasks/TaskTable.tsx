@@ -108,7 +108,7 @@ const TaskTableComponent = ({
                           title="Newly assigned to you"
                         />
                       )}
-                      <span className="t-card font-display font-semibold text-text line-clamp-2 leading-snug break-words min-w-0" title={task.title}>{task.title}</span>
+                      <span className="t-card font-display font-semibold text-text line-clamp-2 leading-snug break-words min-w-0" data-view-key={task.id} title={task.title}>{task.title}</span>
                     </div>
                   </td>
 
@@ -156,9 +156,8 @@ const TaskTableComponent = ({
                       {task.dueDate ? (
                         <IconChip
                           icon={CalendarDays}
-                          tone={overdue ? 'bg-danger' : 'bg-primary-700'}
+                          tone={overdue ? 'bg-alert' : 'bg-priority-medium'}
                           label={dueText(task.dueDate, overdue)}
-                          className={overdue ? 'border-danger/30 text-danger' : undefined}
                         />
                       ) : (
                         <span className="text-text-light">None</span>

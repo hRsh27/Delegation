@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { AppliedFilters, Combobox, DateRangePicker, type AppliedFilter, type ComboboxOption, type DateRangeValue } from '../../../components';
+import { useOccupationOf } from '../department/useOccupationNames';
 import { FilterPanel, FilterSection } from '../../attention/FilterPanel';
 import { AUDIT_ENTITY_TYPES, AUDIT_SOURCES, type AuditLogFilter } from '../../../api/auditLogs';
 import { ENTITY_TYPE_CONFIG, ACTION_CONFIG, ACTION_KEYS, SOURCE_CONFIG, actionConfig, countActiveFilters } from './auditLogDisplay';
@@ -31,16 +32,19 @@ interface AuditLogFiltersProps {
   onChange: (patch: Partial<AuditLogFilter>) => void;
   onClearAll: () => void;
   users?: AdminUser[];
-  /** Sits at the end of the button row: the count and the view toggle. */
+  /** Read out beside the buttons, e.g. "30 of 214 changes". */
+  summary: string;
+  /** Sits before the filter button: the view toggle. */
   trailing?: ReactNode;
 }
 
-export const AuditLogFilters = ({ filter, onChange, onClearAll, users, trailing }: AuditLogFiltersProps) => {
+export const AuditLogFilters = ({ filter, onChange, onClearAll, users, summary, trailing }: AuditLogFiltersProps) => {
   const count = countActiveFilters(filter);
 
+  const occupationOf = useOccupationOf();
   const actorOptions = useMemo<ComboboxOption[]>(
-    () => (users ?? []).map((u) => ({ value: u.id, label: personName(u) })),
-    [users],
+    () => (users ?? []).map((u) => ({ value: u.id, label: personName(u), hint: occupationOf(u) })),
+    [users, occupationOf],
   );
 
   const dateRange: DateRangeValue = {
@@ -68,7 +72,9 @@ export const AuditLogFilters = ({ filter, onChange, onClearAll, users, trailing 
 
   return (
     <section aria-label="Filters" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2">
+        <span aria-live="polite" className="mr-auto text-sm tabular-nums text-text-secondary">{summary}</span>
+        {trailing}
         <FilterPanel label="Filters" count={count} onReset={onClearAll}>
           <FilterSection title="What">
             <Combobox
@@ -122,9 +128,8 @@ export const AuditLogFilters = ({ filter, onChange, onClearAll, users, trailing 
             <DateRangePicker value={dateRange} onChange={onDateRangeChange} placeholder="Any time" placeholderIsValue />
           </FilterSection>
         </FilterPanel>
-        {trailing && <div className="ml-auto flex items-center gap-2 sm:order-last">{trailing}</div>}
-        <AppliedFilters items={applied} onClearAll={onClearAll} />
       </div>
+      <AppliedFilters items={applied} onClearAll={onClearAll} />
     </section>
   );
 };

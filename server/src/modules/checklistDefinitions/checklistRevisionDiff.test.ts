@@ -67,6 +67,22 @@ describe("diffRevision", () => {
     })
 })
 
+describe("diffRevision for changes made outside the builder", () => {
+    it("words settings copied from another checklist", () => {
+        const before = { version: 2, isCritical: false, headGraceDays: 5, staysOpen: false }
+        expect(diffRevision(before, { version: 3, isCritical: true, headGraceDays: 1, staysOpen: false, copiedFrom: "Store closing" }, nameOf)).toEqual([
+            { group: "setup", kind: "changed", label: "Critical checklist", from: "Off", to: "On" },
+            { group: "setup", kind: "changed", label: "Extra days for the head", from: "5 days", to: "1 day" },
+        ])
+    })
+
+    it("names the people moved on the Dress Types page", () => {
+        expect(diffRevision({ name: "Uniform" }, { name: "Uniform", version: 3, list: "Boys", peopleAdded: "Dev Patel, Asha Verma", peopleTakenOff: "" }, nameOf)).toEqual([
+            { group: "people", kind: "added", label: "Boys", names: ["Dev Patel", "Asha Verma"] },
+        ])
+    })
+})
+
 describe("revisionSteps", () => {
     it("pairs older rows with the row ahead of them", () => {
         const steps = revisionSteps([row("1", "CREATE", base), row("2", "UPDATE", { ...base, version: 2, name: "B" }), row("3", "DEACTIVATE", { ...base, version: 2, name: "B" })])

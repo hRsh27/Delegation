@@ -27,8 +27,8 @@ export const formatWeekdays = (days: number[] | null | undefined): string => {
 };
 
 const PICKED_TONE = {
-  on: 'bg-primary-700 text-white dark:bg-primary-500',
-  off: 'bg-warning text-white dark:text-on-vivid',
+  on: 'border-transparent bg-primary-700 text-white dark:bg-primary-500',
+  off: 'border-transparent bg-warning text-white dark:text-on-vivid',
 } as const;
 
 interface WeekdayPickerProps {
@@ -60,7 +60,7 @@ export const WeekdayPicker = ({
   };
 
   const picker = (
-    <div role="group" aria-label={ariaLabel} className={cn('flex w-full max-w-md gap-1 rounded-xl border border-border bg-surface-hover/50 p-1', className)}>
+    <div role="group" aria-label={ariaLabel} className={cn('grid w-full max-w-md grid-cols-7 gap-1.5', className)}>
       {DAYS.map((d) => {
         const selected = value.includes(d.value);
         return (
@@ -73,9 +73,9 @@ export const WeekdayPicker = ({
             disabled={disabled}
             onClick={() => toggle(d.value)}
             className={cn(
-              'flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-lg t-meta font-display font-semibold transition-colors duration-150 ease-out cursor-pointer select-none sm:min-h-10',
+              'flex min-h-11 min-w-0 items-center justify-center rounded-lg border t-meta font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 ease-out cursor-pointer select-none sm:min-h-10',
               'outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50',
-              selected ? PICKED_TONE[tone] : 'text-text-secondary hover:bg-surface hover:text-text',
+              selected ? PICKED_TONE[tone] : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:text-text',
             )}
           >
             <span className="sm:hidden">{d.letter}</span>
@@ -92,7 +92,7 @@ export const WeekdayPicker = ({
     <div className="flex w-full max-w-md flex-col gap-1.5">
       {picker}
       <p className="t-meta font-display text-text-muted" aria-live="polite">
-        {value.length ? <>Off on <span className="font-semibold text-text">{formatWeekdays(value)}</span>. Tap a day to add or remove it.</> : 'Tap every day off. You can pick more than one.'}
+        {value.length ? <>Off on <span className="font-semibold text-text">{formatWeekdays(value)}</span>. Tap a day to add or remove it.</> : 'Tap each day off. You can pick more than one.'}
       </p>
     </div>
   );

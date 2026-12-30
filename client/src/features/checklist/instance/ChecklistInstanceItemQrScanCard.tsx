@@ -5,6 +5,7 @@ import { useSetChecklistInstanceItemDoneMutation } from '../hook';
 import { Button, Input } from '../../../components';
 import { ChecklistItemCardHeader } from './ChecklistItemCardHeader';
 import { ItemCardShell } from './ItemCardShell';
+import { useSavedDraft } from './useSavedDraft';
 import { ItemError } from './ItemError';
 import { ItemActionButton } from './ItemActionButton';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
@@ -21,7 +22,7 @@ const READOUT_CLASS = 't-meta font-display px-3 py-2 rounded-lg bg-surface-hover
 export const ChecklistInstanceItemQrScanCard = memo(function ChecklistInstanceItemQrScanCard({ item, instanceId, canWork, isLocked }: ChecklistInstanceItemQrScanCardProps) {
   const codeInputId = useId();
   const setItemDone = useSetChecklistInstanceItemDoneMutation(instanceId);
-  const [scannedValue, setScannedValue] = useState(item.textValue ?? '');
+  const [scannedValue, setScannedValue] = useSavedDraft(item.textValue ?? '');
   const [isScanning, setIsScanning] = useState(false);
   const [manualEntry, setManualEntry] = useState(false);
   const [error, setError] = useState<string | null>(null);

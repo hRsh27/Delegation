@@ -297,7 +297,7 @@ export const useVerifyTaskMutation = () =>
             taskApi.verify(id, payload),
         setDetailData: (updatedTask) => ({ key: TASK_KEYS.detail(updatedTask.id), data: updatedTask }),
         invalidateKeys: [['tasks']],
-        successMessage: (updatedTask) => (updatedTask.status === 'done' ? 'Delegation approved' : updatedTask.status === 'pending_approval' ? 'Approved, now with the PC' : 'Delegation sent back'),
+        successMessage: (updatedTask) => (updatedTask.status === 'done' ? 'Delegation approved' : updatedTask.status !== 'pending_approval' ? 'Delegation sent back' : updatedTask.approvalStage === 'HOD' ? 'Approved. Other department heads still have to approve' : 'Approved, now with the PC'),
         retryable: true,
         errorFallback: "Couldn't save the decision on the delegation. Try again.",
     });

@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { AlarmClock, ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useNavigate } from 'react-router';
+import { cn } from '@/lib/utils';
 import { Button } from '../../../components';
 import { useCloseOnBack } from '../../../lib/useCloseOnBack';
 import { useSnoozeAlarmMutation } from '../hook';
 import type { AlarmSnoozeChoice, ChecklistAlarm } from '../../../api/checklistInstances';
 import { answerAlarms, useAlarmMuted } from './useAlarmTone';
-import { alarmStatus } from './alarmStatus';
+import { useFrontLayer } from './useFrontLayer';
+import { alarmAsk, alarmStatus } from './alarmStatus';
 
 const SNOOZE_SHORT: Record<AlarmSnoozeChoice, string> = {
   '10m': '10 min',
@@ -38,6 +40,7 @@ export const ChecklistAlarmScreen = ({ alarms, now }: ChecklistAlarmScreenProps)
 
   const notNow = () => answerAlarms(alarms.map((a) => a.instanceId));
   useCloseOnBack(open, notNow);
+  const layer = useFrontLayer(open, '[data-alarm-screen]');
   if (!open) return null;
 
   const index = Math.max(0, alarms.findIndex((a) => a.instanceId === pageId));
@@ -54,16 +57,17 @@ export const ChecklistAlarmScreen = ({ alarms, now }: ChecklistAlarmScreenProps)
     snooze.mutate({ id: alarm.instanceId, choice }, { onSuccess: () => answerAlarms([alarm.instanceId]) });
 
   return (
-    <DialogPrimitive.Root open onOpenChange={(next) => !next && notNow()}>
+    <DialogPrimitive.Root key={layer} open onOpenChange={(next) => !next && notNow()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Content
+          data-alarm-screen
           role="alertdialog"
           aria-modal="true"
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             (e.currentTarget as HTMLElement).querySelector<HTMLElement>('[data-alarm-open]')?.focus({ preventScroll: true });
           }}
-          className="fixed inset-0 z-[80] flex flex-col bg-surface text-text outline-none animate-in fade-in duration-200 motion-reduce:animate-none"
+          className="fixed inset-0 z-[85] flex flex-col bg-surface text-text outline-none animate-in fade-in duration-200 motion-reduce:animate-none"
         >
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-danger/15 to-transparent dark:from-danger/20" />
 
@@ -109,7 +113,7 @@ export const ChecklistAlarmScreen = ({ alarms, now }: ChecklistAlarmScreenProps)
                     <AlarmClock className="relative size-7 sm:size-10" aria-hidden="true" />
                   </span>
                   <p className="t-figure font-figure font-extrabold tabular-nums text-danger">{headline}</p>
-                  <p className="t-card font-display font-semibold text-text">This checklist is awaiting you. Kindly fill it.</p>
+                  <p className="t-card font-display font-semibold text-text">{alarmAsk(alarm)}</p>
                   <DialogPrimitive.Title className="t-title font-display font-bold break-words">{alarm.title}</DialogPrimitive.Title>
                   <DialogPrimitive.Description className="max-w-prose text-sm text-text-secondary">{detail}</DialogPrimitive.Description>
                 </div>
@@ -135,14 +139,14 @@ export const ChecklistAlarmScreen = ({ alarms, now }: ChecklistAlarmScreenProps)
               </div>
             </div>
 
-            <div className="relative mx-auto flex w-full max-w-2xl shrink-0 flex-col gap-3 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">
+            <div className="relative mx-auto flex w-full max-w-2xl shrink-0 flex-col gap-3 px-4 pt-3 pb-[max(1rem,var(--safe-bottom))] sm:px-6 sm:pb-6">
               <Button data-alarm-open size="lg" onClick={openRun} className="h-12 w-full text-base">
                 Open checklist
               </Button>
               {alarm.snoozeChoices.length > 0 && (
                 <div className="flex flex-col gap-1.5">
                   <span className="t-meta font-display font-semibold text-text-secondary">Snooze</span>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className={cn('grid gap-2', alarm.snoozeChoices.length === 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4')}>
                     {alarm.snoozeChoices.map((choice) => (
                       <Button
                         key={choice}

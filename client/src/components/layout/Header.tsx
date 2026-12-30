@@ -15,6 +15,7 @@ import {
   User,
 } from 'lucide-react';
 import { NotificationBell } from '../../features/notifications/NotificationBell';
+import { PreviewButton } from '../../features/viewAs/PreviewButton';
 import { Dropdown, type DropdownAction } from '../dropdown';
 import { BrandLogo } from '../brandLogo';
 import { usePublicSettingsQuery } from '../../lib/maintenance';
@@ -154,6 +155,7 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
 
         <div className="flex items-center gap-1 sm:gap-3 ml-auto shrink-0">
           <div className="flex items-center gap-1.5 sm:gap-2">
+            <PreviewButton className={cn(ICON_BUTTON_CLASS, 'border-border/60 bg-surface-hover/50 text-text-secondary hover:bg-surface-hover hover:text-text')} />
             {user && <NotificationBell badgeRing={false} />}
             <button
               onClick={toggleTheme}

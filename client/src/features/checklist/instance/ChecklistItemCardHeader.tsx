@@ -1,13 +1,19 @@
 import type { ReactNode } from 'react';
 import { useContext } from 'react';
 import { AlertTriangle, CornerUpLeft, Flag, RotateCcw } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { IconChip } from '../../../components';
 import { ChecklistItemIconTile } from './ChecklistItemIconTile';
 import { ICON_WINDOW_CLASS } from './iconWindow';
 import { ITEM_TYPE_ICON, itemRequirementBadges } from './checklistItemIcon';
 import { formatDateTime, isFlaggedAnswer } from '../checklistDisplay';
 import { useCanReopen } from './useCanReopen';
-import { ItemNumberContext } from './itemNumber';
+import { photoTimeText } from './answerTimes';
+import { AuditRunContext, ItemNumberContext } from './itemNumber';
+import { lostMarks } from '../pointsScore';
+import { owesItsPhoto } from '../photoOwed';
+import { usePhotosRemovable } from './PhotoRemovalContext';
+import { ItemMark } from './ItemMark';
 import { useAuth } from '../../../context/AuthContext';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 
@@ -23,29 +29,38 @@ interface ChecklistItemCardHeaderProps {
 export const ChecklistItemCardHeader = ({ item, interactive, onReopen, reopenPending, subtitle, hidePhotoBadge }: ChecklistItemCardHeaderProps) => {
   const canReopen = useCanReopen();
   const number = useContext(ItemNumberContext);
+  const audit = useContext(AuditRunContext);
+  const submitted = !usePhotosRemovable();
   const { user } = useAuth();
   const by = item.completedByName ? ` by ${item.completedBy === user?.id ? 'you' : item.completedByName}` : '';
-  const requirementBadges = itemRequirementBadges(item).filter((badge) => !hidePhotoBadge || badge.label === 'Can mark N/A');
+  // PC and Admin see both times on every screen: a photo can come well after the answer.
+  const isVerifier = user?.role === 'ADMIN' || user?.role === 'PC';
+  const photoTime = isVerifier && item.isDone ? photoTimeText(item) : null;
+  // An audit card has its N/A button right there, so a chip saying the same is left out.
+  const requirementBadges = itemRequirementBadges(item).filter((badge) => (badge.label === 'Can mark N/A' ? !audit : !hidePhotoBadge));
   return (
     <div className="flex items-start gap-3">
-      <ChecklistItemIconTile icon={ITEM_TYPE_ICON[item.itemType]} done={item.isDone} number={number} />
+      <ChecklistItemIconTile icon={ITEM_TYPE_ICON[item.itemType]} done={item.isDone} number={number} audit={audit} cut={audit && lostMarks(item)} />
       <div className="flex-1 min-w-0 flex flex-col gap-1">
-        <p className="text-sm sm:t-card font-display font-semibold leading-snug text-text break-words">{item.label}</p>
+        <p data-view-key={item.id} className="text-sm sm:t-card font-display font-semibold leading-snug text-text break-words">{item.label}</p>
         <div className="flex flex-wrap items-center gap-1.5">
           {item.isCritical && (
-            <IconChip icon={Flag} tone="bg-danger" label="Critical" title="Critical question: a bad answer counts double against compliance" iconOnlyOnMobile className={ICON_WINDOW_CLASS} />
+            <IconChip icon={Flag} tone="bg-alert" label="Critical" title={audit ? 'Critical question' : 'Critical question: a bad answer counts double against compliance'} iconOnlyOnMobile className={ICON_WINDOW_CLASS} />
           )}
-          {!item.isDone && item.sendBackNote && <IconChip icon={CornerUpLeft} tone="bg-danger" label="Sent back" iconOnlyOnMobile className={ICON_WINDOW_CLASS} />}
-          {item.isDone && isFlaggedAnswer(item) && !interactive && <IconChip icon={AlertTriangle} tone="bg-warning" label="Flagged" iconOnlyOnMobile className={ICON_WINDOW_CLASS} />}
+          {!item.isDone && item.sendBackNote && <IconChip icon={CornerUpLeft} tone="bg-alert" label="Sent back" iconOnlyOnMobile className={ICON_WINDOW_CLASS} />}
+          {!audit && item.isDone && isFlaggedAnswer(item) && !interactive && <IconChip icon={AlertTriangle} tone="bg-gold-deep" label="Flagged" iconOnlyOnMobile className={ICON_WINDOW_CLASS} />}
           {!item.isDone && requirementBadges.map((badge) => (
             <IconChip key={badge.label} icon={badge.icon} tone={badge.tone} label={badge.label} title={badge.title} iconOnlyOnMobile className={badge.label === 'Can mark N/A' ? `${ICON_WINDOW_CLASS} max-sm:hidden` : ICON_WINDOW_CLASS} />
           ))}
         </div>
         {subtitle}
         {item.isDone && item.completedAt && (
-          <p className="hidden t-meta text-text-muted font-display sm:block">Completed {formatDateTime(item.completedAt)}{by}</p>
+          <p className={cn('t-meta text-text-muted font-display', !isVerifier && 'hidden sm:block')}>
+            {item.booleanAnswer ? 'Answered' : 'Completed'} {formatDateTime(item.completedAt)}{by}{photoTime && <> · <span className="text-text-secondary">{photoTime}</span></>}
+          </p>
         )}
       </div>
+      <ItemMark item={item} detailed photoOwed={!submitted && owesItsPhoto(item)} />
       {interactive && item.isDone && onReopen && canReopen && (
         <button
           type="button"

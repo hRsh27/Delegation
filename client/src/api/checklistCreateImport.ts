@@ -1,16 +1,16 @@
 import { apiFetch, freshToken, refreshAccessToken } from './http';
 import { downloadBlob } from '../lib/exportTable';
-import type { ChecklistRecurrence } from './checklistDefinitions';
+import type { ChecklistRecurrence, CreateChecklistDefinitionItemPayload } from './checklistDefinitions';
+import type { MatchConfidence } from './matchConfidence';
 
 export type ApiResponse<T> = { success: boolean; data: T };
 
-export type CreateImportMatchConfidence = 'exact' | 'fuzzy' | 'none';
 
 // The question type of one imported row. Mirrors ANSWER_MODES on the server.
 // YES_PHOTO_NO_REMARKS is a Yes/No with a photo on Yes and a remark on No, and is the default.
 export type AnswerMode =
   | 'YES_PHOTO_NO_REMARKS' | 'YES_NO' | 'PASS_PHOTO_FAIL_REMARKS' | 'PASS_FAIL' | 'CHECKBOX' | 'PHOTO_ONLY' | 'VIDEO' | 'TEXT'
-  | 'NUMBER' | 'RATING' | 'DATE_TIME' | 'SIGNATURE' | 'MULTIPLE_CHOICE' | 'DROPDOWN';
+  | 'NUMBER' | 'RATING' | 'DATE_TIME' | 'SIGNATURE' | 'MULTIPLE_CHOICE' | 'DROPDOWN' | 'AUDIT';
 
 export type CreateImportMatchedRow = {
   rowIndex: number;
@@ -20,17 +20,18 @@ export type CreateImportMatchedRow = {
   options: string[];
   recurrence: ChecklistRecurrence | null;
   personId: string | null;
-  personMatchConfidence: CreateImportMatchConfidence;
+  personMatchConfidence: MatchConfidence;
   storeId: string | null;
-  storeMatchConfidence: CreateImportMatchConfidence;
+  storeMatchConfidence: MatchConfidence;
 };
 
 export type CreateImportGroupPreview = {
   key: string;
   checklistName: string;
   recurrence: ChecklistRecurrence | null;
+  isAudit: boolean;
   rowIndexes: number[];
-  items: { label: string; answer: AnswerMode; options: string[]; conflict: boolean }[];
+  items: { label: string; answer: AnswerMode; options: string[]; conflict: boolean; audit?: { accessories: string[]; criticalAccessories: string[]; auditUserIds: string[] } }[];
   personIds: string[];
   unmatchedPeople: string[];
   storeIds: string[];
@@ -41,6 +42,7 @@ export type CreateImportGroupPreview = {
   dueDate: string | null;
   earlyDays: number | null;
   lateDays: number | null;
+  staysOpen: boolean | null;
   timeConflict: boolean;
   timeProblems: string[];
 };
@@ -48,6 +50,8 @@ export type CreateImportGroupPreview = {
 export type CreateImportPreviewResponse = {
   rows: CreateImportMatchedRow[];
   groups: CreateImportGroupPreview[];
+  /** Names in the sheet that a checklist already has, in lower case. */
+  existingNames: string[];
   stores: { id: string; name: string }[];
   users: { id: string; name: string; email: string }[];
   warnings: string[];
@@ -56,29 +60,29 @@ export type CreateImportPreviewResponse = {
 export type CreateImportGroupPayload = {
   name: string;
   recurrence: ChecklistRecurrence;
+  isAudit?: boolean;
   storeIds: string[];
   assigneeIds: string[];
-  items: { label: string; answer: AnswerMode; options?: string[] }[];
+  items: { label: string; answer: AnswerMode; options?: string[]; audit?: Partial<CreateChecklistDefinitionItemPayload> }[];
   opensTime?: string;
   cutoffTime?: string;
   lateUntilTime?: string;
   dueDate?: string;
   earlyDays?: number;
   lateDays?: number;
+  staysOpen?: boolean;
 };
 
 export type CreateImportPublishPayload = {
   groups: CreateImportGroupPayload[];
   startDate?: string;
-  opensTime?: string;
-  cutoffTime?: string;
-  lateUntilTime?: string;
   responseMode?: 'SHARED' | 'PER_DEPARTMENT' | 'PER_USER';
 };
 
 export type CreateImportSummary = {
   created: number;
-  failed: { name: string; message: string }[];
+  /** `index` is the checklist's place in the batch that was sent. */
+  failed: { index: number; name: string; message: string }[];
 };
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:5050';

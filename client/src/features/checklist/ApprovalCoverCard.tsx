@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CalendarClock, CalendarOff, Info, Plus, UserCheck, UserMinus, X } from 'lucide-react';
 import { Button, Collapse, Combobox, DateRangePicker, InlineError, Input, NoticeBanner, Skeleton, StatePill, type ComboboxOption, type DateRangeValue, type StatePillTone } from '../../components';
+import { underName } from '../../components/userMultiSelect/people';
 import { ROLE_LABEL } from '../admin/roleBadge';
 import { endOfDay } from '../../lib/dateRange';
 import { useAuth } from '../../context/AuthContext';
@@ -50,7 +51,7 @@ const personOptions = (people: CoverPerson[], ownDepartmentId: string | null): C
     .map((person) => ({
       value: person.id,
       label: person.name,
-      hint: [ROLE_LABEL[person.role], person.departmentName].filter(Boolean).join(' · '),
+      hint: underName(person.occupation, ROLE_LABEL[person.role], person.departmentName),
       group: personGroup(person, ownDepartmentId),
     }))
     .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || a.label.localeCompare(b.label));

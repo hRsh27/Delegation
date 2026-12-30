@@ -7,8 +7,6 @@ export const DETAIL_HEADER_CLASS =
 export const DETAIL_ICON_BUTTON_CLASS =
   'flex items-center justify-center size-11 sm:size-9 rounded-lg text-text-muted hover:text-text hover:bg-surface-hover transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40';
 
-export const DETAIL_MENU_ITEM_CLASS = 'gap-2 min-h-11 sm:min-h-9 t-meta font-display font-semibold cursor-pointer';
-
 export const DETAIL_BODY_CLASS =
   'flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 sm:px-6 sm:pt-1.5 sm:pb-5 lg:px-8 lg:pt-2 lg:pb-6 custom-scrollbar';
 
@@ -22,7 +20,5 @@ export const DETAIL_ASIDE_CLASS =
 
 export const DETAIL_TITLE_CLASS = 't-title font-display font-bold text-text leading-snug break-words select-text';
 
-export const DETAIL_SENT_CLASS = 'flex items-center gap-1.5 pt-3 border-t border-border/50 t-meta font-medium text-text-muted';
-
 export const DETAIL_FOOTER_CLASS =
-  'shrink-0 border-t border-border/60 bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8';
+  'shrink-0 border-t border-border/60 bg-surface px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))] sm:px-6 lg:px-8';

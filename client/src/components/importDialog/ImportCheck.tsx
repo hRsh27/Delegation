@@ -8,7 +8,7 @@ interface ImportCheckProps {
   label?: string;
 }
 
-/** The tick box on every import row. Wrap it in a label so the whole area can be tapped. */
+/** The tick box on every import row. Wrap it in a `relative` label so the whole area can be tapped. */
 export const ImportCheck = ({ checked, onChange, disabled, label }: ImportCheckProps) => (
   <>
     <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-label={label} className="peer sr-only" />
@@ -19,7 +19,7 @@ export const ImportCheck = ({ checked, onChange, disabled, label }: ImportCheckP
         checked ? 'border-primary-600 bg-primary-600 text-white' : 'border-border-hover text-transparent',
       )}
     >
-      <Check size={12} strokeWidth={3} />
+      <Check size={12} strokeWidth={3} className={cn('transition-transform duration-200 ease-out', !checked && 'scale-50')} />
     </span>
   </>
 );

@@ -1,9 +1,8 @@
-import { Repeat, Camera, ShieldCheck, AlertTriangle, ListChecks, CheckCheck } from 'lucide-react';
 import { KpiSectionShell, type KpiCardConfig } from './KpiSectionShell';
 import { useChecklistInstanceComplianceReportQuery } from './useAnalyticsQueries';
 import { latestWithTrend, formatPercent, NO_TREND } from './analyticsDisplay';
 import { useOverviewScores } from './useOverviewScores';
-import { MODULE_LABEL, SCORE_LABEL, complianceLabel } from '../../../lib/scoreLabels';
+import { SCORE_LABEL } from '../../../lib/scoreLabels';
 import type { GroupBy } from './GroupByControl';
 
 interface ChecklistInstanceKpiSectionProps {
@@ -18,12 +17,11 @@ interface ChecklistInstanceKpiSectionProps {
   scopeLabel?: string;
   windowFrom?: string;
   windowTo?: string;
-  simplified?: boolean;
 }
 
 const NOTHING_COUNTED = 'Nothing counted in this period';
 
-export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, includeDeleted, storeId, assigneeId, scopeLabel, windowFrom, windowTo, linkCards = true, simplified = false }: ChecklistInstanceKpiSectionProps) => {
+export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, includeDeleted, storeId, assigneeId, scopeLabel, windowFrom, windowTo, linkCards = true }: ChecklistInstanceKpiSectionProps) => {
   const hasRange = Boolean(from || to);
   const chartQuery = useChecklistInstanceComplianceReportQuery(groupBy, from, to, { includeDeleted, storeId, assigneeId });
   const cardQuery = useChecklistInstanceComplianceReportQuery(hasRange ? 'none' : groupBy, from, to, { includeDeleted, storeId, assigneeId });
@@ -47,10 +45,8 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
   const href = linkCards ? cardHref : undefined;
 
   const itemsDoneCard = {
-    icon: Repeat,
-    iconTint: 'text-primary-600 dark:text-primary-400',
     label: SCORE_LABEL.itemsDone,
-    caption: 'Counts questions, not whole checklists',
+    caption: 'Questions, not whole checklists',
     how: { figure: 'itemsDone' as const },
     value: formatPercent(completion.value),
     raw: completion.value,
@@ -60,10 +56,8 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
     trend: completion.trend,
     href,
   };
-  const answersRightCard = {
-    icon: CheckCheck,
-    iconTint: 'text-primary-600 dark:text-primary-400',
-    label: complianceLabel('checklist'),
+  const complianceCard = {
+    label: SCORE_LABEL.compliance,
     how: { figure: 'compliance' as const, module: 'checklist' as const },
     ...(checklist
       ? { value: formatPercent(checklist.compliance), raw: checklist.compliance, hasData: checklist.compliance != null, trend: NO_TREND, caption: scores.win?.label }
@@ -73,9 +67,8 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
     href,
   };
   const photoCard = {
-    icon: Camera,
-    iconTint: 'text-success',
     label: 'Photo quality',
+    short: 'Photos',
     value: formatPercent(quality.value),
     raw: quality.value,
     unit: '%' as const,
@@ -85,9 +78,8 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
     href,
   };
   const approvedCard = {
-    icon: ShieldCheck,
-    iconTint: 'text-coral-600 dark:text-coral-400',
     label: 'Approved first time',
+    short: 'First time',
     value: formatPercent(approval.value),
     raw: approval.value,
     unit: '%' as const,
@@ -97,9 +89,8 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
     href,
   };
   const flaggedCard = {
-    icon: AlertTriangle,
-    iconTint: 'text-danger',
     label: 'Flagged answers',
+    short: 'Flagged',
     value: formatPercent(issues.value),
     raw: issues.value,
     unit: '%' as const,
@@ -110,8 +101,6 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
     href,
   };
   const runsCard = {
-    icon: ListChecks,
-    iconTint: 'text-primary-600 dark:text-primary-400',
     label: 'Runs counted',
     value: dueRuns.value ?? 0,
     hasData: dueRuns.value != null,
@@ -121,9 +110,7 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
     href,
   };
   const completionCard = {
-    icon: ListChecks,
-    iconTint: 'text-primary-600 dark:text-primary-400',
-    label: `${SCORE_LABEL.completion}, ${MODULE_LABEL.checklist.toLowerCase()}`,
+    label: SCORE_LABEL.completion,
     how: { figure: 'completion' as const, module: 'checklist' as const },
     value: formatPercent(checklist?.completion),
     raw: checklist?.completion ?? null,
@@ -134,24 +121,14 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
     caption: checklist ? `${checklist.done} of ${checklist.due} runs done` : undefined,
     href,
   };
-  // The simple view's two figures carry their meaning in the label and colour, so they drop the decorative icon.
-  const simpleCompletionCard = { ...(fromExplorer ? completionCard : itemsDoneCard), label: SCORE_LABEL.completion, caption: undefined, icon: undefined };
-  const simpleComplianceCard = { ...answersRightCard, label: SCORE_LABEL.compliance, icon: undefined };
-  const cards: KpiCardConfig[] = simplified
-    ? [simpleCompletionCard, simpleComplianceCard]
-    : fromExplorer
-      ? [completionCard, itemsDoneCard, answersRightCard, photoCard, approvedCard, flaggedCard]
-      : [itemsDoneCard, answersRightCard, photoCard, approvedCard, flaggedCard, runsCard];
+  const cards: KpiCardConfig[] = fromExplorer
+    ? [completionCard, itemsDoneCard, complianceCard, photoCard, approvedCard, flaggedCard]
+    : [itemsDoneCard, complianceCard, photoCard, approvedCard, flaggedCard, runsCard];
 
   return (
     <KpiSectionShell
-      icon={Repeat}
+      titleHidden
       title={scopeLabel || 'Store checklists'}
-      description={simplified
-        ? 'How much checklist work was done, and answered inside the accepted range.'
-        : scopeLabel
-        ? `Only checklists assigned to this selection. A shared checklist counts for everyone it is assigned to. ${SCORE_LABEL.itemsDone} counts questions on runs that are due, not whole checklists.`
-        : `How much of each period's checklist work was finished on time, answered inside the accepted range, backed by photos and approved the first time. ${SCORE_LABEL.itemsDone} counts questions on runs that are due, not whole checklists.`}
       isPending={isPending}
       isError={isError}
       errorMessage="Could not load the store checklist figures."
@@ -165,21 +142,14 @@ export const ChecklistInstanceKpiSection = ({ groupBy, from, to, isOrgWideRole, 
       chart={{
         data: chartQuery.data ?? [],
         groupBy,
-        series: simplified
-          ? [
-              { key: 'completionRate', label: SCORE_LABEL.completion, color: 'var(--color-primary-500)' },
-              { key: 'complianceRate', label: SCORE_LABEL.compliance, color: 'var(--color-vivid-sky)' },
-            ]
-          : [
-              { key: 'completionRate', label: SCORE_LABEL.itemsDone, color: 'var(--color-primary-500)' },
-              { key: 'complianceRate', label: complianceLabel('checklist'), color: 'var(--color-warning)' },
-              { key: 'qualityRate', label: 'Photo quality', color: 'var(--color-success)' },
-              { key: 'approvalRate', label: 'Approved first time', color: 'var(--color-coral-500)' },
-            ],
+        series: [
+          { key: 'completionRate', label: SCORE_LABEL.itemsDone, color: 'var(--color-primary-500)' },
+          { key: 'complianceRate', label: SCORE_LABEL.compliance, color: 'var(--color-warning)' },
+          { key: 'qualityRate', label: 'Photo quality', color: 'var(--color-success)' },
+          { key: 'approvalRate', label: 'Approved first time', color: 'var(--color-coral-500)' },
+        ],
         valueSuffix: '%',
         yDomain: [0, 100],
-        // The cards above already show the latest figures, so the simple chart names its bars with their averages instead.
-        ...(simplified && { chartType: 'bar' as const, legendOnly: true }),
       }}
     />
   );

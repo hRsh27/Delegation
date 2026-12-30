@@ -5,3 +5,4 @@ import { authenticate } from "../../middleware/auth/auth.js"
 export const checklistInstanceItemSubmissionImageRouter = Router()
 checklistInstanceItemSubmissionImageRouter.use(authenticate)
 checklistInstanceItemSubmissionImageRouter.delete('/:id', checklistInstanceItemSubmissionImageController.remove)
+checklistInstanceItemSubmissionImageRouter.post('/:id/rotate', checklistInstanceItemSubmissionImageController.rotate)

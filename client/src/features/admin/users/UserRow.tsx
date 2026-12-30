@@ -6,7 +6,8 @@ import type { AdminUser } from '../../../api/admin';
 import { ROLE_META, isDepartmentHead } from '../roleBadge';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import { UserActionsMenu, type UserActionHandlers } from './UserActionsMenu';
-import { DepartmentHeadChip, RolePill } from './UserBits';
+import { RoleChip } from '../../../components/roleChip';
+import { DepartmentHeadChip, OccupationTag } from './UserBits';
 import { deactivatedLabel, fullName } from './userDisplay';
 import { useCustomRoleNames } from '../customRoles/useCustomRoleNames';
 
@@ -45,7 +46,7 @@ const Place = ({ icon: Icon, name, tone }: { icon: typeof Building2; name?: stri
 
 const UserRowComponent = ({
   user, departmentName, storeName, online, presenceText, selected, selectable, busy, isSelf, onToggleSelect,
-  onEdit, onResetPassword, onDeactivate, onReactivate, onDelete,
+  onEdit, onSetOccupation, onResetPassword, onDeactivate, onReactivate, onDelete,
 }: UserRowProps) => {
   const name = fullName(user);
   const customRoleNames = useCustomRoleNames();
@@ -102,8 +103,9 @@ const UserRowComponent = ({
 
       <td className={CELL_CLASS}>
         <div className="flex flex-wrap items-center gap-1">
-          <RolePill role={user.role} label={(user.customRoleId && customRoleNames.get(user.customRoleId)) || ROLE_META[user.role].label} />
+          <RoleChip role={user.role} label={(user.customRoleId && customRoleNames.get(user.customRoleId)) || ROLE_META[user.role].label} />
           {isDepartmentHead(user.role) && <DepartmentHeadChip />}
+          <OccupationTag id={user.occupationId} />
         </div>
       </td>
 
@@ -133,6 +135,7 @@ const UserRowComponent = ({
           isBusy={busy}
           isSelf={isSelf}
           onEdit={onEdit}
+          onSetOccupation={onSetOccupation}
           onResetPassword={onResetPassword}
           onDeactivate={onDeactivate}
           onReactivate={onReactivate}

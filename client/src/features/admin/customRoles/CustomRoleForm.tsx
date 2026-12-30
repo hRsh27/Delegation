@@ -2,16 +2,16 @@ import { useMemo } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ShieldCheck, Tag } from 'lucide-react';
-import { Input, Textarea, Button, Modal, InlineError, RadioCards } from '../../../components';
-import { roleRadioOption } from './roleLookTone';
+import { Power, ShieldCheck, Tag } from 'lucide-react';
+import { Input, Textarea, Button, Modal, InlineError, ROLE_LOOK, BadgeIconTile, RadioCards } from '../../../components';
+import { roleBadgeTone, roleRadioOption } from './roleLookTone';
 import { useCreateCustomRoleMutation, useUpdateCustomRoleMutation, useCustomRolesQuery } from '../hook';
 import { ROLE_META, ROLE_ORDER } from '../roleBadge';
 
 const ROLE_OPTIONS = ROLE_ORDER.map(roleRadioOption);
 import { useDiscardGuard } from '../useDiscardGuard';
 import { useFinePointer } from '../../../lib/useMediaQuery';
-import { FormField, FormSection, ToggleField } from '../users/FormField';
+import { FormField, FormPreview, FormSection, ToggleField, ToggleList } from '../users/FormField';
 import type { CustomRole } from '../../../api/customRoles';
 import type { Role } from '../../../api/admin';
 
@@ -63,7 +63,7 @@ export const CustomRoleForm = ({ onClose, customRole }: CustomRoleFormProps) => 
     },
   });
 
-  const baseRoleValue = useWatch({ control, name: 'baseRole' });
+  const [nameValue, baseRoleValue] = useWatch({ control, name: ['name', 'baseRole'] });
   const isPending = mutation.isPending;
   const requestClose = useDiscardGuard(isDirty, isPending, onClose);
 
@@ -88,24 +88,32 @@ export const CustomRoleForm = ({ onClose, customRole }: CustomRoleFormProps) => 
   );
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone
       open
-      hideHeader
       onClose={requestClose}
+      icon={<ShieldCheck className="w-5 h-5" />}
       title={isEditing ? 'Edit role' : 'New role'}
       description={isEditing ? "Update this role's name and permissions." : 'Give it a name, then pick which existing role it behaves like.'}
       footer={footer}
       draggable
     >
       <form id="custom-role-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-        <fieldset disabled={isPending} className="flex flex-col gap-4 sm:gap-5 disabled:opacity-60">
-          <FormSection title="Basics" bare>
+        <fieldset disabled={isPending} className="load-in flex flex-col gap-5 disabled:opacity-60">
+          <FormPreview
+            tone={roleBadgeTone(baseRoleValue)}
+            leadShape="square"
+            lead={<BadgeIconTile icon={ROLE_LOOK[baseRoleValue].icon} tone={roleBadgeTone(baseRoleValue)} size="md" />}
+            title={nameValue?.trim() || 'New role'}
+            subtitle={`Acts as ${ROLE_META[baseRoleValue].label}`}
+          />
+
+          <FormSection title="Basics" icon={Tag} description="What this role is called.">
             <Input id="name" label="Role name" icon={Tag} placeholder="e.g. Billing Executive" autoFocus={finePointer} error={errors.name?.message} {...register('name')} />
-            <Textarea id="description" label="Description" optional rows={3} placeholder="What they do" error={errors.description?.message} {...register('description')} />
+            <Textarea id="description" label="Description (optional)" rows={3} placeholder="What they do" error={errors.description?.message} {...register('description')} />
           </FormSection>
 
-          <FormSection title="Permissions" bare>
-            <FormField label="Behaves like" icon={ShieldCheck} hint={ROLE_META[baseRoleValue].description}>
+          <FormSection title="Permissions" icon={ShieldCheck} tone="bg-gold-deep" description="Pick the role whose access this one copies.">
+            <FormField label="Behaves like" hint={ROLE_META[baseRoleValue].description}>
               <Controller
                 control={control}
                 name="baseRole"
@@ -119,7 +127,7 @@ export const CustomRoleForm = ({ onClose, customRole }: CustomRoleFormProps) => 
               control={control}
               name="isActive"
               render={({ field }) => (
-                <ToggleField id="isActive" label="Active" description="Turn off to hide it from the role picker. People already on it keep it." checked={field.value} onChange={field.onChange} />
+                <ToggleList><ToggleField id="isActive" icon={Power} label="Active" description="Turn off to hide it from the role picker. People already on it keep it." checked={field.value} onChange={field.onChange} /></ToggleList>
               )}
             />
           </FormSection>

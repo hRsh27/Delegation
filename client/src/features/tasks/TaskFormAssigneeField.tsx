@@ -1,5 +1,6 @@
 import { User } from 'lucide-react';
 import { Combobox } from '../../components';
+import { personOptions } from '../../components/userMultiSelect/people';
 import { FIELD_LABEL_CLASS, FIELD_LABEL_ICON_CLASS } from './taskFormFieldStyles';
 import type { AssignableUser } from '../../api/users';
 
@@ -23,10 +24,7 @@ export const TaskFormAssigneeField = ({ value, onChange, users, isLoading, disab
       disabled={disabled}
       placeholder="Search team members..."
       emptyOptionLabel="Unassigned"
-      options={(users ?? []).map((u) => ({
-        value: u.id,
-        label: `${u.firstName} ${u.lastName ?? ''}`.trim() + `, ${u.role}`,
-      }))}
+      options={personOptions(users ?? [])}
     />
   </div>
 );

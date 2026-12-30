@@ -3,8 +3,11 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Camera, CameraOff, Check, Flashlight, FlashlightOff, RefreshCw, SwitchCamera, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '../../../components';
+import { SCREEN_FADE, SCREEN_RISE } from '../../../components/ui/fullScreenMotion';
 import { useCloseOnBack } from '../../../lib/useCloseOnBack';
-import { MAX_LIVE_PHOTOS, type CameraFacing } from './cameraSupport';
+import { useExitGhost } from '../../../lib/useExitGhost';
+import { drawFrame, uprightTurn, watchHeldQuarter, type Quarter } from '../../../lib/phoneTilt';
+import { MAX_LIVE_PHOTOS, isTouchPhone, type CameraFacing } from './cameraSupport';
 
 interface LiveCameraDialogProps {
   open: boolean;
@@ -36,11 +39,17 @@ const errorState = (err: unknown): CameraState => {
   return name === 'NotFoundError' || name === 'OverconstrainedError' ? 'missing' : 'blocked';
 };
 
+/** Phones only use this camera when they are short of memory, so they get a lighter picture. */
+const frameSize = () => (isTouchPhone() ? { width: { ideal: 1920 }, height: { ideal: 1080 } } : { width: { ideal: 2560 }, height: { ideal: 1440 } });
+
 export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limit = MAX_LIVE_PHOTOS, onDone, onFallback, initialFacing = 'environment' }: LiveCameraDialogProps) => {
+  const overlayRef = useExitGhost<HTMLDivElement>();
+  const contentRef = useExitGhost<HTMLDivElement>();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const trackRef = useRef<MediaStreamTrack | null>(null);
   const shotsRef = useRef<Shot[]>([]);
+  const heldRef = useRef<Quarter | null>(null);
   const [state, setState] = useState<CameraState>('starting');
   const [attempt, setAttempt] = useState(0);
   const [facing, setFacing] = useState<CameraFacing>(initialFacing);
@@ -66,11 +75,14 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
     for (const shot of shotsRef.current) URL.revokeObjectURL(shot.url);
   }, []);
 
+  // Staff often hold the phone sideways while its screen stays upright, and the frame alone does not say so.
+  useEffect(() => (open ? watchHeldQuarter((held) => { heldRef.current = held; }) : undefined), [open]);
+
   useEffect(() => {
     if (!open) return undefined;
     let cancelled = false;
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false })
+      .getUserMedia({ video: { facingMode: { ideal: facing }, ...frameSize() }, audio: false })
       .then((stream) => {
         if (cancelled) {
           stream.getTracks().forEach((track) => track.stop());
@@ -87,7 +99,6 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
           video.srcObject = stream;
           void video.play().catch(() => undefined);
         }
-        setState('ready');
       })
       .catch((err: unknown) => {
         if (!cancelled) setState(errorState(err));
@@ -123,10 +134,8 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
     const video = videoRef.current;
     if (!video || !video.videoWidth || capturing || full) return;
     setCapturing(true);
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const turn = uprightTurn(heldRef.current, window.screen.orientation?.angle ?? 0, front);
+    const canvas = drawFrame(video, turn);
     if (new URLSearchParams(window.location.search).has('captureDebug')) {
       const orientation = window.screen.orientation;
       window.alert(JSON.stringify({
@@ -139,10 +148,14 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
         windowWidth: window.innerWidth,
         windowHeight: window.innerHeight,
         front,
+        turn,
       }, null, 2));
     }
     canvas.toBlob(
       (blob) => {
+        // Phones keep a canvas's pixels until it is collected; emptying it frees them now.
+        canvas.width = 0;
+        canvas.height = 0;
         setCapturing(false);
         if (!blob) return;
         const file = new File([blob], `live-${Date.now()}.jpg`, { type: 'image/jpeg' });
@@ -177,12 +190,12 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[90] bg-black" />
-        <DialogPrimitive.Content aria-label={title} aria-describedby={undefined} className="fixed inset-0 z-[90] flex flex-col overflow-hidden bg-black outline-none">
+        <DialogPrimitive.Overlay ref={overlayRef} className={`fixed inset-0 z-[90] bg-black/90 ${SCREEN_FADE}`} />
+        <DialogPrimitive.Content ref={contentRef} aria-label={title} aria-describedby={undefined} className={`fixed inset-0 z-[90] flex flex-col overflow-hidden bg-black outline-none ${SCREEN_RISE}`}>
           <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
 
           <div className="relative flex-1 min-h-0">
-            <video ref={videoRef} playsInline muted className={cn('absolute inset-0 size-full object-cover', front && '-scale-x-100')} />
+            <video ref={videoRef} playsInline muted onLoadedData={() => setState('ready')} className={cn('absolute inset-0 size-full object-cover', front && '-scale-x-100')} />
 
             {state === 'starting' && !failed && (
               <p className="absolute inset-0 flex items-center justify-center t-card font-display font-semibold text-white/80">Starting the camera...</p>
@@ -236,7 +249,7 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
                 disabled={state !== 'ready'}
                 aria-label={front ? 'Switch to back camera' : 'Switch to front camera'}
                 title={front ? 'Switch to back camera' : 'Switch to front camera'}
-                style={{ bottom: 'max(7rem, calc(env(safe-area-inset-bottom) + 6.5rem))' }}
+                style={{ bottom: 'max(7rem, calc(var(--safe-bottom) + 6.5rem))' }}
                 className={cn('absolute right-3 z-10', CONTROL_BUTTON)}
               >
                 <SwitchCamera size={18} aria-hidden />
@@ -251,7 +264,7 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
           </div>
 
           <div
-            style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
+            style={{ paddingBottom: 'max(1.25rem, var(--safe-bottom))' }}
             className="relative z-10 flex shrink-0 flex-col gap-3 bg-black px-4 pt-3"
           >
             {multi && shots.length > 0 && (

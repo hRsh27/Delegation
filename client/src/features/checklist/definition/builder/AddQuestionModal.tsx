@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { ListPlus, Plus } from 'lucide-react';
-import { Modal, Button, Input, AddChip } from '../../../../components';
+import { AlertCircle, Plus } from 'lucide-react';
+import { AddChip, Button, Input, Modal, SmoothShow } from '../../../../components';
 import { useConfirm } from '@/components/confirmDialog';
 import { ItemTypeConfigFields } from './ItemTypeConfigFields';
 import { draftProblem } from '../../questionTypes/model';
@@ -60,7 +60,7 @@ export const AddQuestionModal = ({
     if (hasLabel) {
       const ok = await confirm({
         title: 'Discard this question?',
-        description: 'What you\'ve entered here hasn\'t been added to the checklist yet.',
+        description: 'It hasn’t been added to the checklist yet.',
         confirmLabel: 'Discard',
         cancelLabel: 'Keep editing',
         variant: 'danger',
@@ -75,8 +75,7 @@ export const AddQuestionModal = ({
       open
       onClose={handleClose}
       title="New question"
-      description={section ? `Goes into ${section}.` : 'Added to the end of the list.'}
-      icon={<ListPlus size={18} strokeWidth={2.25} />}
+      description={section ? `Goes into ${section}` : 'Goes to the end of the list'}
       size="2xl"
       draggable
       footer={
@@ -97,19 +96,18 @@ export const AddQuestionModal = ({
                 id="quick-add-label"
                 autoFocus
                 type="text"
-                label={<>Question <span className="text-danger">*</span></>}
+                label="Question"
                 value={draft.label}
                 onChange={(e) => patchDraft({ label: e.target.value })}
                 placeholder="e.g. Is the cash drawer counted and locked?"
-                className="h-12 rounded-xl px-3 t-card font-display font-semibold placeholder:font-normal"
               />
-              {!hasLabel && ideas.length > 0 && (
-                <div role="group" aria-label="Question ideas" className="flex flex-wrap gap-2 max-sm:[&>*:nth-child(n+3)]:hidden">
+              <SmoothShow show={!hasLabel && ideas.length > 0} className="-mt-2">
+                <div role="group" aria-label="Question ideas" className="flex pt-2 flex-wrap gap-2 max-sm:[&>*:nth-child(n+3)]:hidden">
                   {ideas.map((idea) => (
                     <AddChip key={idea} onClick={() => patchDraft({ label: idea })}>{idea}</AddChip>
                   ))}
                 </div>
-              )}
+              </SmoothShow>
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -121,9 +119,12 @@ export const AddQuestionModal = ({
               <ItemTypeConfigFields draft={draft} onChange={patchDraft} storeIds={storeIds} />
             </section>
 
-            {hasLabel && problem && (
-              <p role="alert" className="t-meta font-medium text-danger">{problem}</p>
-            )}
+            <SmoothShow show={hasLabel && !!problem} className="-mt-4">
+              <p role="alert" className="flex pt-4 items-start gap-1.5 text-sm font-medium text-danger">
+                <span className="flex h-lh shrink-0 items-center"><AlertCircle size={16} aria-hidden /></span>
+                {problem}
+              </p>
+            </SmoothShow>
           </div>
 
           <aside aria-label="How staff see it" className="sticky top-0 hidden min-w-0 flex-col gap-2 @2xl:flex">

@@ -1,10 +1,12 @@
 import { memo, type ReactNode } from 'react';
-import { Ban, Camera, Check, ChevronDown, CircleSlash, ImageUp, MapPin, MessageSquare, Pencil, QrCode, Star, Video, X } from 'lucide-react';
-import { Modal, ThumbImage } from '../../../../components';
+import { Ban, Camera, Check, ChevronDown, CircleSlash, Flag, ImageUp, MapPin, MessageSquare, Pencil, QrCode, ShieldAlert, Star, Video, X } from 'lucide-react';
+import { IconChip, Modal, ThumbImage } from '../../../../components';
 import { UPLOADS_BASE } from '../../../../lib/uploadsBase';
 import { cn } from '@/lib/utils';
 import { hasInlineNa } from '../../instance/fill/inlineNa';
-import { ACTION_WORD, booleanLabelsOf, needsFollowUpPhoto } from './questionSettings';
+import { useAuditBuilder } from './embeddedBuilder';
+import { ACTION_WORD, booleanLabelsOf, needsFollowUpPhoto, withoutReasons } from './questionSettings';
+import { firstFilledList, listItems } from './auditLists';
 import type { ItemDraft } from '../itemDraft';
 import type { ChecklistConditionalAction } from '../../../../api/checklistDefinitions';
 
@@ -101,7 +103,34 @@ const numberHint = (draft: ItemDraft) => {
   return base;
 };
 
-const Body = ({ draft }: { draft: ItemDraft }) => {
+const AUDIT_ITEMS_SHOWN = 6;
+
+/** The first filled list, as it is ticked for each person. */
+const AuditPreview = ({ draft }: { draft: ItemDraft }) => {
+  const list = firstFilledList(draft);
+  const items = list ? listItems(draft, list) : [];
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="t-meta font-display text-text-muted">{items.length > 0 ? 'Ticked for each person' : 'Nothing to tick yet'}</span>
+      {items.length > 0 && (
+        <ul className="flex flex-col divide-y divide-border/60 rounded-xl border border-border">
+          {items.slice(0, AUDIT_ITEMS_SHOWN).map((name) => (
+            <li key={name} className="flex min-h-10 items-center gap-2 px-3 py-1.5">
+              <span className="size-4.5 shrink-0 rounded-sm border border-border-hover" aria-hidden />
+              <span className="min-w-0 flex-1 break-words text-sm font-display font-medium leading-snug text-text">{name}</span>
+              {draft.criticalAccessories.includes(name) && <ShieldAlert className="size-4 shrink-0 text-danger" role="img" aria-label="Critical" />}
+            </li>
+          ))}
+        </ul>
+      )}
+      {items.length > AUDIT_ITEMS_SHOWN && <span className="t-meta font-display text-text-muted">and {items.length - AUDIT_ITEMS_SHOWN} more</span>}
+      {draft.auditPhotoOnlyOnMiss && <span className="t-meta font-display text-text-muted">Photo only when something is missing</span>}
+    </div>
+  );
+};
+
+const Body = ({ draft: saved }: { draft: ItemDraft }) => {
+  const draft = useAuditBuilder() ? withoutReasons(saved) : saved;
   switch (draft.itemType) {
     case 'YES_NO':
     case 'PASS_FAIL': {
@@ -176,18 +205,7 @@ const Body = ({ draft }: { draft: ItemDraft }) => {
       return <span className={cn(FIELD, 'min-h-24 justify-center gap-2')}><Pencil size={14} aria-hidden />{draft.itemType === 'DUAL_SIGNATURE' ? 'Two people sign here' : 'Sign here'}</span>;
     case 'AUDIT':
       return (
-        <span className={cn(FIELD, 'flex-col items-start gap-1 py-2')}>
-          Tick each person and their uniform items
-          {draft.criticalAccessories.length > 0 && (
-            <span className="t-meta font-display font-semibold text-danger">Critical: {draft.criticalAccessories.join(', ')}</span>
-          )}
-          {Object.keys(draft.accessoryPoints).length > 0 && (
-            <span className="t-meta font-display text-text-muted">
-              Points: {Object.entries(draft.accessoryPoints).map(([name, value]) => `${name} ${value}`).join(', ')}
-            </span>
-          )}
-          {draft.auditPhotoOnlyOnMiss && <span className="t-meta font-display text-text-muted">Photo only when something is missing</span>}
-        </span>
+        <AuditPreview draft={draft} />
       );
     default:
       return (
@@ -224,9 +242,7 @@ const QuestionPreviewCardImpl = ({ draft, index, highlighted = false }: { draft:
         </p>
       </div>
       {draft.isCritical && (
-        <span className="w-fit rounded-full bg-danger px-2.5 py-0.5 t-meta font-display font-bold text-white">
-          Critical
-        </span>
+        <IconChip icon={Flag} tone="bg-alert" label="Critical" className="w-fit" />
       )}
       {draft.referenceImageUrl && <ExamplePhoto url={draft.referenceImageUrl} />}
       <Body draft={draft} />

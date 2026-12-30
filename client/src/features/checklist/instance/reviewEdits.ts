@@ -13,9 +13,6 @@ export interface AnswerSnapshot {
 
 export interface ReviewEdits {
   reviewing: boolean;
-  record: (item: ChecklistInstanceItem) => void;
-  undoable: AnswerSnapshot | null;
-  undo: () => void;
   original: (item: ChecklistInstanceItem) => AnswerSnapshot | null;
   reset: (item: ChecklistInstanceItem) => void;
   saving: boolean;
@@ -31,7 +28,7 @@ export const snapshotOf = (item: ChecklistInstanceItem): AnswerSnapshot => ({
   remarks: item.remarks ?? null,
 });
 
-export const describeAnswer = (snap: AnswerSnapshot, itemType?: string): string => {
+export const describeAnswer = (snap: Pick<AnswerSnapshot, 'isDone' | 'isNotApplicable' | 'booleanAnswer'>, itemType?: string): string => {
   if (!snap.isDone) return 'unanswered';
   if (snap.isNotApplicable) return 'N/A';
   if (snap.booleanAnswer === 'YES') return itemType === 'PASS_FAIL' ? 'Pass' : 'Yes';
@@ -47,9 +44,6 @@ export const sameAnswer = (a: AnswerSnapshot, b: AnswerSnapshot): boolean =>
 
 export const NO_EDITS: ReviewEdits = {
   reviewing: false,
-  record: () => undefined,
-  undoable: null,
-  undo: () => undefined,
   original: () => null,
   reset: () => undefined,
   saving: false,

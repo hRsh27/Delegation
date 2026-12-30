@@ -17,7 +17,7 @@ import {
 import { eq, and, asc, desc, count, gte, inArray, isNull, lte, sql, type SQL } from "drizzle-orm"
 import type { DefinitionSort } from "./checklistDefinition.validation.js"
 import { cached, cacheKey } from "../../config/queryCache.js"
-import { ANSWER_PHOTO_ASKED_SQL, ANSWER_PHOTO_COUNT_SQL } from "../checklistInstances/answerPhotoSql.js"
+import { ANSWER_PHOTO_ASKED_SQL, ANSWER_PHOTO_COUNT_SQL, doneWithPhotoOn } from "../checklistInstances/answerPhotoSql.js"
 import { env } from "../../config/env.js"
 import { AppError } from "../../utils/AppError.js"
 import type { UpdateChecklistDefinitionInput } from "./checklistDefinition.validation.js"
@@ -181,9 +181,9 @@ export const statsByDefinition = async (definitionIds: string[]): Promise<Map<st
                 SELECT
                     ci.definitionId AS definitionId,
                     COUNT(*) AS totalItems,
-                    SUM(cii.isDone) AS doneItems,
+                    SUM(${doneWithPhotoOn("cii", "ci")}) AS doneItems,
                     SUM(CASE WHEN ci.periodStart <= ${localNow} AND ci.periodEnd >= ${localNow} THEN 1 ELSE 0 END) AS currentItems,
-                    SUM(CASE WHEN ci.periodStart <= ${localNow} AND ci.periodEnd >= ${localNow} THEN cii.isDone ELSE 0 END) AS currentDone,
+                    SUM(CASE WHEN ci.periodStart <= ${localNow} AND ci.periodEnd >= ${localNow} THEN ${doneWithPhotoOn("cii", "ci")} ELSE 0 END) AS currentDone,
                     SUM(cii.requiredImageCount > 0 OR (cii.isDone = 1 AND ${ANSWER_PHOTO_ASKED_SQL})) AS itemsRequiringPhotos,
                     SUM(
                         CASE
@@ -226,9 +226,25 @@ export const statsByDefinition = async (definitionIds: string[]): Promise<Map<st
 export const hydrateDefinitions = async (definitionRows: (typeof checklistDefinitions.$inferSelect)[]) => {
     if (!definitionRows.length) return []
     const definitionIds = definitionRows.map((d) => d.id)
-    const stats = await statsByDefinition(definitionIds)
+    const [stats, storeLinks, assigneeLinks, reviewerLinks, items] = await Promise.all([
+        statsByDefinition(definitionIds),
+        db.select().from(checklistDefinitionStores).where(inArray(checklistDefinitionStores.definitionId, definitionIds)),
+        db.select().from(checklistDefinitionAssignees).where(inArray(checklistDefinitionAssignees.definitionId, definitionIds)),
+        db.select().from(checklistDefinitionReviewers).where(inArray(checklistDefinitionReviewers.definitionId, definitionIds)),
+        db.select().from(checklistDefinitionItems).where(inArray(checklistDefinitionItems.definitionId, definitionIds)).orderBy(asc(checklistDefinitionItems.order)),
+    ])
+    const assigneeIdList = [...new Set(assigneeLinks.map((l) => l.userId))]
+    const itemIds = items.map((i) => i.id)
+    const [assigneeDepartments, auditUserLinks] = await Promise.all([
+        assigneeIdList.length
+            ? db.select({ userId: users.id, departmentName: departments.name })
+                .from(users)
+                .innerJoin(departments, eq(departments.id, users.departmentId))
+                .where(inArray(users.id, assigneeIdList))
+            : [],
+        itemIds.length ? db.select().from(checklistDefinitionItemAuditUsers).where(inArray(checklistDefinitionItemAuditUsers.itemId, itemIds)) : [],
+    ])
 
-    const storeLinks = await db.select().from(checklistDefinitionStores).where(inArray(checklistDefinitionStores.definitionId, definitionIds))
     const storeIdsByDefinition = new Map<string, string[]>()
     for (const link of storeLinks) {
         const list = storeIdsByDefinition.get(link.definitionId) ?? []
@@ -236,7 +252,6 @@ export const hydrateDefinitions = async (definitionRows: (typeof checklistDefini
         storeIdsByDefinition.set(link.definitionId, list)
     }
 
-    const assigneeLinks = await db.select().from(checklistDefinitionAssignees).where(inArray(checklistDefinitionAssignees.definitionId, definitionIds))
     const assigneeIdsByDefinition = new Map<string, string[]>()
     for (const link of assigneeLinks) {
         const list = assigneeIdsByDefinition.get(link.definitionId) ?? []
@@ -244,16 +259,8 @@ export const hydrateDefinitions = async (definitionRows: (typeof checklistDefini
         assigneeIdsByDefinition.set(link.definitionId, list)
     }
 
-    const assigneeIdList = [...new Set(assigneeLinks.map((l) => l.userId))]
-    const assigneeDepartments = assigneeIdList.length
-        ? await db.select({ userId: users.id, departmentName: departments.name })
-            .from(users)
-            .innerJoin(departments, eq(departments.id, users.departmentId))
-            .where(inArray(users.id, assigneeIdList))
-        : []
     const departmentByUser = new Map(assigneeDepartments.map((r) => [r.userId, r.departmentName]))
 
-    const reviewerLinks = await db.select().from(checklistDefinitionReviewers).where(inArray(checklistDefinitionReviewers.definitionId, definitionIds))
     const reviewerIdsByDefinition = new Map<string, string[]>()
     for (const link of reviewerLinks) {
         const list = reviewerIdsByDefinition.get(link.definitionId) ?? []
@@ -261,9 +268,6 @@ export const hydrateDefinitions = async (definitionRows: (typeof checklistDefini
         reviewerIdsByDefinition.set(link.definitionId, list)
     }
 
-    const items = await db.select().from(checklistDefinitionItems).where(inArray(checklistDefinitionItems.definitionId, definitionIds)).orderBy(asc(checklistDefinitionItems.order))
-    const itemIds = items.map((i) => i.id)
-    const auditUserLinks = itemIds.length ? await db.select().from(checklistDefinitionItemAuditUsers).where(inArray(checklistDefinitionItemAuditUsers.itemId, itemIds)) : []
     const auditUserIdsByItem = new Map<string, string[]>()
     for (const link of auditUserLinks) {
         const list = auditUserIdsByItem.get(link.itemId) ?? []
@@ -299,7 +303,7 @@ export const assertUsersBelongToStores = async (userIds: string[], storeIds: str
 
     const foundIds = new Set(rows.map((r) => r.id))
     const missing = uniqueIds.filter((id) => !foundIds.has(id))
-    if (missing.length) throw AppError.badRequest(`Unknown ${roleLabel} id(s): ${missing.join(", ")}`)
+    if (missing.length) throw AppError.badRequest(`Unknown ${roleLabel}: ${missing.join(", ")}`)
 
     const storeSet = new Set(storeIds)
     const outOfScope = rows.filter((r) => !r.storeId || !storeSet.has(r.storeId))
@@ -335,6 +339,7 @@ export const toItemInput = (item: StoredDefinitionItem): UpdateChecklistDefiniti
     const { createdAt: _createdAt, updatedAt: _updatedAt, definitionId: _definitionId, ...columns } = item
     return {
         ...columns,
+        auditOccupations: item.auditOccupations ?? undefined,
         accessories: item.accessories ?? undefined,
         accessoriesFemale: item.accessoriesFemale ?? undefined,
         accessoriesMale: item.accessoriesMale ?? undefined,

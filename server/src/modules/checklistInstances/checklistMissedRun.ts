@@ -1,8 +1,9 @@
 import { and, eq, inArray, sql } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
-import { checklistInstances, checklistInstanceItems } from "../../db/schema/index.js"
-import { assertRunOpen, canWorkEndedRun } from "./checklistRunEnd.js"
+import { checklistDefinitions, checklistInstances, checklistInstanceItems } from "../../db/schema/index.js"
+import { mayCompleteAsHead, type HeadUser } from "./checklistHeadAccess.js"
+import { NEVER_CLOSES, assertRunOpen, canWorkEndedRun, isRunEnded } from "./checklistRunEnd.js"
 import { assertNoSendBackBlock } from "./checklistSendBackBlock.js"
 
 export const localNowSql = sql`DATE_ADD(UTC_TIMESTAMP(), INTERVAL ${env.CHECKLIST_TIMEZONE_OFFSET_MINUTES} MINUTE)`
@@ -15,51 +16,94 @@ export const runDeadlineSql = sql`CASE
 END`
 
 export const runClosingSql = sql`CASE
+    WHEN ${checklistInstances.staysOpen} = 1 THEN TIMESTAMP(${NEVER_CLOSES})
     WHEN ${checklistInstances.lateDays} > 0 THEN DATE_ADD(${runDeadlineSql}, INTERVAL ${checklistInstances.lateDays} DAY)
     WHEN ${checklistInstances.cutoffTime} IS NOT NULL AND ${checklistInstances.lateUntilTime} IS NOT NULL
         THEN DATE_ADD(${runDeadlineSql}, INTERVAL GREATEST(0, TIME_TO_SEC(TIMEDIFF(CONCAT(${checklistInstances.lateUntilTime}, ':00'), CONCAT(${checklistInstances.cutoffTime}, ':00')))) SECOND)
     ELSE ${runDeadlineSql}
 END`
 
-const unfinished = sql`(
+/** How long people see a run they missed. After that only Admin and PC do. */
+const MISSED_SHOWN_DAYS = 1
+
+/** Closed so recently that its people still see it as missed. */
+export const closedWithinADaySql = sql`${runClosingSql} > DATE_SUB(${localNowSql}, INTERVAL ${MISSED_SHOWN_DAYS} DAY)`
+
+/** The same for one run already read. */
+export const missedTooLongAgo = (run: { isMissed: boolean; endedAt: string }, now: number = Date.now()): boolean =>
+    run.isMissed && Date.parse(run.endedAt) <= now - MISSED_SHOWN_DAYS * 86_400_000
+
+/** When a critical run closes for the department head too: headClosingMs, in SQL. */
+export const headClosingSql = sql`DATE_ADD(${runClosingSql}, INTERVAL ${checklistInstances.headGraceDays} DAY)`
+
+export const unfinishedRunSql = sql`(
     NOT EXISTS (SELECT 1 FROM ${checklistInstanceItems} mi WHERE mi.instanceId = ${checklistInstances.id})
     OR EXISTS (SELECT 1 FROM ${checklistInstanceItems} mi WHERE mi.instanceId = ${checklistInstances.id} AND mi.isDone = 0)
 )`
 
+/** Still to be submitted: questions left open, or a draft with every answer in that nobody sent. */
+export const notSubmittedRunSql = sql`(${inArray(checklistInstances.verificationStatus, ["NOT_SUBMITTED", "REJECTED"])} OR ${unfinishedRunSql})`
+
+/** Past its deadline and not submitted. A run whose answers are all in is a draft then, and counts as missed until it is sent. */
 export const missedFromPastDayExpr = sql`(
     ${checklistInstances.recurrence} <> 'ONE_TIME'
     AND ${checklistInstances.verificationStatus} <> 'REJECTED'
-    AND ${unfinished}
+    AND ${notSubmittedRunSql}
     AND ${runDeadlineSql} <= ${localNowSql}
 )`
+
+/** The same, only for runs with questions left open. A draft can still be sent, so it is never closed. */
+const unfinishedFromPastDayExpr = sql`(${missedFromPastDayExpr} AND ${unfinishedRunSql})`
 
 export const closedFromPastDayExpr = sql`(
     ${checklistInstances.recurrence} <> 'ONE_TIME'
     AND ${checklistInstances.verificationStatus} <> 'REJECTED'
-    AND ${unfinished}
+    AND ${unfinishedRunSql}
     AND ${runClosingSql} <= ${localNowSql}
 )`
 
-export const TRAIL_DAYS = 3
+/** Missed, and past the day its people still see it: missedTooLongAgo, in SQL. */
+export const missedTooLongAgoSql = sql`(${closedFromPastDayExpr} AND NOT ${closedWithinADaySql})`
 
-const TRAILING_CYCLES = ["WEEKLY", "TWICE_WEEKLY", "MONTHLY", "TWICE_MONTHLY", "QUARTERLY", "YEARLY"] as const
+/** Missed on an earlier day: from then on it is hidden from its people, however often it repeats. */
+export const closedBeforeTodayExpr = sql`(${closedFromPastDayExpr} AND ${runClosingSql} < DATE(${localNowSql}))`
 
-const trailDaysSql = sql`CASE WHEN ${inArray(checklistInstances.recurrence, [...TRAILING_CYCLES])} THEN ${TRAIL_DAYS} ELSE 0 END`
+/** How long a finished run stays in sight. */
+const FINISHED_TRAIL_DAYS = 3
 
-export const closedBeforeTodayExpr = sql`(${closedFromPastDayExpr} AND ${runClosingSql} < DATE_SUB(DATE(${localNowSql}), INTERVAL ${trailDaysSql} DAY))`
+/** An audit that was sent in on an earlier day. From then on it is read in the audit history. */
+const pastAuditSql = sql`(
+    ${checklistInstances.scoringMode} = 'POINTS'
+    AND ${checklistInstances.verificationStatus} IN ('PENDING_APPROVAL', 'APPROVED')
+    AND DATE_ADD(${checklistInstances.submittedAt}, INTERVAL ${env.CHECKLIST_TIMEZONE_OFFSET_MINUTES} MINUTE) < DATE(${localNowSql})
+)`
 
+/** What a person's own list shows: due, sent back, still open to fill, or just finished. Never a missed one, which only counts under Missed. */
+export const currentRunSql = sql`(NOT ${closedFromPastDayExpr} AND NOT COALESCE(${pastAuditSql}, FALSE) AND (
+    ${runDeadlineSql} > ${localNowSql}
+    OR ${inArray(checklistInstances.verificationStatus, ["REJECTED", "NOT_SUBMITTED"])}
+    OR ${checklistInstances.completedFirstAt} >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ${FINISHED_TRAIL_DAYS} DAY)
+))`
+
+/** A run that stays open sleeps while its checklist is paused, so nobody is reminded of it. */
+export const asleepRunSql = sql`(${checklistInstances.staysOpen} = 1 AND EXISTS (
+    SELECT 1 FROM ${checklistDefinitions} sd WHERE sd.id = ${checklistInstances.definitionId} AND sd.isActive = 0
+))`
+
+/** Runs whose deadline passed with questions left open. */
 export const missedInstanceIds = async (ids: string[]): Promise<Set<string>> => {
     const unique = [...new Set(ids)]
     if (!unique.length) return new Set()
     const rows = await db.select({ id: checklistInstances.id }).from(checklistInstances)
-        .where(and(inArray(checklistInstances.id, unique), missedFromPastDayExpr))
+        .where(and(inArray(checklistInstances.id, unique), unfinishedFromPastDayExpr))
     return new Set(rows.map((r) => r.id))
 }
 
-export const assertRunOpenForUser = async (instanceId: string, user: { role: string; sub?: string }, now: Date = new Date()) => {
+export const assertRunOpenForUser = async (instanceId: string, user: HeadUser, now: Date = new Date()) => {
     if (canWorkEndedRun(user)) return
     const [run] = await db.select({
         recurrence: checklistInstances.recurrence,
+        scoringMode: checklistInstances.scoringMode,
         verificationStatus: checklistInstances.verificationStatus,
         periodStart: checklistInstances.periodStart,
         periodEnd: checklistInstances.periodEnd,
@@ -67,6 +111,9 @@ export const assertRunOpenForUser = async (instanceId: string, user: { role: str
         opensTime: checklistInstances.opensTime,
         lateUntilTime: checklistInstances.lateUntilTime,
         lateDays: checklistInstances.lateDays,
+        staysOpen: checklistInstances.staysOpen,
+        isCritical: checklistInstances.isCritical,
+        headGraceDays: checklistInstances.headGraceDays,
         totalItems: sql<number>`COUNT(${checklistInstanceItems.id})`,
         doneItems: sql<number>`COALESCE(SUM(${checklistInstanceItems.isDone}), 0)`,
     })
@@ -74,10 +121,13 @@ export const assertRunOpenForUser = async (instanceId: string, user: { role: str
         .leftJoin(checklistInstanceItems, eq(checklistInstanceItems.instanceId, checklistInstances.id))
         .where(eq(checklistInstances.id, instanceId))
         .groupBy(
-            checklistInstances.id, checklistInstances.recurrence, checklistInstances.verificationStatus,
-            checklistInstances.periodStart, checklistInstances.periodEnd, checklistInstances.cutoffTime, checklistInstances.opensTime, checklistInstances.lateUntilTime, checklistInstances.lateDays,
+            checklistInstances.id, checklistInstances.recurrence, checklistInstances.scoringMode, checklistInstances.verificationStatus,
+            checklistInstances.periodStart, checklistInstances.periodEnd, checklistInstances.cutoffTime, checklistInstances.opensTime, checklistInstances.lateUntilTime, checklistInstances.lateDays, checklistInstances.staysOpen,
+            checklistInstances.isCritical, checklistInstances.headGraceDays,
         )
     if (!run) return
     await assertNoSendBackBlock(instanceId, run.verificationStatus, user.sub, now)
-    assertRunOpen({ ...run, totalItems: Number(run.totalItems), doneItems: Number(run.doneItems) }, user, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
+    const progress = { ...run, totalItems: Number(run.totalItems), doneItems: Number(run.doneItems) }
+    if (isRunEnded(progress, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES) && await mayCompleteAsHead({ ...run, id: instanceId }, user, now)) return
+    assertRunOpen(progress, user, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
 }

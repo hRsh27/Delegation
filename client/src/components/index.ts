@@ -22,7 +22,7 @@ export type { CreateButtonProps, CreateMenuItem } from './createButton';
 export type { FabAction }   from './fab';
 export { Dropdown, SelectDropdown } from './dropdown';
 export type { DropdownAction, SelectDropdownOption } from './dropdown';
-export { UserMultiSelect } from './userMultiSelect';
+export { PeopleChecklist, PeoplePicker, UserMultiSelect } from './userMultiSelect';
 export { AccessoriesListEditor } from './accessoriesListEditor';
 export { DateRangePicker } from './dateRangePicker';
 export type { DateRangeValue } from './dateRangePicker';
@@ -38,12 +38,16 @@ export {
   PANEL_CLASS,
   EntityIconTile,
   StatusPill,
-  EntityCardActions,
+  CardMenu, EntityCardActions,
   type EntityStatusFilterValue,
 } from './entityCard';
+export { CompactCard, CardFacts, CardFact, CompactCardSkeleton, COMPACT_GRID, COMPACT_CARD_NAME, COMPACT_CARD_TITLE, COMPACT_CARD_ACTION } from './compactCard';
+export { SelectBar, SelectMark, STICKY_BAR } from './selectBar';
 export { ActiveRangeBadge } from './activeRangeBadge';
 export { ChecklistItemDraftRow, emptyChecklistItemDraft, moveDraftItem } from './checklistItemDraftRow/ItemDraftRow';
 export type { ChecklistItemDraft } from './checklistItemDraftRow/ItemDraftRow';
+export { AddStepButton } from './checklistItemDraftRow/AddStepButton';
+export { STEP_LIST } from './checklistItemDraftRow/stepList';
 export { OrbitDecoration } from './orbitDecoration';
 export { ComingSoon } from './comingSoon';
 export { ChecklistProgressBar } from './progress';
@@ -55,7 +59,7 @@ export type { StatusTileKey } from './quickFilterStats';
 export { ViewToggle } from './viewToggle';
 export type { ViewTab } from './viewToggle';
 export { RadialGauge } from './radialGauge';
-export { PersonRow } from './personRow';
+export { PersonFacts, PersonRow } from './personRow';
 export { FormLoadError } from './formLoadError';
 export { Avatar, AvatarUpload, AvatarStack } from './avatar';
 export { BrandLogo } from './brandLogo';
@@ -68,8 +72,9 @@ export { StoreChip } from './storeChip';
 export { RoleChip, ROLE_LOOK } from './roleChip';
 export { ColorIconTile } from './colorIconTile';
 export { CountUp } from './countUp';
+export { LoadIn } from './loadIn';
 export { PresenceChip } from './presenceChip';
-export { TagChip } from './tagChip';
+export { TagChip, TagChips, LabelDisc } from './tagChip';
 export { VerificationNoteBanner } from './verificationBanner';
 export { toggleValue } from './filterRow';
 export type { FilterOption, FilterPerson } from './filterRow';
@@ -91,17 +96,16 @@ export type { StatusVariant } from './statusBadge';
 export { SavedViewsMenu, useSavedViews, type SavedView } from './savedViews';
 export { PeriodStepper } from './periodStepper';
 export { ToggleChip, AddChip } from './toggleChip';
+export { FilterPills, type FilterPill } from './filterPills';
 export { Segmented } from './segmented';
 export { RadioCards, type RadioCardOption } from './radioCards';
-export { IdBadge, IdBadgeSkeleton, BadgeBandLabel, BadgeIconTile, badgeTone, MUTED_TONE, type BadgeTone } from './idBadge';
+export { BadgeIconTile, badgeTone, MUTED_TONE, type BadgeTone } from './idBadge';
 export { FormChunkFallback } from './formChunkFallback';
 export { ExportMenu } from './exportMenu';
 export type { ExportFormat, ExportMenuProps, ExportSource, ExportTable } from './exportMenu';
 export { AttachmentGrid } from './attachmentGrid';
 export type { AttachmentGridItem } from './attachmentGrid';
 export type { LightboxItem } from './imageLightbox';
-export { Pill } from './pill';
-export type { PillTone } from './pill';
 export { SlidingTabs } from './slidingTabs';
 export { Collapse } from './collapse';
 export type { SlidingTabOption } from './slidingTabs';
@@ -122,3 +126,9 @@ export type {
   ApprovalStatusMeta,
 } from './verificationChips';
 
+export { ResultHero } from './resultHero';
+export { StatTiles }       from './statTiles';
+export type { StatTileItem, StatTileTone } from './statTiles';
+export { PageTabs, PageTabPanel } from './pageTabs';
+export type { PageTab }    from './pageTabs';
+export { SmoothCards, SmoothRows, SmoothShow } from './smoothRows';

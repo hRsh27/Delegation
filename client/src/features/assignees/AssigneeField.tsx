@@ -10,6 +10,7 @@ import { FIELD_LABEL_CLASS, FIELD_CARD_CLASS } from '../tasks/taskFormFieldStyle
 import { useAuth } from '../../context/AuthContext';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
 import { UserForm } from '../admin/users/UserForm';
+import { sharedNameIds, underName } from '../../components/userMultiSelect/people';
 import type { AssignableUser } from '../../api/users';
 import { useDepartmentsQuery } from '../tickets/hook';
 
@@ -28,7 +29,6 @@ interface AssigneeFieldProps {
 }
 
 const isHead = (u: AssignableUser) => u.role === 'MANAGER' || u.role === 'SENIOR';
-const roleLabel = (u: AssignableUser) => (isHead(u) ? 'Head' : 'Team member');
 
 const nameOf = (u: AssignableUser) => `${u.firstName} ${u.lastName ?? ''}`.trim();
 
@@ -55,7 +55,6 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
   const [isCreatingUser, setIsCreatingUser] = useState(false);
   const isPhone = useMediaQuery('(max-width: 639px)');
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [triggerEl, setTriggerEl] = useState<HTMLButtonElement | null>(null);
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [draftIds, setDraftIds] = useState<string[] | null>(null);
   const activeIds = single ? selectedIds : draftIds ?? selectedIds;
@@ -80,6 +79,8 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
     .filter((u): u is AssignableUser => !!u);
 
   const grouped = useMemo(() => new Set((users ?? []).map((u) => hintOf(u) ?? '')).size > 1, [users, hintOf]);
+
+  const sharedNames = useMemo(() => sharedNameIds(users ?? []), [users]);
 
   const headsFirst = useCallback((a: AssignableUser, b: AssignableUser) => (showRoles ? Number(isHead(b)) - Number(isHead(a)) : 0), [showRoles]);
 
@@ -109,9 +110,9 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
     : selectedUsers.length ? `Assignees: ${selectedUsers.map(nameOf).join(', ')}. Add or remove people` : 'Add people';
 
   const picked = selectedUsers[0];
+  const pickedNote = picked && underName(picked.occupation, hintOf(picked));
   const singleTrigger = (
     <button
-      ref={setTriggerEl}
       type="button"
       aria-label={pickerLabel}
       title="Change assignee"
@@ -128,7 +129,7 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
       )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={`truncate text-sm font-medium ${picked ? 'text-text' : 'text-text-muted'}`}>{picked ? nameOf(picked) : 'Nobody yet'}</span>
-        {picked && hintOf(picked) && <span className="truncate t-meta text-text-muted leading-tight">{hintOf(picked)}</span>}
+        {pickedNote && <span className="truncate t-meta text-text-muted leading-tight">{pickedNote}</span>}
       </span>
       <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-primary-600 dark:text-primary-300">
         {picked ? 'Change' : 'Pick'}
@@ -139,11 +140,10 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
 
   const triggerButton = single ? singleTrigger : (
     <button
-      ref={setTriggerEl}
       type="button"
       aria-label={pickerLabel}
       title={single ? 'Change assignee' : 'Add or remove people'}
-      className="group/assign flex w-full flex-wrap items-center gap-1.5 min-h-10 max-w-full min-w-0 rounded-lg border border-border/60 bg-surface p-1 pr-2.5 text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 [-webkit-tap-highlight-color:transparent]"
+      className="group/assign flex w-full flex-wrap items-center gap-1.5 min-h-10 pointer-coarse:min-h-11 max-w-full min-w-0 rounded-lg border border-border bg-surface p-1 pr-3 text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 [-webkit-tap-highlight-color:transparent]"
     >
       {chips}
       {selectedUsers.length === 0 ? (
@@ -170,7 +170,7 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
     return {
       value: u.id,
       label: name,
-      hint: grouped ? (showRoles ? roleLabel(u) : undefined) : [hintOf(u), showRoles ? roleLabel(u) : undefined].filter(Boolean).join(' · '),
+      hint: underName(u.occupation, !grouped && hintOf(u), showRoles && (isHead(u) ? 'Head' : !u.occupation && 'Team member'), sharedNames.has(u.id) && u.email),
       group: grouped ? hintOf(u) ?? 'No department' : undefined,
       lead: (
         <span className={`flex items-center justify-center size-8 rounded-full t-meta font-bold text-white shrink-0 ${avatarColorClass(name)}`}>
@@ -195,12 +195,11 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
         {!disabled && (
           <PickerShell
             bare
+            list
             open={sheetOpen}
             onOpenChange={onPickerOpenChange}
             trigger={triggerButton}
             title={pickerTitle ?? (single ? 'Assign to' : 'Assign to (pick one or more)')}
-            collisionBoundary={triggerEl?.closest<HTMLElement>('[role="dialog"], [data-slot="dialog-content"]')}
-            popoverClassName="w-[min(22rem,calc(100vw-2rem))]"
             sheetFooter={isPhone && !single && (
               <Button variant="primary" onClick={() => onPickerOpenChange(false)} className="w-full h-11 font-display">
                 {activeIds.length ? `Done, ${activeIds.length} selected` : 'Done'}

@@ -9,26 +9,31 @@ import {
     checklistInstanceItemSubmissionAccessories,
     checklistInstanceItemSubmissionImages,
     checklistDefinitions,
-    checklistDefinitionItems,
     users,
+    occupations,
     dressTypes,
 
     CHECKLIST_RECURRENCES,
     CHECKLIST_VERIFICATION_STATUSES,
 } from "../../db/schema/index.js"
 import { groupBy } from "../../utils/groupBy.js"
+import { accessoriesForPerson, inListOrder, loadAuditLists } from "./auditLists.js"
 import { approvalCoverService } from "../approvalCover/approvalCover.service.js"
 import { CAN_VERIFY_BY_ROLE, coverCanVerify } from "./checklistVerifyRules.js"
 import { assertCoordinatorRunReviewer, coordinatorAssigneeIds, coordinatorRunSql } from "./checklistCoordinatorRun.js"
 import { type ChecklistItem, type ItemValueInput } from "./checklistItemValidators.js"
 import { dropScoreCache } from "../scores/scoreCache.js"
 import { eq, and, or, inArray, isNull, asc, sql, gt, lt, type SQL } from "drizzle-orm"
-import { CADENCE_RECURRENCES, type ChecklistCadence } from "./checklistCadence.js"
+import { inCadence, type ChecklistCadence } from "./checklistCadence.js"
 import { AppError } from "../../utils/AppError.js"
 import { notificationService } from "../notifications/notification.service.js"
 import { ticketService } from "../tickets/ticket.service.js"
-import { closedBeforeTodayExpr, missedInstanceIds, localNowSql, runDeadlineSql } from "./checklistMissedRun.js"
-import { hasRunDeadlinePassed, isRunEnded, runClosingMs, runPhase } from "./checklistRunEnd.js"
+import { notIdleHolidayRunSql } from "../scores/offDayRules.js"
+import { closedBeforeTodayExpr, closedFromPastDayExpr, closedWithinADaySql, currentRunSql, missedInstanceIds, localNowSql, runDeadlineSql } from "./checklistMissedRun.js"
+import { headClosingMs, hasRunDeadlinePassed, isRunEnded, runClosingMs, runPhase } from "./checklistRunEnd.js"
+import { completedAsHeadSql, runFillerIds } from "./checklistHeadAccess.js"
+import { headDepartmentIdsOf, headLooksAfterRunSql } from "./checklistHeadDepartments.js"
+import { inTeamOf } from "../departments/departmentTeams.js"
 import { bumpVersions } from "../../config/queryCache.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { env } from "../../config/env.js"
@@ -36,8 +41,10 @@ import { orgLocalDate, addDays, utcSql, asOrgDay } from "./checklistReportRange.
 import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { clockParts } from "../../utils/clock.js"
 import { runEarlyDays } from "../checklistDefinitions/lateWindow.js"
+import { isFinishedOnMarks, runNoun } from "./runNoun.js"
 
-export type InstanceStatusFilter = "OPEN" | "DUE" | "COMPLETED" | "OVERDUE"
+/** OPEN is everything not finished: FILLABLE is what can still be filled, MISSED what closed unfinished on a working day. */
+export type InstanceStatusFilter = "OPEN" | "FILLABLE" | "MISSED" | "JUST_MISSED" | "DUE" | "COMPLETED" | "OVERDUE"
 
 export type ChecklistPendingApprovalRow = {
     id: string
@@ -49,6 +56,8 @@ export type ChecklistPendingApprovalRow = {
 }
 
 export const stripSecretItemFields = <T extends { qrExpectedValue?: string | null }>(item: T): T => ({ ...item, qrExpectedValue: null })
+
+const personName = (person: { firstName: string; lastName: string | null } | null) => `${person?.firstName ?? ""} ${person?.lastName ?? ""}`.trim()
 
 export const hydrateInstances = async (instanceRows: (typeof checklistInstances.$inferSelect)[]) => {
     if (!instanceRows.length) return []
@@ -136,18 +145,16 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
 
     const submissionUserIds = [...new Set(submissions.map((s) => s.userId))]
     const submissionUsers = submissionUserIds.length
-        ? await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, storeId: users.storeId, isActive: users.isActive, gender: users.gender }).from(users).where(inArray(users.id, submissionUserIds))
+        ? await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, storeId: users.storeId, isActive: users.isActive, gender: users.gender, occupation: occupations.name }).from(users)
+            .leftJoin(occupations, eq(occupations.id, users.occupationId)).where(inArray(users.id, submissionUserIds))
         : []
     const submissionUserById = new Map(submissionUsers.map((u) => [u.id, u]))
 
     const auditItems = items.filter((i) => i.itemType === "AUDIT")
-    const definitionItemIds = [...new Set(auditItems.map((i) => i.definitionItemId).filter((id): id is string => !!id))]
-    const typeListRows = definitionItemIds.length
-        ? await db.select({ id: checklistDefinitionItems.id, accessoriesByType: checklistDefinitionItems.accessoriesByType }).from(checklistDefinitionItems).where(inArray(checklistDefinitionItems.id, definitionItemIds))
-        : []
-    const typeIdsByDefinitionItem = new Map(typeListRows.map((r) => [
-        r.id,
-        Object.entries(r.accessoriesByType ?? {}).filter(([, list]) => Array.isArray(list) && list.length > 0).map(([typeId]) => typeId),
+    const auditLists = await loadAuditLists(auditItems.map((i) => i.definitionItemId))
+    const typeIdsByDefinitionItem = new Map([...auditLists].map(([id, lists]) => [
+        id,
+        Object.entries(lists.accessoriesByType ?? {}).filter(([, list]) => Array.isArray(list) && list.length > 0).map(([typeId]) => typeId),
     ]))
     const wantedTypeIds = [...new Set([
         ...submissions.map((s) => s.dressTypeId).filter((id): id is string => !!id),
@@ -164,15 +171,23 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
             .map((t) => ({ id: t.id, name: t.name, gender: t.gender }))
             .sort((x, y) => x.name.localeCompare(y.name))
 
+    const auditItemById = new Map(auditItems.map((item) => [item.id, item]))
+    const listFor = (submission: (typeof submissions)[number]): string[] => {
+        const lists = auditLists.get(auditItemById.get(submission.itemId)?.definitionItemId ?? "")
+        return lists ? accessoriesForPerson(lists, { gender: submissionUserById.get(submission.userId)?.gender ?? null, dressTypeId: submission.dressTypeId }) : []
+    }
+
     const submissionViews = submissions.map((submission) => ({
             ...submission,
             userId: submissionUserById.get(submission.userId) ?? null,
             dressType: submission.dressTypeId && dressTypeById.has(submission.dressTypeId)
                 ? { id: submission.dressTypeId, name: dressTypeById.get(submission.dressTypeId)!.name }
                 : null,
-            accessories: (accessoriesBySubmission.get(submission.id) ?? []).map((a) => ({ id: a.id, name: a.name, checked: a.checked })),
+            accessories: inListOrder(accessoriesBySubmission.get(submission.id) ?? [], listFor(submission))
+                .map((a) => ({ id: a.id, name: a.name, checked: a.checked, isCritical: a.isCritical, points: a.points })),
             images: submissionImagesBySubmission.get(submission.id) ?? [],
         }))
+    submissionViews.sort((a, b) => personName(a.userId).localeCompare(personName(b.userId)) || a.id.localeCompare(b.id))
     const submissionsByItem = groupBy(submissionViews, (view) => view.itemId)
 
     const nameUserIds = [...new Set([
@@ -206,6 +221,7 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
             isEnded: hasRunDeadlinePassed(instance, nowMs, offsetMinutes),
             isLate: runPhase(endInput, nowMs, offsetMinutes) === "late",
             endedAt: new Date(runClosingMs(instance, offsetMinutes)).toISOString(),
+            headClosesAt: instance.isCritical ? new Date(headClosingMs(instance, offsetMinutes)).toISOString() : null,
             assigneeIds: assigneeIdsByInstance.get(instance.id) ?? [],
             coordinatorRun: (assigneeIdsByInstance.get(instance.id) ?? []).some((id) => coordinatorIds.has(id)),
             exhibition: onExhibitionDay(instance),
@@ -231,7 +247,7 @@ export const getPopulatedInstanceById = async (id: string) => {
     return hydrated
 }
 
-export const assertInstanceOpen = (instance: { opensTime: string | null; periodStart: Date; recurrence?: string; earlyDays?: number }) => {
+export const assertInstanceOpen = (instance: { opensTime: string | null; periodStart: Date; recurrence?: string; earlyDays?: number; scoringMode?: string | null }) => {
     const leadMs = runEarlyDays(instance) * 86_400_000
     const [hours, minutes] = instance.opensTime ? clockParts(instance.opensTime) : [0, 0]
     const opensAt = new Date(instance.periodStart.getTime() - leadMs)
@@ -243,14 +259,14 @@ export const assertInstanceOpen = (instance: { opensTime: string | null; periodS
     const opensOnLaterDay = opensDay > Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate())
     if (opensOnLaterDay) {
         const day = new Date(opensDay).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
-        throw AppError.badRequest(`This checklist opens on ${day}. You can see it early, but it can only be filled from then.`)
+        throw AppError.badRequest(`This ${runNoun(instance)} opens on ${day}. You can see it early, but it can only be filled from then.`)
     }
-    throw AppError.badRequest(`This checklist doesn't open until ${instance.opensTime}. Come back then.`)
+    throw AppError.badRequest(`This ${runNoun(instance)} doesn't open until ${instance.opensTime}. Come back then.`)
 }
 
-export const assertInstanceEditable = (instance: { verificationStatus: string }, user: AccessTokenPayload) => {
+export const assertInstanceEditable = (instance: { verificationStatus: string; scoringMode?: string | null; verifiedAt?: Date | null }, user: AccessTokenPayload) => {
     if (instance.verificationStatus === "APPROVED" && user.role !== "ADMIN") {
-        throw AppError.forbidden("This checklist is approved and locked. Ask an admin to reopen it if something needs to change.")
+        throw AppError.forbidden(`This ${runNoun(instance)} is ${isFinishedOnMarks(instance) ? "completed" : "approved"} and locked. Ask an admin to reopen it if something needs to change.`)
     }
 }
 
@@ -267,6 +283,10 @@ export const canReopenItem = (
     user.role === "ADMIN"
     || item.isNotApplicable
     || (!!run && !!user.sub && run.verificationStatus === "NOT_SUBMITTED" && run.assigneeIds.includes(user.sub))
+
+/** Who counts as filling the run for `user`, once assertCanFill has let them in: its people, and a department head finishing it for them. */
+export const fillersOf = (assigneeIds: readonly string[], user: Pick<AccessTokenPayload, "role" | "sub">) =>
+    isDepartmentHeadRole(user.role) ? [...assigneeIds, user.sub] : [...assigneeIds]
 
 /** Run-level events in a run's change log; anything not listed reads as "Changed the checklist". */
 export const RUN_ACTION_LABEL: Record<string, string> = {
@@ -322,18 +342,25 @@ export const parentNotDeletedExpr = sql`(${checklistInstances.deletedAt} IS NULL
     WHERE d.id = ${checklistInstances.definitionId} AND d.deletedAt IS NOT NULL
 ))`
 
+/** An audit has its own score (its marks), so it stays out of every checklist completion and compliance figure. */
+export const notAuditExpr = eq(checklistInstances.scoringMode, "RULE")
+
 export const localNowExpr = localNowSql
 
 export const deadlineExpr = runDeadlineSql
 
-export const completionCondition = (status: InstanceStatusFilter) => {
+export const completionCondition = (status: InstanceStatusFilter): SQL => {
     const anyItem = sql`EXISTS (SELECT 1 FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id})`
     const anyUnfinished = sql`EXISTS (SELECT 1 FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id} AND i.isDone = 0)`
-    const complete = sql`${anyItem} AND NOT ${anyUnfinished}`
-    const incomplete = sql`NOT ${anyItem} OR ${anyUnfinished}`
+    const handedIn = inArray(checklistInstances.verificationStatus, ["PENDING_APPROVAL", "APPROVED"])
+    const complete = sql`${anyItem} AND NOT ${anyUnfinished} AND ${handedIn}`
+    const incomplete = sql`NOT ${anyItem} OR ${anyUnfinished} OR NOT ${handedIn}`
 
     if (status === "COMPLETED") return sql`(${complete})`
     if (status === "OVERDUE") return sql`((${incomplete}) AND ${deadlineExpr} <= ${localNowExpr})`
+    if (status === "FILLABLE") return sql`((${incomplete}) AND NOT ${closedFromPastDayExpr})`
+    if (status === "MISSED") return sql`(${anyItem} AND ${closedFromPastDayExpr} AND ${notIdleHolidayRunSql("`ChecklistInstance`")})`
+    if (status === "JUST_MISSED") return sql`(${completionCondition("MISSED")} AND ${closedWithinADaySql})`
     if (status === "DUE") return sql`((${incomplete}) AND ${deadlineExpr} > ${localNowExpr})`
     return sql`(${incomplete})`
 }
@@ -359,28 +386,17 @@ export const countInstances = async (where: SQL | undefined) => {
     return Number(row?.value ?? 0)
 }
 
-export const assertCanAccess = (instance: { assigneeIds: string[] }, user: AccessTokenPayload) => {
-    const isAssignee = instance.assigneeIds.some((id) => id === user.sub)
-    if (!isAdminOrPc(user.role) && !isAssignee) throw AppError.forbidden()
-}
-
 export const isHod = (user: { role: string }) => isDepartmentHeadRole(user.role)
 
-export const getDepartmentIdsForUserIds = async (userIds: string[]): Promise<Set<string>> => {
-    if (!userIds.length) return new Set()
-    const rows = await db.select({ departmentId: users.departmentId }).from(users).where(inArray(users.id, userIds))
-    return new Set(rows.map((r) => r.departmentId).filter((d): d is string => !!d))
-}
-
-export const assertCanView = async (instance: { assigneeIds: string[]; reviewerIds: string[] }, user: AccessTokenPayload) => {
+export const assertCanView = async (instance: { isCritical: boolean; assigneeIds: string[]; reviewerIds: string[] }, user: AccessTokenPayload) => {
     const isAssignee = instance.assigneeIds.some((id) => id === user.sub)
     if (isAdminOrPc(user.role) || user.role === "APPROVAL_MANAGER" || isAssignee || instance.reviewerIds.includes(user.sub)) return
-    const departmentIds = await getDepartmentIdsForUserIds(instance.assigneeIds)
-    // A department head also sees, read-only, every run filled by someone in their department. Deciding stays with reviewers.
+    const departmentIds = await headDepartmentIdsOf(instance, instance.assigneeIds)
+    // A department head also sees, read-only, every run they look after (see headDepartmentIdsOf). Deciding stays with reviewers.
     if (isHod(user) && user.departmentId && departmentIds.has(user.departmentId)) return
     const covers = await approvalCoverService.activeCoversFor(user.sub)
     if (covers.some((cover) => coverCanVerify(cover, departmentIds, instance.reviewerIds))) return
-    throw AppError.forbidden()
+    throw AppError.forbidden("It is not shared with you.")
 }
 
 export const actionsForAnswer = (item: ChecklistItem, answer: "YES" | "NO" | undefined): string[] => {
@@ -463,10 +479,6 @@ export const syncVerificationStatus = async (instanceId: string) => {
     const allDone = items.length > 0 && items.every((i) => i.isDone)
     if (!instance) return
 
-    if (allDone && !instance.completedFirstAt) {
-        await db.update(checklistInstances).set({ completedFirstAt: new Date() }).where(eq(checklistInstances.id, instanceId))
-    }
-
     if (!allDone && (instance.verificationStatus === "PENDING_APPROVAL" || instance.verificationStatus === "APPROVED")) {
         const missed = (await missedInstanceIds([instanceId])).size > 0
         await db.update(checklistInstances)
@@ -475,9 +487,9 @@ export const syncVerificationStatus = async (instanceId: string) => {
     }
 }
 
-export const assertNotOwnRun = (assigneeLinks: { userId: string }[], user: AccessTokenPayload) => {
-    if (user.role !== "ADMIN" && assigneeLinks.some((l) => l.userId === user.sub)) {
-        throw AppError.forbidden("You fill this checklist in yourself, so you can't review it. Ask another reviewer.")
+export const assertNotOwnRun = (fillerIds: readonly string[], user: AccessTokenPayload) => {
+    if (user.role !== "ADMIN" && fillerIds.includes(user.sub)) {
+        throw AppError.forbidden("You filled this in yourself, so you can't review it. Ask another reviewer.")
     }
 }
 
@@ -520,16 +532,16 @@ export const loadWaivable = async (id: string, itemId: string, user: AccessToken
     const assigneeLinks = await db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees).where(eq(checklistInstanceAssignees.instanceId, id))
     const assigneeIds = assigneeLinks.map((l) => l.userId)
     const reviewerLinks = await db.select({ userId: checklistInstanceReviewers.userId }).from(checklistInstanceReviewers).where(eq(checklistInstanceReviewers.instanceId, id))
-    await assertCanVerify(await getDepartmentIdsForUserIds(assigneeIds), reviewerLinks.map((l) => l.userId), user)
+    await assertCanVerify(await headDepartmentIdsOf(instance, assigneeIds), reviewerLinks.map((l) => l.userId), user)
     await assertCoordinatorRunReviewer(id, user)
     if (!["ADMIN", "PC", "MANAGER", "SENIOR"].includes(user.role)) throw AppError.forbidden("Only a department head, PC or Admin can waive a question.")
-    if (assigneeIds.includes(user.sub)) throw AppError.forbidden("You cannot waive a question on a checklist you fill in yourself.")
+    if ((await runFillerIds(instance, assigneeIds)).includes(user.sub)) throw AppError.forbidden(`You cannot waive a question on your own ${runNoun(instance)}.`)
     const orgWide = isAdminOrPc(user.role)
     if (!orgWide && instance.verificationStatus !== "PENDING_APPROVAL" && instance.verificationStatus !== "REJECTED") {
-        throw AppError.badRequest("A question can only be waived while the checklist is being reviewed. Ask an admin.")
+        throw AppError.badRequest(`A question can only be waived while the ${runNoun(instance)} is being reviewed. Ask an admin.`)
     }
     const [item] = await db.select().from(checklistInstanceItems).where(and(eq(checklistInstanceItems.id, itemId), eq(checklistInstanceItems.instanceId, id))).limit(1)
-    if (!item) throw AppError.notFound("That question is not on this checklist.")
+    if (!item) throw AppError.notFound(`That question is not on this ${runNoun(instance)}.`)
     return { instance: { ...instance, assigneeIds }, item }
 }
 
@@ -558,8 +570,12 @@ export type InstanceListFilter = {
     storeId?: string
     status?: InstanceStatusFilter
     recurrence?: InstanceRecurrence
-    /** A cadence tab: a group of recurrences, e.g. Weekly covers weekly and twice-weekly runs. */
+    /** A tab of the checklist lists: a group of recurrences, e.g. Weekly covers weekly and twice-weekly runs, or every audit. */
     cadence?: ChecklistCadence
+    /** Checklists only: audits have a history of their own. */
+    withoutAudits?: boolean
+    /** Leaves out runs that closed or finished on an earlier day. */
+    currentOnly?: boolean
     verificationStatus?: InstanceVerificationStatus
     assigneeId?: string
     includeDeleted?: boolean
@@ -568,7 +584,7 @@ export type InstanceListFilter = {
     hideEnded?: boolean
     departmentId?: string
     reviewerId?: string
-    /** A department head's team: runs filled by someone in their department, plus runs they are picked on as a reviewer. */
+    /** A department head's team: runs filled by someone in their department, critical ones of its sub-departments, plus runs they are picked on as a reviewer. */
     teamOf?: TeamOf
     excludeUserId?: string
     from?: string
@@ -583,15 +599,23 @@ export const instanceReviewedByCondition = (userId: string): SQL => sql`EXISTS (
     WHERE r.instanceId = ${checklistInstances.id} AND r.userId = ${userId}
 )`
 
+/** Runs filled in by someone placed right in this department. */
 export const instanceInDepartmentCondition = (departmentId: string): SQL => sql`EXISTS (
     SELECT 1 FROM ${checklistInstanceAssignees} a
     JOIN ${users} u ON u.id = a.userId
     WHERE a.instanceId = ${checklistInstances.id} AND u.departmentId = ${departmentId}
 )`
 
+/** The same for the department together with the ones that report to it. */
+export const instanceInWholeDepartmentCondition = (departmentId: string): SQL => sql`EXISTS (
+    SELECT 1 FROM ${checklistInstanceAssignees} a
+    JOIN ${users} u ON u.id = a.userId
+    WHERE a.instanceId = ${checklistInstances.id} AND ${inTeamOf(sql`u.departmentId`, departmentId)}
+)`
+
 export const instanceInTeamCondition = ({ departmentId, reviewerId }: TeamOf): SQL => {
     const reviewed = instanceReviewedByCondition(reviewerId)
-    return (departmentId && or(instanceInDepartmentCondition(departmentId), reviewed)) || reviewed
+    return (departmentId && or(headLooksAfterRunSql(departmentId), reviewed)) || reviewed
 }
 
 /** The team scope for a department head, or none for anyone else. */
@@ -599,11 +623,11 @@ export const headTeamOf = (user: AccessTokenPayload): TeamOf | undefined =>
     isHod(user) ? { departmentId: user.departmentId, reviewerId: user.sub } : undefined
 
 export const SUMMARY_WINDOW_DAYS = 45
-export const NOT_FINISHED_STATUSES: readonly InstanceStatusFilter[] = ["OPEN", "DUE", "OVERDUE"]
+export const NOT_FINISHED_STATUSES: readonly InstanceStatusFilter[] = ["OPEN", "FILLABLE", "MISSED", "JUST_MISSED", "DUE", "OVERDUE"]
 
 export const inWindowExpr = (now: Date = new Date()): SQL => {
     const windowStart = new Date(`${addDays(orgLocalDate(now), -SUMMARY_WINDOW_DAYS)}T00:00:00.000Z`)
-    return sql`(${checklistInstances.recurrence} = 'ONE_TIME' OR ${checklistInstances.periodStart} >= ${utcSql(windowStart)})`
+    return sql`(${checklistInstances.recurrence} = 'ONE_TIME' OR ${checklistInstances.staysOpen} = 1 OR ${checklistInstances.periodStart} >= ${utcSql(windowStart)})`
 }
 
 export const dayStartUtc = (day: string) => new Date(`${day}T00:00:00.000Z`)
@@ -615,7 +639,9 @@ export const instanceConditions = (filter: InstanceListFilter): SQL | undefined 
     if (filter.status) conditions.push(completionCondition(filter.status))
     if (filter.status && NOT_FINISHED_STATUSES.includes(filter.status) && !filter.from) conditions.push(inWindowExpr())
     if (filter.recurrence) conditions.push(eq(checklistInstances.recurrence, filter.recurrence))
-    if (filter.cadence) conditions.push(inArray(checklistInstances.recurrence, [...CADENCE_RECURRENCES[filter.cadence]]))
+    if (filter.cadence) conditions.push(inCadence(checklistInstances, filter.cadence))
+    if (filter.currentOnly) conditions.push(currentRunSql)
+    if (filter.withoutAudits) conditions.push(eq(checklistInstances.scoringMode, "RULE"))
     if (filter.verificationStatus) conditions.push(eq(checklistInstances.verificationStatus, filter.verificationStatus))
     if (filter.from) conditions.push(gt(checklistInstances.periodEnd, dayStartUtc(asOrgDay(filter.from))))
     if (filter.to) conditions.push(lt(checklistInstances.periodStart, dayStartUtc(addDays(asOrgDay(filter.to), 1))))
@@ -644,11 +670,15 @@ export const instanceConditions = (filter: InstanceListFilter): SQL | undefined 
         )`)
     }
 
-    if (filter.departmentId) conditions.push(instanceInDepartmentCondition(filter.departmentId))
+    if (filter.departmentId) conditions.push(instanceInWholeDepartmentCondition(filter.departmentId))
     if (filter.reviewerId) conditions.push(instanceReviewedByCondition(filter.reviewerId))
     if (filter.teamOf) conditions.push(instanceInTeamCondition(filter.teamOf))
 
-    if (filter.userId && filter.hideEnded !== false) conditions.push(sql`NOT ${closedBeforeTodayExpr}`)
+    // Only Admin and PC look back at what was missed. Everyone else sees a missed run for a day, and only by asking for the missed ones.
+    if (filter.userId && filter.hideEnded !== false) {
+        const asksMissed = filter.status === "MISSED" || filter.status === "JUST_MISSED"
+        conditions.push(asksMissed ? closedWithinADaySql : sql`NOT ${closedBeforeTodayExpr}`)
+    }
 
     return conditions.length ? and(...conditions) : undefined
 }
@@ -670,16 +700,17 @@ export const pendingApprovalScope = async (user: AccessTokenPayload): Promise<SQ
         SELECT 1 FROM ${checklistInstanceReviewers} r
         WHERE r.instanceId = ${checklistInstances.id} AND r.userId IN (${sql.join(reviewerIds.map((id) => sql`${id}`), sql`, `)})
     )`]
-    // A department head also sees every run still waiting on the HOD stage for anyone in their department,
+    // A department head also sees every run they look after that is still waiting on the HOD stage,
     // not only runs they were explicitly picked to review on.
     const headDepartmentIds = [...new Set([user, ...covers].filter(isHod).map((p) => p.departmentId).filter((id): id is string => !!id))]
     if (headDepartmentIds.length) {
         parts.push(and(
             eq(checklistInstances.approvalStage, "HOD"),
-            or(...headDepartmentIds.map((id) => instanceInDepartmentCondition(id)))!,
+            or(...headDepartmentIds.map((id) => headLooksAfterRunSql(id)))!,
         )!)
     }
-    return and(notOwnRun, sql`(${sql.join(parts, sql` OR `)})`)
+    const notCompletedAsHead = isHod(user) ? sql`NOT ${completedAsHeadSql(user.sub)}` : undefined
+    return and(notOwnRun, notCompletedAsHead, sql`(${sql.join(parts, sql` OR `)})`)
 }
 
 export const SUMMARY_TTL_SECONDS = 10

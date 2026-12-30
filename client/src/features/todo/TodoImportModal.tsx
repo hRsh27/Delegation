@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { CalendarDays, Download, UploadCloud } from 'lucide-react';
-import { Button, IconChip, Modal, PriorityChip, StatusChip } from '../../components';
-import { ImportFooter, ImportIssue, ImportNote, ImportPickBar, ImportPickRow, ImportUpload, type SheetColumn } from '../../components/importDialog';
-import { downloadBlob, xlsxBlob } from '../../lib/exportTable';
+import { CalendarDays, Download } from 'lucide-react';
+import { Button, IconChip, PriorityChip, StatusChip } from '../../components';
+import { ImportFooter, ImportModal, ImportIssue, ImportNote, ImportPickBar, ImportPickRow, ImportUpload, type SheetColumn } from '../../components/importDialog';
+import { downloadBlob, workbookBlob } from '../../lib/exportTable';
 import { PRIORITY_MAP } from '../tasks/taskDisplay';
 import { dueLabel } from './todoDate';
 import { useImportTodosMutation, useTodoImportPreviewMutation } from './hook';
@@ -30,11 +30,14 @@ const isoDay = (offset: number) => {
 
 const downloadTemplate = () =>
   downloadBlob(
-    xlsxBlob([
-      ['Task', 'Due date', 'Priority', 'Done'],
-      ['Call the supplier about the late order', isoDay(1), 'High', 'No'],
-      ['Update the stock sheet', isoDay(3), 'Medium', 'No'],
-    ], 'To-dos'),
+    workbookBlob([{
+      name: 'To-dos',
+      rows: [
+        ['Task', 'Due date', 'Priority', 'Done'],
+        ['Call the supplier about the late order', isoDay(1), 'High', 'No'],
+        ['Update the stock sheet', isoDay(3), 'Medium', 'No'],
+      ],
+    }]),
     'todo-import-template.xlsx',
   );
 
@@ -80,12 +83,12 @@ export const TodoImportModal = ({ onClose }: TodoImportModalProps) => {
   };
 
   return (
-    <Modal hideDescriptionOnPhone
-      open
+    <ImportModal
       onClose={onClose}
       title="Add to-dos from a file"
       description={loaded ? loaded.fileName : 'Upload an Excel (.xlsx) or CSV file. You check every row before anything is added.'}
-      icon={<UploadCloud size={18} aria-hidden="true" />}
+      step={loaded ? 1 : 0}
+      steps={['Add rows', 'Check']}
       size="xl"
       dirty={!!loaded && !importMut.isSuccess}
       footer={loaded ? (
@@ -138,7 +141,7 @@ export const TodoImportModal = ({ onClose }: TodoImportModalProps) => {
                       ? <StatusChip status="completed" label="Done" />
                       : <PriorityChip meta={PRIORITY_MAP[row.priority]} />}
                     {row.dueDate && (
-                      <IconChip icon={CalendarDays} tone={past ? 'bg-danger' : 'bg-primary-700'} label={past ? `Past, ${dueLabel(row.dueDate)}` : dueLabel(row.dueDate)} className={past ? 'border-danger/30' : undefined} labelClassName={past ? 'text-danger' : undefined} />
+                      <IconChip icon={CalendarDays} tone={past ? 'bg-alert' : 'bg-priority-medium'} label={past ? `Past, ${dueLabel(row.dueDate)}` : dueLabel(row.dueDate)} />
                     )}
                   </span>
                   {warningsOf(row).map((w) => <ImportIssue key={w} tone="check">{w}</ImportIssue>)}
@@ -148,6 +151,6 @@ export const TodoImportModal = ({ onClose }: TodoImportModalProps) => {
           </ul>
         </div>
       )}
-    </Modal>
+    </ImportModal>
   );
 };

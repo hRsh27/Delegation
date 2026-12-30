@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Check, Flame, Minus, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ADMIN_AREA_ROLES } from '../../api/auth';
 import { InlineError, PeriodStepper, Skeleton, SlidingTabs } from '../../components';
 import { PANEL_CLASS } from '../../components/entityCard';
 import { useAuth } from '../../context/AuthContext';
@@ -22,7 +23,7 @@ const STREAK_SHORT: Partial<Record<StreakKind, string>> = { checklist: 'Chk', ti
 /** About a year of four-week steps. */
 const MAX_BLOCKS_BACK = 12;
 
-const HISTORY_ROLES = new Set(['ADMIN', 'PC', 'MANAGER', 'SENIOR', 'OWNER']);
+const HISTORY_ROLES = new Set(['ADMIN', 'PC', 'MANAGER', 'SENIOR']);
 
 const dayIndex = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 const DAY_LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -204,7 +205,7 @@ export const StreakGoalCard = () => {
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-1.5 lg:max-w-2xl lg:flex-1">
+        <div className="flex min-w-0 flex-col gap-1.5 lg:flex-1">
           <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <h3 className="sr-only">Day by day</h3>
             <PeriodStepper
@@ -289,6 +290,7 @@ export const StreakGoalCard = () => {
           userId={user.id}
           today={today}
           canSeeHistory={HISTORY_ROLES.has(user.role)}
+          canSeeMissed={ADMIN_AREA_ROLES.includes(user.role)}
           onIndexChange={setOpenIndex}
           onClose={() => setOpenIndex(null)}
         />

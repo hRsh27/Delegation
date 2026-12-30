@@ -7,16 +7,15 @@ interface ChecklistHeadlineProps {
   total:      number;
   progress:   number;
   overdue:    boolean;
-  isComplete: boolean;
   compliance: number | null;
   className?: string;
 }
 
-export const ChecklistHeadline = ({ done, total, progress, overdue, isComplete, compliance, className }: ChecklistHeadlineProps) => (
+export const ChecklistHeadline = ({ done, total, progress, overdue, compliance, className }: ChecklistHeadlineProps) => (
   <div className={cn('flex flex-col gap-2 tabular-nums', className)}>
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <span className="flex items-baseline gap-2.5">
-        <span className={cn('t-stat font-display font-bold leading-none', instanceProgressToneClass(overdue, isComplete))}>{progress}%</span>
+        <span className={cn('t-stat font-display font-bold leading-none', instanceProgressToneClass(overdue, progress === 100))}>{progress}%</span>
         <span className="t-meta font-medium text-text-secondary">{total === 0 ? 'All not applicable' : `${done} of ${total} done`}</span>
       </span>
       {compliance !== null && (

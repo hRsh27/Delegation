@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Hand } from 'lucide-react';
-import { Button, useConfirm } from '../../../components';
+import { Button } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { haptic } from '../../../lib/haptics';
-import { useClaimTicketMutation, useHeadClaimTicketMutation } from '../hook';
+import { useHeadClaimTicketMutation } from '../hook';
 import { HeadAssignDialog } from './HeadAssignDialog';
-import { canClaim, canHeadDecide, tatText } from './ticketClaim';
+import { canClaim, canHeadDecide } from './ticketClaim';
+import { useClaimTicket } from './useClaimTicket';
 import type { Ticket } from '../../../api/ticket';
 
 interface CardClaimActionProps {
@@ -15,26 +16,13 @@ interface CardClaimActionProps {
 
 export const CardClaimAction = ({ ticket, departmentName }: CardClaimActionProps) => {
   const { user } = useAuth();
-  const confirm = useConfirm();
-  const claim = useClaimTicketMutation();
+  const { claim, isClaiming } = useClaimTicket(ticket);
   const headClaim = useHeadClaimTicketMutation();
   const [assigning, setAssigning] = useState(false);
 
   const mine = canClaim(user, ticket);
   const head = canHeadDecide(user, ticket);
   const claimedByMe = !!user && ticket.headClaimedBy === user.id;
-  const time = tatText(ticket.tatHours);
-
-  const takeIt = async () => {
-    const ok = await confirm({
-      title: 'Claim this ticket?',
-      description: `It becomes yours and the clock starts now.${time ? ` You have ${time} to finish it.` : ''}`,
-      confirmLabel: 'Claim it',
-    });
-    if (!ok) return;
-    haptic('tap');
-    claim.mutate({ id: ticket.id });
-  };
 
   const takeCharge = () => {
     haptic('tap');
@@ -43,8 +31,8 @@ export const CardClaimAction = ({ ticket, departmentName }: CardClaimActionProps
 
   if (mine) {
     return (
-      <Button variant="primary" size="sm" isLoading={claim.isPending} onClick={() => { void takeIt(); }} className="h-9 shrink-0 font-display font-semibold max-sm:h-11">
-        {!claim.isPending && <Hand size={14} aria-hidden />}
+      <Button variant="primary" size="sm" isLoading={isClaiming} onClick={() => { void claim(); }} className="h-9 shrink-0 font-display font-semibold max-sm:h-11 max-sm:w-full">
+        {!isClaiming && <Hand size={16} aria-hidden />}
         Claim
       </Button>
     );
@@ -59,9 +47,9 @@ export const CardClaimAction = ({ ticket, departmentName }: CardClaimActionProps
         size="sm"
         isLoading={headClaim.isPending}
         onClick={() => (claimedByMe ? setAssigning(true) : takeCharge())}
-        className="h-9 shrink-0 font-display font-semibold max-sm:h-11"
+        className="h-9 shrink-0 font-display font-semibold max-sm:h-11 max-sm:w-full"
       >
-        {!headClaim.isPending && <Hand size={14} aria-hidden />}
+        {!headClaim.isPending && <Hand size={16} aria-hidden />}
         {claimedByMe ? 'Assign' : 'Claim and assign'}
       </Button>
       {assigning && <HeadAssignDialog ticket={ticket} departmentName={departmentName} onClose={() => setAssigning(false)} />}

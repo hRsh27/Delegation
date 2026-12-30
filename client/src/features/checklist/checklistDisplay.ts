@@ -2,7 +2,9 @@ import { CircleDashed, Eye, Send, ShieldCheck, ShieldX, type LucideIcon } from '
 import type { ChecklistRecurrence } from '../../api/checklistDefinitions';
 import type { ChecklistVerificationStatus, ChecklistInstanceItem } from '../../api/checklistInstances';
 import type { StatusChipStatus } from '../../components/statusChip';
-import { runScores } from './checklistCompliance';
+import { isFinishedOnMarks, isPointsScored, scoresOf } from './pointsScore';
+import { countedItems } from './photoOwed';
+import { isSubmittedStatus } from './instance/PhotoRemovalContext';
 import { GOOD_FROM, FAIR_FROM } from '../../lib/scoreBands';
 import { ORG_TZ_OFFSET_MS, orgDayKey, startOfOrgDay } from './orgTime';
 import { formatClock12, formatDayMonth, formatDayMonthUtc, formatDayMonthYear, formatDayMonthYearUtc, formatDayTimeUtc, formatDayYearTime } from '../../lib/dateFormat';
@@ -25,10 +27,10 @@ export const formatDate = (iso: string) => formatDayMonthYearUtc(new Date(iso));
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** "Exhibition" for a run on an exhibition day (whole-exhibition or fresh each day), else the recurrence name. */
-export const runCadenceLabel = (instance: { recurrence: keyof typeof RECURRENCE_LABEL; periodStart: string; periodEnd: string; exhibition?: boolean }): string =>
+export const runCadenceLabel = (instance: { recurrence: keyof typeof RECURRENCE_LABEL; periodStart: string; periodEnd: string; exhibition?: boolean; scoringMode?: string | null }): string =>
   instance.exhibition || (instance.recurrence === 'DAILY' && new Date(instance.periodEnd).getTime() - new Date(instance.periodStart).getTime() > DAY_MS)
     ? 'Exhibition'
-    : RECURRENCE_LABEL[instance.recurrence];
+    : isPointsScored(instance) ? `${RECURRENCE_LABEL[instance.recurrence]} audit` : RECURRENCE_LABEL[instance.recurrence];
 
 export const formatPeriodSpan = (instance: { periodStart: string; periodEnd: string }, short = false): string => {
   const fmt = short ? formatDateShort : formatDate;
@@ -46,9 +48,14 @@ export const formatDateTime = (iso: string) => {
 
 export const formatTimeOnly = (iso: string) => formatClock12(new Date(iso));
 
-/** The shortest readable due time for a phone row: "6:30 PM" when it falls today, else "14 Dec". */
-export const formatShortDue = (ms: number, now: number): string =>
-  new Date(ms).toDateString() === new Date(now).toDateString() ? formatClock12(new Date(ms)) : formatDayMonth(new Date(ms));
+/** The shortest readable due time for a phone row: "6:30 PM" when it falls today, else "14 Dec". Midnight closes the day before it. */
+export const formatShortDue = (ms: number, now: number): string => {
+  const due = new Date(ms);
+  const wholeDay = due.getHours() === 0 && due.getMinutes() === 0;
+  const lastDay = wholeDay ? new Date(ms - 1) : due;
+  if (lastDay.toDateString() !== new Date(now).toDateString()) return formatDayMonth(lastDay);
+  return wholeDay ? 'today' : formatClock12(due);
+};
 
 /** The calendar date in the viewer's own time zone. */
 export const formatDateLocal = (iso: string) => formatDayMonthYear(new Date(iso));
@@ -75,13 +82,16 @@ export const VERIFICATION_STATUS_LABEL: Record<ChecklistVerificationStatus, stri
 };
 
 export const VERIFICATION_CHIP: Record<ChecklistVerificationStatus, { icon: LucideIcon; tone: string }> = {
-  NOT_SUBMITTED: { icon: CircleDashed, tone: 'bg-text-light' },
-  PENDING_APPROVAL: { icon: Eye, tone: 'bg-primary-600' },
-  APPROVED: { icon: ShieldCheck, tone: 'bg-success' },
-  REJECTED: { icon: ShieldX, tone: 'bg-danger' },
+  NOT_SUBMITTED: { icon: CircleDashed, tone: 'bg-coral-500' },
+  PENDING_APPROVAL: { icon: Eye, tone: 'bg-status-verify' },
+  APPROVED: { icon: ShieldCheck, tone: 'bg-success-strong' },
+  REJECTED: { icon: ShieldX, tone: 'bg-alert' },
 };
 
-const verificationChipFor = (status: ChecklistVerificationStatus, isComplete: boolean): { icon: LucideIcon; tone: string; label: string } => {
+const verificationChipFor = (run: Pick<ViewableInstance, 'verificationStatus' | 'scoringMode' | 'verifiedAt'>, isComplete: boolean, draft: boolean): { icon: LucideIcon; tone: string; label: string } => {
+  const status = run.verificationStatus;
+  if (isFinishedOnMarks(run)) return { icon: Send, tone: VERIFICATION_CHIP.APPROVED.tone, label: 'Submitted' };
+  if (draft) return { icon: Send, tone: 'bg-alert', label: 'Draft, not submitted' };
   if (isComplete && status === 'NOT_SUBMITTED') return { icon: Send, tone: 'bg-warning', label: 'Ready to submit' };
   if (isComplete && status === 'REJECTED') return { icon: Send, tone: 'bg-warning', label: 'Fixed, submit again' };
   return { ...VERIFICATION_CHIP[status], label: VERIFICATION_STATUS_LABEL[status] };
@@ -126,8 +136,8 @@ export const smallInverseRateToneClass = (rate: number) => {
 };
 
 export const instanceProgressToneClass = (overdue: boolean, isComplete: boolean) => {
-  if (isComplete) return 'text-success';
   if (overdue) return 'text-danger';
+  if (isComplete) return 'text-success';
   return 'text-primary-600 dark:text-primary-400';
 };
 
@@ -138,6 +148,7 @@ type InstanceWindow = {
   cutoffTime: string | null;
   lateUntilTime?: string | null;
   lateDays?: number;
+  staysOpen?: boolean;
 };
 
 export { ORG_TZ_OFFSET_MS, orgDayKey, orgWeekday, setOrgTzOffsetMinutes } from './orgTime';
@@ -168,12 +179,16 @@ export const instanceDeadline = (instance: InstanceWindow): number => {
   return deadline.getTime() - ORG_TZ_OFFSET_MS;
 };
 
+// A date nobody reaches, the same one the server uses.
+const NEVER_CLOSES_MS = Date.parse('2999-12-31');
+
 const toMinutes = (time: string): number => {
   const [hours, minutes] = time.split(':').map(Number);
   return hours * 60 + minutes;
 };
 
 export const instanceClosing = (instance: InstanceWindow): number => {
+  if (instance.staysOpen) return NEVER_CLOSES_MS;
   const deadline = instanceDeadline(instance);
   if (instance.lateDays) return deadline + instance.lateDays * DAY_MS;
   if (!instance.lateUntilTime || !instance.cutoffTime) return deadline;
@@ -182,10 +197,11 @@ export const instanceClosing = (instance: InstanceWindow): number => {
 };
 
 export const isInstanceInLateWindow = (instance: InstanceWindow, isComplete: boolean, now: number = Date.now()): boolean =>
-  (!!instance.lateUntilTime || !!instance.lateDays) && !isComplete && instanceDeadline(instance) <= now && now < instanceClosing(instance);
+  (!!instance.lateUntilTime || !!instance.lateDays || !!instance.staysOpen) && !isComplete && instanceDeadline(instance) <= now && now < instanceClosing(instance);
 
-
+/** When a late run stops taking answers. Nothing for one that stays open until it is submitted. */
 export const instanceLateUntilLabel = (instance: InstanceWindow): string | null => {
+  if (instance.staysOpen) return null;
   if (instance.lateDays) return `the end of ${formatDayMonthUtc(new Date(new Date(instance.periodStart).getTime() + instance.lateDays * DAY_MS))}`;
   return instance.lateUntilTime ? formatClockTime(instance.lateUntilTime) : null;
 };
@@ -281,8 +297,18 @@ export const isChecklistVisibleInWindow = (
   const complete = instance.items.length > 0 && instance.items.every((i) => i.isDone);
   return instanceDeadline(instance) > now
     || isInstanceDoneRecently(instance, now)
-    || isInstanceEndedToday(instance, now)
     || isInstanceInLateWindow(instance, complete, now);
+};
+
+/** An audit that was sent in or closed on an earlier day. From then on it is read in the audit history. */
+export const isPastAudit = (
+  instance: EndableInstance & { scoringMode?: string | null; submittedAt?: string | null },
+  now: number = Date.now(),
+): boolean => {
+  if (!isPointsScored(instance)) return false;
+  const today = instanceStartOfOrgDay(now);
+  const sentIn = isSubmittedStatus(instance.verificationStatus) && !!instance.submittedAt && Date.parse(instance.submittedAt) < today;
+  return sentIn || (isInstanceEnded(instance, now) && instanceClosing(instance) <= today);
 };
 
 const END_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -323,7 +349,10 @@ export type InstanceView = {
   done: number;
   total: number;
   progress: number;
+  /** Every question is answered. It may still have to be submitted. */
   isComplete: boolean;
+  /** Every question is answered, the deadline has passed, and nobody submitted it. */
+  draft: boolean;
   overdue: boolean;
   chipStatus: Extract<StatusChipStatus, 'completed' | 'overdue' | 'due'>;
   progressStatus: InstanceProgressStatus;
@@ -341,12 +370,14 @@ export type InstanceView = {
   dueInDays: number | null;
 };
 
-type ViewableInstance = InstanceWindow & { items: ChecklistInstanceItem[]; verificationStatus: ChecklistVerificationStatus; completedFirstAt?: string | null };
+type ViewableInstance = InstanceWindow & { items: ChecklistInstanceItem[]; verificationStatus: ChecklistVerificationStatus; completedFirstAt?: string | null; scoringMode?: string | null; verifiedAt?: string | null };
 
 export const getInstanceView = (instance: ViewableInstance, now: number = Date.now()): InstanceView => {
-  const scores = runScores(instance.items);
+  const scores = scoresOf({ ...instance, items: countedItems(instance) });
   const isComplete = instance.items.length > 0 && instance.items.every(i => i.isDone || i.isNotApplicable);
-  const overdue = isInstanceOverdue(instance, isComplete, now);
+  const finished = isComplete && isSubmittedStatus(instance.verificationStatus);
+  const overdue = isInstanceOverdue(instance, finished, now);
+  const draft = overdue && isComplete && instance.verificationStatus === 'NOT_SUBMITTED';
   const closed = !isComplete
     && instance.verificationStatus !== 'REJECTED'
     && (instance as { recurrence?: string }).recurrence !== 'ONE_TIME'
@@ -356,22 +387,38 @@ export const getInstanceView = (instance: ViewableInstance, now: number = Date.n
     total: scores.total,
     progress: scores.completion,
     isComplete,
+    draft,
     overdue,
-    chipStatus: isComplete ? 'completed' : overdue ? 'overdue' : 'due',
-    progressStatus: isComplete ? 'COMPLETED' : scores.done > 0 ? 'IN_PROGRESS' : 'TODO',
+    chipStatus: finished ? 'completed' : overdue ? 'overdue' : 'due',
+    progressStatus: finished ? 'COMPLETED' : scores.done > 0 ? 'IN_PROGRESS' : 'TODO',
     compliance: scores.compliance,
     scored: scores.scored,
     good: scores.good,
-    verification: verificationChipFor(instance.verificationStatus, isComplete),
+    verification: verificationChipFor(instance, isComplete, draft),
     deadlineTime: formatDeadlineTime(instance),
     doneLate: isComplete && !!instance.completedFirstAt && new Date(instance.completedFirstAt).getTime() > instanceDeadline(instance),
     inLateWindow: isInstanceInLateWindow(instance, isComplete, now),
     lateUntil: instanceLateUntilLabel(instance),
     closed,
-    closedAt: closed ? formatDayTimeUtc(new Date(instanceClosing(instance) + ORG_TZ_OFFSET_MS)) : null,
+    closedAt: closed ? describeInstanceEnd(instanceClosing(instance)) : null,
     opensOn: instanceOpensOnLaterDay(instance),
     dueInDays: instanceDueInDays(instance, now),
   };
+};
+
+/** A run given ahead of its opening day has no due or overdue signal yet, only the day it opens. */
+export const isNotOpenYet = (view: Pick<InstanceView, 'opensOn' | 'dueInDays'>): boolean => !!view.opensOn && view.dueInDays === null;
+
+/** Finished or handed in, so what matters now is the approval and no longer the deadline. */
+export const isUnderReview = (instance: { verificationStatus: ChecklistVerificationStatus }, view: Pick<InstanceView, 'isComplete'>): boolean =>
+  view.isComplete || instance.verificationStatus !== 'NOT_SUBMITTED';
+
+/** "7:30 PM" when the run is due on the one day it already shows, else the day and time. */
+export const formatDueShort = (instance: InstanceWindow & { recurrence: ChecklistRecurrence }): string | null => {
+  if (!instance.cutoffTime) return null;
+  const oneDay = isDatedRecurrence(instance.recurrence) || new Date(instance.periodEnd).getTime() - new Date(instance.periodStart).getTime() <= DAY_MS;
+  const nextDay = !!instance.opensTime && instance.cutoffTime < instance.opensTime;
+  return oneDay && !nextDay ? formatClockTime(instance.cutoffTime) : formatDeadlineTime(instance);
 };
 
 type FlaggableItem = Pick<ChecklistInstanceItem, 'itemType' | 'booleanAnswer' | 'yesActions' | 'noActions'>;

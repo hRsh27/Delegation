@@ -57,6 +57,8 @@ export const holidays = mysqlTable(
     id: varchar('id', { length: 191 }).primaryKey().$defaultFn(() => createId()),
     date: varchar('date', { length: 10 }).notNull(),
     name: varchar('name', { length: 191 }).notNull(),
+    /** Departments that still work that day, their sub-departments included. Empty means everyone is off. */
+    openDepartmentIds: json('openDepartmentIds').$type<string[]>().notNull().default([]),
     createdBy: varchar('createdBy', { length: 191 }).notNull(),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
     updatedAt: datetime('updatedAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
@@ -99,9 +101,17 @@ export const departments = mysqlTable(
   'Department',
   {
     id: varchar('id', { length: 191 }).primaryKey().$defaultFn(() => createId()),
+    /** The full name, unique everywhere: "Sales · Rohru", or "Sales › Gold · Rohru" for a sub-department. Built, never typed. */
     name: varchar('name', { length: 191 }).notNull(),
+    /** The department's own name: "Sales", or "Gold" for the sub-department of Sales. */
+    shortName: varchar('shortName', { length: 191 }).notNull(),
     isActive: boolean('isActive').notNull().default(true),
+    /** The store this department sits in; none for a company-wide one. */
     storeId: varchar('storeId', { length: 191 }).references(() => stores.id),
+    /** The department this one sits inside, one level deep. A sub-department is always in its parent's store. */
+    parentId: varchar('parentId', { length: 191 }).references((): AnyMySqlColumn => departments.id),
+    /** The department in any store this one reports to, one level deep. That head approves its checklists, and its score counts there. */
+    reportsToId: varchar('reportsToId', { length: 191 }).references((): AnyMySqlColumn => departments.id),
     headOptional: boolean('headOptional').notNull().default(false),
     alarmReminders: boolean('alarmReminders').notNull().default(false),
     /** Every question on this team's checklists may be marked not applicable. */
@@ -115,6 +125,19 @@ export const departments = mysqlTable(
     updatedAt: datetime('updatedAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
   },
   (table) => [uniqueIndex('Department_name_key').on(table.name)],
+);
+
+/** What people do in a department or sub-department, like Cashier. */
+export const occupations = mysqlTable(
+  'Occupation',
+  {
+    id: varchar('id', { length: 191 }).primaryKey().$defaultFn(() => createId()),
+    departmentId: varchar('departmentId', { length: 191 }).notNull().references(() => departments.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 191 }).notNull(),
+    createdAt: datetime('createdAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
+    updatedAt: datetime('updatedAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
+  },
+  (table) => [uniqueIndex('Occupation_departmentId_name_key').on(table.departmentId, table.name)],
 );
 
 export const customRoles = mysqlTable(
@@ -144,6 +167,8 @@ export const users = mysqlTable(
     gender: mysqlEnum('gender', GENDERS),
     dressTypeId: varchar('dressTypeId', { length: 191 }).references(() => dressTypes.id, { onDelete: 'set null' }),
     departmentId: varchar('departmentId', { length: 191 }).references(() => departments.id),
+    /** From their department's list, or the list of the department around it. */
+    occupationId: varchar('occupationId', { length: 191 }).references(() => occupations.id, { onDelete: 'set null' }),
     storeId: varchar('storeId', { length: 191 }).references(() => stores.id),
     reportsToId: varchar('reportsToId', { length: 191 }).references((): AnyMySqlColumn => users.id, { onDelete: 'set null' }),
     isActive: boolean('isActive').notNull().default(true),
@@ -213,6 +238,7 @@ export const categories = mysqlTable(
     departmentId: varchar('departmentId', { length: 191 }).notNull().references(() => departments.id),
     tatHours: float('tatHours'),
     priority: mysqlEnum('priority', ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']),
+    icon: varchar('icon', { length: 32 }),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
     updatedAt: datetime('updatedAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
   },
@@ -288,6 +314,10 @@ export const settings = mysqlTable('Settings', {
   autoCloseDays: int('autoCloseDays').notNull().default(3),
   employeeIdPrefix: varchar('employeeIdPrefix', { length: 16 }).notNull().default('EMP'),
   employeeIdNext: int('employeeIdNext').notNull().default(1),
+  categoryDepartmentId: varchar('categoryDepartmentId', { length: 191 }).references(() => departments.id, { onDelete: 'set null' }),
+  categoryPriority: mysqlEnum('categoryPriority', ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']),
+  categoryTatHours: float('categoryTatHours'),
+  categoryHeadWhenBlank: boolean('categoryHeadWhenBlank').notNull().default(true),
   createdAt: datetime('createdAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
   updatedAt: datetime('updatedAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),
 });
@@ -534,7 +564,7 @@ export const personLeaves = mysqlTable(
     reminderSentAt: datetime('reminderSentAt', { mode: 'date' }),
     decidedBy: varchar('decidedBy', { length: 191 }),
     decidedAt: datetime('decidedAt', { mode: 'date' }),
-    // Approved by the system because nobody decided in time, rather than by decidedBy.
+    // Only on older leave: the system used to approve what nobody decided in time.
     autoApproved: boolean('autoApproved').notNull().default(false),
     declineNote: varchar('declineNote', { length: 191 }),
     createdBy: varchar('createdBy', { length: 191 }).notNull(),

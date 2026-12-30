@@ -4,7 +4,6 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import {
   ChevronDown,
-  Eye,
   LayoutDashboard,
   LogOut,
   Moon,
@@ -14,10 +13,11 @@ import {
   User,
 } from 'lucide-react';
 import { NotificationBell } from '../notifications/NotificationBell';
-import { ViewAsPicker } from '../viewAs/ViewAsPicker';
+import { PreviewButton } from '../viewAs/PreviewButton';
+import { BrandLogo } from '../../components/brandLogo';
 import { Dropdown, type DropdownAction } from '../../components/dropdown';
 import { HeaderHeading } from '../../components/layout/HeaderHeading';
-import { greeting, headerDate } from '../dashboard/dashboardDisplay';
+import { headerDate } from '../dashboard/dashboardDisplay';
 import { useIsMobile } from '../../lib/useMediaQuery';
 import { ROLE_META } from './roleBadge';
 import { cn } from '@/lib/utils';
@@ -36,12 +36,12 @@ const roleLabel = (role: Role) => ROLE_META[role]?.label ?? role;
 interface AdminHeaderProps {
   onToggleSidebar: () => void;
   pageLabel: string;
+  phoneLabel?: string;
 }
 
-export const AdminHeader = ({ onToggleSidebar, pageLabel }: AdminHeaderProps) => {
+export const AdminHeader = ({ onToggleSidebar, pageLabel, phoneLabel = pageLabel }: AdminHeaderProps) => {
   const { theme, toggleTheme } = useTheme();
-  const { user, logout, realUser } = useAuth();
-  const [picking, setPicking] = useState(false);
+  const { user, logout } = useAuth();
 
   const initials = (user?.name ?? 'U')
     .split(' ')
@@ -49,7 +49,6 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel }: AdminHeaderProps) =>
     .slice(0, 2)
     .join('')
     .toUpperCase();
-  const firstName = user?.name?.split(' ')[0];
 
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -73,16 +72,24 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel }: AdminHeaderProps) =>
           <button
             id="admin-sidebar-toggle"
             onClick={onToggleSidebar}
-            className={cn('inline-flex', ICON_BUTTON, 'border border-border/60 bg-surface-hover/50')}
-            title="Toggle navigation sidebar"
-            aria-label="Toggle navigation sidebar"
+            className={cn('inline-flex md:hidden', ICON_BUTTON, 'border border-border/60 bg-surface-hover/50')}
+            title="Open menu"
+            aria-label="Open menu"
           >
             <PanelLeft size={20} strokeWidth={2} />
           </button>
 
+          <Link to="/" title="KaryaOS home" className="hidden shrink-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 md:inline-flex">
+            {/* Tablets have room for the mark only; the full name would run into the page title. */}
+            <span className="inline-flex lg:hidden"><BrandLogo className="size-9" showWordmark={false} /></span>
+            <span className="hidden lg:inline-flex"><BrandLogo className="size-9" textClassName="text-xl" /></span>
+          </Link>
+
+          <span className="hidden h-7 w-px shrink-0 bg-border/70 md:block" aria-hidden="true" />
+
           <Link
             to="/"
-            className={`${ICON_BUTTON} w-auto gap-1.5 px-3 hidden sm:inline-flex`}
+            className={`${ICON_BUTTON} w-auto pointer-coarse:w-auto shrink-0 gap-1.5 px-3 hidden sm:inline-flex`}
             title="Back to your dashboard"
           >
             <LayoutDashboard size={16} strokeWidth={2} />
@@ -92,25 +99,15 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel }: AdminHeaderProps) =>
           <span className="hidden sm:block h-7 w-px shrink-0 bg-border/70" aria-hidden="true" />
 
           <div className="sm:hidden flex flex-col min-w-0 leading-tight">
-            <span className="t-card font-display font-bold text-text tracking-tight truncate">{pageLabel || 'Admin'}</span>
+            <span className="t-card font-display font-bold text-text tracking-tight truncate">{phoneLabel}</span>
             <span className="t-meta font-medium text-text-muted">{currentDate}</span>
           </div>
-          <HeaderHeading title={`${greeting(now)}${firstName ? `, ${firstName}` : ''}`} date={currentDate} />
+          <HeaderHeading title={pageLabel} date={currentDate} />
         </div>
 
         <div className="flex items-center gap-1 sm:gap-3 ml-auto shrink-0">
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {realUser?.role === 'ADMIN' && (
-              <button
-                type="button"
-                onClick={() => setPicking(true)}
-                className={cn('inline-flex', ICON_BUTTON, 'border border-border/60 bg-surface-hover/50 text-text-secondary hover:bg-surface-hover hover:text-text')}
-                title="Preview the app as someone else"
-                aria-label="Preview as a person"
-              >
-                <Eye size={18} strokeWidth={2.25} />
-              </button>
-            )}
+            <PreviewButton className={cn('inline-flex', ICON_BUTTON, 'border border-border/60 bg-surface-hover/50 text-text-secondary hover:bg-surface-hover hover:text-text')} />
             <NotificationBell badgeRing={false} />
             <button
               onClick={toggleTheme}
@@ -152,7 +149,6 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel }: AdminHeaderProps) =>
           )}
         </div>
       </div>
-      {picking && <ViewAsPicker onClose={() => setPicking(false)} />}
     </header>
   );
 };

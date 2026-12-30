@@ -1,72 +1,67 @@
 import { memo } from 'react';
 import { activateOnKey } from '../../../components/dataTable';
-import { TagChip } from '../../../components/tagChip';
 import {
-  WORK_CARD_CLASS, WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, WorkPill, workNumber, type WorkPillTone,
+  DeclinedNote, TatText, WORK_CARD_CLASS, WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, workNumber,
 } from '../../../components/workCard';
 import { getChecklistProgress } from '../../../lib/checklistProgress';
-import { timeAgo } from '../../../lib/ticketProgress';
+import { formatDayMonth } from '../../../lib/dateFormat';
 import { useSharedNow } from '../../../lib/useSharedNow';
+import { isClaimable } from '../claim/ticketClaim';
 import { usePrefetchTicket } from '../hook';
-import { PRIORITY_CONFIG, formatDueLabel, ticketCategoryText, ticketCode } from '../ticketDisplay';
+import { ticketCategoryText, ticketCode, ticketTat } from '../ticketDisplay';
 import { TicketFlowChips } from '../TicketFlowChips';
-import { TicketCardClaim, TicketCardClaimChips, TicketCardNote, TicketCardStatus, TicketCardTat } from './TicketCardParts';
+import { TicketCardClaim, TicketCardClaimChips, TicketCardPriority, TicketCardStatus, TicketCardTags } from './TicketCardParts';
 import type { Ticket } from '../../../api/ticket';
 
 interface TicketListCardProps {
   ticket: Ticket;
+  /** Its place in the whole list, across the groups. */
   index: number;
   onOpen: (ticket: Ticket) => void;
   departmentName?: string;
   hideAssignee?: boolean;
 }
 
-const PRIORITY_PILL: Record<Ticket['priority'], WorkPillTone> = {
-  LOW: 'neutral',
-  MEDIUM: 'priorityMedium',
-  HIGH: 'priorityHigh',
-  CRITICAL: 'priorityCritical',
-};
+const TicketTat = ({ ticket }: { ticket: Ticket }) => <TatText state={ticketTat(ticket, useSharedNow()).state} className="ml-auto" />;
 
+/** The same card as a delegation: number, code and status, then the title, who and when, and what needs attention. */
 const TicketListCardComponent = ({ ticket, index, onOpen, departmentName, hideAssignee = false }: TicketListCardProps) => {
   const { progress } = getChecklistProgress(ticket.checklists);
-  const prefetchHandlers = usePrefetchTicket(ticket.id);
-  const now = useSharedNow();
   const meta = [
-    !hideAssignee && (ticket.assignee?.firstName ?? 'Nobody yet'),
+    !hideAssignee && (ticket.assignee?.firstName ?? (isClaimable(ticket) ? 'Open to claim' : 'Nobody yet')),
     departmentName,
-    formatDueLabel(ticket)?.text ?? `Sent ${timeAgo(ticket.createdAt, now)}`,
-    progress !== null && `${progress}% checked`,
     ticketCategoryText(ticket),
+    ticket.tatDueAt && `Due ${formatDayMonth(new Date(ticket.tatDueAt))}`,
+    progress !== null && `${progress}% checked`,
   ].filter(Boolean).join(' • ');
 
   return (
     <div
       role="button"
       tabIndex={0}
-      {...prefetchHandlers}
       onClick={() => onOpen(ticket)}
-      onKeyDown={activateOnKey(() => onOpen(ticket))}
+      onKeyDown={activateOnKey<HTMLDivElement>(() => onOpen(ticket))}
+      {...usePrefetchTicket(ticket.id)}
       className={WORK_CARD_CLASS}
     >
       <div className="flex min-w-0 items-center gap-2">
         <span className={WORK_NUMBER_CLASS}>{workNumber(index)}</span>
         <span className={WORK_CODE_CLASS}>{ticketCode(ticket.id)}</span>
-        <span className="ml-auto flex shrink-0"><TicketCardStatus ticket={ticket} pill /></span>
+        <span className="ml-auto flex min-w-0"><TicketCardStatus ticket={ticket} /></span>
       </div>
 
-      <span className={WORK_CARD_TITLE_CLASS}>{ticket.title}</span>
-      <span className={WORK_META_CLASS} title={meta}>{meta}</span>
-      <TicketCardNote ticket={ticket} oneLine />
+      <span data-view-key={ticket.id} className={WORK_CARD_TITLE_CLASS}>{ticket.title}</span>
+      {meta && <span className={WORK_META_CLASS} title={meta}>{meta}</span>}
+      {ticket.declinedAt && ticket.declineReason && <DeclinedNote reason={ticket.declineReason} by={ticket.decliner?.firstName} oneLine />}
 
       <div className="flex min-w-0 flex-wrap items-center gap-2 pt-1">
-        <WorkPill label={PRIORITY_CONFIG[ticket.priority].label} tone={ticket.status === 'CLOSED' || ticket.status === 'PENDING_APPROVAL' ? 'muted' : PRIORITY_PILL[ticket.priority]} />
-        <TicketFlowChips ticket={ticket} />
+        <TicketCardPriority ticket={ticket} />
+        <TicketFlowChips ticket={ticket} attentionOnly />
         <TicketCardClaimChips ticket={ticket} />
-        {ticket.tags.slice(0, 2).map((tag) => <TagChip key={tag.id} tag={tag} />)}
-        {!ticket.declinedAt && <TicketCardTat ticket={ticket} />}
-        <TicketCardClaim ticket={ticket} departmentName={departmentName} />
+        <TicketCardTags ticket={ticket} />
+        <TicketTat ticket={ticket} />
       </div>
+      <TicketCardClaim ticket={ticket} departmentName={departmentName} />
     </div>
   );
 };

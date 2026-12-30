@@ -1,29 +1,31 @@
-import { memo, useCallback, useMemo, useState } from 'react';
-import { Flag, CornerUpLeft, CheckCircle2, Ticket, ChevronDown, ArrowDownToLine } from 'lucide-react';
-import { FigureCard, type FigureTone } from '../dashboard/FigureCard';
-import { itemFlags } from '../checklist/instance/reviewFlags';
-import { GOOD_FROM, FAIR_FROM } from '../../lib/scoreBands';
-import { Collapse, IconChip, Modal, NoticeBanner, PANEL_CLASS } from '../../components';
+import { memo, startTransition, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { CornerUpLeft, MessageSquarePlus, Ticket } from 'lucide-react';
+import { Button, IconChip, Modal, PANEL_CLASS, SlidingTabs, VerificationNoteBanner } from '../../components';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../context/AuthContext';
-import { useMediaQuery } from '../../lib/useMediaQuery';
-import { formatPeriodSpan, formatDateLocal, formatTimeOnly } from '../checklist/checklistDisplay';
+import { itemFlags } from '../checklist/instance/reviewFlags';
 import { DetailItemRow } from '../checklist/instance/ChecklistDetailItemRow';
 import { PhotoReviewContext } from '../checklist/instance/photoReviewContext';
 import { canWaiveRun } from '../checklist/instance/canWaive';
 import { answerRightsOf } from '../checklist/instance/answerRights';
 import { ReviewEditsProvider } from '../checklist/instance/ReviewEditsProvider';
 import { ReviewEditBar } from '../checklist/instance/ReviewEditBar';
-import { CompletedGroup } from '../checklist/instance/CompletedGroup';
-import { ComplianceMeter } from './ComplianceMeter';
-import { PersonContext } from './PersonContext';
 import { ReviewActions } from '../checklist/instance/ReviewActions';
+import { AuditSections } from '../checklist/instance/AuditScorePanel';
+import { AuditRunContext } from '../checklist/instance/itemNumber';
+import { NO_MARKS_TEXT, marksOptions, type MarksShow } from '../checklist/instance/marksFilter';
+import { isPointsScored, markStateOf } from '../checklist/pointsScore';
 import { approveLabelFor } from '../checklist/approvalStage';
 import { CorrectionDialog } from './CorrectionDialog';
 import { ApprovalRemarksDialog } from './ApprovalRemarksDialog';
+import { PlainAnswerRow } from './PlainAnswerRow';
+import { ReviewFacts } from './ReviewFacts';
+import { ReviewProgress } from './ReviewProgress';
 import type { ItemRemark } from './decisionRequests';
-import { ReviewScoreStrip } from './ReviewScoreStrip';
 import { projectReviewScores } from './reviewScore';
+import { isPlainAnswer, reviewQuestions } from './reviewQuestions';
+import { StandInNote } from '../checklist/instance/StandInNote';
+import { sentLine } from './sentLine';
 import { pickDefaults, runCorrectionItems, type CorrectionItem, type PickDefaults, type SendBackPayload } from './correctionItems';
 import type { ReviewDraft } from './useReviewDraft';
 import type { ChecklistRow } from './verificationModel';
@@ -31,28 +33,19 @@ import type { ChecklistInstanceItem } from '../../api/checklistInstances';
 
 export type { SendBackPayload } from './correctionItems';
 
-const rateTone = (rate: number): FigureTone => (rate >= GOOD_FROM ? 'good' : rate >= FAIR_FROM ? 'fair' : 'bad');
+/** Questions in the first paint. The rest follow right after, so the review opens at once. */
+const FIRST_QUESTIONS = 4;
 
-const CHECKED_OPEN_MS = 280;
+const NONE: ReadonlySet<string> = new Set();
+const NO_PICKS: Readonly<Record<string, string>> = {};
+const ignore = () => {};
 
-const FIGURE_TONE: Readonly<Record<FigureTone, string>> = { good: 'text-success', fair: 'text-warning', bad: 'text-danger', plain: 'text-text' };
-
-const SummaryFigure = ({ label, value, tone }: { label: string; value: string; tone: string }) => (
-  <span className="flex min-w-0 flex-col items-center gap-0.5 px-1 text-center">
-    <span className="t-meta font-display font-semibold text-text-muted">{label}</span>
-    <span className={cn('t-stat font-display font-bold tabular-nums leading-none', tone)}>{value}</span>
-  </span>
-);
-
-const useReviewProgress = (row: ChecklistRow, draft: ReviewDraft) => {
-  const items = row.instance.items;
-  const scores = useMemo(() => projectReviewScores(items, draft.pickedSet), [items, draft.pickedSet]);
-  const reviewed = useMemo(
-    () => items.filter((i) => draft.pickedSet.has(i.id) || draft.looksRightSet.has(i.id)).length,
-    [items, draft.pickedSet, draft.looksRightSet],
-  );
-  return { scores, reviewed, total: items.length };
-};
+/** Runs after the question is drawn again as a line or a card, so the keyboard stays where the reviewer is. */
+const focusQuestion = (id: string, scroll = false) => requestAnimationFrame(() => {
+  const el = document.getElementById(`item-${id}`);
+  if (scroll) el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el?.focus({ preventScroll: true });
+});
 
 interface BodyProps {
   row: ChecklistRow;
@@ -65,49 +58,56 @@ interface BodyProps {
   onToggleLooksRight: (itemId: string) => void;
   onTogglePhotoOnly: (itemId: string) => void;
   onItemNote: (itemId: string, note: string) => void;
-  hideTitle?: boolean;
+  /** Nothing left to decide: the answers show as they are, without the review buttons. */
+  readOnly?: boolean;
 }
 
-const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, photoOnlySet, looksRightSet, onTogglePicked, onPickWith, onToggleLooksRight, onTogglePhotoOnly, onItemNote, hideTitle = false }: BodyProps) {
+const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, photoOnlySet, looksRightSet, onTogglePicked, onPickWith, onToggleLooksRight, onTogglePhotoOnly, onItemNote, readOnly = false }: BodyProps) {
   const { instance, risk } = row;
   const { user } = useAuth();
   const rights = answerRightsOf(user?.role);
   // An admin or PC reviewing someone else's run answers it here, the same as on the run's own
   // page. Everyone else reviews read-only and sends questions back instead.
-  const canSetAnswers = rights.liveWhileReviewing && instance.verificationStatus === 'PENDING_APPROVAL';
+  const canSetAnswers = !readOnly && rights.liveWhileReviewing && instance.verificationStatus === 'PENDING_APPROVAL';
   const canWaive = canWaiveRun(user, instance);
-  const canRaiseTicket = !instance.assigneeIds.includes(user?.id ?? '');
-  const items = useMemo(() => [...instance.items].sort((x, y) => x.order - y.order), [instance.items]);
+  const canRaiseTicket = !readOnly && !instance.assigneeIds.includes(user?.id ?? '');
+  const isAudit = isPointsScored(instance);
+  const { items } = instance;
   const correctionById = useMemo(() => new Map<string, CorrectionItem>(runCorrectionItems(items).map((c) => [c.id, c])), [items]);
-  const [checkedOpen, setCheckedOpen] = useState(false);
-  const isPhone = useMediaQuery('(max-width: 639px)');
-  const [summaryOpen, setSummaryOpen] = useState(false);
-  const summaryId = `review-summary-${instance.id}`;
-  // A question the reviewer has already judged moves out of the way, so what is left on screen
-  // is always what still needs them.
-  const isDecided = useCallback((item: ChecklistInstanceItem) => looksRightSet.has(item.id) || pickedSet.has(item.id), [looksRightSet, pickedSet]);
-  const leftToCheck = useMemo(() => items.filter((i) => !isDecided(i)), [items, isDecided]);
-  const checkedItems = useMemo(() => items.filter(isDecided), [items, isDecided]);
-  const criticalItems = useMemo(() => items.filter((i) => itemFlags(i).criticalFailed), [items]);
-  const period = formatPeriodSpan(instance);
-  const submittedDay = instance.submittedAt ? formatDateLocal(instance.submittedAt) : null;
-  const photos = risk.photosNeeded > 0 ? `${risk.photosHave}/${risk.photosNeeded}` : risk.photosTaken > 0 ? `${risk.photosTaken} added` : 'None asked';
+  const { ordered, toCheck } = useMemo(() => reviewQuestions(items), [items]);
+  // Read once when the review opens: a question that is fixed here stays open while the reviewer is on it.
+  const [plainAtOpen] = useState<ReadonlySet<string>>(() => new Set(ordered.filter(isPlainAnswer).map((i) => i.id)));
+  const [openedIds, setOpenedIds] = useState(NONE);
+  const [settled, setSettled] = useState(false);
+  const [show, setShow] = useState<'all' | MarksShow>('all');
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => startTransition(() => setSettled(true)));
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
-  const goTo = useCallback((id: string) => {
-    const inChecked = checkedItems.some((i) => i.id === id);
-    if (inChecked) setCheckedOpen(true);
-    const reveal = () => {
-      const el = document.getElementById(`item-${id}`);
-      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      el?.focus({ preventScroll: true });
-    };
-    if (inChecked) window.setTimeout(reveal, CHECKED_OPEN_MS);
-    else requestAnimationFrame(reveal);
-  }, [checkedItems]);
+  // Every question keeps its place. One that needs nothing more is a single line; a tap opens it again.
+  const isOpen = (item: ChecklistInstanceItem) => pickedSet.has(item.id) || openedIds.has(item.id)
+    || (!looksRightSet.has(item.id) && !(plainAtOpen.has(item.id) && isPlainAnswer(item)));
+  const openQuestion = useCallback((id: string) => {
+    setOpenedIds((prev) => new Set(prev).add(id));
+    focusQuestion(id);
+  }, []);
+  const toggleLooksRight = useCallback((id: string) => {
+    setOpenedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    onToggleLooksRight(id);
+    focusQuestion(id);
+  }, [onToggleLooksRight]);
 
-  const jumpTo = (id: string | undefined) => (id ? () => goTo(id) : undefined);
-  const firstUnanswered = items.find((i) => !i.isDone && !i.isNotApplicable)?.id;
-  const firstNoPhoto = items.find((i) => itemFlags(i).missingPhotos)?.id;
+  const jumpTo = (id: string | undefined) => (id ? () => { setShow('all'); focusQuestion(id, true); } : undefined);
+  const { firstUnanswered, firstWrong, firstNoPhoto } = useMemo(() => ({
+    firstUnanswered: toCheck.find((i) => !i.isDone && !i.isNotApplicable)?.id,
+    firstWrong: toCheck.find((i) => itemFlags(i).bad)?.id,
+    firstNoPhoto: toCheck.find((i) => itemFlags(i).missingPhotos)?.id,
+  }), [toCheck]);
 
   const togglePicked = useCallback((itemId: string) => {
     if (pickedSet.has(itemId)) {
@@ -119,20 +119,22 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
     else onTogglePicked(itemId);
   }, [pickedSet, correctionById, onTogglePicked, onPickWith]);
 
-  const renderRow = (item: ChecklistInstanceItem) => (
+  const renderQuestion = (item: ChecklistInstanceItem, number: number) => (isOpen(item) ? (
     <DetailItemRow
       key={item.id}
       item={item}
+      number={number}
+      fadeLocked={false}
       instanceId={instance.id}
       canWork={canSetAnswers}
       isLocked={!canSetAnswers}
       currentUserId={user?.id}
       overdue={false}
-      selecting
+      selecting={!readOnly}
       picked={pickedSet.has(item.id)}
       onTogglePicked={togglePicked}
       looksRight={looksRightSet.has(item.id)}
-      onToggleLooksRight={onToggleLooksRight}
+      onToggleLooksRight={toggleLooksRight}
       photoOnly={photoOnlySet.has(item.id)}
       onTogglePhotoOnly={onTogglePhotoOnly}
       canWaive={canWaive}
@@ -140,266 +142,141 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
       note={picked[item.id] ?? ''}
       onNoteChange={onItemNote}
     />
-  );
+  ) : <PlainAnswerRow item={item} number={number} looksRight={looksRightSet.has(item.id)} onOpen={openQuestion} />);
 
   return (
-    <PhotoReviewContext.Provider value={instance.verificationStatus === 'PENDING_APPROVAL' ? { kind: 'run', ownerId: instance.id } : null}>
+    <PhotoReviewContext.Provider value={!readOnly && instance.verificationStatus === 'PENDING_APPROVAL' ? { kind: 'run', ownerId: instance.id } : null}>
       <ReviewEditsProvider instanceId={instance.id} items={items} enabled={canSetAnswers} canUnanswer={rights.unanswer}>
-      <div className="flex flex-col gap-3 sm:gap-4">
-        <header className="sticky top-0 z-10 -mx-3 -mt-3 flex flex-col gap-1 border-b border-border/60 bg-surface px-3 pb-2 pt-3 sm:-mx-5 sm:-mt-5 sm:gap-2 sm:px-5 sm:pb-3 sm:pt-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-0.5">
-              {!hideTitle && (
-                <h2 className="t-section font-display font-bold text-text leading-snug line-clamp-2">{instance.title}</h2>
-              )}
-              {(row.storeName || instance.submittedByName) && (
-                <p className="flex min-w-0 items-center gap-1.5 t-meta font-display font-medium text-text-secondary">
-                  {row.storeName && <span className="shrink-0">{row.storeName}</span>}
-                  {row.storeName && instance.submittedByName && <span aria-hidden className="text-text-light">·</span>}
-                  {instance.submittedByName && <span className="min-w-0 truncate" title={`Filled by ${instance.submittedByName}`}>{instance.submittedByName}</span>}
-                </p>
-              )}
-              {period !== submittedDay && (
-                <p className="t-meta font-display text-text-muted">For {period}</p>
-              )}
-            </div>
-            {instance.submittedAt && (
-              <time
-                dateTime={instance.submittedAt}
-                title={`Submitted ${submittedDay}, ${formatTimeOnly(instance.submittedAt)}`}
-                className="flex shrink-0 flex-col items-end t-meta font-display font-medium tabular-nums text-text-muted"
-              >
-                <span>{submittedDay}</span>
-                <span className="font-semibold text-text-secondary">{formatTimeOnly(instance.submittedAt)}</span>
-              </time>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
+      <div className="flex flex-col gap-4">
+        <ReviewFacts
+          id={`review-summary-${instance.id}`}
+          risk={risk}
+          items={items}
+          audit={isAudit}
+          onUnanswered={jumpTo(firstUnanswered)}
+          onWrong={jumpTo(firstWrong)}
+          onNoPhoto={jumpTo(firstNoPhoto)}
+        />
+
+        {readOnly && <VerificationNoteBanner note={instance.verificationNote} approved={instance.verificationStatus === 'APPROVED'} />}
+
+        {isAudit && <AuditSections items={items} />}
+
+        {(risk.sentBackTimes > 0 || risk.ticketsRaised > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5">
             {risk.sentBackTimes > 0 && (
               <IconChip
                 icon={CornerUpLeft}
-                tone="bg-danger"
+                tone="bg-alert"
                 label={risk.sentBackTimes === 1 ? 'Sent back once' : `Sent back ${risk.sentBackTimes} times`}
                 title="Total times questions in this run were sent back"
               />
             )}
             {risk.ticketsRaised > 0 && (
-              <IconChip icon={Ticket} tone="bg-danger" label={risk.ticketsRaised === 1 ? '1 ticket raised' : `${risk.ticketsRaised} tickets raised`} />
+              <IconChip icon={Ticket} tone="bg-alert" label={risk.ticketsRaised === 1 ? '1 ticket raised' : `${risk.ticketsRaised} tickets raised`} />
             )}
-            {risk.clean && <IconChip icon={CheckCircle2} tone="bg-success" label="No issues" />}
           </div>
-        </header>
+        )}
 
         {canSetAnswers && (
-          <ReviewEditBar locked={false} className="rounded-xl border border-border/60 bg-surface-hover/30 px-3 py-2 max-sm:hidden" />
+          <ReviewEditBar runId={instance.id} className="rounded-xl border border-border/60 bg-surface-hover/30 px-3 py-2" />
         )}
 
-        {criticalItems.length > 0 && (
-          <NoticeBanner tone="danger" icon={Flag}>
-            <div className="flex flex-col gap-2">
-              <p className="font-semibold text-text">
-                {criticalItems.length === 1 ? '1 critical question failed' : `${criticalItems.length} critical questions failed`}
-              </p>
-              <ul className="flex flex-col gap-1.5">
-                {criticalItems.map((item) => {
-                  const isPicked = pickedSet.has(item.id);
-                  return (
-                    <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="min-w-0 flex-1 leading-snug text-text-secondary max-sm:basis-full sm:line-clamp-2">{item.label}</span>
-                      <span className="flex shrink-0 items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => goTo(item.id)}
-                          aria-label={`Go to: ${item.label}`}
-                          title="Go to this question"
-                          className="inline-flex min-h-11 min-w-11 md:min-w-0 sm:min-h-8 sm:pointer-coarse:min-h-11 items-center justify-center gap-1 rounded-full border border-border bg-surface px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 ease-out hover:border-border-hover hover:text-text active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
-                        >
-                          <ArrowDownToLine size={16} aria-hidden />
-                          <span className="sm:hidden md:inline">Go to</span>
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={isPicked}
-                          onClick={() => togglePicked(item.id)}
-                          aria-label={isPicked ? `Sending back: ${item.label}` : `Send back: ${item.label}`}
-                          title={isPicked ? 'Sending back' : 'Send back'}
-                          className={cn(
-                            'inline-flex min-h-11 min-w-11 md:min-w-0 sm:min-h-8 sm:pointer-coarse:min-h-11 items-center justify-center gap-1 rounded-full border px-3 t-meta font-display font-semibold outline-none transition-colors duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
-                            isPicked ? 'border-danger/40 bg-danger/10 text-danger' : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:text-text',
-                          )}
-                        >
-                          <CornerUpLeft size={14} aria-hidden />
-                          <span className="sm:hidden md:inline">{isPicked ? 'Sending back' : 'Send back'}</span>
-                        </button>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          </NoticeBanner>
+        {isAudit && (
+          <SlidingTabs label="Show questions" size="sm" fill="phone" value={show} options={[{ value: 'all', label: `All ${items.length}` }, ...marksOptions(items)]} onChange={setShow} className="self-start max-sm:self-stretch" />
         )}
 
-        {/* The numbers that set the review up. On a phone they fold away, so the first question
-            is on screen when the pane opens instead of a full screen below it. */}
-        <section aria-label="Run summary" className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => setSummaryOpen((v) => !v)}
-            aria-expanded={summaryOpen}
-            aria-controls={summaryId}
-            className="flex min-h-11 items-center gap-2 rounded-xl border border-border/60 bg-surface px-1 pr-3 text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:hidden"
-          >
-            <span className="grid min-w-0 flex-1 grid-cols-3 divide-x divide-border/60 py-2">
-              <SummaryFigure label="Done" value={`${Math.round(risk.completion)}%`} tone={FIGURE_TONE[rateTone(risk.completion)]} />
-              <SummaryFigure
-                label="Photo Qs"
-                value={risk.photosNeeded > 0 ? `${risk.photosHave}/${risk.photosNeeded}` : 'None'}
-                tone={risk.photosNeeded === 0 ? 'text-text-muted' : risk.photosHave < risk.photosNeeded ? 'text-danger' : 'text-success'}
-              />
-              <SummaryFigure
-                label="Right"
-                value={risk.compliance === null ? '-' : `${Math.round(risk.compliance)}%`}
-                tone={risk.compliance === null ? 'text-text-muted' : FIGURE_TONE[rateTone(risk.compliance)]}
-              />
-            </span>
-            <ChevronDown
-              size={16}
-              aria-hidden
-              className={cn('shrink-0 text-text-muted transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]', summaryOpen && 'rotate-180')}
-            />
-          </button>
-          <Collapse id={summaryId} open={summaryOpen || !isPhone} innerClassName="flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-2">
-          <FigureCard
-            label="Completion"
-            help="Share of the questions that were answered."
-            value={risk.completion}
-            format={(n) => `${Math.round(n)}%`}
-            tone={rateTone(risk.completion)}
-            bar={risk.completion}
-            loading={false}
-            compact
-            onClick={jumpTo(firstUnanswered)}
-          />
-          <FigureCard
-            label="Photo questions"
-            help={risk.photosNeeded === 0 ? (risk.photosTaken > 0 ? `${risk.photosTaken} photo${risk.photosTaken === 1 ? ' was' : 's were'} added. No question asks for one.` : 'No question in this checklist asks for a photo.') : `${risk.photosHave} of ${risk.photosNeeded} questions that ask for a photo have what they need. A photo asked for on a Yes or No answer counts too.`}
-            value={risk.photosNeeded === 0 ? null : risk.photosHave}
-            text={photos}
-            tone={risk.photosNeeded === 0 ? 'plain' : risk.photosHave < risk.photosNeeded ? 'bad' : 'good'}
-            bar={risk.photosNeeded === 0 ? null : (risk.photosHave / risk.photosNeeded) * 100}
-            loading={false}
-            compact
-            onClick={jumpTo(firstNoPhoto)}
-          />
-        </div>
-
-        <ComplianceMeter risk={risk} className="rounded-lg border border-border/60 bg-surface-hover/30 p-3" />
-
-        <PersonContext items={items} />
-          </Collapse>
-        </section>
-
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <p className="min-w-0 flex-1 t-meta font-display text-text-muted leading-relaxed max-sm:hidden">
-            {leftToCheck.length === 0 ? (
-              'Every question is checked. Approve it, or send the picked ones back.'
-            ) : (
-              <>
-                Mark each question Looks right or Send back.
-                <span className="hidden sm:inline"> Picked questions go back for correction together.</span>
-              </>
-            )}
-          </p>
-          <span className="shrink-0 rounded-full bg-surface px-2.5 py-0.5 t-meta font-display font-semibold tabular-nums text-text-secondary ring-1 ring-inset ring-border/60 max-sm:ml-auto" role="status">
-            {leftToCheck.length} of {items.length} left
-          </span>
-        </div>
-
-        <div className="flex flex-col gap-2 sm:gap-3">
-          {leftToCheck.map((item) => renderRow(item))}
-        </div>
-
-        {checkedItems.length > 0 && (
-          <CompletedGroup
-            id={`review-checked-${instance.id}`}
-            count={checkedItems.length}
-            total={items.length}
-            hint="Questions you have already marked. Open it to change your mind."
-            open={checkedOpen}
-            onToggle={() => setCheckedOpen((v) => !v)}
-            bodyClassName="flex flex-col gap-2 sm:gap-3"
-          >
-            {checkedItems.map((item) => renderRow(item))}
-          </CompletedGroup>
-        )}
+        <AuditRunContext.Provider value={isAudit}>
+        <ol className="flex flex-col gap-2" aria-label="Questions">
+          {(settled ? ordered : ordered.slice(0, FIRST_QUESTIONS)).map((item, index) => (show === 'all' || markStateOf(item) === show) && (
+            <li key={item.id}>{renderQuestion(item, index + 1)}</li>
+          ))}
+        </ol>
+        {show !== 'all' && !ordered.some((item) => markStateOf(item) === show) && <p className="t-card text-text-muted">{NO_MARKS_TEXT[show]}</p>}
+        </AuditRunContext.Provider>
       </div>
       </ReviewEditsProvider>
     </PhotoReviewContext.Provider>
   );
 });
 
+/** The same layout for a run that is already decided, or that waits for someone else. */
+export const ReadOnlyReview = ({ row }: { row: ChecklistRow }) => (
+  <ReviewPaneBody
+    readOnly
+    row={row}
+    picked={NO_PICKS}
+    pickedSet={NONE}
+    photoOnlySet={NONE}
+    looksRightSet={NONE}
+    onTogglePicked={ignore}
+    onPickWith={ignore}
+    onToggleLooksRight={ignore}
+    onTogglePhotoOnly={ignore}
+    onItemNote={ignore}
+  />
+);
+
 interface FooterProps {
   row: ChecklistRow;
+  /** On where the A and S keys decide. */
+  showKeys?: boolean;
   draft: ReviewDraft;
   onApprove: (row: ChecklistRow, itemRemarks?: ItemRemark[]) => void;
   onSendBack: (row: ChecklistRow, payload: SendBackPayload) => void;
 }
 
-const ReviewPaneFooter = memo(function ReviewPaneFooter({ row, draft, onApprove, onSendBack, showScore = false }: FooterProps & { showScore?: boolean }) {
-  const count = draft.pickedIds.length;
-  const items = useMemo(() => runCorrectionItems(row.instance.items), [row.instance.items]);
-  const progress = useReviewProgress(row, draft);
-  const { user: reviewer } = useAuth();
-  const [approving, setApproving] = useState(false);
-  const approveLabel = approveLabelFor(reviewer?.role, row.instance);
+const ReviewPaneFooter = memo(function ReviewPaneFooter({ row, draft, onApprove, onSendBack, showKeys = false }: FooterProps) {
+  const { user } = useAuth();
+  const [remarking, setRemarking] = useState(false);
+  const { items } = row.instance;
+  const { pickedIds, pickedSet, looksRightSet } = draft;
+  const corrections = useMemo(() => runCorrectionItems(items), [items]);
+  const scores = useMemo(() => projectReviewScores(row.instance, pickedSet), [row.instance, pickedSet]);
+  const toCheck = useMemo(() => reviewQuestions(items).toCheck, [items]);
+  const checked = toCheck.reduce((n, i) => n + (pickedSet.has(i.id) || looksRightSet.has(i.id) ? 1 : 0), 0);
+  const approveLabel = approveLabelFor(user?.role, row.instance);
 
   return (
-    <div className="flex w-full flex-col gap-2">
-      {showScore && <ReviewScoreStrip scores={progress.scores} reviewed={progress.reviewed} total={progress.total} compact />}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 w-full">
-        <p className={cn('t-meta font-display text-text-secondary', count === 0 && 'hidden sm:block')}>
-          {count > 0 ? (
-            <>
-              <span className="sm:hidden">{count} picked</span>
-              <span className="hidden sm:inline">{`${count} ${count === 1 ? 'question' : 'questions'} picked. Send them for correction, or untick them to approve.`}</span>
-            </>
-          ) : 'Approve it, or send it for correction. You get 5 seconds to undo either.'}
-        </p>
+    <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+      <div className="flex min-w-0 items-center gap-3 sm:flex-1">
+        <div className="min-w-0 flex-1 sm:max-w-xs">
+          <ReviewProgress scores={scores} picked={pickedIds.length} toCheck={toCheck.length} checked={checked} />
+        </div>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="shrink-0 sm:ml-auto pointer-coarse:h-11"
+          disabled={pickedIds.length > 0}
+          onClick={() => setRemarking(true)}
+          title="Write a remark on any question, then approve"
+        >
+          <MessageSquarePlus size={16} aria-hidden />
+          Add remarks
+        </Button>
+      </div>
         <ReviewActions
           stretch
-          showKeys
+          showKeys={showKeys}
           busy={false}
           approving={false}
-          pickedCount={count}
+          pickedCount={pickedIds.length}
           approveLabel={approveLabel}
           onSendBack={() => draft.setSending(true)}
-          onApprove={() => setApproving(true)}
+          onApprove={() => onApprove(row)}
         />
-      </div>
-      <CorrectionDialog items={items} assigneeNames={row.assigneeNames} draft={draft} onSend={(payload) => onSendBack(row, payload)} />
+      <CorrectionDialog items={corrections} assigneeNames={row.assigneeNames} draft={draft} onSend={(payload) => onSendBack(row, payload)} />
       <ApprovalRemarksDialog
-        open={approving}
+        open={remarking}
         title={row.instance.title}
-        items={row.instance.items}
+        items={items}
         approveLabel={approveLabel}
-        onClose={() => setApproving(false)}
-        onConfirm={(itemRemarks) => { setApproving(false); onApprove(row, itemRemarks); }}
+        onClose={() => setRemarking(false)}
+        onConfirm={(itemRemarks) => { setRemarking(false); onApprove(row, itemRemarks); }}
       />
     </div>
   );
 });
-
-const PaneScore = ({ row, draft }: { row: ChecklistRow; draft: ReviewDraft }) => {
-  const progress = useReviewProgress(row, draft);
-  return <ReviewScoreStrip scores={progress.scores} reviewed={progress.reviewed} total={progress.total} />;
-};
-
-interface PaneProps extends FooterProps {
-  /** The page scrolls instead of the pane body, so the sticky header pins to the page. */
-  pageScroll?: boolean;
-}
 
 const bodyProps = (row: ChecklistRow, draft: ReviewDraft) => ({
   row,
@@ -414,33 +291,58 @@ const bodyProps = (row: ChecklistRow, draft: ReviewDraft) => ({
   onItemNote: draft.setItemNote,
 });
 
-export const ReviewPane = ({ row, draft, onApprove, onSendBack, pageScroll = false }: PaneProps) => (
-  <section aria-label={`Review ${row.instance.title}`} className={cn(PANEL_CLASS, 'flex flex-col min-h-0', !pageScroll && 'lg:max-h-[calc(100dvh_-_7rem)]')}>
-    <div className="shrink-0 border-b border-border/60 px-3 py-2.5 sm:px-5 sm:py-3">
-      <PaneScore row={row} draft={draft} />
+interface PaneProps extends FooterProps {
+  readOnly?: boolean;
+  heading?: 'h1' | 'h2';
+  /** Sits beside the title. */
+  menu?: ReactNode;
+  /** Takes the place of the decision buttons. */
+  footer?: ReactNode;
+}
+
+/** The review as part of a page: beside the queue on wide screens, or on the run's own page. The decision stays in reach at the bottom. */
+export const ReviewPane = ({ row, draft, onApprove, onSendBack, showKeys, readOnly = false, heading: Heading = 'h2', menu, footer }: PaneProps) => (
+  <section aria-label={`Review ${row.instance.title}`} className={cn(PANEL_CLASS, 'flex min-h-0 flex-col')}>
+    <header className="flex items-start justify-between gap-3 border-b border-border/60 px-4 py-3 sm:px-5 sm:py-4">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <Heading className="line-clamp-2 t-section font-display font-bold text-text">{row.instance.title}</Heading>
+        <p className="t-meta text-text-muted">{sentLine(row)}</p>
+        <StandInNote instance={row.instance} />
+      </div>
+      {menu && <div className="-mr-2 -mt-1 shrink-0">{menu}</div>}
+    </header>
+    <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+      {readOnly ? <ReadOnlyReview key={row.id} row={row} /> : <ReviewPaneBody key={row.id} {...bodyProps(row, draft)} />}
     </div>
-    <div className={cn('flex-1 min-h-0 p-3 sm:p-5 custom-scrollbar', !pageScroll && 'lg:overflow-y-auto')}>
-      <ReviewPaneBody {...bodyProps(row, draft)} />
-    </div>
-    <div className="shrink-0 flex border-t border-border/60 p-3 sm:p-4">
-      <ReviewPaneFooter row={row} draft={draft} onApprove={onApprove} onSendBack={onSendBack} />
+    <div className="app-bottom-chrome sticky bottom-0 z-10 flex rounded-b-2xl border-t border-border/60 bg-surface p-3 max-lg:pb-[max(0.75rem,var(--safe-bottom))] sm:p-4">
+      {footer ?? <ReviewPaneFooter row={row} draft={draft} showKeys={showKeys} onApprove={onApprove} onSendBack={onSendBack} />}
     </div>
   </section>
 );
 
-interface SheetProps extends FooterProps {
+interface SheetProps extends Omit<FooterProps, 'row'> {
+  row: ChecklistRow | null;
   onClose: () => void;
 }
 
-export const ReviewSheet = ({ row, draft, onApprove, onSendBack, onClose }: Omit<SheetProps, 'row'> & { row: ChecklistRow | null }) => (
-  <Modal
-    open={!!row}
-    onClose={onClose}
-    title={row?.instance.title ?? 'Review'}
-    size="2xl"
-    contentClassName="max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none"
-    footer={row ? <ReviewPaneFooter row={row} draft={draft} onApprove={onApprove} onSendBack={onSendBack} showScore /> : undefined}
-  >
-    {row && <ReviewPaneBody key={row.id} {...bodyProps(row, draft)} hideTitle />}
-  </Modal>
-);
+/** The review over the queue. It keeps the last run on screen while it slides away. */
+export const ReviewSheet = memo(function ReviewSheet({ row, draft, onApprove, onSendBack, showKeys, onClose }: SheetProps) {
+  const [shown, setShown] = useState(row);
+  if (row && row !== shown) setShown(row);
+  const run = row ?? shown;
+  return (
+    <Modal
+      open={!!row}
+      onClose={onClose}
+      title={run?.instance.title ?? 'Review'}
+      description={run ? sentLine(run) : undefined}
+      size="2xl"
+      bodyClassName="pt-0"
+      contentClassName="max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none"
+      footer={run ? <ReviewPaneFooter row={run} draft={draft} showKeys={showKeys} onApprove={onApprove} onSendBack={onSendBack} /> : undefined}
+    >
+      {run && <StandInNote instance={run.instance} className="pb-3" />}
+      {run && <ReviewPaneBody key={run.id} {...bodyProps(run, draft)} />}
+    </Modal>
+  );
+});

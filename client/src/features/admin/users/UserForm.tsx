@@ -1,11 +1,15 @@
 import { DepartmentField } from '../../departments/DepartmentField';
+import { byShortName, departmentPath } from '../../departments/departmentOptions';
+import { occupationAfterMove, occupationOptions } from '../../departments/occupations';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { UserPlus, UserPen, ShieldCheck, Building2, Store, KeyRound, User, Mail, Phone, CalendarOff, Copy, Wand2, Pencil, Shirt, Network, AlertCircle, IdCard } from 'lucide-react';
+import { UserPlus, UserPen, ClipboardCheck, ShieldCheck, Building2, Store, KeyRound, User, Mail, Phone, BriefcaseBusiness, CalendarOff, Copy, Wand2, Pencil, Shirt, Network, AlertCircle, IdCard, CheckCheck, ListChecks } from 'lucide-react';
 import { Input, Button, Modal, Combobox, Avatar, AvatarUpload, WeekdayPicker, InlineError, useConfirm, ROLE_LOOK, RadioCards, Segmented, badgeTone, formatWeekdays, type RadioCardOption } from '../../../components';
+import { useOccupationOf } from '../department/useOccupationNames';
 import {
+  useAddOccupationMutation,
   useCreateUserMutation,
   useUpdateUserMutation,
   useDepartmentsQuery,
@@ -23,14 +27,14 @@ import { useDressTypesQuery } from '../dressTypes/hook';
 import type { AdminUser, Role, UpdateUserPayload } from '../../../api/admin';
 import { ROLE_META, ROLE_ORDER, isDepartmentHead } from '../roleBadge';
 import { useCustomRolesQuery } from '../hook';
+import type { Department } from '../../../api/departments';
 import type { CustomRole } from '../../../api/customRoles';
 import { useAuth } from '../../../context/AuthContext';
-import { FormField, FormPreview, FormSection, ToggleField } from './FormField';
+import { FormField, FormPreview, FormSection, ToggleField, ToggleList } from './FormField';
 import { roleRadioOption } from '../customRoles/roleLookTone';
 import { PasswordSharedPanel, PasswordVisibilityToggle, ResetPasswordSection } from './PasswordPanels';
-import { MIN_PASSWORD_LENGTH, copyText, generatePassword } from './passwordTools';
+import { MIN_PASSWORD_LENGTH, copyText, generatePassword, passwordProblem } from './passwordTools';
 import { fullName } from './userDisplay';
-import { useFinePointer } from '../../../lib/useMediaQuery';
 
 const buildUserSchema = (isEditing: boolean) =>
   z
@@ -48,6 +52,7 @@ const buildUserSchema = (isEditing: boolean) =>
       role: z.enum(['ADMIN', 'APPROVAL_MANAGER', 'SENIOR', 'MANAGER', 'AGENT', 'USER', 'PC', 'OWNER'] as const),
       customRoleId: z.string(),
       departmentId: z.string().optional(),
+      occupationId: z.string(),
       storeId: z.string().optional(),
       gender: z.enum(['', 'FEMALE', 'MALE']),
       dressTypeId: z.string(),
@@ -58,13 +63,7 @@ const buildUserSchema = (isEditing: boolean) =>
     })
     .superRefine((data, ctx) => {
       if (isEditing) return;
-      const pw = data.password ?? '';
-      const message =
-        pw.length < MIN_PASSWORD_LENGTH ? `Use at least ${MIN_PASSWORD_LENGTH} characters`
-        : pw.length > 72 ? 'Use at most 72 characters'
-        : !/[A-Z]/.test(pw) ? 'Add a capital letter'
-        : !/[0-9]/.test(pw) ? 'Add a number'
-        : null;
+      const message = passwordProblem(data.password ?? '');
       if (message) ctx.addIssue({ code: 'custom', path: ['password'], message });
     });
 
@@ -86,7 +85,7 @@ const EditPickedButton = ({ label, onClick }: { label: string; onClick: () => vo
     onClick={onClick}
     title={label}
     aria-label={label}
-    className="flex items-center justify-center size-11 sm:size-10 shrink-0 rounded-xl border border-border bg-surface text-text-muted hover:text-text hover:border-primary-400/60 transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+    className="flex items-center justify-center size-11 sm:size-10 shrink-0 rounded-lg border border-border bg-surface text-text-muted hover:text-text hover:border-border-hover transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
   >
     <Pencil size={16} aria-hidden />
   </button>
@@ -131,14 +130,13 @@ const GENDER_CHOICES = [
 
 export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) => {
   const isEditing = Boolean(user);
-  const finePointer = useFinePointer();
   const confirm = useConfirm();
   const { user: me } = useAuth();
   const isPcEditing = isEditing && me?.role === 'PC';
   const canSetQuestionView = isEditing && (me?.role === 'ADMIN' || me?.role === 'PC');
   const roleChoices = ROLE_ORDER.filter((r) => !(me?.role === 'PC' && (r === 'ADMIN' || r === 'OWNER')));
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatarUrl ?? null);
-  const [showPassword, setShowPassword] = useState(false);
+  const [showPassword, setShowPassword] = useState(true);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ user: AdminUser; password: string; codeSent: boolean } | null>(null);
   const [emailCode, setEmailCode] = useState(true);
@@ -155,7 +153,8 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
 
   const schema = useMemo(() => buildUserSchema(isEditing), [isEditing]);
 
-  const [creatingDepartment, setCreatingDepartment] = useState<string | null>(null);
+  const [creatingDepartment, setCreatingDepartment] = useState<{ name: string; parent?: Department } | null>(null);
+  const addOccupation = useAddOccupationMutation();
   const [creatingStore, setCreatingStore] = useState<string | null>(null);
   const [editingDepartmentId, setEditingDepartmentId] = useState<string | null>(null);
   const [editingStoreId, setEditingStoreId] = useState<string | null>(null);
@@ -180,6 +179,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
       role: user?.role ?? 'USER',
       customRoleId: user?.customRoleId ?? '',
       departmentId: user?.departmentId ?? prefill?.departmentId ?? '',
+      occupationId: user?.occupationId ?? '',
       storeId: user?.storeId ?? '',
       gender: user?.gender ?? '',
       dressTypeId: user?.dressTypeId ?? '',
@@ -187,13 +187,13 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
       weekOffDays: user?.weekOffDays ? [...user.weekOffDays] : [],
       canCompleteAll: user?.canCompleteAll ?? false,
       checklistQuestionView: user?.checklistQuestionView ?? false,
-      password: '',
+      password: isEditing ? '' : generatePassword(),
     },
   });
 
-  const [role, customRoleId, departmentId, storeId, passwordValue, genderValue, dressTypeValue, firstNameValue, lastNameValue, emailValue, weekOffValue] = useWatch({
+  const [role, customRoleId, departmentId, storeId, passwordValue, genderValue, dressTypeValue, firstNameValue, lastNameValue, emailValue, weekOffValue, occupationId, employeeIdValue] = useWatch({
     control,
-    name: ['role', 'customRoleId', 'departmentId', 'storeId', 'password', 'gender', 'dressTypeId', 'firstName', 'lastName', 'email', 'weekOffDays'],
+    name: ['role', 'customRoleId', 'departmentId', 'storeId', 'password', 'gender', 'dressTypeId', 'firstName', 'lastName', 'email', 'weekOffDays', 'occupationId', 'employeeId'],
   });
   const pickedCustomRole = customRoleId ? customRoles?.find((r) => r.id === customRoleId) : undefined;
   const isPending = mutation.isPending || isSubmitting;
@@ -217,18 +217,24 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
   const [creatingDressType, setCreatingDressType] = useState<string | null>(null);
 
   const { data: allUsers, isLoading: isUsersLoading } = useUsersQuery();
+  const occupationOf = useOccupationOf();
   const reportsToOptions = useMemo(
     () =>
       (allUsers ?? [])
         .filter((u) => u.id !== user?.id && u.reportsToId !== user?.id && (u.id === user?.reportsToId || (u.isActive && (isDepartmentHead(u.role) || u.role === 'PC' || u.role === 'ADMIN'))))
-        .map((u) => ({ value: u.id, label: `${fullName(u)} (${ROLE_META[u.role].label})` })),
-    [allUsers, user?.id, user?.reportsToId],
+        .map((u) => ({ value: u.id, label: `${fullName(u)} (${ROLE_META[u.role].label})`, hint: occupationOf(u) })),
+    [allUsers, user?.id, user?.reportsToId, occupationOf],
   );
 
-  const departmentHead = useMemo(
-    () => (allUsers ?? []).find((u) => u.isActive && u.id !== user?.id && isDepartmentHead(u.role) && !!departmentId && u.departmentId === departmentId) ?? null,
-    [allUsers, departmentId, user?.id],
-  );
+  /** The head of the department, or without one, the head of the department around it or the one it reports to. */
+  const headOf = (id: string | undefined): AdminUser | null => {
+    if (!id) return null;
+    const head = allUsers?.find((u) => u.isActive && u.id !== user?.id && isDepartmentHead(u.role) && u.departmentId === id);
+    const department = departments?.find((d) => d.id === id);
+    return head ?? headOf(department?.parentId ?? department?.reportsToId ?? undefined);
+  };
+  const departmentHead = headOf(departmentId);
+  const headDepartmentName = departments?.find((d) => d.id === departmentHead?.departmentId)?.name;
   const reportsToId = useWatch({ control, name: 'reportsToId' });
   const reportsToPerson = (allUsers ?? []).find((u) => u.id === reportsToId) ?? null;
   const [overrideReportsTo, setOverrideReportsTo] = useState(false);
@@ -261,11 +267,10 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
     if (leave) onClose();
   };
 
-  const autoFilledStore = useRef<string | null>(null);
   const autoFilledHead = useRef<string | null>(null);
 
   const fillHeadFor = (id: string) => {
-    const head = (allUsers ?? []).find((u) => u.isActive && u.id !== user?.id && isDepartmentHead(u.role) && !!id && u.departmentId === id) ?? null;
+    const head = headOf(id);
     const current = getValues('reportsToId');
     if (current && current !== autoFilledHead.current) return;
     setValue('reportsToId', head?.id ?? '', { shouldDirty: true });
@@ -280,19 +285,34 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allUsers, departmentId, isEditing]);
 
-  const handleDepartmentChange = (id: string, apply: (value: string) => void) => {
+  const keepOccupationIn = (id: string) => setValue('occupationId', occupationAfterMove(departments ?? [], getValues('occupationId'), id), { shouldDirty: true });
+
+  const handleDepartmentChange = (id: string, apply: (value: string) => void, departmentStore = departments?.find((d) => d.id === id)?.storeId) => {
     apply(id);
     fillHeadFor(id);
-    const dept = departments?.find((d) => d.id === id);
-    if (!dept?.storeId) {
-      autoFilledStore.current = null;
-      return;
-    }
-    const current = getValues('storeId');
-    if (!current || current === autoFilledStore.current) {
-      setValue('storeId', dept.storeId, { shouldDirty: true });
-      autoFilledStore.current = dept.storeId;
-    }
+    keepOccupationIn(id);
+    if (departmentStore) setValue('storeId', departmentStore, { shouldDirty: true });
+  };
+
+  /** Moving someone from Rohru to Solan takes them to the same department and sub-department in Solan, or as far as Solan has them. */
+  const handleStoreChange = (id: string, apply: (value: string) => void) => {
+    apply(id);
+    const current = departments?.find((d) => d.id === getValues('departmentId'));
+    if (!id || !current?.storeId || current.storeId === id) return;
+    const main = departments?.find((d) => d.id === current.parentId);
+    const sameThere = (wanted: Department | undefined) =>
+      wanted && departments?.find((d) => d.isActive && d.storeId === id && departmentPath(d).toLowerCase() === departmentPath(wanted).toLowerCase());
+    const next = sameThere(current) ?? sameThere(main);
+    setValue('departmentId', next?.id ?? '', { shouldDirty: true, shouldValidate: true });
+    fillHeadFor(next?.id ?? '');
+    keepOccupationIn(next?.id ?? '');
+  };
+
+  /** A typed name is added straight away; without one, the department opens on its list. */
+  const createOccupation = (name: string) => {
+    if (!departmentId) return;
+    if (!name) setEditingDepartmentId(departmentId);
+    else addOccupation.mutate({ departmentId, name }, { onSuccess: (added) => setValue('occupationId', added.id, { shouldDirty: true }) });
   };
 
   const onSubmit = async (data: UserFields) => {
@@ -312,6 +332,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
       if (!isPcEditing && data.role !== user.role) payload.role = data.role;
       if (!isPcEditing && (data.customRoleId || null) !== (user.customRoleId ?? null)) payload.customRoleId = data.customRoleId || null;
       if ((departmentPayload ?? null) !== (user.departmentId ?? null)) payload.departmentId = departmentPayload ?? null;
+      if ((data.occupationId || null) !== (user.occupationId ?? null)) payload.occupationId = data.occupationId || null;
       if ((storePayload ?? null) !== (user.storeId ?? null)) payload.storeId = storePayload ?? null;
       if ((data.gender || null) !== (user.gender ?? null)) payload.gender = data.gender || null;
       if (dressTypeId !== (user.dressTypeId ?? null)) payload.dressTypeId = dressTypeId;
@@ -354,11 +375,13 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
         role: data.role,
         customRoleId: data.customRoleId || undefined,
         departmentId: departmentPayload,
+        occupationId: data.occupationId || undefined,
         storeId: storePayload,
         gender: data.gender || undefined,
         dressTypeId: dressTypeId ?? undefined,
         reportsToId: reportsToId ?? undefined,
         weekOffDays: data.weekOffDays.length > 0 ? data.weekOffDays : undefined,
+        employeeId: data.employeeId?.trim().toUpperCase() || undefined,
         sendSetupCode: emailCode,
       },
       {
@@ -390,10 +413,26 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
     setSubmitError(err instanceof Error ? err.message : `Could not ${isEditing ? 'save' : 'create'} this user.`);
   }
 
-  const departmentName = departments?.find((d) => d.id === departmentId)?.name;
-  const departmentStoreId = departments?.find((d) => d.id === departmentId)?.storeId ?? null;
+  const picked = departments?.find((d) => d.id === departmentId);
+  const departmentName = picked?.name;
+  const mainDepartment = picked?.parentId ? departments?.find((d) => d.id === picked.parentId) : picked;
+  const mainId = mainDepartment?.id ?? '';
+  const subDepartmentOptions = useMemo(
+    () => (departments ?? [])
+      .filter((d) => !!mainId && d.parentId === mainId && (d.isActive || d.id === departmentId))
+      .sort(byShortName)
+      .map((d) => ({ value: d.id, label: d.shortName })),
+    [departments, mainId, departmentId],
+  );
+  const occupationChoices = useMemo(() => occupationOptions(departments ?? [], departmentId), [departments, departmentId]);
+  const occupationName = occupationChoices.find((o) => o.value === occupationId)?.label;
+  const departmentStoreId = picked?.storeId ?? null;
   const departmentStoreName = departmentStoreId ? stores?.find((s) => s.id === departmentStoreId)?.name : undefined;
 
+  const departmentsHere = useMemo(
+    () => departments?.filter((d) => !d.parentId && (d.id === mainId || (d.isActive && (!storeId || !d.storeId || d.storeId === storeId)))),
+    [departments, storeId, mainId],
+  );
   const storeName = stores?.find((s) => s.id === storeId)?.name;
   const previewName = [firstNameValue, lastNameValue].map((v) => v?.trim()).filter(Boolean).join(' ');
 
@@ -425,9 +464,8 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
       : 'Create an account and choose what they can see.';
 
   return (
-    <Modal
+    <Modal hideDescriptionOnPhone={!created}
       open
-      hideHeader={!created}
       onClose={created ? requestCloseCreated : requestClose}
       icon={isEditing ? <UserPen className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
       title={modalTitle}
@@ -441,8 +479,8 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
       ) : (
         <>
           <form id="user-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-            <fieldset disabled={isPending} className="flex flex-col gap-4 sm:gap-5 disabled:opacity-70">
-              {isEditing && <FormPreview
+            <fieldset disabled={isPending} className="load-in flex flex-col gap-5 disabled:opacity-60">
+              <FormPreview
                 tone={badgeTone(departmentName ? departmentId : null)}
                 lead={
                   isEditing && user ? (
@@ -464,41 +502,191 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                 facts={[
                   { icon: ROLE_LOOK[role].icon, label: pickedCustomRole?.name ?? ROLE_META[role].label },
                   departmentName ? { icon: Building2, label: departmentName } : isDepartmentHead(role) && { icon: AlertCircle, label: 'No department', warn: true },
-                  !!storeName && { icon: Store, label: storeName },
+                  !!occupationName && { icon: BriefcaseBusiness, label: occupationName },
+                  !!employeeIdValue?.trim() && { icon: IdCard, label: employeeIdValue.trim().toUpperCase() },
+                  !!storeName && departmentStoreId !== storeId && { icon: Store, label: storeName },
                   weekOffValue.length > 0
                     ? { icon: CalendarOff, label: `Off ${formatWeekdays(weekOffValue)}` }
                     : inheritedOff && { icon: CalendarOff, label: `Off ${formatWeekdays(inheritedOff.days)} (${inheritedOff.from})` },
                 ]}
-              />}
+              />
 
-              <FormSection title="Basics" bare>
-                <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 min-[360px]:gap-3">
-                  <Input id="firstName" label="First name" icon={User} autoFocus={finePointer} autoComplete="off" error={errors.firstName?.message} {...register('firstName')} />
-                  <Input id="lastName" label="Last name" optional icon={User} autoComplete="off" error={errors.lastName?.message} {...register('lastName')} />
+              <FormSection title="Basics" icon={User} description="Who they are and how to reach them.">
+                <div className="grid grid-cols-2 items-end gap-3">
+                  <Input id="firstName" label="First name" icon={User} autoComplete="off" error={errors.firstName?.message} {...register('firstName')} />
+                  <Input id="lastName" label="Last name (optional)" autoComplete="off" error={errors.lastName?.message} {...register('lastName')} />
                 </div>
 
                 <Input id="email" label="Email address" type="email" icon={Mail} autoComplete="off" error={errors.email?.message} {...register('email')} />
 
-                <Input id="phone" label="Phone" optional type="tel" inputMode="tel" icon={Phone} autoComplete="off" error={errors.phone?.message} {...register('phone')} />
-
-                {isEditing ? (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
+                  <Input id="phone" label="Phone (optional)" type="tel" inputMode="tel" icon={Phone} autoComplete="off" error={errors.phone?.message} {...register('phone')} />
                   <Input
                     id="employeeId"
-                    label="Employee ID"
+                    label={isEditing ? 'Employee ID' : 'Employee ID (optional)'}
                     icon={IdCard}
                     autoComplete="off"
+                    autoCapitalize="characters"
                     readOnly={me?.role !== 'ADMIN'}
                     placeholder={user?.employeeId ? undefined : 'Given automatically'}
                     error={errors.employeeId?.message}
                     {...register('employeeId')}
                   />
-                ) : (
-                  <p className="flex items-center gap-1.5 t-meta text-text-muted"><IdCard size={16} aria-hidden />An employee ID is given automatically when you create this person.</p>
+                </div>
+              </FormSection>
+
+              <FormSection title="Placement" icon={Building2} tone="bg-status-approve" description="Where they work and what they do. This does not change what they can see.">
+                <FormField htmlFor="storeId" label="Store" warning={storeWarning}>
+                  <Controller
+                    control={control}
+                    name="storeId"
+                    render={({ field }) => (
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <Combobox
+                            label="Store"
+                            id="storeId"
+                            icon={Store}
+                            value={field.value ?? ''}
+                            onChange={(id) => handleStoreChange(id, field.onChange)}
+                            isLoading={isStoresLoading}
+                            placeholder="Search stores..."
+                            emptyOptionLabel="No store"
+                            options={(stores ?? []).map((s) => ({ value: s.id, label: s.name }))}
+                            onCreateNew={(query) => setCreatingStore(query)}
+                            createNewLabel="Create new store"
+                          />
+                        </div>
+                        {field.value && (
+                          <EditPickedButton label={`Edit ${stores?.find((s) => s.id === field.value)?.name ?? 'store'}`} onClick={() => setEditingStoreId(field.value ?? null)} />
+                        )}
+                      </div>
+                    )}
+                  />
+                </FormField>
+
+                <FormField htmlFor="departmentId" label="Department" warning={departmentWarning}>
+                  <Controller
+                    control={control}
+                    name="departmentId"
+                    render={({ field }) => (
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <DepartmentField
+                            id="departmentId"
+                            value={mainId || (field.value ?? '')}
+                            onChange={(id) => handleDepartmentChange(id, field.onChange)}
+                            departments={departmentsHere}
+                            isLoading={isDepartmentsLoading}
+                            noneLabel="No department"
+                            onCreateNew={() => setCreatingDepartment({ name: '' })}
+                          />
+                        </div>
+                        {mainDepartment && (
+                          <EditPickedButton label={`Edit ${mainDepartment.name}`} onClick={() => setEditingDepartmentId(mainId)} />
+                        )}
+                      </div>
+                    )}
+                  />
+                </FormField>
+
+                {mainDepartment && (
+                  <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 sm:gap-3">
+                    <FormField htmlFor="subDepartmentId" label="Sub-department (optional)">
+                      <Controller
+                        control={control}
+                        name="departmentId"
+                        render={({ field }) => (
+                          <Combobox
+                            id="subDepartmentId"
+                            label="Sub-department"
+                            icon={Network}
+                            value={picked?.parentId ? picked.id : ''}
+                            onChange={(id) => handleDepartmentChange(id || mainId, field.onChange)}
+                            placeholder="Search sub-departments..."
+                            emptyOptionLabel="No sub-department"
+                            options={subDepartmentOptions}
+                            onCreateNew={(name) => setCreatingDepartment({ name, parent: mainDepartment })}
+                            createNewLabel="Create new sub-department"
+                          />
+                        )}
+                      />
+                    </FormField>
+                    <FormField htmlFor="occupationId" label="Occupation (optional)">
+                      <Controller
+                        control={control}
+                        name="occupationId"
+                        render={({ field }) => (
+                          <Combobox
+                            id="occupationId"
+                            label="Occupation"
+                            icon={BriefcaseBusiness}
+                            value={field.value}
+                            onChange={field.onChange}
+                            isLoading={addOccupation.isPending}
+                            placeholder="Search occupations..."
+                            emptyOptionLabel="No occupation"
+                            options={occupationChoices}
+                            onCreateNew={createOccupation}
+                            createNewLabel="Create new occupation"
+                            searchable
+                            searchPlaceholder="Search, or type a new one…"
+                          />
+                        )}
+                      />
+                    </FormField>
+                  </div>
                 )}
+
+                <FormField
+                  htmlFor="reportsToId"
+                  label="Reports to"
+                  hint={
+                    autoPicked
+                      ? `Set from ${headDepartmentName}. A late approval in their area is flagged to this person as well.`
+                      : departmentId && !departmentHead && !reportsToPerson
+                        ? `${departmentName} has no head yet, so pick someone or leave it empty.`
+                        : 'Their own head. A late approval in their area is flagged to this person as well.'
+                  }
+                >
+                  {showHeadSummary ? (
+                    <div className="flex items-center gap-2 rounded-xl border border-border px-3 py-2">
+                      <Avatar name={fullName(reportsToPerson!)} src={resolveAvatarUrl(reportsToPerson!.avatarUrl)} size="sm" />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate t-card font-display font-semibold text-text">{fullName(reportsToPerson!)}</span>
+                        <span className="truncate t-meta text-text-muted">{ROLE_META[reportsToPerson!.role].label}{autoPicked ? ` · ${headDepartmentName} head` : ''}</span>
+                      </span>
+                      <Button type="button" variant="outline" size="sm" onClick={() => setOverrideReportsTo(true)}>
+                        Change
+                      </Button>
+                    </div>
+                  ) : (
+                    <Controller
+                      control={control}
+                      name="reportsToId"
+                      render={({ field }) => (
+                        <Combobox
+                          id="reportsToId"
+                          icon={Network}
+                          value={field.value}
+                          onChange={(value) => {
+                            field.onChange(value);
+                            autoFilledHead.current = null;
+                          }}
+                          label="Reports to"
+                          isLoading={isUsersLoading}
+                          placeholder="Nobody"
+                          emptyOptionLabel="Nobody"
+                          options={reportsToOptions}
+                        />
+                      )}
+                    />
+                  )}
+                </FormField>
               </FormSection>
 
               {!isPcEditing && (
-              <FormSection title="Access">
+              <FormSection title="Access" icon={ShieldCheck} tone="bg-gold-deep" description="What they can see, and how they sign in. This does not change what they do.">
                 {!isEditing && (
                   <div className="flex flex-col gap-2">
                     <Controller
@@ -507,7 +695,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                       render={({ field }) => (
                         <Input
                           id="password"
-                          label="Password"
+                          label="Temporary password"
                           type={showPassword ? 'text' : 'password'}
                           placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
                           icon={KeyRound}
@@ -531,7 +719,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                           setShowPassword(true);
                         }}
                       >
-                        <Wand2 size={16} aria-hidden />
+                        <Wand2 aria-hidden />
                         Generate
                       </Button>
                       <Button
@@ -541,21 +729,25 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                         onClick={() => copyText(passwordValue ?? '')}
                         disabled={!passwordValue}
                       >
-                        <Copy size={16} aria-hidden />
+                        <Copy aria-hidden />
                         Copy
                       </Button>
                     </div>
-                    <ToggleField
-                      id="send-setup-code"
-                      label="Email them a code to set their own password"
-                      description="A 6-digit code, good for 24 hours. The password above still works too."
-                      checked={emailCode}
-                      onChange={setEmailCode}
-                    />
+                    <p className="t-meta text-text-muted">They sign in with this once, then must choose their own.</p>
+                    <ToggleList>
+                      <ToggleField
+                        id="send-setup-code"
+                        icon={Mail}
+                        label="Email them a code to set their own password"
+                        description="A 6-digit code, good for 24 hours. The password above works too."
+                        checked={emailCode}
+                        onChange={setEmailCode}
+                      />
+                    </ToggleList>
                   </div>
                 )}
 
-                <FormField label="Role" icon={ShieldCheck} hint={pickedCustomRole ? pickedCustomRole.description ?? undefined : ROLE_META[role].description}>
+                <FormField label="Role" hint={pickedCustomRole ? pickedCustomRole.description ?? undefined : ROLE_META[role].description}>
                   <Controller
                     control={control}
                     name="role"
@@ -583,90 +775,42 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                     control={control}
                     name="canCompleteAll"
                     render={({ field }) => (
-                      <ToggleField
-                        id="can-complete-all"
-                        label="Can use Complete all"
-                        description="Close every open question on checklists they review, with a reason. Not on their own."
-                        checked={field.value}
-                        onChange={field.onChange}
-                      />
+                      <ToggleList>
+                        <ToggleField
+                          id="can-complete-all"
+                          icon={CheckCheck}
+                          label="Can use Complete all"
+                          description="Close every open question on checklists they review, with a reason."
+                          checked={field.value}
+                          onChange={field.onChange}
+                        />
+                      </ToggleList>
                     )}
                   />
                 )}
               </FormSection>
               )}
 
-              <FormSection title="Placement">
-                <FormField htmlFor="departmentId" label="Department" icon={Building2} warning={departmentWarning}>
-                  <Controller
-                    control={control}
-                    name="departmentId"
-                    render={({ field }) => (
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 min-w-0">
-                          <DepartmentField
-                            id="departmentId"
-                            value={field.value ?? ''}
-                            onChange={(id) => handleDepartmentChange(id, field.onChange)}
-                            departments={departments}
-                            isLoading={isDepartmentsLoading}
-                            noneLabel="No department"
-                            onCreateNew={() => setCreatingDepartment('')}
-                          />
-                        </div>
-                        {field.value && (
-                          <EditPickedButton label={`Edit ${departmentName ?? 'department'}`} onClick={() => setEditingDepartmentId(field.value ?? null)} />
-                        )}
-                      </div>
-                    )}
-                  />
-                </FormField>
-
-                <FormField htmlFor="storeId" label="Store" icon={Store} warning={storeWarning}>
-                  <Controller
-                    control={control}
-                    name="storeId"
-                    render={({ field }) => (
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 min-w-0">
-                          <Combobox
-                            id="storeId"
-                            value={field.value ?? ''}
-                            onChange={field.onChange}
-                            isLoading={isStoresLoading}
-                            placeholder="Search stores..."
-                            emptyOptionLabel="No store"
-                            options={(stores ?? []).map((s) => ({ value: s.id, label: s.name }))}
-                            onCreateNew={(query) => setCreatingStore(query)}
-                            createNewLabel="Create new store"
-                          />
-                        </div>
-                        {field.value && (
-                          <EditPickedButton label={`Edit ${stores?.find((s) => s.id === field.value)?.name ?? 'store'}`} onClick={() => setEditingStoreId(field.value ?? null)} />
-                        )}
-                      </div>
-                    )}
-                  />
-                </FormField>
-              </FormSection>
-
-              <FormSection title="Checklist settings">
+              <FormSection title="Checklist settings" icon={ClipboardCheck} tone="bg-success-strong" description="Used by audits and daily checklists.">
                 {canSetQuestionView && (
                   <Controller
                     control={control}
                     name="checklistQuestionView"
                     render={({ field }) => (
-                      <ToggleField
-                        id="checklist-question-view"
-                        label="Show questions, not checklist names"
-                        description="Their questions show under Daily, Weekly, Monthly and Quarterly instead of by checklist. Suits people who fill many."
-                        checked={field.value}
-                        onChange={field.onChange}
-                      />
+                      <ToggleList>
+                        <ToggleField
+                          id="checklist-question-view"
+                          icon={ListChecks}
+                          label="Show questions, not checklist names"
+                          description="Suits people who fill many checklists."
+                          checked={field.value}
+                          onChange={field.onChange}
+                        />
+                      </ToggleList>
                     )}
                   />
                 )}
-                <FormField label="Gender" optional icon={User} hint="Used to pick the right uniform checklist in audits.">
+                <FormField label="Gender (optional)" hint="Used to pick the right uniform checklist in audits.">
                   <Controller
                     control={control}
                     name="gender"
@@ -690,16 +834,17 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
 
                 <FormField
                   htmlFor="dressTypeId"
-                  label="Dress type" optional
-                  icon={Shirt}
-                  hint="An audit checks them against this type's list. No type uses their gender's list."
+                  label="Dress type (optional)"
+                  hint="A team check looks at them against this type's list. No type uses their gender's list."
                 >
                   <Controller
                     control={control}
                     name="dressTypeId"
                     render={({ field }) => (
                       <Combobox
+                        label="Dress type"
                         id="dressTypeId"
+                        icon={Shirt}
                         value={field.value}
                         onChange={field.onChange}
                         isLoading={isDressTypesLoading}
@@ -714,54 +859,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                 </FormField>
 
                 <FormField
-                  htmlFor="reportsToId"
-                  label="Reports to"
-                  icon={Network}
-                  hint={
-                    autoPicked
-                      ? `Set from ${departmentName}. A late approval in their area is flagged to this person as well.`
-                      : departmentId && !departmentHead && !reportsToPerson
-                        ? `${departmentName} has no head yet, so pick someone or leave it empty.`
-                        : 'Their own head. A late approval in their area is flagged to this person as well.'
-                  }
-                >
-                  {showHeadSummary ? (
-                    <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-surface-hover/40 px-2.5 py-2">
-                      <Avatar name={fullName(reportsToPerson!)} src={resolveAvatarUrl(reportsToPerson!.avatarUrl)} size="sm" />
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate t-meta font-display font-semibold text-text">{fullName(reportsToPerson!)}</span>
-                        <span className="truncate t-meta text-text-muted">{ROLE_META[reportsToPerson!.role].label}{autoPicked ? ` · ${departmentName} head` : ''}</span>
-                      </span>
-                      <Button type="button" variant="outline" size="sm" onClick={() => setOverrideReportsTo(true)}>
-                        Change
-                      </Button>
-                    </div>
-                  ) : (
-                    <Controller
-                      control={control}
-                      name="reportsToId"
-                      render={({ field }) => (
-                        <Combobox
-                          id="reportsToId"
-                          value={field.value}
-                          onChange={(value) => {
-                            field.onChange(value);
-                            autoFilledHead.current = null;
-                          }}
-                          label="Reports to"
-                          isLoading={isUsersLoading}
-                          placeholder="Nobody"
-                          emptyOptionLabel="Nobody"
-                          options={reportsToOptions}
-                        />
-                      )}
-                    />
-                  )}
-                </FormField>
-
-                <FormField
                   label="Week off"
-                  icon={CalendarOff}
                   hint={inheritedOff && weekOffValue.length === 0 ? `No week off set here, so they follow ${inheritedOff.from}: off ${formatWeekdays(inheritedOff.days)}. Pick days to override it.` : 'No daily checklists for them on these days.'}
                   error={errors.weekOffDays?.message}
                 >
@@ -787,8 +885,10 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
         <DepartmentForm
           nested
           onClose={() => setCreatingDepartment(null)}
-          prefillName={creatingDepartment}
-          onCreated={(createdDept) => handleDepartmentChange(createdDept.id, (value) => setValue('departmentId', value, { shouldValidate: true, shouldDirty: true }))}
+          prefillName={creatingDepartment.name}
+          parent={creatingDepartment.parent}
+          prefillStoreId={storeId}
+          onCreated={(createdDept) => handleDepartmentChange(createdDept.id, (value) => setValue('departmentId', value, { shouldValidate: true, shouldDirty: true }), createdDept.storeId)}
         />
       )}
 

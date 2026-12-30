@@ -1,5 +1,5 @@
 import { clockParts } from "../../utils/clock.js"
-import { DEFAULT_EARLY_DAYS } from "../../db/schema/checklistDefinition.js"
+import { defaultDayWindow } from "./dayWindow.js"
 export type LateWindowInput = {
     recurrence: string
     opensTime?: string | null
@@ -8,8 +8,6 @@ export type LateWindowInput = {
 }
 
 export const END_OF_DAY_CUTOFF = "00:00"
-
-export const DEFAULT_SCHEDULE_TIMES = { opensTime: "09:30", cutoffTime: "18:30", lateUntilTime: "21:00" } as const
 
 export const isOvernightWindow = (opensTime: string | null | undefined, cutoffTime: string | null | undefined): boolean =>
     !!opensTime && !!cutoffTime && cutoffTime !== END_OF_DAY_CUTOFF && cutoffTime < opensTime
@@ -23,16 +21,32 @@ export const windowTimesFor = (recurrence: string, input: { opensTime?: string |
 
 export type DayWindowInput = { earlyDays?: number | null; lateDays?: number | null }
 
-export const definitionDayWindow = (input: DayWindowInput) => ({
-    earlyDays: input.earlyDays ?? DEFAULT_EARLY_DAYS,
-    lateDays: input.lateDays ?? 0,
-})
+export const definitionDayWindow = (recurrence: string, input: DayWindowInput) => {
+    const fallback = defaultDayWindow(recurrence)
+    return { earlyDays: input.earlyDays ?? fallback.earlyDays, lateDays: input.lateDays ?? fallback.lateDays }
+}
 
 export const runDayWindowFor = (recurrence: string, input: DayWindowInput) =>
-    isTimedRecurrence(recurrence) ? { earlyDays: 0, lateDays: 0 } : definitionDayWindow(input)
+    isTimedRecurrence(recurrence) ? { earlyDays: 0, lateDays: 0 } : definitionDayWindow(recurrence, input)
+
+const STAYS_OPEN_RECURRENCES: readonly string[] = ["WEEKLY", "MONTHLY"]
+
+export const canStayOpen = (recurrence: string): boolean => STAYS_OPEN_RECURRENCES.includes(recurrence)
+
+/** Open any day of its week or month and until it is submitted. Only weekly and monthly checklists can be. */
+export const staysOpenFor = (recurrence: string, input: { staysOpen?: boolean | null }): boolean =>
+    !!input.staysOpen && canStayOpen(recurrence)
+
+export type HeadWindowInput = { isCritical: boolean; headGraceDays: number; staysOpen?: boolean | null }
+
+/** Critical only means something where people get days, not hours, and where a run can be missed: one that stays open can't. */
+export const runHeadWindowFor = (recurrence: string, input: HeadWindowInput): Pick<HeadWindowInput, "isCritical" | "headGraceDays"> =>
+    input.isCritical && !isTimedRecurrence(recurrence) && !staysOpenFor(recurrence, input)
+        ? { isCritical: true, headGraceDays: input.headGraceDays }
+        : { isCritical: false, headGraceDays: 0 }
 
 export const runEarlyDays = (run: { recurrence?: string; earlyDays?: number | null }): number =>
-    !run.recurrence || isTimedRecurrence(run.recurrence) ? 0 : run.earlyDays ?? DEFAULT_EARLY_DAYS
+    !run.recurrence || isTimedRecurrence(run.recurrence) ? 0 : run.earlyDays ?? defaultDayWindow(run.recurrence).earlyDays
 
 export const runLateDays = (run: { recurrence?: string; lateDays?: number | null }): number =>
     !run.recurrence || isTimedRecurrence(run.recurrence) ? 0 : run.lateDays ?? 0

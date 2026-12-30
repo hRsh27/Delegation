@@ -4,6 +4,7 @@ import { Star } from 'lucide-react';
 import { useSetChecklistInstanceItemDoneMutation } from '../hook';
 import { ChecklistItemCardHeader } from './ChecklistItemCardHeader';
 import { ItemCardShell } from './ItemCardShell';
+import { useAskedAgain } from './useCanReopen';
 import { ItemError } from './ItemError';
 import { PhotoScoreCard } from './PhotoScoreCard';
 import { isPhotoRating } from '../photoRating';
@@ -22,6 +23,7 @@ export const ChecklistInstanceItemRatingCard = memo(function ChecklistInstanceIt
 
 const SingleRatingCard = ({ item, instanceId, canWork, isLocked }: ChecklistInstanceItemRatingCardProps) => {
   const setItemDone = useSetChecklistInstanceItemDoneMutation(instanceId);
+  const askedAgain = useAskedAgain(item);
   const [hovered, setHovered] = useState<number | null>(null);
   const scale = item.ratingScale ?? 5;
   const interactive = canWork && !isLocked;
@@ -43,7 +45,7 @@ const SingleRatingCard = ({ item, instanceId, canWork, isLocked }: ChecklistInst
 
       <ItemError error={setItemDone.error} fallback="Couldn't save that rating." />
 
-      {!item.isDone && item.numericValue != null && interactive && (
+      {askedAgain && item.numericValue != null && interactive && (
         <p className="t-meta text-text-muted">Reopened. It was rated {item.numericValue} out of {scale} before. Rate it again.</p>
       )}
 

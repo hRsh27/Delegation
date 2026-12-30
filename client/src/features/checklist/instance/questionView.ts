@@ -4,7 +4,7 @@ import type { ChecklistRecurrence } from '../../../api/checklistDefinitions';
 // The questions-only view (an Admin/PC switch per person): one list of questions grouped by how often they repeat,
 // with no checklist names. Questions keep their run and item order; nothing is re-sorted by answer.
 
-export type QuestionGroupKey = ChecklistCadence | 'OTHER';
+export type QuestionGroupKey = Exclude<ChecklistCadence, 'AUDIT'> | 'OTHER';
 
 export interface QuestionRow {
   key: string;
@@ -24,12 +24,13 @@ export interface QuestionGroup {
   open: number;
 }
 
-const GROUP_ORDER: readonly QuestionGroupKey[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY', 'OTHER'];
+const GROUP_ORDER: readonly QuestionGroupKey[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY', 'OTHER'];
 const GROUP_LABEL: Record<QuestionGroupKey, string> = {
   DAILY: 'Daily',
   WEEKLY: 'Weekly',
   MONTHLY: 'Monthly',
   QUARTERLY: 'Quarterly',
+  YEARLY: 'Yearly',
   OTHER: 'Other',
 };
 
@@ -42,6 +43,7 @@ export const cadenceOf = (recurrence: ChecklistRecurrence): QuestionGroupKey => 
     case 'MONTHLY':
     case 'TWICE_MONTHLY': return 'MONTHLY';
     case 'QUARTERLY': return 'QUARTERLY';
+    case 'YEARLY': return 'YEARLY';
     default: return 'OTHER';
   }
 };

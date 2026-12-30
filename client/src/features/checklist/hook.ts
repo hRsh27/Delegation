@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useInfiniteQuery, useMutation, useQueryClient, keepPreviousData, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, infiniteQueryOptions, useMutation, useQueryClient, keepPreviousData, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -10,16 +10,21 @@ import {
   type ChecklistDefinitionsSummaryParams,
   type ChecklistRecurrence,
   type LiveRunsSummary,
-  type ChecklistDefinition,
+  type ChecklistDefinition, type SharedSetting,
 } from '../../api/checklistDefinitions';
-import { checklistInstanceApi, checklistItemHistoryApi, type AlarmSnoozeChoice, type ChecklistInstanceImage, type PhotoReviewReason, type ChecklistInstance, type ChecklistInstanceItem, type ChecklistInstanceStatus, type ChecklistCadence, type ChecklistVerificationStatus, type VerifyChecklistInstancePayload, type SendBackChecklistInstancePayload } from '../../api/checklistInstances';
+import { checklistInstanceApi, checklistItemHistoryApi, type AlarmSnoozeChoice, type AuditRunsFilter, type ChecklistInstanceImage, type PhotoReviewReason, type ChecklistInstance, type ChecklistInstanceStatus, type ChecklistCadence, type ChecklistVerificationStatus, type VerifyChecklistInstancePayload, type SendBackChecklistInstancePayload } from '../../api/checklistInstances';
 import { checklistInstanceItemSubmissionApi } from '../../api/checklistInstanceItemSubmissions';
-import type { ChecklistImagePurpose, ChecklistInstanceItemSubmissionAccessory, PeriodReportGrouping, TestRunFilter } from '../../api/checklistInstances';
+import type { ChecklistImagePurpose, ChecklistInstanceItemSubmission, ChecklistInstanceItemSubmissionAccessory, PeriodReportGrouping, TestRunFilter } from '../../api/checklistInstances';
 import type { CaptureMethod } from '../../api/ticket';
 import { checklistBulkImportApi, type BulkImportPublishPayload } from '../../api/checklistBulkImport';
 import { checklistCreateImportApi, type CreateImportPublishPayload } from '../../api/checklistCreateImport';
 import { useEntityMutation, notifyError, handleQueryRetry, invalidateScoreCaches } from '../../lib/queryHelpers';
-import { pushUndo } from '../../lib/undoRedo';
+import { clearUndo, holdUndoFor, pushUndo, savesSettled } from '../../lib/undoRedo';
+import { hasNewerSave, saveInOrder, undoAnswer } from './answerSaves';
+import { isPointsScored, runNoun } from './pointsScore';
+import { submitRun } from './submitRun';
+import { answerBefore, answerChangeLabel, personChangeLabel, personFieldLabel, ticksChangeLabel, type AnswerChange } from './answerHistory';
+import { describeAnswer } from './instance/reviewEdits';
 import { useCanReopen } from './instance/useCanReopen';
 import { CHECKLIST_ALARMS_KEY } from './alarmKeys';
 import type { DashboardQueryOptions } from '../../lib/dashboardQuery';
@@ -27,6 +32,8 @@ import type { DashboardQueryOptions } from '../../lib/dashboardQuery';
 const KEYS = {
   definitions:            (filters: ListChecklistDefinitionsParams) => ['checklist-definitions', filters] as const,
   definitionsSummary:     (filters: ChecklistDefinitionsSummaryParams) => ['checklist-definitions', 'summary', filters] as const,
+  definitionSearchPool:   (filters: ListChecklistDefinitionsParams) => ['checklist-definitions', 'search-pool', filters] as const,
+  definitionSiblings:     (id: string) => ['checklist-definitions', 'siblings', id] as const,
   definitionDetail:       (id: string) => ['checklist-definitions', 'detail', id] as const,
   myInstances:            (status?: ChecklistInstanceStatus) => ['checklist-instances', 'mine', status ?? 'all'] as const,
   instanceDetail:         (id: string) => ['checklist-instances', 'detail', id] as const,
@@ -38,7 +45,9 @@ const KEYS = {
     ['checklist-instances', 'recycle', filter] as const,
 };
 
-const DEFINITIONS_PAGE_SIZE = 30;
+export const DEFINITIONS_PAGE_SIZE = 30;
+/** The most the server gives in one answer. With more checklists than this, search waits for the server. */
+const SEARCH_POOL_SIZE = 200;
 
 export const useChecklistScoringGapsQuery = () => {
   const { token } = useAuth();
@@ -62,6 +71,23 @@ export const useChecklistDefinitionsQuery = (filters: Omit<ListChecklistDefiniti
     retry: handleQueryRetry,
     placeholderData: keepPreviousData,
   });
+};
+
+/** Every checklist under these filters, kept ready so a search can be answered on this device. `pool` is null until all are here. */
+export const useChecklistSearchPool = (filters: Omit<ListChecklistDefinitionsParams, 'page' | 'limit' | 'search'>, enabled: boolean) => {
+  const { token } = useAuth();
+  const queryClient = useQueryClient();
+  const options = infiniteQueryOptions({
+    queryKey: KEYS.definitionSearchPool(filters),
+    queryFn: () => checklistDefinitionApi.getAll({ ...filters, page: 1, limit: SEARCH_POOL_SIZE }),
+    initialPageParam: 1,
+    getNextPageParam: () => undefined,
+    staleTime: 60_000,
+  });
+  const { data } = useInfiniteQuery({ ...options, enabled: enabled && !!token, retry: handleQueryRetry });
+  const page = data?.pages[0];
+  const warmUp = () => { if (token) void queryClient.prefetchInfiniteQuery(options); };
+  return { pool: page && !page.meta?.hasNext ? page.data : null, warmUp };
 };
 
 export const useChecklistDefinitionsSummaryQuery = (filters: ChecklistDefinitionsSummaryParams = {}) => {
@@ -143,9 +169,38 @@ export const useApplyExhibitionRosterMutation = () => {
     onSuccess: ({ applied }) => {
       queryClient.invalidateQueries({ queryKey: ['checklist-definitions'] });
       queryClient.invalidateQueries({ queryKey: ['checklist-instances'] });
-      toast.success(`Roster applied to ${applied.length} ${applied.length === 1 ? 'checklist' : 'checklists'}`);
+      toast.success(`Dates copied to ${applied.length} ${applied.length === 1 ? 'checklist' : 'checklists'}`);
     },
-    onError: (err) => notifyError(err, "Couldn't apply the roster. Try again."),
+    onError: (err) => notifyError(err, "Couldn't copy the dates. Try again."),
+  });
+};
+
+export const useChecklistSiblingsQuery = (id: string | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: KEYS.definitionSiblings(id ?? ''),
+    queryFn: () => checklistDefinitionApi.getSiblings(id!),
+    enabled: enabled && !!id,
+    staleTime: 60_000,
+    retry: handleQueryRetry,
+  });
+
+const FAILED_NAMES_SHOWN = 3;
+
+export const useShareSettingsMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...payload }: { id: string; settings: SharedSetting[]; definitionIds: string[] }) => checklistDefinitionApi.shareSettings(id, payload),
+    onSuccess: ({ applied, failed }) => {
+      queryClient.invalidateQueries({ queryKey: ['checklist-definitions'] });
+      queryClient.invalidateQueries({ queryKey: ['checklist-instances'] });
+      if (applied.length) toast.success(`${applied.length} more ${applied.length === 1 ? 'checklist has' : 'checklists have'} the change`);
+      if (failed.length) {
+        const names = failed.slice(0, FAILED_NAMES_SHOWN).map((f) => f.name).join(', ');
+        const rest = failed.length - FAILED_NAMES_SHOWN;
+        toast.error(`${failed.length} ${failed.length === 1 ? 'checklist' : 'checklists'} did not change`, { description: `${names}${rest > 0 ? ` and ${rest} more` : ''}. Open and save ${failed.length === 1 ? 'it' : 'them'} again.`, duration: 10000 });
+      }
+    },
+    onError: (err) => notifyError(err, 'This checklist is saved, but the others did not change. Try again.'),
   });
 };
 
@@ -392,6 +447,7 @@ type MyInstancesFilter = {
   assigneeIds?: string[];
   from?: string;
   to?: string;
+  current?: boolean;
 };
 
 const myInstancesQuery = (filter: MyInstancesFilter, paging: { page?: number; limit?: number }) => ({
@@ -429,6 +485,30 @@ export const useMyFocusChecklistsQuery = (options: DashboardQueryOptions = {}) =
     enabled: !!token,
     retry: handleQueryRetry,
     ...options,
+  });
+};
+
+export const useAuditBoardQuery = (filter: AuditRunsFilter, { enabled = true }: { enabled?: boolean } = {}) => {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['checklist-instances', 'audit-board', filter] as const,
+    queryFn: () => checklistInstanceApi.getAuditBoard(filter),
+    enabled: !!token && enabled,
+    retry: handleQueryRetry,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+};
+
+export const useAuditRunsQuery = (filter: AuditRunsFilter & { page?: number; limit?: number }) => {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['checklist-instances', 'audits', filter] as const,
+    queryFn: () => checklistInstanceApi.getAuditRuns(filter),
+    enabled: !!token,
+    retry: handleQueryRetry,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
   });
 };
 
@@ -506,11 +586,11 @@ export const useDepartmentScoresQuery = (from: string, to: string, storeId: stri
   });
 };
 
-export const usePeriodReportQuery = (from: string, to: string, storeId?: string, departmentId?: string, enabled = true, groupBy: PeriodReportGrouping = 'scope') => {
+export const usePeriodReportQuery = (from: string, to: string, storeId?: string, departmentId?: string, enabled = true, groupBy: PeriodReportGrouping = 'scope', daily = false) => {
   const { token } = useAuth();
   return useQuery({
-    queryKey: ['checklist-instances', 'period-report', from, to, storeId ?? '', departmentId ?? '', groupBy],
-    queryFn: () => checklistInstanceApi.getPeriodReport(from, to, storeId, departmentId, groupBy).then(r => r.data),
+    queryKey: ['checklist-instances', 'period-report', from, to, storeId ?? '', departmentId ?? '', groupBy, daily],
+    queryFn: () => checklistInstanceApi.getPeriodReport(from, to, storeId, departmentId, groupBy, daily).then(r => r.data),
     enabled: !!token && enabled,
     retry: handleQueryRetry,
     placeholderData: keepPreviousData,
@@ -518,7 +598,7 @@ export const usePeriodReportQuery = (from: string, to: string, storeId?: string,
 };
 
 export const useChecklistInstancesBoardQuery = (
-  filter: { storeId?: string; assigneeId?: string; status?: ChecklistInstanceStatus; from?: string; to?: string; includeDeleted?: boolean; page?: number; limit?: number } = {},
+  filter: { storeId?: string; assigneeId?: string; status?: ChecklistInstanceStatus; withoutAudits?: boolean; from?: string; to?: string; includeDeleted?: boolean; page?: number; limit?: number } = {},
   options: { enabled?: boolean } = {},
 ) => {
   const { token } = useAuth();
@@ -544,47 +624,23 @@ export const useRecycledChecklistRunsQuery = (
   });
 };
 
-type SetChecklistInstanceItemDoneVars = {
-  itemId: string;
-  isDone: boolean;
-  numericValue?: number;
-  booleanAnswer?: 'YES' | 'NO';
-  textValue?: string;
-  dateValue?: string;
-  gpsLat?: number;
-  gpsLng?: number;
-  gpsAccuracy?: number;
-  signatureValue?: string;
-  secondSignatureValue?: string;
-  conditionalReasonValue?: string;
-  remarks?: string | null;
-  notApplicable?: boolean;
-};
-
-const restorableValues = (item: ChecklistInstanceItem) => ({
-  numericValue: item.numericValue ?? undefined,
-  booleanAnswer: item.booleanAnswer ?? undefined,
-  textValue: item.textValue ?? undefined,
-  dateValue: item.dateValue ?? undefined,
-  gpsLat: item.gpsLat ?? undefined,
-  gpsLng: item.gpsLng ?? undefined,
-  gpsAccuracy: item.gpsAccuracy ?? undefined,
-  signatureValue: item.signatureValue ?? undefined,
-  conditionalReasonValue: item.conditionalReasonValue ?? undefined,
-  remarks: item.remarks,
-});
+/** `replay` marks an undo or redo: it must not be recorded as a new change, and the history shows its own message. */
+type SetAnswerVars = AnswerChange & { replay?: boolean };
 
 export const useSetChecklistInstanceItemDoneMutation = (instanceId: string) => {
   const queryClient = useQueryClient();
   const canReopen = useCanReopen();
   const instanceKey = KEYS.instanceDetail(instanceId);
 
-  const mutation = useMutation<unknown, unknown, SetChecklistInstanceItemDoneVars, { previous?: ChecklistInstance; wasComplete: boolean }>({
-    mutationFn: ({ itemId, isDone, numericValue, booleanAnswer, textValue, dateValue, gpsLat, gpsLng, gpsAccuracy, signatureValue, secondSignatureValue, conditionalReasonValue, remarks, notApplicable }) =>
-      checklistInstanceApi.setItemDone(itemId, isDone, {
+  const mutation = useMutation<unknown, unknown, SetAnswerVars, { previous?: ChecklistInstance; wasComplete: boolean }>({
+    mutationFn: ({ itemId, isDone, numericValue, booleanAnswer, textValue, dateValue, gpsLat, gpsLng, gpsAccuracy, signatureValue, secondSignatureValue, conditionalReasonValue, remarks, notApplicable, replay }) => {
+      const save = saveInOrder(itemId, () => checklistInstanceApi.setItemDone(itemId, isDone, {
         numericValue, booleanAnswer, textValue, dateValue, gpsLat, gpsLng, gpsAccuracy, signatureValue, secondSignatureValue, conditionalReasonValue, remarks, notApplicable,
-      }).then(r => r.data),
-    onMutate: async ({ itemId, notApplicable, ...patch }) => {
+      }).then(r => r.data));
+      if (!replay) holdUndoFor(save);
+      return save;
+    },
+    onMutate: async ({ itemId, notApplicable, replay: _replay, ...patch }) => {
       await queryClient.cancelQueries({ queryKey: instanceKey });
       const previous = queryClient.getQueryData<ChecklistInstance>(instanceKey);
       const wasComplete = !!previous && previous.items.length > 0 && previous.items.every((i) => i.isDone);
@@ -612,18 +668,17 @@ export const useSetChecklistInstanceItemDoneMutation = (instanceId: string) => {
     onSuccess: (_data, vars, context) => {
       const prevItem = context?.previous?.items.find((i) => i.id === vars.itemId);
       // Marking not applicable can be undone by anyone, since fillers may take back their own N/A.
-      if (prevItem && !prevItem.isNotApplicable && (prevItem.isDone || canReopen || vars.notApplicable === true)) {
-        const { itemId, isDone, ...values } = vars;
-        const refresh = () => {
-          void queryClient.invalidateQueries({ queryKey: instanceKey });
-          void queryClient.invalidateQueries({ queryKey: ['checklist-instances'] });
-        };
+      if (vars.replay) {
+        void queryClient.invalidateQueries({ queryKey: instanceKey });
+      } else if (prevItem && (prevItem.isDone || canReopen || vars.notApplicable === true)) {
+        const before = answerBefore(prevItem, vars);
         pushUndo({
-          label: vars.notApplicable ? 'marked not applicable' : isDone ? 'answered a question' : 'reopened a question',
-          undo: () => (prevItem.isDone
-            ? checklistInstanceApi.setItemDone(itemId, true, restorableValues(prevItem))
-            : checklistInstanceApi.setItemDone(itemId, false)).then(refresh),
-          redo: () => checklistInstanceApi.setItemDone(itemId, isDone, values).then(refresh),
+          label: answerChangeLabel(prevItem, vars),
+          detail: `It was ${describeAnswer(prevItem, prevItem.itemType)} before.`,
+          scope: instanceId,
+          targetId: prevItem.id,
+          undo: () => mutation.mutateAsync({ ...before, replay: true }),
+          redo: () => mutation.mutateAsync({ ...vars, replay: true }),
         });
       }
       const current = queryClient.getQueryData<ChecklistInstance>(instanceKey);
@@ -635,7 +690,14 @@ export const useSetChecklistInstanceItemDoneMutation = (instanceId: string) => {
       }
     },
     onError: (err, vars, context) => {
-      if (context?.previous) queryClient.setQueryData(instanceKey, context.previous);
+      const { itemId, notApplicable: _notApplicable, replay: _replay, ...patch } = vars;
+      const before = context?.previous?.items.find((i) => i.id === itemId);
+      if (before && !hasNewerSave(itemId)) {
+        const changed = [...Object.keys(patch), 'completedAt', 'isNotApplicable'] as (keyof typeof before)[];
+        queryClient.setQueryData<ChecklistInstance>(instanceKey, (current) => current && { ...current, items: undoAnswer(current.items, before, changed) });
+      }
+      void savesSettled().then(() => queryClient.invalidateQueries({ queryKey: instanceKey }));
+      if (vars.replay) return;
       notifyError(err, "Couldn't save your answer. Try again.", {
         id: `answer-not-saved-${vars.itemId}`,
         persistent: true,
@@ -703,7 +765,8 @@ export const useUploadChecklistInstanceImagesMutation = (instanceId: string) => 
       }
     },
     invalidateKeys: [KEYS.instanceDetail(instanceId)],
-    successMessage: (images) => (images.length === 0 ? null : 'Photos uploaded'),
+    // A photo taken for an answer shows on its question at once, so it needs no message.
+    successMessage: (images) => (images.some((img) => (img.purpose ?? 'GENERAL') === 'GENERAL') ? 'Photos uploaded' : null),
     errorFallback: "Couldn't upload the photos. Try again.",
     retryable: true,
   });
@@ -743,54 +806,155 @@ export const useDeleteChecklistInstanceImageMutation = (instanceId: string) =>
     retryable: true,
   });
 
-export const useSetChecklistInstanceItemSubmissionDoneMutation = (_instanceId: string) =>
-  useEntityMutation({
-    mutationFn: ({ id, isDone, notApplicable, remarks }: { id: string; isDone: boolean; notApplicable?: boolean; remarks?: string }) =>
-      checklistInstanceItemSubmissionApi.setDone(id, isDone, { notApplicable, remarks }).then(r => r.data),
+type Submission = ChecklistInstanceItemSubmission;
+
+const patchSubmission = (instance: ChecklistInstance | undefined, id: string, patch: Partial<Submission>): ChecklistInstance | undefined =>
+  instance && {
+    ...instance,
+    items: instance.items.map((item) => (item.submissions?.some((s) => s.id === id)
+      ? { ...item, submissions: item.submissions.map((s) => (s.id === id ? { ...s, ...patch } : s)) }
+      : item)),
+  };
+
+/** Records a change to one person's check, so the run's Undo and Redo cover team checks like any other answer. */
+const usePersonHistory = (instanceId: string) => {
+  const queryClient = useQueryClient();
+  const instanceKey = KEYS.instanceDetail(instanceId);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['checklist-instances'] });
+  const personNow = (id: string) =>
+    queryClient.getQueryData<ChecklistInstance>(instanceKey)?.items.flatMap((i) => i.submissions ?? []).find((s) => s.id === id);
+  const push = (before: Submission, label: string, undo: () => Promise<unknown>, redo: () => Promise<unknown>) => {
+    pushUndo({ label, scope: instanceId, targetId: before.itemId, partId: before.id, undo: () => undo().then(refresh), redo: () => redo().then(refresh) });
+  };
+  return { personNow, push };
+};
+
+const markPerson = (id: string, isDone: boolean, options?: { notApplicable?: boolean; remarks?: string }) =>
+  checklistInstanceItemSubmissionApi.setDone(id, isDone, options).then((r) => r.data);
+
+export const useSetChecklistInstanceItemSubmissionDoneMutation = (instanceId: string) => {
+  const canReopen = useCanReopen();
+  const { personNow, push } = usePersonHistory(instanceId);
+  return useEntityMutation({
+    mutationFn: ({ id, isDone, notApplicable, remarks }: { id: string; isDone: boolean; notApplicable?: boolean; remarks?: string }) => {
+      const before = personNow(id);
+      const change = () => markPerson(id, isDone, { notApplicable, remarks });
+      const undo = async () => {
+        if (before?.isDone) return markPerson(id, true, before.isNotApplicable ? { notApplicable: true, remarks: before.remarks ?? undefined } : {});
+        await markPerson(id, false);
+        // Skipping a person writes the reason over their remark.
+        return notApplicable && checklistInstanceItemSubmissionApi.updateRemarks(id, before?.remarks ?? null);
+      };
+      const save = change().then((saved) => {
+        if (before && (canReopen || before.isDone || notApplicable)) push(before, personChangeLabel(before, { isDone, notApplicable }), undo, change);
+        return saved;
+      });
+      holdUndoFor(save);
+      return save;
+    },
     invalidateKeys: [['checklist-instances']],
     errorFallback: "Couldn't update the submission. Try again.",
     retryable: true,
   });
+};
 
-export const useUpdateChecklistInstanceItemSubmissionAccessoriesMutation = (instanceId: string) =>
-  useEntityMutation({
-    mutationFn: ({ id, accessories }: { id: string; accessories: ChecklistInstanceItemSubmissionAccessory[] }) =>
-      checklistInstanceItemSubmissionApi.updateAccessories(id, accessories).then(r => r.data),
-    invalidateKeys: [KEYS.instanceDetail(instanceId)],
-    errorFallback: "Couldn't update the accessories. Try again.",
+/** Ticks show at once and save one after another; the run is read again only when the last one is in. */
+export const useUpdateChecklistInstanceItemSubmissionAccessoriesMutation = (instanceId: string) => {
+  const queryClient = useQueryClient();
+  const instanceKey = KEYS.instanceDetail(instanceId);
+  const mutationKey = ['checklist-person-ticks', instanceId];
+  const { personNow } = usePersonHistory(instanceId);
+  const show = (id: string, accessories: ChecklistInstanceItemSubmissionAccessory[]) =>
+    queryClient.setQueryData<ChecklistInstance>(instanceKey, (current) => patchSubmission(current, id, { accessories }));
+
+  const mutation = useMutation<unknown, unknown, { id: string; accessories: ChecklistInstanceItemSubmissionAccessory[]; replay?: boolean }, { before?: Submission }>({
+    mutationKey,
+    scope: { id: mutationKey.join() },
+    mutationFn: ({ id, accessories, replay }) => {
+      const save = checklistInstanceItemSubmissionApi.updateAccessories(id, accessories).then((r) => r.data);
+      if (!replay) holdUndoFor(save);
+      return save;
+    },
+    onMutate: ({ id, accessories }) => {
+      const before = personNow(id);
+      void queryClient.cancelQueries({ queryKey: instanceKey });
+      show(id, accessories);
+      return { before };
+    },
+    onSuccess: (_data, { id, accessories, replay }, { before }) => {
+      if (replay || !before) return;
+      pushUndo({
+        label: ticksChangeLabel(before, accessories),
+        scope: instanceId,
+        targetId: before.itemId,
+        partId: id,
+        undo: () => mutation.mutateAsync({ id, accessories: before.accessories, replay: true }),
+        redo: () => mutation.mutateAsync({ id, accessories, replay: true }),
+      });
+    },
+    onError: (err, { id, replay }, context) => {
+      if (context?.before) show(id, context.before.accessories);
+      if (!replay) notifyError(err, "Couldn't update the accessories. Try again.");
+    },
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey }) === 1) void queryClient.invalidateQueries({ queryKey: instanceKey });
+    },
   });
+  return mutation;
+};
 
 export const useSetChecklistInstanceItemSubmissionDressTypeMutation = (instanceId: string) => {
   const queryClient = useQueryClient();
   const instanceKey = KEYS.instanceDetail(instanceId);
+  const { personNow, push } = usePersonHistory(instanceId);
   return useMutation({
-    mutationFn: ({ id, dressTypeId }: { id: string; dressTypeId: string | null }) =>
-      checklistInstanceItemSubmissionApi.setDressType(id, dressTypeId).then(r => r.data),
+    mutationFn: ({ id, dressTypeId }: { id: string; dressTypeId: string | null }) => {
+      const before = personNow(id);
+      const change = () => checklistInstanceItemSubmissionApi.setDressType(id, dressTypeId).then((r) => r.data);
+      const save = change().then((saved) => {
+        // A new type starts a new list, so going back restores the old type and then its ticks.
+        if (before) push(before, personFieldLabel(before, 'Dress type'), async () => {
+          await checklistInstanceItemSubmissionApi.setDressType(id, before.dressType?.id ?? null);
+          await checklistInstanceItemSubmissionApi.updateAccessories(id, before.accessories);
+        }, change);
+        return saved;
+      });
+      holdUndoFor(save);
+      return save;
+    },
     onSuccess: (data, { id }) => {
-      queryClient.setQueryData<ChecklistInstance>(instanceKey, (current) => current && ({
-        ...current,
-        items: current.items.map(item => (item.submissions?.some(s => s.id === id)
-          ? {
-              ...item,
-              submissions: item.submissions.map(s =>
-                s.id === id ? { ...s, dressType: data.dressType ?? null, accessories: data.accessories } : s),
-            }
-          : item)),
-      }));
+      queryClient.setQueryData<ChecklistInstance>(instanceKey, (current) =>
+        patchSubmission(current, id, { dressType: data.dressType ?? null, accessories: data.accessories }));
       queryClient.invalidateQueries({ queryKey: instanceKey });
     },
     onError: (err) => notifyError(err, "Couldn't change the dress type. Try again."),
   });
 };
 
-export const useUpdateChecklistInstanceItemSubmissionRemarksMutation =(instanceId: string) =>
-  useEntityMutation({
-    mutationFn: ({ id, remarks }: { id: string; remarks: string | null }) =>
-      checklistInstanceItemSubmissionApi.updateRemarks(id, remarks).then(r => r.data),
-    invalidateKeys: [KEYS.instanceDetail(instanceId)],
+export const useUpdateChecklistInstanceItemSubmissionRemarksMutation = (instanceId: string) => {
+  const queryClient = useQueryClient();
+  const instanceKey = KEYS.instanceDetail(instanceId);
+  const { personNow, push } = usePersonHistory(instanceId);
+  return useEntityMutation({
+    mutationFn: ({ id, remarks }: { id: string; remarks: string | null }) => {
+      const before = personNow(id);
+      const write = (text: string | null) => checklistInstanceItemSubmissionApi.updateRemarks(id, text).then((r) => r.data);
+      const save = write(remarks).then((saved) => {
+        // Leaving the box and tapping Save can both send the same words; that is one change, not two.
+        if (before && personNow(id)?.remarks !== remarks) {
+          queryClient.setQueryData<ChecklistInstance>(instanceKey, (current) => patchSubmission(current, id, { remarks }));
+          push(before, personFieldLabel(before, 'Remark'), () => write(before.remarks), () => write(remarks));
+        }
+        return saved;
+      });
+      holdUndoFor(save);
+      return save;
+    },
+    invalidateKeys: [instanceKey],
     successMessage: 'Remarks saved',
     errorFallback: "Couldn't save the remarks. Try again.",
   });
+};
 
 export const useUploadChecklistInstanceItemSubmissionImagesMutation = (instanceId: string) => {
   const [progress, setProgress] = useState<number | null>(null);
@@ -838,24 +1002,31 @@ export const useVerifyChecklistInstanceMutation = () =>
       checklistInstanceApi.verify(id, payload).then(r => r.data),
     setDetailData: (updated) => ({ key: KEYS.instanceDetail(updated.id), data: updated }),
     invalidateKeys: [['checklist-instances']],
-    successMessage: (updated) => (updated.verificationStatus === 'APPROVED' ? 'Checklist verified' : 'Checklist sent back'),
+    successMessage: (updated) => `${runNoun(updated, true)} ${updated.verificationStatus === 'APPROVED' ? 'verified' : 'sent back'}`,
     errorFallback: "Couldn't save the review. Try again.",
     retryable: true,
   });
 
+/** Sent in, taken back, wiped or filled in one go: the single steps before it no longer apply. */
+const forgetSteps = ({ data }: { data: ChecklistInstance }): ChecklistInstance => {
+  clearUndo(data.id);
+  return data;
+};
+
 export const useSubmitChecklistInstanceMutation = () =>
   useEntityMutation({
-    mutationFn: (id: string) => checklistInstanceApi.submit(id).then(r => r.data),
+    mutationFn: (id: string) => savesSettled().then(() => submitRun(id)).then(forgetSteps),
     setDetailData: (updated) => ({ key: KEYS.instanceDetail(updated.id), data: updated }),
     invalidateKeys: [['checklist-instances']],
-    successMessage: 'Submitted for approval',
-    errorFallback: "Couldn't submit the checklist. Try again.",
+    // A finished audit opens its own popup.
+    successMessage: (updated) => (isPointsScored(updated) ? null : 'Sent for approval. Open it within 30 minutes to change an answer.'),
+    errorFallback: "Couldn't submit it. Try again.",
     errorToast: false,
   });
 
 export const useRevokeChecklistSubmissionMutation = () =>
   useEntityMutation({
-    mutationFn: ({ id, itemId, note, keepAnswers }: { id: string; itemId?: string; note?: string; keepAnswers?: boolean }) => checklistInstanceApi.revoke(id, itemId, note, keepAnswers).then(r => r.data),
+    mutationFn: ({ id, itemId, note, keepAnswers }: { id: string; itemId?: string; note?: string; keepAnswers?: boolean }) => checklistInstanceApi.revoke(id, itemId, note, keepAnswers).then(forgetSteps),
     setDetailData: (updated) => ({ key: KEYS.instanceDetail(updated.id), data: updated }),
     invalidateKeys: [['checklist-instances'], ['scores']],
     successMessage: (_updated, vars) => (vars.keepAnswers ? 'Taken back. Change what you need, then tap Submit again.' : vars.itemId ? 'Question reopened. Fix it, then tap Submit again.' : vars.note ? 'Revoked. The team was told and can answer it again.' : 'Taken back. Answer it again, then tap Submit.'),
@@ -865,7 +1036,7 @@ export const useRevokeChecklistSubmissionMutation = () =>
 
 export const useResetChecklistRunMutation = () =>
   useEntityMutation({
-    mutationFn: (id: string) => checklistInstanceApi.resetResponses(id).then(r => r.data),
+    mutationFn: (id: string) => checklistInstanceApi.resetResponses(id).then(forgetSteps),
     setDetailData: (updated) => ({ key: KEYS.instanceDetail(updated.id), data: updated }),
     invalidateKeys: [['checklist-instances'], ['scores']],
     successMessage: 'Answers reset. It is back to Not started.',
@@ -955,11 +1126,11 @@ export const useUnwaiveChecklistItemMutation = () =>
 
 export const useCompleteAllMutation = () =>
   useEntityMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) => checklistInstanceApi.completeAll(id, reason).then(r => r.data),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => checklistInstanceApi.completeAll(id, reason).then(forgetSteps),
     setDetailData: (updated) => ({ key: KEYS.instanceDetail(updated.id), data: updated }),
     invalidateKeys: [['checklist-instances'], ['checklist-reports'], ['scores']],
-    successMessage: 'Checklist completed',
-    errorFallback: "Couldn't complete the checklist. Try again.",
+    successMessage: (updated) => (isPointsScored(updated) ? null : 'Checklist completed'),
+    errorFallback: "Couldn't complete it. Try again.",
     retryable: true,
   });
 
@@ -971,6 +1142,31 @@ export const useMyChecklistDueDatesQuery = (from: string, to: string) => {
     enabled: !!token,
     retry: handleQueryRetry,
     staleTime: 5 * 60_000,
+  });
+};
+
+/** Weekly and longer checklists that are not open yet, soonest first. */
+export const useUpcomingChecklistsQuery = (scope: 'mine' | 'team', cadence: ChecklistCadence) => {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['checklist-instances', 'upcoming', scope, cadence] as const,
+    queryFn: () => checklistInstanceApi.upcoming(scope, cadence),
+    enabled: !!token,
+    retry: handleQueryRetry,
+    staleTime: 5 * 60_000,
+  });
+};
+
+/** Critical checklists a head's department still has to hand in. Asked only for heads. */
+export const useHeadCriticalRunsQuery = (enabled = true) => {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: ['checklist-instances', 'team', 'critical'] as const,
+    queryFn: () => checklistInstanceApi.headCritical(),
+    enabled: !!token && enabled,
+    retry: handleQueryRetry,
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
   });
 };
 

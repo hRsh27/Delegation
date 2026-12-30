@@ -6,19 +6,20 @@ import {
     checklistDefinitionReviewers,
     checklistDefinitionItems,
     checklistDefinitionItemAuditUsers,
-
     checklistInstances,
-
+    users,
 } from "../../db/schema/index.js"
 import { eq, and, asc, count, desc, inArray, ne, notInArray, isNull, isNotNull, sql } from "drizzle-orm"
 import { createId } from "@paralleldrive/cuid2"
 import { AppError } from "../../utils/AppError.js"
+import { groupBy } from "../../utils/groupBy.js"
+import { mapLimit } from "../../utils/mapLimit.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
-import type { CreateChecklistDefinitionInput, UpdateChecklistDefinitionInput, SetChecklistDefinitionActiveInput, ApplyExhibitionRosterInput, StartNextExhibitionInput } from "./checklistDefinition.validation.js"
-import { accessoryPointsFor, criticalAccessoriesFor } from "./checklistDefinition.validation.js"
+import type { CreateChecklistDefinitionInput, UpdateChecklistDefinitionInput, SetChecklistDefinitionActiveInput, ApplyExhibitionRosterInput, StartNextExhibitionInput, ShareSettingsInput, SharedSetting } from "./checklistDefinition.validation.js"
+import { accessoryPointsFor, criticalAccessoriesFor, goodAnswersFor } from "./checklistDefinition.validation.js"
 import { clearSummariesForDefinition, dropUntouchedCurrentRunsFor, generateInstanceForDefinition, loadDefinitionForGeneration, syncLiveInstances, type LiveRunsSummary } from "../../jobs/checklistInstanceGenerator.job.js"
 import { env } from "../../config/env.js"
-import { definitionDayWindow, isBeforeToday, sameLocalDate, windowTimesFor } from "./lateWindow.js"
+import { definitionDayWindow, runHeadWindowFor, staysOpenFor, isBeforeToday, sameLocalDate, windowTimesFor } from "./lateWindow.js"
 import { auditService } from "../audit/audit.service.js";
 import { definitionOrder, emitToStores, NOT_DELETED, DEFAULT_WORKING_WEEKDAYS, pickedDaysFor, scheduleBounds, type ListChecklistDefinitionsFilter, type DefinitionScopeFilter, paginateDefinitions, buildDefinitionsMeta, hydrateDefinitions, assertUsersBelongToStores, closedForToday, countActiveUsers, assertReviewersValid, scopeConditionsFor, noAssigneesExpr } from "./checklistDefinitionSupport.js"
 import { cached, cacheKey } from "../../config/queryCache.js"
@@ -26,6 +27,7 @@ import { startNextExhibition as startNextExhibitionRanges, type ExhibitionRange 
 import { orgLocalDate } from "../checklistInstances/checklistReportRange.js"
 
 const SCORABLE_TYPES = new Set(["YES_NO", "PASS_FAIL", "MULTIPLE_CHOICE", "DROPDOWN", "NUMBER_ENTRY", "RATING"])
+const SHARE_PARALLEL = 3
 const RANGE_TYPES = new Set(["NUMBER_ENTRY", "RATING"])
 
 const hasGoodAnswerRule = (item: { itemType: string; acceptableAnswers: string[] | null; acceptableMin: number | null; acceptableMax: number | null }) =>
@@ -37,6 +39,57 @@ const GAP_LABELS_SHOWN = 5
 
 export { listAllChecklistDefinitions, toItemInput } from "./checklistDefinitionSupport.js"
 export type { ChecklistRecurrence, ListChecklistDefinitionsFilter } from "./checklistDefinitionSupport.js"
+
+type DefinitionRow = typeof checklistDefinitions.$inferSelect
+
+const SHARED_COLUMNS: Record<Exclude<SharedSetting, "reviewers">, (source: DefinitionRow) => Partial<DefinitionRow>> = {
+    times: ({ opensTime, cutoffTime, lateUntilTime }) => ({ opensTime, cutoffTime, lateUntilTime }),
+    activeWeekdays: ({ activeWeekdays }) => ({ activeWeekdays }),
+    dayWindow: ({ earlyDays, lateDays, staysOpen }) => ({ earlyDays, lateDays, staysOpen }),
+    critical: ({ isCritical, headGraceDays }) => ({ isCritical, headGraceDays }),
+    includeOnLeave: ({ includeOnLeave }) => ({ includeOnLeave }),
+    responseMode: ({ responseMode }) => ({ responseMode }),
+    scoringMode: ({ scoringMode }) => ({ scoringMode }),
+}
+
+/** The settings a share can touch, as the activity log compares them before and after. */
+const sharedStateOf = async (id: string, keys: string[], withReviewers: boolean) => {
+    const [row] = await db.select().from(checklistDefinitions).where(eq(checklistDefinitions.id, id)).limit(1)
+    if (!row) return {}
+    const reviewers = withReviewers
+        ? await db.select({ userId: checklistDefinitionReviewers.userId }).from(checklistDefinitionReviewers).where(eq(checklistDefinitionReviewers.definitionId, id))
+        : null
+    return {
+        version: row.version,
+        ...Object.fromEntries(Object.entries(row).filter(([key]) => keys.includes(key))),
+        ...(reviewers ? { reviewerIds: reviewers.map((r) => r.userId) } : {}),
+    }
+}
+
+/**
+ * Runs already missed follow a new critical mark or a new number of days too, so a head can pick them up at once.
+ * One kept open by a checklist that no longer stays open closes as missed.
+ */
+const refreshWaitingRuns = async (definitionId: string) => {
+    const [definition] = await db.select({ recurrence: checklistDefinitions.recurrence, isCritical: checklistDefinitions.isCritical, headGraceDays: checklistDefinitions.headGraceDays, staysOpen: checklistDefinitions.staysOpen })
+        .from(checklistDefinitions).where(eq(checklistDefinitions.id, definitionId)).limit(1)
+    if (!definition) return
+    await db.update(checklistInstances).set({ ...runHeadWindowFor(definition.recurrence, definition), ...(staysOpenFor(definition.recurrence, definition) ? {} : { staysOpen: false }) })
+        .where(and(eq(checklistInstances.definitionId, definitionId), inArray(checklistInstances.verificationStatus, ["NOT_SUBMITTED", "REJECTED"])))
+}
+
+/** Brings the runs already open in line with a definition that just changed. A failure is logged: the change itself is saved. */
+const refreshLiveRuns = async (target: { id: string; isActive: boolean }, now: Date) => {
+    if (!target.isActive) return
+    try {
+        const live = await loadDefinitionForGeneration(target.id)
+        if (!live) return
+        await syncLiveInstances(live, now)
+        await generateInstanceForDefinition(live, now)
+    } catch (err) {
+        console.error(`[checklistDefinition] saved ${target.id} but could not refresh today's runs`, err)
+    }
+}
 
 export const checklistDefinitionService = {
     async scoringGaps() {
@@ -55,7 +108,7 @@ export const checklistDefinitionService = {
             })
             .from(checklistDefinitionItems)
             .innerJoin(checklistDefinitions, eq(checklistDefinitions.id, checklistDefinitionItems.definitionId))
-            .where(and(isNull(checklistDefinitions.deletedAt), eq(checklistDefinitions.isActive, true)))
+            .where(and(isNull(checklistDefinitions.deletedAt), eq(checklistDefinitions.isActive, true), eq(checklistDefinitions.scoringMode, "RULE")))
             .orderBy(asc(checklistDefinitions.name), asc(checklistDefinitionItems.order))
 
         const byDefinition = new Map<string, { id: string; name: string; recurrence: string; scorable: number; unscored: number; labels: string[] }>()
@@ -83,16 +136,18 @@ export const checklistDefinitionService = {
         }
 
         const where = and(...conditions)
-        const [{ value: total } = { value: 0 }] = await db.select({ value: sql<number>`COUNT(*)` }).from(checklistDefinitions).where(where)
-        const definitionRows = await db.select().from(checklistDefinitions)
-            .where(where)
-            .orderBy(...definitionOrder(filter.sort))
-            .limit(p.limit).offset(p.offset)
+        const [[{ value: total } = { value: 0 }], definitionRows] = await Promise.all([
+            db.select({ value: sql<number>`COUNT(*)` }).from(checklistDefinitions).where(where),
+            db.select().from(checklistDefinitions)
+                .where(where)
+                .orderBy(...definitionOrder(filter.sort))
+                .limit(p.limit).offset(p.offset),
+        ])
         return { data: await hydrateDefinitions(definitionRows), meta: buildDefinitionsMeta(p, Number(total ?? 0)) }
     },
 
     async summary(filter: DefinitionScopeFilter) {
-        return cached(cacheKey("checklist-definitions-summary", filter.storeId, filter.departmentId, filter.assigneeId, filter.recurrence, filter.search), 15, async () => {
+        return cached(cacheKey("checklist-definitions-summary", filter.storeId, filter.departmentId, filter.assigneeId, filter.recurrence, filter.search, filter.createdFrom, filter.createdTo), 15, async () => {
             const scope = await scopeConditionsFor(filter)
             if (!scope) return { total: 0, active: 0, draft: 0, paused: 0 }
             const [row] = await db.select({
@@ -122,7 +177,7 @@ export const checklistDefinitionService = {
         await assertUsersBelongToStores(input.assigneeIds, input.storeIds, "assignees")
         for (const item of input.items) {
             if (item.itemType === "AUDIT" && item.auditUserIds?.length) {
-                await assertUsersBelongToStores(item.auditUserIds, input.storeIds, "auditors")
+                await assertUsersBelongToStores(item.auditUserIds, input.storeIds, "people to audit")
             }
         }
 
@@ -130,6 +185,7 @@ export const checklistDefinitionService = {
         const hasActivePeople = (await countActiveUsers(input.assigneeIds)) > 0
 
         const definitionId = createId()
+        const isAudit = input.scoringMode === "POINTS"
 
         await db.transaction(async (tx) => {
             await tx.insert(checklistDefinitions).values({
@@ -141,7 +197,10 @@ export const checklistDefinitionService = {
                 exhibitionReset: input.exhibitionReset ?? 'EXHIBITION',
                 ...scheduleBounds(input),
                 ...windowTimesFor(input.recurrence, input),
-                ...definitionDayWindow(input),
+                ...definitionDayWindow(input.recurrence, input),
+                staysOpen: staysOpenFor(input.recurrence, input),
+                isCritical: input.isCritical,
+                headGraceDays: input.headGraceDays,
                 assigneeRoles: input.assigneeRoles ?? [],
                 icon: input.icon,
                 responseMode: input.responseMode ?? "SHARED",
@@ -182,6 +241,8 @@ export const checklistDefinitionService = {
                     isCritical: item.isCritical ?? false,
                     allowNotApplicable: item.allowNotApplicable ?? true,
                     itemType: item.itemType ?? "STANDARD",
+                    auditOccupations: item.itemType === "AUDIT" ? item.auditOccupations ?? null : null,
+                    auditLeftOut: item.itemType === "AUDIT" && item.auditLeftOut?.length ? item.auditLeftOut : null,
                     accessories: item.accessories ?? null,
                     accessoriesFemale: item.accessoriesFemale ?? null,
                     accessoriesMale: item.accessoriesMale ?? null,
@@ -200,7 +261,7 @@ export const checklistDefinitionService = {
                     signatureLabels: item.signatureLabels ?? null,
                     qrExpectedValue: item.qrExpectedValue ?? null,
                     cashExpectedAmount: item.cashExpectedAmount ?? null,
-                    acceptableAnswers: item.acceptableAnswers?.length ? item.acceptableAnswers : null,
+                    acceptableAnswers: goodAnswersFor(item, isAudit),
                     acceptableMin: item.acceptableMin ?? null,
                     acceptableMax: item.acceptableMax ?? null,
                     yesActions: item.yesActions ?? null,
@@ -231,7 +292,7 @@ export const checklistDefinitionService = {
     },
 
     async update(id: string, input: UpdateChecklistDefinitionInput, actorId: string) {
-        const [current] = await db.select({ version: checklistDefinitions.version, recurrence: checklistDefinitions.recurrence, startDate: checklistDefinitions.startDate }).from(checklistDefinitions).where(and(eq(checklistDefinitions.id, id), NOT_DELETED)).limit(1)
+        const [current] = await db.select({ version: checklistDefinitions.version, recurrence: checklistDefinitions.recurrence, startDate: checklistDefinitions.startDate, scoringMode: checklistDefinitions.scoringMode }).from(checklistDefinitions).where(and(eq(checklistDefinitions.id, id), NOT_DELETED)).limit(1)
         if (!current) throw AppError.notFound("Checklist not found")
         if (current.version !== input.version) {
             throw AppError.conflict("Someone else saved this checklist while you were editing. Reload it to see their changes, then apply yours again.")
@@ -245,10 +306,11 @@ export const checklistDefinitionService = {
         await assertUsersBelongToStores(input.assigneeIds, input.storeIds, "assignees")
         for (const item of input.items) {
             if (item.itemType === "AUDIT" && item.auditUserIds?.length) {
-                await assertUsersBelongToStores(item.auditUserIds, input.storeIds, "auditors")
+                await assertUsersBelongToStores(item.auditUserIds, input.storeIds, "people to audit")
             }
         }
 
+        const isAudit = (input.scoringMode ?? current.scoringMode) === "POINTS"
         let isActiveAfter = false
         let pausedForNoPeople = false
         let wentLive = false
@@ -291,6 +353,9 @@ export const checklistDefinitionService = {
                 ...windowTimesFor(input.recurrence, input),
                 ...(input.earlyDays !== undefined ? { earlyDays: input.earlyDays } : {}),
                 ...(input.lateDays !== undefined ? { lateDays: input.lateDays } : {}),
+                ...(input.staysOpen !== undefined ? { staysOpen: staysOpenFor(input.recurrence, input) } : {}),
+                isCritical: input.isCritical,
+                headGraceDays: input.headGraceDays,
                 assigneeRoles: input.assigneeRoles ?? [],
                 icon: input.icon,
                 ...(input.responseMode ? { responseMode: input.responseMode } : {}),
@@ -340,6 +405,9 @@ export const checklistDefinitionService = {
                     isCritical: item.isCritical ?? false,
                     allowNotApplicable: item.allowNotApplicable ?? true,
                     itemType: item.itemType ?? "STANDARD",
+                    auditOccupations: item.itemType === "AUDIT" ? item.auditOccupations ?? null : null,
+                    // Not sent means an app that does not know about it yet, so it stays as it is.
+                    auditLeftOut: item.itemType === "AUDIT" ? item.auditLeftOut : null,
                     accessories: item.accessories ?? null,
                     accessoriesFemale: item.accessoriesFemale ?? null,
                     accessoriesMale: item.accessoriesMale ?? null,
@@ -358,7 +426,7 @@ export const checklistDefinitionService = {
                     signatureLabels: item.signatureLabels ?? null,
                     qrExpectedValue: item.qrExpectedValue ?? null,
                     cashExpectedAmount: item.cashExpectedAmount ?? null,
-                    acceptableAnswers: item.acceptableAnswers?.length ? item.acceptableAnswers : null,
+                    acceptableAnswers: goodAnswersFor(item, isAudit),
                     acceptableMin: item.acceptableMin ?? null,
                     acceptableMax: item.acceptableMax ?? null,
                     yesActions: item.yesActions ?? null,
@@ -411,6 +479,7 @@ export const checklistDefinitionService = {
             }
         }
 
+        await refreshWaitingRuns(id)
         const updated = await this.getById(id)
         lateToday = wentLive && closedForToday(updated)
         await auditService.record({ entityType: "ChecklistDefinition", entityId: id, action: "UPDATE", actorId, before, after: updated })
@@ -438,16 +507,33 @@ export const checklistDefinitionService = {
         const seen = new Set<string>()
         const definitions = rows.filter((r) => !seen.has(r.id) && seen.add(r.id))
         const roster = definitions.find((d) => d.exhibitionRanges?.length)?.exhibitionRanges ?? null
+        const storeRows = definitions.length
+            ? await db.select({ definitionId: checklistDefinitionStores.definitionId, storeId: checklistDefinitionStores.storeId })
+                .from(checklistDefinitionStores)
+                .where(inArray(checklistDefinitionStores.definitionId, definitions.map((d) => d.id)))
+            : []
+        const storesByDefinition = new Map<string, string[]>()
+        for (const row of storeRows) storesByDefinition.set(row.definitionId, [...(storesByDefinition.get(row.definitionId) ?? []), row.storeId])
         return {
             roster,
-            definitions: definitions.map((d) => ({ id: d.id, name: d.name, isActive: d.isActive, hasRoster: !!d.exhibitionRanges?.length })),
+            definitions: definitions.map((d) => ({
+                id: d.id,
+                name: d.name,
+                isActive: d.isActive,
+                hasRoster: !!d.exhibitionRanges?.length,
+                exhibitionRanges: d.exhibitionRanges ?? null,
+                storeIds: storesByDefinition.get(d.id) ?? [],
+            })),
         }
     },
 
-    /** One monthly roster for every daily checklist on these stores. Each keeps its own questions, people and settings. */
+    /** One monthly roster for the picked daily checklists on these stores, or all of them. Each keeps its own questions, people and settings. */
     async applyExhibitionRoster(input: ApplyExhibitionRosterInput, actorId: string) {
         const { definitions } = await this.exhibitionRosterFor(input.storeIds, input.excludeId)
-        return this.saveRoster(definitions, input.storeIds, input.exhibitionRanges, actorId)
+        const picked = input.definitionIds ? new Set(input.definitionIds) : null
+        const targets = picked ? definitions.filter((d) => picked.has(d.id)) : definitions
+        if (picked && targets.length === 0) throw AppError.badRequest("Those checklists are no longer on these stores")
+        return this.saveRoster(targets, input.storeIds, input.exhibitionRanges, actorId)
     },
 
     /**
@@ -486,22 +572,90 @@ export const checklistDefinitionService = {
                 updatedAt: now,
             }).where(eq(checklistDefinitions.id, target.id))
             const [after] = await rosterOf(target.id)
-            if (target.isActive) {
-                try {
-                    const live = await loadDefinitionForGeneration(target.id)
-                    if (live) {
-                        await syncLiveInstances(live, now)
-                        await generateInstanceForDefinition(live, now)
-                    }
-                } catch (err) {
-                    console.error(`[checklistDefinition.applyExhibitionRoster] saved ${target.id} but could not refresh today's runs`, err)
-                }
-            }
+            await refreshLiveRuns(target, now)
             await auditService.record({ entityType: "ChecklistDefinition", entityId: target.id, action: "UPDATE", actorId, before, after })
             applied.push({ id: target.id, name: target.name })
         }
         emitToStores("checklist-definition:updated", storeIds, { definitionId: applied[0]?.id ?? null })
         return { applied, exhibitionRanges }
+    },
+
+    /** Every other checklist that runs as often as this one, with the stores it is in and the departments that fill it. */
+    async siblingsOf(id: string) {
+        const [source] = await db.select({ recurrence: checklistDefinitions.recurrence }).from(checklistDefinitions).where(and(eq(checklistDefinitions.id, id), NOT_DELETED)).limit(1)
+        if (!source) throw AppError.notFound("Checklist not found")
+        const isSibling = and(eq(checklistDefinitions.recurrence, source.recurrence), ne(checklistDefinitions.id, id), NOT_DELETED)
+        const [definitions, storeLinks, departmentLinks] = await Promise.all([
+            db.select({ id: checklistDefinitions.id, name: checklistDefinitions.name, isActive: checklistDefinitions.isActive })
+                .from(checklistDefinitions).where(isSibling).orderBy(asc(checklistDefinitions.name), asc(checklistDefinitions.id)),
+            db.select({ definitionId: checklistDefinitionStores.definitionId, linkedId: checklistDefinitionStores.storeId })
+                .from(checklistDefinitionStores)
+                .innerJoin(checklistDefinitions, eq(checklistDefinitions.id, checklistDefinitionStores.definitionId))
+                .where(isSibling),
+            db.selectDistinct({ definitionId: checklistDefinitionAssignees.definitionId, linkedId: users.departmentId })
+                .from(checklistDefinitionAssignees)
+                .innerJoin(checklistDefinitions, eq(checklistDefinitions.id, checklistDefinitionAssignees.definitionId))
+                .innerJoin(users, eq(users.id, checklistDefinitionAssignees.userId))
+                .where(and(isSibling, eq(users.isActive, true), isNotNull(users.departmentId))),
+        ])
+        const storesOf = groupBy(storeLinks, (l) => l.definitionId)
+        const departmentsOf = groupBy(departmentLinks, (l) => l.definitionId)
+        return definitions.map((d) => ({
+            ...d,
+            storeIds: (storesOf.get(d.id) ?? []).map((l) => l.linkedId),
+            departmentIds: (departmentsOf.get(d.id) ?? []).map((l) => l.linkedId!),
+        }))
+    },
+
+    /** Copies the named settings from this saved checklist to the picked ones. Each keeps its own questions, people and stores. */
+    async shareSettings(id: string, input: ShareSettingsInput, actorId: string) {
+        const [source] = await db.select().from(checklistDefinitions).where(and(eq(checklistDefinitions.id, id), NOT_DELETED)).limit(1)
+        if (!source) throw AppError.notFound("Checklist not found")
+        const targets = await db.select({ id: checklistDefinitions.id, name: checklistDefinitions.name, isActive: checklistDefinitions.isActive })
+            .from(checklistDefinitions)
+            .where(and(inArray(checklistDefinitions.id, input.definitionIds), ne(checklistDefinitions.id, id), eq(checklistDefinitions.recurrence, source.recurrence), NOT_DELETED))
+        if (!targets.length) throw AppError.badRequest("Those checklists are no longer there. Refresh and pick again.")
+
+        const patch: Partial<DefinitionRow> = {}
+        for (const setting of input.settings) if (setting !== "reviewers") Object.assign(patch, SHARED_COLUMNS[setting](source))
+        const reviewerIds = input.settings.includes("reviewers")
+            ? (await db.select({ userId: checklistDefinitionReviewers.userId }).from(checklistDefinitionReviewers).where(eq(checklistDefinitionReviewers.definitionId, id))).map((r) => r.userId)
+            : null
+
+        const now = new Date()
+        const applied: { id: string; name: string }[] = []
+        const failed: { id: string; name: string }[] = []
+        await mapLimit(targets, SHARE_PARALLEL, async (target) => {
+            try {
+                const before = await sharedStateOf(target.id, Object.keys(patch), !!reviewerIds)
+                await db.transaction(async (tx) => {
+                    await tx.update(checklistDefinitions).set({ ...patch, version: sql`${checklistDefinitions.version} + 1`, updatedAt: now }).where(eq(checklistDefinitions.id, target.id))
+                    if (patch.scoringMode === "POINTS") {
+                        await tx.update(checklistDefinitionItems).set({ acceptableAnswers: ["YES"], updatedAt: now }).where(and(
+                            eq(checklistDefinitionItems.definitionId, target.id),
+                            inArray(checklistDefinitionItems.itemType, ["YES_NO", "PASS_FAIL"]),
+                            sql`COALESCE(JSON_LENGTH(${checklistDefinitionItems.acceptableAnswers}), 0) = 0`,
+                        ))
+                    }
+                    if (!reviewerIds) return
+                    await tx.delete(checklistDefinitionReviewers).where(eq(checklistDefinitionReviewers.definitionId, target.id))
+                    if (reviewerIds.length) await tx.insert(checklistDefinitionReviewers).values(reviewerIds.map((userId) => ({ definitionId: target.id, userId })))
+                })
+                const after = await sharedStateOf(target.id, Object.keys(patch), !!reviewerIds)
+                await refreshLiveRuns(target, now)
+                await refreshWaitingRuns(target.id)
+                await auditService.record({ entityType: "ChecklistDefinition", entityId: target.id, action: "UPDATE", actorId, before, after: { ...after, copiedFrom: source.name } })
+                applied.push({ id: target.id, name: target.name })
+            } catch (err) {
+                console.error(`[checklistDefinition.shareSettings] could not change ${target.id}`, err)
+                failed.push({ id: target.id, name: target.name })
+            }
+        })
+        if (applied.length) {
+            const touched = await db.selectDistinct({ storeId: checklistDefinitionStores.storeId }).from(checklistDefinitionStores).where(inArray(checklistDefinitionStores.definitionId, applied.map((a) => a.id)))
+            emitToStores("checklist-definition:updated", touched.map((t) => t.storeId), { definitionId: id })
+        }
+        return { applied, failed }
     },
 
     async setActive(id: string, input: SetChecklistDefinitionActiveInput, actorId: string) {

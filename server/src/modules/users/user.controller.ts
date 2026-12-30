@@ -4,6 +4,9 @@ import { passwordOtpService } from "../../middleware/auth/passwordOtp.service.js
 import type { Request , Response} from 'express'
 import { userService } from './user.service.js'
 import { userOffboardingService } from './userOffboarding.service.js'
+import { setOccupations, setOccupationsSchema } from './occupationChange.js'
+import { readOccupationFile } from './occupationFile.js'
+import { listOccupationSuggestions } from './occupationSuggestions.js'
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { AppError } from '../../utils/AppError.js'
 import { createUserSchema, updateUserSchema, listUsersQuerySchema, resetUserPasswordSchema, updateOwnProfileSchema, changeOwnPasswordSchema, offboardUserSchema, bulkUpdateUsersSchema } from './user.validation.js'
@@ -56,6 +59,22 @@ export const userController = {
         res.json({ success : true , data })
     }),
 
+    occupationSuggestions : asyncHandler(async (req : Request , res : Response) => {
+        const data = await listOccupationSuggestions(req.user!.role);
+        res.json({ success : true , data })
+    }),
+
+    setOccupations : asyncHandler(async (req : Request , res : Response) => {
+        const data = await setOccupations(setOccupationsSchema.parse(req.body), { id : req.user!.sub , role : req.user!.role });
+        res.json({ success : true , data })
+    }),
+
+    occupationFile : asyncHandler(async (req : Request , res : Response) => {
+        if (!req.file) throw AppError.badRequest("Choose a CSV or Excel (.xlsx) file.");
+        const data = await readOccupationFile(req.file.buffer, req.file.mimetype);
+        res.json({ success : true , data });
+    }),
+
     importPreview : asyncHandler(async (req : Request , res : Response) => {
         if (!req.file) throw AppError.badRequest("Choose a CSV or Excel (.xlsx) file.");
         const data = await userImportService.preview(req.file.buffer, req.file.mimetype);
@@ -64,7 +83,7 @@ export const userController = {
 
     importMany : asyncHandler(async (req : Request , res : Response) => {
         const input = importUsersSchema.parse(req.body);
-        const data = await userImportService.importMany(input, req.user!.sub);
+        const data = await userImportService.importMany(input, { id : req.user!.sub , role : req.user!.role });
         res.status(201).json({ success : true , data });
     }),
 

@@ -56,7 +56,7 @@ import { smartTaskConversationRouter } from "./modules/smartTaskConversations/sm
 import { todoRouter } from "./modules/todos/todo.routes.js"
 import { dashboardRouter } from "./modules/dashboard/dashboard.routes.js"
 import { draftRouter } from "./modules/drafts/draft.routes.js"
-import { createApiLimiter, createAiLimiter , createWebhookLimiter, createPasswordChangeLimiter } from "./middleware/rateLimiter/rateLimiter.js"
+import { createApiReadLimiter, createApiSaveLimiter, createUploadReadLimiter, createAiLimiter , createWebhookLimiter, createPasswordChangeLimiter, createReportEmailLimiter } from "./middleware/rateLimiter/rateLimiter.js"
 import { requireDiskSpace } from "./utils/diskSpace.js"
 import { whatsappRouter } from "./modules/whatsapp/whatsapp.routes.js"
 import { doubletickRouter } from "./modules/doubletick/doubletick.routes.js"
@@ -64,7 +64,7 @@ import { apiSecurityHeaders, uploadSecurityHeaders } from "./utils/securityHeade
 import compression from "compression"
 import type { Store } from "express-rate-limit"
 import { verifyUploadSignature, signUploadPathsDeep } from "./utils/signedUpload.js"
-import { serveImageVariant } from "./utils/imageVariants.js"
+import { serveImageVariant, UPLOAD_CACHE_CONTROL } from "./utils/imageVariants.js"
 import { captureRequestSource } from "./utils/requestSource.js"
 
 const DEV_ORIGIN_PATTERN = /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}):\d+$/;
@@ -115,6 +115,8 @@ class App {
                 callback(new Error('Not allowed by CORS'));
             },
             credentials: true,
+            // Without this the browser hides the header, and the app cannot tell how long to wait before trying again.
+            exposedHeaders: ['Retry-After'],
         }))
         this.app.use(express.json({
             limit: '1mb',
@@ -125,7 +127,9 @@ class App {
         this.app.use(captureRequestSource)
         this.app.use(discardUploadsOnFailure)
         if (env.NODE_ENV != 'test') this.app.use(morgan('dev'))
-        this.app.use(createApiLimiter(rateLimitStoreFactory?.('api')))
+        this.app.use(createApiReadLimiter(rateLimitStoreFactory?.('api')))
+        this.app.use(createApiSaveLimiter(rateLimitStoreFactory?.('api-save')))
+        this.app.use(createUploadReadLimiter(rateLimitStoreFactory?.('uploads')))
         this.app.use(requireDiskSpace)
 
         this.app.use('/uploads', uploadSecurityHeaders(env.CLIENT_URL), (req: Request, res: Response, next) => {
@@ -135,7 +139,10 @@ class App {
                 return
             }
             next()
-        }, serveImageVariant, express.static(path.resolve('uploads')))
+        }, serveImageVariant, express.static(path.resolve('uploads'), {
+            // An uploaded file is never changed under the same name.
+            setHeaders: (res) => { res.setHeader('Cache-Control', UPLOAD_CACHE_CONTROL) },
+        }))
 
         this.app.use((_req: Request, res: Response, next) => {
             const originalJson = res.json.bind(res)
@@ -200,6 +207,7 @@ class App {
         this.app.use("/notifications", notificationRouter)
         this.app.use("/reports", reportRouter)
         this.app.use("/checklist-reports", checklistReportRouter)
+        this.app.use('/scores/email', createReportEmailLimiter(rateLimitStoreFactory?.('report-email')));
         this.app.use("/scores", scoreRouter)
         this.app.use("/activity", activityRouter)
         this.app.use("/events", eventRouter)

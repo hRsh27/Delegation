@@ -1,7 +1,7 @@
 import type { Request, Response } from "express"
 import { checklistDefinitionService } from "./checklistDefinition.service.js"
 import { checklistRevisionService } from "./checklistRevision.service.js"
-import { checklistRevisionsQuerySchema, createChecklistDefinitionSchema, updateChecklistDefinitionSchema, setChecklistDefinitionActiveSchema, listChecklistDefinitionsQuerySchema, applyExhibitionRosterSchema, exhibitionRosterQuerySchema, startNextExhibitionSchema } from "./checklistDefinition.validation.js"
+import { checklistRevisionsQuerySchema, createChecklistDefinitionSchema, updateChecklistDefinitionSchema, setChecklistDefinitionActiveSchema, listChecklistDefinitionsQuerySchema, applyExhibitionRosterSchema, exhibitionRosterQuerySchema, startNextExhibitionSchema, shareSettingsSchema } from "./checklistDefinition.validation.js"
 import { asyncHandler } from "../../utils/asyncHandler.js"
 import type { ChecklistRecurrence } from "./checklistDefinition.service.js"
 import { routeParam } from "../../utils/routeParam.js"
@@ -63,6 +63,16 @@ export const checklistDefinitionController = {
     applyExhibitionRoster: asyncHandler(async (req: Request, res: Response) => {
         const input = applyExhibitionRosterSchema.parse(req.body)
         const data = await checklistDefinitionService.applyExhibitionRoster(input, req.user!.sub)
+        res.json({ success: true, data })
+    }),
+
+    siblings: asyncHandler(async (req: Request, res: Response) => {
+        res.json({ success: true, data: await checklistDefinitionService.siblingsOf(routeParam(req, "id")) })
+    }),
+
+    shareSettings: asyncHandler(async (req: Request, res: Response) => {
+        const input = shareSettingsSchema.parse(req.body)
+        const data = await checklistDefinitionService.shareSettings(routeParam(req, "id"), input, req.user!.sub)
         res.json({ success: true, data })
     }),
 

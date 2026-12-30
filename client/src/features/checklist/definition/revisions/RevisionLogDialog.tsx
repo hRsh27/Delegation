@@ -8,7 +8,7 @@ interface RevisionLogDialogProps {
 }
 
 export const RevisionLogDialog = ({ definition, onClose }: RevisionLogDialogProps) => (
-  <Modal open hideHeader size="lg" title={`Activity for ${definition.name}`} onClose={onClose} bodyClassName="px-4 sm:px-5">
+  <Modal open size="lg" title="Activity" description={definition.name} onClose={onClose} bodyClassName="px-4 sm:px-5">
     <RevisionLog definitionId={definition.id} revisionCount={definition.version - 1} />
   </Modal>
 );

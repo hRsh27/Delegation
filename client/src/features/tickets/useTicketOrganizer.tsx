@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 import type { useAuth } from '@/context/AuthContext';
 import { SCOPE_FILTER_PREDICATES, type ScopeFilter } from './list/ticketFilters';
 import { SORT_COMPARATORS, type TicketSortKey } from './list/ticketSort';
-import { groupByDepartment, groupByAssignee } from './list/ticketGrouping';
+import { groupByDepartment, groupByAssignee, withStartIndex } from './list/ticketGrouping';
 import { readQuickFilterParam } from '../../lib/readQuickFilterParam';
 import { clearKept, readKept, writeKept } from '../../lib/keptForm';
 import { hasAnyParam, readCsv, readOneOf, useUrlSync } from '../../lib/useUrlSync';
@@ -104,11 +104,6 @@ export const useTicketViewState = (user: AuthUser) => {
     setPage(1);
   };
 
-  const clearQuickFilter = () => {
-    setQuickFilter(null);
-    setPage(1);
-  };
-
   const handleResetFilters = () => {
     setSearch('');
     setFilters(DEFAULT_TICKET_FILTERS);
@@ -171,7 +166,7 @@ export const useTicketViewState = (user: AuthUser) => {
     search, setSearch,
     groupBy, setGroupBy,
     page, setPage,
-    quickFilter, toggleQuickFilter, clearQuickFilter,
+    quickFilter, toggleQuickFilter,
     handleResetFilters,
     activeCount, hasActiveFilters,
     assigneeIdFilter, searchParams, setSearchParams,
@@ -255,10 +250,10 @@ export const useTicketOrganizer = (
     [server, localSorted, safePage],
   );
 
-  const groups = useMemo(() => (
+  const groups = useMemo(() => withStartIndex(
     groupBy === 'department'
       ? groupByDepartment(pagedSorted, departmentNames).map(g => ({ key: g.departmentId ?? '__none__', label: g.departmentName, tickets: g.tickets }))
-      : groupByAssignee(pagedSorted).map(g => ({ key: g.assigneeId ?? '__unassigned__', label: g.assigneeName, tickets: g.tickets }))
+      : groupByAssignee(pagedSorted).map(g => ({ key: g.assigneeId ?? '__unassigned__', label: g.assigneeName, tickets: g.tickets })),
   ), [groupBy, pagedSorted, departmentNames]);
 
   return {

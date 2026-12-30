@@ -5,8 +5,6 @@ import { isDuplicateEntryError } from "../../utils/dbErrors.js"
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
-export const EMPLOYEE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/
-
 export const normalizePrefix = (prefix: string | null | undefined): string => {
     const clean = (prefix ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "")
     return clean || "EMP"

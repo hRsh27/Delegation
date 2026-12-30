@@ -1,15 +1,18 @@
-import { Check, PauseCircle, Trash2, UserRound } from 'lucide-react';
-import { Button, IconChip, NoticeBanner, Skeleton } from '../../../../components';
-import { cn } from '@/lib/utils';
+import { useMemo } from 'react';
+import { Copy, Eye, Info, PauseCircle, Users } from 'lucide-react';
+import { Link } from 'react-router';
+import { Button, NoticeBanner, PeoplePicker } from '../../../../components';
+import { useAssignableUsersQuery, useDepartmentsQuery } from '../../hook';
 import { SelectedPeopleChips } from '../form/SelectedPeopleChips';
 import { RESPONSE_MODE_ICON, RESPONSE_MODE_LABEL } from '../form/formConstants';
+import { plural } from '../../checklistDisplay';
 import { HiddenPeopleNotice } from './HiddenPeopleNotice';
-import { BuilderSection } from './BuilderSection';
-import { AssignPicker } from './AssignPicker';
-import { onRadioKeyDown } from './radioGroupKeys';
-import { useAssignSummary } from './useAssignSummary';
-import type { StorePeople } from './useStorePeople';
-import { countText } from './countText';
+import { BuilderColumns, BuilderReveal, BuilderSection } from './BuilderSection';
+import { BuilderQuickAdd } from './BuilderQuickAdd';
+import { ChoiceTiles, type ChoiceOption } from './ChoiceTile';
+import { STEPS } from './builderModel';
+import { SummaryFigures, SummaryLine } from './SummaryList';
+import { peopleCount, splitByVisible, type StorePeople } from './useStorePeople';
 import type { ChecklistResponseMode } from '../../../../api/checklistDefinitions';
 
 interface BuilderAssignPanelProps {
@@ -21,118 +24,107 @@ interface BuilderAssignPanelProps {
   people: StorePeople;
 }
 
-const MODES: { value: ChecklistResponseMode; hint: string }[] = [
-  { value: 'SHARED', hint: 'One copy per store, done once for everyone.' },
-  { value: 'PER_DEPARTMENT', hint: 'Each department fills its own copy.' },
-  { value: 'PER_USER', hint: 'Everyone fills their own copy.' },
-];
+const TONE = STEPS[4].tone;
 
-const orNone = (n: number, caption: string, none: string) => (n === 0 ? none : caption);
+const MODE_HINT: Record<ChecklistResponseMode, string> = {
+  SHARED: 'Shared by everyone, like opening up',
+  PER_DEPARTMENT: 'When each team has its own round',
+  PER_USER: 'For personal checks, like uniform',
+};
+
+const MODES: readonly ChoiceOption<ChecklistResponseMode>[] = (['SHARED', 'PER_DEPARTMENT', 'PER_USER'] as const)
+  .map((value) => ({ value, label: RESPONSE_MODE_LABEL[value], hint: MODE_HINT[value], icon: RESPONSE_MODE_ICON[value] }));
+
+type Counts = { people: number; departments: number; stores: number };
+
+const COPIES: Record<ChecklistResponseMode, (c: Counts) => number> = {
+  SHARED: (c) => Math.max(1, c.stores),
+  PER_DEPARTMENT: (c) => c.departments,
+  PER_USER: (c) => c.people,
+};
+
+const COPIES_TEXT: Record<ChecklistResponseMode, string> = {
+  SHARED: 'People at a store share one. When one person finishes it, it is done for everyone.',
+  PER_DEPARTMENT: 'People in the same department share one.',
+  PER_USER: 'Everyone fills in their own, and each is reviewed separately.',
+};
 
 export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange, responseMode, onResponseModeChange, people }: BuilderAssignPanelProps) => {
-  const { shown, hidden, hiddenMessage, byDepartment, copies, copiesText, isPending } = useAssignSummary({ storeIds, assigneeIds, responseMode, people });
+  const storeUsers = useAssignableUsersQuery(undefined, undefined, storeIds);
+  const { data: departments = [] } = useDepartmentsQuery();
+  const { shown, hidden } = splitByVisible(assigneeIds, people.storePersonIds);
+  const { hidden: gone } = splitByVisible(hidden, people.activePersonIds);
+  const otherStore = hidden.length - gone.length;
+  const hiddenMessage = [
+    gone.length > 0 && `${peopleCount(gone.length)} left or ${gone.length === 1 ? 'was' : 'were'} deactivated`,
+    otherStore > 0 && `${peopleCount(otherStore)} ${otherStore === 1 ? 'is' : 'are'} not in the selected stores`,
+  ].filter(Boolean).join(', ') + '. Saving drops them.';
+
+  const departmentTotal = useMemo(() => {
+    const picked = new Set(shown);
+    return new Set((storeUsers.data ?? []).filter((u) => picked.has(u.id)).map((u) => u.departmentId)).size;
+  }, [shown, storeUsers.data]);
+
   const peopleTotal = shown.length;
-  const departmentTotal = byDepartment.length;
-  const tiles = [
-    { label: 'People', value: peopleTotal, caption: orNone(peopleTotal, 'to fill it in', 'nobody yet') },
-    { label: 'Departments', value: departmentTotal, caption: orNone(departmentTotal, departmentTotal === 1 ? 'department' : 'departments', 'none yet') },
-    { label: 'Copies', value: copies, caption: orNone(copies, 'per run', 'none yet') },
+  const copies = peopleTotal === 0 ? 0 : COPIES[responseMode]({ people: peopleTotal, departments: departmentTotal, stores: storeIds.length });
+  const figures = [
+    { label: peopleTotal === 1 ? 'Person' : 'People', value: peopleTotal },
+    { label: departmentTotal === 1 ? 'Team' : 'Teams', value: departmentTotal },
+    { label: copies === 1 ? 'Checklist' : 'Checklists', value: copies },
   ];
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-5">
-      <dl aria-label="Assignment summary" className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-border/60 bg-border/60">
-        {tiles.map((tile) => (
-          <div key={tile.label} className="flex min-w-0 flex-col gap-1.5 bg-surface p-3 sm:p-4">
-            <dt className="truncate t-meta font-display font-medium text-text-muted">{tile.label}</dt>
-            <dd className="t-stat font-display leading-none tabular-nums text-text">{tile.value}</dd>
-            <dd className="t-meta font-display text-text-secondary">{tile.caption}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {peopleTotal === 0 && (
-        <NoticeBanner tone="warning" icon={PauseCircle}>
-          Nobody picked yet, so it saves as a draft and goes live when you add people.
+    <BuilderColumns
+      label="Summary"
+      narrow="last"
+      aside={
+        <BuilderSection title="Each time it runs" icon={Eye} tone={TONE}>
+          <SummaryFigures label="Each time it runs" figures={figures} />
+          <ul className="flex flex-col gap-2" aria-live="polite">
+            <SummaryLine icon={Info}>{peopleTotal === 0 ? 'Pick people to see how many checklists this makes.' : COPIES_TEXT[responseMode]}</SummaryLine>
+          </ul>
+        </BuilderSection>
+      }
+    >
+      <BuilderReveal show={peopleTotal === 0 && !storeUsers.isPending}>
+        <NoticeBanner tone="neutral" icon={PauseCircle}>
+          Nobody picked yet. You can still save it: it stays a draft and goes live once you add people.
         </NoticeBanner>
-      )}
-      {hidden.length > 0 && <HiddenPeopleNotice message={hiddenMessage} onRemove={() => onAssigneeIdsChange(shown)} />}
+      </BuilderReveal>
+      <BuilderReveal show={hidden.length > 0}><HiddenPeopleNotice message={hiddenMessage} onRemove={() => onAssigneeIdsChange(shown)} /></BuilderReveal>
 
       <BuilderSection
         title="Who fills it in"
-        hint="Pick the people who complete each run."
-        aside={
-          <span className="flex shrink-0 items-center gap-2">
-            {peopleTotal > 0 && <IconChip icon={Check} tone="bg-primary-600" label={`${peopleTotal} assigned`} labelClassName="tabular-nums" />}
-            {peopleTotal > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => onAssigneeIdsChange(hidden)} className="text-danger hover:bg-danger/10 hover:text-danger">
-                <Trash2 size={13} aria-hidden />
-                Clear
-              </Button>
-            )}
-          </span>
-        }
+        icon={Users}
+        tone={TONE}
+        aside={peopleTotal > 0 && <Button variant="ghost" size="sm" onClick={() => onAssigneeIdsChange(hidden)} className="pointer-coarse:min-h-11">Clear all</Button>}
       >
-        {isPending && peopleTotal > 0 ? (
-          <div className="flex flex-wrap gap-1.5" aria-busy="true">
-            {['w-28', 'w-32', 'w-24'].map((w, i) => <Skeleton key={i} className={cn('h-8 rounded-full', w)} />)}
-          </div>
-        ) : (
-          <SelectedPeopleChips ids={shown} label="Assigned people" groupByDepartment onRemove={(id) => onAssigneeIdsChange(assigneeIds.filter((a) => a !== id))} />
-        )}
-
-        <AssignPicker storeIds={storeIds} assigneeIds={assigneeIds} onAssigneeIdsChange={onAssigneeIdsChange} people={people} />
+        <PeoplePicker
+          title="Who fills it in"
+          storeIds={storeIds}
+          departments={departments}
+          selected={shown}
+          onChange={(ids) => onAssigneeIdsChange([...hidden, ...ids])}
+          everyoneLabel={storeIds.length === 1 ? 'Everyone at this store' : 'Everyone at these stores'}
+          emptyHint={
+            <p className="px-2 py-2 text-sm text-text-muted">
+              Nobody works at {storeIds.length === 1 ? 'this store' : 'these stores'} yet. Set each person’s store in{' '}
+              <Link to="/admin/directory" className="font-semibold text-primary-700 underline underline-offset-2 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200">People & Teams</Link>
+              , or pick a different store.
+            </p>
+          }
+        />
+        <SelectedPeopleChips ids={shown} label="Assigned people" onRemove={(id) => onAssigneeIdsChange(assigneeIds.filter((a) => a !== id))} />
+        <BuilderQuickAdd
+          kinds={['person', 'department']}
+          storeIds={storeIds}
+          onPersonCreated={(person) => onAssigneeIdsChange(assigneeIds.includes(person.id) ? assigneeIds : [...assigneeIds, person.id])}
+        />
       </BuilderSection>
 
-      <BuilderSection title="How many copies" hint="Choose who shares a copy and who gets their own.">
-        <div role="radiogroup" aria-label="How many copies" className="grid gap-3 sm:grid-cols-3">
-          {MODES.map((m, index) => {
-            const on = responseMode === m.value;
-            const Icon = RESPONSE_MODE_ICON[m.value];
-            return (
-              <button
-                key={m.value}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                tabIndex={on ? 0 : -1}
-                onClick={() => onResponseModeChange(m.value)}
-                onKeyDown={(e) => onRadioKeyDown(e, index, MODES.length, (next) => onResponseModeChange(MODES[next].value))}
-                className={cn(
-                  'relative flex flex-col items-start gap-2 rounded-2xl border p-4 text-left cursor-pointer transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
-                  on ? 'border-primary-500/60 bg-primary-500/10' : 'border-border/60 bg-surface hover:border-border-hover',
-                )}
-              >
-                <span className="flex w-full items-center justify-between gap-2">
-                  <span className={cn('flex size-9 items-center justify-center rounded-full', on ? 'bg-primary-600 text-white' : 'bg-surface-hover text-text-secondary')} aria-hidden="true">
-                    <Icon size={18} strokeWidth={2.25} />
-                  </span>
-                  <span className={cn('flex size-5 items-center justify-center rounded-full border-2 transition-colors', on ? 'border-primary-600 bg-primary-600 text-white' : 'border-border-hover')} aria-hidden="true">
-                    {on && <Check size={12} strokeWidth={3.5} />}
-                  </span>
-                </span>
-                <span className={cn('text-sm font-display font-bold', on ? 'text-primary-700 dark:text-primary-300' : 'text-text')}>{RESPONSE_MODE_LABEL[m.value]}</span>
-                <span className="t-meta font-display leading-relaxed text-text-muted">{m.hint}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-col gap-2 rounded-xl bg-surface-hover/60 p-3">
-          <span className="flex items-center gap-2 t-meta font-display font-semibold text-text-secondary">
-            <IconChip icon={RESPONSE_MODE_ICON[responseMode]} tone="bg-primary-600" label={RESPONSE_MODE_LABEL[responseMode]} />
-            <span className="tabular-nums">{copies > 0 ? countText(copies, 'copy', 'copies') : 'No copies yet'}</span>
-          </span>
-          <p className="t-meta font-display leading-relaxed text-text-secondary" aria-live="polite">{copiesText}</p>
-          {byDepartment.length > 0 && responseMode === 'PER_DEPARTMENT' && (
-            <ul className="flex flex-wrap gap-1.5" aria-label="Departments that get a copy">
-              {byDepartment.map(([name, count]) => (
-                <li key={name}><IconChip icon={UserRound} tone="bg-primary-600" label={`${name} · ${count}`} labelClassName="tabular-nums" /></li>
-              ))}
-            </ul>
-          )}
-        </div>
+      <BuilderSection title="How many checklists" hint={copies > 0 ? `${plural(copies, 'checklist')} each time it runs` : undefined} icon={Copy} tone={TONE}>
+        <ChoiceTiles label="How many checklists" options={MODES} value={responseMode} tone={TONE} onChange={onResponseModeChange} className="grid-cols-1 @2xl/step:grid-cols-3" />
       </BuilderSection>
-    </div>
+    </BuilderColumns>
   );
 };

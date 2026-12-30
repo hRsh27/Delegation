@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Building2, ChevronDown, Clock, Download, FileUp, User } from 'lucide-react';
-import { Button, Combobox, IconChip, Modal, PriorityChip, Switch, ToggleChip } from '../../components';
+import { Building2, ChevronDown, Clock, Download, User } from 'lucide-react';
+import { Button, Combobox, IconChip, PriorityChip, Switch, ToggleChip } from '../../components';
 import {
   FIELD_RING,
   IMPORT_INPUT,
   ImportFooter,
+  ImportModal,
   ImportIssue,
   ImportPickBar,
   ImportTable,
@@ -12,14 +13,15 @@ import {
   type ImportColumn,
   type SheetColumn,
 } from '../../components/importDialog';
+import { importPersonOptions } from '../../components/userMultiSelect/people';
 import { cn } from '@/lib/utils';
 import { csvBlob, downloadBlob } from '../../lib/exportTable';
 import { notifyError } from '../../lib/queryHelpers';
 import { categoryApi, type CategoryHistoryPreview, type CategoryPriority, type ProposalSubcategory } from '../../api/categories';
 import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
 import { EMPTY_OPTIONS, MIN_ROWS_BY_DEFAULT, defaultOptions, hasOwnValues, isActionable, newSubcategories, toRows, unmatchedTeams, type CategoryRow, type RowOptions } from './categoryImportRows';
-import { useCreateManyCategoriesMutation, useDownloadCategoriesMutation } from './hook';
-import { formatTatHours } from './tatFormat';
+import { useCategoryDefaults, useCreateManyCategoriesMutation, useDownloadCategoriesMutation } from './hook';
+import { hoursText } from './categoryChoices';
 
 interface ImportCategoriesModalProps {
   onClose: () => void;
@@ -76,10 +78,10 @@ const SubcategoryBreakdown = ({ rowName, subcategories }: SubcategoryBreakdownPr
             {sub.departmentId ? (
               <IconChip icon={Building2} label={sub.departmentName ?? 'Department'} title="Department" />
             ) : (
-              <IconChip icon={Building2} tone="bg-border" label="Uses category department" title={sub.departmentName ? `"${sub.departmentName}" did not match a department` : 'No department on this row'} />
+              <IconChip icon={Building2} tone="bg-solid-muted" label="Uses category department" title={sub.departmentName ? `"${sub.departmentName}" did not match a department` : 'No department on this row'} />
             )}
             {sub.priority && <PriorityChip meta={PRIORITY_CONFIG[sub.priority]} />}
-            {sub.tatHours !== null && <IconChip icon={Clock} label={formatTatHours(sub.tatHours)} title="Due time" />}
+            {sub.tatHours !== null && <IconChip icon={Clock} label={hoursText(sub.tatHours)} title="Due time" />}
             {(sub.personName || sub.assigneeId) && <IconChip icon={User} label={sub.personName ?? 'Person'} title="Goes to" />}
           </div>
         )}
@@ -144,13 +146,14 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
   const [reading, setReading] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const createMany = useCreateManyCategoriesMutation();
+  const defaults = useCategoryDefaults();
   const download = useDownloadCategoriesMutation();
 
   const read = async (next: File, column?: string) => {
     setReading(true);
     try {
       const data = await categoryApi.historyPreview(next, column);
-      const initial = defaultOptions(data);
+      const initial = defaultOptions(defaults);
       setFile(next);
       setPreview(data);
       setOptions(initial);
@@ -211,7 +214,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
   };
 
   const departmentOptions = useMemo(() => (preview?.departments ?? []).map((d) => ({ value: d.id, label: d.name })), [preview]);
-  const peopleOptions = useMemo(() => (preview?.people ?? []).map((p) => ({ value: p.id, label: `${p.name} (${p.email})` })), [preview]);
+  const peopleOptions = useMemo(() => importPersonOptions(preview?.people ?? []), [preview]);
 
   const columns: ImportColumn<CategoryRow>[] = [
     {
@@ -227,6 +230,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
       className: 'lg:min-w-44',
       render: (row) => (
         <Combobox
+          label="Team"
           value={row.departmentId ?? ''}
           onChange={(v) => patch(row.key, { departmentId: v || null })}
           options={departmentOptions}
@@ -243,6 +247,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
       className: 'lg:min-w-44',
       render: (row) => (
         <Combobox
+          label="Person"
           value={row.assigneeId ?? ''}
           onChange={(v) => patch(row.key, { assigneeId: v || null })}
           options={peopleOptions}
@@ -258,6 +263,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
       className: 'lg:min-w-32',
       render: (row) => (
         <Combobox
+          label="Priority"
           value={row.priority ?? ''}
           onChange={(v) => patch(row.key, { priority: (v || null) as CategoryPriority | null })}
           options={PRIORITY_OPTIONS}
@@ -282,7 +288,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
             aria-label={`Due hours for ${row.name}`}
             className={cn(IMPORT_INPUT, FIELD_RING[row.selected && !row.exists && row.hours.trim() && !(Number(row.hours) > 0) ? 'fix' : 'ok'])}
           />
-          {Number(row.hours) > 0 && <span className="t-meta text-text-muted">{formatTatHours(Number(row.hours))}</span>}
+          {Number(row.hours) > 0 && <span className="t-meta text-text-muted">{hoursText(Number(row.hours))}</span>}
         </>
       ),
     },
@@ -291,13 +297,12 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
   const blocker = needsTeam > 0 ? `${needsTeam} ${needsTeam === 1 ? 'needs' : 'need'} a team.` : 'Check the due hours.';
 
   return (
-    <Modal
-      open
+    <ImportModal
       onClose={onClose}
-      icon={<FileUp size={18} aria-hidden="true" />}
+      step={preview ? 1 : 0}
+      steps={['Add rows', 'Check']}
       title="Add categories from a file"
       description="Upload a list of categories. Check the list, then add the ones you want."
-      size="3xl"
       dirty={!!preview}
       footer={preview ? (
         <ImportFooter
@@ -354,6 +359,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span className="t-label">Team for every category</span>
               <Combobox
+                label="Team for every category"
                 value={options.departmentId}
                 onChange={(value) => changeOptions({ departmentId: value })}
                 options={departmentOptions}
@@ -380,6 +386,7 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
                     </span>
                     <div className="sm:w-64">
                       <Combobox
+                        label="Pick the team"
                         value={options.mapping[text] ?? guess}
                         onChange={(value) => changeOptions({ mapping: { ...options.mapping, [text]: value } })}
                         options={departmentOptions}
@@ -409,6 +416,6 @@ export const ImportCategoriesModal = ({ onClose }: ImportCategoriesModalProps) =
           </p>
         </div>
       )}
-    </Modal>
+    </ImportModal>
   );
 };

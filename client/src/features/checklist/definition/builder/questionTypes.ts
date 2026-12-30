@@ -33,28 +33,29 @@ export const QUESTION_TYPES: QuestionTypeEntry[] = [
   { id: 'QR_SCAN', label: 'QR / barcode', hint: 'Scan a code, optionally a set one', icon: ScanLine, group: 'verify', patch: { itemType: 'QR_SCAN' } },
   { id: 'GPS', label: 'Location', hint: 'Prove they were on site', icon: MapPin, group: 'verify', patch: { itemType: 'GPS' } },
   { id: 'CASH_TALLY', label: 'Cash tally', hint: 'Count against an expected amount', icon: Wallet, group: 'verify', patch: { itemType: 'CASH_TALLY' } },
-  { id: 'AUDIT', label: 'Audit', hint: 'Check a named list of people, one by one', icon: ClipboardCheck, group: 'verify', patch: { itemType: 'AUDIT' } },
+  { id: 'AUDIT', label: 'Team check', hint: 'Check a named list of people, one by one', icon: ClipboardCheck, group: 'verify', patch: { itemType: 'AUDIT' } },
 ];
 
 const SHORT_LABEL: Record<string, string> = {
   YES_NO: 'Y/N', PASS_FAIL: 'Pass/Fail', MULTIPLE_CHOICE: 'Choice', DROPDOWN: 'Dropdown', TEXT_BOX: 'Text',
   NUMBER_ENTRY: 'Number', DATE_TIME: 'Date', RATING: 'Rating', CHECKBOX: 'Tick', PHOTO: 'Photo',
   VIDEO_UPLOAD: 'Video', SIGNATURE: 'Sign', DUAL_SIGNATURE: '2 signs', QR_SCAN: 'QR', GPS: 'Location',
-  CASH_TALLY: 'Cash', AUDIT: 'Audit',
+  CASH_TALLY: 'Cash', AUDIT: 'Team check',
 };
 
 export const shortQuestionLabel = (entry: QuestionTypeEntry): string => SHORT_LABEL[entry.id] ?? entry.label;
 
 export const QUESTION_GROUPS: { id: QuestionGroup; label: string }[] = [
   { id: 'basic', label: 'Answers' },
-  { id: 'media', label: 'Proof & signatures' },
-  { id: 'verify', label: 'Verification' },
+  { id: 'media', label: 'Photos and signatures' },
+  { id: 'verify', label: 'Checks' },
 ];
 
+/** Solid fill of each kind's round icon, the same in the add list, the type menu and the question rows. */
 export const GROUP_TILE: Record<QuestionGroup, string> = {
-  basic: 'bg-primary-500/10 text-primary-700 dark:bg-primary-400/15 dark:text-primary-200',
-  media: 'bg-warning/15 text-warning',
-  verify: 'bg-success/12 text-success dark:bg-success/15',
+  basic: 'bg-status-verify text-white',
+  media: 'bg-priority-critical text-white',
+  verify: 'bg-success-strong text-white',
 };
 
 export const questionTypeOf = (draft: Pick<ItemDraft, 'itemType' | 'requiredImageCount'>): QuestionTypeEntry => {

@@ -3,14 +3,14 @@ import { db } from "../../config/db.js"
 import { checklistInstanceAssignees, checklistInstances, stores, tasks, tickets, users } from "../../db/schema/index.js"
 import { visibilityFilter } from "../tickets/ticket.service.js"
 import {
-    instanceInDepartmentCondition,
     isHod,
     localNowExpr,
     parentNotDeletedExpr,
 } from "../checklistInstances/checklistInstance.service.js"
+import { headLooksAfterRunSql } from "../checklistInstances/checklistHeadDepartments.js"
 import { runClosingSql } from "../checklistInstances/checklistMissedRun.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
-import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
+import { isAdminOrPc, isDepartmentHeadRole, ledDepartmentIds } from "../../utils/roles.js"
 import { NOT_GATED } from "../tickets/ticketShared.js"
 
 const STALE_TICKET_HOURS = 4
@@ -52,7 +52,7 @@ export interface ExceptionTotals {
 
 const ticketWhere = async (user: AccessTokenPayload, now: number): Promise<SQL | undefined> => {
     const ticketScope = isDepartmentHeadRole(user.role)
-        ? user.departmentId ? eq(tickets.departmentId, user.departmentId) : sql`1 = 0`
+        ? user.departmentId ? inArray(tickets.departmentId, ledDepartmentIds(user)) : sql`1 = 0`
         : await visibilityFilter(user)
     return and(
         isNull(tickets.deletedAt),
@@ -66,7 +66,7 @@ const ticketWhere = async (user: AccessTokenPayload, now: number): Promise<SQL |
 const taskWhere = (user: AccessTokenPayload, now: number): SQL | undefined => {
     const taskScope = isAdminOrPc(user.role)
         ? undefined
-        : user.departmentId ? eq(tasks.departmentId, user.departmentId) : sql`1 = 0`
+        : user.departmentId ? inArray(tasks.departmentId, ledDepartmentIds(user)) : sql`1 = 0`
     return and(
         isNull(tasks.deletedAt),
         isNull(tasks.declinedAt),
@@ -88,7 +88,7 @@ const missedWhere = (user: AccessTokenPayload): SQL | undefined => {
         parentNotDeletedExpr,
         isNull(checklistInstances.submittedAt),
         eq(checklistInstances.verificationStatus, "NOT_SUBMITTED"),
-        orgWide ? undefined : instanceInDepartmentCondition(user.departmentId!),
+        orgWide ? undefined : headLooksAfterRunSql(user.departmentId!),
     )
 }
 

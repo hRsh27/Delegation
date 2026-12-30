@@ -19,28 +19,40 @@ import {
     checklistInstanceItemSubmissionAccessories,
     checklistInstanceItemSubmissionImages,
     users,
-    holidays,
-    extraWorkingDays,
     departments,
     stores,
 } from "../db/schema/index.js"
 import { effectiveWeekOff } from "../modules/users/orgWeekOff.js"
 import { MAX_EARLY_LATE_DAYS, type ChecklistExhibitionReset, type ChecklistRecurrence, type ChecklistResponseMode, type ChecklistScoringMode } from "../db/schema/checklistDefinition.js"
 import { applyDepartmentPolicy, naCommentRequiredFor } from "../modules/checklistDefinitions/departmentPolicy.js"
-import type { Gender } from "../db/schema/core.js"
-import { getCurrentPeriod, getUpcomingPeriod, type Period } from "../utils/period.js"
+import { getCurrentPeriod, getOpenCycle, getUpcomingPeriod, type Period } from "../utils/period.js"
 import { env } from "../config/env.js"
 import { emitChecklistEvent } from "../sockets/checklistEvent.js"
 import { syncVerificationStatus, dropChecklistSummaries, deadlineExpr, localNowExpr } from "../modules/checklistInstances/checklistInstance.service.js"
 import { leaveUserIdsOn } from "../modules/leave/leaveLookup.js"
 import { exhibitionTitle, firstWorkingDate, holidayApplies, isInExhibitions, isPastEndDate, isScheduledDay, missingIds, storesWithoutAssigneesOn, workingPeople, type ExhibitionRange } from "../modules/scores/workingDayRules.js"
-import { isOvernightWindow, runDayWindowFor, windowTimesFor } from "../modules/checklistDefinitions/lateWindow.js"
+import { isOvernightWindow, runDayWindowFor, runHeadWindowFor, staysOpenFor, windowTimesFor } from "../modules/checklistDefinitions/lateWindow.js"
+import { orgLocalDate } from "../modules/checklistInstances/checklistReportRange.js"
+import { loadExtraDays, loadHolidays, withSubDepartments, type HolidayRule } from "../modules/scores/offDayRules.js"
 import { runDeadlineMs } from "../modules/checklistInstances/checklistRunEnd.js"
+import { runClosingSql } from "../modules/checklistInstances/checklistMissedRun.js"
+import { checkedAtStore, loadPeopleByOccupation, peopleToCheck, type PlacedPerson } from "./auditPeople.js"
 import { exhibitionSpan, planDailyExhibitionRuns, planExhibitionRuns, type PlanRun } from "../modules/checklistInstances/exhibitionRunPlan.js"
 import { groupBy, groupValues } from "../utils/groupBy.js"
+import { accessoriesForPerson, type AuditLists, type PersonLook } from "../modules/checklistInstances/auditLists.js"
 
-const timeWindowFor = (definition: Pick<GenerationDefinition, "recurrence" | "opensTime" | "cutoffTime" | "lateUntilTime" | "earlyDays" | "lateDays">) =>
-    ({ ...windowTimesFor(definition.recurrence, definition), ...runDayWindowFor(definition.recurrence, definition) })
+/** `earlyDays` comes with a period that is open all week or month: how long before its due day it opens. */
+type RunPeriod = Period & { earlyDays?: number }
+
+const timeWindowFor = (definition: Pick<GenerationDefinition, "recurrence" | "opensTime" | "cutoffTime" | "lateUntilTime" | "earlyDays" | "lateDays" | "staysOpen" | "isCritical" | "headGraceDays">, period: RunPeriod) => {
+    const staysOpen = staysOpenFor(definition.recurrence, definition)
+    return {
+        ...windowTimesFor(definition.recurrence, definition),
+        ...runDayWindowFor(definition.recurrence, staysOpen ? { earlyDays: period.earlyDays ?? definition.earlyDays, lateDays: 0 } : definition),
+        ...runHeadWindowFor(definition.recurrence, definition),
+        staysOpen,
+    }
+}
 
 const GENERATOR_BATCH_SIZE = 500;
 
@@ -83,7 +95,7 @@ type GenerationItem = {
     acceptableMax: number | null
     yesActions: (typeof checklistDefinitionItems.$inferSelect)["yesActions"]
     noActions: (typeof checklistDefinitionItems.$inferSelect)["noActions"]
-    auditUserIds: string[]
+    auditPeople: PlacedPerson[]
 }
 
 export type GenerationDefinition = {
@@ -97,6 +109,9 @@ export type GenerationDefinition = {
     lateUntilTime: string | null
     earlyDays: number
     lateDays: number
+    staysOpen: boolean
+    isCritical: boolean
+    headGraceDays: number
     activeWeekdays: number[] | null
     occurrenceDays: number[] | null
     endDate: Date | null
@@ -106,6 +121,8 @@ export type GenerationDefinition = {
     responseMode: ChecklistResponseMode
     storeIds: string[]
     assigneeIds: string[]
+    /** The stores its own people work in: each checks its own team. */
+    auditorStoreIds: string[]
     reviewerIds: string[]
     items: GenerationItem[]
 }
@@ -121,7 +138,7 @@ export const loadDefinitionsForGeneration = async (definitionIds: string[]): Pro
     const storeLinks = await db.select({ definitionId: checklistDefinitionStores.definitionId, storeId: checklistDefinitionStores.storeId })
         .from(checklistDefinitionStores)
         .where(inArray(checklistDefinitionStores.definitionId, definitionIds))
-    const assigneeLinks = await db.select({ definitionId: checklistDefinitionAssignees.definitionId, userId: checklistDefinitionAssignees.userId })
+    const assigneeLinks = await db.select({ definitionId: checklistDefinitionAssignees.definitionId, userId: checklistDefinitionAssignees.userId, storeId: users.storeId })
         .from(checklistDefinitionAssignees)
         .innerJoin(users, eq(users.id, checklistDefinitionAssignees.userId))
         .where(and(inArray(checklistDefinitionAssignees.definitionId, definitionIds), eq(users.isActive, true)))
@@ -135,14 +152,12 @@ export const loadDefinitionsForGeneration = async (definitionIds: string[]): Pro
         .orderBy(asc(checklistDefinitionItems.order))
     const itemIds = itemRows.map((i) => i.id)
     const auditLinks = itemIds.length
-        ? await db.select().from(checklistDefinitionItemAuditUsers).where(inArray(checklistDefinitionItemAuditUsers.itemId, itemIds))
+        ? await db.select({ itemId: checklistDefinitionItemAuditUsers.itemId, id: users.id, storeId: users.storeId }).from(checklistDefinitionItemAuditUsers)
+            .innerJoin(users, eq(users.id, checklistDefinitionItemAuditUsers.userId))
+            .where(inArray(checklistDefinitionItemAuditUsers.itemId, itemIds))
         : []
-    const auditUserIdsByItem = new Map<string, string[]>()
-    for (const link of auditLinks) {
-        const list = auditUserIdsByItem.get(link.itemId) ?? []
-        list.push(link.userId)
-        auditUserIdsByItem.set(link.itemId, list)
-    }
+    const followedNames = itemRows.flatMap((i) => i.auditOccupations ?? [])
+    const byOccupation = await loadPeopleByOccupation([...new Set(storeLinks.map((l) => l.storeId))], followedNames)
 
     const groupBy = <T,>(rows: T[], key: (row: T) => string): Map<string, T[]> => {
         const map = new Map<string, T[]>()
@@ -157,8 +172,11 @@ export const loadDefinitionsForGeneration = async (definitionIds: string[]): Pro
     const assigneesByDef = groupBy(assigneeLinks, (l) => l.definitionId)
     const reviewersByDef = groupBy(reviewerLinks, (l) => l.definitionId)
     const itemsByDef = groupBy(itemRows, (i) => i.definitionId)
+    const pickedByItem = groupBy(auditLinks, (l) => l.itemId)
 
     for (const row of rows) {
+        const storeIds = (storesByDef.get(row.id) ?? []).map((l) => l.storeId)
+        const assignees = assigneesByDef.get(row.id) ?? []
         result.set(row.id, {
             id: row.id,
             name: row.name,
@@ -171,6 +189,9 @@ export const loadDefinitionsForGeneration = async (definitionIds: string[]): Pro
             lateUntilTime: row.exhibitionRanges?.length ? null : row.lateUntilTime,
             earlyDays: row.earlyDays,
             lateDays: row.lateDays,
+            staysOpen: row.staysOpen,
+            isCritical: row.isCritical,
+            headGraceDays: row.headGraceDays,
             activeWeekdays: row.activeWeekdays ?? null,
             occurrenceDays: row.occurrenceDays ?? null,
             endDate: row.endDate ?? null,
@@ -178,10 +199,14 @@ export const loadDefinitionsForGeneration = async (definitionIds: string[]): Pro
             exhibitionReset: row.exhibitionReset,
             includeOnLeave: row.includeOnLeave,
             responseMode: row.responseMode,
-            storeIds: (storesByDef.get(row.id) ?? []).map((l) => l.storeId),
-            assigneeIds: (assigneesByDef.get(row.id) ?? []).map((l) => l.userId),
+            storeIds,
+            assigneeIds: assignees.map((l) => l.userId),
+            auditorStoreIds: storeIds.length > 1 ? storeIds.filter((id) => assignees.some((l) => l.storeId === id)) : [],
             reviewerIds: (reviewersByDef.get(row.id) ?? []).map((l) => l.userId),
-            items: (itemsByDef.get(row.id) ?? []).map((item) => ({ ...item, auditUserIds: auditUserIdsByItem.get(item.id) ?? [] })),
+            items: (itemsByDef.get(row.id) ?? []).map((item) => ({
+                ...item,
+                auditPeople: peopleToCheck((pickedByItem.get(item.id) ?? []).map(({ id, storeId }) => ({ id, storeId })), item.auditOccupations, byOccupation, storeIds, item.auditLeftOut),
+            })),
         })
     }
     return result
@@ -189,6 +214,20 @@ export const loadDefinitionsForGeneration = async (definitionIds: string[]): Pro
 
 const periodRoster = (definition: { exhibitionRanges?: ExhibitionRange[] | null; exhibitionReset?: ChecklistExhibitionReset }) =>
     definition.exhibitionReset === "DAILY" ? null : definition.exhibitionRanges ?? null
+
+/** The period a day falls in: its own due day, or the whole week or month for a checklist that stays open. */
+const currentPeriodOf = (definition: GenerationDefinition, now: Date): RunPeriod | null => {
+    const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
+    return staysOpenFor(definition.recurrence, definition)
+        ? getOpenCycle(definition.recurrence, definition.startDate, now, offset)
+        : getCurrentPeriod(definition.recurrence, definition.startDate, now, offset, definition.occurrenceDays, periodRoster(definition))
+}
+
+/** The next period when it is already open early. One that stays open never opens ahead of its first day. */
+const upcomingPeriodOf = (definition: GenerationDefinition, now: Date): RunPeriod | null =>
+    staysOpenFor(definition.recurrence, definition)
+        ? null
+        : getUpcomingPeriod(definition.recurrence, definition.startDate, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES, definition.earlyDays, definition.occurrenceDays, periodRoster(definition))
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
@@ -238,18 +277,6 @@ const definitionConfig = (item: GenerationItem) => ({
     noActions: item.noActions,
 })
 
-export const accessoriesForPerson = (
-    item: Pick<GenerationItem, "accessories" | "accessoriesFemale" | "accessoriesMale" | "accessoriesByType">,
-    person: { gender: Gender | null; dressTypeId: string | null },
-): string[] => {
-    const byType = person.dressTypeId ? item.accessoriesByType?.[person.dressTypeId] : null
-    if (Array.isArray(byType) && byType.length) return byType
-    const specific = person.gender === "FEMALE" ? item.accessoriesFemale : person.gender === "MALE" ? item.accessoriesMale : null
-    return specific?.length ? specific : (item.accessories ?? [])
-}
-
-type PersonLook = { gender: Gender | null; dressTypeId: string | null }
-
 export const isCriticalAccessory = (item: { criticalAccessories?: string[] | null }, name: string): boolean =>
     !!item.criticalAccessories?.includes(name)
 
@@ -267,15 +294,13 @@ export const accessoryRowFor = (item: { criticalAccessories?: string[] | null; a
     points: accessoryPointsFor(item, name),
 })
 
-type ListSource = Parameters<typeof accessoriesForPerson>[0]
-
-export const typeHasList = (item: Pick<ListSource, "accessoriesByType">, dressTypeId: string | null | undefined): dressTypeId is string => {
+export const typeHasList = (item: Pick<AuditLists, "accessoriesByType">, dressTypeId: string | null | undefined): dressTypeId is string => {
     if (!dressTypeId) return false
     const list = item.accessoriesByType?.[dressTypeId]
     return Array.isArray(list) && list.length > 0
 }
 
-export const loadAuditListSource = async (definitionItemId: string, executor: Pick<typeof db, "select"> = db): Promise<(ListSource & { criticalAccessories: string[] | null; accessoryPoints: Record<string, number> | null }) | null> => {
+export const loadAuditListSource = async (definitionItemId: string, executor: Pick<typeof db, "select"> = db): Promise<(AuditLists & { criticalAccessories: string[] | null; accessoryPoints: Record<string, number> | null }) | null> => {
     const [row] = await executor.select({
         accessories: checklistDefinitionItems.accessories,
         accessoriesFemale: checklistDefinitionItems.accessoriesFemale,
@@ -362,7 +387,7 @@ const stampItems = async (tx: Tx, instanceId: string, items: GenerationItem[]) =
 
     for (const [index, item] of items.entries()) {
         const itemId = itemIds[index]
-        if (item.itemType === "AUDIT" && itemId) await stampAuditPeople(tx, itemId, item.auditUserIds, item)
+        if (item.itemType === "AUDIT" && itemId) await stampAuditPeople(tx, itemId, item.auditPeople.map((p) => p.id), item)
     }
 }
 
@@ -419,13 +444,23 @@ export const buildScopeResolver = async (definition: GenerationDefinition): Prom
     }
 }
 
+/** The copy of a checklist one store's scope gets: its own team in each team check, without the ones nobody there is in. Null when that leaves nothing to ask. */
+const copyFor = (definition: GenerationDefinition, storeId: string, scope: RunScope): GenerationDefinition | null => {
+    const items = definition.items
+        .map((item) => (item.itemType === "AUDIT" ? { ...item, auditPeople: checkedAtStore(item.auditPeople, storeId, definition.auditorStoreIds) } : item))
+        .filter((item) => item.itemType !== "AUDIT" || item.auditPeople.length > 0)
+    return items.length || !definition.items.length ? { ...definition, items, assigneeIds: scope.assigneeIds } : null
+}
+
 const generateInstanceForStore = async (
     definition: GenerationDefinition,
     storeId: string,
-    period: Period,
+    period: RunPeriod,
     now: Date,
     scope: RunScope,
 ): Promise<{ id: string } | null> => {
+    const copy = copyFor(definition, storeId, scope)
+    if (!copy) return null
     const instanceId = createId()
     try {
         await db.transaction(async (tx) => {
@@ -437,14 +472,14 @@ const generateInstanceForStore = async (
                 scoringMode: definition.scoringMode,
                 storeId,
                 scopeKey: scope.key,
-                ...timeWindowFor(definition),
+                ...timeWindowFor(definition, period),
                 periodKey: period.periodKey,
                 periodStart: period.periodStart,
                 periodEnd: period.periodEnd,
                 generatedAt: now,
             })
 
-            await stampInstanceContents(tx, instanceId, { ...definition, assigneeIds: scope.assigneeIds })
+            await stampInstanceContents(tx, instanceId, copy)
         })
     } catch (err) {
         if (isDuplicateEntryError(err)) return null
@@ -454,25 +489,7 @@ const generateInstanceForStore = async (
     return { id: instanceId }
 }
 
-const isHoliday = async (dateStr: string): Promise<boolean> => {
-    const [row] = await db.select({ id: holidays.id }).from(holidays).where(eq(holidays.date, dateStr)).limit(1)
-    return !!row
-}
-
-const extrasOn = async (dateStr: string) =>
-    (await db.select({ scope: extraWorkingDays.scope, targetIds: extraWorkingDays.targetIds })
-        .from(extraWorkingDays).where(eq(extraWorkingDays.date, dateStr)))
-        .map((e) => ({ scope: e.scope, targetIds: e.targetIds ?? [] }))
-
 const MAX_HOLIDAY_LOOKAHEAD_DAYS = 60
-
-const firstWorkingDateInPeriod = async (periodStart: Date, periodEnd: Date): Promise<string | null> => {
-    const capEnd = new Date(Math.min(periodEnd.getTime(), periodStart.getTime() + MAX_HOLIDAY_LOOKAHEAD_DAYS * 86_400_000))
-    const startStr = periodStart.toISOString().slice(0, 10)
-    const endStr = capEnd.toISOString().slice(0, 10)
-    const rows = await db.select({ date: holidays.date }).from(holidays).where(and(gte(holidays.date, startStr), lte(holidays.date, endStr)))
-    return firstWorkingDate(periodStart, periodEnd, new Set(rows.map((r) => r.date)))
-}
 
 const memoize = <A extends unknown[], R>(keyOf: (...args: A) => string, load: (...args: A) => Promise<R>) => {
     const cache = new Map<string, Promise<R>>()
@@ -488,15 +505,18 @@ const memoize = <A extends unknown[], R>(keyOf: (...args: A) => string, load: (.
 }
 
 export type WorkCalendar = {
-    isHoliday: (dateStr: string) => Promise<boolean>
-    firstWorkingDate: (periodStart: Date, periodEnd: Date) => Promise<string | null>
-    extrasOn: (dateStr: string) => Promise<Awaited<ReturnType<typeof extrasOn>>>
+    holidaysBetween: (from: string, to: string) => Promise<HolidayRule[]>
+    extrasOn: (dateStr: string) => ReturnType<typeof loadExtraDays>
 }
 
-export const createWorkCalendar = (): WorkCalendar => ({
-    isHoliday: memoize((dateStr) => dateStr, isHoliday),
-    firstWorkingDate: memoize((start, end) => `${start.toISOString()}|${end.toISOString()}`, firstWorkingDateInPeriod),
-    extrasOn: memoize((dateStr) => dateStr, extrasOn),
+/** `planned` is a holiday as it would be saved, to see what it changes before saving it. */
+export const createWorkCalendar = (planned?: HolidayRule): WorkCalendar => ({
+    holidaysBetween: memoize((from, to) => `${from}|${to}`, async (from, to) => {
+        const saved = await loadHolidays(from, to)
+        if (!planned || planned.date < from || planned.date > to) return saved
+        return [...saved.filter((h) => h.date !== planned.date), ...await withSubDepartments([planned])]
+    }),
+    extrasOn: memoize((dateStr) => dateStr, (dateStr) => loadExtraDays(dateStr, dateStr)),
 })
 
 // A daily checklist that falls on a holiday is simply skipped that day. A weekly, monthly or other
@@ -511,12 +531,15 @@ const applyWorkingDayRules = async (definition: GenerationDefinition, period: Pe
         if (definition.exhibitionReset === "DAILY" && definition.activeWeekdays && !definition.activeWeekdays.includes(period.periodStart.getUTCDay())) return null
         return { ...definition, name: exhibitionTitle(definition.name, period.periodStart, definition.exhibitionRanges) }
     }
-    if (!holidayApplies(definition.recurrence)) return definition
+    // Open for days on end and until it is done, so no single day off takes it away from anyone.
+    if (!holidayApplies(definition.recurrence) || staysOpenFor(definition.recurrence, definition)) return definition
     const daily = definition.recurrence === "DAILY"
     const periodStartStr = period.periodStart.toISOString().slice(0, 10)
-    const firstWorking = daily ? null : await calendar.firstWorkingDate(period.periodStart, period.periodEnd)
+    const lookaheadEnd = new Date(Math.min(period.periodEnd.getTime(), period.periodStart.getTime() + MAX_HOLIDAY_LOOKAHEAD_DAYS * 86_400_000)).toISOString().slice(0, 10)
+    const holidayRules = await calendar.holidaysBetween(periodStartStr, daily ? periodStartStr : lookaheadEnd)
+    const firstWorking = daily ? null : firstWorkingDate(period.periodStart, period.periodEnd, new Set(holidayRules.map((h) => h.date)))
     const dateStr = daily ? periodStartStr : (firstWorking ?? periodStartStr)
-    const holiday = daily ? await calendar.isHoliday(dateStr) : firstWorking === null
+    const holiday = daily ? holidayRules.length > 0 : firstWorking === null
     if (!daily && !holiday) return definition
     const weekday = period.periodStart.getUTCDay()
     const extras = await calendar.extrasOn(dateStr)
@@ -541,6 +564,7 @@ const applyWorkingDayRules = async (definition: GenerationDefinition, period: Pe
     const onLeave = definition.includeOnLeave ? new Set<string>() : await leaveUserIdsOn(dateStr, people.map((p) => p.id))
     const working = workingPeople(people, {
         ...day,
+        openDepartmentIds: new Set(holidayRules.flatMap((h) => h.openDepartmentIds)),
         extras,
         onLeave,
         offDaysOf: (p) => effectiveWeekOff(p.weekOffDays, p.storeId ? storeDays.get(p.storeId) : null, p.departmentId ? departmentDays.get(p.departmentId) : null),
@@ -556,47 +580,76 @@ const applyWorkingDayRules = async (definition: GenerationDefinition, period: Pe
     return liveStoreIds.length ? { ...definition, assigneeIds, storeIds: liveStoreIds } : null
 }
 
-export const dropRunsNoLongerWorkingOn = async (dateStr: string): Promise<number> => {
+type DayPlan = { definition: GenerationDefinition; storeIds: Set<string>; scopesAt: (storeId: string) => RunScope[] }
+
+/** Every repeating run that starts on a day, and what its checklist would create for that day under this calendar. */
+const loadDayPlans = async (dateStr: string, calendar: WorkCalendar) => {
     const dayStart = new Date(`${dateStr}T00:00:00.000Z`)
-    const runs = await db.select({ id: checklistInstances.id, storeId: checklistInstances.storeId, definitionId: checklistInstances.definitionId, scopeKey: checklistInstances.scopeKey })
-        .from(checklistInstances)
+    const runs = await db.select().from(checklistInstances)
         .where(and(ne(checklistInstances.recurrence, "ONE_TIME"), eq(checklistInstances.periodStart, dayStart)))
-    if (!runs.length) return 0
+    const plans = new Map<string, DayPlan>()
     const definitions = await loadDefinitionsForGeneration([...new Set(runs.map((r) => r.definitionId))])
-    const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
     const fakePeriod = { periodKey: dateStr, periodStart: dayStart, periodEnd: dayStart } as Period
-    const liveByDef = new Map<string, { storeIds: Set<string>; scopesAt: (storeId: string) => RunScope[] }>()
-    const calendar = createWorkCalendar()
-    for (const [id, def] of definitions) {
+    for (const [id, definition] of definitions) {
         // Use the definition's real period (not just this one day) so a weekly/monthly run isn't
         // dropped just because the holiday landed on its periodStart day — applyWorkingDayRules can
         // still find a later working day inside that same real period.
-        const realPeriod = getCurrentPeriod(def.recurrence, def.startDate, dayStart, offset, def.occurrenceDays, periodRoster(def)) ?? fakePeriod
-        const working = await applyWorkingDayRules(def, realPeriod, calendar)
-        if (working) liveByDef.set(id, { storeIds: new Set(working.storeIds), scopesAt: await buildScopeResolver(working) })
+        const realPeriod = currentPeriodOf(definition, dayStart) ?? fakePeriod
+        const working = await applyWorkingDayRules(definition, realPeriod, calendar)
+        if (working) plans.set(id, { definition, storeIds: new Set(working.storeIds), scopesAt: await buildScopeResolver(working) })
     }
+    /** The run's own copy in the plan, or nothing when nobody works on it that day. */
+    const scopeOf = (run: Pick<RunRow, "definitionId" | "storeId" | "scopeKey">): RunScope | undefined => {
+        const plan = plans.get(run.definitionId)
+        return plan?.storeIds.has(run.storeId) ? plan.scopesAt(run.storeId).find((sc) => sc.key === run.scopeKey) : undefined
+    }
+    return { runs, plans, scopeOf }
+}
+
+/**
+ * Lines a day's runs up with who works that day. A run nobody works on goes away unless someone started it. A daily
+ * run whose people changed goes away too while the day can still be made again, so the generator remakes it for the
+ * right people; on a past day only the people who were off come off it. A run someone who works has started stays, but
+ * without the people who are off and answered nothing on it, so it never counts as missed for them.
+ */
+export const dropRunsNoLongerWorkingOn = async (dateStr: string): Promise<number> => {
+    const { runs, plans, scopeOf } = await loadDayPlans(dateStr, createWorkCalendar())
+    const canRemake = dateStr >= orgLocalDate(Date.now())
 
     let removed = 0
     const affected = new Set<string>()
-    for (const run of runs) {
-        const live = liveByDef.get(run.definitionId)
-        if (live?.storeIds.has(run.storeId) && live.scopesAt(run.storeId).some((sc) => sc.key === run.scopeKey)) continue
+    for (const { id, storeId, definitionId, recurrence, scopeKey } of runs) {
+        const scope = scopeOf({ definitionId, storeId, scopeKey })
+        if (scope && recurrence !== "DAILY") continue
         try {
-            const gone = await db.transaction(async (tx) => {
-                const [row] = await tx.select().from(checklistInstances).where(eq(checklistInstances.id, run.id)).for("update").limit(1)
-                if (!row || await runHasProgress(tx, row)) return false
-                const links = await tx.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees)
-                    .where(eq(checklistInstanceAssignees.instanceId, run.id))
-                await tx.delete(checklistInstances).where(eq(checklistInstances.id, run.id))
-                for (const l of links) affected.add(l.userId)
-                return true
+            const outcome = await db.transaction(async (tx) => {
+                const [row] = await tx.select().from(checklistInstances).where(eq(checklistInstances.id, id)).for("update").limit(1)
+                if (!row) return "kept"
+                const links = (await tx.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees)
+                    .where(eq(checklistInstanceAssignees.instanceId, id))).map((l) => l.userId)
+                const assigned = new Set(plans.get(definitionId)?.definition.assigneeIds)
+                const working = new Set(scope?.assigneeIds)
+                const off = links.filter((userId) => assigned.has(userId) && !working.has(userId))
+                const missing = missingIds(working, links)
+                if (scope && (row.deletedAt || (!off.length && !(canRemake && missing.length)))) return "kept"
+                const started = await runHasProgress(tx, row)
+                if (started && (!scope || row.verificationStatus !== "NOT_SUBMITTED" || !links.some((userId) => working.has(userId)))) return "kept"
+                if (scope && (started || !canRemake)) {
+                    const answered = started ? await answeredOnRun(tx, id) : new Set<string>()
+                    const leaving = off.filter((userId) => !answered.has(userId))
+                    if (!leaving.length) return "kept"
+                    for (const userId of links) affected.add(userId)
+                    await tx.delete(checklistInstanceAssignees).where(and(eq(checklistInstanceAssignees.instanceId, id), inArray(checklistInstanceAssignees.userId, leaving)))
+                    return "trimmed"
+                }
+                for (const userId of links) affected.add(userId)
+                await tx.delete(checklistInstances).where(eq(checklistInstances.id, id))
+                return scope ? "remade" : "removed"
             })
-            if (gone) {
-                removed++
-                emitChecklistEvent("checklist-instance:updated", { storeId: run.storeId }, { instanceId: run.id })
-            }
+            if (outcome === "removed") removed++
+            if (outcome !== "kept") emitChecklistEvent("checklist-instance:updated", { storeId }, { instanceId: id })
         } catch (err) {
-            console.error(`Removing off-day run ${run.id} failed:`, err)
+            console.error(`Removing off-day run ${id} failed:`, err)
         }
     }
     if (affected.size) await dropChecklistSummaries([...affected]).catch((err) => console.error("Clearing checklist summary cache after an off-day change failed:", err))
@@ -616,14 +669,13 @@ export const previousOvernightPeriod = (
 }
 
 export const generateInstanceForDefinition = async (definition: GenerationDefinition, now: Date, calendar: WorkCalendar = createWorkCalendar()): Promise<{ id: string }[]> => {
-    const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
-    const current = getCurrentPeriod(definition.recurrence, definition.startDate, now, offset, definition.occurrenceDays, periodRoster(definition))
-    const previous = previousOvernightPeriod(definition, now, offset)
+    const current = currentPeriodOf(definition, now)
+    const previous = previousOvernightPeriod(definition, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
     const periods = [
         current,
-        getUpcomingPeriod(definition.recurrence, definition.startDate, now, offset, definition.earlyDays, definition.occurrenceDays, periodRoster(definition)),
+        upcomingPeriodOf(definition, now),
         previous && previous.periodKey !== current?.periodKey ? previous : null,
-    ].filter((p): p is Period => p !== null)
+    ].filter((p): p is RunPeriod => p !== null)
     // Exhibition runs made ahead of their first day (earlier releases did that) go away until the day comes, unless started.
     if (definition.exhibitionRanges?.length) {
         await dropUntouchedCurrentRunsFor(definition.id, now, periods.map((p) => p.periodKey))
@@ -634,7 +686,36 @@ export const generateInstanceForDefinition = async (definition: GenerationDefini
     return created
 }
 
-const generateForPeriod = async (definition: GenerationDefinition, period: Period, now: Date, calendar: WorkCalendar): Promise<{ id: string }[]> => {
+const WAITING_STATUSES = ["NOT_SUBMITTED", "REJECTED"] as const
+
+/** Still to be submitted, and still open for it. */
+const waitingRunSql = and(
+    isNull(checklistInstances.deletedAt),
+    inArray(checklistInstances.verificationStatus, [...WAITING_STATUSES]),
+    or(eq(checklistInstances.staysOpen, true), sql`${runClosingSql} > ${localNowExpr}`),
+)
+
+/**
+ * The copies of a checklist that stays open whose next run has to wait: an earlier one is still to be submitted, or
+ * was only finished inside this week or month. Finished counts from the first time, so redoing one that was sent back
+ * doesn't cost the next.
+ */
+const heldBackCopies = async (definition: GenerationDefinition, period: Period, now: Date): Promise<Set<string>> => {
+    const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
+    const cycle = staysOpenFor(definition.recurrence, definition) ? getOpenCycle(definition.recurrence, definition.startDate, now, offset) : null
+    if (!cycle) return new Set()
+    const opened = new Date(cycle.firstDay.getTime() - offset * 60_000)
+    const { completedFirstAt, submittedAt } = checklistInstances
+    const rows = await db.select({ storeId: checklistInstances.storeId, scopeKey: checklistInstances.scopeKey }).from(checklistInstances).where(and(
+        eq(checklistInstances.definitionId, definition.id),
+        ne(checklistInstances.periodKey, period.periodKey),
+        isNull(checklistInstances.deletedAt),
+        or(waitingRunSql, gte(completedFirstAt, opened), and(isNull(completedFirstAt), gte(submittedAt, opened))),
+    ))
+    return new Set(rows.map((r) => `${r.storeId}|${r.scopeKey}`))
+}
+
+const generateForPeriod = async (definition: GenerationDefinition, period: RunPeriod, now: Date, calendar: WorkCalendar): Promise<{ id: string }[]> => {
     if (!definition.storeIds.length) return []
 
     const working = await applyWorkingDayRules(definition, period, calendar)
@@ -649,7 +730,7 @@ const generateForPeriod = async (definition: GenerationDefinition, period: Perio
             eq(checklistInstances.periodKey, period.periodKey),
         ))
     const alreadyGenerated = new Set(alreadyGeneratedRows.map((r) => `${r.storeId}|${r.scopeKey}`))
-    const scopesAt = await buildScopeResolver(definition)
+    const [scopesAt, heldBack] = await Promise.all([buildScopeResolver(definition), heldBackCopies(definition, period, now)])
 
     for (const row of alreadyGeneratedRows) {
         if (row.deletedAt && scopesAt(row.storeId).some((sc) => sc.key === row.scopeKey)) {
@@ -672,7 +753,8 @@ const generateForPeriod = async (definition: GenerationDefinition, period: Perio
     for (const storeId of definition.storeIds) {
         if (startedElsewhere.has(storeId)) continue
         for (const scope of scopesAt(storeId)) {
-            if (alreadyGenerated.has(`${storeId}|${scope.key}`)) continue
+            const copy = `${storeId}|${scope.key}`
+            if (alreadyGenerated.has(copy) || heldBack.has(copy)) continue
             try {
                 const instance = await generateInstanceForStore(definition, storeId, period, now, scope)
                 if (instance) {
@@ -738,6 +820,18 @@ const runHasProgress = async (tx: Tx, run: RunRow): Promise<boolean> => {
     return !!submissionImage
 }
 
+/** Everyone who answered something on a run, on its questions or on their own copy of an audit question. */
+const answeredOnRun = async (tx: Tx, instanceId: string): Promise<Set<string>> => {
+    const [items, submissions] = await Promise.all([
+        tx.select({ completedBy: checklistInstanceItems.completedBy, sentBackFrom: checklistInstanceItems.sentBackFrom })
+            .from(checklistInstanceItems).where(eq(checklistInstanceItems.instanceId, instanceId)),
+        tx.select({ userId: checklistInstanceItemSubmissions.userId }).from(checklistInstanceItemSubmissions)
+            .innerJoin(checklistInstanceItems, eq(checklistInstanceItems.id, checklistInstanceItemSubmissions.itemId))
+            .where(and(eq(checklistInstanceItems.instanceId, instanceId), eq(checklistInstanceItemSubmissions.isDone, true))),
+    ])
+    return new Set([...items.flatMap((i) => [i.completedBy, i.sentBackFrom]), ...submissions.map((s) => s.userId)].filter((id): id is string => !!id))
+}
+
 const normalizeLabel = (label: string) => label.trim().replace(/\s+/g, " ").toLowerCase()
 
 export const matchRunItems = (runItems: InstanceItemRow[], defItems: GenerationItem[]) => {
@@ -785,11 +879,11 @@ const syncAuditPeople = async (
     submissions: SubmissionRow[],
     accessoriesBySubmission: Map<string, { id: string; name: string; isCritical: boolean; points: number }[]>,
 ): Promise<boolean> => {
-    const wanted = new Set(def.auditUserIds)
+    const wanted = new Set(def.auditPeople.map((p) => p.id))
     const haveUsers = new Set(submissions.map((s) => s.userId))
     const people = await peopleOf(tx, submissions.map((s) => s.userId))
 
-    const added = def.auditUserIds.filter((userId) => !haveUsers.has(userId))
+    const added = [...wanted].filter((userId) => !haveUsers.has(userId))
     await stampAuditPeople(tx, itemId, added, def)
 
     const dropped = submissions.filter((s) => !wanted.has(s.userId) && !s.isDone).map((s) => s.id)
@@ -846,7 +940,7 @@ const addMissingAssignees = async (tx: Tx, instanceId: string, userIds: string[]
     return joining
 }
 
-const mergeIntoStartedRun = async (tx: Tx, run: RunRow, working: GenerationDefinition, now: Date) => {
+const mergeIntoStartedRun = async (tx: Tx, run: RunRow, working: GenerationDefinition, period: RunPeriod, now: Date) => {
     const runItems = await tx.select().from(checklistInstanceItems).where(eq(checklistInstanceItems.instanceId, run.id))
     const itemIds = runItems.map((i) => i.id)
 
@@ -911,7 +1005,8 @@ const mergeIntoStartedRun = async (tx: Tx, run: RunRow, working: GenerationDefin
     await tx.update(checklistInstances).set({
         title: working.name,
         recurrence: working.recurrence,
-        ...timeWindowFor(working),
+        scoringMode: working.scoringMode,
+        ...timeWindowFor(working, period),
         updatedAt: now,
     }).where(eq(checklistInstances.id, run.id))
     await tx.delete(checklistInstanceAssignees).where(eq(checklistInstanceAssignees.instanceId, run.id))
@@ -1101,14 +1196,14 @@ const lineUpExhibitionRuns = (definition: GenerationDefinition, now: Date, optio
 
 export const syncLiveInstances = async (definition: GenerationDefinition, now: Date): Promise<LiveRunsSummary> => {
     const summary: LiveRunsSummary = { refreshed: 0, updated: 0, kept: 0 }
-    const period = getCurrentPeriod(definition.recurrence, definition.startDate, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES, definition.occurrenceDays, periodRoster(definition))
-    const upcoming = getUpcomingPeriod(definition.recurrence, definition.startDate, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES, definition.earlyDays, definition.occurrenceDays, periodRoster(definition))
+    const period = currentPeriodOf(definition, now)
+    const upcoming = upcomingPeriodOf(definition, now)
 
     if (definition.exhibitionRanges?.length) {
         await lineUpExhibitionRuns(definition, now).catch((err) => console.error(`Lining up exhibition runs of definition ${definition.id} failed:`, err))
     }
 
-    const periods = [period, upcoming].filter((p): p is Period => p !== null)
+    const periods = [period, upcoming].filter((p): p is RunPeriod => p !== null)
     const previous = previousOvernightPeriod(definition, now, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
     if (previous && previous.periodKey !== period?.periodKey) periods.push(previous)
 
@@ -1118,14 +1213,26 @@ export const syncLiveInstances = async (definition: GenerationDefinition, now: D
         console.error(`Clearing outdated runs of definition ${definition.id} failed:`, err)
     }
 
-    for (const target of periods) {
+    // Earlier runs still waiting to be submitted keep their own due day and follow the checklist's changes too.
+    const waiting = staysOpenFor(definition.recurrence, definition)
+        ? await db.selectDistinct({
+            periodKey: checklistInstances.periodKey, periodStart: checklistInstances.periodStart, periodEnd: checklistInstances.periodEnd, earlyDays: checklistInstances.earlyDays,
+        }).from(checklistInstances).where(and(
+            eq(checklistInstances.definitionId, definition.id),
+            periods.length ? notInArray(checklistInstances.periodKey, periods.map((p) => p.periodKey)) : undefined,
+            waitingRunSql,
+        ))
+        : []
+    const isWaiting = new Set<RunPeriod>(waiting)
+
+    for (const target of [...periods, ...waiting]) {
     const working = await applyWorkingDayRules(definition, target)
     const scopesAt = working ? await buildScopeResolver(working) : null
 
     const runs = await db.select({ id: checklistInstances.id }).from(checklistInstances).where(and(
         eq(checklistInstances.definitionId, definition.id),
         eq(checklistInstances.periodKey, target.periodKey),
-        target === period ? undefined : sql`${deadlineExpr} > ${localNowExpr}`,
+        isWaiting.has(target) ? waitingRunSql : target === period ? undefined : sql`${deadlineExpr} > ${localNowExpr}`,
     ))
 
     for (const { id } of runs) {
@@ -1136,7 +1243,14 @@ export const syncLiveInstances = async (definition: GenerationDefinition, now: D
                 if (!run) return null
 
                 const scope = scopesAt?.(run.storeId).find((sc) => sc.key === run.scopeKey)
-                const scoped = working && scope ? { ...working, assigneeIds: scope.assigneeIds, name: scope.title } : null
+                const copy = working && scope ? copyFor(working, run.storeId, scope) : null
+                const scoped = copy && scope ? { ...copy, name: scope.title } : null
+
+                // Nobody on the checklist can finish this one any more, so it closes the way any other missed run does.
+                if (isWaiting.has(target) && (!scoped || !definition.storeIds.includes(run.storeId))) {
+                    await tx.update(checklistInstances).set({ staysOpen: false, updatedAt: now }).where(eq(checklistInstances.id, id))
+                    return { kind: "updated" as const, storeId: run.storeId }
+                }
 
                 if (await runHasProgress(tx, run)) {
                     if (!scoped || !definition.storeIds.includes(run.storeId)) {
@@ -1149,7 +1263,7 @@ export const syncLiveInstances = async (definition: GenerationDefinition, now: D
                             ? { kind: "joined" as const, storeId: run.storeId, userIds: joined }
                             : { kind: "kept" as const, storeId: run.storeId }
                     }
-                    await mergeIntoStartedRun(tx, run, scoped, now)
+                    await mergeIntoStartedRun(tx, run, scoped, target, now)
                     // A daily run turned into an exhibition run keeps its answers and now stays open to the exhibition's last day.
                     await tx.update(checklistInstances).set({ periodStart: target.periodStart, periodEnd: target.periodEnd })
                         .where(eq(checklistInstances.id, id))
@@ -1164,9 +1278,10 @@ export const syncLiveInstances = async (definition: GenerationDefinition, now: D
                 await tx.update(checklistInstances).set({
                     title: scoped.name,
                     recurrence: scoped.recurrence,
+                    scoringMode: scoped.scoringMode,
                     periodStart: target.periodStart,
                     periodEnd: target.periodEnd,
-                    ...timeWindowFor(scoped),
+                    ...timeWindowFor(scoped, target),
                     updatedAt: now,
                 }).where(eq(checklistInstances.id, id))
                 await tx.delete(checklistInstanceAssignees).where(eq(checklistInstanceAssignees.instanceId, id))
@@ -1314,14 +1429,14 @@ export const clearSummariesForDefinition = async (definitionId: string): Promise
     if (everyone.length) await dropChecklistSummaries(everyone.map((e) => e.userId)).catch((err) => console.error("Clearing checklist summary cache failed:", err))
 }
 
-export const previewRunsOn = async (dateStr: string): Promise<{ untouchedRuns: number; startedRuns: number }> => {
-    const dayStart = new Date(`${dateStr}T00:00:00.000Z`)
-    const runs = await db.select().from(checklistInstances)
-        .where(and(ne(checklistInstances.recurrence, "ONE_TIME"), eq(checklistInstances.periodStart, dayStart)))
+/** What saving this holiday would clear: runs nobody started, and started ones that stay. */
+export const previewHoliday = async (planned: HolidayRule): Promise<{ untouchedRuns: number; startedRuns: number }> => {
+    const { runs, scopeOf } = await loadDayPlans(planned.date, createWorkCalendar(planned))
     let untouchedRuns = 0
     let startedRuns = 0
     await db.transaction(async (tx) => {
         for (const run of runs) {
+            if (scopeOf(run)) continue
             if (await runHasProgress(tx, run)) startedRuns++
             else untouchedRuns++
         }

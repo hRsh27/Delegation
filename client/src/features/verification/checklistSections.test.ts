@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSections, reviewDayOf } from './checklistSections';
+import { buildDepartmentSections, buildSections, reviewDayOf } from './checklistSections';
 import { sortChecklistRows, type ChecklistRow } from './verificationModel';
 
 const TODAY = '2026-12-07';
@@ -65,5 +65,20 @@ describe('buildSections', () => {
     expect(saturday?.cleanIds).toEqual(['sat-clean']);
     expect(saturday?.issues).toEqual({ critical: 1, attention: 0 });
     expect(yesterday?.cleanIds).toEqual([]);
+  });
+});
+
+describe('buildDepartmentSections', () => {
+  const placed = (id: string, deptId: string, storeId: string, clean: boolean) => {
+    const base = row(id, TODAY, { clean, needsAttention: !clean });
+    return { ...base, instance: { ...base.instance, storeId }, deptIds: [deptId], deptName: 'Sales', storeName: 'Solan' };
+  };
+
+  it('keeps departments apart by id, in queue order, with only its clean runs ready', () => {
+    const sections = buildDepartmentSections([placed('a', 'd1', 's1', false), placed('b', 'd2', 's1', true), placed('c', 'd1', 's1', true)]);
+    expect(sections.map((s) => [s.label, s.detail, s.rows.map((r) => r.id), s.cleanIds])).toEqual([
+      ['Sales', 'Solan', ['a', 'c'], ['c']],
+      ['Sales', 'Solan', ['b'], ['b']],
+    ]);
   });
 });

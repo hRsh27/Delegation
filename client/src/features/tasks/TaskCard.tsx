@@ -1,7 +1,5 @@
 import {
-  Loader2,
   Trash2,
-  MoveRight,
   User,
   UserCog,
   ShieldQuestion,
@@ -17,9 +15,9 @@ import { OWN_SCOPE_ROLES } from "../../api/auth";
 import { TaskVerifyActions } from "./TaskVerifyActions";
 import { canApproveTicket, isFinalApproval, taskApprovalSubject } from "../../lib/ticketApproval";
 import { useApprovers } from "../checklist/useApprovalCover";
-import { PRIORITY_MAP } from "./taskDisplay";
+import { PRIORITY_MAP, STATUS_LABEL } from "./taskDisplay";
 import { isOverdueTask, OVERDUE_EXEMPT_STATUSES } from "./taskFilters";
-import { isMoveBlocked } from "./taskStatusModel";
+import { taskMoves } from "./taskMoves";
 import { TaskScoreBadge } from "./TaskScoreBadge";
 import { TaskSourceBadge } from "./TaskSourceBadge";
 import { TaskFlowChips } from "./TaskFlowChips";
@@ -30,6 +28,7 @@ import { ThumbImage } from "../../components/thumbImage";
 import { avatarColorClass } from "../../lib/avatarColors";
 import { StatusChip } from "../../components/statusChip";
 import { PriorityChip } from "../../components/priorityChip";
+import { TagChips } from "../../components/tagChip";
 import { DepartmentChip } from "../../components/departmentChip";
 import { IconChip } from "../../components/iconChip";
 import { getInitials } from "../../lib/getInitials";
@@ -37,8 +36,7 @@ import { getTaskChecklistProgress } from "../../lib/checklistProgress";
 import { ChecklistProgressBar } from "../../components/progress";
 import { DeclinedNote, WORK_BOARD_CARD_CLASS } from "../../components/workCard";
 import { CATEGORY_CONFIG, formatShortDate, formatShortDateTime, type CardFieldVisibility } from "./cardFields";
-import { STATUS_LABEL, STATUS_ICON, MOVABLE_STATUSES } from "./taskDisplay";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
+import { Dropdown } from "@/components/dropdown";
 import { useConfirm } from "../../components";
 import type { Task } from "../../api/task";
 
@@ -94,8 +92,19 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
 
   const prefetchHandlers = usePrefetchTask(task.id);
 
+  const remove = async () => {
+    const ok = await confirm({
+      title: 'Delete this delegation?',
+      description: 'It is removed from the lists.',
+      confirmLabel: 'Delete',
+      variant: 'danger',
+    });
+    if (ok) deleteMutation.mutate(task.id);
+  };
+
   return (
     <div
+      data-view-part=""
       {...prefetchHandlers}
       onClick={() => onOpen(task)}
       onKeyDown={(e) => {
@@ -111,23 +120,27 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
     >
 
       {isNewlyAssigned && raisedByName && (
-        <div className="flex items-center gap-1.5 -mt-1 -mx-1 px-2 py-1 rounded-lg bg-success/10 t-meta font-semibold text-success">
-          <span className="inline-flex h-5 shrink-0 items-center rounded-md bg-success px-1.5 font-display font-bold uppercase leading-none tracking-wide text-white">New</span>
-          <UserCog size={12} strokeWidth={2.5} className="shrink-0" />
-          <span className="truncate">from {raisedByName}</span>
-        </div>
+        <IconChip icon={UserCog} tone="bg-success-strong" label={`New from ${raisedByName}`} className="self-start" />
       )}
 
       <div className="flex items-start gap-2">
-        <h4 className={`flex-1 min-w-0 t-card font-display font-semibold text-text leading-snug line-clamp-2 break-words ${onMove || isVerifier ? 'pr-9' : ''}`}>
+        <h4 data-view-key={task.id} className={`flex-1 min-w-0 t-card font-display font-semibold text-text leading-snug line-clamp-2 break-words ${onMove || isVerifier ? 'pr-9' : ''}`}>
           {task.title}
         </h4>
         <TaskSourceBadge aiMeta={task.aiMeta} />
       </div>
 
       <div className="absolute top-2 right-2 z-10" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+        <Dropdown
+          title="Delegation"
+          items={[
+            { label: 'Open', icon: ExternalLink, onClick: () => onOpen(task) },
+            ...(onMove ? taskMoves(task, frontLine, onMove) : []),
+            ...(isVerifier && canDelete ? [{
+              label: 'Delete', icon: Trash2, variant: 'destructive' as const, separatorBefore: true, disabled: deleteMutation.isPending, onClick: () => void remove(),
+            }] : []),
+          ]}
+          trigger={(
             <button
               type="button"
               aria-label="Delegation actions"
@@ -135,60 +148,8 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
             >
               <MoreHorizontal size={16} strokeWidth={2.5} />
             </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52 rounded-xl" onClick={(e) => e.stopPropagation()}>
-            <DropdownMenuItem onClick={() => onOpen(task)} className="gap-2 py-2 cursor-pointer">
-              <ExternalLink size={16} />
-              <span className="font-medium text-sm">Open</span>
-            </DropdownMenuItem>
-            {onMove && (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger className="gap-2 py-2 cursor-pointer">
-                  <MoveRight size={16} />
-                  <span className="font-medium text-sm">Move to</span>
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="w-52 rounded-xl">
-                  <DropdownMenuLabel className="t-meta text-text-muted font-medium">Move to</DropdownMenuLabel>
-                  {MOVABLE_STATUSES.map((status) => {
-                    const blocked = isMoveBlocked(task.status, status, frontLine);
-                    return (
-                      <DropdownMenuItem
-                        key={status}
-                        disabled={blocked}
-                        onClick={() => onMove(task, status)}
-                        className="gap-2 py-2 cursor-pointer"
-                      >
-                        {STATUS_ICON[status]}
-                        <span className="font-medium text-sm">{STATUS_LABEL[status]}</span>
-                      </DropdownMenuItem>
-                    );
-                  })}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
-            {isVerifier && canDelete && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  disabled={deleteMutation.isPending}
-                  onClick={async () => {
-                    const ok = await confirm({
-                      title: 'Delete this delegation?',
-                      description: 'It is removed from the lists.',
-                      confirmLabel: 'Delete',
-                      variant: 'danger',
-                    });
-                    if (ok) deleteMutation.mutate(task.id);
-                  }}
-                  className="gap-2 py-2 cursor-pointer text-danger focus:text-danger focus:bg-danger/10"
-                >
-                  {deleteMutation.isPending ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
-                  <span className="font-medium text-sm">Delete</span>
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+          )}
+        />
       </div>
 
       {coverPhoto && (
@@ -212,12 +173,14 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
         <DeclinedNote reason={task.declineReason} by={task.decliner?.firstName} />
       )}
 
-      {(fields.department || fields.priority || showCategory || showScoreBadge || flow.awaiting || flow.headApproved) && (
+      {(fields.department || fields.priority || showCategory || showScoreBadge || flow.awaiting || flow.headApproved || !!task.tags?.length) && (
         <div className="flex flex-wrap items-center gap-1.5">
           <TaskFlowChips task={task} />
           {fields.department && departmentName && <DepartmentChip name={departmentName} />}
 
           {fields.priority && priority && <PriorityChip meta={priority} />}
+
+          <TagChips tags={task.tags} max={2} />
 
           {showCategory && (() => {
             const cat = CATEGORY_CONFIG[task.category];
@@ -265,9 +228,9 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
           {showDueCell && (
             <div className="min-w-0 flex flex-col gap-1">
               <span className="t-meta font-display font-medium text-text-muted">Due</span>
-              <span className="flex items-center gap-1.5 min-w-0">
+              <span className="flex flex-wrap items-center gap-x-1.5 min-w-0">
                 <CalendarDays size={14} strokeWidth={2.25} className={`shrink-0 ${dueTone}`} aria-hidden="true" />
-                <span className={`t-meta font-display font-semibold truncate ${dueTone}`} title={isOverdue ? 'Overdue' : 'Due date'}>
+                <span className={`t-meta font-display font-semibold whitespace-nowrap ${dueTone}`} title={isOverdue ? 'Overdue' : 'Due date'}>
                   {formatShortDate(task.dueDate!)}
                 </span>
                 {!clockStopped && (

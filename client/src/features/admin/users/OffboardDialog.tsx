@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, ClipboardList, Loader2, ShieldCheck, Tag, Ticket, TriangleAlert, UserMinus } from 'lucide-react';
 import { Button, Combobox, InlineError, Modal, NoticeBanner } from '../../../components';
+import { useOccupationOf } from '../department/useOccupationNames';
 import { useOffboardingQuery, useOffboardUserMutation } from '../hook';
 import type { AdminUser } from '../../../api/admin';
+import type { Department } from '../../../api/departments';
 import { isDepartmentHead } from '../roleBadge';
 import { FormField } from './FormField';
 import { fullName } from './userDisplay';
@@ -10,7 +12,7 @@ import { fullName } from './userDisplay';
 interface OffboardDialogProps {
   user: AdminUser;
   people: AdminUser[];
-  departmentName?: string;
+  department?: Department;
   onClose: () => void;
 }
 
@@ -21,9 +23,10 @@ const Line = ({ icon: Icon, children }: { icon: typeof Ticket; children: React.R
   </li>
 );
 
-export const OffboardDialog = ({ user, people, departmentName, onClose }: OffboardDialogProps) => {
+export const OffboardDialog = ({ user, people, department, onClose }: OffboardDialogProps) => {
   const { data: summary, isPending, isError, refetch } = useOffboardingQuery(user.id, true);
   const offboard = useOffboardUserMutation();
+  const occupationOf = useOccupationOf();
   const [takeoverId, setTakeoverId] = useState('');
 
   const holdsChecklists = (summary?.checklists.length ?? 0) > 0;
@@ -35,9 +38,9 @@ export const OffboardDialog = ({ user, people, departmentName, onClose }: Offboa
       .map((p) => {
         const sameStore = p.storeId === user.storeId;
         const suffix = sameStore ? '' : holdsChecklists ? ' (other store, cannot take checklists)' : ' (other store)';
-        return { value: p.id, label: `${fullName(p)}${suffix}` };
+        return { value: p.id, label: `${fullName(p)}${suffix}`, hint: occupationOf(p) };
       }),
-    [people, user.id, user.storeId, holdsChecklists],
+    [people, user.id, user.storeId, holdsChecklists, occupationOf],
   );
 
   const takeover = people.find((p) => p.id === takeoverId);
@@ -45,8 +48,8 @@ export const OffboardDialog = ({ user, people, departmentName, onClose }: Offboa
 
   const leavesNoHead = useMemo(
     () => isDepartmentHead(user.role) && !!user.departmentId &&
-      !people.some((p) => p.id !== user.id && p.isActive && p.departmentId === user.departmentId && isDepartmentHead(p.role)),
-    [people, user],
+      !people.some((p) => p.id !== user.id && p.isActive && isDepartmentHead(p.role) && (p.departmentId === user.departmentId || (!!department?.reportsToId && p.departmentId === department.reportsToId))),
+    [people, user, department],
   );
 
   const needsPerson = !!summary?.hasOpenWork;
@@ -81,7 +84,7 @@ export const OffboardDialog = ({ user, people, departmentName, onClose }: Offboa
       <div className="flex flex-col gap-4">
         {leavesNoHead && (
           <NoticeBanner tone="warning" icon={TriangleAlert}>
-            {departmentName ?? 'This department'} will have no head. Nobody will be left to see and approve its team’s work until you make someone else Manager or Senior there.
+            {department?.name ?? 'This department'} will have no head. Nobody will be left to see and approve its team’s work until you make someone else Manager or Senior there.
           </NoticeBanner>
         )}
 

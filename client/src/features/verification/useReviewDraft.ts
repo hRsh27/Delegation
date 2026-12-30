@@ -4,12 +4,14 @@ import type { PickDefaults } from './correctionItems';
 interface DraftState {
   picked: Record<string, string>;
   photoOnly: string[];
+  /** Who a team check goes back for, once the reviewer has chosen. */
+  people: Readonly<Record<string, readonly string[]>>;
   looksRight: string[];
   note: string;
   fixByHours: number | null;
 }
 
-const EMPTY: DraftState = { picked: {}, photoOnly: [], looksRight: [], note: '', fixByHours: null };
+const EMPTY: DraftState = { picked: {}, photoOnly: [], people: {}, looksRight: [], note: '', fixByHours: null };
 
 export const useReviewDraft = (runId: string | null) => {
   const [drafts, setDrafts] = useState<Readonly<Record<string, DraftState>>>({});
@@ -62,6 +64,8 @@ export const useReviewDraft = (runId: string | null) => {
     itemId in prev.picked ? { ...prev, picked: { ...prev.picked, [itemId]: text } } : prev
   )), [update]);
 
+  const setPeople = useCallback((itemId: string, ids: string[]) => update((prev) => ({ ...prev, people: { ...prev.people, [itemId]: ids } })), [update]);
+
   const setNote = useCallback((note: string) => update((prev) => ({ ...prev, note })), [update]);
   const setFixBy = useCallback((fixByHours: number | null) => update((prev) => ({ ...prev, fixByHours })), [update]);
   const setSending = useCallback((on: boolean) => setSendingFor(on ? runId : null), [runId]);
@@ -84,12 +88,12 @@ export const useReviewDraft = (runId: string | null) => {
   const pickedIds = useMemo(() => Object.keys(draft.picked), [draft.picked]);
   const pickedSet = useMemo<ReadonlySet<string>>(() => new Set(pickedIds), [pickedIds]);
 
-  const { picked, photoOnly, looksRight, note, fixByHours } = draft;
+  const { picked, photoOnly, people, looksRight, note, fixByHours } = draft;
   const photoOnlySet = useMemo<ReadonlySet<string>>(() => new Set(photoOnly), [photoOnly]);
   const looksRightSet = useMemo<ReadonlySet<string>>(() => new Set(looksRight), [looksRight]);
   return useMemo(
-    () => ({ picked, pickedIds, pickedSet, photoOnlyIds: photoOnly, photoOnlySet, looksRightSet, note, fixByHours, sending, togglePicked, pickWith, toggleLooksRight, togglePhotoOnly, setItemNote, setNote, setFixBy, setSending, reset, startSendBackFor, startPickFor }),
-    [picked, pickedIds, pickedSet, photoOnly, photoOnlySet, looksRightSet, note, fixByHours, sending, togglePicked, pickWith, toggleLooksRight, togglePhotoOnly, setItemNote, setNote, setFixBy, setSending, reset, startSendBackFor, startPickFor],
+    () => ({ picked, pickedIds, pickedSet, photoOnlyIds: photoOnly, photoOnlySet, people, looksRightSet, note, fixByHours, sending, togglePicked, pickWith, toggleLooksRight, togglePhotoOnly, setItemNote, setPeople, setNote, setFixBy, setSending, reset, startSendBackFor, startPickFor }),
+    [picked, pickedIds, pickedSet, photoOnly, photoOnlySet, people, looksRightSet, note, fixByHours, sending, togglePicked, pickWith, toggleLooksRight, togglePhotoOnly, setItemNote, setPeople, setNote, setFixBy, setSending, reset, startSendBackFor, startPickFor],
   );
 };
 

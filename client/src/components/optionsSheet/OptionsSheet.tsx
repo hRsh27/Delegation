@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { CountBadge } from '../countBadge';
-import { ListFilter, SlidersHorizontal, X, Check, RotateCcw, FileDown, type LucideIcon } from 'lucide-react';
+import { ListFilter, SlidersHorizontal, X, RotateCcw, FileDown, type LucideIcon } from 'lucide-react';
 import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog';
 import { Button } from '../button';
 import { useDraggableDialog } from '../modal/useDraggableDialog';
@@ -26,10 +26,10 @@ export const OptionSection = ({ icon: Icon, label, children, aside }: { icon?: L
 );
 
 const OPTION_TONES = [
-  'bg-primary-800 dark:from-primary-400 dark:to-primary-600',
-  'bg-coral-400',
-  'bg-success',
-  'bg-warning',
+  'bg-solid-checklist',
+  'bg-coral-500',
+  'bg-success-strong',
+  'bg-alert',
   'bg-status-approve',
   'bg-info',
 ] as const;
@@ -43,12 +43,16 @@ const OptionGlyph = ({ icon: Icon, tone, className = 'size-8 rounded-lg' }: { ic
 );
 
 export const OptionSegmented = <T extends string>({ options, value, onChange }: {
-  options: { value: T; label: string; icon: LucideIcon }[];
+  /** `tone` is for options with a colour of their own, such as a status. */
+  options: { value: T; label: string; icon: LucideIcon; tone?: string }[];
   value: T;
   onChange: (v: T) => void;
 }) => (
-  <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-    {options.map(({ value: v, label, icon }, index) => {
+  <div
+    className={`grid gap-2 grid-cols-[repeat(var(--cols),minmax(0,1fr))] ${options.length > 3 ? 'max-sm:grid-cols-2' : ''}`}
+    style={{ '--cols': options.length } as CSSProperties}
+  >
+    {options.map(({ value: v, label, icon, tone }, index) => {
       const active = v === value;
       return (
         <button
@@ -58,17 +62,12 @@ export const OptionSegmented = <T extends string>({ options, value, onChange }: 
           onClick={() => onChange(v)}
           className={`relative flex items-center gap-2 h-10 pointer-coarse:h-11 min-w-0 pl-1.5 pr-2 rounded-lg border text-left t-meta sm:text-xs font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.98] [-webkit-tap-highlight-color:transparent] ${
             active
-              ? 'border-primary-600 dark:border-primary-400 bg-primary-500/10 dark:bg-primary-500/15 text-primary-800 dark:text-primary-100'
-              : 'border-border/60 dark:border-white/[0.08] bg-surface text-text-secondary hover:border-primary-400/60'
+              ? 'border-transparent bg-primary-700 text-white dark:bg-primary-600'
+              : 'border-border/60 bg-surface text-text hover:border-border-hover'
           }`}
         >
-          <OptionGlyph icon={icon} tone={toneAt(index)} className="size-7 rounded-md" />
+          <OptionGlyph icon={icon} tone={tone ?? toneAt(index)} className="size-6 rounded-full" />
           <span className="min-w-0 flex-1 truncate leading-tight">{label}</span>
-          {active && (
-            <span className="flex shrink-0 items-center justify-center size-4 rounded-full bg-primary-600 dark:bg-primary-400 text-white">
-              <Check size={10} strokeWidth={3.5} />
-            </span>
-          )}
         </button>
       );
     })}
@@ -100,15 +99,14 @@ export const ChoiceChip = ({ active, onClick, lead, children }: { active: boolea
     type="button"
     aria-pressed={active}
     onClick={onClick}
-    className={`inline-flex items-center gap-1.5 h-8 pointer-coarse:h-11 ${lead ? 'pl-1' : 'pl-3'} pr-3 rounded-full border t-meta font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent] ${
+    className={`inline-flex items-center gap-1.5 h-8 pointer-coarse:h-11 ${lead ? 'pl-1' : 'pl-3'} pr-3 rounded-lg border t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent] ${
       active
-        ? 'border-primary-600 dark:border-primary-400 bg-primary-500/10 dark:bg-primary-500/15 text-primary-800 dark:text-primary-100'
-        : 'border-border/60 dark:border-white/[0.08] bg-surface text-text-secondary hover:border-primary-400/60'
+        ? 'border-transparent bg-primary-700 text-white dark:bg-primary-600'
+        : 'border-border/60 bg-surface text-text hover:border-border-hover'
     }`}
   >
     {lead}
     <span className="truncate max-w-[12rem]">{children}</span>
-    {active && <Check size={14} strokeWidth={3} className="text-primary-700 dark:text-primary-200 -mr-0.5 shrink-0" />}
   </button>
 );
 
@@ -140,7 +138,8 @@ interface OptionsSheetProps {
   onExport?: () => void;
   showLabel: string;
   triggerLabel?: string;
-  iconOnly?: boolean;
+  /** true: never show the label; 'phone': hide it below `sm`, where the count sits beside the icon. */
+  iconOnly?: boolean | 'phone';
   /** Sheet heading; defaults to "Filter and sort". */
   title?: string;
   children: ReactNode;
@@ -149,7 +148,7 @@ interface OptionsSheetProps {
 export const OptionsSheet = ({
   isOpen, setIsOpen, activeCount, subtitle, onReset, canReset, onExport, showLabel, triggerLabel, iconOnly = false, title = 'Filter and sort', children,
 }: OptionsSheetProps) => {
-  const shownLabel = iconOnly ? undefined : triggerLabel;
+  const shownLabel = iconOnly === true ? undefined : triggerLabel;
   const { contentRef, isDragging, style: dragStyle, handleProps: dragHandleProps } = useDraggableDialog(isOpen, true);
 
   return (
@@ -161,10 +160,10 @@ export const OptionsSheet = ({
             size="sm"
             title={triggerLabel ?? 'Options'}
             aria-label={activeCount > 0 ? `${triggerLabel ?? 'Options'}, ${activeCount} active` : (triggerLabel ?? 'Options')}
-            className={`group shrink-0 rounded-xl border transition-colors duration-150 ${shownLabel ? 'h-9 pointer-coarse:h-11 gap-1.5 px-3 font-display font-semibold' : 'size-11 sm:size-9 pointer-coarse:size-11 p-0'} ${activeCount > 0 ? 'border-primary-500/40 bg-primary-500/10 text-primary-700 hover:bg-primary-500/15 dark:text-primary-300' : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:bg-surface hover:text-text'}`}
+            className={`group shrink-0 rounded-xl border transition-colors duration-150 ${shownLabel ? `h-9 pointer-coarse:h-11 gap-1.5 px-3 font-display font-semibold ${iconOnly === 'phone' ? 'max-sm:h-11 max-sm:min-w-11' : ''}` : 'size-11 sm:size-9 pointer-coarse:size-11 p-0'} ${activeCount > 0 ? 'border-primary-500/40 bg-primary-500/10 text-primary-700 hover:bg-primary-500/15 dark:text-primary-300' : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:bg-surface hover:text-text'}`}
           >
             <ListFilter size={shownLabel ? 16 : 18} strokeWidth={2.25} aria-hidden="true" />
-            {shownLabel}
+            {shownLabel && <span className={iconOnly === 'phone' ? 'max-sm:hidden' : undefined}>{shownLabel}</span>}
             {shownLabel && activeCount > 0 && (
               <span className="flex min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 t-meta font-bold tabular-nums text-white dark:bg-primary-400 dark:text-primary-950">{activeCount}</span>
             )}
@@ -185,9 +184,7 @@ export const OptionsSheet = ({
         showCloseButton={false}
         overlayClassName="bg-black/30"
         className={
-          'bg-surface sm:max-w-2xl flex flex-col gap-0 p-0 sm:p-0 overflow-hidden max-h-[88dvh] sm:max-h-[85vh] ' +
-          'data-[state=open]:duration-150 data-[state=closed]:duration-100 ' +
-          'data-[state=open]:ease-[cubic-bezier(0.16,1,0.3,1)] data-[state=closed]:ease-[cubic-bezier(0.7,0,0.84,0)]' +
+          'bg-surface sm:max-w-2xl flex flex-col gap-0 p-0 sm:p-0 overflow-clip max-h-[88dvh] sm:max-h-[85vh]' +
           (isDragging ? ' select-none' : '')
         }
       >
@@ -217,7 +214,7 @@ export const OptionsSheet = ({
           {children}
         </div>
 
-        <div className="shrink-0 flex items-center gap-2 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-border/60">
+        <div className="shrink-0 flex items-center gap-2 px-5 pt-3 pb-[max(0.75rem,var(--safe-bottom))] sm:pb-4 border-t border-border/60">
           <button
             type="button"
             onClick={onReset}

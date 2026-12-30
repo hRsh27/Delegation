@@ -8,20 +8,25 @@ import { createId } from "@paralleldrive/cuid2";
 import { AppError } from "../../utils/AppError.js";
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js";
 import { assertInstanceEditable } from "../checklistInstances/checklistInstance.service.js";
-import { assertCanVerify, assertNotOwnRun, dropChecklistSummaries, getDepartmentIdsForUserIds } from "../checklistInstances/checklistInstanceShared.js";
+import { assertCanVerify, assertNotOwnRun, dropChecklistSummaries } from "../checklistInstances/checklistInstanceShared.js";
 import { assertCoordinatorRunReviewer } from "../checklistInstances/checklistCoordinatorRun.js";
 import { checklistInstanceReviewers } from "../../db/schema/index.js";
 import {
     EARLIER_PHOTO_DELETE_MESSAGE, FAILED_PHOTO_DELETE_MESSAGE, MAX_FAILED_PHOTOS, MAX_PASSING_PHOTOS,
     correctionRoundStart, isEarlierRoundPhoto, isFailedPhoto, passingPhotos, photosInRound, type PhotoReviewReason,
 } from "./photoFailure.js";
+import { answerAsksPhoto } from "../checklistInstances/booleanAnswerRules.js";
+import { assertCanFill, runFillerIds } from "../checklistInstances/checklistHeadAccess.js";
+import { headDepartmentIdsOf } from "../checklistInstances/checklistHeadDepartments.js";
 import { assertRunOpenForUser } from "../checklistInstances/checklistMissedRun.js";
 import { auditService } from "../audit/audit.service.js";
 import { isAdminOrPc } from "../../utils/roles.js"
 import { perceptualHash } from "../../utils/imageHash.js"
 import { uprightAll } from "../../utils/imageOrientation.js";
 import { assessImageQuality, serializeQualityFlags } from "../../utils/imageQuality.js"
+import { warmListVariants } from "../../utils/imageVariants.js"
 import { findEarlierSimilarEach } from "./imageSimilarity.js"
+import { runNoun } from "../checklistInstances/runNoun.js";
 
 const RETRY_WINDOW_MS = 10 * 60_000
 
@@ -39,12 +44,11 @@ const assertCanUpload = async (user: AccessTokenPayload, item: { instanceId: str
     if (!instance) throw AppError.notFound("Checklist instance not found");
     assertInstanceEditable(instance, user);
     await assertRunOpenForUser(instance.id, user);
-    if (isAdminOrPc(user.role)) return instance;
     const assigneeLinks = await db.select({ userId: checklistInstanceAssignees.userId })
         .from(checklistInstanceAssignees)
         .where(eq(checklistInstanceAssignees.instanceId, instance.id));
-    if (assigneeLinks.some((l) => l.userId === user.sub)) return instance;
-    throw AppError.forbidden("Only an assignee of this checklist can upload evidence for it");
+    await assertCanFill(instance, assigneeLinks.map((l) => l.userId), user);
+    return instance;
 };
 
 export const checklistInstanceImageService = {
@@ -75,8 +79,7 @@ export const checklistInstanceImageService = {
         }
 
         if (purpose !== "GENERAL") {
-            const forAnswer = purpose === "CONDITIONAL_YES" ? item.yesActions : item.noActions;
-            if (!(forAnswer ?? []).includes("REQUIRE_PHOTO")) {
+            if (!answerAsksPhoto(item, purpose === "CONDITIONAL_YES" ? "YES" : "NO")) {
                 files.forEach((f) => fs.unlink(f.path, () => {}));
                 throw AppError.badRequest("This answer does not ask for a photo");
             }
@@ -162,6 +165,7 @@ export const checklistInstanceImageService = {
             uploadedBy: user.sub,
         }));
         await db.insert(checklistInstanceImages).values(rows);
+        void warmListVariants(rows.filter((r) => r.mimeType.startsWith("image/")).map((r) => r.url));
         return db.select().from(checklistInstanceImages).where(inArray(checklistInstanceImages.id, rows.map((r) => r.id)));
     },
 
@@ -172,11 +176,11 @@ export const checklistInstanceImageService = {
         const [item] = await db.select().from(checklistInstanceItems).where(eq(checklistInstanceItems.id, image.checklistInstanceItemId)).limit(1);
         const instance = item ? await assertCanUpload(user, item) : null;
         if (!item && !isAdminOrPc(user.role) && image.uploadedBy !== user.sub) {
-            throw AppError.forbidden("Only an assignee of this checklist can upload evidence for it");
+            throw AppError.forbidden(`Only an assignee of this ${runNoun(instance ?? {})} can upload evidence for it`);
         }
 
         if (instance && (instance.verificationStatus === "PENDING_APPROVAL" || instance.verificationStatus === "APPROVED")) {
-            throw AppError.badRequest("This checklist has been submitted, so its photos can no longer be removed.");
+            throw AppError.badRequest(`This ${runNoun(instance)} has been submitted, so its photos can no longer be removed.`);
         }
 
         if (isFailedPhoto(image) && !isAdminOrPc(user.role)) {
@@ -207,13 +211,13 @@ export const checklistInstanceImageService = {
         const [instance] = await db.select().from(checklistInstances).where(eq(checklistInstances.id, item.instanceId)).limit(1);
         if (!instance) throw AppError.notFound("Checklist instance not found");
         if (instance.verificationStatus !== "PENDING_APPROVAL") {
-            throw AppError.badRequest("Photos can only be reviewed while the checklist is waiting for approval.");
+            throw AppError.badRequest(`Photos can only be reviewed while the ${runNoun(instance)} is waiting for approval.`);
         }
 
         const assigneeLinks = await db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees).where(eq(checklistInstanceAssignees.instanceId, instance.id));
         const reviewerLinks = await db.select({ userId: checklistInstanceReviewers.userId }).from(checklistInstanceReviewers).where(eq(checklistInstanceReviewers.instanceId, instance.id));
-        await assertCanVerify(await getDepartmentIdsForUserIds(assigneeLinks.map((l) => l.userId)), reviewerLinks.map((l) => l.userId), user);
-        assertNotOwnRun(assigneeLinks, user);
+        await assertCanVerify(await headDepartmentIdsOf(instance, assigneeLinks.map((l) => l.userId)), reviewerLinks.map((l) => l.userId), user);
+        assertNotOwnRun(await runFillerIds(instance, assigneeLinks.map((l) => l.userId)), user);
         await assertCoordinatorRunReviewer(instance.id, user);
 
         if (input.action === "REJECT" && !input.reason) throw AppError.badRequest("Say why the photo is rejected.");

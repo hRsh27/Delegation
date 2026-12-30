@@ -1,25 +1,24 @@
 import { useState, type ReactNode } from 'react';
 import { CreateButton } from '../../../components/createButton';
-import { AppliedFilters, SlidingTabs, type FabAction } from '../../../components';
-import { AddAction } from '../directory/phone/AddAction';
-import { OrgStatusSection } from '../directory/OrgToolbar';
+import { AppliedFilters, Fab, SlidingTabs, type FabAction } from '../../../components';
 import {
-  ArrowDownAZ, ArrowUpDown, Building2, Clock, Crown, LayoutGrid, MapPinOff, ShieldCheck, Store, Table2,
-  UserCheck, Activity, Upload, Layers, MailCheck, List as ListIcon, Plus, Eye, Download, type LucideIcon,
+  ArrowDownAZ, ArrowUpDown, BriefcaseBusiness, Building2, Clock, Crown, LayoutGrid, MapPinOff, ShieldCheck, Store, Table2,
+  UserCheck, Activity, Upload, FileSpreadsheet, Layers, MailCheck, List as ListIcon, Plus, Eye, Download, type LucideIcon,
 } from 'lucide-react';
 import {
   Button,
   Combobox,
   SearchField,
   ViewToggle,
+  type ComboboxOption,
   type EntityStatusFilterValue,
-  type SelectDropdownOption,
   type ViewTab,
 } from '../../../components';
 import {
   OptionsSheet, OptionSection, OptionSelect, ChoiceChip, ChoiceIcon, ChoiceWrap, ChoiceClear,
 } from '../../../components/optionsSheet';
-import { useIsPhone } from '../../../lib/useMediaQuery';
+import { useMediaQuery } from '../../../lib/useMediaQuery';
+import { OrgStatusSection } from '../directory/OrgToolbar';
 import { ROLE_META, ROLE_ORDER } from '../roleBadge';
 import type { SortDir, UserFilters, UserSortKey, UserView } from './useFilteredUsers';
 
@@ -36,8 +35,9 @@ interface UserToolbarProps {
   onView: (view: UserView) => void;
   hasFilters: boolean;
   onClear: () => void;
-  departmentOptions: SelectDropdownOption<string>[];
-  storeOptions: SelectDropdownOption<string>[];
+  departmentOptions: ComboboxOption[];
+  storeOptions: ComboboxOption[];
+  occupationOptions: ComboboxOption[];
   shownCount: number;
   totalPeople: number;
   resultText: string | null;
@@ -48,15 +48,15 @@ interface UserToolbarProps {
 }
 
 const VIEW_TABS: ViewTab<UserView>[] = [
+  { key: 'group', label: 'By store', icon: Store },
   { key: 'cards', label: 'Cards', icon: LayoutGrid },
-  { key: 'group', label: 'Teams', icon: Building2 },
   { key: 'list', label: 'List', icon: ListIcon },
   { key: 'table', label: 'Table', icon: Table2, mobileHidden: true },
 ];
 
-type PhoneView = Extract<UserView, 'list' | 'group'>;
-const PHONE_VIEW_LABEL: Record<PhoneView, string> = { list: 'List', group: 'Teams' };
-const PHONE_VIEW_ICON: Record<PhoneView, LucideIcon> = { list: ListIcon, group: Building2 };
+type PhoneView = Extract<UserView, 'cards' | 'group'>;
+const PHONE_VIEW_LABEL: Record<PhoneView, string> = { group: 'By store', cards: 'Everyone' };
+const PHONE_VIEW_ICON: Record<PhoneView, LucideIcon> = { group: Store, cards: ListIcon };
 
 const SORT_LABEL: Record<UserSortKey, string> = {
   name: 'Name',
@@ -87,37 +87,34 @@ const QUICK_FILTERS: { key: FlagKey; label: string; icon: LucideIcon; tone: stri
   { key: 'invited', label: 'Not signed in yet', icon: MailCheck, tone: 'bg-primary-600' },
 ];
 
-const STATUS_TABS: { value: EntityStatusFilterValue; label: string; count: keyof UserToolbarProps['counts'] }[] = [
+const STATUS_TABS: { value: EntityStatusFilterValue; label: string; shortLabel?: string; count: keyof UserToolbarProps['counts'] }[] = [
   { value: 'all', label: 'All', count: 'all' },
   { value: 'active', label: 'Active', count: 'active' },
-  { value: 'inactive', label: 'Deactivated', count: 'inactive' },
+  { value: 'inactive', label: 'Deactivated', shortLabel: 'Inactive', count: 'inactive' },
 ];
 
 export const UserToolbar = ({
   searchText, onSearchText, filters, onFilters, counts, sort, onSort, view, onView, hasFilters, onClear,
-  departmentOptions, storeOptions, shownCount, totalPeople, resultText, onNew, onImport, onPreloadForm, exportMenu,
+  departmentOptions, storeOptions, occupationOptions, shownCount, totalPeople, resultText, onNew, onImport, onPreloadForm, exportMenu,
 }: UserToolbarProps) => {
-  // Phones fit the toolbar on one row only with an icon-only Filter button.
-  const phone = useIsPhone();
+  const phone = useMediaQuery('(max-width: 639px)');
+  // Below 1536px the button shows its icon alone, so search, status and actions still share one row.
+  const compact = useMediaQuery('(max-width: 1535px)');
   const [showOptions, setShowOptions] = useState(false);
 
-  const departments = departmentOptions.filter((o) => o.value !== '');
-  const stores = storeOptions.filter((o) => o.value !== '');
   const places = [
-    { key: 'department', flag: 'noDepartment', label: 'Department', icon: Building2, options: departments },
-    { key: 'store', flag: 'noStore', label: 'Store', icon: Store, options: stores },
-  ] as const;
+    { key: 'store', flag: 'noStore', label: 'Store', icon: Store, options: storeOptions },
+    { key: 'department', flag: 'noDepartment', label: 'Department', icon: Building2, options: departmentOptions },
+    { key: 'occupation', label: 'Occupation', icon: BriefcaseBusiness, options: occupationOptions },
+  ] satisfies { key: 'store' | 'department' | 'occupation'; flag?: FlagKey; label: string; icon: LucideIcon; options: ComboboxOption[] }[];
 
-  const statusLabel = STATUS_TABS.find((t) => t.value === filters.status)?.label ?? '';
   const filterChips: { key: string; label: string; icon: LucideIcon; clear: () => void }[] = [
-    ...(phone && filters.status !== 'all' ? [{ key: 'status', label: statusLabel, icon: UserCheck, clear: () => onFilters({ status: 'all' }) }] : []),
+    ...(phone && filters.status !== 'all' ? [{ key: 'status', label: filters.status === 'active' ? 'Active' : 'Inactive', icon: UserCheck, clear: () => onFilters({ status: 'all' }) }] : []),
     ...(filters.role ? [{ key: 'role', label: ROLE_META[filters.role].label, icon: ShieldCheck, clear: () => onFilters({ role: '' }) }] : []),
-    ...places.filter((p) => filters[p.key]).map((p) => ({
-      key: p.key,
-      label: p.options.find((o) => o.value === filters[p.key])?.label ?? p.label,
-      icon: p.icon,
-      clear: () => onFilters({ [p.key]: '' }),
-    })),
+    ...places.filter((p) => filters[p.key]).map((p) => {
+      const picked = p.options.find((o) => o.value === filters[p.key]);
+      return { key: p.key, label: picked?.pickedLabel ?? picked?.label ?? p.label, icon: p.icon, clear: () => onFilters({ [p.key]: '' }) };
+    }),
     ...QUICK_FILTERS.filter((q) => filters[q.key]).map((q) => ({ key: q.key, label: q.label, icon: q.icon, clear: () => onFilters({ [q.key]: false }) })),
   ];
 
@@ -128,36 +125,35 @@ export const UserToolbar = ({
 
   const fabActions: FabAction[] = [
     ...(onNew ? [{ key: 'new', label: 'New user', description: 'Add one person and send their invite', icon: Plus, onClick: onNew }] : []),
-    ...(onImport ? [{ key: 'import', label: 'Bulk import', description: 'Add many from an Excel sheet', icon: Upload, onClick: onImport }] : []),
+    ...(onImport ? [{ key: 'import', label: 'Bulk import', description: 'Add many from an Excel or CSV file', icon: FileSpreadsheet, tone: 'bg-success-strong', onClick: onImport }] : []),
   ];
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Same toolbar as Tickets and Delegation: views, search and scope in one row from 640px up; search and Filter on phones, where the scope sits inside Filter. */}
+      {/* Same toolbar as Tickets and Delegation: search and scope on the left, views and actions on the right, in one row where there is room; phones keep search and Filter, with the scope inside Filter. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0">
-        <div className="hidden sm:block shrink-0">
-          <ViewToggle tabs={VIEW_TABS} value={view} onChange={onView} storageKey="view:people" />
-        </div>
-
         <SearchField
           value={searchText}
           onChange={onSearchText}
           label="Search people by name, email, phone or employee ID"
-          placeholder={phone ? 'Search people' : 'Search name, email, phone or ID'}
-          className="order-1 sm:order-none sm:basis-56 lg:max-w-xs"
+          placeholder="Search name, email, phone or ID"
+          className="sm:basis-44 lg:max-w-xs"
         />
 
         <SlidingTabs
           label="Show people"
           pressed
           size="sm"
-          className="order-3 hidden shrink-0 sm:flex"
-          options={STATUS_TABS.map(({ value, label, count }) => ({ value, label, badge: counts[count] }))}
+          className="shrink-0 max-sm:hidden"
+          options={STATUS_TABS.map(({ count, ...tab }) => ({ ...tab, badge: counts[count] }))}
           value={filters.status}
           onChange={(status) => onFilters({ status })}
         />
 
-        <div className="order-2 sm:order-none flex items-center gap-2 shrink-0 ml-auto">
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
+        <div className="hidden sm:block shrink-0">
+          <ViewToggle iconOnly tabs={VIEW_TABS} value={view} onChange={onView} storageKey="view:people-by" />
+        </div>
         <OptionsSheet
           isOpen={showOptions}
           setIsOpen={setShowOptions}
@@ -167,14 +163,16 @@ export const UserToolbar = ({
           canReset={hasFilters || sort !== 'name'}
           showLabel={`Show ${shownCount} ${shownCount === 1 ? 'person' : 'people'}`}
           triggerLabel="Filter"
-          iconOnly={phone}
+          iconOnly={compact}
         >
           {phone && (
-            <OptionSection icon={Eye} label="View">
-              <OptionSelect labels={PHONE_VIEW_LABEL} icons={PHONE_VIEW_ICON} value={view === 'group' ? 'group' : 'list'} onChange={onView} />
-            </OptionSection>
+            <>
+              <OptionSection icon={Eye} label="View">
+                <OptionSelect labels={PHONE_VIEW_LABEL} icons={PHONE_VIEW_ICON} value={view === 'group' ? 'group' : 'cards'} onChange={onView} />
+              </OptionSection>
+              <OrgStatusSection value={filters.status} onChange={(status) => onFilters({ status })} counts={counts} />
+            </>
           )}
-          {phone && <OrgStatusSection value={filters.status} onChange={(status) => onFilters({ status })} counts={counts} />}
 
           <OptionSection icon={ArrowUpDown} label="Sort by">
             <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={sort} onChange={onSort} />
@@ -201,7 +199,7 @@ export const UserToolbar = ({
                 id={`user-filter-${key}`}
                 label={label}
                 value={filters[key] || ''}
-                onChange={(v) => onFilters({ [key]: v, [flag]: false })}
+                onChange={(v) => onFilters({ [key]: v, ...(flag && { [flag]: false }) })}
                 options={options}
                 emptyOptionLabel={`Any ${label.toLowerCase()}`}
                 placeholder={`Search ${label.toLowerCase()}...`}
@@ -238,7 +236,7 @@ export const UserToolbar = ({
             onClick={onNew}
             onPreload={onPreloadForm}
             className="hidden md:inline-flex"
-            menu={onImport ? [{ key: 'import', label: 'Bulk import', hint: 'Add many from an Excel sheet', icon: Upload, onSelect: onImport }] : undefined}
+            menu={onImport ? [{ key: 'import', label: 'Bulk import', hint: 'Add many from an Excel or CSV file', icon: FileSpreadsheet, tone: 'bg-success-strong', onSelect: onImport }] : undefined}
             menuLabel="More ways to add people"
           />
         ) : onImport && (
@@ -247,7 +245,7 @@ export const UserToolbar = ({
             Import
           </Button>
         )}
-        <AddAction label="Add people" actions={fabActions} />
+        {fabActions.length > 0 && <Fab sheetTitle="Add people" aria-label="Add people" actions={fabActions} />}
         </div>
       </div>
 

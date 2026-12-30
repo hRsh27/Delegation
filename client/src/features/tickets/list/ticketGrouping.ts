@@ -45,6 +45,10 @@ export const groupByAssignee = (tickets: Ticket[]) => {
   })
 }
 
+/** Where each group starts in the whole list, so the cards count on from one group to the next. */
+export const withStartIndex = <G extends { tickets: Ticket[] }>(groups: G[]): (G & { startIndex: number })[] =>
+  groups.map((group, i) => ({ ...group, startIndex: groups.slice(0, i).reduce((sum, g) => sum + g.tickets.length, 0) }));
+
 export const groupChecklistStats = (tickets: Ticket[]) => {
   let total = 0;
   let done = 0;

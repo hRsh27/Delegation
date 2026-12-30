@@ -10,7 +10,7 @@ import { checklistInstanceAssignees, checklistInstanceItems, checklistInstances 
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { AppError } from "../../utils/AppError.js"
 import { streamCsv, type CsvColumn } from "../../utils/csv.js"
-import { runDeadlineMs } from "../checklistInstances/checklistRunEnd.js"
+import { isHandedIn, runDeadlineMs } from "../checklistInstances/checklistRunEnd.js"
 import { hasExtraDay, isIdleHolidayRun, loadOffDayRules, type OffDayRules, type RunAssignee } from "../scores/offDayRules.js"
 import { metDeadlinePct, onTimeOfFinishedPct, pooledCompliancePct, runCompletionPct, tallyRuns, type RunOutcome, type RunTally } from "../scores/scoreFormulas.js"
 import type { ChecklistPeriodQuery, ChecklistReportGrouping, ChecklistReportQuery } from "./checklistReport.validation.js"
@@ -18,10 +18,9 @@ import { buildBuckets, percentOf, type PeriodBucket, type PeriodBucketKind } fro
 import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { clockParts } from "../../utils/clock.js"
 import { auditFractionSql, auditPassSql } from "../checklistInstances/auditScore.js"
-import { mapLimit } from "../../utils/mapLimit.js"
 import { personItemShare } from "./personItemShare.js"
-
-const PERIOD_CONCURRENCY = 4
+import { doneWithPhotoOn } from "../checklistInstances/answerPhotoSql.js"
+import { countsIn, inTeamOf } from "../departments/departmentTeams.js"
 
 export type ReportMetrics = {
     assigned: number
@@ -40,6 +39,7 @@ export type ReportMetrics = {
     questionsDone: number
     notApplicable: number
     answersChecked: number
+    answersRight: number
     compliancePct: number | null
     weightedGood: number
     weightedScored: number
@@ -89,12 +89,13 @@ export type ChecklistReport = {
 
 export const REPORT_NOTES = [
     "A person is counted on every checklist assigned to them. A department, a store and the overall total count each checklist once, even when several people share it, so a department can differ from the sum of its people.",
+    "Audits are not counted here. An audit has its own score, shown on the audit and in the submissions report.",
     "Checklists due = completed + missed. A checklist is due once its cutoff has passed or it is completed. One still open before its cutoff is shown as Open and is in no percentage.",
-    "Completion % = completed / due. There is no partial credit for a checklist that is only partly filled.",
-    "On time % = completed before the cutoff / completed. Met deadline % = completed before the cutoff / due, so a missed checklist counts against it. A checklist with no cutoff is due at the end of its day.",
+    "Completion % = completed / due. There is no partial credit for a checklist that is only partly filled. A checklist is completed when every question is answered, every photo it asks for is added, and it has been submitted. One filled but never submitted counts as missed until it is sent.",
+    "On time % = submitted before the cutoff / completed. Met deadline % = completed before the cutoff / due, so a missed checklist counts against it. A checklist with no cutoff is due at the end of its day.",
     "Compliance % is pooled: the weighted good answers divided by the weighted checked answers (Answers checked counts each question once). A critical question counts double, for or against. It is never an average of people's percentages.",
-    "Only completed questions with an accepted-answer rule are checked. A question a reviewer sent back counts as a failed check for the person who had done it, even if it was redone well, and even if it has no accepted-answer rule. Not applicable and waived questions are left out.",
-    "An audit counts as one checked answer worth its audit score: each person's ticked items divided by the items on their list, averaged across the people checked (people marked not applicable are left out). 80% or more is a pass and counts as an answer right; in Compliance % a 64% audit adds 0.64 of a good answer.",
+    "Only completed questions with an accepted-answer rule are checked. An answer still missing its photo earns nothing. A question a reviewer sent back counts as a failed check for the person who had done it, even if it was redone well, and even if it has no accepted-answer rule. Not applicable and waived questions are left out.",
+    "A team check counts as one checked answer worth its score: each person's ticked items divided by the items on their list, averaged across the people checked (people marked not applicable are left out). 80% or more is a pass and counts as an answer right; in Compliance % a 64% team check adds 0.64 of a good answer.",
     "A person's Compliance % covers the answers credited to them on the checklists assigned to them (the same on their own card and in every list), a department's the answers credited to its people, and a store's and the overall total every checked answer on those checklists, whoever gave it.",
     "This report covers every kind of checklist (daily, weekly, monthly and one-time), so its totals can be higher than the daily-only Fill report. A checklist that has not opened yet, has no questions, or is a daily one left unfinished on a holiday (with no extra working day covering it) is not counted.",
 ]
@@ -138,8 +139,9 @@ export type ChecklistPeriodReport = {
 }
 
 export const PERIOD_NOTES = [
+    "Audits are not counted here. An audit has its own score, shown on the audit and in the submissions report.",
     "Questions due counts every question in the checklists that ran in the period, so a daily checklist with 8 questions over 7 days is 56. A checklist that has not opened yet, has no questions, or is a daily one left on a holiday is not counted.",
-    "Questions done counts answered questions and questions marked not applicable. Questions % = questions done / questions due.",
+    "Questions done counts answered questions that have their photo, and questions marked not applicable. Questions % = questions done / questions due.",
     "Completion % = checklists completed / checklists due, the same figure the score uses.",
     "By person: a checklist only one person fills counts in full for them. A shared checklist's questions are split: each person gets the questions they answered, plus an equal share of the ones still open or answered by someone not on the checklist, so the people's questions add up to the checklist total (shown to one decimal). Checklist counts are not split: a shared checklist counts once for each person on it, so Checklists due, Checklists done and Completion % do not add up across people. Compliance % uses the same rule as the Scores page and the other reports: pooled weighted good answers over checked answers, critical questions count double, sent-back questions count as failed, waived and not applicable ones are left out, and an audit adds its audit score.",
     "Weeks run Monday to Sunday, quarters are calendar quarters (Q1 is January to March) and years are calendar years, all in the organisation's time zone. A checklist is placed in the week, month, quarter or year its period starts in.",
@@ -205,18 +207,22 @@ const textScored = sql`(${item.itemType} IN ('MULTIPLE_CHOICE','DROPDOWN') AND J
 const numScored = sql`(${item.itemType} IN ('NUMBER_ENTRY','RATING') AND (${item.acceptableMin} IS NOT NULL OR ${item.acceptableMax} IS NOT NULL) AND ${item.numericValue} IS NOT NULL)`
 
 const sentBack = sql`(${item.sendBackCount} > 0 AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL)`
-const ruleScored = sql`(${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL AND (${boolScored} OR ${textScored} OR ${numScored}))`
+const ITEM_ALIAS = "`ChecklistInstanceItem`"
+const RUN_ALIAS = "`ChecklistInstance`"
+/** Answered, with its photo. Until the photo is there the answer earns nothing. */
+const answered = doneWithPhotoOn(ITEM_ALIAS, RUN_ALIAS)
+const ruleScored = sql`(${answered} AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL AND (${boolScored} OR ${textScored} OR ${numScored}))`
 
 const auditFraction = auditFractionSql(sql`${item.id}`)
-const auditScored = sql`(CASE WHEN ${item.itemType} = 'AUDIT' AND ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL THEN ${auditFraction} IS NOT NULL ELSE 0 END)`
+const auditScored = sql`(CASE WHEN ${item.itemType} = 'AUDIT' AND ${answered} AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL THEN ${auditFraction} IS NOT NULL ELSE 0 END)`
 
 export const scoredExpr = sql<number>`SUM(CASE WHEN ${sentBack} THEN 1 WHEN ${ruleScored} THEN 1 WHEN ${auditScored} THEN 1 ELSE 0 END)`
 export const goodExpr = sql<number>`SUM(CASE
     WHEN ${item.waivedAt} IS NOT NULL THEN 0
     WHEN ${sentBack} THEN 0
-    WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${boolScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.booleanAnswer})) THEN 1
-    WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${textScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.textValue})) THEN 1
-    WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${numScored}
+    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${boolScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.booleanAnswer})) THEN 1
+    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${textScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.textValue})) THEN 1
+    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${numScored}
         AND (${item.acceptableMin} IS NULL OR ${item.numericValue} >= ${item.acceptableMin})
         AND (${item.acceptableMax} IS NULL OR ${item.numericValue} <= ${item.acceptableMax}) THEN 1
     WHEN ${auditScored} AND ${auditPassSql(sql`${item.id}`, auditFraction)} THEN 1
@@ -230,12 +236,12 @@ const checkableQuestion = sql`(
     OR (${item.itemType} IN ('NUMBER_ENTRY','RATING') AND (${item.acceptableMin} IS NOT NULL OR ${item.acceptableMax} IS NOT NULL))
     OR ${item.itemType} = 'AUDIT'
 )`
-/** A checkable question nobody answered. On a missed run it counts as checked and not OK (see `missedRunPenalty`). */
-const unansweredCheckable = sql`(${item.isDone} = 0 AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL AND ${item.sendBackCount} = 0 AND ${checkableQuestion})`
-/** The same "checkable, unanswered" test for raw SQL over an item alias (e.g. `ti`, `cii`), and the weight of such questions on a run. */
-export const unansweredCheckableOn = (alias: string) => {
+/** A checkable question nobody answered, or answered without its photo. On a missed run it counts as checked and not OK (see `missedRunPenalty`). */
+const unansweredCheckable = sql`(NOT ${answered} AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL AND ${item.sendBackCount} = 0 AND ${checkableQuestion})`
+/** The same "checkable, unanswered" test for raw SQL over an item alias (e.g. `ti`, `cii`) and its run's alias, and the weight of such questions on a run. */
+export const unansweredCheckableOn = (alias: string, run: string) => {
     const c = (col: string) => sql.raw(`${alias}.${col}`)
-    return sql`(${c("isDone")} = 0 AND ${c("isNotApplicable")} = 0 AND ${c("waivedAt")} IS NULL AND ${c("sendBackCount")} = 0 AND (
+    return sql`(NOT ${doneWithPhotoOn(alias, run)} AND ${c("isNotApplicable")} = 0 AND ${c("waivedAt")} IS NULL AND ${c("sendBackCount")} = 0 AND (
         (${c("itemType")} IN ('YES_NO','PASS_FAIL','MULTIPLE_CHOICE','DROPDOWN') AND JSON_LENGTH(${c("acceptableAnswers")}) > 0)
         OR (${c("itemType")} IN ('NUMBER_ENTRY','RATING') AND (${c("acceptableMin")} IS NOT NULL OR ${c("acceptableMax")} IS NOT NULL))
         OR ${c("itemType")} = 'AUDIT'
@@ -249,9 +255,9 @@ const weightedScoredBody = sql`(CASE WHEN ${sentBack} THEN ${weightExpr} WHEN ${
 const weightedGoodBody = sql`(CASE
     WHEN ${item.waivedAt} IS NOT NULL THEN 0
     WHEN ${sentBack} THEN 0
-    WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${boolScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.booleanAnswer})) THEN ${weightExpr}
-    WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${textScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.textValue})) THEN ${weightExpr}
-    WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 AND ${numScored}
+    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${boolScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.booleanAnswer})) THEN ${weightExpr}
+    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${textScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.textValue})) THEN ${weightExpr}
+    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${numScored}
         AND (${item.acceptableMin} IS NULL OR ${item.numericValue} >= ${item.acceptableMin})
         AND (${item.acceptableMax} IS NULL OR ${item.numericValue} <= ${item.acceptableMax}) THEN ${weightExpr}
     WHEN ${auditScored} THEN ${weightExpr} * ${auditFraction}
@@ -259,10 +265,36 @@ const weightedGoodBody = sql`(CASE
 export const weightedScoredExpr = sql<number>`SUM(${weightedScoredBody})`
 export const weightedGoodExpr = sql<number>`SUM(${weightedGoodBody})`
 
+/**
+ * An audit's marks, the same way the app shows them (the client's pointsScore.ts): a rating is worth its scale and
+ * every other question with a good answer is worth one mark. An open question earns nothing, a team check earns its
+ * share of the mark, and N/A or waived questions are left out of both sides.
+ */
+const counted = sql`(${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL)`
+const isRating = sql`${item.itemType} = 'RATING'`
+const ruleGood = sql`(
+    (${boolScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.booleanAnswer})))
+    OR (${textScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.textValue})))
+    OR (${numScored} AND (${item.acceptableMin} IS NULL OR ${item.numericValue} >= ${item.acceptableMin})
+        AND (${item.acceptableMax} IS NULL OR ${item.numericValue} <= ${item.acceptableMax}))
+)`
+export const marksMaxExpr = sql<number>`COALESCE(SUM(CASE
+    WHEN NOT ${counted} THEN 0
+    WHEN ${isRating} THEN GREATEST(COALESCE(${item.ratingScale}, 0), 0)
+    WHEN ${checkableQuestion} THEN 1
+    ELSE 0 END), 0)`
+export const marksEarnedExpr = sql<number>`COALESCE(SUM(CASE
+    WHEN NOT ${counted} OR NOT ${answered} THEN 0
+    WHEN ${isRating} THEN LEAST(GREATEST(COALESCE(${item.numericValue}, 0), 0), GREATEST(COALESCE(${item.ratingScale}, 0), 0))
+    WHEN ${item.itemType} = 'AUDIT' THEN COALESCE(${auditFraction}, 0)
+    WHEN ${ruleGood} THEN 1
+    ELSE 0 END), 0)`
+
+/** Whether the credited person is in this department or one that reports to it. */
 const creditedToDepartment = (departmentId: string) => sql`EXISTS (
     SELECT 1 FROM ${users} cu
     WHERE cu.id = (CASE WHEN ${item.sendBackCount} > 0 AND ${item.sentBackFrom} IS NOT NULL THEN ${item.sentBackFrom} ELSE ${item.completedBy} END)
-      AND cu.departmentId = ${departmentId}
+      AND ${inTeamOf(sql`cu.departmentId`, departmentId)}
 )`
 export const weightedScoredForDepartment = (departmentId: string) => sql<number>`SUM(CASE WHEN ${creditedToDepartment(departmentId)} THEN ${weightedScoredBody} ELSE 0 END)`
 export const weightedGoodForDepartment = (departmentId: string) => sql<number>`SUM(CASE WHEN ${creditedToDepartment(departmentId)} THEN ${weightedGoodBody} ELSE 0 END)`
@@ -279,6 +311,7 @@ export type RunRow = {
     periodEnd: Date
     cutoffTime: string | null
     opensTime: string | null
+    staysOpen: boolean
     verificationStatus: string
     rejectionCount: number
     submittedAt: Date | null
@@ -308,31 +341,39 @@ export const runSelect = {
     periodEnd: checklistInstances.periodEnd,
     cutoffTime: checklistInstances.cutoffTime,
     opensTime: checklistInstances.opensTime,
+    staysOpen: checklistInstances.staysOpen,
     verificationStatus: checklistInstances.verificationStatus,
     rejectionCount: checklistInstances.rejectionCount,
     submittedAt: checklistInstances.submittedAt,
     total: sql<number>`COUNT(${item.id})`,
-    done: sql<number>`COALESCE(SUM(${item.isDone}), 0)`,
+    done: sql<number>`COALESCE(SUM(${answered}), 0)`,
     lastDoneAt: sql<Date | null>`MAX(${item.completedAt})`.mapWith(item.completedAt),
     completedFirstAt: checklistInstances.completedFirstAt,
     assigneeCount: sql<number>`(SELECT COUNT(*) FROM ${checklistInstanceAssignees} ac WHERE ac.instanceId = ${checklistInstances.id})`,
-    departmentSpan: sql<number>`(SELECT COUNT(DISTINCT COALESCE(du.departmentId, '__none__')) FROM ${checklistInstanceAssignees} da INNER JOIN ${users} du ON du.id = da.userId WHERE da.instanceId = ${checklistInstances.id})`,
+    departmentSpan: sql<number>`(SELECT COUNT(DISTINCT COALESCE(dd.reportsToId, du.departmentId, '__none__')) FROM ${checklistInstanceAssignees} da INNER JOIN ${users} du ON du.id = da.userId LEFT JOIN ${departments} dd ON dd.id = du.departmentId WHERE da.instanceId = ${checklistInstances.id})`,
     unansweredCount: unansweredCountExpr,
     unansweredWeight: unansweredWeightExpr,
 }
 export const runGroupBy = [
     checklistInstances.id, checklistInstances.definitionId, checklistInstances.title, checklistInstances.storeId, checklistInstances.recurrence, checklistInstances.periodStart,
     checklistInstances.periodEnd, checklistInstances.cutoffTime, checklistInstances.opensTime, checklistInstances.verificationStatus, checklistInstances.rejectionCount,
-    checklistInstances.submittedAt, checklistInstances.completedFirstAt,
+    checklistInstances.submittedAt, checklistInstances.completedFirstAt, checklistInstances.staysOpen,
 ] as const
 
-export type RunFlagContext = { offDayRules: OffDayRules; assigneesByRun: Map<string, RunAssignee[]>; offsetMs: number; now: number }
+export type RunFlagContext = {
+    offDayRules: OffDayRules
+    assigneesByRun: Map<string, RunAssignee[]>
+    offsetMs: number
+    now: number
+    /** Counts a run from the day it opens for filling, not only from its due day, even when that day is a holiday. */
+    fromOpening?: boolean
+}
 
 export const runFlagsOf = (r: RunRow, ctx: RunFlagContext): RunFlags => {
-    const { offDayRules, assigneesByRun, offsetMs, now } = ctx
+    const { offDayRules, assigneesByRun, offsetMs, now, fromOpening = false } = ctx
     const total = Number(r.total)
     const done = Number(r.done)
-    const complete = total > 0 && done === total
+    const complete = total > 0 && done === total && isHandedIn(r.verificationStatus)
     const deadline = runDeadlineMs(r, offsetMs / 60_000)
     const status = r.verificationStatus
     let opensAt = r.periodStart.getTime() - offsetMs
@@ -341,8 +382,8 @@ export const runFlagsOf = (r: RunRow, ctx: RunFlagContext): RunFlags => {
         opensAt += (oh * 60 + om) * 60_000
     }
     const date = r.periodStart.toISOString().slice(0, 10)
-    const idleHoliday = isIdleHolidayRun(offDayRules, { date, recurrence: r.recurrence, complete, storeId: r.storeId }, hasExtraDay(offDayRules, date) ? assigneesByRun.get(r.id) ?? [] : [])
-    const skip = total === 0 || idleHoliday || (done === 0 && opensAt > now)
+    const idleHoliday = isIdleHolidayRun(offDayRules, { date, recurrence: r.recurrence, complete, storeId: r.storeId, staysOpen: r.staysOpen }, hasExtraDay(offDayRules, date) ? assigneesByRun.get(r.id) ?? [] : [])
+    const skip = total === 0 || (idleHoliday && !(fromOpening && now < deadline)) || (!fromOpening && done === 0 && opensAt > now)
     return {
         id: r.id,
         storeId: r.storeId,
@@ -436,6 +477,7 @@ const tallyMetrics = (r: RunTally, i: ItemAcc): Omit<ReportMetrics, "itemsDue" |
     questionsDone: i.done,
     notApplicable: i.na,
     answersChecked: i.scored,
+    answersRight: Math.round(i.good * 10) / 10,
     compliancePct: pooledCompliancePct([{ weightedGood: i.wGood, weightedScored: i.wScored }]),
     weightedGood: i.wGood,
     weightedScored: i.wScored,
@@ -452,6 +494,10 @@ const resolveDepartmentScope = (user: AccessTokenPayload, requested?: string): {
     throw AppError.forbidden()
 }
 
+type ReportWindow = { from: string; to: string }
+type ReportScope = Pick<ChecklistReportQuery, "storeId" | "departmentId" | "groupBy"> & { recurrence?: string }
+type ReportOptions = { byStore?: boolean; byDefinition?: boolean }
+
 export const checklistReportService = {
 
     async periods(user: AccessTokenPayload, query: ChecklistPeriodQuery): Promise<ChecklistPeriodReport> {
@@ -460,12 +506,13 @@ export const checklistReportService = {
         const rows = new Map<string, Omit<PeriodRow, "total">>()
         const bucketTotals: Record<string, PeriodCell> = {}
         let departmentLocked = false
-        const reports = await mapLimit(buckets, PERIOD_CONCURRENCY, (b) => checklistReportService.build(
+        const reports = await checklistReportService.buildWindows(
             user,
-            { from: b.from, to: b.to, storeId: query.storeId, departmentId: query.departmentId, groupBy: byChecklist ? "department" : "person" },
+            { storeId: query.storeId, departmentId: query.departmentId, groupBy: byChecklist ? "department" : "person" },
+            buckets,
             undefined,
             { byDefinition: byChecklist },
-        ))
+        )
         for (const [index, b] of buckets.entries()) {
             const report = reports[index]!
             departmentLocked = report.departmentLocked
@@ -499,16 +546,26 @@ export const checklistReportService = {
         }
     },
 
-    async build(
+    async build(user: AccessTokenPayload, query: ReportScope & ReportWindow, onlyUserId?: string, options: ReportOptions = {}): Promise<ChecklistReport> {
+        const [report] = await checklistReportService.buildWindows(user, query, [{ from: query.from, to: query.to }], onlyUserId, options)
+        return report!
+    },
+
+    /** One report per window from a single load, so a 7-day trend costs the same queries as one day. */
+    async buildWindows(
         user: AccessTokenPayload,
-        query: Pick<ChecklistReportQuery, "from" | "to" | "storeId" | "departmentId" | "groupBy"> & { recurrence?: string },
+        query: ReportScope,
+        windows: readonly ReportWindow[],
         onlyUserId?: string,
-        options: { byStore?: boolean; byDefinition?: boolean } = {},
-    ): Promise<ChecklistReport> {
+        options: ReportOptions = {},
+    ): Promise<ChecklistReport[]> {
+        if (!windows.length) return []
         const wantStores = options.byStore === true
         const wantDefinitions = options.byDefinition === true
         const { departmentId, locked } = onlyUserId ? { departmentId: undefined, locked: false } : resolveDepartmentScope(user, query.departmentId)
-        const { from, to, storeId, groupBy } = query
+        const { storeId, groupBy } = query
+        const from = windows.reduce((min, w) => (w.from < min ? w.from : min), windows[0]!.from)
+        const to = windows.reduce((max, w) => (w.to > max ? w.to : max), windows[0]!.to)
         const offsetMs = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000
         const now = Date.now()
 
@@ -517,6 +574,8 @@ export const checklistReportService = {
             gte(checklistInstances.periodStart, new Date(`${from}T00:00:00.000Z`)),
             lte(checklistInstances.periodStart, new Date(`${to}T00:00:00.000Z`)),
             parentNotDeletedExpr,
+            // An audit has its own score, so no checklist figure counts it.
+            eq(checklistInstances.scoringMode, "RULE"),
         ]
         if (storeId) runConditions.push(eq(checklistInstances.storeId, storeId))
         if (query.recurrence) runConditions.push(sql`${checklistInstances.recurrence} = ${query.recurrence}`)
@@ -530,12 +589,12 @@ export const checklistReportService = {
             runConditions.push(sql`EXISTS (
                 SELECT 1 FROM ${checklistInstanceAssignees} a2
                 INNER JOIN ${users} u2 ON u2.id = a2.userId
-                WHERE a2.instanceId = ${checklistInstances.id} AND u2.departmentId = ${departmentId}
+                WHERE a2.instanceId = ${checklistInstances.id} AND ${inTeamOf(sql`u2.departmentId`, departmentId)}
             )`)
         }
         const runWhere = and(...runConditions)
 
-        const [runRows, assigneeRows, departmentRows, storeRows, offDayRules] = await Promise.all([
+        const [allRuns, allAssignees, departmentRows, storeRows, offDayRules] = await Promise.all([
             db.select(runSelect)
                 .from(checklistInstances)
                 .leftJoin(item, eq(item.instanceId, checklistInstances.id))
@@ -555,32 +614,31 @@ export const checklistReportService = {
                 .from(checklistInstanceAssignees)
                 .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceAssignees.instanceId))
                 .innerJoin(users, eq(users.id, checklistInstanceAssignees.userId))
-                .where(and(runWhere, departmentId ? eq(users.departmentId, departmentId) : undefined, onlyUserId ? eq(users.id, onlyUserId) : undefined)),
-            db.select({ id: departments.id, name: departments.name }).from(departments),
+                .where(and(runWhere, departmentId ? inTeamOf(users.departmentId, departmentId) : undefined, onlyUserId ? eq(users.id, onlyUserId) : undefined)),
+            db.select({ id: departments.id, name: departments.name, reportsToId: departments.reportsToId }).from(departments),
             db.select({ id: stores.id, name: stores.name }).from(stores),
             loadOffDayRules(from, to),
         ])
 
         const departmentNames = new Map(departmentRows.map((d) => [d.id, d.name]))
         const storeNames = new Map(storeRows.map((s) => [s.id, s.name]))
+        const homeOf = new Map(departmentRows.map((d) => [d.id, countsIn(d, { departmentId, storeId })]))
+        const deptKeyOf = (id: string | null) => (id && homeOf.get(id)) ?? NO_DEPARTMENT_KEY
 
-    
-        const assigneesByRun = await loadExtraDayAssignees(runRows, offDayRules)
+        const assigneesByRun = await loadExtraDayAssignees(allRuns, offDayRules)
         const flagCtx: RunFlagContext = { offDayRules, assigneesByRun, offsetMs, now }
-        const flagsByRun = new Map<string, RunFlags>(runRows.map((r) => [r.id, runFlagsOf(r, flagCtx)]))
-        const countedRuns = [...flagsByRun.values()].filter((f) => !f.skip)
 
         const cu = alias(users, "cu")
         const itemWhere = and(runWhere, sql`(${item.isDone} = 1 OR ${item.sendBackCount} > 0)`)
         const itemMetrics = {
-            done: sql<number>`SUM(CASE WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 0 THEN 1 ELSE 0 END)`,
+            done: sql<number>`SUM(CASE WHEN ${answered} AND ${item.isNotApplicable} = 0 THEN 1 ELSE 0 END)`,
             na: sql<number>`SUM(CASE WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 1 THEN 1 ELSE 0 END)`,
             scored: scoredExpr,
             good: goodExpr,
             wScored: weightedScoredExpr,
             wGood: weightedGoodExpr,
         }
-        const itemRows = await db.select({ instanceId: item.instanceId, userId: creditedUser, deptId: cu.departmentId, ...itemMetrics })
+        const allItems = await db.select({ instanceId: item.instanceId, userId: creditedUser, deptId: cu.departmentId, ...itemMetrics })
             .from(item)
             .innerJoin(checklistInstances, eq(checklistInstances.id, item.instanceId))
             .leftJoin(cu, sql`${cu.id} = ${creditedUser}`)
@@ -595,196 +653,207 @@ export const checklistReportService = {
             map.set(key, into)
         }
 
-        const assignedKeys = new Set(assigneeRows.map((a) => `${a.instanceId}|${a.userId}`))
+        const shape = ({ from, to }: ReportWindow): ChecklistReport => {
+            const start = Date.parse(`${from}T00:00:00.000Z`)
+            const end = Date.parse(`${to}T00:00:00.000Z`)
+            const runRows = allRuns.filter((r) => r.periodStart.getTime() >= start && r.periodStart.getTime() <= end)
+            const flagsByRun = new Map<string, RunFlags>(runRows.map((r) => [r.id, runFlagsOf(r, flagCtx)]))
+            const countedRuns = [...flagsByRun.values()].filter((f) => !f.skip)
+            const assigneeRows = allAssignees.filter((a) => flagsByRun.has(a.instanceId))
+            const itemRows = allItems.filter((r) => flagsByRun.has(r.instanceId))
 
-        type Person = { row: (typeof assigneeRows)[number]; runs: RunFlags[]; items: ItemAcc; shared: Set<string> }
-        const peopleById = new Map<string, Person>()
-        type Dept = { runs: RunFlags[]; items: ItemAcc; people: Set<string>; shared: Set<string> }
-        const deptByKey = new Map<string, Dept>()
+            const assignedKeys = new Set(assigneeRows.map((a) => `${a.instanceId}|${a.userId}`))
 
-        for (const a of assigneeRows) {
-            const flags = flagsByRun.get(a.instanceId)
-            if (!flags || flags.skip) continue
-            let person = peopleById.get(a.userId)
-            if (!person) {
-                person = { row: a, runs: [], items: emptyItemAcc(), shared: new Set() }
-                peopleById.set(a.userId, person)
-            }
-            person.runs.push(flags)
-            if (flags.assigneeCount > 1) person.shared.add(flags.id)
+            type Person = { row: (typeof assigneeRows)[number]; runs: RunFlags[]; items: ItemAcc; shared: Set<string> }
+            const peopleById = new Map<string, Person>()
+            type Dept = { runs: RunFlags[]; items: ItemAcc; people: Set<string>; shared: Set<string> }
+            const deptByKey = new Map<string, Dept>()
 
-            const key = a.departmentId ?? NO_DEPARTMENT_KEY
-            let dept = deptByKey.get(key)
-            if (!dept) {
-                dept = { runs: [], items: emptyItemAcc(), people: new Set(), shared: new Set() }
-                deptByKey.set(key, dept)
-            }
-            dept.people.add(a.userId)
-            dept.runs.push(flags)
-            if (flags.departmentSpan > 1) dept.shared.add(flags.id)
-        }
-
-        type StorePerson = { userId: string; storeId: string; runs: RunFlags[]; items: ItemAcc }
-        const storePeople = new Map<string, StorePerson>()
-        const storeRuns = new Map<string, RunFlags[]>()
-        const storeTotalItems = new Map<string, ItemAcc>()
-        if (wantStores) {
-            for (const f of countedRuns) {
-                const list = storeRuns.get(f.storeId)
-                if (list) list.push(f)
-                else storeRuns.set(f.storeId, [f])
-            }
             for (const a of assigneeRows) {
                 const flags = flagsByRun.get(a.instanceId)
-                if (!flags || flags.skip || !a.instanceStoreId) continue
-                const key = `${a.instanceStoreId}|${a.userId}`
-                let entry = storePeople.get(key)
-                if (!entry) {
-                    entry = { userId: a.userId, storeId: a.instanceStoreId, runs: [], items: emptyItemAcc() }
-                    storePeople.set(key, entry)
+                if (!flags || flags.skip) continue
+                let person = peopleById.get(a.userId)
+                if (!person) {
+                    person = { row: a, runs: [], items: emptyItemAcc(), shared: new Set() }
+                    peopleById.set(a.userId, person)
                 }
-                entry.runs.push(flags)
-            }
-        }
+                person.runs.push(flags)
+                if (flags.assigneeCount > 1) person.shared.add(flags.id)
 
-        type DefinitionAcc = { title: string; recurrence: string; runs: RunFlags[] }
-        const definitionRuns = new Map<string, DefinitionAcc>()
-        const definitionItems = new Map<string, ItemAcc>()
-        if (wantDefinitions) {
-            for (const f of countedRuns) {
-                const d = definitionRuns.get(f.definitionId)
-                if (d) { d.runs.push(f); d.title = f.title }
-                else definitionRuns.set(f.definitionId, { title: f.title, recurrence: f.recurrence, runs: [f] })
+                const key = deptKeyOf(a.departmentId)
+                let dept = deptByKey.get(key)
+                if (!dept) {
+                    dept = { runs: [], items: emptyItemAcc(), people: new Set(), shared: new Set() }
+                    deptByKey.set(key, dept)
+                }
+                dept.people.add(a.userId)
+                dept.runs.push(flags)
+                if (flags.departmentSpan > 1) dept.shared.add(flags.id)
             }
-        }
 
-        const totalItems = emptyItemAcc()
-        const unassignedItems = emptyItemAcc()
-        const answeredByPerson = new Map<string, number>()
-        const answeredByAssignees = new Map<string, number>()
-        for (const r of itemRows) {
-            const flags = flagsByRun.get(r.instanceId)
-            if (!flags || flags.skip) continue
-            const acc = itemAcc(r)
-            const assignedHere = !!r.userId && assignedKeys.has(`${r.instanceId}|${r.userId}`)
-            if (assignedHere) {
-                const answered = acc.done + acc.na
-                const key = `${r.instanceId}|${r.userId}`
-                answeredByPerson.set(key, (answeredByPerson.get(key) ?? 0) + answered)
-                answeredByAssignees.set(r.instanceId, (answeredByAssignees.get(r.instanceId) ?? 0) + answered)
-            }
-            const inTotals = departmentId ? r.deptId === departmentId : onlyUserId ? r.userId === onlyUserId : true
-            if (inTotals) {
-                addItems(totalItems, acc)
-                if (wantDefinitions) addTo(definitionItems, flags.definitionId, acc)
-            }
-            if (flags.assigneeCount === 0) addItems(unassignedItems, acc)
+            type StorePerson = { userId: string; storeId: string; runs: RunFlags[]; items: ItemAcc }
+            const storePeople = new Map<string, StorePerson>()
+            const storeRuns = new Map<string, RunFlags[]>()
+            const storeTotalItems = new Map<string, ItemAcc>()
             if (wantStores) {
-                addTo(storeTotalItems, flags.storeId, acc)
-                const entry = assignedHere ? storePeople.get(`${flags.storeId}|${r.userId}`) : undefined
-                if (entry) addItems(entry.items, acc)
-            }
-            if (!r.userId) continue
-            const person = assignedHere ? peopleById.get(r.userId) : undefined
-            if (person) addItems(person.items, acc)
-            const dept = deptByKey.get(r.deptId ?? NO_DEPARTMENT_KEY)
-            if (dept) addItems(dept.items, acc)
-        }
-
-        const assigneesByInstance = new Map<string, (typeof assigneeRows)[number][]>()
-        for (const a of assigneeRows) {
-            const list = assigneesByInstance.get(a.instanceId)
-            if (list) list.push(a)
-            else assigneesByInstance.set(a.instanceId, [a])
-        }
-        for (const flags of countedRuns) {
-            const penalty = missedRunPenalty(flags)
-            if (!penalty) continue
-            const runAssignees = assigneesByInstance.get(flags.id) ?? []
-            // assigneeRows are already narrowed to the department or person asked for.
-            const inTotals = departmentId || onlyUserId ? runAssignees.length > 0 : true
-            if (inTotals) {
-                addItems(totalItems, penalty)
-                if (wantDefinitions) addTo(definitionItems, flags.definitionId, penalty)
-            }
-            if (flags.assigneeCount === 0) addItems(unassignedItems, penalty)
-            if (wantStores) addTo(storeTotalItems, flags.storeId, penalty)
-            const chargedDepartments = new Set<string>()
-            for (const a of runAssignees) {
-                const person = peopleById.get(a.userId)
-                if (person) addItems(person.items, penalty)
-                if (wantStores) {
-                    const entry = storePeople.get(`${flags.storeId}|${a.userId}`)
-                    if (entry) addItems(entry.items, penalty)
+                for (const f of countedRuns) {
+                    const list = storeRuns.get(f.storeId)
+                    if (list) list.push(f)
+                    else storeRuns.set(f.storeId, [f])
                 }
-                const key = a.departmentId ?? NO_DEPARTMENT_KEY
-                if (chargedDepartments.has(key)) continue
-                chargedDepartments.add(key)
-                const dept = deptByKey.get(key)
-                if (dept) addItems(dept.items, penalty)
+                for (const a of assigneeRows) {
+                    const flags = flagsByRun.get(a.instanceId)
+                    if (!flags || flags.skip || !a.instanceStoreId) continue
+                    const key = `${a.instanceStoreId}|${a.userId}`
+                    let entry = storePeople.get(key)
+                    if (!entry) {
+                        entry = { userId: a.userId, storeId: a.instanceStoreId, runs: [], items: emptyItemAcc() }
+                        storePeople.set(key, entry)
+                    }
+                    entry.runs.push(flags)
+                }
+            }
+
+            type DefinitionAcc = { title: string; recurrence: string; runs: RunFlags[] }
+            const definitionRuns = new Map<string, DefinitionAcc>()
+            const definitionItems = new Map<string, ItemAcc>()
+            if (wantDefinitions) {
+                for (const f of countedRuns) {
+                    const d = definitionRuns.get(f.definitionId)
+                    if (d) { d.runs.push(f); d.title = f.title }
+                    else definitionRuns.set(f.definitionId, { title: f.title, recurrence: f.recurrence, runs: [f] })
+                }
+            }
+
+            const totalItems = emptyItemAcc()
+            const unassignedItems = emptyItemAcc()
+            const answeredByPerson = new Map<string, number>()
+            const answeredByAssignees = new Map<string, number>()
+            for (const r of itemRows) {
+                const flags = flagsByRun.get(r.instanceId)
+                if (!flags || flags.skip) continue
+                const acc = itemAcc(r)
+                const assignedHere = !!r.userId && assignedKeys.has(`${r.instanceId}|${r.userId}`)
+                if (assignedHere) {
+                    const answered = acc.done + acc.na
+                    const key = `${r.instanceId}|${r.userId}`
+                    answeredByPerson.set(key, (answeredByPerson.get(key) ?? 0) + answered)
+                    answeredByAssignees.set(r.instanceId, (answeredByAssignees.get(r.instanceId) ?? 0) + answered)
+                }
+                const inTotals = departmentId ? deptKeyOf(r.deptId) === departmentId : onlyUserId ? r.userId === onlyUserId : true
+                if (inTotals) {
+                    addItems(totalItems, acc)
+                    if (wantDefinitions) addTo(definitionItems, flags.definitionId, acc)
+                }
+                if (flags.assigneeCount === 0) addItems(unassignedItems, acc)
+                if (wantStores) {
+                    addTo(storeTotalItems, flags.storeId, acc)
+                    const entry = assignedHere ? storePeople.get(`${flags.storeId}|${r.userId}`) : undefined
+                    if (entry) addItems(entry.items, acc)
+                }
+                if (!r.userId) continue
+                const person = assignedHere ? peopleById.get(r.userId) : undefined
+                if (person) addItems(person.items, acc)
+                const dept = deptByKey.get(deptKeyOf(r.deptId))
+                if (dept) addItems(dept.items, acc)
+            }
+
+            const assigneesByInstance = new Map<string, (typeof assigneeRows)[number][]>()
+            for (const a of assigneeRows) {
+                const list = assigneesByInstance.get(a.instanceId)
+                if (list) list.push(a)
+                else assigneesByInstance.set(a.instanceId, [a])
+            }
+            for (const flags of countedRuns) {
+                const penalty = missedRunPenalty(flags)
+                if (!penalty) continue
+                const runAssignees = assigneesByInstance.get(flags.id) ?? []
+                // assigneeRows are already narrowed to the department or person asked for.
+                const inTotals = departmentId || onlyUserId ? runAssignees.length > 0 : true
+                if (inTotals) {
+                    addItems(totalItems, penalty)
+                    if (wantDefinitions) addTo(definitionItems, flags.definitionId, penalty)
+                }
+                if (flags.assigneeCount === 0) addItems(unassignedItems, penalty)
+                if (wantStores) addTo(storeTotalItems, flags.storeId, penalty)
+                const chargedDepartments = new Set<string>()
+                for (const a of runAssignees) {
+                    const person = peopleById.get(a.userId)
+                    if (person) addItems(person.items, penalty)
+                    if (wantStores) {
+                        const entry = storePeople.get(`${flags.storeId}|${a.userId}`)
+                        if (entry) addItems(entry.items, penalty)
+                    }
+                    const key = deptKeyOf(a.departmentId)
+                    if (chargedDepartments.has(key)) continue
+                    chargedDepartments.add(key)
+                    const dept = deptByKey.get(key)
+                    if (dept) addItems(dept.items, penalty)
+                }
+            }
+
+            const wantPeople = groupBy === "person" || groupBy === "both"
+            const wantDepartments = groupBy === "department" || groupBy === "both"
+
+            const people: PersonRow[] = wantPeople
+                ? [...peopleById.values()].map((p): PersonRow => ({
+                    userId: p.row.userId,
+                    name: `${p.row.firstName} ${p.row.lastName ?? ""}`.trim(),
+                    role: p.row.role,
+                    department: p.row.departmentId ? departmentNames.get(p.row.departmentId) ?? NO_DEPARTMENT_LABEL : NO_DEPARTMENT_LABEL,
+                    store: p.row.storeId ? storeNames.get(p.row.storeId) ?? "" : "",
+                    status: p.row.isActive ? "Active" : "Left",
+                    sharedRuns: p.shared.size,
+                    ...toMetrics(p.runs, p.items),
+                    ...personItemShare(
+                        p.runs,
+                        (runId) => answeredByPerson.get(`${runId}|${p.row.userId}`) ?? 0,
+                        (runId) => answeredByAssignees.get(runId) ?? 0,
+                    ),
+                })).sort((a, b) => byCompletionThenName(a, b, a.name, b.name))
+                : []
+
+            const departmentsOut: DepartmentRow[] = wantDepartments
+                ? [...deptByKey.entries()].map(([key, d]): DepartmentRow => ({
+                    departmentId: key === NO_DEPARTMENT_KEY ? null : key,
+                    department: key === NO_DEPARTMENT_KEY ? NO_DEPARTMENT_LABEL : departmentNames.get(key) ?? NO_DEPARTMENT_LABEL,
+                    people: d.people.size,
+                    sharedRuns: d.shared.size,
+                    ...toMetrics(d.runs, d.items),
+                })).sort((a, b) => byCompletionThenName(a, b, a.department, b.department))
+                : []
+
+            return {
+                from,
+                to,
+                generatedAt: new Date().toISOString(),
+                storeName: storeId ? storeNames.get(storeId) ?? null : null,
+                departmentName: departmentId ? departmentNames.get(departmentId) ?? null : null,
+                departmentLocked: locked,
+                people,
+                departments: departmentsOut,
+                storePeople: wantStores
+                    ? [...storePeople.values()].map((p): StorePersonRow => ({ userId: p.userId, storeId: p.storeId, ...toMetrics(p.runs, p.items) }))
+                    : undefined,
+                storeTotals: wantStores
+                    ? [...storeRuns.entries()].map(([id, runs]): StoreTotalRow => ({ storeId: id, ...toMetrics(runs, storeTotalItems.get(id) ?? emptyItemAcc()) }))
+                    : undefined,
+                definitions: wantDefinitions
+                    ? [...definitionRuns.entries()]
+                        .map(([id, d]): DefinitionRow => ({ definitionId: id, title: d.title, recurrence: d.recurrence, ...toMetrics(d.runs, definitionItems.get(id) ?? emptyItemAcc()) }))
+                        .sort((a, b) => a.title.localeCompare(b.title))
+                    : undefined,
+                totals: toMetrics(countedRuns, totalItems),
+                unassigned: toMetrics(countedRuns.filter((f) => f.assigneeCount === 0), unassignedItems),
+                sharing: {
+                    runsWithSeveralAssignees: countedRuns.filter((f) => f.assigneeCount > 1).length,
+                    runsAcrossDepartments: countedRuns.filter((f) => f.departmentSpan > 1).length,
+                    runsWithoutAssignee: countedRuns.filter((f) => f.assigneeCount === 0).length,
+                },
+                notes: REPORT_NOTES,
             }
         }
-
-        const wantPeople = groupBy === "person" || groupBy === "both"
-        const wantDepartments = groupBy === "department" || groupBy === "both"
-
-        const people: PersonRow[] = wantPeople
-            ? [...peopleById.values()].map((p): PersonRow => ({
-                userId: p.row.userId,
-                name: `${p.row.firstName} ${p.row.lastName ?? ""}`.trim(),
-                role: p.row.role,
-                department: p.row.departmentId ? departmentNames.get(p.row.departmentId) ?? NO_DEPARTMENT_LABEL : NO_DEPARTMENT_LABEL,
-                store: p.row.storeId ? storeNames.get(p.row.storeId) ?? "" : "",
-                status: p.row.isActive ? "Active" : "Left",
-                sharedRuns: p.shared.size,
-                ...toMetrics(p.runs, p.items),
-                ...personItemShare(
-                    p.runs,
-                    (runId) => answeredByPerson.get(`${runId}|${p.row.userId}`) ?? 0,
-                    (runId) => answeredByAssignees.get(runId) ?? 0,
-                ),
-            })).sort((a, b) => byCompletionThenName(a, b, a.name, b.name))
-            : []
-
-        const departmentsOut: DepartmentRow[] = wantDepartments
-            ? [...deptByKey.entries()].map(([key, d]): DepartmentRow => ({
-                departmentId: key === NO_DEPARTMENT_KEY ? null : key,
-                department: key === NO_DEPARTMENT_KEY ? NO_DEPARTMENT_LABEL : departmentNames.get(key) ?? NO_DEPARTMENT_LABEL,
-                people: d.people.size,
-                sharedRuns: d.shared.size,
-                ...toMetrics(d.runs, d.items),
-            })).sort((a, b) => byCompletionThenName(a, b, a.department, b.department))
-            : []
-
-        return {
-            from,
-            to,
-            generatedAt: new Date().toISOString(),
-            storeName: storeId ? storeNames.get(storeId) ?? null : null,
-            departmentName: departmentId ? departmentNames.get(departmentId) ?? null : null,
-            departmentLocked: locked,
-            people,
-            departments: departmentsOut,
-            storePeople: wantStores
-                ? [...storePeople.values()].map((p): StorePersonRow => ({ userId: p.userId, storeId: p.storeId, ...toMetrics(p.runs, p.items) }))
-                : undefined,
-            storeTotals: wantStores
-                ? [...storeRuns.entries()].map(([id, runs]): StoreTotalRow => ({ storeId: id, ...toMetrics(runs, storeTotalItems.get(id) ?? emptyItemAcc()) }))
-                : undefined,
-            definitions: wantDefinitions
-                ? [...definitionRuns.entries()]
-                    .map(([id, d]): DefinitionRow => ({ definitionId: id, title: d.title, recurrence: d.recurrence, ...toMetrics(d.runs, definitionItems.get(id) ?? emptyItemAcc()) }))
-                    .sort((a, b) => a.title.localeCompare(b.title))
-                : undefined,
-            totals: toMetrics(countedRuns, totalItems),
-            unassigned: toMetrics(countedRuns.filter((f) => f.assigneeCount === 0), unassignedItems),
-            sharing: {
-                runsWithSeveralAssignees: countedRuns.filter((f) => f.assigneeCount > 1).length,
-                runsAcrossDepartments: countedRuns.filter((f) => f.departmentSpan > 1).length,
-                runsWithoutAssignee: countedRuns.filter((f) => f.assigneeCount === 0).length,
-            },
-            notes: REPORT_NOTES,
-        }
+        return windows.map(shape)
     },
 }
 

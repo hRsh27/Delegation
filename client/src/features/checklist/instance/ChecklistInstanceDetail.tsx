@@ -1,72 +1,77 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { haptic } from '../../../lib/haptics';
 import { useRefreshOnNewDay } from '../useRefreshOnNewDay';
 import { useParams, useNavigate, useSearchParams } from 'react-router';
 import { useGoBack } from '../../../lib/historyBack';
-import { ArrowDown, ArrowLeft, CheckCheck, ShieldQuestion, CornerUpLeft, Pencil, Clock, ClipboardX, ListTodo, Eye, RotateCcw, History } from 'lucide-react';
+import { ArrowDown, ArrowLeft, CheckCheck, ClipboardCheck, ShieldQuestion, CornerUpLeft, Pencil, Clock, ClipboardX, ListTodo, RotateCcw, History } from 'lucide-react';
 import { RunActivityDialog } from './RunActivityDialog';
-import { PeriodTabControl } from '../../dashboard/PeriodTabControl';
 import { useMyExtraWorkingDaysQuery } from '../../admin/holidays/hook';
 import { cn } from '@/lib/utils';
 import {
-  Button, EmptyState, Fab, IconChip, InlineError, NoticeBanner, PANEL_CLASS, Skeleton, StatusChip, VerificationNoteBanner, ActionLabel, ApprovalStatusChip, VerifiedByChip, VerifiedAtChip, } from '../../../components';
+  Button, CardMenu, EmptyState, IconChip, InlineError, NoticeBanner, PANEL_CLASS, Skeleton, SlidingTabs, StatusChip, VerificationNoteBanner, ApprovalStatusChip, VerifiedByChip, VerifiedAtChip, type DropdownAction, type SlidingTabOption } from '../../../components';
 import { useChecklistInstanceQuery, useRevokeChecklistSubmissionMutation } from '../hook';
 import { FillerCanChangeContext } from './useCanReopen';
-import { revokeMsLeft } from './revokeWindow';
+import { takeBackMsLeft } from './revokeWindow';
 import { runHasResponses, useResetRun } from './useResetRun';
 import { useReviewDraft } from '../../verification/useReviewDraft';
-import { pickDefaults, runCorrectionItems } from '../../verification/correctionItems';
 import { canCompleteAllRun, canSelfCompleteAllRun, canWaiveRun } from './canWaive';
 import { answerRightsOf } from './answerRights';
-import { AuditScorePanel } from './AuditScorePanel';
-import { isPointsScored } from '../pointsScore';
+import { NO_MARKS_TEXT, marksOptions, type MarksShow } from './marksFilter';
+import { AuditScorePanel, AuditSectionHeading } from './AuditScorePanel';
+import { finishesOnMarks, isFinishedOnMarks, isPointsScored, markStateOf, runNoun, sectionPoints, sectionStarting } from '../pointsScore';
+import { AuditRunContext } from './itemNumber';
+import { STICKY_HEAD, focusRow, rowDomId, rowInView } from './focusRow';
 import { ReviewEditsProvider } from './ReviewEditsProvider';
 import { PhotoRemovalProvider, isSubmittedStatus } from './PhotoRemovalContext';
-import { ReviewEditBar } from './ReviewEditBar';
+import { DIVIDED, ReviewEditBar } from './ReviewEditBar';
+import { UndoRedoButtons } from './UndoRedoButtons';
 import { CompleteAllAction } from './CompleteAllAction';
 import { SelfCompleteAllAction } from './SelfCompleteAllAction';
 import { useMyProfileQuery } from '../../settings/hook';
 import { ApiError } from '../../../api/http';
-import { ChecklistReviewBar } from './ChecklistReviewBar';
+import { RunReview } from './RunReview';
 import { SendBackSummary } from './SendBackSummary';
 import { CorrectionRoundContext, sentBackAtOf } from './correctionRound';
-import { PhotoReviewContext } from './photoReviewContext';
 import { DetailItemRow } from './ChecklistDetailItemRow';
 import {
-  describeInstanceEnd, dueTooltip, formatDateTime, getInstanceView, instanceClosing, isInstanceEnded, instanceOpensOnLaterDay, isInstanceInLateWindow, isInstanceNotYetOpen,
+  describeInstanceEnd, dueTooltip, formatDateTime, getInstanceView, instanceClosing, isInstanceEnded, isInstanceEndedToday, instanceOpensOnLaterDay, isInstanceInLateWindow, isInstanceNotYetOpen,
   runCadenceLabel, formatPeriodSpan, displayTitle } from '../checklistDisplay';
 import { useNow } from '../../../lib/useNow';
 import { useDoneLast } from '../../../lib/useDoneLast';
 import { useRowActivity } from '../../../lib/useRowActivity';
 import { SmoothItem } from '../../../components/smoothItem';
+import { StandInNote } from './StandInNote';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
+import { HeadCompleteBanner } from './HeadCompleteBanner';
+import { filledAsHead, isDepartmentHead } from './headCompletion';
 import { LateCountdownChip, LateWindowBanner } from './LateWindowBanner';
+import { countedItems } from '../photoOwed';
+import { RunVerificationChip } from './RunVerificationChip';
 import { KeyDates } from './KeyDates';
 import { useAuth } from '../../../context/AuthContext';
+import { submitSummaryOf } from './fill/submitSummary';
 import { useSubmitRun } from './fill/useSubmitRun';
-import { autoSubmitAtOf } from './autoSubmit';
 import { FillBottomBar } from './fill/FillBottomBar';
 import { ChecklistHeadline } from './ChecklistHeadline';
 import { ChecklistScoreBreakdown } from './ChecklistScoreBreakdown';
 import { FillAside } from './fill/FillAside';
+import { useAuditCompleted } from './fill/useAuditCompleted';
+import { CheckGroupChooser } from './fill/CheckGroupChooser';
+import { CheckGroupContext } from './fill/checkGroups';
+import { useCheckGroup } from './fill/useCheckGroup';
 import { auditPeopleProgress, photosMissingOf, type FillProgress } from './fill/fillProgress';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const NO_ITEMS: ChecklistInstanceItem[] = [];
+/** No list is open, so the choice between them shows. */
+const NO_GROUP = '';
 
-type ShowMode = 'all' | 'left' | 'one';
+type ShowMode = 'all' | 'left' | 'one' | MarksShow;
 type RunLabels = { storeName?: string | null; assigneeNames?: string[] };
 
 const isAnswered = (i: ChecklistInstanceItem) => i.isDone || i.isNotApplicable;
-const rowDomId = (id: string) => `item-${id}`;
 const SETTLE_AND_MOVE_MS = 900;
-const focusRow = (id: string) => {
-  const row = document.getElementById(rowDomId(id));
-  if (!row) return;
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  row.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-  row.focus({ preventScroll: true });
-};
 
 const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
@@ -77,11 +82,9 @@ const namesLine = (names: string[] | undefined, firstNameOnly = false) => {
 };
 
 const DetailSkeleton = () => (
-  <div className="flex flex-col gap-6 w-full" role="status" aria-label="Loading checklist">
-    <div className="flex items-center justify-between gap-3">
-      <Skeleton className="h-8 pointer-coarse:h-11 w-20 rounded-md" />
-    </div>
-    <div className={cn(PANEL_CLASS, 'flex flex-col gap-3 p-4 sm:p-5')}>
+  <div className="flex flex-col gap-3 w-full" role="status" aria-label="Loading checklist">
+    <Skeleton className="h-8 pointer-coarse:h-11 w-20 rounded-md max-md:hidden" />
+    <div className={cn(PANEL_CLASS, 'flex flex-col gap-3 p-3.5 sm:p-4')}>
       <div className="flex flex-col gap-1.5">
         <Skeleton className="h-6 w-2/3" />
         <Skeleton className="h-3 w-1/2" />
@@ -114,28 +117,13 @@ export const ChecklistInstanceDetail = () => {
   const now = useNow();
   const { data: instance, isPending, isError, error, refetch } = useChecklistInstanceQuery(instanceId);
   const draft = useReviewDraft(instanceId || null);
-  const submitSummary = useCallback(() => {
-    const items = instance?.items ?? [];
-    const na = items.filter((i) => i.isNotApplicable).length;
-    const answered = items.length - na;
-    return {
-      title: `Submit "${instance?.title ?? 'this checklist'}"?`,
-      description: `${answered} ${answered === 1 ? 'question' : 'questions'} answered${na ? `, ${na} not applicable` : ''}. It goes to its reviewers for approval. You have 30 minutes to take it back yourself if you spot a mistake.`,
-    };
-  }, [instance]);
-  const submit = useSubmitRun(instanceId, submitSummary);
+  const submitSummary = useCallback(() => submitSummaryOf(instance ?? { title: 'this checklist', items: NO_ITEMS }), [instance]);
+  const backToTeam = useCallback(() => navigate('/checklists/team', { viewTransition: true }), [navigate]);
+  const goBackToList = useGoBack('/checklists', { replace: true });
+  const { onSubmitted, popup: completedPopup } = useAuditCompleted(instance?.canCompleteAsHead ? backToTeam : goBackToList);
+  const submit = useSubmitRun(instanceId, submitSummary, onSubmitted, !!instance && finishesOnMarks(instance));
   const sentBackId = instance?.verificationStatus === 'REJECTED' && user?.role !== 'ADMIN' && user?.role !== 'PC' ? instance.id : null;
   useEffect(() => { if (sentBackId) haptic('warning'); }, [sentBackId]);
-  const status = instance?.verificationStatus;
-  const previousStatus = useRef(status);
-  useEffect(() => {
-    const before = previousStatus.current;
-    previousStatus.current = status;
-    if (status === 'PENDING_APPROVAL' && (before === 'NOT_SUBMITTED' || before === 'REJECTED') && instance?.submittedBy === user?.id) {
-      haptic('success');
-      toast.success('Sent for approval. For the next 30 minutes you can still tap Change answers here.');
-    }
-  }, [status, instance?.submittedBy, user?.id]);
   const { data: myExtraDays } = useMyExtraWorkingDaysQuery();
   const { data: myProfile } = useMyProfileQuery();
   // Admin/PC switch per person: questions by cadence, no checklist names.
@@ -152,10 +140,14 @@ export const ChecklistInstanceDetail = () => {
   }, [instance, questionId]);
   const [pickedShow, setShow] = useState<ShowMode | null>(null);
   const [oneIndex, setOneIndex] = useState(0);
+  const checkGroup = useCheckGroup(instance && isPointsScored(instance) ? instance.items : NO_ITEMS, questionId);
+  const { group: openedGroup, finished: listFinished, pick: pickGroup } = checkGroup;
+  const { stageRef, swapView: showGroup } = useViewSwap(openedGroup?.key ?? NO_GROUP, (key) => pickGroup(key || null));
+  const closeGroup = useEffectEvent(() => showGroup(NO_GROUP));
+  useLayoutEffect(() => { if (listFinished) closeGroup(); }, [listFinished]);
   const [editAnswers, setEditAnswers] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const goBackAfterDecision = useGoBack(user?.role === 'ADMIN' || user?.role === 'PC' ? '/verify' : '/checklists/approvals', { replace: true });
-  const goBackToList = useGoBack('/checklists', { replace: true });
   const resetRun = useResetRun();
   const takeBack = useRevokeChecklistSubmissionMutation();
 
@@ -165,17 +157,18 @@ export const ChecklistInstanceDetail = () => {
   if (isPending) return <DetailSkeleton />;
 
   const isDeleted = error instanceof ApiError && error.status === 404;
-  if (isDeleted) {
+  const isRefused = error instanceof ApiError && error.status === 403;
+  if (isDeleted || isRefused) {
     return (
       <div className="w-full py-16 flex flex-col items-center gap-3 text-center">
         <span className="flex items-center justify-center size-12 rounded-lg border border-border/60 bg-muted/60 text-text-muted">
           <ClipboardX className="size-6" strokeWidth={2.25} aria-hidden />
         </span>
-        <h1 className="t-section font-display font-bold text-text">This checklist run is no longer available</h1>
+        <h1 className="t-section font-display font-bold text-text">{isRefused ? "You can't open this" : 'This is no longer available'}</h1>
         <p className="text-sm font-display text-text-muted max-w-sm">
-          It may have been part of a checklist that's since been deleted.
+          {isRefused ? error.message : 'Its checklist or audit may have been deleted.'}
         </p>
-        <Button variant="outline" size="sm" onClick={() => navigate('/checklists')}>
+        <Button variant="outline" size="sm" onClick={() => navigate('/checklists', { viewTransition: true })}>
           <ArrowLeft size={16} aria-hidden />
           Back to My Checklists
         </Button>
@@ -186,201 +179,258 @@ export const ChecklistInstanceDetail = () => {
   if (isError || !instance) {
     return (
       <div className="w-full">
-        <InlineError message="We couldn't load this checklist. Check your connection and try again." onRetry={() => refetch()} />
+        <InlineError message="We couldn't load this. Check your connection and try again." onRetry={() => refetch()} />
       </div>
     );
   }
 
   const { done, total, progress, isComplete, overdue, chipStatus, compliance, verification, doneLate } = getInstanceView(instance, now);
   const labels = instance as typeof instance & RunLabels;
+  const isAudit = isPointsScored(instance);
+  const noun = runNoun(instance);
+  const counted = countedItems(instance);
+  const sections = isAudit ? sectionPoints(counted) : [];
   const isMine = !!user && instance.assigneeIds.includes(user.id);
   const inLateWindow = isInstanceInLateWindow(instance, isComplete, now);
   const isAdmin = user?.role === 'ADMIN';
   const isAdminOrPC = isAdmin || user?.role === 'PC';
   const isMissed = instance.isMissed === true || isInstanceEnded(instance, now);
   const closedWhen = describeInstanceEnd(instance.endedAt ? new Date(instance.endedAt).getTime() : instanceClosing(instance));
-  const canWorkRaw = isAdminOrPC || (!!user && instance.assigneeIds.includes(user.id) && !isMissed);
+  // The department head of a critical run their team missed fills it in like the people on it would have.
+  const completesAsHead = instance.canCompleteAsHead === true && !isSubmittedStatus(instance.verificationStatus) && !(isMine && !isMissed);
+  const headCanFinishUntil = instance.isCritical && instance.headClosesAt && new Date(instance.headClosesAt).getTime() > now
+    ? ` It is critical, so the department head can still complete it until ${describeInstanceEnd(new Date(instance.headClosesAt).getTime())}.`
+    : '';
+  const canWorkRaw = isAdminOrPC || completesAsHead || (isMine && !isMissed);
   const isLocked = instance.verificationStatus === 'APPROVED';
   const photosRemovable = !isSubmittedStatus(instance.verificationStatus);
-  const canWaive = canWaiveRun(user, instance);
-  const correctionById = new Map(runCorrectionItems(instance.items).map((c) => [c.id, c]));
-  const togglePick = (id: string) => {
-    if (draft.pickedSet.has(id)) draft.togglePicked(id);
-    else draft.pickWith(id, pickDefaults(correctionById.get(id) ?? { problems: [], canPhotoOnly: false }));
-  };
-  const isHeadViewer = user?.role === 'MANAGER' || user?.role === 'SENIOR';
+  const filledItAsHead = filledAsHead(user, instance);
+  const canWaive = canWaiveRun(user, instance) && !filledItAsHead;
+  const isHeadViewer = isDepartmentHead(user);
   const reviewsThis = !!user && instance.reviewerIds.includes(user.id);
   const headDone = instance.approvalStage === 'PC' && isHeadViewer && !reviewsThis;
   const canReview =
     instance.verificationStatus === 'PENDING_APPROVAL' &&
     !headDone &&
+    !filledItAsHead &&
     !(user?.role === 'PC' && instance.coordinatorRun) &&
     !!user && (user.role === 'ADMIN' || !instance.assigneeIds.includes(user.id)) && (isAdminOrPC || instance.reviewerIds.includes(user.id));
   const rights = answerRightsOf(user?.role);
-  const canWork = canWorkRaw && (rights.liveWhileReviewing || !canReview || editAnswers);
+  const canWork = canWorkRaw;
   const answersLocked = isLocked && !rights.whenApproved;
   const notYetOpen = isInstanceNotYetOpen(instance);
   const photosMissing = photosMissingOf(instance.items);
   const canSubmit =
-    !!user && (user.role === 'ADMIN' || instance.assigneeIds.includes(user.id)) && canWork && isComplete && !notYetOpen &&
+    (isAdmin || isMine || completesAsHead) && canWork && isComplete && !notYetOpen &&
     (instance.verificationStatus === 'NOT_SUBMITTED' || instance.verificationStatus === 'REJECTED') &&
     photosMissing.count === 0;
   const resubmit = instance.verificationStatus === 'REJECTED';
+  // Every question answered but not sent in: "Completed" would read as if nothing were left to do.
+  const toSubmit = isComplete && !isSubmittedStatus(instance.verificationStatus);
   const overtime = (myExtraDays ?? []).find((d) => d.date === instance.periodStart.slice(0, 10));
   const answered = (i: (typeof instance.items)[number]) => i.isDone || i.isNotApplicable;
-  const left = Math.max(0, total - done);
-  const showCompleteAll = left > 0 && !notYetOpen && canCompleteAllRun(user, instance, myProfile?.canCompleteAll === true);
-  const showSelfCompleteAll = left > 0 && !notYetOpen && canWork && !canReview && canSelfCompleteAllRun(user, instance);
+  const left = instance.items.filter((i) => !answered(i)).length;
+  const showCompleteAll = left > 0 && photosMissing.count === 0 && !notYetOpen && canCompleteAllRun(user, instance, myProfile?.canCompleteAll === true);
+  const showSelfCompleteAll = left > 0 && photosMissing.count === 0 && !notYetOpen && canWork && canSelfCompleteAllRun(user, instance);
   const fillProgress: FillProgress = { done, total, left, overdue, people: auditPeopleProgress(instance.items), photosMissing };
   // A run whose every question is not applicable still has to be handed in, so it counts as fillable too.
-  const filling = canWork && !answersLocked && instance.items.length > 0 && !canReview;
-  const showAside = filling || canReview;
-  const show: ShowMode = canReview ? 'all' : pickedShow ?? 'all';
+  const filling = canWork && !answersLocked && instance.items.length > 0;
+  // Once a run is handed in with nothing left to add, the side column has no job and the questions take its room.
+  const showAside = filling && (!isSubmittedStatus(instance.verificationStatus) || left > 0 || photosMissing.count > 0);
+  // A uniform audit with a boys' and a girls' list asks which one first, then shows only that one.
+  const groups = filling && !isSubmittedStatus(instance.verificationStatus) ? checkGroup.groups : [];
+  const choosing = groups.length > 0;
+  const group = choosing ? checkGroup.group : null;
+  const show: ShowMode = choosing ? 'all' : pickedShow ?? 'all';
   const lastIndex = Math.max(0, instance.items.length - 1);
   const currentIndex = Math.min(oneIndex, lastIndex);
   const shownItems = show === 'left'
     ? instance.items.filter((i) => !answered(i))
     : show === 'one'
       ? instance.items.slice(currentIndex, currentIndex + 1)
-      : instance.items;
+      : show === 'all'
+        ? choosing ? instance.items.filter((i) => i.id === group?.itemId) : instance.items
+        : instance.items.filter((_, i) => markStateOf(counted[i]) === show);
+  const openGroup = (key: string) => {
+    showGroup(key);
+    const target = groups.find((g) => g.key === key);
+    if (target) requestAnimationFrame(() => requestAnimationFrame(() => focusRow(target.itemId)));
+  };
   const goToItem = (target: ChecklistInstanceItem) => {
+    if (choosing) {
+      const owing = groups.find((g) => g.itemId === target.id && !g.complete) ?? groups.find((g) => g.itemId === target.id);
+      if (owing) openGroup(owing.key);
+      return;
+    }
     const move = () => requestAnimationFrame(() => focusRow(target.id));
     if (show === 'one') {
       setOneIndex(instance.items.indexOf(target));
       requestAnimationFrame(move);
       return;
     }
-    const switching = show === 'left' && !shownItems.includes(target);
+    const switching = show !== 'all' && !shownItems.includes(target);
     if (switching) setShow('all');
     if (settling.size > 0) window.setTimeout(move, SETTLE_AND_MOVE_MS);
     else if (switching) requestAnimationFrame(move);
     else move();
   };
   const goToNext = () => {
+    if (choosing) {
+      const nextGroup = group && !group.complete ? group : groups.find((g) => !g.complete);
+      if (nextGroup) openGroup(nextGroup.key);
+      return;
+    }
     const next = instance.items.find((i) => !answered(i));
     if (next) goToItem(next);
   };
-  const goToPhoto = (id: string) => {
+  const goToQuestion = (id: string) => {
     const target = instance.items.find((i) => i.id === id);
     if (target) goToItem(target);
   };
+  const showChanged = (id: string) => {
+    if (choosing) {
+      if (group?.itemId !== id) goToQuestion(id);
+      return;
+    }
+    if (!rowInView(id)) goToQuestion(id);
+  };
   const verificationNote = instance.verificationNote;
+  const finishedOnMarks = isFinishedOnMarks(instance);
   const showBanners =
+    completesAsHead ||
     inLateWindow ||
     isMissed ||
     notYetOpen ||
-    (instance.verificationStatus === 'PENDING_APPROVAL' && !canReview) ||
+    instance.verificationStatus === 'PENDING_APPROVAL' ||
+    finishedOnMarks ||
     (instance.verificationStatus === 'APPROVED' && !!verificationNote) ||
     (instance.verificationStatus === 'NOT_SUBMITTED' && !!verificationNote) ||
     instance.verificationStatus === 'REJECTED';
   const metaParts = isMine
-    ? [namesLine(labels.assigneeNames, true)].filter(Boolean)
+    ? [isAudit && runCadenceLabel(instance), namesLine(labels.assigneeNames, true)].filter(Boolean)
     : [
         labels.storeName,
         namesLine(labels.assigneeNames),
         `${runCadenceLabel(instance)}, ${formatPeriodSpan(instance)}`,
       ].filter(Boolean);
-  const modeOptions = ['all', 'left', 'one'] as const;
+  const showOptions: SlidingTabOption<ShowMode>[] = [
+    { value: 'all', label: 'All' },
+    ...(isAudit ? marksOptions(counted) : []),
+    ...(left > 0 || show === 'left' ? [{ value: 'left' as const, label: `Left ${left}` }] : []),
+    ...(filling ? [{ value: 'one' as const, label: 'One by one', wideOnly: true }] : []),
+  ];
   const changeShow = (next: ShowMode) => {
     if (next === 'one') setOneIndex(Math.max(0, instance.items.findIndex((i) => !answered(i))));
     setShow(next);
   };
   const lateChip = inLateWindow ? <LateCountdownChip instance={instance} now={now} /> : null;
   // The person filling it may change any answer until they submit; after that, for 30 minutes, they take it back first.
-  const fillerCanChange = isMine && instance.verificationStatus === 'NOT_SUBMITTED' && canWork && !answersLocked && !canReview;
-  const changeMsLeft = instance.verificationStatus === 'PENDING_APPROVAL' && instance.submittedBy === user?.id ? revokeMsLeft(instance.submittedAt, now) : 0;
+  const fillerCanChange = (isMine || completesAsHead) && instance.verificationStatus === 'NOT_SUBMITTED' && canWork && !answersLocked;
+  const changeMsLeft = takeBackMsLeft(instance, user?.id, now);
   const changeMinutesLeft = Math.max(1, Math.ceil(changeMsLeft / 60_000));
+  const changeAnswers = changeMsLeft > 0 && (
+    <span className="flex flex-wrap items-center justify-between gap-2 pt-2">
+      <span className="t-meta text-text-secondary">
+        Spotted a mistake? You can change answers for {changeMinutesLeft} more {changeMinutesLeft === 1 ? 'minute' : 'minutes'}, then submit again.
+      </span>
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-11 shrink-0 sm:h-9"
+        disabled={takeBack.isPending}
+        isLoading={takeBack.isPending}
+        onClick={() => takeBack.mutate(
+          { id: instance.id, keepAnswers: true },
+          { onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't take it back. Try again.") },
+        )}
+      >
+        {!takeBack.isPending && <Pencil size={14} aria-hidden />}
+        Change answers
+      </Button>
+    </span>
+  );
   const hasResponses = runHasResponses(instance);
   const canReset = isAdminOrPC && hasResponses;
-  const canStartOver = !isAdminOrPC && fillerCanChange && hasResponses;
-  const autoSubmitAt = autoSubmitAtOf(instance.items);
+  const canStartOver = !isAdminOrPC && isMine && fillerCanChange && hasResponses;
+  const manageActions: DropdownAction[] = [
+    { label: 'Edit template', hint: 'Changes apply to future runs, not this one', icon: Pencil, onClick: () => navigate(`/admin/scheduled-checklists/builder/${instance.definitionId}`, { viewTransition: true }) },
+    { label: 'Activity', hint: 'Who answered or changed what', icon: History, onClick: () => setActivityOpen(true) },
+    ...(canReset ? [{ label: 'Reset answers', hint: 'Clears every answer, remark and photo', icon: RotateCcw, variant: 'destructive' as const, separatorBefore: true, onClick: () => void resetRun.run(instance) }] : []),
+  ];
+
+  // A submitted run reads like the approval queue for everyone but the people who filled it.
+  const filledItSelf = isMine || instance.submittedBy === user?.id;
+  const showsReview = canReview || (!filledItSelf && !editAnswers && isSubmittedStatus(instance.verificationStatus));
+  if (showsReview) {
+    const mayEdit = isAdminOrPC && !answersLocked;
+    return (
+      <div className="flex w-full flex-col gap-3">
+        <Button variant="ghost" size="sm" className="self-start max-md:hidden" onClick={goBackToList} aria-label="Back">
+          <ArrowLeft size={16} aria-hidden />
+          Back
+        </Button>
+        <RunReview
+          instance={instance}
+          draft={draft}
+          canDecide={canReview}
+          onDecided={goBackAfterDecision}
+          onEditAnswers={mayEdit ? () => setEditAnswers(true) : undefined}
+          menu={isAdminOrPC ? (
+            <div className="flex items-center gap-1">
+              {isAdmin && !isAudit && <div className="max-sm:hidden"><ChecklistScoreBreakdown definitionId={instance.definitionId} title={displayTitle(instance.title)} /></div>}
+              <CardMenu name={displayTitle(instance.title)} items={manageActions} busy={resetRun.isPending} />
+            </div>
+          ) : undefined}
+        />
+        {completedPopup}
+        {isAdminOrPC && <RunActivityDialog open={activityOpen} onClose={() => setActivityOpen(false)} instanceId={instance.id} items={instance.items} />}
+      </div>
+    );
+  }
 
   return (
     <ReviewEditsProvider
       instanceId={instanceId}
       items={instance.items}
-      enabled={rights.liveWhileReviewing && canReview && canWorkRaw}
-      canUnanswer={rights.unanswer || fillerCanChange}
-      filling={fillerCanChange}
+      enabled={false}
+      canUnanswer={rights.unanswer}
     >
     <FillerCanChangeContext.Provider value={fillerCanChange}>
     <PhotoRemovalProvider value={photosRemovable}>
-    <div className="flex flex-col gap-6 w-full">
-      <div className={'flex items-center justify-between gap-3 max-md:hidden'}>
-        <Button variant="ghost" size="sm" className="max-md:hidden" onClick={goBackToList} aria-label="Back">
-          <ArrowLeft size={16} aria-hidden />
-          Back
-        </Button>
+    <div className="flex flex-col gap-3 w-full">
+      <Button variant="ghost" size="sm" className="self-start max-md:hidden" onClick={editAnswers ? () => setEditAnswers(false) : goBackToList} aria-label="Back">
+        <ArrowLeft size={16} aria-hidden />
+        Back
+      </Button>
 
-      </div>
-
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
+      <div className={cn('flex flex-col', showAside && 'lg:grid lg:grid-cols-12 lg:items-start lg:gap-6')}>
         <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">
-      <div className={cn(PANEL_CLASS, 'sticky top-0 z-20 flex flex-col gap-3 p-3.5 sm:p-5')}>
+      <div {...(!isAudit && STICKY_HEAD)} className={cn(PANEL_CLASS, 'flex flex-col gap-3 p-3.5 sm:p-4', !isAudit && 'sticky top-0 z-20')}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="t-title font-display font-bold leading-snug text-text break-words">
               {questionView ? `${runCadenceLabel(instance)} questions, ${formatPeriodSpan(instance)}` : displayTitle(instance.title)}
             </h1>
-            <p className="t-meta font-display text-text-muted line-clamp-2">{metaParts.join(' · ')}</p>
-            <KeyDates instance={instance} />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="t-meta font-display text-text-muted line-clamp-2">{metaParts.join(' · ')}</p>
+              <KeyDates instance={instance} />
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <StatusChip status={chipStatus} title={dueTooltip(instance, chipStatus, now)} iconOnlyOnMobile />
-            {isAdminOrPC && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="max-md:hidden"
-                onClick={() => navigate(`/admin/scheduled-checklists/builder/${instance.definitionId}`)}
-                aria-label="Edit this checklist's template"
-                title="Edit this checklist's template. Changes apply to future runs, not this one."
-              >
-                <Pencil size={14} aria-hidden />
-                <ActionLabel>Edit template</ActionLabel>
-              </Button>
-            )}
-            {isAdminOrPC && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="max-md:hidden"
-                onClick={() => setActivityOpen(true)}
-                title="See who answered, marked N/A or changed what on this checklist"
-              >
-                <History size={14} aria-hidden />
-                <ActionLabel>Activity</ActionLabel>
-              </Button>
-            )}
-            {canReset && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="max-md:hidden text-danger hover:border-danger/40 hover:text-danger"
-                disabled={resetRun.isPending}
-                isLoading={resetRun.isPending}
-                onClick={() => void resetRun.run(instance)}
-                title="Clear every answer, remark, N/A mark and photo, and send it back to Not started"
-              >
-                {!resetRun.isPending && <RotateCcw size={14} aria-hidden />}
-                <ActionLabel>Reset answers</ActionLabel>
-              </Button>
-            )}
+          <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-1">
+            {!toSubmit && <StatusChip status={chipStatus} title={dueTooltip(instance, chipStatus, now)} iconOnlyOnMobile />}
+            {isAdminOrPC && <CardMenu name={displayTitle(instance.title)} items={manageActions} busy={resetRun.isPending} />}
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {doneLate && <IconChip icon={Clock} tone="bg-warning" label="Done late" iconOnlyOnMobile />}
-          {overtime && <IconChip icon={Clock} tone="bg-warning" label={`Overtime: ${overtime.reason}`} iconOnlyOnMobile />}
-          {(isComplete || instance.verificationStatus !== 'NOT_SUBMITTED') && (
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 empty:hidden">
+          {doneLate && <IconChip icon={Clock} tone="bg-status-progress" label="Done late" iconOnlyOnMobile />}
+          {overtime && <IconChip icon={Clock} tone="bg-status-progress" label={`Overtime: ${overtime.reason}`} iconOnlyOnMobile />}
+          {toSubmit && <RunVerificationChip instance={instance} />}
+          {!toSubmit && !finishedOnMarks && instance.verificationStatus !== 'NOT_SUBMITTED' && (
             <ApprovalStatusChip
-              status={
-                isComplete && (instance.verificationStatus === 'NOT_SUBMITTED' || instance.verificationStatus === 'REJECTED')
-                  ? 'READY_TO_SUBMIT'
-                  : instance.verificationStatus
-              }
+              status={instance.verificationStatus}
               label={verification.label}
-              compactOnMobile
+              compactOnMobile={!isAudit}
             />
           )}
           {isLocked && instance.verifiedBy && (
@@ -389,124 +439,97 @@ export const ChecklistInstanceDetail = () => {
           {isLocked && instance.verifiedAt && isAdminOrPC && (
             <VerifiedAtChip timestamp={instance.verifiedAt} />
           )}
-          {instance.submittedAt && instance.verificationStatus !== 'NOT_SUBMITTED' && instance.verificationStatus !== 'REJECTED' && !instance.verifiedAt && (
+          {instance.submittedAt && !finishedOnMarks && instance.verificationStatus !== 'NOT_SUBMITTED' && instance.verificationStatus !== 'REJECTED' && !instance.verifiedAt && (
             <span className="hidden t-meta font-medium text-text-muted sm:inline">
               Submitted{isAdminOrPC ? ` ${formatDateTime(instance.submittedAt)}` : ''}{instance.submittedByName ? ` by ${instance.submittedByName}` : ''}
             </span>
           )}
-        </div>
-
-        {isAdmin && (
-          <div className="hidden sm:block">
-            <ChecklistScoreBreakdown definitionId={instance.definitionId} title={displayTitle(instance.title)} />
-          </div>
-        )}
-
-        <div className="rounded-xl border border-border/60 bg-surface p-3.5 sm:hidden">
-          <ChecklistHeadline done={done} total={total} progress={progress} overdue={overdue} isComplete={isComplete} compliance={compliance} />
-        </div>
-
-        <div className={cn('hidden rounded-xl border border-border/60 bg-surface p-4 sm:block', showAside && 'lg:hidden')}>
-          <ChecklistHeadline done={done} total={total} progress={progress} overdue={overdue} isComplete={isComplete} compliance={compliance} />
-        </div>
-
-        {filling && (
-          <div className="hidden flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 sm:flex">
-            <span className="t-meta font-display font-semibold text-text-muted">Show</span>
-            <PeriodTabControl
-              value={show}
-              options={modeOptions}
-              labels={{ all: 'All', left: `Left ${left}`, one: 'One by one' }}
-              onChange={changeShow}
-              className="w-full sm:w-fit"
-            />
-          </div>
-        )}
-
-        {isPointsScored(instance) && (
-          <AuditScorePanel items={instance.items} className="border-t border-border/60 pt-3" />
-        )}
-
-        {fillerCanChange && <ReviewEditBar locked={false} filling />}
-
-        {canReview && canWorkRaw && (
-          rights.liveWhileReviewing ? (
-            <ReviewEditBar locked={answersLocked} />
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-              <p className="t-meta font-display text-text-muted">
-                {editAnswers ? 'You are changing the answers. Changes save straight away.' : 'Answers are read-only while you review.'}
-              </p>
-              <Button variant="outline" size="sm" className="pointer-coarse:h-11" onClick={() => setEditAnswers((v) => !v)} aria-pressed={editAnswers}>
-                {editAnswers ? <Eye size={14} aria-hidden /> : <Pencil size={14} aria-hidden />}
-                {editAnswers ? 'Done editing' : 'Edit answers'}
-              </Button>
+          {isAdmin && !isAudit && (
+            <div className="max-sm:hidden">
+              <ChecklistScoreBreakdown definitionId={instance.definitionId} title={displayTitle(instance.title)} />
             </div>
-          )
+          )}
+          {filling && !isAudit && (
+            <SlidingTabs
+              label="Show questions"
+              size="sm"
+              value={show}
+              options={showOptions}
+              onChange={changeShow}
+              className="ml-auto max-sm:hidden"
+            />
+          )}
+        </div>
+
+        {!isAudit && (
+          <ChecklistHeadline done={done} total={total} progress={progress} overdue={overdue} compliance={compliance} className={cn(showAside && 'lg:hidden')} />
         )}
+
+        {fillerCanChange && !isAudit && <ReviewEditBar runId={instance.id} onShow={showChanged} className={DIVIDED} />}
 
         {showCompleteAll && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
             <p className="t-meta font-display text-text-muted">
               {left} {left === 1 ? 'question is' : 'questions are'} still open.
             </p>
-            <CompleteAllAction instanceId={instance.id} openCount={left} />
+            <CompleteAllAction instanceId={instance.id} openCount={left} onDone={isAudit ? onSubmitted : undefined} />
           </div>
         )}
       </div>
 
+      {isAudit && <AuditScorePanel items={counted} done={done} total={total} />}
+      {isAudit && !choosing && instance.items.length > 0 && (
+        <SlidingTabs label="Show questions" size="sm" fill="phone" value={show} options={showOptions} onChange={changeShow}
+          // While it is being filled on a phone, Next finds the open questions. The marks filter comes once there is something to look back on.
+          className={cn('self-start max-sm:self-stretch', filling && left > 0 && show === 'all' && 'max-sm:hidden')} />
+      )}
+
       {showBanners && (
         <div className="flex flex-col gap-3">
-          {inLateWindow && <LateWindowBanner instance={instance} now={now} onFill={goToNext} />}
+          {completesAsHead ? (
+            <HeadCompleteBanner closesAt={instance.headClosesAt} sentBack={resubmit} onFill={left > 0 ? goToNext : undefined} />
+          ) : inLateWindow && (
+            <LateWindowBanner instance={instance} now={now} onFill={goToNext} />
+          )}
 
-          {isMissed && (
+          {isMissed && !completesAsHead && (
             <NoticeBanner tone="warning" icon={Clock}>
               {isAdminOrPC ? (
-                `This checklist closed at ${closedWhen} and counts as missed. You can still edit it as an admin.`
+                `This ${noun} closed at ${closedWhen} and counts as missed. You can still edit it as an admin.`
               ) : user && instance.assigneeIds.includes(user.id) ? (
                 <div className="flex flex-col items-start gap-2">
-                  <p>This checklist closed at {closedWhen}. It can't be filled in any more. Today's checklist is in My Checklists.</p>
-                  <Button variant="outline" size="sm" onClick={() => navigate('/checklists')}>
+                  <p>This {noun} closed at {closedWhen}. You can't fill it in any more.{headCanFinishUntil || (isInstanceEndedToday(instance, now) ? '' : ` Today's ${noun} is in My Checklists.`)}</p>
+                  <Button variant="outline" size="sm" onClick={() => navigate('/checklists', { viewTransition: true })}>
                     Go to My Checklists
                   </Button>
                 </div>
               ) : (
-                `This checklist closed at ${closedWhen} and counts as missed. The people it was assigned to can no longer fill it in.`
+                `This ${noun} closed at ${closedWhen} and counts as missed. The people it was assigned to can no longer fill it in.${headCanFinishUntil}`
               )}
             </NoticeBanner>
           )}
 
           {notYetOpen && (
             <NoticeBanner tone="neutral" icon={Clock}>
-              {instanceOpensOnLaterDay(instance, now) ? `This checklist opens on ${instanceOpensOnLaterDay(instance, now)}. You can see it early, but it can only be filled from then.` : `This checklist opens at ${instance.opensTime}. Items can't be ticked off before then.`}
+              {instanceOpensOnLaterDay(instance, now) ? `This ${noun} opens on ${instanceOpensOnLaterDay(instance, now)}. You can see it early, but it can only be filled from then.` : `This ${noun} opens at ${instance.opensTime}. Items can't be ticked off before then.`}
             </NoticeBanner>
           )}
 
-          {instance.verificationStatus === 'PENDING_APPROVAL' && !canReview && (
+          <StandInNote instance={instance} own={isMine} />
+
+          {instance.verificationStatus === 'PENDING_APPROVAL' && (
             <NoticeBanner tone="info" icon={ShieldQuestion}>
               Submitted{instance.submittedByName ? ` by ${instance.submittedByName}` : ''}{isAdminOrPC && instance.submittedAt ? ` on ${formatDateTime(instance.submittedAt)}` : ''}. {instance.approvalStage === 'HOD' ? 'With the department head now. After they approve, PC gives the final OK.' : instance.hodApprovedAt ? 'The department head approved it. Waiting for the final OK from PC.' : 'Waiting for approval from PC.'}
-              {isHeadViewer && !reviewsThis && !isMine && ' You can see it because it is your team\'s checklist. Only the reviewer picked on it can approve it.'}
-              {changeMsLeft > 0 && (
-                <span className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                  <span className="t-meta text-text-secondary">
-                    Spotted a mistake? You can change answers for {changeMinutesLeft} more {changeMinutesLeft === 1 ? 'minute' : 'minutes'}. Every answer is kept; submit again when done.
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-11 shrink-0 sm:h-9"
-                    disabled={takeBack.isPending}
-                    isLoading={takeBack.isPending}
-                    onClick={() => takeBack.mutate(
-                      { id: instance.id, keepAnswers: true },
-                      { onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't take it back. Try again.") },
-                    )}
-                  >
-                    {!takeBack.isPending && <Pencil size={14} aria-hidden />}
-                    Change answers
-                  </Button>
-                </span>
-              )}
+              {filledItAsHead && !isMine && ' You completed it for your team, so someone else approves it.'}
+              {isHeadViewer && !reviewsThis && !isMine && !filledItAsHead && ' You can see it because it is your team\'s. Only the reviewer picked on it can approve it.'}
+              {changeAnswers}
+            </NoticeBanner>
+          )}
+
+          {finishedOnMarks && (
+            <NoticeBanner tone="success" icon={ClipboardCheck}>
+              <span className="font-semibold">Audit completed</span>{instance.submittedByName ? ` by ${instance.submittedByName}` : ''}{isAdminOrPC && instance.submittedAt ? ` on ${formatDateTime(instance.submittedAt)}` : ''}. No approval needed.
+              {changeAnswers}
             </NoticeBanner>
           )}
 
@@ -530,45 +553,58 @@ export const ChecklistInstanceDetail = () => {
           {instance.items.length === 0 && (
             <EmptyState
               icon={ListTodo}
-              title="No questions in this checklist"
+              title={`No questions in this ${noun}`}
               description={isAdminOrPC ? 'Add questions to the template. New runs pick them up.' : 'There is nothing to fill in here. Ask your coordinator if that looks wrong.'}
-              action={isAdminOrPC ? { label: 'Edit template', icon: Pencil, onClick: () => navigate(`/admin/scheduled-checklists/builder/${instance.definitionId}`) } : undefined}
+              action={isAdminOrPC ? { label: 'Edit template', icon: Pencil, onClick: () => navigate(`/admin/scheduled-checklists/builder/${instance.definitionId}`, { viewTransition: true }) } : undefined}
             />
           )}
 
           <CorrectionRoundContext.Provider value={sentBackAtOf(instance)}>
-          <PhotoReviewContext.Provider value={canReview && instance.verificationStatus === 'PENDING_APPROVAL' ? { kind: 'run', ownerId: instanceId } : null}>
-            <div className="flex flex-col gap-3">
-              {show === 'left' && shownItems.length === 0 && (
-                <div className={cn(PANEL_CLASS, 'flex items-center gap-3 p-4')}>
-                  <CheckCheck className="size-5 text-success shrink-0" aria-hidden />
-                  <p className="t-card font-display font-semibold text-text">Every question is answered.{canSubmit ? ' Submit it below.' : ''}</p>
-                </div>
+          <AuditRunContext.Provider value={isAudit}>
+          <CheckGroupContext.Provider value={group?.personIds ?? null}>
+            <div ref={stageRef} className="relative flex flex-col gap-3">
+              {choosing && !group && <CheckGroupChooser groups={groups} onPick={openGroup} />}
+              {group && (
+                <Button data-view-part="" variant="ghost" size="sm" className="h-11 self-start sm:h-9 pointer-coarse:h-11" onClick={() => showGroup(NO_GROUP)}>
+                  <ArrowLeft size={16} aria-hidden />
+                  Choose another list
+                </Button>
               )}
-              {shownItems.map((item) => (
-                <SmoothItem key={item.id} active={show === 'left'}>
-                  <DetailItemRow
-                    item={item}
-                    number={instance.items.indexOf(item) + 1}
-                    instanceId={instanceId}
-                    canWork={canWork}
-                    isLocked={answersLocked}
-                    currentUserId={user?.id}
-                    overdue={overdue}
-                    selecting={canReview}
-                    picked={draft.pickedSet.has(item.id)}
-                    onTogglePicked={togglePick}
-                    note={draft.picked[item.id] ?? ''}
-                    onNoteChange={draft.setItemNote}
-                    photoOnly={draft.photoOnlySet.has(item.id)}
-                    onTogglePhotoOnly={draft.togglePhotoOnly}
-                    canWaive={canWaive}
-                    canRaiseTicket={canReview}
-                  />
-                </SmoothItem>
-              ))}
+              <div key={group?.key} data-view-part={group ? '' : undefined} className={cn('empty:hidden flex flex-col gap-3', !showAside && shownItems.length > 1 && !shownItems.some((i) => i.itemType === 'AUDIT') && 'xl:grid xl:grid-cols-2 xl:items-start')}>
+                {show === 'left' && shownItems.length === 0 && (
+                  <div className={cn(PANEL_CLASS, 'flex items-center gap-3 p-4')}>
+                    <CheckCheck className="size-5 text-success shrink-0" aria-hidden />
+                    <p className="t-card font-display font-semibold text-text">Every question is answered.{canSubmit ? ' Submit it below.' : ''}</p>
+                  </div>
+                )}
+                {(show === 'full' || show === 'cut') && shownItems.length === 0 && (
+                  <p className={cn(PANEL_CLASS, 'p-4 t-card font-display font-semibold text-text')}>{NO_MARKS_TEXT[show]}</p>
+                )}
+                {shownItems.map((item, index) => {
+                  const heading = isAudit ? sectionStarting(item, shownItems[index - 1], sections) : null;
+                  return (
+                    <Fragment key={item.id}>
+                      {heading && <AuditSectionHeading section={heading} />}
+                      <SmoothItem active={show !== 'all' && show !== 'one'}>
+                        <DetailItemRow
+                          item={item}
+                          number={instance.items.indexOf(item) + 1}
+                          instanceId={instanceId}
+                          canWork={canWork}
+                          isLocked={answersLocked}
+                          currentUserId={user?.id}
+                          overdue={overdue}
+                          canWaive={canWaive}
+                          fadeLocked={!isAudit}
+                        />
+                      </SmoothItem>
+                    </Fragment>
+                  );
+                })}
+              </div>
             </div>
-          </PhotoReviewContext.Provider>
+          </CheckGroupContext.Provider>
+          </AuditRunContext.Provider>
           </CorrectionRoundContext.Provider>
 
           {show === 'one' && instance.items.length > 1 && (
@@ -587,7 +623,7 @@ export const ChecklistInstanceDetail = () => {
 
           {canStartOver && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-surface px-3.5 py-2.5">
-              <p className="min-w-0 flex-1 t-meta font-display text-text-muted">Made a mistake? Change any answer, use Undo at the top, or start over.</p>
+              <p className="min-w-0 flex-1 t-meta font-display text-text-muted">Made a mistake? Change any answer, tap Undo, or start over.</p>
               <Button
                 variant="outline"
                 size="sm"
@@ -609,48 +645,34 @@ export const ChecklistInstanceDetail = () => {
               resubmit={resubmit}
               submit={submit}
               onNext={left > 0 ? goToNext : undefined}
-              onGoToPhoto={goToPhoto}
-              late={lateChip}
-              selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={goBackToList} /> : undefined}
-              autoSubmitAt={autoSubmitAt}
+              onGoToPhoto={goToQuestion}
+              late={isAudit ? null : lateChip}
+              selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={onSubmitted} /> : undefined}
+              history={isAudit && fillerCanChange && <UndoRedoButtons runId={instance.id} onShow={showChanged} />}
             />
           )}
 
-          {canReview && (
-            <ChecklistReviewBar instance={instance} draft={draft} onDecided={goBackAfterDecision} />
-          )}
         </div>
 
         {showAside && (
           <FillAside
-            title={canReview ? 'Review summary' : 'Your progress'}
+            title="Your progress"
             progress={fillProgress}
-            completion={progress}
-            isComplete={isComplete}
-            compliance={compliance}
+            completion={isAudit ? null : progress}
+            compliance={isAudit ? null : compliance}
             late={lateChip}
-            canSubmit={canSubmit && !canReview}
+            canSubmit={canSubmit}
             resubmit={resubmit}
             submit={submit}
             onNext={filling && left > 0 ? goToNext : undefined}
-            onGoToPhoto={goToPhoto}
-            selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={goBackToList} /> : undefined}
-            autoSubmitAt={autoSubmitAt}
+            onGoToPhoto={goToQuestion}
+            selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={onSubmitted} /> : undefined}
+            history={isAudit && fillerCanChange && <UndoRedoButtons runId={instance.id} onShow={showChanged} labelled />}
           />
         )}
       </div>
     </div>
-    {isAdminOrPC && (
-      <Fab
-        actions={[
-          { key: 'edit-template', label: 'Edit template', icon: Pencil, onClick: () => navigate(`/admin/scheduled-checklists/builder/${instance.definitionId}`) },
-          { key: 'activity', label: 'Activity', icon: History, onClick: () => setActivityOpen(true) },
-          ...(canReset ? [{ key: 'reset-answers', label: 'Reset answers', icon: RotateCcw, disabled: resetRun.isPending, onClick: () => void resetRun.run(instance) }] : []),
-        ]}
-        icon={Pencil}
-        aria-label="Edit this checklist's template"
-      />
-    )}
+    {completedPopup}
     {isAdminOrPC && (
       <RunActivityDialog open={activityOpen} onClose={() => setActivityOpen(false)} instanceId={instance.id} items={instance.items} />
     )}

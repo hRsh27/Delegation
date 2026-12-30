@@ -1,15 +1,13 @@
 import { useCallback } from 'react';
-import { useNavigate } from 'react-router';
 import { useConfirm } from '@/components/confirmDialog';
 import { errorMessage } from '../../../../lib/queryHelpers';
 import { useSubmitChecklistInstanceMutation } from '../../hook';
+import type { SubmitSummary } from './submitSummary';
+import type { ChecklistInstance } from '../../../../api/checklistInstances';
 
-export type SubmitSummary = { title: string; description: string };
-
-/** onSubmitted defaults to going back to My Checklists; a page that already lists the run passes its own. */
-export const useSubmitRun = (instanceId: string, summary?: () => SubmitSummary, onSubmitted?: () => void) => {
+/** onSubmitted moves on from the run's own page. A page that lists the run stays where it is. */
+export const useSubmitRun = (instanceId: string, summary?: () => SubmitSummary, onSubmitted?: (run: ChecklistInstance) => void, finishes = false) => {
   const submit = useSubmitChecklistInstanceMutation();
-  const navigate = useNavigate();
   const confirm = useConfirm();
   const { mutate } = submit;
   const send = useCallback(async () => {
@@ -18,10 +16,12 @@ export const useSubmitRun = (instanceId: string, summary?: () => SubmitSummary, 
       const ok = await confirm({ title, description, confirmLabel: 'Submit', cancelLabel: 'Check again' });
       if (!ok) return;
     }
-    mutate(instanceId, { onSuccess: onSubmitted ?? (() => navigate('/checklists')) });
-  }, [mutate, instanceId, navigate, confirm, summary, onSubmitted]);
+    mutate(instanceId, { onSuccess: onSubmitted });
+  }, [mutate, instanceId, confirm, summary, onSubmitted]);
   return {
     send,
+    /** An audit with nothing missing finishes when it is sent in; everything else goes for approval. */
+    label: finishes ? 'Submit audit' : 'Submit for approval',
     pending: submit.isPending,
     failed: submit.isError && !submit.isPending,
     errorText: errorMessage(submit.error, "Couldn't reach the server."),

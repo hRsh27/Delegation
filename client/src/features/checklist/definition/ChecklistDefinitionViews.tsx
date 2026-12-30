@@ -1,17 +1,17 @@
-import { memo, useMemo, type MouseEvent } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useAuth } from '../../../context/AuthContext';
 import { AvatarStack, DepartmentChip } from '../../../components';
 import { TABLE_FRAME_CLASS, TH_CLASS, TH_CORNER_CLASS, TD_CLASS, TR_CLASS, TD_STICKY_CLASS, NUM_CLASS, FIRST_COL_WIDTH_CLASS } from '../../../components/dataTable';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 import { plural, smallRateToneClass } from '../checklistDisplay';
-import { ChecklistIconTile } from './ChecklistIconTile';
-import { CHECKLIST_ICON_MAP } from './checklistIconMap';
-import { AddPeopleButton, DefinitionActions } from './DefinitionActions';
+import { CHECKLIST_CARD_CLASS, CHECKLIST_CARD_GRID, CHECKLIST_CARD_TITLE_CLASS, CHECKLIST_DRAFT_CARD, onCardPress } from './checklistCard';
+import { DefinitionActions, DefinitionMenu, NobodyYet } from './DefinitionActions';
+import { storesLabel } from './list/storesLabel';
 import { useDefinitionDelete } from './useDefinitionDelete';
-import { longScheduleLabel, scheduleLabel } from './scheduleLabel';
+import { compactScheduleLabel, longScheduleLabel } from './scheduleLabel';
 import { definitionState } from './definitionState';
+import { DefinitionStatePill } from './DefinitionStatePill';
 
 export interface AssigneeFace {
   name: string;
@@ -22,10 +22,13 @@ export interface DefinitionViewProps {
   definitions: readonly ChecklistDefinition[];
   /** Assignable people by id, for the faces on each card. Ids not in the map (left or deactivated) are skipped. */
   people?: ReadonlyMap<string, AssigneeFace>;
+  storeNames: ReadonlyMap<string, string>;
   selectionMode: boolean;
   selection: ReadonlySet<string>;
   onToggleSelected: (id: string) => void;
   onOpen: (id: string) => void;
+  /** Cards or rows that come before the checklists. */
+  lead?: ReactNode;
 }
 
 const SelectBox = ({ selected, label }: { selected: boolean; label: string }) => (
@@ -34,102 +37,101 @@ const SelectBox = ({ selected, label }: { selected: boolean; label: string }) =>
     aria-checked={selected}
     aria-label={label}
     className={cn(
-      'flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-150',
+      'flex size-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors duration-150',
       selected ? 'border-primary-600 bg-primary-600 text-white' : 'border-border-hover text-transparent',
     )}
   >
-    <Check size={14} strokeWidth={3} aria-hidden />
+    <Check size={14} aria-hidden />
   </span>
 );
 
 const rateOf = (d: ChecklistDefinition): number | null => d.currentRate ?? d.completionRate;
 
-// Zero stays neutral: before the first answers come in it means "not started", not "going badly".
-const rateTone = (value: number) => (value === 0 ? 'text-text' : value === 100 ? 'text-success' : smallRateToneClass(value));
-
 const RateText = ({ value }: { value: number | null }) =>
   value === null
-    ? <span className="text-text-muted">No runs</span>
-    : <span className={cn('font-bold tabular-nums', rateTone(value))}>{value}%</span>;
+    ? <span className="text-text-muted">No runs yet</span>
+    : <span className={cn('font-bold tabular-nums', smallRateToneClass(value))}>{value}%</span>;
 
-const NameCell = ({ definition, selectionMode, selected, onToggle, onOpen, stretch = false }: {
+export const StatusDot = ({ definition }: { definition: ChecklistDefinition }) => (
+  <DefinitionStatePill state={definitionState(definition)} />
+);
+
+const NameCell = ({ definition, selectionMode, selected, onToggle, onOpen }: {
   definition: ChecklistDefinition;
   selectionMode: boolean;
   selected: boolean;
   onToggle: () => void;
   onOpen: () => void;
-  stretch?: boolean;
 }) => (
-  <div className={cn('flex min-w-0 gap-3', stretch ? 'items-start' : 'items-center')}>
-    {selectionMode && !stretch && <SelectBox selected={selected} label={`Select ${definition.name}`} />}
-    {!stretch && !selectionMode && <ChecklistIconTile icon={CHECKLIST_ICON_MAP[definition.icon]} name={definition.name} size="dot" />}
+  <div className="flex min-w-0 items-start gap-3">
+    {selectionMode && <SelectBox selected={selected} label={`Select ${definition.name}`} />}
     <button
       type="button"
       onClick={selectionMode ? onToggle : onOpen}
       aria-pressed={selectionMode ? selected : undefined}
       title={definition.name}
-      data-card-open={stretch || undefined}
-      className={cn(
-        'min-w-0 break-words text-sm font-display font-bold leading-snug text-text line-clamp-3',
-        'cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
-        stretch && 'after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-primary-500/40',
-      )}
+      data-view-key={definition.id}
+      className="min-w-0 cursor-pointer break-words text-left text-sm font-display font-bold leading-snug text-text outline-none line-clamp-2 focus-visible:ring-2 focus-visible:ring-primary-500/40"
     >
       {definition.name}
     </button>
   </div>
 );
 
-const TableRow = memo(({ definition, selectionMode, selected, onToggle, onOpen }: { definition: ChecklistDefinition; selectionMode: boolean; selected: boolean; onToggle: (id: string) => void; onOpen: (id: string) => void }) => {
+const TableRow = memo(({ definition, storeNames, selectionMode, selected, onToggle, onOpen }: { definition: ChecklistDefinition; storeNames: ReadonlyMap<string, string>; selectionMode: boolean; selected: boolean; onToggle: (id: string) => void; onOpen: (id: string) => void }) => {
   const { remove, isDeleting } = useDefinitionDelete(definition);
   const firstDepartment = definition.departmentNames[0];
   const moreDepartments = definition.departmentNames.length - 1;
   return (
-    <tr className={cn(TR_CLASS, 'cursor-default transition-colors duration-150 hover:bg-surface-hover/60', selected && 'bg-primary-500/5 hover:bg-primary-500/8', isDeleting && 'pointer-events-none opacity-50')}>
+    <tr className={cn(TR_CLASS, 'cursor-default transition-colors duration-150 hover:bg-surface-hover/60 even:bg-surface-hover/30', selected && 'bg-primary-500/5 hover:bg-primary-500/8', isDeleting && 'pointer-events-none opacity-50')}>
       <td className={cn(TD_CLASS, TD_STICKY_CLASS, FIRST_COL_WIDTH_CLASS)}>
         <NameCell definition={definition} selectionMode={selectionMode} selected={selected} onToggle={() => onToggle(definition.id)} onOpen={() => onOpen(definition.id)} />
       </td>
-      <td className={cn(TD_CLASS, 'xl:whitespace-nowrap')}>{scheduleLabel(definition)}</td>
-      <td className={cn(TD_CLASS, NUM_CLASS, 'max-lg:hidden')}>{definition.storeIds.length}</td>
-      <td className={cn(TD_CLASS, NUM_CLASS, 'max-lg:hidden')}>{definition.items.length}</td>
-      <td className={cn(TD_CLASS, 'max-xl:hidden')}>
+      <td title={longScheduleLabel(definition)} className={cn(TD_CLASS, 'whitespace-nowrap')}>{compactScheduleLabel(definition)}</td>
+      <td className={cn(TD_CLASS, 'whitespace-nowrap')}>{storesLabel(definition.storeIds, storeNames)}</td>
+      <td className={cn(TD_CLASS, NUM_CLASS)}>{definition.items.length}</td>
+      <td className={TD_CLASS}>
         {firstDepartment ? (
           <span className="flex items-center gap-1.5">
             <DepartmentChip name={firstDepartment} />
             {moreDepartments > 0 && <span className="t-meta tabular-nums text-text-muted">+{moreDepartments}</span>}
           </span>
+        ) : definition.assigneeIds.length > 0 ? (
+          <span className="text-text-muted">None</span>
+        ) : selectionMode ? (
+          <span className="text-text-muted">Nobody yet</span>
         ) : (
-          <span className="text-text-muted">{definition.assigneeIds.length === 0 ? 'Nobody yet' : 'None'}</span>
+          <NobodyYet definition={definition} />
         )}
       </td>
+      <td className={TD_CLASS}><StatusDot definition={definition} /></td>
       <td className={cn(TD_CLASS, NUM_CLASS)}><RateText value={rateOf(definition)} /></td>
-      <td className={TD_CLASS}>{selectionMode ? null : <DefinitionActions definition={definition} onDelete={() => { void remove(); }} deleting={isDeleting} compact />}</td>
+      <td className={TD_CLASS}>{selectionMode ? null : <DefinitionActions definition={definition} onDelete={() => { void remove(); }} deleting={isDeleting} />}</td>
     </tr>
   );
 });
 TableRow.displayName = 'DefinitionTableRow';
 
-/** Quiet header: a soft band instead of the solid one. */
-const HEAD_CLASS = cn(TH_CLASS, 'bg-surface-hover text-text-muted');
-
-export const ChecklistDefinitionTable = memo(({ definitions, selectionMode, selection, onToggleSelected, onOpen }: DefinitionViewProps) => (
-  <div className={cn(TABLE_FRAME_CLASS, 'rounded-2xl')}>
-    <table className="w-full min-w-[34rem] lg:min-w-[42rem] border-collapse">
+export const ChecklistDefinitionTable = memo(({ definitions, storeNames, selectionMode, selection, onToggleSelected, onOpen, lead }: DefinitionViewProps) => (
+  <div className={TABLE_FRAME_CLASS}>
+    <table className="w-full min-w-[52rem] border-collapse">
       <caption className="sr-only">Recurring checklists</caption>
       <thead>
         <tr>
-          <th scope="col" className={cn(HEAD_CLASS, TH_CORNER_CLASS)}>Checklist</th>
-          <th scope="col" className={HEAD_CLASS}>Repeats</th>
-          <th scope="col" className={cn(HEAD_CLASS, 'text-right max-lg:hidden')}>Stores</th>
-          <th scope="col" className={cn(HEAD_CLASS, 'text-right max-lg:hidden')}>Questions</th>
-          <th scope="col" className={cn(HEAD_CLASS, 'max-xl:hidden')}>Department</th>
-          <th scope="col" className={cn(HEAD_CLASS, 'text-right')}>Completion</th>
-          <th scope="col" className={cn(HEAD_CLASS, 'pr-14 text-right')}>Status</th>
+          <th scope="col" className={cn(TH_CLASS, TH_CORNER_CLASS)}>Checklist</th>
+          <th scope="col" className={TH_CLASS}>Repeats</th>
+          <th scope="col" className={TH_CLASS}>Stores</th>
+          <th scope="col" className={cn(TH_CLASS, 'text-right')}>Questions</th>
+          <th scope="col" className={TH_CLASS}>Department</th>
+          <th scope="col" className={TH_CLASS}>Status</th>
+          <th scope="col" className={cn(TH_CLASS, 'text-right')}>Completion</th>
+          <th scope="col" className={TH_CLASS}><span className="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody>
+        {lead}
         {definitions.map((d) => (
-          <TableRow key={d.id} definition={d} selectionMode={selectionMode} selected={selection.has(d.id)} onToggle={onToggleSelected} onOpen={onOpen} />
+          <TableRow key={d.id} definition={d} storeNames={storeNames} selectionMode={selectionMode} selected={selection.has(d.id)} onToggle={onToggleSelected} onOpen={onOpen} />
         ))}
       </tbody>
     </table>
@@ -137,30 +139,25 @@ export const ChecklistDefinitionTable = memo(({ definitions, selectionMode, sele
 ));
 ChecklistDefinitionTable.displayName = 'ChecklistDefinitionTable';
 
-const RING_R = 15;
-const RING_LENGTH = 2 * Math.PI * RING_R;
-const ringTone = (value: number) => (value === 100 ? 'stroke-success' : value >= 40 ? 'stroke-primary-500' : 'stroke-warning');
+const ringTone = (value: number) => {
+  const tone = smallRateToneClass(value);
+  return tone === 'text-text-secondary' ? 'text-primary-500' : tone;
+};
 
-const CompletionRing = ({ value }: { value: number | null }) => (
-  <span className="relative flex size-9 shrink-0 items-center justify-center" aria-hidden="true">
-    <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90" fill="none" strokeWidth={3}>
-      <circle cx={18} cy={18} r={RING_R} className="stroke-border/60" />
-      {!!value && <circle cx={18} cy={18} r={RING_R} strokeLinecap="round" strokeDasharray={`${(value / 100) * RING_LENGTH} ${RING_LENGTH}`} className={cn('transition-[stroke-dasharray] duration-200 ease-out', ringTone(value))} />}
+/** How much of the latest run was done: a thin ring with the figure inside. */
+const CompletionRing = ({ value }: { value: number }) => (
+  <span role="img" aria-label={`${value}% done on the latest run`} title={`${value}% done on the latest run`} className="relative flex size-11 shrink-0 sm:size-12 items-center justify-center">
+    <svg viewBox="0 0 48 48" fill="none" strokeWidth="3" className="absolute inset-0 -rotate-90" aria-hidden="true">
+      <circle cx="24" cy="24" r="22" className="stroke-border/70" />
+      {value > 0 && (
+        <circle cx="24" cy="24" r="22" pathLength="100" strokeDasharray={`${value} 100`} strokeLinecap="round" stroke="currentColor" className={ringTone(value)} />
+      )}
     </svg>
-    {value === 100
-      ? <Check size={14} className="text-success" />
-      : <span className={cn('t-meta font-display tabular-nums', value === null ? 'text-text-light' : 'font-bold text-text')}>{value ?? '–'}</span>}
+    <span className={cn('t-meta font-display font-bold tabular-nums', ringTone(value) === 'text-danger' ? 'text-danger' : 'text-text')}>{value}%</span>
   </span>
 );
 
-const progressLabel = (d: ChecklistDefinition): string => {
-  const rate = rateOf(d);
-  if (rate === null) return 'No runs yet';
-  return `${rate}% done${d.currentRate === null ? ' overall' : ''}`;
-};
-
 const MAX_FACES = 3;
-const CARD_FACES = 2;
 
 const namesLabel = (names: readonly string[]): string => {
   if (names.length <= MAX_FACES) return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
@@ -177,74 +174,67 @@ const AssigneeFaces = ({ ids, people }: { ids: readonly string[]; people?: Reado
   const label = `Assigned to ${namesLabel(faces.map((f) => f.name))}`;
   return (
     <span role="img" aria-label={label} title={label} className="flex shrink-0">
-      <AvatarStack people={faces} max={faces.length > MAX_FACES ? CARD_FACES : MAX_FACES} size="sm" className="-space-x-1" />
+      <AvatarStack people={faces} max={MAX_FACES} size="sm" className="-space-x-1" />
     </span>
   );
 };
 
-const ListRow = memo(({ definition, people, selectionMode, selected, onToggle, onOpen }: { definition: ChecklistDefinition; people?: ReadonlyMap<string, AssigneeFace>; selectionMode: boolean; selected: boolean; onToggle: (id: string) => void; onOpen: (id: string) => void }) => {
+const ListRow = memo(({ definition, people, storeNames, selectionMode, selected, onToggle, onOpen }: { definition: ChecklistDefinition; people?: ReadonlyMap<string, AssigneeFace>; storeNames: ReadonlyMap<string, string>; selectionMode: boolean; selected: boolean; onToggle: (id: string) => void; onOpen: (id: string) => void }) => {
   const { remove, isDeleting } = useDefinitionDelete(definition);
   const state = definitionState(definition);
-  const { user } = useAuth();
-  const canManage = user?.role === 'ADMIN' || user?.role === 'PC';
-  const schedule = longScheduleLabel(definition);
-  // The title's stretched ::after is meant to cover the card, but phone browsers send a tap on the footer text to that
-  // text instead, so the card opens nothing. Handle taps on the card itself; the title button stays the keyboard path.
-  // Taps on the toggle, menu and other controls are theirs, and clicks from portals (menu items, dialogs) are ignored.
-  const openFromCard = (e: MouseEvent<HTMLLIElement>) => {
-    const target = e.target as HTMLElement;
-    if (!e.currentTarget.contains(target)) return;
-    if (target.closest('button, a, input, label, [role="switch"], [role="menuitem"]')) return;
-    if (selectionMode) onToggle(definition.id); else onOpen(definition.id);
-  };
+  const rate = rateOf(definition);
+  const draftCard = state === 'draft' ? CHECKLIST_DRAFT_CARD : null;
+  const press = () => (selectionMode ? onToggle(definition.id) : onOpen(definition.id));
   return (
-    <li onClick={openFromCard} className={cn(
-      'relative flex h-full cursor-pointer flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-4',
-      // Press feedback only when the card itself is pressed (its stretched title button), never when the toggle or menu is.
-      'transition-[border-color,background-color,transform] duration-200 ease-out hover:border-primary-500/40 has-[[data-card-open]:active]:scale-[0.985]',
+    <li onClick={onCardPress(press)} className={cn(
+      CHECKLIST_CARD_CLASS,
+      draftCard?.card,
       selected && 'border-primary-500 bg-primary-500/5',
       isDeleting && 'pointer-events-none opacity-50',
     )}>
-      <div className="flex items-start gap-3">
-        {selectionMode
-          ? <span className="flex size-10 shrink-0 items-center justify-center"><SelectBox selected={selected} label={`Select ${definition.name}`} /></span>
-          : <ChecklistIconTile icon={CHECKLIST_ICON_MAP[definition.icon]} name={definition.name} className="rounded-full" />}
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <NameCell
-            definition={definition}
-            selectionMode={selectionMode}
-            selected={selected}
-            onToggle={() => onToggle(definition.id)}
-            onOpen={() => onOpen(definition.id)}
-            stretch
-          />
-          <p className="line-clamp-2 break-words t-meta font-display text-text-muted" title={schedule}>{scheduleLabel(definition)}</p>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-none sm:gap-1">
+        <div className={cn('flex items-center gap-2 sm:min-h-7 sm:pr-8', draftCard?.top)}>
+          <span title={longScheduleLabel(definition)} className={cn('min-w-0 t-meta font-display font-semibold text-primary-700 sm:flex-1 dark:text-primary-300', draftCard && 'flex-1')}>{compactScheduleLabel(definition)}</span>
+          <DefinitionStatePill state={state} className={draftCard ? undefined : 'max-sm:h-6'} />
         </div>
-        {selectionMode ? null : <DefinitionActions definition={definition} onDelete={() => { void remove(); }} deleting={isDeleting} compact hideAddPeople />}
+        <button
+          type="button"
+          onClick={press}
+          aria-pressed={selectionMode ? selected : undefined}
+          title={definition.name}
+          data-card-open
+          data-view-key={definition.id}
+          className={cn(CHECKLIST_CARD_TITLE_CLASS, state === 'paused' ? 'text-text-secondary' : 'text-text')}
+        >
+          {definition.name}
+        </button>
+        <span className="t-meta text-text-muted">{storesLabel(definition.storeIds, storeNames)}, {plural(definition.items.length, 'question')}</span>
       </div>
 
-      {/* How the current run is going, how big the checklist is, and who fills it in. */}
-      <div className="mt-auto flex min-w-0 items-center gap-3 border-t border-border/50 pt-3">
-        {state !== 'draft' && <CompletionRing value={rateOf(definition)} />}
-        <div className="flex min-w-0 flex-1 flex-col">
-          {state !== 'draft' && <span className="t-meta font-display font-semibold text-text">{progressLabel(definition)}</span>}
-          <span className="t-meta font-display text-text-muted">
-            {plural(definition.storeIds.length, 'store')} · {plural(definition.items.length, 'question')}
-          </span>
-        </div>
-        {state === 'draft' && canManage && !selectionMode
-          ? <AddPeopleButton id={definition.id} />
-          : <AssigneeFaces ids={definition.assigneeIds} people={people} />}
+      <div className="flex shrink-0 items-center gap-3 sm:mt-auto sm:min-h-12">
+        {state === 'draft' ? (selectionMode ? null : <NobodyYet definition={definition} />) : (
+          <>
+            <span className="hidden sm:flex"><AssigneeFaces ids={definition.assigneeIds} people={people} /></span>
+            <span className="ml-auto flex">{rate === null ? <span className="t-meta text-text-muted">No runs yet</span> : <CompletionRing value={rate} />}</span>
+          </>
+        )}
       </div>
+
+      {selectionMode ? (
+        <span className={cn('flex px-2 sm:absolute sm:right-4 sm:top-4 sm:px-0', draftCard && 'max-sm:absolute max-sm:right-1 max-sm:top-3.5')}><SelectBox selected={selected} label={`Select ${definition.name}`} /></span>
+      ) : (
+        <span className={cn('z-10 flex sm:absolute sm:right-1.5 sm:top-3 sm:pointer-coarse:top-2', draftCard?.corner)}><DefinitionMenu definition={definition} onDelete={() => { void remove(); }} deleting={isDeleting} withPause /></span>
+      )}
     </li>
   );
 });
 ListRow.displayName = 'DefinitionListRow';
 
-export const ChecklistDefinitionRows = memo(({ definitions, people, selectionMode, selection, onToggleSelected, onOpen }: DefinitionViewProps) => (
-  <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+export const ChecklistDefinitionRows = memo(({ definitions, people, storeNames, selectionMode, selection, onToggleSelected, onOpen, lead }: DefinitionViewProps) => (
+  <ul className={CHECKLIST_CARD_GRID}>
+    {lead}
     {definitions.map((d) => (
-      <ListRow key={d.id} definition={d} people={people} selectionMode={selectionMode} selected={selection.has(d.id)} onToggle={onToggleSelected} onOpen={onOpen} />
+      <ListRow key={d.id} definition={d} people={people} storeNames={storeNames} selectionMode={selectionMode} selected={selection.has(d.id)} onToggle={onToggleSelected} onOpen={onOpen} />
     ))}
   </ul>
 ));

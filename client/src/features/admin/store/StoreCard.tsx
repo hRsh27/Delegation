@@ -1,18 +1,26 @@
 import { memo } from 'react';
 import { Link } from 'react-router';
-import { CalendarOff, CircleOff, CirclePower, Hash, MapPin, Store as StoreIcon } from 'lucide-react';
+import { Building2, CalendarOff, CircleOff, CirclePower, Hash, MapPin, Store as StoreIcon, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { BadgeBandLabel, BadgeIconTile, CountUp, EntityCardActions, IdBadge, IdBadgeSkeleton, StatePill, badgeTone, formatWeekdays } from '../../../components';
+import {
+  AvatarStack, BadgeIconTile, CardFact, CardFacts, CompactCard, CompactCardSkeleton, COMPACT_CARD_ACTION, COMPACT_CARD_TITLE,
+  EntityCardActions, MUTED_TONE, StatePill, badgeTone, formatWeekdays,
+} from '../../../components';
+import type { Department } from '../../../api/departments';
+import { departmentPath } from '../../departments/departmentOptions';
 import type { Store } from '../../../api/stores';
 import type { ExplorerRow } from '../../../api/scores';
-import { ScoreStrip, STAT_STRIP, StatBlock } from '../directory/orgScores';
+import type { Face } from '../orgFaces';
+import { ScoreDial, ScoreLine } from '../directory/orgScores';
 import { scoresHref } from '../directory/orgScoreData';
 
 interface StoreCardProps {
   store: Store;
   activeCount: number | null | undefined;
   inactiveCount: number;
-  departmentCount: number | undefined;
+  /** This store's departments, A-Z; undefined while they load. */
+  departments: readonly Department[] | undefined;
+  faces: Face[] | undefined;
   score: ExplorerRow | null | undefined;
   scoreWindow: { from: string; to: string; failed: boolean };
   isUpdating: boolean;
@@ -22,81 +30,68 @@ interface StoreCardProps {
   onDelete?: (store: Store) => void;
 }
 
+const tabHref = (tab: string, storeId: string) => `?${new URLSearchParams({ tab, store: storeId }).toString()}`;
+
 export const StoreCard = memo(({
-  store, activeCount, inactiveCount, departmentCount, score, scoreWindow,
+  store, activeCount, inactiveCount, departments, faces, score, scoreWindow,
   isUpdating, isDeleting, onToggleActive, onEdit, onDelete,
 }: StoreCardProps) => {
-  const href = scoresHref('store', store.id, store.name, scoreWindow.from, scoreWindow.to);
-  const tone = badgeTone(store.id);
+  const staffText = typeof activeCount === 'number' ? `${activeCount} staff` : undefined;
+  const departmentText = departments && `${departments.length} ${departments.length === 1 ? 'department' : 'departments'}`;
   return (
-    <IdBadge
-      tone={tone}
-      muted={!store.isActive}
-      busy={isDeleting || isUpdating}
-      band={store.code && <BadgeBandLabel icon={<Hash />} label={store.code} title={`Store code ${store.code}`} />}
-      actions={
-        <EntityCardActions
-          onEdit={() => onEdit(store)}
-          onDelete={onDelete ? () => onDelete(store) : undefined}
-          isDeleting={isDeleting}
-          editLabel={`Edit ${store.name}`}
-          deleteLabel={`Delete ${store.name}`}
-          extraItems={[{ label: store.isActive ? 'Deactivate' : 'Activate', icon: store.isActive ? CircleOff : CirclePower, onClick: () => onToggleActive(store) }]}
-        />
-      }
-      leadShape="square"
-      lead={<BadgeIconTile icon={StoreIcon} tone={tone} />}
-      aside={!store.isActive && <StatePill tone="off" label="Inactive" />}
-    >
-      <div className="flex min-w-0 flex-col gap-1">
-        <h3 className="min-w-0">
-          <Link
-            viewTransition
-            to={href}
-            title={store.name}
-            className={cn(
-              'block t-card font-display font-bold leading-snug line-clamp-2 break-words outline-none transition-colors duration-150 group-hover:text-primary-600 dark:group-hover:text-primary-400',
-              'after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-primary-500/50',
-              store.isActive ? 'text-text' : 'text-text-secondary',
-            )}
-          >
-            {store.name}
-          </Link>
-        </h3>
-        <p className={cn('flex min-w-0 items-center gap-1.5 t-meta font-display', store.address ? 'text-text-muted' : 'text-text-light')} title={store.address || undefined}>
-          <MapPin className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">{store.address || 'No address'}</span>
-        </p>
-        {!!store.weekOffDays?.length && (
-          <p className="flex items-center gap-1.5 t-meta font-display text-text-muted" title="Weekly day off for this store">
-            <CalendarOff className="size-3.5 shrink-0" aria-hidden />
-            Off {formatWeekdays(store.weekOffDays)}
-          </p>
-        )}
+  <CompactCard
+    busy={isDeleting || isUpdating}
+    lead={<BadgeIconTile icon={StoreIcon} tone={store.isActive ? badgeTone(store.id) : MUTED_TONE} size="md" />}
+    title={
+      <Link
+        viewTransition
+        to={scoresHref('store', store.id, store.name, scoreWindow.from, scoreWindow.to)}
+        className={cn(COMPACT_CARD_TITLE, 'group-hover:text-primary-600 dark:group-hover:text-primary-300', store.isActive ? 'text-text' : 'text-text-muted')}
+      >
+        {store.name}
+      </Link>
+    }
+    tags={store.isActive ? faces && faces.length > 0 && <AvatarStack people={faces} max={5} size="sm" className="-space-x-1" /> : <StatePill tone="off" label="Inactive" />}
+    phoneLine={[staffText, departmentText, !store.isActive && 'Inactive']}
+    phoneAside={<ScoreDial kind="store" id={store.id} name={store.name} row={score} from={scoreWindow.from} to={scoreWindow.to} failed={scoreWindow.failed} />}
+    menu={
+      <EntityCardActions
+        onEdit={() => onEdit(store)}
+        onDelete={onDelete ? () => onDelete(store) : undefined}
+        isDeleting={isDeleting}
+        editLabel={`Edit ${store.name}`}
+        deleteLabel={`Delete ${store.name}`}
+        extraItems={[
+          { label: 'See its people', icon: Users, to: tabHref('users', store.id) },
+          { label: 'See its departments', icon: Building2, to: tabHref('departments', store.id) },
+          { label: store.isActive ? 'Deactivate' : 'Activate', icon: store.isActive ? CircleOff : CirclePower, onClick: () => onToggleActive(store) },
+        ]}
+      />
+    }
+    footer={
+      <div className="grid grid-cols-2 divide-x divide-border">
+        <Link viewTransition to={tabHref('users', store.id)} className={COMPACT_CARD_ACTION} aria-label={`Open the people in ${store.name}`} title={inactiveCount > 0 ? `${inactiveCount} more deactivated` : undefined}>
+          <Users aria-hidden />
+          <span className="tabular-nums">{staffText ?? 'Staff'}</span>
+        </Link>
+        <Link viewTransition to={tabHref('departments', store.id)} className={COMPACT_CARD_ACTION} aria-label={`Open the departments in ${store.name}`} title={departments?.map(departmentPath).join(', ') || undefined}>
+          <Building2 aria-hidden />
+          <span className="truncate tabular-nums">{departmentText ?? 'Departments'}</span>
+        </Link>
       </div>
-
-      <div className={STAT_STRIP}>
-        <StatBlock
-          tone="coral"
-          label="Staff"
-          value={typeof activeCount === 'number' ? <CountUp value={activeCount} fromZero /> : '-'}
-          caption={inactiveCount > 0 ? `${inactiveCount} off` : null}
-          loading={activeCount === undefined}
-        />
-        <StatBlock
-          tone="primary"
-          label={departmentCount === 1 ? 'Department' : 'Departments'}
-          value={typeof departmentCount === 'number' ? <CountUp value={departmentCount} fromZero /> : '-'}
-          loading={departmentCount === undefined}
-        />
-      </div>
-
-      <div className="mt-auto">
-        <ScoreStrip kind="store" id={store.id} name={store.name} row={score} from={scoreWindow.from} to={scoreWindow.to} failed={scoreWindow.failed} />
-      </div>
-    </IdBadge>
+    }
+  >
+    <CardFacts>
+      <CardFact wide icon={MapPin} name="Address" quiet={!store.address} title={store.address || undefined}>{store.address || 'No address'}</CardFact>
+      <CardFact icon={Hash} name="Store code" quiet={!store.code}>{store.code || 'No code'}</CardFact>
+      <CardFact icon={CalendarOff} name="Weekly day off" quiet={!store.weekOffDays?.length}>{store.weekOffDays?.length ? `Off ${formatWeekdays(store.weekOffDays)}` : 'Open all week'}</CardFact>
+    </CardFacts>
+    <div className="mt-auto flex min-h-11 items-center">
+      <ScoreLine kind="store" id={store.id} name={store.name} row={score} from={scoreWindow.from} to={scoreWindow.to} failed={scoreWindow.failed} />
+    </div>
+  </CompactCard>
   );
 });
 StoreCard.displayName = 'StoreCard';
 
-export const StoreCardSkeleton = () => <IdBadgeSkeleton leadShape="square" />;
+export const StoreCardSkeleton = () => <CompactCardSkeleton square facts={3} />;
