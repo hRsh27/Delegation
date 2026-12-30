@@ -145,12 +145,11 @@ const StepTimeline = ({ steps, current, states, onSelect, className }: VariantPr
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={`Step ${current + 1} of ${steps.length}: ${step.label}. ${open ? 'Hide' : 'Show'} all steps`}
-        className={cn('flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border/60 bg-surface px-3 py-2 text-left transition-colors duration-200 ease-out hover:border-border-hover', FOCUS)}
+        className={cn('flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-full border border-border/60 bg-surface py-2 pl-2 pr-3 text-left transition-colors duration-200 ease-out hover:border-border-hover', FOCUS)}
       >
         <StepDot index={current} state="current" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="t-card font-display font-bold text-text">{step.label}</span>
-          {step.description && <span className="hidden t-meta text-text-muted sm:block">{step.description}</span>}
         </span>
         <span className="flex shrink-0 items-center gap-1 rounded-full bg-sky-brand/10 px-2 py-1 t-meta font-display font-semibold tabular-nums text-sky-brand-text">
           {current + 1}/{steps.length}
@@ -163,10 +162,10 @@ const StepTimeline = ({ steps, current, states, onSelect, className }: VariantPr
         ))}
       </ol>
       {open && (
-        <ol className="flex flex-col gap-1 rounded-xl border border-border/60 bg-surface p-1">
+        <ol className="flex flex-col gap-1 rounded-2xl border border-border/60 bg-surface p-2">
           {steps.map((item, index) => (
             <li key={item.label}>
-              <StepRow index={index} step={item} state={states[index]} onSelect={pick} className="min-h-11 rounded-lg px-2 py-1.5" />
+              <StepRow index={index} step={item} state={states[index]} onSelect={pick} className="min-h-11 rounded-xl px-2 py-1.5" />
             </li>
           ))}
         </ol>

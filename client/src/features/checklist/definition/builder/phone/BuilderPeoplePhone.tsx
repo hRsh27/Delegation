@@ -30,23 +30,23 @@ const MODE_OPTIONS: { value: ChecklistResponseMode; label: string }[] = [
 ];
 
 const MODE_HINT: Record<ChecklistResponseMode, string> = {
-  SHARED: 'One per store. The first person to finish completes it for everyone.',
+  SHARED: 'One per store. Whoever finishes first completes it for all.',
   PER_DEPARTMENT: 'Each department fills its own copy.',
   PER_USER: 'Everyone fills their own copy.',
 };
 
 const Block = ({ title, count, children }: { title: string; count?: number; children: ReactNode }) => (
   <section aria-label={title} className="flex flex-col gap-2">
-    <h3 className="t-section font-display font-bold text-text">
+    <h3 className="flex items-center gap-2 t-card font-display font-bold text-text">
       {title}
-      {!!count && <span className="t-meta font-medium tabular-nums text-text-muted"> {count}</span>}
+      {!!count && <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-surface-hover px-2 t-meta tabular-nums text-text-secondary">{count}</span>}
     </h3>
     {children}
   </section>
 );
 
 const AddButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
-  <Button variant="outline" onClick={onClick} className="w-full">
+  <Button variant="outline" onClick={onClick} className="w-full rounded-full">
     <Plus size={16} aria-hidden="true" />
     {label}
   </Button>
@@ -62,26 +62,26 @@ export const BuilderPeoplePhone = ({
   const close = () => setPicking(null);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <Block title="Who fills it in" count={shown.length}>
         {shown.length === 0 && (
-          <NoticeBanner tone="warning" icon={PauseCircle}>Nobody picked yet. It is saved as a draft and goes live when you add people.</NoticeBanner>
+          <NoticeBanner tone="warning" icon={PauseCircle}>Nobody picked yet, so it saves as a draft.</NoticeBanner>
         )}
         {hidden.length > 0 && <HiddenPeopleNotice message={hiddenMessage} onRemove={() => onAssigneeIdsChange(shown)} />}
         <PersonRows ids={shown} label="People who fill it in" onRemove={(id) => onAssigneeIdsChange(assigneeIds.filter((a) => a !== id))} />
-        <AddButton label="Add people or a department" onClick={() => setPicking('assignees')} />
+        <AddButton label="Add people" onClick={() => setPicking('assignees')} />
       </Block>
 
       <Block title="Copies">
         <Segmented label="How many copies" value={responseMode} onChange={onResponseModeChange} options={MODE_OPTIONS} className="w-full [&_[role=radio]]:flex-1 [&_[role=radio]]:px-2" />
-        <p className="text-sm text-text-muted" aria-live="polite">
+        <p className="t-meta text-text-muted" aria-live="polite">
           {MODE_HINT[responseMode]}
-          {copies > 0 && ` That makes ${countText(copies, 'copy', 'copies')} each time.`}
+          {copies > 0 && ` ${countText(copies, 'copy', 'copies')} each time.`}
         </p>
       </Block>
 
       <Block title="Who reviews it" count={reviewers.length}>
-        <p className="text-sm text-text-muted">The department head first, then PC. Anyone you add can review too.</p>
+        <p className="t-meta text-text-muted">Department head, then PC, plus anyone you add.</p>
         {goneReviewers.length > 0 && (
           <HiddenPeopleNotice
             message={`${peopleCount(goneReviewers.length)} ${goneReviewers.length === 1 ? 'is' : 'are'} no longer active and can't review.`}

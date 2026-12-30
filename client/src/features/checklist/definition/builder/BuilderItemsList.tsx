@@ -303,7 +303,7 @@ export const BuilderItemsList = ({
           {unnamedCount > 0 && <span className="t-meta font-medium text-danger"> · {unnamedCount} unnamed</span>}
         </h3>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={onPreviewAll} className="@3xl/questions:hidden">
+          <Button variant="outline" size="sm" onClick={onPreviewAll} className="rounded-full @3xl/questions:hidden">
             <Smartphone size={14} aria-hidden />
             Preview
           </Button>
@@ -374,11 +374,11 @@ export const BuilderItemsList = ({
 
       {phone && !namingSection && (
         <div className="grid grid-cols-2 gap-2 pt-2">
-          <Button variant="outline" onClick={() => onAddQuestion(sections.at(-1) ?? null)}>
+          <Button variant="outline" className="rounded-full" onClick={() => onAddQuestion(sections.at(-1) ?? null)}>
             <Plus size={16} aria-hidden />
             Add question
           </Button>
-          <Button variant="ghost" onClick={() => setNamingSection(true)}>Add section</Button>
+          <Button variant="ghost" className="rounded-full" onClick={() => setNamingSection(true)}>Add section</Button>
         </div>
       )}
       {(!phone || namingSection) && <div className="flex flex-col gap-1">
@@ -396,7 +396,7 @@ export const BuilderItemsList = ({
             placeholder="New section, e.g. Opening"
             className="h-11 rounded-lg px-3 text-sm font-display sm:h-10"
           />
-          <Button variant="outline" onClick={handleAddSection} disabled={!newSectionName.trim() || isDuplicateSectionName} className="shrink-0 px-4">
+          <Button variant="outline" onClick={handleAddSection} disabled={!newSectionName.trim() || isDuplicateSectionName} className="shrink-0 rounded-full px-4">
             <Plus size={14} aria-hidden />
             Add section
           </Button>

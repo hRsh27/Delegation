@@ -14,7 +14,7 @@ import { questionTypeOf } from './questionTypes';
 import { questionFieldId, questionToggleId } from './reveal';
 
 const ICON_BUTTON =
-  'flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:h-9 sm:w-9 pointer-coarse:h-11 pointer-coarse:w-11';
+  'flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:h-9 sm:w-9 pointer-coarse:h-11 pointer-coarse:w-11';
 
 interface QuestionRowProps {
   draft: ItemDraft;
@@ -30,7 +30,7 @@ interface QuestionRowProps {
 }
 
 /** Each setting as its own small tag, so a long list wraps between facts instead of mid-phrase. */
-const FACT = 'inline-flex items-center rounded-md bg-surface-hover/80 px-1.5 py-0.5 t-meta leading-tight text-text-muted';
+const FACT = 'inline-flex items-center rounded-full bg-surface-hover/80 px-2 py-0.5 t-meta leading-tight text-text-muted';
 
 const QuestionFacts = ({ draft, index }: { draft: ItemDraft; index: number }) => (
   <span className="flex flex-wrap items-center gap-1">

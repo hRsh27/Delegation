@@ -49,7 +49,7 @@ const SaveStatus = ({ state }: { state: SaveState }) => (
 const submitLabel = ({ saving, hasPeople, isEditing }: { saving: boolean; hasPeople: boolean; isEditing: boolean }) =>
   [saving && 'Saving…', !hasPeople && 'Save as draft', isEditing && 'Save changes', 'Create checklist'].find(Boolean);
 
-const TOUCH = 'font-display pointer-coarse:h-11';
+const TOUCH = 'rounded-full font-display pointer-coarse:h-11';
 
 export const BuilderFooter = ({
   above, step, stepCount, stepValid, blockReason, isEditing, isDirty, canSubmit, hasPeople, hasName, savedDraftId,
