@@ -32,7 +32,7 @@ export const SelfCompleteAllAction = ({ instanceId, openCount, onDone }: { insta
         size="md"
         icon={<ListChecks className="size-5" />}
         title={`Close ${openCount} remaining ${openCount === 1 ? 'question' : 'questions'}?`}
-        description="Each one gets its good answer, critical questions included, so they count towards your compliance. A question still waiting on a photo is marked done but left out of the score, because nobody can take that photo for you. It is then submitted, and your reason is kept in the audit log."
+        description="Each one gets its good answer and counts in your compliance. A question that still needs a photo is left out of the score. The checklist is then submitted."
         footer={
           <div className="flex w-full items-center justify-end gap-2">
             <Button variant="ghost" onClick={close} disabled={completeAll.isPending}>Cancel</Button>

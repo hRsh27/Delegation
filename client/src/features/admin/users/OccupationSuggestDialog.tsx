@@ -188,6 +188,7 @@ export const OccupationSuggestDialog = ({ people, occupations, occupationNames, 
       icon={<BriefcaseBusiness className="size-5" />}
       title="Set occupations"
       description="Picked from the checklists each person fills. Change any that are wrong, then save."
+      hideDescriptionOnPhone
       contentClassName="h-[90dvh] sm:h-[min(90dvh,48rem)]"
       bodyClassName="gap-4"
       footer={(

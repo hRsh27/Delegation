@@ -24,6 +24,7 @@ import { readOneOf, useUrlSync } from '../../../lib/useUrlSync';
 import { useViewSwap } from '../../../lib/useViewSwap';
 import { ChecklistFilterSheet } from './list/ChecklistFilterSheet';
 import { matchingDrafts } from './list/matchingDrafts';
+import { useReturnToOpened } from './listReturn';
 import { useInstantSearch } from './list/useInstantSearch';
 import { ChecklistStatusFigures } from './list/ChecklistStatusFigures';
 import { ChecklistToolsMenu } from './list/ChecklistToolsMenu';
@@ -184,6 +185,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
     if (key !== 'view' && key !== 'group') setSelectedIds(new Set());
   };
   const { stageRef, swapView } = useViewSwap(view, (next) => setFilter('view', next));
+  useReturnToOpened(stageRef, !isLoadingList && hasRows);
   const changeFilter = <K extends keyof ListFilters>(key: K, value: ListFilters[K]) => {
     if (key === 'group') setFilter('group', value ? 'store' : '');
     else setFilter(key, key === 'recurrence' ? String(value).toLowerCase() : String(value));

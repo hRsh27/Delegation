@@ -825,6 +825,34 @@ button, a, summary, [role="button"], [role="tab"] {
   display: none;
 }
 
+/* A sheet rests on the keyboard and fits above it, so its fields and buttons stay in view. `lib/useKeyboardFlag.ts` measures it. */
+@media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
+  [data-slot='dialog-content'] {
+    transition: bottom 200ms ease-out;
+  }
+}
+
+/* The keyboard already covers the home indicator. */
+:root[data-keyboard='open'] {
+  --safe-bottom: 0px;
+}
+
+:root[data-keyboard='open'] :is([data-slot='dialog-content'], [data-slot='sheet-content']) {
+  bottom: var(--keyboard-inset, 0px);
+  max-height: var(--sheet-room, 92dvh);
+}
+
+/* Room for the field's own label and hint around it. */
+:is([data-slot='dialog-content'], [data-slot='sheet-content']) :is(input, textarea) {
+  scroll-margin-block: 3rem;
+}
+
+@media (max-width: 639px) {
+  :root[data-keyboard='open'] [data-slot='dialog-description'] {
+    display: none;
+  }
+}
+
 /* A page with its own bottom action bar (Next, Save) owns that spot: the floating reminder pill would sit on top of it. */
 :root:has(.app-action-bar) .app-reminder-pill {
   display: none;

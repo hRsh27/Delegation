@@ -37,7 +37,11 @@ export const isRunDetailPath = (pathname: string) => /^\/checklists\/[^/]+$/.tes
 
 export const hasBackArrow = (pathname: string) => segments(pathname).length > 1 && !isTabPath(pathname);
 
-export const parentPath = (pathname: string) => {
+const BUILDER = '/admin/scheduled-checklists/builder';
+
+export const parentPath = (pathname: string): string => {
+  // One step up from editing a checklist is the list, not an empty builder.
+  if (pathname.startsWith(`${BUILDER}/`)) return parentPath(BUILDER);
   const parts = segments(pathname).slice(0, -1);
   if (parts.length === 0 || (parts.length === 1 && parts[0] === 'admin')) return '/';
   return `/${parts.join('/')}`;

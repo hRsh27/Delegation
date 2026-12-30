@@ -55,7 +55,7 @@ export const WaiveAction = ({ instanceId, item }: WaiveActionProps) => {
         size="md"
         icon={<ShieldCheck className="size-5" />}
         title="Waive this question"
-        description="It will no longer count against compliance. The reason is shown to the person and kept in the audit log."
+        description="It will no longer count against compliance. The person sees your reason."
         footer={
           <div className="flex w-full items-center justify-end gap-2">
             <Button variant="ghost" onClick={close} disabled={waive.isPending}>Cancel</Button>

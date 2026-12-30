@@ -64,6 +64,7 @@ export const CategoryBulkForm = ({ categories, onClose, onDone }: CategoryBulkFo
       icon={<SlidersHorizontal className="size-5" />}
       title={`Edit ${count}`}
       description="Only what you change here is changed. The rest stays as it is on each one."
+      hideDescriptionOnPhone
       dirty={(changes > 0 || peopleMissing) && !update.isPending}
       draggable
       footer={

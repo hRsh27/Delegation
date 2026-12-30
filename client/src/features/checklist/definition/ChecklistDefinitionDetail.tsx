@@ -20,6 +20,7 @@ import {
   type InstanceProgressStatus,
 } from '../checklistDisplay';
 import { noRunReason, scheduleFacts } from './definitionSchedule';
+import { listPathAt, useRememberOpened } from './listReturn';
 import { StoreCompletionList } from './StoreCompletionList';
 import { NextExhibitionDialog } from './NextExhibitionDialog';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
@@ -103,6 +104,7 @@ const PageSkeleton = () => (
 
 export const ChecklistDefinitionDetail = () => {
   const { definitionId = '' } = useParams();
+  useRememberOpened(definitionId);
   const navigate = useNavigate();
   const { data: definition, isPending, isError, error, refetch } = useChecklistDefinitionQuery(definitionId);
   const isDeleted = error instanceof ApiError && error.status === 404;
@@ -135,7 +137,7 @@ export const ChecklistDefinitionDetail = () => {
           icon={ClipboardX}
           title="This checklist was deleted"
           description={'Its history is still on the Compliance Board. Turn on "Show deleted checklists" there to see it.'}
-          action={{ label: 'Back to Recurring Checklists', icon: ArrowLeft, onClick: () => navigate(LIST_PATH, { viewTransition: true }) }}
+          action={{ label: 'Back to Recurring Checklists', icon: ArrowLeft, onClick: () => navigate(listPathAt(), { viewTransition: true }) }}
         />
       </div>
     );
@@ -178,7 +180,7 @@ export const ChecklistDefinitionDetail = () => {
         items={[
           { label: 'Dashboard', to: '/' },
           { label: 'Admin', to: '/admin' },
-          { label: 'Recurring Checklists', to: LIST_PATH },
+          { label: 'Recurring Checklists', to: listPathAt(definition.id) },
           { label: definition.name },
         ]}
       />

@@ -23,8 +23,8 @@ export const BuilderHeader = ({ name, existing, copySource, onBack }: BuilderHea
     <button
       type="button"
       onClick={onBack}
-      aria-label="Back to Recurring Checklists"
-      title="Back to Recurring Checklists"
+      aria-label="Back"
+      title="Back"
       className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-secondary outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40"
     >
       <ArrowLeft size={18} aria-hidden="true" />

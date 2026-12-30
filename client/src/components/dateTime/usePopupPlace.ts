@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LIST_MAX_HEIGHT, LIST_MIN_HEIGHT, makeRoom, nudgeInto, placePopup, scrollingFormOf, settleNow, type Placement } from './popupPlacement';
 
 export type PopupAlign = 'start' | 'center' | 'end';
@@ -61,6 +61,14 @@ export const usePopupPlace = ({ enabled, open, align, list, maxHeight = list ? L
     popupRef.current = node;
     settle();
   }, [settle]);
+
+  // An open popup that swaps its list for a panel, or back, needs its place worked out again.
+  const last = useRef({ open, settle });
+  useLayoutEffect(() => {
+    const before = last.current;
+    last.current = { open, settle };
+    if (before.open && open && before.settle !== settle) settle();
+  }, [open, settle]);
 
   useEffect(() => {
     if (!enabled || !open) return;

@@ -67,6 +67,7 @@ export const StarterCategoriesModal = ({ onClose }: StarterCategoriesModalProps)
       icon={<ListPlus className="size-5" />}
       title="Add the usual categories"
       description="Each one is added with its subcategories and due times. You can change anything later."
+      hideDescriptionOnPhone
       footer={footer}
       size="xl"
       draggable
