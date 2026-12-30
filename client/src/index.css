@@ -699,16 +699,10 @@ body {
 }
 
 @media (max-width: 639px) {
-  :root {
-    --font-sans: "Josefin Sans Variable", "Noto Sans Devanagari", "Helvetica Neue", Arial, sans-serif;
-    --font-display: var(--font-sans);
-    --font-figure: "Manrope Variable", "Josefin Sans Variable", "Noto Sans Devanagari", Arial, sans-serif;
-  }
-
-  body { font-weight: 500; letter-spacing: 0; }
+  body { letter-spacing: 0; }
   .t-title, .t-section { font-weight: clamp(600, var(--tw-font-weight, 400), 700); }
-  .t-figure { font-weight: clamp(700, var(--tw-font-weight, 400), 800); }
-  .t-stat { font-size: calc(1.3125rem * var(--type-scale, 1)); font-weight: 800; letter-spacing: -0.02em; }
+  .t-figure { font-weight: 700; }
+  .t-stat { font-size: calc(1.3125rem * var(--type-scale, 1)); font-weight: 700; letter-spacing: -0.02em; }
   .t-card { font-weight: clamp(600, var(--tw-font-weight, 400), 700); }
   .t-meta { font-weight: clamp(500, var(--tw-font-weight, 400), 600); }
 }
@@ -756,7 +750,6 @@ button, a, summary, [role="button"], [role="tab"] {
     --page-slide: 280ms cubic-bezier(0.32, 0.72, 0, 1);
     #main-content { view-transition-name: page; }
     .app-fab { view-transition-name: page-fab; }
-    .app-reminder-pill { view-transition-name: page-pill; }
     [data-sonner-toaster] { view-transition-name: page-toasts; }
   }
 
@@ -828,11 +821,6 @@ button, a, summary, [role="button"], [role="tab"] {
   :root[data-keyboard='open'] [data-slot='dialog-description'] {
     display: none;
   }
-}
-
-/* A page with its own bottom action bar (Next, Save) owns that spot: the floating reminder pill would sit on top of it. */
-:root:has(.app-action-bar) .app-reminder-pill {
-  display: none;
 }
 
 /* Printed reports: A4 with room for a binder edge; tinted chips keep their colour on paper. */
