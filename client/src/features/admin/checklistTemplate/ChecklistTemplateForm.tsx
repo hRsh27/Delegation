@@ -111,7 +111,7 @@ export const ChecklistTemplateForm = ({ template, copy = false, onClose }: Check
       onClose={requestClose}
       icon={<ListChecks aria-hidden />}
       title={editing ? 'Edit template' : copy ? 'Copy template' : 'New template'}
-      description="Steps you add to one task or ticket at a time. For work that repeats by itself, use Recurring Checklists."
+      description="Steps you add to one task or ticket at a time. For work that repeats by itself, use Recurring checklists."
       size="2xl"
       footer={(
         <>

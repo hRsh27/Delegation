@@ -93,7 +93,7 @@ const NAV: NavItem[] = [
   { to: '/', icon: LayoutGrid, label: 'Home' },
   { to: '/tasks', icon: ClipboardList, label: 'Delegations', children: TASK_CHILDREN },
   { to: '/tickets', icon: TicketCheck, label: 'Tickets' },
-  { to: '/todo', icon: ListTodo, label: 'To-Do' },
+  { to: '/todo', icon: ListTodo, label: 'To-do' },
   { to: '/events', icon: Megaphone, label: 'Events' },
   { to: '/checklists', icon: ClipboardCheck, label: 'Checklists' },
   { to: '/calendar', icon: CalendarDays, label: 'Calendar' },
@@ -169,7 +169,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
   const SUMMARY_BY_LABEL: Partial<Record<string, SidebarSummaryData>> = {
     Delegations: taskSummary,
     Tickets: ticketSummary,
-    'To-Do': todoSummary,
+    'To-do': todoSummary,
     Checklists: checklistSummary && {
       total: checklistSummary.total,
       newToday: checklistSummary.newToday,
@@ -271,7 +271,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
     if (item.label === 'Tickets') {
       return { ...item, quickCreateTo: '/tickets?create=1', createLabel: 'New ticket' };
     }
-    if (item.label === 'To-Do') {
+    if (item.label === 'To-do') {
       return { ...item, quickCreateTo: '/todo?create=1', createLabel: 'New to-do' };
     }
     return item;
@@ -280,9 +280,9 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
   const ownerNavItems: NavItem[] = [
     { to: '/admin/owner', icon: Crown, label: 'Owner view' },
     { to: '/admin', icon: LayoutDashboard, label: 'Overview' },
-    { to: '/admin/bi', icon: PieChart, label: 'BI Dashboard' },
+    { to: '/admin/bi', icon: PieChart, label: 'BI dashboard' },
     { to: '/admin/scores', icon: ListOrdered, label: 'Scores' },
-    { to: '/team/fill', icon: Grid3x3, label: 'Checklist Fill', children: fillExportChildren },
+    { to: '/team/fill', icon: Grid3x3, label: 'Checklist fill', children: fillExportChildren },
     { to: '/leave', icon: CalendarOff, label: 'Leave & holidays' },
   ];
 
@@ -290,10 +290,10 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
     ...(isManager || isSenior ? [{ to: '/analytics', icon: BarChart3, label: 'Analytics' }] : []),
     ...(isManager || isSenior ? [{ to: '/team/bi', icon: PieChart, label: 'Team BI' }] : []),
     ...(isManager || isSenior ? [{ to: '/admin/scores', icon: ListOrdered, label: 'Scores' }] : []),
-    ...(isManager || isSenior ? [{ to: '/team/fill', icon: Grid3x3, label: 'Checklist Fill', children: fillExportChildren }] : []),
+    ...(isManager || isSenior ? [{ to: '/team/fill', icon: Grid3x3, label: 'Checklist fill', children: fillExportChildren }] : []),
     ...(isManager || isSenior ? [{ to: '/tickets/approvals', icon: ShieldQuestion, label: 'Team approvals' }] : []),
     ...(user?.role === 'APPROVAL_MANAGER'
-      ? [{ to: '/verify', icon: ShieldQuestion, label: 'Verification Queue' }]
+      ? [{ to: '/verify', icon: ShieldQuestion, label: 'Verification queue' }]
       : []),
     { to: '/leave', icon: CalendarOff, label: 'Leave & holidays' },
     ...(isAdmin || isPC ? [{ to: '/admin', icon: ShieldCheck, label: 'Overview' }] : []),
@@ -403,19 +403,19 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
               {!showLabel && SUMMARY_BY_LABEL[label] && (
                 <NavCountBadge badge={{ due: SUMMARY_BY_LABEL[label].due, overdue: SUMMARY_BY_LABEL[label].overdue }} className="-top-2 -right-2.5" />
               )}
-              {!showLabel && label === 'Verification Queue' && <VerifyQueueBadge compact className="-top-2 -right-2.5" />}
+              {!showLabel && label === 'Verification queue' && <VerifyQueueBadge compact className="-top-2 -right-2.5" />}
             </span>
             <span className={showLabel ? 'line-clamp-2 min-w-0 leading-tight' : 'sr-only'}>{label}</span>
             {SUMMARY_BY_LABEL[label] && badgeSummary(SUMMARY_BY_LABEL[label]) && (
               <span className="sr-only">, {badgeSummary(SUMMARY_BY_LABEL[label])}</span>
             )}
-            {label === 'Verification Queue' && <VerifyQueueBadge srOnly />}
+            {label === 'Verification queue' && <VerifyQueueBadge srOnly />}
           </NavLink>
           </RailTip>
 
           {hasChildren && !isDrawer && createLink}
 
-          {showLabel && label === 'Verification Queue' && <VerifyQueueBadge />}
+          {showLabel && label === 'Verification queue' && <VerifyQueueBadge />}
 
           {showLabel && (
             <SidebarSummaryBadge
@@ -609,9 +609,9 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
       )}
 
       {!isMobile && (
-      <div className="relative shrink-0 h-full z-20 p-3">
+      <div className="relative shrink-0 h-full z-20">
         <aside
-          className={`flex flex-col h-full rounded-2xl border border-border overflow-hidden py-5 bg-surface transition-[width,padding] duration-300 ease-out motion-reduce:transition-none ${
+          className={`flex flex-col h-full border-r border-border overflow-hidden py-4 bg-surface transition-[width,padding] duration-300 ease-out motion-reduce:transition-none ${
             isOpen ? 'w-(--sidebar-width-expanded) px-4' : 'w-(--sidebar-width-collapsed) px-3'
           }`}
         >
@@ -624,7 +624,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
             onClick={onToggleCollapse}
             aria-label={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             title={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-            className="absolute top-1/2 right-3 z-30 flex size-6 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-text-muted outline-none transition-colors duration-150 ease-out cursor-pointer hover:text-primary-600 hover:border-primary-300 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 after:absolute after:-inset-2.5 after:rounded-full after:content-['']"
+            className="absolute top-1/2 right-0 z-30 flex size-6 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-text-muted outline-none transition-colors duration-150 ease-out cursor-pointer hover:text-primary-600 hover:border-primary-300 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 after:absolute after:-inset-2.5 after:rounded-full after:content-['']"
           >
             {isOpen ? <ChevronLeft size={16} strokeWidth={2.5} /> : <ChevronRight size={16} strokeWidth={2.5} />}
           </button>

@@ -122,17 +122,17 @@ const GoodKey = () => (
 
 /** One score series as bars: each bar takes its band colour, so no target line is needed to read it. */
 const BANDS = [
-  { key: 'good', label: `Good, ${GOOD_FROM}% and up`, top: 'var(--color-chart-good)', base: 'var(--color-chart-good-light)' },
-  { key: 'fair', label: `Fair, ${FAIR_FROM} to ${GOOD_FROM - 1}%`, top: 'var(--color-chart-fair)', base: 'var(--color-chart-fair-light)' },
-  { key: 'low', label: `Low, under ${FAIR_FROM}%`, top: 'var(--color-chart-low)', base: 'var(--color-chart-low-light)' },
+  { key: 'good', label: `Good, ${GOOD_FROM}% and up`, fill: 'var(--color-chart-good)' },
+  { key: 'fair', label: `Fair, ${FAIR_FROM} to ${GOOD_FROM - 1}%`, fill: 'var(--color-chart-fair)' },
+  { key: 'low', label: `Low, under ${FAIR_FROM}%`, fill: 'var(--color-chart-low)' },
 ] as const;
-const bandFill = (value: number | null) => (value === null ? 'transparent' : `url(#trend-band-${BANDS[value >= GOOD_FROM ? 0 : value >= FAIR_FROM ? 1 : 2].key})`);
+const bandFill = (value: number | null) => (value === null ? 'transparent' : BANDS[value >= GOOD_FROM ? 0 : value >= FAIR_FROM ? 1 : 2].fill);
 
 const BandKey = () => (
   <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
     {BANDS.map((b) => (
       <span key={b.key} className="inline-flex items-center gap-1.5 whitespace-nowrap t-meta font-display font-semibold text-text-secondary">
-        <span className="size-2.5 shrink-0 rounded-sm" style={{ background: `linear-gradient(${b.top}, ${b.base})` }} aria-hidden="true" />
+        <span className="size-2.5 shrink-0 rounded-sm" style={{ background: b.fill }} aria-hidden="true" />
         {b.label}
       </span>
     ))}
@@ -313,24 +313,12 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
         <ResponsiveContainer width="100%" height={compact ? COMPACT_CHART_HEIGHT : CHART_HEIGHT}>
           <ComposedChart data={points} margin={{ top: 10, right: isMobile ? 18 : 24, left: isMobile ? 0 : 4, bottom: 0 }} barGap={4} barCategoryGap={drawn.length === 1 ? '28%' : '20%'}>
             <defs>
-              {banded && BANDS.map((b) => (
-                <linearGradient key={b.key} id={`trend-band-${b.key}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={b.top} />
-                  <stop offset="100%" stopColor={b.base} />
-                </linearGradient>
-              ))}
-              {series.map((s) => (chartType === 'bar' ? (
-                // Bars fade a little toward the base, so a month of tall bars reads light rather than as a solid wall.
-                <linearGradient key={s.key} id={`trend-bar-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={s.color} stopOpacity={0.95} />
-                  <stop offset="100%" stopColor={s.color} stopOpacity={0.55} />
-                </linearGradient>
-              ) : (
+              {chartType !== 'bar' && series.map((s) => (
                 <linearGradient key={s.key} id={`trend-fill-${s.key}`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={s.color} stopOpacity={0.28} />
                   <stop offset="100%" stopColor={s.color} stopOpacity={0} />
                 </linearGradient>
-              )))}
+              ))}
             </defs>
             <XAxis
               dataKey="bucket"
@@ -372,9 +360,9 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                 key={pickable ? 'picked' : s.key}
                 dataKey={s.key}
                 name={s.label}
-                fill={`url(#trend-bar-${s.key})`}
-                activeBar={banded ? { fillOpacity: 0.75 } : { fill: s.color }}
-                radius={[6, 6, 0, 0]}
+                fill={s.color}
+                activeBar={banded ? { fillOpacity: 0.75 } : { fillOpacity: 0.85 }}
+                radius={[3, 3, 0, 0]}
                 maxBarSize={36}
                 animationDuration={450}
                 animationEasing="ease-out"

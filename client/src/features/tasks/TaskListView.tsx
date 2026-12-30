@@ -1,8 +1,7 @@
 import { memo } from 'react';
-import { Sparkles } from 'lucide-react';
 import { IconChip, TagChips } from '../../components';
 import {
-  TatText, WORK_CARD_CLASS, WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_GRID_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, workNumber,
+  TatText, WORK_CARD_CLASS, WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_GRID_CLASS, WORK_META_CLASS,
 } from '../../components/workCard';
 import { PriorityChip } from '../../components/priorityChip';
 import { useSharedNow } from '../../lib/useSharedNow';
@@ -33,7 +32,7 @@ const TaskListViewComponent = ({
   newlyAssignedTaskIds,
 }: TaskListViewProps) => (
   <ul className={WORK_GRID_CLASS}>
-    {tasks.map((task, index) => {
+    {tasks.map((task) => {
       const checklist = getTaskChecklistProgress(task);
       const department = task.departmentId ? departmentNames?.get(task.departmentId) : undefined;
       const owners = taskAssigneeIds(task).map((id) => assigneeNames?.get(id)).filter((n): n is string => !!n);
@@ -58,10 +57,9 @@ const TaskListViewComponent = ({
             className={WORK_CARD_CLASS}
           >
             <div className="flex min-w-0 items-center gap-2">
-              <span className={WORK_NUMBER_CLASS}>{workNumber(index)}</span>
               <span className={WORK_CODE_CLASS}>{taskCode(task.id)}</span>
               {newlyAssignedTaskIds?.has(task.id) && (
-                <IconChip icon={Sparkles} tone="bg-success-strong" label="New" className="shrink-0" />
+                <IconChip tone="bg-success-strong" label="New" className="shrink-0" />
               )}
               {fields.status && <TaskStatusChip status={task.status} declined={!!task.declinedAt} className="ml-auto" />}
             </div>

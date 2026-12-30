@@ -138,7 +138,7 @@ export const ChecklistDefinitionDetail = () => {
           icon={ClipboardX}
           title="This checklist was deleted"
           description={'Its history is still on the Compliance Board. Turn on "Show deleted checklists" there to see it.'}
-          action={{ label: 'Back to Recurring Checklists', icon: ArrowLeft, onClick: () => navigate(listPathAt(), { viewTransition: true }) }}
+          action={{ label: 'Back to Recurring checklists', icon: ArrowLeft, onClick: () => navigate(listPathAt(), { viewTransition: true }) }}
         />
       </div>
     );
@@ -181,7 +181,7 @@ export const ChecklistDefinitionDetail = () => {
         items={[
           { label: 'Dashboard', to: '/' },
           { label: 'Admin', to: '/admin' },
-          { label: 'Recurring Checklists', to: listPathAt(definition.id) },
+          { label: 'Recurring checklists', to: listPathAt(definition.id) },
           { label: definition.name },
         ]}
       />

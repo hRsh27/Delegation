@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { BriefcaseBusiness, CalendarClock, CalendarDays, CalendarOff, CalendarPlus, ChevronDown, Pencil, Store, Timer, Trash2, Wand2 } from 'lucide-react';
+import { BriefcaseBusiness, CalendarClock, CalendarDays, CalendarOff, CalendarPlus, ChevronDown, Pencil, Store, Timer, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import {
@@ -103,7 +103,7 @@ export const HolidaysPage = ({ canManage }: { canManage: boolean }) => {
 
   const goPrevYear = useCallback(() => setYear((y) => Math.max(2000, y - 1)), []);
   const goNextYear = useCallback(() => setYear((y) => Math.min(2100, y + 1)), []);
-  const national = { key: 'national', label: `National holidays for ${year}`, icon: Wand2 };
+  const national = { key: 'national', label: `National holidays for ${year}`, icon: CalendarPlus };
 
   const cards = (list: readonly Holiday[]) => (
     <ul className={COMPACT_GRID}>
@@ -172,7 +172,7 @@ export const HolidaysPage = ({ canManage }: { canManage: boolean }) => {
           icon={CalendarOff}
           title={`No holidays added for ${year}`}
           description={canManage ? 'Add one here, or start with the national holidays.' : 'Admin or PC adds the holidays for the year. Check back later.'}
-          action={canManage ? { label: `Add the national holidays for ${year}`, onClick: () => void addNational(), icon: Wand2 } : undefined}
+          action={canManage ? { label: `Add the national holidays for ${year}`, onClick: () => void addNational(), icon: CalendarPlus } : undefined}
         />
       )}
 

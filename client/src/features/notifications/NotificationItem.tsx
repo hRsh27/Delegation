@@ -17,22 +17,19 @@ export const NotificationItem = ({ notification: n, onOpen, onSwipeRead, roomy =
   const canOpen = notificationPath(n) !== null;
 
   return (
-    <li className="relative overflow-hidden rounded-xl">
+    <li className="relative overflow-hidden">
       <SwipeRow
-        className="rounded-xl"
         left={n.isRead ? undefined : { label: 'Mark read', icon: <Check size={16} />, tone: 'success', onTrigger: () => onSwipeRead(n) }}
       >
-        <div className="relative bg-surface rounded-xl">
+        <div className="relative bg-surface">
           <button
             onClick={() => onOpen(n)}
             className={cn(
-              'w-full flex items-start gap-3 p-3 rounded-xl border text-left transition-colors duration-150 ease-out cursor-pointer touch-manipulation outline-none active:bg-surface-hover/60',
-              'focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-fine:hover:border-border-hover',
-              // Unread is told by the bold title and the dot, so a page of new items does not turn one grey slab.
-              n.isRead ? 'border-border/50' : 'border-primary-500/25',
+              'w-full flex items-start gap-3 px-4 py-3 text-left transition-colors duration-150 ease-out cursor-pointer touch-manipulation outline-none active:bg-surface-hover/60',
+              'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 pointer-fine:hover:bg-surface-hover/50',
             )}
           >
-            <span className={cn('flex items-center justify-center size-9 rounded-xl shrink-0', look.tile)}>
+            <span className={cn('flex items-center justify-center size-9 rounded-full shrink-0', look.tile)}>
               <Icon size={16} aria-hidden />
             </span>
 

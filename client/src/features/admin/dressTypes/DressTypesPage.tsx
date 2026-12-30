@@ -115,7 +115,7 @@ export const DressTypesPage = () => {
 
   return (
     <div className="flex w-full flex-col gap-3 pt-2.5 max-md:pb-20">
-      <PageHeader icon={Shirt} title="Dress Types" />
+      <PageHeader icon={Shirt} title="Dress types" />
 
       <OrgToolbar searchLabel="Search dress types" searchPlaceholder="Search a type or person" {...list.toolbar} newLabel="New type" onNew={() => setEditing('new')}>
         <OrgStatusSection value={list.status} onChange={list.changeStatus} counts={list.statusCounts} />

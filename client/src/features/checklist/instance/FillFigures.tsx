@@ -15,7 +15,7 @@ interface FillFiguresProps<K extends string> {
   onToggle?: (key: K) => void;
 }
 
-/** The one row of figures every Checklist Fill tab opens with. */
+/** The one row of figures every Checklist fill tab opens with. */
 export const FillFigures = <K extends string>({ figures, ...rest }: FillFiguresProps<K>) => (
   <StatusFigureStats
     {...rest}

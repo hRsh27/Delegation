@@ -10,7 +10,7 @@ interface MaintenancePageProps {
 
 export const MaintenancePage = ({
   title = "We'll be right back",
-  message = "We're rolling out some improvements right now. Thanks for your patience — try again in a few minutes.",
+  message = "Karya is being updated. Try again in a few minutes.",
   estimatedReturn,
   onRetry = () => window.location.reload(),
 }: MaintenancePageProps) => (

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Ban, CircleCheck, Forward, MoreHorizontal, PanelRightOpen } from 'lucide-react';
 import { Button, Dropdown, type DropdownAction } from '../../../components';
-import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, WorkPill, workNumber, type WorkPillTone } from '../../../components/workCard';
+import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WorkPill, type WorkPillTone } from '../../../components/workCard';
 import { haptic } from '../../../lib/haptics';
 import { formatWaiting } from '../../verification/verificationModel';
 
@@ -11,7 +11,6 @@ const HOUR_MS = 3_600_000;
 const waitTone = (hours: number): WorkPillTone => (hours >= 24 ? 'urgent' : hours >= 4 ? 'warning' : 'neutral');
 
 interface RequestCardProps {
-  index: number;
   code: string;
   title: string;
   meta: string;
@@ -30,7 +29,7 @@ interface RequestCardProps {
 
 /** A new ticket or delegation waiting for the head, drawn like the Tickets and Delegation list cards, with its decision underneath. */
 export const RequestCard = ({
-  index, code, title, meta, waitingSince, now, pills, notice, onOpen, onDecline, onApprove, approveLabel, approving = false, onWrongTeam, busy = false,
+  code, title, meta, waitingSince, now, pills, notice, onOpen, onDecline, onApprove, approveLabel, approving = false, onWrongTeam, busy = false,
 }: RequestCardProps) => {
   const sinceMs = new Date(waitingSince).getTime();
   const hours = (now - sinceMs) / HOUR_MS;
@@ -47,7 +46,6 @@ export const RequestCard = ({
         className="flex min-w-0 flex-col gap-2 rounded-lg text-left outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
       >
         <span className="flex min-w-0 items-center gap-2">
-          <span className={WORK_NUMBER_CLASS}>{workNumber(index)}</span>
           <span className={WORK_CODE_CLASS}>{code}</span>
           <span className="ml-auto flex shrink-0">
             <WorkPill label={`Waiting ${formatWaiting(sinceMs, now)}`} tone={waitTone(hours)} />

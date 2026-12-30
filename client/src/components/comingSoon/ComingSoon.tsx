@@ -1,5 +1,4 @@
 import type { LucideIcon } from 'lucide-react';
-import { Sparkles } from 'lucide-react';
 import { IconChip } from '../iconChip';
 import { OrbitDecoration } from '../orbitDecoration';
 
@@ -21,7 +20,7 @@ export const ComingSoon = ({ icon: Icon, title, description, features }: ComingS
     </div>
 
     <div className="flex flex-col gap-2">
-      <IconChip className="self-center" icon={Sparkles} tone="bg-primary-600" label="Coming soon" />
+      <IconChip className="self-center" tone="bg-primary-600" label="Coming soon" />
       <h1 className="text-xl font-bold tracking-tight text-text sm:text-2xl">{title}</h1>
       <p className="max-w-md self-center text-sm text-text-muted sm:text-base">{description}</p>
     </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { Button } from '../../../components';
-import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, WorkPill, workNumber } from '../../../components/workCard';
+import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WorkPill } from '../../../components/workCard';
 import { formatWaiting } from '../../verification/verificationModel';
 import { TicketDetail } from '../TicketDetail';
 import { ticketCode } from '../ticketDisplay';
@@ -15,13 +15,12 @@ const CLAIM_LATE_HOURS = 4;
 
 interface UnclaimedTicketRowProps {
   ticket: Ticket;
-  index: number;
   now: number;
   departmentName?: string;
 }
 
 /** An approved ticket that nobody has claimed yet, so the head can see it and hand it to a person. */
-export const UnclaimedTicketRow = ({ ticket, index, now, departmentName }: UnclaimedTicketRowProps) => {
+export const UnclaimedTicketRow = ({ ticket, now, departmentName }: UnclaimedTicketRowProps) => {
   const [giving, setGiving] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const update = useUpdateTicketMutation();
@@ -42,7 +41,6 @@ export const UnclaimedTicketRow = ({ ticket, index, now, departmentName }: Uncla
         className="flex min-w-0 flex-col gap-2 rounded-lg text-left outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
       >
         <span className="flex min-w-0 items-center gap-2">
-          <span className={WORK_NUMBER_CLASS}>{workNumber(index)}</span>
           <span className={WORK_CODE_CLASS}>{ticketCode(ticket.id)}</span>
           <span className="ml-auto flex shrink-0">
             <WorkPill label={`Unclaimed ${formatWaiting(since, now)}`} tone={late ? 'warning' : 'neutral'} />

@@ -93,7 +93,7 @@ export const useCategoryTatQuery = (days: TatWindowDays, enabled: boolean = true
     });
 };
 
-/** What a new category starts with, set once for everyone in People & Teams, Settings. */
+/** What a new category starts with, set once for everyone in People and teams, Settings. */
 export const useCategoryDefaults = () => {
     const { data } = useSettingsQuery();
     return {

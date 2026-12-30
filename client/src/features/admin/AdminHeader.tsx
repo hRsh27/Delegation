@@ -66,13 +66,13 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel, phoneLabel = pageLabel
   ];
 
   return (
-    <header className="relative shrink-0 mx-3 mt-3 rounded-xl border border-border/70 bg-surface bg-linear-to-r from-vivid-blue/[0.07] via-surface to-vivid-sky/[0.06] dark:from-vivid-blue/[0.12] dark:to-vivid-sky/[0.08]">
+    <header className="relative shrink-0 z-30 border-b border-border bg-surface">
       <div className="flex items-center gap-3 sm:gap-4 h-16 px-3 sm:px-5">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             id="admin-sidebar-toggle"
             onClick={onToggleSidebar}
-            className={cn('inline-flex md:hidden', ICON_BUTTON, 'border border-border/60 bg-surface-hover/50')}
+            className={cn('inline-flex md:hidden', ICON_BUTTON)}
             title="Open menu"
             aria-label="Open menu"
           >
@@ -107,11 +107,11 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel, phoneLabel = pageLabel
 
         <div className="flex items-center gap-1 sm:gap-3 ml-auto shrink-0">
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <PreviewButton className={cn('inline-flex', ICON_BUTTON, 'border border-border/60 bg-surface-hover/50 text-text-secondary hover:bg-surface-hover hover:text-text')} />
+            <PreviewButton className={cn('inline-flex', ICON_BUTTON, 'text-text-secondary')} />
             <NotificationBell badgeRing={false} />
             <button
               onClick={toggleTheme}
-              className={cn('hidden sm:inline-flex', ICON_BUTTON, 'overflow-hidden border', 'border-border/60 bg-surface-hover/50 text-text-secondary hover:bg-surface-hover hover:text-text')}
+              className={cn('hidden sm:inline-flex', ICON_BUTTON, 'overflow-hidden text-text-secondary')}
               title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               aria-label="Toggle visual theme"
             >
@@ -130,11 +130,10 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel, phoneLabel = pageLabel
                 <button
                   title={user.name}
                   aria-label={`Account menu, ${user.name}${user.role ? `, ${roleLabel(user.role)}` : ''}`}
-                  className="flex items-center gap-2.5 h-11 px-1.5 sm:pl-1 sm:pr-2.5 rounded-full sm:border sm:border-border/60 sm:bg-surface-hover/40 text-text-secondary cursor-pointer transition-colors duration-200 hover:bg-surface-hover sm:hover:border-border-hover hover:text-text active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group"
+                  className="flex items-center gap-2.5 h-11 px-1.5 sm:pl-1 sm:pr-2.5 rounded-full text-text-secondary cursor-pointer transition-colors duration-200 hover:bg-surface-hover hover:text-text active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group"
                 >
-                  <span className="relative flex items-center justify-center size-8 rounded-full bg-vivid-blue text-white font-display font-bold t-meta shrink-0 ring-2 ring-surface">
+                  <span className="relative flex items-center justify-center size-8 rounded-full bg-primary-800 dark:bg-primary-600 text-white font-display font-bold t-meta shrink-0">
                     {initials || <User size={14} strokeWidth={2.5} />}
-                    <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-success border-2 border-surface" aria-hidden="true" />
                   </span>
                   <span className="hidden lg:flex flex-col items-start min-w-0 leading-tight py-0.5">
                     <span className="max-w-[120px] truncate t-meta font-display font-bold text-text">{user.name}</span>

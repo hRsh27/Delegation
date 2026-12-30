@@ -81,7 +81,7 @@ export const CreateImportDoneStep = ({ summary }: { summary: CreateImportSummary
     <ImportResult
       created={summary.created}
       title={summary.created ? `${plural(summary.created, 'checklist')} created` : 'Nothing was created'}
-      detail={summary.created ? 'They are on the Recurring Checklists page now.' : undefined}
+      detail={summary.created ? 'They are on the Recurring checklists page now.' : undefined}
       failed={summary.failed.map((f) => ({ key: f.index, label: f.name, message: f.message }))}
     />
   </div>
