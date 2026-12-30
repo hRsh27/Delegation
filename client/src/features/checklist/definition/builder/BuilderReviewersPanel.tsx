@@ -61,7 +61,7 @@ const Stage = ({ number, title, text, skipped = false, aside, children }: StageP
 );
 
 const headText = ({ headIds, skipsHead, pcFillsIn }: ApprovalPath, hasPeople: boolean) => {
-  if (!hasPeople) return 'Found from the people you pick in the next step.';
+  if (!hasPeople) return 'Set by the people you pick in the next step.';
   if (skipsHead === 'always') return pcFillsIn ? 'Skipped, because a PC fills it in.' : 'Skipped. It goes straight to the final approval.';
   return headIds.length === 1 ? 'They approve it or send it back.' : 'Any one of them approves it or sends it back.';
 };
@@ -118,7 +118,7 @@ export const BuilderReviewersPanel = ({ storeIds, assigneeIds, responseMode, isC
           <Stage
             number={3}
             title="Final approval"
-            text="Any PC or Admin can give it. Add anyone else who should."
+            text="Any PC or Admin can approve it. Add anyone else who should."
             aside={reviewerIds.length > 0 && <Button variant="ghost" size="sm" onClick={() => onReviewerIdsChange([])} className="shrink-0 pointer-coarse:min-h-11">Clear all</Button>}
           >
             <ChecklistReviewersField storeIds={storeIds} selected={reviewerIds} onChange={onReviewerIdsChange} />

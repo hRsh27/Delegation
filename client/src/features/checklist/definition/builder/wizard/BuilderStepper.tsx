@@ -53,10 +53,10 @@ const discTone = (state: StepState, tone: string) => {
   return state === 'locked' ? 'bg-text-light/50' : tone;
 };
 
-/** A phone has no room for six coloured boxes: only the open step is solid, finished ones are tinted. Each disc is opaque, so the line behind stops at its edge. */
+/** A phone has no room for six coloured boxes: the open step is navy, finished ones are a green tick, the rest are grey. Each disc is opaque, so the line behind stops at its edge. */
 const PHONE_DISC: Record<StepState, string> = {
   current: '@max-lg/steps:bg-transparent',
-  done: '@max-lg/steps:bg-[color-mix(in_oklab,var(--color-primary-500)_16%,var(--color-surface))] @max-lg/steps:text-primary-700 dark:@max-lg/steps:text-primary-200',
+  done: '@max-lg/steps:bg-success-strong',
   attention: '',
   locked: '@max-lg/steps:bg-surface-hover @max-lg/steps:text-text-light',
   upcoming: '@max-lg/steps:bg-surface-hover @max-lg/steps:text-text-secondary',
@@ -80,9 +80,10 @@ const Step = ({ step, index, state, onSelect }: { step: StepItem; index: number;
       )}
     >
       <span className={cn('relative flex size-9 shrink-0 items-center justify-center rounded-full text-white transition-colors duration-200 ease-out @lg/steps:size-7', discTone(state, step.tone), PHONE_DISC[state])} aria-hidden="true">
-        <Icon className="size-4" />
+        <Icon className={cn('size-4', state === 'done' && '@max-lg/steps:hidden')} />
+        {state === 'done' && <Check className="view-enter size-5 @lg/steps:hidden" />}
         {state === 'done' && (
-          <span className="absolute -bottom-1 -right-1 flex size-4 items-center justify-center rounded-full border-2 border-surface bg-success-strong text-white">
+          <span className="absolute -bottom-1 -right-1 hidden size-4 @lg/steps:flex items-center justify-center rounded-full border-2 border-surface bg-success-strong text-white">
             <Check className="size-2.5" />
           </span>
         )}
@@ -105,7 +106,7 @@ const STEP_GLIDE = 'transition-transform duration-[260ms] ease-[cubic-bezier(0.3
 const StepTrack = ({ current, count }: { current: number; count: number }) => (
   <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ '--step': current, '--steps': count, '--cell': 'calc((100% - (var(--steps) - 1) * var(--step-gap)) / var(--steps))' } as CSSProperties}>
     <span className="absolute inset-x-[calc(var(--cell)/2)] top-1/2 h-0.5 -translate-y-1/2 overflow-hidden rounded-full bg-border @lg/steps:hidden">
-      <span className={cn('block h-full origin-left bg-primary-700 dark:bg-primary-600', STEP_GLIDE)} style={{ transform: `scaleX(${current / (count - 1)})` }} />
+      <span className={cn('block h-full origin-left bg-success-strong', STEP_GLIDE)} style={{ transform: `scaleX(${current / (count - 1)})` }} />
     </span>
     <span className={cn('absolute inset-y-0 left-0 flex w-(--cell) translate-x-[calc(var(--step)*(100%+var(--step-gap)))] items-center justify-center', STEP_GLIDE)}>
       <span className="size-9 rounded-full bg-primary-700 dark:bg-primary-600 @lg/steps:size-full @lg/steps:rounded-xl" />

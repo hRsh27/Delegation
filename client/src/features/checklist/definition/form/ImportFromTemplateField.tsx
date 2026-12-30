@@ -19,7 +19,7 @@ export const ImportFromTemplateField = ({ templates, onImport }: ImportFromTempl
         .filter((t) => t.items.length > 0)
         .map((t) => ({
           value: t.id,
-          label: `${t.name} (${t.items.length} step${t.items.length !== 1 ? 's' : ''}, ${TARGET_LABEL[t.appliesTo]})`,
+          label: `${t.name} (${t.items.length} question${t.items.length !== 1 ? 's' : ''}, ${TARGET_LABEL[t.appliesTo]})`,
         })),
     [templates],
   );
@@ -34,7 +34,7 @@ export const ImportFromTemplateField = ({ templates, onImport }: ImportFromTempl
           value=""
           onChange={onImport}
           options={options}
-          placeholder="Pick a template to add its steps"
+          placeholder="Pick a template to add its questions"
         />
       </div>
     </div>

@@ -88,7 +88,7 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
     >
       <BuilderReveal show={peopleTotal === 0 && !storeUsers.isPending}>
         <NoticeBanner tone="neutral" icon={PauseCircle}>
-          Nobody picked yet. You can still save it: it stays a draft and goes live once you add people.
+          Nobody picked yet. You can still save it. It stays a draft and goes live once you add people.
         </NoticeBanner>
       </BuilderReveal>
       <BuilderReveal show={hidden.length > 0}><HiddenPeopleNotice message={hiddenMessage} onRemove={() => onAssigneeIdsChange(shown)} /></BuilderReveal>
