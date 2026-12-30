@@ -31,7 +31,7 @@ afterAll(async () => {
     await db.delete(auditLogs).where(inArray(auditLogs.actorId, ids))
     await db.delete(refreshTokens).where(inArray(refreshTokens.userId, ids))
     await db.delete(users).where(inArray(users.id, ids))
-    await db.delete(departments).where(eq(departments.id, sales))
+    await db.delete(departments).where(eq(departments.storeId, store))
     await db.delete(stores).where(eq(stores.id, store))
 })
 
@@ -55,6 +55,39 @@ describe("adding people from a file", () => {
         for (const person of added) expect(person).toMatchObject({ storeId: store, occupation: "Sales Assistant", mustChange: true })
         // One spelling is one occupation, and the row that failed left none behind.
         expect(await db.select({ name: occupations.name }).from(occupations).where(eq(occupations.departmentId, sales))).toEqual([{ name: "Sales Assistant" }])
+    })
+
+    it("gives people already in the app their designation and employee ID, and a department only when they have none", async () => {
+        const [placed, unplaced] = [createId(), createId()]
+        const other = createId()
+        await db.insert(departments).values({ id: other, name: `Accounts ${tag}`, shortName: `Accounts ${tag}`, storeId: store })
+        const base = { passwordHash: "x", role: "USER" as const, storeId: store }
+        await db.insert(users).values([
+            { ...base, id: placed, email: at("placed"), firstName: "Placed", departmentId: sales },
+            { ...base, id: unplaced, email: at("unplaced"), firstName: "Unplaced" },
+        ])
+        const [idA, idB] = [`A${tag}`.toUpperCase(), `B${tag}`.toUpperCase()]
+        const res = await importPeople({
+            password: TEMPORARY,
+            users: [{ rowIndex: 2, email: at("numbered"), firstName: "Numbered", role: "USER", employeeId: idB.toLowerCase() }],
+            updates: [
+                { rowIndex: 3, id: placed, occupation: "Cashier", departmentId: other, employeeId: idA },
+                { rowIndex: 4, id: unplaced, occupation: "Accountant", departmentId: other },
+                { rowIndex: 5, id: admin, employeeId: idB },
+                { rowIndex: 6, id: createId(), occupation: "Driver" },
+            ],
+        })
+        expect(res.status).toBe(201)
+        expect(res.body.data).toMatchObject({ created: 1, updated: 2, failed: [{ rowIndex: 5, email: at("admin") }, { rowIndex: 6 }] })
+        expect(res.body.data.failed[0].reason).toContain("already belongs to Numbered")
+        const after = await db.select({ id: users.id, departmentId: users.departmentId, role: users.role, occupation: occupations.name, employeeId: users.employeeId }).from(users)
+            .leftJoin(occupations, eq(occupations.id, users.occupationId)).where(inArray(users.email, [at("placed"), at("unplaced"), at("numbered")]))
+        expect(after).toEqual(expect.arrayContaining([
+            { id: placed, departmentId: sales, role: "USER", occupation: "Cashier", employeeId: idA },
+            { id: unplaced, departmentId: other, role: "USER", occupation: "Accountant", employeeId: null },
+            expect.objectContaining({ departmentId: null, employeeId: idB }),
+        ]))
+        expect((await importPeople({ users: [] })).status).toBe(400)
     })
 
     it("lets them in with it only to choose their own password", async () => {

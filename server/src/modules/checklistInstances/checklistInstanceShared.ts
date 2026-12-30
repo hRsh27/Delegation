@@ -28,7 +28,7 @@ import { inCadence, type ChecklistCadence } from "./checklistCadence.js"
 import { AppError } from "../../utils/AppError.js"
 import { notificationService } from "../notifications/notification.service.js"
 import { ticketService } from "../tickets/ticket.service.js"
-import { closedBeforeTodayExpr, currentRunSql, missedInstanceIds, localNowSql, runDeadlineSql } from "./checklistMissedRun.js"
+import { closedBeforeTodayExpr, closedFromPastDayExpr, currentRunSql, missedInstanceIds, localNowSql, runDeadlineSql } from "./checklistMissedRun.js"
 import { headClosingMs, hasRunDeadlinePassed, isRunEnded, runClosingMs, runPhase } from "./checklistRunEnd.js"
 import { completedAsHeadSql, runFillerIds } from "./checklistHeadAccess.js"
 import { headDepartmentIdsOf, headLooksAfterRunSql } from "./checklistHeadDepartments.js"
@@ -42,7 +42,8 @@ import { clockParts } from "../../utils/clock.js"
 import { runEarlyDays } from "../checklistDefinitions/lateWindow.js"
 import { isFinishedOnMarks, runNoun } from "./runNoun.js"
 
-export type InstanceStatusFilter = "OPEN" | "DUE" | "COMPLETED" | "OVERDUE"
+/** OPEN is everything not finished; FILLABLE leaves out what has closed and can only be read. */
+export type InstanceStatusFilter = "OPEN" | "FILLABLE" | "DUE" | "COMPLETED" | "OVERDUE"
 
 export type ChecklistPendingApprovalRow = {
     id: string
@@ -356,6 +357,7 @@ export const completionCondition = (status: InstanceStatusFilter) => {
 
     if (status === "COMPLETED") return sql`(${complete})`
     if (status === "OVERDUE") return sql`((${incomplete}) AND ${deadlineExpr} <= ${localNowExpr})`
+    if (status === "FILLABLE") return sql`((${incomplete}) AND NOT ${closedFromPastDayExpr})`
     if (status === "DUE") return sql`((${incomplete}) AND ${deadlineExpr} > ${localNowExpr})`
     return sql`(${incomplete})`
 }
@@ -618,7 +620,7 @@ export const headTeamOf = (user: AccessTokenPayload): TeamOf | undefined =>
     isHod(user) ? { departmentId: user.departmentId, reviewerId: user.sub } : undefined
 
 export const SUMMARY_WINDOW_DAYS = 45
-export const NOT_FINISHED_STATUSES: readonly InstanceStatusFilter[] = ["OPEN", "DUE", "OVERDUE"]
+export const NOT_FINISHED_STATUSES: readonly InstanceStatusFilter[] = ["OPEN", "FILLABLE", "DUE", "OVERDUE"]
 
 export const inWindowExpr = (now: Date = new Date()): SQL => {
     const windowStart = new Date(`${addDays(orgLocalDate(now), -SUMMARY_WINDOW_DAYS)}T00:00:00.000Z`)

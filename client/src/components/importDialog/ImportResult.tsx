@@ -4,16 +4,18 @@ interface ImportResultProps {
   title: string;
   detail?: string;
   created: number;
+  /** What did not happen to the failed rows. */
+  failedText?: string;
   failed: readonly { key: string | number; label: string; message: string }[];
 }
 
 /** Last step of an import: how many were added, then each row that was not and why. */
-export const ImportResult = ({ title, detail, created, failed }: ImportResultProps) => (
+export const ImportResult = ({ title, detail, created, failed, failedText = 'could not be added' }: ImportResultProps) => (
   <div className="flex flex-col gap-4">
     <ResultHero title={title} detail={detail} look={created > 0 ? 'done' : 'failed'} />
     {failed.length > 0 && (
       <div className="flex flex-col gap-2" role="alert">
-        <p className="t-card font-display font-bold text-danger">{failed.length} could not be added</p>
+        <p className="t-card font-display font-bold text-danger">{failed.length} {failedText}</p>
         <ul className="flex flex-col gap-1.5">
           {failed.map((f) => (
             <li key={f.key} className="flex flex-wrap items-baseline gap-x-2 rounded-lg bg-danger/5 px-3 py-2 t-meta">

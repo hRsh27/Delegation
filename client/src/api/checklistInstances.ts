@@ -11,7 +11,7 @@ import type { CaptureMethod } from './ticket';
 
 export type ChecklistRunSort = 'recent' | 'due' | 'title';
 
-export type ChecklistInstanceStatus = 'OPEN' | 'DUE' | 'COMPLETED' | 'OVERDUE';
+export type ChecklistInstanceStatus = 'OPEN' | 'FILLABLE' | 'DUE' | 'COMPLETED' | 'OVERDUE';
 export type ChecklistVerificationStatus = 'NOT_SUBMITTED' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 
 export type ChecklistImagePurpose = 'GENERAL' | 'CONDITIONAL_YES' | 'CONDITIONAL_NO';
@@ -385,6 +385,8 @@ export type ChecklistInstanceSummary = {
   total: number;
   completed: number;
   pending: number;
+  /** Pending without the ones that have closed. */
+  fillable: number;
   due: number;
   overdue: number;
   olderOpen?: number;

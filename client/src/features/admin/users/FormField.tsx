@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { AlertCircle, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Switch, type BadgeTone } from '../../../components';
+import { IconChip, Switch, type BadgeTone } from '../../../components';
 
 interface FormFieldProps {
   htmlFor?: string;
@@ -92,12 +92,8 @@ export const FormPreview = ({ tone, lead, leadShape = 'round', title, subtitle, 
       {shown.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {shown.map(({ icon: FactIcon, label, warn }) => (
-            <li
-              key={label}
-              className={cn('flex min-h-7 min-w-0 items-center gap-1.5 rounded-full bg-surface px-2.5 t-meta font-display font-semibold duration-200 ease-out animate-in fade-in zoom-in-95', warn ? 'text-warning' : 'text-text')}
-            >
-              <FactIcon className={cn('size-3.5 shrink-0', warn ? 'text-warning' : 'text-text-muted')} aria-hidden />
-              <span className="min-w-0 truncate">{label}</span>
+            <li key={label} className="flex min-w-0 max-w-full duration-200 ease-out animate-in fade-in zoom-in-95">
+              <IconChip icon={FactIcon} tone={warn ? 'bg-alert' : 'bg-solid-muted'} label={label} className="border-transparent" />
             </li>
           ))}
         </ul>

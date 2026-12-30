@@ -8,11 +8,13 @@ export interface DesignationMatch {
   /** True for the same email or full name in the same store; anything less is for a person to check. */
   sure: boolean;
   /** The names in the list, with their designations. */
-  found: { name: string; occupation: string; email?: string }[];
+  found: { name: string; occupation: string; rowIndex?: number }[];
 }
 
+type ListRow = OccupationFileRow & { rowIndex?: number };
+
 type Person = Pick<AdminUser, 'id' | 'firstName' | 'lastName' | 'email' | 'storeId'>;
-type Row = OccupationFileRow & { file: number; words: string[] };
+type Row = ListRow & { file: number; words: string[] };
 
 const wordsOf = (name: string) => name.toLowerCase().replace(/\(.*?\)/g, ' ').split(/[^\p{L}\p{M}]+/u).filter(Boolean);
 const nameKey = (words: readonly string[]) => [...words].sort().join(' ');
@@ -40,6 +42,8 @@ const closeName = (a: readonly string[], b: readonly string[]) => {
   return short.length > 0 && short.every((word) => long.some((other) => sameWord(word, other)));
 };
 
+export const closeNames = (a: string, b: string) => closeName(wordsOf(a), wordsOf(b));
+
 const add = <K, V>(map: Map<K, V[]>, key: K, value: V) => map.set(key, [...(map.get(key) ?? []), value]);
 
 /** The store most of a file's people work in, so a common name is read as the one in that store. */
@@ -56,7 +60,7 @@ const storeOfFiles = (matched: ReadonlyMap<Person, Row>): ReadonlyMap<number, st
 };
 
 /** Finds each person in the staff lists: by email first, then by full name, then by a name that is nearly the same. */
-export const matchDesignations = (files: readonly (readonly OccupationFileRow[])[], people: readonly Person[]) => {
+export const matchDesignations = (files: readonly (readonly ListRow[])[], people: readonly Person[]) => {
   const rows: Row[] = files.flatMap((file, i) => file.map((row) => ({ ...row, file: i, words: wordsOf(row.name) })));
   const ordered = [...rows.filter((r) => r.active), ...rows.filter((r) => !r.active)];
   const matches = new Map<string, DesignationMatch>();

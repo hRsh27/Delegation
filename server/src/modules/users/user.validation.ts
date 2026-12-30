@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { ROLES, GENDERS } from "../../db/schema/core.js"
 import { objectId } from "../../utils/index.js"
+import { EMPLOYEE_ID_PATTERN } from "./employeeIdFormat.js"
 import { phoneSchema } from "./phone.js"
 import { occupationName } from "../departments/department.validation.js"
 
@@ -14,6 +15,8 @@ export const passwordSchema = z.string()
 const nameSchema = z.string().trim().min(1, "Name is required").max(191)
 const lastNameSchema = z.string().trim().max(191).transform((v) => (v === "" ? null : v))
 export const emailSchema = z.string().trim().toLowerCase().email().max(191)
+
+export const employeeIdSchema = z.string().trim().toUpperCase().regex(EMPLOYEE_ID_PATTERN, "Use letters, numbers and dashes only, up to 32 characters.")
 
 const weekOffDays = z.array(z.number().int().min(0).max(6)).max(6, "Leave at least one working day")
     .transform((d) => [...new Set(d)].sort());
@@ -33,6 +36,8 @@ export const createUserSchema = z.object({
     reportsToId: objectId.nullable().optional(),
     phone: phoneSchema.optional(),
     weekOffDays: weekOffDays.optional(),
+    /** Left out, the next one is given automatically. */
+    employeeId: employeeIdSchema.optional(),
     sendSetupCode: z.boolean().optional(),
 });
 
@@ -45,7 +50,6 @@ export const updateUserSchema = createUserSchema.omit({ password: true, departme
     rank: z.number().int().min(1).max(10).optional(),
     canCompleteAll: z.boolean().optional(),
     checklistQuestionView: z.boolean().optional(),
-    employeeId: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/, "Use letters, numbers and dashes only, up to 32 characters.").optional(),
 });
 
 export type CreateUserInput = z.infer<typeof createUserSchema>;

@@ -40,9 +40,10 @@ export const UserRows = memo(({ users, departmentNameOf, storeNames, presenceByI
               type="button"
               onClick={() => handlers.onEdit(user)}
               aria-label={`Edit ${name}`}
-              className="w-fit max-w-full cursor-pointer rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+              className="flex w-fit max-w-full cursor-pointer flex-wrap items-baseline gap-x-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
             >
               <span className={cn('line-clamp-2 break-words t-card font-display font-bold leading-snug', user.isActive ? 'text-text' : 'text-text-secondary')}>{name}</span>
+              {user.employeeId && <span className="t-meta tabular-nums text-text-muted"><span className="sr-only">Employee ID </span>{user.employeeId}</span>}
             </button>
             <span className="flex flex-wrap items-center gap-1.5">
               <RoleChip role={user.role} label={user.customRoleId ? customRoleNames.get(user.customRoleId) : undefined} compact />
