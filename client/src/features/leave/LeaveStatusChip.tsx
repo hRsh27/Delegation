@@ -19,8 +19,8 @@ const CHIP_LOOK: Record<StatusKey, ChipLook> = {
   now: { icon: CalendarOff, tone: 'bg-priority-medium', label: () => 'On leave now' },
   coming: { icon: Clock3, tone: 'bg-coral-500', label: STARTS_IN },
   recent: { icon: History, tone: 'bg-solid-muted', label: (entry, today) => `Ended ${plural(daysBetween(entry.endDate, today), 'day', 'days')} ago` },
-  pending: { icon: Hourglass, tone: 'bg-status-verify', label: () => 'Waiting for HOD' },
-  final: { icon: Hourglass, tone: 'bg-status-verify', label: () => 'Waiting for HOD' },
+  pending: { icon: Hourglass, tone: 'bg-status-verify', label: () => 'Waiting for approval' },
+  final: { icon: Hourglass, tone: 'bg-status-verify', label: () => 'Waiting for approval' },
   declined: { icon: Ban, tone: 'bg-alert', label: () => 'Declined' },
 };
 

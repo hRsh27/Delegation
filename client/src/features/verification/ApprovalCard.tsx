@@ -3,6 +3,8 @@ import { Check, CornerUpLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { haptic } from '../../lib/haptics';
 import { useSharedNow } from '../../lib/useSharedNow';
+import { formatDateTime } from '../checklist/checklistDisplay';
+import { filledByText, standInOf } from '../checklist/standIn';
 import { stageNote } from '../checklist/approvalStage';
 import { ScoreRing } from './ScoreRing';
 import { issueLabel, scoreOf, waitedFor } from './runFacts';
@@ -51,8 +53,9 @@ export const ApprovalCard = memo(function ApprovalCard({ row, heading, active, l
   const title = heading ?? instance.title;
   const group = groupOf(row);
   const stage = showStage ? stageNote(instance) : null;
+  const who = filledByText(instance, row.assigneeNames);
+  const stoodIn = standInOf(instance) !== null;
   const facts = [
-    instance.submittedByName ?? row.assigneeNames[0] ?? 'Unassigned',
     showDepartment && row.deptName,
     showStore && row.storeName,
     (showPeriod || (row.multiDay && !heading)) && row.periodText,
@@ -62,7 +65,7 @@ export const ApprovalCard = memo(function ApprovalCard({ row, heading, active, l
     <li
       inert={leaving}
       className={cn(
-        'grid min-w-0 transition-[grid-template-rows,opacity,scale] duration-200 ease-out motion-reduce:transition-none [contain-intrinsic-size:auto_5rem] [content-visibility:auto] md:[contain-intrinsic-size:auto_9rem]',
+        'grid min-w-0 transition-[grid-template-rows,opacity,scale] duration-200 ease-out motion-reduce:transition-none [contain-intrinsic-size:auto_6rem] [content-visibility:auto] md:[contain-intrinsic-size:auto_10rem]',
         leaving ? 'grid-rows-[0fr] opacity-0 md:grid-rows-[1fr] md:scale-95' : 'grid-rows-[1fr]',
       )}
     >
@@ -83,12 +86,13 @@ export const ApprovalCard = memo(function ApprovalCard({ row, heading, active, l
             <ScoreRing percent={Math.round(scoreOf(risk))} group={group} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:gap-1">
               <span className="line-clamp-2 t-card font-display font-semibold text-text">{title}</span>
-              <span className="truncate t-meta text-text-muted" title={facts}>{facts}</span>
+              <span className="truncate t-meta text-text-muted" title={[who, facts].filter(Boolean).join(' · ')}><span className={cn(stoodIn && 'font-semibold text-vivid-purple-text')}>{who}</span>{facts && ` · ${facts}`}</span>
               <span className="flex min-w-0 items-center gap-x-2 t-meta font-display">
                 <span className={cn('min-w-0 truncate font-semibold', ISSUE_TONE[group])}>{issueLabel(risk) ?? 'No issues'}</span>
                 {stage && <span className="shrink-0 text-text-muted max-[359px]:hidden">{stage}</span>}
                 <Waited since={row.waitingSince} />
               </span>
+              {instance.submittedAt && <span className="truncate t-meta tabular-nums text-text-secondary">Sent {formatDateTime(instance.submittedAt)}</span>}
             </span>
           </button>
 

@@ -11,7 +11,7 @@ import type { CaptureMethod } from './ticket';
 
 export type ChecklistRunSort = 'recent' | 'due' | 'title';
 
-export type ChecklistInstanceStatus = 'OPEN' | 'FILLABLE' | 'DUE' | 'COMPLETED' | 'OVERDUE';
+export type ChecklistInstanceStatus = 'OPEN' | 'FILLABLE' | 'MISSED' | 'DUE' | 'COMPLETED' | 'OVERDUE';
 export type ChecklistVerificationStatus = 'NOT_SUBMITTED' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 
 export type ChecklistImagePurpose = 'GENERAL' | 'CONDITIONAL_YES' | 'CONDITIONAL_NO';
@@ -180,6 +180,8 @@ export type ChecklistInstance = {
   submittedBy:        string | null;
   submittedByName:    string | null;
   isMissed?:          boolean;
+  /** An audit missed since missed ones count: 0% in the averages. Only set in the audit history. */
+  scoresZero?:        boolean;
   isEnded?:           boolean;
   isLate?:            boolean;
   endedAt?:           string;
@@ -371,7 +373,7 @@ export type ApprovalResponseStatus = 'pending' | 'approved' | 'sent_back';
 export type ApprovalCounts = { total: number; pending: number; approved: number; sentBack: number };
 
 /** One checklist at one store, with how many responses came in and how many still wait for the viewer. */
-export type ApprovalBoardEntry = ApprovalCounts & { definitionId: string; storeId: string; name: string; storeName: string; latestDay: string };
+export type ApprovalBoardEntry = ApprovalCounts & { definitionId: string; storeId: string; name: string; storeName: string; latestDay: string; lastSentAt: string | null };
 
 /** canDecide: it is this viewer's turn to approve it or send it back. */
 export type ApprovalResponse = ChecklistInstance & { canDecide: boolean };

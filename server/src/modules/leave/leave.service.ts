@@ -14,7 +14,7 @@ import { dropRunsOfPeopleOnLeaveOn, generateDueInstances } from "../../jobs/chec
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import type { CreateLeaveInput } from "./leave.validation.js"
 import {
-    autoApproveAtOf, canAskForOwnLeave, canDecideLeave, isAwaitingDecision, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave,
+    autoApproveAtOf, canAskForOwnLeave, canDecideLeave, isAwaitingDecision, canManageLeave, canRemoveLeave, decideByOf, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave,
     type LeaveActor, type LeaveTarget,
 } from "./leaveRules.js"
 import { notifyLeaveAutoApproved, notifyLeaveDecided, notifyLeaveRequested } from "./leaveNotifications.js"
@@ -27,6 +27,8 @@ const nameOf = (u: { firstName: string; lastName: string | null }) => `${u.first
 const actorOf = (actor: AccessTokenPayload): LeaveActor => ({ sub: actor.sub, role: actor.role, departmentId: actor.departmentId ?? null, reportingDepartmentIds: actor.reportingDepartmentIds })
 
 type Target = LeaveTarget & { firstName: string; lastName: string | null }
+
+const personOf = (target: Target) => ({ id: target.id, name: nameOf(target), departmentId: target.departmentId })
 
 const loadTarget = async (userId: string): Promise<Target | null> => {
     const [row] = await db.select({ id: users.id, role: users.role, departmentId: users.departmentId, isActive: users.isActive, firstName: users.firstName, lastName: users.lastName })
@@ -142,6 +144,7 @@ export const leaveService = {
                 decidedAt: limited ? null : r.decidedAt?.toISOString() ?? null,
                 autoApproved: !limited && r.autoApproved,
                 autoApproveAt: isAwaitingDecision(r.status) ? autoApproveAtOf(r, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES).toISOString() : null,
+                decideBy: limited ? null : decideByOf(r).toISOString(),
                 createdAt: r.createdAt.toISOString(),
                 openTickets: showOpen ? open.get(r.userId)?.tickets ?? 0 : 0,
                 openDelegations: showOpen ? open.get(r.userId)?.delegations ?? 0 : 0,
@@ -184,7 +187,7 @@ export const leaveService = {
 
         if (status === "PENDING") {
             const autoApproveAt = autoApproveAtOf({ createdAt: now, startDate: input.startDate }, env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
-            void notifySafely(() => notifyLeaveRequested({ id: target.id, name: nameOf(target), departmentId: target.departmentId }, input.startDate, input.endDate, autoApproveAt))
+            void notifySafely(() => notifyLeaveRequested(personOf(target), input.startDate, input.endDate, autoApproveAt))
             return { leave, status, removedRuns: 0, openTickets: 0, openDelegations: 0 }
         }
         const removedRuns = await dropRunsFor(input.userId, input.startDate, input.endDate)
@@ -208,8 +211,8 @@ export const leaveService = {
         await auditService.record({ entityType: "PersonLeave", entityId: id, action: approve ? "APPROVE" : "DECLINE", actorId: actor.sub, before: leave, after: { ...leave, ...changes } })
 
         const decider = await loadTarget(actor.sub)
-        const deciderName = decider ? nameOf(decider) : "Your manager"
-        void notifySafely(() => notifyLeaveDecided(target.id, approve, deciderName, leave.startDate, leave.endDate, declineNote))
+        const by = { id: actor.sub, name: decider ? nameOf(decider) : "Your manager" }
+        void notifySafely(() => notifyLeaveDecided(personOf(target), approve, by, leave.startDate, leave.endDate, declineNote))
         const removedRuns = approve ? await dropRunsFor(leave.userId, leave.startDate, leave.endDate) : 0
         return { status, removedRuns }
     },
@@ -229,9 +232,9 @@ export const leaveService = {
 
         if (byHod) {
             const hod = await loadTarget(leave.hodApprovedBy!)
-            void notifySafely(() => notifyLeaveDecided(target.id, true, hod ? nameOf(hod) : "Your HOD", leave.startDate, leave.endDate, null))
+            void notifySafely(() => notifyLeaveDecided(personOf(target), true, { id: leave.hodApprovedBy!, name: hod ? nameOf(hod) : "Your HOD" }, leave.startDate, leave.endDate, null))
         } else {
-            void notifySafely(() => notifyLeaveAutoApproved({ id: target.id, name: nameOf(target), departmentId: target.departmentId }, leave.startDate, leave.endDate))
+            void notifySafely(() => notifyLeaveAutoApproved(personOf(target), leave.startDate, leave.endDate))
         }
         await dropRunsFor(leave.userId, leave.startDate, leave.endDate)
         return true

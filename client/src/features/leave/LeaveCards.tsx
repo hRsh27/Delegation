@@ -4,6 +4,7 @@ import { Avatar, ENTITY_CARD_CLASS, IconChip } from '../../components';
 import { cn } from '@/lib/utils';
 import type { LeaveEntry } from '../../api/leave';
 import { DAY, addDays, asUtc, leaveDays, leaveRange, phaseOf, stillOpenText, type LeaveActions, type LeaveViewProps } from './leaveDisplay';
+import { DecisionTimeChip } from './DecisionTimeChip';
 import { LeaveActionButtons } from './LeaveActionButtons';
 import { LeaveSection } from './LeaveSection';
 import { LeaveStatusChip } from './LeaveStatusChip';
@@ -56,6 +57,7 @@ const LeaveCard = ({ entry, today, busy, actions }: LeaveCardProps) => {
         <div className="flex flex-wrap items-center gap-1.5">
           <LeaveStatusChip entry={entry} today={today} />
           {entry.autoApproved && <IconChip icon={Timer} tone="bg-solid-muted" label="Approved automatically" />}
+          <DecisionTimeChip entry={entry} />
           {!past && <IconChip icon={CalendarCheck2} tone="bg-solid-muted" label={`Back ${DAY.format(asUtc(addDays(entry.endDate, 1)))}`} />}
           {entry.reason && <IconChip icon={MessageSquareText} tone="bg-solid-muted" label={entry.reason} title={entry.reason} />}
         </div>

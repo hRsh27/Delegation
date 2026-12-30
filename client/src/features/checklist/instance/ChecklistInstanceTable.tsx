@@ -5,10 +5,12 @@ import { IconChip, Skeleton, VerifiedAtChip } from '../../../components';
 import { TABLE_FRAME_CLASS, TH_CLASS, TH_CORNER_CLASS, TD_CLASS, TD_STICKY_CLASS, NUM_CLASS } from '../../../components/dataTable';
 import { cn } from '@/lib/utils';
 import {
+  formatDateTime,
   getInstanceView,
   runCadenceLabel, formatPeriodSpan, displayTitle } from '../checklistDisplay';
 import { RunStatusChips } from './RunStatusChips';
 import { RunVerificationChip } from './RunVerificationChip';
+import { useAuth } from '../../../context/AuthContext';
 import { useSharedNow } from '../../../lib/useSharedNow';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
@@ -34,6 +36,8 @@ interface TableRowProps {
 const TableRow = memo(({ instance, storeName, assignees, assigneeCount, storePending, assigneesPending }: TableRowProps) => {
   const navigate = useNavigate();
   const now = useSharedNow();
+  const { user } = useAuth();
+  const showsTimes = user?.role === 'ADMIN' || user?.role === 'PC';
   const { done, total, isComplete, deadlineTime, inLateWindow, lateUntil } = getInstanceView(instance, now);
   const href = `/checklists/${instance.id}`;
 
@@ -60,6 +64,7 @@ const TableRow = memo(({ instance, storeName, assignees, assigneeCount, storePen
       <td className={CELL_CLASS}>
         <div className="flex flex-col gap-1 items-start">
           <RunVerificationChip instance={instance} />
+          {instance.submittedAt && showsTimes && <span className="t-meta tabular-nums text-text-muted">Sent {formatDateTime(instance.submittedAt)}</span>}
           {instance.verifiedAt && instance.verificationStatus === 'APPROVED' && (
             <VerifiedAtChip timestamp={instance.verifiedAt} format="short" showLabel={false} />
           )}
@@ -108,10 +113,10 @@ export const ChecklistInstanceTable = ({ instances, storeNameById, peopleNameByI
         <caption className="sr-only">{instances.length} {instances.length === 1 ? 'checklist' : 'checklists'}</caption>
         <colgroup>
           <col className="w-[20rem]" />
+          <col className="w-[13rem]" />
           <col className="w-[11rem]" />
-          <col className="w-[10rem]" />
           <col className="w-[8rem]" />
-          <col className="w-[11rem]" />
+          <col className="w-[8rem]" />
           <col className="w-[6rem]" />
           <col className="w-[14rem]" />
           <col className="w-[7rem]" />

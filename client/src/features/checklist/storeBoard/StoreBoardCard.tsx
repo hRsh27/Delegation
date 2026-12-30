@@ -14,6 +14,8 @@ interface StoreBoardCardProps {
   name: string;
   /** Left out where every card is of the same store. */
   storeName?: string;
+  /** A short line under the name on wider screens. A phone has it in `line`. */
+  note?: string | null;
   to: string;
   /** What the figures say, on one line for a phone. */
   line: string;
@@ -22,10 +24,10 @@ interface StoreBoardCardProps {
 }
 
 /** One checklist at one store with its figures. The whole card opens it, date by date. */
-export const StoreBoardCard = ({ name, storeName, to, line, chip, figures }: StoreBoardCardProps) => (
+export const StoreBoardCard = ({ name, storeName, note, to, line, chip, figures }: StoreBoardCardProps) => (
   <CompactCard
     title={<Link viewTransition to={to} data-view-key={to} className={cn(COMPACT_CARD_TITLE, 'text-text group-hover:text-primary-600 dark:group-hover:text-primary-300')}>{name}</Link>}
-    tags={storeName ? <span className="truncate t-meta font-display text-text-muted max-sm:hidden">{storeName}</span> : undefined}
+    tags={storeName || note ? <span className="truncate t-meta font-display text-text-muted max-sm:hidden">{[storeName, note].filter(Boolean).join(' · ')}</span> : undefined}
     phoneLine={[storeName, line]}
     phoneAside={chip}
     menu={<span className="mr-2 mt-1.5 flex max-sm:hidden">{chip}</span>}

@@ -53,6 +53,10 @@ const SHOW_ITEMS: readonly StatusFigureItem<Show>[] = [
 
 const isOneOf = <T extends string>(options: readonly T[], value: string | null): value is T => !!value && (options as readonly string[]).includes(value);
 
+/** What needs the person looking, ahead of the figures and the calendar: requests to decide, then their own. */
+const FIRST_GROUPS: ReadonlySet<GroupKey> = new Set(['decide', 'mine']);
+const longestWaitingFirst = (a: LeaveEntry, b: LeaveEntry) => a.createdAt.localeCompare(b.createdAt);
+
 export const LeavePage = () => {
   const confirm = useConfirm();
   const today = useOrgToday();
@@ -129,13 +133,17 @@ export const LeavePage = () => {
     scoped.forEach((e) => {
       const key = groupOf(e, today);
       if (!key) return;
-      if (status !== 'all' && STATUS_FILTER_OF[e.status] !== status) return;
-      if (show !== 'all' && key !== show) return;
+      // What needs the person looking stays put while the filters below it change.
+      if (!FIRST_GROUPS.has(key) && ((status !== 'all' && STATUS_FILTER_OF[e.status] !== status) || (show !== 'all' && key !== show))) return;
       buckets[key].push(e);
     });
     buckets.recent.reverse();
+    buckets.decide.sort(longestWaitingFirst);
     return GROUP_ORDER.map((key) => ({ key, entries: buckets[key] })).filter((g) => g.entries.length > 0);
   }, [scoped, status, show, today]);
+
+  const firstGroups = useMemo(() => groups.filter((g) => FIRST_GROUPS.has(g.key)), [groups]);
+  const restGroups = useMemo(() => groups.filter((g) => !FIRST_GROUPS.has(g.key)), [groups]);
 
   const showItems = useMemo<StatusFigureItem<Show>[]>(() => {
     const weekEnd = addDays(today, WEEK);
@@ -218,7 +226,7 @@ export const LeavePage = () => {
         <p className="hidden min-w-0 flex-1 t-meta font-display text-text-muted sm:block">
           {canRecordOthers
             ? 'People on leave are skipped for checklists, so their score does not drop. Requests nobody decides are approved automatically.'
-            : 'Ask for days off here. Once your HOD approves, your checklists are skipped on those days. If nobody decides, it is approved automatically.'}
+            : 'Ask for days off here. Once your HOD, Admin or PC approves, your checklists are skipped on those days. If nobody decides, it is approved automatically.'}
         </p>
         {!readOnly && <CreateButton label={createLabel} onClick={openForm} className="hidden md:inline-flex" />}
       </div>
@@ -231,6 +239,12 @@ export const LeavePage = () => {
       )}
 
       {isError && <InlineError message="We couldn't load the leave list. Check your connection and try again." onRetry={() => { void refetch(); }} />}
+
+      {firstGroups.length > 0 && (
+        <div className="flex flex-col gap-4">
+          <LeaveViews view={view} groups={firstGroups} today={today} isBusy={isBusy} actionsFor={actionsFor} />
+        </div>
+      )}
 
       {ready && hasApproved && (
         <>
@@ -270,7 +284,7 @@ export const LeavePage = () => {
           title="Nobody is on leave"
           description={canRecordOthers
             ? 'Record leave when someone is away on a working day, so their checklists are skipped and their score stays fair.'
-            : 'Need a day off? Ask here. Your HOD approves it and your checklists are skipped on those days.'}
+            : 'Need a day off? Ask here. Your HOD, Admin or PC approves it and your checklists are skipped on those days.'}
           action={readOnly ? undefined : { label: createLabel, icon: Plus, onClick: openForm }}
         />
       )}
@@ -279,9 +293,9 @@ export const LeavePage = () => {
         <EmptyState icon={Search} title="No leave matches" description="Try another name, status or department." action={{ label: 'Clear search and filters', onClick: clearFilters }} />
       )}
 
-      {ready && groups.length > 0 && (
-        <div ref={stageRef} className="relative">
-          <LeaveViews view={view} groups={groups} today={today} isBusy={isBusy} actionsFor={actionsFor} />
+      {ready && restGroups.length > 0 && (
+        <div ref={stageRef} className="relative flex flex-col gap-4">
+          <LeaveViews view={view} groups={restGroups} today={today} isBusy={isBusy} actionsFor={actionsFor} />
         </div>
       )}
 
@@ -291,7 +305,7 @@ export const LeavePage = () => {
           actions={[{
             key: 'leave',
             label: createLabel,
-            description: canRecordOthers ? 'Skip their checklists for the days they are away' : 'Your HOD approves it',
+            description: canRecordOthers ? 'Skip their checklists for the days they are away' : 'Your HOD, Admin or PC approves it',
             icon: CalendarPlus,
             onClick: openForm,
           }]}

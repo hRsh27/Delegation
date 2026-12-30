@@ -3,7 +3,8 @@ import { Check, CornerUpLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { NUM_CLASS, TABLE_FRAME_CLASS, TD_CLASS, TD_STICKY_CLASS, TH_CLASS, TH_CORNER_CLASS, TR_CLASS, activateOnKey } from '../../components/dataTable';
 import { haptic } from '../../lib/haptics';
-import { complianceToneClass, formatTimeOnly } from '../checklist/checklistDisplay';
+import { complianceToneClass, formatDateTime } from '../checklist/checklistDisplay';
+import { filledByText, standInOf } from '../checklist/standIn';
 import { FULL_DATE, parseAt } from './decisionDisplay';
 import type { ResponseState } from './responseState';
 import { issueLabel, scoreOf } from './runFacts';
@@ -63,8 +64,8 @@ export const ResponsesTable = memo(function ResponsesTable({ name, storeName, li
                 <td className={cn(TD_CLASS, TD_STICKY_CLASS, NAME_CELL)}><span className="line-clamp-2 break-words t-card font-display font-semibold text-text">{name}</span></td>
                 <td className={cn(TD_CLASS, 'whitespace-nowrap')}>{storeName}</td>
                 <td className={cn(TD_CLASS, 'whitespace-nowrap font-display font-semibold text-text')}>{heading}</td>
-                <td className={cn(TD_CLASS, 'whitespace-nowrap')}>{instance.submittedByName ?? assigneeNames[0] ?? 'Unassigned'}</td>
-                <td className={cn(TD_CLASS, 'whitespace-nowrap tabular-nums')}>{instance.submittedAt ? formatTimeOnly(instance.submittedAt) : '–'}</td>
+                <td className={cn(TD_CLASS, 'whitespace-nowrap', standInOf(instance) && 'font-semibold text-vivid-purple-text')}>{filledByText(instance, assigneeNames)}</td>
+                <td className={cn(TD_CLASS, 'whitespace-nowrap tabular-nums')}>{instance.submittedAt ? formatDateTime(instance.submittedAt) : '–'}</td>
                 <td className={cn(TD_CLASS, NUM_CLASS, 'font-display font-bold', complianceToneClass(score))}>{score}%</td>
                 <td className={cn(TD_CLASS, 'whitespace-nowrap', issue ? 'text-text' : 'text-text-muted')}>{issue ?? 'None'}</td>
                 <td className={TD_CLASS}><StateTag state={state} /></td>

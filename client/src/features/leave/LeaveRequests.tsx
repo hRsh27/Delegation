@@ -3,7 +3,9 @@ import { Ban, Check, MessageSquareText, Timer, TriangleAlert, X } from 'lucide-r
 import { Avatar, Button, IconChip, ENTITY_CARD_CLASS, Input, Modal, ToggleChip } from '../../components';
 import { cn } from '@/lib/utils';
 import type { LeaveEntry } from '../../api/leave';
-import { autoApproveText, isAwaitingDecision, leaveDays, leaveRange, stillOpenText, type LeaveActions } from './leaveDisplay';
+import { useSharedNow } from '../../lib/useSharedNow';
+import { DecisionTimeChip } from './DecisionTimeChip';
+import { autoApproveText, decisionTime, isAwaitingDecision, leaveDays, leaveRange, stillOpenText, type LeaveActions } from './leaveDisplay';
 import { LeaveStatusChip } from './LeaveStatusChip';
 
 const ACTION = 'h-11 flex-1 pointer-fine:h-9 sm:flex-none';
@@ -20,13 +22,14 @@ export const RequestCard = ({ entry, today, busy, actions }: RequestCardProps) =
   const { onApprove, onDecline, onRemove } = actions;
   const work = stillOpenText(entry, today);
   const declined = entry.status === 'DECLINED';
+  const late = !!decisionTime(entry, useSharedNow())?.late;
   return (
     <li
       aria-busy={busy || undefined}
       className={cn(
         ENTITY_CARD_CLASS,
         'justify-start gap-3 p-3 transition-[border-color,opacity] duration-150 ease-out sm:p-4',
-        declined ? 'border-danger/25' : 'border-warning/30',
+        declined || late ? 'border-alert/50' : 'border-border/60',
         busy && 'pointer-events-none opacity-60',
       )}
     >
@@ -45,12 +48,13 @@ export const RequestCard = ({ entry, today, busy, actions }: RequestCardProps) =
 
       <div className="flex flex-wrap items-center gap-1.5">
         <LeaveStatusChip entry={entry} today={today} />
+        <DecisionTimeChip entry={entry} />
         {entry.reason && <IconChip icon={MessageSquareText} tone="bg-solid-muted" label={entry.reason} title={entry.reason} />}
       </div>
 
       {isAwaitingDecision(entry) && (
-        <p className="flex items-start gap-1.5 rounded-lg bg-warning/10 px-2.5 py-1.5 t-meta font-display font-medium text-text-secondary dark:bg-warning/15">
-          <Timer className="mt-px size-3.5 shrink-0 text-warning" aria-hidden />
+        <p className="flex items-start gap-1.5 rounded-lg bg-surface-hover px-2.5 py-1.5 t-meta font-display font-medium text-text-secondary">
+          <Timer className="mt-px size-3.5 shrink-0 text-text-muted" aria-hidden />
           {autoApproveText(entry)}
         </p>
       )}

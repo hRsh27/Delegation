@@ -30,7 +30,7 @@ const FIGURES: readonly StatusFigureItem<Figure>[] = [
   { key: 'COMPLETED', kind: 'completed', label: 'Filled', short: 'Filled', help: 'Audits that were filled and sent in.' },
   { key: 'DUE', kind: 'due', label: 'Still open', short: 'Open', help: 'Audits still inside their time.' },
   { key: 'OVERDUE', kind: 'late', label: 'Not filled', short: 'Missed', help: 'Audits that were not sent in on time.' },
-  { key: 'AVERAGE', kind: 'total', look: { icon: Star, tone: 'primary' }, label: 'Average marks', short: 'Marks', help: 'The average score of the filled audits.', fixed: true },
+  { key: 'AVERAGE', kind: 'total', look: { icon: Star, tone: 'primary' }, label: 'Average marks', short: 'Marks', help: 'The average score. A missed audit counts as 0%, for audits from 31 Dec 2026 on.', fixed: true },
 ];
 
 const labelOf = <V extends string>(choices: readonly { value: V; label: string }[], value: V | undefined) => choices.find((c) => c.value === value)?.label;

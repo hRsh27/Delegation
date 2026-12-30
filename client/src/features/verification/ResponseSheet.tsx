@@ -5,6 +5,7 @@ import { Button, Modal } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { DecidedFooter } from './DecidedFooter';
 import { ReadOnlyReview } from './ReviewPane';
+import { StandInNote } from '../checklist/instance/StandInNote';
 import { sentLine } from './sentLine';
 import type { ChecklistRow } from './verificationModel';
 
@@ -41,6 +42,7 @@ export const ResponseSheet = memo(function ResponseSheet({ row, onClose }: Respo
         </DecidedFooter>
       ) : undefined}
     >
+      {run && <StandInNote instance={run.instance} className="pb-3" />}
       {run && <ReadOnlyReview key={run.id} row={run} />}
     </Modal>
   );

@@ -130,7 +130,7 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
               pickerTitle="Leave for"
               allowCreate={false}
             />
-            {isRequest && <span className="t-meta text-text-muted">Your own leave goes to {isHead ? 'Admin or PC' : 'your HOD'} for approval.</span>}
+            {isRequest && <span className="t-meta text-text-muted">{isHead ? 'Admin or PC' : 'Your HOD, Admin or PC'} approves your own leave.</span>}
           </div>
         )}
 

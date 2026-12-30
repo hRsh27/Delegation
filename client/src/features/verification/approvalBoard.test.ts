@@ -3,7 +3,7 @@ import type { ApprovalBoardEntry } from '../../api/checklistInstances';
 import { boardGroups, countsAfter, nextRange, rangeFrom, responsesPath } from './approvalBoard';
 
 const entry = (name: string, pending: number, storeName = 'Rohru'): ApprovalBoardEntry => ({
-  definitionId: name, storeId: storeName, name, storeName, latestDay: '2026-12-26T00:00:00.000Z', total: 30, pending, approved: 30 - pending, sentBack: 0,
+  definitionId: name, storeId: storeName, name, storeName, latestDay: '2026-12-26T00:00:00.000Z', lastSentAt: '2026-12-26T09:00:00.000Z', total: 30, pending, approved: 30 - pending, sentBack: 0,
 });
 
 const ENTRIES = [entry('Shutter closing', 0), entry('Cash tally', 1), entry('Shutter opening', 4), entry('Audit', 0, 'Shimla')];
@@ -22,10 +22,10 @@ describe('boardGroups', () => {
   });
 
   it('nests the stores of one checklist, whether they share a template or only its name', () => {
-    const solan = { ...entry('Shutter opening', 6, 'Solan'), latestDay: '2026-12-27T00:00:00.000Z' };
+    const solan = { ...entry('Shutter opening', 6, 'Solan'), latestDay: '2026-12-27T00:00:00.000Z', lastSentAt: '2026-12-27T11:00:00.000Z' };
     const shimla = { ...entry('shutter  opening ', 1, 'Shimla'), definitionId: 'copy' };
     const [group] = boardGroups([...ENTRIES, solan, shimla]);
-    expect(group).toMatchObject({ total: 90, pending: 11, approved: 79, sentBack: 0, latestDay: solan.latestDay });
+    expect(group).toMatchObject({ total: 90, pending: 11, approved: 79, sentBack: 0, latestDay: solan.latestDay, lastSentAt: solan.lastSentAt });
     expect(group.stores.map((store) => store.storeName)).toEqual(['Solan', 'Rohru', 'Shimla']);
   });
 

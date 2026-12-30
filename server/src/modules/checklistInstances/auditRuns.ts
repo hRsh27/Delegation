@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm"
 import { z } from "zod"
 import { db } from "../../config/db.js"
 import { checklistDefinitions, checklistInstanceItems, checklistInstances, stores } from "../../db/schema/index.js"
@@ -11,6 +11,7 @@ import { round1 } from "../scores/scoreFormulas.js"
 import { AUDIT_DAY, auditInDays } from "./auditDay.js"
 import { listChecklistInstancesQuerySchema } from "./checklistInstance.validation.js"
 import { instanceSearchCondition } from "./checklistInstanceSearch.js"
+import { MISSED_AUDITS_COUNT_FROM } from "./missedAuditsFrom.js"
 import { buildMeta, completionCondition, countInstances, headTeamOf, hydrateInstances, instanceConditions, paginate, type InstanceListFilter } from "./checklistInstanceShared.js"
 
 const AUDIT_SORTS = ["recent", "low", "high", "title"] as const
@@ -30,17 +31,20 @@ const FINISHED = completionCondition("COMPLETED")
 const RUN_MARKS = sql`SELECT ${marksEarnedExpr} / NULLIF(${marksMaxExpr}, 0) FROM ${checklistInstanceItems} WHERE ${checklistInstanceItems.instanceId} = ${checklistInstances.id}`
 /** The share of its marks a finished audit scored, 0 to 1. Null while it is open: its marks are not final yet. */
 const FINAL_SHARE = sql<number | null>`CASE WHEN ${FINISHED} THEN (${RUN_MARKS}) END`
+const SCORES_ZERO = sql`(${completionCondition("MISSED")} AND ${checklistInstances.periodStart} >= ${MISSED_AUDITS_COUNT_FROM})`
+/** The same with a missed audit at 0, whatever was answered on it. Null for one without marks to score. */
+const COUNTED_SHARE = sql<number | null>`CASE WHEN ${SCORES_ZERO} THEN 0 * (${RUN_MARKS}) ELSE ${FINAL_SHARE} END`
 
 const NEWEST = [desc(AUDIT_DAY), desc(checklistInstances.id)]
 const ORDER: Readonly<Record<(typeof AUDIT_SORTS)[number], SQL[]>> = {
     recent: NEWEST,
-    low: [sql`${FINAL_SHARE} IS NULL`, sql`${FINAL_SHARE} ASC`, ...NEWEST],
-    high: [sql`${FINAL_SHARE} DESC`, ...NEWEST],
+    low: [sql`${COUNTED_SHARE} IS NULL`, sql`${COUNTED_SHARE} ASC`, ...NEWEST],
+    high: [sql`${COUNTED_SHARE} DESC`, ...NEWEST],
     title: [asc(checklistInstances.title), ...NEWEST],
 }
 
 const count = (condition: SQL) => sql<number>`COALESCE(SUM(CASE WHEN ${condition} THEN 1 ELSE 0 END), 0)`.mapWith(Number)
-const AVERAGE_PCT = sql<number | null>`AVG(${FINAL_SHARE}) * 100`.mapWith((value: string) => round1(Number(value)))
+const AVERAGE_PCT = sql<number | null>`AVG(${COUNTED_SHARE}) * 100`.mapWith((value: string) => round1(Number(value)))
 
 type AuditScope = Pick<InstanceListFilter, "assigneeId" | "teamOf">
 
@@ -93,10 +97,15 @@ export const auditRuns = async (scope: AuditScope, query: AuditRunsQuery) => {
         db.select().from(checklistInstances).where(listed).orderBy(...ORDER[query.sort]).limit(p.limit).offset(p.offset),
     ])
 
-    return { data: await hydrateInstances(rows), meta: buildMeta(p, total), figures, audits }
+    const data = await hydrateInstances(rows)
+    const zeros = rows.length
+        ? new Set((await db.select({ id: checklistInstances.id }).from(checklistInstances).where(and(inArray(checklistInstances.id, rows.map((r) => r.id)), SCORES_ZERO))).map((r) => r.id))
+        : new Set<string>()
+
+    return { data: data.map((run) => ({ ...run, scoresZero: zeros.has(run.id) })), meta: buildMeta(p, total), figures, audits }
 }
 
-/** One entry per audit and store: its latest date, how many were filled or missed, and the marks they averaged. */
+/** One entry per audit and store: its latest date, how many were filled or missed, and the marks they averaged, a missed one counting as none. */
 export const auditBoard = async (scope: AuditScope, query: AuditRunsQuery) => {
     const { counted, picked } = conditionsOf(scope, query)
     return db.select({
@@ -109,7 +118,7 @@ export const auditBoard = async (scope: AuditScope, query: AuditRunsQuery) => {
         filled: count(FINISHED),
         open: count(completionCondition("DUE")),
         missed: count(completionCondition("OVERDUE")),
-        scored: sql<number>`COUNT(${FINAL_SHARE})`.mapWith(Number),
+        scored: sql<number>`COUNT(${COUNTED_SHARE})`.mapWith(Number),
         averagePct: AVERAGE_PCT,
     })
         .from(checklistInstances)

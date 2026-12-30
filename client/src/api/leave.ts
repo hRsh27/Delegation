@@ -1,6 +1,6 @@
 import { apiFetch } from './http';
 
-/** PENDING waits for the HOD. PENDING_FINAL is left from the old two-step flow and is approved on its own. */
+/** PENDING waits for the HOD, Admin or PC, whoever decides first. PENDING_FINAL is left from the old two-step flow and is approved on its own. */
 export type LeaveStatus = 'PENDING' | 'PENDING_FINAL' | 'APPROVED' | 'DECLINED';
 
 export interface LeaveEntry {
@@ -22,6 +22,8 @@ export interface LeaveEntry {
   autoApproved: boolean;
   /** When a waiting request is approved automatically. */
   autoApproveAt: string | null;
+  /** A day after it was asked: a decision later than this is late. Null on a colleague's leave. */
+  decideBy: string | null;
   createdAt: string;
   openTickets: number;
   openDelegations: number;

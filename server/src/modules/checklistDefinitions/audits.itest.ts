@@ -1,11 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import request from "supertest"
 import sharp from "sharp"
 import type { Application } from "express"
 import { createId } from "@paralleldrive/cuid2"
 import { and, eq, inArray, isNull } from "drizzle-orm"
 import { db } from "../../config/db.js"
-import { auditLogs, departments, notifications, refreshTokens, stores, users } from "../../db/schema/core.js"
+import { auditLogs, departments, holidays, notifications, refreshTokens, stores, users } from "../../db/schema/core.js"
 import { checklistDefinitions } from "../../db/schema/checklistDefinition.js"
 import { checklistInstanceImages, checklistInstanceItems, checklistInstanceItemSubmissions, checklistInstances } from "../../db/schema/checklistInstance.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
@@ -13,12 +13,20 @@ import { hashPassword } from "../../utils/password.js"
 import { bootApp, PASSWORD } from "../../test/integrationHarness.js"
 import { approvalBoard } from "../checklistInstances/checklistApprovalBoard.js"
 import { addDays, orgLocalDate } from "../checklistInstances/checklistReportRange.js"
+import { MISSED_AUDITS_COUNT_FROM } from "../checklistInstances/missedAuditsFrom.js"
 import { periodReport } from "../checklistInstances/checklistInstanceReports.js"
 import { checklistReportService } from "../checklistReports/checklistReport.service.js"
 import { checklistSubmissionsService } from "../checklistReports/checklistSubmissions.service.js"
 import { checklistSubmissionsQuerySchema } from "../checklistReports/checklistReport.validation.js"
 import { attentionService } from "../exceptions/attention.service.js"
 import { scoreService } from "../scores/score.service.js"
+
+// A day already gone by, with no Sunday from the day before it to the day after: an audit is not missed on a Sunday.
+vi.mock("../checklistInstances/missedAuditsFrom.js", () => {
+    const day = new Date(Date.now() - 7 * 86_400_000)
+    while (![2, 3, 4, 5].includes(day.getUTCDay())) day.setUTCDate(day.getUTCDate() - 1)
+    return { MISSED_AUDITS_COUNT_FROM: day.toISOString().slice(0, 10) }
+})
 
 const today = orgLocalDate(new Date())
 const storeId = createId()
@@ -487,7 +495,55 @@ describe("audits", () => {
         const listed = async (status: string) => ((await call("worker", "get", `/checklist-instances/mine?status=${status}&${month}&limit=200`)).body.data as { id: string }[]).map((r) => r.id)
         expect(await listed("FILLABLE")).not.toContain(missed)
         expect(await listed("OVERDUE")).toContain(missed)
+        // Yesterday can be a Sunday, when nothing is missed.
+        const monday = new Date(`${today}T00:00:00.000Z`).getUTCDay() === 1
+        expect(await listed("MISSED")).toEqual(monday ? [] : [missed])
         const { pending, fillable } = (await call("worker", "get", `/checklist-instances/summary?mine=1&${month}`)).body.data as { pending: number; fillable: number }
         expect(pending - fillable).toBe(1)
+    })
+
+    describe("a missed audit", () => {
+        const holiday = `Audit holiday ${createId()}`
+        const place = (runId: string, day: string) => db.update(checklistInstances)
+            .set({ periodStart: new Date(`${day}T00:00:00.000Z`), periodEnd: new Date(`${addDays(day, 1)}T00:00:00.000Z`), periodKey: day })
+            .where(eq(checklistInstances.id, runId))
+        const history = async (query: Record<string, string>) => {
+            const read = async (path: string) => (await call("admin", "get", `/checklist-instances/audits${path}?${new URLSearchParams({ storeId, sort: "low", ...query }).toString()}`)).body
+            const list = await read("") as { data: { id: string; scoresZero: boolean }[]; figures: Record<string, number | null> }
+            const board = (await read("/board")).data as { scored: number }[]
+            return { ...list, scored: board.reduce((sum, entry) => sum + entry.scored, 0) }
+        }
+        afterAll(() => db.delete(holidays).where(eq(holidays.name, holiday)))
+
+        it("scores 0 in the averages from the day missed ones count, whatever was answered, and is left out before", async () => {
+            const full = await fill(await create({ scoringMode: "POINTS" }), ["YES", "YES", "NO"])
+            const missed = (await runOf(await create({ scoringMode: "POINTS" }))).id
+            await db.update(checklistInstanceItems).set({ isDone: true, booleanAnswer: "YES" }).where(eq(checklistInstanceItems.id, (await itemsOf(missed))[0]!.id))
+            const on = async (day: string) => {
+                await Promise.all([place(full, day), place(missed, day)])
+                return history({ from: day, to: day })
+            }
+
+            const counted = await on(MISSED_AUDITS_COUNT_FROM)
+            expect(counted.figures).toMatchObject({ total: 2, finished: 1, overdue: 1, averagePct: 50 })
+            expect(counted.scored).toBe(2)
+            expect(counted.data.map(({ id, scoresZero }) => ({ id, scoresZero }))).toEqual([{ id: missed, scoresZero: true }, { id: full, scoresZero: false }])
+
+            const before = await on(addDays(MISSED_AUDITS_COUNT_FROM, -1))
+            expect(before.figures).toMatchObject({ total: 2, finished: 1, overdue: 1, averagePct: 100 })
+            expect(before.scored).toBe(1)
+            expect(before.data.map((r) => r.scoresZero)).toEqual([false, false])
+        })
+
+        it("is not one that can still be filled, or one that fell on a holiday", async () => {
+            const definitionId = await create({ scoringMode: "POINTS" })
+            const run = await runOf(definitionId)
+            const average = async () => (await history({ definitionId })).figures.averagePct
+            expect(await average()).toBeNull()
+            await place(run.id, addDays(MISSED_AUDITS_COUNT_FROM, 1))
+            expect(await average()).toBe(0)
+            await db.insert(holidays).values({ date: addDays(MISSED_AUDITS_COUNT_FROM, 1), name: holiday, createdBy: ids.admin })
+            expect(await average()).toBeNull()
+        })
     })
 })

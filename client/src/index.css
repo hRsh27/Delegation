@@ -93,6 +93,9 @@
   --color-vivid-blue-text: #003860;
   --color-vivid-sky: #4a77a3;
   --color-vivid-sky-text: #1c4972;
+  /* Work done by someone other than the person it was given to. */
+  --color-vivid-purple: #7c3aed;
+  --color-vivid-purple-text: #6d28d9;
   /* Light sky blue for the checklist builder. ink sits on the solid colour, text sits on its tint. */
   --color-sky-brand: #293681;
   --color-sky-brand-ink: #ffffff;
@@ -412,6 +415,8 @@ body {
   --color-vivid-blue-text: #8ab0ff;
   --color-vivid-sky: #38bdf8;
   --color-vivid-sky-text: #7dd3fc;
+  --color-vivid-purple: #8b5cf6;
+  --color-vivid-purple-text: #c4b5fd;
   --color-sky-brand-text: #a5b4fc;
   
   --color-activity-checklist: var(--color-primary-400);

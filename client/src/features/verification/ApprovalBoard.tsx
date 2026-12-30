@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { CompactCardSkeleton, COMPACT_GRID, EmptyState, InlineError } from '../../components';
 import { TableSkeleton } from '../../components/dataTable';
 import type { ApprovalBoardEntry, ApprovalCounts } from '../../api/checklistInstances';
+import { formatDateTime } from '../checklist/checklistDisplay';
 import { entryKey } from '../checklist/storeBoard/groupStores';
 import { StoreBoardCard } from '../checklist/storeBoard/StoreBoardCard';
 import { StoreBoardTable, type BoardColumn } from '../checklist/storeBoard/StoreBoardTable';
@@ -16,15 +17,21 @@ import { useApprovalBoardQuery, useApprovalRange } from './useApprovalBoard';
 
 const SKELETON_CARDS = 6;
 
-const COLUMNS: readonly BoardColumn<ApprovalCounts>[] = [
+type Figures = ApprovalCounts & Pick<ApprovalBoardEntry, 'lastSentAt'>;
+
+const COLUMNS: readonly BoardColumn<Figures>[] = [
   { label: 'Pending', value: (c) => c.pending, tone: () => 'text-gold-deep dark:text-gold' },
   { label: 'Approved', value: (c) => c.approved, tone: () => 'text-success' },
   { label: 'Sent back', value: (c) => c.sentBack, tone: () => 'text-danger' },
   { label: 'Total', value: (c) => c.total, tone: () => 'text-text' },
 ];
 
-const progressLine = ({ approved, total, sentBack }: ApprovalCounts) =>
-  [`${approved} of ${total} approved`, sentBack > 0 && `${sentBack} sent back`].filter(Boolean).join(' · ');
+const SENT_COLUMN = { label: 'Last sent', value: ({ lastSentAt }: Pick<Figures, 'lastSentAt'>) => (lastSentAt ? formatDateTime(lastSentAt) : null) };
+
+const sentText = ({ lastSentAt }: Pick<Figures, 'lastSentAt'>) => lastSentAt && `Sent ${formatDateTime(lastSentAt)}`;
+
+const progressLine = ({ approved, total, sentBack, lastSentAt }: Figures) =>
+  [`${approved} of ${total} approved`, sentBack > 0 && `${sentBack} sent back`, sentText({ lastSentAt })].filter(Boolean).join(' · ');
 
 interface ApprovalBoardProps {
   search: string;
@@ -54,7 +61,7 @@ export const ApprovalBoard = ({ search, storeId = null, layout }: ApprovalBoardP
 
   return (
     <div className="flex min-w-0 flex-col gap-2" aria-busy={isPlaceholderData}>
-      {groups.length > 0 ? layout === 'table' ? <StoreBoardTable caption="Checklists sent in for approval" heading="Checklist" groups={groups} columns={COLUMNS} pathOf={pathOf} /> : (
+      {groups.length > 0 ? layout === 'table' ? <StoreBoardTable caption="Checklists sent in for approval" heading="Checklist" groups={groups} columns={COLUMNS} timeColumn={SENT_COLUMN} pathOf={pathOf} /> : (
         <ul className={cn(COMPACT_GRID, nested && 'items-start')}>
           {groups.map((group) => {
             const { key, name, stores, total, approved, sentBack } = group;
@@ -71,6 +78,7 @@ export const ApprovalBoard = ({ search, storeId = null, layout }: ApprovalBoardP
                   <StoreBoardCard
                     name={name}
                     storeName={showStore ? stores[0].storeName : undefined}
+                    note={sentText(group)}
                     to={pathOf(stores[0])}
                     line={progressLine(group)}
                     chip={<PendingChip pending={group.pending} />}

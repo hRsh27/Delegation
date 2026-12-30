@@ -14,6 +14,7 @@ import { UpcomingChecklists } from './UpcomingChecklists';
 import { ChecklistInstanceBoard } from './ChecklistInstanceBoard';
 import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
 import { CriticalRunsPanel } from './CriticalRunsPanel';
+import { standInOf } from '../standIn';
 import { RunStatusChips } from './RunStatusChips';
 import { assigneeNames } from './assigneeNames';
 import { PANEL_CLASS } from '../../../components/entityCard';
@@ -25,7 +26,7 @@ import { useDebouncedValue } from '../../../lib/useDebouncedValue';
 import { checklistInstanceApi, type ChecklistInstance, type ChecklistInstanceStatus, type ChecklistRunSort, type UpcomingChecklist } from '../../../api/checklistInstances';
 import { useStoresQuery, useAssignableUsersQuery } from '../../tickets/hook';
 import { useChecklistInstanceSummaryQuery } from '../hook';
-import { runCadenceLabel, formatPeriodSpan, getInstanceView, isUnderReview, todayPeriodBoundIso, displayTitle } from '../checklistDisplay';
+import { runCadenceLabel, formatDateTime, formatPeriodSpan, getInstanceView, isUnderReview, todayPeriodBoundIso, displayTitle } from '../checklistDisplay';
 import { useViewSwap } from '@/lib/useViewSwap';
 
 type Tab = 'pending' | 'due' | 'overdue' | 'completed' | 'all';
@@ -163,6 +164,7 @@ export const TeamChecklists = () => {
   const storeNameOf = useCallback((instance: ChecklistInstance) => storeNames.get(instance.storeId), [storeNames]);
 
   const excludeOwn = user?.role === 'PC';
+  const showsTimes = excludeOwn || user?.role === 'ADMIN';
   const summary = useChecklistInstanceSummaryQuery({ scope: 'visible', storeId: storeId || undefined, assigneeIds: personId ? [personId] : undefined, cadence, from, to, excludeOwn }, { keepPrevious: true });
   const s = summary.data;
 
@@ -351,7 +353,7 @@ export const TeamChecklists = () => {
                 const view = getInstanceView(instance, now);
                 const reviewed = isUnderReview(instance, view);
                 const store = storeNames.get(instance.storeId);
-                const barTone = (view.overdue && 'bg-vivid-red') || (view.chipStatus === 'completed' && 'bg-vivid-green') || 'bg-primary-600 dark:bg-primary-400';
+                const barTone = (standInOf(instance) && 'bg-vivid-purple') || (view.overdue && 'bg-vivid-red') || (view.chipStatus === 'completed' && 'bg-vivid-green') || 'bg-primary-600 dark:bg-primary-400';
                 return (
                   <li key={instance.id} className="relative">
                     <span className={cn('absolute inset-y-2.5 left-0 w-1 rounded-r-full', barTone)} aria-hidden="true" />
@@ -369,8 +371,8 @@ export const TeamChecklists = () => {
                           {!reviewed && view.done > 0 && <IconChip icon={Clock3} tone="bg-priority-medium" label={`In progress ${view.done}/${view.total}`} />}
                           <RunStatusChips instance={instance} now={now} lateShown={false} />
                         </span>
-                        <span className="line-clamp-1 t-meta font-medium text-text-muted">
-                          {[store, assigneeNames(instance.assigneeIds, peopleNames), `${runCadenceLabel(instance)}, ${formatPeriodSpan(instance, true)}`].filter(Boolean).join(' · ')}
+                        <span className="line-clamp-2 t-meta font-medium text-text-muted">
+                          {[store, assigneeNames(instance.assigneeIds, peopleNames), `${runCadenceLabel(instance)}, ${formatPeriodSpan(instance, true)}`, showsTimes && isUnderReview(instance, view) && instance.submittedAt && `Sent ${formatDateTime(instance.submittedAt)}`].filter(Boolean).join(' · ')}
                         </span>
                       </span>
                       <span className="flex w-24 shrink-0 flex-col items-end gap-1 max-sm:hidden">
