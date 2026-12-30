@@ -1,0 +1,43 @@
+import { ChevronDown, FilePen, FileSpreadsheet, Plus, Shirt } from 'lucide-react';
+import { Button, Fab, type FabAction } from '../../../../components';
+import { Dropdown } from '@/components/dropdown';
+
+interface NewChecklistMenuProps {
+  onBlank: () => void;
+  onUniformAudit: () => void;
+  onFromSheet: () => void;
+  onContinue: () => void;
+  /** Checklists kept with Save draft. */
+  unfinished: number;
+}
+
+/** Every way to make a checklist in one place: a split button on wide screens, the floating + with a sheet elsewhere. */
+export const NewChecklistMenu = ({ onBlank, onUniformAudit, onFromSheet, onContinue, unfinished }: NewChecklistMenuProps) => {
+  const ways: FabAction[] = [
+    { key: 'blank', label: 'Start fresh', description: 'Build it step by step', icon: Plus, tone: 'bg-primary-600', onClick: onBlank },
+    { key: 'uniform', label: 'Uniform audit', description: 'Ready to use, just pick the people', icon: Shirt, tone: 'bg-vivid-sky', onClick: onUniformAudit },
+    { key: 'sheet', label: 'From an Excel sheet', description: 'Many at once, one row per question', icon: FileSpreadsheet, tone: 'bg-success-strong', onClick: onFromSheet },
+    ...(unfinished > 0 ? [{ key: 'continue', label: 'Continue an unfinished one', description: `${unfinished} saved as ${unfinished === 1 ? 'a draft' : 'drafts'}`, icon: FilePen, tone: 'bg-late', onClick: onContinue }] : []),
+  ];
+
+  return (
+    <>
+      <div className="hidden shrink-0 items-center md:flex">
+        <Button size="sm" className="gap-1.5 rounded-r-none font-display font-semibold pointer-coarse:h-11" onClick={onBlank}>
+          <Plus size={16} aria-hidden />
+          New checklist
+        </Button>
+        <Dropdown
+          title="New checklist"
+          items={ways.map((way) => ({ label: way.label, hint: way.description, icon: way.icon, tone: way.tone, onClick: way.onClick }))}
+          trigger={(
+            <Button size="sm" aria-label="Other ways to make a checklist" className="group rounded-l-none border-l border-white/25 px-2 pointer-coarse:h-11">
+              <ChevronDown size={16} className="transition-transform duration-150 ease-out group-data-[state=open]:rotate-180" aria-hidden />
+            </Button>
+          )}
+        />
+      </div>
+      <Fab aria-label="New checklist" sheetTitle="New checklist" actions={ways} />
+    </>
+  );
+};

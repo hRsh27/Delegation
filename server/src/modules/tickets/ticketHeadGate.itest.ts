@@ -4,7 +4,7 @@ import type { Application } from "express"
 import { createId } from "@paralleldrive/cuid2"
 import { eq, inArray } from "drizzle-orm"
 import { db } from "../../config/db.js"
-import { auditLogs, departments, notifications, refreshTokens, users, type Role } from "../../db/schema/core.js"
+import { auditLogs, categories, categoryAssignees, departments, notifications, refreshTokens, users, type Role } from "../../db/schema/core.js"
 import { tickets, ticketStatusUpdates } from "../../db/schema/ticket.js"
 import { hashPassword } from "../../utils/password.js"
 import { bootApp, PASSWORD } from "../../test/integrationHarness.js"
@@ -50,9 +50,9 @@ beforeAll(async () => {
     app = await bootApp()
     const tag = createId().slice(0, 8)
     await db.insert(departments).values([
-        { id: departmentIds.a, name: `GateA-${tag}` },
-        { id: departmentIds.b, name: `GateB-${tag}` },
-        { id: departmentIds.c, name: `GateC-${tag}` },
+        { id: departmentIds.a, name: `GateA-${tag}`, shortName: `GateA-${tag}` },
+        { id: departmentIds.b, name: `GateB-${tag}`, shortName: `GateB-${tag}` },
+        { id: departmentIds.c, name: `GateC-${tag}`, shortName: `GateC-${tag}` },
     ])
     const passwordHash = await hashPassword(PASSWORD)
     for (const spec of SPEC) {
@@ -81,6 +81,31 @@ afterAll(async () => {
         await db.delete(users).where(inArray(users.id, userIds))
     }
     await db.delete(departments).where(inArray(departments.id, Object.values(departmentIds)))
+})
+
+describe("ticket raised with a category", () => {
+    const categoryId = createId()
+
+    beforeAll(async () => {
+        await db.insert(categories).values({ id: categoryId, name: `Gate-${categoryId}`, departmentId: departmentIds.b })
+        await db.insert(categoryAssignees).values({ categoryId, userId: people.workerB!.id })
+    })
+
+    afterAll(async () => {
+        await db.update(tickets).set({ categoryId: null }).where(eq(tickets.categoryId, categoryId))
+        await db.delete(categories).where(eq(categories.id, categoryId))
+    })
+
+    it("goes to the category's usual person when no person is sent", async () => {
+        const res = await raise("pc", { categoryId })
+        expect(res.body.data.assigneeId).toBe(people.workerB!.id)
+    })
+
+    it("stays with nobody when the person is left empty on purpose", async () => {
+        const res = await raise("pc", { categoryId, assigneeId: null })
+        expect(res.body.data.assigneeId).toBeNull()
+        expect(res.body.data.departmentId).toBe(departmentIds.b)
+    })
 })
 
 describe("ticket raised to a department user", () => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
+import { navChild } from './navStyles';
 import { Popover, PopoverAnchor, PopoverContent } from '../ui/popover';
 
 export interface NavFlyoutItem {
@@ -21,8 +22,6 @@ interface NavFlyoutProps {
 }
 
 const CLOSE_DELAY_MS = 150;
-const ITEM_CLASS =
-  'relative flex w-full min-w-0 items-center min-h-9 pointer-coarse:min-h-11 rounded-lg px-3 py-2 text-left text-sm font-medium cursor-pointer transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40';
 
 /** Sub-pages of a collapsed sidebar item: opens on hover, keyboard focus, or a tap on touch screens. */
 export const NavFlyout = ({ label, headingTo, items, children }: NavFlyoutProps) => {
@@ -119,7 +118,7 @@ export const NavFlyout = ({ label, headingTo, items, children }: NavFlyoutProps)
         onKeyDown={onContentKeyDown}
       >
         {headingTo ? (
-          <Link viewTransition to={headingTo} onClick={close} className={cn(ITEM_CLASS, 'font-display font-bold text-text hover:bg-surface-hover')}>
+          <Link viewTransition to={headingTo} onClick={close} className={cn(navChild(false, false), 'font-bold text-text')}>
             {label}
           </Link>
         ) : (
@@ -130,24 +129,12 @@ export const NavFlyout = ({ label, headingTo, items, children }: NavFlyoutProps)
             key={to}
             type="button"
             onClick={() => { close(); onSelect(); }}
-            className={cn(ITEM_CLASS, 'text-text-secondary hover:bg-surface-hover hover:text-text')}
+            className={cn(navChild(false, false), 'w-full cursor-pointer text-left')}
           >
             {itemLabel}
           </button>
         ) : (
-          <Link
-            key={to}
-            viewTransition
-            to={to}
-            onClick={close}
-            aria-current={active ? 'page' : undefined}
-            className={cn(
-              ITEM_CLASS,
-              active
-                ? 'bg-primary-500/10 font-semibold text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
-                : 'text-text-secondary hover:bg-surface-hover hover:text-text',
-            )}
-          >
+          <Link key={to} viewTransition to={to} onClick={close} aria-current={active ? 'page' : undefined} className={navChild(active, false)}>
             <span className="truncate">{itemLabel}</span>
           </Link>
         ))}

@@ -1,12 +1,15 @@
 export { ImportCard } from './ImportCard';
 export { ImportCards, type ImportColumn } from './ImportCards';
+export { ImportCheck } from './ImportCheck';
 export { ImportDropzone } from './ImportDropzone';
-export { ImportFooter } from './ImportFooter';
+export { ImportFooter, StepFooter } from './ImportFooter';
+export { ImportModal, STEP_SCROLL } from './ImportModal';
 export { ImportIssue, ImportNote } from './ImportIssue';
 export { ImportPaste } from './ImportPaste';
 export { ImportPickBar, ImportPickRow } from './ImportPick';
 export { ImportLabels, ImportLegend } from './ImportReviewBits';
 export { ImportResult } from './ImportResult';
+export { ImportSteps } from './ImportSteps';
 export { ImportTable } from './ImportTable';
 export { ImportUpload } from './ImportUpload';
 export { FIELD_RING, IMPORT_INPUT, blankLabel, matchState, requiredState, type FieldState } from './importFieldState';

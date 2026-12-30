@@ -1,5 +1,6 @@
 import { MAX_EVENT_DAYS, MAX_EXHIBITIONS, countEventRunDays, eventSpanDays, exhibitionRosterProblem, dayKeyMs, type ExhibitionRange } from "../scores/workingDayRules.js"
 import { z } from "zod"
+import { occupationName } from "../departments/department.validation.js"
 import { lateWindowProblem, sameOpenAndCloseProblem, type LateWindowInput } from "./lateWindow.js"
 import {
     CHECKLIST_RECURRENCES,
@@ -18,17 +19,23 @@ const dedupedIdArray = z.array(z.string().min(1)).max(500, "Too many ids").trans
 
 const uniqueIdArray = (message: string) => dedupedIdArray.pipe(z.array(z.string()).min(1, message))
 
+/** Each name once, whatever its capitals. */
+const dedupedNames = (names: string[]) => [...new Map(names.map((name) => [name.toLowerCase(), name])).values()]
+
 const accessoryName = z.string().max(191, "Keep each item under 192 characters").transform((v) => v.trim())
+const accessoryList = z.array(accessoryName).transform((names) => [...new Set(names.filter((n) => n !== ""))])
 const accessoriesByTypeSchema = z
     .record(
         z.string().min(1).max(191),
-        z.array(accessoryName).max(40, "At most 40 items per dress type").transform((names) => [...new Set(names.filter((n) => n !== ""))]),
+        z.array(accessoryName).max(40, "At most 40 items per dress type").pipe(accessoryList),
     )
     .refine((m) => Object.keys(m).length <= 12, "At most 12 dress types per question")
     .transform((m) => {
         const kept = Object.entries(m).filter(([, names]) => names.length > 0)
         return kept.length ? Object.fromEntries(kept) : null
     })
+
+const BOOLEAN_TYPES = new Set(["YES_NO", "PASS_FAIL"])
 
 type AccessoryLists = {
     itemType?: string | null
@@ -38,6 +45,12 @@ type AccessoryLists = {
     accessoriesByType?: Record<string, string[]> | null
     criticalAccessories?: string[] | null
     accessoryPoints?: Record<string, number> | null
+}
+
+/** In an audit, Yes (or Pass) earns the mark unless the question names another good answer. */
+export const goodAnswersFor = (item: { itemType?: string | null; acceptableAnswers?: string[] | null }, isAudit: boolean): string[] | null => {
+    if (item.acceptableAnswers?.length) return item.acceptableAnswers
+    return isAudit && BOOLEAN_TYPES.has(item.itemType ?? "") ? ["YES"] : null
 }
 
 export const criticalAccessoriesFor = (item: AccessoryLists): string[] | null => {
@@ -87,10 +100,21 @@ const exhibitionRangeShape = z.object({
 export const applyExhibitionRosterSchema = z.object({
     storeIds: z.array(z.string().min(1).max(191)).min(1).max(50),
     excludeId: z.string().min(1).max(191).optional(),
+    /** Only these checklists change. Without it, every daily checklist on the stores does. */
+    definitionIds: z.array(z.string().min(1).max(191)).min(1, "Pick at least one checklist").max(500).optional(),
     exhibitionRanges: z.array(exhibitionRangeShape).min(1, "Add at least one exhibition").max(MAX_EXHIBITIONS, `A roster can hold at most ${MAX_EXHIBITIONS} exhibitions`),
 }).superRefine((value, ctx) => {
     const problem = exhibitionRosterProblem(value.exhibitionRanges)
     if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["exhibitionRanges"], message: problem })
+})
+
+/** What one checklist can hand to others. Questions, people and stores always stay each checklist's own. */
+export const SHARED_SETTINGS = ["times", "activeWeekdays", "dayWindow", "critical", "includeOnLeave", "responseMode", "scoringMode", "reviewers"] as const
+export type SharedSetting = (typeof SHARED_SETTINGS)[number]
+
+export const shareSettingsSchema = z.object({
+    settings: z.array(z.enum(SHARED_SETTINGS)).min(1),
+    definitionIds: z.array(z.string().min(1).max(191)).min(1).max(500),
 })
 
 export const startNextExhibitionSchema = z.object({
@@ -104,6 +128,26 @@ export const exhibitionRosterQuerySchema = z.object({
     storeIds: z.string().max(2000).transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
     excludeId: z.string().max(191).optional(),
 })
+
+/** A team check knows who to look at: people picked by name, or everyone with an occupation. */
+export const namesWhoToCheck = (audit: { auditUserIds?: string[]; auditOccupations?: string[] } | undefined): boolean =>
+    !!audit?.auditUserIds?.length || !!audit?.auditOccupations?.length
+
+/** What an Audit question holds besides its text. The bulk upload sends the same fields. */
+export const auditFields = {
+    auditUserIds: dedupedIdArray.optional(),
+    auditOccupations: z.array(occupationName).max(20, "At most 20 occupations per question").nullable().optional().transform((v) => (v?.length ? dedupedNames(v) : undefined)),
+    auditLeftOut: dedupedIdArray.nullable().optional(),
+    accessories: accessoryList.nullable().optional().transform((v) => v ?? undefined),
+    accessoriesFemale: accessoryList.nullable().optional().transform((v) => v ?? undefined),
+    accessoriesMale: accessoryList.nullable().optional().transform((v) => v ?? undefined),
+    accessoriesByType: accessoriesByTypeSchema.nullable().optional().transform((v) => v ?? undefined),
+    criticalAccessories: z.array(accessoryName).max(200).pipe(accessoryList).nullable().optional().transform((v) => v ?? undefined),
+    accessoryPoints: z.record(z.string().trim().min(1).max(191), z.number().int().min(1, "Points start at 1").max(100, "Keep points at 100 or less"))
+        .refine((m) => Object.keys(m).length <= 200, "Too many items")
+        .nullable().optional().transform((v) => v ?? undefined),
+    auditPhotoOnlyOnMiss: z.boolean().optional(),
+}
 
 const definitionItemShape = z.object({
     id: z.string().min(1).max(191).optional(),
@@ -119,16 +163,7 @@ const definitionItemShape = z.object({
     isCritical: z.boolean().optional(),
     allowNotApplicable: z.boolean().optional(),
     itemType: z.enum(CHECKLIST_ITEM_TYPES).optional(),
-    auditUserIds: dedupedIdArray.optional(),
-    accessories: z.array(z.string().min(1)).nullable().optional().transform((v) => v ?? undefined),
-    accessoriesFemale: z.array(z.string().min(1)).nullable().optional().transform((v) => v ?? undefined),
-    accessoriesMale: z.array(z.string().min(1)).nullable().optional().transform((v) => v ?? undefined),
-    accessoriesByType: accessoriesByTypeSchema.nullable().optional().transform((v) => v ?? undefined),
-    criticalAccessories: z.array(accessoryName).max(200).nullable().optional().transform((v) => (v ? [...new Set(v.filter((n) => n !== ""))] : undefined)),
-    accessoryPoints: z.record(z.string().trim().min(1).max(191), z.number().int().min(1, "Points start at 1").max(100, "Keep points at 100 or less"))
-        .refine((m) => Object.keys(m).length <= 200, "Too many items")
-        .nullable().optional().transform((v) => v ?? undefined),
-    auditPhotoOnlyOnMiss: z.boolean().optional(),
+    ...auditFields,
     numberEntryUnit: z.string().trim().min(1).max(191).nullable().optional(),
     numberEntryMin: z.number().nullable().optional(),
     numberEntryMax: z.number().nullable().optional(),
@@ -153,8 +188,8 @@ const definitionItemShape = z.object({
         acceptableMin: RANGE_RULE_TYPES.includes(type) ? item.acceptableMin : null,
         acceptableMax: RANGE_RULE_TYPES.includes(type) ? item.acceptableMax : null,
     }
-}).refine(item => item.itemType !== "AUDIT" || (item.auditUserIds?.length ?? 0) >= 1, {
-    message: "At least one auditor is required for an audit item",
+}).refine(item => item.itemType !== "AUDIT" || namesWhoToCheck(item), {
+    message: "Pick an occupation or at least one person to audit",
     path: ["auditUserIds"],
 }).refine(item => item.maxImageCount == null || (item.requiredImageCount ?? 0) <= item.maxImageCount, {
     message: "Minimum photos can't be more than the maximum",
@@ -239,6 +274,9 @@ const checklistDefinitionFields = {
     exhibitionReset: z.enum(CHECKLIST_EXHIBITION_RESETS).optional(),
     earlyDays: dayCount("Shows early").optional(),
     lateDays: dayCount("Can finish late").optional(),
+    staysOpen: z.boolean().optional(),
+    isCritical: z.boolean().optional(),
+    headGraceDays: dayCount("Head's extra days").optional(),
     exhibitionRanges: z.array(exhibitionRangeShape).min(1, "Add at least one exhibition or clear the roster").max(MAX_EXHIBITIONS, `A roster can hold at most ${MAX_EXHIBITIONS} exhibitions`).nullable().optional(),
     items: z.array(definitionItemShape).min(1, "At least one checklist item is required").max(200, "A checklist can have at most 200 items"),
 }
@@ -311,4 +349,9 @@ export type CreateChecklistDefinitionInput = z.infer<typeof createChecklistDefin
 export type UpdateChecklistDefinitionInput = z.infer<typeof updateChecklistDefinitionSchema>
 export type SetChecklistDefinitionActiveInput = z.infer<typeof setChecklistDefinitionActiveSchema>
 export type ApplyExhibitionRosterInput = z.infer<typeof applyExhibitionRosterSchema>
+export type ShareSettingsInput = z.infer<typeof shareSettingsSchema>
 export type StartNextExhibitionInput = z.infer<typeof startNextExhibitionSchema>
+
+export const checklistRevisionsQuerySchema = z.object({
+    page: z.coerce.number().int().min(1).max(1000).default(1),
+})

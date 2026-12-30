@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react';
+import { Link } from 'react-router';
 import { Popover, PopoverAnchor, PopoverContent } from '../ui/popover';
 
 export interface SidebarSummaryData {
@@ -11,6 +12,9 @@ export interface SidebarSummaryData {
 }
 
 interface SidebarSummaryBadgeProps {
+  /** The page the count belongs to: a tap or click on it opens that page. */
+  to: string;
+  onNavigate?: () => void;
   label: string;
   data: SidebarSummaryData | undefined;
   completedLabel?: string;
@@ -28,8 +32,7 @@ const StatRow = ({ label, value, dotClassName }: { label: string; value: number;
   </div>
 );
 
-/** Sits inside the nav link, so a tap or click on it opens the page. The breakdown shows on mouse hover only. */
-export const SidebarSummaryBadge = ({ label, data, completedLabel = 'Completed' }: SidebarSummaryBadgeProps) => {
+export const SidebarSummaryBadge = ({ to, onNavigate, label, data, completedLabel = 'Completed' }: SidebarSummaryBadgeProps) => {
   const [open, setOpen] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
 
@@ -51,23 +54,29 @@ export const SidebarSummaryBadge = ({ label, data, completedLabel = 'Completed' 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
-        <span
-          onPointerEnter={(e: PointerEvent) => { if (e.pointerType !== 'mouse') return; cancelClose(); setOpen(true); }}
-          onPointerLeave={scheduleClose}
+        <Link
+          viewTransition
+          to={to}
+          tabIndex={-1}
           aria-hidden="true"
-          className={`relative z-10 ml-auto shrink-0 min-w-[1.25rem] h-[1.125rem] px-1.5 rounded-full t-meta font-display font-bold flex items-center justify-center tabular-nums ${
+          onClick={() => { cancelClose(); setOpen(false); onNavigate?.(); }}
+          onPointerEnter={(e: PointerEvent) => { if (e.pointerType === 'mouse') { cancelClose(); setOpen(true); } }}
+          onPointerLeave={scheduleClose}
+          className="flex min-h-10 shrink-0 items-center pointer-coarse:min-h-11"
+        >
+          <span className={`min-w-[1.25rem] h-[1.125rem] px-1.5 rounded-full t-meta font-display font-bold flex items-center justify-center tabular-nums ${
             data.overdue > 0
-              ? 'bg-danger text-white'
-              : 'bg-primary-600 text-white dark:bg-primary-500'
+              ? 'bg-danger/10 text-danger'
+              : 'bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-200'
           }`}
         >
-          {data.overdue > 0 ? data.overdue : data.due}
-        </span>
+            {data.overdue > 0 ? data.overdue : data.due}
+          </span>
+        </Link>
       </PopoverAnchor>
       <PopoverContent
         onMouseEnter={cancelClose}
         onMouseLeave={scheduleClose}
-        onClick={(e) => e.stopPropagation()}
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
         side="right"

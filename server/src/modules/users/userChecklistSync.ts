@@ -1,6 +1,6 @@
-import { and, eq, inArray, isNull } from "drizzle-orm"
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm"
 import { db } from "../../config/db.js"
-import { checklistDefinitions, checklistDefinitionAssignees } from "../../db/schema/index.js"
+import { checklistDefinitions, checklistDefinitionAssignees, checklistDefinitionItems } from "../../db/schema/index.js"
 import { generateInstanceForDefinition, loadDefinitionForGeneration, syncLiveInstances } from "../../jobs/checklistInstanceGenerator.job.js"
 
 export const refreshLiveChecklistsForDefinitions = async (definitionIds: Iterable<string>, label: string) => {
@@ -31,5 +31,22 @@ export const refreshLiveChecklistsForUsers = async (userIds: string[], label: st
         await refreshLiveChecklistsForDefinitions(rows.map((r) => r.id), label)
     } catch (err) {
         console.error(`Finding checklists to refresh after ${label} failed:`, err)
+    }
+}
+
+/** Team checks that follow an occupation take in, or let go of, people whose occupation, store or account changed. */
+export const refreshAuditsByOccupation = async (label: string) => {
+    try {
+        const rows = await db.selectDistinct({ id: checklistDefinitions.id })
+            .from(checklistDefinitionItems)
+            .innerJoin(checklistDefinitions, eq(checklistDefinitions.id, checklistDefinitionItems.definitionId))
+            .where(and(
+                isNotNull(checklistDefinitionItems.auditOccupations),
+                eq(checklistDefinitions.isActive, true),
+                isNull(checklistDefinitions.deletedAt),
+            ))
+        await refreshLiveChecklistsForDefinitions(rows.map((r) => r.id), label)
+    } catch (err) {
+        console.error(`Finding audits to refresh after ${label} failed:`, err)
     }
 }

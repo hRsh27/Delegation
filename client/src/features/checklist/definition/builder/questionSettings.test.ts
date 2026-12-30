@@ -22,6 +22,12 @@ describe('planSpread', () => {
     expect(result?.texts).toEqual(['Yes: photo', 'No: reason']);
   });
 
+  it('says what each question has today, only for what would change', () => {
+    const others = [draft('b', { noActions: ['CREATE_ISSUE'], allowNotApplicable: false }), draft('c', { isCritical: true })];
+    const result = plan(draft('a'), { isCritical: true, noActions: ['ASK_REASON'] }, others);
+    expect(result?.targets.map((target) => target.now)).toEqual([['Not critical', 'No: ticket'], ['No: no follow-up']]);
+  });
+
   it('copies only the changed setting and leaves the rest of the question alone', () => {
     const other = draft('b', { noActions: ['CREATE_ISSUE'], allowNotApplicable: false, section: 'Cash' });
     const result = plan(draft('a', { noActions: ['ASK_REASON'] }), { isCritical: true }, [other]);
@@ -86,6 +92,22 @@ describe('applying and undoing', () => {
     const edited = applied.map((d) => (d.key === 'b' ? { ...d, label: 'Renamed' } : d));
     const undone = patchDrafts(edited, new Map(picked.map((target) => [target.draft.key, undoPatch(target)])));
     expect(undone[1]).toMatchObject({ isCritical: false, label: 'Renamed' });
+  });
+});
+
+describe('who a team check looks at', () => {
+  const sadri = draft('a', { itemType: 'AUDIT', auditOccupations: ['Sadri Boys'] });
+  const saree = draft('b', { itemType: 'AUDIT', auditOccupations: ['Saree Girls'] });
+
+  it('never offers one uniform to the others, alone or beside another change', () => {
+    expect(plan(sadri, { auditOccupations: ['Sadri Boys', 'GRE'] }, [saree])).toBeNull();
+    const both = plan(sadri, { auditOccupations: ['GRE'], isCritical: true }, [saree]);
+    expect(both?.texts).toEqual(['Critical']);
+    expect(both?.targets[0].patch).toEqual({ isCritical: true });
+  });
+
+  it('says the occupations on the question itself', () => {
+    expect(questionFacts(sadri)).toEqual(['Checks: Sadri Boys']);
   });
 });
 

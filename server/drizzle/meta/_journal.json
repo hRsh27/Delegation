@@ -939,6 +939,90 @@
       "when": 1795424400000,
       "tag": "0133_ticket_claim_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "5",
+      "when": 1795510800000,
+      "tag": "0134_checklist_day_windows",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "5",
+      "when": 1795597200000,
+      "tag": "0135_department_short_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "5",
+      "when": 1795683600000,
+      "tag": "0136_label_icons_todo_labels",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "5",
+      "when": 1795770000000,
+      "tag": "0137_category_icons_defaults",
+      "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "5",
+      "when": 1795856400000,
+      "tag": "0138_sub_departments_occupations",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "5",
+      "when": 1795942800000,
+      "tag": "0139_critical_checklists",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "5",
+      "when": 1796029200000,
+      "tag": "0140_holiday_open_departments",
+      "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "5",
+      "when": 1796115600000,
+      "tag": "0141_department_reports_to",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "5",
+      "when": 1796202000000,
+      "tag": "0142_stays_open_until_done",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "5",
+      "when": 1796288400000,
+      "tag": "0143_audit_yes_earns_mark",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "5",
+      "when": 1796374800000,
+      "tag": "0144_audit_by_occupation",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "5",
+      "when": 1796461200000,
+      "tag": "0145_audit_left_out",
+      "breakpoints": true
     }
   ]
 }

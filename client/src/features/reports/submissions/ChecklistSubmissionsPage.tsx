@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { ArrowLeft, CalendarRange, ClipboardList, Hash, Store as StoreIcon, UsersRound } from 'lucide-react';
-import { Button, DateRangePicker, EmptyState, ExportMenu, InlineError, PageHeader, PageNav, SelectDropdown, Skeleton, ToggleChip, type DateRangeValue } from '../../../components';
+import { Button, DateRangePicker, EmptyState, ExportMenu, FilterPills, InlineError, PageHeader, PageNav, SelectDropdown, Skeleton, StatePill, type DateRangeValue } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { handleQueryRetry } from '../../../lib/queryHelpers';
 import { exportTitle, type CellValue } from '../../../lib/exportTable';
@@ -16,14 +16,14 @@ import { FrequencyBadge, PersonRoleBadge, ReportBadge } from './ReportBadge';
 import { SubmissionsSkeleton, SubmissionsTable } from './SubmissionsTable';
 import { ALL_CHECKLISTS, PERSON_PARAMS, fetchAllSubmissions, personSearch, readSubmissionFilters } from './submissionFilters';
 import type { PersonSummary } from './checklistSearch';
-import { STATUS_FILTER_OPTIONS, dayKey, formatDateTime, formatPeriod, formatRunPeriod, keyToDate, shortSubmissionId, submissionStatusOf } from './submissionFormat';
+import { STATUS_FILTER_OPTIONS, STATUS_PILLS, dayKey, formatDateTime, formatPeriod, formatRunPeriod, keyToDate, shortSubmissionId, submissionStatusOf } from './submissionFormat';
 
 const PAGE_SIZE = 50;
 
 const EXPORT_HEADER = [
   'Submission ID', 'Checklist', 'Frequency', 'Submitted for', 'Store', 'Submitted by', 'Started', 'Completed', 'Status',
   'Compliance %', 'Compliant', 'Scored', 'Not compliant', 'N/A', 'Questions', 'Answered',
-  'Audit score %', 'Audit points', 'Audit points possible', 'Reviewer', 'Reviewed at',
+  'Audit score %', 'Audit marks', 'Audit marks possible', 'Reviewer', 'Reviewed at',
 ];
 
 const exportRow = (r: ChecklistSubmissionRow): CellValue[] => [
@@ -193,7 +193,7 @@ export const ChecklistSubmissionsPage = () => {
                   <FrequencyBadge recurrence={picked.recurrence} />
                   <ReportBadge tone="plain" icon={StoreIcon} label={`${picked.storeCount} ${picked.storeCount === 1 ? 'store' : 'stores'}`} />
                   <ReportBadge tone="plain" icon={UsersRound} label={peopleLabel(picked.people.filter((p) => p.role === 'assignee').length)} />
-                  <ReportBadge tone={picked.isActive ? 'good' : 'muted'} label={picked.isActive ? 'Live' : 'Paused'} />
+                  <StatePill tone={picked.isActive ? 'live' : 'paused'} label={picked.isActive ? 'Active' : 'Paused'} />
                 </>
               ) : definitionId && checklists.isPending ? (
                 <Skeleton className="h-6 w-48 rounded-full" />
@@ -232,11 +232,7 @@ export const ChecklistSubmissionsPage = () => {
         <div className="sm:hidden">
           <SelectDropdown aria-label="Status" value={status} onChange={setStatus} options={STATUS_FILTER_OPTIONS} />
         </div>
-        <div role="group" aria-label="Status" className="hidden flex-wrap gap-1.5 sm:flex">
-          {STATUS_FILTER_OPTIONS.map((o) => (
-            <ToggleChip key={o.value} on={status === o.value} onClick={() => setStatus(o.value)}>{o.label}</ToggleChip>
-          ))}
-        </div>
+        <FilterPills label="Status" pills={STATUS_PILLS} active={status} onPick={setStatus} className="flex-wrap max-sm:hidden" />
       </section>
 
       <section aria-label="Submissions" className="flex flex-col gap-3">

@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { ArrowDown, Camera, CheckCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, ChecklistProgressBar, PANEL_CLASS } from '../../../../components';
-import { AutoSubmitNote, ChecklistSubmitButton, ChecklistSubmitError } from '../ChecklistSubmitBar';
+import { ChecklistSubmitButton, ChecklistSubmitError } from '../ChecklistSubmitBar';
 import type { SubmitRun } from './useSubmitRun';
-import type { FillProgress } from './fillProgress';
+import type { FillProgress, PhotosMissing } from './fillProgress';
 
 interface FillBottomBarProps {
   progress: FillProgress;
@@ -15,11 +15,12 @@ interface FillBottomBarProps {
   onGoToPhoto?: (id: string) => void;
   late?: ReactNode;
   selfCompleteAll?: ReactNode;
-  autoSubmitAt?: number | null;
+  /** Undo and Redo, for a run whose header does not stay on screen. */
+  history?: ReactNode;
 }
 
-export const PhotosMissingBadge = ({ progress, onGoTo, className }: { progress: FillProgress; onGoTo?: (id: string) => void; className?: string }) => {
-  const { count, firstId } = progress.photosMissing;
+export const PhotosMissingBadge = ({ missing, onGoTo, className }: { missing: PhotosMissing; onGoTo?: (id: string) => void; className?: string }) => {
+  const { count, firstId } = missing;
   if (count === 0) return null;
   const label = count === 1 ? '1 photo still needed' : `${count} photos still needed`;
 
@@ -51,10 +52,12 @@ export const PhotosMissingBadge = ({ progress, onGoTo, className }: { progress: 
 };
 
 export const FillProgressText = ({ progress, className }: { progress: FillProgress; className?: string }) => {
-  const { done, total, left, overdue, people } = progress;
+  const { done, total, left, overdue, people, photosMissing } = progress;
   return (
     <p className={cn('min-w-0 t-card font-display font-semibold text-text tabular-nums', className)}>
-      {left === 0 ? (
+      {left === 0 && photosMissing.count > 0 ? (
+        <span className="text-text">All {total} answered</span>
+      ) : left === 0 ? (
         <span className="inline-flex items-center gap-1.5 text-success"><CheckCheck className="size-4 shrink-0" aria-hidden /> {total === 0 ? 'All not applicable' : `All ${total} done`}</span>
       ) : (
         <>
@@ -63,39 +66,40 @@ export const FillProgressText = ({ progress, className }: { progress: FillProgre
         </>
       )}
       {people && (
-        <span className="block t-meta font-medium text-text-muted">People checked {people.done} of {people.total}</span>
+        <span className="block t-meta font-medium text-text-muted">People <span className="max-[359px]:sr-only">checked</span> {people.done} of {people.total}</span>
       )}
       <span className="sr-only">{done} done.</span>
     </p>
   );
 };
 
-export const FillBottomBar = ({ progress, canSubmit, resubmit, submit, onNext, onGoToPhoto, late, selfCompleteAll, autoSubmitAt = null }: FillBottomBarProps) => (
+export const FillBottomBar = ({ progress, canSubmit, resubmit, submit, onNext, onGoToPhoto, late, selfCompleteAll, history }: FillBottomBarProps) => (
   <div
+    data-sticky-foot=""
     className={cn(
       PANEL_CLASS,
-      'app-bottom-chrome sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col gap-2 bg-surface px-3 py-2.5 lg:hidden',
+      'app-bottom-chrome sticky bottom-[max(0.75rem,var(--safe-bottom))] z-20 flex flex-col gap-2 bg-surface px-3 py-2.5 lg:hidden',
       submit.failed && 'border-danger/40',
     )}
   >
     <ChecklistSubmitError submit={submit} />
-    <PhotosMissingBadge progress={progress} onGoTo={onGoToPhoto} className="w-full justify-center" />
+    <PhotosMissingBadge missing={progress.photosMissing} onGoTo={onGoToPhoto} className="w-full justify-center" />
     <div className="hidden sm:block">
       <ChecklistProgressBar done={progress.done} total={progress.total} tone={progress.overdue ? 'danger' : 'auto'} bare thin />
     </div>
-    <div className="flex items-center gap-3">
-      <FillProgressText progress={progress} className="flex-1" />
+    <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-2 sm:gap-x-3">
+      <FillProgressText progress={progress} className="min-w-16 flex-1" />
       {late}
+      {history}
       {canSubmit ? (
         <ChecklistSubmitButton submit={submit} resubmit={resubmit} className="shrink-0" />
       ) : progress.left > 0 && onNext ? (
-        <Button variant="outline" size="md" className="h-11 shrink-0 font-display" onClick={onNext}>
+        <Button variant="primary" size="md" className="h-11 shrink-0 font-display" onClick={onNext}>
           Next
           <ArrowDown size={16} aria-hidden />
         </Button>
       ) : null}
     </div>
-    {canSubmit && <AutoSubmitNote at={autoSubmitAt} className="justify-end" />}
     {selfCompleteAll && <div className="hidden pt-0.5 sm:block">{selfCompleteAll}</div>}
   </div>
 );

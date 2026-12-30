@@ -1,6 +1,6 @@
 // How one question in a bulk-created checklist is answered. Shared by the sheet template and the
-// import so the two can never disagree about what a row means. Only types that work without extra
-// setup are here; Location, QR, Cash tally, Audit and Two signatures are added in the builder.
+// import so the two can never disagree about what a row means. Only types a sheet row can describe
+// are here; Location, QR, Cash tally and Two signatures are added in the builder.
 export const ANSWER_MODES = [
     "YES_PHOTO_NO_REMARKS",
     "YES_NO",
@@ -16,6 +16,7 @@ export const ANSWER_MODES = [
     "SIGNATURE",
     "MULTIPLE_CHOICE",
     "DROPDOWN",
+    "AUDIT",
 ] as const
 export type AnswerMode = (typeof ANSWER_MODES)[number]
 
@@ -37,6 +38,7 @@ export const ANSWER_MODE_TEXT: Record<AnswerMode, string> = {
     SIGNATURE: "Signature",
     MULTIPLE_CHOICE: "Multiple choice",
     DROPDOWN: "Dropdown",
+    AUDIT: "Team check",
 }
 
 // What each type does, for the template's How to fill sheet.
@@ -55,6 +57,7 @@ export const ANSWER_MODE_HELP: Record<AnswerMode, string> = {
     SIGNATURE: "A signature on screen.",
     MULTIPLE_CHOICE: "Pick one of a few options. Fill the Options column.",
     DROPDOWN: "Pick one from a longer list. Fill the Options column.",
+    AUDIT: "Check a list of people one by one, such as their uniform. Fill the Options and Audit people columns.",
 }
 
 export const CHOICE_ANSWER_MODES: ReadonlySet<AnswerMode> = new Set(["MULTIPLE_CHOICE", "DROPDOWN"])
@@ -79,6 +82,7 @@ const WORDS: [AnswerMode, string[]][] = [
     ["SIGNATURE", ["signature", "sign"]],
     ["MULTIPLE_CHOICE", ["multiple choice", "choice", "mcq"]],
     ["DROPDOWN", ["dropdown", "drop down"]],
+    ["AUDIT", ["team check", "people check", "people audit", "uniform audit", "dress audit"]],
 ]
 
 const LOOKUP = new Map<string, AnswerMode>()
@@ -91,12 +95,35 @@ for (const mode of ANSWER_MODES) {
 // null when the text is not a known type, so the review step can say which rows fell back.
 export const readAnswerMode = (text: string): AnswerMode | null => LOOKUP.get(normalise(text)) ?? null
 
+/**
+ * "Audit" as an answer means a Yes/No worth one mark. Older sheets used it for a team check, which always came with
+ * something to tick or someone to check.
+ */
+export const readAuditAnswer = (text: string, hasTeamSetup: boolean): AnswerMode | null => {
+    if (normalise(text) !== "audit") return null
+    return hasTeamSetup ? "AUDIT" : "YES_NO"
+}
+
+const KINDS: Record<string, boolean> = { audit: true, yes: true, checklist: false, no: false, "": false }
+
+/** The sheet's Kind column: true for an audit, false for a checklist, null when the text is neither. */
+export const readIsAudit = (text: string): boolean | null => KINDS[normalise(text)] ?? null
+
 export const parseAnswerMode = (text: string): AnswerMode => readAnswerMode(text) ?? DEFAULT_ANSWER_MODE
 
 // "Red | Green | Blue", one per line, or "Red, Green, Blue".
 export const parseOptions = (text: string): string[] => {
-    const parts = /[|;\n]/.test(text) ? text.split(/[|;\n]/) : text.split(",")
+    const parts = /[|;\n]/.test(text) ? text.split(/[|;\n]/) : text.split(/,(?![^()]*\))/)
     return [...new Set(parts.map((p) => p.trim()).filter(Boolean))].slice(0, 50)
+}
+
+/** A team check's Options are the things to tick for each person. A star marks one that fails the person when missed: "ID card | Name badge*". */
+export const readAuditItems = (options: readonly string[]) => {
+    const items = options.map((text) => ({ name: text.replace(/^\*+|\*+$/g, "").trim(), critical: /^\*|\*$/.test(text) })).filter((item) => item.name)
+    return {
+        accessories: [...new Set(items.map((item) => item.name))],
+        criticalAccessories: [...new Set(items.filter((item) => item.critical).map((item) => item.name))],
+    }
 }
 
 export const answerItemFields = (answer: AnswerMode, options: string[] = []) => {
@@ -118,5 +145,6 @@ export const answerItemFields = (answer: AnswerMode, options: string[] = []) => 
         case "SIGNATURE": return { ...base, itemType: "SIGNATURE" as const }
         case "MULTIPLE_CHOICE": return { ...base, itemType: "MULTIPLE_CHOICE" as const, options }
         case "DROPDOWN": return { ...base, itemType: "DROPDOWN" as const, options }
+        case "AUDIT": return { ...base, itemType: "AUDIT" as const }
     }
 }

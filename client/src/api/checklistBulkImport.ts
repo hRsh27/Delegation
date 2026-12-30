@@ -1,26 +1,27 @@
 import { apiFetch, freshToken, refreshAccessToken } from './http';
 import { downloadBlob } from '../lib/exportTable';
+import type { MatchConfidence } from './matchConfidence';
+import type { ImportPerson } from './users';
 
 export type ApiResponse<T> = { success: boolean; data: T };
 
-export type BulkImportMatchConfidence = 'exact' | 'fuzzy' | 'none';
 
 export type BulkImportMatchedRow = {
   rowIndex: number;
   raw: { checklistName: string; storeName: string; personName: string; department?: string };
   checklistDefinitionId: string | null;
-  checklistMatchConfidence: BulkImportMatchConfidence;
+  checklistMatchConfidence: MatchConfidence;
   storeId: string | null;
-  storeMatchConfidence: BulkImportMatchConfidence;
+  storeMatchConfidence: MatchConfidence;
   userId: string | null;
-  userMatchConfidence: BulkImportMatchConfidence;
+  userMatchConfidence: MatchConfidence;
 };
 
 export type BulkImportPreviewResponse = {
   rows: BulkImportMatchedRow[];
   checklists: { id: string; name: string }[];
   stores: { id: string; name: string }[];
-  users: { id: string; name: string; email: string }[];
+  users: ImportPerson[];
   warnings: string[];
   // The sheet has a Question column, so it is a Create checklists sheet sent to the wrong screen.
   createSheet?: boolean;

@@ -28,11 +28,12 @@ const reasonsOf = (d: PersonAttentionDetail) => {
   const count = (n: number, one: string, many: string) => (n > 0 ? `${n} ${n === 1 ? one : many}` : null);
   return [
     count(d.runs.filter((r) => r.state === 'missed').length, 'checklist not filled', 'checklists not filled'),
+    count(d.runs.filter((r) => r.state === 'draft').length, 'filled but not submitted', 'filled but not submitted'),
     count(d.runs.filter((r) => r.closingSoon).length, 'closes within the hour', 'close within the hour'),
     count(d.tickets.filter((t) => t.isOverdue).length, 'ticket overdue', 'tickets overdue'),
     count(d.delegations.filter((t) => t.overdue).length, 'delegation overdue', 'delegations overdue'),
     count(d.runs.filter((r) => r.state === 'not_started').length, 'not started yet', 'not started yet'),
-    count(d.runs.filter((r) => r.state === 'to_submit').length, 'ticked but not submitted', 'ticked but not submitted'),
+    count(d.runs.filter((r) => r.state === 'to_submit').length, 'ready to submit', 'ready to submit'),
     count(d.runs.filter((r) => r.state === 'sent_back').length, 'sent back to fix', 'sent back to fix'),
   ].filter(Boolean).join(', ');
 };
@@ -150,7 +151,7 @@ export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetPr
         side={isMobile ? 'bottom' : 'right'}
         showCloseButton={false}
         className={cn(
-          'p-0 flex flex-col overflow-hidden font-sans shadow-none gap-0',
+          'p-0 flex flex-col overflow-clip font-sans shadow-none gap-0',
           isMobile ? 'max-h-[92dvh] rounded-t-2xl' : 'w-full sm:max-w-[520px] h-full',
         )}
       >
@@ -296,7 +297,7 @@ export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetPr
                             <span className="line-clamp-2 t-card font-display font-semibold text-text leading-snug">{tk.title}</span>
                             <span className="t-meta font-medium text-text-muted">Ticket{tk.tatDueAt ? ` · due ${new Date(tk.tatDueAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}</span>
                           </span>
-                          {tk.isOverdue ? <IconChip icon={AlertTriangle} tone="bg-danger" label="Overdue" labelClassName="text-danger" /> : <IconChip icon={CircleDot} tone="bg-primary-600 dark:bg-primary-400" label="Open" />}
+                          {tk.isOverdue ? <IconChip icon={AlertTriangle} tone="bg-alert" label="Overdue" /> : <IconChip icon={CircleDot} tone="bg-primary-600 dark:bg-primary-400" label="Open" />}
                         </RowLink>
                       </li>
                     ))}
@@ -307,7 +308,7 @@ export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetPr
                             <span className="line-clamp-2 t-card font-display font-semibold text-text leading-snug">{tk.title}</span>
                             <span className="t-meta font-medium text-text-muted">Delegation{tk.dueDate ? ` · due ${new Date(tk.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}</span>
                           </span>
-                          {tk.overdue ? <IconChip icon={AlertTriangle} tone="bg-danger" label="Overdue" labelClassName="text-danger" /> : <IconChip icon={CircleDot} tone="bg-primary-600 dark:bg-primary-400" label="Open" />}
+                          {tk.overdue ? <IconChip icon={AlertTriangle} tone="bg-alert" label="Overdue" /> : <IconChip icon={CircleDot} tone="bg-primary-600 dark:bg-primary-400" label="Open" />}
                         </RowLink>
                       </li>
                     ))}
@@ -319,7 +320,7 @@ export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetPr
         </div>
 
         {d && (
-          <footer className="flex items-center gap-2 border-t border-border/60 bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6">
+          <footer className="flex items-center gap-2 border-t border-border/60 bg-surface px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))] sm:px-6">
             {!readOnly && (
               <Button
                 type="button"

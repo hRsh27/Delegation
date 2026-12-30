@@ -24,7 +24,7 @@ import { notificationService, notifySafely } from "../notifications/notification
 import { disconnectUserSockets } from "../../sockets/socket.js"
 import { invalidateAuthUsers } from "../../middleware/auth/authCache.js"
 import { assertCanDeactivate, revokeSessions } from "./userGuards.js"
-import { refreshLiveChecklistsForDefinitions } from "./userChecklistSync.js"
+import { refreshAuditsByOccupation, refreshLiveChecklistsForDefinitions } from "./userChecklistSync.js"
 import { emitOrgChanged } from "../../sockets/socket.js"
 
 export type OffboardingSummary = {
@@ -314,6 +314,7 @@ export const userOffboardingService = {
             [...checklistPlans.map((p) => p.id), ...auditedDefinitionIds, ...reviewerDefinitionIds],
             `offboarding ${userId}`,
         )
+        await refreshAuditsByOccupation(`offboarding ${userId}`)
 
         if (transferee) {
             const items = moved.tickets + moved.tasks + moved.projects + summary.checklists.length + summary.categories.length

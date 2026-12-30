@@ -1,12 +1,16 @@
 import { memo, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { AlarmClock, AlarmClockOff, CalendarClock, Clock } from 'lucide-react';
-import { IconChip, Skeleton, StatusChip, ApprovalStatusChip, VerifiedAtChip } from '../../../components';
+import { AlarmClock } from 'lucide-react';
+import { IconChip, Skeleton, VerifiedAtChip } from '../../../components';
 import { TABLE_FRAME_CLASS, TH_CLASS, TH_CORNER_CLASS, TD_CLASS, TD_STICKY_CLASS, NUM_CLASS } from '../../../components/dataTable';
 import { cn } from '@/lib/utils';
 import {
+  formatDateTime,
   getInstanceView,
   runCadenceLabel, formatPeriodSpan, displayTitle } from '../checklistDisplay';
+import { RunStatusChips } from './RunStatusChips';
+import { RunVerificationChip } from './RunVerificationChip';
+import { useAuth } from '../../../context/AuthContext';
 import { useSharedNow } from '../../../lib/useSharedNow';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
@@ -32,42 +36,35 @@ interface TableRowProps {
 const TableRow = memo(({ instance, storeName, assignees, assigneeCount, storePending, assigneesPending }: TableRowProps) => {
   const navigate = useNavigate();
   const now = useSharedNow();
-  const { done, total, isComplete, chipStatus, deadlineTime, verification, doneLate, inLateWindow, lateUntil, closed, closedAt, opensOn } = getInstanceView(instance, now);
+  const { user } = useAuth();
+  const showsTimes = user?.role === 'ADMIN' || user?.role === 'PC';
+  const { done, total, isComplete, deadlineTime, inLateWindow, lateUntil } = getInstanceView(instance, now);
   const href = `/checklists/${instance.id}`;
 
   const onRowClick = (e: MouseEvent<HTMLTableRowElement>) => {
     if (e.defaultPrevented) return;
-    navigate(href);
+    navigate(href, { viewTransition: true });
   };
 
   return (
     <tr onClick={onRowClick} className="group cursor-pointer border-b border-border/40 last:border-b-0">
       <td className={cn(CELL_CLASS, TD_STICKY_CLASS, 'group-focus-within:bg-surface-hover')}>
-        <Link to={href} className="t-card font-display font-semibold text-text group-hover:text-primary-600 dark:group-hover:text-primary-400 line-clamp-2 leading-snug break-words transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 rounded-sm">
+        <Link to={href} data-view-key={instance.id} className="t-card font-display font-semibold text-text group-hover:text-primary-600 dark:group-hover:text-primary-400 line-clamp-2 leading-snug break-words transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 rounded-sm">
           {displayTitle(instance.title)}
         </Link>
       </td>
 
       <td className={CELL_CLASS}>
         <div className="flex flex-wrap items-center gap-1.5">
-          {!closed && <StatusChip status={chipStatus} />}
-          {opensOn && <IconChip icon={CalendarClock} tone="bg-primary-600" label={`Opens ${opensOn}`} />}
-          {closed && <IconChip icon={AlarmClockOff} tone="bg-danger" label={closedAt ? `Missed, closed ${closedAt}` : 'Missed'} />}
-          {inLateWindow && lateUntil && <IconChip icon={AlarmClock} tone="bg-danger" label={`Fill by ${lateUntil}`} />}
-          {doneLate && <IconChip icon={Clock} tone="bg-warning" label="Done late" />}
+          <RunStatusChips instance={instance} now={now} withVerification={false} />
+          {inLateWindow && <IconChip icon={AlarmClock} tone="bg-alert" label={lateUntil ? `Fill by ${lateUntil}` : 'Late, still open'} />}
         </div>
       </td>
 
       <td className={CELL_CLASS}>
         <div className="flex flex-col gap-1 items-start">
-          <ApprovalStatusChip
-            status={
-              isComplete && (instance.verificationStatus === 'NOT_SUBMITTED' || instance.verificationStatus === 'REJECTED')
-                ? 'READY_TO_SUBMIT'
-                : instance.verificationStatus
-            }
-            label={verification.label}
-          />
+          <RunVerificationChip instance={instance} />
+          {instance.submittedAt && showsTimes && <span className="t-meta tabular-nums text-text-muted">Sent {formatDateTime(instance.submittedAt)}</span>}
           {instance.verifiedAt && instance.verificationStatus === 'APPROVED' && (
             <VerifiedAtChip timestamp={instance.verifiedAt} format="short" showLabel={false} />
           )}
@@ -116,10 +113,10 @@ export const ChecklistInstanceTable = ({ instances, storeNameById, peopleNameByI
         <caption className="sr-only">{instances.length} {instances.length === 1 ? 'checklist' : 'checklists'}</caption>
         <colgroup>
           <col className="w-[20rem]" />
+          <col className="w-[13rem]" />
           <col className="w-[11rem]" />
-          <col className="w-[10rem]" />
           <col className="w-[8rem]" />
-          <col className="w-[11rem]" />
+          <col className="w-[8rem]" />
           <col className="w-[6rem]" />
           <col className="w-[14rem]" />
           <col className="w-[7rem]" />

@@ -1,8 +1,9 @@
-import { memo, useId, useState } from 'react';
+import { memo, useId } from 'react';
 import { useSetChecklistInstanceItemDoneMutation } from '../hook';
 import { Input, Textarea } from '../../../components';
 import { ChecklistItemCardHeader } from './ChecklistItemCardHeader';
 import { ItemCardShell } from './ItemCardShell';
+import { useSavedDraft } from './useSavedDraft';
 import { ItemError } from './ItemError';
 import { ItemActionButton } from './ItemActionButton';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
@@ -18,7 +19,7 @@ export const ChecklistInstanceItemCashTallyCard = memo(function ChecklistInstanc
   const inputId = useId();
   const reasonId = useId();
   const setItemDone = useSetChecklistInstanceItemDoneMutation(instanceId);
-  const [draftValue, setDraftValue] = useState(item.numericValue != null ? String(item.numericValue) : '');
+  const [draftValue, setDraftValue] = useSavedDraft(item.numericValue != null ? String(item.numericValue) : '');
 
   const interactive = canWork && !isLocked;
   const parsed = draftValue.trim() === '' ? null : Number(draftValue);
@@ -27,7 +28,7 @@ export const ChecklistInstanceItemCashTallyCard = memo(function ChecklistInstanc
     ((item.numberEntryMin != null && parsed < item.numberEntryMin) ||
       (item.numberEntryMax != null && parsed > item.numberEntryMax));
   const variance = parsed != null && item.cashExpectedAmount != null ? parsed - item.cashExpectedAmount : null;
-  const [reason, setReason] = useState(item.conditionalReasonValue ?? '');
+  const [reason, setReason] = useSavedDraft(item.conditionalReasonValue ?? '');
   const needsReason = variance != null && variance !== 0;
   const canSubmit = interactive && parsed != null && !Number.isNaN(parsed) && !outOfRange && (!needsReason || reason.trim().length > 0);
   const unit = item.numberEntryUnit ? `${item.numberEntryUnit} ` : '';

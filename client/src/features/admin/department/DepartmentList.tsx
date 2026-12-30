@@ -1,44 +1,61 @@
 import { useState, useMemo, useCallback, useEffect, lazy, Suspense } from "react";
 import { preloadWhenIdle } from "../../../lib/preloadWhenIdle";
-import { Plus, Inbox, ArrowDownAZ, Users, type LucideIcon } from "lucide-react";
+import { useSearchParams } from "react-router";
+import { cn } from "@/lib/utils";
+import { Plus, Inbox, ArrowDownAZ, Store, Users, type LucideIcon } from "lucide-react";
 import type { Department } from "../../../api/departments";
-import { DepartmentCard, DepartmentCardSkeleton } from "./DepartmentCard";
+import { DepartmentCard } from "./DepartmentCard";
 import { DepartmentTable } from "./DepartmentTable";
-import { DirectoryRowsSkeleton } from "../directory/phone/DirectoryRow";
-import { EntityPhoneRows, type EntitySummary } from "../directory/phone/EntityPhoneRows";
-import { peopleFact, scoreFact, weekOffFact } from "../directory/phone/facts";
 import {
   useUsersQuery,
   useUpdateDepartmentMutation,
   useDeleteDepartmentMutation,
 } from "../hook";
 import { useDepartmentsQuery, useStoresQuery } from "../../tickets/hook";
-import { peopleCount } from "../users/userDisplay";
-import { countPeopleBy, hasPeople, peopleText } from "../orgCounts";
+import { countPeopleBy, hasPeople, NOBODY, peopleText, withSubDepartments } from "../orgCounts";
+import { departmentPath, groupByStore, nestDepartments } from "../../departments/departmentOptions";
+import { matchesTerms, searchTerms } from "../../../components/dropdown/optionFilter";
 import { OptionSection, OptionSelect } from "../../../components/optionsSheet";
-import { useIsPhone } from "../../../lib/useMediaQuery";
+import { useMediaQuery } from "../../../lib/useMediaQuery";
+import { OrgGroup, OrgGroupSkeleton } from "../directory/OrgGroup";
 import { OrgStatusSection, OrgTableSkeleton, OrgToolbar } from "../directory/OrgToolbar";
-import { useDirectoryView } from "../directory/useDirectoryView";
+import { DIRECTORY_VIEW_TABS, useDirectoryView } from "../directory/useDirectoryView";
 import { useOrgList } from "../directory/useOrgList";
-import { isDepartmentHead } from "../orgStructure/orgStructureDisplay";
+import { facesBy, type Face } from "../orgFaces";
 import { useMonthScores } from "../directory/orgScoreData";
 import { useAuth } from "../../../context/AuthContext";
 import {
+  Button,
+  Combobox,
   EmptyState,
   FormChunkFallback,
   FormLoadError,
   InlineError,
+  LoadIn,
   PageNav,
   useConfirm,
 } from "../../../components";
+import { useViewSwap } from '@/lib/useViewSwap';
 
 type SortKey = "name" | "members";
 const SORT_LABEL: Record<SortKey, string> = { name: "Name A-Z", members: "Members, most first" };
 const SORT_ICON: Record<SortKey, LucideIcon> = { name: ArrowDownAZ, members: Users };
 
-const SKELETON_COUNT = 6;
-const GRID_CLASS = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[112rem]:grid-cols-4 gap-3";
 const NOUN = ["department", "departments"] as const;
+const departmentsText = (list: readonly Department[]) => {
+  const subs = list.filter((d) => d.parentId).length;
+  const main = list.length - subs;
+  const text = [main > 0 && `${main} ${main === 1 ? NOUN[0] : NOUN[1]}`, subs > 0 && subsText(subs)].filter(Boolean).join(', ');
+  return text || `0 ${NOUN[1]}`;
+};
+const subsText = (n: number) => `${n} ${n === 1 ? 'sub-department' : 'sub-departments'}`;
+/** The full name carries the store, so "rohru sales" finds Sales in Rohru. */
+const matches = (d: Department, needle: string) => matchesTerms(d.name.toLowerCase(), searchTerms(needle));
+
+const NO_FACES: Face[] = [];
+
+/** What the form opens on: a department to edit, or the store or department a new one goes under. */
+type FormTarget = { department?: Department; storeId?: string; parent?: Department };
 
 const loadDepartmentForm = () => import("./DepartmentForm");
 
@@ -50,16 +67,27 @@ const DepartmentForm = lazy(() =>
 
 export const DepartmentList = () => {
   useEffect(() => preloadWhenIdle(loadDepartmentForm), []);
-  const [showForm, setShowForm] = useState(false);
-  const [editingDepartment, setEditingDepartment] = useState<Department | null>(null);
+  const [form, setForm] = useState<FormTarget | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useDirectoryView();
-  const isNarrow = useIsPhone();
+  const { stageRef, swapView } = useViewSwap(view, setView);
+  const isNarrow = useMediaQuery('(max-width: 639px)');
   const showTable = view === 'table' && !isNarrow;
 
   const { data: allDepartments, isPending, isError, refetch } = useDepartmentsQuery();
-  const departments = useMemo(() => allDepartments ?? [], [allDepartments]);
+  const { data: stores, isPending: storesPending, isError: storesError, refetch: refetchStores } = useStoresQuery();
+  const storeId = searchParams.get('store') ?? '';
+  const setStoreId = useCallback((next: string) => setSearchParams((prev) => {
+    const params = new URLSearchParams(prev);
+    if (next) params.set('store', next);
+    else params.delete('store');
+    return params;
+  }, { replace: true }), [setSearchParams]);
+  const departments = useMemo(
+    () => (allDepartments ?? []).filter((d) => !storeId || d.storeId === storeId),
+    [allDepartments, storeId],
+  );
   const { data: users, isError: usersError, refetch: refetchUsers } = useUsersQuery();
-  const { data: stores } = useStoresQuery();
   const updateMut = useUpdateDepartmentMutation();
   const deleteMut = useDeleteDepartmentMutation();
   const { mutate: updateDepartment } = updateMut;
@@ -70,15 +98,10 @@ export const DepartmentList = () => {
 
   const memberCounts = useMemo(() => (users ? countPeopleBy(users, 'departmentId') : undefined), [users]);
 
-  const headByDepartment = useMemo(() => {
-    if (!users) return undefined;
-    const heads = new Map<string, string>();
-    users
-      .filter(u => u.departmentId && isDepartmentHead(u))
-      .sort((a, b) => a.firstName.localeCompare(b.firstName))
-      .forEach(u => { if (!heads.has(u.departmentId as string)) heads.set(u.departmentId as string, `${u.firstName} ${u.lastName ?? ''}`.trim()); });
-    return heads;
-  }, [users]);
+  const totalCounts = useMemo(() => memberCounts && withSubDepartments(memberCounts, allDepartments ?? []), [memberCounts, allDepartments]);
+  const subCountOf = useCallback((id: string) => (allDepartments ?? []).filter((d) => d.parentId === id).length, [allDepartments]);
+
+  const facesByDepartment = useMemo(() => (users ? facesBy(users, 'departmentId') : undefined), [users]);
 
   const scores = useMonthScores('department');
   const scoreWindow = useMemo(() => ({ from: scores.from, to: scores.to, failed: scores.failed }), [scores.from, scores.to, scores.failed]);
@@ -91,30 +114,56 @@ export const DepartmentList = () => {
 
   const sorters = useMemo<Record<SortKey, ((a: Department, b: Department) => number) | null>>(() => ({
     name: null,
-    members: (a, b) => (memberCounts?.get(b.id)?.active ?? 0) - (memberCounts?.get(a.id)?.active ?? 0),
-  }), [memberCounts]);
-  const matches = useCallback(
-    (d: Department, needle: string) => d.name.toLowerCase().includes(needle) || (!!d.storeId && (storeNameById.get(d.storeId) ?? '').toLowerCase().includes(needle)),
-    [storeNameById],
+    members: (a, b) => (totalCounts?.get(b.id)?.active ?? 0) - (totalCounts?.get(a.id)?.active ?? 0),
+  }), [totalCounts]);
+  const list = useOrgList({
+    items: departments,
+    matches,
+    sorters,
+    noun: NOUN,
+    scope: { active: !!storeId, clear: () => setStoreId(''), total: allDepartments?.length ?? 0 },
+  });
+  const { filtered, narrowed } = list;
+
+  // A store with no departments yet still shows, with a way to add the first, until a search or filter is on.
+  const groups = useMemo(
+    () => groupByStore(filtered, stores ?? [])
+      .filter((g) => g.departments.length > 0 || (!narrowed && !!g.store?.isActive))
+      .map((g) => {
+        const branches = nestDepartments(g.departments);
+        // Those with sub-departments take the full width, so they come first and leave no holes in the grid.
+        return { ...g, branches: [...branches.filter((b) => b.subs.length > 0), ...branches.filter((b) => b.subs.length === 0)] };
+      }),
+    [filtered, narrowed, stores],
   );
-  const list = useOrgList({ items: departments, matches, sorters, noun: NOUN });
-  const { pageItems: pageDepartments } = list;
 
   const toggleActive = useCallback(async (department: Department) => {
     if (department.isActive) {
+      const subs = subCountOf(department.id);
       const ok = await confirm({
         title: `Deactivate ${department.name}?`,
-        description: 'It will be hidden from pickers. People and past records stay as they are.',
+        description: `${subs > 0 ? `It and its ${subsText(subs)}` : 'It'} will be hidden from pickers. People and past records stay as they are.`,
         confirmLabel: 'Deactivate',
         variant: 'danger',
       });
       if (!ok) return;
     }
     updateDepartment({ id: department.id, payload: { isActive: !department.isActive } });
-  }, [confirm, updateDepartment]);
+  }, [confirm, subCountOf, updateDepartment]);
 
   const handleDelete = useCallback(async (department: Department) => {
     const count = memberCounts?.get(department.id);
+    const subs = subCountOf(department.id);
+
+    if (subs > 0) {
+      await confirm({
+        title: `${department.name} has ${subsText(subs)}`,
+        description: 'Delete them or move them somewhere else first.',
+        confirmLabel: 'Got it',
+        cancelLabel: 'Close',
+      });
+      return;
+    }
 
     if (count && hasPeople(count)) {
       const total = count.active + count.inactive;
@@ -147,56 +196,63 @@ export const DepartmentList = () => {
       variant: 'danger',
     });
     if (ok) deleteDepartment(department.id);
-  }, [memberCounts, confirm, updateDepartment, deleteDepartment]);
+  }, [memberCounts, subCountOf, confirm, updateDepartment, deleteDepartment]);
 
-  const closeForm = useCallback(() => {
-    setShowForm(false);
-    setEditingDepartment(null);
-  }, []);
+  const closeForm = useCallback(() => setForm(null), []);
+  const editDepartment = useCallback((department: Department) => setForm({ department }), []);
 
-  const summarize = (d: Department): EntitySummary => {
-    const count = memberCounts?.get(d.id);
-    const headName = headByDepartment?.get(d.id);
-    const headMissing = !!headByDepartment && !headName && !d.headOptional;
-    const noHead = d.headOptional ? 'Not needed' : 'No head yet';
-    return {
-      line: headName ? `Head: ${headName}` : d.headOptional ? 'Head not needed' : headMissing ? 'No head yet' : '',
-      alert: headMissing,
-      aside: memberCounts && peopleCount(count?.active ?? 0),
-      facts: [
-        { label: 'Head', value: headByDepartment ? (headName ?? noHead) : '-' },
-        { label: 'Store', value: d.storeId ? (storeNameById.get(d.storeId) ?? '-') : 'No store' },
-        peopleFact('dept', d.id, memberCounts, count),
-        ...weekOffFact(d.weekOffDays),
-        scoreFact('department', d.id, d.name, scores.byId?.get(d.id), scoreWindow),
-      ],
-    };
-  };
+  const addSubDepartment = useCallback((parent: Department) => setForm({ parent }), []);
+
+  const renderCard = (d: Department, title: string) => (
+    <DepartmentCard
+      department={d}
+      title={title}
+      people={totalCounts ? (totalCounts.get(d.id) ?? NOBODY) : usersError ? null : undefined}
+      faces={facesByDepartment ? (facesByDepartment.get(d.id) ?? NO_FACES) : undefined}
+      score={scores.byId ? (scores.byId.get(d.id) ?? null) : scores.failed ? null : undefined}
+      scoreWindow={scoreWindow}
+      busy={(updateMut.isPending && updateMut.variables?.id === d.id) || (deleteMut.isPending && deleteMut.variables === d.id)}
+      isDeleting={deleteMut.isPending && deleteMut.variables === d.id}
+      onToggleActive={toggleActive}
+      onEdit={editDepartment}
+      onDelete={canDelete ? handleDelete : undefined}
+      onAddSub={!d.parentId && d.isActive ? addSubDepartment : undefined}
+    />
+  );
 
   const renderContent = () => {
-    if (isPending) {
-      if (isNarrow) return <DirectoryRowsSkeleton label="Loading departments" />;
+    if (isPending || storesPending) {
       if (showTable) return <OrgTableSkeleton />;
       return (
-        <div className={GRID_CLASS}>
-          {Array.from({ length: SKELETON_COUNT }).map((_, i) => <DepartmentCardSkeleton key={i} />)}
+        <div role="status" aria-label="Loading departments" className="flex flex-col gap-3">
+          <OrgGroupSkeleton />
+          <OrgGroupSkeleton />
         </div>
       );
     }
 
-    if (isError && !allDepartments) {
-      return <InlineError message="Couldn't load departments. Check your connection and try again." onRetry={() => refetch()} />;
+    if (!allDepartments || !stores) {
+      return (
+        <InlineError
+          message="Couldn't load departments. Check your connection and try again."
+          onRetry={() => { if (isError) refetch(); if (storesError) refetchStores(); }}
+        />
+      );
     }
 
-    if (list.filtered.length === 0) {
-      return departments.length === 0 ? (
+    if (allDepartments.length === 0) {
+      return (
         <EmptyState
           icon={Inbox}
           title="No departments yet"
-          description="Departments group your people and decide who sees which checklists. Create the first one to get started."
-          action={{ label: 'New department', icon: Plus, onClick: () => setShowForm(true), desktopOnly: true }}
+          description="Departments sit inside your stores, like Sales in Rohru. They group your people and decide who sees which checklists."
+          action={{ label: 'New department', icon: Plus, onClick: () => setForm({}), desktopOnly: true }}
         />
-      ) : (
+      );
+    }
+
+    if (filtered.length === 0) {
+      return (
         <EmptyState
           icon={Inbox}
           title="No departments match"
@@ -209,62 +265,62 @@ export const DepartmentList = () => {
     if (showTable) {
       return (
         <DepartmentTable
-          departments={pageDepartments}
-          storeNameById={stores ? storeNameById : undefined}
-          memberCounts={memberCounts}
+          departments={list.pageItems}
+          storeNameById={storeNameById}
+          memberCounts={totalCounts}
           membersFailed={usersError}
-          headByDepartment={headByDepartment}
+          facesByDepartment={facesByDepartment}
           scoreById={scores.byId}
           scoreWindow={scoreWindow}
           updatingId={updateMut.isPending ? updateMut.variables?.id : undefined}
           deletingId={deleteMut.isPending ? deleteMut.variables : undefined}
           onToggleActive={toggleActive}
-          onEdit={setEditingDepartment}
-          onDelete={canDelete ? handleDelete : undefined}
-        />
-      );
-    }
-
-    if (isNarrow) {
-      return (
-        <EntityPhoneRows
-          items={pageDepartments}
-          summarize={summarize}
-          busyId={updateMut.isPending ? updateMut.variables?.id : deleteMut.isPending ? deleteMut.variables : undefined}
-          onToggleActive={toggleActive}
-          onEdit={setEditingDepartment}
+          onEdit={editDepartment}
           onDelete={canDelete ? handleDelete : undefined}
         />
       );
     }
 
     return (
-      <div className={GRID_CLASS}>
-        {pageDepartments.map(d => {
-          const count = memberCounts?.get(d.id);
-          return (
-            <DepartmentCard
-              key={d.id}
-              department={d}
-              storeLabel={d.storeId ? (stores ? (storeNameById.get(d.storeId) ?? 'Unknown store') : undefined) : null}
-              activeCount={memberCounts ? (count?.active ?? 0) : usersError ? null : undefined}
-              inactiveCount={count?.inactive ?? 0}
-              headName={headByDepartment ? (headByDepartment.get(d.id) ?? null) : undefined}
-              score={scores.byId ? (scores.byId.get(d.id) ?? null) : scores.failed ? null : undefined}
-              scoreWindow={scoreWindow}
-              isUpdating={updateMut.isPending && updateMut.variables?.id === d.id}
-              isDeleting={deleteMut.isPending && deleteMut.variables === d.id}
-              onToggleActive={toggleActive}
-              onEdit={setEditingDepartment}
-              onDelete={canDelete ? handleDelete : undefined}
-            />
-          );
-        })}
-      </div>
+      <LoadIn className="flex flex-col gap-3">
+        {groups.map(({ id, name, store, departments: inStore, branches }) => (
+          <OrgGroup
+            key={id ?? 'company'}
+            storeId={id}
+            title={name}
+            note={store && !store.isActive ? `${departmentsText(inStore)}, store inactive` : id ? departmentsText(inStore) : `${departmentsText(inStore)}, not tied to one store`}
+            muted={store ? !store.isActive : false}
+            action={(
+              <Button variant="ghost" size="sm" onClick={() => setForm({ storeId: id ?? undefined })} aria-label={`Add a department to ${name}`} className="shrink-0 pointer-coarse:min-h-11">
+                <Plus aria-hidden />
+                Add
+              </Button>
+            )}
+          >
+            {inStore.length === 0 ? (
+              <p className="px-3 py-4 t-meta text-text-muted sm:px-4">No departments here yet. Add the first one, like Sales or Accounts.</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-border/50 sm:grid sm:grid-cols-2 sm:gap-3 sm:divide-y-0 sm:p-3 xl:grid-cols-3">
+                {branches.map(({ department, subs }) => (
+                  <li key={department.id} className={cn('grid min-w-0', subs.length > 0 && 'sm:col-span-full sm:gap-3')}>
+                    {renderCard(department, departmentPath(department))}
+                    {subs.length > 0 && (
+                      <ul
+                        aria-label={`Sub-departments of ${department.name}`}
+                        className="ml-7 flex flex-col divide-y divide-border/50 border-l-2 border-border sm:ml-5 sm:grid sm:grid-cols-2 sm:gap-3 sm:divide-y-0 sm:pl-4 xl:grid-cols-3"
+                      >
+                        {subs.map((sub) => <li key={sub.id} className="grid min-w-0">{renderCard(sub, sub.shortName)}</li>)}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </OrgGroup>
+        ))}
+      </LoadIn>
     );
   };
-
-  const activeModal = showForm || editingDepartment;
 
   return (
     <div className="flex flex-col gap-3">
@@ -272,12 +328,22 @@ export const DepartmentList = () => {
         searchLabel="Search departments"
         searchPlaceholder="Search departments"
         {...list.toolbar}
-        view={view}
-        onView={setView}
+        views={{ tabs: DIRECTORY_VIEW_TABS, value: view, onChange: swapView, storageKey: 'view:directory' }}
         newLabel="New department"
-        onNew={() => setShowForm(true)}
+        onNew={() => setForm({ storeId: storeId || undefined })}
         onPreloadForm={loadDepartmentForm}
       >
+        <OptionSection icon={Store} label="Store">
+          <Combobox
+            id="department-store-filter"
+            label="Store"
+            value={storeId}
+            onChange={setStoreId}
+            options={(stores ?? []).map((s) => ({ value: s.id, label: s.name }))}
+            emptyOptionLabel="All stores"
+            placeholder="Search stores..."
+          />
+        </OptionSection>
         <OrgStatusSection value={list.status} onChange={list.changeStatus} counts={list.statusCounts} />
         <OptionSection icon={ArrowDownAZ} label="Sort by">
           <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={list.sort} onChange={list.changeSort} />
@@ -291,16 +357,13 @@ export const DepartmentList = () => {
         <InlineError message="Member counts aren't loading." onRetry={() => refetchUsers()} />
       )}
 
-      {renderContent()}
+      <div ref={stageRef} className="relative flex flex-col gap-3">{renderContent()}</div>
 
-      {list.pageNav.totalPages > 1 && <PageNav {...list.pageNav} className="pt-1" />}
+      {showTable && list.pageNav.totalPages > 1 && <PageNav {...list.pageNav} className="pt-1" />}
 
-      {activeModal && (
+      {form && (
         <Suspense fallback={<FormChunkFallback />}>
-          <DepartmentForm
-            onClose={closeForm}
-            department={editingDepartment ?? undefined}
-          />
+          <DepartmentForm onClose={closeForm} department={form.department} parent={form.parent} prefillStoreId={form.storeId} />
         </Suspense>
       )}
     </div>

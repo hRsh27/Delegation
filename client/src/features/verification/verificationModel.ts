@@ -1,4 +1,5 @@
-import { runScores } from '../checklist/checklistCompliance';
+import { scoresOf } from '../checklist/pointsScore';
+import { personPhotos } from '../checklist/teamCheckPhotos';
 import { conditionalPhoto, itemFlags, photoBreakdown } from '../checklist/instance/reviewFlags';
 import type { ChecklistInstance } from '../../api/checklistInstances';
 
@@ -9,6 +10,8 @@ export type QueueView = 'waiting' | 'decided';
 export type QueueTab = 'all' | 'checklists' | 'tickets' | 'delegations';
 export type SortKey = 'oldest' | 'overdue' | 'compliance' | 'newest';
 export type GroupBy = 'date' | 'department';
+/** One card per checklist, or every waiting run in sections. */
+export type ChecklistView = 'checklist' | GroupBy;
 export type AgeFilter = 'any' | '1' | '3' | '7';
 
 export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
@@ -51,8 +54,8 @@ export interface ChecklistRisk {
   needsAttention: boolean;
 }
 
-export const computeRisk = (instance: Pick<ChecklistInstance, 'items'>): ChecklistRisk => {
-  const scores = runScores(instance.items);
+export const computeRisk = (instance: Pick<ChecklistInstance, 'items' | 'scoringMode'>): ChecklistRisk => {
+  const scores = scoresOf(instance);
   let badAnswers = 0;
   let missingPhotos = 0;
   let reusedPhotos = 0;
@@ -77,7 +80,16 @@ export const computeRisk = (instance: Pick<ChecklistInstance, 'items'>): Checkli
     sentBackTimes += Math.max(0, item.sendBackCount - raised);
     photosTaken += (item.images ?? []).length;
     const askedOnAnswer = conditionalPhoto(item);
-    if (!item.isNotApplicable && item.requiredImageCount > 0) {
+    if (item.itemType === 'AUDIT') {
+      // A team check takes its photos person by person.
+      for (const person of item.isNotApplicable ? [] : item.submissions ?? []) {
+        photosTaken += person.images?.length ?? 0;
+        const { required, left } = personPhotos(item, person);
+        if (person.isNotApplicable || required === 0) continue;
+        photosNeeded += 1;
+        if (left === 0) photosHave += 1;
+      }
+    } else if (!item.isNotApplicable && item.requiredImageCount > 0) {
       photosNeeded += 1;
       if (photoBreakdown(item).qualifying >= item.requiredImageCount) photosHave += 1;
     } else if (askedOnAnswer) {

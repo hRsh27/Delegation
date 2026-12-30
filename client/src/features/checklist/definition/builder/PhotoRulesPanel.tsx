@@ -1,5 +1,5 @@
 import { Camera, Check, ImageUp } from 'lucide-react';
-import { ToggleChip } from '../../../../components';
+import { SmoothShow, ToggleChip } from '../../../../components';
 import { CountStepper } from './CountStepper';
 import { ReferencePhotoField } from './ReferencePhotoField';
 import { SettingRow } from './SettingRow';
@@ -17,14 +17,14 @@ const toCount = (raw: string, fallback: number) => {
 };
 
 export const PhotoSourceChips = ({ live, onChange, noun = 'photos' }: { live: boolean; onChange: (live: boolean) => void; noun?: 'photos' | 'videos' }) => (
-  <div role="group" aria-label="Where the file may come from" className="flex flex-wrap gap-1.5">
+  <div role="group" aria-label="Where the file may come from" className="grid w-full grid-cols-2 gap-2 @md:flex @md:flex-wrap">
     <ToggleChip on={live} onClick={() => onChange(true)}>
-      {live ? <Check size={14} strokeWidth={2.75} /> : <Camera size={14} />}
-      {noun === 'videos' ? 'Record live only' : 'Live camera only'}
+      {live ? <Check size={14} /> : <Camera size={14} />}
+      {noun === 'videos' ? 'Record live' : 'Live camera'}
     </ToggleChip>
     <ToggleChip on={!live} onClick={() => onChange(false)}>
-      {!live ? <Check size={14} strokeWidth={2.75} /> : <ImageUp size={14} />}
-      {noun === 'videos' ? 'Record or upload' : 'Camera or gallery'}
+      {!live ? <Check size={14} /> : <ImageUp size={14} />}
+      {noun === 'videos' ? 'Upload too' : 'Gallery too'}
     </ToggleChip>
   </div>
 );
@@ -55,9 +55,9 @@ export const PhotoRulesPanel = ({ draft, onChange, noun }: PhotoRulesPanelProps)
       </SettingRow>
       <SettingRow label="Source">
         <PhotoSourceChips live={draft.requiresLivePhoto} onChange={(requiresLivePhoto) => onChange({ requiresLivePhoto })} noun={noun} />
-        {draft.requiresLivePhoto && (
-          <p className="t-meta text-text-muted">On a computer a camera window opens, so old files can’t be picked.</p>
-        )}
+        <SmoothShow show={draft.requiresLivePhoto} className="-mt-2">
+          <p className="pt-2 t-meta text-text-muted">Old photos can’t be used. A computer opens its camera instead.</p>
+        </SmoothShow>
       </SettingRow>
       {!isVideo && (
         <SettingRow label="Example photo" hint="Shown next to the question">

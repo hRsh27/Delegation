@@ -1,4 +1,6 @@
-import { CheckCircle2, CircleDashed, CircleOff, Clock3, Undo2, XCircle, type LucideIcon } from 'lucide-react';
+import { CircleDashed, CircleOff, CornerUpLeft, Eye, Layers, Send, ShieldCheck, XCircle, type LucideIcon } from 'lucide-react';
+import { isFinishedOnMarks } from '../../checklist/pointsScore';
+import type { FilterPill } from '../../../components/filterPills';
 import type { ChecklistSubmissionRow, SubmissionStatusFilter } from '../../../api/checklistReports';
 
 /** A short code people can read out and search for; the full id stays in the link. */
@@ -7,29 +9,33 @@ export const shortSubmissionId = (id: string) => id.slice(-8).toUpperCase();
 export type SubmissionTone = 'good' | 'info' | 'warn' | 'bad' | 'muted';
 export type SubmissionStatus = { label: string; tone: SubmissionTone; icon: LucideIcon };
 
-export const submissionStatusOf = (row: Pick<ChecklistSubmissionRow, 'verificationStatus' | 'sentBackAt' | 'submittedAt' | 'answered'>): SubmissionStatus => {
+export type SubmissionStatusFields = Pick<ChecklistSubmissionRow, 'verificationStatus' | 'sentBackAt' | 'submittedAt' | 'answered' | 'scoringMode' | 'verifiedAt'>;
+
+export const submissionStatusOf = (row: SubmissionStatusFields): SubmissionStatus => {
+  if (isFinishedOnMarks(row)) return { label: 'Submitted', tone: 'good', icon: Send };
   switch (row.verificationStatus) {
     case 'APPROVED':
-      return { label: 'Approved', tone: 'good', icon: CheckCircle2 };
+      return { label: 'Approved', tone: 'good', icon: ShieldCheck };
     case 'PENDING_APPROVAL':
-      return { label: 'Waiting approval', tone: 'warn', icon: Clock3 };
+      return { label: 'Waiting approval', tone: 'warn', icon: Eye };
     case 'REJECTED':
       return row.sentBackAt
-        ? { label: 'Sent back', tone: 'bad', icon: Undo2 }
+        ? { label: 'Sent back', tone: 'bad', icon: CornerUpLeft }
         : row.submittedAt ? { label: 'Rejected', tone: 'bad', icon: XCircle } : { label: 'Missed', tone: 'bad', icon: CircleOff };
     default:
       return { label: row.answered > 0 ? 'In progress' : 'Not started', tone: 'muted', icon: CircleDashed };
   }
 };
 
-export const STATUS_FILTER_OPTIONS: { value: SubmissionStatusFilter; label: string }[] = [
-  { value: 'submitted', label: 'Submitted' },
-  { value: 'approved', label: 'Approved' },
-  { value: 'pending', label: 'Waiting approval' },
-  { value: 'sent_back', label: 'Sent back' },
-  { value: 'not_submitted', label: 'Not submitted' },
-  { value: 'all', label: 'Every run' },
+export const STATUS_PILLS: readonly FilterPill<SubmissionStatusFilter>[] = [
+  { key: 'submitted', label: 'Submitted', icon: Send, tone: 'bg-priority-medium' },
+  { key: 'approved', label: 'Approved', icon: ShieldCheck, tone: 'bg-success-strong' },
+  { key: 'pending', label: 'Waiting approval', icon: Eye, tone: 'bg-status-verify' },
+  { key: 'sent_back', label: 'Sent back', icon: CornerUpLeft, tone: 'bg-alert' },
+  { key: 'not_submitted', label: 'Not submitted', icon: CircleDashed, tone: 'bg-solid-muted' },
+  { key: 'all', label: 'Every run', icon: Layers, tone: 'bg-primary-700 dark:bg-primary-600' },
 ];
+export const STATUS_FILTER_OPTIONS = STATUS_PILLS.map(({ key, label }) => ({ value: key, label }));
 
 export const isStatusFilter = (value: string | null): value is SubmissionStatusFilter =>
   STATUS_FILTER_OPTIONS.some((o) => o.value === value);
@@ -65,27 +71,24 @@ export const formatRunPeriod = (start: string, end: string) => {
   return a === b ? a : `${a} to ${b}`;
 };
 
-export const dayKey = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-export const keyToDate = (key: string) => new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
+export { dayKey, keyToDate } from '../../../lib/dayKey';
 
 export interface SubmissionResult {
-  /** An audit scores points; every other checklist scores right answers. */
+  /** An audit scores marks; every other checklist scores right answers. */
   audit: boolean;
   pct: number | null;
-  /** The count behind the percentage: "12 / 15 points" or "3 / 4 right". */
+  /** The count behind the percentage: "12 / 15 marks" or "3 / 4 right". */
   detail: string;
   /** The same count for a narrow column: "12 / 15" or "3 / 4", or "-" when nothing scores. */
   count: string;
 }
 
-/** What a submission scored: the audit score for a points checklist, compliance for the rest. */
+/** What a submission scored: the audit score for an audit, compliance for the rest. */
 export const submissionResult = (r: Pick<ChecklistSubmissionRow, 'scoringMode' | 'pointsEarned' | 'pointsMax' | 'pointsPct' | 'compliancePct' | 'compliant' | 'scored'>): SubmissionResult => {
   if (r.scoringMode === 'POINTS') {
     const max = r.pointsMax ?? 0;
     const earned = r.pointsEarned ?? 0;
-    return { audit: true, pct: max ? r.pointsPct ?? null : null, detail: `${earned} / ${max} points`, count: max ? `${earned} / ${max}` : '-' };
+    return { audit: true, pct: max ? r.pointsPct ?? null : null, detail: `${earned} / ${max} marks`, count: max ? `${earned} / ${max}` : '-' };
   }
   return { audit: false, pct: r.compliancePct, detail: `${r.compliant} / ${r.scored} right`, count: r.scored ? `${r.compliant} / ${r.scored}` : '-' };
 };

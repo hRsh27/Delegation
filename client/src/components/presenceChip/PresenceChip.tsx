@@ -1,5 +1,6 @@
-import { Clock, Radio, UserX } from 'lucide-react';
+import { Clock, Radio } from 'lucide-react';
 import { IconChip } from '../iconChip';
+import { StatePill } from '../stateChip';
 
 interface PresenceChipProps {
   online?: boolean;
@@ -11,8 +12,8 @@ interface PresenceChipProps {
 }
 
 export const PresenceChip = ({ online, text, deactivated = false, deactivatedLabel = 'Deactivated', className, compact = false }: PresenceChipProps) => {
-  if (deactivated) return <IconChip icon={compact ? false : UserX} tone="bg-text-muted" label={deactivatedLabel} className={className} />;
-  if (online) return <IconChip icon={compact ? false : Radio} tone="bg-success" label="Online now" className={className} labelClassName={compact ? 'text-success-strong dark:text-success' : undefined} />;
+  if (deactivated) return <StatePill tone="off" label={deactivatedLabel} className={className} />;
+  if (online) return <IconChip icon={compact ? false : Radio} tone="bg-success-strong" label="Online now" className={className} />;
   if (!text) return null;
-  return <IconChip icon={compact ? false : Clock} tone="bg-text-light" label={text} className={className} />;
+  return <IconChip icon={compact ? false : Clock} tone="bg-solid-muted" label={text} className={className} />;
 };

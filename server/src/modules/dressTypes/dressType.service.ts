@@ -1,10 +1,12 @@
-import { and, asc, eq, isNull, ne, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm"
 import { createId } from "@paralleldrive/cuid2"
 import { db } from "../../config/db.js"
-import { dressTypes, users } from "../../db/schema/core.js"
+import { dressTypes, occupations, stores, users } from "../../db/schema/core.js"
 import { checklistDefinitionItems, checklistDefinitions } from "../../db/schema/checklistDefinition.js"
 import { AppError } from "../../utils/AppError.js"
 import { auditService } from "../audit/audit.service.js"
+import { dressTypeOverview, type DressPerson, type UniformQuestion } from "./dressTypeOverview.js"
+import { groupValues, loadTeamChecks } from "./teamChecks.js"
 import type { CreateDressTypeInput, UpdateDressTypeInput } from "./dressType.validation.js"
 
 const DUPLICATE_MESSAGE = "A dress type with that name already exists."
@@ -53,6 +55,26 @@ const auditQuestionCounts = async (): Promise<Map<string, number>> => {
 }
 
 export const dressTypeService = {
+    /** The Dress Types page: types added by hand together with the lists the uniform audits already have. */
+    async overview() {
+        const [types, checks] = await Promise.all([dressTypeService.list(), loadTeamChecks()])
+        const personIds = [...new Set(checks.flatMap((c) => c.personIds))]
+        const rows = await db.select({
+            id: users.id, firstName: users.firstName, lastName: users.lastName, gender: users.gender, dressTypeId: users.dressTypeId,
+            occupation: occupations.name, store: stores.name,
+        }).from(users)
+            .leftJoin(occupations, eq(occupations.id, users.occupationId))
+            .leftJoin(stores, eq(stores.id, users.storeId))
+            .where(and(eq(users.isActive, true), or(isNotNull(users.dressTypeId), personIds.length ? inArray(users.id, personIds) : undefined)))
+        const people = new Map(rows.map(({ id, firstName, lastName, gender, occupation, store }): [string, DressPerson] =>
+            [id, { id, name: `${firstName} ${lastName ?? ""}`.trim(), gender, occupation, store }]))
+        const holders = groupValues(rows.filter((r) => r.dressTypeId), (r) => r.dressTypeId!, (r) => people.get(r.id)!)
+        return dressTypeOverview(types, holders, checks.map((check): UniformQuestion => ({
+            ...check,
+            people: check.personIds.flatMap((id) => people.get(id) ?? []),
+        })))
+    },
+
     async list() {
         const [rows, counts, questionCounts] = await Promise.all([
             db.select().from(dressTypes).orderBy(asc(dressTypes.name)),

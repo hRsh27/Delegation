@@ -24,6 +24,8 @@ export const MAX_SECTION_NAME_LENGTH = 120;
 export const cloneItemDraft = (draft: ItemDraft, patch: Partial<ItemDraft> = {}): ItemDraft => ({
   ...draft,
   auditUserIds: [...draft.auditUserIds],
+  auditOccupations: [...draft.auditOccupations],
+  auditLeftOut: [...draft.auditLeftOut],
   accessories: [...draft.accessories],
   accessoriesFemale: [...draft.accessoriesFemale],
   accessoriesMale: [...draft.accessoriesMale],

@@ -7,7 +7,7 @@ const SECTIONS: { to: keyof NavBadgeMap; label: string; icon: LucideIcon }[] = [
   { to: '/tasks', label: 'Delegations', icon: ClipboardList },
   { to: '/tickets', label: 'Tickets', icon: TicketCheck },
   { to: '/checklists', label: 'Checklists', icon: ClipboardCheck },
-  { to: '/todo', label: 'To-Do', icon: ListTodo },
+  { to: '/todo', label: 'To-do', icon: ListTodo },
 ];
 
 export const AttentionStrip = ({ onNavigate }: { onNavigate: () => void }) => {

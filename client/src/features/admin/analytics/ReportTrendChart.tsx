@@ -122,17 +122,17 @@ const GoodKey = () => (
 
 /** One score series as bars: each bar takes its band colour, so no target line is needed to read it. */
 const BANDS = [
-  { key: 'good', label: `Good, ${GOOD_FROM}% and up`, top: 'var(--color-chart-good)', base: 'var(--color-chart-good-light)' },
-  { key: 'fair', label: `Fair, ${FAIR_FROM} to ${GOOD_FROM - 1}%`, top: 'var(--color-chart-fair)', base: 'var(--color-chart-fair-light)' },
-  { key: 'low', label: `Low, under ${FAIR_FROM}%`, top: 'var(--color-chart-low)', base: 'var(--color-chart-low-light)' },
+  { key: 'good', label: `Good, ${GOOD_FROM}% and up`, fill: 'var(--color-chart-good)' },
+  { key: 'fair', label: `Fair, ${FAIR_FROM} to ${GOOD_FROM - 1}%`, fill: 'var(--color-chart-fair)' },
+  { key: 'low', label: `Low, under ${FAIR_FROM}%`, fill: 'var(--color-chart-low)' },
 ] as const;
-const bandFill = (value: number | null) => (value === null ? 'transparent' : `url(#trend-band-${BANDS[value >= GOOD_FROM ? 0 : value >= FAIR_FROM ? 1 : 2].key})`);
+const bandFill = (value: number | null) => (value === null ? 'transparent' : BANDS[value >= GOOD_FROM ? 0 : value >= FAIR_FROM ? 1 : 2].fill);
 
 const BandKey = () => (
   <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
     {BANDS.map((b) => (
       <span key={b.key} className="inline-flex items-center gap-1.5 whitespace-nowrap t-meta font-display font-semibold text-text-secondary">
-        <span className="size-2.5 shrink-0 rounded-sm" style={{ background: `linear-gradient(${b.top}, ${b.base})` }} aria-hidden="true" />
+        <span className="size-2.5 shrink-0 rounded-sm" style={{ background: b.fill }} aria-hidden="true" />
         {b.label}
       </span>
     ))}
@@ -147,6 +147,8 @@ interface SeriesFigure {
   latest: number | null;
   delta: number | null;
   average: number | null;
+  /** The bucket the latest figure comes from, when the chart runs on past it. */
+  staleBucket: string | null;
 }
 
 const figureFor = (points: Row[], s: TrendSeries): SeriesFigure => {
@@ -161,6 +163,7 @@ const figureFor = (points: Row[], s: TrendSeries): SeriesFigure => {
     latest,
     delta: latest !== null && before !== null ? latest - before : null,
     average: present.length ? present.reduce((a, b) => a + b, 0) / present.length : null,
+    staleBucket: lastIndex >= 0 && lastIndex < points.length - 1 ? String(points[lastIndex].bucket) : null,
   };
 };
 
@@ -175,6 +178,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
   // Grouped bars for several series over a month are slivers, so bar mode shows one series at a time.
   const pickable = chartType === 'bar' && !single;
   const withData = figures.filter((f) => f.average !== null).map((f) => f.series);
+  const withoutData = figures.filter((f) => f.latest === null).map((f) => f.series.label);
   const [pickedKey, setPickedKey] = useState<string | undefined>(undefined);
   // A series with no figures in this period can't be picked, so the choice falls back to the first one that has some.
   const picked = withData.find((s) => s.key === pickedKey) ?? withData[0] ?? series[0];
@@ -238,7 +242,8 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                 <>
                   {!banded && <SeriesSwatch color={s.color} chartType={chartType} width={12} />}
                   {s.label}
-                  <span className={cn('tabular-nums', average === null ? 'font-medium text-text-light' : 'text-text')}>{formatValue(average, valueSuffix)}</span>
+                  {/* "avg" because this is the mean of the bars, which can differ from the period's own score shown elsewhere. */}
+                  <span className={cn('tabular-nums', average === null ? 'font-medium text-text-light' : 'text-text')}>{average !== null && 'avg '}{formatValue(average, valueSuffix)}</span>
                 </>
               );
               if (!pickable) {
@@ -273,7 +278,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
       )}
       {!compact && !legendOnly && (
       <div className="flex flex-wrap gap-x-8 gap-y-3" aria-label="Latest figures">
-        {figures.map(({ series: s, latest, delta, average }) => {
+        {figures.filter((f) => f.latest !== null).map(({ series: s, latest, delta, average, staleBucket }) => {
           const sign = signOf(delta);
           const deltaTone = isPercent ? VERDICT_TEXT[verdictOf(sign)] : 'text-text-muted';
           const DeltaIcon = TREND_ICON[sign];
@@ -284,11 +289,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                 <span className="truncate">{s.label}</span>
               </span>
               <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                {latest === null ? (
-                  <span className="t-card font-display font-semibold text-text-light">No data</span>
-                ) : (
-                  <span className="t-stat font-display font-extrabold leading-none tabular-nums text-text">{formatValue(latest, valueSuffix)}</span>
-                )}
+                <span className="t-stat font-display font-extrabold leading-none tabular-nums text-text">{formatValue(latest, valueSuffix)}</span>
                 {delta !== null && (
                   // Plain coloured words, so the change reads as a note on the figure rather than a second badge.
                   <span className={cn('inline-flex items-center gap-0.5 t-meta font-display font-semibold tabular-nums', deltaTone)} title="Compared with the previous period">
@@ -297,34 +298,27 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                   </span>
                 )}
               </span>
-              {average !== null && <span className="t-meta font-medium text-text-muted">Average {formatValue(average, valueSuffix)}</span>}
+              {average !== null && (
+                <span className="t-meta font-medium text-text-muted">
+                  {staleBucket && `As of ${trendAxisLabel(staleBucket, groupBy)} · `}Average {formatValue(average, valueSuffix)}
+                </span>
+              )}
             </div>
           );
         })}
+        {withoutData.length > 0 && <p className="self-end t-meta font-medium text-text-muted">No data: {withoutData.join(', ')}</p>}
       </div>
       )}
       <div role="img" aria-label={summary}>
         <ResponsiveContainer width="100%" height={compact ? COMPACT_CHART_HEIGHT : CHART_HEIGHT}>
           <ComposedChart data={points} margin={{ top: 10, right: isMobile ? 18 : 24, left: isMobile ? 0 : 4, bottom: 0 }} barGap={4} barCategoryGap={drawn.length === 1 ? '28%' : '20%'}>
             <defs>
-              {banded && BANDS.map((b) => (
-                <linearGradient key={b.key} id={`trend-band-${b.key}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={b.top} />
-                  <stop offset="100%" stopColor={b.base} />
-                </linearGradient>
-              ))}
-              {series.map((s) => (chartType === 'bar' ? (
-                // Bars fade a little toward the base, so a month of tall bars reads light rather than as a solid wall.
-                <linearGradient key={s.key} id={`trend-bar-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={s.color} stopOpacity={0.95} />
-                  <stop offset="100%" stopColor={s.color} stopOpacity={0.55} />
-                </linearGradient>
-              ) : (
+              {chartType !== 'bar' && series.map((s) => (
                 <linearGradient key={s.key} id={`trend-fill-${s.key}`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={s.color} stopOpacity={0.28} />
                   <stop offset="100%" stopColor={s.color} stopOpacity={0} />
                 </linearGradient>
-              )))}
+              ))}
             </defs>
             <XAxis
               dataKey="bucket"
@@ -366,9 +360,9 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                 key={pickable ? 'picked' : s.key}
                 dataKey={s.key}
                 name={s.label}
-                fill={`url(#trend-bar-${s.key})`}
-                activeBar={banded ? { fillOpacity: 0.75 } : { fill: s.color }}
-                radius={[6, 6, 0, 0]}
+                fill={s.color}
+                activeBar={banded ? { fillOpacity: 0.75 } : { fillOpacity: 0.85 }}
+                radius={[3, 3, 0, 0]}
                 maxBarSize={36}
                 animationDuration={450}
                 animationEasing="ease-out"
@@ -385,8 +379,9 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                 strokeWidth={2.25}
                 strokeLinecap="round"
                 fill={single && !compact ? `url(#trend-fill-${s.key})` : 'none'}
-                dot={false}
-                connectNulls
+                // Gaps stay open and every real figure gets a dot, so a day with nothing due never reads as a score.
+                dot={{ r: 2.5, fill: s.color, fillOpacity: 1, strokeWidth: 0 }}
+                connectNulls={false}
                 activeDot={{ r: 5.5, fill: s.color, stroke: 'var(--color-surface)', strokeWidth: 2 }}
                 animationDuration={600}
               />

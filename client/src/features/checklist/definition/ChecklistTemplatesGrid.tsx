@@ -1,18 +1,17 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { invalidateScoreCaches } from '../../../lib/queryHelpers';
 import { useDebouncedValue } from '../../../lib/useDebouncedValue';
 import { toast } from 'sonner';
-import { DraftsDialog } from '../../drafts/DraftsDialog';
 import { useDraftsQuery } from '../../drafts/hook';
-import { ChevronDown, ChevronRight, ClipboardList, Download, FilePen, FileSpreadsheet, ListChecks, Plus, Repeat, UserPlus, Wrench, type LucideIcon } from 'lucide-react';
-import { Button, Fab, Modal, SlidingTabs, ToggleChip, Skeleton, EmptyState, InlineError, PageHeader, ENTITY_CARD_CLASS, SearchField, AppliedFilters, type AppliedFilter, type SlidingTabOption } from '../../../components';
-import { ChoiceChip, ChoiceClear, ChoiceWrap, OptionSection, OptionsSheet } from '../../../components/optionsSheet';
-import { ChecklistStatusTabs, type StatusTab } from './ChecklistStatusTabs';
+import { ClipboardList, LayoutGrid, Plus, Repeat, Table2 } from 'lucide-react';
+import { Button, SlidingTabs, Skeleton, EmptyState, InlineError, PageHeader, SearchField, AppliedFilters, type AppliedFilter, type SlidingTabOption } from '../../../components';
+import { CHECKLIST_CARD_GRID } from './checklistCard';
+import { UnfinishedCards, UnfinishedRows } from './UnfinishedChecklists';
 import { ChecklistQuickView } from './ChecklistQuickView';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useConfirm } from '@/components/confirmDialog';
+import { personOptions } from '../../../components/userMultiSelect/people';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../../context/AuthContext';
 import { useChecklistDefinitionsQuery, useChecklistDefinitionsSummaryQuery, useStoresQuery, useDepartmentsQuery, useAssignableUsersQuery } from '../hook';
@@ -21,10 +20,19 @@ import { ChecklistCreateImportModal } from './bulkImport/ChecklistCreateImportMo
 import { ExportDialog } from '../../reports';
 import { plural } from '../checklistDisplay';
 import { RECURRENCE_LABEL, RECURRENCE_ORDER } from '../recurrenceRegistry';
-import { readOneOf } from '../../../lib/useUrlSync';
+import { readOneOf, useUrlSync } from '../../../lib/useUrlSync';
+import { useViewSwap } from '../../../lib/useViewSwap';
+import { ChecklistFilterSheet } from './list/ChecklistFilterSheet';
+import { matchingDrafts } from './list/matchingDrafts';
+import { useReturnToOpened } from './listReturn';
+import { useInstantSearch } from './list/useInstantSearch';
+import { ChecklistStatusFigures } from './list/ChecklistStatusFigures';
+import { ChecklistToolsMenu } from './list/ChecklistToolsMenu';
+import { NewChecklistMenu } from './list/NewChecklistMenu';
+import { PERIOD_KEYS, SORT_KEYS, STATUS_KEYS, STATUS_QUERY, periodStartIso, type ListFilters, type StatusFilter } from './list/listOptions';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import { ChecklistDefinitionRows, ChecklistDefinitionTable } from './ChecklistDefinitionViews';
-import { checklistDefinitionApi, type ChecklistRecurrence, type DefinitionSort } from '../../../api/checklistDefinitions';
+import { checklistDefinitionApi, type ChecklistRecurrence } from '../../../api/checklistDefinitions';
 
 interface ChecklistTemplatesGridProps {
   className?: string;
@@ -32,112 +40,21 @@ interface ChecklistTemplatesGridProps {
 
 const RECURRENCE_TABS: Array<ChecklistRecurrence | 'all'> = ['all', ...RECURRENCE_ORDER];
 
-const PERIOD_TABS: readonly SlidingTabOption<Period>[] = [
-  { value: 'all', label: 'All' },
-  { value: 'year', label: 'Year' },
-];
-
-const RECURRENCE_SHORT: Partial<Record<ChecklistRecurrence, string>> = {
-  QUARTERLY: 'Qtr',
-  TWICE_WEEKLY: '2×/wk',
-  TWICE_MONTHLY: '2×/mo',
-  ONE_TIME: 'Once',
-};
-
-const SORT_OPTIONS: { value: DefinitionSort; label: string }[] = [
-  { value: 'name', label: 'A–Z' },
-  { value: 'name-desc', label: 'Z–A' },
-  { value: 'newest', label: 'Newest' },
-  { value: 'oldest', label: 'Oldest' },
-];
-
 type DefinitionView = 'list' | 'table';
 const VIEW_TABS: readonly SlidingTabOption<DefinitionView>[] = [
-  { value: 'list', label: 'List' },
-  { value: 'table', label: 'Table' },
+  { value: 'list', label: 'Cards', icon: LayoutGrid },
+  { value: 'table', label: 'Table', icon: Table2 },
 ];
 const VIEW_KEYS = VIEW_TABS.map((t) => t.value);
-const SORT_KEYS = SORT_OPTIONS.map((o) => o.value);
 
-type StatusFilter = 'all' | 'active' | 'draft' | 'paused';
-
-const STATUS_KEYS: readonly StatusFilter[] = ['all', 'active', 'draft', 'paused'];
-
-const STATUS_QUERY: Record<StatusFilter, { isActive?: boolean; draft?: boolean }> = {
-  all: {},
-  active: { isActive: true },
-  draft: { isActive: false, draft: true },
-  paused: { isActive: false, draft: false },
-};
-
-const STATUS_TABS: readonly StatusTab<StatusFilter>[] = [
-  { key: 'all', label: 'All', help: 'Every checklist' },
-  { key: 'active', label: 'Active', help: 'Running on its schedule' },
-  { key: 'draft', label: 'Draft', help: 'Saved, nobody assigned yet' },
-  { key: 'paused', label: 'Paused', help: 'Switched off for now' },
-];
-
-type ToolKey = 'create' | 'assign' | 'drafts' | 'select' | 'export';
-interface ToolItem { key: ToolKey; label: string; hint: string; icon: LucideIcon }
-
-/** Tools, grouped by intent: a dropdown from `sm` up, a bottom sheet on phones. */
-const TOOL_GROUPS: readonly { label: string; items: readonly ToolItem[] }[] = [
-  { label: 'From a sheet', items: [
-    { key: 'create', label: 'Create checklists', hint: 'One row per question', icon: FileSpreadsheet },
-    { key: 'assign', label: 'Assign people and stores', hint: 'To checklists you already have', icon: UserPlus },
-  ] },
-  { label: 'Manage', items: [
-    { key: 'drafts', label: 'Drafts', hint: 'Saved, not sent yet', icon: FilePen },
-    { key: 'select', label: 'Select to delete', hint: 'Pick several, delete at once', icon: ListChecks },
-  ] },
-  { label: 'Share', items: [
-    { key: 'export', label: 'Export', hint: 'Excel, PDF or CSV', icon: Download },
-  ] },
-];
-
-const ToolIcon = ({ icon: Icon, large = false }: { icon: LucideIcon; large?: boolean }) => (
-  <span className={cn('flex shrink-0 items-center justify-center rounded-lg bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300', large ? 'size-10 rounded-xl' : 'size-8')} aria-hidden="true">
-    <Icon size={large ? 18 : 15} strokeWidth={2.1} />
-  </span>
-);
-
-type Period = 'all' | 'week' | 'month' | 'year';
-const PERIOD_OPTIONS: readonly SlidingTabOption<Period>[] = [
-  { value: 'all', label: 'All', shortLabel: 'All' },
-  { value: 'week', label: 'Week', shortLabel: 'Week' },
-  { value: 'month', label: 'Month', shortLabel: 'Month' },
-  { value: 'year', label: 'Year', shortLabel: 'Year' },
-];
-
-const PERIOD_KEYS = PERIOD_OPTIONS.map((o) => o.value);
-
-const PERIOD_START: Record<Period, ((now: Date) => Date) | null> = {
-  all: null,
-  week: (now) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)),
-  month: (now) => new Date(now.getFullYear(), now.getMonth(), 1),
-  year: (now) => new Date(now.getFullYear(), 0, 1),
-};
-
-const periodStartIso = (period: Period) => PERIOD_START[period]?.(new Date()).toISOString();
+const FILTER_PARAMS = ['recurrence', 'store', 'department', 'user', 'period', 'group'] as const;
 
 const BUILDER_PATH = '/admin/scheduled-checklists/builder';
 
 const ChecklistCardSkeleton = () => (
-  <div className={cn(ENTITY_CARD_CLASS, 'gap-3 sm:gap-4 justify-start')}>
-    <div className="flex items-start justify-between gap-3">
-      <Skeleton className="size-10 rounded-xl shrink-0" />
-      <Skeleton className="h-6 w-20 rounded-full" />
-    </div>
-    <Skeleton className="h-5 w-3/4" />
-    <div className="flex flex-wrap gap-1.5">
-      <Skeleton className="h-6 w-20 rounded-full" />
-      <Skeleton className="h-6 w-16 rounded-full" />
-      <Skeleton className="h-6 w-24 rounded-full" />
-    </div>
-    <div className="flex flex-col gap-1.5">
-      <Skeleton className="h-3 w-full" />
-      <Skeleton className="h-1.5 w-full rounded-full" />
-    </div>
+  <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-surface p-3 sm:flex-col sm:items-stretch sm:p-4">
+    <div className="flex flex-1 flex-col gap-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-4 w-3/4" /><Skeleton className="h-3 w-1/2" /></div>
+    <div className="flex items-center justify-between gap-3"><Skeleton className="hidden size-8 rounded-full sm:block" /><Skeleton className="size-11 rounded-full sm:size-12" /></div>
   </div>
 );
 
@@ -152,8 +69,6 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [showCreateImport, setShowCreateImport] = useState(false);
   const [createImportFile, setCreateImportFile] = useState<File | null>(null);
-  const [showDrafts, setShowDrafts] = useState(false);
-  const [showToolsSheet, setShowToolsSheet] = useState(false);
   const { data: checklistDrafts } = useDraftsQuery('CHECKLIST', canManage);
   const recurrenceParam = searchParams.get('recurrence')?.toLowerCase();
   const recurrence = RECURRENCE_TABS.find((r) => r.toLowerCase() === recurrenceParam) ?? 'all';
@@ -166,11 +81,11 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const groupByStore = searchParams.get('group') === 'store';
   const sort = readOneOf(searchParams, 'sort', SORT_KEYS) ?? 'name';
 
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '');
   const debouncedSearch = useDebouncedValue(search, 200);
-  const [sheetQuery, setSheetQuery] = useState('');
+  // Kept in the address, so coming back from a checklist finds the same list.
+  useUrlSync({ q: debouncedSearch });
   const isFiltered = recurrence !== 'all' || status !== 'all' || period !== 'all' || !!storeId || !!departmentId || !!assigneeId || !!search.trim();
-  const [showFilters, setShowFilters] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
@@ -180,7 +95,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const { data: people } = useAssignableUsersQuery();
   const storeOptions = useMemo(() => (stores ?? []).filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.name })), [stores]);
   const departmentOptions = useMemo(() => (departments ?? []).filter((d) => d.isActive).map((d) => ({ value: d.id, label: d.name })), [departments]);
-  const peopleOptions = useMemo(() => (people ?? []).map((u) => ({ value: u.id, label: `${u.firstName} ${u.lastName ?? ''}`.trim() })), [people]);
+  const peopleOptions = useMemo(() => personOptions(people ?? []), [people]);
   const storeNames = useMemo(() => new Map(storeOptions.map((o) => [o.value, o.label])), [storeOptions]);
   const departmentNames = useMemo(() => new Map(departmentOptions.map((o) => [o.value, o.label])), [departmentOptions]);
   const peopleNames = useMemo(() => new Map(peopleOptions.map((o) => [o.value, o.label])), [peopleOptions]);
@@ -189,46 +104,56 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
     [people],
   );
 
-  const sheetNeedle = sheetQuery.trim().toLowerCase();
-  const pickers = useMemo(() => ([
-    { param: 'store', label: 'Store', value: storeId, options: storeOptions },
-    { param: 'department', label: 'Department', value: departmentId, options: departmentOptions },
-    { param: 'user', label: 'Person', value: assigneeId, options: peopleOptions },
-  ] as const).map((p) => ({ ...p, options: p.options.filter((o) => !sheetNeedle || o.label.toLowerCase().includes(sheetNeedle)) })),
-  [storeId, departmentId, assigneeId, storeOptions, departmentOptions, peopleOptions, sheetNeedle]);
-  const noSheetMatch = sheetNeedle !== '' && pickers.every((p) => p.options.length === 0);
-
   const createdFrom = useMemo(() => periodStartIso(period), [period]);
 
-  const scope = {
+  const filterScope = {
     ...(recurrence === 'all' ? {} : { recurrence }),
     ...(storeId ? { storeId } : {}),
     ...(departmentId ? { departmentId } : {}),
     ...(assigneeId ? { assigneeId } : {}),
-    ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
     ...(createdFrom ? { createdFrom } : {}),
   };
+  const scope = { ...filterScope, ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}) };
   const { data, isPending, isError, isPlaceholderData, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useChecklistDefinitionsQuery({
     ...scope,
     ...STATUS_QUERY[status],
     ...(sort === 'name' ? {} : { sort }),
   });
-  const definitions = useMemo(() => data?.pages.flatMap((p) => p.data) ?? [], [data]);
-  const total = data?.pages[0]?.meta?.total ?? definitions.length;
-  const isRefreshing = isPlaceholderData;
+  // The box updates at once; the cards follow as soon as there is room to draw them.
+  const typed = useDeferredValue(search);
+  const instant = useInstantSearch({ search: typed, status, sort, scope: filterScope, storeNames, peopleNames });
+  const isAnswered = !isPending && !isPlaceholderData && typed.trim() === debouncedSearch.trim();
+  const preview = isAnswered ? null : instant.result;
+  const loaded = useMemo(() => data?.pages.flatMap((p) => p.data) ?? [], [data]);
+  const definitions = preview?.rows ?? loaded;
+  const total = preview?.total ?? data?.pages[0]?.meta?.total ?? definitions.length;
+  const isRefreshing = !isAnswered && !preview;
+  const isLoadingList = isPending && !preview;
   const [quick, setQuick] = useState<{ id: string; tab: 'scores' | 'edit' } | null>(null);
   const openEditor = useCallback((id: string) => setQuick({ id, tab: 'edit' }), []);
   const quickDefinition = useMemo(() => (quick ? definitions.find((d) => d.id === quick.id) ?? null : null), [definitions, quick]);
-  const activeFilterCount = [period !== 'all', recurrence !== 'all', storeId, departmentId, assigneeId].filter(Boolean).length;
+  const filters: ListFilters = { recurrence, store: storeId, department: departmentId, user: assigneeId, period, sort, group: groupByStore };
+  const activeFilterCount = [period !== 'all', recurrence !== 'all', groupByStore, storeId, departmentId, assigneeId].filter(Boolean).length;
 
-  const { data: statusSummary } = useChecklistDefinitionsSummaryQuery(scope);
+  const { data: statusSummary, isPending: countsPending, isError: countsFailed, isPlaceholderData: countsAreOld, refetch: refetchCounts } = useChecklistDefinitionsSummaryQuery(scope);
 
-  const statusCounts = useMemo<Record<StatusFilter, number>>(() => ({
+  const instantCounts = isAnswered && !countsAreOld ? null : instant.result?.counts;
+  // Checklists this person started and saved with Save draft. They are not in the list yet, so Draft adds them.
+  const unfinished = useMemo(
+    () => matchingDrafts(checklistDrafts ?? [], { search: typed, storeId, departmentId, assigneeId, createdFrom, recurrence: recurrence === 'all' ? undefined : recurrence }),
+    [checklistDrafts, typed, storeId, departmentId, assigneeId, createdFrom, recurrence],
+  );
+  const listedCounts = useMemo<Record<StatusFilter, number>>(() => instantCounts ?? ({
     all: statusSummary?.total ?? 0,
     active: statusSummary?.active ?? 0,
     draft: statusSummary?.draft ?? 0,
     paused: statusSummary?.paused ?? 0,
-  }), [statusSummary]);
+  }), [instantCounts, statusSummary]);
+  const statusCounts = { ...listedCounts, draft: listedCounts.draft + unfinished.length };
+  const showUnfinished = status === 'draft' && unfinished.length > 0 && !selectMode;
+  const openDraft = (id: string) => navigate(`${BUILDER_PATH}?draft=${id}`, { viewTransition: true });
+  const hasRows = definitions.length > 0 || showUnfinished;
+  const unfinishedCards = showUnfinished ? <UnfinishedCards drafts={unfinished} storeNames={storeNames} onOpen={openDraft} /> : null;
 
   const storeSections = useMemo(() => {
     if (!groupByStore) return null;
@@ -259,22 +184,41 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
     }, { replace: true });
     if (key !== 'view' && key !== 'group') setSelectedIds(new Set());
   };
-  const clearFilters = () => {
+  const { stageRef, swapView } = useViewSwap(view, (next) => setFilter('view', next));
+  useReturnToOpened(stageRef, !isLoadingList && hasRows);
+  const changeFilter = <K extends keyof ListFilters>(key: K, value: ListFilters[K]) => {
+    if (key === 'group') setFilter('group', value ? 'store' : '');
+    else setFilter(key, key === 'recurrence' ? String(value).toLowerCase() : String(value));
+  };
+  const dropParams = (keys: readonly string[]) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
-      next.delete('recurrence');
-      next.delete('status');
-      next.delete('store');
-      next.delete('department');
-      next.delete('user');
-      next.delete('period');
+      for (const key of keys) next.delete(key);
       return next;
     }, { replace: true });
+    setSelectedIds(new Set());
+  };
+  const resetSheet = () => dropParams([...FILTER_PARAMS, 'sort']);
+  const clearFilters = () => {
     setSearch('');
+    dropParams([...FILTER_PARAMS, 'status', 'q']);
+  };
+  // Filters are let go, so every draft is there.
+  const showAllDrafts = () => {
+    setSearch('');
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const key of [...FILTER_PARAMS, 'q']) next.delete(key);
+      next.set('status', 'draft');
+      return next;
+    }, { replace: true });
     setSelectedIds(new Set());
   };
 
   const appliedFilters: AppliedFilter[] = [];
+  if (period !== 'all') appliedFilters.push({ key: 'period', label: `Made this ${period}`, onRemove: () => setFilter('period', 'all') });
+  if (recurrence !== 'all') appliedFilters.push({ key: 'recurrence', label: RECURRENCE_LABEL[recurrence], onRemove: () => setFilter('recurrence', 'all') });
+  if (groupByStore) appliedFilters.push({ key: 'group', label: 'Grouped by store', onRemove: () => setFilter('group', '') });
   if (storeId) appliedFilters.push({ key: 'store', label: storeNames.get(storeId) ?? 'One store', onRemove: () => setFilter('store', '') });
   if (departmentId) appliedFilters.push({ key: 'department', label: departmentNames.get(departmentId) ?? 'One department', onRemove: () => setFilter('department', '') });
   if (assigneeId) appliedFilters.push({ key: 'user', label: peopleNames.get(assigneeId) ?? 'One person', onRemove: () => setFilter('user', '') });
@@ -295,7 +239,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
     if (!ids.length) return;
     const ok = await confirm({
       title: `Delete ${plural(ids.length, 'checklist')}?`,
-      description: `${ids.length === 1 ? 'This checklist and every run tied to it' : 'These checklists and every run tied to them'} will disappear from the app: My Checklists, Compliance, the Dashboard, everywhere.`,
+      description: `${ids.length === 1 ? 'This checklist and every run tied to it' : 'These checklists and every run tied to them'} will be gone from the whole app.`,
       confirmLabel: `Yes, delete ${ids.length === 1 ? 'it' : 'all'}`,
       cancelLabel: 'Cancel',
       variant: 'danger',
@@ -323,17 +267,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
     }
   };
 
-  const runTool: Record<ToolKey, () => void> = {
-    create: () => setShowCreateImport(true),
-    assign: () => setShowBulkImport(true),
-    drafts: () => setShowDrafts(true),
-    select: () => setSelectMode(true),
-    export: () => setShowExport(true),
-  };
-  const toolHidden = (key: ToolKey) => key === 'select' && definitions.length === 0;
-  const toolLabel = (item: ToolItem) => (item.key === 'drafts' && checklistDrafts?.length ? `${item.label} (${checklistDrafts.length})` : item.label);
-
-  const actions = selectMode ? (
+  const selectActions = (
     <div className="col-span-3 grid grid-cols-3 gap-2 sm:col-auto sm:ml-auto sm:flex sm:items-center">
       <Button size="sm" variant="secondary" className="border border-border bg-surface pointer-coarse:h-11" onClick={toggleSelectAll}>
         {allLoadedSelected ? 'Clear' : hasNextPage ? 'Select loaded' : 'Select all'}
@@ -345,239 +279,152 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
         Cancel
       </Button>
     </div>
-  ) : (
-    canManage && (
-      <div className="col-span-3 grid grid-cols-1 gap-2 max-sm:hidden sm:col-auto sm:ml-auto sm:flex sm:items-center">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="secondary" className="gap-1 border border-border bg-surface font-display font-semibold max-sm:hidden pointer-coarse:h-11">
-              Tools
-              <ChevronDown size={16} className="text-text-muted" aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={6} className="w-72">
-            {TOOL_GROUPS.map((group, gi) => (
-              <div key={group.label}>
-                {gi > 0 && <DropdownMenuSeparator />}
-                <DropdownMenuLabel className="t-meta font-display font-semibold text-text-muted">{group.label}</DropdownMenuLabel>
-                {group.items.filter((item) => !toolHidden(item.key)).map((item) => (
-                  <DropdownMenuItem key={item.key} onClick={runTool[item.key]} className="cursor-pointer items-center gap-2.5 pointer-coarse:min-h-11">
-                    <ToolIcon icon={item.icon} />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-sm font-display font-semibold text-text">{toolLabel(item)}</span>
-                      <span className="t-meta text-text-muted">{item.hint}</span>
-                    </span>
-                  </DropdownMenuItem>
-                ))}
-              </div>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {/* Phones and small tablets get the floating + button instead. */}
-        <Button size="sm" className="gap-1.5 font-display font-semibold max-md:hidden pointer-coarse:h-11" onClick={() => navigate(BUILDER_PATH)}>
-          <Plus size={16} strokeWidth={2.5} aria-hidden />
-          New checklist
-        </Button>
-      </div>
-    )
   );
 
   return (
     <div className={cn('flex flex-col gap-4 w-full', className)}>
       <PageHeader
         icon={Repeat}
-        title="Recurring Checklists"
+        title="Recurring checklists"
       />
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3 sm:p-4">
-        <ChecklistStatusTabs tabs={STATUS_TABS} counts={statusCounts} active={status} onChange={(key) => setFilter('status', key)} label="Checklists by status" />
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:flex">
-          <SearchField
-            value={search}
-            onChange={setSearch}
-            label="Search checklists, stores or people"
-            placeholder="Search"
-            className="sm:max-w-sm"
-          />
-        <OptionsSheet
-          isOpen={showFilters}
-          setIsOpen={setShowFilters}
+      <ChecklistStatusFigures
+        counts={statusCounts}
+        isLoading={countsPending && !instantCounts}
+        isError={countsFailed}
+        onRetry={() => void refetchCounts()}
+        active={status}
+        onChange={(key) => setFilter('status', key)}
+      />
+
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:flex sm:flex-wrap">
+        <SearchField
+          value={search}
+          onChange={setSearch}
+          onFocus={instant.warmUp}
+          label="Search checklists by name, store or person"
+          placeholder="Name, store or person"
+          className="min-w-0 sm:max-w-none sm:flex-1 sm:basis-[calc(100%-9rem)] lg:max-w-md lg:basis-56 [&_input]:bg-surface [&_input]:text-ellipsis"
+        />
+        <ChecklistFilterSheet
+          filters={filters}
+          onChange={changeFilter}
+          onReset={resetSheet}
           activeCount={activeFilterCount}
-          subtitle={plural(total, 'checklist')}
-          onReset={clearFilters}
-          canReset={activeFilterCount > 0}
-          triggerLabel="Filter and sort"
-          iconOnly
-          showLabel={`Show ${plural(total, 'checklist')}`}
-        >
-          <OptionSection label="Sort by">
-            <ChoiceWrap>
-              {SORT_OPTIONS.map((o) => (
-                <ChoiceChip key={o.value} active={sort === o.value} onClick={() => setFilter('sort', o.value)}>
-                  {o.label}
-                </ChoiceChip>
-              ))}
-            </ChoiceWrap>
-          </OptionSection>
-          <OptionSection
-            label="Period"
-            aside={period !== 'all' && <ChoiceClear onClick={() => setFilter('period', 'all')} />}
-          >
-            <ChoiceWrap>
-              {PERIOD_OPTIONS.map((o) => (
-                <ChoiceChip key={o.value} active={period === o.value} onClick={() => setFilter('period', o.value)}>
-                  {o.label}
-                </ChoiceChip>
-              ))}
-            </ChoiceWrap>
-          </OptionSection>
-          <OptionSection
-            label="How often"
-            aside={recurrence !== 'all' && <ChoiceClear onClick={() => setFilter('recurrence', 'all')} />}
-          >
-            <ChoiceWrap>
-              {RECURRENCE_TABS.map((r) => (
-                <ChoiceChip
-                  key={r}
-                  active={recurrence === r}
-                  onClick={() => setFilter('recurrence', r === 'all' ? 'all' : r.toLowerCase())}
-                >
-                  {r === 'all' ? 'All' : RECURRENCE_SHORT[r] ?? RECURRENCE_LABEL[r]}
-                </ChoiceChip>
-              ))}
-            </ChoiceWrap>
-          </OptionSection>
-          <OptionSection label="Group">
-            <ChoiceWrap>
-              <ChoiceChip
-                active={groupByStore}
-                onClick={() => setFilter('group', groupByStore ? '' : 'store')}
-              >
-                By store
-              </ChoiceChip>
-            </ChoiceWrap>
-          </OptionSection>
-          <SearchField
-            value={sheetQuery}
-            onChange={setSheetQuery}
-            label="Search stores, departments and people"
-            placeholder="Find a store, department or person"
-            className="w-full"
-          />
-          {pickers.map(({ param, label, value, options }) => options.length > 0 && (
-            <OptionSection key={param} label={label} aside={!!value && <ChoiceClear onClick={() => setFilter(param, '')} />}>
-              <ChoiceWrap>
-                {options.map((o) => (
-                  <ChoiceChip
-                    key={o.value}
-                    active={value === o.value}
-                    onClick={() => setFilter(param, value === o.value ? '' : o.value)}
-                  >
-                    {o.label}
-                  </ChoiceChip>
-                ))}
-              </ChoiceWrap>
-            </OptionSection>
-          ))}
-          {noSheetMatch && <p className="t-meta text-text-muted">No store, department or person matches “{sheetQuery.trim()}”.</p>}
-        </OptionsSheet>
-          {canManage && !selectMode && (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setShowToolsSheet(true)}
-              className="h-11 shrink-0 gap-1.5 rounded-xl border border-border bg-surface px-3 text-text-secondary hover:border-border-hover hover:text-text sm:hidden"
-            >
-              <Wrench size={16} strokeWidth={2.25} aria-hidden />
-              Tools
-            </Button>
-          )}
-          {actions}
-        </div>
-        <div className="hidden items-center justify-between gap-2 border-t border-border/60 pt-3 sm:flex">
-          <SlidingTabs label="Period" value={period} options={PERIOD_TABS} onChange={(next) => setFilter('period', next)} size="sm" />
-          <div className="flex items-center gap-2">
-            {view !== 'table' && (
-              <ToggleChip on={groupByStore} onClick={() => setFilter('group', groupByStore ? '' : 'store')} className="min-h-10 rounded-full px-4">
-                By store
-              </ToggleChip>
-            )}
-            <div>
-              <SlidingTabs label="View" value={view} options={VIEW_TABS} onChange={(next) => setFilter('view', next)} size="sm" />
+          total={total}
+          stores={storeOptions}
+          departments={departmentOptions}
+          people={peopleOptions}
+        />
+        {selectMode ? selectActions : (
+          <>
+            <div className="hidden shrink-0 sm:mr-auto sm:block lg:ml-auto lg:mr-0">
+              <SlidingTabs label="View" value={view} options={VIEW_TABS} onChange={swapView} size="sm" />
             </div>
-          </div>
-        </div>
+            {canManage && (
+              <>
+                <ChecklistToolsMenu
+                  onAssign={() => setShowBulkImport(true)}
+                  onExport={() => setShowExport(true)}
+                  onSelect={definitions.length > 0 ? () => setSelectMode(true) : undefined}
+                />
+                <NewChecklistMenu
+                  onBlank={() => navigate(BUILDER_PATH, { viewTransition: true })}
+                  onUniformAudit={() => navigate(`${BUILDER_PATH}?ready=uniform`, { viewTransition: true })}
+                  onFromSheet={() => setShowCreateImport(true)}
+                  onContinue={showAllDrafts}
+                  unfinished={checklistDrafts?.length ?? 0}
+                />
+              </>
+            )}
+          </>
+        )}
       </div>
 
-      <AppliedFilters items={appliedFilters} onClearAll={clearFilters} />
+      {/* With only a search, the figures on top already show the count, so this row stays away and the cards never move. */}
+      <p className="sr-only" aria-live="polite">{isAnswered && !isError && !!typed.trim() ? `${plural(total, 'checklist')} found` : ''}</p>
+      {appliedFilters.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="t-meta font-display font-semibold tabular-nums text-text-secondary">{isRefreshing ? 'Searching' : plural(total, 'checklist')}</p>
+          <AppliedFilters items={appliedFilters} onClearAll={clearFilters} />
+        </div>
+      )}
 
       {isError && (
         <InlineError message="We couldn't load your checklists. Check your connection and try again." onRetry={() => refetch()} />
       )}
 
-      {isPending && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-busy="true">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <ChecklistCardSkeleton key={i} />
-          ))}
-        </div>
-      )}
+      <div ref={stageRef} className="relative flex flex-col gap-4 empty:hidden">
+        {isLoadingList && (
+          <div className={CHECKLIST_CARD_GRID} aria-busy="true">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <ChecklistCardSkeleton key={i} />
+            ))}
+          </div>
+        )}
 
-      {!isPending && !isError && definitions.length === 0 && (
-        isFiltered ? (
-          <EmptyState
-            icon={ClipboardList}
-            title={`No ${status === 'all' ? '' : `${status} `}${recurrence === 'all' ? '' : `${RECURRENCE_LABEL[recurrence].toLowerCase()} `}checklists`}
-            description="Nothing matches these filters yet. Try another tab, or clear the filters."
-            action={{ label: 'Clear filters', onClick: clearFilters }}
-          />
-        ) : (
-          <EmptyState
-            icon={ClipboardList}
-            title="No checklists yet"
-            description={
-              canManage
-                ? 'Set up your first recurring checklist for opening routines, safety walkthroughs, audits, or anything your stores repeat.'
-                : 'Nothing here yet. Check back once an admin sets one up.'
-            }
-            action={canManage ? { label: 'Create new checklist', icon: Plus, onClick: () => navigate(BUILDER_PATH) } : undefined}
-          />
-        )
-      )}
-
-      {definitions.length > 0 && view === 'table' && (
-        <div className={cn('hidden transition-opacity sm:block', isRefreshing && 'opacity-60')}>
-          <ChecklistDefinitionTable definitions={definitions} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
-        </div>
-      )}
-
-      {definitions.length > 0 && (view === 'list' || view === 'table') && (
-        <div className={cn('flex flex-col gap-5 transition-opacity', view === 'table' && 'sm:hidden', isRefreshing && 'opacity-60')}>
-          {storeSections ? (
-            storeSections.map((section) => (
-              <div key={section.id} className="flex flex-col gap-2">
-                <div className="flex items-baseline gap-2 px-1">
-                  <h3 className="t-card font-display font-bold text-text">{section.name}</h3>
-                  <span className="t-meta font-display text-text-muted">{plural(section.defs.length, 'checklist')}</span>
-                </div>
-                <ChecklistDefinitionRows definitions={section.defs} people={peopleFaces} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
-              </div>
-            ))
+        {!isLoadingList && !isError && definitions.length === 0 && !showUnfinished && (
+          isFiltered ? (
+            <EmptyState
+              icon={ClipboardList}
+              title={`No ${status === 'all' ? '' : `${status} `}${recurrence === 'all' ? '' : `${RECURRENCE_LABEL[recurrence].toLowerCase()} `}checklists`}
+              description="Try another tab, or clear the filters."
+              action={{ label: 'Clear filters', onClick: clearFilters }}
+            />
           ) : (
-            <ChecklistDefinitionRows definitions={definitions} people={peopleFaces} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
-          )}
-        </div>
-      )}
+            <EmptyState
+              icon={ClipboardList}
+              title="No checklists yet"
+              description={
+                canManage
+                  ? 'Make one for anything your stores repeat, like opening up or a safety round.'
+                  : 'They show here once an admin makes one.'
+              }
+              action={canManage ? { label: 'New checklist', icon: Plus, onClick: () => navigate(BUILDER_PATH, { viewTransition: true }) } : undefined}
+            />
+          )
+        )}
 
-      {!isPending && !isError && hasNextPage && (
+        {hasRows && view === 'table' && (
+          <div className="hidden sm:block" aria-busy={isRefreshing}>
+            <ChecklistDefinitionTable lead={showUnfinished && <UnfinishedRows drafts={unfinished} storeNames={storeNames} onOpen={openDraft} />} definitions={definitions} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
+          </div>
+        )}
+
+        {hasRows && (view === 'list' || view === 'table') && (
+          <div className={cn('flex flex-col gap-5', view === 'table' && 'sm:hidden')} aria-busy={isRefreshing}>
+            {storeSections ? (<>
+              {unfinishedCards && (
+                <div className="flex flex-col gap-2">
+                  <h3 data-view-part="" className="px-1 t-card font-display font-bold text-text">Not finished yet</h3>
+                  <ul className={CHECKLIST_CARD_GRID}>{unfinishedCards}</ul>
+                </div>
+              )}
+              {storeSections.map((section) => (
+                <div key={section.id} className="flex flex-col gap-2">
+                  <div data-view-part="" className="flex items-baseline gap-2 px-1">
+                    <h3 className="t-card font-display font-bold text-text">{section.name}</h3>
+                    <span className="t-meta font-display text-text-muted">{plural(section.defs.length, 'checklist')}</span>
+                  </div>
+                  <ChecklistDefinitionRows definitions={section.defs} people={peopleFaces} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
+                </div>
+              ))}
+            </>) : (
+              <ChecklistDefinitionRows lead={unfinishedCards} definitions={definitions} people={peopleFaces} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
+            )}
+          </div>
+        )}
+      </div>
+
+      {!preview && !isPending && !isError && hasNextPage && (
         <Button
           variant="outline"
           size="sm"
-          className="self-center px-6 py-2.5 font-display font-semibold border-2 border-primary-500/40 text-primary-600 dark:text-primary-400 hover:border-primary-500 hover:bg-primary-50/60 dark:hover:bg-primary-900/20 transition-all duration-200 shadow-sm hover:shadow-md"
+          className="self-center pointer-coarse:h-11"
           onClick={() => fetchNextPage()}
           isLoading={isFetchingNextPage}
         >
-          {isFetchingNextPage ? 'Loading' : `Load more (${total - definitions.length} remaining)`}
+          {isFetchingNextPage ? 'Loading' : `Show more (${total - definitions.length} left)`}
         </Button>
       )}
 
@@ -586,8 +433,8 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
       {showExport && (
         <ExportDialog
           reportModule="checklists"
-          title="Export Checklists"
-          description="Every recurring checklist instance generated in the selected period, with completion progress per instance."
+          title="Export checklists"
+          description="Every run in the dates you pick, with how much was done."
           onClose={() => setShowExport(false)}
         />
       )}
@@ -602,36 +449,6 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
         initialFile={createImportFile}
         onClose={() => { setShowCreateImport(false); setCreateImportFile(null); }}
       />
-      <Modal open={showToolsSheet} onClose={() => setShowToolsSheet(false)} title="Tools" size="sm" bodyClassName="flex flex-col gap-4 px-3 pb-4">
-        {TOOL_GROUPS.map((group) => {
-          const items = group.items.filter((item) => !toolHidden(item.key));
-          if (!items.length) return null;
-          return (
-            <section key={group.label} className="flex flex-col gap-1" aria-label={group.label}>
-              <h3 className="px-2 t-meta font-display font-semibold text-text-muted">{group.label}</h3>
-              {items.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => { setShowToolsSheet(false); runTool[item.key](); }}
-                  className="flex min-h-14 w-full items-center gap-3 rounded-xl px-2 text-left outline-none transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] active:bg-surface-hover [-webkit-tap-highlight-color:transparent]"
-                >
-                  <ToolIcon icon={item.icon} large />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="t-card font-display font-semibold text-text">{toolLabel(item)}</span>
-                    <span className="t-meta text-text-muted">{item.hint}</span>
-                  </span>
-                  <ChevronRight size={16} className="shrink-0 text-text-light" aria-hidden />
-                </button>
-              ))}
-            </section>
-          );
-        })}
-      </Modal>
-      {canManage && !selectMode && (
-        <Fab aria-label="New checklist" actions={[{ key: 'new', label: 'New checklist', icon: Plus, onClick: () => navigate(BUILDER_PATH) }]} />
-      )}
-      <DraftsDialog kind="CHECKLIST" open={showDrafts} onClose={() => setShowDrafts(false)} onOpenDraft={(d) => { setShowDrafts(false); navigate(`${BUILDER_PATH}?draft=${d.id}`); }} />
     </div>
   );
 };

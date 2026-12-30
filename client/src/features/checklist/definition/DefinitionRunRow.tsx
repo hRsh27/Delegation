@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
 import { useSharedNow } from '../../../lib/useSharedNow';
 import { formatDate, formatPeriodSpan, getInstanceView, type InstanceView } from '../checklistDisplay';
+import { isFinishedOnMarks } from '../pointsScore';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
 type Tone = 'good' | 'info' | 'warn' | 'bad' | 'muted';
@@ -26,10 +27,12 @@ const TONE_BAR: Record<Tone, string> = {
 // First match wins: one status per run, so a row never carries two chips that say the same thing.
 const STATE_RULES: readonly { when: (v: InstanceView, run: ChecklistInstance) => boolean; label: (v: InstanceView) => string; tone: Tone }[] = [
   { when: (v) => v.closed, label: () => 'Missed', tone: 'bad' },
+  { when: (_v, r) => isFinishedOnMarks(r), label: () => 'Submitted', tone: 'good' },
   { when: (v, r) => v.isComplete && r.verificationStatus === 'APPROVED', label: () => 'Approved', tone: 'good' },
-  { when: (v, r) => v.isComplete && r.verificationStatus === 'PENDING_APPROVAL', label: () => 'Waiting approval', tone: 'info' },
+  { when: (v, r) => v.isComplete && r.verificationStatus === 'PENDING_APPROVAL', label: () => 'Waiting for approval', tone: 'info' },
   { when: (_v, r) => r.verificationStatus === 'REJECTED', label: () => 'Sent back', tone: 'warn' },
-  { when: (v) => v.isComplete, label: () => 'Ready to submit', tone: 'warn' },
+  { when: (v) => v.draft, label: () => 'Draft, not submitted', tone: 'bad' },
+  { when: (v) => v.isComplete, label: () => 'Ready to submit', tone: 'info' },
   { when: (v) => v.inLateWindow, label: (v) => (v.lateUntil ? `Late, until ${v.lateUntil}` : 'Late'), tone: 'bad' },
   { when: (v) => v.overdue, label: () => 'Overdue', tone: 'bad' },
   { when: (v) => !!v.opensOn, label: (v) => `Opens ${v.opensOn}`, tone: 'muted' },
@@ -39,7 +42,7 @@ const STATE_RULES: readonly { when: (v: InstanceView, run: ChecklistInstance) =>
 
 const metaOf = (v: InstanceView, run: ChecklistInstance, storeName: string | undefined) => [
   storeName ? formatDate(run.periodStart) : null,
-  v.closedAt ? `Closed ${v.closedAt}` : !v.isComplete && v.deadlineTime ? `Due ${v.deadlineTime}` : null,
+  v.closedAt ? `Closed at ${v.closedAt}` : !v.isComplete && v.deadlineTime ? `Due ${v.deadlineTime}` : null,
   v.doneLate ? 'Done late' : null,
 ].filter(Boolean).join(' · ');
 
@@ -67,9 +70,9 @@ export const DefinitionRunRow = memo(function DefinitionRunRow({ instance, store
       )}
     >
       <span className="line-clamp-2 t-card font-display font-semibold leading-snug text-text">{storeName || formatPeriodSpan(instance)}</span>
-      <span className={cn('t-meta font-display font-semibold', TONE_TEXT[rule.tone])}>{rule.label(view)}</span>
+      <span className={cn('text-right t-meta font-semibold', TONE_TEXT[rule.tone])}>{rule.label(view)}</span>
       <span className="truncate t-meta text-text-muted">{meta || ' '}</span>
-      <span className="t-meta font-display font-semibold tabular-nums text-text-secondary">{view.done}/{view.total}</span>
+      <span className="text-right t-meta font-semibold tabular-nums text-text-secondary">{view.done}/{view.total}</span>
       <span className="col-span-2 h-1 overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
         <span className={cn('block h-full rounded-full', TONE_BAR[rule.tone])} style={{ width: `${pct}%` }} />
       </span>

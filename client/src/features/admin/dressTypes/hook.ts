@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { useAuth } from '../../../context/AuthContext';
 import {
   dressTypeApi,
+  type ChangeDressTypePeoplePayload,
   type CreateDressTypePayload,
   type DressType,
   type UpdateDressTypePayload,
@@ -11,6 +12,7 @@ import { ApiError } from '../../../api/http';
 import { handleQueryRetry, errorMessage } from '../../../lib/queryHelpers';
 
 const KEY = ['dress-types'] as const;
+const OVERVIEW_KEY = [...KEY, 'overview'] as const;
 
 export const useDressTypesQuery = () => {
   const { token, user } = useAuth();
@@ -21,6 +23,18 @@ export const useDressTypesQuery = () => {
     enabled: !!token && allowed,
     retry: handleQueryRetry,
     staleTime: 60_000,
+  });
+};
+
+/** The page's own list. Read again on every visit, because audits and people are changed on other pages. */
+export const useDressTypeOverviewQuery = () => {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: OVERVIEW_KEY,
+    queryFn: () => dressTypeApi.getOverview().then(r => r.data),
+    enabled: !!token,
+    retry: handleQueryRetry,
+    refetchOnMount: 'always',
   });
 };
 
@@ -60,6 +74,20 @@ export const useUpdateDressTypeMutation = () => {
       toast.success(onlyToggled ? `${updated.name} turned ${payload.isActive ? 'on' : 'off'}` : 'Dress type updated');
     },
     onError: (err) => toast.error(errorMessage(err, 'Failed to update this dress type')),
+  });
+};
+
+/** Resolves once the page shows the new people, so the window closes onto them. */
+export const useChangeDressTypePeopleMutation = (name: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: ChangeDressTypePeoplePayload) => dressTypeApi.changePeople(payload).then(r => r.data),
+    onSuccess: async () => {
+      for (const key of ['admin-users', 'checklist-definitions', 'checklist-instances']) void queryClient.invalidateQueries({ queryKey: [key] });
+      await queryClient.invalidateQueries({ queryKey: KEY });
+      toast.success(`${name} updated`);
+    },
+    onError: (err) => toast.error(errorMessage(err, "We couldn't save these people. Try again.")),
   });
 };
 

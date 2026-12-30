@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
-import { Repeat } from 'lucide-react';
-import type { DateRangeValue } from '../../../components';
+import { ToggleChip, type DateRangeValue } from '../../../components';
 
 const dayAt = (addDays: number) => {
   const now = new Date();
@@ -17,45 +16,24 @@ const OPTIONS = [
 interface TaskQuickDueProps {
   value: DateRangeValue;
   onChange: (v: DateRangeValue) => void;
-  /** The Repeat chip sits in the same row, so repeating is one tap away from the due day. */
-  repeat?: { on: boolean; onToggle: () => void };
 }
 
-export const TaskQuickDue = ({ value, onChange, repeat }: TaskQuickDueProps) => {
+export const TaskQuickDue = ({ value, onChange }: TaskQuickDueProps) => {
   const options = useMemo(() => OPTIONS.map((o) => ({ label: o.label, date: dayAt(o.days) })), []);
-  const chipClass = (selected: boolean) =>
-    `h-8 pointer-coarse:h-11 px-3 rounded-full border text-sm transition-colors duration-150 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent] inline-flex items-center gap-1.5 ${
-      selected
-        ? 'border-border-hover bg-surface-hover text-text font-bold'
-        : 'border-border/60 bg-surface text-text-secondary font-semibold hover:border-border-hover'
-    }`;
 
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick due days">
-      {options.map(({ label, date }) => {
-        const selected = !!value.to && value.to.toDateString() === date.toDateString();
-        return (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onChange({ from: value.from && value.from > date ? null : value.from, to: date })}
-            className={`h-8 pointer-coarse:h-11 px-3 rounded-full border text-sm transition-colors duration-150 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent] ${
-              selected
-                ? 'border-border-hover bg-surface-hover text-text font-bold'
-                : 'border-border/60 bg-surface text-text-secondary font-semibold hover:border-border-hover'
-            }`}
-          >
-            {label}
-          </button>
-        );
-      })}
-      {repeat && (
-        <button type="button" aria-pressed={repeat.on} onClick={repeat.onToggle} className={chipClass(repeat.on)}>
-          <Repeat size={14} aria-hidden />
-          Repeat
-        </button>
-      )}
+    // One even row on a phone, so the last day never drops onto a line of its own.
+    <div className="grid grid-flow-col auto-cols-fr gap-1.5 max-[359px]:auto-cols-auto max-[359px]:gap-1 sm:flex sm:flex-wrap" role="group" aria-label="Quick due days">
+      {options.map(({ label, date }) => (
+        <ToggleChip
+          key={label}
+          on={!!value.to && value.to.toDateString() === date.toDateString()}
+          onClick={() => onChange({ from: value.from && value.from > date ? null : value.from, to: date })}
+          className="min-w-0 justify-center whitespace-nowrap px-2 max-[359px]:px-1.5 sm:px-3"
+        >
+          {label}
+        </ToggleChip>
+      ))}
     </div>
   );
 };

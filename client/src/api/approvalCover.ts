@@ -19,7 +19,7 @@ export type ApprovalCoverList = { given: ApprovalCoverRow[]; received: ApprovalC
 
 export type CoverAway = { from: string; to: string; kind: 'LEAVE' | 'LEAVE_PENDING' | 'COVERED' };
 
-export type CoverPerson = { id: string; name: string; role: Role; departmentId: string | null; departmentName: string | null; away: CoverAway[] };
+export type CoverPerson = { id: string; name: string; role: Role; departmentId: string | null; departmentName: string | null; occupation?: string | null; away: CoverAway[] };
 
 export type NewApprovalCover = { toUserId: string; startsAt?: string; endsAt: string; note?: string };
 

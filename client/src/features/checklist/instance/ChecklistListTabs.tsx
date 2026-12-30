@@ -6,7 +6,7 @@ import type { Role } from '../../../api/auth';
 import { CADENCE_PARAM, CADENCE_TABS, isCadenceTab, type CadenceTab } from './useCadenceTab';
 
 // The two tab rows at the top of the checklist lists, modelled on Delegation's "Overall / My own" scope tabs and the
-// dashboard's "My own / My team": who the checklists belong to, then how often they repeat.
+// dashboard's "My own / My team": who the checklists belong to, then how often they repeat, with audits last.
 
 type ScopeTab = 'mine' | 'team';
 
@@ -16,7 +16,7 @@ const ORG_WIDE_ROLES: readonly Role[] = ['ADMIN', 'PC'];
 const SCOPE_PATH: Record<ScopeTab, string> = { mine: '/checklists', team: '/checklists/team' };
 
 export const ChecklistCadenceTabs = ({ value, onChange, className }: { value: CadenceTab; onChange: (next: CadenceTab) => void; className?: string }) => (
-  <SlidingTabs label="How often" pressed size="sm" fill="phone" options={CADENCE_TABS} value={value} onChange={onChange} className={className} />
+  <SlidingTabs label="Which checklists" pressed size="sm" fill="phone" options={CADENCE_TABS} value={value} onChange={onChange} className={className} />
 );
 
 /** My own / My team (Overall for Admin and PC). Renders nothing for people who only have their own checklists. */

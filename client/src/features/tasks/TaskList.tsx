@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PageBackButton } from '../../components';
 import { CreateButton } from '../../components/createButton';
 import { TaskTeamStrip } from './TaskTeamStrip';
+import { WaitingForMe } from './WaitingForMe';
+import { isHeadRole } from '../../lib/departmentHead';
 import { useSearchParams } from "react-router";
 import { readKept, writeKept } from "../../lib/keptForm";
 import { toast } from "sonner";
-import { Wand2, Save, Inbox, X, Plus, Upload, Layers, UserCheck, PenLine } from "lucide-react";
+import { MessageSquareText, Save, Inbox, X, Plus, FileSpreadsheet, Layers, UserCheck, PenLine } from "lucide-react";
 import { Skeleton, Fab, ViewToggle, EmptyState, InlineError, Button, SearchField, type ViewTab } from "../../components";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { TableSkeleton } from "../../components/dataTable";
@@ -39,6 +41,7 @@ import { useAuth } from "../../context/AuthContext";
 import { OWN_SCOPE_ROLES } from "../../api/auth";
 import { useNotificationsQuery, useMarkNotificationReadMutation } from "../notifications/hooks";
 import { readQuickFilterParam } from "../../lib/readQuickFilterParam";
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const QUICK_FILTER_VALUES = ["pending", "completed", "due", "delayed"] as const;
 
@@ -51,7 +54,8 @@ const VIEW_TABS: ViewTab<TaskViewKey>[] = TASK_VIEWS.map((key) => ({
 
 interface TaskListProps {
   userId?: string;
-  hideHeader?: boolean;
+  /** Sits in the toolbar beside the search box, such as a person picker. */
+  toolbarExtra?: ReactNode;
   lockCategory?: CategoryFilterKey;
   title?: string;
   emptyTitle?: string;
@@ -113,7 +117,7 @@ const readSavedFilters = (userId?: string, lockCategory?: CategoryFilterKey): Pa
   }
 };
 
-export const TaskList = ({ userId, hideHeader = false, lockCategory, title, emptyTitle, emptyDescription }: TaskListProps = {}) => {
+export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle, emptyDescription }: TaskListProps = {}) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
@@ -218,6 +222,7 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
       return params;
     }, { replace: true });
   };
+  const { stageRef, swapView } = useViewSwap(view, changeView);
 
   const [quickFilter, setQuickFilter] = useState<QuickFilterKey | null>(
     () => readQuickFilterParam(searchParams, QUICK_FILTER_VALUES),
@@ -463,14 +468,13 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
   const shownQuickCounts = paged && pagedMeta?.counts
     ? { pending: pagedMeta.counts.pending, completed: pagedMeta.counts.completed, due: pagedMeta.counts.due, delayed: pagedMeta.counts.delayed }
     : quickCounts;
-  const optionsTotal = paged ? pagedMeta?.counts?.options ?? 0 : optionFiltered.length;
   const scopeTotal = paged ? pagedMeta?.counts?.scope ?? 0 : scopeFiltered.length;
   const resultTotal = paged ? pagedMeta?.total ?? 0 : localSorted.length;
   const loadedRemaining = paged && pagedMeta ? Math.max(0, pagedMeta.total - sorted.length) : 0;
 
   const activeChips: { key: string; label: string; onClear: () => void; scope?: boolean }[] = [
     ...(filters.status !== 'all' ? [{ key: 'status', label: `Status: ${STATUS_LABEL[filters.status]}`, onClear: () => updateFilters({ status: 'all' }) }] : []),
-    ...(!lockCategory && filters.category !== 'all' ? [{ key: 'category', label: `Category: ${filters.category === 'task' ? 'Direct Task' : filters.category === 'issue' ? 'Issues' : filters.category === 'work' ? 'Delegations and tasks' : 'Delegations'}`, onClear: () => updateFilters({ category: 'all' }) }] : []),
+    ...(!lockCategory && filters.category !== 'all' ? [{ key: 'category', label: `Category: ${filters.category === 'task' ? 'Direct task' : filters.category === 'issue' ? 'Issues' : filters.category === 'work' ? 'Delegations and tasks' : 'Delegations'}`, onClear: () => updateFilters({ category: 'all' }) }] : []),
     ...(filters.priority.length > 0 ? [{
       key: 'priority',
       label: `Priority: ${filters.priority.map(p => PRIORITY_MAP[p].label).join(', ')}`,
@@ -557,8 +561,8 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
                   onClick={() => setShowForm(true)}
                   className="hidden md:inline-flex"
                   menu={isVerifier ? [
-                    { key: 'smart', label: 'Smart Add', hint: 'Type it in plain words, the form fills itself', icon: Wand2, onSelect: () => setShowSmartModal(true) },
-                    { key: 'bulk', label: 'Bulk import', hint: 'Upload a sheet, create many at once', icon: Upload, onSelect: () => setShowBulkImport(true) },
+                    { key: 'smart', label: 'Smart add', hint: 'Type it in plain words, the form fills itself', icon: MessageSquareText, tone: 'bg-status-verify', onSelect: () => setShowSmartModal(true) },
+                    { key: 'bulk', label: 'Bulk import', hint: 'Add many from an Excel or CSV file', icon: FileSpreadsheet, tone: 'bg-success-strong', onSelect: () => setShowBulkImport(true) },
                   ] : undefined}
                 />
 
@@ -566,12 +570,11 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
                 <Fab
                   sheetTitle="Create"
                   aria-label="Create a delegation"
-                  sheetOnTap={isVerifier}
                   actions={[
                     { key: 'new', label: 'New delegation', description: 'Give someone a piece of work', icon: Plus, onClick: () => setShowForm(true) },
                     ...(isVerifier ? [
-                      { key: 'smart', label: 'Smart Add', description: 'Type or say it, the details fill in', icon: Wand2, onClick: () => setShowSmartModal(true) },
-                      { key: 'bulk-import', label: 'Bulk import', description: 'Add many from an Excel sheet', icon: Upload, onClick: () => setShowBulkImport(true) },
+                      { key: 'smart', label: 'Smart add', description: 'Type or say it, the details fill in', icon: MessageSquareText, tone: 'bg-status-verify', onClick: () => setShowSmartModal(true) },
+                      { key: 'bulk-import', label: 'Bulk import', description: 'Add many from an Excel or CSV file', icon: FileSpreadsheet, tone: 'bg-success-strong', onClick: () => setShowBulkImport(true) },
                     ] : []),
                   ]}
                 />
@@ -587,35 +590,28 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
       <ScoreDrillBanner drill={scoreDrill} noun="delegations" />
 
       <div className="flex flex-col gap-3">
-        {!hideHeader && (
-          <>
-        
-            <h1 className="sr-only">{title ?? 'Delegations'}</h1>
+        <h1 className="sr-only">{title ?? 'Delegations'}</h1>
 
-            <TaskQuickStats
-              counts={shownQuickCounts}
-              total={optionsTotal}
-              active={quickFilter}
-              onToggle={toggleQuickFilter}
-              onClear={() => setQuickFilter(null)}
-              isLoading={isPending}
-              error={isError && loadedTasks === undefined}
-              onRetry={() => void refetchTasks()}
-            />
+        {isHeadRole(user?.role) && <WaitingForMe />}
+        <TaskQuickStats
+          counts={shownQuickCounts}
+          active={quickFilter}
+          onToggle={toggleQuickFilter}
+          isLoading={isPending}
+          error={isError && loadedTasks === undefined}
+          onRetry={() => void refetchTasks()}
+        />
 
-            {!userId && (user?.role === 'MANAGER' || user?.role === 'SENIOR') && (
-              <TaskTeamStrip
-                pickedId={filters.assigneeIds.length === 1 ? filters.assigneeIds[0] ?? null : null}
-                onPick={(id) => updateFilters({ assigneeIds: id ? [id] : [] })}
-              />
-            )}
-          </>
+        {!userId && (user?.role === 'MANAGER' || user?.role === 'SENIOR') && (
+          <TaskTeamStrip
+            pickedId={filters.assigneeIds.length === 1 ? filters.assigneeIds[0] ?? null : null}
+            onPick={(id) => updateFilters({ assigneeIds: id ? [id] : [] })}
+          />
         )}
 
-      
         <div className="flex items-center gap-x-3 gap-y-2 flex-wrap">
           <div className="hidden sm:block">
-            <ViewToggle tabs={VIEW_TABS} value={view} onChange={changeView} storageKey={`view:tasks:${user?.id ?? "anon"}`} />
+            <ViewToggle iconOnly={!!toolbarExtra} tabs={VIEW_TABS} value={view} onChange={swapView} storageKey={`view:tasks:${user?.id ?? "anon"}`} />
           </div>
 
           <SearchField
@@ -625,6 +621,8 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
             placeholder="Search delegations"
             className="order-1 sm:order-none sm:basis-48 lg:max-w-xs"
           />
+
+          {toolbarExtra}
 
           {shownChips.length > 0 && (
             <div className="flex items-center gap-2 flex-wrap min-w-0 order-last basis-full">
@@ -711,48 +709,7 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
           ))}
         </ul>
       )}
-      {isPending && (view === 'table' || view === 'timeline') && (
-        <div className="hidden sm:block">
-          <TableSkeleton label="Loading delegations" />
-        </div>
-      )}
-      {isPending && view === 'list' && (
-        <ul className="hidden sm:flex flex-col gap-3" role="status" aria-label="Loading delegations">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <li key={i} className="flex items-center gap-4 p-4 rounded-2xl border border-border/60 bg-surface">
-              <div className="flex flex-1 min-w-0 flex-col gap-2">
-                <Skeleton className="h-4 w-2/3 rounded-md" />
-                <Skeleton className="h-3 w-1/3 rounded-md" />
-              </div>
-              <Skeleton className="h-6 w-20 rounded-full shrink-0" />
-              <Skeleton className="size-7 rounded-full shrink-0" />
-            </li>
-          ))}
-        </ul>
-      )}
-      {isPending && view === 'board' && (
-        <div className="hidden sm:grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-start" role="status" aria-label="Loading delegations">
-          {Array.from({ length: 4 }).map((_, col) => (
-            <div key={col} className="flex flex-col gap-3 p-3 bg-surface-hover/30 border border-border/60 rounded-2xl">
-              <div className="px-2 pt-2">
-                <Skeleton className="h-6 w-32 rounded-md" />
-              </div>
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="flex flex-col gap-3 p-3.5 rounded-2xl border border-border/60 bg-surface">
-                  <Skeleton className="h-5 w-3/4 rounded-md" />
-                  <Skeleton className="h-4 w-1/2 rounded-md" />
-                  <div className="flex justify-between items-center pt-2">
-                    <Skeleton className="h-5 w-16 rounded-md" />
-                    <Skeleton className="w-7 h-7 rounded-full" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
 
-      
       {isError && (
         <InlineError message="We couldn't load your delegations. Check your connection and try again." onRetry={() => void refetchTasks()} />
       )}
@@ -772,56 +729,103 @@ export const TaskList = ({ userId, hideHeader = false, lockCategory, title, empt
       )}
 
     
+      <div ref={stageRef} className="relative empty:hidden">
+        {isPending && (view === 'table' || view === 'timeline') && (
+          <div className="hidden sm:block">
+            <TableSkeleton label="Loading delegations" />
+          </div>
+        )}
+        {isPending && view === 'list' && (
+          <ul className="hidden sm:flex flex-col gap-3" role="status" aria-label="Loading delegations">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <li key={i} className="flex items-center gap-4 p-4 rounded-2xl border border-border/60 bg-surface">
+                <div className="flex flex-1 min-w-0 flex-col gap-2">
+                  <Skeleton className="h-4 w-2/3 rounded-md" />
+                  <Skeleton className="h-3 w-1/3 rounded-md" />
+                </div>
+                <Skeleton className="h-6 w-20 rounded-full shrink-0" />
+                <Skeleton className="size-7 rounded-full shrink-0" />
+              </li>
+            ))}
+          </ul>
+        )}
+        {isPending && view === 'board' && (
+          <div className="hidden sm:grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-start" role="status" aria-label="Loading delegations">
+            {Array.from({ length: 4 }).map((_, col) => (
+              <div key={col} className="flex flex-col gap-3 p-3 bg-surface-hover/30 border border-border/60 rounded-2xl">
+                <div className="px-2 pt-2">
+                  <Skeleton className="h-6 w-32 rounded-md" />
+                </div>
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="flex flex-col gap-3 p-3.5 rounded-2xl border border-border/60 bg-surface">
+                    <Skeleton className="h-5 w-3/4 rounded-md" />
+                    <Skeleton className="h-4 w-1/2 rounded-md" />
+                    <div className="flex justify-between items-center pt-2">
+                      <Skeleton className="h-5 w-16 rounded-md" />
+                      <Skeleton className="w-7 h-7 rounded-full" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {!isPending && !isError && !isEmpty && (
+          <>
+            {view === 'list' && (
+              <TaskListView
+                tasks={sorted}
+                departmentNames={departmentNames}
+                assigneeNames={assigneeNames}
+                onOpen={handleOpen}
+                fields={fieldVisibility}
+                newlyAssignedTaskIds={newlyAssignedTaskIds}
+              />
+            )}
+
+            {view === 'table' && (
+              <TaskTable
+                tasks={sorted}
+                assigneeNames={assigneeNames}
+                departmentNames={departmentNames}
+                onOpen={handleOpen}
+                fields={fieldVisibility}
+                newlyAssignedTaskIds={newlyAssignedTaskIds}
+              />
+            )}
+
+            {view === 'timeline' && (
+              <TaskTimeline
+                tasks={sorted}
+                assigneeNames={assigneeNames}
+                departmentNames={departmentNames}
+                onOpen={handleOpen}
+                fields={fieldVisibility}
+                newlyAssignedTaskIds={newlyAssignedTaskIds}
+              />
+            )}
+
+            {view === 'board' && (
+              <TaskBoard
+                tasks={sorted}
+                assigneeNames={assigneeNames}
+                departmentNames={departmentNames}
+                isVerifier={isVerifier}
+                onOpen={handleOpen}
+                onAddTask={openCreateForm}
+                fields={fieldVisibility}
+                newlyAssignedTaskIds={newlyAssignedTaskIds}
+                isFiltered={isFiltered}
+                groupBy={boardGroupBy}
+              />
+            )}
+          </>
+        )}
+      </div>
+
       {!isPending && !isError && !isEmpty && (
         <div className="pb-12">
-          {view === 'list' && (
-            <TaskListView
-              tasks={sorted}
-              departmentNames={departmentNames}
-              assigneeNames={assigneeNames}
-              onOpen={handleOpen}
-              fields={fieldVisibility}
-              newlyAssignedTaskIds={newlyAssignedTaskIds}
-            />
-          )}
-
-          {view === 'table' && (
-            <TaskTable
-              tasks={sorted}
-              assigneeNames={assigneeNames}
-              departmentNames={departmentNames}
-              onOpen={handleOpen}
-              fields={fieldVisibility}
-              newlyAssignedTaskIds={newlyAssignedTaskIds}
-            />
-          )}
-
-          {view === 'timeline' && (
-            <TaskTimeline
-              tasks={sorted}
-              assigneeNames={assigneeNames}
-              departmentNames={departmentNames}
-              onOpen={handleOpen}
-              fields={fieldVisibility}
-              newlyAssignedTaskIds={newlyAssignedTaskIds}
-            />
-          )}
-
-          {view === 'board' && (
-            <TaskBoard
-              tasks={sorted}
-              assigneeNames={assigneeNames}
-              departmentNames={departmentNames}
-              isVerifier={isVerifier}
-              onOpen={handleOpen}
-              onAddTask={openCreateForm}
-              fields={fieldVisibility}
-              newlyAssignedTaskIds={newlyAssignedTaskIds}
-              isFiltered={isFiltered}
-              groupBy={boardGroupBy}
-            />
-          )}
-
           {paged && pagedQuery.hasNextPage && (
             <div className="flex justify-center pt-4">
               <Button variant="outline" size="sm" isLoading={pagedQuery.isFetchingNextPage} onClick={() => { void pagedQuery.fetchNextPage(); }}>

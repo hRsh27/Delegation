@@ -57,6 +57,7 @@ describe("uploads image variants", () => {
         const original = await fetchImage(signed)
         const thumb = await fetchImage(`${signed}&w=320`)
         expect(original.status).toBe(200)
+        expect(original.headers["cache-control"]).toBe("private, max-age=86400")
         expect(thumb.status).toBe(200)
         expect(thumb.headers["content-type"]).toContain("image/jpeg")
         const meta = await sharp(thumb.body as Buffer).metadata()

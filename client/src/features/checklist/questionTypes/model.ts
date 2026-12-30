@@ -211,11 +211,13 @@ const QUESTION_MODELS: Record<ChecklistItemType, QuestionTypeModel> = {
       return `${checked} of ${item.submissions.length} people checked`;
     },
     problem: (d, ctx) => {
-      if (splitByVisible(d.auditUserIds, ctx.storePersonIds).shown.length > 0) return null;
-      return d.auditUserIds.length > 0 ? 'Pick at least one person from the selected stores to audit.' : 'Pick at least one person to audit.';
+      if (d.auditOccupations.length > 0 || splitByVisible(d.auditUserIds, ctx.storePersonIds).shown.length > 0) return null;
+      return d.auditUserIds.length > 0 ? 'Pick at least one person from the selected stores to check.' : 'Pick an occupation or at least one person to check.';
     },
     payload: (d, ctx) => ({
       auditUserIds: splitByVisible(d.auditUserIds, ctx.storePersonIds).shown,
+      auditOccupations: d.auditOccupations,
+      auditLeftOut: d.auditLeftOut,
       accessories: d.accessories,
       accessoriesFemale: d.accessoriesFemale,
       accessoriesMale: d.accessoriesMale,

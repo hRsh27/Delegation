@@ -1,5 +1,6 @@
 import { useConfirm } from '@/components/confirmDialog';
 import { useResetChecklistRunMutation } from '../hook';
+import { runNoun } from '../pointsScore';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
 /** Anything to wipe: an answer, N/A, remark or photo on a question, or the run was already submitted. */
@@ -18,7 +19,7 @@ export const useResetRun = () => {
   const run = async (instance: ChecklistInstance, ownRun = false) => {
     const submitted = instance.verificationStatus !== 'NOT_SUBMITTED';
     const ok = await confirm({
-      title: ownRun ? 'Start this checklist over?' : 'Reset all answers?',
+      title: ownRun ? `Start this ${runNoun(instance)} over?` : 'Reset all answers?',
       description: ownRun
         ? "Every answer, remark, N/A mark and photo you added is cleared, and it goes back to Not started so you can fill it in again. This can't be undone."
         : `Every answer, remark, N/A mark and photo on this run is removed${submitted ? ', even though it was submitted' : ''}, and it goes back to Not started. The people on it fill it in again. This can't be undone; the reset is kept in the audit log.`,

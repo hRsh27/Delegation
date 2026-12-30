@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Bell, BellRing, CheckCheck } from 'lucide-react';
-import { Button, EmptyState, InlineError, PageHeader, PANEL_CLASS, Skeleton, SlidingTabs, ToggleChip } from '../../components';
+import { Button, EmptyState, FilterPills, InlineError, PageHeader, PANEL_CLASS, Skeleton, SlidingTabs } from '../../components';
 import { cn } from '@/lib/utils';
 import type { Notification } from '../../api/notifications';
 import { haptic } from '../../lib/haptics';
@@ -13,7 +13,7 @@ import { EnableAlertsBanner } from './EnableAlertsBanner';
 type ReadFilter = 'all' | 'unread';
 
 const EMPTY_COPY: Record<ReadFilter, { icon: typeof Bell; title: string; description: string }> = {
-  all: { icon: BellRing, title: 'All caught up', description: 'Updates about your delegations, tickets and checklists will show up here.' },
+  all: { icon: BellRing, title: 'No notifications', description: 'You hear about your delegations, tickets and checklists here.' },
   unread: { icon: CheckCheck, title: 'Nothing unread', description: 'You have read everything. Switch to All to see earlier updates.' },
 };
 
@@ -37,7 +37,7 @@ export const NotificationsPage = () => {
   const open = (n: Notification) => {
     if (!n.isRead) markRead.mutate(n.id);
     const path = notificationPath(n);
-    if (path) navigate(path);
+    if (path) navigate(path, { viewTransition: true });
   };
 
   const swipeRead = (n: Notification) => {
@@ -76,13 +76,7 @@ export const NotificationsPage = () => {
             </Button>
           )}
         </div>
-        <div role="group" aria-label="Filter by kind" className="-mx-3 flex gap-2 overflow-x-auto px-3 no-scrollbar sm:mx-0 sm:flex-wrap sm:px-0">
-          {KIND_FILTERS.map((f) => (
-            <ToggleChip key={f.value} on={kind === f.value} onClick={() => setKind(f.value)} className="shrink-0 pointer-coarse:min-h-11">
-              {f.label}
-            </ToggleChip>
-          ))}
-        </div>
+        <FilterPills label="Filter by kind" pills={KIND_FILTERS} active={kind} onPick={setKind} />
       </div>
 
       {loading && <ListSkeleton />}
@@ -94,7 +88,7 @@ export const NotificationsPage = () => {
           {groupNotifications(shown).map((group) => (
             <section key={group.label} aria-labelledby={`group-${group.label}`} className={cn(PANEL_CLASS, 'flex flex-col overflow-hidden')}>
               <h2 id={`group-${group.label}`} className="border-b border-border/60 px-4 py-2.5 t-meta font-display font-semibold text-text-secondary">{group.label}</h2>
-              <ul className="flex flex-col gap-1.5 p-2 sm:p-3">
+              <ul className="flex flex-col divide-y divide-border/60">
                 {group.items.map((n) => (
                   <NotificationItem key={n.id} notification={n} onOpen={open} onSwipeRead={swipeRead} roomy />
                 ))}
@@ -112,9 +106,6 @@ export const NotificationsPage = () => {
         </Button>
       )}
 
-      {!pages.hasNextPage && shown.length > 0 && (
-        <p className="text-center t-meta text-text-muted">That is everything.</p>
-      )}
     </div>
   );
 };

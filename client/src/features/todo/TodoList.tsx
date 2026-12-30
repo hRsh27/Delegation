@@ -7,7 +7,7 @@ import { useUpdateTodoMutation, useDeleteTodoMutation, useClearCompletedMutation
 import { useConfirm } from '../../components/confirmDialog/ConfirmDialog';
 import { groupTodosByDue } from './todoGroups';
 import { EditTodoModal } from './EditTodoModal';
-import { TODO_VIEW_BODY, TODO_VIEW_GROUPED, TODO_VIEW_SPLIT, type TodoViewKey } from './todoViews';
+import { TODO_VIEW_BODY, TODO_VIEW_GROUPED, type TodoViewKey } from './todoViews';
 import type { TodoActions } from './todoActions';
 import type { TodoQuickFilterKey } from './TodoQuickStats';
 import type { TodoSortKey } from './todoSort';
@@ -118,10 +118,8 @@ export const TodoList = ({ todos, view, sort, quickFilter, filtered, isPending, 
     </button>
   ) : undefined;
 
-  const split = showPending && showCompleted && TODO_VIEW_SPLIT[view];
-
   return (
-    <div className={cn('flex flex-col gap-6', split && 'xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] xl:items-start')}>
+    <div className="flex flex-col gap-4 sm:gap-6">
       {showPending && (
         <TodoSection label="Pending" dotClassName="bg-primary-500" count={pending.length}>
           {caughtUp ? (
@@ -129,7 +127,7 @@ export const TodoList = ({ todos, view, sort, quickFilter, filtered, isPending, 
           ) : grouped ? (
             groupTodosByDue(pending).map((group) => (
               <div key={group.key} role="group" aria-label={group.label} className="flex flex-col gap-2">
-                <div className="flex items-center gap-2 px-0.5 pt-1">
+                <div data-view-part="" data-view-key={group.key} className="flex items-center gap-2 px-0.5 pt-1">
                   <h4 className={cn('t-meta font-display font-semibold', group.key === 'overdue' ? 'text-danger' : 'text-text-secondary')}>{group.label}</h4>
                   <span className="t-meta font-semibold text-text-muted tabular-nums">{group.todos.length}</span>
                   <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
@@ -173,7 +171,7 @@ const CaughtUp = () => (
       <CheckCheck className="size-5" strokeWidth={2.5} />
     </span>
     <div className="min-w-0">
-      <p className="t-card font-display font-bold text-text">You're all caught up</p>
+      <p className="t-card font-display font-bold text-text">Nothing left on your list</p>
       <p className="t-meta font-medium text-text-secondary"><span className="sm:hidden">Tap the + button to add the next one.</span><span className="hidden sm:inline">Type in the box above and press Enter to add the next one.</span></p>
     </div>
   </div>
@@ -196,6 +194,7 @@ const CappedRows = ({ todos, max, Body, actions }: CappedRowsProps) => {
       {todos.length > max && (
         <button
           type="button"
+          data-view-part=""
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           className="flex items-center justify-center gap-1.5 w-full h-10 rounded-xl t-meta font-display font-semibold text-text-muted hover:text-text hover:bg-surface-hover transition-colors duration-200 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:h-11"
@@ -229,7 +228,7 @@ const TodoSection = ({ label, dotClassName, count, open = true, onToggle, action
   );
   return (
     <section aria-label={label} className="flex w-full min-w-0 flex-col gap-3">
-      <header className="flex items-center gap-2 px-0.5">
+      <header data-view-part="" data-view-key={label} className="flex items-center gap-2 px-0.5">
         {onToggle ? (
           <button
             type="button"
@@ -241,21 +240,21 @@ const TodoSection = ({ label, dotClassName, count, open = true, onToggle, action
             {title}
           </button>
         ) : (
-          <div className="flex items-center gap-2 xl:min-h-9">{title}</div>
+          <div className="flex items-center gap-2">{title}</div>
         )}
         {action && <div className="ml-auto">{action}</div>}
       </header>
-      {open && <div className="flex flex-col gap-2">{children}</div>}
+      {open && <div className={cn('@container flex flex-col gap-2', onToggle && 'view-enter')}>{children}</div>}
     </section>
   );
 };
 
 const TodoRowSkeleton = () => (
-  <div className="flex items-start gap-2 p-2.5 sm:px-3 rounded-2xl border border-border/60 dark:border-white/[0.06] bg-surface">
+  <div className="flex items-start gap-2 rounded-xl border border-border/60 bg-surface p-3">
     <Skeleton className="size-6 rounded-full shrink-0" />
     <div className="flex-1 min-w-0 flex flex-col gap-2">
       <Skeleton className="h-4 w-2/3" />
-      <Skeleton className="h-7 w-1/2 rounded-lg" />
+      <Skeleton className="h-4 w-1/3" />
     </div>
   </div>
 );

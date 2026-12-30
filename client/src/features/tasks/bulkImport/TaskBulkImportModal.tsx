@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Download, UploadCloud } from 'lucide-react';
-import { Button, Combobox, Modal } from '../../../components';
+import { Download } from 'lucide-react';
+import { Button, Combobox } from '../../../components';
 import {
   FIELD_RING,
   IMPORT_INPUT,
   ImportFooter,
+  ImportModal,
   ImportIssue,
   ImportLabels,
   ImportLegend,
@@ -18,16 +19,17 @@ import {
   type ImportColumn,
   type SheetColumn,
 } from '../../../components/importDialog';
+import { importPersonOptions } from '../../../components/userMultiSelect/people';
 import { cn } from '@/lib/utils';
 import { csvBlob, downloadBlob } from '../../../lib/exportTable';
 import { useTaskBulkImportPreviewMutation, useTaskBulkImportPublishMutation } from '../hook';
 import type {
-  BulkImportMatchConfidence,
   TaskBulkImportDateField,
   TaskBulkImportMatchedRow,
   TaskBulkImportPreviewResponse,
   TaskBulkImportSummary,
 } from '../../../api/taskBulkImport';
+import type { MatchConfidence } from '../../../api/matchConfidence';
 
 interface TaskBulkImportModalProps {
   onClose: () => void;
@@ -38,9 +40,9 @@ type ReviewRow = {
   raw: TaskBulkImportMatchedRow['raw'];
   title: string;
   assigneeId: string;
-  assigneeConfidence: BulkImportMatchConfidence;
+  assigneeConfidence: MatchConfidence;
   departmentId: string;
-  departmentConfidence: BulkImportMatchConfidence;
+  departmentConfidence: MatchConfidence;
   priority: 'low' | 'medium' | 'high';
   startDate: TaskBulkImportDateField;
   dueDate: TaskBulkImportDateField;
@@ -106,7 +108,7 @@ export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
   const previewMutation = useTaskBulkImportPreviewMutation();
   const publishMutation = useTaskBulkImportPublishMutation();
 
-  const assigneeOptions = useMemo(() => (lists?.assignableUsers ?? []).map((u) => ({ value: u.id, label: `${u.name} (${u.email})` })), [lists]);
+  const assigneeOptions = useMemo(() => importPersonOptions(lists?.assignableUsers ?? []), [lists]);
   const departmentOptions = useMemo(() => (lists?.departments ?? []).map((d) => ({ value: d.id, label: d.name })), [lists]);
   const tagNameById = useMemo(() => new Map((lists?.tags ?? []).map((t) => [t.id, t.name])), [lists]);
 
@@ -169,11 +171,12 @@ export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
       className: 'lg:min-w-48',
       render: (row) => (
         <Combobox
+          label="Assignee"
           value={row.assigneeId}
           onChange={(v) => updateRow(row.rowIndex, { assigneeId: v, assigneeConfidence: 'exact' })}
           options={assigneeOptions}
-          emptyOptionLabel={blankLabel(row.raw.assigneeName, 'Unassigned')}
-          placeholder={blankLabel(row.raw.assigneeName, 'Unassigned')}
+          emptyOptionLabel={blankLabel(row.raw.assigneeName, 'Unassigned', row.assigneeConfidence)}
+          placeholder={blankLabel(row.raw.assigneeName, 'Unassigned', row.assigneeConfidence)}
           disabled={row.excluded}
           className={FIELD_RING[matchState(row.assigneeId, row.raw.assigneeName, row.assigneeConfidence)]}
         />
@@ -185,11 +188,12 @@ export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
       className: 'lg:min-w-40',
       render: (row) => (
         <Combobox
+          label="Department"
           value={row.departmentId}
           onChange={(v) => updateRow(row.rowIndex, { departmentId: v, departmentConfidence: 'exact' })}
           options={departmentOptions}
-          emptyOptionLabel={blankLabel(row.raw.departmentName, 'No department')}
-          placeholder={blankLabel(row.raw.departmentName, 'No department')}
+          emptyOptionLabel={blankLabel(row.raw.departmentName, 'No department', row.departmentConfidence)}
+          placeholder={blankLabel(row.raw.departmentName, 'No department', row.departmentConfidence)}
           disabled={row.excluded}
           className={FIELD_RING[matchState(row.departmentId, row.raw.departmentName, row.departmentConfidence)]}
         />
@@ -201,6 +205,7 @@ export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
       className: 'lg:min-w-28',
       render: (row) => (
         <Combobox
+          label="Priority"
           value={row.priority}
           onChange={(v) => updateRow(row.rowIndex, { priority: v as ReviewRow['priority'] })}
           options={PRIORITY_OPTIONS}
@@ -237,13 +242,11 @@ export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
   ) : undefined;
 
   return (
-    <Modal hideDescriptionOnPhone
-      open
+    <ImportModal
       onClose={onClose}
       title="Bulk import delegations"
       description="Upload a file to create many delegations at once."
-      icon={<UploadCloud size={18} aria-hidden="true" />}
-      size="3xl"
+      step={summary ? 2 : lists ? 1 : 0}
       dirty={!!lists && !summary}
       footer={summary ? <Button onClick={onClose} className="max-sm:h-11 max-sm:w-full">Done</Button> : reviewFooter}
     >
@@ -289,6 +292,6 @@ export const TaskBulkImportModal = ({ onClose }: TaskBulkImportModalProps) => {
           failed={summary.failed.map((f) => ({ key: f.rowIndex, label: `Row ${f.rowIndex}`, message: f.message }))}
         />
       )}
-    </Modal>
+    </ImportModal>
   );
 };

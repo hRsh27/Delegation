@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, lazy, Suspense, type ReactNode } from 'react';
 import { preloadWhenIdle } from '../../../lib/preloadWhenIdle';
 import { toast } from 'sonner';
-import { Plus, SearchX, Users } from 'lucide-react';
+import { BriefcaseBusiness, Plus, SearchX, Users } from 'lucide-react';
 import type { AdminUser, Role } from '../../../api/admin';
 import {
   useUsersQuery,
@@ -12,41 +12,49 @@ import {
   usePresenceQuery,
 } from '../hook';
 import { useStoresQuery } from '../../tickets/hook';
+import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { useAuth } from '../../../context/AuthContext';
 import { UserCard, UserCardSkeleton } from './UserCard';
 import { UserTable } from './UserTable';
-import { UserPhoneRows } from './UserPhoneRows';
 import { UserRows } from './UserRows';
-import { DirectoryRowsSkeleton } from '../directory/phone/DirectoryRow';
-import { useIsPhone } from '../../../lib/useMediaQuery';
-import { UserDepartmentGroups } from './UserDepartmentGroups';
+import { UserTeams } from './UserTeams';
 import { UserToolbar } from './UserToolbar';
 import { UserImportModal } from './UserImportModal';
 import { BulkBar } from './BulkBar';
+import { OccupationDialog } from './OccupationDialog';
+import { OccupationSuggestDialog } from './OccupationSuggestDialog';
+import { canHaveOccupation } from './occupationPlan';
 import { OffboardDialog } from './OffboardDialog';
 import type { UserActionHandlers } from './UserActionsMenu';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
 import { useFilteredUsers } from './useFilteredUsers';
-import { fullName, peopleCount } from './userDisplay';
+import { fullName, peopleCount, type DepartmentNameOf } from './userDisplay';
+import { occupationSuggestions } from '../../departments/occupations';
+import { departmentLabelBeside, departmentOptions, departmentsInOrder } from '../../departments/departmentOptions';
+import { useOccupationNames } from '../department/useOccupationNames';
 import { presenceLabel } from '../presenceDisplay';
+import { OrgGroupSkeleton } from '../directory/OrgGroup';
 import { useMonthScores } from '../directory/orgScoreData';
 import { ROLE_META, isDepartmentHead } from '../roleBadge';
 import { exportTitle, type TableRows } from '../../../lib/exportTable';
 import { peopleRosterRows, type PeopleExportOrder } from './peopleExport';
 import { TableSkeleton } from '../../../components/dataTable';
 import {
+  Button,
+  COMPACT_GRID,
   EmptyState,
   ExportMenu,
   FormChunkFallback,
   FormLoadError,
   InlineError,
+  LoadIn,
   PageNav,
   useConfirm,
 } from '../../../components';
+import { useViewSwap } from '@/lib/useViewSwap';
 
 const PAGE_SIZE = 24;
 const BULK_LIMIT = 100;
-const CARD_GRID = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[112rem]:grid-cols-4 gap-3';
 
 type Place = 'department' | 'store';
 
@@ -60,8 +68,15 @@ const UserForm = lazy(() =>
 );
 
 const UserGridSkeleton = () => (
-  <div className={CARD_GRID} role="status" aria-label="Loading people">
+  <div className={COMPACT_GRID} role="status" aria-label="Loading people">
     {Array.from({ length: 6 }).map((_, i) => <UserCardSkeleton key={i} />)}
+  </div>
+);
+
+const UserTreeSkeleton = () => (
+  <div className="flex flex-col gap-3" role="status" aria-label="Loading people">
+    <OrgGroupSkeleton rows={4} columns={1} />
+    <OrgGroupSkeleton rows={4} columns={1} />
   </div>
 );
 
@@ -74,6 +89,8 @@ export const UserList = () => {
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
   const [offboarding, setOffboarding] = useState<AdminUser | null>(null);
   const [resetting, setResetting] = useState<AdminUser | null>(null);
+  const [settingOccupation, setSettingOccupation] = useState<AdminUser | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
   const { data: allUsers, isPending, isError, refetch } = useUsersQuery();
@@ -87,25 +104,34 @@ export const UserList = () => {
   const confirm = useConfirm();
   const { user: me } = useAuth();
   const isPc = me?.role === 'PC';
+  const phone = useMediaQuery('(max-width: 639px)');
 
+  const departmentsById = useMemo(() => new Map((departments ?? []).map(d => [d.id, d])), [departments]);
   const departmentNames = useMemo(() => new Map((departments ?? []).map(d => [d.id, d.name])), [departments]);
+  const departmentNameOf = useCallback<DepartmentNameOf>((u) => {
+    const department = u.departmentId ? departmentsById.get(u.departmentId) : undefined;
+    return department && departmentLabelBeside(department, u.storeId);
+  }, [departmentsById]);
+  const parentOf = useMemo(() => new Map((departments ?? []).flatMap(d => (d.parentId ? [[d.id, d.parentId] as const] : []))), [departments]);
+  const occupationNames = useOccupationNames();
   const storeNames = useMemo(() => new Map((stores ?? []).map(s => [s.id, s.name])), [stores]);
   const presenceById = useMemo(() => new Map((presenceRows ?? []).map(p => [p.id, p])), [presenceRows]);
   const scores = useMonthScores('person');
   const scoreWindow = useMemo(() => ({ from: scores.from, to: scores.to, failed: scores.failed }), [scores.from, scores.to, scores.failed]);
 
-  const phone = useIsPhone();
-  const list = useFilteredUsers({ users, departmentNames, storeNames, presenceById, pageSize: PAGE_SIZE, phone });
-  const { filters, filtered, pageRows, view } = list;
+  const list = useFilteredUsers({ users, departmentNames, storeNames, occupationNames, parentOf, presenceById, pageSize: PAGE_SIZE });
+  const { filters, filtered, pageRows } = list;
+  // On a phone the cards are already a list, so only the by-store view stays separate.
+  const view = phone && list.view !== 'group' ? 'cards' : list.view;
+  const { stageRef, swapView } = useViewSwap(view, list.setView);
 
-  const departmentOptions = useMemo(
-    () => [{ value: '', label: 'All departments' }, ...(departments ?? []).map(d => ({ value: d.id, label: d.name }))],
-    [departments],
+  const departmentChoices = useMemo(() => departmentOptions(departments ?? [], stores ?? []), [departments, stores]);
+  const occupationChoices = useMemo(
+    () => departmentsInOrder(departments ?? [], stores ?? []).flatMap((g) => g.departments.flatMap((d) => (d.occupations ?? []).map((o) => ({ value: o.id, label: o.name, group: d.name })))),
+    [departments, stores],
   );
-  const storeOptions = useMemo(
-    () => [{ value: '', label: 'All stores' }, ...(stores ?? []).map(s => ({ value: s.id, label: s.name }))],
-    [stores],
-  );
+  const occupationsToSet = useMemo(() => occupationSuggestions(departments ?? []), [departments]);
+  const storeChoices = useMemo(() => (stores ?? []).map(s => ({ value: s.id, label: s.name })), [stores]);
 
   const { mutate: updateUser } = reactivateMut;
   const { mutate: deleteUser } = deleteMut;
@@ -132,6 +158,7 @@ export const UserList = () => {
 
   const actions = useMemo<UserActionHandlers>(() => ({
     onEdit: handleEdit,
+    onSetOccupation: setSettingOccupation,
     onResetPassword: handleResetPassword,
     onDeactivate: handleDeactivate,
     onReactivate: handleReactivate,
@@ -141,9 +168,11 @@ export const UserList = () => {
   const busyId = (reactivateMut.isPending && reactivateMut.variables?.id) || (deleteMut.isPending && deleteMut.variables) || null;
 
   const peopleById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
-  const exportRowsBy = (order: PeopleExportOrder): TableRows => peopleRosterRows(filtered, order, { departmentNames, storeNames, peopleById });
+  const exportRowsBy = (order: PeopleExportOrder): TableRows => peopleRosterRows(filtered, order, { departmentNameOf, storeNames, peopleById, occupationNames });
 
   const canSelect = useCallback((u: AdminUser) => u.id !== me?.id && !(me?.role === 'PC' && (u.role === 'ADMIN' || u.role === 'OWNER')), [me?.id, me?.role]);
+  const occupationPeople = useMemo(() => users.filter((u) => canHaveOccupation(u, isPc)), [users, isPc]);
+  const toSet = occupationPeople.filter((u) => u.departmentId && !u.occupationId).length;
   const selectedPeople = useMemo(() => filtered.filter(u => selectedIds.has(u.id) && canSelect(u)), [filtered, selectedIds, canSelect]);
 
   const toggleSelect = useCallback((id: string) => {
@@ -164,7 +193,7 @@ export const UserList = () => {
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
 
   const runBulk = async (
-    change: { departmentId?: string | null; storeId?: string | null; role?: Role },
+    change: { departmentId?: string | null; storeId?: string | null; role?: Role; occupation?: string | null },
     copy: { title: string; description: string; confirmLabel: string; done: string },
   ) => {
     const ids = selectedPeople.map(u => u.id);
@@ -186,6 +215,22 @@ export const UserList = () => {
       name
         ? { title: `Move ${who} to ${name}?`, description: `Their ${place} changes right away. You can move them again any time.`, confirmLabel: 'Move', done: `Moved ${who} to ${name}` }
         : { title: `Take ${who} out of their ${place}?`, description: `They will have no ${place} until you move them again.`, confirmLabel: 'Remove', done: `Removed ${who} from their ${place}` },
+    );
+  };
+
+  const setOccupation = (name: string | null) => {
+    const n = selectedPeople.length;
+    const who = peopleCount(n);
+    const unplaced = selectedPeople.filter((u) => !u.departmentId).length;
+    if (name && unplaced > 0) {
+      toast.error(`${peopleCount(unplaced)} you picked ${unplaced === 1 ? 'has' : 'have'} no department yet. Move them to one first, then set the occupation.`);
+      return;
+    }
+    runBulk(
+      { occupation: name },
+      name
+        ? { title: `Set ${who} as ${name}?`, description: `${n === 1 ? 'Their' : 'Each person’s'} occupation changes to ${name}. Their role, department and store stay the same.`, confirmLabel: 'Set occupation', done: `Set ${who} as ${name}` }
+        : { title: `Remove the occupation from ${who}?`, description: 'Their role, department and store stay the same.', confirmLabel: 'Remove', done: `Removed the occupation from ${who}` },
     );
   };
 
@@ -220,7 +265,7 @@ export const UserList = () => {
       <UserCard
         key={u.id}
         user={u}
-        departmentName={u.departmentId ? departmentNames.get(u.departmentId) : undefined}
+        departmentName={departmentNameOf(u)}
         storeName={u.storeId ? storeNames.get(u.storeId) : undefined}
         online={presence?.online}
         presenceText={presenceLabel(presence)}
@@ -233,24 +278,8 @@ export const UserList = () => {
     );
   };
 
-  const renderPhoneRows = (people: AdminUser[], hideDepartment = false) => (
-    <UserPhoneRows
-      users={people}
-      departmentNames={departmentNames}
-      storeNames={storeNames}
-      presenceById={presenceById}
-      scoreById={scores.byId}
-      scoreWindow={scoreWindow}
-      busyId={busyId}
-      selfId={me?.id}
-      hideDepartment={hideDepartment}
-      {...actions}
-    />
-  );
-
   const renderContent = () => {
-    if (isPending && phone) return <DirectoryRowsSkeleton label="Loading people" round />;
-    if (isPending) return view === 'table' ? <UserTableSkeleton /> : <UserGridSkeleton />;
+    if (isPending) return view === 'table' ? <UserTableSkeleton /> : view === 'group' ? <UserTreeSkeleton /> : <UserGridSkeleton />;
     if (!hasData) {
       return <InlineError message="We couldn’t load your people just now. Check your connection and try again." onRetry={() => refetch()} />;
     }
@@ -277,7 +306,7 @@ export const UserList = () => {
       table: () => (
         <UserTable
           users={pageRows}
-          departmentNames={departmentNames}
+          departmentNameOf={departmentNameOf}
           storeNames={storeNames}
           presenceById={presenceById}
           selectedIds={selectedIds}
@@ -293,17 +322,31 @@ export const UserList = () => {
         />
       ),
       group: () => (
-        <UserDepartmentGroups
+        <UserTeams
           users={filtered}
-          departmentNames={departmentNames}
+          everyone={users ?? []}
+          departments={departments ?? []}
+          stores={stores ?? []}
+          openAll={list.activeFilterCount > 0 || filters.q !== ''}
           renderCard={renderCard}
-          renderRows={(people) => renderPhoneRows(people, true)}
+          renderRows={(people, team) => (
+            <UserRows
+              users={people}
+              departmentNameOf={departmentNameOf}
+              storeNames={storeNames}
+              presenceById={presenceById}
+              busyId={busyId ?? undefined}
+              selfId={me?.id}
+              team={team}
+              {...actions}
+            />
+          )}
         />
       ),
-      list: () => phone ? renderPhoneRows(pageRows) : (
+      list: () => (
         <UserRows
           users={pageRows}
-          departmentNames={departmentNames}
+          departmentNameOf={departmentNameOf}
           storeNames={storeNames}
           presenceById={presenceById}
           busyId={busyId ?? undefined}
@@ -311,7 +354,7 @@ export const UserList = () => {
           {...actions}
         />
       ),
-      cards: () => <div className={CARD_GRID}>{pageRows.map(renderCard)}</div>,
+      cards: () => <LoadIn className={COMPACT_GRID}>{pageRows.map(renderCard)}</LoadIn>,
     };
 
     return (
@@ -336,11 +379,12 @@ export const UserList = () => {
         dir={list.dir}
         onSort={list.setSort}
         view={view}
-        onView={list.setView}
+        onView={swapView}
         hasFilters={list.hasFilters}
         onClear={list.clearFilters}
-        departmentOptions={departmentOptions}
-        storeOptions={storeOptions}
+        departmentOptions={departmentChoices}
+        storeOptions={storeChoices}
+        occupationOptions={occupationChoices}
         shownCount={filtered.length}
         totalPeople={users.length}
         resultText={resultText}
@@ -349,6 +393,7 @@ export const UserList = () => {
         onPreloadForm={preloadForm}
         exportMenu={
           <ExportMenu
+            iconOnly={!phone}
             disabled={filtered.length === 0}
             aria-label="Export the people in this list"
             filename="people-by-department"
@@ -367,9 +412,19 @@ export const UserList = () => {
         }
       />
 
-      {renderContent()}
+      {toSet > 0 && (
+        <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-surface py-2 pl-3 pr-2">
+          <BriefcaseBusiness className="size-4 shrink-0 text-text-muted" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm text-text-secondary">
+            <span className="font-semibold tabular-nums text-text">{peopleCount(toSet)}</span> without an occupation
+          </p>
+          <Button variant="outline" size="sm" onClick={() => setSuggesting(true)} className="shrink-0 pointer-coarse:h-11">Set occupations</Button>
+        </div>
+      )}
 
-      {importing && <UserImportModal onClose={() => setImporting(false)} />}
+      <div ref={stageRef} className="relative flex flex-col gap-3">{renderContent()}</div>
+
+      {importing && <UserImportModal people={users} departments={departments ?? []} stores={stores ?? []} onClose={() => setImporting(false)} />}
 
       {view !== 'group' && (
         <PageNav page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} className="pt-1" />
@@ -380,9 +435,11 @@ export const UserList = () => {
           count={selectedPeople.length}
           departments={departments ?? []}
           stores={stores ?? []}
+          occupations={occupationsToSet}
           disabled={bulkMut.isPending}
           onMoveDepartment={(id) => moveTo('department', id)}
           onMoveStore={(id) => moveTo('store', id)}
+          onSetOccupation={setOccupation}
           onChangeRole={isPc ? undefined : changeRole}
           onClear={clearSelection}
         />
@@ -398,8 +455,32 @@ export const UserList = () => {
         <OffboardDialog
           user={offboarding}
           people={users}
-          departmentName={offboarding.departmentId ? departmentNames.get(offboarding.departmentId) : undefined}
+          department={offboarding.departmentId ? departmentsById.get(offboarding.departmentId) : undefined}
           onClose={() => setOffboarding(null)}
+        />
+      )}
+
+      {settingOccupation && (
+        <OccupationDialog
+          user={settingOccupation}
+          choices={occupationsToSet}
+          onPick={(name) => bulkMut.mutate({
+            ids: [settingOccupation.id],
+            occupation: name,
+            successMessage: name ? `Set ${fullName(settingOccupation)} as ${name}` : `Removed the occupation from ${fullName(settingOccupation)}`,
+          })}
+          onClose={() => setSettingOccupation(null)}
+        />
+      )}
+
+      {suggesting && (
+        <OccupationSuggestDialog
+          people={occupationPeople}
+          occupations={occupationsToSet}
+          occupationNames={occupationNames}
+          departmentNameOf={departmentNameOf}
+          storeNames={storeNames}
+          onClose={() => setSuggesting(false)}
         />
       )}
 

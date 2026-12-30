@@ -15,6 +15,7 @@ interface StreakDaySheetProps {
   userId: string;
   today: string;
   canSeeHistory: boolean;
+  canSeeMissed: boolean;
   onIndexChange: (index: number) => void;
   onClose: () => void;
 }
@@ -29,7 +30,7 @@ const STATE_LOOK: Record<DayState, { text: string; icon: typeof Check; chip: str
   none: { text: 'Nothing due', icon: CircleDashed, chip: 'text-coral-600' },
 };
 
-export const StreakDaySheet = ({ days, index, goal, kind, userId, today, canSeeHistory, onIndexChange, onClose }: StreakDaySheetProps) => {
+export const StreakDaySheet = ({ days, index, goal, kind, userId, today, canSeeHistory, canSeeMissed, onIndexChange, onClose }: StreakDaySheetProps) => {
   const day = days[index];
   const hasPrev = index > 0;
   const hasNext = index < days.length - 1;
@@ -50,7 +51,8 @@ export const StreakDaySheet = ({ days, index, goal, kind, userId, today, canSeeH
   const look = STATE_LOOK[state];
   const StateIcon = look.icon;
   const stats = moduleDayStats(day.bucket).filter((s) => s.due > 0);
-  const fixContext = { userId, day: day.date, today, canSeeHistory };
+  const fixContext = { userId, day: day.date, today, canSeeHistory, canSeeMissed };
+  const rows = stats.map((s) => ({ ...s, fix: dayFixLink(s, fixContext) }));
 
   return (
     <Modal
@@ -104,8 +106,7 @@ export const StreakDaySheet = ({ days, index, goal, kind, userId, today, canSeeH
           </p>
         ) : (
           <ul className="flex flex-col gap-2" aria-label="By type of work">
-            {stats.map((s) => {
-              const fix = dayFixLink(s, fixContext);
+            {rows.map(({ fix, ...s }) => {
               const active = kind === s.module;
               return (
                 <li
@@ -142,7 +143,7 @@ export const StreakDaySheet = ({ days, index, goal, kind, userId, today, canSeeH
           </ul>
         )}
 
-        {stats.length > 0 && (
+        {rows.some((s) => s.fix) && (
           <p className="t-meta text-text-muted">
             Scores come from the work itself. Finish or fix the items above and this day updates on its own.
           </p>

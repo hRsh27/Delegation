@@ -22,11 +22,17 @@
   
   --color-activity-checklist: var(--color-primary-700);
  
-  /* Three clearly different hues (navy, violet, teal), so calendar dots and module lines can be told apart. */
+  /* Three clearly different hues (navy, violet, teal, with amber for to-dos), so calendar dots and module lines can be told apart. */
   --color-activity-delegation: #7c3aed;
   --color-activity-ticket: #0d9488;
   --color-series-compliance: #3f6f9e;
-  --color-activity-todo: #475569;
+  /* Fills behind a white icon or white text. The same in dark mode, where the colours above turn too light for white. */
+  --color-solid-checklist: #14497a;
+  --color-solid-ticket: #0f766e;
+  --color-solid-delegation: #7c3aed;
+  --color-solid-todo: #b45309;
+  --color-solid-muted: #566779;
+  --color-activity-todo: #b45309;
   /* Score charts and module dots: one distinct hue per series, so a legend can tell them apart. */
   --color-score-overall: var(--color-primary-700);
   --color-score-checklist: #2b6cc4;
@@ -51,12 +57,13 @@
   --color-late: #b45309;
   --color-info: #1c4972;
   /* Priority has its own scale because warning and danger are both red. Solid colours sit behind white; -ink is for text on a tint. */
-  --color-priority-low: #566779;
-  --color-priority-medium: #b45309;
-  --color-priority-medium-ink: #a84a06;
+  --color-priority-low: #15803d;
+  --color-priority-low-ink: #166534;
+  --color-priority-medium: #2563eb;
+  --color-priority-medium-ink: #1d4ed8;
   --color-priority-high: #dc2626;
   --color-priority-high-ink: #c81e1e;
-  --color-priority-critical: #8f1414;
+  --color-priority-critical: #d6246e;
   --color-status-todo: #94a3b8;
   --color-status-progress: #e0620d;
   --color-status-verify: #6366f1;
@@ -86,6 +93,9 @@
   --color-vivid-blue-text: #003860;
   --color-vivid-sky: #4a77a3;
   --color-vivid-sky-text: #1c4972;
+  /* Work done by someone other than the person it was given to. */
+  --color-vivid-purple: #7c3aed;
+  --color-vivid-purple-text: #6d28d9;
   /* Light sky blue for the checklist builder. ink sits on the solid colour, text sits on its tint. */
   --color-sky-brand: #293681;
   --color-sky-brand-ink: #ffffff;
@@ -96,17 +106,14 @@
   --color-gold: #d1ad53;
   --color-gold-leaf: #e5c982;
   --color-gold-deep: #765a00;
-  /* Score bars: a vivid top fading to a bright base, one pair per band. */
+  /* Score bars: one flat colour per band. */
   --color-chart-good: #059669;
-  --color-chart-good-light: #34d399;
   --color-chart-fair: #d97706;
-  --color-chart-fair-light: #fbbf24;
   --color-chart-low: #dc2626;
-  --color-chart-low-light: #f87171;
   --font-display: "IBM Plex Sans Variable", "Inter Variable", "Inter Fallback", "Noto Sans Devanagari", "Helvetica Neue", Arial, sans-serif;
   --font-figure: "IBM Plex Sans Variable", "Inter Variable", "Inter Fallback", "Noto Sans Devanagari", Arial, sans-serif;
 
-  --container-width: min(96rem, 100% - 3rem);
+  --container-width: 96rem;
   --sidebar-width-expanded: 17.5rem;
   --sidebar-width-collapsed: 4.5rem;
   --header-height: 4rem;
@@ -167,6 +174,16 @@
   to { transform: scaleX(1); }
 }
 
+@keyframes ring-fill {
+  from { stroke-dasharray: 0 100; }
+}
+
+/* A tab's content glides in from the side of the tab that was picked; --tab-from is set by the page. */
+@keyframes tab-slide {
+  from { opacity: 0; transform: translateX(var(--tab-from, 0)); }
+  to { opacity: 1; transform: none; }
+}
+
 @keyframes live-dot {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.45; transform: scale(0.8); }
@@ -177,14 +194,36 @@
     animation: stat-rise 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
     animation-delay: var(--stat-delay, 0ms);
   }
+  .load-in > * {
+    animation: stat-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: 240ms;
+  }
+  .load-in > :nth-child(1) { animation-delay: 0ms; }
+  .load-in > :nth-child(2) { animation-delay: 40ms; }
+  .load-in > :nth-child(3) { animation-delay: 80ms; }
+  .load-in > :nth-child(4) { animation-delay: 120ms; }
+  .load-in > :nth-child(5) { animation-delay: 160ms; }
+  .load-in > :nth-child(6) { animation-delay: 200ms; }
   .bar-grow {
     transform-origin: left;
     animation: bar-grow 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
     animation-delay: calc(var(--stat-delay, 0ms) + 150ms);
   }
+  .ring-fill {
+    animation: ring-fill 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(var(--stat-delay, 0ms) + 100ms);
+  }
+  .tab-slide {
+    animation: tab-slide 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
   .live-dot {
     animation: live-dot 1.6s ease-in-out infinite;
   }
+}
+
+/* A copy of a view that is leaving (lib/useViewSwap.ts): its icons must not play their entrance again. */
+[data-view-copy] * {
+  animation: none !important;
 }
 
 input:-webkit-autofill,
@@ -197,26 +236,6 @@ input:-webkit-autofill:active {
   caret-color: var(--color-text);
 }
 
-.press-feedback {
-  position: relative;
-  overflow: hidden;
-}
-.press-feedback::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.45) 0%, transparent 65%);
-  opacity: 0;
-  transform: scale(0.6);
-  transition: opacity 0.35s ease, transform 0.35s ease;
-  pointer-events: none;
-}
-.press-feedback:active::after {
-  opacity: 1;
-  transform: scale(1.5);
-  transition: opacity 0s, transform 0s;
-}
-
 :root {
   --glass-bg: rgba(255, 255, 255, 0.72);
   --glass-border: rgba(226, 232, 243, 0.7);
@@ -224,9 +243,21 @@ input:-webkit-autofill:active {
   color-scheme: light;
 }
 
-@media (max-width: 639px) {
-  :root {
-    --container-width: 100%;
+/* Room for the home indicator. `lib/screenGap.ts` sets --screen-gap to any strip an iPhone leaves under the page: that strip
+   already clears the indicator, so it comes off the inset instead of adding to it. */
+:root {
+  --app-height: 100svh;
+  --bottom-strip: min(var(--screen-gap, 0px), env(safe-area-inset-top, 0px));
+  --safe-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--bottom-strip)));
+  /* What the bottom bar leaves under itself. Anything resting on the bar sits at 4.5rem plus this. */
+  --nav-gap: max(0px, calc(0.75rem - var(--bottom-strip)), var(--safe-bottom));
+}
+
+/* iOS 26 opens a Home Screen app short of the screen's bottom edge by the status bar's height, until the page is as tall as the
+   screen. The min() keeps it at exactly one screen, so nothing scrolls. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) and (orientation: portrait) {
+    html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
   }
 }
 
@@ -349,9 +380,9 @@ body {
   --color-alert: #c62828;
   --color-late: #fbbf24;
   --color-info: #7aa2e8;
-  --color-priority-medium-ink: #e08a1e;
+  --color-priority-low-ink: #6fce92;
+  --color-priority-medium-ink: #8ab0ff;
   --color-priority-high-ink: #f26b6b;
-  --color-priority-critical: #a81c1c;
   --color-vivid-red: #ff4d4d;
   --color-vivid-red-text: #ff8a8a;
   --color-vivid-green: #22d35f;
@@ -361,13 +392,15 @@ body {
   --color-vivid-blue-text: #8ab0ff;
   --color-vivid-sky: #38bdf8;
   --color-vivid-sky-text: #7dd3fc;
+  --color-vivid-purple: #8b5cf6;
+  --color-vivid-purple-text: #c4b5fd;
   --color-sky-brand-text: #a5b4fc;
   
   --color-activity-checklist: var(--color-primary-400);
   --color-activity-delegation: #a48bf0;
   --color-activity-ticket: #3cc0b2;
   --color-series-compliance: #3cc0b2;
-  --color-activity-todo: #9aa7bd;
+  --color-activity-todo: #e3a857;
   --color-score-overall: #b9c7da;
   --color-score-checklist: var(--color-primary-400);
   --color-score-ticket: #3cc0b2;
@@ -555,7 +588,7 @@ body {
     font-weight: 500;
     line-height: 1.4;
     outline: none;
-    transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+    transition: border-color 150ms ease-out, box-shadow 150ms ease-out, background-color 150ms ease-out;
   }
   .field-box::placeholder {
     color: var(--color-text-light);
@@ -568,13 +601,13 @@ body {
   .field-box[aria-expanded='true'],
   .field-box[data-state='open'] {
     border-color: var(--color-primary-500);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 20%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-500) 16%, transparent);
   }
   .field-box[aria-invalid='true'] {
     border-color: var(--color-danger);
   }
   .field-box[aria-invalid='true']:focus-visible {
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-danger) 20%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 16%, transparent);
   }
   .field-box:disabled {
     background-color: var(--color-surface-hover);
@@ -597,6 +630,49 @@ body {
       min-height: 2.5rem;
     }
   }
+}
+
+/* Menus, lists and pickers unfold from the edge that touches their button, then fold back into it.
+   One animation each way: Radix takes the popup off the page when the first one ends. */
+.float-motion {
+  --float-x: 0;
+  --float-y: 0;
+  --float-fold: inset(0 round 0.75rem);
+  will-change: transform, opacity, clip-path;
+}
+.float-motion[data-side='bottom'] { --float-y: -0.5rem; --float-fold: inset(0 0 60% 0 round 0.75rem); }
+.float-motion[data-side='top'] { --float-y: 0.5rem; --float-fold: inset(60% 0 0 0 round 0.75rem); }
+.float-motion[data-side='left'] { --float-x: 0.5rem; --float-fold: inset(0 0 0 60% round 0.75rem); }
+.float-motion[data-side='right'] { --float-x: -0.5rem; --float-fold: inset(0 60% 0 0 round 0.75rem); }
+.float-motion[data-state='open'] { animation: float-open 300ms cubic-bezier(0.32, 0.72, 0, 1); }
+.float-motion[data-state='closed'] { animation: float-close 200ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+
+@keyframes float-open {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--float-x), var(--float-y), 0) scale(0.985);
+    clip-path: var(--float-fold);
+  }
+  40% { opacity: 1; }
+  to {
+    transform: none;
+    clip-path: inset(0 round 0.75rem);
+  }
+}
+@keyframes float-close {
+  from { clip-path: inset(0 round 0.75rem); }
+  40% { opacity: 0.9; }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--float-x), var(--float-y), 0) scale(0.985);
+    clip-path: var(--float-fold);
+  }
+}
+
+/* A closing popup's copy only leaves: nothing inside it starts over. */
+[data-exit-ghost] * {
+  animation: none !important;
+  transition: none !important;
 }
 
 /* Sentences inside a dialog are body text, not captions. */
@@ -623,16 +699,10 @@ body {
 }
 
 @media (max-width: 639px) {
-  :root {
-    --font-sans: "Josefin Sans Variable", "Noto Sans Devanagari", "Helvetica Neue", Arial, sans-serif;
-    --font-display: var(--font-sans);
-    --font-figure: "Manrope Variable", "Josefin Sans Variable", "Noto Sans Devanagari", Arial, sans-serif;
-  }
-
-  body { font-weight: 500; letter-spacing: 0; }
+  body { letter-spacing: 0; }
   .t-title, .t-section { font-weight: clamp(600, var(--tw-font-weight, 400), 700); }
-  .t-figure { font-weight: clamp(700, var(--tw-font-weight, 400), 800); }
-  .t-stat { font-size: calc(1.3125rem * var(--type-scale, 1)); font-weight: 800; letter-spacing: -0.02em; }
+  .t-figure { font-weight: 700; }
+  .t-stat { font-size: calc(1.3125rem * var(--type-scale, 1)); font-weight: 700; letter-spacing: -0.02em; }
   .t-card { font-weight: clamp(600, var(--tw-font-weight, 400), 700); }
   .t-meta { font-weight: clamp(500, var(--tw-font-weight, 400), 600); }
 }
@@ -668,6 +738,45 @@ button, a, summary, [role="button"], [role="tab"] {
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
+
+/* Phones: the old page slides out as the new one slides in, while the header and bottom bar stay put and keep taking taps.
+   `lib/pageSlide.ts` sets data-page-slide; without it nothing is captured and the page simply changes. */
+@media (max-width: 767px) {
+  :root { view-transition-name: none; }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  :root[data-page-slide] {
+    --page-slide: 280ms cubic-bezier(0.32, 0.72, 0, 1);
+    #main-content { view-transition-name: page; }
+    .app-fab { view-transition-name: page-fab; }
+    [data-sonner-toaster] { view-transition-name: page-toasts; }
+  }
+
+  :root::view-transition { pointer-events: none; }
+  /* The bottom bar is 4rem tall with 0.5rem above and --nav-gap below. */
+  :root:has(.app-bottom-nav)::view-transition { clip-path: inset(0 0 calc(4.5rem + var(--nav-gap)) 0); }
+
+  ::view-transition-group(page) { overflow: clip; animation: none; }
+  ::view-transition-old(page),
+  ::view-transition-new(page) {
+    height: 100%;
+    object-fit: none;
+    object-position: 0 0;
+    mix-blend-mode: normal;
+    background-color: var(--color-background);
+  }
+  :root[data-page-slide='forward']::view-transition-old(page) { animation: page-out-left var(--page-slide) both; }
+  :root[data-page-slide='forward']::view-transition-new(page) { animation: page-in-right var(--page-slide) both; }
+  :root[data-page-slide='back']::view-transition-old(page) { animation: page-out-right var(--page-slide) both; }
+  :root[data-page-slide='back']::view-transition-new(page) { animation: page-in-left var(--page-slide) both; }
+}
+
+@keyframes page-in-right { from { transform: translateX(100%); } }
+@keyframes page-in-left { from { transform: translateX(-100%); } }
+@keyframes page-out-left { to { transform: translateX(-100%); } }
+@keyframes page-out-right { to { transform: translateX(100%); } }
+
 [data-sonner-toaster] [data-sonner-toast] {
   transition:
     transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -686,9 +795,32 @@ button, a, summary, [role="button"], [role="tab"] {
   display: none;
 }
 
-/* A page with its own bottom action bar (Next, Save) owns that spot: the floating reminder pill would sit on top of it. */
-:root:has(.app-action-bar) .app-reminder-pill {
-  display: none;
+/* A sheet rests on the keyboard and fits above it, so its fields and buttons stay in view. `lib/useKeyboardFlag.ts` measures it. */
+@media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
+  [data-slot='dialog-content'] {
+    transition: bottom 200ms ease-out;
+  }
+}
+
+/* The keyboard already covers the home indicator. */
+:root[data-keyboard='open'] {
+  --safe-bottom: 0px;
+}
+
+:root[data-keyboard='open'] :is([data-slot='dialog-content'], [data-slot='sheet-content']) {
+  bottom: var(--keyboard-inset, 0px);
+  max-height: var(--sheet-room, 92dvh);
+}
+
+/* Room for the field's own label and hint around it. */
+:is([data-slot='dialog-content'], [data-slot='sheet-content']) :is(input, textarea) {
+  scroll-margin-block: 3rem;
+}
+
+@media (max-width: 639px) {
+  :root[data-keyboard='open'] [data-slot='dialog-description'] {
+    display: none;
+  }
 }
 
 /* Printed reports: A4 with room for a binder edge; tinted chips keep their colour on paper. */

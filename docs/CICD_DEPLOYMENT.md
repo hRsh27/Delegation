@@ -243,6 +243,9 @@ Settings → Secrets and variables → Actions:
 | Secret | `VPS_PORT` | only if SSH isn't on port 22 |
 | Variable | `VITE_API_URL` | `https://api.karyaos.in` |
 
+While `VITE_API_URL` is empty, Deploy skips with a "Not deployed" warning instead of failing, so a
+green Deploy run with that warning means nothing went live.
+
 Generate the deploy keypair once, on your own machine (not the VPS):
 ```bash
 ssh-keygen -t ed25519 -C "github-actions-deploy" -f ./karya_deploy_key -N ""

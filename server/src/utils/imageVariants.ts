@@ -8,10 +8,11 @@ import { withImageSlot } from "./imageWork.js"
 const UPLOADS_ROOT = path.resolve("uploads")
 const VARIANTS_ROOT = path.join(UPLOADS_ROOT, ".variants")
 const WIDTHS = [160, 320, 640, 1280] as const
+const LIST_WIDTHS = [160, 320] as const
 const SOURCE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"])
 const JPEG_QUALITY = 80
 const WEBP_QUALITY = 78
-const CACHE_SECONDS = 86_400
+export const UPLOAD_CACHE_CONTROL = "private, max-age=86400"
 const STALE_AFTER_DAYS = 30
 const DAY_MS = 86_400_000
 
@@ -82,6 +83,13 @@ export const imageVariantPath = (urlPath: string, rawWidth: unknown, format: Var
     return job
 }
 
+/** Makes the sizes lists show as soon as a photo is in, so the first person to look does not wait for them. */
+export const warmListVariants = async (urls: readonly string[]): Promise<void> => {
+    for (const url of urls) {
+        for (const width of LIST_WIDTHS) await imageVariantPath(url.replace(/^\/uploads/, ""), width, "webp").catch(() => null)
+    }
+}
+
 export const purgeStaleVariants = async (maxAgeDays = STALE_AFTER_DAYS): Promise<number> => {
     const cutoff = Date.now() - maxAgeDays * DAY_MS
     let removed = 0
@@ -112,7 +120,7 @@ export const serveImageVariant = (req: Request, res: Response, next: NextFunctio
                 next()
                 return
             }
-            res.setHeader("Cache-Control", `private, max-age=${CACHE_SECONDS}`)
+            res.setHeader("Cache-Control", UPLOAD_CACHE_CONTROL)
             res.setHeader("Vary", "Accept")
             res.sendFile(file, { dotfiles: "allow" }, (err) => {
                 if (err && !res.headersSent) next()

@@ -53,7 +53,7 @@ export const TaskDescriptionField = ({
         disabled={disabled}
         placeholder={placeholder}
         rows={rows}
-        className="w-full px-3 py-2.5 text-base sm:text-sm font-medium text-text bg-transparent outline-none resize-y placeholder:font-normal placeholder:text-text-light disabled:text-text-light disabled:cursor-not-allowed"
+        className="w-full max-sm:max-h-72 max-sm:min-h-24 max-sm:field-sizing-content px-3 py-2.5 text-base sm:text-sm font-medium text-text bg-transparent outline-none resize-y placeholder:font-normal placeholder:text-text-light disabled:text-text-light disabled:cursor-not-allowed"
       />
 
       {children && (

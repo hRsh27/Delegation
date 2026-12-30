@@ -75,7 +75,7 @@ const NotificationList = ({ notifications, isPending, isError, onRetry, filter, 
   if (shown.length === 0) {
     return filter === 'unread'
       ? <NotificationEmpty icon={CheckCheck} title="Nothing unread" hint="You have read everything. Switch to All to see earlier updates." />
-      : <NotificationEmpty icon={BellRing} title="All caught up" hint="New updates about your delegations, tickets and checklists will show up here." />;
+      : <NotificationEmpty icon={BellRing} title="No notifications" hint="You hear about your delegations, tickets and checklists here." />;
   }
 
   return (
@@ -83,7 +83,7 @@ const NotificationList = ({ notifications, isPending, isError, onRetry, filter, 
       {groupNotifications(shown).map((group) => (
         <section key={group.label} aria-label={group.label}>
           <h4 className="sticky top-0 z-10 bg-surface px-4 pt-3 pb-2 t-meta font-display font-semibold text-text-secondary">{group.label}</h4>
-          <ul className="flex flex-col gap-1.5 px-3">
+          <ul className="flex flex-col divide-y divide-border/60">
             {clusterNotifications(group.items).map((entry) =>
               entry.kind === 'single' ? (
                 <NotificationItem key={entry.item.id} notification={entry.item} onOpen={onOpen} onSwipeRead={onSwipeRead} roomy={roomy} />
@@ -167,7 +167,7 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
           : accent
             ? cn("text-primary-600 dark:text-primary-300 hover:bg-primary-500/10", open && "bg-primary-500/10")
             : cn(
-                "border-border/60 bg-surface-hover/50 text-text-secondary hover:bg-surface-hover hover:text-text",
+                "border-transparent text-text-secondary hover:bg-surface-hover hover:text-text",
                 open && "bg-surface-hover text-text"
               ),
         justArrived && !open && (tone === 'dark' ? 'text-white bg-white/10' : 'text-text bg-surface-hover')
@@ -220,7 +220,7 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
         showCloseButton={false}
         ref={panelRef}
         onOpenAutoFocus={(e) => { e.preventDefault(); panelRef.current?.focus({ preventScroll: true }); }}
-        className="w-full sm:max-w-[400px] p-0 flex flex-col h-full overflow-hidden font-sans shadow-none">
+        className="w-full sm:max-w-[400px] p-0 flex flex-col h-full overflow-clip font-sans shadow-none">
         <SheetHeader className="flex flex-col gap-2.5 border-b border-border/60 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-left shrink-0">
           <SheetTitle className="sr-only">Notifications</SheetTitle>
           <SheetDescription className="sr-only">Updates about your delegations, tickets and checklists</SheetDescription>
@@ -242,7 +242,7 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
           <NotificationList notifications={notifications} isPending={isPending} isError={isError && notifications.length === 0} onRetry={() => void refetch()} filter={filter} onOpen={handleClick} onSwipeRead={(n) => { haptic('tap'); markRead.mutate(n.id); }} onMarkAllRead={(items) => { haptic('tap'); items.forEach((n) => markRead.mutate(n.id)); }} roomy />
         </div>
 
-        <div className="shrink-0 border-t border-border/60 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div className="shrink-0 border-t border-border/60 px-4 py-2 pb-[max(0.5rem,var(--safe-bottom))]">
           <button
             type="button"
             onClick={() => { setOpen(false); navigate('/notifications'); }}

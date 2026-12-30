@@ -38,6 +38,7 @@ export const GiveTicketDialog = ({ open, ticket, isPending, onCancel, onConfirm 
       icon={<UserPlus className="size-5" />}
       title={ticket.assigneeId ? 'Give it to someone else' : 'Give it to someone'}
       description="They get an alert straight away. Their clock starts when they claim it."
+      hideDescriptionOnPhone
       footer={
         <div className="flex w-full items-center justify-end gap-3">
           <Button variant="outline" size="sm" onClick={close} disabled={isPending} className="hidden font-display sm:inline-flex">Cancel</Button>

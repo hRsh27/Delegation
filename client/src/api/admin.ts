@@ -11,6 +11,7 @@ export type AdminUser = {
     role: Role;
     customRoleId?: string | null;
     departmentId: string | null;
+    occupationId?: string | null;
     storeId: string | null;
     isActive: boolean;
     deactivatedAt?: string | null;
@@ -36,12 +37,15 @@ export type CreateUserPayload = {
     role: Role;
     customRoleId?: string;
     departmentId?: string;
+    occupationId?: string | null;
     storeId?: string;
     gender?: Gender;
     dressTypeId?: string | null;
     reportsToId?: string | null;
     phone?: string;
     weekOffDays?: number[];
+    /** Left out, the next one is given automatically. */
+    employeeId?: string;
     sendSetupCode?: boolean;
 };
 
@@ -55,7 +59,6 @@ export type UpdateUserPayload = Partial<Omit<CreateUserPayload, "password" | "cu
     gender?: Gender | null;
     dressTypeId?: string | null;
     weekOffDays?: number[];
-    employeeId?: string;
     canCompleteAll?: boolean;
     checklistQuestionView?: boolean;
 };
@@ -64,6 +67,8 @@ export type BulkUpdateUsersPayload = {
     departmentId?: string | null;
     storeId?: string | null;
     role?: Role;
+    /** By name: each department gets it on its own list. Null takes it away. */
+    occupation?: string | null;
 };
 
 export type ApiResponse<T> = { success: boolean; data: T };
@@ -78,8 +83,16 @@ export type UserImportRow = {
     role: ImportRole;
     roleText: string | null;
     roleMatched: boolean;
+    /** What they do, from the Designation column. */
+    occupation: string | null;
+    employeeId: string | null;
+    employeeIdProblem: 'invalid' | 'twice' | null;
+    /** The file says they have left. */
+    left: boolean;
     departmentText: string | null;
     departmentId: string | null;
+    /** Several stores have a department of this name and the file does not say which store. */
+    departmentShared: boolean;
     storeText: string | null;
     storeId: string | null;
     phone: string | null;
@@ -100,11 +113,28 @@ export type UserImportPreview = {
     stores: string[];
 };
 
-export type ImportUserPayload = Pick<UserImportRow, 'rowIndex' | 'email' | 'firstName' | 'lastName' | 'role' | 'departmentId' | 'storeId' | 'phone' | 'gender'>;
+export type ImportUserPayload = Pick<UserImportRow, 'rowIndex' | 'email' | 'firstName' | 'lastName' | 'role' | 'departmentId' | 'storeId' | 'phone' | 'gender' | 'occupation' | 'employeeId'>;
+
+/** What changes for someone in the app already. The department is used only when they have none. */
+export type ImportUpdatePayload = { rowIndex: number; id: string; occupation: string | null; employeeId: string | null; departmentId: string | null };
+
+/** Everyone signs in the first time with the same temporary password, or with a code sent to their own email. */
+export type ImportSignIn = { password: string } | { sendSetupCode: true };
+
+export type ImportPeoplePayload = {
+    users: ImportUserPayload[];
+    updates: ImportUpdatePayload[];
+    /** Left out when nobody new is added. */
+    signIn?: ImportSignIn;
+};
 
 export type UserImportResult = {
     created: number;
     setupCodesSent: number;
+    /** People added, but whose designation could not be saved. */
+    withoutOccupation: number;
+    /** People already in the app who got everything they were meant to. */
+    updated: number;
     failed: { rowIndex: number; email: string; reason: string }[];
 };
 
@@ -118,6 +148,21 @@ export type UserPresence = {
     id: string;
     online: boolean;
     lastActiveAt: string | null;
+};
+
+/** Someone without an occupation, and the one their checklists point to, if any. */
+export type OccupationSuggestion = {
+    userId: string;
+    occupation: string | null;
+    checklists: string[];
+};
+
+/** One person in a staff list. `active` is false only when the list itself says they have left. */
+export type OccupationFileRow = {
+    name: string;
+    email: string;
+    occupation: string;
+    active: boolean;
 };
 
 export type OffboardingSummary = {
@@ -141,8 +186,8 @@ export const adminApi = {
         body.append('file', file);
         return apiFetch<ApiResponse<UserImportPreview>>('/users/import/preview', { method: 'POST', body });
     },
-    importMany: (users: ImportUserPayload[], sendSetupCode: boolean) =>
-        apiFetch<ApiResponse<UserImportResult>>('/users/import', { method: 'POST', body: JSON.stringify({ users, sendSetupCode }) }),
+    importMany: ({ users, updates, signIn }: ImportPeoplePayload) =>
+        apiFetch<ApiResponse<UserImportResult>>('/users/import', { method: 'POST', body: JSON.stringify({ users, updates, ...signIn }) }),
 
     create: (payload: CreateUserPayload) =>
         apiFetch<ApiResponse<AdminUser> & { setupCodeSent?: boolean }>("/users", { method: "POST", body: JSON.stringify(payload) }),
@@ -155,6 +200,17 @@ export const adminApi = {
 
     bulkUpdate: (payload: BulkUpdateUsersPayload) =>
         apiFetch<ApiResponse<{ updated: number }>>("/users/bulk", { method: "PATCH", body: JSON.stringify(payload) }),
+
+    getOccupationSuggestions: () => apiFetch<ApiResponse<OccupationSuggestion[]>>("/users/occupation-suggestions"),
+
+    setOccupations: (people: { id: string; occupation: string }[]) =>
+        apiFetch<ApiResponse<{ updated: number }>>("/users/occupations", { method: "PATCH", body: JSON.stringify({ people }) }),
+
+    readOccupationFile: (file: File) => {
+        const body = new FormData();
+        body.append('file', file);
+        return apiFetch<ApiResponse<OccupationFileRow[]>>('/users/occupation-file', { method: 'POST', body });
+    },
 
     delete: (id: string) =>
         apiFetch<ApiResponse<{ deleted: boolean }>>(`/users/${id}`, { method: "DELETE" }),

@@ -30,8 +30,8 @@ export const TaskSourceBadge = ({ aiMeta }: TaskSourceBadgeProps) => {
   return (
     <span
       role="img"
-      aria-label="Created via Smart Add on the web app"
-      title="Created via Smart Add on the web app"
+      aria-label="Created via Smart add on the web app"
+      title="Created via Smart add on the web app"
       className="flex items-center justify-center text-primary-700 shrink-0"
     >
       <Bot size={14} strokeWidth={2.5} />

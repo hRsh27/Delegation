@@ -3,8 +3,9 @@ import { ToggleChip } from '../../../../components';
 import { cn } from '@/lib/utils';
 import type { ChecklistConditionalAction } from '../../../../api/checklistDefinitions';
 import type { ItemDraft } from '../itemDraft';
+import { useAuditBuilder } from './embeddedBuilder';
 import { PhotoSourceChips } from './PhotoRulesPanel';
-import { SettingRow } from './SettingRow';
+import { SettingRow, SettingShow } from './SettingRow';
 import { booleanLabelsOf, needsFollowUpPhoto } from './questionSettings';
 
 const ACTIONS: { value: ChecklistConditionalAction; label: string; hint: string; icon: LucideIcon }[] = [
@@ -26,26 +27,27 @@ const AnswerRules = ({ side, answer, actions, onChange }: {
   onChange: (actions: ChecklistConditionalAction[]) => void;
 }) => {
   const { icon: AnswerIcon, tile } = ANSWER_TONE[side];
+  const audit = useAuditBuilder();
   const toggle = (value: ChecklistConditionalAction) =>
     onChange(actions.includes(value) ? actions.filter((action) => action !== value) : [...actions, value]);
   return (
     <SettingRow
       label={
         <>
-          <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-md text-white', tile)} aria-hidden="true">
-            <AnswerIcon size={12} strokeWidth={3} />
+          <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full text-white', tile)} aria-hidden="true">
+            <AnswerIcon size={12} />
           </span>
           If {answer}
         </>
       }
     >
       <div role="group" aria-label={`When the answer is ${answer}`} className="grid w-full grid-cols-2 gap-2 @md:flex @md:flex-wrap">
-        {ACTIONS.map(({ value, label, hint, icon: Icon }) => {
+        {ACTIONS.filter(({ value }) => !audit || value !== 'ASK_REASON').map(({ value, label, hint, icon: Icon }) => {
           const on = actions.includes(value);
           const ChipIcon = on ? Check : Icon;
           return (
             <ToggleChip key={value} on={on} onClick={() => toggle(value)}>
-              <ChipIcon size={14} strokeWidth={on ? 2.75 : 2} aria-hidden />
+              <ChipIcon size={14} aria-hidden />
               <span title={hint}>{label}</span>
             </ToggleChip>
           );
@@ -55,31 +57,31 @@ const AnswerRules = ({ side, answer, actions, onChange }: {
   );
 };
 
-const ruleNotes = (draft: ItemDraft) => {
+const ruleNotes = (draft: ItemDraft, audit: boolean) => {
   const { yes, no } = booleanLabelsOf(draft);
   const hasYes = draft.yesActions.length > 0;
   const hasNo = draft.noActions.length > 0;
   const alertsOnGood = draft.yesActions.includes('CREATE_ISSUE') || draft.yesActions.includes('NOTIFY_AREA_MANAGER');
   return [
-    { show: hasYes !== hasNo, warn: false, text: `Answering ${hasYes ? yes : no} counts against compliance, even with a reason or photo.` },
-    { show: hasYes && hasNo, warn: false, text: 'Both answers have rules, so neither one counts against compliance. Staff always see a follow-up.' },
-    { show: alertsOnGood, warn: true, text: `A ticket or alert on ${yes} is unusual. Check this is what you want.` },
+    { show: !audit && hasYes !== hasNo, warn: false, text: `Answering ${hasYes ? yes : no} lowers the score, even with a reason or photo.` },
+    { show: !audit && hasYes && hasNo, warn: false, text: 'Both answers have a follow-up, so neither lowers the score.' },
+    { show: alertsOnGood, warn: true, text: `This raises a ticket or alert when the answer is ${yes}. Is that right?` },
   ].filter((note) => note.show);
 };
 
 export const FollowUpRules = ({ draft, onChange }: { draft: ItemDraft; onChange: (patch: Partial<ItemDraft>) => void }) => {
   const { yes, no } = booleanLabelsOf(draft);
-  const notes = ruleNotes(draft);
+  const notes = ruleNotes(draft, useAuditBuilder());
   return (
     <>
       <AnswerRules side="yes" answer={yes} actions={draft.yesActions} onChange={(yesActions) => onChange({ yesActions })} />
       <AnswerRules side="no" answer={no} actions={draft.noActions} onChange={(noActions) => onChange({ noActions })} />
-      {needsFollowUpPhoto(draft) && (
+      <SettingShow show={needsFollowUpPhoto(draft)}>
         <SettingRow label="Photo source">
           <PhotoSourceChips live={draft.requiresLivePhoto} onChange={(requiresLivePhoto) => onChange({ requiresLivePhoto })} />
         </SettingRow>
-      )}
-      {notes.length > 0 && (
+      </SettingShow>
+      <SettingShow show={notes.length > 0}>
         <ul className="flex flex-col gap-1.5 py-3">
           {notes.map(({ text, warn }) => {
             const NoteIcon = warn ? TriangleAlert : Info;
@@ -91,7 +93,7 @@ export const FollowUpRules = ({ draft, onChange }: { draft: ItemDraft; onChange:
             );
           })}
         </ul>
-      )}
+      </SettingShow>
     </>
   );
 };

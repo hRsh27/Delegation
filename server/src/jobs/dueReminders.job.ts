@@ -8,10 +8,12 @@ import { forEachLimit } from '../utils/forEachLimit.js';
 import { notificationService } from '../modules/notifications/notification.service.js';
 import { settingsService } from '../modules/settings/settings.service.js';
 import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from '../modules/checklistInstances/checklistInstance.service.js';
+import { notSubmittedRunSql, unfinishedRunSql } from '../modules/checklistInstances/checklistMissedRun.js';
+import { sendPendingNotices } from '../modules/checklistInstances/pendingNotice.service.js';
 import { formatClock } from '../modules/checklistDefinitions/lateWindow.js';
 import { utcSql } from '../modules/checklistInstances/checklistReportRange.js';
 import { clockParts } from "../utils/clock.js"
-import { activeDepartmentHeadIds } from '../modules/tickets/ticketApproval.js';
+import { departmentHeadIds } from '../modules/departments/departmentTeams.js';
 import { AWAITING_CLAIM } from '../modules/tickets/ticketShared.js';
 import { leaveUserIdsOn } from '../modules/leave/leaveLookup.js';
 import { orgLocalDate } from '../modules/checklistInstances/checklistReportRange.js';
@@ -134,11 +136,6 @@ const todosOverdue = async (now: Date) => {
   if (done.length) await db.update(todos).set({ overdueNotifiedAt: now }).where(inArray(todos.id, done));
 };
 
-const unfinishedRun = sql`(
-  NOT EXISTS (SELECT 1 FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id})
-  OR EXISTS (SELECT 1 FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id} AND i.isDone = 0)
-)`;
-
 const assigneesOfRuns = async (ids: string[]) => {
   const links = ids.length ? await db.select().from(checklistInstanceAssignees).where(inArray(checklistInstanceAssignees.instanceId, ids)) : [];
   return groupValues(links, (l) => l.instanceId, (l) => l.userId);
@@ -152,7 +149,7 @@ const runDeadlineAt = (r: typeof checklistInstances.$inferSelect) => {
 
 const checklistsDueSoon = async (now: Date) => {
   const rows = await db.select().from(checklistInstances).where(and(
-    isNull(checklistInstances.dueSoonNotifiedAt), isNotNull(checklistInstances.cutoffTime), parentNotDeletedExpr, unfinishedRun,
+    isNull(checklistInstances.dueSoonNotifiedAt), isNotNull(checklistInstances.cutoffTime), parentNotDeletedExpr, notSubmittedRunSql,
     ne(checklistInstances.recurrence, 'ONE_TIME'),
     sql`${deadlineExpr} > ${localNowExpr}`,
     sql`${deadlineExpr} <= DATE_ADD(${localNowExpr}, INTERVAL ${CHECKLIST_DUE_SOON_MINUTES} MINUTE)`,
@@ -171,7 +168,7 @@ const checklistsDueSoon = async (now: Date) => {
 const checklistsOpened = async (now: Date) => {
   const opensAtSql = sql`TIMESTAMP(DATE(${checklistInstances.periodStart}), CONCAT(${checklistInstances.opensTime}, ':00'))`;
   const rows = await db.select().from(checklistInstances).where(and(
-    isNull(checklistInstances.openedNotifiedAt), isNotNull(checklistInstances.opensTime), parentNotDeletedExpr, unfinishedRun,
+    isNull(checklistInstances.openedNotifiedAt), isNotNull(checklistInstances.opensTime), parentNotDeletedExpr, unfinishedRunSql,
     ne(checklistInstances.recurrence, 'ONE_TIME'),
     sql`${opensAtSql} <= ${localNowExpr}`,
     sql`${opensAtSql} > DATE_SUB(${localNowExpr}, INTERVAL 2 HOUR)`,
@@ -181,55 +178,6 @@ const checklistsOpened = async (now: Date) => {
   const people = await assigneesOfRuns(rows.map((r) => r.id));
   await forEachLimit(rows, NOTIFY_PARALLEL, (r) => notificationService.notifyChecklistOpened({ _id: r.id, title: r.title, assigneeIds: people.get(r.id) ?? [], closesAt: r.cutoffTime ? formatClock(r.cutoffTime) : null }));
   await db.update(checklistInstances).set({ openedNotifiedAt: now }).where(inArray(checklistInstances.id, rows.map((r) => r.id)));
-};
-
-const checklistsUpcoming = async (now: Date) => {
-  const rows = await db.select().from(checklistInstances).where(and(
-    isNull(checklistInstances.upcomingNotifiedAt), parentNotDeletedExpr, ne(checklistInstances.recurrence, 'DAILY'), ne(checklistInstances.recurrence, 'ONE_TIME'),
-    sql`${checklistInstances.periodStart} > DATE(${localNowExpr})`,
-  )).limit(BATCH);
-  if (!rows.length) return;
-  const people = await assigneesOfRuns(rows.map((r) => r.id));
-  await forEachLimit(rows, NOTIFY_PARALLEL, (r) =>
-    notificationService.notifyChecklistUpcoming({ _id: r.id, title: r.title, assigneeIds: people.get(r.id) ?? [], dueOn: DUE_DAY_FMT.format(r.periodStart) }));
-  await db.update(checklistInstances).set({ upcomingNotifiedAt: now }).where(inArray(checklistInstances.id, rows.map((r) => r.id)));
-};
-
-const DUE_DAY_FMT = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-const DUE_COUNTDOWN_DAYS = [2, 1];
-const DUE_COUNTDOWN_FROM_HOUR = 9;
-
-export const checklistsDueCountdown = async (now: Date) => {
-  const localHour = new Date(now.getTime() + env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * MINUTE_MS).getUTCHours();
-  if (localHour < DUE_COUNTDOWN_FROM_HOUR) return;
-  const today = orgLocalDate(now);
-  const todayStartUtc = new Date(Date.parse(`${today}T00:00:00.000Z`) - env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * MINUTE_MS);
-  const daysLeftSql = sql<number>`DATEDIFF(${checklistInstances.periodStart}, ${today})`;
-  const rows = await db.select({ id: checklistInstances.id, title: checklistInstances.title, periodStart: checklistInstances.periodStart, daysLeft: daysLeftSql })
-    .from(checklistInstances).where(and(
-      parentNotDeletedExpr, unfinishedRun,
-      notInArray(checklistInstances.recurrence, ['DAILY', 'ONE_TIME']),
-      inArray(checklistInstances.verificationStatus, ['NOT_SUBMITTED', 'REJECTED']),
-      sql`${daysLeftSql} IN (${sql.join(DUE_COUNTDOWN_DAYS.map((d) => sql`${d}`), sql`, `)})`,
-      sql`${daysLeftSql} < ${checklistInstances.earlyDays}`,
-      lt(checklistInstances.upcomingNotifiedAt, todayStartUtc),
-      or(isNull(checklistInstances.dueNoticeDaysLeft), sql`${checklistInstances.dueNoticeDaysLeft} > ${daysLeftSql}`),
-    )).limit(BATCH);
-  if (!rows.length) return;
-  const people = await assigneesOfRuns(rows.map((r) => r.id));
-  const sent: typeof rows = [];
-  try {
-    await forEachLimit(rows, NOTIFY_PARALLEL, async (r) => {
-      await notificationService.notifyChecklistDueCountdown({
-        _id: r.id, title: r.title, assigneeIds: people.get(r.id) ?? [], daysLeft: Number(r.daysLeft), dueOn: DUE_DAY_FMT.format(r.periodStart),
-      });
-      sent.push(r);
-    });
-  } finally {
-    for (const [daysLeft, ids] of groupValues(sent, (r) => Number(r.daysLeft), (r) => r.id)) {
-      await db.update(checklistInstances).set({ dueNoticeDaysLeft: daysLeft }).where(inArray(checklistInstances.id, ids));
-    }
-  }
 };
 
 /** Hours before midnight when an exhibition run gets a "closes tonight" reminder: on the last day, or every day when it resets daily. */
@@ -242,13 +190,13 @@ const EXHIBITION_HEADS_UP_TYPE = 'CHECKLIST_EXHIBITION_TOMORROW';
 // "due soon" reminder never fires for it. This one does, on the evening its run closes: the exhibition's last day, or
 // every exhibition day for a checklist that starts fresh each day.
 // Two notices that evening: one 6 hours before midnight and a final one 2 hours before, both only for
-// runs still unfinished. Exhibition runs have no late window, so lateReminderNotifiedAt is free to mark the final one.
+// runs still to be submitted. Exhibition runs have no late window, so lateReminderNotifiedAt is free to mark the final one.
 // Inside the last 2 hours only the final notice goes, so nobody gets both at once.
 const EXHIBITION_FINAL_CALL_HOURS = 2;
 const exhibitionClosingNotice = (finalCall: boolean) => async (now: Date) => {
   const flag = finalCall ? checklistInstances.lateReminderNotifiedAt : checklistInstances.dueSoonNotifiedAt;
   const rows = await db.select().from(checklistInstances).where(and(
-    isNull(flag), isNull(checklistInstances.cutoffTime), isNull(checklistInstances.lateUntilTime), parentNotDeletedExpr, unfinishedRun,
+    isNull(flag), isNull(checklistInstances.cutoffTime), isNull(checklistInstances.lateUntilTime), parentNotDeletedExpr, notSubmittedRunSql,
     eq(checklistInstances.recurrence, 'DAILY'),
     or(
       sql`${checklistInstances.periodEnd} > DATE_ADD(${checklistInstances.periodStart}, INTERVAL 1 DAY)`,
@@ -355,7 +303,7 @@ const headsAllOnLeaveCheck = (now: Date) => {
     if (!departmentId) return false;
     const cached = known.get(departmentId);
     if (cached !== undefined) return cached;
-    const heads = await activeDepartmentHeadIds(departmentId, []);
+    const heads = await departmentHeadIds([departmentId]);
     const away = heads.length ? await leaveUserIdsOn(orgLocalDate(now), heads) : new Set<string>();
     const result = heads.length > 0 && away.size >= heads.length;
     known.set(departmentId, result);
@@ -588,8 +536,7 @@ export const startDueReminders = () => {
     }
     if (settings.notifyChecklistOverdueReminders) {
       await safely('checklists due soon', () => checklistsDueSoon(now), failures);
-      await safely('checklists upcoming', () => checklistsUpcoming(now), failures);
-      await safely('checklists due countdown', () => checklistsDueCountdown(now), failures);
+      await safely('pending checklists', () => sendPendingNotices(now), failures);
       await safely('checklists opened', () => checklistsOpened(now), failures);
       await safely('exhibitions closing tonight', () => exhibitionsClosingTonight(now), failures);
       await safely('exhibitions closing soon', () => exhibitionsClosingSoon(now), failures);

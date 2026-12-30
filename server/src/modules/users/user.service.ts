@@ -1,7 +1,7 @@
 import path from "node:path";
 import fs from "node:fs";
 import { db } from "../../config/db.js";
-import { users, departments, stores, dressTypes, customRoles, refreshTokens, passwordResetTokens, notifications } from "../../db/schema/core.js";
+import { users, departments, occupations, stores, dressTypes, customRoles, refreshTokens, passwordResetTokens, notifications } from "../../db/schema/core.js";
 import { eq, and, or, desc, asc, sql, inArray, ne } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 import { AppError } from "../../utils/AppError.js";
@@ -24,10 +24,13 @@ import {
 } from "./userGuards.js";
 import { userOffboardingService } from "./userOffboarding.service.js";
 import { notificationService, notifySafely } from "../notifications/notification.service.js";
-import { refreshLiveChecklistsForUsers } from "./userChecklistSync.js";
-import { isAdminOrPc, isOwnScopeRole } from "../../utils/roles.js"
+import { refreshAuditsByOccupation, refreshLiveChecklistsForUsers } from "./userChecklistSync.js";
+import { isAdminOrPc, isDepartmentHeadRole, isOwnScopeRole } from "../../utils/roles.js"
+import { inTeamOf } from "../departments/departmentTeams.js"
 import { assignEmployeeId } from "./employeeId.js";
+import { assertOccupation, carryOccupations, occupationNamed } from "../departments/occupations.js";
 import { emitOrgChanged } from "../../sockets/socket.js";
+import { invalidate } from "../../config/queryCache.js";
 
 export { assertCanDeactivate, revokeSessions };
 
@@ -51,6 +54,7 @@ const publicUserColumns = {
     dressTypeId: users.dressTypeId,
     reportsToId: users.reportsToId,
     departmentId: users.departmentId,
+    occupationId: users.occupationId,
     storeId: users.storeId,
     isActive: users.isActive,
     rank: users.rank,
@@ -73,7 +77,7 @@ const getSafeById = async (id: string) => {
 
 const userSnapshot = (u: {
     email: string; role: string; customRoleId?: string | null; isActive: boolean; firstName: string; lastName: string | null; gender: string | null; dressTypeId: string | null; reportsToId?: string | null;
-    phone: string | null; departmentId: string | null; storeId: string | null; weekOffDays: number[] | null; rank?: number | null; employeeId?: string | null; canCompleteAll?: boolean; checklistQuestionView?: boolean;
+    phone: string | null; departmentId: string | null; occupationId?: string | null; storeId: string | null; weekOffDays: number[] | null; rank?: number | null; employeeId?: string | null; canCompleteAll?: boolean; checklistQuestionView?: boolean;
 }) => ({
     email: u.email,
     role: u.role,
@@ -86,6 +90,7 @@ const userSnapshot = (u: {
     reportsToId: u.reportsToId ?? null,
     phone: u.phone,
     departmentId: u.departmentId,
+    occupationId: u.occupationId ?? null,
     storeId: u.storeId,
     weekOffDays: u.weekOffDays,
     rank: u.rank ?? null,
@@ -197,6 +202,7 @@ export const userService = {
         if (existing) throw AppError.conflict('Email already registered');
         await assertPhoneAvailable(input.phone);
         await assertOrgRefs(input.departmentId, input.storeId, input.dressTypeId);
+        await assertOccupation(input.occupationId, input.departmentId ?? null);
         await assertReportsTo(null, input.reportsToId);
 
         let role = input.role;
@@ -224,10 +230,12 @@ export const userService = {
                 storeId: input.storeId ?? null,
                 gender: input.gender ?? null,
                 dressTypeId: input.dressTypeId ?? null,
+                occupationId: input.occupationId ?? null,
                 reportsToId: input.reportsToId ?? null,
                 phone: input.phone ?? null,
                 weekOffDays: input.weekOffDays?.length ? input.weekOffDays : null,
                 rank,
+                employeeId: input.employeeId ?? null,
             });
         } catch (err) {
             throw mapDuplicateUserError(err);
@@ -244,6 +252,7 @@ export const userService = {
             actorId,
             after: userSnapshot(user),
         });
+        if (user.occupationId) await refreshAuditsByOccupation(`adding ${id}`);
         emitOrgChanged("user", user.id);
 
         return user;
@@ -295,6 +304,8 @@ export const userService = {
         if (input.phone) await assertPhoneAvailable(input.phone, id);
         await assertOrgRefs(input.departmentId, input.storeId, input.dressTypeId);
         if (input.reportsToId !== undefined) await assertReportsTo(id, input.reportsToId);
+        const nextDepartmentId = input.departmentId === undefined ? before.departmentId : input.departmentId;
+        await assertOccupation(input.occupationId, nextDepartmentId);
 
         const set: Partial<typeof users.$inferInsert> = { updatedAt: new Date() };
         if (normalizedEmail !== undefined) set.email = normalizedEmail;
@@ -304,6 +315,8 @@ export const userService = {
         if (input.dressTypeId !== undefined) set.dressTypeId = input.dressTypeId;
         if (input.reportsToId !== undefined) set.reportsToId = input.reportsToId;
         if (input.departmentId !== undefined) set.departmentId = input.departmentId;
+        if (input.occupationId !== undefined) set.occupationId = input.occupationId;
+        else if (nextDepartmentId !== before.departmentId && before.occupationId) set.occupationId = (await carryOccupations([before.occupationId], nextDepartmentId))(before.occupationId);
         if (input.storeId !== undefined) set.storeId = input.storeId;
         if (input.weekOffDays !== undefined) set.weekOffDays = input.weekOffDays;
         if (input.phone !== undefined) set.phone = input.phone;
@@ -368,13 +381,15 @@ export const userService = {
         if (!sameDays(user.weekOffDays, before.weekOffDays) || user.departmentId !== before.departmentId || user.storeId !== before.storeId) {
             await refreshLiveChecklistsForUsers([id], `updating ${id}`);
         }
+        const checkedElsewhere = user.occupationId !== before.occupationId || user.storeId !== before.storeId || user.isActive !== before.isActive;
+        if (checkedElsewhere && (user.occupationId || before.occupationId)) await refreshAuditsByOccupation(`updating ${id}`);
         emitOrgChanged("user", id);
 
         return user;
     },
 
     async bulkUpdate(input: BulkUpdateUsersInput, actorId: string) {
-        const { ids, departmentId, storeId, role } = input;
+        const { ids, departmentId, storeId, role, occupation } = input;
         await assertOrgRefs(departmentId, storeId);
 
         const { changed, orgChanged, leftTeam } = await db.transaction(async (tx) => {
@@ -390,12 +405,23 @@ export const userService = {
                 }
             }
 
+            const departmentAfter = (before: { departmentId: string | null }) => (departmentId === undefined ? before.departmentId : departmentId);
+            if (occupation && rows.some((r) => !departmentAfter(r))) throw AppError.badRequest("An occupation belongs to a department. Give everyone you picked a department first.");
+            const occupationIds = occupation ? await occupationNamed(tx, occupation, rows.map((r) => departmentAfter(r)!), actorId) : null;
+            const occupationAfter = departmentId === undefined ? null : await carryOccupations(rows.map((r) => r.occupationId), departmentId);
             const changed: string[] = [];
             const orgChanged: string[] = [];
             const leftTeam: { id: string; oldDepartmentId: string }[] = [];
             for (const before of rows) {
                 const set: Partial<typeof users.$inferInsert> = {};
-                if (departmentId !== undefined && departmentId !== before.departmentId) set.departmentId = departmentId;
+                if (departmentId !== undefined && departmentId !== before.departmentId) {
+                    set.departmentId = departmentId;
+                    if (occupationAfter) set.occupationId = occupationAfter(before.occupationId);
+                }
+                if (occupation !== undefined) {
+                    const next = occupationIds?.get(departmentAfter(before)!) ?? null;
+                    if (next !== before.occupationId || set.occupationId !== undefined) set.occupationId = next;
+                }
                 if (storeId !== undefined && storeId !== before.storeId) set.storeId = storeId;
                 if (role !== undefined && role !== before.role) {
                     set.role = role;
@@ -420,8 +446,13 @@ export const userService = {
         await invalidateAuthUsers(...changed);
         for (const id of changed) disconnectUserSockets(id);
         await refreshLiveChecklistsForUsers(orgChanged, "a bulk move");
+        if (orgChanged.length || (occupation !== undefined && changed.length)) await refreshAuditsByOccupation("a bulk change");
         for (const move of leftTeam) {
             await notifySafely(() => notificationService.notifyAssigneeMovedTeam(move.id, move.oldDepartmentId, departmentId ?? null));
+        }
+        if (occupation) {
+            await invalidate("lookup:Department");
+            emitOrgChanged("department");
         }
         if (changed.length) emitOrgChanged("user");
 
@@ -592,7 +623,7 @@ export const userService = {
 
         if (isScoped && !effectiveDepartmentId && !effectiveStoreId && !effectiveStoreIds?.length) {
             const onConditions = [eq(users.id, user.sub)];
-            if (user.departmentId) onConditions.push(eq(users.departmentId, user.departmentId))
+            if (user.departmentId) onConditions.push(isDepartmentHeadRole(user.role) ? inTeamOf(users.departmentId, user.departmentId) : eq(users.departmentId, user.departmentId))
             if (user.storeId) onConditions.push(eq(users.storeId, user.storeId))
 
             conditions.push(or(...onConditions)!)
@@ -605,9 +636,12 @@ export const userService = {
             email: users.email,
             role: users.role,
             departmentId: users.departmentId,
+            storeId: users.storeId,
             avatarUrl: users.avatarUrl,
+            occupation: occupations.name,
         })
             .from(users)
+            .leftJoin(occupations, eq(occupations.id, users.occupationId))
             .where(and(...conditions))
             .orderBy(asc(users.firstName), asc(users.lastName), asc(users.id));
     },

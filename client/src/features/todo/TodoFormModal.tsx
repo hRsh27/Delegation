@@ -3,17 +3,19 @@ import { toast } from 'sonner';
 import { haptic } from '../../lib/haptics';
 import { clearKept, readKept, writeKept } from '../../lib/keptForm';
 import { useAuth } from '../../context/AuthContext';
-import { ListTodo, Check, CalendarDays, Lock, Flag, Trash2, CircleCheck } from 'lucide-react';
-import { Button, Modal, DateRangePicker, type DateRangeValue } from '../../components';
+import { ListTodo, Check, CalendarDays, Flag, Trash2 } from 'lucide-react';
+import { Button, Modal, DatePicker, Switch } from '../../components';
 import { FormField } from '../tickets/form/FormField';
 import { QuickDueOptions } from '../tickets/form/QuickDueOptions';
-import { cn } from '@/lib/utils';
 import { TaskPriorityChipPicker } from '../tasks/TaskPriorityChipPicker';
+import { LabelsField } from '../tags/LabelsField';
+import { useTagsQuery } from '../tags/hook';
 import { useCreateTodoMutation, useUpdateTodoMutation, useDeleteTodoMutation } from './hook';
 import type { Todo, TodoPriority } from '../../api/todos';
 
 interface TodoFormModalProps {
   todo?: Todo;
+  defaultDueDate?: Date;
   onClose: () => void;
 }
 
@@ -24,17 +26,20 @@ interface KeptTodo {
   text?: string;
   priority?: TodoPriority;
   dueDate?: string | null;
+  tagIds?: string[];
 }
 
-export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
+export const TodoFormModal = ({ todo, defaultDueDate, onClose }: TodoFormModalProps) => {
   const isEdit = !!todo;
   const { user } = useAuth();
   const keptKey = `todo:${user?.id ?? 'anon'}`;
   const [kept] = useState(() => (todo ? null : readKept<KeptTodo>(keptKey)));
   const [text, setText] = useState(todo?.text ?? kept?.text ?? '');
-  const [dueDate, setDueDate] = useState<Date | null>(todo?.dueDate ? new Date(todo.dueDate) : kept?.dueDate ? new Date(kept.dueDate) : null);
+  const [dueDate, setDueDate] = useState<Date | null>(todo?.dueDate ? new Date(todo.dueDate) : defaultDueDate ?? (kept?.dueDate ? new Date(kept.dueDate) : null));
   const [priority, setPriority] = useState<TodoPriority>(todo?.priority ?? kept?.priority ?? 'medium');
   const [completed, setCompleted] = useState(todo?.completed ?? false);
+  const [tagIds, setTagIds] = useState<string[]>(todo?.tags?.map((tag) => tag.id) ?? kept?.tagIds ?? []);
+  const { data: tags = [] } = useTagsQuery();
   const [error, setError] = useState<string | null>(null);
 
   const createMut = useCreateTodoMutation();
@@ -50,11 +55,11 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
   useEffect(() => {
     if (isEdit) return undefined;
     const timer = setTimeout(() => {
-      if (text.trim()) writeKept(keptKey, { text, priority, dueDate: dueDate ? dueDate.toISOString() : null });
+      if (text.trim()) writeKept(keptKey, { text, priority, dueDate: dueDate ? dueDate.toISOString() : null, tagIds });
       else clearKept(keptKey);
     }, 400);
     return () => clearTimeout(timer);
-  }, [isEdit, keptKey, text, priority, dueDate]);
+  }, [isEdit, keptKey, text, priority, dueDate, tagIds]);
 
   useEffect(() => {
     if (!kept?.text) return;
@@ -66,6 +71,7 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
           setText('');
           setDueDate(null);
           setPriority('medium');
+          setTagIds([]);
         },
       },
     });
@@ -73,9 +79,10 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
 
   const dueIso = dueDate?.toISOString() ?? null;
   const savedDue = todo?.dueDate ? new Date(todo.dueDate).toISOString() : null;
+  const labelsChanged = tagIds.length !== (todo?.tags?.length ?? 0) || !!todo?.tags?.some((tag) => !tagIds.includes(tag.id));
   const isDirty = todo
-    ? text.trim() !== todo.text || priority !== todo.priority || completed !== todo.completed || dueIso !== savedDue
-    : text.trim().length > 0 || dueDate !== null;
+    ? text.trim() !== todo.text || priority !== todo.priority || completed !== todo.completed || dueIso !== savedDue || labelsChanged
+    : text.trim().length > 0 || (dueDate?.getTime() ?? null) !== (defaultDueDate?.getTime() ?? null);
 
   const handleDelete = () => {
     if (!todo) return;
@@ -93,12 +100,12 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
     }
     if (todo) {
       updateMut.mutate(
-        { id: todo.id, payload: { text: trimmed, priority, completed, dueDate: dueIso } },
+        { id: todo.id, payload: { text: trimmed, priority, completed, dueDate: dueIso, ...(labelsChanged ? { tagIds } : {}) } },
         { onSuccess: finish },
       );
     } else {
       createMut.mutate(
-        { text: trimmed, priority, dueDate: dueIso ?? undefined },
+        { text: trimmed, priority, dueDate: dueIso ?? undefined, tagIds },
         { onSuccess: () => { haptic('success'); finish(); } },
       );
     }
@@ -109,12 +116,16 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
   return (
     <Modal
       open
-      hideHeader
       onClose={finish}
       size="md"
+      icon={<ListTodo className="w-5 h-5" />}
       title={isEdit ? 'Edit to-do' : 'New to-do'}
       description="Only you see your to-dos."
+      hideDescriptionOnPhone={isEdit}
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
+      headerClassName="border-b-0"
+      footerClassName="border-t-0"
+      closeButtonClassName="sm:hidden"
       dirty={isDirty && !isBusy}
       footer={
         <div className="flex items-center justify-end gap-2 sm:gap-3 w-full">
@@ -135,7 +146,7 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
       }
     >
       <form id="todo-form" onSubmit={handleSubmit} className="flex flex-col gap-5 px-5 pb-4 pt-0" noValidate>
-        <FormField label="To-do" htmlFor="todo-text" icon={<ListTodo className="text-text-light" />} required error={error ?? undefined}>
+        <FormField label="What needs doing" htmlFor="todo-text" icon={<ListTodo className="text-text-light" />} required error={error ?? undefined}>
           <textarea
             id="todo-text"
             autoFocus
@@ -152,20 +163,10 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
         </FormField>
 
         {isEdit && (
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={completed}
-            onClick={() => setCompleted((v) => !v)}
-            disabled={isBusy}
-            className={cn(
-              'flex items-center gap-2.5 min-h-11 px-4 rounded-xl border t-meta font-display font-semibold text-left transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]',
-              completed ? 'border-success/40 bg-success/10 text-success' : 'border-transparent bg-surface-hover/50 text-text-secondary hover:bg-surface-hover',
-            )}
-          >
-            <CircleCheck size={16} aria-hidden="true" />
-            {completed ? 'Marked as done' : 'Mark as done'}
-          </button>
+          <div className="flex min-h-11 items-center justify-between gap-3 sm:min-h-9">
+            <label htmlFor="todo-done" className="t-label">Mark as done</label>
+            <Switch id="todo-done" checked={completed} onChange={setCompleted} disabled={isBusy} />
+          </div>
         )}
 
         <FormField
@@ -176,13 +177,11 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
           error={dueOverdue ? 'This time has already passed.' : undefined}
         >
           <QuickDueOptions value={dueDate} onPick={setDueDate} />
-          <DateRangePicker
-            tiles
-            showTime
-            hidePresets
-            dueOnly
-            value={{ from: null, to: dueDate }}
-            onChange={(range: DateRangeValue) => setDueDate(range.to)}
+          <DatePicker
+            due
+            hideQuickPicks
+            value={dueDate}
+            onChange={setDueDate}
             minDate={new Date()}
             invalid={dueOverdue}
             placeholder="Pick a day and time"
@@ -193,10 +192,7 @@ export const TodoFormModal = ({ todo, onClose }: TodoFormModalProps) => {
           <TaskPriorityChipPicker value={priority} onChange={setPriority} fullWidth />
         </FormField>
 
-        <p className="flex items-center gap-1.5 t-meta text-text-muted sm:hidden">
-          <Lock size={12} aria-hidden="true" />
-          Only you see your to-dos.
-        </p>
+        <LabelsField tags={tags} selectedIds={tagIds} onChange={setTagIds} canCreate={user?.role === 'ADMIN' || user?.role === 'PC'} />
       </form>
     </Modal>
   );

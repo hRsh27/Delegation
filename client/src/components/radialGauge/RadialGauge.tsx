@@ -19,6 +19,8 @@ interface RadialGaugeProps {
   thickness?: number;
   ticks?: number;
   showKnob?: boolean;
+  /** Circle only: fills up from empty when it first shows. */
+  fromZero?: boolean;
   ariaLabel?: string;
 }
 
@@ -34,6 +36,7 @@ export const RadialGauge = ({
   thickness = 8,
   ticks = 0,
   showKnob = false,
+  fromZero = false,
   ariaLabel,
 }: RadialGaugeProps) => {
   const baseId = useId().replace(/:/g, '');
@@ -43,8 +46,8 @@ export const RadialGauge = ({
   const isCircle = variant === 'circle';
   const clampedPercent = Math.min(Math.max(percent, 0), 100);
 
-  const [animatedPercent, setAnimatedPercent] = useState(clampedPercent);
-  const shownRef = useRef(clampedPercent);
+  const [animatedPercent, setAnimatedPercent] = useState(fromZero ? 0 : clampedPercent);
+  const shownRef = useRef(fromZero ? 0 : clampedPercent);
   const frameRef = useRef<number | null>(null);
 
   const prefersReducedMotion = usePrefersReducedMotion();
@@ -61,10 +64,11 @@ export const RadialGauge = ({
     }
 
     const duration = 650;
-    const startTime = performance.now();
+    let startTime: number | null = null;
     if (frameRef.current != null) cancelAnimationFrame(frameRef.current);
 
     const tick = (now: number) => {
+      startTime ??= now;
       const t = Math.min((now - startTime) / duration, 1);
       const eased = 1 - (1 - t) ** 3;
       const value = t < 1 ? from + (to - from) * eased : to;

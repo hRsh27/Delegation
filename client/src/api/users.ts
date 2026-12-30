@@ -9,8 +9,14 @@ export type AssignableUser = {
     email:        string;
     role:         Role;
     departmentId: string | null;
+    storeId?:     string | null;
     avatarUrl?:   string | null;
+    /** What they do, like Security. */
+    occupation?:  string | null;
 };
+
+/** A person an import can match a row to. */
+export type ImportPerson = Pick<AssignableUser, 'id' | 'email' | 'occupation'> & { name: string };
 
 export type ApiResponse<T> = { success: boolean; data: T };
 

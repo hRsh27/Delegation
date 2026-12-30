@@ -32,7 +32,7 @@ export const exceptionApi = {
 };
 
 export type AttentionLevel = 'red' | 'orange';
-export type RunState = 'submitted' | 'missed' | 'not_started' | 'in_progress' | 'to_submit' | 'sent_back' | 'upcoming';
+export type RunState = 'submitted' | 'missed' | 'not_started' | 'in_progress' | 'to_submit' | 'draft' | 'sent_back' | 'upcoming';
 export type DayState = 'done' | 'partial' | 'missed' | 'open' | 'none' | 'noExhibition';
 
 export interface PersonStatus {
@@ -49,6 +49,8 @@ export interface PersonStatus {
   notStartedRuns: number;
   inProgressRuns: number;
   toSubmitRuns: number;
+  /** Every answer is in, but the time ran out before anyone submitted it. */
+  draftRuns: number;
   sentBackRuns: number;
   closingSoon: number;
   overdueTickets: number;
@@ -65,6 +67,14 @@ export interface DayCell {
   total: number;
   missed: number;
   done: number;
+  /** Filled after the deadline. */
+  late?: number;
+  /** Of the missed ones, those with every answer in that nobody submitted. */
+  drafts?: number;
+  /** Today only: begun but not filled yet. */
+  started?: number;
+  /** Today only: not open for filling yet. */
+  upcoming?: number;
 }
 
 export interface TodayRun {
@@ -121,12 +131,33 @@ export interface HeatmapRow {
   compliancePct?: number | null;
 }
 
+export interface FillTotals {
+  due: number;
+  done: number;
+  onTime: number;
+  late: number;
+  missed: number;
+  completionPct: number | null;
+  onTimePct: number | null;
+}
+
+export interface MissedChecklist {
+  definitionId: string;
+  name: string;
+  missed: number;
+  due: number;
+}
+
 export interface FillHeatmap {
   from: string;
   to: string;
   today: string;
   days: string[];
   people: HeatmapRow[];
+  /** Each checklist once, however many people share it. */
+  totals?: FillTotals;
+  mostMissed?: MissedChecklist[];
+  worstWeekday?: { weekday: number; missed: number; due: number } | null;
 }
 
 export interface RemindResult {
@@ -178,6 +209,11 @@ export const peopleApi = {
     const path = withFilter('/exceptions/heatmap', filter);
     const sep = path.includes('?') ? '&' : '?';
     return apiFetch<{ success: boolean; data: FillHeatmap }>(`${path}${sep}from=${from}&to=${to}`).then((r) => r.data);
+  },
+  fillTotals: (from: string, to: string, filter: { departmentId?: string; storeId?: string } = {}): Promise<FillTotals> => {
+    const path = withFilter('/exceptions/heatmap/totals', filter);
+    const sep = path.includes('?') ? '&' : '?';
+    return apiFetch<{ success: boolean; data: FillTotals }>(`${path}${sep}from=${from}&to=${to}`).then((r) => r.data);
   },
   approvals: (from: string, to: string): Promise<TeamApprovals> =>
     apiFetch<{ success: boolean; data: TeamApprovals }>(`/exceptions/approvals?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`).then((r) => r.data),

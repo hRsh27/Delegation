@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { memo, type ReactElement } from 'react';
+import { memo, useContext, type ReactElement } from 'react';
 import { AlertTriangle, Camera, Check, Copy, CornerUpLeft, History, ImageOff, MessageSquareText, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ROW_PILL, ROW_PILL_NEUTRAL } from './rowPill';
@@ -30,7 +30,8 @@ import { RaiseTicketAction } from './RaiseTicketAction';
 import { WaiveAction } from './WaiveAction';
 import { complianceReason, countsAgainstCompliance, waiveNotice } from '../checklistCompliance';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
-import { ItemNumberContext } from './itemNumber';
+import { lostMarks } from '../pointsScore';
+import { AuditRunContext, ItemNumberContext } from './itemNumber';
 import { isPhotoRating } from '../photoRating';
 
 const QUESTION_NOTE_MAX = 200;
@@ -95,9 +96,9 @@ export interface DetailItemRowProps {
   isLocked: boolean;
   currentUserId: string | undefined;
   overdue: boolean;
-  selecting: boolean;
-  picked: boolean;
-  onTogglePicked: (itemId: string) => void;
+  selecting?: boolean;
+  picked?: boolean;
+  onTogglePicked?: (itemId: string) => void;
   canWaive: boolean;
   canRaiseTicket?: boolean;
   note?: string;
@@ -107,15 +108,18 @@ export interface DetailItemRowProps {
   looksRight?: boolean;
   onToggleLooksRight?: (itemId: string) => void;
   number?: number;
+  /** Locked answers fade while a run is being filled. A review keeps them fully readable. */
+  fadeLocked?: boolean;
 }
 
 export const DetailItemRow = memo(({
-  item, instanceId, canWork, isLocked, currentUserId, overdue, selecting, picked, onTogglePicked, canWaive, canRaiseTicket = false, note = '', onNoteChange, photoOnly = false, onTogglePhotoOnly, looksRight = false, onToggleLooksRight, number,
+  item, instanceId, canWork, isLocked, currentUserId, overdue, selecting = false, picked = false, onTogglePicked, canWaive, canRaiseTicket = false, note = '', onNoteChange, photoOnly = false, onTogglePhotoOnly, looksRight = false, onToggleLooksRight, number, fadeLocked = true,
 }: DetailItemRowProps) => {
   const canEdit = canWork && !isLocked;
   const inlineRemark = (item.itemType === 'YES_NO' || item.itemType === 'PASS_FAIL') && !item.isNotApplicable;
-  const remarkControl = <RemarkAddControl item={item} instanceId={instanceId} required={overdue} canEdit={canEdit} />;
-  const reason = complianceReason(item);
+  // An audit shows the mark itself, so it needs no remark and no line on what counts against compliance.
+  const audit = useContext(AuditRunContext);
+  const reason = audit ? null : complianceReason(item);
   const waived = waiveNotice(item);
   const flags = itemFlags(item);
   const photos = photoBreakdown(item);
@@ -125,10 +129,16 @@ export const DetailItemRow = memo(({
   const showPhotoRule = item.requiredImageCount > 0 && !item.isNotApplicable && (!canEdit || item.isDone) && !isPhotoRating(item);
   const suggestedReasons = itemProblems(item);
   const showPickedPanel = selecting && picked && !!onNoteChange;
-  const showActionRow = selecting || canRaiseTicket || !!item.reviewTicketId;
-  const showWaive = canWaive && (!!item.waivedAt || countsAgainstCompliance(item));
+  const showWaive = canWaive && (!!item.waivedAt || (audit ? lostMarks(item) : countsAgainstCompliance(item)));
+  const otherActions = selecting || canRaiseTicket || !!item.reviewTicketId;
+  // On its own in an audit, Waive sits beside the answers instead of taking a row.
+  const waiveInline = audit && inlineRemark && showWaive && !otherActions;
+  const showActionRow = otherActions || (showWaive && !waiveInline);
+  const inlineControl = audit
+    ? waiveInline && <WaiveAction instanceId={instanceId} item={item} />
+    : <RemarkAddControl item={item} instanceId={instanceId} required={overdue} canEdit={canEdit} />;
   // While reviewing, the add-remark button joins the action row instead of taking a row of its own.
-  const remarkInRow = showActionRow && !inlineRemark;
+  const remarkInRow = showActionRow && !inlineRemark && !audit;
   return (
     <ItemNumberContext.Provider value={number}>
       <div id={`item-${item.id}`} data-row-id={item.id} tabIndex={-1} role="group" aria-label={item.label} className={cn('flex flex-col gap-1.5 scroll-mt-4 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background', sentBack && 'relative border border-danger/35 bg-danger/[0.04] p-2 pl-3 sm:p-2.5 sm:pl-3.5 before:absolute before:inset-y-3 before:left-0 before:w-1 before:rounded-r-full before:bg-danger')}>
@@ -148,23 +158,23 @@ export const DetailItemRow = memo(({
               Needs {item.requiredImageCount} {item.requiresLivePhoto ? 'live ' : ''}{item.requiredImageCount === 1 ? 'photo' : 'photos'}.
               {' '}Has {photos.live} live{photos.gallery > 0 ? `, ${photos.gallery} from gallery` : ''}.
             </span>
-            {flags.notLive && <IconChip icon={Camera} tone="bg-warning" label="Not live" title="This question needs live camera photos, but some were picked from the gallery" />}
+            {flags.notLive && <IconChip icon={Camera} tone="bg-gold-deep" label="Not live" title="This question needs live camera photos, but some were picked from the gallery" />}
           </p>
         )}
         {(flags.reusedPhoto || flags.oldPhoto) && !item.isNotApplicable && !canEdit && (
           <p className="flex flex-wrap items-center gap-2 t-meta font-display font-medium text-danger">
             <IconChip
               icon={flags.reusedPhoto ? Copy : History}
-              tone={flags.reusedPhoto ? 'bg-danger' : 'bg-warning'}
+              tone={flags.reusedPhoto ? 'bg-alert' : 'bg-gold-deep'}
               label={flags.reusedPhoto ? 'Photo reused' : 'Old photo'}
-              title={flags.reusedPhoto ? 'This photo looks the same as one uploaded earlier for another question' : 'This photo was taken before this checklist opened'}
+              title={flags.reusedPhoto ? 'This photo looks the same as one uploaded earlier for another question' : 'This photo was taken before this opened'}
             />
-            <span className="text-text-secondary">{flags.reusedPhoto ? 'Looks the same as a photo from an earlier question. Check it is for this one.' : 'Taken before this checklist opened. Check it shows today.'}</span>
+            <span className="text-text-secondary">{flags.reusedPhoto ? 'Looks the same as a photo from an earlier question. Check it is for this one.' : 'Taken before this opened. Check it shows today.'}</span>
           </p>
         )}
         {flags.weakPhoto && !canEdit && (
           <p className="flex flex-wrap items-center gap-2 t-meta font-display font-medium">
-            <IconChip icon={ImageOff} tone="bg-warning" label="Weak photo" title="A photo looks blurry, too dark or too bright" />
+            <IconChip icon={ImageOff} tone="bg-gold-deep" label="Weak photo" title="A photo looks blurry, too dark or too bright" />
             <span className="text-text-secondary">A photo may be hard to read. Open it and check, or send this question back for a clearer one.</span>
           </p>
         )}
@@ -174,7 +184,6 @@ export const DetailItemRow = memo(({
             <span><span className="font-semibold text-text-muted">Reviewer: </span>{item.reviewRemark}</span>
           </p>
         )}
-        {selecting && !!item.definitionItemId && <PreviousAnswerPanel instanceId={instanceId} itemId={item.id} />}
         {reason && !canEdit && (
           <NoticeBanner tone="warning" icon={AlertTriangle} className="items-center p-2.5 px-3.5 font-medium">
             {reason}
@@ -198,20 +207,20 @@ export const DetailItemRow = memo(({
             </div>
           </div>
         )}
-        {showWaive && !showActionRow && (
-          <div className="flex justify-end">
-            <WaiveAction instanceId={instanceId} item={item} />
-          </div>
-        )}
-        <div className={cn('overflow-hidden rounded-2xl border bg-surface [&>*:first-child]:rounded-none [&>*:first-child]:border-0 max-sm:[&>*:first-child]:gap-2.5 max-sm:[&>*:first-child]:p-3', sentBack ? 'border-danger/30' : 'border-border/60')}>
+        <div className={cn('overflow-clip rounded-2xl border bg-surface [&>*:first-child]:rounded-none [&>*:first-child]:border-0 max-sm:[&>*:first-child]:gap-2.5 max-sm:[&>*:first-child]:p-3', !fadeLocked && '[&>*:first-child]:opacity-100', sentBack ? 'border-danger/30' : 'border-border/60')}>
           {item.isNotApplicable ? (
             <NotApplicableItemCard item={item} instanceId={instanceId} canEdit={canEdit} />
           ) : (
-            ITEM_CARD_RENDERERS[item.itemType](item, { instanceId, canWork: retaking ? false : canWork, isLocked, currentUserId, remarkControl: inlineRemark ? remarkControl : null })
+            ITEM_CARD_RENDERERS[item.itemType](item, { instanceId, canWork: retaking ? false : canWork, isLocked, currentUserId, remarkControl: inlineRemark ? inlineControl : null })
           )}
           {retaking && <RetakePhotoPanel item={item} instanceId={instanceId} />}
-          <div className="border-t border-border/50 px-3 py-1.5 sm:px-4 sm:py-2 empty:hidden">
-            <ItemRemarksField item={item} instanceId={instanceId} required={overdue} canEdit={canEdit} addInline={inlineRemark || remarkInRow} />
+          {selecting && !!item.definitionItemId && (
+            <div className="border-t border-border/50 px-3 py-0.5 sm:px-4 sm:py-1">
+              <PreviousAnswerPanel instanceId={instanceId} itemId={item.id} />
+            </div>
+          )}
+          <div className={cn('px-3 sm:px-4 empty:hidden', audit ? 'pb-3' : 'border-t border-border/50 py-1.5 sm:py-2')}>
+            <ItemRemarksField item={item} instanceId={instanceId} required={overdue && !audit} canEdit={canEdit} addInline={audit || inlineRemark || remarkInRow} />
           </div>
           {showActionRow && (
             <div className="flex items-center justify-between gap-2 border-t border-border/50 px-3 py-1.5 sm:px-4">
@@ -231,7 +240,7 @@ export const DetailItemRow = memo(({
                   <button
                     type="button"
                     aria-pressed={picked}
-                    onClick={() => onTogglePicked(item.id)}
+                    onClick={() => onTogglePicked?.(item.id)}
                     aria-label={picked ? `Sending back: ${item.label}` : `Send back: ${item.label}`}
                     title={picked ? 'Sending back' : 'Send back'}
                     className={cn(ROW_PILL, picked ? 'border-danger/40 bg-danger/10 text-danger' : ROW_PILL_NEUTRAL)}
@@ -244,7 +253,7 @@ export const DetailItemRow = memo(({
                 <button
                   type="button"
                   aria-pressed={picked}
-                  onClick={() => onTogglePicked(item.id)}
+                  onClick={() => onTogglePicked?.(item.id)}
                   aria-label={picked ? `Sending back: ${item.label}` : `Send back: ${item.label}`}
                   title={picked ? 'Sending back' : 'Send back'}
                   className={cn(ROW_PILL, picked ? 'border-danger/40 bg-danger/10 text-danger' : ROW_PILL_NEUTRAL)}
@@ -255,7 +264,7 @@ export const DetailItemRow = memo(({
               ) : <span />}
               <div className="flex items-center gap-2">
                 {remarkInRow && <RemarkAddControl item={item} instanceId={instanceId} required={overdue} canEdit={canEdit} className="rounded-full border-border bg-transparent" />}
-                {showWaive && <WaiveAction instanceId={instanceId} item={item} inRow />}
+                {showWaive && <WaiveAction instanceId={instanceId} item={item} />}
                 {(canRaiseTicket || item.reviewTicketId) && <RaiseTicketAction item={item} canRaise={canRaiseTicket} />}
               </div>
             </div>

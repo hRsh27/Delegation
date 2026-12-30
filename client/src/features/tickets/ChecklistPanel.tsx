@@ -5,14 +5,13 @@ import { FailedPhotoNote } from '../checklist/instance/FailedPhotoNote';
 import { passingPhotos } from '../checklist/photoQuality';
 import { useMemo, useState } from 'react';
 import {
-  Plus, Trash2, Loader2, CheckSquare, ChevronDown, ChevronRight,
+  Trash2, Loader2, CheckSquare, ChevronDown, ChevronRight,
   Camera, Image as ImageIcon, RotateCcw, ListChecks, AlertCircle, Library,
 } from 'lucide-react';
 import {
-  Button,
-  ChecklistItemDraftRow, emptyChecklistItemDraft, moveDraftItem, type ChecklistItemDraft,
+  Button, Combobox,
+  ChecklistItemDraftRow, AddStepButton, STEP_LIST, SmoothRows, emptyChecklistItemDraft, moveDraftItem, type ChecklistItemDraft,
 } from '../../components';
-import { DETAIL_SECTION_HEADING } from './detail/detailConstants';
 import { SmoothItem } from '../../components/smoothItem';
 import {
   useAddChecklistMutation,
@@ -409,16 +408,14 @@ export const ChecklistPanel = ({ ticketId, checklists, workerIds = [] }: Checkli
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h3 className={DETAIL_SECTION_HEADING}>
-          <ListChecks size={14} className="text-text-light" aria-hidden />
-          Checklist
-        </h3>
+        <h3 className="t-card font-display font-bold text-text">Checklist</h3>
         {isAdmin && !adding && (
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="flex items-center gap-1.5 min-h-11 sm:min-h-8 t-meta font-display font-bold text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300 transition-colors cursor-pointer px-3 rounded-lg hover:bg-primary-500/10 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 -mr-2.5 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 ease-out hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:h-11 pointer-coarse:px-3.5 pointer-coarse:-mr-3.5"
           >
+            <ListChecks size={16} aria-hidden="true" />
             Add checklist
           </button>
         )}
@@ -443,17 +440,15 @@ export const ChecklistPanel = ({ ticketId, checklists, workerIds = [] }: Checkli
                 Start from a template
               </div>
               <div className="flex items-center gap-2">
-                <select
-                  aria-label="Apply a checklist template"
+                <Combobox
                   value={templateId}
-                  onChange={e => setTemplateId(e.target.value)}
-                  className="field-box flex-1 min-w-0 sm:w-56 sm:flex-none cursor-pointer"
-                >
-                  <option value="">Select a template…</option>
-                  {templates.map(t => (
-                    <option key={t.id} value={t.id}>{t.name}</option>
-                  ))}
-                </select>
+                  onChange={setTemplateId}
+                  options={templates.map((t) => ({ value: t.id, label: t.name }))}
+                  placeholder="Choose a template"
+                  label="Checklist template"
+                  searchPlaceholder="Search templates…"
+                  className="min-w-0 flex-1 sm:w-56 sm:flex-none"
+                />
                 <Button
                   size="sm"
                   variant="secondary"
@@ -491,39 +486,30 @@ export const ChecklistPanel = ({ ticketId, checklists, workerIds = [] }: Checkli
             />
           </div>
 
-          <div className="flex flex-col gap-3">
-            <h5 className="t-meta font-display font-bold text-text-secondary">
-              Steps <span className="text-text-muted font-medium">({itemDrafts.length})</span>
+          <div className="flex flex-col gap-2">
+            <h5 className="t-label">
+              Steps <span className="font-medium tabular-nums text-text-muted">{itemDrafts.length}</span>
             </h5>
 
-            <div className="flex flex-col gap-3">
-              {itemDrafts.map((draft, i) => (
-                <ChecklistItemDraftRow
-                  key={draft.id}
-                  index={i}
-                  draft={draft}
-                  assignableUsers={assignableUsers}
-                  canRemove={itemDrafts.length > 1}
-                  onChange={patch => updateDraft(i, patch)}
-                  onRemove={() => handleRemoveDraft(i)}
-                  onMoveUp={() => setItemDrafts(d => moveDraftItem(d, i, 'up'))}
-                  onMoveDown={() => setItemDrafts(d => moveDraftItem(d, i, 'down'))}
-                  canMoveUp={i > 0}
-                  canMoveDown={i < itemDrafts.length - 1}
-                />
-              ))}
+            <div className={STEP_LIST}>
+              <SmoothRows label="Steps" items={itemDrafts} rowKey={(draft) => draft.id} className="flex flex-col divide-y divide-border/60">
+                {(draft, i) => (
+                  <ChecklistItemDraftRow
+                    index={i}
+                    draft={draft}
+                    assignableUsers={assignableUsers}
+                    canRemove={itemDrafts.length > 1}
+                    onChange={patch => updateDraft(i, patch)}
+                    onRemove={() => handleRemoveDraft(i)}
+                    onMoveUp={() => setItemDrafts(d => moveDraftItem(d, i, 'up'))}
+                    onMoveDown={() => setItemDrafts(d => moveDraftItem(d, i, 'down'))}
+                    canMoveUp={i > 0}
+                    canMoveDown={i < itemDrafts.length - 1}
+                  />
+                )}
+              </SmoothRows>
+              <AddStepButton onClick={() => setItemDrafts(d => [...d, emptyChecklistItemDraft()])} />
             </div>
-
-            <button
-              type="button"
-              onClick={() => setItemDrafts(d => [...d, emptyChecklistItemDraft()])}
-              className="group flex items-center justify-center gap-2 min-h-12 py-3 text-sm font-medium text-primary-600 bg-primary-500/5 hover:bg-primary-500/10 border-2 border-primary-200 dark:border-primary-500/30 hover:border-primary-300 rounded-xl transition-all w-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            >
-              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-500/20 text-primary-600 dark:text-primary-400 group-hover:scale-110 transition-transform">
-                <Plus size={12} strokeWidth={2.5} />
-              </span>
-              Add another step
-            </button>
           </div>
 
           {addChecklist.isError && (
@@ -550,12 +536,6 @@ export const ChecklistPanel = ({ ticketId, checklists, workerIds = [] }: Checkli
             </Button>
           </div>
         </div>
-      )}
-
-      {checklists.length === 0 && !adding && (
-        <p className="t-meta text-text-muted">
-          {isAdmin ? 'No checklist yet. Add one to track sub-tasks and required evidence.' : 'Nothing to check off on this ticket yet.'}
-        </p>
       )}
 
       {openItems.length > 0 && (

@@ -103,6 +103,8 @@ export const extraDayCovers = (extra: ExtraDayRule, person: WorkingPerson): bool
 export type WorkingDayContext<P> = {
     daily: boolean
     holiday: boolean
+    /** Departments a holiday does not stop. For their people it is a day like any other. */
+    openDepartmentIds: ReadonlySet<string>
     weekday: number
     activeWeekdays: readonly number[] | null
     extras: readonly ExtraDayRule[]
@@ -115,10 +117,12 @@ export const isScheduledDay = (ctx: Pick<WorkingDayContext<unknown>, "daily" | "
 
 export const workingPeople = <P extends WorkingPerson & { isActive: boolean }>(people: readonly P[], ctx: WorkingDayContext<P>): P[] => {
     const dayOn = isScheduledDay(ctx)
+    const openDayOn = isScheduledDay({ ...ctx, holiday: false })
     return people.filter((p) => {
         if (!p.isActive || ctx.onLeave.has(p.id)) return false
         if (ctx.extras.some((e) => extraDayCovers(e, p))) return true
-        return dayOn && (!ctx.daily || !ctx.offDaysOf(p).includes(ctx.weekday))
+        const scheduled = p.departmentId && ctx.openDepartmentIds.has(p.departmentId) ? openDayOn : dayOn
+        return scheduled && (!ctx.daily || !ctx.offDaysOf(p).includes(ctx.weekday))
     })
 }
 
@@ -137,11 +141,12 @@ export const storesWithoutAssigneesOn = (
 }
 
 export const isIdleHolidayRunFor = (
-    run: { recurrence: string; complete: boolean; storeId: string; onHoliday: boolean },
+    run: { recurrence: string; complete: boolean; storeId: string; onHoliday: boolean; staysOpen?: boolean },
     extras: readonly ExtraDayRule[],
     assignees: readonly WorkingPerson[],
 ): boolean => {
-    if (run.complete || !run.onHoliday || !holidayApplies(run.recurrence)) return false
+    // A run that stays open had its whole week or month, whatever day that ended on.
+    if (run.complete || run.staysOpen || !run.onHoliday || !holidayApplies(run.recurrence)) return false
     const covered = assignees.length
         ? extras.some((e) => assignees.some((a) => extraDayCovers(e, a)))
         : storesWithoutAssigneesOn([run.storeId], extras).length > 0

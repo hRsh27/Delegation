@@ -2,7 +2,6 @@ import React from "react";
 import { AlertCircle, CheckCircle2, type LucideIcon } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { OptionalMark } from "../input/OptionalMark";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -10,8 +9,6 @@ function cn(...inputs: ClassValue[]) {
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   label: React.ReactNode;
-  /** Adds "(optional)" after the label. */
-  optional?: boolean;
   error?: string;
   success?: string;
   icon?: LucideIcon;
@@ -24,7 +21,6 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
   (
     {
       label,
-      optional = false,
       error,
       success,
       id,
@@ -57,7 +53,6 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
             />
           )}
           {label}
-          {optional && <OptionalMark />}
         </label>
 
         <textarea

@@ -4,13 +4,13 @@ import { Avatar, ENTITY_CARD_CLASS, IconChip } from '../../components';
 import { cn } from '@/lib/utils';
 import type { LeaveEntry } from '../../api/leave';
 import { DAY, addDays, asUtc, leaveDays, leaveRange, phaseOf, stillOpenText, type LeaveActions, type LeaveViewProps } from './leaveDisplay';
+import { DecisionTimeChip } from './DecisionTimeChip';
 import { LeaveActionButtons } from './LeaveActionButtons';
 import { LeaveSection } from './LeaveSection';
 import { LeaveStatusChip } from './LeaveStatusChip';
 import { RequestCard } from './LeaveRequests';
 
 const MONTH_SHORT = new Intl.DateTimeFormat(undefined, { month: 'short', timeZone: 'UTC' });
-const FAINT = 'bg-surface-hover/80';
 const LIST_GRID = 'grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3';
 
 interface LeaveCardProps {
@@ -56,9 +56,10 @@ const LeaveCard = ({ entry, today, busy, actions }: LeaveCardProps) => {
 
         <div className="flex flex-wrap items-center gap-1.5">
           <LeaveStatusChip entry={entry} today={today} />
-          {entry.autoApproved && <IconChip icon={Timer} tone={FAINT} label="Approved automatically" />}
-          {!past && <IconChip icon={CalendarCheck2} tone={FAINT} label={`Back ${DAY.format(asUtc(addDays(entry.endDate, 1)))}`} labelClassName="tabular-nums" />}
-          {entry.reason && <IconChip icon={MessageSquareText} tone={FAINT} label={entry.reason} title={entry.reason} labelClassName="truncate" />}
+          {entry.autoApproved && <IconChip icon={Timer} tone="bg-solid-muted" label="Approved automatically" />}
+          <DecisionTimeChip entry={entry} />
+          {!past && <IconChip icon={CalendarCheck2} tone="bg-solid-muted" label={`Back ${DAY.format(asUtc(addDays(entry.endDate, 1)))}`} />}
+          {entry.reason && <IconChip icon={MessageSquareText} tone="bg-solid-muted" label={entry.reason} title={entry.reason} />}
         </div>
 
         {work && (

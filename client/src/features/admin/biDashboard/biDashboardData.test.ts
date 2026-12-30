@@ -51,11 +51,11 @@ describe('parseModule', () => {
 });
 
 describe('personOptions', () => {
-  it('lists people with work, by name, with their department as the hint', () => {
+  it('lists people with work, by name, with their designation and department under the name', () => {
     const rows = [row('Zed', 80, { departmentName: 'Sales' }), row('Amy', 70), row('Idle', null, { totalDue: 0 })];
-    expect(personOptions(rows)).toEqual([
+    expect(personOptions(rows, new Map([['Zed', 'Cashier']]))).toEqual([
       { value: 'Amy', label: 'Amy', hint: undefined },
-      { value: 'Zed', label: 'Zed', hint: 'Sales' },
+      { value: 'Zed', label: 'Zed', hint: 'Cashier · Sales' },
     ]);
   });
 });

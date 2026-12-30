@@ -4,8 +4,6 @@ import { installTapHaptics } from './lib/haptics';
 import { installAlarmToneUnlock } from './features/checklist/instance/useAlarmTone';
 import '@fontsource-variable/inter/index.css';
 import '@fontsource-variable/ibm-plex-sans/index.css';
-import '@fontsource-variable/manrope/index.css';
-import '@fontsource-variable/josefin-sans/index.css';
 import '@fontsource-variable/noto-sans-devanagari/index.css';
 import './index.css';
 import { LazyMotion } from 'framer-motion';
@@ -19,6 +17,7 @@ import { ConfirmDialogProvider } from "./components/confirmDialog"
 import { handleQueryRetry, queryRetryDelay } from './lib/queryHelpers.ts';
 import { registerServiceWorker } from './lib/pwa.ts';
 import { listenForInstallPrompt } from './lib/installPrompt';
+import { trackScreenGap } from './lib/screenGap';
 import { OfflineBanner } from './components/offlineBanner/OfflineBanner.tsx';
 
 const loadMotionFeatures = () => import('./lib/motionFeatures').then((m) => m.default);
@@ -36,6 +35,7 @@ Object.assign(globalThis, { __zod_globalConfig: { jitless: true } });
 
 registerServiceWorker();
 listenForInstallPrompt();
+trackScreenGap();
 
 if (import.meta.env.DEV) {
   document.body.classList.add('debug-screens');

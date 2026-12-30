@@ -1,6 +1,7 @@
 import type { ExplorerBlock, ExplorerRow, MatrixPeriod } from '../../../api/scores';
 import type { ScoreModule } from '../../../lib/scoreLabels';
 import { FAIR_FROM, GOOD_FROM } from '../../../lib/scoreBands';
+import { underName } from '../../../components/userMultiSelect/people';
 
 export const MODULES: readonly ScoreModule[] = ['checklist', 'ticket', 'delegation'];
 
@@ -51,11 +52,14 @@ export const trendPeriodFor = (from: string, to: string): MatrixPeriod => {
   return 'month';
 };
 
+/** Finished on time, counting work handed in on time that still waits for approval, so the outcomes add up to what was due. */
+const onTimeOf = (block: ExplorerBlock) => block.done - block.late;
+
 export interface Outcome { onTime: number; late: number; notDone: number; open: number; due: number }
 
 /** Where every due item ended up, the same four buckets for each module. */
 export const outcomeOf = (block: ExplorerBlock): Outcome => ({
-  onTime: block.onTime,
+  onTime: onTimeOf(block),
   late: block.late,
   notDone: block.notDone,
   open: block.open,
@@ -110,9 +114,9 @@ export const scoreColor = (score: number | null | undefined) => {
 
 export interface Option { value: string; label: string }
 
-/** People with work in the window, for the person picker: name first, their department as the hint. */
-export const personOptions = (rows: readonly ExplorerRow[] | undefined) =>
+/** People with work in the window, for the person picker: their designation and department under the name. */
+export const personOptions = (rows: readonly ExplorerRow[] | undefined, occupationById: ReadonlyMap<string, string | null | undefined>) =>
   (rows ?? [])
     .filter((r) => r.totalDue > 0 && !r.inactive)
-    .map((r) => ({ value: r.id, label: r.name, hint: r.departmentName || undefined }))
+    .map((r) => ({ value: r.id, label: r.name, hint: underName(occupationById.get(r.id), r.departmentName) }))
     .sort((a, b) => a.label.localeCompare(b.label));

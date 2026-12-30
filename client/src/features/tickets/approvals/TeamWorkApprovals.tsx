@@ -156,8 +156,8 @@ export const TeamWorkApprovals = () => {
 
       {!loading && !failed && (oldest !== null || withPc > 0) && (
         <ul className="flex flex-wrap gap-2" aria-label="Summary">
-          {oldest !== null && <li><IconChip icon={Clock} tone="bg-text-muted" label={`Oldest ${formatWaiting(oldest, now)}`} /></li>}
-          {withPc > 0 && <li><IconChip icon={CheckCircle2} tone="bg-success" label={`${withPc} with the final approver (PC)`} labelClassName="tabular-nums" /></li>}
+          {oldest !== null && <li><IconChip icon={Clock} tone="bg-solid-muted" label={`Oldest ${formatWaiting(oldest, now)}`} /></li>}
+          {withPc > 0 && <li><IconChip icon={CheckCircle2} tone="bg-success-strong" label={`${withPc} with the final approver (PC)`} /></li>}
         </ul>
       )}
 
@@ -170,7 +170,7 @@ export const TeamWorkApprovals = () => {
       {failed && <InlineError message="We couldn't load everything. Check your connection and try again." onRetry={refetchAll} />}
 
       {!loading && !failed && waitingTotal === 0 && (
-        <EmptyState icon={CheckCircle2} tone="success" title="All caught up" description="No requests or finished work are waiting for you. New items show up here as they come in." />
+        <EmptyState icon={CheckCircle2} tone="success" title="Nothing waiting for you" description="No new requests and no finished work to check." />
       )}
 
       {!loading && !failed && waitingTotal > 0 && filtering && visibleTotal === 0 && (
@@ -187,11 +187,10 @@ export const TeamWorkApprovals = () => {
         <section aria-label="New ticket requests" className="flex flex-col gap-3">
           <SectionTitle icon={Inbox} title="New tickets" count={visibleRequests.length} hint="Sent to your department. Nobody can start until you decide." />
           <div className={WORK_GRID_CLASS}>
-            {visibleRequests.map((ticket, index) => (
+            {visibleRequests.map((ticket) => (
               <HeadRequestRow
                 key={ticket.id}
                 ticket={ticket}
-                index={index}
                 now={now}
                 departmentName={departments?.find((d) => d.id === ticket.departmentId)?.name}
               />
@@ -204,11 +203,10 @@ export const TeamWorkApprovals = () => {
         <section aria-label="New delegation requests" className="flex flex-col gap-3">
           <SectionTitle icon={Inbox} title="New delegations" count={visibleDelegationRequests.length} hint="Given to your department. Nobody can start until you decide." />
           <div className={WORK_GRID_CLASS}>
-            {visibleDelegationRequests.map((task, index) => (
+            {visibleDelegationRequests.map((task) => (
               <HeadTaskRequestRow
                 key={task.id}
                 task={task}
-                index={index}
                 now={now}
                 raiserName={personName(task.raisedBy) ?? nameOf(task.userId)}
                 assigneeName={personName(task.assigneePerson) ?? nameOf(task.assigneeId)}
@@ -223,11 +221,10 @@ export const TeamWorkApprovals = () => {
         <section aria-label="Waiting to be claimed" className="flex flex-col gap-3">
           <SectionTitle icon={Hand} title="Waiting to be claimed" count={visibleUnclaimed.length} hint="Approved, but nobody has started. Give it to someone if it sits too long." />
           <div className={WORK_GRID_CLASS}>
-            {visibleUnclaimed.map((ticket, index) => (
+            {visibleUnclaimed.map((ticket) => (
               <UnclaimedTicketRow
                 key={ticket.id}
                 ticket={ticket}
-                index={index}
                 now={now}
                 departmentName={departments?.find((d) => d.id === ticket.departmentId)?.name}
               />
@@ -240,11 +237,11 @@ export const TeamWorkApprovals = () => {
         <section aria-label="Finished work" className="flex flex-col gap-3">
           <SectionTitle icon={CheckSquare} title="Finished work" count={visibleTasks.length} hint="Done by your team. Check it, then approve or send it back." />
           <div className={WORK_GRID_CLASS}>
-            {visibleTasks.map((task, index) => (
+            {visibleTasks.map((task) => (
               <TaskRow
                 key={task.id}
                 task={task}
-                cardIndex={index}
+                asCard
                 showHeadStage={false}
                 now={now}
                 departmentName={departments?.find((d) => d.id === task.departmentId)?.name ?? null}

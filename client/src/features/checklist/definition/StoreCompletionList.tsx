@@ -3,19 +3,19 @@ import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
 import { PANEL_CLASS } from '../../../components';
 import { useSharedNow } from '../../../lib/useSharedNow';
-import { formatPeriodSpan, getInstanceView } from '../checklistDisplay';
+import { formatPeriodSpan, getInstanceView, type InstanceView } from '../checklistDisplay';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
 type StoreState = 'done' | 'progress' | 'todo' | 'missed' | 'opens' | 'none';
 
-// Text colour for the status word and the left accent. No icons: the word carries the state.
-const STATE_LOOK: Record<StoreState, { text: string; accent: string }> = {
-  done: { text: 'text-success', accent: 'border-l-success' },
-  progress: { text: 'text-primary-700 dark:text-primary-300', accent: 'border-l-primary-500' },
-  todo: { text: 'text-text-secondary', accent: 'border-l-border-hover' },
-  missed: { text: 'text-danger', accent: 'border-l-danger' },
-  opens: { text: 'text-text-secondary', accent: 'border-l-border-hover' },
-  none: { text: 'text-text-muted', accent: 'border-l-border' },
+// Text colour for the status word. No icons: the word carries the state.
+const STATE_LOOK: Record<StoreState, { text: string }> = {
+  done: { text: 'text-success' },
+  progress: { text: 'text-primary-700 dark:text-primary-300' },
+  todo: { text: 'text-text-secondary' },
+  missed: { text: 'text-danger' },
+  opens: { text: 'text-text-secondary' },
+  none: { text: 'text-text-muted' },
 };
 
 interface StoreRow {
@@ -29,17 +29,19 @@ interface StoreRow {
   recentTotal: number;
 }
 
+const isDone = (view: InstanceView) => view.chipStatus === 'completed';
+
 const summarize = (storeId: string, name: string, runs: ChecklistInstance[], now: number): StoreRow => {
   if (!runs.length) {
     return { storeId, name, state: 'none', label: 'No run yet', period: null, href: null, recentDone: 0, recentTotal: 0 };
   }
   const views = runs.map((run) => ({ run, view: getInstanceView(run, now) }));
-  const recentDone = views.filter((v) => v.view.isComplete).length;
+  const recentDone = views.filter((v) => isDone(v.view)).length;
   const latestStart = Math.max(...runs.map((r) => new Date(r.periodStart).getTime()));
   const current = views.filter((v) => new Date(v.run.periodStart).getTime() === latestStart);
-  const doneNow = current.filter((v) => v.view.isComplete).length;
+  const doneNow = current.filter((v) => isDone(v.view)).length;
   const first = current[0]!;
-  const open = current.find((v) => !v.view.isComplete) ?? first;
+  const open = current.find((v) => !isDone(v.view)) ?? first;
   const href = `/checklists/${open.run.id}`;
   const period = formatPeriodSpan(first.run);
   const base = { storeId, name, period, href, recentDone, recentTotal: runs.length };
@@ -47,7 +49,7 @@ const summarize = (storeId: string, name: string, runs: ChecklistInstance[], now
   if (doneNow === current.length) {
     return { ...base, state: 'done', label: current.length > 1 ? `Done, all ${current.length}` : 'Done' };
   }
-  if (current.every((v) => v.view.isComplete || v.view.closed)) {
+  if (current.every((v) => isDone(v.view) || v.view.closed || v.view.draft)) {
     return { ...base, state: 'missed', label: current.length > 1 ? `Missed, ${doneNow} of ${current.length} done` : 'Missed' };
   }
   const opensOn = current.find((v) => v.view.opensOn)?.view.opensOn;
@@ -109,7 +111,7 @@ export const StoreCompletionList = memo(function StoreCompletionList({ storeIds,
               </span>
             </>
           );
-          const card = cn(PANEL_CLASS, 'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-l-4 p-3', look.accent);
+          const card = cn(PANEL_CLASS, 'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 p-3');
           return (
             <li key={row.storeId}>
               {row.href ? (

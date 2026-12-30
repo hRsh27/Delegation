@@ -9,6 +9,8 @@ import { PublicLayout } from './components/layout';
 import { useTicketSocket } from './features/tickets/useTicketSocket';
 import { useUndoShortcuts } from './lib/useUndoShortcuts';
 import { useResumeUploads } from './lib/useResumeUploads';
+import { useCameraRecovery } from './lib/useCameraRecovery';
+import { trackPageSlides } from './lib/pageSlide';
 import { useKeyboardFlag } from './lib/useKeyboardFlag';
 import { appPushPlatform, startAppPush } from './lib/nativePush';
 import { syncWebPush } from './lib/push';
@@ -73,7 +75,10 @@ const ChecklistTemplatesGrid = lazy(() => import('./features/checklist/definitio
 const ChecklistDefinitionDetail = lazy(() => import('./features/checklist/definition/ChecklistDefinitionDetail').then(m => ({ default: m.ChecklistDefinitionDetail })));
 const ChecklistBuilder = lazy(() => import('./features/checklist/definition/builder/ChecklistBuilder').then(m => ({ default: m.ChecklistBuilder })));
 const TeamChecklists = lazy(() => import('./features/checklist/instance/TeamChecklists').then(m => ({ default: m.TeamChecklists })));
+const ChecklistResponses = lazy(() => import('./features/verification/ChecklistResponses').then(m => ({ default: m.ChecklistResponses })));
 const ChecklistApprovals = lazy(() => import('./features/checklist/instance/ChecklistApprovals').then(m => ({ default: m.ChecklistApprovals })));
+const AuditHistory = lazy(() => import('./features/checklist/instance/AuditHistory').then(m => ({ default: m.AuditHistory })));
+const AuditDates = lazy(() => import('./features/checklist/instance/AuditDates').then(m => ({ default: m.AuditDates })));
 const ChecklistHistory = lazy(() => import('./features/checklist/instance/ChecklistHistory').then(m => ({ default: m.ChecklistHistory })));
 const ChecklistWeeklyReport = lazy(() => import('./features/checklist/instance/ChecklistWeeklyReport').then(m => ({ default: m.ChecklistWeeklyReport })));
 
@@ -276,7 +281,7 @@ const router = createBrowserRouter([
                 lockCategory="delegation"
                 title="Smart delegations"
                 emptyTitle="No smart delegations yet"
-                emptyDescription="Delegations created through the AI (Smart Add on the web, or the WhatsApp bot) will show up here."
+                emptyDescription="Delegations created through the AI (Smart add on the web, or the WhatsApp bot) will show up here."
               />
             ),
           },
@@ -287,8 +292,11 @@ const router = createBrowserRouter([
           { path: '/events', element: <EventList /> },
           { path: '/checklists', element: <MyChecklists /> },
           { path: '/checklists/:instanceId', element: <ChecklistInstanceDetail /> },
+          { path: '/checklists/audit-history', element: <AuditHistory /> },
+          { path: '/checklists/audit-history/:definitionId', element: <AuditDates /> },
           { path: '/dashboard', element: <Navigate to="/" replace /> },
           { path: '/checklists/approvals', element: <ChecklistApprovalsRoute /> },
+          { path: '/checklists/approvals/:definitionId', element: <ChecklistResponses /> },
           {
             element: <TeamChecklistsRoute />,
             children: [{ path: '/checklists/team', element: <TeamChecklists /> }],
@@ -420,6 +428,8 @@ const router = createBrowserRouter([
   },
 ]);
 
+trackPageSlides(router);
+
 export default function App() {
   const { user: signedInUser, isPreviewing } = useAuth();
   const pushUserId = isPreviewing ? undefined : signedInUser?.id;
@@ -431,6 +441,7 @@ export default function App() {
   useKeyboardFlag();
   useTicketSocket();
   useResumeUploads();
+  useCameraRecovery();
   useTaskSocket();
   useChecklistSocket();
   useNotificationSocket();

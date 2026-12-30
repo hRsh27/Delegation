@@ -3,7 +3,7 @@ import { Check, Clock, ListPlus, ListTree } from 'lucide-react';
 import { Button, Modal, SelectDropdown, Skeleton } from '../../components';
 import { useCategoriesQuery, useCreateManyCategoriesMutation, useDepartmentsQuery } from './hook';
 import { STARTER_CATEGORIES, normalizeCategoryName, suggestDepartmentId } from './starterCategories';
-import { formatTatHours } from './tatFormat';
+import { hoursText } from './categoryChoices';
 
 interface StarterCategoriesModalProps {
   onClose: () => void;
@@ -67,6 +67,7 @@ export const StarterCategoriesModal = ({ onClose }: StarterCategoriesModalProps)
       icon={<ListPlus className="size-5" />}
       title="Add the usual categories"
       description="Each one is added with its subcategories and due times. You can change anything later."
+      hideDescriptionOnPhone
       footer={footer}
       size="xl"
       draggable
@@ -95,7 +96,7 @@ export const StarterCategoriesModal = ({ onClose }: StarterCategoriesModalProps)
                   <span className="break-words t-card font-display font-semibold text-text">{row.name}</span>
                   <span className="inline-flex items-center gap-1 t-meta font-display text-text-muted">
                     <Clock className="size-3" aria-hidden />
-                    {row.tatHours === null ? 'Due time set per ticket' : `Due in ${formatTatHours(row.tatHours)}`}
+                    {row.tatHours === null ? 'Due time set per ticket' : `Due in ${hoursText(row.tatHours)}`}
                   </span>
                   <span className="inline-flex items-center gap-1 t-meta font-display text-text-muted tabular-nums">
                     <ListTree className="size-3" aria-hidden />

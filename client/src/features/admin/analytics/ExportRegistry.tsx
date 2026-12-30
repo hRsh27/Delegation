@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ExportMenu, type ExportMenuProps, type ExportSource } from '../../../components';
-import type { TableRows } from '../../../lib/exportTable';
+import { stackSheets, type TableRows } from '../../../lib/exportTable';
 
 interface Entry {
   id: string;
@@ -20,7 +20,7 @@ interface Registry {
 
 const RegistryContext = createContext<Registry | null>(null);
 
-const ORDER = ['overview-at-a-glance', 'overview-waiting-for-approval', 'overview-leaders', 'overview-leaderboard'];
+const ORDER = ['overview-at-a-glance', 'overview-waiting-for-approval', 'overview-departments', 'overview-stores', 'overview-leaderboard'];
 const rank = (filename: string) => {
   const index = ORDER.indexOf(filename);
   return index === -1 ? ORDER.length : index;
@@ -81,8 +81,8 @@ export const OverviewExportMenu = () => {
           let count = 0;
           for (const entry of ready) {
             const table = await entry.getRows();
-            const counted = 'rows' in table ? table : null;
-            const body: TableRows = 'rows' in table ? table.rows : table;
+            const counted = 'count' in table ? table : null;
+            const body: TableRows = 'sheets' in table ? stackSheets(table.sheets) : 'rows' in table ? table.rows : table;
             count += counted ? counted.count : Math.max(0, body.length - 1);
             if (rows.length) rows.push([]);
             rows.push([entry.label ?? entry.sheetName ?? entry.filename]);
@@ -99,6 +99,7 @@ export const OverviewExportMenu = () => {
     <ExportMenu
       aria-label="Export the figures on this page"
       disabled={!first}
+      className="h-11 rounded-xl"
       {...(first ?? { filename: 'overview', getRows: () => [] })}
       more={rest}
     />

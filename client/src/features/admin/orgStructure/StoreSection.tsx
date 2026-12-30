@@ -1,13 +1,13 @@
 import { memo, useId, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, CircleOff, Hash, Layers, Store as StoreIcon, Users as UsersIcon } from 'lucide-react';
+import { ChevronDown, Hash, Layers, Store as StoreIcon, Users as UsersIcon } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { EntityIconTile, AvatarStack } from '../../../components';
+import { EntityIconTile, AvatarStack, StatePill } from '../../../components';
 import { CardChip, ScorePill } from '../directory/orgScores';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import type { OrgMovePatch, StoreNode } from './orgStructureDisplay';
-import { fullName, isLeavingDropTarget, readDraggedUser } from './orgStructureDisplay';
+import { fullName, isLeavingDropTarget, readDraggedUser, sameDeptsOpen, withSubs } from './orgStructureDisplay';
 import { DepartmentSection } from './DepartmentSection';
 import { UserRow } from './UserRow';
 import { TreeItem, TreeList } from './TreeBranch';
@@ -44,7 +44,7 @@ const StoreSectionComponent = ({
   const [isDropTarget, setIsDropTarget] = useState(false);
   const people = useMemo(
     () =>
-      [...node.directUsers, ...node.departments.flatMap((d) => d.users)]
+      [...node.directUsers, ...withSubs(node.departments).flatMap((d) => d.users)]
         .filter((u) => u.isActive)
         .map((u) => ({ name: fullName(u), src: resolveAvatarUrl(u.avatarUrl) })),
     [node.directUsers, node.departments]
@@ -102,7 +102,7 @@ const StoreSectionComponent = ({
                 {node.store.code && <CardChip icon={Hash} label={node.store.code} />}
                 <CardChip icon={UsersIcon} tone="coral" label={`${node.activeCount} ${node.activeCount === 1 ? 'person' : 'people'}`} />
                 <CardChip icon={Layers} tone="primary" label={`${node.departments.length} ${node.departments.length === 1 ? 'department' : 'departments'}`} />
-                {!node.store.isActive && <CardChip icon={CircleOff} label="Inactive" />}
+                {!node.store.isActive && <StatePill tone="off" label="Inactive" />}
               </div>
             )}
           </div>
@@ -128,7 +128,7 @@ const StoreSectionComponent = ({
               {node.departments.length === 0 && node.directUsers.length === 0 ? (
                 <p className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-6 text-center t-meta font-display text-text-muted">
                   <Layers className="size-4 shrink-0 text-text-light" aria-hidden />
-                  This store has no departments or staff yet. Assign a department to it from People &amp; Teams.
+                  This store has no departments or staff yet. Add its first department on the Departments tab.
                 </p>
               ) : (
                 <div className="flex flex-col gap-3">
@@ -144,6 +144,7 @@ const StoreSectionComponent = ({
                         node={d}
                         isOpen={isDeptOpen(d.department.id)}
                         forceOpen={forceOpen}
+                        isDeptOpen={isDeptOpen}
                         onToggle={onToggleDept}
                         onDropUser={onDropUser}
                         onUserDragStart={onUserDragStart}
@@ -187,7 +188,7 @@ const arePropsEqual = (prev: StoreSectionProps, next: StoreSectionProps): boolea
   ) {
     return false;
   }
-  return prev.node.departments.every((d) => prev.isDeptOpen(d.department.id) === next.isDeptOpen(d.department.id));
+  return sameDeptsOpen(next.node.departments, prev.isDeptOpen, next.isDeptOpen);
 };
 
 export const StoreSection = memo(StoreSectionComponent, arePropsEqual);

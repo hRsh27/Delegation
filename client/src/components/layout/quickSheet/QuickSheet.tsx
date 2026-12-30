@@ -22,7 +22,7 @@ interface ModuleLook {
 const MODULES: Record<QuickModule, ModuleLook> = {
   '/tickets': { title: 'Tickets', icon: TicketCheck, openLabel: 'Open all tickets', create: { to: '/tickets?create=1', label: 'New ticket' } },
   '/tasks': { title: 'Delegations', icon: ClipboardList, openLabel: 'Open all delegations', create: { to: '/tasks?create=1', label: 'New delegation' } },
-  '/todo': { title: 'To-Do', icon: ListTodo, openLabel: 'Open all to-dos', create: null },
+  '/todo': { title: 'To-do', icon: ListTodo, openLabel: 'Open all to-dos', create: null },
   '/checklists': { title: 'Checklists', icon: ClipboardCheck, openLabel: 'Open all checklists', create: null },
 };
 
@@ -51,7 +51,7 @@ const QuickSheet = ({ open, module, summary, onClose }: QuickSheetProps) => {
         ref={contentRef}
         side="bottom"
         showCloseButton={false}
-        className="max-h-[88dvh] gap-0 rounded-t-2xl p-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-none"
+        className="max-h-[88dvh] gap-0 rounded-t-2xl p-0 pb-[calc(0.75rem+var(--safe-bottom))] shadow-none"
       >
         <SheetGrabHandle targetRef={contentRef} onClose={onClose} />
         <div className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-3">

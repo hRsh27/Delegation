@@ -3,6 +3,7 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FLOATING_EDGE, FLOATING_GAP, FLOATING_MOTION, FLOATING_SURFACE } from "./floating"
 
 function DropdownMenu({
   modal = false,
@@ -24,7 +25,8 @@ function DropdownMenuTrigger({
 
 function DropdownMenuContent({
   className,
-  sideOffset = 4,
+  sideOffset = FLOATING_GAP,
+  collisionPadding = FLOATING_EDGE,
   container,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
@@ -35,10 +37,11 @@ function DropdownMenuContent({
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         className={cn(
-          "z-[80] max-h-(--radix-dropdown-menu-content-available-height) min-w-[12rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto",
-          "bg-surface rounded-xl border border-border p-1.5",
-          "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 duration-150",
+          FLOATING_SURFACE,
+          "max-h-(--radix-dropdown-menu-content-available-height) min-w-[12rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto overscroll-contain p-1.5",
+          FLOATING_MOTION,
           className,
         )}
         {...props}
@@ -68,7 +71,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "relative flex cursor-pointer items-center gap-3 pointer-coarse:min-h-11 rounded-lg px-3 py-2.5 text-sm font-medium outline-none select-none transition-all duration-200 active:scale-[0.98]",
+        "relative flex cursor-pointer items-center gap-3 pointer-coarse:min-h-11 rounded-lg px-3 py-2.5 text-sm font-medium outline-none select-none transition-[color,background-color,scale] duration-100 ease-out active:scale-[0.98]",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-9",
         "text-text-secondary focus:bg-surface-hover focus:text-text",
         "data-[variant=destructive]:text-danger data-[variant=destructive]:focus:bg-danger/10 data-[variant=destructive]:focus:text-danger",
@@ -91,7 +94,7 @@ function DropdownMenuCheckboxItem({
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       className={cn(
-        "relative flex cursor-pointer items-center gap-3 pointer-coarse:min-h-11 rounded-lg py-2.5 pr-3 pl-9 text-sm font-medium outline-none select-none transition-all duration-200 active:scale-[0.98]",
+        "relative flex cursor-pointer items-center gap-3 pointer-coarse:min-h-11 rounded-lg py-2.5 pr-3 pl-9 text-sm font-medium outline-none select-none transition-[color,background-color,scale] duration-100 ease-out active:scale-[0.98]",
         "text-text-secondary focus:bg-surface-hover focus:text-text",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
@@ -130,7 +133,7 @@ function DropdownMenuRadioItem({
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       className={cn(
-        "relative flex cursor-pointer items-center gap-3 pointer-coarse:min-h-11 rounded-lg py-2.5 pr-3 pl-9 text-sm font-medium outline-none select-none transition-all duration-200 active:scale-[0.98]",
+        "relative flex cursor-pointer items-center gap-3 pointer-coarse:min-h-11 rounded-lg py-2.5 pr-3 pl-9 text-sm font-medium outline-none select-none transition-[color,background-color,scale] duration-100 ease-out active:scale-[0.98]",
         "text-text-secondary focus:bg-surface-hover focus:text-text",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
@@ -216,7 +219,7 @@ function DropdownMenuSubTrigger({
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "relative flex cursor-pointer items-center gap-3 pointer-coarse:min-h-11 rounded-lg px-3 py-2.5 text-sm font-medium outline-none select-none transition-all duration-200 active:scale-[0.98]",
+        "relative flex cursor-pointer items-center gap-3 pointer-coarse:min-h-11 rounded-lg px-3 py-2.5 text-sm font-medium outline-none select-none transition-[color,background-color,scale] duration-100 ease-out active:scale-[0.98]",
         "text-text-secondary focus:bg-surface-hover focus:text-text data-[state=open]:bg-surface-hover data-[state=open]:text-text",
         "data-[inset]:pl-9",
         className,
@@ -236,10 +239,12 @@ function DropdownMenuSubContent({
   return (
     <DropdownMenuPrimitive.SubContent
       data-slot="dropdown-menu-sub-content"
+      sideOffset={FLOATING_GAP}
+      collisionPadding={FLOATING_EDGE}
       className={cn(
-        "z-[80] min-w-[12rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden",
-        "bg-surface rounded-xl border border-border p-1.5",
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 duration-200",
+        FLOATING_SURFACE,
+        "min-w-[12rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden p-1.5",
+        FLOATING_MOTION,
         className,
       )}
       {...props}

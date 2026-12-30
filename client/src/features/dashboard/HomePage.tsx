@@ -27,6 +27,7 @@ import { usePcApprovalBuckets } from '../pc/usePcApprovalBuckets';
 import type { Ticket } from '../../api/ticket';
 
 const TeamWeekHeat = lazy(() => import('./TeamWeekHeat').then((m) => ({ default: m.TeamWeekHeat })));
+const CriticalRunsPanel = lazy(() => import('../checklist/instance/CriticalRunsPanel').then((m) => ({ default: m.CriticalRunsPanel })));
 const MyTeamCard = lazy(() => import('../attention/MyTeamCard').then((m) => ({ default: m.MyTeamCard })));
 
 const NO_TICKETS: Ticket[] = [];
@@ -142,9 +143,9 @@ export const HomePage = () => {
         className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border/60 bg-surface px-4 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 ease-out cursor-pointer hover:border-primary-500/40 hover:text-text active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
       >
         <SlidersHorizontal size={14} aria-hidden="true" />
-        Customize Home
+        Customize home
         {hiddenCount > 0 && (
-          <span className="rounded-full bg-primary-500/10 px-2 py-0.5 tabular-nums text-primary-700 dark:bg-primary-500/15 dark:text-primary-300">{hiddenCount} hidden</span>
+          <span className="tabular-nums text-text-muted">{hiddenCount} hidden</span>
         )}
       </button>
       <p className="t-meta text-text-muted">
@@ -168,6 +169,7 @@ export const HomePage = () => {
       {hasTabs ? (
         <>
           {section('stats', statSection())}
+          {dashboardView.isHod && <Suspense fallback={null}><CriticalRunsPanel /></Suspense>}
           {section('streak', <StreakGoalCard />)}
           <Suspense fallback={PANEL_FALLBACK}>
             {dashboardView.isHod && section('myTeam', <MyTeamCard />)}

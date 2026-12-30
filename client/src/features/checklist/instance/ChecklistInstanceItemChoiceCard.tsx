@@ -4,6 +4,7 @@ import { useSetChecklistInstanceItemDoneMutation } from '../hook';
 import { SelectDropdown, ToggleChip, type SelectDropdownOption } from '../../../components';
 import { ChecklistItemCardHeader } from './ChecklistItemCardHeader';
 import { ItemCardShell } from './ItemCardShell';
+import { useAskedAgain } from './useCanReopen';
 import { ItemError } from './ItemError';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 
@@ -20,7 +21,8 @@ export const ChecklistInstanceItemChoiceCard = memo(function ChecklistInstanceIt
   const editable = interactive;
   const options = useMemo(() => item.options ?? [], [item.options]);
   const textValue = item.isDone ? item.textValue ?? '' : '';
-  const previousAnswer = !item.isDone && item.textValue ? item.textValue : null;
+  const askedAgain = useAskedAgain(item);
+  const previousAnswer = askedAgain && item.textValue ? item.textValue : null;
 
   const dropdownOptions = useMemo<SelectDropdownOption<string>[]>(() => {
     const list = options.map((opt) => ({ value: opt, label: opt }));

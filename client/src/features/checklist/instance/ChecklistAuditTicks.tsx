@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { Fragment, useId, type ReactNode } from 'react';
 import { Check, Loader2, ShieldAlert, Shirt, X, type LucideIcon } from 'lucide-react';
 import { IconChip } from '../../../components';
 import { cn } from '@/lib/utils';
@@ -60,12 +60,32 @@ export const AuditDressTypePicker = ({ options, currentId, pendingId, pending, d
   );
 };
 
-export const AuditSectionHeader = ({ label, meta, action }: { label: string; meta?: ReactNode; action?: ReactNode }) => (
+interface AuditStepHeaderProps {
+  step:    number;
+  done:    boolean;
+  label:   string;
+  meta?:   ReactNode;
+  action?: ReactNode;
+}
+
+/** One numbered step of checking a person. The number turns into a green tick once the step is done. */
+export const AuditStepHeader = ({ step, done, label, meta, action }: AuditStepHeaderProps) => (
   <div className="flex items-center justify-between gap-3 min-h-8 pointer-coarse:min-h-11">
-    <p className="flex items-center gap-1.5 t-meta font-semibold text-text-secondary">
-      {label}
-      {meta && <span className="flex items-center gap-1 font-medium text-text-muted tabular-nums">{meta}</span>}
-    </p>
+    <div className="flex min-w-0 items-center gap-2">
+      <span
+        aria-hidden
+        className={cn(
+          'flex size-6 shrink-0 items-center justify-center rounded-full t-meta font-bold tabular-nums text-white transition-colors duration-150 ease-out',
+          done ? 'bg-success-strong' : 'bg-solid-muted',
+        )}
+      >
+        {done ? <Check className="size-3.5" /> : step}
+      </span>
+      <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 t-card font-display font-semibold leading-snug text-text">
+        {label}
+        {meta && <span className="t-meta font-medium text-text-muted tabular-nums">{meta}</span>}
+      </p>
+    </div>
     {action}
   </div>
 );
@@ -83,6 +103,9 @@ export const CriticalMark = ({ compact = false }: { compact?: boolean }) => (
   </span>
 );
 
+/** "Eyeliner/Kajal" may go to a new line after the slash, so a narrow box never cuts a word in half. */
+const breakAtSlash = (name: string) => name.split('/').map((part, i) => <Fragment key={i}>{i > 0 && <>/<wbr /></>}{part}</Fragment>);
+
 interface AuditTickRowProps {
   name:        string;
   checked:     boolean;
@@ -95,7 +118,7 @@ interface AuditTickRowProps {
 
 export const AuditTickRow = ({ name, checked, missing, interactive, onToggle, critical = false, points = null }: AuditTickRowProps) => {
   const className = cn(
-    'flex w-full items-center gap-3 min-h-13 sm:min-h-11 pointer-coarse:min-h-13 px-3 py-2 rounded-lg border text-left select-none',
+    'flex w-full items-center gap-2.5 min-h-13 sm:min-h-11 pointer-coarse:min-h-13 px-3 py-2 rounded-lg border text-left select-none',
     'transition-[background-color,border-color,color,transform] duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
     checked
       ? 'border-success/50 bg-success/10 dark:bg-success/15 text-text'
@@ -125,7 +148,7 @@ export const AuditTickRow = ({ name, checked, missing, interactive, onToggle, cr
   );
   const label = (
     <>
-      <span className="flex-1 min-w-0 t-card font-medium leading-snug break-words">{name}</span>
+      <span className="flex-1 min-w-0 t-card font-medium leading-snug break-words">{breakAtSlash(name)}</span>
       {points != null && (
         <span className="shrink-0 rounded-full border border-border/70 px-1.5 t-meta font-display font-semibold tabular-nums text-text-secondary">
           {points} {points === 1 ? 'pt' : 'pts'}
@@ -160,16 +183,20 @@ interface AuditCaptureButtonProps {
   onFiles: (files: FileList | null, method: CaptureMethod) => void;
   burst?:  boolean;
   limit?:  number;
+  /** The next thing to do, so it takes the main button's look. */
+  solid?:  boolean;
 }
 
-export const AuditCaptureButton = ({ icon: Icon, label, live, accept, onFiles, burst = false, limit }: AuditCaptureButtonProps) => {
+export const AuditCaptureButton = ({ icon: Icon, label, live, accept, onFiles, burst = false, limit, solid = false }: AuditCaptureButtonProps) => {
   const className = cn(
     'flex flex-1 sm:flex-none sm:min-w-32 items-center justify-center gap-2 h-12 sm:h-10 pointer-coarse:h-12 px-4 rounded-lg border t-card font-medium whitespace-nowrap',
     'cursor-pointer select-none transition-colors duration-200 ease-out active:scale-[0.985] [-webkit-tap-highlight-color:transparent]',
     'focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 focus-within:ring-offset-background',
-    live
-      ? 'border-primary-500/50 text-primary-700 dark:text-primary-300 hover:border-primary-500 hover:bg-primary-500/10'
-      : 'border-border text-text-secondary hover:border-border-hover hover:bg-surface-hover',
+    solid
+      ? 'border-transparent bg-primary-800 text-white hover:bg-primary-900 dark:bg-primary-500 dark:hover:bg-primary-400'
+      : live
+        ? 'border-primary-500/50 text-primary-700 dark:text-primary-300 hover:border-primary-500 hover:bg-primary-500/10'
+        : 'border-border text-text-secondary hover:border-border-hover hover:bg-surface-hover',
   );
   const content = (
     <>

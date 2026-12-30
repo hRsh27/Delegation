@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { rowProblem, unknownColumnsOf, userRowsFromRecords, type OrgLookup } from "./userImport.js"
 
 const lookup: OrgLookup = {
-    departments: [{ id: "d1", name: "Sales" }, { id: "d2", name: "Accounts" }],
+    departments: [{ id: "d1", name: "Sales", shortName: "Sales", storeId: null }, { id: "d2", name: "Accounts", shortName: "Accounts", storeId: null }],
     stores: [{ id: "s1", name: "Solan" }, { id: "s2", name: "Rohru" }],
     existingEmails: new Set(["old@example.com"]),
 }
@@ -11,7 +11,7 @@ const rowsOf = (records: Record<string, string>[]) => userRowsFromRecords(record
 
 describe("userRowsFromRecords", () => {
     it("maps common headers and resolves department and store by name", () => {
-        const { rows } = rowsOf([{ Name: "Asha Verma", "E-mail": "Asha@Example.com", Branch: " solan ", Team: "SALES", Mobile: "+91 98765-43210", Designation: "Manager", Sex: "F" }])
+        const { rows } = rowsOf([{ Name: "Asha Verma", "E-mail": "Asha@Example.com", Branch: " solan ", Team: "SALES", Mobile: "+91 98765-43210", Access: "Manager", Sex: "F" }])
         expect(rows[0]).toMatchObject({
             email: "asha@example.com", firstName: "Asha", lastName: "Verma", role: "MANAGER",
             departmentId: "d1", storeId: "s1", phone: "919876543210", gender: "FEMALE",
@@ -53,6 +53,32 @@ describe("userRowsFromRecords", () => {
             'Role "Wizard" is not recognised',
             "Name is missing",
         ])
+    })
+
+    it("keeps what someone does apart from what they can see", () => {
+        const { rows, unknownColumns } = rowsOf([
+            { Name: "A", Email: "a@example.com", Designation: "Sales  Assistant", Status: "Active" },
+            { Name: "B", Email: "b@example.com", Designation: "Manager", Status: "Inactive" },
+            { Name: "C", Email: "c@example.com", Designation: "Cashier", "Access level": "HOD" },
+        ])
+        expect(rows.map((r) => [r.role, r.roleMatched, r.occupation, r.left])).toEqual([
+            ["USER", true, "Sales Assistant", false],
+            ["USER", true, "Manager", true],
+            ["MANAGER", true, "Cashier", false],
+        ])
+        expect(rows.map(rowProblem)).toEqual([null, null, null])
+        expect(unknownColumns).toEqual([])
+    })
+
+    it("reads the employee ID, and points out one that is wrong or given twice", () => {
+        const { rows, unknownColumns } = rowsOf([
+            { "Emp ID": "vjs0142", Name: "A", Email: "a@example.com" },
+            { "Emp ID": "VJS0142", Name: "B", Email: "b@example.com" },
+            { "Emp ID": "VJS 7", Name: "C", Email: "c@example.com" },
+            { "Emp ID": "", Name: "D", Email: "d@example.com" },
+        ])
+        expect(rows.map((r) => [r.employeeId, r.employeeIdProblem])).toEqual([["VJS0142", null], ["VJS0142", "twice"], ["VJS 7", "invalid"], [null, null]])
+        expect(unknownColumns).toEqual([])
     })
 
     it("never maps to admin, owner or PC roles", () => {

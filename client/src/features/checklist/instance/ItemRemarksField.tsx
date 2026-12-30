@@ -6,7 +6,6 @@ import { Button, Textarea } from '../../../components';
 import { useConfirm } from '@/components/confirmDialog';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 import { hasInlineNa } from './fill/inlineNa';
-import { useReviewEdits } from './reviewEdits';
 import { useMarkNotApplicable } from './useMarkNotApplicable';
 import { cn } from '@/lib/utils';
 
@@ -23,7 +22,7 @@ type Mode = RemarkMode;
 const COPY: Record<Mode, { title: string; hint: string; placeholder: string; save: string }> = {
   remark: {
     title: 'Remark',
-    hint: 'A note for whoever reviews this checklist.',
+    hint: 'A note for whoever reviews this.',
     placeholder: 'e.g. Shelf 3 restocked from the back store',
     save: 'Save remark',
   },
@@ -42,7 +41,7 @@ const COPY: Record<Mode, { title: string; hint: string; placeholder: string; sav
 };
 
 const AUDIT_NA_COPY = {
-  hint: "Say why there's nobody to check today. The whole audit counts as done, and the reviewer sees your reason.",
+  hint: "Say why there's nobody to check today. The whole check counts as done, and the reviewer sees your reason.",
   placeholder: 'e.g. Store was closed today',
 };
 
@@ -58,7 +57,6 @@ interface RemarkDialogProps {
 export const RemarkDialog = ({ item, instanceId, mode, saved, missing, onClose }: RemarkDialogProps) => {
   const [value, setValue] = useState(saved);
   const mutation = useSetChecklistInstanceItemDoneMutation(instanceId);
-  const { record } = useReviewEdits();
   const confirm = useConfirm();
   const dirty = value.trim() !== saved;
 
@@ -77,28 +75,20 @@ export const RemarkDialog = ({ item, instanceId, mode, saved, missing, onClose }
     onClose();
   };
 
-  const save = () => {
+  const save = async () => {
     const text = value.trim();
-    if (mode === 'na') {
-      record(item);
-      mutation.mutate(
-        { itemId: item.id, isDone: true, notApplicable: true, remarks: text || undefined },
-        { onSuccess: onClose },
-      );
-      return;
+    const change = {
+      na: { isDone: true, notApplicable: true, remarks: text || undefined },
+      no: { isDone: true, booleanAnswer: 'NO' as const, remarks: text },
+      remark: { isDone: item.isDone, remarks: text || null },
+    }[mode];
+    try {
+      await mutation.mutateAsync({ itemId: item.id, ...change });
+      // Saving can swap this card for another one, so the popup is closed from here and not left to a callback that would go with it.
+      onClose();
+    } catch {
+      // The save itself says what went wrong; the popup stays open with the words in it.
     }
-    if (mode === 'no') {
-      record(item);
-      mutation.mutate(
-        { itemId: item.id, isDone: true, booleanAnswer: 'NO', remarks: text },
-        { onSuccess: onClose },
-      );
-      return;
-    }
-    mutation.mutate(
-      { itemId: item.id, isDone: item.isDone, remarks: text || null },
-      { onSuccess: onClose },
-    );
   };
 
   const baseCopy = COPY[mode];
@@ -144,7 +134,7 @@ export const RemarkDialog = ({ item, instanceId, mode, saved, missing, onClose }
           <DialogClose asChild>
             <Button type="button" variant="outline" className="pointer-coarse:h-12">Cancel</Button>
           </DialogClose>
-          <Button type="button" variant={mode === 'no' ? 'danger' : 'primary'} onClick={save} disabled={saveDisabled} isLoading={mutation.isPending} className="pointer-coarse:h-12">
+          <Button type="button" variant={mode === 'no' ? 'danger' : 'primary'} onClick={() => void save()} disabled={saveDisabled} isLoading={mutation.isPending} className="pointer-coarse:h-12">
             {removing ? 'Remove remark' : copy.save}
           </Button>
         </DialogFooter>

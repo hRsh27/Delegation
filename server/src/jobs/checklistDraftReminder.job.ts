@@ -1,11 +1,12 @@
 import { scheduleJob } from '../utils/jobTracker.js';
-import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm"
 import { db } from "../config/db.js"
 import { checklistDefinitions, checklistInstances, checklistInstanceAssignees, checklistInstanceItems, checklistInstanceReviewers } from "../db/schema/index.js"
 import { notificationService } from "../modules/notifications/notification.service.js"
 import { env } from "../config/env.js"
 import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from "../modules/checklistInstances/checklistInstance.service.js"
 import { missedFromPastDayExpr } from "../modules/checklistInstances/checklistMissedRun.js"
+import { photoOwedOn } from "../modules/checklistInstances/answerPhotoSql.js"
 import { groupValues } from "../utils/groupBy.js"
 
 const REMINDER_BATCH_SIZE = 500;
@@ -73,19 +74,20 @@ const notifyDraftInstances = async () => {
     }
 }
 
-const notifyUnsubmittedInstances = async () => {
+export const notifyUnsubmittedInstances = async () => {
     if (env.CHECKLIST_DRAFT_REMINDER_HOURS <= 0) return
 
     const rows = await db.select({
         id: checklistInstances.id,
         title: checklistInstances.title,
         storeId: checklistInstances.storeId,
+        photosMissing: sql<number>`SUM(${photoOwedOn("`ChecklistInstanceItem`", "`ChecklistInstance`")})`,
     })
         .from(checklistInstances)
         .innerJoin(checklistInstanceItems, eq(checklistInstanceItems.instanceId, checklistInstances.id))
         .where(and(
             isNull(checklistInstances.submitReminderSentAt),
-            sql`${checklistInstances.periodEnd} >= DATE_SUB(NOW(), INTERVAL 3 DAY)`,
+            or(eq(checklistInstances.staysOpen, true), sql`${checklistInstances.periodEnd} >= DATE_SUB(NOW(), INTERVAL 3 DAY)`),
             inArray(checklistInstances.verificationStatus, ["NOT_SUBMITTED", "REJECTED"]),
         ))
         .groupBy(checklistInstances.id, checklistInstances.title, checklistInstances.storeId)
@@ -106,7 +108,7 @@ const notifyUnsubmittedInstances = async () => {
     const notifiedIds: string[] = []
     for (const row of rows) {
         try {
-            await notificationService.notifyChecklistSubmitReminder({ _id: row.id, title: row.title, storeId: row.storeId, assigneeIds: assigneeIdsByInstance.get(row.id) ?? [] })
+            await notificationService.notifyChecklistSubmitReminder({ _id: row.id, title: row.title, storeId: row.storeId, assigneeIds: assigneeIdsByInstance.get(row.id) ?? [], photosMissing: Number(row.photosMissing) })
             notifiedIds.push(row.id)
         } catch (err) {
             console.error(`Checklist submit reminder failed for instance ${row.id}:`, err)
@@ -126,10 +128,10 @@ const parentNotDeleted = sql`NOT EXISTS (
     WHERE d.id = ${checklistInstances.definitionId} AND d.deletedAt IS NOT NULL
 )`
 
-export type StaleApproval = { id: string; title: string; storeId: string; waitingSince: Date; stage: 'HOD' | 'PC' | null }
+export type StaleApproval = { id: string; title: string; storeId: string; waitingSince: Date; stage: 'HOD' | 'PC' | null; isCritical: boolean }
 
 export const findStaleApprovals = async (now: Date = new Date()): Promise<{ reminders: StaleApproval[]; escalations: StaleApproval[] }> => {
-    const columns = { id: checklistInstances.id, title: checklistInstances.title, storeId: checklistInstances.storeId, waitingSince: checklistInstances.updatedAt, stage: checklistInstances.approvalStage }
+    const columns = { id: checklistInstances.id, title: checklistInstances.title, storeId: checklistInstances.storeId, waitingSince: checklistInstances.updatedAt, stage: checklistInstances.approvalStage, isCritical: checklistInstances.isCritical }
     const select = (hours: number, stamp: typeof checklistInstances.approvalReminderSentAt | typeof checklistInstances.approvalEscalatedAt) =>
         db.select(columns).from(checklistInstances)
             .where(and(
@@ -176,6 +178,7 @@ export const notifyStaleApprovals = async (now: Date = new Date()) => {
                     reviewerIds: reviewersBy.get(row.id) ?? [], assigneeIds: assigneesBy.get(row.id) ?? [],
                     hoursWaiting: hoursWaiting(row),
                     stage: row.stage,
+                    isCritical: row.isCritical,
                 })
                 notifiedIds.push(row.id)
             } catch (err) {

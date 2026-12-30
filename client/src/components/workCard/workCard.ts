@@ -12,10 +12,6 @@ export const WORK_CARD_TITLE_CLASS = 'min-w-0 t-section font-display font-bold l
 
 export const WORK_META_CLASS = 'min-w-0 t-meta font-medium text-text-muted line-clamp-1';
 
-export const WORK_CODE_CLASS = 'shrink-0 rounded-md bg-surface-hover px-1.5 py-0.5 t-meta font-mono font-semibold text-text-secondary';
+export const WORK_CODE_CLASS = 'shrink-0 t-meta font-medium tabular-nums text-text-light';
 
 export const WORK_TITLE_CLASS = 'min-w-0 t-card font-display font-semibold text-text tracking-tight leading-snug line-clamp-2 break-words';
-
-export const WORK_NUMBER_CLASS = 'shrink-0 t-meta font-display font-bold tabular-nums text-success';
-
-export const workNumber = (index: number) => String(index + 1).padStart(2, '0');

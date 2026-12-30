@@ -2,7 +2,6 @@ import { forwardRef, type ReactNode, type InputHTMLAttributes } from "react";
 import { AlertCircle, type LucideIcon } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { OptionalMark } from "./OptionalMark";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -10,10 +9,9 @@ function cn(...inputs: ClassValue[]) {
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: ReactNode;
-  /** Adds "(optional)" after the label. */
-  optional?: boolean;
   error?: string;
   suffix?: ReactNode;
+  /** Sits inside the field, at its start. */
   icon?: LucideIcon;
   iconClassName?: string;
   containerClassName?: string;
@@ -24,7 +22,6 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
   (
     {
       label,
-      optional = false,
       error,
       id,
       className,
@@ -49,17 +46,17 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               labelClassName
             )}
           >
-            {Icon && (
-              <Icon
-                className={cn("size-4 text-text-light group-focus-within/input:text-primary-500 transition-colors", iconClassName)}
-              />
-            )}
             {label}
-            {optional && <OptionalMark />}
           </label>
         )}
 
         <div className="relative flex items-center group">
+          {Icon && (
+            <Icon
+              aria-hidden
+              className={cn("pointer-events-none absolute left-3 size-4 text-text-light transition-colors duration-150 group-focus-within:text-primary-600 dark:group-focus-within:text-primary-300", iconClassName)}
+            />
+          )}
           <input
             id={id}
             ref={ref}
@@ -67,6 +64,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             aria-describedby={errorId}
             className={cn(
               "field-box",
+              Icon && "pl-9",
               suffix && "pr-11",
               className
             )}

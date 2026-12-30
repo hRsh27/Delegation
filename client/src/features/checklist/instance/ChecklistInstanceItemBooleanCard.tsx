@@ -1,4 +1,4 @@
-import { memo, useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useContext, useId, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { haptic } from '../../../lib/haptics';
 import { AlertTriangle, Camera, Check, CircleSlash, ImageUp, MessageSquareText, Pencil, RotateCcw, TicketPlus, BellRing, X, type LucideIcon } from 'lucide-react';
@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { cn } from '@/lib/utils';
 import { ChecklistItemCardHeader } from './ChecklistItemCardHeader';
 import { ItemCardShell } from './ItemCardShell';
+import { useAskedAgain } from './useCanReopen';
 import { ANSWER_BASE } from './answerButton';
 import { ItemError } from './ItemError';
 import { EvidenceThumb } from './EvidenceThumb';
@@ -19,8 +20,10 @@ import { FailedPhotoNote } from './FailedPhotoNote';
 import { isFailedPhoto, passingPhotos } from '../photoQuality';
 import { CaptureButton, UploadingHint } from './CaptureButton';
 import { StagedPhotoTile } from './StagedPhotoTile';
+import { actionsForAnswer, type YesNoAnswer as Answer } from './answerRules';
 import { AnswerGuide, type AnswerGuideLine } from './AnswerGuide';
 import { PhotoStatusIcon } from './PhotoStatusIcon';
+import { AuditRunContext } from './itemNumber';
 import { useStagedPhotos } from './stagedPhotos';
 import { MAX_LIVE_PHOTOS } from './cameraSupport';
 import { isFlaggedAnswer } from '../checklistDisplay';
@@ -39,8 +42,6 @@ interface ChecklistInstanceItemBooleanCardProps {
   isLocked:      boolean;
   remarkControl?: ReactNode;
 }
-
-type Answer = 'YES' | 'NO';
 
 const LABELS_BY_ITEM_TYPE: Partial<Record<ChecklistInstanceItem['itemType'], { yes: string; no: string }>> = {
   YES_NO: { yes: 'Yes', no: 'No' },
@@ -87,18 +88,23 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
   const staging = useStagedPhotos();
   const labels = LABELS_BY_ITEM_TYPE[item.itemType] ?? LABELS_BY_ITEM_TYPE.YES_NO!;
   const interactive = canWork && !isLocked;
+  const audit = useContext(AuditRunContext);
+  // Yes and No save on the tap. The photo is added on the card at any time before submitting, so it never holds up the answer.
+  // A reviewer correcting an answer isn't at the store, so they get no camera here.
+  const photoLater = !edits.reviewing;
 
-  const yesActions = item.yesActions ?? [];
-  const noActions = item.noActions ?? [];
+  // An audit asks for no reason: a wrong answer simply loses its marks.
+  const followUps = (value: Answer) => actionsForAnswer(item, value).filter((action) => !audit || action !== 'ASK_REASON');
+  const yesActions = followUps('YES');
+  const noActions = followUps('NO');
   const actionsFor = (value: Answer) => (value === 'YES' ? yesActions : noActions);
-  const photoRequiredOnYesAnyway = noActions.includes('REQUIRE_PHOTO');
-  const isTriggering = (value: Answer) => actionsFor(value).length > 0 || (value === 'YES' && photoRequiredOnYesAnyway);
-  const requiresReasonToSave = (value: Answer) => actionsFor(value).includes('ASK_REASON');
+  const opensSheet = (value: Answer) => actionsFor(value).includes('ASK_REASON');
 
   const [pendingAnswer, setPendingAnswer] = useState<Answer | null>(null);
   const [justPicked, setJustPicked] = useState<Answer | null>(null);
   const [editingSaved, setEditingSaved] = useState(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const sheetAnswer = useRef<Answer | null>(null);
   const baselinePhotos = useRef<ReadonlySet<string>>(new Set());
   const [reasonDraft, setReasonDraft] = useState(item.conditionalReasonValue ?? '');
   const [naOpen, setNaOpen] = useState(false);
@@ -109,13 +115,10 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
   const savedAnswerNow = item.isDone && !item.isNotApplicable ? item.booleanAnswer : null;
   if (justPicked && (savedAnswerNow === justPicked || item.isNotApplicable)) setJustPicked(null);
   const shownAnswer = pendingAnswer ?? justPicked ?? savedAnswerNow;
-  const activeActions = shownAnswer === 'YES' && photoRequiredOnYesAnyway && !yesActions.includes('REQUIRE_PHOTO')
-    ? [...yesActions, 'REQUIRE_PHOTO' as const]
-    : shownAnswer ? actionsFor(shownAnswer) : [];
-  const needsPhoto = activeActions.includes('REQUIRE_PHOTO') || (shownAnswer === 'YES' && photoRequiredOnYesAnyway);
+  const activeActions = shownAnswer ? actionsFor(shownAnswer) : [];
+  const needsPhoto = activeActions.includes('REQUIRE_PHOTO');
   const needsReason = activeActions.includes('ASK_REASON');
-  const photoOnSomeAnswer = yesActions.includes('REQUIRE_PHOTO') || noActions.includes('REQUIRE_PHOTO') || photoRequiredOnYesAnyway;
-  const showPhotoIcon = needsPhoto || (interactive && !shownAnswer && photoOnSomeAnswer);
+  const photoOnSomeAnswer = yesActions.includes('REQUIRE_PHOTO') || noActions.includes('REQUIRE_PHOTO');
   const conditionalPurpose = shownAnswer ? (`CONDITIONAL_${shownAnswer}` as const) : null;
   const images = (item.images ?? []).filter((img) => img.purpose === conditionalPurpose);
   const sessionPhotos = images.filter((img) => !baselinePhotos.current.has(img.id));
@@ -126,6 +129,11 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
   const hasPhotoInRound = passingInRound > 0;
   const photoRoom = Math.max(0, Math.min(item.maxImageCount ?? MAX_LIVE_PHOTOS, MAX_LIVE_PHOTOS) - passingInRound);
   const photoReady = !needsPhoto || passingPhotos(images).length > 0;
+  const canAddHere = interactive && !photoLater && pendingAnswer === null && photoRoom > 0;
+  const capturesHere = interactive && (photoLater ? pendingAnswer === null : pendingAnswer !== null);
+  // In an audit the photo buttons under the answer already say it is needed.
+  const showPhotoIcon = needsPhoto ? !(audit && capturesHere) : interactive && !shownAnswer && photoOnSomeAnswer;
+  const showPhotos = needsPhoto && !(photoLater && pendingAnswer !== null);
   const readyToSave = pendingAnswer !== null && reasonReady;
 
   const discardSession = () => {
@@ -136,19 +144,24 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
   const { mutate: mutateDone, isPending: saving } = setItemDone;
   const { isPending: uploading } = uploadImages;
   const itemId = item.id;
+  const openEditor = (answer: Answer) => {
+    sheetAnswer.current = answer;
+    setPendingAnswer(answer);
+  };
   const closeEditor = useCallback(() => {
+    sheetAnswer.current = null;
     setEditingSaved(false);
     setPendingAnswer(null);
   }, []);
-  const { record } = edits;
   const save = useCallback((answer: Answer, reason: string | undefined) => {
-    record(item);
     setJustPicked(answer);
+    // Typed words stay on screen until they are safely saved; a photo is already saved, so its sheet can go now.
+    if (!reason) closeEditor();
     mutateDone(
       { itemId, isDone: true, booleanAnswer: answer, conditionalReasonValue: reason },
-      { onSuccess: closeEditor, onError: () => setJustPicked(null) },
+      { onSuccess: () => { if (reason) closeEditor(); }, onError: () => setJustPicked(null) },
     );
-  }, [record, item, mutateDone, itemId, closeEditor]);
+  }, [mutateDone, itemId, closeEditor]);
 
   const savedDone = item.isDone;
   const savedAnswer = item.booleanAnswer;
@@ -161,13 +174,13 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
     save(answer, reason);
   }, [savedDone, savedAnswer, savedReasonText, save, closeEditor]);
 
-  const startEditReason = () => {
+  const editSaved = () => {
     if (!interactive || !item.isDone || !item.booleanAnswer) return;
     haptic('tap');
     baselinePhotos.current = new Set(images.map((img) => img.id));
     setReasonDraft(item.conditionalReasonValue ?? '');
     setEditingSaved(true);
-    setPendingAnswer(item.booleanAnswer);
+    openEditor(item.booleanAnswer);
   };
 
   const pickAnswer = (value: Answer) => {
@@ -180,7 +193,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
       return;
     }
     if (!pendingAnswer && item.isDone && item.booleanAnswer === value) return;
-    if (value === 'NO' && !isTriggering('NO') && !edits.reviewing) {
+    if (value === 'NO' && noActions.length === 0 && !edits.reviewing && !audit) {
       if (pendingAnswer !== null) {
         discardSession();
         closeEditor();
@@ -188,12 +201,12 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
       setNoOpen(true);
       return;
     }
-    if (requiresReasonToSave(value)) {
+    if (opensSheet(value)) {
       if (pendingAnswer === null) baselinePhotos.current = new Set(images.map((img) => img.id));
       else discardSession();
       setReasonDraft(item.booleanAnswer === value ? item.conditionalReasonValue ?? '' : '');
       setEditingSaved(false);
-      setPendingAnswer(value);
+      openEditor(value);
       return;
     }
     if (pendingAnswer !== null) {
@@ -214,20 +227,35 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
         : 'This question already has the most photos it allows.');
     }
     if (fits.length === 0) return;
+    const sheetFor = pendingAnswer;
     staging.stage(fits);
     uploadImages.mutate(
       { itemId: item.id, files: fits, captureMethod, purpose: conditionalPurpose, pickBatch: staging.takeBatch },
-      { onSettled: staging.clear },
+      {
+        onSuccess: (saved) => {
+          if (!sheetFor) return;
+          const clear = passingPhotos(saved);
+          if (sheetAnswer.current !== sheetFor) {
+            // They cancelled while it was uploading, so the photo goes too.
+            for (const img of clear) deleteImage.mutate(img.id);
+            return;
+          }
+          if (!needsReason && clear.length > 0) commit(sheetFor, undefined);
+        },
+        onSettled: staging.clear,
+      },
     );
   };
 
   const savedReason = pendingAnswer === null && item.isDone ? item.conditionalReasonValue : null;
-  const showFollowUp = pendingAnswer !== null || (item.isDone && isTriggering((item.booleanAnswer ?? 'YES') as Answer) && (needsReason || needsPhoto)) || !!savedReason;
-  const previousAnswer = !item.isDone && !pendingAnswer && item.booleanAnswer ? (item.booleanAnswer === 'YES' ? labels.yes : labels.no) : null;
-  const flagged = item.isDone && isFlaggedAnswer(item);
+  const showFollowUp = pendingAnswer !== null || (item.isDone && (needsReason || needsPhoto)) || !!savedReason;
+  const askedAgain = useAskedAgain(item);
+  const previousAnswer = askedAgain && !pendingAnswer && item.booleanAnswer ? (item.booleanAnswer === 'YES' ? labels.yes : labels.no) : null;
+  const flagged = !audit && item.isDone && isFlaggedAnswer(item);
   const resetTo = edits.original(item);
-  const canFollowUp = yesActions.length > 0 || noActions.length > 0 || photoRequiredOnYesAnyway || !!item.conditionalReasonValue;
-  const canMarkNa = interactive && !item.isDone && pendingAnswer === null && !setItemDone.isPending && item.allowNotApplicable !== false;
+  const canFollowUp = yesActions.length > 0 || noActions.length > 0 || !!item.conditionalReasonValue;
+  // An audit keeps all three answers in reach, so changing one never needs the answer cleared first.
+  const canMarkNa = interactive && (audit || !item.isDone) && pendingAnswer === null && !setItemDone.isPending && item.allowNotApplicable !== false;
 
   const pendingTone = pendingAnswer ? toneFor(accepted, pendingAnswer) : 'plain';
   const pendingLabel = pendingAnswer === 'NO' ? labels.no : labels.yes;
@@ -241,6 +269,12 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
     setReasonDraft(item.conditionalReasonValue ?? '');
   };
 
+  const isMet = (action: ChecklistConditionalAction) => (action === 'ASK_REASON' ? reasonReady : action === 'REQUIRE_PHOTO' ? photoReady : true);
+  // The sheet's title already names a single need, and on the card a reason or photo that is there speaks for itself.
+  const shownNeeds = pendingAnswer
+    ? activeActions.length > 1 && !photoLater ? activeActions : []
+    : activeActions.filter((action) => (!isMet(action) && !(capturesHere && action === 'REQUIRE_PHOTO')) || (action !== 'ASK_REASON' && action !== 'REQUIRE_PHOTO'));
+
   const followUpBody = (
     <div className="flex flex-col gap-3">
       {pendingAnswer && item.sendBackNote && (
@@ -248,18 +282,20 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
           <span className="font-semibold text-danger">Reviewer said: </span>{item.sendBackNote}
         </p>
       )}
-      <ul className="flex flex-wrap gap-1.5" aria-label="Needed for this answer">
-        {activeActions.map((action) => {
-          const { label, icon } = FOLLOW_UP[action];
-          const done = action === 'ASK_REASON' ? reasonReady : action === 'REQUIRE_PHOTO' ? photoReady : true;
-          return (
-            <li key={action}>
-              <IconChip icon={done ? Check : icon} tone={done ? 'bg-success' : 'bg-warning'} label={label} labelClassName={done ? 'text-success' : 'text-warning'} />
-            </li>
-          );
-        })}
-        {saving && <li><IconChip icon={false} label="Saving" /></li>}
-      </ul>
+      {(shownNeeds.length > 0 || saving) && (
+        <ul className="flex flex-wrap gap-1.5" aria-label="Needed for this answer">
+          {shownNeeds.map((action) => {
+            const { label, icon } = FOLLOW_UP[action];
+            const done = isMet(action);
+            return (
+              <li key={action}>
+                <IconChip icon={done ? Check : icon} tone={done ? 'bg-success-strong' : 'bg-gold-deep'} label={label} />
+              </li>
+            );
+          })}
+          {saving && <li><IconChip icon={false} label="Saving" /></li>}
+        </ul>
+      )}
 
       {(needsReason || !!savedReason) && (
         pendingAnswer ? (
@@ -280,7 +316,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
           <div className="flex items-center justify-between gap-2">
             <p className="min-w-0 flex-1 t-meta font-display italic text-text"><span className="not-italic font-semibold text-text-muted">Reason: </span>"{item.conditionalReasonValue}"</p>
             {interactive && needsReason && !!savedReason && (
-              <Button variant="ghost" size="sm" onClick={startEditReason} className="h-9 shrink-0 px-2.5" aria-label={`Edit reason: ${item.label}`}>
+              <Button variant="ghost" size="sm" onClick={editSaved} className="h-9 shrink-0 px-2.5" aria-label={`Edit reason: ${item.label}`}>
                 <Pencil size={14} aria-hidden />
                 Edit
               </Button>
@@ -289,9 +325,9 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
         )
       )}
 
-      {needsPhoto && (
+      {showPhotos && (
         <div className="flex flex-col gap-2">
-          {(images.length > 0 || staging.list.length > 0) && (
+          {(images.length > 0 || staging.list.length > 0 || canAddHere) && (
             <div className="flex flex-wrap gap-2">
               {staging.list.map((photo) => (
                 <StagedPhotoTile key={photo.url} photo={photo} onRemove={staging.remove} />
@@ -307,13 +343,24 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
                   deleting={deleteImage.isPending && deleteImage.variables === img.id}
                 />
               ))}
+              {canAddHere && (
+                <button
+                  type="button"
+                  onClick={editSaved}
+                  aria-label={`Add ${images.length > 0 ? 'another' : 'a'} photo: ${item.label}`}
+                  className="flex size-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-hover bg-surface t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 ease-out hover:border-primary-500/50 hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.97] sm:size-28 [-webkit-tap-highlight-color:transparent]"
+                >
+                  <Camera size={18} aria-hidden />
+                  Add photo
+                </button>
+              )}
             </div>
           )}
           <FailedPhotoNote count={images.length - passingPhotos(images).length} needsMore={passingPhotos(images).length === 0} />
-          {interactive && (
+          {capturesHere && (
             <div className="flex flex-col gap-2">
               <div className={cn('grid gap-2', item.requiresLivePhoto ? 'grid-cols-1' : 'grid-cols-2')}>
-                <CaptureButton icon={Camera} label={hasPhotoInRound ? 'Add photo' : 'Take photo'} ariaLabel={`${hasPhotoInRound ? 'Add another photo' : 'Take photo'}: ${item.label}`} live surface block burst limit={photoRoom} accept="image/*" disabled={uploading || photoRoom <= 0} onFiles={handleFiles} />
+                <CaptureButton icon={Camera} label={hasPhotoInRound ? 'Add photo' : 'Take photo'} ariaLabel={`${hasPhotoInRound ? 'Add another photo' : 'Take photo'}: ${item.label}`} live surface={hasPhotoInRound} block burst limit={photoRoom} accept="image/*" disabled={uploading || photoRoom <= 0} onFiles={handleFiles} />
                 {!item.requiresLivePhoto && (
                   <CaptureButton icon={ImageUp} label="Gallery" ariaLabel={`Gallery photo: ${item.label}`} live={false} surface block accept="image/*" disabled={uploading || photoRoom <= 0} onFiles={handleFiles} />
                 )}
@@ -328,7 +375,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
   );
 
   const guideLines: AnswerGuideLine[] = ([
-    ['YES', labels.yes, photoRequiredOnYesAnyway && !yesActions.includes('REQUIRE_PHOTO') ? [...yesActions, 'REQUIRE_PHOTO' as const] : yesActions],
+    ['YES', labels.yes, yesActions],
     ['NO', labels.no, noActions],
   ] as const)
     .filter(([, , actions]) => actions.length > 0)
@@ -348,11 +395,15 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
         aria-pressed={on}
         className={cn(
           ANSWER_BASE,
+          audit && accepted.length > 0 && 'flex-col gap-0 py-1 leading-tight sm:flex-row sm:gap-2',
           filled ? look.saved : on ? look.picked : look.idle,
           interactive ? 'cursor-pointer' : cn('cursor-not-allowed', !on && 'opacity-50'),
         )}
       >
         <span className="truncate">{label}</span>
+        {audit && accepted.length > 0 && (
+          <span className={cn('t-meta font-semibold tabular-nums', !on && 'text-text-muted')}>{accepted.includes(value) ? '100%' : '0%'}</span>
+        )}
       </button>
     );
   };
@@ -363,7 +414,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
         item={item}
         interactive={interactive}
         reopenPending={setItemDone.isPending}
-        onReopen={() => { closeEditor(); setReasonDraft(''); setItemDone.mutate({ itemId: item.id, isDone: false, booleanAnswer: item.booleanAnswer ?? undefined }); }}
+        onReopen={audit && !edits.reviewing ? undefined : () => { closeEditor(); setReasonDraft(''); setItemDone.mutate({ itemId: item.id, isDone: false, booleanAnswer: item.booleanAnswer ?? undefined }); }}
       />
 
       <ItemError error={setItemDone.error} fallback="Couldn't save that answer." />
@@ -372,7 +423,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
         <p className="t-meta text-text-muted">You answered {previousAnswer} last time. Please take another look and answer again.</p>
       )}
 
-      <div className="flex items-center gap-2 max-sm:pl-9">
+      <div className={cn('flex items-center gap-2', !audit && 'max-sm:pl-9')}>
         <div className={cn('grid min-w-0 flex-1 gap-1.5 sm:max-w-lg sm:gap-2', canMarkNa ? 'grid-cols-[1fr_1fr_auto] sm:grid-cols-3' : 'grid-cols-2')} role="group" aria-label={`Answer: ${item.label}`}>
           {answerButton('YES')}
           {answerButton('NO')}
@@ -428,7 +479,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
       )}
 
       {canFollowUp && pendingAnswer === null && showFollowUp && (
-        <div className="view-enter flex flex-col gap-3 rounded-xl border border-border/60 bg-surface-hover/40 p-3">
+        <div className={cn('view-enter flex flex-col gap-3 rounded-xl border border-border/60 bg-surface-hover/40 p-3', audit && 'max-sm:border-0 max-sm:bg-transparent max-sm:p-0')}>
           {followUpBody}
         </div>
       )}
@@ -442,7 +493,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
             <DialogTitle className="text-lg">{sheetTitle}</DialogTitle>
             <DialogDescription className="t-card font-medium text-text-secondary">{item.label}</DialogDescription>
           </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto">{followUpBody}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto pt-2">{followUpBody}</div>
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" disabled={saving} onClick={cancelPending} className="pointer-coarse:h-12">Cancel</Button>
             <Button
@@ -468,7 +519,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
       )}
 
       {flagged && !interactive && (
-        <IconChip icon={AlertTriangle} tone="bg-danger" label="Flagged: counts against compliance, even with a reason or photo" className="h-auto min-h-7 w-fit max-w-full py-1" labelClassName="whitespace-normal text-danger" />
+        <IconChip icon={AlertTriangle} tone="bg-alert" label="Flagged: counts against compliance, even with a reason or photo" className="h-auto min-h-7 w-fit max-w-full py-1" labelClassName="whitespace-normal" />
       )}
     </ItemCardShell>
   );

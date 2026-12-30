@@ -87,8 +87,8 @@ export const PersonChecklistView = ({
   );
 
   const goToTasks = (category: 'task' | 'issue' | 'delegation') =>
-    navigate(`/tasks?assigneeIds=${personId}&category=${category}`);
-  const goToTickets = () => navigate(`/tickets?assigneeIds=${personId}`);
+    navigate(`/tasks?assigneeIds=${personId}&category=${category}`, { viewTransition: true });
+  const goToTickets = () => navigate(`/tickets?assigneeIds=${personId}`, { viewTransition: true });
 
   const countDoneTotal = (list: Task[]) => ({ done: list.filter((t) => t.status === 'done').length, total: list.length });
   const taskStats = countDoneTotal(periodTasks.filter(CATEGORY_PREDICATES.task));
@@ -115,7 +115,7 @@ export const PersonChecklistView = ({
     ['Still open (not counted yet)', checklist?.open ?? 0],
     ['Sent back', checklist?.sentBack ?? 0],
     ['Answers checked', checklist?.answersChecked ?? 0],
-    ['Answers right % (compliance)', checklist && checklist.answersChecked > 0 ? exportWholePct(checklist.compliancePct) : null],
+    ['Compliance % (checked answers that were right)', checklist && checklist.answersChecked > 0 ? exportWholePct(checklist.compliancePct) : null],
     [],
     ['Tickets and delegations due in this period', 'Value'],
     ['Due', workDue],
@@ -124,19 +124,19 @@ export const PersonChecklistView = ({
     ['Photo proof % (delegation checklist items with their photos)', exportWholePct(photo?.photoRate)],
     [],
     ['Created in this period', 'Done', 'Created'],
-    ['Direct Task', taskStats.done, taskStats.total],
+    ['Direct task', taskStats.done, taskStats.total],
     ['Issue', issueStats.done, issueStats.total],
     ['Delegation', delegationStats.done, delegationStats.total],
     ['Ticket', ticketStats.done, ticketStats.total],
-    ['Todo Task (checklist items)', todoStats.done, todoStats.total],
+    ['To-do (checklist items)', todoStats.done, todoStats.total],
   ];
 
   const bars: CategoryBar[] = [
-    { key: 'task', label: 'Direct Task', onClick: () => goToTasks('task'), ...taskStats },
+    { key: 'task', label: 'Direct task', onClick: () => goToTasks('task'), ...taskStats },
     { key: 'issue', label: 'Issue', onClick: () => goToTasks('issue'), ...issueStats },
     { key: 'delegation', label: 'Delegation', onClick: () => goToTasks('delegation'), ...delegationStats },
     { key: 'ticket', label: 'Ticket', onClick: goToTickets, ...ticketStats },
-    { key: 'todo', label: 'Todo Task', onClick: () => navigate(`/tasks?assigneeIds=${personId}`), ...todoStats },
+    { key: 'todo', label: 'To-do', onClick: () => navigate(`/tasks?assigneeIds=${personId}`, { viewTransition: true }), ...todoStats },
   ];
 
   const workEmpty = !workLoading && !taskTotals.isPending && !taskTotals.isError
@@ -158,7 +158,7 @@ export const PersonChecklistView = ({
           aria-label="Export this person's numbers"
           disabled={reportState === 'loading'}
           filename={`${personName.toLowerCase().replace(/\s+/g, '-')}-team-overview`}
-          sheetName="Team Overview"
+          sheetName="Team overview"
           title={exportTitle({ what: `Team overview, ${personName}`, from: range.from, to: range.to, period: periodLabel, filters: { Department: departmentName } })}
           getRows={() => ({ rows: buildExportRows(), count: 11 + 4 + 5 })}
         />
@@ -192,7 +192,7 @@ export const PersonChecklistView = ({
                 hint={onTimeOfFinished !== null && m.completed < checklistDue ? `${formatWholePct(onTimeOfFinished)} of the ones filled were on time` : undefined}
               />
               <BigStat
-                label="Answers right"
+                label="Compliance"
                 value={m.answersChecked > 0 ? pctText(m.compliancePct) : null}
                 valueClassName={m.compliancePct === null ? undefined : rateToneClass(m.compliancePct)}
                 detail={m.answersChecked > 0 ? `${m.answersChecked} answers checked` : 'No scored answers'}

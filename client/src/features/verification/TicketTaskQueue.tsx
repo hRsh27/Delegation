@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Check, Loader2, CheckCircle2, SearchX, ChevronRight, Inbox } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, EmptyState, InlineError, Skeleton, useConfirm } from '../../components';
-import { WORK_CARD_CLASS, WORK_CARD_TITLE_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, WorkPill, workNumber } from '../../components/workCard';
+import { WORK_CARD_CLASS, WORK_CARD_TITLE_CLASS, WORK_META_CLASS, WorkPill } from '../../components/workCard';
 import { cn } from '@/lib/utils';
 import { approveTaskRun, approveTicketRun, rejectTaskRun, rejectTicketRun, type ChecklistCorrection } from './decisionRequests';
 import type { DecisionRequest } from './useDeferredDecisions';
@@ -10,7 +10,7 @@ import type { DecisionTarget } from './useRefreshAfterDecision';
 import { runPaced } from './pacedRun';
 import { TicketRow, TaskRow } from './TicketTaskRows';
 import { UNASSIGNED, formatWaiting, type QueueTab } from './verificationModel';
-import { ROW_GRID, rowLayoutOf, type ChecklistQueueLayout } from './checklistQueueLayout';
+import { ROW_GRID, type RowLayout } from './rowGrid';
 import { SectionTitle as SectionHeading } from './SectionTitle';
 import { summarize, taskWaitingSince, ticketWaitingSince } from './sectionStats';
 import type { Ticket } from '../../api/ticket';
@@ -23,7 +23,7 @@ interface DepartmentGroup {
   tasks: Task[];
 }
 
-const DepartmentGroupCard = ({ group, index, now, onOpen }: { group: DepartmentGroup; index: number; now: number; onOpen: (id: string) => void }) => {
+const DepartmentGroupCard = ({ group, now, onOpen }: { group: DepartmentGroup; now: number; onOpen: (id: string) => void }) => {
   const stats = summarize([...group.tickets.map(ticketWaitingSince), ...group.tasks.map(taskWaitingSince)], now);
   const meta = [group.id === UNASSIGNED ? 'No department set' : null, stats.oldest !== null ? `Oldest ${formatWaiting(stats.oldest, now)}` : null].filter(Boolean).join(' • ');
   return (
@@ -32,13 +32,10 @@ const DepartmentGroupCard = ({ group, index, now, onOpen }: { group: DepartmentG
       onClick={() => onOpen(group.id)}
       className={cn(WORK_CARD_CLASS, 'text-left', stats.late > 0 && 'border-danger/40')}
     >
-      <span className="flex min-w-0 items-center gap-2">
-        <span className={WORK_NUMBER_CLASS}>{workNumber(index)}</span>
-        <span className="ml-auto flex shrink-0">
-          {stats.late > 0 ? <WorkPill label={`${stats.late} over 24h`} tone="urgent" /> : <WorkPill label="None late" tone="success" />}
-        </span>
+      <span className="flex min-w-0 items-start justify-between gap-3">
+        <span className={WORK_CARD_TITLE_CLASS}>{group.name}</span>
+        {stats.late > 0 && <WorkPill label={`${stats.late} over 24h`} tone="urgent" />}
       </span>
-      <span className={WORK_CARD_TITLE_CLASS}>{group.name}</span>
       {meta && <span className={WORK_META_CLASS}>{meta}</span>}
       <span className="flex flex-wrap items-center gap-2">
         {group.tickets.length > 0 && <WorkPill label={`${group.tickets.length} ${group.tickets.length === 1 ? 'ticket' : 'tickets'}`} tone="active" />}
@@ -103,15 +100,14 @@ interface TicketTaskQueueProps {
     release: (ids: string[]) => void;
   };
   refresh: (target?: DecisionTarget | DecisionTarget[]) => Promise<unknown>;
-  layout: ChecklistQueueLayout;
+  layout: RowLayout;
 }
 
 export const TicketTaskQueue = ({
   tab, tickets: allTickets, tasks: allTasks, isPending, departmentId, departmentNameOf, filtersActive, hideEmpty = false, failed, onRetry, onShowAll, onOpenDepartment, onClearDepartment, onClearFilters,
   now, personNameById, decisions, refresh, layout,
 }: TicketTaskQueueProps) => {
-  const rowLayout = rowLayoutOf(layout);
-  const compact = rowLayout === 'list';
+  const compact = layout === 'list';
   const confirm = useConfirm();
   const { heldIds, schedule, hold, release } = decisions;
   const tickets = useMemo(() => allTickets.filter((t) => !heldIds.has(t.id)), [allTickets, heldIds]);
@@ -226,15 +222,15 @@ export const TicketTaskQueue = ({
     <EmptyState
       icon={CheckCircle2}
       tone="success"
-      title="All caught up"
-      description={`No ${caughtUpLabel} waiting for verification. New hand-ins show up here on their own.`}
+      title="Nothing to verify"
+      description={`No ${caughtUpLabel} are waiting right now.`}
       action={{ label: 'Show everything waiting', onClick: onShowAll, icon: Inbox }}
     />
   );
 
   if (isPending) {
     return departmentId ? (
-      <div className={ROW_GRID[rowLayout]} aria-busy="true">
+      <div className={ROW_GRID[layout]} aria-busy="true">
         <RowSkeleton />
         <RowSkeleton />
         <RowSkeleton />
@@ -254,7 +250,7 @@ export const TicketTaskQueue = ({
           <section className="flex flex-col gap-3" aria-label="Tickets and delegations by department">
             <SectionTitle title="Tickets and delegations by department" />
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-              {groups.map((g, index) => <DepartmentGroupCard key={g.id} group={g} index={index} now={now} onOpen={onOpenDepartment} />)}
+              {groups.map((g) => <DepartmentGroupCard key={g.id} group={g} now={now} onOpen={onOpenDepartment} />)}
             </div>
           </section>
         )}
@@ -293,9 +289,9 @@ export const TicketTaskQueue = ({
       {showTickets && (
         <section className="flex flex-col gap-3" aria-label="Tickets">
           <SectionHeading section="tickets" stats={ticketStats} now={now} />
-          <div className={ROW_GRID[rowLayout]}>
+          <div className={ROW_GRID[layout]}>
             {visibleTickets.length === 0 && !ticketsFailed && <div className="col-span-full"><EmptyState size="compact" icon={CheckCircle2} tone="success" title="No tickets waiting here" /></div>}
-            {visibleTickets.map((t, index) => (
+            {visibleTickets.map((t) => (
               <TicketRow
                 key={t.id}
                 ticket={t}
@@ -307,7 +303,7 @@ export const TicketTaskQueue = ({
                 selected={selectedIds.has(t.id)}
                 onToggleSelect={toggleSelect}
                 compact={compact}
-                cardIndex={compact ? undefined : index}
+                asCard={!compact}
               />
             ))}
           </div>
@@ -317,9 +313,9 @@ export const TicketTaskQueue = ({
       {showTasks && (
         <section className="flex flex-col gap-3" aria-label="Delegations">
           <SectionHeading section="delegations" stats={taskStats} now={now} />
-          <div className={ROW_GRID[rowLayout]}>
+          <div className={ROW_GRID[layout]}>
             {visibleTasks.length === 0 && !tasksFailed && <div className="col-span-full"><EmptyState size="compact" icon={CheckCircle2} tone="success" title="No delegations waiting here" /></div>}
-            {visibleTasks.map((t, index) => (
+            {visibleTasks.map((t) => (
               <TaskRow
                 key={t.id}
                 task={t}
@@ -331,7 +327,7 @@ export const TicketTaskQueue = ({
                 selected={selectedIds.has(t.id)}
                 onToggleSelect={toggleSelect}
                 compact={compact}
-                cardIndex={compact ? undefined : index}
+                asCard={!compact}
               />
             ))}
           </div>

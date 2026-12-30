@@ -14,7 +14,7 @@ import { BOARD_GROUP_LABEL, BOARD_GROUP_ICON, type BoardGroupBy } from './taskBo
 import { type TaskViewKey } from './taskViews';
 import { CARD_FIELD_CONFIG, type CardFieldKey, type CardFieldVisibility } from './cardFields';
 import { toggleValue } from '../../lib/toggleValue';
-import { labelDotClass } from '../../lib/labelColors';
+import { LabelDisc } from '../../components/tagChip';
 import { avatarColorClass } from '../../lib/avatarColors';
 import { getInitials } from '../../lib/getInitials';
 import type { Task } from '../../api/task';
@@ -63,7 +63,7 @@ export type TaskScopeKey = 'all' | 'mine' | 'byMe';
 const CATEGORY_CHIPS: { value: Exclude<CategoryFilterKey, 'all'>; label: string; icon: LucideIcon; tone: string }[] = [
   { value: 'issue', label: 'Issue', icon: AlertTriangle, tone: 'bg-danger' },
   { value: 'delegation', label: 'Delegation', icon: Send, tone: 'bg-primary-600' },
-  { value: 'task', label: 'Direct Task', icon: CheckSquare, tone: 'bg-success' },
+  { value: 'task', label: 'Direct task', icon: CheckSquare, tone: 'bg-success' },
 ];
 
 const STATUS_CHIP_KEY: Record<Task['status'], StatusChipStatus | null> = {
@@ -85,7 +85,7 @@ export const TaskOptionsDialog = ({
   hideCategory = false,
 }: TaskOptionsDialogProps) => {
   const [showAddUser, setShowAddUser] = useState(false);
-  const people = (assignableUsers ?? []).map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName ?? ''}`.trim(), first: u.firstName }));
+  const people = (assignableUsers ?? []).map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName ?? ''}`.trim(), first: u.firstName, occupation: u.occupation }));
 
   const scopeValue: TaskScopeKey = scope?.value ?? 'all';
 
@@ -104,7 +104,7 @@ export const TaskOptionsDialog = ({
             </span>
           }
         >
-          {p.first}
+          {p.first}{p.occupation && <span className="font-medium opacity-75"> · {p.occupation}</span>}
         </ChoiceChip>
       ))}
     </ChoiceWrap>
@@ -174,7 +174,7 @@ export const TaskOptionsDialog = ({
                 key={key}
                 active={fieldVisibility[key]}
                 onClick={() => onToggleField(key)}
-                lead={<ChoiceIcon icon={icon} tone={fieldVisibility[key] ? 'bg-primary-600' : 'bg-text-light'} />}
+                lead={<ChoiceIcon icon={icon} tone={fieldVisibility[key] ? 'bg-primary-600' : 'bg-solid-muted'} />}
               >
                 {label}
               </ChoiceChip>
@@ -203,7 +203,7 @@ export const TaskOptionsDialog = ({
           <ChoiceWrap>
             {STATUS_ORDER.map((s) => {
               const key = STATUS_CHIP_KEY[s];
-              const meta = key ? getStatusChipMeta(key) : { icon: FileEdit, tone: 'bg-text-light' };
+              const meta = key ? getStatusChipMeta(key) : { icon: FileEdit, tone: 'bg-solid-muted' };
               return (
                 <ChoiceChip
                   key={s}
@@ -241,7 +241,7 @@ export const TaskOptionsDialog = ({
                   key={tag.id}
                   active={filters.tagIds.includes(tag.id)}
                   onClick={() => onChange({ tagIds: toggleValue(filters.tagIds, tag.id) })}
-                  lead={<span className="flex items-center justify-center size-6 shrink-0"><span className={`size-2.5 rounded-full ${labelDotClass(tag)}`} /></span>}
+                  lead={<LabelDisc tag={tag} className="size-6" />}
                 >
                   {tag.name}
                 </ChoiceChip>

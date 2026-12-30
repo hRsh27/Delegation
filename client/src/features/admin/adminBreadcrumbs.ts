@@ -8,7 +8,7 @@ const OWN_BREADCRUMB_PATTERNS = [
   /^\/admin\/scheduled-checklists\/[^/]+$/,
 ];
 
-// The Checklist Fill page has several views behind one address, so its last crumb names the one on screen.
+// The Checklist fill page has several views behind one address, so its last crumb names the one on screen.
 const FILL_REPORT_CRUMB: Record<string, string> = { departments: 'Departments', stores: 'Stores', periods: 'Week to year' };
 
 const fillViewCrumb = (pathname: string, search: string): string | null => {
@@ -29,7 +29,7 @@ export function getAdminBreadcrumbs(pathname: string, search = ''): BreadcrumbTr
     return [DASHBOARD, ADMIN_ROOT, { label: 'Labels' }];
   }
   if (pathname === '/admin/bi') {
-    return [DASHBOARD, { label: 'Overview', to: '/admin' }, { label: 'BI Dashboard' }];
+    return [DASHBOARD, { label: 'Overview', to: '/admin' }, { label: 'BI dashboard' }];
   }
   if (pathname === '/admin/owner') {
     return [DASHBOARD, ADMIN_ROOT, { label: 'Owner view' }];
@@ -44,14 +44,14 @@ export function getAdminBreadcrumbs(pathname: string, search = ''): BreadcrumbTr
     const view = fillViewCrumb(pathname, search);
     const overview = { label: 'Overview', to: '/admin' };
     return view
-      ? [DASHBOARD, overview, { label: 'Checklist Fill', to: '/team/fill' }, { label: view }]
-      : [DASHBOARD, overview, { label: 'Checklist Fill' }];
+      ? [DASHBOARD, overview, { label: 'Checklist fill', to: '/team/fill' }, { label: view }]
+      : [DASHBOARD, overview, { label: 'Checklist fill' }];
   }
   if (pathname === '/admin/rankings') {
     return [DASHBOARD, { label: 'Overview', to: '/admin' }, { label: 'Rankings' }];
   }
   if (pathname.startsWith('/admin/scheduled-checklists')) {
-    return [DASHBOARD, ADMIN_ROOT, { label: 'Recurring Checklists' }];
+    return [DASHBOARD, ADMIN_ROOT, { label: 'Recurring checklists' }];
   }
   if (pathname.startsWith('/admin/checklist-test-data')) {
     return [DASHBOARD, ADMIN_ROOT, { label: 'Remove old runs' }];
@@ -60,28 +60,28 @@ export function getAdminBreadcrumbs(pathname: string, search = ''): BreadcrumbTr
     return [DASHBOARD, ADMIN_ROOT, { label: 'Recycle bin' }];
   }
   if (pathname.startsWith('/admin/checklist-former')) {
-    return [DASHBOARD, ADMIN_ROOT, { label: 'Former People' }];
+    return [DASHBOARD, ADMIN_ROOT, { label: 'Former people' }];
   }
   if (pathname.startsWith('/admin/system-health')) {
-    return [DASHBOARD, ADMIN_ROOT, { label: 'System Health' }];
+    return [DASHBOARD, ADMIN_ROOT, { label: 'System health' }];
   }
   if (pathname.startsWith('/admin/checklist-na')) {
     return [DASHBOARD, ADMIN_ROOT, { label: 'N/A rules' }];
   }
   if (pathname.startsWith('/admin/dress-types')) {
-    return [DASHBOARD, ADMIN_ROOT, { label: 'Dress Types' }];
+    return [DASHBOARD, ADMIN_ROOT, { label: 'Dress types' }];
   }
   if (pathname.startsWith('/admin/checklist-templates')) {
-    return [DASHBOARD, ADMIN_ROOT, { label: 'Task Templates' }];
+    return [DASHBOARD, ADMIN_ROOT, { label: 'Task templates' }];
   }
   if (pathname.startsWith('/admin/tickets')) {
     return [DASHBOARD, ADMIN_ROOT, { label: 'Tickets' }];
   }
   if (pathname.startsWith('/admin/directory')) {
-    return [DASHBOARD, ADMIN_ROOT, { label: 'People & Teams' }];
+    return [DASHBOARD, ADMIN_ROOT, { label: 'People and teams' }];
   }
   if (pathname.startsWith('/admin/org-structure')) {
-    return [DASHBOARD, ADMIN_ROOT, { label: 'Org Structure' }];
+    return [DASHBOARD, ADMIN_ROOT, { label: 'Org structure' }];
   }
   if (pathname.startsWith('/admin/reports/checklists')) {
     return [DASHBOARD, ADMIN_ROOT, { label: 'Reports', to: '/admin/reports' }, { label: 'Checklist submissions' }];
@@ -90,19 +90,13 @@ export function getAdminBreadcrumbs(pathname: string, search = ''): BreadcrumbTr
     return [DASHBOARD, ADMIN_ROOT, { label: 'Reports' }];
   }
   if (pathname.startsWith('/admin/audit-log')) {
-    return [DASHBOARD, ADMIN_ROOT, { label: 'Audit Log' }];
+    return [DASHBOARD, ADMIN_ROOT, { label: 'Audit log' }];
   }
   if (pathname.startsWith('/admin/system-health')) {
-    return [DASHBOARD, ADMIN_ROOT, { label: 'System Health' }];
+    return [DASHBOARD, ADMIN_ROOT, { label: 'System health' }];
   }
   if (pathname.startsWith('/admin/settings')) {
     return [DASHBOARD, ADMIN_ROOT, { label: 'Settings' }];
   }
   return [DASHBOARD, ADMIN_ROOT];
 }
-
-export const TEAM_DELEGATIONS_BREADCRUMBS: BreadcrumbTrailItem[] = [
-  DASHBOARD,
-  ADMIN_ROOT,
-  { label: 'Team Delegations' },
-];

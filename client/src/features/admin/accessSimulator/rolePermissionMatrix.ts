@@ -61,7 +61,7 @@ export const CAPABILITY_MATRIX: readonly CapabilityGroup[] = [
       { label: 'Create or edit departments and stores', roles: BACK_OFFICE },
       { label: 'Delete a department or store', roles: ['ADMIN'] },
       { label: 'Create or edit custom roles', roles: ['ADMIN'] },
-      { label: 'View as another person (impersonate)', roles: ['ADMIN'] },
+      { label: 'Preview the app as another person', roles: BACK_OFFICE, note: 'Read only. PC cannot preview an Admin or Owner account.' },
     ],
   },
   {

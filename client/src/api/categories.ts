@@ -1,5 +1,7 @@
 import { apiFetch } from "./http";
 import { downloadReport } from "./reports";
+import type { MatchConfidence } from "./matchConfidence";
+import type { ImportPerson } from "./users";
 
 export type CategoryPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
@@ -39,6 +41,8 @@ export type Category = {
     assigneeIds: CategoryAssignee[];
     tatHours: number | null;
     priority: CategoryPriority | null;
+    /** Null follows the name. */
+    icon: string | null;
     subcategories: Subcategory[];
 }
 
@@ -95,7 +99,7 @@ export type CategoryProposal = {
     assigneeSource: "column" | "head" | "none";
     departmentId: string | null;
     departmentText: string | null;
-    departmentMatch: "exact" | "fuzzy" | "none";
+    departmentMatch: MatchConfidence;
     departmentSource: "person" | "column" | "none";
     exists: boolean;
     existingCategoryId: string | null;
@@ -111,7 +115,7 @@ export type CategoryHistoryPreview = {
     isList: boolean;
     proposals: CategoryProposal[];
     departments: { id: string; name: string }[];
-    people: { id: string; name: string; email: string }[];
+    people: ImportPerson[];
     heads: { departmentId: string; personId: string; name: string }[];
 };
 
@@ -123,9 +127,14 @@ export type CreateCategoryPayload = {
     assigneeIds?: string[];
     tatHours?: number | null;
     priority?: CategoryPriority | null;
+    icon?: string | null;
+    isActive?: boolean;
+    subcategories?: (SubcategoryPayload & { name: string })[];
 }
 
-export type UpdateCategoryPayload = Partial<CreateCategoryPayload> & { isActive?: boolean };
+export type UpdateCategoryPayload = Partial<Omit<CreateCategoryPayload, "subcategories">>;
+
+export type BulkCategoryChange = Omit<UpdateCategoryPayload, "name" | "icon">;
 
 type CategoryRow = {
     id: string;
@@ -133,6 +142,7 @@ type CategoryRow = {
     isActive: boolean;
     tatHours: number | null;
     priority?: CategoryPriority | null;
+    icon?: string | null;
     departmentId: string | { id: string; name: string };
     department?: { id: string; name: string } | null;
     assigneeIds?: Array<string | CategoryAssignee>;
@@ -146,7 +156,7 @@ const normalizeCategory = (raw: CategoryRow): Category => {
         : (raw.department ?? { id: String(raw.departmentId ?? ""), name: "" });
     const assigneeIds = raw.assignees
         ?? (raw.assigneeIds ?? []).filter((a): a is CategoryAssignee => typeof a === "object");
-    return { id: raw.id, name: raw.name, isActive: raw.isActive, tatHours: raw.tatHours ?? null, priority: raw.priority ?? null, departmentId, assigneeIds, subcategories: raw.subcategories ?? [] };
+    return { id: raw.id, name: raw.name, isActive: raw.isActive, tatHours: raw.tatHours ?? null, priority: raw.priority ?? null, icon: raw.icon ?? null, departmentId, assigneeIds, subcategories: raw.subcategories ?? [] };
 };
 
 export type CategoryFileFormat = "xlsx" | "csv";
@@ -165,6 +175,8 @@ export const categoryApi = {
         apiFetch<ApiResponse<CategoryRow>>("/categories", { method: "POST", body: JSON.stringify(payload) }).then((r) => ({ ...r, data: normalizeCategory(r.data) })),
     update: (id: string, payload: UpdateCategoryPayload) =>
         apiFetch<ApiResponse<CategoryRow>>(`/categories/${id}`, { method: "PATCH", body: JSON.stringify(payload) }).then((r) => ({ ...r, data: normalizeCategory(r.data) })),
+    bulkUpdate: (ids: string[], change: BulkCategoryChange) =>
+        apiFetch<ApiResponse<{ updated: number }>>("/categories/bulk", { method: "PATCH", body: JSON.stringify({ ids, change }) }).then((r) => r.data),
     tatReport: (days: TatWindowDays) =>
         apiFetch<ApiResponse<CategoryTatReport>>(`/categories/tat-report?days=${days}`),
     delete: (id: string, options: { detachTickets?: boolean } = {}) =>

@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
-import { ClipboardList, Info } from 'lucide-react';
-import { Button, DateRangePicker, Modal, Skeleton, Textarea, type DateRangeValue } from '../../components';
+import { CalendarOff, ClipboardList, Info } from 'lucide-react';
+import { Button, DateRangePicker, Modal, Skeleton, Textarea, ToggleChip, type DateRangeValue } from '../../components';
 import { useAssignableUsersQuery } from '../tickets/hook';
 import { AssigneeField } from '../assignees/AssigneeField';
 import type { AssignableUser } from '../../api/users';
 import { useAuth } from '../../context/AuthContext';
 import { LEAVE_RECORDER_ROLES } from '../../api/auth';
+import { leadsDepartment } from '../../lib/departmentHead';
 import { useCreateLeaveMutation, useLeavePreviewQuery, useLeaveRulesQuery } from './hook';
-import { cn } from '@/lib/utils';
 
 const REASONS = ['Sick', 'Personal', 'Family', 'Travel'] as const;
 // Everyone can go back 7 days; the server's /leave/rules is the source of truth.
@@ -26,9 +26,6 @@ const DAY_MS = 86_400_000;
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-const PILL = 'h-11 pointer-fine:h-9 px-3 rounded-lg border text-sm font-medium touch-manipulation transition-[border-color,background-color,color,transform] duration-150 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.97]';
-const PILL_ON = 'border-primary-500/50 bg-primary-500/10 text-primary-700 dark:text-primary-300';
-const PILL_OFF = 'border-border/60 bg-surface text-text-secondary hover:border-border-hover';
 
 const label = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -54,19 +51,18 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
   const { data: people, isPending: peoplePending } = useAssignableUsersQuery(undefined, undefined, undefined, canRecordOthers);
   const isHead = user?.role === 'MANAGER' || user?.role === 'SENIOR';
   const isOrgWide = user?.role === 'ADMIN' || user?.role === 'PC';
-  const myDepartmentId = user?.departmentId ?? null;
   const forSelf = userId === myId;
   const isRequest = forSelf && !isOrgWide;
 
   const pickable = useMemo<AssignableUser[]>(() => {
     const others = (people ?? [])
-      .filter((p) => p.id !== myId && p.role !== 'OWNER' && (!isHead || (p.role !== 'ADMIN' && p.role !== 'PC' && !!myDepartmentId && p.departmentId === myDepartmentId)))
+      .filter((p) => p.id !== myId && p.role !== 'OWNER' && (!isHead || (p.role !== 'ADMIN' && p.role !== 'PC' && leadsDepartment(user, p.departmentId))))
       .sort((a, b) => `${a.firstName} ${a.lastName ?? ''}`.localeCompare(`${b.firstName} ${b.lastName ?? ''}`));
     if (!user) return others;
     const me = (people ?? []).find((p) => p.id === myId);
-    const self: AssignableUser = { id: myId, firstName: `${me?.firstName ?? user.name ?? 'Me'} (me)`, lastName: me?.lastName ?? null, email: user.email, role: user.role, departmentId: user.departmentId };
+    const self: AssignableUser = { id: myId, firstName: `${me?.firstName ?? user.name ?? 'Me'} (me)`, lastName: me?.lastName ?? null, email: user.email, role: user.role, departmentId: user.departmentId, occupation: me?.occupation };
     return [self, ...others];
-  }, [people, isHead, myId, myDepartmentId, user]);
+  }, [people, isHead, myId, user]);
 
   const startDate = range.from ? dayKey(range.from) : '';
   const endDate = range.to ? dayKey(range.to) : startDate;
@@ -109,13 +105,14 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
   return (
     <Modal
       open
-      hideHeader
       onClose={onClose}
+      icon={<CalendarOff className="size-5" />}
       title={canRecordOthers ? 'Record leave' : 'Ask for leave'}
       description={isRequest
         ? 'Approved leave skips your checklists, so your score does not drop. It is approved on its own after a day.'
         : 'Their checklists are skipped on these days, so their score does not drop.'}
       footer={footer}
+      showCloseButton={false}
       draggable
     >
       <div className="flex flex-col gap-4">
@@ -133,7 +130,7 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
               pickerTitle="Leave for"
               allowCreate={false}
             />
-            {isRequest && <span className="t-meta text-text-muted">Your own leave goes to {isHead ? 'Admin or PC' : 'your HOD'} for approval.</span>}
+            {isRequest && <span className="t-meta text-text-muted">{isHead ? 'Admin or PC' : 'Your HOD, Admin or PC'} approves your own leave.</span>}
           </div>
         )}
 
@@ -141,7 +138,7 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
           <span className="t-label">Days off</span>
           <div role="group" aria-label="Quick choices" className="flex flex-wrap gap-1.5">
             {QUICK_RANGES.map((q) => (
-              <button key={q.label} type="button" onClick={() => pickQuick(q)} className={cn(PILL, PILL_OFF)}>{q.label}</button>
+              <ToggleChip key={q.label} on={false} onClick={() => pickQuick(q)}>{q.label}</ToggleChip>
             ))}
           </div>
           <DateRangePicker value={range} onChange={setRange} hidePresets minDate={minDate} placeholder="Pick the first and last day" className="w-full" triggerClassName="w-full" />
@@ -149,20 +146,15 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="t-label">Reason <span className="font-normal text-text-light">(optional)</span></span>
+          <span className="t-label">Reason <span className="font-medium text-text-light">(optional)</span></span>
           <div role="group" aria-label="Reason" className="flex flex-wrap gap-1.5">
-            {REASONS.map((r) => {
-              const on = kind === r;
-              return (
-                <button key={r} type="button" aria-pressed={on} onClick={() => setKind(on ? '' : r)} className={cn(PILL, on ? PILL_ON : PILL_OFF)}>{r}</button>
-              );
-            })}
+            {REASONS.map((r) => <ToggleChip key={r} on={kind === r} onClick={() => setKind(kind === r ? '' : r)}>{r}</ToggleChip>)}
           </div>
         </div>
 
         <Textarea
           id="leave-remark"
-          label={<>Remark <span className="font-normal text-text-light">(optional)</span></>}
+          label={<>Remark <span className="font-medium text-text-light">(optional)</span></>}
           placeholder="Anything your approver should know, e.g. back on Monday, reachable on phone"
           rows={2}
           value={remark}
@@ -184,14 +176,14 @@ export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
             ) : (
               <>
                 <p className="flex items-start gap-2 t-meta font-display font-semibold text-text">
-                  <ClipboardList className="size-4 shrink-0 text-text-light" aria-hidden />
+                  <ClipboardList className="mt-px size-3.5 shrink-0 text-text-light" aria-hidden />
                   {preview.data.runs > 0
                     ? `${label(preview.data.runs, 'checklist', 'checklists')} nobody has started will be removed for these days${isRequest ? ' once approved' : ''}.`
                     : isRequest ? 'Once approved, new checklists are skipped on these days.' : 'No checklists to remove now. New ones are skipped on these days.'}
                 </p>
                 {(preview.data.openTickets > 0 || preview.data.openDelegations > 0) && (
                   <p className="flex items-start gap-2 t-meta font-display text-text-secondary">
-                    <Info className="size-4 shrink-0 text-primary-600" aria-hidden />
+                    <Info className="mt-px size-3.5 shrink-0 text-primary-600" aria-hidden />
                     Still open for {forSelf ? 'you' : 'them'}: {[preview.data.openTickets > 0 && label(preview.data.openTickets, 'ticket', 'tickets'), preview.data.openDelegations > 0 && label(preview.data.openDelegations, 'delegation', 'delegations')].filter(Boolean).join(' and ')}. These are not moved, so hand them over if they cannot wait.
                   </p>
                 )}

@@ -1,109 +1,55 @@
-import { memo, useCallback, useMemo, useState } from 'react';
-import { ClipboardCheck, Pencil, Plus, Shirt, Trash2, UserRound, Users } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Button, EmptyState, IconChip, InlineError, PageHeader, PANEL_CLASS, Skeleton, Switch, useConfirm } from '../../../components';
-import { useDeleteDressTypeMutation, useDressTypesQuery, useUpdateDressTypeMutation } from './hook';
+import { useCallback, useState } from 'react';
+import { ArrowDownAZ, ClipboardCheck, Plus, SearchX, Shirt, Users, type LucideIcon } from 'lucide-react';
+import { COMPACT_GRID, CompactCardSkeleton, EmptyState, InlineError, LoadIn, PageHeader, PageNav, useConfirm } from '../../../components';
+import { OptionSection, OptionSelect } from '../../../components/optionsSheet';
+import type { DressType, DressTypeOverview } from '../../../api/dressTypes';
+import { OrgStatusSection, OrgToolbar } from '../directory/OrgToolbar';
+import { useOrgList } from '../directory/useOrgList';
+import { peopleCount } from '../users/userDisplay';
+import { DressTypeDetailsDialog } from './DressTypeDetailsDialog';
+import { DressTypeCard } from './DressTypeCard';
+import { DressTypePeopleDialog } from './DressTypePeopleDialog';
 import { DressTypeFormDialog } from './DressTypeFormDialog';
-import type { DressType } from '../../../api/dressTypes';
+import { useDeleteDressTypeMutation, useDressTypeOverviewQuery, useUpdateDressTypeMutation } from './hook';
 
-const GENDER_LABEL = { FEMALE: 'Women', MALE: 'Men' } as const;
+type SortKey = 'name' | 'people' | 'audits';
+const SORT_LABEL: Record<SortKey, string> = { name: 'Name A-Z', people: 'People, most first', audits: 'Audits, most first' };
+const SORT_ICON: Record<SortKey, LucideIcon> = { name: ArrowDownAZ, people: Users, audits: ClipboardCheck };
+const SORTERS: Record<SortKey, ((a: DressTypeOverview, b: DressTypeOverview) => number) | null> = {
+  name: null,
+  people: (a, b) => b.people.length - a.people.length,
+  audits: (a, b) => b.audits.length - a.audits.length,
+};
 
-const peopleText = (count: number) => `${count} ${count === 1 ? 'person' : 'people'}`;
+const NOUN = ['type', 'types'] as const;
+const NO_TYPES: readonly DressTypeOverview[] = [];
+const matches = (type: DressTypeOverview, needle: string) => [type.name, ...type.people.map((p) => p.name)].some((text) => text.toLowerCase().includes(needle));
 
-interface RowProps {
-  type: DressType;
-  busy: boolean;
-  onToggleActive: (type: DressType) => void;
-  onEdit: (type: DressType) => void;
-  onDelete: (type: DressType) => void;
-}
-
-const DressTypeRow = memo(({ type, busy, onToggleActive, onEdit, onDelete }: RowProps) => (
-  <li
-    className={cn(
-      PANEL_CLASS,
-      'flex flex-col sm:flex-row sm:items-center gap-3 p-3 sm:p-3.5 transition-colors duration-150 hover:border-border-hover',
-      !type.isActive && 'opacity-70',
-    )}
-  >
-    <div className="flex items-center gap-3 min-w-0 flex-1">
-      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-800 text-white">
-        <Shirt size={18} strokeWidth={2.25} />
-      </span>
-      <div className="flex flex-col gap-1 min-w-0">
-        <p className="text-sm font-display font-semibold text-text leading-snug line-clamp-2">{type.name}</p>
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <IconChip icon={UserRound} tone={type.gender ? 'bg-coral-500' : 'bg-primary-600'} label={type.gender ? GENDER_LABEL[type.gender] : 'Anyone'} />
-          <IconChip icon={Users} tone="bg-primary-600" label={peopleText(type.peopleCount)} labelClassName="tabular-nums" />
-          {type.auditQuestionCount > 0 && (
-            <IconChip icon={ClipboardCheck} tone="bg-success" label={`${type.auditQuestionCount} audit ${type.auditQuestionCount === 1 ? 'question' : 'questions'}`} labelClassName="tabular-nums" />
-          )}
-        </div>
-      </div>
-    </div>
-
-    <div className="flex items-center justify-between sm:justify-end gap-3">
-      <label htmlFor={`active-${type.id}`} className="flex items-center gap-2.5 min-h-11 sm:min-h-0 cursor-pointer">
-        <Switch id={`active-${type.id}`} checked={type.isActive} onChange={() => onToggleActive(type)} disabled={busy} />
-        <span className="t-meta font-display font-medium text-text-secondary">{type.isActive ? 'Active' : 'Off'}</span>
-      </label>
-      <div className="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onEdit(type)}
-          disabled={busy}
-          aria-label={`Edit ${type.name}`}
-          title="Edit"
-          className="size-11 sm:size-8 px-0 text-text-light hover:text-text"
-        >
-          <Pencil size={16} aria-hidden />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onDelete(type)}
-          disabled={busy}
-          aria-label={`Delete ${type.name}`}
-          title="Delete"
-          className="size-11 sm:size-8 px-0 text-text-light hover:text-danger hover:bg-danger/10"
-        >
-          <Trash2 size={16} aria-hidden />
-        </Button>
-      </div>
-    </div>
-  </li>
-));
-DressTypeRow.displayName = 'DressTypeRow';
-
-const DressTypeRowSkeleton = () => (
-  <div className={cn(PANEL_CLASS, 'flex items-center gap-3 p-3 sm:p-3.5')}>
-    <Skeleton className="size-10 rounded-xl shrink-0" />
-    <div className="flex flex-col gap-1.5 flex-1">
-      <Skeleton className="h-3.5 w-1/3 max-w-40" />
-      <Skeleton className="h-3 w-1/4 max-w-24" />
-    </div>
-  </div>
-);
+/** null: closed. "new": an empty form. */
+type Editing = DressType | 'new' | null;
 
 export const DressTypesPage = () => {
   const confirm = useConfirm();
-  const [showForm, setShowForm] = useState(false);
-  const [editing, setEditing] = useState<DressType | null>(null);
+  const [editing, setEditing] = useState<Editing>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [peopleOf, setPeopleOf] = useState<DressTypeOverview | null>(null);
 
-  const { data, isPending, isError, refetch } = useDressTypesQuery();
+  const { data, isPending, isError, refetch } = useDressTypeOverviewQuery();
+  const viewing = data?.find((type) => type.id === viewingId);
+  const list = useOrgList({ items: data ?? NO_TYPES, matches, sorters: SORTERS, noun: NOUN });
   const updateMut = useUpdateDressTypeMutation();
   const deleteMut = useDeleteDressTypeMutation();
   const { mutate: updateType } = updateMut;
   const { mutate: deleteType } = deleteMut;
+  const busyId = updateMut.isPending ? updateMut.variables?.id : deleteMut.isPending ? deleteMut.variables : undefined;
 
-  const types = useMemo(() => [...(data ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [data]);
+  const openType = useCallback((type: DressTypeOverview) => setViewingId(type.id), []);
 
   const toggleActive = useCallback(async (type: DressType) => {
     if (type.isActive) {
       const ok = await confirm({
         title: `Turn off ${type.name}?`,
-        description: 'It stops showing in the pickers. People who have it and its lists on audit questions stay as they are.',
+        description: 'It stops showing in the pickers. People who have it and its lists on team checks stay as they are.',
         confirmLabel: 'Turn off',
         variant: 'danger',
       });
@@ -114,7 +60,7 @@ export const DressTypesPage = () => {
 
   const handleDelete = useCallback(async (type: DressType) => {
     if (type.peopleCount > 0) {
-      const held = `${peopleText(type.peopleCount)} still ${type.peopleCount === 1 ? 'has' : 'have'} ${type.name}. Change their dress type on the People page first.`;
+      const held = `${peopleCount(type.peopleCount)} still ${type.peopleCount === 1 ? 'has' : 'have'} ${type.name}. Change their dress type on the People page first.`;
       if (type.isActive) {
         const ok = await confirm({
           title: `${type.name} is in use`,
@@ -132,69 +78,59 @@ export const DressTypesPage = () => {
     const ok = await confirm({
       title: `Delete ${type.name}?`,
       description: questions > 0
-        ? `${type.name} is on ${questions} audit ${questions === 1 ? 'question' : 'questions'}. Their list for it is lost. This cannot be undone.`
-        : 'Nobody has this type and no audit question uses it. This cannot be undone.',
+        ? `${type.name} is on ${questions} team ${questions === 1 ? 'check' : 'checks'}. Their list for it is lost. This cannot be undone.`
+        : 'Nobody has this type and no team check uses it. This cannot be undone.',
       confirmLabel: 'Delete',
       variant: 'danger',
     });
     if (ok) deleteType(type.id);
   }, [confirm, updateType, deleteType]);
 
-  const closeForm = useCallback(() => {
-    setShowForm(false);
-    setEditing(null);
-  }, []);
-
-  const busyId = updateMut.isPending ? updateMut.variables?.id : deleteMut.isPending ? deleteMut.variables : undefined;
+  const renderContent = () => {
+    if (isPending) return (
+      <div className={COMPACT_GRID}>
+        {Array.from({ length: 6 }, (_, i) => <CompactCardSkeleton key={i} square facts={2} score={false} />)}
+      </div>
+    );
+    if (!data) return <InlineError message="We couldn't load the dress types. Check your connection and try again." onRetry={() => refetch()} />;
+    if (data.length === 0) return (
+      <EmptyState
+        icon={Shirt}
+        title="No dress types yet"
+        description="Lists from your uniform audits show here on their own. You can also add a type yourself."
+        action={{ label: 'New type', icon: Plus, onClick: () => setEditing('new') }}
+      />
+    );
+    if (list.filtered.length === 0) return (
+      <EmptyState icon={SearchX} title="No types match" description="Try a different search or clear the filters." action={{ label: 'Clear filters', onClick: list.toolbar.onClearFilters }} />
+    );
+    return (
+      <LoadIn className={COMPACT_GRID}>
+        {list.pageItems.map((type) => (
+          <DressTypeCard key={type.id} type={type} busy={busyId === type.id} onToggleActive={toggleActive} onOpen={openType} onEditPeople={setPeopleOf} onEdit={setEditing} onDelete={handleDelete} />
+        ))}
+      </LoadIn>
+    );
+  };
 
   return (
-    <div className="flex flex-col gap-6 w-full">
-      <PageHeader
-        icon={Shirt}
-        title="Dress Types"
-        subtitle="Types of dress an audit can check, like Saree or Coat and pant. Each has its own list of items on the question."
-        actions={
-          <Button variant="primary" size="md" className="pointer-coarse:h-11" onClick={() => setShowForm(true)}>
-            <Plus size={16} aria-hidden /> New type
-          </Button>
-        }
-      />
+    <div className="flex w-full flex-col gap-3 pt-2.5 max-md:pb-20">
+      <PageHeader icon={Shirt} title="Dress types" />
 
-      {isPending && (
-        <div className="flex flex-col gap-2.5">
-          {[0, 1, 2].map((i) => <DressTypeRowSkeleton key={i} />)}
-        </div>
-      )}
+      <OrgToolbar searchLabel="Search dress types" searchPlaceholder="Search a type or person" {...list.toolbar} newLabel="New type" onNew={() => setEditing('new')}>
+        <OrgStatusSection value={list.status} onChange={list.changeStatus} counts={list.statusCounts} />
+        <OptionSection icon={ArrowDownAZ} label="Sort by">
+          <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={list.sort} onChange={list.changeSort} />
+        </OptionSection>
+      </OrgToolbar>
 
-      {isError && !data && (
-        <InlineError message="We couldn't load the dress types. Check your connection and try again." onRetry={() => refetch()} />
-      )}
+      {isError && data && <InlineError message="We couldn't refresh the dress types. Showing the last list we loaded." onRetry={() => refetch()} />}
+      {renderContent()}
+      {list.pageNav.totalPages > 1 && <PageNav {...list.pageNav} className="pt-1" />}
 
-      {!isPending && !isError && types.length === 0 && (
-        <EmptyState
-          icon={Shirt}
-          title="No dress types yet"
-          description="Add a type like Saree or Coat and pant, then give it a list of items on an audit question."
-          action={{ label: 'New type', icon: Plus, onClick: () => setShowForm(true) }}
-        />
-      )}
-
-      {types.length > 0 && (
-        <ul className="flex flex-col gap-2.5">
-          {types.map((t) => (
-            <DressTypeRow
-              key={t.id}
-              type={t}
-              busy={busyId === t.id}
-              onToggleActive={toggleActive}
-              onEdit={setEditing}
-              onDelete={handleDelete}
-            />
-          ))}
-        </ul>
-      )}
-
-      {(showForm || editing) && <DressTypeFormDialog onClose={closeForm} dressType={editing ?? undefined} />}
+      {viewing && !peopleOf && <DressTypeDetailsDialog type={viewing} onEditPeople={setPeopleOf} onClose={() => setViewingId(null)} />}
+      {peopleOf && <DressTypePeopleDialog type={peopleOf} types={data ?? NO_TYPES} onClose={() => setPeopleOf(null)} />}
+      {editing && <DressTypeFormDialog onClose={() => setEditing(null)} dressType={editing === 'new' ? undefined : editing} />}
     </div>
   );
 };
