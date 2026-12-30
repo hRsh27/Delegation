@@ -51,7 +51,7 @@ export const ChecklistPhonePreview = ({ name, itemDrafts, activeKey, className }
         </span>
       </div>
 
-      <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain">
+      <div ref={scrollRef} className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain">
         {visible.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-border/70 px-5 py-10 text-center">
             <ListTodo size={28} className="text-text-light" aria-hidden />
@@ -89,7 +89,7 @@ export const ChecklistPreviewSheet = ({
     title="How staff see it"
     description="The whole checklist, as it looks on a phone."
     size="md"
-    bodyClassName="overflow-hidden"
+    bodyClassName="overflow-clip"
   >
     <ChecklistPhonePreview name={name} itemDrafts={itemDrafts} className={cn('h-[68dvh]')} />
   </Modal>

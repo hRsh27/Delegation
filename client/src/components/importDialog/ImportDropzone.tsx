@@ -10,10 +10,11 @@ interface ImportDropzoneProps {
   accept?: readonly string[];
   /** Short limit after the file types, such as "up to 500 rows". */
   limit?: string;
+  className?: string;
 }
 
 /** The one upload box every import uses: drop a file, or tap to choose it. */
-export const ImportDropzone = ({ onFile, reading, accept = SHEET_FILES, limit }: ImportDropzoneProps) => {
+export const ImportDropzone = ({ onFile, reading, accept = SHEET_FILES, limit, className }: ImportDropzoneProps) => {
   const [dragOver, setDragOver] = useState(false);
   const labels = fileLabels(accept);
 
@@ -33,10 +34,11 @@ export const ImportDropzone = ({ onFile, reading, accept = SHEET_FILES, limit }:
       onDrop={(e) => { e.preventDefault(); setDragOver(false); takeFile(e.dataTransfer.files?.[0]); }}
       aria-busy={reading}
       className={cn(
-        'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-5 text-center transition-[color,background-color,border-color,scale] duration-200 ease-out active:scale-[0.99] sm:py-7',
+        'relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-5 text-center transition-[color,background-color,border-color,scale] duration-200 ease-out active:scale-[0.99] sm:py-7',
         'has-[:focus-visible]:border-primary-500 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-500/30',
         dragOver ? 'scale-[1.01] border-primary-500 bg-primary-500/8' : 'border-border pointer-fine:hover:border-primary-400 pointer-fine:hover:bg-surface-hover active:bg-surface-hover',
         reading && 'pointer-events-none border-primary-500 bg-primary-500/5',
+        className,
       )}
     >
       <input

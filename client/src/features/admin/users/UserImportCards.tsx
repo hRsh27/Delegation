@@ -1,6 +1,8 @@
-import { BriefcaseBusiness, KeyRound, Mail, ShieldCheck, Store, Wand2 } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { KeyRound, Mail, ShieldCheck, Store, Wand2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Button, Combobox, Input, SlidingTabs, SmoothShow, type ComboboxOption, type SlidingTabOption } from '../../../components';
-import { FIELD_RING, ImportCard, ImportIssue } from '../../../components/importDialog';
+import { FIELD_RING, ImportIssue } from '../../../components/importDialog';
 import type { ImportRole } from '../../../api/admin';
 import type { Department } from '../../../api/departments';
 import { DepartmentField } from '../../departments/DepartmentField';
@@ -23,7 +25,7 @@ const SIGN_IN_TABS: SlidingTabOption<SignIn>[] = [
 ];
 
 const ACCESS_LEVELS: readonly ImportRole[] = ['USER', 'AGENT', 'MANAGER', 'SENIOR', 'APPROVAL_MANAGER'];
-const ACCESS_OPTIONS: ComboboxOption[] = ACCESS_LEVELS.map((role) => ({ value: role, label: ROLE_META[role].label, pickedLabel: `${ROLE_META[role].label} access`, hint: ROLE_META[role].description }));
+const ACCESS_OPTIONS: ComboboxOption[] = ACCESS_LEVELS.map((role) => ({ value: role, label: ROLE_META[role].label, hint: ROLE_META[role].description }));
 
 const ringOf = (value: string, guessed: boolean) => (!value ? FIELD_RING.fix : guessed ? FIELD_RING.check : undefined);
 
@@ -32,6 +34,27 @@ export interface StoreText {
   value: string;
   guessed: boolean;
 }
+
+interface SetupPartProps {
+  id: string;
+  title: string;
+  hint?: string;
+  /** Shown in amber while something here is only our guess. */
+  guess?: string | false;
+  children: ReactNode;
+}
+
+/** One question of the set-up step, with a line between it and the one before. */
+const SetupPart = ({ id, title, hint, guess, children }: SetupPartProps) => (
+  <section aria-labelledby={id} className="flex flex-col gap-3 py-4 first:pt-1 last:pb-0">
+    <div className="flex flex-col gap-0.5">
+      <h3 id={id} className="t-card font-display font-bold text-text">{title}</h3>
+      {hint && <p className="t-meta text-text-muted">{hint}</p>}
+      <SmoothShow show={!!guess}><ImportIssue tone="check">{guess}</ImportIssue></SmoothShow>
+    </div>
+    {children}
+  </section>
+);
 
 interface ImportStoreCardProps {
   stores: readonly Place[];
@@ -45,7 +68,7 @@ interface ImportStoreCardProps {
 export const ImportStoreCard = ({ stores, texts, onText, blank }: ImportStoreCardProps) => {
   const options = stores.map((s) => ({ value: s.id, label: s.name }));
   return (
-    <ImportCard id="import-store" title="Which store">
+    <SetupPart id="import-store" title="Which store" guess={texts.some((t) => t.guessed) && 'We guessed the ones in amber. Please check them.'}>
       <div className="grid gap-3 sm:grid-cols-2">
         {texts.map(({ text, value, guessed }) => (
           <FormField key={text} label={`“${text}” in your file`}>
@@ -75,10 +98,7 @@ export const ImportStoreCard = ({ stores, texts, onText, blank }: ImportStoreCar
           </FormField>
         )}
       </div>
-      <SmoothShow show={texts.some((t) => t.guessed)}>
-        <ImportIssue tone="check">Stores with an amber outline are our guess. Please check them.</ImportIssue>
-      </SmoothShow>
-    </ImportCard>
+    </SetupPart>
   );
 };
 
@@ -87,6 +107,9 @@ export interface PlacedGroup extends DesignationGroup {
   guessed: boolean;
   departments: Department[];
 }
+
+/** Designation, department and access side by side; on a phone the two fields sit under the designation. */
+const WORK_ROW = 'grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)]';
 
 interface ImportWorkCardProps {
   groups: readonly PlacedGroup[];
@@ -99,23 +122,27 @@ interface ImportWorkCardProps {
 export const ImportWorkCard = ({ groups, stores, onDepartment, onAccess }: ImportWorkCardProps) => {
   const severalStores = new Set(groups.map((g) => g.storeId)).size > 1;
   return (
-    <ImportCard id="import-work" title="Department and access">
-      <p className="t-meta text-text-muted">The designation is what they do. Access is what they can see in the app.</p>
+    <SetupPart
+      id="import-work"
+      title="Department and access"
+      hint="Access is what they can see in the app."
+      guess={groups.some((g) => g.guessed) && 'We guessed the ones in amber. Please check them.'}
+    >
       <ul className="flex flex-col divide-y divide-border/60" aria-label="Department and access for each designation">
         {groups.map((g, i) => {
           const who = g.occupation || 'people without a designation';
+          const both = g.needsDepartment && g.role !== null;
           return (
             // Choosing a store moves the group to it, so its place in the list is what stays the same.
-            <li key={`${g.occupation}:${i}`} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-              <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 t-card font-display font-semibold text-text">
-                <BriefcaseBusiness size={16} className="shrink-0 text-text-muted" aria-hidden />
-                <span className="min-w-0 break-words">{g.occupation || 'No designation'}</span>
-                <span className="t-meta font-medium tabular-nums text-text-muted">
+            <li key={`${g.occupation}:${i}`} className={cn('grid items-center gap-2 py-2.5 first:pt-0 last:pb-0', WORK_ROW)}>
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 max-sm:col-span-2 sm:flex-col">
+                <span className="min-w-0 break-words t-card font-display font-semibold text-text">{g.occupation || 'No designation'}</span>
+                <span className="t-meta tabular-nums text-text-muted">
                   {[peopleCount(g.count), severalStores && storeNameOf(stores, g.storeId)].filter(Boolean).join(' · ')}
                 </span>
               </span>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {g.needsDepartment && (
+              {g.needsDepartment && (
+                <span className={cn('min-w-0', !both && 'max-sm:col-span-2')}>
                   <DepartmentField
                     label={`Department for ${who}`}
                     value={g.department}
@@ -124,8 +151,10 @@ export const ImportWorkCard = ({ groups, stores, onDepartment, onAccess }: Impor
                     noneLabel={g.occupation ? undefined : 'No department'}
                     className={g.occupation ? ringOf(g.department, g.guessed) : g.guessed ? FIELD_RING.check : undefined}
                   />
-                )}
-                {g.role !== null && (
+                </span>
+              )}
+              {g.role !== null && (
+                <span className={cn('min-w-0 sm:col-start-3', !both && 'max-sm:col-span-2')}>
                   <Combobox
                     label={`Access for ${who}`}
                     icon={ShieldCheck}
@@ -134,16 +163,13 @@ export const ImportWorkCard = ({ groups, stores, onDepartment, onAccess }: Impor
                     placeholder="As in your file"
                     options={ACCESS_OPTIONS}
                   />
-                )}
-              </div>
+                </span>
+              )}
             </li>
           );
         })}
       </ul>
-      <SmoothShow show={groups.some((g) => g.guessed)}>
-        <ImportIssue tone="check">Departments with an amber outline are our guess. Please check them.</ImportIssue>
-      </SmoothShow>
-    </ImportCard>
+    </SetupPart>
   );
 };
 
@@ -155,7 +181,11 @@ interface ImportSignInCardProps {
 }
 
 export const ImportSignInCard = ({ signIn, onSignIn, password, onPassword }: ImportSignInCardProps) => (
-  <ImportCard id="import-sign-in" title="How new people sign in the first time">
+  <SetupPart
+    id="import-sign-in"
+    title="First sign-in"
+    hint={signIn === 'password' ? 'New people sign in with this once, then choose their own password.' : 'Each new person gets a code by email and sets their own password with it.'}
+  >
     <SlidingTabs label="How new people sign in the first time" fill pressed options={SIGN_IN_TABS} value={signIn} onChange={onSignIn} />
     <SmoothShow show={signIn === 'password'}>
       <div className="flex items-end gap-2">
@@ -172,14 +202,9 @@ export const ImportSignInCard = ({ signIn, onSignIn, password, onPassword }: Imp
         />
         <Button type="button" variant="outline" onClick={() => onPassword(generatePassword())} className="h-11 shrink-0 sm:pointer-fine:h-10">
           <Wand2 aria-hidden />
-          Make one
+          New one
         </Button>
       </div>
     </SmoothShow>
-    <p className="t-meta text-text-muted">
-      {signIn === 'password'
-        ? 'Use a capital letter and a number. They must choose their own password the first time they sign in.'
-        : 'Each person gets a code by email and sets their own password with it.'}
-    </p>
-  </ImportCard>
+  </SetupPart>
 );

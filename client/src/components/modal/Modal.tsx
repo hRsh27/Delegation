@@ -130,7 +130,8 @@ export const Modal = ({
     );
   };
 
-  useCloseOnBack(open && closeOnBack, requestClose);
+  // On a computer too: the browser's Back closes the popup and stays on the page.
+  useCloseOnBack(open && closeOnBack, requestClose, { enabled: true });
 
   const swipe = useRef<{ y: number; t: number; dy: number } | null>(null);
   const onSwipeDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -185,7 +186,8 @@ export const Modal = ({
           if (content && active && active !== content && content.contains(active)) return;
           content?.focus({ preventScroll: true });
         }}
-        className={cn('w-full sm:w-[95vw]', SIZE_CLASS[size], 'p-0 sm:p-0 pb-0 sm:pb-0 gap-0 flex flex-col overflow-hidden outline-none rounded-t-2xl rounded-b-none sm:rounded-2xl max-h-[90dvh]', isDragging && 'select-none', contentClassName)}
+        // `overflow-clip`, not hidden: a hidden frame can still be scrolled by a field taking focus, which pushes everything out of it.
+        className={cn('w-full sm:w-[95vw]', SIZE_CLASS[size], 'p-0 sm:p-0 pb-0 sm:pb-0 gap-0 flex flex-col overflow-clip outline-none rounded-t-2xl rounded-b-none sm:rounded-2xl max-h-[90dvh]', isDragging && 'select-none', contentClassName)}
       >
         {draggable && (
           <span aria-hidden="true" className="hidden sm:block absolute top-2 left-1/2 -translate-x-1/2 w-8 h-1 rounded-full bg-border-hover" />
@@ -252,7 +254,7 @@ export const Modal = ({
 
         <div
           className={cn(
-            'flex flex-col gap-5 px-5 py-4 overflow-y-auto overflow-x-hidden flex-1 min-h-0 custom-scrollbar',
+            'relative flex flex-col gap-5 px-5 py-4 overflow-y-auto overflow-x-hidden flex-1 min-h-0 custom-scrollbar',
             !footer && 'pb-[max(1rem,var(--safe-bottom))] sm:pb-4',
             bodyClassName,
           )}

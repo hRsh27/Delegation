@@ -87,7 +87,7 @@ export const PickerShell = ({
           onCloseAutoFocus={(e) => { if (isCoarsePointer()) e.preventDefault(); }}
           overlayClassName={SHEET_MOTION}
           className={cn(
-            'p-0 sm:p-0 pb-0 sm:pb-0 gap-0 flex flex-col rounded-t-2xl max-h-[92dvh] overflow-hidden sm:w-fit sm:min-w-96 sm:max-w-[calc(100vw-1.5rem)]',
+            'p-0 sm:p-0 pb-0 sm:pb-0 gap-0 flex flex-col rounded-t-2xl max-h-[92dvh] overflow-clip sm:w-fit sm:min-w-96 sm:max-w-[calc(100vw-1.5rem)]',
             SHEET_MOTION,
             list && 'max-sm:max-h-[62dvh]',
           )}

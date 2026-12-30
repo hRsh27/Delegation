@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, BriefcaseBusiness, IdCard, Store, type LucideIcon } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Avatar, Segmented, SmoothRows } from '../../../components';
 import { ImportCheck, ImportIssue } from '../../../components/importDialog';
@@ -11,7 +11,6 @@ import { canBeSame, type PlannedRow, type RowAction } from './userImportPlan';
 type Planned = PlannedRow<AdminUser>;
 
 interface FactProps {
-  icon: LucideIcon;
   label: string;
   value: string;
   /** What it is in the app now, when saving changes it. */
@@ -19,19 +18,16 @@ interface FactProps {
   strong?: boolean;
 }
 
-const Fact = ({ icon: Icon, label, value, before, strong = false }: FactProps) => (
-  <span className="inline-flex min-w-0 max-w-full items-start gap-1.5">
-    <Icon size={14} className="mt-0.5 shrink-0 text-text-light" aria-hidden />
+const Fact = ({ label, value, before, strong = false }: FactProps) => (
+  <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5">
     <span className="sr-only">{label}: </span>
-    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-      {before && (
-        <>
-          <span className="break-words line-through decoration-text-light"><span className="sr-only">from </span>{before}</span>
-          <ArrowRight size={12} className="shrink-0 text-text-light" aria-hidden />
-        </>
-      )}
-      <span className={cn('min-w-0 break-words', (strong || before) && 'font-semibold text-text')}>{value}</span>
-    </span>
+    {before && (
+      <>
+        <span className="min-w-0 break-words text-text-muted line-through decoration-text-light"><span className="sr-only">from </span>{before}</span>
+        <ArrowRight size={12} className="shrink-0 text-text-light" aria-hidden />
+      </>
+    )}
+    <span className={cn('min-w-0 break-words', (strong || before) && 'font-semibold text-text')}>{value}</span>
   </span>
 );
 
@@ -43,21 +39,24 @@ interface PersonProps {
   children?: ReactNode;
 }
 
+/** Who on the left and what the file says on the right; on a phone one above the other. */
 const Person = ({ name, email, avatar, facts, children }: PersonProps) => {
   const shown = facts.filter((f): f is FactProps => !!f);
   return (
     <>
-      <Avatar name={name || email || '?'} src={resolveAvatarUrl(avatar)} size="md" />
+      <Avatar name={name || email || '?'} src={resolveAvatarUrl(avatar)} size="sm" />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex min-w-0 flex-col">
-          <span className="line-clamp-2 break-words t-card font-display font-semibold leading-snug text-text">{name || 'No name'}</span>
-          <span className="line-clamp-1 break-all t-meta text-text-muted">{email || 'No email'}</span>
-        </span>
-        {shown.length > 0 && (
-          <span className="flex flex-wrap gap-x-3 gap-y-1 t-meta leading-snug text-text-secondary">
-            {shown.map((fact) => <Fact key={fact.label} {...fact} />)}
+        <span className="flex min-w-0 flex-col gap-x-4 gap-y-1 sm:flex-row sm:items-center sm:justify-between">
+          <span className="flex min-w-0 flex-col">
+            <span className="line-clamp-2 break-words t-card font-display font-semibold leading-snug text-text">{name || 'No name'}</span>
+            <span className="line-clamp-1 break-all t-meta text-text-muted">{email || 'No email'}</span>
           </span>
-        )}
+          {shown.length > 0 && (
+            <span className="flex flex-wrap gap-x-3 t-meta leading-snug text-text-secondary sm:max-w-1/2 sm:shrink-0 sm:flex-col sm:items-end sm:text-right">
+              {shown.map((fact) => <Fact key={fact.label} {...fact} />)}
+            </span>
+          )}
+        </span>
         {children}
       </span>
     </>
@@ -89,11 +88,11 @@ const ImportRow = ({ planned, store, describe, onAction }: RowProps) => {
       email={person.email}
       avatar={person.avatarUrl}
       facts={[
-        occupation ? { icon: BriefcaseBusiness, label: 'Designation', value: occupation, before: current, strong: true } : !!current && { icon: BriefcaseBusiness, label: 'Designation', value: current },
-        !!employeeId && { icon: IdCard, label: 'Employee ID', value: employeeId, before: person.employeeId, strong: true },
+        occupation ? { label: 'Designation', value: occupation, before: current, strong: true } : !!current && { label: 'Designation', value: current },
+        !!employeeId && { label: 'Employee ID', value: employeeId, before: person.employeeId, strong: true },
       ]}
     >
-      {current && occupation && !action && <ImportIssue tone="check">Tick to change the designation.</ImportIssue>}
+      {current && occupation && !action && !otherName && <ImportIssue tone="check">Tick to change the designation.</ImportIssue>}
       {otherName && <ImportIssue tone="check">Your file calls them {fullName(row)}. Tick only if this is the same person.</ImportIssue>}
       {idProblem && <ImportIssue tone="check">{idProblem}. Their ID stays as it is.</ImportIssue>}
     </Person>
@@ -102,9 +101,9 @@ const ImportRow = ({ planned, store, describe, onAction }: RowProps) => {
       name={fullName(row)}
       email={row.email}
       facts={[
-        !!row.occupation && { icon: BriefcaseBusiness, label: 'Designation', value: row.occupation },
-        !!row.employeeId && !idProblem && { icon: IdCard, label: 'Employee ID', value: row.employeeId },
-        !!store && { icon: Store, label: 'Store', value: store },
+        !!row.occupation && { label: 'Designation', value: row.occupation, strong: true },
+        !!row.employeeId && !idProblem && { label: 'Employee ID', value: row.employeeId },
+        !!store && { label: 'Store', value: store },
       ]}
     >
       {kind === 'blocked' && <ImportIssue tone="fix">Row {row.rowIndex}: {problem}</ImportIssue>}
@@ -115,7 +114,7 @@ const ImportRow = ({ planned, store, describe, onAction }: RowProps) => {
 
   if (kind === 'check') {
     return (
-      <div className="flex flex-col gap-3 py-3">
+      <div className="flex flex-col gap-2 py-2.5">
         <div className="flex items-start gap-3">{who}</div>
         <Segmented
           label={`Who is ${fullName(row)}?`}
@@ -131,9 +130,9 @@ const ImportRow = ({ planned, store, describe, onAction }: RowProps) => {
   const blocked = kind === 'blocked';
   const picked = action !== null;
   return (
-    <label className={cn('flex items-start gap-3 py-3 transition-opacity duration-200 ease-out', blocked ? 'cursor-not-allowed' : 'cursor-pointer', !picked && !blocked && 'opacity-70')}>
+    <label className={cn('relative flex items-start gap-3 py-2.5 transition-opacity duration-200 ease-out', blocked ? 'cursor-not-allowed' : 'cursor-pointer', !picked && !blocked && 'opacity-70')}>
       {/* The tick sits level with the middle of the photo. */}
-      <span className="flex h-10 items-center">
+      <span className="flex h-8 items-center">
         <ImportCheck checked={picked} disabled={blocked} onChange={(next) => onAction(next ? (updating ? 'update' : 'add') : null)} />
       </span>
       {who}
@@ -150,7 +149,7 @@ interface UserImportListProps extends Pick<RowProps, 'describe'> {
 
 /** One group of people from the file, as rows with a line between them. */
 export const UserImportList = ({ label, rows, storeOf, describe, onAction }: UserImportListProps) => (
-  <SmoothRows label={label} items={rows} rowKey={({ row }) => row.rowIndex} className="flex flex-col divide-y divide-border/60 rounded-xl border border-border/60 bg-surface px-3">
+  <SmoothRows label={label} items={rows} rowKey={({ row }) => row.rowIndex} className="flex flex-col divide-y divide-border/60 rounded-lg border border-border/60 bg-surface px-3">
     {(planned) => (
       <ImportRow planned={planned} store={storeOf(planned)} describe={describe} onAction={(action) => onAction(planned.row.rowIndex, action)} />
     )}

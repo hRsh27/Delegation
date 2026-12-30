@@ -10,7 +10,7 @@ import type { Department } from '../../../api/departments';
 import { useOccupationNames } from '../department/useOccupationNames';
 import { useImportUsersMutation, useUserImportPreviewMutation } from '../hook';
 import { PasswordToCopy } from './PasswordPanels';
-import { passwordProblem } from './passwordTools';
+import { generatePassword, passwordProblem } from './passwordTools';
 import { ImportSignInCard, ImportStoreCard, ImportWorkCard, NO_STORE, type SignIn } from './UserImportCards';
 import { UserImportList } from './UserImportRows';
 import { fullName, peopleCount } from './userDisplay';
@@ -80,7 +80,7 @@ export const UserImportModal = ({ people, departments, stores, onClose }: UserIm
   const [departmentOf, setDepartmentOf] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [accessOf, setAccessOf] = useState<ReadonlyMap<string, ImportRole>>(() => new Map());
   const [signIn, setSignIn] = useState<SignIn>('password');
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState(generatePassword);
   const occupationNames = useOccupationNames();
   const previewMut = useUserImportPreviewMutation();
   const importMut = useImportUsersMutation();
@@ -210,8 +210,10 @@ export const UserImportModal = ({ people, departments, stores, onClose }: UserIm
     );
 
   const setupNeeded = adding.length > 0 || groups.length > 0;
-  const submitLabel = [adding.length > 0 && `Add ${adding.length}`, updating.length > 0 && `${adding.length ? 'update' : 'Update'} ${updating.length}`].filter(Boolean).join(' and ');
-  const save = { label: submitLabel || 'Nobody picked', onClick: submit, disabled: nothingChosen || !!blocker, isLoading: importMut.isPending };
+  const submitLabel = adding.length && updating.length
+    ? `Add ${adding.length} and update ${updating.length}`
+    : nothingChosen ? 'Nobody picked' : `${adding.length ? 'Add' : 'Update'} ${peopleCount(adding.length + updating.length)}`;
+  const save = { label: submitLabel, onClick: submit, disabled: nothingChosen || !!blocker, isLoading: importMut.isPending };
   const toCheck = rows.filter((r) => r.action === null && (r.kind === 'check' || r.otherName)).length;
 
   const footer = (() => {
@@ -238,8 +240,8 @@ export const UserImportModal = ({ people, departments, stores, onClose }: UserIm
   return (
     <ImportModal
       onClose={onClose}
-      title="Add or update people from a file"
-      description={result ? 'Import finished' : loaded ? loaded.fileName : 'Upload a staff list. New people are added, and people already here get their designation and ID.'}
+      title="Add people from a file"
+      description={result ? 'Import finished' : loaded ? loaded.fileName : 'New people are added. People already here are updated.'}
       steps={STEPS}
       step={result ? 3 : settingUp ? 2 : loaded ? 1 : 0}
       size="xl"
@@ -252,7 +254,7 @@ export const UserImportModal = ({ people, departments, stores, onClose }: UserIm
           reading={previewMut.isPending}
           limit="up to 300 people"
           columns={COLUMNS}
-          note="Upload your whole staff list. We find who is already here, and you check everything before it is saved. Admin, Owner and PC accounts can not be added here."
+          note="You check everyone before saving. Admin, Owner and PC accounts are not added here."
           actions={(
             <Button variant="outline" size="sm" onClick={downloadTemplate}>
               <Download size={16} aria-hidden="true" />
@@ -312,9 +314,9 @@ export const UserImportModal = ({ people, departments, stores, onClose }: UserIm
                     <span className="t-meta font-medium tabular-nums text-text-muted">{inKind.length}</span>
                   </h3>
                   {kind === 'add' && (
-                    <Button variant="outline" size="sm" onClick={downloadNew} className="pointer-coarse:h-11">
+                    <Button variant="ghost" size="sm" onClick={downloadNew} className="pointer-coarse:h-11">
                       <Download size={16} aria-hidden="true" />
-                      Download as CSV
+                      Download list
                     </Button>
                   )}
                 </div>
@@ -326,7 +328,7 @@ export const UserImportModal = ({ people, departments, stores, onClose }: UserIm
       )}
 
       {loaded && !result && settingUp && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col divide-y divide-border/60">
           {(storeTexts.length > 0 || withoutStore.length > 0) && (
             <ImportStoreCard
               stores={stores}

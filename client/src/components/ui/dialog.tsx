@@ -41,7 +41,7 @@ function DialogOverlay({
       data-slot="dialog-overlay"
       className={cn(
         "fixed inset-0 z-[80] bg-black/50",
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:fill-mode-forwards data-[state=open]:duration-350 data-[state=closed]:duration-250 sm:data-[state=open]:duration-250 sm:data-[state=closed]:duration-180",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:fill-mode-forwards data-[state=open]:duration-350 data-[state=closed]:duration-250 sm:data-[state=open]:duration-300 sm:data-[state=closed]:duration-200",
         className,
       )}
       {...props}
@@ -73,13 +73,13 @@ function DialogContent({
           "fixed z-[80] grid w-full gap-5 bg-surface text-text p-6 sm:p-7 border border-border outline-none max-h-[90dvh] overflow-y-auto no-scrollbar",
           "data-[state=open]:animate-in data-[state=closed]:animate-out ease-[cubic-bezier(0.32,0.72,0,1)] data-[state=closed]:ease-[cubic-bezier(0.4,0,0.2,1)] data-[state=closed]:fill-mode-forwards",
           // A sheet travels its whole height on a phone, so it stays solid and takes longer than the small zoom and fade on a wide screen.
-          "data-[state=open]:duration-350 data-[state=closed]:duration-250 sm:data-[state=open]:duration-250 sm:data-[state=closed]:duration-180",
+          "data-[state=open]:duration-350 data-[state=closed]:duration-250 sm:data-[state=open]:duration-300 sm:data-[state=closed]:duration-200",
           
           "bottom-0 left-0 right-0 top-auto max-w-full translate-x-0 translate-y-0 rounded-t-2xl rounded-b-none pb-[max(1.5rem,var(--safe-bottom))]",
           "data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 data-[state=closed]:slide-out-to-bottom-full data-[state=open]:slide-in-from-bottom-full",
           
           "sm:inset-0 sm:m-auto sm:h-fit sm:max-w-lg sm:rounded-2xl sm:pb-7",
-          "sm:data-[state=closed]:fade-out-0 sm:data-[state=open]:fade-in-0 sm:data-[state=closed]:zoom-out-97 sm:data-[state=open]:zoom-in-97 sm:data-[state=closed]:slide-out-to-bottom-4 sm:data-[state=open]:slide-in-from-bottom-4",
+          "sm:data-[state=closed]:fade-out-0 sm:data-[state=open]:fade-in-0 sm:data-[state=closed]:zoom-out-97 sm:data-[state=open]:zoom-in-97 sm:data-[state=closed]:slide-out-to-bottom-8 sm:data-[state=open]:slide-in-from-bottom-12",
           className,
         )}
         {...props}

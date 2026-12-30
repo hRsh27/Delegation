@@ -6,7 +6,7 @@ import { Modal } from '../modal';
 import { ImportSteps } from './ImportSteps';
 
 /** One step scrolls as one page. */
-export const STEP_SCROLL = 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 sm:px-5 custom-scrollbar';
+export const STEP_SCROLL = 'relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 sm:px-5 custom-scrollbar';
 
 const STEPS = ['Add rows', 'Check', 'Done'] as const;
 
@@ -42,7 +42,7 @@ export const ImportModal = ({ open = true, onClose, title, description, steps = 
       icon={<UploadCloud size={18} aria-hidden="true" />}
       size={size}
       contentClassName="h-[90dvh] sm:h-[min(90dvh,48rem)]"
-      bodyClassName="gap-0 overflow-hidden p-0 sm:pb-0"
+      bodyClassName="gap-0 overflow-clip p-0 sm:pb-0"
       footerClassName="px-4 sm:px-5"
       footer={footer}
     >

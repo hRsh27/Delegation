@@ -59,7 +59,7 @@ export const DressTypePeopleDialog = ({ type, types, onClose }: DressTypePeopleD
       title={`People in ${type.name}`}
       description="Tick who is checked on this list."
       contentClassName="h-[90dvh] sm:h-[min(90dvh,44rem)]"
-      bodyClassName="gap-3 overflow-hidden"
+      bodyClassName="gap-3 overflow-clip"
       footer={(
         <div className="flex w-full items-center justify-between gap-3">
           <span className="min-w-0 t-meta tabular-nums text-text-muted" aria-live="polite">{summary || `${picked.size} on this list`}</span>

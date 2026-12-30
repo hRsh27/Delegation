@@ -8,7 +8,7 @@ interface ImportCheckProps {
   label?: string;
 }
 
-/** The tick box on every import row. Wrap it in a label so the whole area can be tapped. */
+/** The tick box on every import row. Wrap it in a `relative` label so the whole area can be tapped. */
 export const ImportCheck = ({ checked, onChange, disabled, label }: ImportCheckProps) => (
   <>
     <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-label={label} className="peer sr-only" />

@@ -109,7 +109,7 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
         ref={contentRef}
         side={isMobile ? 'bottom' : 'right'}
         showCloseButton={!isMobile}
-        className={cn('flex gap-0 overflow-hidden p-0 font-sans shadow-none', isMobile ? 'max-h-[92dvh] rounded-t-2xl' : 'h-full w-full sm:max-w-[480px]')}
+        className={cn('flex gap-0 overflow-clip p-0 font-sans shadow-none', isMobile ? 'max-h-[92dvh] rounded-t-2xl' : 'h-full w-full sm:max-w-[480px]')}
       >
         <SheetTitle className="sr-only">{name}</SheetTitle>
         <SheetDescription className="sr-only">Reporting line, store and department, and open work for this person.</SheetDescription>

@@ -72,13 +72,13 @@ const QuickViewModal = ({ definition, open, initialTab, onClose }: { definition:
       )}
       size="3xl"
       contentClassName="h-[90dvh] sm:h-[min(90dvh,54rem)]"
-      bodyClassName="gap-0 overflow-hidden p-0 sm:pb-0"
+      bodyClassName="gap-0 overflow-clip p-0 sm:pb-0"
     >
       <div className="shrink-0 px-4 pt-3 sm:hidden">
         <SlidingTabs<QuickTab> label="Checklist view" value={tab} options={TABS} onChange={show} size="sm" fill />
       </div>
       {tab === 'scores' && (
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+        <div className="custom-scrollbar relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
           <ScoresPanel definition={definition} />
         </div>
       )}
