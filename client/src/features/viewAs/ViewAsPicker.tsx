@@ -64,7 +64,7 @@ export const ViewAsPicker = ({ onClose }: { onClose: () => void }) => {
         ) : matches.length === 0 ? (
           <EmptyState size="compact" icon={SearchX} title="No one matches" description="Only active people can be previewed, and never an admin." />
         ) : (
-          <ul className="flex max-h-[26rem] flex-col gap-1.5 overflow-y-auto pr-0.5">
+          <ul className="relative flex max-h-[26rem] flex-col gap-1.5 overflow-y-auto pr-0.5">
             {matches.slice(0, MAX_SHOWN).map((u) => {
               const name = fullName(u);
               const department = u.departmentId ? departmentNames.get(u.departmentId) : undefined;
