@@ -64,7 +64,7 @@ export const DirectoryPage = () => {
 
   return (
     <div className="flex flex-col gap-3 sm:gap-5 w-full">
-      <PageHeader icon={Contact} title="People & Teams" />
+      <PageHeader icon={Contact} title="People and teams" />
 
       <DirectoryStats className={cn(!COUNTED_TABS.includes(tab) && 'max-sm:hidden')} />
 

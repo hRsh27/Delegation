@@ -60,7 +60,7 @@ const orgTodayKey = () => todayPeriodBoundIso().slice(0, 10);
 const TRAIL = [
   { label: 'Dashboard', to: '/' },
   { label: 'Admin', to: '/admin' },
-  { label: 'Recurring Checklists', to: '/admin/scheduled-checklists' },
+  { label: 'Recurring checklists', to: '/admin/scheduled-checklists' },
 ];
 
 interface ChecklistBuilderProps {
@@ -575,7 +575,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
         setSavedDraftId(saved.id);
         markClean();
         justSavedRef.current = false;
-        toast.success('Draft saved', { description: 'Find it under Draft on the Recurring Checklists page.' });
+        toast.success('Draft saved', { description: 'Find it under Draft on the Recurring checklists page.' });
       },
     });
   };
@@ -663,7 +663,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
           icon={ClipboardX}
           title="This checklist was deleted"
           description={`${isCopying ? "There's nothing left to copy." : "There's nothing left here to edit."} Its run history is still on the Checklist Compliance page if you need it.`}
-          action={{ label: 'Back to Recurring Checklists', icon: ArrowLeft, onClick: leave }}
+          action={{ label: 'Back to Recurring checklists', icon: ArrowLeft, onClick: leave }}
         />
       </div>
     );
@@ -819,7 +819,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     <EmbeddedBuilderContext.Provider value={embedded}>
     <AuditBuilderContext.Provider value={isAudit}>
       <div ref={pageTopRef} className={cn('flex min-w-0 flex-col', embedded ? 'min-h-0 flex-1' : 'scroll-mt-24 gap-4 pt-1 sm:pt-2.5')}>
-        {!embedded && <Breadcrumbs items={[...TRAIL, { label: isCopying ? 'Duplicate Checklist' : existing?.name ?? 'New Checklist' }]} className="max-sm:hidden" />}
+        {!embedded && <Breadcrumbs items={[...TRAIL, { label: isCopying ? 'Duplicate checklist' : existing?.name ?? 'New checklist' }]} className="max-sm:hidden" />}
         <div className={cn('relative flex min-w-0 flex-col', embedded ? 'min-h-0 flex-1' : PANEL_CLASS)}>
           {!embedded && (
             <div className="px-4 pt-3 sm:px-5 sm:pt-4">

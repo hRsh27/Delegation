@@ -281,7 +281,7 @@ const router = createBrowserRouter([
                 lockCategory="delegation"
                 title="Smart delegations"
                 emptyTitle="No smart delegations yet"
-                emptyDescription="Delegations created through the AI (Smart Add on the web, or the WhatsApp bot) will show up here."
+                emptyDescription="Delegations created through the AI (Smart add on the web, or the WhatsApp bot) will show up here."
               />
             ),
           },

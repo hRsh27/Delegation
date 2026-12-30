@@ -13,8 +13,8 @@ import type { RowTone } from './work/statsRegistry';
 import type { BoardColumn, BoardRow } from './boardTypes';
 
 // Each row is a small figure cell: label on top, count under it.
-// Phones: one strip split by hairlines. From sm up: centred tiles, two per row.
-const ROW_BASE = 'relative z-10 flex min-h-11 min-w-0 flex-col items-start justify-center gap-0.5 px-2 outline-none transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985] first:pl-0 last:pr-0 sm:items-center sm:rounded-lg sm:bg-surface-hover/60 sm:px-1.5 sm:py-1.5 sm:text-center sm:first:pl-1.5 sm:last:pr-1.5 sm:pointer-fine:min-h-12';
+// Phones: one strip split by hairlines. From sm up: a short ledger, one figure per line.
+const ROW_BASE = 'relative z-10 flex min-h-11 min-w-0 flex-col items-start justify-center gap-0.5 px-2 outline-none transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985] first:pl-0 last:pr-0 sm:-mx-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:rounded-lg sm:px-2 sm:first:pl-2 sm:last:pr-2 sm:pointer-fine:min-h-8';
 
 // Short words keep every cell on one line.
 const SHORT_LABEL: Partial<Record<string, string>> = { completed: 'Done' };
@@ -50,7 +50,7 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
     // Each module is its own rounded card, so the grid needs no hairline dividers.
     <div
       className={cn(
-        'relative flex min-w-0 flex-col justify-start gap-1.5 overflow-hidden rounded-2xl bg-surface p-4 text-left ring-1 ring-inset ring-border/60 transition-[box-shadow,ring-color] duration-150 ease-out hover:ring-primary-500/40 active:scale-[0.985] max-sm:gap-2 sm:min-h-44 2xl:p-5',
+        'relative flex min-w-0 flex-col justify-start gap-1.5 overflow-hidden rounded-2xl bg-surface p-4 text-left ring-1 ring-inset ring-border/60 transition-[box-shadow,ring-color] duration-150 ease-out hover:ring-primary-500/40 active:scale-[0.985] max-sm:gap-2 2xl:p-5',
         // Approvals on a phone: title and total on the left, its figures beside them, chips underneath.
         // On a PC the approvals card leads the row, since it is the one that needs action.
         isApprovals && 'lg:order-first',
@@ -66,10 +66,8 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
 
       <span className="pointer-events-none flex min-w-0 flex-col gap-1.5 max-sm:gap-1">
         <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
-          <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-md text-white max-sm:hidden', tone.tile)} aria-hidden="true">
-            <Icon size={12} strokeWidth={2.75} />
-          </span>
-          <span className="min-w-0 truncate t-meta font-display font-semibold text-text-secondary max-sm:t-section max-sm:font-bold max-sm:text-text">{column.label}</span>
+          <Icon size={16} className={cn('shrink-0 max-sm:hidden', tone.icon)} aria-hidden="true" />
+          <span className="min-w-0 truncate t-card font-display font-semibold text-text max-sm:t-section max-sm:font-bold max-sm:text-text">{column.label}</span>
         </span>
 
         {/* The headline number sits right under the title so it is read first. */}
@@ -90,7 +88,7 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
         </span>
       </span>
 
-      <span className="grid min-w-0 auto-cols-fr grid-flow-col divide-x divide-border/60 sm:flex-1 sm:auto-rows-fr sm:grid-flow-row sm:grid-cols-2 sm:gap-1.5 sm:divide-x-0 sm:[&>:last-child:nth-child(odd)]:col-span-2">
+      <span className="grid min-w-0 auto-cols-fr grid-flow-col divide-x divide-border/60 sm:mt-1 sm:grid-flow-row sm:divide-x-0 sm:border-t sm:border-border/60 sm:pt-1.5">
         {column.rows.map((row) => (
           <StatLink
             key={row.key}
@@ -98,7 +96,7 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
             aria-label={`${column.label}, ${row.label}: ${row.loading ? 'loading' : row.missing ? 'could not load' : row.value}. Open`}
             className={ROW_BASE}
           >
-            <span className="min-w-0 max-w-full truncate t-card font-medium text-text-secondary sm:t-meta sm:text-text-muted" title={row.label}>
+            <span className="min-w-0 max-w-full truncate t-card font-medium text-text-secondary sm:t-meta" title={row.label}>
               {SHORT_LABEL[row.key] ?? row.label}
             </span>
             <RowCount row={row} />
@@ -107,7 +105,7 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
       </span>
 
       {column.pills && column.pills.length > 0 && (
-        <span className="border-t border-border/60 pt-2 max-sm:col-span-2 max-sm:border-0 max-sm:pt-0">
+        <span className="mt-auto border-t border-border/60 pt-2 max-sm:col-span-2 max-sm:border-0 max-sm:pt-0">
           <ApprovalPills parts={column.pills} missing={column.failed} stacked />
         </span>
       )}

@@ -114,7 +114,7 @@ export const BiDashboardPage = () => {
     <div className="@container flex flex-col gap-4 pt-2.5 sm:gap-6">
       <PageHeader
         icon={BarChart3}
-        title={pinned ? 'Team BI' : 'BI Dashboard'}
+        title={pinned ? 'Team BI' : 'BI dashboard'}
         subtitle={scopeLabel ?? (pinned ? 'Your department, every module' : 'Every module, every store')}
       />
       <BiScopeBar

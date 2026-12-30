@@ -206,13 +206,13 @@ const AnalyticsSummaryStripBase = ({ groupBy, from, to, onViewSection, isOrgWide
   ];
 
   return (
-    <section aria-label="At a glance" className="flex flex-col gap-3">
+    <section aria-label="Main figures" className="flex flex-col gap-3">
       <SectionExport
         disabled={anyPending}
         aria-label="Export the headline numbers"
         filename="overview-at-a-glance"
-        sheetName="At a glance"
-        title={exportTitle({ what: 'Overview, at a glance', from, to, period: from && to ? undefined : periodHeading(groupBy, from, to) })}
+        sheetName="Main figures"
+        title={exportTitle({ what: 'Overview, main figures', from, to, period: from && to ? undefined : periodHeading(groupBy, from, to) })}
         getRows={exportRows}
       />
 
@@ -220,7 +220,7 @@ const AnalyticsSummaryStripBase = ({ groupBy, from, to, onViewSection, isOrgWide
         <InlineError message="Some of these numbers did not load." onRetry={() => failed.forEach((q) => void q.refetch())} />
       )}
 
-      <FigureStrip label="At a glance" updating={scores.updating} figures={figures} />
+      <FigureStrip label="Main figures" updating={scores.updating} figures={figures} />
 
       {drilldownMeta && (
         <DrilldownModal

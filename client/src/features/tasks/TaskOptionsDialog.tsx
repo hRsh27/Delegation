@@ -63,7 +63,7 @@ export type TaskScopeKey = 'all' | 'mine' | 'byMe';
 const CATEGORY_CHIPS: { value: Exclude<CategoryFilterKey, 'all'>; label: string; icon: LucideIcon; tone: string }[] = [
   { value: 'issue', label: 'Issue', icon: AlertTriangle, tone: 'bg-danger' },
   { value: 'delegation', label: 'Delegation', icon: Send, tone: 'bg-primary-600' },
-  { value: 'task', label: 'Direct Task', icon: CheckSquare, tone: 'bg-success' },
+  { value: 'task', label: 'Direct task', icon: CheckSquare, tone: 'bg-success' },
 ];
 
 const STATUS_CHIP_KEY: Record<Task['status'], StatusChipStatus | null> = {

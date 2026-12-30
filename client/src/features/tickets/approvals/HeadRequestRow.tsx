@@ -17,13 +17,12 @@ import type { Ticket } from '../../../api/ticket';
 
 interface HeadRequestRowProps {
   ticket: Ticket;
-  index: number;
   now: number;
   departmentName?: string;
 }
 
 
-export const HeadRequestRow = ({ ticket, index, now, departmentName }: HeadRequestRowProps) => {
+export const HeadRequestRow = ({ ticket, now, departmentName }: HeadRequestRowProps) => {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [approving, setApproving] = useState(false);
@@ -45,7 +44,6 @@ export const HeadRequestRow = ({ ticket, index, now, departmentName }: HeadReque
   return (
     <>
       <RequestCard
-        index={index}
         code={ticketCode(ticket.id)}
         title={ticket.title}
         meta={meta}

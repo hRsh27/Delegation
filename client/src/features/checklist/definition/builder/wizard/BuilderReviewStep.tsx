@@ -156,7 +156,7 @@ export const BuilderReviewStep = ({
         <BuilderSection title={outcome.title} icon={outcome.icon} tone={outcome.tone}>
           <p className="text-sm text-text-secondary">{outcome.text}</p>
           <SummaryFigures
-            label="At a glance"
+            label="Summary"
             figures={[
               { label: storeIds.length === 1 ? 'Store' : 'Stores', value: storeIds.length },
               { label: named.length === 1 ? 'Question' : 'Questions', value: named.length },

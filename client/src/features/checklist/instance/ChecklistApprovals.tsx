@@ -152,7 +152,7 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
           action={{ label: 'Show all', onClick: clearFilters }}
         />
       ) : (
-        <EmptyState icon={CheckCircle2} tone="success" title="All caught up" description="No checklists are waiting for your approval." />
+        <EmptyState icon={CheckCircle2} tone="success" title="No checklists to approve" description="They show here once someone sends one in." />
       ))}
 
       {!byChecklist && (

@@ -14,7 +14,6 @@ import type { Task } from '../../api/task';
 
 interface HeadTaskRequestRowProps {
   task: Task;
-  index: number;
   now: number;
   raiserName?: string;
   assigneeName?: string;
@@ -22,7 +21,7 @@ interface HeadTaskRequestRowProps {
 }
 
 
-export const HeadTaskRequestRow = ({ task, index, now, raiserName, assigneeName, departmentName }: HeadTaskRequestRowProps) => {
+export const HeadTaskRequestRow = ({ task, now, raiserName, assigneeName, departmentName }: HeadTaskRequestRowProps) => {
   const [open, setOpen] = useState(false);
   const [declining, setDeclining] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
@@ -42,7 +41,6 @@ export const HeadTaskRequestRow = ({ task, index, now, raiserName, assigneeName,
   return (
     <>
       <RequestCard
-        index={index}
         code={taskCode(task.id)}
         title={task.title}
         meta={meta}

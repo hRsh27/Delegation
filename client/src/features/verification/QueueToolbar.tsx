@@ -65,7 +65,7 @@ export const QueueToolbar = ({ params, patch, lookups, attentionAvailable, filte
         <div className="flex min-w-0 flex-1 items-center gap-2">
         <label
           className={cn(
-            'relative flex h-10 pointer-coarse:h-12 min-w-0 flex-1 items-center rounded-xl border border-border/60 bg-surface-hover cursor-text transition-colors duration-150 ease-out',
+            'relative flex h-10 pointer-coarse:h-12 min-w-0 flex-1 items-center rounded-xl border border-border bg-surface cursor-text transition-colors duration-150 ease-out',
             'hover:border-border-hover',
             'focus-within:bg-surface focus-within:border-primary-400 focus-within:ring-2 focus-within:ring-primary-500/30',
           )}

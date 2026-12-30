@@ -22,7 +22,7 @@ export const NumbersTodaySection = ({ view, scope, teamLabel, kpi, approval, sco
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <h2 id={headingId} className="sr-only">{STATS_VIEW_SCHEMA[view].heading}</h2>
-      <SlidingTabs label="Whose numbers to show" value={scope} options={scopeOptions} onChange={onScopeChange} size="sm" fill="phone" className="max-sm:w-full" />
+      <SlidingTabs label="Whose numbers to show" value={scope} options={scopeOptions} onChange={onScopeChange} size="sm" fill="phone" className="self-start max-sm:w-full" />
       {stats}
     </section>
   );

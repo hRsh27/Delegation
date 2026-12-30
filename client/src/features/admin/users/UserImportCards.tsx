@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { KeyRound, Mail, ShieldCheck, Store, Wand2 } from 'lucide-react';
+import { KeyRound, Mail, ShieldCheck, Store, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Combobox, Input, SlidingTabs, SmoothShow, type ComboboxOption, type SlidingTabOption } from '../../../components';
 import { FIELD_RING, ImportIssue } from '../../../components/importDialog';
@@ -201,7 +201,7 @@ export const ImportSignInCard = ({ signIn, onSignIn, password, onPassword }: Imp
           containerClassName="min-w-0 flex-1"
         />
         <Button type="button" variant="outline" onClick={() => onPassword(generatePassword())} className="h-11 shrink-0 sm:pointer-fine:h-10">
-          <Wand2 aria-hidden />
+          <RefreshCw aria-hidden />
           New one
         </Button>
       </div>

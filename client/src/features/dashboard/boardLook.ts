@@ -1,10 +1,10 @@
 import type { BoardTone } from './boardTypes';
 
-export const TONE: Record<BoardTone, { tile: string; value: string }> = {
-  primary: { tile: 'bg-primary-600 dark:bg-primary-500', value: 'text-text' },
-  danger: { tile: 'bg-danger', value: 'text-danger' },
-  coral: { tile: 'bg-coral-500', value: 'text-text' },
-  success: { tile: 'bg-success', value: 'text-text' },
+export const TONE: Record<BoardTone, { icon: string; value: string }> = {
+  primary: { icon: 'text-primary-600 dark:text-primary-300', value: 'text-text' },
+  danger: { icon: 'text-danger', value: 'text-danger' },
+  coral: { icon: 'text-coral-500', value: 'text-text' },
+  success: { icon: 'text-success-strong dark:text-success', value: 'text-text' },
 };
 
 export const pathOf = (href: string) => href.split('?')[0] ?? href;

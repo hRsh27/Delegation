@@ -3,7 +3,7 @@ import { memo, useMemo, useState, type ReactNode } from 'react';
 import { TicketForm } from '../tickets/TicketForm';
 import { Check, CornerUpLeft, TicketPlus, ShieldCheck, Ticket as TicketIcon, CheckSquare, ChevronDown, AlertTriangle, Paperclip, UserRound, MoreHorizontal, PanelRightOpen, type LucideIcon } from 'lucide-react';
 import { Button, Dropdown, IconChip, PriorityChip, DepartmentChip } from '../../components';
-import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, WorkPill, workNumber, type WorkPillTone } from '../../components/workCard';
+import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WorkPill, type WorkPillTone } from '../../components/workCard';
 import { haptic } from '../../lib/haptics';
 import { taskCode } from '../tasks/taskDisplay';
 import { DecisionButtons, ROW_LINK, ROW_META, ROW_SURFACE, ROW_TITLE, WaitingTag } from './rowParts';
@@ -93,7 +93,7 @@ interface QueueRowProps {
   onWarm?: () => void;
   compact?: boolean;
   /** Draw it like the Tickets and Delegation list cards (Team approvals) instead of the queue row. */
-  card?: { index: number; code: string; meta: string; pills: ReactNode };
+  card?: { code: string; meta: string; pills: ReactNode };
 }
 
 const WAIT_PILL: Record<WaitingInfo['tone'], WorkPillTone> = { normal: 'neutral', slow: 'warning', late: 'urgent' };
@@ -134,7 +134,7 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
   const raiseTicket = raiseTicketFrom && (
     <TicketForm
       onClose={() => setRaising(false)}
-      prefill={{ title: `Follow up: ${raiseTicketFrom}`.slice(0, 190), description: `Raised from the Verification Queue about "${raiseTicketFrom}".${raiseTicketPath ? ` Original: ${window.location.origin}${raiseTicketPath}` : ''}` }}
+      prefill={{ title: `Follow up: ${raiseTicketFrom}`.slice(0, 190), description: `Raised from the verification queue about "${raiseTicketFrom}".${raiseTicketPath ? ` Original: ${window.location.origin}${raiseTicketPath}` : ''}` }}
     />
   );
 
@@ -155,7 +155,6 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
           className="flex min-w-0 flex-col gap-2 rounded-lg text-left outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
         >
           <span className={cn('flex min-w-0 items-center gap-2', selection && 'pl-7')}>
-            <span className={WORK_NUMBER_CLASS}>{workNumber(card.index)}</span>
             <span className={WORK_CODE_CLASS}>{card.code}</span>
             <span className="ml-auto flex shrink-0" title={waiting.title}>
               <WorkPill label={`Done ${waiting.label} ago`} tone={WAIT_PILL[waiting.tone]} />
@@ -370,8 +369,8 @@ interface SelectableProps {
 }
 
 interface CardProps {
-  /** Renders the new work-card look, numbered from this index. */
-  cardIndex?: number;
+  /** Renders the work-card look instead of the compact row. */
+  asCard?: boolean;
   /** Show the "Head approves first" pill. Off where the head is the reviewer. */
   showHeadStage?: boolean;
 }
@@ -394,7 +393,7 @@ const StagePill = ({ label, showHeadStage }: { label: string | null; showHeadSta
 const asEvidence = (list: { id: string; url: string; mimeType: string; originalFilename: string | null }[]): EvidenceFile[] =>
   list.map((a) => ({ id: a.id, url: a.url, mimeType: a.mimeType, name: a.originalFilename }));
 
-export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false, cardIndex, showHeadStage = true }: { ticket: Ticket } & DecisionProps & SelectableProps & CardProps) {
+export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false, asCard = false, showHeadStage = true }: { ticket: Ticket } & DecisionProps & SelectableProps & CardProps) {
   const { user: signedIn } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
@@ -406,8 +405,7 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
   const waiting = waitingInfo(since, now);
   const files = asEvidence([...(latest?.photos ?? []), ...ticket.attachments.filter((a) => !(latest?.photos ?? []).some((p) => p.id === a.id))]);
   const stageLabel = ticket.departmentId ? (ticket.approvalStage === 'HOD' ? 'Head approves first' : ticket.hodApprovedAt ? 'Head approved, final check' : 'Final approval') : null;
-  const card = cardIndex === undefined ? undefined : {
-    index: cardIndex,
+  const card = !asCard ? undefined : {
     code: ticketCode(ticket.id),
     meta: [raisedByName ? `Sent by ${raisedByName}` : null, ticket.assignee ? `Handled by ${ticket.assignee.firstName}` : 'Nobody on it yet', departmentName].filter(Boolean).join(' • '),
     pills: (
@@ -462,7 +460,7 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
-export const TaskRow = memo(function TaskRow({ task, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false, cardIndex, showHeadStage = true }: { task: Task } & DecisionProps & SelectableProps & CardProps) {
+export const TaskRow = memo(function TaskRow({ task, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false, asCard = false, showHeadStage = true }: { task: Task } & DecisionProps & SelectableProps & CardProps) {
   const { user: signedIn } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const [warmed, setWarmed] = useState(false);
@@ -478,8 +476,7 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
   const stageLabel = task.departmentId
     ? task.approvalStage === 'HOD' ? (headsStillWaiting(task) > 1 ? `${headsStillWaiting(task)} heads approve first` : 'Head approves first') : task.hodApprovedAt ? 'Head approved, final check' : 'Final approval'
     : null;
-  const card = cardIndex === undefined ? undefined : {
-    index: cardIndex,
+  const card = !asCard ? undefined : {
     code: taskCode(task.id),
     meta: [task.assigneePerson ? `Done by ${task.assigneePerson.firstName}` : null, departmentName, task.dueDate ? `Due ${shortDate(task.dueDate)}` : null].filter(Boolean).join(' • '),
     pills: (

@@ -10,7 +10,7 @@ interface PageMaintenanceProps {
 
 export const PageMaintenance = ({
   pageName = 'This page',
-  message = "We're updating it right now. It'll be back shortly — everything else is still available.",
+  message = "This page is being updated. Everything else still works.",
   estimatedReturn,
 }: PageMaintenanceProps) => {
   const navigate = useNavigate();

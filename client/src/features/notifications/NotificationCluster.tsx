@@ -27,20 +27,19 @@ export const NotificationCluster = ({ items, onOpen, onSwipeRead, onMarkAllRead,
   const listId = `cluster-${first.id}`;
 
   return (
-    <li className="flex flex-col gap-1.5">
+    <li className="flex flex-col">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={listId}
         className={cn(
-          'w-full flex items-start gap-3 p-3 rounded-xl border bg-surface text-left transition-colors duration-150 cursor-pointer touch-manipulation outline-none',
-          'focus-visible:ring-2 focus-visible:ring-primary-500/40',
-          unread.length > 0 ? 'border-primary-500/25' : 'border-border/50',
-          'active:bg-surface-hover/60 pointer-fine:hover:border-border-hover',
+          'w-full flex items-start gap-3 px-4 py-3 bg-surface text-left transition-colors duration-150 cursor-pointer touch-manipulation outline-none',
+          'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40',
+          'active:bg-surface-hover/60 pointer-fine:hover:bg-surface-hover/50',
         )}
       >
-        <span className={cn('relative flex items-center justify-center size-9 rounded-xl shrink-0', look.tile)}>
+        <span className={cn('relative flex items-center justify-center size-9 rounded-full shrink-0', look.tile)}>
           <Icon size={16} aria-hidden />
         </span>
 
