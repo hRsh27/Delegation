@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useDoneLast } from '../../../lib/useDoneLast';
 import { useRefreshOnNewDay } from '../useRefreshOnNewDay';
+import { useRefreshOnClosing } from '../useRefreshOnClosing';
 import { Undo2, ClipboardCheck, History, Store, ChevronRight, Clock, AlarmClock, ArrowDownAZ, Repeat, User, LayoutList, Table2, Kanban, Rows3, ArrowUpDown, Building2, ShieldCheck, Users, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { IconChip, Skeleton, SmoothShow, PageNav, ViewToggle, EmptyState, InlineError, PANEL_CLASS, type ViewTab, PageBackButton } from '../../../components';
@@ -31,7 +32,7 @@ import { isSendBackLocking } from './sendBackLock';
 import { DangerStrip, MissedStrip } from './DangerStrip';
 import { isSubmittedStatus } from './PhotoRemovalContext';
 import { MyChecklistsQuickStats, type MyChecklistsQuickFilterKey, type MyChecklistsQuickFilterCounts } from './MyChecklistsQuickStats';
-import { RECURRENCE_LABEL, VERIFICATION_STATUS_LABEL, VERIFICATION_CHIP, todayPeriodBoundIso, instanceDeadline, isChecklistVisibleInWindow, isInstanceEnded, isInstanceEndedToday, isInstanceInLateWindow, isPastAudit, getInstanceView } from '../checklistDisplay';
+import { RECURRENCE_LABEL, VERIFICATION_STATUS_LABEL, VERIFICATION_CHIP, todayPeriodBoundIso, instanceDeadline, isChecklistVisibleInWindow, isInstanceEnded, isInstanceInLateWindow, isPastAudit, getInstanceView } from '../checklistDisplay';
 import { isPointsScored } from '../pointsScore';
 import { useNow } from '../../../lib/useNow';
 import { windowLabel } from '../../scores/useScoreWindow';
@@ -192,7 +193,6 @@ export const MyChecklists = () => {
   const questionView = useMyProfileQuery().data?.checklistQuestionView === true;
   const listMode: ListMode = (isPhone && cadence && cadence !== 'AUDIT' && 'feed') || (questionView && 'questions') || view;
   const ownScopeOnly = !!user && OWN_SCOPE_ROLES.includes(user.role);
-  const canFillEnded = user?.role === 'ADMIN' || user?.role === 'PC';
   const { data: assignableUsers, isLoading: peopleLoading } = useAssignableUsersQuery(undefined, undefined, undefined, !ownScopeOnly);
   const people = useMemo(() => toFilterPeople(assignableUsers), [assignableUsers]);
   const peopleNameById = useMemo(() => new Map(people.map((p) => [p.id, p.name])), [people]);
@@ -225,7 +225,7 @@ export const MyChecklists = () => {
     // Without a figure picked the list is what there is to do now, so older pages have nothing to show.
     current: !quickFilter || undefined,
   };
-  const { data: instancePage, isPending, isError, refetch, dataUpdatedAt } = useMyChecklistInstancesPageQuery(instanceFilter, { page, limit: PAGE_SIZE });
+  const { data: instancePage, isPending, isPlaceholderData, isError, refetch, dataUpdatedAt } = useMyChecklistInstancesPageQuery(instanceFilter, { page, limit: PAGE_SIZE });
   const allInstances = instancePage?.data ?? NO_INSTANCES;
   const { data: focusRuns } = useMyFocusChecklistsQuery();
   const serverPages = instancePage?.meta.totalPages;
@@ -272,11 +272,14 @@ export const MyChecklists = () => {
 
   const now = useNow();
   useRefreshOnNewDay();
+  useRefreshOnClosing(isPlaceholderData || quickFilter === 'overdue' ? 0 : sortedInstances.filter((i) => isInstanceEnded(i, now)).length);
   const instances = useMemo(() => {
-    const open = canFillEnded || quickFilter === 'overdue' ? sortedInstances : sortedInstances.filter((i) => !isInstanceEnded(i, now) || isInstanceEndedToday(i, now));
+    if (quickFilter === 'overdue') return sortedInstances;
+    // A missed one leaves the list as soon as it closes. It counts under Missed, and the banner names it for a day.
+    const open = sortedInstances.filter((i) => !isInstanceEnded(i, now));
     if (quickFilter) return open;
     return open.filter((i) => !isPastAudit(i, now) && (isChecklistVisibleInWindow(i, now) || needsAction(i)));
-  }, [sortedInstances, now, quickFilter, canFillEnded]);
+  }, [sortedInstances, now, quickFilter]);
 
   const { pending: pendingRuns, done: doneRuns } = useDoneLast(instances, isRunDone);
   const [doneOpen, setDoneOpen] = useState(true);

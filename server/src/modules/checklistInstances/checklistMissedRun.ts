@@ -55,29 +55,24 @@ export const closedFromPastDayExpr = sql`(
     AND ${runClosingSql} <= ${localNowSql}
 )`
 
-export const TRAIL_DAYS = 3
+/** Missed on an earlier day: from then on it is hidden from its people, however often it repeats. */
+export const closedBeforeTodayExpr = sql`(${closedFromPastDayExpr} AND ${runClosingSql} < DATE(${localNowSql}))`
 
-const TRAILING_CYCLES = ["WEEKLY", "TWICE_WEEKLY", "MONTHLY", "TWICE_MONTHLY", "QUARTERLY", "YEARLY"] as const
+/** How long a finished run stays in sight. */
+const FINISHED_TRAIL_DAYS = 3
 
-const trailDaysSql = sql`CASE WHEN ${inArray(checklistInstances.recurrence, [...TRAILING_CYCLES])} THEN ${TRAIL_DAYS} ELSE 0 END`
-
-export const closedBeforeTodayExpr = sql`(${closedFromPastDayExpr} AND ${runClosingSql} < DATE_SUB(DATE(${localNowSql}), INTERVAL ${trailDaysSql} DAY))`
-
-/** An audit that was sent in or closed on an earlier day. From then on it is read in the audit history. */
+/** An audit that was sent in on an earlier day. From then on it is read in the audit history. */
 const pastAuditSql = sql`(
     ${checklistInstances.scoringMode} = 'POINTS'
-    AND (
-        (${checklistInstances.verificationStatus} IN ('PENDING_APPROVAL', 'APPROVED') AND DATE_ADD(${checklistInstances.submittedAt}, INTERVAL ${env.CHECKLIST_TIMEZONE_OFFSET_MINUTES} MINUTE) < DATE(${localNowSql}))
-        OR (${closedFromPastDayExpr} AND ${runClosingSql} <= DATE(${localNowSql}))
-    )
+    AND ${checklistInstances.verificationStatus} IN ('PENDING_APPROVAL', 'APPROVED')
+    AND DATE_ADD(${checklistInstances.submittedAt}, INTERVAL ${env.CHECKLIST_TIMEZONE_OFFSET_MINUTES} MINUTE) < DATE(${localNowSql})
 )`
 
-/** What a person's own list shows: due, sent back, not handed in and still open to fill, or just finished. */
-export const currentRunSql = sql`(NOT COALESCE(${pastAuditSql}, FALSE) AND (
+/** What a person's own list shows: due, sent back, still open to fill, or just finished. Never a missed one, which only counts under Missed. */
+export const currentRunSql = sql`(NOT ${closedFromPastDayExpr} AND NOT COALESCE(${pastAuditSql}, FALSE) AND (
     ${runDeadlineSql} > ${localNowSql}
-    OR ${checklistInstances.verificationStatus} = 'REJECTED'
-    OR (${checklistInstances.verificationStatus} = 'NOT_SUBMITTED' AND NOT ${closedBeforeTodayExpr})
-    OR ${checklistInstances.completedFirstAt} >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ${TRAIL_DAYS} DAY)
+    OR ${inArray(checklistInstances.verificationStatus, ["REJECTED", "NOT_SUBMITTED"])}
+    OR ${checklistInstances.completedFirstAt} >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ${FINISHED_TRAIL_DAYS} DAY)
 ))`
 
 /** A run that stays open sleeps while its checklist is paused, so nobody is reminded of it. */

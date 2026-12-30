@@ -297,7 +297,6 @@ export const isChecklistVisibleInWindow = (
   const complete = instance.items.length > 0 && instance.items.every((i) => i.isDone);
   return instanceDeadline(instance) > now
     || isInstanceDoneRecently(instance, now)
-    || isInstanceEndedToday(instance, now)
     || isInstanceInLateWindow(instance, complete, now);
 };
 

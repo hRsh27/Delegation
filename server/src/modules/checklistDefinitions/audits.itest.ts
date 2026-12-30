@@ -502,20 +502,27 @@ describe("audits", () => {
         expect(pending - fillable).toBe(1)
     })
 
-    it("announces a missed run for one day, and keeps it among the missed ones after that", async () => {
+    it("takes a missed run off the list, announces it for one day, and keeps it among the missed ones after that", async () => {
         const definitionId = await create()
         const [run] = await db.select({ id: checklistInstances.id }).from(checklistInstances).where(eq(checklistInstances.definitionId, definitionId))
         const listed = async (status: string) => ((await call("worker", "get", `/checklist-instances/mine?status=${status}&limit=200`)).body.data as { id: string }[]).map((r) => r.id)
+        const mine = async () => ((await call("worker", "get", "/checklist-instances/mine?current=1&limit=200")).body.data as { id: string }[]).map((r) => r.id)
         const closeAt = (msAgo: number, day: string) => {
             const closing = new Date(Date.now() + 330 * 60_000 - msAgo)
             return db.update(checklistInstances).set({ periodStart: new Date(`${day}T00:00:00.000Z`), periodEnd: closing, cutoffTime: null }).where(eq(checklistInstances.id, run!.id))
         }
+        expect(await mine()).toContain(run!.id)
         expect(await listed("JUST_MISSED")).not.toContain(run!.id)
         // A Sunday is a day off, when nothing is missed.
         const workday = [2, 3, 4].map((n) => addDays(today, -n)).find((day) => new Date(`${day}T00:00:00.000Z`).getUTCDay() !== 0)!
         await closeAt(0, workday)
+        expect(await mine()).not.toContain(run!.id)
         expect(await listed("JUST_MISSED")).toContain(run!.id)
         await closeAt(2 * 86_400_000, workday)
+        const everything = async () => ((await call("worker", "get", "/checklist-instances/mine?limit=200")).body.data as { id: string }[]).map((r) => r.id)
+        expect(await everything()).not.toContain(run!.id)
+        await db.update(checklistInstances).set({ recurrence: "WEEKLY" }).where(eq(checklistInstances.id, run!.id))
+        expect(await everything()).not.toContain(run!.id)
         expect(await listed("JUST_MISSED")).not.toContain(run!.id)
         expect(await listed("MISSED")).toContain(run!.id)
     })
