@@ -84,7 +84,7 @@ export const AttentionAllSheet = ({ open, onClose, people, onOpenPerson }: Atten
         ref={contentRef}
         side={isMobile ? 'bottom' : 'right'}
         showCloseButton={false}
-        className={cn('p-0 flex flex-col overflow-hidden font-sans shadow-none gap-0', isMobile ? 'max-h-[92dvh] rounded-t-2xl' : 'w-full sm:max-w-[520px] h-full')}
+        className={cn('p-0 flex flex-col overflow-clip font-sans shadow-none gap-0', isMobile ? 'max-h-[92dvh] rounded-t-2xl' : 'w-full sm:max-w-[520px] h-full')}
       >
         {isMobile && <SheetGrabHandle targetRef={contentRef} onClose={onClose} />}
         <header className="flex flex-col gap-3 border-b border-border/60 px-4 pt-3 pb-3 sm:px-6 sm:pt-5">

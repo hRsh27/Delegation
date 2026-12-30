@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Eye, Search, SearchX, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Avatar, EmptyState, Input, Modal, RoleChip, Skeleton, DepartmentChip } from '../../components';
+import { useAuth } from '../../context/AuthContext';
+import { canPreviewRole } from '../../lib/previewRules';
 import { resolveAvatarUrl } from '../../lib/uploadsBase';
 import { useDepartmentsQuery, useUsersQuery } from '../admin/hook';
 import { fullName } from '../admin/users/userDisplay';
@@ -9,6 +12,7 @@ import { useStartPreview } from './useStartPreview';
 const MAX_SHOWN = 40;
 
 export const ViewAsPicker = ({ onClose }: { onClose: () => void }) => {
+  const { realUser } = useAuth();
   const [text, setText] = useState('');
   const { data: users, isPending } = useUsersQuery();
   const { data: departments } = useDepartmentsQuery();
@@ -18,10 +22,10 @@ export const ViewAsPicker = ({ onClose }: { onClose: () => void }) => {
   const matches = useMemo(() => {
     const q = text.trim().toLowerCase();
     return (users ?? [])
-      .filter((u) => u.isActive && u.role !== 'ADMIN')
+      .filter((u) => u.isActive && u.id !== realUser?.id && canPreviewRole(realUser?.role, u.role))
       .filter((u) => !q || `${fullName(u)} ${u.email}`.toLowerCase().includes(q))
       .sort((a, b) => fullName(a).localeCompare(fullName(b)));
-  }, [users, text]);
+  }, [users, text, realUser]);
 
   const pick = async (id: string) => {
     if (await start(id)) onClose();
@@ -33,7 +37,7 @@ export const ViewAsPicker = ({ onClose }: { onClose: () => void }) => {
       onClose={onClose}
       icon={<Eye className="size-5" />}
       title="Preview as a person"
-      description="See the app as they see it, without their private to-dos. It is read only, and your Admin account is not changed."
+      description="See the app as they see it, without their private to-dos. It is read only."
       size="lg"
       draggable
     >
@@ -58,7 +62,7 @@ export const ViewAsPicker = ({ onClose }: { onClose: () => void }) => {
             {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-14 rounded-xl" />)}
           </div>
         ) : matches.length === 0 ? (
-          <EmptyState size="compact" icon={SearchX} title="No one matches" description="Only active people who are not admins can be previewed." />
+          <EmptyState size="compact" icon={SearchX} title="No one matches" description="Only active people can be previewed, and never an admin." />
         ) : (
           <ul className="flex max-h-[26rem] flex-col gap-1.5 overflow-y-auto pr-0.5">
             {matches.slice(0, MAX_SHOWN).map((u) => {
@@ -82,7 +86,7 @@ export const ViewAsPicker = ({ onClose }: { onClose: () => void }) => {
                     </span>
                     <span className="inline-flex shrink-0 items-center gap-1 t-meta font-display font-semibold text-primary-700 dark:text-primary-300">
                       <Eye className="size-4" aria-hidden />
-                      {busyId === u.id ? 'Opening' : 'Preview'}
+                      <span className={cn(busyId !== u.id && 'max-sm:sr-only')}>{busyId === u.id ? 'Opening' : 'Preview'}</span>
                     </span>
                   </button>
                 </li>

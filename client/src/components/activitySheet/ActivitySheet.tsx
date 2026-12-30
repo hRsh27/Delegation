@@ -12,7 +12,7 @@ interface ActivitySheetProps {
 
 export const ActivitySheet = ({ entityType, entityId, code, open, onOpenChange }: ActivitySheetProps) => (
   <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent showCloseButton={false} className="w-full sm:max-w-[560px] p-0 flex flex-col h-full overflow-hidden font-sans shadow-none">
+    <SheetContent showCloseButton={false} className="w-full sm:max-w-[560px] p-0 flex flex-col h-full overflow-clip font-sans shadow-none">
       <SheetHeader className="flex-row items-center gap-2 border-b border-border/60 pl-4 pr-2 py-2.5 sm:pl-6 sm:pr-4 sm:py-3 text-left">
         <div className="flex min-w-0 flex-1 flex-col">
           <SheetTitle className="t-card font-display font-semibold text-text">Activity log</SheetTitle>

@@ -13,7 +13,7 @@ export interface MyChecklistsQuickFilterCounts {
 
 const TAP = 'Tap to show only these, tap again to show all.';
 
-const itemsFor = (unit: WindowUnit, doneToday: boolean): readonly StatusFigureItem<MyChecklistsQuickFilterKey>[] => {
+const itemsFor = (unit: WindowUnit, doneToday: boolean, missedForADay: boolean): readonly StatusFigureItem<MyChecklistsQuickFilterKey>[] => {
   const period = WINDOW_LABEL[unit];
   const inPeriod = period.toLowerCase();
   return [
@@ -22,7 +22,9 @@ const itemsFor = (unit: WindowUnit, doneToday: boolean): readonly StatusFigureIt
       ? { key: 'completed', kind: 'completed', label: 'Done today', short: 'Done', note: 'Today', help: `Checklists you finished today. ${TAP}` }
       : { key: 'completed', kind: 'completed', label: 'Done', note: period, help: `Checklists you finished ${inPeriod}. ${TAP}` },
     { key: 'due', kind: 'due', label: 'In time', note: 'Not late yet', help: `Checklists still inside their time ${inPeriod}. ${TAP}` },
-    { key: 'overdue', kind: 'late', label: 'Missed', note: period, help: `Checklists that closed before they were finished ${inPeriod}. ${TAP}` },
+    missedForADay
+      ? { key: 'overdue', kind: 'late', label: 'Missed', note: 'Last 24 hours', help: `Checklists that closed in the last 24 hours before they were finished. ${TAP}` }
+      : { key: 'overdue', kind: 'late', label: 'Missed', note: period, help: `Checklists that closed before they were finished ${inPeriod}. ${TAP}` },
   ];
 };
 
@@ -32,6 +34,8 @@ interface MyChecklistsQuickStatsProps {
   unit: WindowUnit;
   /** Done counts today only, not the whole period. */
   doneToday: boolean;
+  /** Missed counts the last day only, for everyone but Admin and PC. */
+  missedForADay: boolean;
   active: MyChecklistsQuickFilterKey | null;
   onToggle: (key: MyChecklistsQuickFilterKey) => void;
   isLoading?: boolean;
@@ -39,7 +43,7 @@ interface MyChecklistsQuickStatsProps {
   onRetry?: () => void;
 }
 
-export const MyChecklistsQuickStats = memo(({ unit, doneToday, ...props }: MyChecklistsQuickStatsProps) => (
-  <StatusFigureStats items={itemsFor(unit, doneToday)} label="Checklist figures" {...props} />
+export const MyChecklistsQuickStats = memo(({ unit, doneToday, missedForADay, ...props }: MyChecklistsQuickStatsProps) => (
+  <StatusFigureStats items={itemsFor(unit, doneToday, missedForADay)} label="Checklist figures" {...props} />
 ));
 MyChecklistsQuickStats.displayName = 'MyChecklistsQuickStats';

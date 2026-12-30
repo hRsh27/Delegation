@@ -80,7 +80,7 @@ export const DayPopupShell = ({ place, title, subtitle, lead, footer, onPrev, on
           aria-modal="true"
           onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
           onCloseAutoFocus={(e) => e.preventDefault()}
-          className="flex h-[78dvh] flex-col gap-0 overflow-hidden rounded-t-2xl p-0 pb-0 shadow-none"
+          className="flex h-[78dvh] flex-col gap-0 overflow-clip rounded-t-2xl p-0 pb-0 shadow-none"
         >
           <SheetTitle className="sr-only">{title}</SheetTitle>
           <SheetDescription className="sr-only">What was filled on this day.</SheetDescription>

@@ -184,7 +184,7 @@ export const OptionsSheet = ({
         showCloseButton={false}
         overlayClassName="bg-black/30"
         className={
-          'bg-surface sm:max-w-2xl flex flex-col gap-0 p-0 sm:p-0 overflow-hidden max-h-[88dvh] sm:max-h-[85vh]' +
+          'bg-surface sm:max-w-2xl flex flex-col gap-0 p-0 sm:p-0 overflow-clip max-h-[88dvh] sm:max-h-[85vh]' +
           (isDragging ? ' select-none' : '')
         }
       >

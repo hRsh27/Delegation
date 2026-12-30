@@ -114,7 +114,7 @@ const HeatRowView = memo(function HeatRowView({ row, r, module, measure, period,
           </td>
         );
       })}
-      <td className={cn('border-l border-l-border/40 px-0.5 py-px sm:px-2 sm:py-0.5', rule)}>
+      <td className={cn('border-l border-l-border/40 px-0.5 py-px sm:sticky sm:right-0 sm:z-10 sm:px-2 sm:py-0.5', rule, isTotal ? 'sm:bg-surface-hover' : 'sm:bg-surface')}>
         <button
           type="button"
           data-r={r}
@@ -298,7 +298,7 @@ export const HeatGrid = ({ matrix, module, measure, lowestFirst, totalLabel, max
                   </th>
                 );
               })}
-              <th scope="col" title="Whole period" className="border-b border-l border-border/40 px-1 py-1.5 text-center t-meta font-display font-semibold text-text-secondary sm:px-2">{overallLabel ?? <><span className="sm:hidden" aria-hidden="true">Ovr</span><span className="max-sm:hidden">Overall</span><span className="sr-only sm:hidden">Overall</span></>}</th>
+              <th scope="col" title="Whole period" data-pinned="" className="border-b border-l border-border/40 bg-surface sm:sticky sm:right-0 sm:z-10 px-1 py-1.5 text-center t-meta font-display font-semibold text-text-secondary sm:px-2">{overallLabel ?? <><span className="sm:hidden" aria-hidden="true">Ovr</span><span className="max-sm:hidden">Overall</span><span className="sr-only sm:hidden">Overall</span></>}</th>
             </tr>
           </thead>
           <tbody>

@@ -150,7 +150,9 @@ describe("checklists that stay open until they are submitted", () => {
         expect(await view(run!.id)).toMatchObject({ staysOpen: true, earlyDays: 6 })
 
         await save(definitionId, { staysOpen: false })
-        expect(await view(run!.id)).toMatchObject({ staysOpen: false, isMissed: true })
+        // It closed days ago, so only Admin and PC still open it.
+        expect((await call("worker", "get", `/checklist-instances/${run!.id}`)).status).toBe(403)
+        expect((await call("admin", "get", `/checklist-instances/${run!.id}`)).body.data).toMatchObject({ staysOpen: false, isMissed: true })
         const [item] = await itemsOf(run!.id)
         expect((await answer(item!.id)).status).toBe(400)
     })

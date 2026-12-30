@@ -58,6 +58,8 @@ interface AdminNavItem {
   icon: typeof LayoutDashboard;
   label: string;
   end: boolean;
+  /** Said in the top bar of a phone, where the full name takes two lines. */
+  phoneLabel?: string;
   children?: AdminNavChild[];
 }
 
@@ -73,7 +75,7 @@ const CHECKLIST_CHILDREN: AdminNavChild[] = [
 
 const NAV: AdminNavItem[] = [
   { group: 'insights', to: '/admin/owner', icon: Crown, label: 'Owner view', end: false },
-  { group: 'insights', to: '/admin', icon: LayoutDashboard, label: 'Overview & Analytics', end: true },
+  { group: 'insights', to: '/admin', icon: LayoutDashboard, label: 'Overview & Analytics', phoneLabel: 'Overview', end: true },
   { group: 'insights', to: '/admin/bi', icon: BarChart3, label: 'BI Dashboard', end: false },
   { group: 'insights', to: '/admin/scores', icon: Trophy, label: 'Scores', end: false },
   { group: 'insights', to: '/team/fill', icon: Grid3x3, label: 'Checklist Fill', end: false },
@@ -206,8 +208,8 @@ export const AdminLayout = () => {
 
   const flatNavEntries = NAV.flatMap((item) =>
     item.children?.length
-      ? item.children.map((child) => ({ to: child.to, label: child.label, end: false }))
-      : [{ to: item.to, label: item.label, end: item.end }]
+      ? item.children.map((child) => ({ to: child.to, label: child.label, phoneLabel: undefined, end: false }))
+      : [{ to: item.to, label: item.label, phoneLabel: item.phoneLabel, end: item.end }]
   );
   const currentNav = flatNavEntries
     .filter((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)))
@@ -423,7 +425,7 @@ export const AdminLayout = () => {
       </a>
       <ViewAsBanner />
       <div inert={mobileDrawerOpen}>
-        <AdminHeader onToggleSidebar={() => setSidebarOpen(v => !v)} pageLabel={pageLabel} />
+        <AdminHeader onToggleSidebar={() => setSidebarOpen(v => !v)} pageLabel={pageLabel} phoneLabel={currentNav?.phoneLabel} />
       </div>
 
       <div className="flex flex-1 min-h-0 relative">

@@ -4,7 +4,6 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import {
   ChevronDown,
-  Eye,
   LayoutDashboard,
   LogOut,
   Moon,
@@ -14,7 +13,7 @@ import {
   User,
 } from 'lucide-react';
 import { NotificationBell } from '../notifications/NotificationBell';
-import { ViewAsPicker } from '../viewAs/ViewAsPicker';
+import { PreviewButton } from '../viewAs/PreviewButton';
 import { BrandLogo } from '../../components/brandLogo';
 import { Dropdown, type DropdownAction } from '../../components/dropdown';
 import { HeaderHeading } from '../../components/layout/HeaderHeading';
@@ -37,12 +36,12 @@ const roleLabel = (role: Role) => ROLE_META[role]?.label ?? role;
 interface AdminHeaderProps {
   onToggleSidebar: () => void;
   pageLabel: string;
+  phoneLabel?: string;
 }
 
-export const AdminHeader = ({ onToggleSidebar, pageLabel }: AdminHeaderProps) => {
+export const AdminHeader = ({ onToggleSidebar, pageLabel, phoneLabel = pageLabel }: AdminHeaderProps) => {
   const { theme, toggleTheme } = useTheme();
-  const { user, logout, realUser } = useAuth();
-  const [picking, setPicking] = useState(false);
+  const { user, logout } = useAuth();
 
   const initials = (user?.name ?? 'U')
     .split(' ')
@@ -100,7 +99,7 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel }: AdminHeaderProps) =>
           <span className="hidden sm:block h-7 w-px shrink-0 bg-border/70" aria-hidden="true" />
 
           <div className="sm:hidden flex flex-col min-w-0 leading-tight">
-            <span className="t-card font-display font-bold text-text tracking-tight truncate">{pageLabel}</span>
+            <span className="t-card font-display font-bold text-text tracking-tight truncate">{phoneLabel}</span>
             <span className="t-meta font-medium text-text-muted">{currentDate}</span>
           </div>
           <HeaderHeading title={pageLabel} date={currentDate} />
@@ -108,17 +107,7 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel }: AdminHeaderProps) =>
 
         <div className="flex items-center gap-1 sm:gap-3 ml-auto shrink-0">
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {realUser?.role === 'ADMIN' && (
-              <button
-                type="button"
-                onClick={() => setPicking(true)}
-                className={cn('inline-flex', ICON_BUTTON, 'border border-border/60 bg-surface-hover/50 text-text-secondary hover:bg-surface-hover hover:text-text')}
-                title="Preview the app as someone else"
-                aria-label="Preview as a person"
-              >
-                <Eye size={18} strokeWidth={2.25} />
-              </button>
-            )}
+            <PreviewButton className={cn('inline-flex', ICON_BUTTON, 'border border-border/60 bg-surface-hover/50 text-text-secondary hover:bg-surface-hover hover:text-text')} />
             <NotificationBell badgeRing={false} />
             <button
               onClick={toggleTheme}
@@ -160,7 +149,6 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel }: AdminHeaderProps) =>
           )}
         </div>
       </div>
-      {picking && <ViewAsPicker onClose={() => setPicking(false)} />}
     </header>
   );
 };

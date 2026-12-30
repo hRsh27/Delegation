@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { authApi, type Role } from '../api/auth';
+import { ADMIN_AREA_ROLES, authApi, type Role } from '../api/auth';
 import { viewAsApi } from '../api/viewAs';
 import { reportingDepartmentIds } from '../features/departments/departmentOptions';
 import { isHeadRole } from '../lib/departmentHead';
@@ -15,6 +15,8 @@ type User = { id: string; name: string; email: string; role: Role; departmentId:
 type AuthContextType = {
   user:       User | null;
   realUser:   User | null;
+  /** Admin and PC can open the app as someone else. */
+  canPreview: boolean;
   isPreviewing: boolean;
   token:      string | null;
   login:      (token: string, user: User) => void;
@@ -119,7 +121,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     if (id) viewAsApi.end(id).catch(() => {});
   };
 
-  const canPreview = realUser?.role === 'ADMIN';
+  const canPreview = !!realUser && ADMIN_AREA_ROLES.includes(realUser.role);
   const signedIn = canPreview && viewed ? viewed : realUser;
   const { data: departments } = useQuery({ ...departmentsQueryOptions(), enabled: !!token && isHeadRole(signedIn?.role) });
   // Worked out here rather than at sign in, so a department that starts reporting to theirs counts straight away.
@@ -131,7 +133,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   );
 
   return (
-    <AuthContext.Provider value={{ user: effective, realUser, isPreviewing: !!(canPreview && viewed), token, login, logout, updateUser, startViewAs, stopViewAs }}>
+    <AuthContext.Provider value={{ user: effective, realUser, canPreview, isPreviewing: !!(canPreview && viewed), token, login, logout, updateUser, startViewAs, stopViewAs }}>
       {children}
     </AuthContext.Provider>
   );

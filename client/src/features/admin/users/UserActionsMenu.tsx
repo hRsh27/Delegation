@@ -4,6 +4,7 @@ import { Dropdown, Loader, type DropdownAction } from '../../../components';
 import type { AdminUser } from '../../../api/admin';
 import { useAuth } from '../../../context/AuthContext';
 import { useSendPasswordCodeMutation } from '../hook';
+import { canPreviewRole } from '../../../lib/previewRules';
 import { useStartPreview } from '../../viewAs/useStartPreview';
 import { whatsAppAppLink } from './userDisplay';
 
@@ -36,7 +37,7 @@ const UserActionsMenuComponent = ({ user, isBusy, isSelf, onEdit, onSetOccupatio
       { label: 'Edit', icon: Pencil, separatorBefore: true, onClick: () => onEdit(user) },
       ...(user.isActive && user.departmentId ? [{ label: 'Set occupation', icon: BriefcaseBusiness, onClick: () => onSetOccupation(user) }] : []),
     ];
-    if (!isSelf && realUser?.role === 'ADMIN' && user.isActive && user.role !== 'ADMIN') {
+    if (!isSelf && user.isActive && canPreviewRole(realUser?.role, user.role)) {
       list.push({ label: `Preview as ${user.firstName}`, icon: Eye, onClick: () => void startPreview(user.id) });
     }
     if (!isSelf) list.push({ label: 'Reset password', icon: KeyRound, onClick: () => onResetPassword(user) });

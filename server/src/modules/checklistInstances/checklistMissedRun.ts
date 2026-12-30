@@ -23,8 +23,15 @@ export const runClosingSql = sql`CASE
     ELSE ${runDeadlineSql}
 END`
 
-/** Closed less than a day ago: how long a missed run is announced. It stays among the missed ones after that. */
-export const closedWithinADaySql = sql`${runClosingSql} > DATE_SUB(${localNowSql}, INTERVAL 1 DAY)`
+/** How long people see a run they missed. After that only Admin and PC do. */
+const MISSED_SHOWN_DAYS = 1
+
+/** Closed so recently that its people still see it as missed. */
+export const closedWithinADaySql = sql`${runClosingSql} > DATE_SUB(${localNowSql}, INTERVAL ${MISSED_SHOWN_DAYS} DAY)`
+
+/** The same for one run already read. */
+export const missedTooLongAgo = (run: { isMissed: boolean; endedAt: string }, now: number = Date.now()): boolean =>
+    run.isMissed && Date.parse(run.endedAt) <= now - MISSED_SHOWN_DAYS * 86_400_000
 
 /** When a critical run closes for the department head too: headClosingMs, in SQL. */
 export const headClosingSql = sql`DATE_ADD(${runClosingSql}, INTERVAL ${checklistInstances.headGraceDays} DAY)`

@@ -13,7 +13,7 @@ import {
 import { useIsMobile, useMediaQuery } from '../../../lib/useMediaQuery';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../../context/AuthContext';
-import { AUDIT_TEAM_ROLES, OWN_SCOPE_ROLES } from '../../../api/auth';
+import { ADMIN_AREA_ROLES, AUDIT_TEAM_ROLES, OWN_SCOPE_ROLES } from '../../../api/auth';
 import { useMyChecklistInstancesPageQuery, useMyFocusChecklistsQuery, useChecklistInstanceSummaryQuery, useAssignableUsersQuery, useDepartmentsQuery } from '../hook';
 import { useStoresQuery } from '../../tickets/hook';
 import { toFilterPeople } from '../../../lib/filterPeople';
@@ -23,7 +23,7 @@ import { ChecklistQuestionList } from './ChecklistQuestionList';
 import { ChecklistQuestionFeed, FeedSkeleton } from './ChecklistQuestionFeed';
 import { useMyProfileQuery } from '../../settings/hook';
 import { cadenceNoun, countRuns, useCadenceTab } from './useCadenceTab';
-import { cadenceRange, isDatedCadence, OWN_WINDOW, withYesterday } from './cadenceWindow';
+import { cadenceRange, isDatedCadence, OWN_WINDOW, withYesterday, type DayRange } from './cadenceWindow';
 import { UpcomingChecklists } from './UpcomingChecklists';
 import { CompletedGroup } from './CompletedGroup';
 import { ChecklistInstanceTable } from './ChecklistInstanceTable';
@@ -83,9 +83,6 @@ const QUICK_FILTER_LABEL: Record<MyChecklistsQuickFilterKey, string> = {
   pending: 'Not done', completed: 'Done today', due: 'In time', overdue: 'Missed',
 };
 const QUICK_FILTER_KEYS = Object.keys(QUICK_FILTER_LABEL) as MyChecklistsQuickFilterKey[];
-const QUICK_FILTER_STATUS: Record<MyChecklistsQuickFilterKey, ChecklistInstanceStatus> = {
-  pending: 'FILLABLE', completed: 'COMPLETED', due: 'DUE', overdue: 'MISSED',
-};
 
 const CARD_GRID = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
 
@@ -204,8 +201,16 @@ export const MyChecklists = () => {
   const ownWindow = OWN_WINDOW[cadenceTab];
   const figures = cadenceRange(cadence, ownWindow, windowTo);
   const doneWindow = dated ? figures : { from: windowTo, to: windowTo };
-  const missedWindow = withYesterday(figures, windowTo);
-  const listed = quickFilter === 'completed' ? doneWindow : quickFilter === 'overdue' ? missedWindow : quickFilter ? figures : undefined;
+  // Only Admin and PC look back at what was missed. Everyone else sees a missed one for a day.
+  const seesOldMissed = !!user && ADMIN_AREA_ROLES.includes(user.role);
+  const missed = seesOldMissed ? { status: 'MISSED', ...withYesterday(figures, windowTo) } as const : { status: 'JUST_MISSED' } as const;
+  const lists: Record<MyChecklistsQuickFilterKey, Partial<DayRange> & { status: ChecklistInstanceStatus }> = {
+    pending: { status: 'FILLABLE', ...figures },
+    completed: { status: 'COMPLETED', ...doneWindow },
+    due: { status: 'DUE', ...figures },
+    overdue: missed,
+  };
+  const listed = quickFilter ? lists[quickFilter] : undefined;
   const createdRange = useCreatedRange();
   const rangeFrom = createdRange.range ? new Date(createdRange.range.from).toISOString() : undefined;
   const rangeTo = createdRange.range ? new Date(createdRange.range.to - 1).toISOString() : undefined;
@@ -219,7 +224,7 @@ export const MyChecklists = () => {
   };
   const instanceFilter = {
     ...scope,
-    status: quickFilter ? QUICK_FILTER_STATUS[quickFilter] : undefined,
+    status: listed?.status,
     from: rangeFrom ?? listed?.from,
     to: rangeTo ?? listed?.to,
     // Without a figure picked the list is what there is to do now, so older pages have nothing to show.
@@ -253,8 +258,8 @@ export const MyChecklists = () => {
 
   const { data: summary, isPending: summaryIsPending, isError: summaryIsError, refetch: refetchSummary } = useChecklistInstanceSummaryQuery({ mine: true, ...scope, ...figures });
   const { data: todaySummary, isPending: todaySummaryIsPending, isError: todaySummaryIsError, refetch: refetchTodaySummary } = useChecklistInstanceSummaryQuery({ mine: true, ...scope, ...doneWindow });
-  const missedRuns = useMyChecklistInstancesPageQuery({ ...scope, status: 'MISSED', ...missedWindow }, { page: 1, limit: 1 });
-  // The banner is only for the last day. After that a missed one stays under Missed.
+  const missedRuns = useMyChecklistInstancesPageQuery({ ...scope, ...missed }, { page: 1, limit: 2 });
+  // The banner is only for the last day.
   const justMissed = useMyChecklistInstancesPageQuery({ ...scope, status: 'JUST_MISSED' }, { page: 1, limit: 2 }).data;
   const justMissedCount = justMissed?.meta.total ?? 0;
   const missedCount = missedRuns.data?.meta.total ?? 0;
@@ -423,6 +428,7 @@ export const MyChecklists = () => {
           counts={counts}
           unit={ownWindow}
           doneToday={!dated}
+          missedForADay={!seesOldMissed}
           active={quickFilter}
           onToggle={toggleQuickFilter}
           isLoading={summaryPending}
