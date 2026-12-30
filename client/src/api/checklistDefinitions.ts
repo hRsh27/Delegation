@@ -107,6 +107,30 @@ export type ChecklistDefinition = {
   issueRate: number | null;
 };
 
+export type ChecklistRevisionPart = { label: string; from: string | null; to: string | null };
+
+export type ChecklistRevisionChange = {
+  group: 'setup' | 'questions' | 'people';
+  kind: 'added' | 'removed' | 'changed';
+  label: string;
+  from?: string | null;
+  to?: string | null;
+  names?: string[];
+  parts?: ChecklistRevisionPart[];
+};
+
+export type ChecklistRevision = {
+  id: string;
+  action: 'created' | 'revised' | 'paused' | 'resumed' | 'deleted' | 'restored';
+  version: number | null;
+  at: string;
+  actor: { name: string; avatarUrl: string | null };
+  /** Null when the log no longer holds what came before this save. */
+  changes: ChecklistRevisionChange[] | null;
+};
+
+export type ChecklistRevisionPage = { revisionCount: number; entries: ChecklistRevision[]; nextPage: number | null };
+
 export type ApiResponse<T> = { success: boolean; data: T };
 
 export type LiveRunsSummary = { refreshed: number; updated: number; kept: number };
@@ -353,6 +377,9 @@ export const checklistDefinitionApi = {
       ...r,
       data: normalizeDefinition(r.data),
     })),
+
+  getRevisions: (id: string, page: number) =>
+    apiFetch<ApiResponse<ChecklistRevisionPage>>(`/checklist-definitions/${id}/revisions${buildQuery({ page: String(page) })}`).then((r) => r.data),
 
   create: (payload: CreateChecklistDefinitionPayload) =>
     apiFetch<ApiResponse<ChecklistDefinition>>('/checklist-definitions', { method: 'POST', body: JSON.stringify(payload) })

@@ -68,9 +68,11 @@ export const changeDressTypePeople = async ({ id, join, leave, onlyHere }: Chang
 
     const definitionIds = [...new Set(questions.map((q) => q.audit.id))].sort()
     const { changes, holders } = await db.transaction(async (tx) => {
+        const versions = new Map<string, number>()
         if (definitionIds.length) {
-            await tx.select({ id: checklistDefinitions.id }).from(checklistDefinitions)
+            const locked = await tx.select({ id: checklistDefinitions.id, version: checklistDefinitions.version }).from(checklistDefinitions)
                 .where(and(inArray(checklistDefinitions.id, definitionIds), isNull(checklistDefinitions.deletedAt))).orderBy(checklistDefinitions.id).for("update")
+            for (const row of locked) versions.set(row.id, row.version)
         }
         const checks = (await loadTeamChecks(tx)).filter((c) => definitionIds.includes(c.audit.id))
         const changes = planListChange(checks, key, { join: joining, leave, onlyHere })
@@ -87,7 +89,7 @@ export const changeDressTypePeople = async ({ id, join, leave, onlyHere }: Chang
             const removed = [...unpick, ...leftOut.filter((personId) => !check.leftOut.includes(personId))]
             await auditService.recordInTx(tx, {
                 entityType: "ChecklistDefinition", entityId: check.audit.id, action: "UPDATE", actorId: actor.id,
-                before: { name: check.audit.name }, after: { name: check.audit.name, list: check.label, peopleAdded: namesOf(added), peopleTakenOff: namesOf(removed) },
+                before: { name: check.audit.name }, after: { name: check.audit.name, version: (versions.get(check.audit.id) ?? 0) + 1, list: check.label, peopleAdded: namesOf(added), peopleTakenOff: namesOf(removed) },
             })
         }
         return { changes, holders: type && people.length ? await saveHolders(tx, type.id, join, leave, actor.id) : [] }

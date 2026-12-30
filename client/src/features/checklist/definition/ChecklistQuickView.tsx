@@ -5,14 +5,16 @@ import { ChecklistBuilder } from './builder/ChecklistBuilder';
 import { ChecklistScoreBreakdown } from '../instance/ChecklistScoreBreakdown';
 import { isPointsScored } from '../pointsScore';
 import { smallInverseRateToneClass, smallRateToneClass, plural } from '../checklistDisplay';
+import { RevisionLog } from './revisions/RevisionLog';
 import { longScheduleLabel } from './scheduleLabel';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 
-type QuickTab = 'scores' | 'edit';
+type QuickTab = 'scores' | 'edit' | 'activity';
 
 const TABS: SlidingTabOption<QuickTab>[] = [
   { value: 'scores', label: 'Scores' },
   { value: 'edit', label: 'Edit' },
+  { value: 'activity', label: 'Activity' },
 ];
 
 interface ChecklistQuickViewProps {
@@ -49,7 +51,7 @@ const ScoresPanel = ({ definition }: { definition: ChecklistDefinition }) => (
 
 const QuickViewModal = ({ definition, open, initialTab, onClose }: { definition: ChecklistDefinition; open: boolean; initialTab: QuickTab; onClose: () => void }) => {
   const [tab, setTab] = useState<QuickTab>(initialTab);
-  // Once opened, the editor stays behind the Scores tab, so switching never drops what was typed.
+  // Once opened, the editor stays behind the other tabs, so switching never drops what was typed.
   const [editing, setEditing] = useState(initialTab === 'edit');
   const [dirty, setDirty] = useState(false);
   const show = (next: QuickTab) => {
@@ -63,7 +65,7 @@ const QuickViewModal = ({ definition, open, initialTab, onClose }: { definition:
       onClose={onClose}
       dirty={dirty}
       title={definition.name}
-      description={`Scores and edit for ${definition.name}`}
+      description={`Scores, edit and activity for ${definition.name}`}
       header={(
         <div className="flex min-h-9 items-center justify-between gap-3">
           <p aria-hidden="true" title={definition.name} className="line-clamp-2 min-w-0 t-section font-display font-bold leading-snug text-text">{definition.name}</p>
@@ -80,6 +82,13 @@ const QuickViewModal = ({ definition, open, initialTab, onClose }: { definition:
       {tab === 'scores' && (
         <div className="custom-scrollbar relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
           <ScoresPanel definition={definition} />
+        </div>
+      )}
+      {tab === 'activity' && (
+        <div className="custom-scrollbar relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+          <div className="mx-auto w-full max-w-2xl">
+            <RevisionLog definitionId={definition.id} revisionCount={definition.version - 1} />
+          </div>
         </div>
       )}
       {editing && (

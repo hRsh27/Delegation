@@ -15,6 +15,7 @@ import { useTicketSummaryQuery } from '../../features/tickets/hook';
 import { useTodoSummaryQuery } from '../../features/todo/hook';
 import { badgeSummary, settledCounts, useTodayChecklistSummary } from './useNavBadges';
 import { SidebarSummaryBadge, type SidebarSummaryData } from './SidebarSummaryBadge';
+import { BrandLogo } from '../brandLogo/BrandLogo';
 import { NavCountBadge } from './NavCountBadge';
 import { VerifyQueueBadge } from './VerifyQueueBadge';
 import { useExpandedGroups } from './useExpandedGroups';
@@ -517,17 +518,19 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
     <div className="flex flex-col gap-3 h-full w-full justify-between">
       <div className="relative flex flex-col gap-3 flex-1 min-h-0 overflow-hidden">
         {isDrawer && (
-        <div className="flex items-center justify-between px-3 shrink-0">
-          {hasMainItems ? <p className="t-meta font-semibold text-text-light">My work</p> : <span aria-hidden="true" />}
-          <button
-            ref={closeButtonRef}
-            type="button"
-            onClick={onNavigate}
-            className="flex items-center justify-center size-11 rounded-full text-text-muted outline-none hover:text-text hover:bg-surface-hover transition-colors focus-visible:ring-2 focus-visible:ring-primary-500/40"
-            aria-label="Close menu"
-          >
-            <X size={18} strokeWidth={2.5} aria-hidden="true" />
-          </button>
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border pb-3">
+            <Link to="/" viewTransition onClick={handleNavClick} title="KaryaOS home" className="flex min-h-11 min-w-0 items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40">
+              <BrandLogo className="size-9" textClassName="text-xl" />
+            </Link>
+            <button
+              ref={closeButtonRef}
+              type="button"
+              onClick={onNavigate}
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-90"
+              aria-label="Close menu"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
         </div>
         )}
 
@@ -537,7 +540,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
           aria-label="Main"
           className={cn(NAV_SCROLL, 'scroll-pt-14 pb-4')}
         >
-          {!isDrawer && isOpen && hasMainItems && <p className={NAV_HEADING}>My work</p>}
+          {(isDrawer || isOpen) && hasMainItems && <p className={NAV_HEADING}>My work</p>}
           {navItems.map((item) => renderNavItem(item, isDrawer))}
 
           {NAV_GROUPS.map((group) => {
@@ -597,7 +600,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
           onKeyDown={trapDrawerFocus}
           {...swipe.handlers}
           style={swipe.dragStyle}
-          className={`fixed top-0 left-0 z-50 w-[280px] max-w-[85vw] h-dvh flex flex-col rounded-r-3xl px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[calc(1.25rem+var(--safe-bottom))] bg-surface border-r border-border transition-[translate] duration-200 ease-out will-change-transform motion-reduce:transition-none ${
+          className={`fixed top-0 left-0 z-50 w-[280px] max-w-[85vw] h-dvh flex flex-col rounded-r-3xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(1.25rem+var(--safe-bottom))] bg-surface border-r border-border transition-[translate] duration-200 ease-out will-change-transform motion-reduce:transition-none ${
             isOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
           }`}
         >
