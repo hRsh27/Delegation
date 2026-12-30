@@ -48,9 +48,9 @@ export const VIEW_KEYS: readonly LeaveView[] = ['cards', 'list', 'table'];
 
 export const GROUP_ORDER: readonly GroupKey[] = ['decide', 'mine', 'waiting', 'now', 'coming', 'recent'];
 export const GROUP_META: Record<GroupKey, { title: string; hint?: string }> = {
-  decide: { title: 'Waiting for your decision', hint: 'Your approval is final. A request nobody decides is approved automatically at the time shown.' },
+  decide: { title: 'Waiting for your decision', hint: 'Decide within a day. A request nobody decides is approved automatically at the time shown.' },
   mine: { title: 'Your requests' },
-  waiting: { title: 'Waiting for the HOD', hint: 'Approved automatically at the time shown if nobody decides.' },
+  waiting: { title: 'Waiting for approval', hint: 'Approved automatically at the time shown if nobody decides.' },
   now: { title: 'On leave now' },
   coming: { title: 'Coming up' },
   recent: { title: 'Last 30 days' },
@@ -92,9 +92,35 @@ export const autoApproveShort = (entry: Pick<LeaveEntry, 'autoApproveAt'>) =>
 /** What happens next to a waiting request, for the request card. */
 export const autoApproveText = (entry: LeaveEntry) => {
   const when = autoApproveMoment(entry);
-  if (!when) return entry.mine ? 'Your HOD decides on it.' : 'The HOD decides on it.';
-  if (entry.mine) return `Approved automatically on ${when} unless your HOD declines it first.`;
+  if (!when) return entry.mine ? 'Your HOD, Admin or PC decides on it.' : 'The HOD, Admin or PC decides on it.';
+  if (entry.mine) return `Approved automatically on ${when} unless it is declined first.`;
   return entry.canDecide ? `Approved automatically on ${when} unless you decline it first.` : `Approved automatically on ${when} if nobody decides.`;
+};
+
+const HOUR_MS = 3_600_000;
+
+/** A length of time in its two largest units, such as "1 day 4 h", "5 h" or "20 min". */
+const spanText = (ms: number): string => {
+  const hours = Math.floor(ms / HOUR_MS);
+  if (hours < 1) return `${Math.max(1, Math.floor(ms / 60_000))} min`;
+  const days = Math.floor(hours / 24);
+  const rest = hours % 24;
+  return [days > 0 && plural(days, 'day', 'days'), rest > 0 && `${rest} h`].filter(Boolean).join(' ');
+};
+
+export interface DecisionTime {
+  late: boolean;
+  text: string;
+}
+
+/** How a decision stands against its one day: the time left while it waits, how late it is, or how late it was. Null when it was decided in time. */
+export const decisionTime = (entry: Pick<LeaveEntry, 'status' | 'decideBy' | 'decidedAt'>, now: number): DecisionTime | null => {
+  if (!entry.decideBy) return null;
+  const waiting = isAwaitingDecision(entry);
+  if (!waiting && !entry.decidedAt) return null;
+  const over = (waiting ? now : Date.parse(entry.decidedAt!)) - Date.parse(entry.decideBy);
+  if (over > 0) return { late: true, text: waiting ? `Late by ${spanText(over)}` : `Decided ${spanText(over)} late` };
+  return waiting ? { late: false, text: `${spanText(-over)} left` } : null;
 };
 
 const QUIET_KEYS: ReadonlySet<StatusKey> = new Set<StatusKey>(['recent', 'declined']);

@@ -64,6 +64,8 @@ export const canManageLeave = (actor: LeaveActor, target: LeaveTarget): boolean 
 const HOUR_MS = 3_600_000
 // A request nobody decides is approved on its own after a day, or on the morning its leave starts if that is sooner.
 export const LEAVE_AUTO_APPROVE_HOURS = 24
+// How long approvers have to decide. Later than this counts as late.
+export const LEAVE_DECISION_HOURS = 24
 // The HOD always gets at least this long, even for leave asked on the day it starts.
 export const LEAVE_MIN_DECIDE_HOURS = 2
 export const LEAVE_REMINDER_LEAD_HOURS = 4
@@ -82,7 +84,10 @@ const intoDaytime = (at: Date, offsetMinutes: number): Date => {
     return new Date(morning - offsetMinutes * 60_000)
 }
 
-/** When a request still waiting for the HOD is approved automatically. */
+/** When a request should have been decided by. */
+export const decideByOf = (leave: Pick<Waiting, "createdAt">): Date => new Date(leave.createdAt.getTime() + LEAVE_DECISION_HOURS * HOUR_MS)
+
+/** When a request nobody has decided is approved automatically. */
 export const autoApproveAtOf = (leave: Pick<Waiting, "createdAt" | "startDate">, offsetMinutes: number): Date => {
     const created = leave.createdAt.getTime()
     const startMorning = Date.parse(`${leave.startDate}T${String(LEAVE_REMINDER_FROM_HOUR).padStart(2, "0")}:00:00Z`) - offsetMinutes * 60_000

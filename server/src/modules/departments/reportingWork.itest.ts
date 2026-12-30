@@ -165,4 +165,19 @@ describe("work of a department that reports to another", () => {
         expect((await post("solanHead", `/leave/${id}/approve`)).status).toBe(200)
         expect((await db.select({ status: personLeaves.status }).from(personLeaves).where(eq(personLeaves.id, id)))[0]!.status).toBe("APPROVED")
     })
+
+    it("tells the head and Admin about its leave, and the one who did not decide what was decided", async () => {
+        const day = dayFromNow(30).slice(0, 10)
+        const typesOf = async (key: string) => (await db.select({ type: notifications.type }).from(notifications).where(eq(notifications.recipientId, people[key]!))).map((n) => n.type)
+        await db.delete(notifications).where(inArray(notifications.recipientId, Object.values(people)))
+        const { id } = (await post("rohruWorker", "/leave", { userId: people.rohruWorker, startDate: day, endDate: day })).body.data as { id: string }
+        await expect.poll(() => typesOf("admin")).toEqual(["LEAVE_REQUESTED"])
+        expect(await typesOf("solanHead")).toEqual(["LEAVE_REQUESTED"])
+
+        expect((await post("solanHead", `/leave/${id}/approve`)).status).toBe(200)
+        await expect.poll(() => typesOf("admin")).toEqual(expect.arrayContaining(["LEAVE_REQUESTED", "LEAVE_DECIDED"]))
+        expect(await typesOf("rohruWorker")).toEqual(["LEAVE_APPROVED"])
+        expect(await typesOf("solanHead")).toEqual(["LEAVE_REQUESTED"])
+        expect(await typesOf("otherHead")).toEqual([])
+    })
 })
