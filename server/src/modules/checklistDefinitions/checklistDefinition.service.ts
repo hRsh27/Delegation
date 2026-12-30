@@ -257,6 +257,7 @@ export const checklistDefinitionService = {
 
         const oldStoreLinks = await db.select({ storeId: checklistDefinitionStores.storeId })
             .from(checklistDefinitionStores).where(eq(checklistDefinitionStores.definitionId, id))
+        const before = await this.getById(id)
         const affectedStoreIds = [...new Set([...oldStoreLinks.map(l => l.storeId), ...input.storeIds])]
         const oldReviewerLinks = await db.select({ userId: checklistDefinitionReviewers.userId })
             .from(checklistDefinitionReviewers).where(eq(checklistDefinitionReviewers.definitionId, id))
@@ -412,7 +413,7 @@ export const checklistDefinitionService = {
 
         const updated = await this.getById(id)
         lateToday = wentLive && closedForToday(updated)
-        await auditService.record({ entityType: "ChecklistDefinition", entityId: id, action: "UPDATE", actorId, after: updated })
+        await auditService.record({ entityType: "ChecklistDefinition", entityId: id, action: "UPDATE", actorId, before, after: updated })
         emitToStores("checklist-definition:updated", affectedStoreIds, { definitionId: id })
         return { definition: updated, liveRuns, wentLive, paused: pausedForNoPeople, lateToday }
     },
@@ -470,12 +471,21 @@ export const checklistDefinitionService = {
     async saveRoster(definitions: { id: string; name: string; isActive: boolean }[], storeIds: string[], exhibitionRanges: ExhibitionRange[], actorId: string) {
         const now = new Date()
         const applied: { id: string; name: string }[] = []
+        const bounds = scheduleBounds({ recurrence: "DAILY", startDate: now.toISOString(), exhibitionRanges })
+        const rosterOf = (id: string) => db.select({
+            version: checklistDefinitions.version,
+            startDate: checklistDefinitions.startDate,
+            endDate: checklistDefinitions.endDate,
+            exhibitionRanges: checklistDefinitions.exhibitionRanges,
+        }).from(checklistDefinitions).where(eq(checklistDefinitions.id, id)).limit(1)
         for (const target of definitions) {
+            const [before] = await rosterOf(target.id)
             await db.update(checklistDefinitions).set({
-                ...scheduleBounds({ recurrence: "DAILY", startDate: now.toISOString(), exhibitionRanges }),
+                ...bounds,
                 version: sql`${checklistDefinitions.version} + 1`,
                 updatedAt: now,
             }).where(eq(checklistDefinitions.id, target.id))
+            const [after] = await rosterOf(target.id)
             if (target.isActive) {
                 try {
                     const live = await loadDefinitionForGeneration(target.id)
@@ -487,7 +497,7 @@ export const checklistDefinitionService = {
                     console.error(`[checklistDefinition.applyExhibitionRoster] saved ${target.id} but could not refresh today's runs`, err)
                 }
             }
-            await auditService.record({ entityType: "ChecklistDefinition", entityId: target.id, action: "UPDATE", actorId, after: { exhibitionRanges } })
+            await auditService.record({ entityType: "ChecklistDefinition", entityId: target.id, action: "UPDATE", actorId, before, after })
             applied.push({ id: target.id, name: target.name })
         }
         emitToStores("checklist-definition:updated", storeIds, { definitionId: applied[0]?.id ?? null })

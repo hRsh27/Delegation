@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Copy, MoreVertical, Pencil, Trash2, UserPlus } from 'lucide-react';
+import { Copy, History, MoreVertical, Pencil, Trash2, UserPlus } from 'lucide-react';
 import { Dropdown, Switch } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { useSetChecklistDefinitionActiveMutation } from '../hook';
 import { addPeoplePath, definitionState, STATE_LABEL } from './definitionState';
 import { DefinitionStatePill } from './DefinitionStatePill';
+import { RevisionLogDialog } from './revisions/RevisionLogDialog';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 
 interface DefinitionActionsProps {
@@ -18,6 +20,7 @@ export const DefinitionActions = ({ definition, onDelete, deleting, compact = fa
   const navigate = useNavigate();
   const { user } = useAuth();
   const setActive = useSetChecklistDefinitionActiveMutation();
+  const [activityOpen, setActivityOpen] = useState(false);
   const state = definitionState(definition);
   const { id, name } = definition;
 
@@ -55,6 +58,7 @@ export const DefinitionActions = ({ definition, onDelete, deleting, compact = fa
         items={[
           { label: 'Edit in builder', icon: Pencil, onClick: () => navigate(`/admin/scheduled-checklists/builder/${id}`) },
           { label: 'Duplicate', icon: Copy, onClick: () => navigate(`/admin/scheduled-checklists/builder?copyFrom=${id}`) },
+          { label: 'Activity', icon: History, onClick: () => setActivityOpen(true) },
           ...(user?.role === 'ADMIN' ? [{ label: 'Delete', icon: Trash2, variant: 'destructive' as const, separatorBefore: true, onClick: onDelete }] : []),
         ]}
         trigger={
@@ -68,6 +72,7 @@ export const DefinitionActions = ({ definition, onDelete, deleting, compact = fa
           </button>
         }
       />
+      {activityOpen && <RevisionLogDialog definition={definition} onClose={() => setActivityOpen(false)} />}
     </div>
   );
 };

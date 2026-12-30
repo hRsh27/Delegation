@@ -215,7 +215,7 @@ export const BuilderReviewStep = ({
         )}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className={cn('min-w-0 font-display font-bold text-text', embedded ? 't-card' : 't-section')}>{outcome.title}</h3>
+          <h3 className="min-w-0 t-card font-display font-bold text-text">{outcome.title}</h3>
           <span className={cn('inline-flex items-center rounded-full px-2.5 py-1 t-meta font-display font-semibold', PILL_TONE[outcome.tone])}>
             {outcome.pill}
           </span>

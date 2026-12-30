@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ChartNoAxesColumn, CopyPlus, EllipsisVertical, FileClock, Smartphone } from 'lucide-react';
+import { ChartNoAxesColumn, CopyPlus, EllipsisVertical, FileClock, History, Smartphone } from 'lucide-react';
 import { Dropdown, Segmented } from '../../../../../components';
 import { PHONE_ICON_BUTTON } from '../../../../../components/iconButton';
-import type { ChecklistScoringMode } from '../../../../../api/checklistDefinitions';
+import type { ChecklistDefinition, ChecklistScoringMode } from '../../../../../api/checklistDefinitions';
 import type { ChecklistTemplate } from '../../../../../api/checklistTemplates';
 import { ImportFromTemplateField } from '../../form/ImportFromTemplateField';
+import { RevisionLogDialog } from '../../revisions/RevisionLogDialog';
 import type { ItemDraft } from '../../itemDraft';
 import { ChecklistPreviewSheet } from '../ChecklistPhonePreview';
 import { SCORING_HINT, SCORING_OPTIONS } from '../scoringCopy';
@@ -17,13 +18,15 @@ interface BuilderPhoneMenuProps {
   onScoringModeChange: (mode: ChecklistScoringMode) => void;
   templates: ChecklistTemplate[] | undefined;
   onImportTemplate: (templateId: string) => void;
+  /** The saved checklist, when one is being edited. */
+  existing?: ChecklistDefinition;
   draft?: { label: string; onSave: () => void };
 }
 
-type MenuSheet = 'preview' | 'scoring' | 'template';
+type MenuSheet = 'preview' | 'scoring' | 'template' | 'activity';
 
 /** The things a builder needs now and then, kept off the four steps. */
-export const BuilderPhoneMenu = ({ name, itemDrafts, scoringMode, onScoringModeChange, templates, onImportTemplate, draft }: BuilderPhoneMenuProps) => {
+export const BuilderPhoneMenu = ({ name, itemDrafts, scoringMode, onScoringModeChange, templates, onImportTemplate, existing, draft }: BuilderPhoneMenuProps) => {
   const [sheet, setSheet] = useState<MenuSheet | null>(null);
   const close = () => setSheet(null);
   const hasTemplates = (templates ?? []).some((t) => t.items.length > 0);
@@ -36,6 +39,7 @@ export const BuilderPhoneMenu = ({ name, itemDrafts, scoringMode, onScoringModeC
           { label: 'Preview', icon: Smartphone, onClick: () => setSheet('preview') },
           { label: 'How it scores', icon: ChartNoAxesColumn, onClick: () => setSheet('scoring') },
           ...(hasTemplates ? [{ label: 'Copy a template', icon: CopyPlus, onClick: () => setSheet('template') }] : []),
+          ...(existing ? [{ label: 'Activity', icon: History, onClick: () => setSheet('activity') }] : []),
           ...(draft ? [{ label: draft.label, icon: FileClock, onClick: draft.onSave, separatorBefore: true }] : []),
         ]}
         trigger={
@@ -54,6 +58,7 @@ export const BuilderPhoneMenu = ({ name, itemDrafts, scoringMode, onScoringModeC
           </div>
         </PhoneSheet>
       )}
+      {sheet === 'activity' && existing && <RevisionLogDialog definition={existing} onClose={close} />}
       {sheet === 'template' && (
         <PhoneSheet title="Copy a template" onClose={close}>
           <ImportFromTemplateField templates={templates} onImport={(id) => { onImportTemplate(id); close(); }} />

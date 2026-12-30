@@ -7,14 +7,16 @@ import { CHECKLIST_ICON_MAP } from './checklistIconMap';
 import { ChecklistBuilder } from './builder/ChecklistBuilder';
 import { ChecklistScoreBreakdown } from '../instance/ChecklistScoreBreakdown';
 import { smallInverseRateToneClass, smallRateToneClass, plural } from '../checklistDisplay';
+import { RevisionLog } from './revisions/RevisionLog';
 import { scheduleLabel } from './scheduleLabel';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 
-type QuickTab = 'scores' | 'edit';
+type QuickTab = 'scores' | 'edit' | 'activity';
 
 const TABS: SlidingTabOption<QuickTab>[] = [
   { value: 'scores', label: 'Scores' },
   { value: 'edit', label: 'Edit' },
+  { value: 'activity', label: 'Activity' },
 ];
 
 interface ChecklistQuickViewProps {
@@ -76,17 +78,21 @@ const QuickBody = ({ definition, initialTab, onClose }: { definition: ChecklistD
           <DialogTitle className="line-clamp-2 font-display text-base font-bold leading-snug text-text" title={definition.name}>
             {definition.name}
           </DialogTitle>
-          <DialogDescription className="sr-only">Scores and edit for {definition.name}</DialogDescription>
+          <DialogDescription className="sr-only">Scores, edit and activity for {definition.name}</DialogDescription>
         </div>
         <SlidingTabs<QuickTab> label="Checklist view" value={tab} options={TABS} onChange={setTab} size="sm" fill="phone" />
       </div>
       <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
-        {tab === 'scores' ? (
+        {tab === 'scores' && (
           <div className="p-4 sm:p-5">
             <ScoresPanel definition={definition} />
           </div>
-        ) : (
-          <ChecklistBuilder definitionId={definition.id} onDone={onClose} embedded />
+        )}
+        {tab === 'edit' && <ChecklistBuilder definitionId={definition.id} onDone={onClose} embedded />}
+        {tab === 'activity' && (
+          <div className="mx-auto w-full max-w-2xl p-4 sm:p-5">
+            <RevisionLog definitionId={definition.id} revisionCount={definition.version - 1} />
+          </div>
         )}
       </div>
     </div>

@@ -15,6 +15,7 @@ checklistDefinitionRouter.get("/scoring-gaps", checklistDefinitionController.sco
 checklistDefinitionRouter.get("/exhibition-roster", checklistDefinitionController.exhibitionRoster)
 checklistDefinitionRouter.post("/exhibition-roster", checklistDefinitionController.applyExhibitionRoster)
 checklistDefinitionRouter.get("/:id", checklistDefinitionController.getOne)
+checklistDefinitionRouter.get("/:id/revisions", checklistDefinitionController.revisions)
 checklistDefinitionRouter.post("/", checklistDefinitionController.create)
 checklistDefinitionRouter.put("/:id", checklistDefinitionController.update)
 checklistDefinitionRouter.post("/:id/next-exhibition", checklistDefinitionController.startNextExhibition)
