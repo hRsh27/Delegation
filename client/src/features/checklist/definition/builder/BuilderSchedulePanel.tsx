@@ -327,12 +327,12 @@ export const BuilderSchedulePanel = ({
               >
                 <span
                   className={cn(
-                    'flex size-9 shrink-0 items-center justify-center rounded-xl',
+                    'flex size-9 shrink-0 items-center justify-center rounded-full',
                     on ? 'bg-sky-brand text-sky-brand-ink' : 'bg-surface-hover text-text-secondary',
                   )}
                   aria-hidden="true"
                 >
-                  <opt.icon size={18} strokeWidth={2.25} />
+                  <opt.icon size={18} />
                 </span>
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="t-card font-display font-bold text-text">{opt.label}</span>

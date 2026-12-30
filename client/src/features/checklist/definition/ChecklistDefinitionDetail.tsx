@@ -27,6 +27,7 @@ import {
 import { isDatedRecurrence, runEarlyDays } from '../recurrenceRegistry';
 import { monthlyDueLabel } from './builder/dueWindow';
 import { StoreCompletionList } from './StoreCompletionList';
+import { RevisionLogButton } from './revisions/RevisionLogButton';
 import { NextExhibitionDialog } from './NextExhibitionDialog';
 import { EXHIBITION_RESET_COPY } from './builder/exhibitionReset';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
@@ -213,6 +214,7 @@ export const ChecklistDefinitionDetail = () => {
       />
 
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {canManage && <RevisionLogButton definition={definition} />}
         {canManage && !!definition.exhibitionRanges?.length && (
           <Button
             variant="outline"
@@ -293,7 +295,6 @@ export const ChecklistDefinitionDetail = () => {
             { label: 'Shows early', value: isDatedRecurrence(definition.recurrence) ? plural(runEarlyDays(definition), 'day') : '' },
             { label: 'Can finish late', value: isDatedRecurrence(definition.recurrence) ? plural(definition.lateDays ?? 0, 'day') : '' },
             { label: 'Copies', value: COPIES_LABEL[definition.responseMode] },
-            { label: 'Version', value: `v${definition.version}` },
           ].filter((m) => m.value).map((m) => (
             <div key={m.label} className="flex min-w-0 items-baseline gap-1.5" title={m.title}>
               <dt className="shrink-0 text-text-muted">{m.label}</dt>

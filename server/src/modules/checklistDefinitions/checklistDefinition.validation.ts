@@ -312,3 +312,7 @@ export type UpdateChecklistDefinitionInput = z.infer<typeof updateChecklistDefin
 export type SetChecklistDefinitionActiveInput = z.infer<typeof setChecklistDefinitionActiveSchema>
 export type ApplyExhibitionRosterInput = z.infer<typeof applyExhibitionRosterSchema>
 export type StartNextExhibitionInput = z.infer<typeof startNextExhibitionSchema>
+
+export const checklistRevisionsQuerySchema = z.object({
+    page: z.coerce.number().int().min(1).max(1000).default(1),
+})

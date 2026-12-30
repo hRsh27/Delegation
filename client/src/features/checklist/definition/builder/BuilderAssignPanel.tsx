@@ -21,10 +21,10 @@ interface BuilderAssignPanelProps {
   people: StorePeople;
 }
 
-const MODES: { value: ChecklistResponseMode; hint: string; example: string }[] = [
-  { value: 'SHARED', hint: 'One copy per store. When one person finishes it, it is done for everyone.', example: 'Best for a shared job like opening the store.' },
-  { value: 'PER_DEPARTMENT', hint: 'Each department among the people chosen fills its own copy.', example: 'Best when every team has its own round.' },
-  { value: 'PER_USER', hint: 'Every person chosen fills and submits their own copy.', example: 'Best for personal checks like uniform or cash.' },
+const MODES: { value: ChecklistResponseMode; hint: string }[] = [
+  { value: 'SHARED', hint: 'One copy per store, done once for everyone.' },
+  { value: 'PER_DEPARTMENT', hint: 'Each department fills its own copy.' },
+  { value: 'PER_USER', hint: 'Everyone fills their own copy.' },
 ];
 
 const orNone = (n: number, caption: string, none: string) => (n === 0 ? none : caption);
@@ -53,7 +53,7 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
 
       {peopleTotal === 0 && (
         <NoticeBanner tone="warning" icon={PauseCircle}>
-          Nobody picked yet. That is fine if their account is not ready: it is saved as a draft and goes live when you add them.
+          Nobody picked yet, so it saves as a draft and goes live when you add people.
         </NoticeBanner>
       )}
       {hidden.length > 0 && <HiddenPeopleNotice message={hiddenMessage} onRemove={() => onAssigneeIdsChange(shown)} />}
@@ -99,12 +99,12 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
                 onClick={() => onResponseModeChange(m.value)}
                 onKeyDown={(e) => onRadioKeyDown(e, index, MODES.length, (next) => onResponseModeChange(MODES[next].value))}
                 className={cn(
-                  'relative flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left cursor-pointer transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
+                  'relative flex flex-col items-start gap-2 rounded-2xl border p-4 text-left cursor-pointer transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
                   on ? 'border-primary-500/60 bg-primary-500/10' : 'border-border/60 bg-surface hover:border-border-hover',
                 )}
               >
                 <span className="flex w-full items-center justify-between gap-2">
-                  <span className={cn('flex size-9 items-center justify-center rounded-lg', on ? 'bg-primary-600 text-white' : 'bg-surface-hover text-text-secondary')} aria-hidden="true">
+                  <span className={cn('flex size-9 items-center justify-center rounded-full', on ? 'bg-primary-600 text-white' : 'bg-surface-hover text-text-secondary')} aria-hidden="true">
                     <Icon size={18} strokeWidth={2.25} />
                   </span>
                   <span className={cn('flex size-5 items-center justify-center rounded-full border-2 transition-colors', on ? 'border-primary-600 bg-primary-600 text-white' : 'border-border-hover')} aria-hidden="true">
@@ -113,7 +113,6 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
                 </span>
                 <span className={cn('text-sm font-display font-bold', on ? 'text-primary-700 dark:text-primary-300' : 'text-text')}>{RESPONSE_MODE_LABEL[m.value]}</span>
                 <span className="t-meta font-display leading-relaxed text-text-muted">{m.hint}</span>
-                <span className="t-meta font-display font-medium leading-relaxed text-text-secondary">{m.example}</span>
               </button>
             );
           })}

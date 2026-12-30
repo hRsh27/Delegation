@@ -825,6 +825,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
                     onScoringModeChange={setScoringMode}
                     templates={templates}
                     onImportTemplate={handleImportTemplate}
+                    existing={isEditing ? existing : undefined}
                     draft={!isEditing && name.trim() ? { label: savedDraftId ? 'Update draft' : 'Save draft', onSave: saveAsDraft } : undefined}
                   />
                 }

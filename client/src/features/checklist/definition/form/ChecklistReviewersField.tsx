@@ -80,7 +80,7 @@ export const ChecklistReviewersField = ({
       </div>
 
       <p className="t-meta font-display text-text-muted">
-        {isNew && 'PC is pre-selected. '}Anyone you add can approve or send back runs, as can PC and Admin. A department head sees a run only when added here.
+        {isNew && 'PC is pre-selected. '}Reviewers, PC and Admin can approve or send back runs. Department heads see a run only when added here.
       </p>
     </div>
   );

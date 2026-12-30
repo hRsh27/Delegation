@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Input, Textarea, ToggleChip } from '../../../../components';
 import { cn } from '@/lib/utils';
 import { DETAIL_HEADING_CLASS } from '../../../tasks/taskFormFieldStyles';
@@ -38,8 +39,9 @@ const ICON_TILE = {
 };
 
 export const ChecklistNameField = ({ name, onNameChange, onIconChange }: Pick<ChecklistDetailsFieldsProps, 'name' | 'onNameChange' | 'onIconChange'>) => {
-  // Ideas help start a name; once a name of their own is typed (or a saved checklist opens), they are noise.
-  const showIdeas = !name.trim() || SUGGESTIONS.some((s) => s.name === name);
+  // Ideas help start a name. A saved checklist, or a name of their own, has no use for them.
+  const [openedBlank] = useState(() => !name.trim());
+  const showIdeas = !name.trim() || (openedBlank && SUGGESTIONS.some((s) => s.name === name));
   return (
     <>
       <div className="flex flex-col gap-1.5">
@@ -59,10 +61,10 @@ export const ChecklistNameField = ({ name, onNameChange, onIconChange }: Pick<Ch
       </div>
 
       {showIdeas && <div className="flex flex-col gap-2">
-        <span className="t-label">Or start from an idea</span>
+        <span className="t-meta text-text-muted">Or pick one</span>
         <div role="group" aria-label="Name ideas" className="flex flex-wrap gap-2">
           {SUGGESTIONS.map((s) => (
-            <ToggleChip key={s.name} on={name === s.name} onClick={() => { onNameChange(s.name); onIconChange(s.icon); }}>
+            <ToggleChip key={s.name} on={name === s.name} onClick={() => { onNameChange(s.name); onIconChange(s.icon); }} className="rounded-full px-4">
               <span title={s.name}>{s.label}</span>
             </ToggleChip>
           ))}
@@ -73,7 +75,7 @@ export const ChecklistNameField = ({ name, onNameChange, onIconChange }: Pick<Ch
 };
 
 export const ChecklistIconPicker = ({ icon, onIconChange }: Pick<ChecklistDetailsFieldsProps, 'icon' | 'onIconChange'>) => (
-  <div role="radiogroup" aria-label="Checklist icon" className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2 sm:max-w-md">
+  <div role="radiogroup" aria-label="Checklist icon" className="grid grid-cols-[repeat(auto-fill,2.75rem)] gap-3 max-sm:justify-between sm:max-w-md">
     {CHECKLIST_ICON_KEYS.map((key, index) => {
       const Icon = CHECKLIST_ICON_MAP[key];
       const isSelected = icon === key;
@@ -89,11 +91,11 @@ export const ChecklistIconPicker = ({ icon, onIconChange }: Pick<ChecklistDetail
           onClick={() => onIconChange(key)}
           onKeyDown={(e) => onRadioKeyDown(e, index, CHECKLIST_ICON_KEYS.length, (next) => onIconChange(CHECKLIST_ICON_KEYS[next]))}
           className={cn(
-            'flex aspect-square min-h-11 cursor-pointer items-center justify-center rounded-xl border outline-none transition-colors duration-150 ease-out active:scale-95 focus-visible:ring-2 focus-visible:ring-sky-brand/40',
+            'flex aspect-square min-h-11 cursor-pointer items-center justify-center rounded-full border outline-none transition-colors duration-150 ease-out active:scale-95 focus-visible:ring-2 focus-visible:ring-sky-brand/40',
             ICON_TILE[isSelected ? 'on' : 'off'],
           )}
         >
-          <Icon size={18} strokeWidth={isSelected ? 2.5 : 2} />
+          <Icon size={18} aria-hidden />
         </button>
       );
     })}
@@ -132,10 +134,10 @@ export const ChecklistDetailsFields = ({
       </div>
 
       <aside aria-label="Preview" className="hidden lg:sticky lg:top-4 lg:block">
-        <BuilderSection title="How it will look" hint="Updates as you type.">
-          <div className="flex items-start gap-3 rounded-xl border border-border/60 bg-surface p-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sky-brand text-sky-brand-ink" aria-hidden="true">
-              <PreviewIcon size={20} strokeWidth={2.25} />
+        <BuilderSection title="Preview" hint="Updates as you type.">
+          <div className="flex items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-sky-brand text-sky-brand-ink" aria-hidden="true">
+              <PreviewIcon size={20} />
             </span>
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className={cn('line-clamp-2 t-card font-display font-bold leading-snug', name.trim() ? 'text-text' : 'text-text-light')}>

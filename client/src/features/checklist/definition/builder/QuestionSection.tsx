@@ -32,7 +32,7 @@ interface QuestionSectionProps {
   settings?: SectionSettings;
   storeIds?: string[];
   actions?: SectionActions;
-  /** Phones: no box around the section, and adding sits in its header instead of a full-width row. */
+  /** Phones: adding sits in the section's header instead of a full-width row. */
   compact?: boolean;
 }
 
@@ -101,12 +101,12 @@ export const QuestionSection = ({
       data-section-name={title}
       className={cn(
         'flex scroll-mt-40 flex-col transition-colors duration-150',
-        !compact && 'overflow-clip rounded-2xl border bg-surface',
-        !compact && (isActive && !bare ? 'border-primary-500/50' : 'border-border/60'),
+        'overflow-clip rounded-2xl border bg-surface',
+        isActive && !bare && !compact ? 'border-primary-500/50' : 'border-border/60',
       )}
     >
       {!bare && (
-        <header className={cn('flex min-h-12 items-center justify-between gap-2 border-b border-border/60', compact ? '-mr-3' : 'bg-surface-hover/50 py-1.5 pl-3 pr-1.5 sm:pl-4 sm:pr-3')}>
+        <header className={'flex min-h-12 items-center justify-between gap-2 border-b border-border/50 bg-surface-hover/40 py-1 pl-3 pr-1 sm:py-1.5 sm:pl-4 sm:pr-3'}>
           {renaming && actions ? (
             <RenameField title={title} taken={otherSectionNames} onDone={() => setRenaming(false)} onRename={actions.rename} />
           ) : (
@@ -119,7 +119,7 @@ export const QuestionSection = ({
             >
               <span className="line-clamp-2 t-card font-display font-bold leading-snug text-text">{title}</span>
               <span className="t-meta tabular-nums text-text-muted">{plural(items.length, 'question')}</span>
-              {isActive && <span className="hidden rounded-full bg-primary-500/10 px-2 py-0.5 t-meta font-semibold text-primary-700 dark:text-primary-300 sm:inline">New questions go here</span>}
+              {isActive && <span className="hidden rounded-full bg-primary-500/10 px-2 py-0.5 t-meta font-semibold text-primary-700 dark:text-primary-300 lg:inline" title="New questions go here">Adding here</span>}
             </button>
           )}
           {!renaming && (compact || actions) && (
@@ -132,7 +132,7 @@ export const QuestionSection = ({
               {actions && <>
               <Button variant="ghost" size="sm" onClick={actions.duplicate} aria-label={`Copy ${title} section with its questions`} title="Copy this section and all its questions" className="max-sm:hidden">
                 <Copy size={14} aria-hidden />
-                Copy section
+                Copy
               </Button>
               <Dropdown
                 align="end"
@@ -142,7 +142,7 @@ export const QuestionSection = ({
                   <button
                     type="button"
                     aria-label={`More options for ${title}`}
-                    className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 max-sm:size-11 pointer-coarse:size-11"
+                    className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 max-sm:size-11 pointer-coarse:size-11"
                   >
                     <MoreHorizontal size={16} aria-hidden />
                   </button>
@@ -160,7 +160,7 @@ export const QuestionSection = ({
 
       <div ref={setNodeRef} className={cn('flex flex-col transition-colors duration-150', items.length > 0 && !compact && 'border-t border-border/60', isOver && 'bg-primary-500/10')}>
         {items.length === 0 && (
-          <p className={cn('t-meta text-text-muted', compact ? 'py-4' : 'px-4 pt-5 text-center')}>{bare ? 'No questions yet. Add the first one.' : 'No questions here yet. Add one, or drag one in.'}</p>
+          <p className={cn('t-meta text-text-muted', compact ? 'px-3 py-4' : 'px-4 pt-5 text-center')}>{bare ? 'No questions yet. Add the first one.' : 'Empty. Add a question or drag one in.'}</p>
         )}
         {!compact && <button
           type="button"
@@ -168,7 +168,7 @@ export const QuestionSection = ({
           aria-label={bare ? 'Add a question' : `Add a question to ${title}`}
           className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-1.5 text-sm font-display font-semibold text-primary-700 outline-none transition-colors duration-150 hover:bg-primary-500/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 dark:text-primary-300"
         >
-          <Plus size={16} strokeWidth={2.5} aria-hidden />
+          <Plus size={16} aria-hidden />
           Add question
         </button>}
       </div>

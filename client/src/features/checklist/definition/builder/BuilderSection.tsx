@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 interface BuilderSectionProps {
   title: string;
+  /** Kept for screen readers and the hover tip, so the card itself opens straight on its fields. */
   hint?: string;
   aside?: ReactNode;
   children: ReactNode;
@@ -10,9 +11,9 @@ interface BuilderSectionProps {
 export const BuilderSection = ({ title, hint, aside, children }: BuilderSectionProps) => (
   <section aria-label={title} className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-surface p-4 sm:p-5">
     <header className="flex items-center justify-between gap-3">
-      <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="flex min-w-0 flex-col" title={hint}>
         <span className="t-card font-display font-bold text-text">{title}</span>
-        {hint && <span className="hidden t-meta text-text-muted sm:block">{hint}</span>}
+        {hint && <span className="sr-only">{hint}</span>}
       </span>
       {aside}
     </header>

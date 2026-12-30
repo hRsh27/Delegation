@@ -1,5 +1,5 @@
 import { Fragment, useId, useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangle, ChevronDown, Flag, Smartphone, CalendarClock } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, FilePen, Flag, Pencil, Smartphone, CalendarClock } from 'lucide-react';
 import { Button, IconChip, InlineError, NoticeBanner, Skeleton, formatWeekdays } from '../../../../../components';
 import { cn } from '@/lib/utils';
 import { useStoresQuery, useAssignableUsersQuery } from '../../../hook';
@@ -114,9 +114,9 @@ const ReviewCard = ({ label, valid, onEdit, summary, aside, children }: {
             size="sm"
             onClick={onEdit}
             aria-label={`Edit ${label}`}
-            className="border-primary-500/40 px-3 text-primary-700 transition-colors duration-200 hover:border-primary-500/70 hover:bg-primary-500/10 dark:text-primary-300 pointer-coarse:h-11"
+            className="size-9 rounded-full p-0 text-text-secondary max-sm:size-11 pointer-coarse:size-11"
           >
-            Edit
+            <Pencil size={14} aria-hidden="true" />
           </Button>
         </span>
       </header>
@@ -132,16 +132,10 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 
-const PILL_TONE = {
-  warning: 'bg-alert text-white',
-  success: 'bg-success/10 text-success',
-  neutral: 'bg-surface-hover text-text-secondary',
-} as const;
-
 const OUTCOME_TONE = {
-  warning: { border: 'border-warning/50' },
-  success: { border: 'border-success/40' },
-  neutral: { border: 'border-border/60' },
+  warning: { border: 'border-warning/50', mark: 'bg-warning/10 text-warning', icon: AlertTriangle },
+  success: { border: 'border-border/60', mark: 'bg-success/10 text-success', icon: Check },
+  neutral: { border: 'border-border/60', mark: 'bg-surface-hover text-text-secondary', icon: FilePen },
 } as const;
 
 export const BuilderReviewStep = ({
@@ -178,10 +172,12 @@ export const BuilderReviewStep = ({
   const problems = sectionValidity.map((valid, index) => (valid ? null : index)).filter((i): i is number => i !== null);
   const ready = problems.length === 0;
   const outcome = !ready
-    ? { tone: 'warning' as const, title: `${plural(problems.length, 'step needs', 'steps need')} attention`, pill: 'Needs attention', text: 'Fix the highlighted steps, then save.' }
+    ? { tone: 'warning' as const, title: `${plural(problems.length, 'step needs', 'steps need')} attention`, text: 'Fix the highlighted steps, then save.' }
     : hasPeople
-      ? { tone: 'success' as const, title: isEditing ? 'Ready to save' : 'Ready to go live', pill: 'Ready', text: isEditing ? 'Your changes are checked and ready.' : 'Everything is filled in. Creating it starts today’s runs for the people you picked.' }
-      : { tone: 'neutral' as const, title: 'Ready to save as a draft', pill: 'Draft', text: 'Nobody is assigned, so nothing runs yet. Add people later and it goes live by itself.' };
+      ? { tone: 'success' as const, title: isEditing ? 'Ready to save' : 'Ready to go live', text: isEditing ? '' : 'Creating it starts today’s runs.' }
+      : { tone: 'neutral' as const, title: 'Ready to save as a draft', text: 'Nobody is assigned yet. Add people and it goes live.' };
+
+  const OutcomeIcon = OUTCOME_TONE[outcome.tone].icon;
 
   const copies = keptAssignees.length === 0 ? 0 : responseMode === 'PER_USER' ? keptAssignees.length : responseMode === 'SHARED' ? Math.max(1, storeIds.length) : null;
   const overnight = isOvernightWindow(opensTime, cutoffTime);
@@ -189,14 +185,14 @@ export const BuilderReviewStep = ({
 
   const effects: { text: string }[] = [];
   if (isEditing && isActive !== undefined) {
-    if (isActive && !hasPeople) effects.push({ text: 'Nobody is assigned, so saving makes this a draft. Unstarted runs for today are removed; started runs stay.' });
-    else if (isActive) effects.push({ text: 'Unstarted runs for today are rebuilt. Started runs keep their answers and get your changes. Runs sent for review or approved stay as they are.' });
-    else if (hasPeople) effects.push({ text: 'This checklist is off and people are picked. Saving turns it on and creates today’s run for them.' });
-    else effects.push({ text: 'This checklist stays a draft until you assign people.' });
+    if (isActive && !hasPeople) effects.push({ text: 'Nobody is assigned, so this becomes a draft. Today’s unstarted runs are removed.' });
+    else if (isActive) effects.push({ text: 'Today’s unfinished runs get your changes and keep their answers. Runs sent for review or approved stay as they are.' });
+    else if (hasPeople) effects.push({ text: 'Saving turns this on and creates today’s run.' });
+    else effects.push({ text: 'Stays a draft until you assign people.' });
   }
-  if (hasPeople && copies !== null) effects.push({ text: `${plural(copies, 'copy', 'copies')} each time it comes round (${RESPONSE_MODE_LABEL[responseMode].toLowerCase()}).` });
+  if (hasPeople && copies !== null) effects.push({ text: `${plural(copies, 'copy', 'copies')} each run (${RESPONSE_MODE_LABEL[responseMode].toLowerCase()}).` });
   if (hasPeople && copies === null) effects.push({ text: `One copy per department among the ${plural(keptAssignees.length, 'person', 'people')} picked.` });
-  if (lateUntilTime) effects.push({ text: `Staff who miss the closing time can still fill it until ${clock(lateUntilTime)}. It counts as filled late.` });
+  if (lateUntilTime) effects.push({ text: `Can be filled late until ${clock(lateUntilTime)}.` });
 
   const tiles = [
     { label: unitLabel(named.length, 'question', 'questions'), value: named.length },
@@ -210,17 +206,17 @@ export const BuilderReviewStep = ({
       <section
         aria-label="Readiness"
         className={cn(
-          embedded ? 'flex flex-col gap-3 rounded-xl border bg-surface p-3.5' : 'flex flex-col gap-4 rounded-2xl border bg-surface p-4 sm:p-5',
+          embedded ? 'flex flex-col gap-3 rounded-2xl border bg-surface p-4' : 'flex flex-col gap-4 rounded-2xl border bg-surface p-4 sm:p-5',
           OUTCOME_TONE[outcome.tone].border,
         )}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className={cn('min-w-0 font-display font-bold text-text', embedded ? 't-card' : 't-section')}>{outcome.title}</h3>
-          <span className={cn('inline-flex items-center rounded-full px-2.5 py-1 t-meta font-display font-semibold', PILL_TONE[outcome.tone])}>
-            {outcome.pill}
+        <div className="flex items-center gap-3">
+          <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full', OUTCOME_TONE[outcome.tone].mark)} aria-hidden="true">
+            <OutcomeIcon size={16} />
           </span>
+          <h3 className="min-w-0 t-card font-display font-bold text-text">{outcome.title}</h3>
         </div>
-        {(!embedded || !ready) && <p className="text-sm font-display leading-relaxed text-text-secondary">{outcome.text}</p>}
+        {(!embedded || !ready) && outcome.text && <p className="text-sm font-display leading-relaxed text-text-secondary">{outcome.text}</p>}
 
         {!ready && (
           <ol aria-label="Steps to fix" className="flex flex-wrap gap-2">
@@ -238,7 +234,7 @@ export const BuilderReviewStep = ({
           </ol>
         )}
 
-        <dl aria-label="At a glance" className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/60 bg-border/60 sm:grid-cols-4", embedded && "hidden")}>
+        <dl aria-label="At a glance" className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border/60 bg-border/60 sm:grid-cols-4", embedded && "hidden")}>
           {tiles.map((tile) => (
             <div key={tile.label} className="flex flex-col gap-1.5 bg-surface p-3 sm:p-4">
               <dt className="t-meta font-display font-medium text-text-muted">{capitalize(tile.label)}</dt>
@@ -249,7 +245,7 @@ export const BuilderReviewStep = ({
 
         {effects.length > 0 && (
           <div className="flex flex-col gap-2 border-t border-border/60 pt-4">
-            <span className="t-meta font-display font-semibold text-text-secondary">What happens when you save</span>
+            <span className="t-meta font-display font-semibold text-text-secondary">On save</span>
             <ul className="flex list-disc flex-col gap-1.5 pl-4 marker:text-text-light">
               {effects.map((effect) => (
                 <li key={effect.text} className="t-meta font-display leading-relaxed text-text-secondary">{effect.text}</li>

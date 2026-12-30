@@ -1,6 +1,4 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { cn } from '@/lib/utils';
-import { useEmbeddedBuilder } from '../embeddedBuilder';
 
 interface BuilderStepFrameProps {
   stepIndex: number;
@@ -10,8 +8,8 @@ interface BuilderStepFrameProps {
   children: ReactNode;
 }
 
+/** The stepper above already names the step, so its heading and hint are for screen readers only. */
 export const BuilderStepFrame = ({ stepIndex, stepCount, title, description, children }: BuilderStepFrameProps) => {
-  const embedded = useEmbeddedBuilder();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
 
@@ -23,12 +21,10 @@ export const BuilderStepFrame = ({ stepIndex, stepCount, title, description, chi
 
   return (
     <div ref={frameRef} className="flex flex-col gap-4 sm:gap-5">
-      <header className={cn('sr-only', !embedded && 'lg:not-sr-only lg:flex')}>
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="sr-only">Step {stepIndex + 1} of {stepCount}</span>
-          <h2 ref={headingRef} tabIndex={-1} className="t-section font-display font-bold text-text outline-none">{title}</h2>
-          <p className="text-sm text-text-muted">{description}</p>
-        </span>
+      <header className="sr-only">
+        <span>Step {stepIndex + 1} of {stepCount}</span>
+        <h2 ref={headingRef} tabIndex={-1}>{title}</h2>
+        <p>{description}</p>
       </header>
       {children}
     </div>

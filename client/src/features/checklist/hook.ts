@@ -87,6 +87,20 @@ export const useChecklistDefinitionQuery = (id: string) => {
   });
 };
 
+// Kept apart from the ['checklist-definitions'] caches, whose optimistic updates expect pages of checklists.
+export const useChecklistRevisionsQuery = (id: string) => {
+  const { token } = useAuth();
+  return useInfiniteQuery({
+    queryKey: ['checklist-revisions', id] as const,
+    queryFn: ({ pageParam }) => checklistDefinitionApi.getRevisions(id, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) => last.nextPage ?? undefined,
+    enabled: !!token && !!id,
+    refetchOnMount: 'always',
+    retry: handleQueryRetry,
+  });
+};
+
 export const useCreateChecklistDefinitionMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({

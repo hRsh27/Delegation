@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AlignLeft, CalendarDays, Clock, Repeat, Shapes, Store, Tent, type LucideIcon } from 'lucide-react';
 import { Textarea, formatWeekdays } from '../../../../../components';
 import { useStoresQuery } from '../../../hook';
 import { PICKER_SIZE, RECURRENCE_LABEL, RECURRENCE_REGISTRY } from '../../../recurrenceRegistry';
@@ -33,6 +34,16 @@ const SHEET_TITLE: Record<SetupSheet, string> = {
   icon: 'Icon',
 };
 
+const SHEET_ICON: Record<SetupSheet, LucideIcon> = {
+  stores: Store,
+  repeats: Repeat,
+  hours: Clock,
+  starts: CalendarDays,
+  exhibition: Tent,
+  description: AlignLeft,
+  icon: Shapes,
+};
+
 const MAX_NAMED_STORES = 2;
 
 const dayLabel = (value: string) => parseDay(value)?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -63,10 +74,9 @@ export const BuilderSetupPhone = ({ details, schedule, endProblem, onStoreCreate
   const needsPick = !!RECURRENCE_REGISTRY[recurrence].picker && occurrenceDays.length !== PICKER_SIZE;
   const exhibitionLabel = hasRoster ? rosterSentence(exhibitions, activeWeekdays) : endDate ? `Stops after ${dayLabel(endDate)}` : 'None';
   const startsLabel = dayLabel(startDate) ?? 'Pick a date';
-  const Icon = CHECKLIST_ICON_MAP[details.icon];
 
-  const row = (key: SetupSheet, value: Parameters<typeof PhoneRow>[0]['value'], alert = false, label = SHEET_TITLE[key]) => (
-    <PhoneRow label={label} value={value} alert={alert} onOpen={() => setSheet(key)} />
+  const row = (key: SetupSheet, value: Parameters<typeof PhoneRow>[0]['value'], alert = false, label = SHEET_TITLE[key], rowIcon = SHEET_ICON[key]) => (
+    <PhoneRow icon={rowIcon} label={label} value={value} alert={alert} onOpen={() => setSheet(key)} />
   );
 
   const sheetBody = (open: SetupSheet) => {
@@ -92,7 +102,7 @@ export const BuilderSetupPhone = ({ details, schedule, endProblem, onStoreCreate
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <ChecklistNameField name={details.name} onNameChange={details.onNameChange} onIconChange={details.onIconChange} />
       <PhoneRows>
         {row('stores', storesLabel, storeIds.length === 0)}
@@ -106,7 +116,7 @@ export const BuilderSetupPhone = ({ details, schedule, endProblem, onStoreCreate
         )}
         {recurrence === 'DAILY' && row('exhibition', endProblem ?? exhibitionLabel, endProblem !== null)}
         {row('description', details.description.trim() || 'Add')}
-        {row('icon', <Icon size={20} aria-label={details.icon} className="ml-auto" />)}
+        {row('icon', details.icon.charAt(0).toUpperCase() + details.icon.slice(1), false, undefined, CHECKLIST_ICON_MAP[details.icon])}
       </PhoneRows>
       {sheet && <PhoneSheet title={SHEET_TITLE[sheet]} onClose={() => setSheet(null)}>{sheetBody(sheet)}</PhoneSheet>}
     </div>
