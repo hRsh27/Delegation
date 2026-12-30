@@ -146,7 +146,7 @@ export const BuilderItemsList = ({
     if (count > 0) {
       const ok = await confirm({
         title: `Delete the "${name}" section?`,
-        description: `Its ${count} ${count === 1 ? 'question stays' : 'questions stay'} on the checklist and moves to No section.`,
+        description: `Its ${count} ${count === 1 ? 'question stays' : 'questions stay'} on the checklist and ${count === 1 ? 'moves' : 'move'} to No section.`,
         confirmLabel: 'Delete section',
         cancelLabel: 'Keep it',
         variant: 'danger',

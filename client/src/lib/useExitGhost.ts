@@ -33,7 +33,9 @@ export const lifelessCopy = (node: HTMLElement): HTMLElement => {
 const playExit = (popup: HTMLElement): HTMLElement | null => {
   const ghost = lifelessCopy(popup);
   ghost.dataset.state = 'closed';
-  document.body.append(ghost);
+  // Next to the original, so a backdrop's copy stays under the copy of its popup whichever leaves first.
+  if (popup.parentElement === document.body) popup.after(ghost);
+  else document.body.append(ghost);
 
   const running = ghost.getAnimations?.() ?? [];
   if (running.length === 0) {

@@ -173,7 +173,7 @@ export const BuilderReviewStep = ({
           {named.length > 0 && (
             <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)} className="pointer-coarse:min-h-11">
               <Smartphone size={16} aria-hidden="true" />
-              See it as staff do
+              See it as staff will
             </Button>
           )}
         </BuilderSection>
