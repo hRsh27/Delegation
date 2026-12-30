@@ -10,11 +10,11 @@ import { questionTypeOf, type QuestionTypeEntry } from './questionTypes';
 import { emptyItemDraft, patchForEntry, type ItemDraft } from '../itemDraft';
 
 const SUGGESTIONS: Partial<Record<string, string[]>> = {
-  YES_NO: ['Is the store clean and tidy?', 'Are all showcases locked?', 'Is the cash drawer counted?'],
+  YES_NO: ['Is the store clean and tidy?', 'Are all showcases locked?', 'Has the cash drawer been counted?'],
   PASS_FAIL: ['Is the alarm system working?', 'Are the fire exits clear?', 'Is the CCTV recording?'],
   CHECKBOX: ['Lights switched on', 'Showcase display arranged', 'Price tags checked'],
   PHOTO: ['Photo of the main showcase', 'Photo of the store entrance', 'Photo of the locked safe'],
-  TEXT_BOX: ['Any issue to report today?', 'Notes for the next shift'],
+  TEXT_BOX: ['Any issues to report today?', 'Notes for the next shift'],
   NUMBER_ENTRY: ['Fridge temperature', 'Opening gold rate noted'],
   RATING: ['How clean is the store?', 'How was customer footfall?'],
 };
@@ -99,7 +99,7 @@ export const AddQuestionModal = ({
                 label="Question"
                 value={draft.label}
                 onChange={(e) => patchDraft({ label: e.target.value })}
-                placeholder="e.g. Is the cash drawer counted and locked?"
+                placeholder="e.g. Is the cash drawer locked?"
               />
               <SmoothShow show={!hasLabel && ideas.length > 0} className="-mt-2">
                 <div role="group" aria-label="Question ideas" className="flex pt-2 flex-wrap gap-2 max-sm:[&>*:nth-child(n+3)]:hidden">

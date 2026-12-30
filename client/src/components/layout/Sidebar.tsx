@@ -3,12 +3,14 @@ import { usePendingVerificationChecklistInstancesQuery } from '../../features/ch
 import { Link, NavLink, useLocation } from 'react-router';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
+import { useConfirm } from '../confirmDialog';
 import { useIsMobile } from '../../lib/useMediaQuery';
 import { usePrefetchRoute } from '../../lib/routePrefetch';
 import { isAuditTab } from '../../features/checklist/instance/useCadenceTab';
 import { useOrgToday } from '../../features/checklist/useOrgToday';
 import { useChecklistReportDownload } from '../../features/checklist/report/useChecklistReport';
 import { windowFor } from '../../features/dashboard/scorePeriods';
+import { formatDayMonthYear } from '../../lib/dateFormat';
 import { useSwipeToClose } from '../../lib/useSwipeToClose';
 import { useTaskSummaryQuery } from '../../features/tasks/hook';
 import { useTicketSummaryQuery } from '../../features/tickets/hook';
@@ -17,6 +19,7 @@ import { badgeSummary, settledCounts, useTodayChecklistSummary } from './useNavB
 import { SidebarSummaryBadge, type SidebarSummaryData } from './SidebarSummaryBadge';
 import { BrandLogo } from '../brandLogo/BrandLogo';
 import { NavCountBadge } from './NavCountBadge';
+import { NavFlyout } from './NavFlyout';
 import { VerifyQueueBadge } from './VerifyQueueBadge';
 import { useExpandedGroups } from './useExpandedGroups';
 import { NAV_CHILDREN, NAV_HEADING, NAV_RAIL_LINE, NAV_ROW_BUTTON, NAV_SCROLL, navChild, navIcon, navLink, navRow, type NavRowState } from './navStyles';
@@ -56,10 +59,10 @@ interface NavChild {
 }
 
 const FILL_EXPORT_RANGES = [
-  { key: 'week', label: 'Export weekly' },
-  { key: 'month', label: 'Export monthly' },
-  { key: 'year', label: 'Export yearly' },
-  { key: 'all', label: 'Export all time' },
+  { key: 'week', label: 'Export weekly', title: 'Download the weekly report?' },
+  { key: 'month', label: 'Export monthly', title: 'Download the monthly report?' },
+  { key: 'year', label: 'Export yearly', title: 'Download the yearly report?' },
+  { key: 'all', label: 'Export all time', title: 'Download the all-time report?' },
 ] as const;
 
 interface NavItem {
@@ -100,6 +103,8 @@ const NAV: NavItem[] = [
 ];
 
 const SETTINGS_ITEM: NavItem = { to: '/settings', icon: Settings, label: 'Settings' };
+
+const formatDay = (day: string) => formatDayMonthYear(new Date(`${day}T00:00:00`));
 
 const isChildActive = (child: NavChild, location: { pathname: string; search: string }) =>
   child.isActive?.(location)
@@ -143,14 +148,23 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
   const isManager = user?.role === 'MANAGER';
   const isSenior = user?.role === 'SENIOR';
   const isOwner = user?.role === 'OWNER';
-  // Checklist-only exports, straight from the sidebar. Each downloads one workbook for its range.
+  // Checklist-only exports, straight from the sidebar. Each downloads one workbook for its range, once confirmed.
+  const confirm = useConfirm();
   const fillToday = useOrgToday();
   const fillDownload = useChecklistReportDownload();
   const fillExportChildren: NavChild[] = FILL_EXPORT_RANGES.map((r) => ({
     to: `/team/fill?export=${r.key}`,
     label: r.label,
-    onSelect: () => {
+    onSelect: async () => {
       const range = r.key === 'all' ? { from: '2000-01-01', to: fillToday } : windowFor(r.key, 0, fillToday);
+      const confirmed = await confirm({
+        title: r.title,
+        description: r.key === 'all'
+          ? 'An Excel file with every checklist up to today.'
+          : `An Excel file with checklists from ${formatDay(range.from)} to ${formatDay(range.to)}.`,
+        confirmLabel: 'Download',
+      });
+      if (!confirmed) return;
       fillDownload.mutate({ params: { from: range.from, to: range.to, groupBy: 'both' }, format: 'xlsx' });
     },
   }));
@@ -296,11 +310,15 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
       ? [{ to: '/verify', icon: ShieldQuestion, label: 'Verification queue' }]
       : []),
     { to: '/leave', icon: CalendarOff, label: 'Leave & holidays' },
-    ...(isAdmin || isPC ? [{ to: '/admin', icon: ShieldCheck, label: 'Overview' }] : []),
+  ];
+  /** Pinned under the scrolling list, so the way into the admin area never needs a scroll. */
+  const footerItems: NavItem[] = [
+    ...(isAdmin || isPC ? [{ to: '/admin', icon: ShieldCheck, label: 'Admin area' }] : []),
+    SETTINGS_ITEM,
   ];
   const leadsTeam = isManager || isSenior || isAdmin || isPC;
 
-  const topPaths = [...navItems, ...adminNavItems, SETTINGS_ITEM].map((item) => item.to);
+  const topPaths = [...navItems, ...adminNavItems, ...footerItems].map((item) => item.to);
   const matchesPath = (path: string) => location.pathname === path || location.pathname.startsWith(`${path}/`);
   const isShadowed = (to: string) => topPaths.some((path) => path !== to && path.startsWith(`${to}/`) && matchesPath(path));
   const hasMainItems = navItems.length > 0;
@@ -311,7 +329,6 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
         { title: 'Approvals', paths: ['/tickets/approvals', '/verify'] },
         { title: 'Team', paths: leadsTeam ? ['/analytics', '/team/bi', '/admin/scores', '/team/fill', '/leave'] : ['/analytics', '/team/bi', '/admin/scores', '/team/fill'] },
         ...(leadsTeam ? [] : [{ title: 'Time off', paths: ['/leave'] }]),
-        { title: 'Admin', paths: ['/admin'] },
       ];
 
   const handleNavClick = () => {
@@ -368,8 +385,35 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
       );
     }
 
-    const createLink = quickCreateTo && showLabel ? (
+    const link = (
       <NavLink
+        viewTransition
+        to={to}
+        end={to === '/' || isShadowed(to)}
+        aria-current={childIsShown ? 'false' : 'page'}
+        onClick={handleNavClick}
+        onMouseEnter={() => prefetchRoute(to)}
+        onFocus={() => prefetchRoute(to)}
+        onTouchStart={() => prefetchRoute(to)}
+        className={navLink(showLabel, isDrawer)}
+      >
+        <span className={navIcon(state)}>
+          <Icon size={20} aria-hidden="true" />
+          {!showLabel && SUMMARY_BY_LABEL[label] && (
+            <NavCountBadge badge={{ due: SUMMARY_BY_LABEL[label].due, overdue: SUMMARY_BY_LABEL[label].overdue }} className="-top-2 -right-2.5" />
+          )}
+          {!showLabel && label === 'Verification queue' && <VerifyQueueBadge compact className="-top-2 -right-2.5" />}
+        </span>
+        <span className={showLabel ? 'line-clamp-2 min-w-0 leading-tight' : 'sr-only'}>{label}</span>
+        {SUMMARY_BY_LABEL[label] && badgeSummary(SUMMARY_BY_LABEL[label]) && (
+          <span className="sr-only">, {badgeSummary(SUMMARY_BY_LABEL[label])}</span>
+        )}
+        {label === 'Verification queue' && <VerifyQueueBadge srOnly />}
+      </NavLink>
+    );
+
+    const createLink = quickCreateTo && showLabel ? (
+      <Link
         viewTransition
         to={quickCreateTo}
         onClick={handleNavClick}
@@ -378,7 +422,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
         className={cn(NAV_ROW_BUTTON, 'focus-visible:opacity-100 md:pointer-fine:opacity-0 md:pointer-fine:group-focus-within/row:opacity-100 md:pointer-fine:group-hover/row:opacity-100')}
       >
         <Plus size={16} aria-hidden="true" />
-      </NavLink>
+      </Link>
     ) : null;
 
     return (
@@ -386,32 +430,17 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
         {/* An open group keeps its own row in view while its pages scroll, so "Archived" never shows without "Delegations". */}
         <div className={hasChildren && showLabel && isExpanded ? 'sticky top-0 z-20 bg-surface' : undefined}>
         <div className={navRow(state)}>
-          <RailTip label={label} show={!showLabel}>
-          <NavLink
-            viewTransition
-            to={to}
-            end={to === '/' || isShadowed(to)}
-            aria-current={childIsShown ? 'false' : 'page'}
-            onClick={handleNavClick}
-            onMouseEnter={() => prefetchRoute(to)}
-            onFocus={() => prefetchRoute(to)}
-            onTouchStart={() => prefetchRoute(to)}
-            className={navLink(showLabel, isDrawer)}
-          >
-            <span className={navIcon(state)}>
-              <Icon size={20} aria-hidden="true" />
-              {!showLabel && SUMMARY_BY_LABEL[label] && (
-                <NavCountBadge badge={{ due: SUMMARY_BY_LABEL[label].due, overdue: SUMMARY_BY_LABEL[label].overdue }} className="-top-2 -right-2.5" />
-              )}
-              {!showLabel && label === 'Verification queue' && <VerifyQueueBadge compact className="-top-2 -right-2.5" />}
-            </span>
-            <span className={showLabel ? 'line-clamp-2 min-w-0 leading-tight' : 'sr-only'}>{label}</span>
-            {SUMMARY_BY_LABEL[label] && badgeSummary(SUMMARY_BY_LABEL[label]) && (
-              <span className="sr-only">, {badgeSummary(SUMMARY_BY_LABEL[label])}</span>
-            )}
-            {label === 'Verification queue' && <VerifyQueueBadge srOnly />}
-          </NavLink>
-          </RailTip>
+          {hasChildren && !showLabel ? (
+            <NavFlyout
+              label={label}
+              headingTo={to}
+              items={children.filter((child) => !child.soon).map((child) => ({ ...child, active: isChildActive(child, location) }))}
+            >
+              {link}
+            </NavFlyout>
+          ) : (
+            <RailTip label={label} show={!showLabel}>{link}</RailTip>
+          )}
 
           {hasChildren && !isDrawer && createLink}
 
@@ -419,6 +448,8 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
 
           {showLabel && (
             <SidebarSummaryBadge
+              to={to}
+              onNavigate={handleNavClick}
               label={label}
               data={SUMMARY_BY_LABEL[label]}
               completedLabel={label === 'Tickets' ? 'Closed' : 'Completed'}
@@ -453,7 +484,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
             <div className="min-h-0">
               <div className={NAV_CHILDREN}>
                 {isDrawer && quickCreateTo && (
-                  <NavLink
+                  <Link
                     viewTransition
                     to={quickCreateTo}
                     onClick={handleNavClick}
@@ -461,7 +492,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
                   >
                     <Plus size={14} strokeWidth={2.5} aria-hidden />
                     {createLabel}
-                  </NavLink>
+                  </Link>
                 )}
                 {children!.map((child) => {
                   if (child.onSelect) {
@@ -574,7 +605,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
       </div>
 
       <div className="shrink-0 flex flex-col gap-1 pt-3 border-t border-border">
-        {renderNavItem(SETTINGS_ITEM, isDrawer)}
+        {footerItems.map((item) => renderNavItem(item, isDrawer))}
       </div>
 
     </div>

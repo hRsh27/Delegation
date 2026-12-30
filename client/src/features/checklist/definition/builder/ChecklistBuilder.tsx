@@ -431,8 +431,8 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     const fresh = template.items.filter(item => !have.has(item.label.trim().toLowerCase()));
     if (fresh.length < template.items.length) {
       toast.info(fresh.length === 0
-        ? 'Every step of this template is already in the checklist.'
-        : `Skipped ${template.items.length - fresh.length} steps that are already in the checklist.`);
+        ? 'Every question in this template is already in the checklist.'
+        : `Skipped ${template.items.length - fresh.length} ${template.items.length - fresh.length === 1 ? 'question' : 'questions'} already in the checklist.`);
     }
     const incoming = fresh.map(item => ({
       ...emptyItemDraft(),
@@ -591,7 +591,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     if (isEditing && existing?.isActive && !hasPeople) {
       const ok = await confirm({
         title: 'Save as a draft?',
-        description: "Nobody is assigned, so this checklist goes off everyone's list. Today's runs nobody started are removed. Runs already started stay.",
+        description: "Nobody is assigned, so this checklist goes off everyone's list. Today's runs that nobody has started are removed. Runs already started stay.",
         confirmLabel: 'Save as draft',
         cancelLabel: 'Keep editing',
       });

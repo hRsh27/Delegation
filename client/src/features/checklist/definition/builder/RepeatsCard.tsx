@@ -58,7 +58,7 @@ export const RepeatsCard = ({
 
       <SmoothShow show={recurrence === 'DAILY'} className="-mt-4">
         <div className="pt-4">
-          <BuilderField label="Days it runs" hint="Each person’s own week-off is skipped too.">
+          <BuilderField label="Days it runs" hint="Each person’s weekly day off is skipped too.">
             <div className="flex flex-col gap-2">
               {/* The seven days below do the same job in one row, so a phone skips the shortcuts. */}
               <div role="group" aria-label="Quick day sets" className="hidden flex-wrap gap-2 @lg/step:flex">

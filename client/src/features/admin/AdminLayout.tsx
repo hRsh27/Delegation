@@ -11,6 +11,7 @@ import {
   Tags,
   LogOut,
   Repeat,
+  CalendarOff,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -31,12 +32,12 @@ import { BrandLogo } from "../../components/brandLogo";
 import { RouteFallback } from "../../components/skeleton";
 import { Breadcrumbs } from "../../components/breadcrumbs";
 import { PageHeaderTitleContext } from "../../components/pageHeader/pageHeaderContext";
-import { Popover, PopoverAnchor, PopoverContent } from "../../components/ui/popover";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../../components/ui/tooltip";
 import { AdminHeader } from "./AdminHeader";
 import { ViewAsBanner } from "../viewAs/ViewAsBanner";
 import { getAdminBreadcrumbs } from "./adminBreadcrumbs";
 import { NAV_CHILDREN, NAV_HEADING, NAV_RAIL_LINE, NAV_ROW_BUTTON, NAV_SCROLL, navChild, navIcon, navLink, navRow, type NavRowState } from '../../components/layout/navStyles';
+import { NavFlyout } from '../../components/layout/NavFlyout';
 import { useExpandedGroups } from '../../components/layout/useExpandedGroups';
 
 function cn(...inputs: ClassValue[]) {
@@ -59,6 +60,7 @@ interface AdminNavItem {
   icon: typeof LayoutDashboard;
   label: string;
   end: boolean;
+  ownerOnly?: boolean;
   /** Said in the top bar of a phone, where the full name takes two lines. */
   phoneLabel?: string;
   children?: AdminNavChild[];
@@ -80,6 +82,7 @@ const NAV: AdminNavItem[] = [
   { group: 'insights', to: '/admin/bi', icon: BarChart3, label: 'BI dashboard', end: false },
   { group: 'insights', to: '/admin/scores', icon: Trophy, label: 'Scores', end: false },
   { group: 'insights', to: '/team/fill', icon: Grid3x3, label: 'Checklist fill', end: false },
+  { group: 'insights', to: '/leave', icon: CalendarOff, label: 'Leave & holidays', end: false, ownerOnly: true },
   { group: 'people', to: '/admin/directory', icon: Contact, label: 'People and teams', end: false },
   { group: 'checklists', to: '/admin/scheduled-checklists', icon: Repeat, label: 'Checklists', end: false, children: CHECKLIST_CHILDREN },
   { group: 'system', to: '/admin/labels', icon: Tags, label: 'Labels', end: false },
@@ -93,7 +96,7 @@ const PC_HIDDEN_PATHS = ['/admin/owner', '/admin/audit-log', '/admin/system-heal
 
 const PAGE_GUTTER = 'mx-auto w-full max-w-(--container-width) px-3 sm:px-4 lg:px-6';
 
-const NAV_FADE = 'pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]';
+const NAV_FADE = 'scroll-pb-6 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]';
 
 const RailTip = ({ label, children }: { label: string; children: ReactNode }) => (
   <Tooltip delayDuration={0}>
@@ -140,30 +143,39 @@ const MENU_LEVEL = 3;
 
 const RAIL_KEY = 'karya-admin-rail';
 
+/** Desktops remember the choice for good, tablets for this visit, phones not at all: their menu always starts closed. */
+const railStorage = () => {
+  if (window.matchMedia('(min-width: 1024px)').matches) return localStorage;
+  if (window.matchMedia('(min-width: 768px)').matches) return sessionStorage;
+  return null;
+};
+
+const readRailOpen = () => {
+  const isDesktop = window.matchMedia('(min-width: 1024px)').matches;
+  try {
+    const saved = railStorage()?.getItem(RAIL_KEY);
+    return isDesktop ? saved !== 'closed' : saved === 'open';
+  } catch {
+    return isDesktop;
+  }
+};
+
 export const AdminLayout = () => {
   const { logout, user } = useAuth();
   const location = useLocation();
 
-  const OWNER_NAV_PATHS = ['/admin/owner', '/admin', '/admin/bi', '/admin/scores', '/team/fill'];
+  const OWNER_NAV_PATHS = ['/admin/owner', '/admin', '/admin/bi', '/admin/scores', '/team/fill', '/leave'];
   const nav = user?.role === 'ADMIN'
-    ? NAV
+    ? NAV.filter((item) => !item.ownerOnly)
     : (user?.role === 'OWNER'
       ? NAV.filter((item) => OWNER_NAV_PATHS.includes(item.to))
-      : NAV.filter((item) => !PC_HIDDEN_PATHS.includes(item.to)))
+      : NAV.filter((item) => !item.ownerOnly && !PC_HIDDEN_PATHS.includes(item.to)))
       .map((item) => (item.children ? { ...item, children: item.children.filter((child) => !child.adminOnly) } : item));
 
-  const [sidebarOpen, setSidebarOpen] = useState(() => {
-    if (typeof window === 'undefined' || !window.matchMedia('(min-width: 1024px)').matches) return false;
-    try {
-      return localStorage.getItem(RAIL_KEY) !== 'closed';
-    } catch {
-      return true;
-    }
-  });
+  const [sidebarOpen, setSidebarOpen] = useState(readRailOpen);
   useEffect(() => {
-    if (!window.matchMedia('(min-width: 1024px)').matches) return;
     try {
-      localStorage.setItem(RAIL_KEY, sidebarOpen ? 'open' : 'closed');
+      railStorage()?.setItem(RAIL_KEY, sidebarOpen ? 'open' : 'closed');
     } catch {
       return;
     }
@@ -184,8 +196,11 @@ export const AdminLayout = () => {
   useEffect(() => {
     const mobileMq = window.matchMedia('(min-width: 768px)');
     const railMq = window.matchMedia('(min-width: 1024px)');
-    const handleMobileChange = (e: MediaQueryListEvent) => setIsMobileViewport(!e.matches);
-    const handleRailChange = (e: MediaQueryListEvent) => setSidebarOpen(e.matches);
+    const handleMobileChange = (e: MediaQueryListEvent) => {
+      setIsMobileViewport(!e.matches);
+      setSidebarOpen(readRailOpen());
+    };
+    const handleRailChange = () => setSidebarOpen(readRailOpen());
     mobileMq.addEventListener('change', handleMobileChange);
     railMq.addEventListener('change', handleRailChange);
     return () => {
@@ -230,8 +245,14 @@ export const AdminLayout = () => {
     }
   };
 
-  const [flyoutKey, setFlyoutKey] = useState<string | null>(null);
-  const suppressFlyoutReopenRef = useRef(false);
+  const navRef = useRef<HTMLElement>(null);
+  const drawerNavRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    for (const el of [navRef.current, drawerNavRef.current]) {
+      const current = Array.from(el?.querySelectorAll<HTMLElement>('[aria-current="page"]') ?? []).find((link) => !link.closest('[inert]'));
+      current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [location.pathname, sidebarOpen, isMobileViewport]);
 
   const renderNavItem = ({ to, icon: Icon, label, end, children }: AdminNavItem, isDrawer: boolean) => {
     const hasChildren = !!children?.length;
@@ -249,15 +270,8 @@ export const AdminLayout = () => {
         viewTransition
         to={to}
         end={end}
-        onClick={(e) => {
-          if (collapsedRail && hasChildren && window.matchMedia('(pointer: coarse)').matches) {
-            e.preventDefault();
-            setFlyoutKey(to);
-            return;
-          }
-          handleNavClick();
-          setFlyoutKey(null);
-        }}
+        aria-current={state === 'parent' ? 'false' : 'page'}
+        onClick={handleNavClick}
         className={navLink(showLabel, isDrawer)}
       >
         <span className={navIcon(state)}>
@@ -276,86 +290,9 @@ export const AdminLayout = () => {
           {collapsedRail && !hasChildren ? (
             <RailTip label={label}>{link}</RailTip>
           ) : collapsedRail && hasChildren ? (
-            <Popover open={flyoutKey === to} onOpenChange={(open) => setFlyoutKey(open ? to : null)}>
-              <PopoverAnchor asChild>
-                <div
-                  className="flex-1 min-w-0"
-                  data-nav-flyout-anchor={to}
-                  onMouseEnter={() => setFlyoutKey(to)}
-                  onMouseLeave={() => setFlyoutKey((k) => (k === to ? null : k))}
-                  onFocus={() => { if (!suppressFlyoutReopenRef.current) setFlyoutKey(to); }}
-                  onBlur={(e) => {
-                    const next = e.relatedTarget as Node | null;
-                    const movedIntoFlyout = document.querySelector(`[data-nav-flyout-content="${to}"]`)?.contains(next);
-                    if (!e.currentTarget.contains(next) && !movedIntoFlyout) {
-                      setFlyoutKey((k) => (k === to ? null : k));
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'ArrowDown') {
-                      e.preventDefault();
-                      (document.querySelector(`[data-nav-flyout-content="${to}"] a`) as HTMLAnchorElement | null)?.focus();
-                    }
-                  }}
-                >
-                  {link}
-                </div>
-              </PopoverAnchor>
-              <PopoverContent
-                side="right"
-                align="start"
-                sideOffset={10}
-                className="w-52 p-1.5"
-                onOpenAutoFocus={(e) => e.preventDefault()}
-                onFocusOutside={(e) => {
-                  if ((e.target as HTMLElement | null)?.closest('[data-nav-flyout-anchor]')) e.preventDefault();
-                }}
-                onPointerDownOutside={(e) => {
-                  if ((e.target as HTMLElement | null)?.closest('[data-nav-flyout-anchor]')) e.preventDefault();
-                }}
-                onMouseEnter={() => setFlyoutKey(to)}
-                onMouseLeave={() => setFlyoutKey(null)}
-                data-nav-flyout-content={to}
-              >
-                <p className="px-2.5 py-1.5 t-meta font-display font-bold text-text-muted">{label}</p>
-                {children!.map((child, childIndex) => {
-                  const isChildActive = child.to === activeChild;
-                  return (
-                    <NavLink
-                      viewTransition
-                      key={child.to}
-                      to={child.to}
-                      onClick={() => { handleNavClick(); setFlyoutKey(null); }}
-                      onKeyDown={(e) => {
-                        const links = Array.from(
-                          e.currentTarget.closest(`[data-nav-flyout-content="${to}"]`)?.querySelectorAll('a') ?? [],
-                        );
-                        const focusAnchor = () => {
-                          suppressFlyoutReopenRef.current = true;
-                          setFlyoutKey(null);
-                          (document.querySelector(`[data-nav-flyout-anchor="${to}"] a`) as HTMLAnchorElement | null)?.focus();
-                          suppressFlyoutReopenRef.current = false;
-                        };
-                        if (e.key === 'ArrowDown') {
-                          e.preventDefault();
-                          (links[childIndex + 1] as HTMLAnchorElement | undefined)?.focus();
-                        } else if (e.key === 'ArrowUp') {
-                          e.preventDefault();
-                          if (childIndex === 0) focusAnchor();
-                          else (links[childIndex - 1] as HTMLAnchorElement | undefined)?.focus();
-                        } else if (e.key === 'Escape') {
-                          e.preventDefault();
-                          focusAnchor();
-                        }
-                      }}
-                      className={navChild(isChildActive, isDrawer)}
-                    >
-                      <span className="truncate">{child.label}</span>
-                    </NavLink>
-                  );
-                })}
-              </PopoverContent>
-            </Popover>
+            <NavFlyout label={label} items={children.map((child) => ({ ...child, active: child.to === activeChild }))}>
+              {link}
+            </NavFlyout>
           ) : link}
 
           {hasChildren && showLabel && (
@@ -424,6 +361,7 @@ export const AdminLayout = () => {
     <div className="flex flex-col h-(--app-height) overflow-hidden bg-background text-text transition-colors duration-300 font-sans pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       <a
         href="#main-content"
+        inert={mobileDrawerOpen}
         onClick={(e) => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-xl focus:border focus:border-border focus:bg-surface focus:px-4 t-card font-display font-semibold text-text outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
       >
@@ -477,7 +415,7 @@ export const AdminLayout = () => {
             </button>
           </div>
 
-          <nav aria-label="Admin" className={cn(NAV_SCROLL, NAV_FADE)}>
+          <nav ref={drawerNavRef} aria-label="Admin" className={cn(NAV_SCROLL, NAV_FADE)}>
             {renderNav(true)}
           </nav>
 
@@ -491,7 +429,7 @@ export const AdminLayout = () => {
               sidebarOpen ? 'w-(--sidebar-width-expanded) px-4' : 'w-(--sidebar-width-collapsed) px-3',
             )}
           >
-            <nav aria-label="Admin" className={cn(NAV_SCROLL, NAV_FADE)}>
+            <nav ref={navRef} aria-label="Admin" className={cn(NAV_SCROLL, NAV_FADE)}>
               {renderNav(false)}
             </nav>
 
