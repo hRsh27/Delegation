@@ -14,8 +14,12 @@ export const isOvernightWindow = (opensTime: string | null | undefined, cutoffTi
 
 export const isTimedRecurrence = (recurrence: string): boolean => recurrence === "DAILY" || recurrence === "ONE_TIME"
 
+/** Midnight with no opening time is the end of the day, which is no closing time at all. Kept as one, the run would close as its day begins. */
+const closesAtDayEnd = (input: { opensTime?: string | null; cutoffTime?: string | null }): boolean =>
+    !input.opensTime && input.cutoffTime === END_OF_DAY_CUTOFF
+
 export const windowTimesFor = (recurrence: string, input: { opensTime?: string | null; cutoffTime?: string | null; lateUntilTime?: string | null }) =>
-    isTimedRecurrence(recurrence)
+    isTimedRecurrence(recurrence) && !closesAtDayEnd(input)
         ? { opensTime: input.opensTime ?? null, cutoffTime: input.cutoffTime ?? null, lateUntilTime: input.lateUntilTime ?? null }
         : { opensTime: null, cutoffTime: null, lateUntilTime: null }
 

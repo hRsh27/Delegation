@@ -1,11 +1,11 @@
 import { scheduleJob } from '../utils/jobTracker.js';
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm"
 import { db } from "../config/db.js"
-import { checklistDefinitions, checklistInstances, checklistInstanceAssignees, checklistInstanceItems, checklistInstanceReviewers } from "../db/schema/index.js"
+import { checklistInstances, checklistInstanceAssignees, checklistInstanceItems, checklistInstanceReviewers } from "../db/schema/index.js"
 import { notificationService } from "../modules/notifications/notification.service.js"
 import { env } from "../config/env.js"
 import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from "../modules/checklistInstances/checklistInstance.service.js"
-import { missedFromPastDayExpr } from "../modules/checklistInstances/checklistMissedRun.js"
+import { asleepRunSql, missedFromPastDayExpr } from "../modules/checklistInstances/checklistMissedRun.js"
 import { photoOwedOn } from "../modules/checklistInstances/answerPhotoSql.js"
 import { groupValues } from "../utils/groupBy.js"
 
@@ -89,6 +89,8 @@ export const notifyUnsubmittedInstances = async () => {
             isNull(checklistInstances.submitReminderSentAt),
             or(eq(checklistInstances.staysOpen, true), sql`${checklistInstances.periodEnd} >= DATE_SUB(NOW(), INTERVAL 3 DAY)`),
             inArray(checklistInstances.verificationStatus, ["NOT_SUBMITTED", "REJECTED"]),
+            parentNotDeletedExpr,
+            sql`NOT ${asleepRunSql}`,
         ))
         .groupBy(checklistInstances.id, checklistInstances.title, checklistInstances.storeId)
         .having(sql`COUNT(*) > 0
@@ -123,11 +125,6 @@ const APPROVAL_REMINDER_HOURS = 24
 const APPROVAL_ESCALATION_HOURS = 48
 const HOUR_MS = 3_600_000
 
-const parentNotDeleted = sql`NOT EXISTS (
-    SELECT 1 FROM ${checklistDefinitions} d
-    WHERE d.id = ${checklistInstances.definitionId} AND d.deletedAt IS NOT NULL
-)`
-
 export type StaleApproval = { id: string; title: string; storeId: string; waitingSince: Date; stage: 'HOD' | 'PC' | null; isCritical: boolean }
 
 export const findStaleApprovals = async (now: Date = new Date()): Promise<{ reminders: StaleApproval[]; escalations: StaleApproval[] }> => {
@@ -138,7 +135,7 @@ export const findStaleApprovals = async (now: Date = new Date()): Promise<{ remi
                 eq(checklistInstances.verificationStatus, "PENDING_APPROVAL"),
                 isNull(stamp),
                 lte(checklistInstances.updatedAt, new Date(now.getTime() - hours * HOUR_MS)),
-                parentNotDeleted,
+                parentNotDeletedExpr,
             ))
             .orderBy(asc(checklistInstances.updatedAt))
             .limit(REMINDER_BATCH_SIZE)

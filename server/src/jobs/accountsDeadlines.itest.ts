@@ -129,7 +129,8 @@ describe("accounts deadlines: early and late days, alarms and snooze", () => {
     })
 
     it("closes once the late days are over", async () => {
-        const run = await runDueOn(shift(today, -7))
+        // Closed as today began. Its people see a missed one for a day, so an older one would be hidden from them.
+        const run = await runDueOn(shift(today, -6))
         const view = await request(app).get(`/checklist-instances/${run.id}`).set("Authorization", `Bearer ${workerToken}`)
         expect(view.body.data).toMatchObject({ isLate: false, isMissed: true })
         const res = await tickFirstItem(run.id)

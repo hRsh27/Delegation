@@ -402,9 +402,14 @@ export type RunScope = { key: string; assigneeIds: string[]; title: string }
 const scopedTitle = (name: string, label: string) => `${name} · ${label}`.slice(0, 191)
 
 // A checklist on several stores gives each store's copy only that store's own staff. People with no store, or a store the
-// checklist doesn't cover, used to be added to every store's copy, so one person saw the same checklist once per store.
-export const peopleAtStore = <P extends { storeId: string | null }>(people: P[], storeId: string, storeIds: readonly string[]): P[] =>
-    storeIds.length > 1 ? people.filter((p) => p.storeId === storeId) : people
+// checklist doesn't cover, join one copy only, one that has staff of its own if it can: in every copy they would see the
+// checklist once per store, and in none they would never see it.
+export const peopleAtStore = <P extends { storeId: string | null }>(people: P[], storeId: string, storeIds: readonly string[]): P[] => {
+    if (storeIds.length <= 1) return people
+    const staffed = storeIds.filter((id) => people.some((p) => p.storeId === id))
+    const [takesOthers] = [...(staffed.length ? staffed : storeIds)].sort()
+    return people.filter((p) => p.storeId === storeId || (storeId === takesOthers && (!p.storeId || !storeIds.includes(p.storeId))))
+}
 
 export const buildScopeResolver = async (definition: GenerationDefinition): Promise<(storeId: string) => RunScope[]> => {
     const multiStore = definition.storeIds.length > 1
@@ -715,6 +720,30 @@ const heldBackCopies = async (definition: GenerationDefinition, period: Period, 
     return new Set(rows.map((r) => `${r.storeId}|${r.scopeKey}`))
 }
 
+/** People who work today after all (leave taken back, an extra working day, an account switched on again) join the copy already made, while it can still be filled. */
+const joinOpenRuns = async (runs: RunRow[], scopesAt: (storeId: string) => RunScope[]) => {
+    if (!runs.length) return
+    const links = await db.select({ instanceId: checklistInstanceAssignees.instanceId, userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees)
+        .where(inArray(checklistInstanceAssignees.instanceId, runs.map((r) => r.id)))
+    const linkedTo = groupValues(links, (l) => l.instanceId, (l) => l.userId)
+    for (const { id, storeId, scopeKey } of runs) {
+        const wanted = scopesAt(storeId).find((sc) => sc.key === scopeKey)?.assigneeIds ?? []
+        if (!missingIds(wanted, linkedTo.get(id) ?? []).length) continue
+        try {
+            const joined = await db.transaction(async (tx) => {
+                const [open] = await tx.select({ id: checklistInstances.id }).from(checklistInstances)
+                    .where(and(eq(checklistInstances.id, id), waitingRunSql)).for("update").limit(1)
+                return open ? addMissingAssignees(tx, id, wanted) : []
+            })
+            if (!joined.length) continue
+            await dropChecklistSummaries(joined)
+            emitChecklistEvent("checklist-instance:updated", { storeId }, { instanceId: id })
+        } catch (err) {
+            console.error(`Adding people to checklist run ${id} failed:`, err)
+        }
+    }
+}
+
 const generateForPeriod = async (definition: GenerationDefinition, period: RunPeriod, now: Date, calendar: WorkCalendar): Promise<{ id: string }[]> => {
     if (!definition.storeIds.length) return []
 
@@ -737,6 +766,8 @@ const generateForPeriod = async (definition: GenerationDefinition, period: RunPe
             console.warn(`Checklist run ${row.id} for definition ${definition.id}, store ${row.storeId}, period ${period.periodKey} is in the recycle bin, so no new run is generated for it. Restore it from the recycle bin to show it.`)
         }
     }
+
+    await joinOpenRuns(alreadyGeneratedRows, scopesAt)
 
     const startedElsewhere = new Set<string>()
     const stale = alreadyGeneratedRows.filter((r) => !scopesAt(r.storeId).some((sc) => sc.key === r.scopeKey))
@@ -1392,7 +1423,8 @@ export const dropUntouchedCurrentRunsFor = async (definitionId: string, now: Dat
     const runs = await db.select({ id: checklistInstances.id, storeId: checklistInstances.storeId }).from(checklistInstances)
         .where(and(
             eq(checklistInstances.definitionId, definitionId),
-            gt(checklistInstances.periodEnd, localNow),
+            // A one-time run stays open after its day, so it is a current one until it is sent.
+            or(gt(checklistInstances.periodEnd, localNow), eq(checklistInstances.recurrence, "ONE_TIME")),
             keepPeriodKeys.length ? notInArray(checklistInstances.periodKey, keepPeriodKeys) : undefined,
         ))
 
