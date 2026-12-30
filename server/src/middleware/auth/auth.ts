@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { env } from "../../config/index.js";
 import { AppError, asyncHandler } from "../../utils/index.js";
 import type { Role } from "../../db/schema/core.js";
+import { canPreviewRole, isAdminOrPc } from "../../utils/roles.js";
 import { db } from "../../config/db.js";
 import { users } from "../../db/schema/core.js";
 import { eq } from "drizzle-orm";
@@ -22,7 +23,7 @@ declare global {
     namespace Express {
         interface Request {
             user?: AccessTokenPayload;
-            viewingAs?: { adminId: string };
+            viewingAs?: { viewerId: string };
             rawBody?: Buffer;
         }
     }
@@ -102,12 +103,12 @@ export const authenticate = asyncHandler(async (req: Request, _res: Response, ne
     }
 
     const viewAsId = req.headers["x-view-as"];
-    if (typeof viewAsId === "string" && viewAsId && viewAsId !== payload.sub && currentUser.role === "ADMIN") {
+    if (typeof viewAsId === "string" && viewAsId && viewAsId !== payload.sub && isAdminOrPc(currentUser.role)) {
         if (!READ_ONLY_METHODS.has(req.method)) {
             return next(AppError.forbidden("You are previewing someone else’s account, so nothing can be changed. Exit the preview first."));
         }
         const target = await loadAuthUser(viewAsId);
-        if (!target || !target.isActive || target.role === "ADMIN") {
+        if (!target || !target.isActive || !canPreviewRole(currentUser.role, target.role)) {
             return next(AppError.forbidden("That account can’t be previewed. Exit the preview and pick someone else."));
         }
         req.user = {
@@ -117,7 +118,7 @@ export const authenticate = asyncHandler(async (req: Request, _res: Response, ne
             storeId: target.storeId ?? undefined,
             reportingDepartmentIds: target.reportingDepartmentIds,
         };
-        req.viewingAs = { adminId: payload.sub };
+        req.viewingAs = { viewerId: payload.sub };
         return next();
     }
 

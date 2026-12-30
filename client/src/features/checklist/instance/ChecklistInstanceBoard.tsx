@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react';
+import { cn } from '@/lib/utils';
 import { Clock, AlarmClock, CalendarClock, CheckCircle2, Inbox } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { IconChip, EmptyState } from '../../../components';
@@ -22,7 +23,7 @@ const COLUMNS: ColumnConfig[] = [
   { key: 'completed', label: 'Completed', icon: CheckCircle2, tone: 'bg-success-strong', mobileOrder: 'order-4' },
 ];
 
-const MISSED_COLUMNS = COLUMNS.map((col) => (col.key === 'overdue' ? { ...col, label: 'Missed' } : col));
+const MISSED: ColumnConfig = { key: 'overdue', label: 'Missed', icon: AlarmClock, tone: 'bg-alert', mobileOrder: 'order-1' };
 
 // Runs that open on a later day (an early-opening weekly or monthly run) are not due yet, so they get their own column, shown only when there are some.
 const UPCOMING: ColumnConfig = { key: 'upcoming', label: 'Opens later', icon: CalendarClock, tone: 'bg-coral-500', mobileOrder: 'order-3' };
@@ -32,9 +33,11 @@ interface BoardColumnProps {
   items: ChecklistInstance[];
   assigneesOf?: (instance: ChecklistInstance) => string;
   storeNameOf?: (instance: ChecklistInstance) => string | undefined;
+  /** The only column, so its cards spread over the full width. */
+  wide?: boolean;
 }
 
-const BoardColumn = memo(({ col, items, assigneesOf, storeNameOf }: BoardColumnProps) => (
+const BoardColumn = memo(({ col, items, assigneesOf, storeNameOf, wide = false }: BoardColumnProps) => (
   <div
     data-view-part="frame"
     className={`${col.mobileOrder} lg:order-none flex-col gap-2.5 lg:gap-3 lg:rounded-2xl lg:border lg:border-border/60 lg:bg-surface-hover/40 lg:p-2.5 ${items.length === 0 ? 'hidden lg:flex' : 'flex'}`}
@@ -50,7 +53,7 @@ const BoardColumn = memo(({ col, items, assigneesOf, storeNameOf }: BoardColumnP
       <IconChip label={items.length} />
     </div>
 
-    <div className="flex flex-col gap-2.5 lg:gap-3 lg:min-h-40">
+    <div className={cn('flex flex-col gap-2.5 lg:gap-3', wide ? 'lg:grid lg:grid-cols-3' : 'lg:min-h-40')}>
       {items.length === 0 ? (
         <EmptyState size="compact" icon={Inbox} title="Nothing here" />
       ) : (
@@ -68,7 +71,7 @@ interface ChecklistInstanceBoardProps {
   /** Team views show whose run each card is. */
   assigneesOf?: (instance: ChecklistInstance) => string;
   storeNameOf?: (instance: ChecklistInstance) => string | undefined;
-  /** Every run here is a missed one, so the late column says so. */
+  /** Every run here is a missed one, so there is one column for them all. */
   missedOnly?: boolean;
 }
 
@@ -83,9 +86,11 @@ export const ChecklistInstanceBoard = ({ instances, assigneesOf, storeNameOf, mi
     return buckets;
   }, [instances]);
 
+  if (missedOnly) return <BoardColumn col={MISSED} items={instances} assigneesOf={assigneesOf} storeNameOf={storeNameOf} wide />;
+
   return (
     <div className={`grid grid-cols-1 ${byStatus.upcoming.length ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-6 lg:gap-4 items-start animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out motion-reduce:animate-none`}>
-      {(missedOnly ? MISSED_COLUMNS : COLUMNS).map((col) => (
+      {COLUMNS.map((col) => (
         <BoardColumn key={col.key} col={col} items={byStatus[col.key]} assigneesOf={assigneesOf} storeNameOf={storeNameOf} />
       ))}
       {byStatus.upcoming.length > 0 && <BoardColumn col={UPCOMING} items={byStatus.upcoming} assigneesOf={assigneesOf} storeNameOf={storeNameOf} />}

@@ -90,7 +90,7 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
         </span>
       </span>
 
-      <span className="grid min-w-0 auto-cols-fr grid-flow-col divide-x divide-border/60 sm:grid-flow-row sm:grid-cols-2 sm:gap-1.5 sm:divide-x-0 sm:[&>:last-child:nth-child(odd)]:col-span-2">
+      <span className="grid min-w-0 auto-cols-fr grid-flow-col divide-x divide-border/60 sm:flex-1 sm:auto-rows-fr sm:grid-flow-row sm:grid-cols-2 sm:gap-1.5 sm:divide-x-0 sm:[&>:last-child:nth-child(odd)]:col-span-2">
         {column.rows.map((row) => (
           <StatLink
             key={row.key}

@@ -157,15 +157,16 @@ export const ChecklistInstanceDetail = () => {
   if (isPending) return <DetailSkeleton />;
 
   const isDeleted = error instanceof ApiError && error.status === 404;
-  if (isDeleted) {
+  const isRefused = error instanceof ApiError && error.status === 403;
+  if (isDeleted || isRefused) {
     return (
       <div className="w-full py-16 flex flex-col items-center gap-3 text-center">
         <span className="flex items-center justify-center size-12 rounded-lg border border-border/60 bg-muted/60 text-text-muted">
           <ClipboardX className="size-6" strokeWidth={2.25} aria-hidden />
         </span>
-        <h1 className="t-section font-display font-bold text-text">This is no longer available</h1>
+        <h1 className="t-section font-display font-bold text-text">{isRefused ? "You can't open this" : 'This is no longer available'}</h1>
         <p className="text-sm font-display text-text-muted max-w-sm">
-          Its checklist or audit may have been deleted.
+          {isRefused ? error.message : 'Its checklist or audit may have been deleted.'}
         </p>
         <Button variant="outline" size="sm" onClick={() => navigate('/checklists', { viewTransition: true })}>
           <ArrowLeft size={16} aria-hidden />

@@ -7,7 +7,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { auditLogs, departments, holidays, notifications, refreshTokens, stores, users } from "../../db/schema/core.js"
 import { checklistDefinitions } from "../../db/schema/checklistDefinition.js"
-import { checklistInstanceImages, checklistInstanceItems, checklistInstanceItemSubmissions, checklistInstances } from "../../db/schema/checklistInstance.js"
+import { checklistInstanceImages, checklistInstanceItems, checklistInstanceItemSubmissions, checklistInstanceAssignees, checklistInstances } from "../../db/schema/checklistInstance.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { hashPassword } from "../../utils/password.js"
 import { bootApp, PASSWORD } from "../../test/integrationHarness.js"
@@ -31,7 +31,8 @@ vi.mock("../checklistInstances/missedAuditsFrom.js", () => {
 const today = orgLocalDate(new Date())
 const storeId = createId()
 const departmentId = createId()
-const ids = { admin: createId(), worker: createId() }
+const ids = { admin: createId(), pc: createId(), worker: createId() }
+const roleOf = { admin: "ADMIN", pc: "PC", worker: "USER" } as const
 const viewer: AccessTokenPayload = { sub: ids.admin, role: "ADMIN" }
 const tokens = {} as Record<keyof typeof ids, string>
 const made: string[] = []
@@ -79,9 +80,9 @@ beforeAll(async () => {
     await db.insert(stores).values({ id: storeId, name: `Audit store ${tag}` })
     await db.insert(departments).values({ id: departmentId, name: `Audit ${tag}`, shortName: `Audit ${tag}`, storeId })
     const passwordHash = await hashPassword(PASSWORD)
-    for (const who of ["admin", "worker"] as const) {
+    for (const who of ["admin", "pc", "worker"] as const) {
         const email = `${who}.${tag}@itest.local`
-        await db.insert(users).values({ id: ids[who], email, passwordHash, firstName: who, role: who === "admin" ? "ADMIN" : "USER", isActive: true, mustChangePassword: false, storeId, departmentId: who === "worker" ? departmentId : null })
+        await db.insert(users).values({ id: ids[who], email, passwordHash, firstName: who, role: roleOf[who], isActive: true, mustChangePassword: false, storeId, departmentId: who === "worker" ? departmentId : null })
         tokens[who] = (await request(app).post("/auth/login").send({ email, password: PASSWORD })).body.accessToken as string
     }
 })
@@ -502,7 +503,7 @@ describe("audits", () => {
         expect(pending - fillable).toBe(1)
     })
 
-    it("takes a missed run off the list, announces it for one day, and keeps it among the missed ones after that", async () => {
+    it("takes a missed run off the list, shows it as missed for one day, and after that only to Admin and PC", async () => {
         const definitionId = await create()
         const [run] = await db.select({ id: checklistInstances.id }).from(checklistInstances).where(eq(checklistInstances.definitionId, definitionId))
         const listed = async (status: string) => ((await call("worker", "get", `/checklist-instances/mine?status=${status}&limit=200`)).body.data as { id: string }[]).map((r) => r.id)
@@ -518,13 +519,22 @@ describe("audits", () => {
         await closeAt(0, workday)
         expect(await mine()).not.toContain(run!.id)
         expect(await listed("JUST_MISSED")).toContain(run!.id)
+        expect(await listed("MISSED")).toContain(run!.id)
+        expect((await call("worker", "get", `/checklist-instances/${run!.id}`)).status).toBe(200)
         await closeAt(2 * 86_400_000, workday)
         const everything = async () => ((await call("worker", "get", "/checklist-instances/mine?limit=200")).body.data as { id: string }[]).map((r) => r.id)
         expect(await everything()).not.toContain(run!.id)
         await db.update(checklistInstances).set({ recurrence: "WEEKLY" }).where(eq(checklistInstances.id, run!.id))
         expect(await everything()).not.toContain(run!.id)
         expect(await listed("JUST_MISSED")).not.toContain(run!.id)
-        expect(await listed("MISSED")).toContain(run!.id)
+        expect(await listed("MISSED")).not.toContain(run!.id)
+        expect((await call("worker", "get", `/checklist-instances/${run!.id}`)).status).toBe(403)
+
+        await db.insert(checklistInstanceAssignees).values({ instanceId: run!.id, userId: ids.pc })
+        const openTo = async (who: Parameters<typeof call>[0]) => (await call(who, "get", `/checklist-instances/${run!.id}`)).status
+        expect(await openTo("pc")).toBe(200)
+        expect(await openTo("admin")).toBe(200)
+        expect(((await call("pc", "get", "/checklist-instances/mine?status=MISSED&limit=200")).body.data as { id: string }[]).map((r) => r.id)).toContain(run!.id)
     })
 
     describe("a missed audit", () => {

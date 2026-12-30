@@ -29,7 +29,9 @@ import { mayCompleteAsHead } from "./checklistHeadAccess.js"
 import { instanceSearchCondition } from "./checklistInstanceSearch.js"
 import type { ChecklistCadence } from "./checklistCadence.js"
 import type { RunSort } from "./checklistInstance.validation.js"
-import { isAdminOrPc } from "../../utils/roles.js"
+import { missedTooLongAgo } from "./checklistMissedRun.js"
+import { runNoun } from "./runNoun.js"
+import { isAdminOrPc, isOwnScopeRole } from "../../utils/roles.js"
 import { type InstanceStatusFilter, type ChecklistPendingApprovalRow, completionCondition, hydrateInstances, getPopulatedInstanceById, describeItemChange, RUN_ACTION_LABEL, parentNotDeletedExpr, paginate, buildMeta, countInstances, isHod, assertCanView, DECISION_ACTIONS, type ChecklistDecision, type InstanceRecurrence, type InstanceVerificationStatus, type InstanceListFilter, instanceConditions, pendingApprovalScope, SUMMARY_TTL_SECONDS, CHECKLIST_SUMMARY_PREFIX, summaryOwnerKey, SUMMARY_VERSION_ALL, summaryVersionOf } from "./checklistInstanceShared.js"
 
 /** Today's runs, then the days nearest to it, so one due in days never sits above one due today. */
@@ -293,6 +295,7 @@ export const getById = async (id: string, user: AccessTokenPayload) => {
     const instance = await getPopulatedInstanceById(id)
     if (!instance) throw AppError.notFound("Checklist instance not found")
     await assertCanView(instance, user)
+    if (isOwnScopeRole(user.role) && runNoun(instance) === "checklist" && missedTooLongAgo(instance)) throw AppError.forbidden("This checklist closed before it was finished, so only an Admin or PC can open it now.")
     const [labels, canCompleteAsHead] = await Promise.all([runLabels(instance.storeId, instance.assigneeIds), mayCompleteAsHead(instance, user)])
     return { ...instance, ...labels, canCompleteAsHead }
 }

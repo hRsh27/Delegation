@@ -4,6 +4,10 @@ type MaybeRole = Role | string | null | undefined
 
 export const isAdminOrPc = (role: MaybeRole): boolean => role === "ADMIN" || role === "PC"
 
+/** Whose app a person may open as a read-only preview: an Admin anyone but another Admin, a PC anyone but an Admin or the Owner. */
+export const canPreviewRole = (viewer: MaybeRole, target: MaybeRole): boolean =>
+    isAdminOrPc(viewer) && target !== "ADMIN" && (viewer === "ADMIN" || target !== "OWNER")
+
 export const DEPARTMENT_HEAD_ROLES: Role[] = ["MANAGER", "SENIOR"]
 
 export const isDepartmentHeadRole = (role: MaybeRole): boolean => DEPARTMENT_HEAD_ROLES.some((head) => head === role)

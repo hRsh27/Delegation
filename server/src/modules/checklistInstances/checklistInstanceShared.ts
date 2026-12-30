@@ -396,7 +396,7 @@ export const assertCanView = async (instance: { isCritical: boolean; assigneeIds
     if (isHod(user) && user.departmentId && departmentIds.has(user.departmentId)) return
     const covers = await approvalCoverService.activeCoversFor(user.sub)
     if (covers.some((cover) => coverCanVerify(cover, departmentIds, instance.reviewerIds))) return
-    throw AppError.forbidden()
+    throw AppError.forbidden("It is not shared with you.")
 }
 
 export const actionsForAnswer = (item: ChecklistItem, answer: "YES" | "NO" | undefined): string[] => {
@@ -674,8 +674,11 @@ export const instanceConditions = (filter: InstanceListFilter): SQL | undefined 
     if (filter.reviewerId) conditions.push(instanceReviewedByCondition(filter.reviewerId))
     if (filter.teamOf) conditions.push(instanceInTeamCondition(filter.teamOf))
 
-    // Asking for the missed ones is asking for closed runs.
-    if (filter.userId && filter.hideEnded !== false && filter.status !== "MISSED" && filter.status !== "JUST_MISSED") conditions.push(sql`NOT ${closedBeforeTodayExpr}`)
+    // Only Admin and PC look back at what was missed. Everyone else sees a missed run for a day, and only by asking for the missed ones.
+    if (filter.userId && filter.hideEnded !== false) {
+        const asksMissed = filter.status === "MISSED" || filter.status === "JUST_MISSED"
+        conditions.push(asksMissed ? closedWithinADaySql : sql`NOT ${closedBeforeTodayExpr}`)
+    }
 
     return conditions.length ? and(...conditions) : undefined
 }
