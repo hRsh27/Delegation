@@ -20,6 +20,8 @@ import { SubmissionPreviewDialog } from './SubmissionPreviewDialog';
 import { AdminRunActionsDialog } from './AdminRunActionsDialog';
 import { StandInNote } from './StandInNote';
 import { standInOf } from '../standIn';
+import { RunName } from './RunName';
+import { PhoneRunLine } from './PhoneRunLine';
 import { RunStatusChips } from './RunStatusChips';
 import { takeBackMsLeft } from './revokeWindow';
 import { finalMarks } from './finalMarks';
@@ -76,6 +78,8 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
   const isAdminOrPC = isAdmin || user?.role === 'PC';
   const isSubmitter = !!user && instance.submittedBy === user.id;
   const submittedRun = !!instance.submittedAt && (instance.verificationStatus === 'PENDING_APPROVAL' || instance.verificationStatus === 'APPROVED');
+  // The person on the tile, or reading it, needs no second mention.
+  const place = titleParts.place && titleParts.place !== user?.name && !assignees?.includes(titleParts.place) ? titleParts.place : null;
   const canPreview = !!user && submittedRun && (isAdmin || isSubmitter || instance.assigneeIds.includes(user.id));
   const submitterCanChange = takeBackMsLeft(instance, user?.id, now) > 0;
   const showAdminDialog = isAdmin && !isSubmitter;
@@ -97,10 +101,10 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
     <Link
       viewTransition
       to={`/checklists/${instance.id}`}
-      className={cn(ENTITY_CARD_CLASS, 'relative h-full justify-start gap-3 p-3 sm:p-4 active:bg-surface-hover/50 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 [-webkit-tap-highlight-color:transparent]', (inLateWindow || closed || draft) && 'border-danger/40 hover:border-danger/70', standIn && 'border-vivid-purple/40 hover:border-vivid-purple/70')}
+      className={cn(ENTITY_CARD_CLASS, 'relative h-full justify-start gap-2 p-3 sm:gap-3 sm:p-4 active:bg-surface-hover/50 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 [-webkit-tap-highlight-color:transparent]', (inLateWindow || closed || draft) && 'border-danger/40 hover:border-danger/70', standIn && 'border-vivid-purple/40 hover:border-vivid-purple/70')}
     >
       {/* The preview button sits over this row's right end, so the row leaves room for it. */}
-      <div className={cn('flex min-h-7 items-center justify-between gap-2', canPreview && 'sm:pr-9 sm:pointer-coarse:pr-11')}>
+      <div className={cn('flex min-h-7 items-center justify-between gap-2 max-sm:hidden', canPreview && 'sm:pr-9 sm:pointer-coarse:pr-11')}>
         <span className="flex shrink-0 items-center gap-1.5 t-meta font-medium text-text-muted">
           {isAudit && <ClipboardCheck className="size-3.5 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden />}
           <span className={cn(isAudit && 'font-semibold text-primary-700 dark:text-primary-300')}>{runCadenceLabel(instance)}</span>{!isDatedRecurrence(instance.recurrence) && <> · {formatPeriodSpan(instance, true)}</>}
@@ -108,14 +112,15 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
         <span className="flex min-w-0 flex-wrap items-center justify-end gap-1.5"><RunStatusChips instance={instance} now={now} standInShown={false} /></span>
       </div>
 
-      {inLateWindow && <LateWindowOverlay instance={instance} now={now} />}
+      {inLateWindow && <LateWindowOverlay instance={instance} now={now} className="max-sm:hidden" />}
 
       <div className="flex min-w-0 flex-col gap-1.5">
         <p className="flex flex-col gap-0.5">
-          <span data-view-key={instance.id} className="t-card font-display font-semibold text-text leading-snug line-clamp-2">{titleParts.name}</span>
-          {titleParts.place && <span className="t-meta font-medium text-text-secondary leading-snug line-clamp-1" title={titleParts.place}>{titleParts.place}</span>}
+          <span data-view-key={instance.id} className="t-card font-display font-semibold text-text leading-snug line-clamp-2"><RunName name={titleParts.name} storeName={storeName} /></span>
+          {titleParts.place && <span className="t-meta font-medium text-text-secondary leading-snug line-clamp-1 max-sm:hidden" title={titleParts.place}>{titleParts.place}</span>}
         </p>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-meta font-medium text-text-secondary">
+        <PhoneRunLine instance={instance} view={view} facts={[storeName, assignees, place]} showsSent={submittedRun && isAdminOrPC} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-meta font-medium text-text-secondary max-sm:hidden">
           {storeName && <Fact icon={Store}>{storeName}</Fact>}
           {assignees && <Fact icon={User}>{assignees}</Fact>}
           {flagged > 0 && <Fact icon={AlertTriangle} tone="text-danger">{flagged} flagged {flagged === 1 ? 'answer' : 'answers'}</Fact>}
@@ -123,7 +128,7 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
           {submittedRun && isAdminOrPC && <Fact icon={Send}>Sent {formatDayTime(new Date(instance.submittedAt!))}</Fact>}
           {instance.verificationStatus === 'APPROVED' && instance.verifiedAt && isAdminOrPC && <Fact icon={ShieldCheck}>Verified {formatDayTime(new Date(instance.verifiedAt))}</Fact>}
         </div>
-        <KeyDates instance={instance} />
+        <KeyDates instance={instance} className="max-sm:hidden" />
       </div>
 
       <StandInNote instance={instance} own={assignees === undefined && !!user && instance.assigneeIds.includes(user.id)} />
@@ -131,12 +136,20 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
         <p className="t-meta font-medium text-text-muted">Done by {doneByOthers}. You do not need to fill it.</p>
       )}
 
+      <div className="mt-auto flex items-center justify-between gap-2 sm:hidden">
+        <span className="flex min-w-0 flex-wrap items-center gap-1.5"><RunStatusChips instance={instance} now={now} lateShown={false} standInShown={false} /></span>
+        <span className="flex shrink-0 items-baseline gap-2 t-meta font-display tabular-nums">
+          {total > 0 && <span className="text-text-muted">{done}/{total}</span>}
+          {compliance !== null && <span className={cn('font-bold', complianceToneClass(compliance))}>{compliance}%</span>}
+        </span>
+      </div>
+
       {notOpenYet ? (
-        <p className="mt-auto border-t border-border/50 pt-2.5 t-meta font-medium text-text-muted">
+        <p className="mt-auto border-t border-border/50 pt-2.5 t-meta font-medium text-text-muted max-sm:hidden">
           {total} {total === 1 ? 'question' : 'questions'} · not open yet
         </p>
       ) : (
-      <div className={cn('mt-auto grid gap-4 border-t border-border/50 pt-2.5', compliance !== null && 'grid-cols-2')}>
+      <div className={cn('mt-auto grid gap-4 border-t border-border/50 pt-2.5 max-sm:hidden', compliance !== null && 'grid-cols-2')}>
         <Metric
           label="Done"
           value={`${progress}%`}

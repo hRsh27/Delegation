@@ -24,8 +24,8 @@ const SHEET_SHARE = 0.62;
 const holdSheetHeight = (sheet: HTMLElement | null) => {
   if (!sheet || !window.matchMedia('(max-width: 639px)').matches) return;
   const most = Math.round(window.innerHeight * SHEET_SHARE);
-  sheet.style.maxHeight = `min(${most}px, 92dvh)`;
-  sheet.style.minHeight = `min(${Math.min(sheet.offsetHeight, most)}px, 92dvh)`;
+  sheet.style.maxHeight = `min(${most}px, var(--sheet-room, 92dvh))`;
+  sheet.style.minHeight = `min(${Math.min(sheet.offsetHeight, most)}px, var(--sheet-room, 92dvh))`;
 };
 
 interface PickerShellProps {

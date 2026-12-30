@@ -5,10 +5,7 @@ import { env } from "../config/env.js"
 import { personLeaves, users } from "../db/schema/core.js"
 import { orgLocalDate } from "../modules/checklistInstances/checklistReportRange.js"
 import { notifyLeaveReminder } from "../modules/leave/leaveNotifications.js"
-import { leaveService } from "../modules/leave/leave.service.js"
-import {
-    LEAVE_REMINDER_FROM_HOUR, LEAVE_REMINDER_UNTIL_HOUR, autoApproveAtOf, autoApproveDue, leaveReminderDue,
-} from "../modules/leave/leaveRules.js"
+import { LEAVE_REMINDER_FROM_HOUR, LEAVE_REMINDER_UNTIL_HOUR, leaveReminderDue } from "../modules/leave/leaveRules.js"
 
 const BATCH = 500
 const HOUR_MS = 3_600_000
@@ -16,7 +13,7 @@ const HOUR_MS = 3_600_000
 const orgLocalHour = (now: Date) => new Date(now.getTime() + env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000).getUTCHours()
 
 /**
- * Requests nobody has decided: one reminder to the HOD, Admin and PC 4 hours before the deadline, then approved automatically.
+ * Reminds the HOD, Admin and PC of requests nobody has decided, before the decision is late and then once a day.
  * Leave that has already ended is left alone.
  */
 export const remindPendingLeave = async (now: Date = new Date()) => {
@@ -45,17 +42,12 @@ export const remindPendingLeave = async (now: Date = new Date()) => {
     const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
     for (const row of rows) {
         try {
-            if (autoApproveDue(row, now, offset)) {
-                await leaveService.approveAutomatically(row.id)
-                continue
-            }
             if (!leaveReminderDue(row, now, offset)) continue
             const leave = {
                 person: { id: row.userId, name: `${row.firstName}${row.lastName ? ` ${row.lastName}` : ""}`, departmentId: row.departmentId },
                 startDate: row.startDate,
                 endDate: row.endDate,
                 hours: (now.getTime() - row.createdAt.getTime()) / HOUR_MS,
-                autoApproveAt: autoApproveAtOf(row, offset),
             }
             await notifyLeaveReminder(leave, today)
             await db.update(personLeaves).set({ reminderSentAt: now }).where(eq(personLeaves.id, row.id))

@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils';
 import { PRIORITY_MAP } from '../tasks/taskDisplay';
 import { useCreateTodoMutation } from './hook';
 import { useTagsQuery } from '../tags/hook';
-import { TodoLabelMenu } from './TodoLabelMenu';
+import { useAuth } from '../../context/AuthContext';
+import { LabelsDropdown } from '../tags/LabelsDropdown';
 import { TodoPriorityMenu } from './TodoMenus';
 import { dueLabel } from './todoDate';
 import type { TodoPriority } from '../../api/todos';
@@ -22,6 +23,8 @@ export const TodoQuickAdd = () => {
   const [priority, setPriority] = useState<TodoPriority>('medium');
   const [tagIds, setTagIds] = useState<string[]>([]);
   const { data: tags = [] } = useTagsQuery();
+  const { user } = useAuth();
+  const canCreateLabel = user?.role === 'ADMIN' || user?.role === 'PC';
   const [touched, setTouched] = useState(false);
   const createMut = useCreateTodoMutation();
   const trimmed = text.trim();
@@ -97,10 +100,12 @@ export const TodoQuickAdd = () => {
             </button>
           }
         />
-        {tags.length > 0 && (
-          <TodoLabelMenu
+        {(tags.length > 0 || canCreateLabel) && (
+          <LabelsDropdown
+            align="end"
+            canCreate={canCreateLabel}
             tags={tags}
-            value={tagIds}
+            selectedIds={tagIds}
             onChange={setTagIds}
             trigger={
               <button type="button" className={cn(CHIP_CLASS, firstLabel && CHIP_ON_CLASS)} aria-label={firstLabel ? `${tagIds.length} ${tagIds.length === 1 ? 'label' : 'labels'}. Change the labels` : 'Add labels'}>

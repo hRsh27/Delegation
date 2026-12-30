@@ -57,7 +57,7 @@ export const useCreateLeaveMutation = () => {
     onSuccess: (res) => {
       refresh();
       if (res.status === 'PENDING') {
-        toast.success('Request sent. If nobody decides within a day, it is approved automatically.');
+        toast.success('Request sent. You will hear as soon as someone decides.');
         return;
       }
       toast.success(res.removedRuns > 0 ? `Leave saved. ${removedText(res.removedRuns)}` : 'Leave saved.');

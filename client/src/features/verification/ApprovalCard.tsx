@@ -3,7 +3,8 @@ import { Check, CornerUpLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { haptic } from '../../lib/haptics';
 import { useSharedNow } from '../../lib/useSharedNow';
-import { formatDateTime } from '../checklist/checklistDisplay';
+import { displayTitle, formatDateTime } from '../checklist/checklistDisplay';
+import { RunName } from '../checklist/instance/RunName';
 import { filledByText, standInOf } from '../checklist/standIn';
 import { stageNote } from '../checklist/approvalStage';
 import { ScoreRing } from './ScoreRing';
@@ -85,7 +86,7 @@ export const ApprovalCard = memo(function ApprovalCard({ row, heading, active, l
           >
             <ScoreRing percent={Math.round(scoreOf(risk))} group={group} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:gap-1">
-              <span className="line-clamp-2 t-card font-display font-semibold text-text">{title}</span>
+              <span className="line-clamp-2 t-card font-display font-semibold text-text">{heading ?? <RunName name={displayTitle(instance.title)} storeName={(showStore && row.storeName) || undefined} />}</span>
               <span className="truncate t-meta text-text-muted" title={[who, facts].filter(Boolean).join(' · ')}><span className={cn(stoodIn && 'font-semibold text-vivid-purple-text')}>{who}</span>{facts && ` · ${facts}`}</span>
               <span className="flex min-w-0 items-center gap-x-2 t-meta font-display">
                 <span className={cn('min-w-0 truncate font-semibold', ISSUE_TONE[group])}>{issueLabel(risk) ?? 'No issues'}</span>

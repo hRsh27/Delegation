@@ -377,9 +377,12 @@ export const MyChecklists = () => {
         <h1 className="sr-only">My Checklists</h1>
         {sendBack.count > 0 && (
           <DangerStrip icon={Undo2}>
-            <span className="min-w-0 flex-1 t-card font-display font-semibold">
+            <span className="min-w-0 flex-1 t-card font-display font-semibold sm:hidden">
+              {sendBack.count} sent back{sendBack.locked ? ', others are locked' : ''}
+            </span>
+            <span className="min-w-0 flex-1 t-card font-display font-semibold max-sm:hidden">
               {sendBack.count === 1 ? '1 checklist was sent back to you.' : `${sendBack.count} checklists were sent back to you.`}{' '}
-              {sendBack.locked ? 'Fix it to unlock your other checklists.' : 'Fix it soon, or your other checklists will lock.'}
+              {sendBack.locked ? `Fix ${sendBack.count === 1 ? 'it' : 'them'} to unlock your other checklists.` : `Fix ${sendBack.count === 1 ? 'it' : 'them'} soon, or your other checklists will lock.`}
               {sendBack.fixBy !== null && (now >= sendBack.fixBy ? ' The fix time has passed.' : ` Fix by ${new Date(sendBack.fixBy).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })}.`)}
             </span>
             <Link
@@ -394,7 +397,10 @@ export const MyChecklists = () => {
 
         <SmoothShow show={lateNowCount + draftCount > 0} className="-mt-3 pt-3">
           <DangerStrip icon={AlarmClock}>
-            <span className="min-w-0 flex-1 t-card font-display font-semibold">
+            <span className="min-w-0 flex-1 t-card font-display font-semibold sm:hidden">
+              {[lateNowCount > 0 && `${lateNowCount} overdue`, draftCount > 0 && `${draftCount} not submitted`].filter(Boolean).join(' · ')}
+            </span>
+            <span className="min-w-0 flex-1 t-card font-display font-semibold max-sm:hidden">
               {[
                 lateNowCount > 0 && `${countRuns(cadenceTab, lateNowCount)} ${lateNowCount === 1 ? 'is' : 'are'} overdue. Please fill ${lateNowCount === 1 ? 'it' : 'them'} in now.`,
                 draftCount > 0 && `${countRuns(cadenceTab, draftCount)} ${draftCount === 1 ? 'is' : 'are'} filled but not submitted. Please submit ${draftCount === 1 ? 'it' : 'them'}.`,

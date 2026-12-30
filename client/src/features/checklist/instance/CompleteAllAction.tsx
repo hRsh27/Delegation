@@ -34,7 +34,7 @@ export const CompleteAllAction = ({ instanceId, openCount, onDone }: { instanceI
         size="md"
         icon={<ListChecks className="size-5" />}
         title={`Close ${openCount} open ${openCount === 1 ? 'question' : 'questions'}`}
-        description="They are marked done by you and waived, so they don't count against anyone's compliance. It is then submitted and shown in purple as done by you. The reason is shown on each question and kept in the audit log."
+        description="They are waived, so nobody's compliance drops. The checklist is then submitted and shown in purple as done by you."
         footer={
           <div className="flex w-full items-center justify-end gap-2">
             <Button variant="ghost" onClick={close} disabled={completeAll.isPending}>Cancel</Button>

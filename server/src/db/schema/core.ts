@@ -564,7 +564,7 @@ export const personLeaves = mysqlTable(
     reminderSentAt: datetime('reminderSentAt', { mode: 'date' }),
     decidedBy: varchar('decidedBy', { length: 191 }),
     decidedAt: datetime('decidedAt', { mode: 'date' }),
-    // Approved by the system because nobody decided in time, rather than by decidedBy.
+    // Only on older leave: the system used to approve what nobody decided in time.
     autoApproved: boolean('autoApproved').notNull().default(false),
     declineNote: varchar('declineNote', { length: 191 }),
     createdBy: varchar('createdBy', { length: 191 }).notNull(),

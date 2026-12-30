@@ -42,6 +42,7 @@ const ApproveBody = ({ request, onClose }: DialogProps) => {
       onClose={onClose}
       title={`Approve ${requesterName(request)}`}
       description="Pick what they can do. You can change any of this later in their profile."
+      hideDescriptionOnPhone
       icon={<UserCheck size={18} aria-hidden="true" />}
       footer={
         <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">

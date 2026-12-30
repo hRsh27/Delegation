@@ -62,45 +62,25 @@ export const canManageLeave = (actor: LeaveActor, target: LeaveTarget): boolean 
 }
 
 const HOUR_MS = 3_600_000
-// A request nobody decides is approved on its own after a day, or on the morning its leave starts if that is sooner.
-export const LEAVE_AUTO_APPROVE_HOURS = 24
-// How long approvers have to decide. Later than this counts as late.
+// How long approvers have to decide. Later than this counts as late, and the request waits until someone decides.
 export const LEAVE_DECISION_HOURS = 24
-// The HOD always gets at least this long, even for leave asked on the day it starts.
-export const LEAVE_MIN_DECIDE_HOURS = 2
 export const LEAVE_REMINDER_LEAD_HOURS = 4
-// Org-local hours when reminders and automatic approvals happen, so nobody is woken at night.
+// Once reminded, approvers hear about it again this often until someone decides.
+export const LEAVE_REMINDER_REPEAT_HOURS = 24
+// Org-local hours when reminders go out, so nobody is woken at night.
 export const LEAVE_REMINDER_FROM_HOUR = 9
 export const LEAVE_REMINDER_UNTIL_HOUR = 21
 
-type Waiting = { status: LeaveStatus; createdAt: Date; startDate: string }
-
-/** Moves a moment that falls at night to 9 AM org time, the same day before 9 AM or the next day after 9 PM. */
-const intoDaytime = (at: Date, offsetMinutes: number): Date => {
-    const local = new Date(at.getTime() + offsetMinutes * 60_000)
-    const hour = local.getUTCHours()
-    if (hour >= LEAVE_REMINDER_FROM_HOUR && hour < LEAVE_REMINDER_UNTIL_HOUR) return at
-    const morning = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + (hour >= LEAVE_REMINDER_UNTIL_HOUR ? 1 : 0), LEAVE_REMINDER_FROM_HOUR)
-    return new Date(morning - offsetMinutes * 60_000)
-}
+type Waiting = { status: LeaveStatus; createdAt: Date; startDate: string; reminderSentAt: Date | null }
 
 /** When a request should have been decided by. */
 export const decideByOf = (leave: Pick<Waiting, "createdAt">): Date => new Date(leave.createdAt.getTime() + LEAVE_DECISION_HOURS * HOUR_MS)
 
-/** When a request nobody has decided is approved automatically. */
-export const autoApproveAtOf = (leave: Pick<Waiting, "createdAt" | "startDate">, offsetMinutes: number): Date => {
-    const created = leave.createdAt.getTime()
-    const startMorning = Date.parse(`${leave.startDate}T${String(LEAVE_REMINDER_FROM_HOUR).padStart(2, "0")}:00:00Z`) - offsetMinutes * 60_000
-    const deadline = Math.max(created + LEAVE_MIN_DECIDE_HOURS * HOUR_MS, Math.min(created + LEAVE_AUTO_APPROVE_HOURS * HOUR_MS, startMorning))
-    return intoDaytime(new Date(deadline), offsetMinutes)
-}
-
-export const autoApproveDue = (leave: Waiting, now: Date, offsetMinutes: number): boolean =>
-    isAwaitingDecision(leave.status) && (leave.status === "PENDING_FINAL" || now >= autoApproveAtOf(leave, offsetMinutes))
-
-/** One reminder, 4 hours before the automatic approval. Skipped when the request itself arrived less than an hour before that. */
-export const leaveReminderDue = (leave: Waiting & { reminderSentAt: Date | null }, now: Date, offsetMinutes: number): boolean => {
-    if (leave.status !== "PENDING" || leave.reminderSentAt) return false
-    const remindAt = autoApproveAtOf(leave, offsetMinutes).getTime() - LEAVE_REMINDER_LEAD_HOURS * HOUR_MS
-    return remindAt - leave.createdAt.getTime() >= HOUR_MS && now.getTime() >= remindAt
+/** First 4 hours before the decision is late, or on the morning the leave starts if that is sooner, then once a day until someone decides. Never within an hour of the request itself. */
+export const leaveReminderDue = (leave: Waiting, now: Date, offsetMinutes: number): boolean => {
+    if (!isAwaitingDecision(leave.status)) return false
+    if (leave.reminderSentAt) return now.getTime() >= leave.reminderSentAt.getTime() + LEAVE_REMINDER_REPEAT_HOURS * HOUR_MS
+    const startMorning = Date.parse(`${leave.startDate}T00:00:00Z`) + LEAVE_REMINDER_FROM_HOUR * HOUR_MS - offsetMinutes * 60_000
+    const remindAt = Math.min(decideByOf(leave).getTime() - LEAVE_REMINDER_LEAD_HOURS * HOUR_MS, startMorning)
+    return now.getTime() >= Math.max(remindAt, leave.createdAt.getTime() + HOUR_MS)
 }

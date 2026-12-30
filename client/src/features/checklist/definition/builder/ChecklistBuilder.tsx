@@ -35,6 +35,8 @@ import { BuilderReviewStep } from './wizard/BuilderReviewStep';
 import { BuilderFooter } from './wizard/BuilderFooter';
 import { useStepSlide } from '@/lib/useStepSlide';
 import { AuditBuilderContext, EmbeddedBuilderContext } from './embeddedBuilder';
+import { useGoBack } from '../../../../lib/historyBack';
+import { listPathAt, useRememberOpened } from '../listReturn';
 import { BuilderHeader } from './BuilderHeader';
 import { rangeProblem, rosterEnvelope, rosterFromPayload, rosterProblem, rosterToPayload, summariseRange, type ExhibitionDraft } from './exhibitionRange';
 import { BuilderSkeleton } from './BuilderSkeleton';
@@ -74,12 +76,12 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const definitionId = embeddedId ?? routeId;
   const isEditing = !!definitionId;
   const navigate = useNavigate();
-  const leave = (path: string) => {
-    if (onDone) onDone();
-    else navigate(path);
-  };
   const [searchParams] = useSearchParams();
   const copyFromId = isEditing ? '' : searchParams.get('copyFrom') ?? '';
+  const cameFrom = routeId ?? (copyFromId || undefined);
+  useRememberOpened(embedded ? undefined : cameFrom);
+  const goBack = useGoBack(listPathAt(cameFrom), { replace: true });
+  const leave = onDone ?? goBack;
   const isCopying = !!copyFromId;
 
   const { data: existing, isPending: isLoadingExisting, isError: loadError, error: loadErrorObj, refetch: refetchExisting } = useChecklistDefinitionQuery(definitionId ?? '');
@@ -636,7 +638,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
             justSavedRef.current = false;
             return;
           }
-          leave(`/admin/scheduled-checklists/${definition.id}`);
+          leave();
         },
       });
     } else {
@@ -644,7 +646,9 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
         onSuccess: (created) => {
           markClean();
           if (savedDraftId) void draftApi.remove(savedDraftId).catch(() => undefined);
-          leave(`/admin/scheduled-checklists/${created.id}`);
+          if (onDone) onDone();
+          // In place of the builder, so stepping back from the new checklist lands on the list.
+          else navigate(`/admin/scheduled-checklists/${created.id}`, { replace: true });
         },
       });
     }
@@ -659,7 +663,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
           icon={ClipboardX}
           title="This checklist was deleted"
           description={`${isCopying ? "There's nothing left to copy." : "There's nothing left here to edit."} Its run history is still on the Checklist Compliance page if you need it.`}
-          action={{ label: 'Back to Recurring Checklists', icon: ArrowLeft, onClick: () => leave('/admin/scheduled-checklists') }}
+          action={{ label: 'Back to Recurring Checklists', icon: ArrowLeft, onClick: leave }}
         />
       </div>
     );
@@ -823,7 +827,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
                 name={name}
                 existing={isEditing ? existing : undefined}
                 copySource={isCopying ? copySource : undefined}
-                onBack={() => leave('/admin/scheduled-checklists')}
+                onBack={leave}
               />
             </div>
           )}

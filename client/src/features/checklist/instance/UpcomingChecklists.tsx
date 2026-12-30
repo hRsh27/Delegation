@@ -5,6 +5,7 @@ import { formatDayMonthYearUtc } from '../../../lib/dateFormat';
 import type { ChecklistCadence, UpcomingChecklist } from '../../../api/checklistInstances';
 import { useUpcomingChecklistsQuery } from '../hook';
 import { displayTitle } from '../checklistDisplay';
+import { RunName } from './RunName';
 
 // Weekly, monthly, quarterly and yearly checklists that are not open yet. Without it their tab would look empty for
 // most of the period, as if nobody had been given one.
@@ -43,7 +44,7 @@ export const UpcomingChecklists = ({ scope, cadence, matches, describe }: Upcomi
           {(row) => (
             <div className="flex min-h-14 items-center justify-between gap-3 px-3.5 py-2.5 sm:px-4">
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="line-clamp-2 t-card font-display font-semibold leading-snug text-text">{displayTitle(row.name)}</span>
+                <span className="line-clamp-2 t-card font-display font-semibold leading-snug text-text"><RunName name={displayTitle(row.name)} /></span>
                 {describe && <span className="line-clamp-1 t-meta font-medium text-text-muted">{describe(row)}</span>}
               </span>
               <span className="flex shrink-0 flex-col items-end gap-0.5 t-meta tabular-nums">

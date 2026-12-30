@@ -225,8 +225,8 @@ export const LeavePage = () => {
       <div className="flex flex-wrap items-center gap-2 max-sm:contents">
         <p className="hidden min-w-0 flex-1 t-meta font-display text-text-muted sm:block">
           {canRecordOthers
-            ? 'People on leave are skipped for checklists, so their score does not drop. Requests nobody decides are approved automatically.'
-            : 'Ask for days off here. Once your HOD, Admin or PC approves, your checklists are skipped on those days. If nobody decides, it is approved automatically.'}
+            ? 'People on leave are skipped for checklists, so their score does not drop. A request waits until someone decides on it.'
+            : 'Ask for days off here. Once your HOD, Admin or PC approves, your checklists are skipped on those days.'}
         </p>
         {!readOnly && <CreateButton label={createLabel} onClick={openForm} className="hidden md:inline-flex" />}
       </div>
