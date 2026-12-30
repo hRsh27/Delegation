@@ -25,7 +25,7 @@ export const Footer = () => {
             <img src={customLogoSrc} alt={orgName} className="h-6 w-auto object-contain transition-opacity duration-150 ease-out group-hover:opacity-80" />
           ) : (
             <span className="inline-flex transition-opacity duration-150 ease-out group-hover:opacity-80">
-              <BrandLogo className="size-7" textClassName="text-base" tagline />
+              <BrandLogo className="size-6" textClassName="text-base" />
             </span>
           )}
         </NavLink>

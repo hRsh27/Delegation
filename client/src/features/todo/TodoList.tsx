@@ -171,7 +171,7 @@ const CaughtUp = () => (
       <CheckCheck className="size-5" strokeWidth={2.5} />
     </span>
     <div className="min-w-0">
-      <p className="t-card font-display font-bold text-text">You're all caught up</p>
+      <p className="t-card font-display font-bold text-text">Nothing left on your list</p>
       <p className="t-meta font-medium text-text-secondary"><span className="sm:hidden">Tap the + button to add the next one.</span><span className="hidden sm:inline">Type in the box above and press Enter to add the next one.</span></p>
     </div>
   </div>

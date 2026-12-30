@@ -76,7 +76,7 @@ export const ChecklistNaPage = () => {
       </div>
     );
     if (!query.data) return <InlineError message={`We couldn't load the ${look.noun[1]}. Check your connection and try again.`} onRetry={() => void query.refetch()} />;
-    if (all.length === 0) return <EmptyState icon={look.icon} title={`No active ${look.noun[1]}`} description={`Add ${look.noun[1]} on People & Teams first.`} />;
+    if (all.length === 0) return <EmptyState icon={look.icon} title={`No active ${look.noun[1]}`} description={`Add ${look.noun[1]} on People and teams first.`} />;
     if (list.filtered.length === 0) return (
       <EmptyState icon={SearchX} title={`No ${look.noun[1]} match`} description="Try a different search or clear the filters." action={{ label: 'Clear filters', onClick: list.toolbar.onClearFilters }} />
     );

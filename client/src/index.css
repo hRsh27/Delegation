@@ -106,13 +106,10 @@
   --color-gold: #d1ad53;
   --color-gold-leaf: #e5c982;
   --color-gold-deep: #765a00;
-  /* Score bars: a vivid top fading to a bright base, one pair per band. */
+  /* Score bars: one flat colour per band. */
   --color-chart-good: #059669;
-  --color-chart-good-light: #34d399;
   --color-chart-fair: #d97706;
-  --color-chart-fair-light: #fbbf24;
   --color-chart-low: #dc2626;
-  --color-chart-low-light: #f87171;
   --font-display: "IBM Plex Sans Variable", "Inter Variable", "Inter Fallback", "Noto Sans Devanagari", "Helvetica Neue", Arial, sans-serif;
   --font-figure: "IBM Plex Sans Variable", "Inter Variable", "Inter Fallback", "Noto Sans Devanagari", Arial, sans-serif;
 
@@ -237,26 +234,6 @@ input:-webkit-autofill:active {
   box-shadow: 0 0 0px 1000px var(--color-surface) inset !important;
   -webkit-text-fill-color: var(--color-text) !important;
   caret-color: var(--color-text);
-}
-
-.press-feedback {
-  position: relative;
-  overflow: hidden;
-}
-.press-feedback::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.45) 0%, transparent 65%);
-  opacity: 0;
-  transform: scale(0.6);
-  transition: opacity 0.35s ease, transform 0.35s ease;
-  pointer-events: none;
-}
-.press-feedback:active::after {
-  opacity: 1;
-  transform: scale(1.5);
-  transition: opacity 0s, transform 0s;
 }
 
 :root {

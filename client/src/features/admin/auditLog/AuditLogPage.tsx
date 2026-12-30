@@ -108,7 +108,7 @@ export const AuditLogPage = () => {
 
   return (
     <div className="flex w-full flex-col gap-5">
-      <PageHeader icon={History} title="Audit Log" />
+      <PageHeader icon={History} title="Audit log" />
 
       <PageTabs label="Section" tabs={TABS} value={section} onChange={(value) => patchFilter({ group: value === ALL ? undefined : value, entityType: undefined })}>
         <PageTabPanel value={section} className="flex flex-col gap-4">

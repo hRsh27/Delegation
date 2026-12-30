@@ -43,7 +43,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Home', icon: LayoutGrid, exact: true, tint: 'primary' },
   { to: '/tickets', label: 'Tickets', icon: TicketCheck, exact: false, tint: 'coral' },
   { to: '/tasks', label: 'Delegation', icon: ClipboardList, exact: false, tint: 'info' },
-  { to: '/todo', label: 'To-Do', icon: ListTodo, exact: false, tint: 'success' },
+  { to: '/todo', label: 'To-do', icon: ListTodo, exact: false, tint: 'success' },
   { to: '/checklists', label: 'Checklists', icon: ClipboardCheck, exact: false, tint: 'primary' },
 ];
 
@@ -51,7 +51,7 @@ const OWNER_NAV_ITEMS: NavItem[] = [
   { to: '/admin/owner', label: 'Owner view', icon: Crown, exact: true, tint: 'primary' },
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true, tint: 'info' },
   { to: '/admin/scores', label: 'Scores', icon: ListOrdered, exact: false, tint: 'success' },
-  { to: '/team/fill', label: 'Checklist Fill', icon: Grid3x3, exact: false, tint: 'success' },
+  { to: '/team/fill', label: 'Checklist fill', icon: Grid3x3, exact: false, tint: 'success' },
 ];
 
 const APPROVAL_BADGE_TAB = '/';

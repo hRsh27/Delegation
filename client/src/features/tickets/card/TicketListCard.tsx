@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { activateOnKey } from '../../../components/dataTable';
 import {
-  DeclinedNote, TatText, WORK_CARD_CLASS, WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, workNumber,
+  DeclinedNote, TatText, WORK_CARD_CLASS, WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS,
 } from '../../../components/workCard';
 import { getChecklistProgress } from '../../../lib/checklistProgress';
 import { formatDayMonth } from '../../../lib/dateFormat';
@@ -16,7 +16,6 @@ import type { Ticket } from '../../../api/ticket';
 interface TicketListCardProps {
   ticket: Ticket;
   /** Its place in the whole list, across the groups. */
-  index: number;
   onOpen: (ticket: Ticket) => void;
   departmentName?: string;
   hideAssignee?: boolean;
@@ -25,7 +24,7 @@ interface TicketListCardProps {
 const TicketTat = ({ ticket }: { ticket: Ticket }) => <TatText state={ticketTat(ticket, useSharedNow()).state} className="ml-auto" />;
 
 /** The same card as a delegation: number, code and status, then the title, who and when, and what needs attention. */
-const TicketListCardComponent = ({ ticket, index, onOpen, departmentName, hideAssignee = false }: TicketListCardProps) => {
+const TicketListCardComponent = ({ ticket, onOpen, departmentName, hideAssignee = false }: TicketListCardProps) => {
   const { progress } = getChecklistProgress(ticket.checklists);
   const meta = [
     !hideAssignee && (ticket.assignee?.firstName ?? (isClaimable(ticket) ? 'Open to claim' : 'Nobody yet')),
@@ -45,7 +44,6 @@ const TicketListCardComponent = ({ ticket, index, onOpen, departmentName, hideAs
       className={WORK_CARD_CLASS}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <span className={WORK_NUMBER_CLASS}>{workNumber(index)}</span>
         <span className={WORK_CODE_CLASS}>{ticketCode(ticket.id)}</span>
         <span className="ml-auto flex min-w-0"><TicketCardStatus ticket={ticket} /></span>
       </div>

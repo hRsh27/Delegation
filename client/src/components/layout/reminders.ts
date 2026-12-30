@@ -20,7 +20,7 @@ export interface ReminderRow {
 const MODULE_LABEL: Record<keyof NavBadgeMap, string> = {
   '/tickets': 'Tickets',
   '/tasks': 'Delegations',
-  '/todo': 'To-Do',
+  '/todo': 'To-do',
   '/checklists': 'Checklists',
 };
 

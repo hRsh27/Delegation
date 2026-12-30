@@ -100,7 +100,7 @@ export const TodoPage = () => {
 
   return (
     <div className="flex flex-col gap-3 sm:gap-4 pt-2.5 mx-auto w-full max-w-(--container-width)">
-      <h1 className="sr-only">To-Do</h1>
+      <h1 className="sr-only">To-do</h1>
       <PageBackButton />
       <CreatedRangeBanner range={createdRange.range} onClear={createdRange.clear} noun="to-dos" />
 

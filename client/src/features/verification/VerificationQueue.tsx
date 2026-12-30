@@ -427,7 +427,7 @@ export const VerificationQueue = () => {
         <EmptyState
           icon={CheckCircle2}
           tone="success"
-          title="All caught up"
+          title="Nothing to verify"
           description={CAUGHT_UP_COPY[params.tab]}
           action={params.tab === 'all' ? undefined : { label: 'Show everything waiting', onClick: showAllSections, icon: Inbox }}
         />

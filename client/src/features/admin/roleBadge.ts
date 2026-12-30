@@ -14,7 +14,7 @@ export const ROLE_META: Record<Role, RoleMeta> = {
   MANAGER: { label: 'Manager', description: 'Department head. Sees and approves their department’s team.', scope: 'department' },
   SENIOR: { label: 'Senior', description: 'Department head. Sees and approves their department’s team.', scope: 'department' },
   PC: { label: 'PC', description: 'Process coordinator. Sees everything across the organization.', scope: 'all' },
-  APPROVAL_MANAGER: { label: 'Approval Manager', description: 'Gives the final sign-off. Sees everything across the organization.', scope: 'all' },
+  APPROVAL_MANAGER: { label: 'Approval manager', description: 'Gives the final sign-off. Sees everything across the organization.', scope: 'all' },
   ADMIN: { label: 'Admin', description: 'Full access. Sees and manages everything.', scope: 'all' },
   OWNER: { label: 'Owner', description: 'Read only. Sees scores and approvals across the organization, and cannot change anything.', scope: 'all' },
 };

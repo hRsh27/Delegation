@@ -65,33 +65,33 @@ interface AdminNavItem {
 }
 
 const CHECKLIST_CHILDREN: AdminNavChild[] = [
-  { to: '/admin/scheduled-checklists', label: 'Recurring Checklists' },
-  { to: '/admin/dress-types', label: 'Dress Types' },
+  { to: '/admin/scheduled-checklists', label: 'Recurring checklists' },
+  { to: '/admin/dress-types', label: 'Dress types' },
   { to: '/admin/checklist-na', label: 'N/A rules' },
-  { to: '/admin/checklist-former', label: 'Former People' },
-  { to: '/admin/checklist-templates', label: 'Task Templates' },
+  { to: '/admin/checklist-former', label: 'Former people' },
+  { to: '/admin/checklist-templates', label: 'Task templates' },
   { to: '/admin/checklist-recycle', label: 'Recycle bin', adminOnly: true },
   { to: '/admin/checklist-test-data', label: 'Remove old runs', adminOnly: true },
 ];
 
 const NAV: AdminNavItem[] = [
   { group: 'insights', to: '/admin/owner', icon: Crown, label: 'Owner view', end: false },
-  { group: 'insights', to: '/admin', icon: LayoutDashboard, label: 'Overview & Analytics', phoneLabel: 'Overview', end: true },
-  { group: 'insights', to: '/admin/bi', icon: BarChart3, label: 'BI Dashboard', end: false },
+  { group: 'insights', to: '/admin', icon: LayoutDashboard, label: 'Overview', end: true },
+  { group: 'insights', to: '/admin/bi', icon: BarChart3, label: 'BI dashboard', end: false },
   { group: 'insights', to: '/admin/scores', icon: Trophy, label: 'Scores', end: false },
-  { group: 'insights', to: '/team/fill', icon: Grid3x3, label: 'Checklist Fill', end: false },
-  { group: 'people', to: '/admin/directory', icon: Contact, label: 'People & Teams', end: false },
+  { group: 'insights', to: '/team/fill', icon: Grid3x3, label: 'Checklist fill', end: false },
+  { group: 'people', to: '/admin/directory', icon: Contact, label: 'People and teams', end: false },
   { group: 'checklists', to: '/admin/scheduled-checklists', icon: Repeat, label: 'Checklists', end: false, children: CHECKLIST_CHILDREN },
   { group: 'system', to: '/admin/labels', icon: Tags, label: 'Labels', end: false },
   { group: 'system', to: '/admin/reports', icon: FileDown, label: 'Reports', end: false },
-  { group: 'system', to: '/admin/audit-log', icon: History, label: 'Audit Log', end: false },
-  { group: 'system', to: '/admin/system-health', icon: HeartPulse, label: 'System Health', end: false },
+  { group: 'system', to: '/admin/audit-log', icon: History, label: 'Audit log', end: false },
+  { group: 'system', to: '/admin/system-health', icon: HeartPulse, label: 'System health', end: false },
   { group: 'system', to: '/admin/settings', icon: Settings, label: 'Settings', end: false },
 ];
 
 const PC_HIDDEN_PATHS = ['/admin/owner', '/admin/audit-log', '/admin/system-health'];
 
-const PAGE_GUTTER = 'mx-auto w-full max-w-(--container-width) px-3 sm:px-4 md:px-3';
+const PAGE_GUTTER = 'mx-auto w-full max-w-(--container-width) px-3 sm:px-4 lg:px-6';
 
 const NAV_FADE = 'pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]';
 
@@ -134,6 +134,9 @@ const matchesPath = (pathname: string, to: string) => pathname === to || pathnam
 
 const activeChildTo = (children: AdminNavChild[] | undefined, pathname: string) =>
   children?.filter((child) => matchesPath(pathname, child.to)).sort((a, b) => b.to.length - a.to.length)[0]?.to;
+
+/** Dashboard, area, page. */
+const MENU_LEVEL = 3;
 
 const RAIL_KEY = 'karya-admin-rail';
 
@@ -216,8 +219,10 @@ export const AdminLayout = () => {
     .filter((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)))
     .sort((a, b) => b.to.length - a.to.length)[0];
 
-  const breadcrumbs = getAdminBreadcrumbs(location.pathname, location.search);
-  const pageLabel = currentNav?.label ?? breadcrumbs?.at(-1)?.label ?? 'Overview';
+  const trail = getAdminBreadcrumbs(location.pathname, location.search);
+  const pageLabel = currentNav?.label ?? trail?.at(-1)?.label ?? 'Overview';
+  // The top bar and the side menu already say where a first-level page is, so the trail shows only on pages inside one.
+  const breadcrumbs = trail && trail.length > MENU_LEVEL ? trail : null;
 
   const handleNavClick = () => {
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
@@ -479,10 +484,10 @@ export const AdminLayout = () => {
           {user && <SignOutButton onSignOut={logout} showLabel />}
         </aside>
 
-        <div className="relative z-20 hidden h-full shrink-0 p-3 md:block">
+        <div className="relative z-20 hidden h-full shrink-0 md:block">
           <aside
             className={cn(
-              'flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface py-5 transition-[width,padding] duration-300 ease-out motion-reduce:transition-none',
+              'flex h-full flex-col overflow-hidden border-r border-border bg-surface py-4 transition-[width,padding] duration-300 ease-out motion-reduce:transition-none',
               sidebarOpen ? 'w-(--sidebar-width-expanded) px-4' : 'w-(--sidebar-width-collapsed) px-3',
             )}
           >
@@ -498,7 +503,7 @@ export const AdminLayout = () => {
             onClick={() => setSidebarOpen((v) => !v)}
             aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-            className="absolute top-1/2 right-3 z-30 flex size-6 translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted outline-none transition-colors duration-150 ease-out hover:border-primary-300 hover:text-primary-600 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 after:absolute after:-inset-2.5 after:rounded-full after:content-['']"
+            className="absolute top-1/2 right-0 z-30 flex size-6 translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted outline-none transition-colors duration-150 ease-out hover:border-primary-300 hover:text-primary-600 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 after:absolute after:-inset-2.5 after:rounded-full after:content-['']"
           >
             {sidebarOpen ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
           </button>

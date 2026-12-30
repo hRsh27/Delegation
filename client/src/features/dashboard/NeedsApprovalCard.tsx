@@ -286,7 +286,7 @@ export const NeedsApprovalCard = ({ hideStats = false, full = false }: { hideSta
       ) : allCaughtUp ? (
         <p className="flex items-center gap-2 px-4 py-3 t-meta font-medium text-text-secondary sm:px-5">
           <CheckCheck className="size-4 shrink-0 text-success" strokeWidth={2.5} aria-hidden="true" />
-          All caught up. New hand-ins show up here as they arrive.
+          Nothing is waiting for approval.
         </p>
       ) : (
         !nothingToShow && (

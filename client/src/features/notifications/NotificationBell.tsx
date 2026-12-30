@@ -75,7 +75,7 @@ const NotificationList = ({ notifications, isPending, isError, onRetry, filter, 
   if (shown.length === 0) {
     return filter === 'unread'
       ? <NotificationEmpty icon={CheckCheck} title="Nothing unread" hint="You have read everything. Switch to All to see earlier updates." />
-      : <NotificationEmpty icon={BellRing} title="All caught up" hint="New updates about your delegations, tickets and checklists will show up here." />;
+      : <NotificationEmpty icon={BellRing} title="No notifications" hint="You hear about your delegations, tickets and checklists here." />;
   }
 
   return (
@@ -83,7 +83,7 @@ const NotificationList = ({ notifications, isPending, isError, onRetry, filter, 
       {groupNotifications(shown).map((group) => (
         <section key={group.label} aria-label={group.label}>
           <h4 className="sticky top-0 z-10 bg-surface px-4 pt-3 pb-2 t-meta font-display font-semibold text-text-secondary">{group.label}</h4>
-          <ul className="flex flex-col gap-1.5 px-3">
+          <ul className="flex flex-col divide-y divide-border/60">
             {clusterNotifications(group.items).map((entry) =>
               entry.kind === 'single' ? (
                 <NotificationItem key={entry.item.id} notification={entry.item} onOpen={onOpen} onSwipeRead={onSwipeRead} roomy={roomy} />
@@ -167,7 +167,7 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
           : accent
             ? cn("text-primary-600 dark:text-primary-300 hover:bg-primary-500/10", open && "bg-primary-500/10")
             : cn(
-                "border-border/60 bg-surface-hover/50 text-text-secondary hover:bg-surface-hover hover:text-text",
+                "border-transparent text-text-secondary hover:bg-surface-hover hover:text-text",
                 open && "bg-surface-hover text-text"
               ),
         justArrived && !open && (tone === 'dark' ? 'text-white bg-white/10' : 'text-text bg-surface-hover')

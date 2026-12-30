@@ -125,7 +125,7 @@ export const SettingsPage = () => {
 
       {isError && !settings && <InlineError message="We couldn't load the settings. Check your connection and try again." onRetry={() => void refetch()} />}
 
-      {(settings || isPending) && <StatTiles items={statusTiles(settings, isAdmin, selectSection)} label="Settings at a glance" isLoading={!settings} />}
+      {(settings || isPending) && <StatTiles items={statusTiles(settings, isAdmin, selectSection)} label="Settings in use" isLoading={!settings} />}
 
       {isPending && (
         <div aria-busy="true" className={SECTION_GRID}>

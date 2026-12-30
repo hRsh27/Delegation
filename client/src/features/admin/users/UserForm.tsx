@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { UserPlus, UserPen, ClipboardCheck, ShieldCheck, Building2, Store, KeyRound, User, Mail, Phone, BriefcaseBusiness, CalendarOff, Copy, Wand2, Pencil, Shirt, Network, AlertCircle, IdCard, CheckCheck, ListChecks } from 'lucide-react';
+import { UserPlus, UserPen, ClipboardCheck, ShieldCheck, Building2, Store, KeyRound, User, Mail, Phone, BriefcaseBusiness, CalendarOff, Copy, RefreshCw, Pencil, Shirt, Network, AlertCircle, IdCard, CheckCheck, ListChecks } from 'lucide-react';
 import { Input, Button, Modal, Combobox, Avatar, AvatarUpload, WeekdayPicker, InlineError, useConfirm, ROLE_LOOK, RadioCards, Segmented, badgeTone, formatWeekdays, type RadioCardOption } from '../../../components';
 import { useOccupationOf } from '../department/useOccupationNames';
 import {
@@ -719,7 +719,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                           setShowPassword(true);
                         }}
                       >
-                        <Wand2 aria-hidden />
+                        <RefreshCw aria-hidden />
                         Generate
                       </Button>
                       <Button

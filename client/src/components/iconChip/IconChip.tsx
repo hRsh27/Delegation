@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const BASE =
-  'inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border/60 bg-surface px-2.5 t-meta font-display font-semibold leading-tight whitespace-nowrap tabular-nums text-text';
+  'inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 not-last:pr-1.5 t-meta font-display font-semibold leading-tight whitespace-nowrap tabular-nums text-text';
 
 const DEFAULT_TONE = 'bg-primary-600';
 
@@ -20,7 +20,7 @@ export interface IconChipProps {
   children?: ReactNode;
 }
 
-/** The app's one badge, drawn like a priority button at rest: a plain box, a round icon in the tone, normal text. */
+/** The app's one badge: a round icon in the tone and normal text. It has no box, so only things you can press look pressable. */
 export const IconChip = ({ icon: Icon, label, tone, toneStyle, className, title, labelClassName, iconOnlyOnMobile = false, children }: IconChipProps) => {
   const iconOnly = iconOnlyOnMobile && !!Icon;
   const hasDot = !Icon && !!(tone || toneStyle);
@@ -29,9 +29,7 @@ export const IconChip = ({ icon: Icon, label, tone, toneStyle, className, title,
       title={title ?? (iconOnly && typeof label === 'string' ? label : undefined)}
       className={cn(
         BASE,
-        Icon && 'pl-1',
-        hasDot && 'pl-2',
-        iconOnly && 'max-sm:size-7 max-sm:justify-center max-sm:gap-0 max-sm:border-0 max-sm:bg-transparent max-sm:p-0',
+        iconOnly && 'max-sm:size-7 max-sm:justify-center max-sm:gap-0',
         className,
       )}
     >

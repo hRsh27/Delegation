@@ -122,7 +122,7 @@ export const OverdueTicketsPopup = memo(({ tickets, total, userId }: OverdueTick
               <button
                 type="button"
                 onClick={() => openTicket(t.id)}
-                className="group flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl border border-danger/30 border-l-[3px] border-l-danger bg-danger/5 px-3 py-2.5 text-left outline-none transition-colors duration-150 hover:border-danger/60 focus-visible:ring-2 focus-visible:ring-danger/30"
+                className="group flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2.5 text-left outline-none transition-colors duration-150 hover:border-danger/60 focus-visible:ring-2 focus-visible:ring-danger/30"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="line-clamp-2 t-card font-display font-semibold leading-snug text-text">{t.title}</span>

@@ -70,7 +70,7 @@ export const SystemHealthPage = () => {
 
   return (
     <div className="flex w-full flex-col gap-5">
-      <PageHeader icon={HeartPulse} title="System Health" />
+      <PageHeader icon={HeartPulse} title="System health" />
 
       {isError && (
         <InlineError

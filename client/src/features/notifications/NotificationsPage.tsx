@@ -13,7 +13,7 @@ import { EnableAlertsBanner } from './EnableAlertsBanner';
 type ReadFilter = 'all' | 'unread';
 
 const EMPTY_COPY: Record<ReadFilter, { icon: typeof Bell; title: string; description: string }> = {
-  all: { icon: BellRing, title: 'All caught up', description: 'Updates about your delegations, tickets and checklists will show up here.' },
+  all: { icon: BellRing, title: 'No notifications', description: 'You hear about your delegations, tickets and checklists here.' },
   unread: { icon: CheckCheck, title: 'Nothing unread', description: 'You have read everything. Switch to All to see earlier updates.' },
 };
 
@@ -88,7 +88,7 @@ export const NotificationsPage = () => {
           {groupNotifications(shown).map((group) => (
             <section key={group.label} aria-labelledby={`group-${group.label}`} className={cn(PANEL_CLASS, 'flex flex-col overflow-hidden')}>
               <h2 id={`group-${group.label}`} className="border-b border-border/60 px-4 py-2.5 t-meta font-display font-semibold text-text-secondary">{group.label}</h2>
-              <ul className="flex flex-col gap-1.5 p-2 sm:p-3">
+              <ul className="flex flex-col divide-y divide-border/60">
                 {group.items.map((n) => (
                   <NotificationItem key={n.id} notification={n} onOpen={open} onSwipeRead={swipeRead} roomy />
                 ))}
@@ -106,9 +106,6 @@ export const NotificationsPage = () => {
         </Button>
       )}
 
-      {!pages.hasNextPage && shown.length > 0 && (
-        <p className="text-center t-meta text-text-muted">That is everything.</p>
-      )}
     </div>
   );
 };
