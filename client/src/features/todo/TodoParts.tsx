@@ -1,8 +1,6 @@
 import { CalendarClock, Check, MoreVertical, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import type { TatState } from '../../lib/tat';
-import { TatText, WORK_META_CLASS, WORK_TITLE_CLASS } from '../../components/workCard';
+import { WORK_META_CLASS, WORK_TITLE_CLASS } from '../../components/workCard';
 import { PriorityChip } from '../../components/priorityChip';
-import { StatusChip } from '../../components/statusChip';
 import { TagChips } from '../../components/tagChip';
 import { PRIORITY_MAP } from '../tasks/taskDisplay';
 import { Dropdown } from '@/components/dropdown';
@@ -14,8 +12,6 @@ import type { TodoActions } from './todoActions';
 import type { Todo } from '../../api/todos';
 
 const ACTION_CLASS = 'flex size-8 items-center justify-center rounded-lg text-text-muted outline-none transition-colors duration-150 cursor-pointer hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:size-11';
-
-const TAT_OF: Record<TodoStatusKey, TatState> = { done: 'none', overdue: 'late', today: 'due_today', open: 'on_track' };
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
@@ -41,7 +37,7 @@ export const TodoCheck = ({ todo, onToggle, className }: { todo: Todo; onToggle:
 export const TodoTitle = ({ todo }: { todo: Todo }) => (
   <p
     data-view-key={todo.id}
-    title={todo.text}
+    title={`${todo.text}\n${addedLabel(todo.createdAt)}`}
     className={cn(
       WORK_TITLE_CLASS,
       'transition-colors duration-200',
@@ -90,7 +86,7 @@ export const TodoRowActions = ({ todo, actions, className }: TodoRowActionsProps
         title="To-do"
         items={[
           { label: todo.completed ? 'Reopen' : 'Mark done', icon: todo.completed ? RotateCcw : Check, onClick: () => actions.onComplete(todo) },
-          { label: 'Edit or set due date', icon: Pencil, onClick: () => actions.onEdit(todo) },
+          { label: 'Edit', icon: Pencil, onClick: () => actions.onEdit(todo) },
           { label: 'Delete', icon: Trash2, variant: 'destructive', onClick: () => actions.onDelete(todo) },
         ]}
         trigger={(
@@ -107,18 +103,27 @@ export const TodoRowActions = ({ todo, actions, className }: TodoRowActionsProps
   </>
 );
 
-export const TodoFacts = ({ todo }: { todo: Todo }) => (
-  <span className={WORK_META_CLASS} title={`Added ${new Date(todo.createdAt).toLocaleString()}`}>
-    {[!todo.completed && todo.dueDate && `Due ${dueLabel(todo.dueDate).replace(/^(Today|Tomorrow|Yesterday)/, (day) => day.toLowerCase())}`, addedLabel(todo.createdAt)].filter(Boolean).join(' • ')}
-  </span>
-);
+const DUE_TONE: Partial<Record<TodoStatusKey, string>> = { overdue: 'font-semibold text-danger', today: 'font-semibold text-text' };
 
-export const TodoMeta = ({ todo, status, className }: { todo: Todo; status: TodoStatusKey; className?: string }) => (
-  <div className={cn('flex min-w-0 flex-wrap items-center gap-1 sm:gap-1.5', className)}>
-    {todo.completed
-      ? <StatusChip status="completed" label="Done" />
-      : <PriorityChip meta={PRIORITY_MAP[todo.priority]} />}
-    <TagChips tags={todo.tags} max={2} />
-    {todo.dueDate && <TatText state={TAT_OF[status]} />}
-  </div>
-);
+/** When it is due, and nothing else: red is only for late. */
+export const TodoDue = ({ todo, status }: { todo: Todo; status: TodoStatusKey }) => {
+  if (todo.completed || !todo.dueDate) return null;
+  const due = dueLabel(todo.dueDate);
+  return (
+    <span className={cn(WORK_META_CLASS, DUE_TONE[status])}>
+      {status === 'overdue' ? `Late • ${due}` : `Due ${due.replace(/^(Today|Tomorrow)/, (day) => day.toLowerCase())}`}
+    </span>
+  );
+};
+
+/** One row of chips: a long label is cut short, never pushed to a second row. */
+export const TodoMeta = ({ todo, className }: { todo: Todo; className?: string }) => {
+  if (todo.completed && !todo.tags?.length) return null;
+  return (
+    <div className={cn('flex min-w-0 items-center gap-1.5', className)}>
+      {!todo.completed && <PriorityChip meta={PRIORITY_MAP[todo.priority]} />}
+      <span className="contents sm:hidden"><TagChips tags={todo.tags} /></span>
+      <span className="contents max-sm:hidden"><TagChips tags={todo.tags} max={2} /></span>
+    </div>
+  );
+};

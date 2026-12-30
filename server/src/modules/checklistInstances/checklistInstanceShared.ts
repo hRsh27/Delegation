@@ -29,7 +29,7 @@ import { AppError } from "../../utils/AppError.js"
 import { notificationService } from "../notifications/notification.service.js"
 import { ticketService } from "../tickets/ticket.service.js"
 import { notIdleHolidayRunSql } from "../scores/offDayRules.js"
-import { closedBeforeTodayExpr, closedFromPastDayExpr, currentRunSql, missedInstanceIds, localNowSql, runDeadlineSql } from "./checklistMissedRun.js"
+import { closedBeforeTodayExpr, closedFromPastDayExpr, closedWithinADaySql, currentRunSql, missedInstanceIds, localNowSql, runDeadlineSql } from "./checklistMissedRun.js"
 import { headClosingMs, hasRunDeadlinePassed, isRunEnded, runClosingMs, runPhase } from "./checklistRunEnd.js"
 import { completedAsHeadSql, runFillerIds } from "./checklistHeadAccess.js"
 import { headDepartmentIdsOf, headLooksAfterRunSql } from "./checklistHeadDepartments.js"
@@ -44,7 +44,7 @@ import { runEarlyDays } from "../checklistDefinitions/lateWindow.js"
 import { isFinishedOnMarks, runNoun } from "./runNoun.js"
 
 /** OPEN is everything not finished: FILLABLE is what can still be filled, MISSED what closed unfinished on a working day. */
-export type InstanceStatusFilter = "OPEN" | "FILLABLE" | "MISSED" | "DUE" | "COMPLETED" | "OVERDUE"
+export type InstanceStatusFilter = "OPEN" | "FILLABLE" | "MISSED" | "JUST_MISSED" | "DUE" | "COMPLETED" | "OVERDUE"
 
 export type ChecklistPendingApprovalRow = {
     id: string
@@ -349,7 +349,7 @@ export const localNowExpr = localNowSql
 
 export const deadlineExpr = runDeadlineSql
 
-export const completionCondition = (status: InstanceStatusFilter) => {
+export const completionCondition = (status: InstanceStatusFilter): SQL => {
     const anyItem = sql`EXISTS (SELECT 1 FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id})`
     const anyUnfinished = sql`EXISTS (SELECT 1 FROM ${checklistInstanceItems} i WHERE i.instanceId = ${checklistInstances.id} AND i.isDone = 0)`
     const handedIn = inArray(checklistInstances.verificationStatus, ["PENDING_APPROVAL", "APPROVED"])
@@ -360,6 +360,7 @@ export const completionCondition = (status: InstanceStatusFilter) => {
     if (status === "OVERDUE") return sql`((${incomplete}) AND ${deadlineExpr} <= ${localNowExpr})`
     if (status === "FILLABLE") return sql`((${incomplete}) AND NOT ${closedFromPastDayExpr})`
     if (status === "MISSED") return sql`(${anyItem} AND ${closedFromPastDayExpr} AND ${notIdleHolidayRunSql("`ChecklistInstance`")})`
+    if (status === "JUST_MISSED") return sql`(${completionCondition("MISSED")} AND ${closedWithinADaySql})`
     if (status === "DUE") return sql`((${incomplete}) AND ${deadlineExpr} > ${localNowExpr})`
     return sql`(${incomplete})`
 }
@@ -622,7 +623,7 @@ export const headTeamOf = (user: AccessTokenPayload): TeamOf | undefined =>
     isHod(user) ? { departmentId: user.departmentId, reviewerId: user.sub } : undefined
 
 export const SUMMARY_WINDOW_DAYS = 45
-export const NOT_FINISHED_STATUSES: readonly InstanceStatusFilter[] = ["OPEN", "FILLABLE", "MISSED", "DUE", "OVERDUE"]
+export const NOT_FINISHED_STATUSES: readonly InstanceStatusFilter[] = ["OPEN", "FILLABLE", "MISSED", "JUST_MISSED", "DUE", "OVERDUE"]
 
 export const inWindowExpr = (now: Date = new Date()): SQL => {
     const windowStart = new Date(`${addDays(orgLocalDate(now), -SUMMARY_WINDOW_DAYS)}T00:00:00.000Z`)
@@ -674,7 +675,7 @@ export const instanceConditions = (filter: InstanceListFilter): SQL | undefined 
     if (filter.teamOf) conditions.push(instanceInTeamCondition(filter.teamOf))
 
     // Asking for the missed ones is asking for closed runs.
-    if (filter.userId && filter.hideEnded !== false && filter.status !== "MISSED") conditions.push(sql`NOT ${closedBeforeTodayExpr}`)
+    if (filter.userId && filter.hideEnded !== false && filter.status !== "MISSED" && filter.status !== "JUST_MISSED") conditions.push(sql`NOT ${closedBeforeTodayExpr}`)
 
     return conditions.length ? and(...conditions) : undefined
 }

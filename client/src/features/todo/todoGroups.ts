@@ -4,7 +4,7 @@ import { isOverdueTodo } from './todoQuickFilters';
 export type TodoDueBucket = 'overdue' | 'today' | 'tomorrow' | 'later' | 'none';
 
 export const TODO_BUCKET_LABEL: Record<TodoDueBucket, string> = {
-  overdue: 'Overdue',
+  overdue: 'Late',
   today: 'Today',
   tomorrow: 'Tomorrow',
   later: 'Later',
