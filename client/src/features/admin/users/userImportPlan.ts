@@ -33,15 +33,21 @@ export type RowAction = 'add' | 'update' | null;
 /** `update`: in the app, gets the designation. `check`: may be in the app. `left`: the file says they have left. `done`: in the app, nothing to change. */
 export type RowKind = 'update' | 'add' | 'check' | 'left' | 'blocked' | 'done';
 
-type AppPerson = Person & Pick<AdminUser, 'isActive' | 'role'>;
+type AppPerson = Person & Pick<AdminUser, 'isActive' | 'role' | 'employeeId'>;
 
 export interface PlannedRow<P> {
   row: UserImportRow;
   kind: RowKind;
   action: RowAction;
   person: P | null;
-  /** The designation they have in the app now, when the file says another. */
+  /** The designation they have in the app now. */
   current: string | null;
+  /** The designation to save. Null when the file gives none, or the one they have. */
+  occupation: string | null;
+  /** The employee ID to save, on the same terms. */
+  employeeId: string | null;
+  /** Why the employee ID of the file is not used. */
+  idProblem: string | null;
   /** The email is theirs but the name is not, so it may be a shared or passed-on mailbox. */
   otherName: boolean;
   /** Why they can not be added as someone new. */
@@ -59,23 +65,49 @@ const problemOf = (row: UserImportRow): string | null => {
   return null;
 };
 
-/** Sorts one row of the file. Only what is certain is chosen beforehand: new people, and people without a designation yet. */
-export const planRow = <P extends AppPerson>(row: UserImportRow, same: LikelySame<P> | undefined, currentOf: (person: P) => string | null): PlannedRow<P> => {
-  const base = { row, person: same?.person ?? null, current: null, otherName: false, problem: problemOf(row) };
+interface AppFacts<P> {
+  /** What someone in the app does now. */
+  occupationOf: (person: P) => string | null;
+  /** Who has an employee ID now, by the ID in capitals. */
+  employeeIds: ReadonlyMap<string, P>;
+}
+
+const sameText = (a: string | null | undefined, b: string | null | undefined) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
+
+const idProblemOf = <P extends AppPerson>({ employeeId, employeeIdProblem }: UserImportRow, person: P | null, employeeIds: AppFacts<P>['employeeIds']): string | null => {
+  if (!employeeId) return null;
+  if (employeeIdProblem === 'invalid') return `Employee ID ${employeeId} is not valid`;
+  if (employeeIdProblem === 'twice') return `Employee ID ${employeeId} appears twice in the file`;
+  const owner = employeeIds.get(employeeId);
+  return owner && owner.id !== person?.id ? `Employee ID ${employeeId} already belongs to ${fullName(owner)}` : null;
+};
+
+/** Sorts one row of the file. Only what is certain is chosen beforehand: new people, and people whose designation does not change. */
+export const planRow = <P extends AppPerson>(row: UserImportRow, match: LikelySame<P> | undefined, { occupationOf, employeeIds }: AppFacts<P>): PlannedRow<P> => {
+  const person = match?.person ?? null;
+  const current = person && occupationOf(person);
+  const idProblem = idProblemOf(row, person, employeeIds);
+  const base = {
+    row, person, current, idProblem, otherName: false, problem: problemOf(row),
+    occupation: sameText(row.occupation, current) ? null : row.occupation,
+    employeeId: idProblem || sameText(row.employeeId, person?.employeeId) ? null : row.employeeId,
+  };
   if (row.duplicateInFile) return { ...base, kind: 'blocked', action: null, problem: 'Email appears twice in the file' };
-  if (same?.sure) {
-    const { person } = same;
-    const current = currentOf(person);
-    const settled = !row.occupation || row.left || !person.isActive || person.role === 'OWNER' || current?.toLowerCase() === row.occupation.toLowerCase();
-    if (settled) return { ...base, kind: 'done', action: null };
+  // A name that is only close is settled by the same employee ID.
+  if (person && (match?.sure || (row.employeeId && sameText(row.employeeId, person.employeeId)))) {
+    const changes = !!(base.occupation || base.employeeId);
+    if (!changes || row.left || !person.isActive || person.role === 'OWNER') return { ...base, kind: 'done', action: null };
     const otherName = !closeNames(fullName(row), fullName(person));
-    return { ...base, kind: 'update', action: current || otherName ? null : 'update', current, otherName };
+    return { ...base, kind: 'update', action: otherName || (current && base.occupation) ? null : 'update', otherName };
   }
   if (row.alreadyExists) return { ...base, kind: 'done', action: null };
   if (row.left) return { ...base, kind: base.problem ? 'blocked' : 'left', action: null };
-  if (same && (!base.problem || row.occupation)) return { ...base, kind: 'check', action: null, current: currentOf(same.person) };
+  if (person && (!base.problem || base.occupation || base.employeeId)) return { ...base, kind: 'check', action: null };
   return base.problem ? { ...base, kind: 'blocked', action: null } : { ...base, kind: 'add', action: 'add' };
 };
+
+/** Someone who may be in the app can be taken as that person only when that changes something for them. */
+export const canBeSame = ({ person, occupation, employeeId }: PlannedRow<AppPerson>) => !!person?.isActive && person.role !== 'OWNER' && !!(occupation || employeeId);
 
 /** Pick all takes everyone except the doubtful ones, which are picked one by one. */
 export const pickedByAll = ({ kind, otherName, action }: PlannedRow<unknown>): RowAction =>

@@ -82,7 +82,7 @@ const QUICK_FILTER_LABEL: Record<MyChecklistsQuickFilterKey, string> = {
 };
 const QUICK_FILTER_KEYS = Object.keys(QUICK_FILTER_LABEL) as MyChecklistsQuickFilterKey[];
 const QUICK_FILTER_STATUS: Record<MyChecklistsQuickFilterKey, ChecklistInstanceStatus> = {
-  pending: 'OPEN', completed: 'COMPLETED', due: 'DUE', overdue: 'OVERDUE',
+  pending: 'FILLABLE', completed: 'COMPLETED', due: 'DUE', overdue: 'OVERDUE',
 };
 
 const CARD_GRID = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
@@ -275,7 +275,7 @@ export const MyChecklists = () => {
   const summaryFailed = (summaryIsError && !summary) || (todaySummaryIsError && !todaySummary);
   const retrySummaries = () => { void refetchSummary(); void refetchTodaySummary(); };
   const counts = useMemo<MyChecklistsQuickFilterCounts>(() => ({
-    pending: summary?.pending ?? 0,
+    pending: summary?.fillable ?? 0,
     completed: todaySummary?.completed ?? 0,
     due: summary?.due ?? 0,
     overdue: summary?.missed ?? 0,

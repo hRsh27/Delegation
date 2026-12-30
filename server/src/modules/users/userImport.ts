@@ -3,6 +3,7 @@ import { AppError } from "../../utils/AppError.js"
 import { GENDERS } from "../../db/schema/core.js"
 import { matchDepartment, type MatchableDepartment } from "../../utils/orgMatch.js"
 import { MAX_OCCUPATION_NAME } from "../departments/department.validation.js"
+import { EMPLOYEE_ID_PATTERN } from "./employeeIdFormat.js"
 import { hasLeft } from "./occupationFile.js"
 import { normalizePhone } from "./phone.js"
 
@@ -12,7 +13,7 @@ export const IMPORT_ROLES = ["USER", "AGENT", "MANAGER", "SENIOR", "APPROVAL_MAN
 export type ImportRole = (typeof IMPORT_ROLES)[number]
 type Gender = (typeof GENDERS)[number]
 
-type Field = "email" | "firstName" | "lastName" | "name" | "role" | "department" | "store" | "phone" | "gender" | "designation" | "occupation" | "status"
+type Field = "email" | "firstName" | "lastName" | "name" | "role" | "department" | "store" | "phone" | "gender" | "designation" | "occupation" | "status" | "employeeId"
 
 const HEADER_ALIASES: Record<string, Field> = {
     "email": "email",
@@ -38,6 +39,11 @@ const HEADER_ALIASES: Record<string, Field> = {
     "job title": "occupation",
     "position": "occupation",
     "status": "status",
+    "employee id": "employeeId",
+    "emp id": "employeeId",
+    "employee code": "employeeId",
+    "emp code": "employeeId",
+    "staff id": "employeeId",
     "department": "department",
     "dept": "department",
     "team": "department",
@@ -80,6 +86,8 @@ export type UserImportRow = {
     roleMatched: boolean
     /** What they do, such as "Cashier". */
     occupation: string | null
+    employeeId: string | null
+    employeeIdProblem: "invalid" | "twice" | null
     /** The file says they have left. */
     left: boolean
     departmentText: string | null
@@ -147,6 +155,7 @@ export const unknownColumnsOf = (records: Record<string, string>[]): string[] =>
 export const userRowsFromRecords = (records: Record<string, string>[], lookup: OrgLookup): UserImportPreview => {
     const storeIds = new Map(lookup.stores.map((s) => [norm(s.name), s.id]))
     const seenEmails = new Set<string>()
+    const seenIds = new Set<string>()
     const rows: UserImportRow[] = []
     let skippedEmpty = 0
 
@@ -163,6 +172,7 @@ export const userRowsFromRecords = (records: Record<string, string>[], lookup: O
         const roleText = f.role ?? null
         const roleHit = roleText ? ROLE_WORDS[norm(roleText)] : undefined
         const occupation = f.occupation ?? f.designation ?? null
+        const employeeId = f.employeeId?.toUpperCase() ?? null
         const { phone, invalid } = phoneOf(f.phone)
         const storeId = f.store ? storeIds.get(norm(f.store)) ?? null : null
         const department = matchDepartment(f.department ?? "", lookup.departments, storeId)
@@ -177,6 +187,8 @@ export const userRowsFromRecords = (records: Record<string, string>[], lookup: O
             roleText,
             roleMatched: !roleText || !!roleHit,
             occupation: occupation?.replace(/\s+/g, " ").slice(0, MAX_OCCUPATION_NAME) ?? null,
+            employeeId,
+            employeeIdProblem: !employeeId ? null : !EMPLOYEE_ID_PATTERN.test(employeeId) ? "invalid" : seenIds.has(employeeId) ? "twice" : null,
             left: hasLeft(f.status),
             departmentText: f.department ?? null,
             departmentId,
@@ -192,6 +204,7 @@ export const userRowsFromRecords = (records: Record<string, string>[], lookup: O
             alreadyExists: !emailInvalid && lookup.existingEmails.has(email),
         })
         if (!emailInvalid) seenEmails.add(email)
+        if (employeeId) seenIds.add(employeeId)
     })
 
     return {
@@ -225,4 +238,4 @@ export const readUserFile = async (buffer: Buffer, mimetype: string, lookup: Org
     return preview
 }
 
-export const USER_IMPORT_TEMPLATE = "Name,Email,Designation,Access,Department,Store,Phone,Gender\nAsha Verma,asha@example.com,Sales Assistant,USER,Sales,Solan,9876543210,Female\n"
+export const USER_IMPORT_TEMPLATE = "Employee ID,Name,Email,Designation,Access,Department,Store,Phone,Gender\nVJS0101,Asha Verma,asha@example.com,Sales Assistant,USER,Sales,Solan,9876543210,Female\n"

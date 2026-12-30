@@ -1,5 +1,5 @@
-import { KeyRound, Mail, ShieldCheck, Store, Wand2 } from 'lucide-react';
-import { Button, Combobox, Input, SlidingTabs, type ComboboxOption, type SlidingTabOption } from '../../../components';
+import { BriefcaseBusiness, KeyRound, Mail, ShieldCheck, Store, Wand2 } from 'lucide-react';
+import { Button, Combobox, Input, SlidingTabs, SmoothShow, type ComboboxOption, type SlidingTabOption } from '../../../components';
 import { FIELD_RING, ImportCard, ImportIssue } from '../../../components/importDialog';
 import type { ImportRole } from '../../../api/admin';
 import type { Department } from '../../../api/departments';
@@ -75,7 +75,9 @@ export const ImportStoreCard = ({ stores, texts, onText, blank }: ImportStoreCar
           </FormField>
         )}
       </div>
-      {texts.some((t) => t.guessed) && <ImportIssue tone="check">Stores with an amber outline are our guess. Please check them.</ImportIssue>}
+      <SmoothShow show={texts.some((t) => t.guessed)}>
+        <ImportIssue tone="check">Stores with an amber outline are our guess. Please check them.</ImportIssue>
+      </SmoothShow>
     </ImportCard>
   );
 };
@@ -98,15 +100,17 @@ export const ImportWorkCard = ({ groups, stores, onDepartment, onAccess }: Impor
   const severalStores = new Set(groups.map((g) => g.storeId)).size > 1;
   return (
     <ImportCard id="import-work" title="Department and access">
-      <p className="t-meta text-text-muted">The designation is what they do. Access is what they can see in the app. One never changes the other.</p>
-      <ul className="flex flex-col gap-4" aria-label="Department and access for each designation">
-        {groups.map((g) => {
+      <p className="t-meta text-text-muted">The designation is what they do. Access is what they can see in the app.</p>
+      <ul className="flex flex-col divide-y divide-border/60" aria-label="Department and access for each designation">
+        {groups.map((g, i) => {
           const who = g.occupation || 'people without a designation';
           return (
-            <li key={g.key} className="flex flex-col gap-1.5">
-              <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 t-card font-display font-semibold text-text">
-                <span className="break-words">{g.occupation || 'No designation'}</span>
-                <span className="t-meta font-normal tabular-nums text-text-muted">
+            // Choosing a store moves the group to it, so its place in the list is what stays the same.
+            <li key={`${g.occupation}:${i}`} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+              <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 t-card font-display font-semibold text-text">
+                <BriefcaseBusiness size={16} className="shrink-0 text-text-muted" aria-hidden />
+                <span className="min-w-0 break-words">{g.occupation || 'No designation'}</span>
+                <span className="t-meta font-medium tabular-nums text-text-muted">
                   {[peopleCount(g.count), severalStores && storeNameOf(stores, g.storeId)].filter(Boolean).join(' · ')}
                 </span>
               </span>
@@ -136,7 +140,9 @@ export const ImportWorkCard = ({ groups, stores, onDepartment, onAccess }: Impor
           );
         })}
       </ul>
-      {groups.some((g) => g.guessed) && <ImportIssue tone="check">Departments with an amber outline are our guess. Please check them.</ImportIssue>}
+      <SmoothShow show={groups.some((g) => g.guessed)}>
+        <ImportIssue tone="check">Departments with an amber outline are our guess. Please check them.</ImportIssue>
+      </SmoothShow>
     </ImportCard>
   );
 };
@@ -151,29 +157,29 @@ interface ImportSignInCardProps {
 export const ImportSignInCard = ({ signIn, onSignIn, password, onPassword }: ImportSignInCardProps) => (
   <ImportCard id="import-sign-in" title="How new people sign in the first time">
     <SlidingTabs label="How new people sign in the first time" fill pressed options={SIGN_IN_TABS} value={signIn} onChange={onSignIn} />
-    {signIn === 'password' ? (
-      <div className="flex flex-col gap-2">
-        <div className="flex items-end gap-2">
-          <Input
-            id="import-password"
-            label="Temporary password"
-            value={password}
-            onChange={(e) => onPassword(e.target.value)}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder="8 letters or more"
-            containerClassName="min-w-0 flex-1"
-          />
-          <Button type="button" variant="outline" onClick={() => onPassword(generatePassword())} className="h-11 shrink-0">
-            <Wand2 aria-hidden />
-            Make one
-          </Button>
-        </div>
-        <p className="t-meta text-text-muted">Use a capital letter and a number. Everyone must choose their own password the first time they sign in.</p>
+    <SmoothShow show={signIn === 'password'}>
+      <div className="flex items-end gap-2">
+        <Input
+          id="import-password"
+          label="Temporary password"
+          value={password}
+          onChange={(e) => onPassword(e.target.value)}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="8 letters or more"
+          containerClassName="min-w-0 flex-1"
+        />
+        <Button type="button" variant="outline" onClick={() => onPassword(generatePassword())} className="h-11 shrink-0 sm:pointer-fine:h-10">
+          <Wand2 aria-hidden />
+          Make one
+        </Button>
       </div>
-    ) : (
-      <p className="t-meta text-text-muted">Each person gets a code by email and sets their own password with it.</p>
-    )}
+    </SmoothShow>
+    <p className="t-meta text-text-muted">
+      {signIn === 'password'
+        ? 'Use a capital letter and a number. They must choose their own password the first time they sign in.'
+        : 'Each person gets a code by email and sets their own password with it.'}
+    </p>
   </ImportCard>
 );

@@ -235,6 +235,7 @@ export const userService = {
                 phone: input.phone ?? null,
                 weekOffDays: input.weekOffDays?.length ? input.weekOffDays : null,
                 rank,
+                employeeId: input.employeeId ?? null,
             });
         } catch (err) {
             throw mapDuplicateUserError(err);

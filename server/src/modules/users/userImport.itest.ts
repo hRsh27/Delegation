@@ -57,7 +57,7 @@ describe("adding people from a file", () => {
         expect(await db.select({ name: occupations.name }).from(occupations).where(eq(occupations.departmentId, sales))).toEqual([{ name: "Sales Assistant" }])
     })
 
-    it("gives people already in the app their designation, and a department only when they have none", async () => {
+    it("gives people already in the app their designation and employee ID, and a department only when they have none", async () => {
         const [placed, unplaced] = [createId(), createId()]
         const other = createId()
         await db.insert(departments).values({ id: other, name: `Accounts ${tag}`, shortName: `Accounts ${tag}`, storeId: store })
@@ -66,21 +66,26 @@ describe("adding people from a file", () => {
             { ...base, id: placed, email: at("placed"), firstName: "Placed", departmentId: sales },
             { ...base, id: unplaced, email: at("unplaced"), firstName: "Unplaced" },
         ])
+        const [idA, idB] = [`A${tag}`.toUpperCase(), `B${tag}`.toUpperCase()]
         const res = await importPeople({
-            users: [],
-            designations: [
-                { id: placed, occupation: "Cashier", departmentId: other },
-                { id: unplaced, occupation: "Accountant", departmentId: other },
-                { id: createId(), occupation: "Driver" },
+            password: TEMPORARY,
+            users: [{ rowIndex: 2, email: at("numbered"), firstName: "Numbered", role: "USER", employeeId: idB.toLowerCase() }],
+            updates: [
+                { rowIndex: 3, id: placed, occupation: "Cashier", departmentId: other, employeeId: idA },
+                { rowIndex: 4, id: unplaced, occupation: "Accountant", departmentId: other },
+                { rowIndex: 5, id: admin, employeeId: idB },
+                { rowIndex: 6, id: createId(), occupation: "Driver" },
             ],
         })
         expect(res.status).toBe(201)
-        expect(res.body.data).toMatchObject({ created: 0, updated: 2, notUpdated: 1, failed: [] })
-        const after = await db.select({ id: users.id, departmentId: users.departmentId, role: users.role, occupation: occupations.name }).from(users)
-            .leftJoin(occupations, eq(occupations.id, users.occupationId)).where(inArray(users.id, [placed, unplaced]))
+        expect(res.body.data).toMatchObject({ created: 1, updated: 2, failed: [{ rowIndex: 5, email: at("admin") }, { rowIndex: 6 }] })
+        expect(res.body.data.failed[0].reason).toContain("already belongs to Numbered")
+        const after = await db.select({ id: users.id, departmentId: users.departmentId, role: users.role, occupation: occupations.name, employeeId: users.employeeId }).from(users)
+            .leftJoin(occupations, eq(occupations.id, users.occupationId)).where(inArray(users.email, [at("placed"), at("unplaced"), at("numbered")]))
         expect(after).toEqual(expect.arrayContaining([
-            { id: placed, departmentId: sales, role: "USER", occupation: "Cashier" },
-            { id: unplaced, departmentId: other, role: "USER", occupation: "Accountant" },
+            { id: placed, departmentId: sales, role: "USER", occupation: "Cashier", employeeId: idA },
+            { id: unplaced, departmentId: other, role: "USER", occupation: "Accountant", employeeId: null },
+            expect.objectContaining({ departmentId: null, employeeId: idB }),
         ]))
         expect((await importPeople({ users: [] })).status).toBe(400)
     })

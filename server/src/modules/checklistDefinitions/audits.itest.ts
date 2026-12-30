@@ -482,5 +482,12 @@ describe("audits", () => {
         expect(later).toContain(checklist)
         expect(later).not.toContain(filled)
         expect(later).not.toContain(missed)
+
+        const month = `from=${addDays(today, -1)}&to=${today}`
+        const listed = async (status: string) => ((await call("worker", "get", `/checklist-instances/mine?status=${status}&${month}&limit=200`)).body.data as { id: string }[]).map((r) => r.id)
+        expect(await listed("FILLABLE")).not.toContain(missed)
+        expect(await listed("OVERDUE")).toContain(missed)
+        const { pending, fillable } = (await call("worker", "get", `/checklist-instances/summary?mine=1&${month}`)).body.data as { pending: number; fillable: number }
+        expect(pending - fillable).toBe(1)
     })
 })

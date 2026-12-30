@@ -44,6 +44,8 @@ export type CreateUserPayload = {
     reportsToId?: string | null;
     phone?: string;
     weekOffDays?: number[];
+    /** Left out, the next one is given automatically. */
+    employeeId?: string;
     sendSetupCode?: boolean;
 };
 
@@ -57,7 +59,6 @@ export type UpdateUserPayload = Partial<Omit<CreateUserPayload, "password" | "cu
     gender?: Gender | null;
     dressTypeId?: string | null;
     weekOffDays?: number[];
-    employeeId?: string;
     canCompleteAll?: boolean;
     checklistQuestionView?: boolean;
 };
@@ -84,6 +85,8 @@ export type UserImportRow = {
     roleMatched: boolean;
     /** What they do, from the Designation column. */
     occupation: string | null;
+    employeeId: string | null;
+    employeeIdProblem: 'invalid' | 'twice' | null;
     /** The file says they have left. */
     left: boolean;
     departmentText: string | null;
@@ -110,17 +113,17 @@ export type UserImportPreview = {
     stores: string[];
 };
 
-export type ImportUserPayload = Pick<UserImportRow, 'rowIndex' | 'email' | 'firstName' | 'lastName' | 'role' | 'departmentId' | 'storeId' | 'phone' | 'gender' | 'occupation'>;
+export type ImportUserPayload = Pick<UserImportRow, 'rowIndex' | 'email' | 'firstName' | 'lastName' | 'role' | 'departmentId' | 'storeId' | 'phone' | 'gender' | 'occupation' | 'employeeId'>;
 
-/** Someone in the app already. The department is used only when they have none. */
-export type ImportDesignationPayload = { id: string; occupation: string; departmentId: string | null };
+/** What changes for someone in the app already. The department is used only when they have none. */
+export type ImportUpdatePayload = { rowIndex: number; id: string; occupation: string | null; employeeId: string | null; departmentId: string | null };
 
 /** Everyone signs in the first time with the same temporary password, or with a code sent to their own email. */
 export type ImportSignIn = { password: string } | { sendSetupCode: true };
 
 export type ImportPeoplePayload = {
     users: ImportUserPayload[];
-    designations: ImportDesignationPayload[];
+    updates: ImportUpdatePayload[];
     /** Left out when nobody new is added. */
     signIn?: ImportSignIn;
 };
@@ -130,9 +133,8 @@ export type UserImportResult = {
     setupCodesSent: number;
     /** People added, but whose designation could not be saved. */
     withoutOccupation: number;
-    /** People already in the app who got their designation, and those who could not. */
+    /** People already in the app who got everything they were meant to. */
     updated: number;
-    notUpdated: number;
     failed: { rowIndex: number; email: string; reason: string }[];
 };
 
@@ -184,8 +186,8 @@ export const adminApi = {
         body.append('file', file);
         return apiFetch<ApiResponse<UserImportPreview>>('/users/import/preview', { method: 'POST', body });
     },
-    importMany: ({ users, designations, signIn }: ImportPeoplePayload) =>
-        apiFetch<ApiResponse<UserImportResult>>('/users/import', { method: 'POST', body: JSON.stringify({ users, designations, ...signIn }) }),
+    importMany: ({ users, updates, signIn }: ImportPeoplePayload) =>
+        apiFetch<ApiResponse<UserImportResult>>('/users/import', { method: 'POST', body: JSON.stringify({ users, updates, ...signIn }) }),
 
     create: (payload: CreateUserPayload) =>
         apiFetch<ApiResponse<AdminUser> & { setupCodeSent?: boolean }>("/users", { method: "POST", body: JSON.stringify(payload) }),

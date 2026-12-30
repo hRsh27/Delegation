@@ -70,6 +70,17 @@ describe("userRowsFromRecords", () => {
         expect(unknownColumns).toEqual([])
     })
 
+    it("reads the employee ID, and points out one that is wrong or given twice", () => {
+        const { rows, unknownColumns } = rowsOf([
+            { "Emp ID": "vjs0142", Name: "A", Email: "a@example.com" },
+            { "Emp ID": "VJS0142", Name: "B", Email: "b@example.com" },
+            { "Emp ID": "VJS 7", Name: "C", Email: "c@example.com" },
+            { "Emp ID": "", Name: "D", Email: "d@example.com" },
+        ])
+        expect(rows.map((r) => [r.employeeId, r.employeeIdProblem])).toEqual([["VJS0142", null], ["VJS0142", "twice"], ["VJS 7", "invalid"], [null, null]])
+        expect(unknownColumns).toEqual([])
+    })
+
     it("never maps to admin, owner or PC roles", () => {
         const { rows } = rowsOf([{ Name: "A", Email: "a@example.com", Role: "Admin" }, { Name: "B", Email: "b@example.com", Role: "PC" }])
         expect(rows.every((r) => !r.roleMatched)).toBe(true)

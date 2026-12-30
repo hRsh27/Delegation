@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { EMPLOYEE_ID_PATTERN, formatEmployeeId, normalizePrefix } from "./employeeId.js"
+import { formatEmployeeId, normalizePrefix } from "./employeeId.js"
+import { EMPLOYEE_ID_PATTERN } from "./employeeIdFormat.js"
 
 describe("employee ID", () => {
     it("pads the running number to four digits", () => {

@@ -30,7 +30,7 @@ import { instanceSearchCondition } from "./checklistInstanceSearch.js"
 import type { ChecklistCadence } from "./checklistCadence.js"
 import type { RunSort } from "./checklistInstance.validation.js"
 import { isAdminOrPc } from "../../utils/roles.js"
-import { type InstanceStatusFilter, type ChecklistPendingApprovalRow, hydrateInstances, getPopulatedInstanceById, describeItemChange, RUN_ACTION_LABEL, parentNotDeletedExpr, paginate, buildMeta, countInstances, isHod, assertCanView, DECISION_ACTIONS, type ChecklistDecision, type InstanceRecurrence, type InstanceVerificationStatus, type InstanceListFilter, instanceConditions, pendingApprovalScope, SUMMARY_TTL_SECONDS, CHECKLIST_SUMMARY_PREFIX, summaryOwnerKey, SUMMARY_VERSION_ALL, summaryVersionOf } from "./checklistInstanceShared.js"
+import { type InstanceStatusFilter, type ChecklistPendingApprovalRow, completionCondition, hydrateInstances, getPopulatedInstanceById, describeItemChange, RUN_ACTION_LABEL, parentNotDeletedExpr, paginate, buildMeta, countInstances, isHod, assertCanView, DECISION_ACTIONS, type ChecklistDecision, type InstanceRecurrence, type InstanceVerificationStatus, type InstanceListFilter, instanceConditions, pendingApprovalScope, SUMMARY_TTL_SECONDS, CHECKLIST_SUMMARY_PREFIX, summaryOwnerKey, SUMMARY_VERSION_ALL, summaryVersionOf } from "./checklistInstanceShared.js"
 
 /** Today's runs, then the days nearest to it, so one due in days never sits above one due today. */
 const todayFirst = (): SQL[] => [
@@ -150,6 +150,9 @@ export const summary = async (filter: InstanceListFilter) => {
             const onTrack = counted.length - completed - missed
             const dueRuns = completed + missed
 
+            const fillable = new Set((await db.select({ id: checklistInstances.id }).from(checklistInstances)
+                .where(and(built, completionCondition("FILLABLE")))).map((r) => r.id))
+
             const [fresh] = await db.select({ newToday: sql<number>`SUM(CASE WHEN ${checklistInstances.generatedAt} >= ${utcSql(orgDayStartUtc(now))} THEN 1 ELSE 0 END)` })
                 .from(checklistInstances).where(built)
 
@@ -165,6 +168,7 @@ export const summary = async (filter: InstanceListFilter) => {
                 total: runRows.length,
                 completed,
                 pending: missed + onTrack,
+                fillable: counted.filter((f) => fillable.has(f.id)).length,
                 due: onTrack,
                 overdue: missed,
                 missed,

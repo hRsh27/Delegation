@@ -17,7 +17,6 @@ import {
   useUploadUserAvatarMutation,
   useRemoveUserAvatarMutation,
 } from '../hook';
-import { cn } from '@/lib/utils';
 import { useStoresQuery } from '../../tickets/hook';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import { ApiError } from '../../../api/http';
@@ -192,9 +191,9 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
     },
   });
 
-  const [role, customRoleId, departmentId, storeId, passwordValue, genderValue, dressTypeValue, firstNameValue, lastNameValue, emailValue, weekOffValue, occupationId] = useWatch({
+  const [role, customRoleId, departmentId, storeId, passwordValue, genderValue, dressTypeValue, firstNameValue, lastNameValue, emailValue, weekOffValue, occupationId, employeeIdValue] = useWatch({
     control,
-    name: ['role', 'customRoleId', 'departmentId', 'storeId', 'password', 'gender', 'dressTypeId', 'firstName', 'lastName', 'email', 'weekOffDays', 'occupationId'],
+    name: ['role', 'customRoleId', 'departmentId', 'storeId', 'password', 'gender', 'dressTypeId', 'firstName', 'lastName', 'email', 'weekOffDays', 'occupationId', 'employeeId'],
   });
   const pickedCustomRole = customRoleId ? customRoles?.find((r) => r.id === customRoleId) : undefined;
   const isPending = mutation.isPending || isSubmitting;
@@ -382,6 +381,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
         dressTypeId: dressTypeId ?? undefined,
         reportsToId: reportsToId ?? undefined,
         weekOffDays: data.weekOffDays.length > 0 ? data.weekOffDays : undefined,
+        employeeId: data.employeeId?.trim().toUpperCase() || undefined,
         sendSetupCode: emailCode,
       },
       {
@@ -503,6 +503,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                   { icon: ROLE_LOOK[role].icon, label: pickedCustomRole?.name ?? ROLE_META[role].label },
                   departmentName ? { icon: Building2, label: departmentName } : isDepartmentHead(role) && { icon: AlertCircle, label: 'No department', warn: true },
                   !!occupationName && { icon: BriefcaseBusiness, label: occupationName },
+                  !!employeeIdValue?.trim() && { icon: IdCard, label: employeeIdValue.trim().toUpperCase() },
                   !!storeName && departmentStoreId !== storeId && { icon: Store, label: storeName },
                   weekOffValue.length > 0
                     ? { icon: CalendarOff, label: `Off ${formatWeekdays(weekOffValue)}` }
@@ -518,24 +519,20 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
 
                 <Input id="email" label="Email address" type="email" icon={Mail} autoComplete="off" error={errors.email?.message} {...register('email')} />
 
-                <div className={cn('grid grid-cols-1 gap-4 sm:gap-3', isEditing && 'sm:grid-cols-2')}>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
                   <Input id="phone" label="Phone (optional)" type="tel" inputMode="tel" icon={Phone} autoComplete="off" error={errors.phone?.message} {...register('phone')} />
-                  {isEditing && (
-                    <Input
-                      id="employeeId"
-                      label="Employee ID"
-                      icon={IdCard}
-                      autoComplete="off"
-                      readOnly={me?.role !== 'ADMIN'}
-                      placeholder={user?.employeeId ? undefined : 'Given automatically'}
-                      error={errors.employeeId?.message}
-                      {...register('employeeId')}
-                    />
-                  )}
+                  <Input
+                    id="employeeId"
+                    label={isEditing ? 'Employee ID' : 'Employee ID (optional)'}
+                    icon={IdCard}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    readOnly={me?.role !== 'ADMIN'}
+                    placeholder={user?.employeeId ? undefined : 'Given automatically'}
+                    error={errors.employeeId?.message}
+                    {...register('employeeId')}
+                  />
                 </div>
-                {!isEditing && (
-                  <p className="flex items-center gap-1.5 t-meta text-text-muted"><IdCard className="size-4 shrink-0" aria-hidden />An employee ID is given automatically.</p>
-                )}
               </FormSection>
 
               <FormSection title="Placement" icon={Building2} tone="bg-status-approve" description="Where they work and what they do. This does not change what they can see.">

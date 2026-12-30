@@ -3,7 +3,7 @@ import type { UserImportRow } from '../../../api/admin';
 import { alreadyInApp, designationGroups, guessDepartment, guessStore, guessStoreNamed, pickedByAll, planRow } from './userImportPlan';
 
 const row = (firstName: string, email: string, occupation: string | null = null, more: Partial<UserImportRow> = {}): UserImportRow => ({
-  rowIndex: 2, email, firstName, lastName: null, role: 'USER', roleText: null, roleMatched: true, occupation, left: false,
+  rowIndex: 2, email, firstName, lastName: null, role: 'USER', roleText: null, roleMatched: true, occupation, employeeId: null, employeeIdProblem: null, left: false,
   departmentText: null, departmentId: null, departmentShared: false, storeText: null, storeId: null, phone: null, phoneInvalid: false,
   phoneText: null, gender: null, emailInvalid: false, duplicateInFile: false, alreadyExists: false, ...more,
 });
@@ -68,12 +68,13 @@ describe('guessDepartment, by who looks after the work', () => {
 });
 
 describe('planRow', () => {
-  const inApp = { ...person('a', 'Asha', 'Verma'), isActive: true, role: 'USER' as const };
-  const plan = (r: UserImportRow, current: string | null = null, sure = true, who = inApp) => planRow(r, { person: who, sure }, () => current);
+  const inApp = { ...person('a', 'Asha', 'Verma'), isActive: true, role: 'USER' as const, employeeId: 'EMP-0001' };
+  const facts = (current: string | null = null) => ({ occupationOf: () => current, employeeIds: new Map([['EMP-0001', inApp]]) });
+  const plan = (r: UserImportRow, current: string | null = null, sure = true, who = inApp) => planRow(r, { person: who, sure }, facts(current));
   const asha = (occupation: string | null, more: Partial<UserImportRow> = {}) => row('Asha', 'a@work.com', occupation, { lastName: 'Verma', alreadyExists: true, ...more });
 
   it('adds a new person, and gives a designation to someone who has none', () => {
-    expect(planRow(row('Kiran', 'k@work.com', 'Cashier'), undefined, () => null)).toMatchObject({ kind: 'add', action: 'add' });
+    expect(planRow(row('Kiran', 'k@work.com', 'Cashier'), undefined, facts())).toMatchObject({ kind: 'add', action: 'add' });
     expect(plan(asha('Cashier'))).toMatchObject({ kind: 'update', action: 'update', current: null });
   });
 
@@ -92,10 +93,21 @@ describe('planRow', () => {
     }
   });
 
+  it('gives the employee ID of the file, unless it is wrong or someone else’s', () => {
+    expect(plan(asha('GRE', { employeeId: 'VJS0142' }), 'GRE')).toMatchObject({ kind: 'update', action: 'update', occupation: null, employeeId: 'VJS0142' });
+    expect(plan(asha('GRE', { employeeId: 'EMP-0001' }), 'GRE')).toMatchObject({ kind: 'done' });
+    expect(planRow(row('Kiran', 'k@work.com', 'GRE', { employeeId: 'EMP-0001' }), undefined, facts())).toMatchObject({ action: 'add', employeeId: null, idProblem: 'Employee ID EMP-0001 already belongs to Asha Verma' });
+    expect(planRow(row('Kiran', 'k@work.com', 'GRE', { employeeId: 'V 1', employeeIdProblem: 'invalid' }), undefined, facts()).idProblem).toBe('Employee ID V 1 is not valid');
+  });
+
+  it('takes the same employee ID as proof of who a close name is', () => {
+    expect(plan(row('Asha', 'x@old.com', 'GRE', { employeeId: 'EMP-0001' }), null, false)).toMatchObject({ kind: 'update', action: 'update', occupation: 'GRE' });
+  });
+
   it('asks who a close name is, and blocks a row that can not be added', () => {
     expect(plan(row('Asha', 'x@old.com', 'GRE'), null, false)).toMatchObject({ kind: 'check', action: null, problem: null });
-    expect(planRow(row('Kiran', '', 'GRE'), undefined, () => null)).toMatchObject({ kind: 'blocked', problem: 'Email is missing' });
-    expect(planRow(row('Kiran', 'k@work.com', 'GRE', { storeText: 'VJ Rohru' }), undefined, () => null).kind).toBe('add');
+    expect(planRow(row('Kiran', '', 'GRE'), undefined, facts())).toMatchObject({ kind: 'blocked', problem: 'Email is missing' });
+    expect(planRow(row('Kiran', 'k@work.com', 'GRE', { storeText: 'VJ Rohru' }), undefined, facts()).kind).toBe('add');
   });
 });
 
