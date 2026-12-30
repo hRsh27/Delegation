@@ -295,7 +295,7 @@ export const getById = async (id: string, user: AccessTokenPayload) => {
     const instance = await getPopulatedInstanceById(id)
     if (!instance) throw AppError.notFound("Checklist instance not found")
     await assertCanView(instance, user)
-    if (isOwnScopeRole(user.role) && runNoun(instance) === "checklist" && missedTooLongAgo(instance)) throw AppError.forbidden("This checklist closed before it was finished, so only an Admin or PC can open it now.")
+    if (isOwnScopeRole(user.role) && missedTooLongAgo(instance)) throw AppError.forbidden(`This ${runNoun(instance)} closed before it was finished, so only an Admin or PC can open it now.`)
     const [labels, canCompleteAsHead] = await Promise.all([runLabels(instance.storeId, instance.assigneeIds), mayCompleteAsHead(instance, user)])
     return { ...instance, ...labels, canCompleteAsHead }
 }

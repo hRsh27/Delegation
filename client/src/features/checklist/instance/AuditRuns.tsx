@@ -33,6 +33,9 @@ const FIGURES: readonly StatusFigureItem<Figure>[] = [
   { key: 'AVERAGE', kind: 'total', look: { icon: Star, tone: 'primary' }, label: 'Average marks', short: 'Marks', help: 'The average score. A missed audit counts as 0%, for audits from 31 Dec 2026 on.', fixed: true },
 ];
 
+/** Staff see a missed audit for one day, so the average has to say what it still counts. */
+const OWN_FIGURES = FIGURES.map((figure) => figure.key === 'AVERAGE' ? { ...figure, help: 'Your average score. Audits you missed count as 0%, also the older ones that are not listed here.' } : figure);
+
 const labelOf = <V extends string>(choices: readonly { value: V; label: string }[], value: V | undefined) => choices.find((c) => c.value === value)?.label;
 
 interface AuditRunsProps {
@@ -79,6 +82,7 @@ export const AuditRuns = ({ filters, lookups, grouped }: AuditRunsProps) => {
   const sorted = runs.sort !== 'recent';
   const clearAll = () => { setSearch(''); reset(); };
 
+  const items = ownOnly ? OWN_FIGURES : FIGURES;
   const total = data?.meta.total ?? 0;
   const empty = (
     <EmptyState
@@ -92,7 +96,7 @@ export const AuditRuns = ({ filters, lookups, grouped }: AuditRunsProps) => {
   return (
     <>
       <StatusFigureStats
-        items={FIGURES}
+        items={items}
         counts={{ ALL: figures?.total ?? 0, COMPLETED: figures?.finished ?? 0, DUE: figures?.due ?? 0, OVERDUE: figures?.overdue ?? 0, AVERAGE: 0 }}
         display={{ AVERAGE: figures?.averagePct == null ? '-' : `${figures.averagePct}%` }}
         active={(runs.status as Figure | undefined) ?? 'ALL'}

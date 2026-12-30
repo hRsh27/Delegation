@@ -570,6 +570,33 @@ describe("audits", () => {
             expect(before.data.map((r) => r.scoresZero)).toEqual([false, false])
         })
 
+        it("leaves the history of its own person after a day, while the averages keep counting it", async () => {
+            const name = `Kept average ${createId()}`
+            const full = await fill(await create({ name, scoringMode: "POINTS" }), ["YES", "YES", "NO"])
+            const missed = (await runOf(await create({ name, scoringMode: "POINTS" }))).id
+            const day = MISSED_AUDITS_COUNT_FROM
+            await Promise.all([place(full, day), place(missed, day)])
+            const read = async (who: "worker" | "pc", path = "") => (await call(who, "get", `/checklist-instances/audits${path}?${new URLSearchParams({ storeId, q: name, from: day, to: day }).toString()}`)).body
+            const closeAgo = (days: number) => db.update(checklistInstances).set({ periodEnd: new Date(Date.now() + 330 * 60_000 - days * 86_400_000 - 60_000) }).where(eq(checklistInstances.id, missed))
+            const ids = (body: { data: { id: string }[] }) => body.data.map((r) => r.id).sort()
+
+            await closeAgo(0)
+            expect(ids(await read("worker"))).toEqual([full, missed].sort())
+
+            await closeAgo(1)
+            const own = await read("worker")
+            expect(ids(own)).toEqual([full])
+            expect(own.audits).toHaveLength(1)
+            expect(own.figures).toEqual({ total: 1, finished: 1, due: 0, overdue: 0, averagePct: 50 })
+            expect((await read("worker", "/board")).data).toEqual([expect.objectContaining({ total: 1, filled: 1, missed: 0, averagePct: 100 })])
+            expect((await call("worker", "get", `/checklist-instances/${missed}`)).status).toBe(403)
+
+            const all = await read("pc")
+            expect(ids(all)).toEqual([full, missed].sort())
+            expect(all.figures).toMatchObject({ total: 2, finished: 1, overdue: 1, averagePct: 50 })
+            expect((await call("pc", "get", `/checklist-instances/${missed}`)).status).toBe(200)
+        })
+
         it("is not one that can still be filled, or one that fell on a holiday", async () => {
             const definitionId = await create({ scoringMode: "POINTS" })
             const run = await runOf(definitionId)
