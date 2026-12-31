@@ -12,7 +12,7 @@ export interface RemarkEntry {
   name: string;
   at: string;
   text: string;
-  /** Photos sent with it. */
+  /** Photos and files sent with it. */
   media?: ReactNode;
 }
 
@@ -50,8 +50,8 @@ export const RemarksSection = ({ remarks, composer, notice }: RemarksSectionProp
                   <span className="font-display font-semibold text-text">{name}</span>
                   <time dateTime={at} className="tabular-nums text-text-muted">{formatDayTime(new Date(at))}</time>
                 </p>
-                <p className="text-sm leading-relaxed whitespace-pre-wrap break-words text-text-secondary select-text">{text}</p>
-                {media}
+                {text && <p className="text-sm leading-relaxed whitespace-pre-wrap break-words text-text-secondary select-text">{text}</p>}
+                {media && <div className="pt-1 empty:hidden">{media}</div>}
               </div>
             </li>
           ))}

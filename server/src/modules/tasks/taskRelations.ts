@@ -1,6 +1,6 @@
 import type { TagSummary } from "../tags/tagSummary.js"
 import { db } from "../../config/db.js"
-import { taskAdditionalAssignees, taskComments, taskStatusUpdates, tags, taskTags, taskReviewers } from "../../db/schema/index.js"
+import { taskAdditionalAssignees, taskAttachments, taskCommentAttachments, taskComments, taskStatusUpdates, tags, taskTags, taskReviewers } from "../../db/schema/index.js"
 import { users } from "../../db/schema/core.js"
 import { and, eq, inArray, asc, desc } from "drizzle-orm"
 
@@ -122,8 +122,15 @@ export const loadStatusUpdates = async (taskId: string) => {
     return rows.map((r) => ({ ...r.update, changedByUser: r.changedByUser }));
 };
 
+/** Every remark, newest first, with the files sent along. The files are the delegation's own rows, so removing one takes it off both. */
 export const loadRemarks = async (taskId: string) => {
-    const rows = await db.select({
+    const sentFiles = db.select({ remarkId: taskComments.id, file: taskAttachments })
+        .from(taskComments)
+        .innerJoin(taskCommentAttachments, eq(taskCommentAttachments.commentId, taskComments.id))
+        .innerJoin(taskAttachments, and(eq(taskAttachments.taskId, taskComments.taskId), eq(taskAttachments.url, taskCommentAttachments.url)))
+        .where(eq(taskComments.taskId, taskId))
+        .orderBy(asc(taskCommentAttachments.id));
+    const remarkRows = db.select({
         remark: { id: taskComments.id, body: taskComments.body, taskId: taskComments.taskId, authorId: taskComments.authorId, createdAt: taskComments.createdAt },
         author: { id: users.id, email: users.email, firstName: users.firstName, role: users.role },
     })
@@ -131,7 +138,8 @@ export const loadRemarks = async (taskId: string) => {
         .leftJoin(users, eq(taskComments.authorId, users.id))
         .where(eq(taskComments.taskId, taskId))
         .orderBy(desc(taskComments.createdAt));
-    return rows.map((r) => ({ ...r.remark, author: r.author }));
+    const [rows, files] = await Promise.all([remarkRows, sentFiles]);
+    return rows.map((r) => ({ ...r.remark, author: r.author, attachments: files.filter((f) => f.remarkId === r.remark.id).map((f) => f.file) }));
 };
 
 /** Why each of these is on hold now: the note of its latest move to on hold. */

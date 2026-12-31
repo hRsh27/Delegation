@@ -1,10 +1,12 @@
-import { createElement, useEffect, useState } from 'react';
+import { createElement, useEffect, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { attachmentIconFor, formatFileSize, isImageAttachment } from './taskAttachmentDisplay';
+import { attachmentIconFor, formatFileSize, isImageAttachment } from '../../features/tasks/taskAttachmentDisplay';
 
 interface StagedFileChipsProps {
   files: File[];
   onRemove: (index: number) => void;
+  /** One more tile at the end, such as another photo. */
+  trailing?: ReactNode;
 }
 
 const StagedImage = ({ file }: { file: File }) => {
@@ -24,7 +26,7 @@ const StagedImage = ({ file }: { file: File }) => {
 const StagedFileIcon = ({ type }: { type: string }) =>
   createElement(attachmentIconFor(type), { size: 20, className: 'text-text-light shrink-0', 'aria-hidden': true });
 
-export const StagedFileChips = ({ files, onRemove }: StagedFileChipsProps) => {
+export const StagedFileChips = ({ files, onRemove, trailing }: StagedFileChipsProps) => {
   if (!files.length) return null;
 
   return (
@@ -52,6 +54,7 @@ export const StagedFileChips = ({ files, onRemove }: StagedFileChipsProps) => {
           </button>
         </li>
       ))}
+      {trailing && <li className="size-18 shrink-0 sm:size-20">{trailing}</li>}
     </ul>
   );
 };

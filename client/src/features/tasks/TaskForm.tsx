@@ -18,7 +18,7 @@ import { useTagsQuery } from '../tags/hook';
 import { LabelsField } from '../tags/LabelsField';
 import { TaskDescriptionField } from './TaskDescriptionField';
 import { AttachFilesToolbar } from './AttachFilesToolbar';
-import { StagedFileChips } from './StagedFileChips';
+import { StagedFileChips } from '../../components/attachmentGrid';
 import { leadsDepartment } from '../../lib/departmentHead';
 import { useDepartmentsQuery, useDepartmentsWithHeadQuery } from '../tickets/hook';
 import { useAuth } from '../../context/AuthContext';

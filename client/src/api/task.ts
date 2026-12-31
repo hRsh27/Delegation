@@ -1,5 +1,5 @@
 import { shrinkImages } from '../lib/compressImage';
-import { apiFetch, type SummaryScope, type PendingApprovalPreview, type UploadProgress } from './http';
+import { apiFetch, apiUpload, type SummaryScope, type PendingApprovalPreview, type UploadProgress } from './http';
 import { fileParts, uploadKeepingCopy } from '../lib/persistentUpload';
 import { arrayField, withArrayDefaults, normalizeWith, n } from './normalize';
 import { taskChecklistDefaults, type TaskChecklist } from './taskChecklist';
@@ -35,6 +35,8 @@ export type TaskRemark = {
     authorId:  string;
     author:    { id: string; email: string; firstName: string; role: string } | null;
     createdAt: string;
+    /** Also among the delegation's own files, under the same ids. */
+    attachments: TaskAttachment[];
 };
 
 export type TaskPerson = { id: string; email: string; firstName: string; lastName?: string | null; role: string };
@@ -351,8 +353,14 @@ export const taskApi = {
 
     getOne: (id: string) => apiFetch<ApiResponse<Task>>(`/tasks/${id}`).then(r => normalizeTask(r.data)),
 
-    addRemark: (id: string, body: string) =>
-        apiFetch<ApiResponse<TaskRemark>>(`/tasks/${id}/comments`, { method: 'POST', body: JSON.stringify({ body }) }).then(r => r.data),
+    addRemark: async (id: string, { text, files }: { text: string; files: File[] }, onProgress?: UploadProgress) => {
+        const path = `/tasks/${id}/comments`;
+        if (!files.length) return apiFetch<ApiResponse<TaskRemark>>(path, { method: 'POST', body: JSON.stringify({ body: text }) }).then(r => r.data);
+        const form = new FormData();
+        form.append('body', text);
+        for (const file of await shrinkImages(files)) form.append('files', file);
+        return apiUpload<ApiResponse<TaskRemark>>(path, form, onProgress).then(r => r.data);
+    },
 
     getSummary: (scope: SummaryScope = 'mine'): Promise<TaskSummary> =>
         apiFetch<ApiResponse<TaskSummary>>(`/tasks/summary?scope=${scope}`).then(r => r.data),

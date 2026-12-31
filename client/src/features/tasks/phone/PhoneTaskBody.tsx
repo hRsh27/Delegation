@@ -43,6 +43,8 @@ export const PhoneTaskBody = ({
 
       <div className={SECTION_CLASS}>{notes}</div>
 
+      {hasFiles && !filesFirst && <div className={SECTION_CLASS}>{files}</div>}
+
       <div className={SECTION_CLASS}>{remarks}</div>
 
       {task.checklists?.map((checklist) => (
@@ -56,8 +58,6 @@ export const PhoneTaskBody = ({
           workerIds={taskAssigneeIds(task)}
         />
       ))}
-
-      {hasFiles && !filesFirst && <div className={SECTION_CLASS}>{files}</div>}
 
       <section aria-label="Delegation details" className="bg-surface pl-4">
         <PhoneTaskFacts task={task} departmentName={departmentName} currentUserId={currentUserId} nameOf={nameOf} />
