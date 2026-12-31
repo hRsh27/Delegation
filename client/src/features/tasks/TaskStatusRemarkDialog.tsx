@@ -5,7 +5,7 @@ import { StatusRemarkDialog } from '../../components/statusRemarkDialog';
 import { UploadProgress } from '../../components/uploadProgress';
 import { TASK_FILE_RULE, screenFiles } from '../../lib/attachmentRules';
 import { AttachFilesToolbar } from './AttachFilesToolbar';
-import { StagedFileChips } from './StagedFileChips';
+import { StagedFileChips } from '../../components/attachmentGrid';
 import { StatusChip, type StatusChipStatus } from '../../components';
 import { STATUS_LABEL } from './taskDisplay';
 import { confirmLabelFor, moveKindOf, quickMoveRemark, type MoveKind } from './taskStatusModel';

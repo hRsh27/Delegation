@@ -78,6 +78,41 @@ describe.each([
     })
 })
 
+describe("a photo sent with a remark", () => {
+    const read = async () => (await as("raiser", request(app).get(`/tasks/${taskId}`))).body.data as {
+        attachments: { id: string }[]
+        comments: { body: string; attachments: { id: string; originalFilename: string }[] }[]
+    }
+
+    it("keeps the order they were picked in", async () => {
+        const names = ["c.pdf", "a.pdf", "d.pdf", "b.pdf"]
+        const req = as("raiser", request(app).post(`/tasks/${taskId}/comments`)).field("body", "Four bills")
+        for (const name of names) req.attach("files", Buffer.from(`%PDF-1.4 ${name}`), { filename: name, contentType: "application/pdf" })
+        expect((await req).status).toBe(201)
+
+        const { comments } = await read()
+        const files = comments.find((c) => c.body === "Four bills")!.attachments
+        expect(files.map((f) => f.originalFilename)).toEqual(names)
+        for (const { id } of files) await as("raiser", request(app).delete(`/task-attachments/${id}`))
+    })
+
+    it("needs no words, shows under the remark, and goes from both places when removed", async () => {
+        const sent = await as("worker", request(app).post(`/tasks/${taskId}/comments`)).attach("files", Buffer.from("%PDF-1.4 test"), { filename: "bill.pdf", contentType: "application/pdf" })
+        expect(sent.status).toBe(201)
+
+        const before = await read()
+        const file = before.comments.flatMap((c) => c.attachments)[0]!
+        expect(file.originalFilename).toBe("bill.pdf")
+        expect(before.attachments.map((a) => a.id)).toEqual([file.id])
+        expect(await toldTo("raiser", "TASK_COMMENT")).toContain('worker on "Repair the shutter": added a file')
+
+        expect((await as("worker", request(app).delete(`/task-attachments/${file.id}`))).status).toBe(200)
+        const after = await read()
+        expect(after.attachments).toEqual([])
+        expect(after.comments.flatMap((c) => c.attachments)).toEqual([])
+    })
+})
+
 describe("putting a delegation on hold", () => {
     const hold = (statusRemark?: string) => as("worker", request(app).patch(`/tasks/${taskId}`)).send({ status: "on_hold", statusRemark })
 

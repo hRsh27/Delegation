@@ -64,7 +64,7 @@ const HistoryPreview = ({ statusUpdates }: { statusUpdates: Ticket['statusUpdate
 const PHOTO_BUTTON_CLASS =
   'inline-flex items-center justify-center gap-1.5 t-meta font-display font-semibold px-3 h-9 pointer-coarse:h-11 rounded-lg border border-border text-text-secondary bg-surface hover:border-primary-400 hover:text-primary-700 cursor-pointer transition-colors duration-150 focus-within:ring-2 focus-within:ring-primary-500/40 [&_svg]:text-primary-600 dark:[&_svg]:text-primary-300';
 
-export const PhotoAttachments = ({
+const PhotoAttachments = ({
   photos, onAddPhotos, onRemovePhoto,
 }: {
   photos: File[];

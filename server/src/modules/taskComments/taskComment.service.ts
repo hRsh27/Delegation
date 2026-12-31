@@ -81,8 +81,9 @@ export const taskCommentService = {
             });
 
             if (attachments.length) {
+                // Numbered, so they are shown in the order they were picked.
                 await tx.insert(taskCommentAttachments).values(
-                    attachments.map((a) => ({ ...a, commentId })),
+                    attachments.map((a, i) => ({ ...a, id: `${commentId}-${i}`, commentId })),
                 );
 
                 await tx.insert(taskAttachments).values(

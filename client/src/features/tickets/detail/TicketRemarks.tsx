@@ -1,12 +1,12 @@
-import { useState } from 'react';
 import { History } from 'lucide-react';
 import { IconChip } from '../../../components';
 import { RemarkComposer, RemarksSection } from '../../../components/remarks';
 import { freshnessOf, lastWorkTouchOf, timeAgo } from '../../../lib/ticketProgress';
 import { useSharedNow } from '../../../lib/useSharedNow';
-import type { CaptureMethod, Ticket } from '../../../api/ticket';
+import { ticketPhotoRule } from '../../../lib/attachmentRules';
+import { usePublicSettingsQuery } from '../../../lib/maintenance';
+import type { Ticket } from '../../../api/ticket';
 import { useAddTicketRemarkMutation, useTicketProgressMutation } from '../hook';
-import { PhotoAttachments } from '../TicketStatusRemarkDialog';
 import { StatusPhotos } from './StatusPhotos';
 import { ticketRemarks } from './ticketRemarks';
 
@@ -15,38 +15,21 @@ const QUICK_UPDATES = ['About half done', 'Waiting for a reply', 'Almost finishe
 /** The person doing the work can send photos too, and it counts as a sign that the work is moving. */
 const WorkerComposer = ({ ticketId }: { ticketId: string }) => {
   const post = useTicketProgressMutation(ticketId);
-  const [photos, setPhotos] = useState<File[]>([]);
-  const [captureMethod, setCaptureMethod] = useState<CaptureMethod>('GALLERY');
-
-  const send = async (remark: string) => {
-    await post.mutateAsync({ remark, captureMethod: photos.length ? captureMethod : undefined, files: photos });
-    setPhotos([]);
-  };
-
+  const { data: settings } = usePublicSettingsQuery();
   return (
     <RemarkComposer
+      attach={{ rule: ticketPhotoRule(settings), photosOnly: true }}
+      needsText
       isSending={post.isPending}
-      onSend={send}
+      onSend={({ text, files, captureMethod }) => post.mutateAsync({ remark: text, files, captureMethod })}
       suggestions={QUICK_UPDATES}
-      hasExtras={photos.length > 0}
-      extras={(
-        <PhotoAttachments
-          photos={photos}
-          onAddPhotos={(files, method) => {
-            if (!files?.length) return;
-            setPhotos((was) => [...was, ...Array.from(files)]);
-            setCaptureMethod(method);
-          }}
-          onRemovePhoto={(at) => setPhotos((was) => was.filter((_, i) => i !== at))}
-        />
-      )}
     />
   );
 };
 
 const EveryoneComposer = ({ ticketId }: { ticketId: string }) => {
   const add = useAddTicketRemarkMutation(ticketId);
-  return <RemarkComposer isSending={add.isPending} onSend={add.mutateAsync} />;
+  return <RemarkComposer isSending={add.isPending} onSend={({ text }) => add.mutateAsync(text)} />;
 };
 
 interface TicketRemarksProps {
