@@ -10,15 +10,8 @@ export type ChecklistApprovalStage = "HOD" | "PC"
 
 export type StageAuthority = { asHead: boolean; asFinal: boolean }
 
-export type StageOutcome = "MOVE_TO_PC" | "FINAL" | "FORBIDDEN"
-
-export const approveOutcome = (stage: ChecklistApprovalStage, authority: StageAuthority): StageOutcome => {
-    if (authority.asFinal) return "FINAL"
-    if (stage === "HOD" && authority.asHead) return "MOVE_TO_PC"
-    return "FORBIDDEN"
-}
-
-export const canSendBackAt = (stage: ChecklistApprovalStage, authority: StageAuthority): boolean =>
+/** Approving and sending back follow one rule, and either one ends the wait: a head's approval never goes on to the PC. */
+export const canDecideAt = (stage: ChecklistApprovalStage, authority: StageAuthority): boolean =>
     authority.asFinal || (stage === "HOD" && authority.asHead)
 
 export const stageOf = (instance: { approvalStage: ChecklistApprovalStage | null }): ChecklistApprovalStage =>

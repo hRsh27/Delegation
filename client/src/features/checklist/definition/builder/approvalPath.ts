@@ -3,9 +3,9 @@ import type { ChecklistResponseMode } from '../../../../api/checklistDefinitions
 import type { Department } from '../../../../api/departments';
 
 export interface ApprovalPath {
-  /** Department heads who check it before the final approval. */
+  /** Department heads who approve it. Any one of them is enough. */
   headIds: string[];
-  /** Some or all of the checklists have no head to check them, so they go straight to the final approval. */
+  /** Some or all of the checklists have no head to approve them, so they wait for a PC or Admin. */
   skipsHead: 'never' | 'sometimes' | 'always';
   /** Departments that have no head at all, for the checklists that skip this. */
   headlessDepartmentIds: string[];
@@ -56,7 +56,7 @@ export const headDepartmentsOf = (departments: readonly Pick<Department, 'id' | 
   }));
 };
 
-/** Follows the server's rule: a head of the people's department checks first, unless they fill that checklist in too or a PC does. */
+/** Follows the server's rule: a head of the people's department approves it, unless they fill that checklist in too or a PC does. */
 export const approvalPathOf = (
   { assigneeIds, reviewerIds, responseMode, storeCount, headDepartments = OWN_HEADS_ONLY }: ApprovalPathInput,
   users: readonly AssignableUser[],

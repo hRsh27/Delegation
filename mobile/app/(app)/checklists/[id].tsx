@@ -347,7 +347,7 @@ export default function ChecklistInstanceDetail() {
   const confirmSubmit = () =>
     Alert.alert(
       "Submit for approval?",
-      "It goes to your department head first, then PC. You can take it back within 10 minutes.",
+      "It goes to your department head, or to PC if there is none. You can take it back within 10 minutes.",
       [
         { text: "Check again", style: "cancel" },
         { text: "Submit", onPress: () => submitRun.mutate() },
@@ -395,7 +395,7 @@ export default function ChecklistInstanceDetail() {
               {canTakeBack
                 ? `You can take it back for ${minutesLeft} more ${minutesLeft === 1 ? "minute" : "minutes"}.`
                 : instance.approvalStage === "HOD"
-                  ? "With your department head. Then PC gives the final OK."
+                  ? "With your department head."
                   : instance.hodApprovedAt ? "Head approved. Waiting for PC." : "Waiting for PC."}
             </Text>
           </View>
