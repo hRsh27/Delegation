@@ -1,22 +1,14 @@
-import { Columns3, Flag, Building2, Users, type LucideIcon } from 'lucide-react';
 import { STATUS_LABEL, PRIORITY_MAP } from './taskDisplay';
 import type { Task } from '../../api/task';
 
 export type BoardGroupBy = 'status' | 'priority' | 'department' | 'assignee';
 
-export const BOARD_GROUP_LABEL: Record<BoardGroupBy, string> = {
-  status: 'Status',
-  priority: 'Priority',
-  department: 'Department',
-  assignee: 'Assignee',
-};
-
-export const BOARD_GROUP_ICON: Record<BoardGroupBy, LucideIcon> = {
-  status: Columns3,
-  priority: Flag,
-  department: Building2,
-  assignee: Users,
-};
+export const BOARD_GROUP_OPTIONS: { value: BoardGroupBy; label: string }[] = [
+  { value: 'status', label: 'Status' },
+  { value: 'priority', label: 'Priority' },
+  { value: 'department', label: 'Department' },
+  { value: 'assignee', label: 'Person' },
+];
 
 export interface BoardColumn {
   key: string;

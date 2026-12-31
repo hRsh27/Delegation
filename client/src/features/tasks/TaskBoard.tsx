@@ -56,6 +56,7 @@ interface CardProps {
   isNewlyAssigned?: boolean;
   onMove?: (task: Task, toStatus: Task['status']) => void;
   movable: boolean;
+  showStatus: boolean;
 }
 
 const DraggableCard = ({ task, movable, ...cardProps }: CardProps) => {
@@ -146,6 +147,7 @@ const Column = memo(({ columnKey, label, tasks, isDropTarget, fillsRow, assignee
                   isNewlyAssigned={newlyAssignedTaskIds?.has(task.id)}
                   onMove={movable ? onMove : undefined}
                   movable={movable}
+                  showStatus={!isDropTarget}
                 />
               </BoardCardSlot>
             );
