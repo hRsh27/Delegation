@@ -136,6 +136,7 @@ export const checklistDefinitionService = {
         if (!scope) return { data: [], meta: buildDefinitionsMeta(p, 0) }
         const conditions = [...scope]
         if (filter.isActive !== undefined) conditions.push(eq(checklistDefinitions.isActive, filter.isActive))
+        if (filter.audit !== undefined) conditions.push(eq(checklistDefinitions.scoringMode, filter.audit ? "POINTS" : "RULE"))
         if (filter.draft !== undefined) {
             conditions.push(filter.draft ? and(eq(checklistDefinitions.isActive, false), noAssigneesExpr)! : sql`NOT (${checklistDefinitions.isActive} = 0 AND ${noAssigneesExpr})`)
         }
@@ -154,16 +155,17 @@ export const checklistDefinitionService = {
     async summary(filter: DefinitionScopeFilter) {
         return cached(cacheKey("checklist-definitions-summary", filter.storeId, filter.departmentId, filter.assigneeId, filter.recurrence, filter.search, filter.createdFrom, filter.createdTo), 15, async () => {
             const scope = await scopeConditionsFor(filter)
-            if (!scope) return { total: 0, active: 0, draft: 0, paused: 0 }
+            if (!scope) return { total: 0, active: 0, draft: 0, paused: 0, audit: 0 }
             const [row] = await db.select({
                 total: sql<number>`COUNT(*)`,
                 active: sql<number>`SUM(CASE WHEN ${checklistDefinitions.isActive} = 1 THEN 1 ELSE 0 END)`,
                 draft: sql<number>`SUM(CASE WHEN ${checklistDefinitions.isActive} = 0 AND ${noAssigneesExpr} THEN 1 ELSE 0 END)`,
+                audit: sql<number>`SUM(CASE WHEN ${checklistDefinitions.scoringMode} = 'POINTS' THEN 1 ELSE 0 END)`,
             }).from(checklistDefinitions).where(and(...scope))
             const total = Number(row?.total ?? 0)
             const active = Number(row?.active ?? 0)
             const draft = Number(row?.draft ?? 0)
-            return { total, active, draft, paused: Math.max(0, total - active - draft) }
+            return { total, active, draft, paused: Math.max(0, total - active - draft), audit: Number(row?.audit ?? 0) }
         })
     },
 

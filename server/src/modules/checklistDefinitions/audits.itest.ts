@@ -449,6 +449,19 @@ describe("audits", () => {
         expect(await listed("")).toEqual(expect.arrayContaining([checklist, full]))
     })
 
+    it("lists only the audits among the recurring checklists, and counts them", async () => {
+        const name = `Pick ${createId().slice(0, 6)}`
+        const running = await create({ name: `${name} audit`, scoringMode: "POINTS" })
+        const paused = await create({ name: `${name} paused audit`, scoringMode: "POINTS" })
+        const plain = await create({ name: `${name} list` })
+        expect((await call("admin", "patch", `/checklist-definitions/${paused}/active`).send({ isActive: false })).status).toBe(200)
+
+        const listed = async (query: string) => ((await call("pc", "get", `/checklist-definitions?search=${name}&${query}`)).body.data as { id: string }[]).map((d) => d.id).sort()
+        expect(await listed("audit=true")).toEqual([running, paused].sort())
+        expect(await listed("audit=false")).toEqual([plain])
+        expect((await call("pc", "get", `/checklist-definitions/summary?search=${name}`)).body.data).toEqual({ total: 3, active: 2, draft: 0, paused: 1, audit: 2 })
+    })
+
     it("shows staff their own audits in the history and nobody else's, whoever they ask for", async () => {
         const mine = await fill(await create({ name: "Mine to fill", scoringMode: "POINTS" }), ["YES", "NO", "NO"])
         const theirs = await runOf(await create({ name: "Someone else's", scoringMode: "POINTS", assigneeIds: [ids.admin] }))

@@ -5,7 +5,7 @@ import { groupStores, sumOf, type StoreGroup } from '../storeBoard/groupStores';
 export type AuditGroup = StoreGroup<AuditBoardEntry> & AuditCounts;
 
 /** The average over every audit with a score, so a store with more of them weighs more. */
-const averageOf = (entries: readonly AuditBoardEntry[]): number | null => {
+export const averageOf = (entries: readonly AuditBoardEntry[]): number | null => {
   const scored = sumOf(entries, 'scored');
   if (!scored) return null;
   return Math.round((entries.reduce((sum, e) => sum + (e.averagePct ?? 0) * e.scored, 0) / scored) * 10) / 10;

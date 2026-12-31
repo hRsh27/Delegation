@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { invalidateScoreCaches } from '../../../lib/queryHelpers';
 import { useDebouncedValue } from '../../../lib/useDebouncedValue';
@@ -31,6 +31,9 @@ import { ChecklistToolsMenu } from './list/ChecklistToolsMenu';
 import { NewChecklistMenu } from './list/NewChecklistMenu';
 import { PERIOD_KEYS, SORT_KEYS, STATUS_KEYS, STATUS_QUERY, periodStartIso, type ListFilters, type StatusFilter } from './list/listOptions';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
+import { isPointsScored } from '../pointsScore';
+import { DEFAULT_DAYS } from '../instance/useAuditHistoryFilters';
+import { useAuditScores } from './useAuditScores';
 import { ChecklistDefinitionRows, ChecklistDefinitionTable } from './ChecklistDefinitionViews';
 import { checklistDefinitionApi, type ChecklistRecurrence } from '../../../api/checklistDefinitions';
 
@@ -131,6 +134,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
   const isLoadingList = isPending && !preview;
   const [quick, setQuick] = useState<{ id: string; tab: 'scores' | 'edit' } | null>(null);
   const openEditor = useCallback((id: string) => setQuick({ id, tab: 'edit' }), []);
+  const auditScores = useAuditScores(storeId, status === 'audit' || definitions.some(isPointsScored));
   const quickDefinition = useMemo(() => (quick ? definitions.find((d) => d.id === quick.id) ?? null : null), [definitions, quick]);
   const filters: ListFilters = { recurrence, store: storeId, department: departmentId, user: assigneeId, period, sort, group: groupByStore };
   const activeFilterCount = [period !== 'all', recurrence !== 'all', groupByStore, storeId, departmentId, assigneeId].filter(Boolean).length;
@@ -148,6 +152,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
     active: statusSummary?.active ?? 0,
     draft: statusSummary?.draft ?? 0,
     paused: statusSummary?.paused ?? 0,
+    audit: statusSummary?.audit ?? 0,
   }), [instantCounts, statusSummary]);
   const statusCounts = { ...listedCounts, draft: listedCounts.draft + unfinished.length };
   const showUnfinished = status === 'draft' && unfinished.length > 0 && !selectMode;
@@ -350,6 +355,12 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
         </div>
       )}
 
+      {status === 'audit' && definitions.length > 0 && (
+        <p className="t-meta text-text-muted">
+          Scores from the last {DEFAULT_DAYS} days. <Link to="/checklists/audit-history" viewTransition className="font-semibold text-primary-700 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300">Audit history</Link> has every date.
+        </p>
+      )}
+
       {isError && (
         <InlineError message="We couldn't load your checklists. Check your connection and try again." onRetry={() => refetch()} />
       )}
@@ -367,7 +378,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
           isFiltered ? (
             <EmptyState
               icon={ClipboardList}
-              title={`No ${status === 'all' ? '' : `${status} `}${recurrence === 'all' ? '' : `${RECURRENCE_LABEL[recurrence].toLowerCase()} `}checklists`}
+              title={`No ${status === 'all' || status === 'audit' ? '' : `${status} `}${recurrence === 'all' ? '' : `${RECURRENCE_LABEL[recurrence].toLowerCase()} `}${status === 'audit' ? 'audits' : 'checklists'}`}
               description="Try another tab, or clear the filters."
               action={{ label: 'Clear filters', onClick: clearFilters }}
             />
@@ -387,7 +398,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
 
         {hasRows && view === 'table' && (
           <div className="hidden sm:block" aria-busy={isRefreshing}>
-            <ChecklistDefinitionTable lead={showUnfinished && <UnfinishedRows drafts={unfinished} storeNames={storeNames} onOpen={openDraft} />} definitions={definitions} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
+            <ChecklistDefinitionTable auditScores={auditScores} auditsOnly={status === 'audit'} lead={showUnfinished && <UnfinishedRows drafts={unfinished} storeNames={storeNames} onOpen={openDraft} />} definitions={definitions} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
           </div>
         )}
 
@@ -406,11 +417,11 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
                     <h3 className="t-card font-display font-bold text-text">{section.name}</h3>
                     <span className="t-meta font-display text-text-muted">{plural(section.defs.length, 'checklist')}</span>
                   </div>
-                  <ChecklistDefinitionRows definitions={section.defs} people={peopleFaces} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
+                  <ChecklistDefinitionRows definitions={section.defs} auditScores={auditScores} people={peopleFaces} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
                 </div>
               ))}
             </>) : (
-              <ChecklistDefinitionRows lead={unfinishedCards} definitions={definitions} people={peopleFaces} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
+              <ChecklistDefinitionRows auditScores={auditScores} lead={unfinishedCards} definitions={definitions} people={peopleFaces} storeNames={storeNames} selectionMode={selectMode} selection={selection} onToggleSelected={toggleSelected} onOpen={openEditor} />
             )}
           </div>
         )}
@@ -428,7 +439,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
         </Button>
       )}
 
-      <ChecklistQuickView definition={quickDefinition} initialTab={quick?.tab} onClose={() => setQuick(null)} />
+      <ChecklistQuickView definition={quickDefinition} auditScores={quickDefinition ? auditScores?.get(quickDefinition.id) : undefined} initialTab={quick?.tab} onClose={() => setQuick(null)} />
 
       {showExport && (
         <ExportDialog

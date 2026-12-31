@@ -4,7 +4,9 @@ import { cn } from '@/lib/utils';
 import { AvatarStack, DepartmentChip } from '../../../components';
 import { TABLE_FRAME_CLASS, TH_CLASS, TH_CORNER_CLASS, TD_CLASS, TR_CLASS, TD_STICKY_CLASS, NUM_CLASS, FIRST_COL_WIDTH_CLASS } from '../../../components/dataTable';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
-import { plural, smallRateToneClass } from '../checklistDisplay';
+import { complianceToneClass, plural, smallRateToneClass } from '../checklistDisplay';
+import { isPointsScored } from '../pointsScore';
+import type { AuditScores } from './auditScores';
 import { CHECKLIST_CARD_CLASS, CHECKLIST_CARD_GRID, CHECKLIST_CARD_TITLE_CLASS, CHECKLIST_DRAFT_CARD, onCardPress } from './checklistCard';
 import { DefinitionActions, DefinitionMenu, NobodyYet } from './DefinitionActions';
 import { storesLabel } from './list/storesLabel';
@@ -27,6 +29,10 @@ export interface DefinitionViewProps {
   selection: ReadonlySet<string>;
   onToggleSelected: (id: string) => void;
   onOpen: (id: string) => void;
+  /** The scores of the audits among them, by id. Undefined while they load. */
+  auditScores?: ReadonlyMap<string, AuditScores>;
+  /** Only audits are listed, so the table has a column for each score. */
+  auditsOnly?: boolean;
   /** Cards or rows that come before the checklists. */
   lead?: ReactNode;
 }
@@ -46,6 +52,25 @@ const SelectBox = ({ selected, label }: { selected: boolean; label: string }) =>
 );
 
 const rateOf = (d: ChecklistDefinition): number | null => d.currentRate ?? d.completionRate;
+
+const auditTone = (value: number | null) => (value === null ? 'text-text-muted' : complianceToneClass(value));
+const scoreText = (value: number | null | undefined) => (value == null ? '–' : `${value}%`);
+
+/** What an audit scored and how often it was filled, side by side. */
+const AuditFigures = ({ scores }: { scores: AuditScores | undefined }) => (
+  <dl className="flex gap-2 sm:gap-5">
+    {([['Audit', scores?.auditScore ?? null], ['Fill', scores?.fillScore ?? null]] as const).map(([label, value]) => (
+      <div key={label} className="flex min-w-10 flex-col items-center sm:items-end">
+        <dd className={cn('order-1 t-card font-display font-bold tabular-nums', auditTone(value))}>{scoreText(value)}</dd>
+        <dt className="order-2 whitespace-nowrap t-meta text-text-muted">{label}<span className="max-sm:sr-only"> score</span></dt>
+      </div>
+    ))}
+  </dl>
+);
+
+const ScoreCell = ({ value }: { value: number | null | undefined }) => (
+  <td className={cn(TD_CLASS, NUM_CLASS, 'font-bold', auditTone(value ?? null))}>{scoreText(value)}</td>
+);
 
 const RateText = ({ value }: { value: number | null }) =>
   value === null
@@ -78,7 +103,7 @@ const NameCell = ({ definition, selectionMode, selected, onToggle, onOpen }: {
   </div>
 );
 
-const TableRow = memo(({ definition, storeNames, selectionMode, selected, onToggle, onOpen }: { definition: ChecklistDefinition; storeNames: ReadonlyMap<string, string>; selectionMode: boolean; selected: boolean; onToggle: (id: string) => void; onOpen: (id: string) => void }) => {
+const TableRow = memo(({ definition, scores, auditsOnly, storeNames, selectionMode, selected, onToggle, onOpen }: { definition: ChecklistDefinition; scores?: AuditScores; auditsOnly: boolean; storeNames: ReadonlyMap<string, string>; selectionMode: boolean; selected: boolean; onToggle: (id: string) => void; onOpen: (id: string) => void }) => {
   const { remove, isDeleting } = useDefinitionDelete(definition);
   const firstDepartment = definition.departmentNames[0];
   const moreDepartments = definition.departmentNames.length - 1;
@@ -105,17 +130,19 @@ const TableRow = memo(({ definition, storeNames, selectionMode, selected, onTogg
         )}
       </td>
       <td className={TD_CLASS}><StatusDot definition={definition} /></td>
-      <td className={cn(TD_CLASS, NUM_CLASS)}><RateText value={rateOf(definition)} /></td>
+      {auditsOnly
+        ? <><ScoreCell value={scores?.auditScore} /><ScoreCell value={scores?.fillScore} /></>
+        : <td className={cn(TD_CLASS, NUM_CLASS)}><RateText value={rateOf(definition)} /></td>}
       <td className={TD_CLASS}>{selectionMode ? null : <DefinitionActions definition={definition} onDelete={() => { void remove(); }} deleting={isDeleting} />}</td>
     </tr>
   );
 });
 TableRow.displayName = 'DefinitionTableRow';
 
-export const ChecklistDefinitionTable = memo(({ definitions, storeNames, selectionMode, selection, onToggleSelected, onOpen, lead }: DefinitionViewProps) => (
+export const ChecklistDefinitionTable = memo(({ definitions, auditScores, auditsOnly = false, storeNames, selectionMode, selection, onToggleSelected, onOpen, lead }: DefinitionViewProps) => (
   <div className={TABLE_FRAME_CLASS}>
     <table className="w-full min-w-[52rem] border-collapse">
-      <caption className="sr-only">Recurring checklists</caption>
+      <caption className="sr-only">{auditsOnly ? 'Audits' : 'Recurring checklists'}</caption>
       <thead>
         <tr>
           <th scope="col" className={cn(TH_CLASS, TH_CORNER_CLASS)}>Checklist</th>
@@ -124,14 +151,16 @@ export const ChecklistDefinitionTable = memo(({ definitions, storeNames, selecti
           <th scope="col" className={cn(TH_CLASS, 'text-right')}>Questions</th>
           <th scope="col" className={TH_CLASS}>Department</th>
           <th scope="col" className={TH_CLASS}>Status</th>
-          <th scope="col" className={cn(TH_CLASS, 'text-right')}>Completion</th>
+          {(auditsOnly ? ['Audit score', 'Fill score'] : ['Completion']).map((label) => (
+            <th key={label} scope="col" className={cn(TH_CLASS, 'text-right')}>{label}</th>
+          ))}
           <th scope="col" className={TH_CLASS}><span className="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody>
         {lead}
         {definitions.map((d) => (
-          <TableRow key={d.id} definition={d} storeNames={storeNames} selectionMode={selectionMode} selected={selection.has(d.id)} onToggle={onToggleSelected} onOpen={onOpen} />
+          <TableRow key={d.id} definition={d} scores={auditScores?.get(d.id)} auditsOnly={auditsOnly} storeNames={storeNames} selectionMode={selectionMode} selected={selection.has(d.id)} onToggle={onToggleSelected} onOpen={onOpen} />
         ))}
       </tbody>
     </table>
@@ -179,7 +208,7 @@ const AssigneeFaces = ({ ids, people }: { ids: readonly string[]; people?: Reado
   );
 };
 
-const ListRow = memo(({ definition, people, storeNames, selectionMode, selected, onToggle, onOpen }: { definition: ChecklistDefinition; people?: ReadonlyMap<string, AssigneeFace>; storeNames: ReadonlyMap<string, string>; selectionMode: boolean; selected: boolean; onToggle: (id: string) => void; onOpen: (id: string) => void }) => {
+const ListRow = memo(({ definition, scores, people, storeNames, selectionMode, selected, onToggle, onOpen }: { definition: ChecklistDefinition; scores?: AuditScores; people?: ReadonlyMap<string, AssigneeFace>; storeNames: ReadonlyMap<string, string>; selectionMode: boolean; selected: boolean; onToggle: (id: string) => void; onOpen: (id: string) => void }) => {
   const { remove, isDeleting } = useDefinitionDelete(definition);
   const state = definitionState(definition);
   const rate = rateOf(definition);
@@ -215,7 +244,7 @@ const ListRow = memo(({ definition, people, storeNames, selectionMode, selected,
         {state === 'draft' ? (selectionMode ? null : <NobodyYet definition={definition} />) : (
           <>
             <span className="hidden sm:flex"><AssigneeFaces ids={definition.assigneeIds} people={people} /></span>
-            <span className="ml-auto flex">{rate === null ? <span className="t-meta text-text-muted">No runs yet</span> : <CompletionRing value={rate} />}</span>
+            <span className="ml-auto flex">{isPointsScored(definition) ? <AuditFigures scores={scores} /> : rate === null ? <span className="t-meta text-text-muted">No runs yet</span> : <CompletionRing value={rate} />}</span>
           </>
         )}
       </div>
@@ -230,11 +259,11 @@ const ListRow = memo(({ definition, people, storeNames, selectionMode, selected,
 });
 ListRow.displayName = 'DefinitionListRow';
 
-export const ChecklistDefinitionRows = memo(({ definitions, people, storeNames, selectionMode, selection, onToggleSelected, onOpen, lead }: DefinitionViewProps) => (
+export const ChecklistDefinitionRows = memo(({ definitions, auditScores, people, storeNames, selectionMode, selection, onToggleSelected, onOpen, lead }: DefinitionViewProps) => (
   <ul className={CHECKLIST_CARD_GRID}>
     {lead}
     {definitions.map((d) => (
-      <ListRow key={d.id} definition={d} people={people} storeNames={storeNames} selectionMode={selectionMode} selected={selection.has(d.id)} onToggle={onToggleSelected} onOpen={onOpen} />
+      <ListRow key={d.id} definition={d} scores={auditScores?.get(d.id)} people={people} storeNames={storeNames} selectionMode={selectionMode} selected={selection.has(d.id)} onToggle={onToggleSelected} onOpen={onOpen} />
     ))}
   </ul>
 ));
