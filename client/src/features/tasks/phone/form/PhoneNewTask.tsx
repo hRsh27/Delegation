@@ -71,6 +71,7 @@ export const PhoneNewTask = ({
       <SheetContent
         ref={sheetRef}
         showCloseButton={false}
+        data-full-page
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
         className={cn(DETAIL_SHEET_CLASS, 'max-sm:border-l-0')}
       >

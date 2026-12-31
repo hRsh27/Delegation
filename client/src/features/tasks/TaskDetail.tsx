@@ -420,6 +420,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
     <Sheet open onOpenChange={(v) => { if (!v) leavePage(); }}>
       <SheetContent
         showCloseButton={false}
+        data-full-page
         ref={sheetRef}
         onInteractOutside={(e) => { if (dirty) e.preventDefault(); }}
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
