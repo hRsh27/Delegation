@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import { cn } from '@/lib/utils';
 import { RollingCount } from '../../components';
 import { TogglePill } from '../../components/slidingTabs';
@@ -19,7 +18,6 @@ interface QueueTabBarProps {
 
 /** The four queue sections as one pill bar. On phones it becomes four equal cells, label over count. */
 export const QueueTabBar = ({ tab, counts, onChange }: QueueTabBarProps) => {
-  const pillId = useId();
   return (
     <div role="tablist" aria-label="Review sections" className="flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto no-scrollbar rounded-full border border-border/60 bg-surface-hover/50 p-1 max-lg:w-full max-sm:grid max-sm:grid-cols-4 max-sm:rounded-2xl">
       {TABS.map(({ value, label, short }) => {
@@ -36,7 +34,7 @@ export const QueueTabBar = ({ tab, counts, onChange }: QueueTabBarProps) => {
               on ? 'text-text' : 'text-text-muted hover:text-text',
             )}
           >
-            {on && <TogglePill id={pillId} className="max-sm:rounded-xl" />}
+            {on && <TogglePill className="max-sm:rounded-xl" />}
             {short ? (
               <span className="relative z-10 max-w-full truncate">
                 <span className="sm:hidden" aria-hidden>{short}</span>

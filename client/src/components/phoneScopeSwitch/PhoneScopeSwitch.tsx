@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SlidingTabs, TogglePill } from '../slidingTabs';
@@ -11,7 +10,6 @@ interface PhoneScopeSwitchProps<T extends string> {
 }
 
 export const PhoneScopeSwitch = <T extends string>({ options, value, allValue, onChange }: PhoneScopeSwitchProps<T>) => {
-  const pillId = useId();
   const choose = (next: T) => onChange(next === value ? allValue : next);
   return (
     <>
@@ -30,7 +28,7 @@ export const PhoneScopeSwitch = <T extends string>({ options, value, allValue, o
                 on ? 'border-transparent text-white' : 'border-border/60 bg-surface text-text hover:border-border-hover',
               )}
             >
-              {on && <TogglePill id={pillId} solid className="-inset-px rounded-lg" />}
+              {on && <TogglePill solid className="-inset-px rounded-lg" />}
               <span className="relative z-10 line-clamp-2 text-center leading-tight">{shortLabel ?? label}</span>
             </button>
           );

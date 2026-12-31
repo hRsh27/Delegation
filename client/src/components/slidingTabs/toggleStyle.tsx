@@ -1,5 +1,6 @@
-import { m, useReducedMotion } from 'framer-motion';
+import { useLayoutEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
+import { reducedMotion } from '../../lib/reducedMotion';
 
 export const TOGGLE_TRACK = 'relative inline-flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-full bg-surface-hover/70 p-1 ring-1 ring-inset ring-border/50';
 
@@ -15,15 +16,46 @@ export const TOGGLE_ON_SOLID = 'text-white';
 
 export const TOGGLE_OFF = 'text-text-muted hover:text-text';
 
-const SPRING = { type: 'spring', stiffness: 520, damping: 40, mass: 0.7 } as const;
+const GLIDE: KeyframeAnimationOptions = { duration: 280, easing: 'cubic-bezier(0.3, 1.1, 0.5, 1)' };
+/** One pill going and the next arriving are the same step only this close together. */
+const SAME_STEP_MS = 100;
 
-export const TogglePill = ({ id, solid = false, className }: { id: string; solid?: boolean; className?: string }) => {
-  const reduce = useReducedMotion();
+/** Where the pill of each row of tabs last sat, measured from the row, so a page that moves or scrolls never moves the pill. */
+const lastPlace = new WeakMap<Element, { box: DOMRect; at: number }>();
+
+const placeIn = (row: Element, pill: Element) => {
+  const at = row.getBoundingClientRect();
+  const box = pill.getBoundingClientRect();
+  return new DOMRect(box.x - at.x + row.scrollLeft, box.y - at.y, box.width, box.height);
+};
+
+const glidePill = (pill: HTMLElement | null) => {
+  const row = pill?.parentElement?.parentElement;
+  if (!pill || !row) return;
+  const last = lastPlace.get(row);
+  lastPlace.delete(row);
+  const now = placeIn(row, pill);
+  let glide: Animation | undefined;
+  if (last && performance.now() - last.at < SAME_STEP_MS && last.box.width && now.width && !reducedMotion()) {
+    glide = pill.animate(
+      [{ transform: `translate(${last.box.x - now.x}px, ${last.box.y - now.y}px) scale(${last.box.width / now.width}, ${last.box.height / now.height})` }, { transform: 'none' }],
+      GLIDE,
+    );
+  }
+  return () => {
+    lastPlace.set(row, { box: placeIn(row, pill), at: performance.now() });
+    glide?.cancel();
+  };
+};
+
+/** The fill behind the picked tab. It glides over from the tab it was on. Goes straight inside the tab's button. */
+export const TogglePill = ({ solid = false, className }: { solid?: boolean; className?: string }) => {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => glidePill(ref.current), []);
   return (
-    <m.span
-      layoutId={id}
-      transition={reduce ? { duration: 0 } : SPRING}
-      className={cn('absolute inset-0 rounded-full', solid ? 'bg-primary-700 dark:bg-primary-600' : 'bg-surface ring-1 ring-border/60', className)}
+    <span
+      ref={ref}
+      className={cn('absolute inset-0 origin-top-left rounded-full', solid ? 'bg-primary-700 dark:bg-primary-600' : 'bg-surface ring-1 ring-border/60', className)}
       aria-hidden="true"
     />
   );
