@@ -1,5 +1,4 @@
-import { Check, Clock3, CornerUpLeft } from 'lucide-react';
-import { Button } from '../../components';
+import { Clock3 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const ROW_SURFACE = 'relative flex flex-col gap-2.5 p-3 sm:p-4 rounded-xl border bg-surface transition-[border-color,background-color] duration-150';
@@ -21,22 +20,4 @@ export const WaitingTag = ({ label, title, tone = 'normal' }: { label: string; t
     <span className="sr-only">{title}</span>
     <span aria-hidden="true">{label}</span>
   </span>
-);
-
-export const DecisionButtons = ({ onSendBack, onApprove, approveLabel = 'Approve', className }: { onSendBack: () => void; onApprove: () => void; approveLabel?: string; className?: string }) => (
-  <div className={cn('flex flex-wrap items-center justify-end gap-2', className)}>
-    <Button
-      size="sm"
-      variant="outline"
-      className="h-11 px-4 t-meta border-danger/30 text-danger hover:bg-danger/10 hover:border-danger/50 hover:text-danger"
-      onClick={onSendBack}
-    >
-      <CornerUpLeft size={14} aria-hidden />
-      Send back
-    </Button>
-    <Button size="sm" className="h-11 px-4 t-meta bg-success-strong text-white hover:bg-success-strong/90 hover:text-white" onClick={onApprove}>
-      <Check size={14} aria-hidden />
-      {approveLabel}
-    </Button>
-  </div>
 );

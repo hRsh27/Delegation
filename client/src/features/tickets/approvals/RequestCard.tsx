@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { Ban, CircleCheck, Forward, MoreHorizontal, PanelRightOpen } from 'lucide-react';
-import { Button, Dropdown, type DropdownAction } from '../../../components';
+import { Ban, Forward, PanelRightOpen } from 'lucide-react';
+import type { DropdownAction } from '../../../components';
+import { DecisionButtons, MoreButton } from '../../../components/detailActions';
 import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WorkPill, type WorkPillTone } from '../../../components/workCard';
-import { haptic } from '../../../lib/haptics';
 import { formatWaiting } from '../../verification/verificationModel';
 
 const HOUR_MS = 3_600_000;
@@ -58,39 +58,18 @@ export const RequestCard = ({
       {pills && <div className="flex min-w-0 flex-wrap items-center gap-2">{pills}</div>}
       {notice}
 
-      <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 border-t border-border/50 pt-3 sm:flex sm:justify-end">
-        <Dropdown
-          align="start"
-          title={title}
-          items={more}
-          trigger={
-            <button
-              type="button"
-              aria-label={`More for ${title}`}
-              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border/70 text-text-secondary outline-none transition-colors duration-150 ease-out hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:mr-auto"
-            >
-              <MoreHorizontal size={18} aria-hidden="true" />
-            </button>
-          }
+      <div className="mt-auto flex items-center gap-2 border-t border-border/50 pt-3">
+        <MoreButton title={title} items={more} />
+        <DecisionButtons
+          className="flex-1"
+          sendBackLabel="Decline"
+          sendBackIcon={Ban}
+          onSendBack={onDecline}
+          onApprove={onApprove}
+          approveLabel={approveLabel}
+          approving={approving}
+          disabled={busy}
         />
-        <Button
-          variant="outline"
-          onClick={() => { haptic('tap'); onDecline(); }}
-          disabled={busy}
-          className="h-11 gap-1.5 border-danger/30 font-display font-semibold text-danger hover:border-danger/50 hover:bg-danger/10 hover:text-danger"
-        >
-          <Ban size={16} aria-hidden="true" />
-          Decline
-        </Button>
-        <Button
-          onClick={() => { haptic('tap'); onApprove(); }}
-          isLoading={approving}
-          disabled={busy}
-          className="h-11 gap-1.5 bg-success-strong font-display font-semibold text-white hover:bg-success-strong/90 hover:text-white"
-        >
-          {!approving && <CircleCheck size={16} aria-hidden="true" />}
-          {approveLabel}
-        </Button>
       </div>
     </article>
   );

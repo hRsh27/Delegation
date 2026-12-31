@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Undo2, Loader2 } from 'lucide-react';
+import { Check, CornerUpLeft, Loader2 } from 'lucide-react';
 import { ApprovalButtons } from '../../components/detailActions';
 import { StatusRemarkDialog } from '../../components/statusRemarkDialog';
 import { useVerifyTaskMutation } from './hook';
@@ -68,7 +68,7 @@ export const TaskVerifyActions = ({ task, compact = false, onDecided, nested = f
           onClick={() => setSendingBack(true)}
           className={iconButtonClass('danger')}
         >
-          <Undo2 size={16} />
+          <CornerUpLeft size={16} />
         </button>
         {sendBackDialog}
       </div>

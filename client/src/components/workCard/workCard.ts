@@ -1,7 +1,7 @@
 const SURFACE =
   'rounded-2xl border border-border/60 dark:border-white/[0.06] bg-surface hover:border-primary-500/50 focus-visible:border-primary-500/50 cursor-pointer [-webkit-tap-highlight-color:transparent]';
 
-export const WORK_GRID_CLASS = 'grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(20.5rem,1fr))]';
+export const WORK_GRID_CLASS = 'relative grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(20.5rem,1fr))]';
 
 export const WORK_CARD_CLASS =
   'flex h-full flex-col gap-2 rounded-2xl border border-border/60 bg-surface p-4 outline-none transition-all duration-200 ease-out cursor-pointer pointer-fine:hover:border-primary-500/50 focus-visible:border-primary-500/50 focus-visible:ring-2 focus-visible:ring-primary-500/30 active:scale-[0.985] active:bg-surface-hover/50 [-webkit-tap-highlight-color:transparent]';

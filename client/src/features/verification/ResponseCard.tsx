@@ -22,7 +22,7 @@ export const ResponseCard = memo(function ResponseCard({ row, heading, state, on
   const decidedBy = state === 'approved' || state === 'sent_back' ? instance.verifiedByName : null;
   const score = Math.round(scoreOf(row.risk));
   return (
-    <li className="relative flex min-w-0 items-center gap-3 border-t border-border/50 p-3 transition-colors duration-150 ease-out pointer-fine:hover:bg-surface-hover/60 md:rounded-2xl md:border md:border-border/60 md:bg-surface pointer-fine:md:hover:border-border-hover pointer-fine:md:hover:bg-surface [contain-intrinsic-size:auto_4.75rem] [content-visibility:auto]">
+    <div className="relative flex min-w-0 items-center gap-3 border-t border-border/50 p-3 transition-colors duration-150 ease-out pointer-fine:hover:bg-surface-hover/60 md:rounded-2xl md:border md:border-border/60 md:bg-surface pointer-fine:md:hover:border-border-hover pointer-fine:md:hover:bg-surface [contain-intrinsic-size:auto_4.75rem] [content-visibility:auto]">
       <ScoreRing percent={score} group={state === 'approved' && score === 100 ? 'ready' : groupOf(row)} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <button
@@ -40,6 +40,6 @@ export const ResponseCard = memo(function ResponseCard({ row, heading, state, on
         </span>
       </div>
       <ChevronRight size={16} aria-hidden className="shrink-0 text-text-muted" />
-    </li>
+    </div>
   );
 });

@@ -4,6 +4,7 @@ import { CalendarClock, ClipboardList, ShieldCheck, TicketPlus } from 'lucide-re
 import { Fab, PageHeader, PageBackButton, type FabAction } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { PeriodTabControl } from '../dashboard/PeriodTabControl';
+import { ApprovalCoverSkeleton } from '../checklist/ApprovalCoverSkeleton';
 import { ApprovalListSkeleton } from '../verification/ApprovalList';
 import { TeamWorkApprovals } from './approvals/TeamWorkApprovals';
 
@@ -40,7 +41,7 @@ export const TeamApprovalsPage = () => {
     <div className="flex w-full flex-col gap-5">
       <PageBackButton />
       <PageHeader icon={ShieldCheck} title="Team approvals" subtitle="Decide on new requests, approve finished work and review checklists for your department." />
-      <Suspense fallback={null}>
+      <Suspense fallback={<ApprovalCoverSkeleton />}>
         <ApprovalCoverCard openRequest={coverRequest} />
       </Suspense>
       <PeriodTabControl value={tab} options={TABS} labels={LABELS} shortLabels={SHORT_LABELS} onChange={change} className="w-full sm:w-md" fill />
