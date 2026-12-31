@@ -44,8 +44,8 @@ type Filters = typeof DEFAULTS;
 
 const RESET: Partial<Filters> = { dates: '', from: '', to: '', store: '', dept: '', person: '', audit: '', repeats: '', marks: '', approval: '', status: '', sort: '', page: '' };
 
-const DEFAULT_DAYS = 30;
-const lastDays = (): DateRangeValue => {
+export const DEFAULT_DAYS = 30;
+export const lastDays = (): DateRangeValue => {
   const now = new Date();
   return {
     from: new Date(now.getFullYear(), now.getMonth(), now.getDate() - (DEFAULT_DAYS - 1)),

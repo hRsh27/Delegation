@@ -250,6 +250,8 @@ export type ListChecklistDefinitionsParams = {
   recurrence?: ChecklistRecurrence;
   isActive?: boolean;
   draft?: boolean;
+  /** Only audits, the ones scored in marks. */
+  audit?: boolean;
   createdFrom?: string;
   createdTo?: string;
   sort?: DefinitionSort;
@@ -270,6 +272,8 @@ export type ChecklistDefinitionsSummary = {
   active: number;
   draft: number;
   paused: number;
+  /** Audits in any state, so these are counted above too. */
+  audit: number;
 };
 
 export type ChecklistDefinitionsSummaryParams = Pick<ListChecklistDefinitionsParams, 'storeId' | 'departmentId' | 'assigneeId' | 'search' | 'recurrence' | 'createdFrom' | 'createdTo'>;
@@ -354,6 +358,7 @@ export const checklistDefinitionApi = {
       recurrence: params.recurrence,
       isActive: params.isActive === undefined ? undefined : String(params.isActive),
       draft: params.draft === undefined ? undefined : String(params.draft),
+      audit: params.audit === undefined ? undefined : String(params.audit),
       createdFrom: params.createdFrom,
       createdTo: params.createdTo,
       sort: params.sort,

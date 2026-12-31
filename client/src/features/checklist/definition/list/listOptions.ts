@@ -1,13 +1,14 @@
 import type { ChecklistRecurrence, DefinitionSort } from '../../../../api/checklistDefinitions';
 
-export type StatusFilter = 'all' | 'active' | 'draft' | 'paused';
-export const STATUS_KEYS: readonly StatusFilter[] = ['all', 'active', 'draft', 'paused'];
+export type StatusFilter = 'all' | 'active' | 'draft' | 'paused' | 'audit';
+export const STATUS_KEYS: readonly StatusFilter[] = ['all', 'active', 'draft', 'paused', 'audit'];
 
-export const STATUS_QUERY: Record<StatusFilter, { isActive?: boolean; draft?: boolean }> = {
+export const STATUS_QUERY: Record<StatusFilter, { isActive?: boolean; draft?: boolean; audit?: boolean }> = {
   all: {},
   active: { isActive: true },
   draft: { isActive: false, draft: true },
   paused: { isActive: false, draft: false },
+  audit: { audit: true },
 };
 
 export const SORT_OPTIONS: readonly { value: DefinitionSort; label: string }[] = [
