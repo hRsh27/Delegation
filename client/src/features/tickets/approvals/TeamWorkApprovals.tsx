@@ -21,6 +21,7 @@ import { HeadTaskRequestRow } from '../../tasks/HeadTaskRequestRow';
 import { awaitingRequests } from '../../tasks/taskFlow';
 import type { Ticket } from '../../../api/ticket';
 import type { Task } from '../../../api/task';
+import { RollingCount } from '../../../components/rollingCount';
 
 const NO_TICKETS: Ticket[] = [];
 const NO_TASKS: Task[] = [];
@@ -55,7 +56,7 @@ const SectionTitle = ({ icon: Icon, title, count, hint }: { icon: LucideIcon; ti
         <Icon size={16} strokeWidth={2.4} />
       </span>
       {title}
-      <span className="font-normal text-text-muted tabular-nums">{count}</span>
+      <span className="font-normal text-text-muted tabular-nums"><RollingCount value={count} /></span>
     </h2>
     <p className="hidden t-meta font-medium text-text-muted sm:block">{hint}</p>
   </div>

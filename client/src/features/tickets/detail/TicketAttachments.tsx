@@ -14,6 +14,7 @@ import { UploadProgress } from '@/components/uploadProgress';
 import { useUploadTicketAttachmentsMutation, useDeleteTicketAttachmentMutation } from '../hook';
 import { UPLOADS_BASE } from '../../../lib/uploadsBase';
 import type { TicketAttachment } from '../../../api/ticket';
+import { RollingCount } from '../../../components/rollingCount';
 
 interface TicketAttachmentsProps {
   ticketId: string;
@@ -92,7 +93,7 @@ export const TicketAttachments = ({ ticketId, attachments, canEdit, canRemove, o
     >
       <div className="flex min-h-8 items-center justify-between gap-2 -mr-2.5 pointer-coarse:-mr-3.5">
         <h3 className="t-card font-display font-bold text-text">
-          Photos{attachments.length > 0 && <span className="font-semibold tabular-nums text-text-muted"> {attachments.length}</span>}
+          Photos{attachments.length > 0 && <span className="font-semibold tabular-nums text-text-muted"> <RollingCount value={attachments.length} /></span>}
         </h3>
         {canEdit && (
           <button

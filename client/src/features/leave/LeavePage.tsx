@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { useSearchParams } from 'react-router';
 import { CalendarOff, CalendarPlus, Plus, Search } from 'lucide-react';
 import { CreateButton } from '../../components/createButton';
-import { Combobox, EmptyState, Fab, HodLateBanner, InlineError, SearchField, Skeleton, SlidingTabs, ViewToggle, useConfirm, type SlidingTabOption, type ViewTab } from '../../components';
+import { Combobox, EmptyState, Fab, HodLateBanner, InlineError, SearchField, Skeleton, SlidingTabs, TabSlide, ViewToggle, useConfirm, type SlidingTabOption, type ViewTab } from '../../components';
 import { StatusFigureStats, type StatusFigureItem } from '../dashboard/StatusFigureStats';
 import { useAuth } from '../../context/AuthContext';
 import { countHodLate } from '../../lib/hodLate';
@@ -304,7 +304,9 @@ export const LeavePage = () => {
 
       {ready && restGroups.length > 0 && (
         <div ref={stageRef} className="relative flex flex-col gap-4">
-          <LeaveViews view={view} groups={restGroups} today={today} isBusy={isBusy} actionsFor={actionsFor} />
+          <TabSlide at={statusTabs.findIndex((t) => t.value === status)} className="flex flex-col gap-4">
+            <LeaveViews view={view} groups={restGroups} today={today} isBusy={isBusy} actionsFor={actionsFor} />
+          </TabSlide>
         </div>
       )}
 

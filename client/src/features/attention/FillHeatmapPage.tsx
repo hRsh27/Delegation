@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Grid3x3, Search, Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { AppliedFilters, Combobox, EmptyState, ExportMenu, InlineError, Input, NoticeBanner, PeriodStepper, SelectDropdown, Skeleton, SlidingTabs, type AppliedFilter } from '../../components';
+import { AppliedFilters, Combobox, EmptyState, ExportMenu, InlineError, Input, NoticeBanner, PeriodStepper, SelectDropdown, Skeleton, SlidingTabs, TabSlide, type AppliedFilter } from '../../components';
 import { FILL_SORTS, FILL_SORT_OPTIONS, sortByScore, type FillSort } from '../checklist/instance/fillView';
 import { fillFilterCounts, fillFilterOptions, matchesFillFilter, type FillFilter } from './fillFilter';
 import { exportPct, exportTitle, type TableRows } from '../../lib/exportTable';
@@ -336,7 +336,9 @@ export const FillHeatmapPage = () => {
             ) : shown.length === 0 ? (
               <EmptyState size="compact" icon={Trophy} title="Nobody here" description="Try another filter." action={{ label: 'Show everyone', onClick: () => setFilter('all') }} />
             ) : (
-              <FillDayGrid data={data!} people={shown} days={days} label={win.label} updating={heatmap.isFetching} onOpenPerson={setOpenPerson} />
+              <TabSlide at={FILL_FILTERS.indexOf(filter)}>
+                <FillDayGrid data={data!} people={shown} days={days} label={win.label} updating={heatmap.isFetching} onOpenPerson={setOpenPerson} />
+              </TabSlide>
             )}
           </section>
         </>

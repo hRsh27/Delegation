@@ -12,6 +12,7 @@ import { useTicketProgressMutation } from '../hook';
 import { PhotoAttachments } from '../TicketStatusRemarkDialog';
 import { StatusPhotos } from './StatusPhotos';
 import type { CaptureMethod, Ticket } from '../../../api/ticket';
+import { RollingCount } from '../../../components/rollingCount';
 
 interface ProgressUpdatesPanelProps {
   ticket: Ticket;
@@ -102,7 +103,7 @@ export const ProgressUpdatesPanel = ({ ticket, canPost, onPreview }: ProgressUpd
       <div className="flex flex-col">
         <div className="flex min-h-8 flex-wrap items-center gap-2">
           <h3 className="t-card font-display font-bold text-text">
-            Updates{updates.length > 0 && <span className="font-semibold tabular-nums text-text-muted"> {updates.length}</span>}
+            Updates{updates.length > 0 && <span className="font-semibold tabular-nums text-text-muted"> <RollingCount value={updates.length} /></span>}
           </h3>
           {stale && lastTouch && <IconChip icon={History} tone="bg-alert" label={`Nothing since ${timeAgo(lastTouch, now)}`} />}
           {canPost && (

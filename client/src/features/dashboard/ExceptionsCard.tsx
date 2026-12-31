@@ -16,6 +16,7 @@ import { AttentionAllSheet } from '../attention/AttentionAllSheet';
 import { agoLabel, remindedRecently } from '../attention/attentionDisplay';
 import { DashCardHeader, DashCardLink } from './DashCardHeader';
 import { useCanOpen, useIsReadOnlyViewer } from '../owner/useReadOnlyViewer';
+import { RollingCount } from '../../components/rollingCount';
 
 const KIND_LOOK: Record<ExceptionKind, { label: string; icon: LucideIcon }> = {
   TICKET_OVERDUE: { label: 'Ticket late', icon: TicketX },
@@ -177,7 +178,7 @@ export const ExceptionsCard = () => {
               <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2 sm:px-5">
                 <h3 className="flex min-w-0 items-center gap-2 t-card font-display font-bold text-text">
                   People to chase
-                  <span className="t-meta font-semibold tabular-nums text-text-muted">{peopleRows.length}</span>
+                  <span className="t-meta font-semibold tabular-nums text-text-muted"><RollingCount value={peopleRows.length} /></span>
                 </h3>
                 {redToRemind.length > 0 && (
                   <Button

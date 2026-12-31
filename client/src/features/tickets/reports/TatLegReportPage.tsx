@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Hand, Timer, UserCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { EmptyState, InlineError, PageBackButton, PageHeader, SlidingTabs, Skeleton, type SlidingTabOption } from '../../../components';
+import { EmptyState, InlineError, PageBackButton, PageHeader, SlidingTabs, Skeleton, TabSlide, type SlidingTabOption } from '../../../components';
 import { TABLE_FRAME_CLASS, TD_CLASS, TH_CLASS, TR_CLASS } from '../../../components/dataTable';
 import { PANEL_CLASS } from '../../../components/entityCard';
 import { handleQueryRetry } from '../../../lib/queryHelpers';
@@ -107,7 +107,7 @@ export const TatLegReportPage = () => {
       ) : rows.length === 0 ? (
         <EmptyState icon={Timer} title="Nothing to measure yet" description="No ticket in this period was assigned by a head or claimed and handed in." />
       ) : (
-        <>
+        <TabSlide at={GROUP_OPTIONS.findIndex((o) => o.value === group)} className="flex flex-col gap-4">
           <p className="t-meta font-display text-text-muted">
             {totals.people} {group === 'people' ? (totals.people === 1 ? 'person' : 'people') : totals.people === 1 ? 'department' : 'departments'}
             {' · '}{totals.hodBreaches} head {totals.hodBreaches === 1 ? 'breach' : 'breaches'}
@@ -158,7 +158,7 @@ export const TatLegReportPage = () => {
               </tbody>
             </table>
           </div>
-        </>
+        </TabSlide>
       )}
     </div>
   );

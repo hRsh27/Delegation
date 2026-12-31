@@ -9,6 +9,7 @@ import { useFileDrop } from '../../lib/useFileDrop';
 import { useUploadTaskAttachmentsMutation, useDeleteTaskAttachmentMutation } from './hook';
 import { AttachFilesToolbar } from './AttachFilesToolbar';
 import type { TaskAttachment } from '../../api/task';
+import { RollingCount } from '../../components/rollingCount';
 
 interface TaskAttachmentsProps {
   taskId: string;
@@ -72,7 +73,7 @@ export const TaskAttachments = ({ taskId, attachments, canEdit, canRemove = canE
     >
       <div className="flex min-h-8 items-center justify-between gap-2 -mr-2.5 pointer-coarse:-mr-3.5">
         <h3 className="t-card font-display font-bold text-text">
-          Files{attachments.length > 0 && <span className="font-semibold tabular-nums text-text-muted"> {attachments.length}</span>}
+          Files{attachments.length > 0 && <span className="font-semibold tabular-nums text-text-muted"> <RollingCount value={attachments.length} /></span>}
         </h3>
         {canEdit && <AttachFilesToolbar onFiles={(list) => send(Array.from(list))} disabled={upload.isPending} />}
       </div>

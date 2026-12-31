@@ -3,7 +3,7 @@ import { SheetGrabHandle } from '@/components/sheetGrabHandle';
 import { BellRing, CheckCheck, ListChecks, Repeat, Search, Siren, TrendingDown, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../../components/ui/sheet';
-import { Button, EmptyState, Input, SlidingTabs, type SlidingTabOption } from '../../components';
+import { Button, EmptyState, Input, SlidingTabs, TabSlide, type SlidingTabOption } from '../../components';
 import { useIsMobile } from '../../lib/useMediaQuery';
 import type { PersonStatus } from '../../api/exceptions';
 import { useNow, useRemindMutation } from './useAttention';
@@ -106,7 +106,8 @@ export const AttentionAllSheet = ({ open, onClose, people, onOpenPerson }: Atten
           <SlidingTabs label="Show" value={filter} options={FILTERS} onChange={setFilter} size="sm" fill="phone" className="max-sm:w-full" />
         </header>
 
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        <div className="flex-1 min-h-0 overflow-x-clip overflow-y-auto overscroll-contain">
+          <TabSlide at={FILTERS.findIndex((t) => t.value === filter)}>
           {shown.length === 0 ? (
             <div className="p-4 sm:p-6">
               <EmptyState size="compact" tone={people.length ? 'neutral' : 'success'} icon={CheckCheck} title={people.length ? 'Nobody matches' : 'Everyone is on track'} description={people.length ? 'Try another name or filter.' : 'Nobody to chase right now.'} />
@@ -118,6 +119,7 @@ export const AttentionAllSheet = ({ open, onClose, people, onOpenPerson }: Atten
               ))}
             </div>
           )}
+          </TabSlide>
         </div>
 
         {people.length > 0 && !readOnly && (

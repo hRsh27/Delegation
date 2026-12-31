@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ArrowDown, ArrowUp, Building2, ChevronRight, Store } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { EmptyState, InlineError, PANEL_CLASS, SlidingTabs, Skeleton, type SlidingTabOption, CountPct } from '../../../components';
+import { EmptyState, InlineError, PANEL_CLASS, SlidingTabs, Skeleton, TabSlide, type SlidingTabOption, CountPct } from '../../../components';
 import type { ExplorerRow, ExplorerView } from '../../../api/scores';
 import { exportTitle } from '../../../lib/exportTable';
 import { formatPctFixed } from '../../../lib/percent';
@@ -111,6 +111,7 @@ export const OverviewRanking = memo(({ scoreWindow }: { scoreWindow: OverviewSco
       ) : rows.length === 0 ? (
         <div className="px-4 pb-4"><EmptyState size="compact" icon={group === 'department' ? Building2 : Store} title="Nothing was due" description="No scores for this period yet." /></div>
       ) : (
+        <TabSlide at={GROUPS.findIndex((g) => g.value === group)}>
         <table className="w-full border-collapse">
           <caption className="sr-only">Scores by {group}, sortable</caption>
           <thead className="border-y border-border/60 max-sm:sr-only">
@@ -138,6 +139,7 @@ export const OverviewRanking = memo(({ scoreWindow }: { scoreWindow: OverviewSco
             ))}
           </tbody>
         </table>
+        </TabSlide>
       )}
     </section>
   );
