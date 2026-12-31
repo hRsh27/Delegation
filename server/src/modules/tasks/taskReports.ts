@@ -10,7 +10,7 @@ import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { resolveReportRange, bucketSql, utcSql, type ReportGroupBy } from "../checklistInstances/checklistReportRange.js"
 import { inTeamOf } from "../departments/departmentTeams.js"
 import { ledDepartmentIds } from "../../utils/roles.js"
-import { selfAndDepartmentCondition, NOT_DELETED, additionalAssigneeTaskIds, buildVisibilityCondition, NOT_GATED } from "./taskAccess.js"
+import { approvesOwnDelegation, selfAndDepartmentCondition, NOT_DELETED, additionalAssigneeTaskIds, buildVisibilityCondition, NOT_GATED } from "./taskAccess.js"
 
 export type TaskOwnerStatsRow = {
     ownerId: string | null;
@@ -245,7 +245,7 @@ export const pendingApproval = async (user: AccessTokenPayload, limit = 8): Prom
         : user.role === "PC"
             ? and(
                 or(isNull(tasks.approvalStage), eq(tasks.approvalStage, "PC")),
-                or(isNull(tasks.assigneeId), ne(tasks.assigneeId, user.sub)),
+                approvesOwnDelegation(user) ? undefined : or(isNull(tasks.assigneeId), ne(tasks.assigneeId, user.sub)),
             )
             : and(
                 eq(tasks.approvalStage, "HOD"),

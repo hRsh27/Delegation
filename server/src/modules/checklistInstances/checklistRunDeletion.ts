@@ -6,8 +6,10 @@ import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { auditService } from "../audit/audit.service.js"
 import { emitChecklistEvent } from "../../sockets/checklistEvent.js"
 import { dropChecklistSummaries, instanceInDepartmentCondition, paginate, buildMeta } from "./checklistInstanceShared.js"
+import { isAuditRun } from "./runNoun.js"
 import { removeUploadedFile } from "../../utils/uploadFiles.js"
-export { dayRange } from "./cleanupDays.js"
+import type { CleanupKind } from "./cleanupFilter.js"
+export { dayRange } from "./cleanupFilter.js"
 
 const BATCH = 200
 export const MAX_TEST_RUNS = 20000
@@ -15,6 +17,15 @@ export const MAX_TEST_RUNS = 20000
 const assertAdmin = (user: AccessTokenPayload) => {
     if (user.role !== "ADMIN") throw AppError.forbidden("Only an admin can delete checklist runs.")
 }
+
+/** An admin removes any run. A PC removes audits only, whatever they ask for. */
+const removableKind = (user: AccessTokenPayload, kind?: CleanupKind): CleanupKind | undefined => {
+    if (user.role === "PC") return "audits"
+    assertAdmin(user)
+    return kind
+}
+
+const kindCondition = (kind?: CleanupKind): SQL[] => (kind ? [eq(checklistInstances.scoringMode, kind === "audits" ? "POINTS" : "RULE")] : [])
 
 const assigneesOf = async (ids: string[]): Promise<string[]> => {
     const found = new Set<string>()
@@ -38,11 +49,12 @@ const recycleRuns = async (ids: string[]) => {
 }
 
 export const deleteRun = async (id: string, reason: string, user: AccessTokenPayload) => {
-    assertAdmin(user)
+    const kind = removableKind(user)
     const note = reason.trim()
     if (!note) throw AppError.badRequest("Say why this run is being deleted.")
     const [instance] = await db.select().from(checklistInstances).where(and(eq(checklistInstances.id, id), isNull(checklistInstances.deletedAt))).limit(1)
     if (!instance) throw AppError.notFound("This checklist run was already deleted.")
+    if (kind === "audits" && !isAuditRun(instance)) throw AppError.forbidden("Only an admin can delete checklist runs.")
     const assigneeIds = await assigneesOf([id])
 
     await recycleRuns([id])
@@ -79,7 +91,7 @@ export type RecycledRunFilter = { storeId?: string; departmentId?: string; assig
 
 type RunPeople = { assigneeNames: string[]; departmentNames: string[] }
 
-const peopleOfRuns = async (runIds: string[]): Promise<Map<string, RunPeople>> => {
+export const peopleOfRuns = async (runIds: string[]): Promise<Map<string, RunPeople>> => {
     if (!runIds.length) return new Map()
     const rows = await db.select({
         instanceId: checklistInstanceAssignees.instanceId,
@@ -176,12 +188,13 @@ export const purgeRun = async (id: string, reason: string, user: AccessTokenPayl
     return { purged: 1 }
 }
 
-export type TestRunFilter = { userIds?: string[]; definitionIds?: string[]; storeId?: string; departmentId?: string; from?: Date; to?: Date }
+export type TestRunFilter = { kind?: CleanupKind; userIds?: string[]; definitionIds?: string[]; storeId?: string; departmentId?: string; from?: Date; to?: Date }
 
 const hasScope = (filter: TestRunFilter) => !!filter.userIds?.length || !!filter.definitionIds?.length || !!filter.to
 
 const runConditions = (filter: TestRunFilter): SQL[] => [
     isNull(checklistInstances.deletedAt),
+    ...kindCondition(filter.kind),
     ...(filter.definitionIds?.length ? [inArray(checklistInstances.definitionId, filter.definitionIds)] : []),
     ...(filter.storeId ? [eq(checklistInstances.storeId, filter.storeId)] : []),
     ...(filter.departmentId ? [instanceInDepartmentCondition(filter.departmentId)] : []),
@@ -224,8 +237,7 @@ const assertWithinCap = (ids: string[]) => {
 }
 
 export const previewTestRuns = async (filter: TestRunFilter, user: AccessTokenPayload) => {
-    assertAdmin(user)
-    const ids = await matchingRunIds(filter)
+    const ids = await matchingRunIds({ ...filter, kind: removableKind(user, filter.kind) })
     assertWithinCap(ids)
     const byStatus = { notSubmitted: 0, pending: 0, approved: 0 }
     let latest: { id: string; title: string; periodStart: Date; verificationStatus: string; storeName: string | null }[] = []
@@ -252,10 +264,10 @@ export const previewTestRuns = async (filter: TestRunFilter, user: AccessTokenPa
 }
 
 export const deleteTestRuns = async (filter: TestRunFilter, expectedCount: number, reason: string, user: AccessTokenPayload) => {
-    assertAdmin(user)
+    const kind = removableKind(user, filter.kind)
     const note = reason.trim()
     if (!note) throw AppError.badRequest("Say why these runs are being deleted.")
-    const ids = await matchingRunIds(filter)
+    const ids = await matchingRunIds({ ...filter, kind })
     assertWithinCap(ids)
     if (ids.length !== expectedCount) {
         throw AppError.conflict(`The list changed since you checked: ${ids.length} runs match now, not ${expectedCount}. Check again before deleting.`)
@@ -268,7 +280,7 @@ export const deleteTestRuns = async (filter: TestRunFilter, expectedCount: numbe
     await auditService.record({
         entityType: "ChecklistInstance", entityId: "bulk-cleanup", action: "DELETE", actorId: user.sub,
         after: {
-            reason: note, deleted: ids.length,
+            reason: note, deleted: ids.length, kind: kind ?? null,
             userIds: filter.userIds ?? [], definitionIds: filter.definitionIds ?? [],
             storeId: filter.storeId ?? null, departmentId: filter.departmentId ?? null,
             from: filter.from ?? null, to: filter.to ?? null, runIds: ids.slice(0, 200),
@@ -280,7 +292,7 @@ export const deleteTestRuns = async (filter: TestRunFilter, expectedCount: numbe
 }
 
 export const peopleForCleanup = async (filter: Omit<TestRunFilter, "userIds">, user: AccessTokenPayload) => {
-    assertAdmin(user)
+    const kind = removableKind(user, filter.kind)
     if (!filter.definitionIds?.length && !filter.to) return []
     const rows = await db.select({
         id: users.id,
@@ -292,21 +304,20 @@ export const peopleForCleanup = async (filter: Omit<TestRunFilter, "userIds">, u
         .from(checklistInstanceAssignees)
         .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceAssignees.instanceId))
         .innerJoin(users, eq(users.id, checklistInstanceAssignees.userId))
-        .where(and(...runConditions(filter)))
+        .where(and(...runConditions({ ...filter, kind })))
         .groupBy(users.id, users.firstName, users.lastName, users.isActive)
         .orderBy(asc(users.firstName))
     return rows.map((r) => ({ id: r.id, name: `${r.firstName}${r.lastName ? ` ${r.lastName}` : ""}`, isActive: r.isActive, runs: Number(r.runs) }))
 }
 
-export const runChecklistsForCleanup = async (user: AccessTokenPayload) => {
-    assertAdmin(user)
+export const runChecklistsForCleanup = async (user: AccessTokenPayload, kind?: CleanupKind) => {
     const rows = await db.select({
         id: checklistInstances.definitionId,
         title: sql<string>`MAX(${checklistInstances.title})`,
         runs: count(),
     })
         .from(checklistInstances)
-        .where(isNull(checklistInstances.deletedAt))
+        .where(and(...runConditions({ kind: removableKind(user, kind) })))
         .groupBy(checklistInstances.definitionId)
         .orderBy(asc(sql`MAX(${checklistInstances.title})`))
     return rows.map((r) => ({ id: r.id, title: r.title, runs: Number(r.runs) }))

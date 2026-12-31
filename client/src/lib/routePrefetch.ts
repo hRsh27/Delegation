@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -14,13 +14,13 @@ import { categoriesQueryOptions } from '../features/settings/hook';
 import { tagsQueryOptions } from '../features/tags/hook';
 import { departmentsQueryOptions } from './departmentsQuery';
 import { preloadWhenIdle } from './preloadWhenIdle';
+import * as pages from '../pages';
 
 type Prefetcher = (queryClient: QueryClient) => void;
 
 const PREFETCHERS: Record<string, Prefetcher> = {
   '/tickets': (qc) => {
-    void import('../features/tickets/TicketList');
-    void qc.prefetchQuery(departmentsQueryOptions());
+      void qc.prefetchQuery(departmentsQueryOptions());
     void qc.prefetchQuery(storesQueryOptions());
     void qc.prefetchQuery(assignableUsersQueryOptions());
     void qc.prefetchQuery(categoriesQueryOptions());
@@ -29,7 +29,6 @@ const PREFETCHERS: Record<string, Prefetcher> = {
 };
 
 PREFETCHERS['/tasks'] = (qc) => {
-  void import('../features/tasks/TaskList');
   if (window.matchMedia('(min-width: 640px)').matches) void qc.prefetchQuery(tasksListQueryOptions());
   void qc.prefetchQuery(assignableUsersAllQueryOptions());
   void qc.prefetchQuery(departmentsQueryOptions());
@@ -38,72 +37,94 @@ PREFETCHERS['/tasks'] = (qc) => {
 };
 
 PREFETCHERS['/todo'] = (qc) => {
-  void import('../features/todo/TodoPage');
   void qc.prefetchQuery(todosQueryOptions());
 };
 
 PREFETCHERS['/events'] = (qc) => {
-  void import('../features/events');
   void qc.prefetchQuery(eventsQueryOptions());
 };
 
 PREFETCHERS['/calendar'] = (qc) => {
-  void import('../features/calendar/CalendarPage');
   void qc.prefetchQuery(tasksListQueryOptions());
   void qc.prefetchQuery(ticketsBoardQueryOptions());
   void qc.prefetchQuery(eventsQueryOptions());
 };
 
 PREFETCHERS['/admin/directory'] = (qc) => {
-  void import('../features/admin/AdminLayout');
-  void import('../features/admin/directory');
   void qc.prefetchQuery(usersQueryOptions());
   void qc.prefetchQuery(departmentsQueryOptions());
   void qc.prefetchQuery(storesQueryOptions());
 };
 
 PREFETCHERS['/checklists'] = (qc) => {
-  void import('../features/checklist/instance/MyChecklists');
   void qc.prefetchQuery(storesQueryOptions());
   void qc.prefetchQuery(departmentsQueryOptions());
 };
 
 PREFETCHERS['/checklists/team'] = (qc) => {
-  void import('../features/checklist/instance/TeamChecklists');
   void qc.prefetchQuery(storesQueryOptions());
   void qc.prefetchQuery(departmentsQueryOptions());
 };
-PREFETCHERS['/verify'] = () => {
-  void import('../features/verification');
-};
 PREFETCHERS['/admin/tickets'] = PREFETCHERS['/tickets'];
-PREFETCHERS['/work'] = () => {
-  void import('../features/dashboard/work');
-};
-PREFETCHERS['/tickets/approvals'] = () => {
-  void import('../features/tickets/TeamApprovalsPage');
-};
 
 const hasSlowConnection = () => {
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   return !!conn?.saveData;
 };
 
-/** Code only, no data: the page is ready to slide in the moment its tab is tapped. */
-const TAB_PAGES: Record<string, () => Promise<unknown>> = {
-  '/': () => import('../features/dashboard/HomePage'),
-  '/tickets': () => import('../features/tickets/TicketList'),
-  '/tasks': () => import('../features/tasks/TaskList'),
-  '/todo': () => import('../features/todo/TodoPage'),
-  '/checklists': () => import('../features/checklist/instance/MyChecklists'),
-  '/admin/owner': () => import('../features/owner'),
-  '/admin': () => import('../features/admin/analytics'),
-  '/admin/scores': () => import('../features/scores'),
-  '/team/fill': () => import('../features/attention/FillHub'),
+/** Each menu page's code. The admin area's own frame comes with its first page. */
+const MENU_PAGES: Record<string, { preload: () => Promise<unknown> }[]> = {
+  '/': [pages.HomePage],
+  '/tickets': [pages.TicketList],
+  '/tickets/approvals': [pages.TeamApprovalsPage],
+  '/tickets/turnaround': [pages.TatLegReportPage],
+  '/tasks': [pages.TaskList],
+  '/tasks/smart': [pages.TaskList],
+  '/tasks/draft': [pages.DraftDelegationsPage],
+  '/tasks/archived': [pages.ArchivedDelegationsPage],
+  '/tasks/team': [pages.AdminTaskList],
+  '/todo': [pages.TodoPage],
+  '/work': [pages.WorkListPage],
+  '/events': [pages.EventList],
+  '/calendar': [pages.CalendarPage],
+  '/leave': [pages.TimeOffPage],
+  '/settings': [pages.SettingsLayout, pages.AccountSettings],
+  '/verify': [pages.VerificationQueue],
+  '/analytics': [pages.OrgOverview],
+  '/team/bi': [pages.BiDashboardPage],
+  '/team/fill': [pages.FillHub],
+  '/checklists': [pages.MyChecklists],
+  '/checklists/team': [pages.TeamChecklists],
+  '/checklists/approvals': [pages.ChecklistApprovals],
+  '/checklists/audit-history': [pages.AuditHistory],
+  '/checklists/history': [pages.ChecklistHistory],
+  '/checklists/weekly': [pages.ChecklistWeeklyReport],
+  '/admin': [pages.AdminLayout, pages.OrgOverview],
+  '/admin/owner': [pages.OwnerPage],
+  '/admin/bi': [pages.BiDashboardPage],
+  '/admin/scores': [pages.ScoresPage],
+  '/admin/directory': [pages.DirectoryPage],
+  '/admin/scheduled-checklists': [pages.ChecklistTemplatesGrid],
+  '/admin/checklist-templates': [pages.ChecklistTemplateList],
+  '/admin/checklist-former': [pages.FormerPeoplePage],
+  '/admin/checklist-na': [pages.ChecklistNaPage],
+  '/admin/checklist-recycle': [pages.AdminRecycleView],
+  '/admin/checklist-test-data': [pages.TestDataCleanupPage],
+  '/admin/dress-types': [pages.DressTypesPage],
+  '/admin/labels': [pages.LabelsPage],
+  '/admin/reports': [pages.ReportsPage],
+  '/admin/audit-log': [pages.AuditLogPage],
+  '/admin/system-health': [pages.SystemHealthPage],
+  '/admin/settings': [pages.SettingsPage],
 };
 
-export const preloadTabPages = (tabs: readonly string[]) =>
-  hasSlowConnection() ? undefined : preloadWhenIdle(...tabs.flatMap((tab) => TAB_PAGES[tab] ?? []));
+const pathOnly = (to: string) => to.split('?')[0];
+
+const loadersOf = (to: string) => (MENU_PAGES[pathOnly(to)] ?? []).map((page) => page.preload);
+
+/** Brings the code of a menu's pages while nothing else is going on, so each opens at once. No data is fetched. */
+export const preloadPages = (paths: readonly string[]) =>
+  hasSlowConnection() ? undefined : preloadWhenIdle(...paths.flatMap(loadersOf));
 
 export const usePrefetchRoute = () => {
   const queryClient = useQueryClient();
@@ -111,8 +132,27 @@ export const usePrefetchRoute = () => {
   return useCallback(
     (path: string) => {
       if (!token || hasSlowConnection()) return;
-      PREFETCHERS[path]?.(queryClient);
+      for (const load of loadersOf(path)) void load().catch(() => undefined);
+      PREFETCHERS[pathOnly(path)]?.(queryClient);
     },
     [queryClient, token],
   );
+};
+
+/** Handlers for a link that make its page ready as soon as it looks like it will be opened. */
+export const useWarmLink = () => {
+  const prefetchRoute = usePrefetchRoute();
+  return (to: string) => {
+    const warm = () => prefetchRoute(to);
+    return { onMouseEnter: warm, onFocus: warm, onTouchStart: warm };
+  };
+};
+
+/** Readies a side menu's pages. A phone readies its bottom bar instead, so there only the admin area's frame is added. */
+export const usePreloadMenu = (paths: readonly string[]) => {
+  const key = paths.join(' ');
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 768px)').matches;
+    return preloadPages(key.split(' ').filter((path) => wide || path === '/admin'));
+  }, [key]);
 };

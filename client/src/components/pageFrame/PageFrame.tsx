@@ -15,7 +15,7 @@ export const PageFrame = ({ className, children }: PageFrameProps) => {
   return (
     <div
       ref={ref}
-      className={cn('md:animate-in md:fade-in md:slide-in-from-bottom-2 md:duration-200 md:ease-[cubic-bezier(0.22,1,0.36,1)] md:motion-reduce:animate-none', className)}
+      className={cn('md:animate-in md:fade-in-40 md:slide-in-from-bottom-2 md:duration-200 md:ease-[cubic-bezier(0.22,1,0.36,1)] md:motion-reduce:animate-none', className)}
     >
       {children}
     </div>

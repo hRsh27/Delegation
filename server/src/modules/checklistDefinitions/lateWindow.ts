@@ -37,13 +37,23 @@ const STAYS_OPEN_RECURRENCES: readonly string[] = ["WEEKLY", "MONTHLY"]
 
 export const canStayOpen = (recurrence: string): boolean => STAYS_OPEN_RECURRENCES.includes(recurrence)
 
-/** Open any day of its week or month and until it is submitted. Only weekly and monthly checklists can be. */
+/** Open any day of its week or month, and after it. Only weekly and monthly checklists can be. */
 export const staysOpenFor = (recurrence: string, input: { staysOpen?: boolean | null }): boolean =>
     !!input.staysOpen && canStayOpen(recurrence)
 
+/**
+ * The days one that stays open still has once its week or month is over. An audit gets the usual ones and is missed
+ * after them. A checklist gets none, which means it waits until it is submitted.
+ */
+export const openLateDays = (recurrence: string, scoringMode: string): number =>
+    scoringMode === "POINTS" ? defaultDayWindow(recurrence).lateDays : 0
+
+/** Whether a run waits until it is submitted, however late that is. Keep in step with neverClosesSql. */
+export const neverCloses = (run: { staysOpen?: boolean | null; lateDays?: number | null }): boolean => !!run.staysOpen && !run.lateDays
+
 export type HeadWindowInput = { isCritical: boolean; headGraceDays: number; staysOpen?: boolean | null }
 
-/** Critical only means something where people get days, not hours, and where a run can be missed: one that stays open can't. */
+/** Critical only means something where people get days, not hours, and on a fixed due day: one that stays open has none. */
 export const runHeadWindowFor = (recurrence: string, input: HeadWindowInput): Pick<HeadWindowInput, "isCritical" | "headGraceDays"> =>
     input.isCritical && !isTimedRecurrence(recurrence) && !staysOpenFor(recurrence, input)
         ? { isCritical: true, headGraceDays: input.headGraceDays }

@@ -306,7 +306,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
   const canMove = canMoveTask(task, user);
   const isViewOnly = !canEditTaskContent(task, user);
   const isVerifier = isPC || user?.role === 'ADMIN';
-  const canReassign = user?.role !== 'AGENT' && user?.role !== 'USER';
+  const canReassign = !frontLine && !isPC;
   const canAssign = canReassign && canAssignTask(task, user);
   const canEditText = !isViewOnly;
   const canEdit = canEditText || canAssign;

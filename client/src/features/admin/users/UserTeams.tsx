@@ -17,6 +17,7 @@ const OPEN_UP_TO = 20;
 type TeamPlace = { storeId: string | null };
 
 interface PeopleRenderers {
+  phone: boolean;
   renderCard: (user: AdminUser) => ReactNode;
   /** Phones list a team as compact rows: a full card per person is a long scroll. */
   renderRows: (users: AdminUser[], team: TeamPlace) => ReactNode;
@@ -41,14 +42,16 @@ const useFold = (startOpen: boolean) => {
   return { open, drawn, toggle: () => setChoice(!open) };
 };
 
-const People = ({ people, place, renderCard, renderRows }: PeopleRenderers & { people: AdminUser[]; place: TeamPlace }) => {
+const People = ({ people, place, phone, renderCard, renderRows }: PeopleRenderers & { people: AdminUser[]; place: TeamPlace }) => {
   const [all, setAll] = useState(false);
   const shown = all ? people : people.slice(0, PREVIEW);
   if (people.length === 0) return null;
   return (
     <div className="flex flex-col gap-3">
-      <div className="sm:hidden">{renderRows(shown, place)}</div>
-      <div className="hidden gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-3 min-[112rem]:grid-cols-4">{shown.map(renderCard)}</div>
+      {/* Only the one on show is drawn: a long list drawn twice opens twice as slowly. */}
+      {phone
+        ? renderRows(shown, place)
+        : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 min-[112rem]:grid-cols-4">{shown.map(renderCard)}</div>}
       {people.length > PREVIEW && (
         <button
           type="button"

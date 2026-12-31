@@ -38,18 +38,21 @@ export const notifyPendingVerification = async (entity: VerifiableEntity, kind: 
   if (entity.departmentId) scopeConditions.push(eq(users.departmentId, entity.departmentId.toString()));
   if (entity.storeId) scopeConditions.push(eq(users.storeId, entity.storeId.toString()));
 
-  let recipientIds: string[] = [...(entity.reviewerIds ?? [])];
+  let pcIds: string[] = [];
   if (scopeConditions.length) {
     const pcs = await db
       .select({ id: users.id })
       .from(users)
       .where(and(eq(users.role, 'PC'), eq(users.isActive, true), or(...scopeConditions)));
-    recipientIds.push(...pcs.map((p) => p.id));
+    pcIds = pcs.map((p) => p.id);
   }
-  if (!recipientIds.length) recipientIds = await activeVerifierIds();
 
+  // No one approves their own work, except that the PC has the final word on every delegation. When no one is left, every admin and PC who may approve hears of it.
   const workers = new Set([entity.assigneeId, ...(entity.additionalAssigneeIds ?? [])].filter((id): id is string => Boolean(id)));
-  recipientIds = recipientIds.filter((id) => !workers.has(id));
+  const others = (ids: string[]) => ids.filter((id) => !workers.has(id));
+  const verifiers = (ids: string[]) => (kind === 'TASK' ? ids : others(ids));
+  let recipientIds = [...others(entity.reviewerIds ?? []), ...verifiers(pcIds)];
+  if (!recipientIds.length) recipientIds = verifiers(await activeVerifierIds());
   if (!recipientIds.length) return [];
 
   const idField = kind === 'TICKET' ? { ticketId: entity._id.toString() } : { taskId: entity._id.toString() };

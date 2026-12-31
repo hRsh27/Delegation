@@ -8,6 +8,7 @@ const LOOK: Record<ResponseState | 'pending', { status: string; label: string }>
   sent_back: { status: 'SENT_BACK', label: 'Sent back' },
   with_head: { status: 'PENDING', label: 'With head' },
   with_pc: { status: 'PENDING', label: 'With PC' },
+  missed: { status: 'MISSED', label: 'Missed' },
 };
 
 /** Where a response stands, in the status chip every other page uses. */

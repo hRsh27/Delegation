@@ -4,7 +4,7 @@ import { env } from "../../config/env.js"
 import { checklistInstanceAssignees, checklistInstanceHeadAlarms, checklistInstances, departments, users } from "../../db/schema/index.js"
 import { AppError } from "../../utils/AppError.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
-import { formatClock } from "../checklistDefinitions/lateWindow.js"
+import { formatClock, neverCloses } from "../checklistDefinitions/lateWindow.js"
 import { notifyMany } from "../notifications/notificationCore.js"
 import { ALARM_TYPE } from "../notifications/urgentEmail.js"
 import { ALARM_BATCH_SIZE, ALARM_RUN_COLUMNS, MINUTE_MS, alarmClock, dueDayText, notSnoozed, openItemsExpr, openQuestionsByRun, questionsOpen, ringIsDue } from "./checklistAlarmParts.js"
@@ -82,13 +82,13 @@ const alarmText = (row: RingingRow, nowMs: number): { title: string; message: st
     }
     const lastChance = describeRunEnd(runClosingMs(row, offset), offset)
     if (isPastDueDay(row, nowMs)) {
-        const until = row.staysOpen ? "It stays open until you submit it." : `You can still finish it until ${lastChance}.`
+        const until = neverCloses(row) ? "It stays open until you submit it." : `You can still finish it until ${lastChance}.`
         return {
             title: `${noun} awaiting you (overdue): ${row.title}`,
             message: `Kindly fill it now. It was due on ${dueDayText(row.periodStart)} and ${questionsOpen(open)}. ${until} It will count as filled late.`,
         }
     }
-    const lateNote = row.staysOpen ? " After today it counts as late." : row.lateDays > 0 ? ` After today it counts as late, and it closes at ${lastChance}.` : ""
+    const lateNote = neverCloses(row) ? " After today it counts as late." : row.lateDays > 0 ? ` After today it counts as late, and it closes at ${lastChance}.` : ""
     return {
         title: `${noun} awaiting you: ${row.title}`,
         message: `Kindly fill it today to stay on time; ${questionsOpen(open)}.${lateNote}`,
@@ -140,7 +140,7 @@ const ringDueFillerAlarms = async (now: Date) => {
 /** The people on each run, then the heads of a missed critical one. */
 export const ringDueAlarms = async (now = new Date()) => await ringDueFillerAlarms(now) + await ringDueHeadAlarms(now)
 
-type AlarmRow = Pick<RingingRow, "instanceId" | "title" | "scoringMode" | "recurrence" | "periodStart" | "periodEnd" | "cutoffTime" | "opensTime" | "rungAt" | "snoozedUntil" | "openItems" | "staysOpen">
+type AlarmRow = Pick<RingingRow, "instanceId" | "title" | "scoringMode" | "recurrence" | "periodStart" | "periodEnd" | "cutoffTime" | "opensTime" | "rungAt" | "snoozedUntil" | "openItems" | "staysOpen" | "lateDays">
 
 const toAlarm = (row: AlarmRow, nowMs: number, extra: { closesAtMs: number; openQuestions: string[]; asHead: boolean }) => {
     const kind = alarmKindOf(row.recurrence)
@@ -155,7 +155,7 @@ const toAlarm = (row: AlarmRow, nowMs: number, extra: { closesAtMs: number; open
         deadlineAt: new Date(deadlineMs).toISOString(),
         closesAt: new Date(extra.closesAtMs).toISOString(),
         late: deadlineMs <= nowMs,
-        staysOpen: row.staysOpen,
+        staysOpen: neverCloses(row),
         /** When it last rang: the app rings its tone once for each new value. */
         rungAt: row.rungAt?.toISOString() ?? null,
         openItems: Number(row.openItems),

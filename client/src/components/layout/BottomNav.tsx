@@ -4,7 +4,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router';
 import type { LucideIcon } from 'lucide-react';
 import { NavCountBadge } from './NavCountBadge';
 import { VerifyQueueBadge } from './VerifyQueueBadge';
-import { preloadTabPages, usePrefetchRoute } from '../../lib/routePrefetch';
+import { preloadPages, usePrefetchRoute } from '../../lib/routePrefetch';
 import { badgeSummary, useNavBadges, type NavBadgeMap } from './useNavBadges';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../ui/sheet';
 import type { QuickModule } from './quickSheet/QuickSheet';
@@ -113,7 +113,7 @@ export const BottomNav = () => {
   const badges = useNavBadges();
   const prefetchRoute = usePrefetchRoute();
   useEffect(() => {
-    if (window.matchMedia('(max-width: 767px)').matches) return preloadTabPages(items.map((item) => item.to));
+    if (window.matchMedia('(max-width: 767px)').matches) return preloadPages(items.map((item) => item.to));
   }, [items]);
 
   if (isRunDetailPath(location.pathname)) return null;

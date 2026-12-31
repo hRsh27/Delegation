@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { dayRange } from "./cleanupDays.js"
+import { dayRange } from "./cleanupFilter.js"
 
 describe("dayRange", () => {
     it("includes the whole last day", () => {

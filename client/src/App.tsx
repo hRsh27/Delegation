@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { createBrowserRouter, RouterProvider, Navigate, Outlet, useLocation } from 'react-router';
 import { FolderKanban } from 'lucide-react';
 import { ComingSoon } from './components/comingSoon';
@@ -10,7 +10,7 @@ import { useTicketSocket } from './features/tickets/useTicketSocket';
 import { useUndoShortcuts } from './lib/useUndoShortcuts';
 import { useResumeUploads } from './lib/useResumeUploads';
 import { useCameraRecovery } from './lib/useCameraRecovery';
-import { trackPageSlides } from './lib/pageSlide';
+import { limitPageTransitions, trackPageSlides } from './lib/pageSlide';
 import { useKeyboardFlag } from './lib/useKeyboardFlag';
 import { appPushPlatform, startAppPush } from './lib/nativePush';
 import { syncWebPush } from './lib/push';
@@ -19,68 +19,69 @@ import { useChecklistSocket } from './features/checklist/useChecklistSocket';
 import { useNotificationSocket } from './features/notifications/useNotificationSocket';
 import { MyErrorBoundary, NotFoundPage, MaintenancePage } from './components/error';
 import { RouteFallback } from './components/skeleton';
+import {
+  AdminLayout,
+  ForcePasswordChange,
+  LoginForm,
+  NotificationsPage,
+  ForgotPasswordForm,
+  RequestAccessForm,
+  GetAppPage,
+  ResetPasswordForm,
+  HomePage,
+  TicketList,
+  TaskList,
+  DraftDelegationsPage,
+  ArchivedDelegationsPage,
+  WorkListPage,
+  TodoPage,
+  EventList,
+  CalendarPage,
+  ScoresPage,
+  FillHub,
+  DataCheckPage,
+  OwnerPage,
+  OrgOverview,
+  TimeOffPage,
+  TeamApprovalsPage,
+  VerificationQueue,
+  AdminTaskList,
+  SettingsLayout,
+  AccountSettings,
+  AppearanceSettings,
+  NotificationSettings,
+  LabelsPage,
+  DirectoryPage,
+  ReportsPage,
+  ChecklistSubmissionsPage,
+  SubmissionReportPage,
+  SubmissionsPrintPage,
+  TatLegReportPage,
+  TestDataCleanupPage,
+  AdminRecycleView,
+  FormerPeoplePage,
+  SystemHealthPage,
+  BiDashboardPage,
+  AuditLogPage,
+  DressTypesPage,
+  ChecklistNaPage,
+  SettingsPage,
+  ChecklistTemplateList,
+  MyChecklists,
+  ChecklistInstanceDetail,
+  ChecklistTemplatesGrid,
+  ChecklistDefinitionDetail,
+  ChecklistBuilder,
+  TeamChecklists,
+  ChecklistResponses,
+  ChecklistApprovals,
+  AuditHistory,
+  AuditDates,
+  ChecklistHistory,
+  ChecklistWeeklyReport,
+} from './pages';
 
 import { MAINTENANCE_ALL, usePublicSettingsQuery } from './lib/maintenance';
-
-const AdminLayout = lazy(() => import('./features/admin/AdminLayout').then(m => ({ default: m.AdminLayout })));
-const ForcePasswordChange = lazy(() => import('./features/auth/ForcePasswordChange').then(m => ({ default: m.ForcePasswordChange })));
-const LoginForm = lazy(() => import('./features/auth/LoginForm').then(m => ({ default: m.LoginForm })));
-const NotificationsPage = lazy(() => import('./features/notifications/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
-const ForgotPasswordForm = lazy(() => import('./features/auth/ForgotPasswordForm').then(m => ({ default: m.ForgotPasswordForm })));
-const RequestAccessForm = lazy(() => import('./features/auth/RequestAccessForm').then(m => ({ default: m.RequestAccessForm })));
-const GetAppPage = lazy(() => import('./features/getApp').then(m => ({ default: m.GetAppPage })));
-const ResetPasswordForm = lazy(() => import('./features/auth/ResetPasswordForm').then(m => ({ default: m.ResetPasswordForm })));
-const HomePage = lazy(() => import('./features/dashboard/HomePage').then(m => ({ default: m.HomePage })));
-const TicketList = lazy(() => import('./features/tickets/TicketList').then(m => ({ default: m.TicketList})));
-const TaskList = lazy(() => import('./features/tasks/TaskList').then(m => ({ default: m.TaskList })));
-const DraftDelegationsPage = lazy(() => import('./features/tasks/DraftAndArchivedTasks').then(m => ({ default: m.DraftDelegationsPage })));
-const ArchivedDelegationsPage = lazy(() => import('./features/tasks/DraftAndArchivedTasks').then(m => ({ default: m.ArchivedDelegationsPage })));
-const WorkListPage = lazy(() => import('./features/dashboard/work').then(m => ({ default: m.WorkListPage })));
-const TodoPage = lazy(() => import('./features/todo/TodoPage').then(m => ({ default: m.TodoPage })));
-const EventList = lazy(() => import('./features/events/EventList').then(m => ({ default: m.EventList })));
-const CalendarPage = lazy(() => import('./features/calendar/CalendarPage').then(m => ({ default: m.CalendarPage })));
-const ScoresPage = lazy(() => import('./features/scores').then(m => ({ default: m.ScoresPage })));
-const FillHub = lazy(() => import('./features/attention/FillHub').then(m => ({ default: m.FillHub })));
-const DataCheckPage = lazy(() => import('./features/admin/dataCheck').then(m => ({ default: m.DataCheckPage })));
-const OwnerPage = lazy(() => import('./features/owner').then(m => ({ default: m.OwnerPage })));
-const OrgOverview = lazy(() => import('./features/admin/analytics').then(m => ({ default: m.OrgOverview })));
-const TimeOffPage = lazy(() => import('./features/leave/TimeOffPage').then(m => ({ default: m.TimeOffPage })));
-const TeamApprovalsPage = lazy(() => import('./features/tickets/TeamApprovalsPage').then(m => ({ default: m.TeamApprovalsPage })));
-const VerificationQueue = lazy(() => import('./features/verification').then(m => ({ default: m.VerificationQueue })));
-const AdminTaskList = lazy(() => import('./features/admin/AdminTaskList').then(m => ({ default: m.AdminTaskList })));
-const SettingsLayout = lazy(() => import('./features/settings/SettingsLayout').then(m => ({ default: m.SettingsLayout })));
-const AccountSettings = lazy(() => import('./features/settings/AccountSettings').then(m => ({ default: m.AccountSettings })));
-const AppearanceSettings = lazy(() => import('./features/settings/AppearanceSettings').then(m => ({ default: m.AppearanceSettings })));
-const NotificationSettings = lazy(() => import('./features/settings/NotificationSettings').then(m => ({ default: m.NotificationSettings })));
-const LabelsPage = lazy(() => import('./features/admin/labels').then(m => ({ default: m.LabelsPage })));
-const DirectoryPage = lazy(() => import('./features/admin/directory').then(m => ({ default: m.DirectoryPage })));
-const ReportsPage = lazy(() => import('./features/reports').then(m => ({ default: m.ReportsPage })));
-const ChecklistSubmissionsPage = lazy(() => import('./features/reports/submissions/ChecklistSubmissionsPage').then(m => ({ default: m.ChecklistSubmissionsPage })));
-const SubmissionReportPage = lazy(() => import('./features/reports/submissions/SubmissionReportPage').then(m => ({ default: m.SubmissionReportPage })));
-const SubmissionsPrintPage = lazy(() => import('./features/reports/submissions/SubmissionsPrintPage').then(m => ({ default: m.SubmissionsPrintPage })));
-const TatLegReportPage = lazy(() => import('./features/tickets/reports/TatLegReportPage').then(m => ({ default: m.TatLegReportPage })));
-const TestDataCleanupPage = lazy(() => import('./features/checklist/testData').then(m => ({ default: m.TestDataCleanupPage })));
-const AdminRecycleView = lazy(() => import('./features/checklist/instance/AdminRecycleView').then(m => ({ default: m.AdminRecycleView })));
-const FormerPeoplePage = lazy(() => import('./features/checklist/former').then(m => ({ default: m.FormerPeoplePage })));
-const SystemHealthPage = lazy(() => import('./features/admin/health').then(m => ({ default: m.SystemHealthPage })));
-const BiDashboardPage = lazy(() => import('./features/admin/biDashboard').then(m => ({ default: m.BiDashboardPage })));
-const AuditLogPage = lazy(() => import('./features/admin/auditLog').then(m => ({ default: m.AuditLogPage })));
-const DressTypesPage = lazy(() => import('./features/admin/dressTypes').then(m => ({ default: m.DressTypesPage })));
-const ChecklistNaPage = lazy(() => import('./features/admin/checklistNa').then(m => ({ default: m.ChecklistNaPage })));
-const SettingsPage = lazy(() => import('./features/admin/SettingsPage').then(m => ({ default: m.SettingsPage })));
-const ChecklistTemplateList = lazy(() => import('./features/admin/checklistTemplate').then(m => ({ default: m.ChecklistTemplateList })));
-const MyChecklists = lazy(() => import('./features/checklist/instance/MyChecklists').then(m => ({ default: m.MyChecklists })));
-const ChecklistInstanceDetail = lazy(() => import('./features/checklist/instance/ChecklistInstanceDetail').then(m => ({ default: m.ChecklistInstanceDetail })));
-const ChecklistTemplatesGrid = lazy(() => import('./features/checklist/definition/ChecklistTemplatesGrid').then(m => ({ default: m.ChecklistTemplatesGrid })));
-const ChecklistDefinitionDetail = lazy(() => import('./features/checklist/definition/ChecklistDefinitionDetail').then(m => ({ default: m.ChecklistDefinitionDetail })));
-const ChecklistBuilder = lazy(() => import('./features/checklist/definition/builder/ChecklistBuilder').then(m => ({ default: m.ChecklistBuilder })));
-const TeamChecklists = lazy(() => import('./features/checklist/instance/TeamChecklists').then(m => ({ default: m.TeamChecklists })));
-const ChecklistResponses = lazy(() => import('./features/verification/ChecklistResponses').then(m => ({ default: m.ChecklistResponses })));
-const ChecklistApprovals = lazy(() => import('./features/checklist/instance/ChecklistApprovals').then(m => ({ default: m.ChecklistApprovals })));
-const AuditHistory = lazy(() => import('./features/checklist/instance/AuditHistory').then(m => ({ default: m.AuditHistory })));
-const AuditDates = lazy(() => import('./features/checklist/instance/AuditDates').then(m => ({ default: m.AuditDates })));
-const ChecklistHistory = lazy(() => import('./features/checklist/instance/ChecklistHistory').then(m => ({ default: m.ChecklistHistory })));
-const ChecklistWeeklyReport = lazy(() => import('./features/checklist/instance/ChecklistWeeklyReport').then(m => ({ default: m.ChecklistWeeklyReport })));
 
 const ProtectedRoute = () => {
   const { token, user } = useAuth();
@@ -400,14 +401,19 @@ const router = createBrowserRouter([
               { path: '/admin/scheduled-checklists/:definitionId', element: <ChecklistDefinitionDetail /> },
               { path: '/admin/tickets', element: <TicketList /> },
               { path: '/admin/reports', element: <ReportsPage /> },
-              { element: <PcDeskRoute />, children: [{ path: '/admin/reports/checklists', element: <ChecklistSubmissionsPage /> }] },
+              {
+                element: <PcDeskRoute />,
+                children: [
+                  { path: '/admin/reports/checklists', element: <ChecklistSubmissionsPage /> },
+                  { path: '/admin/checklist-test-data', element: <TestDataCleanupPage /> },
+                ],
+              },
               { element: <BiDeskRoute />, children: [{ path: '/admin/bi', element: <BiDashboardPage /> }] },
               {
                 element: <AdminOnlyRoute />,
                 children: [
                   { path: '/admin/audit-log', element: <AuditLogPage /> },
                   { path: '/admin/system-health', element: <SystemHealthPage /> },
-                  { path: '/admin/checklist-test-data', element: <TestDataCleanupPage /> },
                   { path: '/admin/checklist-recycle', element: <AdminRecycleView /> },
                 ],
               },
@@ -428,6 +434,7 @@ const router = createBrowserRouter([
   },
 ]);
 
+limitPageTransitions(router);
 trackPageSlides(router);
 
 export default function App() {

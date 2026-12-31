@@ -101,6 +101,45 @@ afterAll(async () => {
     await db.delete(stores).where(eq(stores.id, storeId))
 })
 
+describe("audits that stay open", () => {
+    /** Moves the run so that its last day was `days` ago. */
+    const dueDaysAgo = async (runId: string, days: number) => {
+        const day = new Date(`${shift(today, -days)}T00:00:00Z`)
+        await db.update(checklistInstances).set({ periodStart: day, periodEnd: new Date(day.getTime() + DAY_MS), periodKey: shift(today, -days) }).where(eq(checklistInstances.id, runId))
+    }
+
+    it.each([["WEEKLY", 3], ["MONTHLY", 5]] as const)("keeps a late %s one for %i days, then misses it and opens the next", async (recurrence, lateDays) => {
+        const definitionId = await startedOn(today, { recurrence, scoringMode: "POINTS", startDate: shift(today, -60) })
+        const [run] = await runsOf(definitionId)
+        expect(run).toMatchObject({ staysOpen: true, lateDays })
+        const [first, second] = await itemsOf(run!.id)
+
+        await dueDaysAgo(run!.id, lateDays)
+        expect(await view(run!.id)).toMatchObject({ isMissed: false, isLate: true })
+        expect(await mine()).toContain(run!.id)
+        expect((await answer(first!.id)).status).toBe(200)
+        await generateOn(definitionId, today)
+        expect(await runsOf(definitionId)).toHaveLength(1)
+
+        await dueDaysAgo(run!.id, lateDays + 1)
+        const toFill = (await call("worker", "get", "/checklist-instances/mine?current=1&limit=100")).body.data as { id: string }[]
+        expect(toFill.map((r) => r.id)).not.toContain(run!.id)
+        expect((await answer(second!.id)).status).toBe(400)
+        expect((await call("admin", "get", `/checklist-instances/${run!.id}`)).body.data).toMatchObject({ isMissed: true })
+        await generateOn(definitionId, today)
+        expect(await runsOf(definitionId)).toHaveLength(2)
+
+        await dueDaysAgo(run!.id, lateDays + 2)
+        expect((await call("worker", "get", `/checklist-instances/${run!.id}`)).status).toBe(403)
+    })
+
+    it("gets its last days when an open checklist is turned into an audit", async () => {
+        const definitionId = await startedOn(today)
+        await save(definitionId, { scoringMode: "POINTS" })
+        expect((await runsOf(definitionId))[0]).toMatchObject({ staysOpen: true, lateDays: 3 })
+    })
+})
+
 describe("checklists that stay open until they are submitted", () => {
     it("keeps a late week open with no second copy, and opens the next the Monday after it is submitted", async () => {
         const definitionId = await startedOn(shift(lastSunday, -3))

@@ -1,7 +1,7 @@
 import { AlarmClock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { IconChip } from '../../../components';
-import { formatCountdown, instanceClosing, instanceLateUntilLabel } from '../checklistDisplay';
+import { formatCountdown, instanceClosing, instanceLateUntilLabel, neverCloses } from '../checklistDisplay';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
 interface LateWindowBannerProps {
@@ -13,7 +13,7 @@ interface LateWindowBannerProps {
 
 export const LateCountdownChip = ({ instance, now }: Pick<LateWindowBannerProps, 'instance' | 'now'>) => {
   const fillBy = instanceLateUntilLabel(instance);
-  if (instance.staysOpen) return <IconChip icon={AlarmClock} tone="bg-alert" label="Late" title="Open until it is submitted" />;
+  if (neverCloses(instance)) return <IconChip icon={AlarmClock} tone="bg-alert" label="Late" title="Open until it is submitted" />;
   if (!fillBy) return null;
   return (
     <IconChip
