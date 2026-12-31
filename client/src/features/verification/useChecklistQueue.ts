@@ -133,7 +133,7 @@ export interface ApprovalCounts {
 export const useVisibleChecklistRows = (
   rows: ChecklistRow[],
   filters: ChecklistFilters,
-  hiddenIds: ReadonlySet<string>,
+  heldIds: ReadonlySet<string>,
   now: number,
 ): { rows: ChecklistRow[]; counts: ApprovalCounts; hodLate: HodLateCounts } => {
   const { q, store, dept, person, age, attention, hodLate, sort, group } = filters;
@@ -141,7 +141,7 @@ export const useVisibleChecklistRows = (
     const needle = q.trim().toLowerCase();
     const cutoff = age === 'any' ? null : now - Number(age) * DAY_MS;
     const found = rows.filter((r) =>
-      !hiddenIds.has(r.id) &&
+      !heldIds.has(r.id) &&
       (!store || store === ALL || r.instance.storeId === store) &&
       (!dept || r.deptIds.includes(dept)) &&
       (!person || r.instance.assigneeIds.includes(person) || r.instance.submittedBy === person) &&
@@ -157,5 +157,5 @@ export const useVisibleChecklistRows = (
       },
       hodLate: countHodLate(found.map((r) => hodWaitOfRow(r, now))),
     };
-  }, [rows, hiddenIds, q, store, dept, person, age, attention, hodLate, sort, group, now]);
+  }, [rows, heldIds, q, store, dept, person, age, attention, hodLate, sort, group, now]);
 };

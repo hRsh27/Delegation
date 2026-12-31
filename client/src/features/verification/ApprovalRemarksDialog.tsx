@@ -77,7 +77,7 @@ export const ApprovalRemarksDialog = ({ open, title, items, approveLabel, busy =
           </p>
           <span className="flex items-center gap-2">
             <Button variant="ghost" onClick={close} disabled={busy}>Cancel</Button>
-            <Button onClick={() => onConfirm(written)} isLoading={busy} className="bg-success-strong text-white hover:bg-success-strong/90 hover:text-white">
+            <Button onClick={() => onConfirm(written)} isLoading={busy} variant="success">
               {!busy && <Check size={16} strokeWidth={2.75} aria-hidden />}
               {approveLabel}
             </Button>

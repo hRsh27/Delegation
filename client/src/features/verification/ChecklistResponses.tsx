@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft, Inbox } from 'lucide-react';
-import { Button, EmptyState, InlineError, Skeleton, ViewToggle } from '../../components';
+import { Button, EmptyState, InlineError, Skeleton, SmoothCards, SmoothShow, ViewToggle } from '../../components';
 import { TableSkeleton } from '../../components/dataTable';
 import type { ApprovalBoardEntry, ApprovalResponse, ApprovalResponseStatus } from '../../api/checklistInstances';
 import { useAuth } from '../../context/AuthContext';
@@ -37,6 +37,8 @@ import type { ChecklistRow } from './verificationModel';
 import { useViewSwap } from '@/lib/useViewSwap';
 
 type StatusPill = 'all' | ApprovalResponseStatus;
+
+const rowKey = (row: ChecklistRow) => row.id;
 
 const NO_RESPONSES: ApprovalResponse[] = [];
 
@@ -77,8 +79,8 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
   const rows = useChecklistRows(responses, useQueueLookups());
 
   const refresh = useRefreshAfterDecision();
-  const { heldIds, hiddenIds, leavingIds, schedule, hold, release } = useDeferredDecisions({ afterSaved: refresh });
-  const { bulk, approveClean } = useBulkApprove({ hold, release, refresh });
+  const { heldIds, schedule, hold, release } = useDeferredDecisions({ afterSaved: refresh });
+  const { bulk, atOnce, approveClean } = useBulkApprove({ hold, release, refresh });
   const [sentBackIds, setSentBackIds] = useState<ReadonlySet<string>>(() => new Set());
 
   const waitsForMe = useCallback((id: string) => !!responseById.get(id)?.canDecide, [responseById]);
@@ -93,9 +95,9 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
 
   const shown = useMemo(() => rows.filter(({ id }) => {
     if (pill === 'all') return true;
-    if (pill === 'pending') return waitsForMe(id) && !hiddenIds.has(id);
+    if (pill === 'pending') return waitsForMe(id) && !heldIds.has(id);
     return (!waitsForMe(id) || heldIds.has(id)) && stateNow(id) === pill;
-  }), [rows, pill, waitsForMe, hiddenIds, heldIds, stateNow]);
+  }), [rows, pill, waitsForMe, heldIds, stateNow]);
   const cleanIds = useMemo(() => shown.filter((row) => row.risk.clean && waitsForMe(row.id) && !heldIds.has(row.id)).map((row) => row.id), [shown, waitsForMe, heldIds]);
 
   const counts = useMemo(() => {
@@ -184,20 +186,24 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
         <div className="flex flex-col gap-2" aria-hidden><Skeleton className="h-7 w-56" /><Skeleton className="h-4 w-24" /></div>
       ) : <h1 className="t-title font-display font-bold tracking-tight text-text">Responses</h1>}
 
-      {severalStores && <StoreSwitch stores={stores} value={entryKey({ definitionId, storeId })} onPick={openStore} />}
+      <SmoothShow show={severalStores} className="-mb-3">
+        {stores && <div className="pb-3"><StoreSwitch stores={stores} value={entryKey({ definitionId, storeId })} onPick={openStore} /></div>}
+      </SmoothShow>
 
-      <div className="sticky top-0 z-20 -my-1 flex flex-col gap-2 bg-background py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+      <div className="sticky top-0 z-20 -my-1 flex flex-col bg-background py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <FilterPills label="Show responses" pills={pills} active={pill} onPick={pickPill} />
-        {cleanIds.length > 0 && (
+        <SmoothShow show={cleanIds.length > 0} className="shrink-0">
           <Button
-            className="h-11 shrink-0 bg-success-strong text-white hover:bg-success-strong/90 hover:text-white pointer-fine:sm:h-9"
+            size="sm"
+            variant="success"
+            className="max-sm:mt-2 max-sm:w-full"
             isLoading={!!bulk}
             disabled={!!bulk}
             onClick={() => { cleanIds.forEach((id) => markSentBack(id, false)); void approveClean(cleanIds, pill !== 'all'); }}
           >
             {bulk ? `Approving ${Math.min(bulk.done + 1, bulk.total)} of ${bulk.total}` : `Approve ${cleanIds.length} ready`}
           </Button>
-        )}
+        </SmoothShow>
       </div>
 
       <div ref={stageRef} className="relative empty:hidden">
@@ -215,22 +221,22 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
         ) : shown.length > 0 ? (
           <div className={SECTION_BOX} aria-busy={isPlaceholderData}>
             <ul className={CARD_GRID}>
-              {shown.map((row) => (waitsForMe(row.id) && (!heldIds.has(row.id) || pill === 'pending') ? (
-                <ApprovalCard
-                  key={row.id}
-                  row={row}
-                  heading={headingOf(row)}
-                  active={false}
-                  leaving={leavingIds.has(row.id)}
-                  showDepartment={false}
-                  showStore={false}
-                  showPeriod={false}
-                  showStage
-                  onOpen={setOpenId}
-                  onApprove={approve}
-                  onSendBack={startSendBack}
-                />
-              ) : <ResponseCard key={row.id} row={row} heading={headingOf(row)} state={stateNow(row.id)} onOpen={setOpenId} />))}
+              <SmoothCards key={`${pill}|${days}|${atOnce}`} as="li" items={shown} cardKey={rowKey}>
+                {(row) => (waitsForMe(row.id) && !heldIds.has(row.id) ? (
+                  <ApprovalCard
+                    row={row}
+                    heading={headingOf(row)}
+                    active={false}
+                    showDepartment={false}
+                    showStore={false}
+                    showPeriod={false}
+                    showStage
+                    onOpen={setOpenId}
+                    onApprove={approve}
+                    onSendBack={startSendBack}
+                  />
+                ) : <ResponseCard row={row} heading={headingOf(row)} state={stateNow(row.id)} onOpen={setOpenId} />)}
+              </SmoothCards>
             </ul>
           </div>
         ) : !isPlaceholderData && <EmptyState icon={Inbox} title="Nothing here" description={NOTHING[pill]} />}

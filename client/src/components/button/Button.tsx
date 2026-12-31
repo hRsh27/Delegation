@@ -8,7 +8,7 @@ function cn(...inputs: ClassValue[]) {
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'success' | 'danger';
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
 }
@@ -22,6 +22,8 @@ const variantMap: Record<NonNullable<ButtonProps['variant']>, string> = {
     'bg-transparent text-text-secondary border border-border hover:border-border-hover hover:bg-surface-hover focus-visible:ring-primary-500',
   ghost:
     'bg-transparent text-text-muted border border-transparent hover:bg-surface-hover hover:text-text focus-visible:ring-primary-500',
+  success:
+    'bg-success-strong text-white border border-transparent hover:bg-success-strong/90 focus-visible:ring-success',
   danger:
     'bg-alert text-white border border-transparent hover:bg-alert/90 active:bg-alert/80 focus-visible:ring-alert',
 };
@@ -58,7 +60,7 @@ export function Button({
       className={cn(
         'inline-flex items-center justify-center font-semibold whitespace-nowrap',
         '[&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4',
-        'transition-colors duration-150 ease-out cursor-pointer select-none',
+        'transition-[color,background-color,border-color,opacity,scale] duration-150 ease-out cursor-pointer select-none',
         'active:scale-[0.98]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         'disabled:opacity-60 disabled:cursor-not-allowed disabled:pointer-events-none disabled:active:scale-100',
@@ -72,7 +74,7 @@ export function Button({
       {isLoading && (
         <Loader
           size={size === 'lg' ? 'md' : 'sm'}
-          variant={variant === 'danger' ? 'white' : 'slate'}
+          variant={variant === 'danger' || variant === 'success' ? 'white' : 'slate'}
         />
       )}
       <span className={cn('inline-flex items-center gap-inherit', isLoading && 'opacity-90')}>

@@ -52,7 +52,8 @@ export const ApproveTicketDialog = ({ open, ticket, departmentName, assignedToMe
             onClick={confirm}
             isLoading={isPending}
             disabled={!tatHours}
-            className="bg-success-strong font-display text-white hover:bg-success-strong/90 hover:text-white max-sm:h-11 max-sm:w-full"
+            variant="success"
+            className="font-display max-sm:h-11 max-sm:w-full"
           >
             {headApproveLabel(hasPerson)}
           </Button>

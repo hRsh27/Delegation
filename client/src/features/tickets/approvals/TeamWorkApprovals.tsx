@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { CheckCircle2, CheckSquare, Clock, Hand, Inbox, type LucideIcon } from 'lucide-react';
-import { EmptyState, IconChip, InlineError, SearchField, Skeleton } from '../../../components';
+import { EmptyState, IconChip, InlineError, LoadIn, SearchField, Skeleton, SmoothCards } from '../../../components';
 import { WORK_GRID_CLASS } from '../../../components/workCard';
 import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
 import { canApproveTicket, isDepartmentHeadOf, stageOf, taskApprovalSubject } from '../../../lib/ticketApproval';
@@ -42,6 +42,8 @@ const SHOWN_IN: Record<WorkStatus, readonly WorkStatus[]> = {
   delegationRequests: ['delegationRequests'],
   finished: ['finished'],
 };
+
+const idOf = (item: { id: string }) => item.id;
 
 const matches = (title: string, q: string) => !q || title.toLowerCase().includes(q);
 
@@ -128,6 +130,7 @@ export const TeamWorkApprovals = () => {
   const visibleUnclaimed = status === 'all' ? unclaimed.filter((t) => matches(t.title, needle)) : [];
   const visibleTasks = shown.includes('finished') ? myTasks.filter((t) => matches(t.title, needle)) : [];
   const visibleTotal = visibleRequests.length + visibleDelegationRequests.length + visibleTasks.length;
+  const listKey = `${status}|${needle}`;
   const filtering = status !== 'all' || !!needle;
 
   const refetchAll = () => { void tasksQuery.refetch(); void boardQuery.refetch(); void allTasksQuery.refetch(); void claimQuery.refetch(); };
@@ -152,17 +155,18 @@ export const TeamWorkApprovals = () => {
         onRetry={refetchAll}
       />
 
-      <SearchField value={q} onChange={(value) => setParam('q', value || null)} label="Search approvals by title" placeholder="Search by title" className="sm:max-w-sm" />
-
-      {!loading && !failed && (oldest !== null || withPc > 0) && (
-        <ul className="flex flex-wrap gap-2" aria-label="Summary">
-          {oldest !== null && <li><IconChip icon={Clock} tone="bg-solid-muted" label={`Oldest ${formatWaiting(oldest, now)}`} /></li>}
-          {withPc > 0 && <li><IconChip icon={CheckCircle2} tone="bg-success-strong" label={`${withPc} with the final approver (PC)`} /></li>}
-        </ul>
-      )}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <SearchField value={q} onChange={(value) => setParam('q', value || null)} label="Search approvals by title" placeholder="Search by title" className="sm:max-w-sm" />
+        {!loading && !failed && (oldest !== null || withPc > 0) && (
+          <ul className="flex flex-wrap gap-2" aria-label="Summary">
+            {oldest !== null && <li><IconChip icon={Clock} tone="bg-solid-muted" label={`Oldest ${formatWaiting(oldest, now)}`} /></li>}
+            {withPc > 0 && <li><IconChip icon={CheckCircle2} tone="bg-success-strong" label={`${withPc} with the final approver (PC)`} /></li>}
+          </ul>
+        )}
+      </div>
 
       {loading && (
-        <div className="flex flex-col gap-3" aria-busy="true">
+        <div className={WORK_GRID_CLASS} aria-busy="true">
           {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-44 rounded-2xl" />)}
         </div>
       )}
@@ -183,75 +187,76 @@ export const TeamWorkApprovals = () => {
         />
       )}
 
-      {visibleRequests.length > 0 && (
-        <section aria-label="New ticket requests" className="flex flex-col gap-3">
-          <SectionTitle icon={Inbox} title="New tickets" count={visibleRequests.length} hint="Sent to your department. Nobody can start until you decide." />
-          <div className={WORK_GRID_CLASS}>
-            {visibleRequests.map((ticket) => (
-              <HeadRequestRow
-                key={ticket.id}
-                ticket={ticket}
-                now={now}
-                departmentName={departments?.find((d) => d.id === ticket.departmentId)?.name}
-              />
-            ))}
-          </div>
-        </section>
-      )}
+      {!loading && (
+        <LoadIn className="flex flex-col gap-5 empty:hidden">
+          {visibleRequests.length > 0 && (
+            <section aria-label="New ticket requests" className="flex flex-col gap-3">
+              <SectionTitle icon={Inbox} title="New tickets" count={visibleRequests.length} hint="Sent to your department. Nobody can start until you decide." />
+              <div className={WORK_GRID_CLASS}>
+                <SmoothCards key={listKey} items={visibleRequests} cardKey={idOf}>
+                  {(ticket) => <HeadRequestRow
+                    ticket={ticket}
+                    now={now}
+                    departmentName={departments?.find((d) => d.id === ticket.departmentId)?.name}
+                  />}
+                </SmoothCards>
+              </div>
+            </section>
+          )}
 
-      {visibleDelegationRequests.length > 0 && (
-        <section aria-label="New delegation requests" className="flex flex-col gap-3">
-          <SectionTitle icon={Inbox} title="New delegations" count={visibleDelegationRequests.length} hint="Given to your department. Nobody can start until you decide." />
-          <div className={WORK_GRID_CLASS}>
-            {visibleDelegationRequests.map((task) => (
-              <HeadTaskRequestRow
-                key={task.id}
-                task={task}
-                now={now}
-                raiserName={personName(task.raisedBy) ?? nameOf(task.userId)}
-                assigneeName={personName(task.assigneePerson) ?? nameOf(task.assigneeId)}
-                departmentName={departments?.find((d) => d.id === task.departmentId)?.name}
-              />
-            ))}
-          </div>
-        </section>
-      )}
+          {visibleDelegationRequests.length > 0 && (
+            <section aria-label="New delegation requests" className="flex flex-col gap-3">
+              <SectionTitle icon={Inbox} title="New delegations" count={visibleDelegationRequests.length} hint="Given to your department. Nobody can start until you decide." />
+              <div className={WORK_GRID_CLASS}>
+                <SmoothCards key={listKey} items={visibleDelegationRequests} cardKey={idOf}>
+                  {(task) => <HeadTaskRequestRow
+                    task={task}
+                    now={now}
+                    raiserName={personName(task.raisedBy) ?? nameOf(task.userId)}
+                    assigneeName={personName(task.assigneePerson) ?? nameOf(task.assigneeId)}
+                    departmentName={departments?.find((d) => d.id === task.departmentId)?.name}
+                  />}
+                </SmoothCards>
+              </div>
+            </section>
+          )}
 
-      {!loading && !failed && visibleUnclaimed.length > 0 && (
-        <section aria-label="Waiting to be claimed" className="flex flex-col gap-3">
-          <SectionTitle icon={Hand} title="Waiting to be claimed" count={visibleUnclaimed.length} hint="Approved, but nobody has started. Give it to someone if it sits too long." />
-          <div className={WORK_GRID_CLASS}>
-            {visibleUnclaimed.map((ticket) => (
-              <UnclaimedTicketRow
-                key={ticket.id}
-                ticket={ticket}
-                now={now}
-                departmentName={departments?.find((d) => d.id === ticket.departmentId)?.name}
-              />
-            ))}
-          </div>
-        </section>
-      )}
+          {!loading && !failed && visibleUnclaimed.length > 0 && (
+            <section aria-label="Waiting to be claimed" className="flex flex-col gap-3">
+              <SectionTitle icon={Hand} title="Waiting to be claimed" count={visibleUnclaimed.length} hint="Approved, but nobody has started. Give it to someone if it sits too long." />
+              <div className={WORK_GRID_CLASS}>
+                {visibleUnclaimed.map((ticket) => (
+                  <UnclaimedTicketRow
+                    key={ticket.id}
+                    ticket={ticket}
+                    now={now}
+                    departmentName={departments?.find((d) => d.id === ticket.departmentId)?.name}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
 
-      {visibleTasks.length > 0 && (
-        <section aria-label="Finished work" className="flex flex-col gap-3">
-          <SectionTitle icon={CheckSquare} title="Finished work" count={visibleTasks.length} hint="Done by your team. Check it, then approve or send it back." />
-          <div className={WORK_GRID_CLASS}>
-            {visibleTasks.map((task) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                asCard
-                showHeadStage={false}
-                now={now}
-                departmentName={departments?.find((d) => d.id === task.departmentId)?.name ?? null}
-                raisedByName={null}
-                onApprove={approveTask}
-                onSendBack={sendBackTask}
-              />
-            ))}
-          </div>
-        </section>
+          {visibleTasks.length > 0 && (
+            <section aria-label="Finished work" className="flex flex-col gap-3">
+              <SectionTitle icon={CheckSquare} title="Finished work" count={visibleTasks.length} hint="Done by your team. Check it, then approve or send it back." />
+              <div className={WORK_GRID_CLASS}>
+                <SmoothCards key={listKey} items={visibleTasks} cardKey={idOf}>
+                  {(task) => <TaskRow
+                    task={task}
+                    asCard
+                    showHeadStage={false}
+                    now={now}
+                    departmentName={departments?.find((d) => d.id === task.departmentId)?.name ?? null}
+                    raisedByName={null}
+                    onApprove={approveTask}
+                    onSendBack={sendBackTask}
+                  />}
+                </SmoothCards>
+              </div>
+            </section>
+          )}
+        </LoadIn>
       )}
     </div>
   );

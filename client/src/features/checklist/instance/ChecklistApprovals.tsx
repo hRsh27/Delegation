@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { CheckCircle2, SearchX, ShieldCheck } from 'lucide-react';
-import { Button, EmptyState, HodLateBanner, PageHeader, SearchField, ViewToggle } from '../../../components';
+import { Button, EmptyState, PageHeader, SearchField, ViewToggle } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { useUrlText } from '../../../lib/useUrlText';
 import { isHeadRole } from '../../../lib/departmentHead';
@@ -10,6 +10,7 @@ import { ApprovalList } from '../../verification/ApprovalList';
 import { ApprovalPills, type ApprovalPill } from '../../verification/ApprovalPills';
 import { BOARD_LAYOUTS, LAYOUT_KEY, useApprovalLayout } from '../../verification/approvalLayout';
 import { ChecklistGroupSwitch } from '../../verification/ChecklistGroupSwitch';
+import { HodLateNotice } from '../../verification/HodLateNotice';
 import { ReviewSheet, type SendBackPayload } from '../../verification/ReviewPane';
 import { approveRun, sendBackRun, type ItemRemark } from '../../verification/decisionRequests';
 import {
@@ -44,7 +45,7 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
   const allRows = useChecklistRows(instances, lookups);
 
   const refresh = useRefreshAfterDecision();
-  const { heldIds, hiddenIds, leavingIds, schedule, hold, release } = useDeferredDecisions({ afterSaved: refresh });
+  const { heldIds, schedule, hold, release } = useDeferredDecisions({ afterSaved: refresh });
 
   const [params, setParams] = useSearchParams();
   const search = params.get('q') ?? '';
@@ -68,10 +69,10 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
     () => ({ ...OLDEST_FIRST, q: search, age: pill === 'old' ? '1' : 'any', attention: pill === 'attention', hodLate: onlyHodLate }),
     [search, pill, onlyHodLate],
   );
-  const { rows, counts, hodLate } = useVisibleChecklistRows(allRows, filters, hiddenIds, now);
+  const { rows, counts, hodLate } = useVisibleChecklistRows(allRows, filters, heldIds, now);
   const { sections, toggleSection, showWholeSection } = useChecklistSections(rows, 'date');
   const filtersActive = !!search || pill !== 'waiting' || onlyHodLate;
-  const { bulk, approveClean } = useBulkApprove({ hold, release, refresh });
+  const { bulk, atOnce, approveClean } = useBulkApprove({ hold, release, refresh });
   const approveSectionClean = useCallback((section: ChecklistSection) => approveClean(section.cleanIds, filtersActive, section), [approveClean, filtersActive]);
   const cleanIds = useMemo(() => rows.filter((row) => row.risk.clean).map((row) => row.id), [rows]);
 
@@ -113,7 +114,7 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
   const loadFailed = query.isError && !query.data;
 
   return (
-    <div className="flex w-full flex-col gap-4">
+    <div className="flex w-full flex-col gap-3 sm:gap-4">
       {!embedded && (
         <PageHeader icon={ShieldCheck} title="Checklist approvals" subtitle={waiting > 0 ? `${waiting} waiting for you` : 'Checklists sent in for your approval'} />
       )}
@@ -124,7 +125,9 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
             <SearchField value={text} onChange={setText} label="Search checklists" placeholder="Search" />
             {cleanIds.length > 0 && (
               <Button
-                className="h-11 shrink-0 bg-success-strong text-white hover:bg-success-strong/90 hover:text-white pointer-fine:sm:h-9"
+                size="sm"
+                variant="success"
+                className="shrink-0"
                 isLoading={!!bulk}
                 disabled={!!bulk}
                 onClick={() => { void approveClean(cleanIds, filtersActive); }}
@@ -145,7 +148,7 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
         </div>
       )}
 
-      <HodLateBanner
+      <HodLateNotice
         counts={hodLate}
         one="checklist"
         many="checklists"
@@ -168,7 +171,7 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
       {!byChecklist && (
         <ApprovalList
           sections={sections}
-          leavingIds={leavingIds}
+          listKey={`${search}|${pill}|${onlyHodLate}|${atOnce}`}
           activeId={null}
           groupedByDay
           acrossDepartments={!isHeadRole(user?.role)}
