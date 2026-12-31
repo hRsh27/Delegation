@@ -1,4 +1,5 @@
 import type { LeaveEntry, LeaveStatus } from '../../api/leave';
+import { hodWaitOf, type HodWait } from '../../lib/hodLate';
 
 export const DAY = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const DAY_MS = 86_400_000;
@@ -77,6 +78,12 @@ export const groupOf = (entry: LeaveEntry, today: string): GroupKey | null => {
 };
 
 export const isAwaitingDecision = (entry: Pick<LeaveEntry, 'status'>) => entry.status === 'PENDING' || entry.status === 'PENDING_FINAL';
+
+/** How late the HOD is with a colleague's request, or null when it isn't the HOD's to decide or is still within the days allowed. */
+export const hodWaitOfLeave = (entry: Pick<LeaveEntry, 'status' | 'mine' | 'awaitsHod' | 'createdAt'>, now: number): HodWait | null =>
+  isAwaitingDecision(entry) && entry.awaitsHod && !entry.mine ? hodWaitOf(Date.parse(entry.createdAt), now) : null;
+
+export const HOD_LEAVE_ASK = 'please approve or decline';
 
 const HOUR_MS = 3_600_000;
 

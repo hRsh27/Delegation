@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Ban, Check, MessageSquareText, TriangleAlert, X } from 'lucide-react';
-import { Avatar, Button, IconChip, ENTITY_CARD_CLASS, Input, Modal, ToggleChip } from '../../components';
+import { Avatar, Button, HodLateLine, IconChip, ENTITY_CARD_CLASS, Input, Modal, ToggleChip } from '../../components';
 import { cn } from '@/lib/utils';
 import type { LeaveEntry } from '../../api/leave';
 import { useSharedNow } from '../../lib/useSharedNow';
 import { DecisionTimeChip } from './DecisionTimeChip';
-import { decisionTime, leaveDays, leaveRange, stillOpenText, type LeaveActions } from './leaveDisplay';
+import { HOD_LEAVE_ASK, decisionTime, hodWaitOfLeave, leaveDays, leaveRange, stillOpenText, type LeaveActions } from './leaveDisplay';
 import { LeaveStatusChip } from './LeaveStatusChip';
 
 const ACTION = 'h-11 flex-1 pointer-fine:h-9 sm:flex-none';
@@ -22,7 +22,9 @@ export const RequestCard = ({ entry, today, busy, actions }: RequestCardProps) =
   const { onApprove, onDecline, onRemove } = actions;
   const work = stillOpenText(entry, today);
   const declined = entry.status === 'DECLINED';
-  const late = !!decisionTime(entry, useSharedNow())?.late;
+  const now = useSharedNow();
+  const late = !!decisionTime(entry, now)?.late;
+  const hodWait = hodWaitOfLeave(entry, now);
   return (
     <li
       aria-busy={busy || undefined}
@@ -51,6 +53,8 @@ export const RequestCard = ({ entry, today, busy, actions }: RequestCardProps) =
         <DecisionTimeChip entry={entry} />
         {entry.reason && <IconChip icon={MessageSquareText} tone="bg-solid-muted" label={entry.reason} title={entry.reason} />}
       </div>
+
+      {hodWait && <HodLateLine wait={hodWait} ask={HOD_LEAVE_ASK} />}
 
       {declined && (
         <p className="rounded-lg bg-alert px-2.5 py-1.5 t-meta font-display font-semibold text-white">

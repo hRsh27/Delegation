@@ -4,7 +4,7 @@ import { useGoBack } from '../../lib/historyBack';
 import { setHeaderBack } from '../../components/layout/headerBack';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { Button, EmptyState, ViewToggle } from '../../components';
+import { Button, EmptyState, HodLateBanner, ViewToggle } from '../../components';
 import { Breadcrumbs } from '../../components/breadcrumbs';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useTicketsByStatusQuery } from '../tickets/hook';
@@ -101,14 +101,14 @@ export const VerificationQueue = () => {
   const allRows = useChecklistRows(instances, lookups);
 
   // The cards count whole checklists, so a filter on single runs falls back to the list of runs.
-  const narrowsRuns = !!(params.dept || params.person || params.age !== 'any' || params.attention);
+  const narrowsRuns = !!(params.dept || params.person || params.age !== 'any' || params.attention || params.hodLate);
   const view: ChecklistView = params.group === 'checklist' && narrowsRuns ? 'date' : params.group;
   const filters = useMemo(() => ({ ...params, group: view === 'checklist' ? 'date' as const : view }), [params, view]);
-  const changeView = useCallback((group: ChecklistView) => patch(group === 'checklist' ? { group, dept: null, person: null, age: 'any', attention: false } : { group }), [patch]);
+  const changeView = useCallback((group: ChecklistView) => patch(group === 'checklist' ? { group, dept: null, person: null, age: 'any', attention: false, hodLate: false } : { group }), [patch]);
 
   const refresh = useRefreshAfterDecision();
   const { heldIds, hiddenIds, leavingIds, schedule, hold, release } = useDeferredDecisions({ afterSaved: refresh });
-  const { rows: visibleRows, counts: pillCounts } = useVisibleChecklistRows(allRows, filters, hiddenIds, now);
+  const { rows: visibleRows, counts: pillCounts, hodLate } = useVisibleChecklistRows(allRows, filters, hiddenIds, now);
   const { sections, openRows, toggleSection, showWholeSection } = useChecklistSections(visibleRows, filters.group);
 
   const canSeeDecided = viewer?.role !== 'APPROVAL_MANAGER';
@@ -118,8 +118,8 @@ export const VerificationQueue = () => {
     [decisionsQuery.data],
   );
 
-  const filtersActive = !!(params.q.trim() || params.store || params.dept || params.person || params.age !== 'any' || params.attention);
-  const clearFilters = useCallback(() => patch({ q: '', store: null, dept: null, person: null, age: 'any', attention: false }), [patch]);
+  const filtersActive = !!(params.q.trim() || params.store || params.dept || params.person || params.age !== 'any' || params.attention || params.hodLate);
+  const clearFilters = useCallback(() => patch({ q: '', store: null, dept: null, person: null, age: 'any', attention: false, hodLate: false }), [patch]);
 
   const personNameById = useMemo(() => new Map(lookups.people.map((p) => [p.id, p.name])), [lookups.people]);
   const storeNameById = useMemo(() => new Map(lookups.stores.map((s) => [s.id, s.name])), [lookups.stores]);
@@ -287,15 +287,19 @@ export const VerificationQueue = () => {
   }, [showRun]);
   const { bulk, approveMany, approveClean } = useBulkApprove({ hold, release, refresh, onStart: closeIfApproved });
   const approveAllClean = useCallback(() => approveClean(cleanRows.map((r) => r.id), filtersActive), [approveClean, cleanRows, filtersActive]);
+  const approveEverything = useCallback(() => {
+    const withHod = visibleRows.filter(({ instance }) => instance.approvalStage === 'HOD').length;
+    return approveMany(visibleRows.map((r) => r.id), {
+      title: `Approve all ${visibleRows.length} ${visibleRows.length === 1 ? 'checklist' : 'checklists'}?`,
+      description: `${filtersActive ? 'Every checklist in your current view' : 'Every checklist waiting here'} is approved right away, including ones with failed answers or missing photos${withHod > 0 ? `, and ${withHod} the HOD has not approved yet` : ''}. Use this only when you have already checked them.`,
+    });
+  }, [approveMany, visibleRows, filtersActive]);
   const approveSectionClean = useCallback((section: ChecklistSection) => approveClean(section.cleanIds, filtersActive, section), [approveClean, filtersActive]);
 
-  const approveEverything = useCallback(() => approveMany(visibleRows.map((r) => r.id), {
-    title: `Approve all ${visibleRows.length} ${visibleRows.length === 1 ? 'checklist' : 'checklists'}?`,
-    description: `${filtersActive ? 'Every checklist in your current view' : 'Every checklist waiting here'} is approved right away, including ones with failed answers or missing photos. Use this only when you have already checked them.`,
-  }), [approveMany, visibleRows, filtersActive]);
-
-  const pill: ApprovalPill | null = params.attention && params.age === 'any' ? 'attention' : params.age === '1' && !params.attention ? 'old' : params.attention || params.age !== 'any' ? null : 'waiting';
-  const pickPill = useCallback((next: ApprovalPill) => patch({ attention: next === 'attention', age: next === 'old' ? '1' : 'any' }), [patch]);
+  const pill: ApprovalPill | null = params.hodLate ? null : params.attention && params.age === 'any' ? 'attention' : params.age === '1' && !params.attention ? 'old' : params.attention || params.age !== 'any' ? null : 'waiting';
+  const pickPill = useCallback((next: ApprovalPill) => patch({ attention: next === 'attention', age: next === 'old' ? '1' : 'any', hodLate: false }), [patch]);
+  const showHodLate = useCallback(() => patch({ tab: 'checklists', hodLate: true, attention: false, age: 'any', open: null }), [patch]);
+  const clearHodLate = useCallback(() => patch({ hodLate: false }), [patch]);
   const { refetch: refetchChecklists, fetchNextPage } = checklistQuery;
   const retryChecklists = useCallback(() => { void refetchChecklists(); }, [refetchChecklists]);
   const loadMore = useCallback(() => { void fetchNextPage(); }, [fetchNextPage]);
@@ -321,8 +325,9 @@ export const VerificationQueue = () => {
   const { stageRef, swapView } = useViewSwap(layout, setLayout);
   const showBoard = showChecklists && view === 'checklist';
   const showTicketTask = params.tab !== 'checklists';
-  const approvesEverything = viewer?.role === 'ADMIN';
-  const bulkCount = approvesEverything ? visibleRows.length : cleanRows.length;
+  // Only the PC approves the whole queue at once. An admin decides runs one by one, or the ready ones in a section.
+  const approvesEverything = viewer?.role === 'PC';
+  const bulkCount = viewer?.role === 'ADMIN' ? 0 : approvesEverything ? visibleRows.length : cleanRows.length;
   const approveAction = showChecklists && bulkCount > 0 ? (
     <Button
       className="shrink-0 bg-success-strong text-white hover:bg-success-strong/90 hover:text-white h-10 pointer-coarse:h-12"
@@ -414,6 +419,15 @@ export const VerificationQueue = () => {
         <button type="button" onClick={retryEverything} className="self-start t-meta font-display font-semibold text-danger underline-offset-2 hover:underline cursor-pointer">
           Some sections did not load. Try again
         </button>
+      )}
+
+      {showChecklists && (
+        <HodLateBanner
+          counts={hodLate}
+          one="checklist"
+          many="checklists"
+          action={params.hodLate ? { label: 'Show all', onClick: clearHodLate } : { label: 'Show them', onClick: showHodLate }}
+        />
       )}
 
       {nothingHere && !showBoard && (filtersActive ? (

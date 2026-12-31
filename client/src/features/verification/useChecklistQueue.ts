@@ -4,12 +4,13 @@ import { useAuth } from '../../context/AuthContext';
 import { checklistInstanceApi, type ChecklistInstance } from '../../api/checklistInstances';
 import type { Department } from '../../api/departments';
 import { departmentLabelBeside } from '../departments/departmentOptions';
+import { countHodLate, type HodLateCounts } from '../../lib/hodLate';
 import { handleQueryRetry } from '../../lib/queryHelpers';
 import { formatPeriodSpan, instanceDeadline } from '../checklist/checklistDisplay';
 import { useDepartmentsQuery, useStoresQuery, useAssignableUsersQuery } from '../tickets/hook';
 import { isMultiDay, reviewDayOf } from './checklistSections';
 import {
-  ALL, DAY_MS, UNASSIGNED, computeRisk, sortChecklistRows, waitingSinceOf,
+  ALL, DAY_MS, UNASSIGNED, computeRisk, hodWaitOfRow, sortChecklistRows, waitingSinceOf,
   type AgeFilter, type ChecklistRow, type GroupBy, type SortKey,
 } from './verificationModel';
 
@@ -116,6 +117,8 @@ export interface ChecklistFilters {
   person: string | null;
   age: AgeFilter;
   attention: boolean;
+  /** Only what the HOD has left waiting too long. */
+  hodLate: boolean;
   sort: SortKey;
   group: GroupBy;
 }
@@ -132,8 +135,8 @@ export const useVisibleChecklistRows = (
   filters: ChecklistFilters,
   hiddenIds: ReadonlySet<string>,
   now: number,
-): { rows: ChecklistRow[]; counts: ApprovalCounts } => {
-  const { q, store, dept, person, age, attention, sort, group } = filters;
+): { rows: ChecklistRow[]; counts: ApprovalCounts; hodLate: HodLateCounts } => {
+  const { q, store, dept, person, age, attention, hodLate, sort, group } = filters;
   return useMemo(() => {
     const needle = q.trim().toLowerCase();
     const cutoff = age === 'any' ? null : now - Number(age) * DAY_MS;
@@ -144,7 +147,7 @@ export const useVisibleChecklistRows = (
       (!person || r.instance.assigneeIds.includes(person) || r.instance.submittedBy === person) &&
       (!needle || r.haystack.includes(needle)),
     );
-    const kept = found.filter((r) => (cutoff == null || r.waitingSince <= cutoff) && (!attention || r.risk.needsAttention));
+    const kept = found.filter((r) => (cutoff == null || r.waitingSince <= cutoff) && (!attention || r.risk.needsAttention) && (!hodLate || hodWaitOfRow(r, now) !== null));
     return {
       rows: sortChecklistRows(kept, sort, group),
       counts: {
@@ -152,6 +155,7 @@ export const useVisibleChecklistRows = (
         attention: found.reduce((n, r) => n + (r.risk.needsAttention ? 1 : 0), 0),
         old: found.reduce((n, r) => n + (now - r.waitingSince >= DAY_MS ? 1 : 0), 0),
       },
+      hodLate: countHodLate(found.map((r) => hodWaitOfRow(r, now))),
     };
-  }, [rows, hiddenIds, q, store, dept, person, age, attention, sort, group, now]);
+  }, [rows, hiddenIds, q, store, dept, person, age, attention, hodLate, sort, group, now]);
 };

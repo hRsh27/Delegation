@@ -3,9 +3,11 @@ import { cn } from '@/lib/utils';
 import { useSearchParams } from 'react-router';
 import { CalendarOff, CalendarPlus, Plus, Search } from 'lucide-react';
 import { CreateButton } from '../../components/createButton';
-import { Combobox, EmptyState, Fab, InlineError, SearchField, Skeleton, SlidingTabs, ViewToggle, useConfirm, type SlidingTabOption, type ViewTab } from '../../components';
+import { Combobox, EmptyState, Fab, HodLateBanner, InlineError, SearchField, Skeleton, SlidingTabs, ViewToggle, useConfirm, type SlidingTabOption, type ViewTab } from '../../components';
 import { StatusFigureStats, type StatusFigureItem } from '../dashboard/StatusFigureStats';
 import { useAuth } from '../../context/AuthContext';
+import { countHodLate } from '../../lib/hodLate';
+import { useSharedNow } from '../../lib/useSharedNow';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { LEAVE_RECORDER_ROLES } from '../../api/auth';
 import { useIsReadOnlyViewer } from '../owner/useReadOnlyViewer';
@@ -18,6 +20,7 @@ import { LeaveListSkeleton, LeaveViews } from './LeaveViews';
 import { WeekStrip } from './WeekStrip';
 import {
   GROUP_ORDER,
+  HOD_LEAVE_ASK,
   STATUS_FILTERS,
   STATUS_FILTER_LABEL,
   STATUS_FILTER_OF,
@@ -25,6 +28,7 @@ import {
   WEEK,
   addDays,
   groupOf,
+  hodWaitOfLeave,
   phaseOf,
   plural,
   removeCopy,
@@ -101,6 +105,9 @@ export const LeavePage = () => {
 
   const all = useMemo(() => data ?? [], [data]);
   const listed = useMemo(() => all.filter((e) => groupOf(e, today) !== null), [all, today]);
+
+  const now = useSharedNow();
+  const hodLate = useMemo(() => countHodLate(all.map((e) => hodWaitOfLeave(e, now))), [all, now]);
 
   const departmentOptions = useMemo(() => {
     const names = new Map(listed.flatMap((e) => (e.departmentId && e.departmentName ? [[e.departmentId, e.departmentName] as const] : [])));
@@ -239,6 +246,8 @@ export const LeavePage = () => {
       )}
 
       {isError && <InlineError message="We couldn't load the leave list. Check your connection and try again." onRetry={() => { void refetch(); }} />}
+
+      <HodLateBanner counts={hodLate} one="leave request" many="leave requests" ask={HOD_LEAVE_ASK} />
 
       {firstGroups.length > 0 && (
         <div className="flex flex-col gap-4">

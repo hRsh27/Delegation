@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Check, CornerUpLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { HodLateLine } from '../../components';
 import { haptic } from '../../lib/haptics';
 import { useSharedNow } from '../../lib/useSharedNow';
 import { displayTitle, formatDateTime } from '../checklist/checklistDisplay';
@@ -9,7 +10,7 @@ import { filledByText, standInOf } from '../checklist/standIn';
 import { stageNote } from '../checklist/approvalStage';
 import { ScoreRing } from './ScoreRing';
 import { issueLabel, scoreOf, waitedFor } from './runFacts';
-import { DAY_MS, groupOf, type ChecklistRow, type QueueGroup } from './verificationModel';
+import { DAY_MS, groupOf, hodWaitOfRow, type ChecklistRow, type QueueGroup } from './verificationModel';
 
 const LATE_AFTER_MS = 3 * DAY_MS;
 
@@ -53,6 +54,7 @@ export const ApprovalCard = memo(function ApprovalCard({ row, heading, active, l
   const { id, instance, risk } = row;
   const title = heading ?? instance.title;
   const group = groupOf(row);
+  const hodWait = hodWaitOfRow(row, useSharedNow());
   const stage = showStage ? stageNote(instance) : null;
   const who = filledByText(instance, row.assigneeNames);
   const stoodIn = standInOf(instance) !== null;
@@ -74,7 +76,7 @@ export const ApprovalCard = memo(function ApprovalCard({ row, heading, active, l
         <div
           className={cn(
             'flex h-full items-center gap-2 border-t border-border/50 pr-2 transition-colors duration-150 ease-out md:flex-col md:items-stretch md:gap-0 md:rounded-2xl md:border md:bg-surface md:pr-0',
-            active ? 'bg-primary-500/8 md:border-primary-500' : 'pointer-fine:hover:bg-surface-hover/60 md:border-border/60 pointer-fine:md:hover:border-border-hover pointer-fine:md:hover:bg-surface',
+            active ? 'bg-primary-500/8 md:border-primary-500' : hodWait ? 'pointer-fine:hover:bg-surface-hover/60 md:border-alert/50 pointer-fine:md:hover:border-alert pointer-fine:md:hover:bg-surface' : 'pointer-fine:hover:bg-surface-hover/60 md:border-border/60 pointer-fine:md:hover:border-border-hover pointer-fine:md:hover:bg-surface',
           )}
         >
           <button
@@ -94,6 +96,7 @@ export const ApprovalCard = memo(function ApprovalCard({ row, heading, active, l
                 <Waited since={row.waitingSince} />
               </span>
               {instance.submittedAt && <span className="truncate t-meta tabular-nums text-text-secondary">Sent {formatDateTime(instance.submittedAt)}</span>}
+              {hodWait && <HodLateLine wait={hodWait} />}
             </span>
           </button>
 

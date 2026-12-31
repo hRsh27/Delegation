@@ -82,6 +82,7 @@ export { StatusRemarkDialog } from './statusRemarkDialog';
 export { ConfirmDialogProvider, useConfirm } from './confirmDialog';
 export { InlineError } from './inlineError';
 export { NoticeBanner } from './noticeBanner';
+export { HodLateBanner, HodLateLine } from './hodLate';
 export { PageHeader } from './pageHeader';
 export { PageBackButton } from './pageBackButton';
 export { SearchField } from './searchField';

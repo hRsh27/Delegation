@@ -13,6 +13,7 @@ export interface QueueParams {
   person: string | null;
   age: AgeFilter;
   attention: boolean;
+  hodLate: boolean;
   open: string | null;
 }
 
@@ -24,14 +25,14 @@ const GROUPS: readonly ChecklistView[] = ['checklist', 'date', 'department'];
 const AGES: readonly AgeFilter[] = ['any', '1', '3', '7'];
 
 const DEFAULTS: QueueParams = {
-  view: 'waiting', tab: 'all', sort: 'oldest', group: 'checklist', q: '', store: null, dept: null, person: null, age: 'any', attention: false, open: null,
+  view: 'waiting', tab: 'all', sort: 'oldest', group: 'checklist', q: '', store: null, dept: null, person: null, age: 'any', attention: false, hodLate: false, open: null,
 };
 
 const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback;
 
 const KEYS: Record<keyof QueueParams, string> = {
-  view: 'view', tab: 'tab', sort: 'sort', group: 'group', q: 'q', store: 'store', dept: 'dept', person: 'person', age: 'age', attention: 'attn', open: 'open',
+  view: 'view', tab: 'tab', sort: 'sort', group: 'group', q: 'q', store: 'store', dept: 'dept', person: 'person', age: 'age', attention: 'attn', hodLate: 'hod', open: 'open',
 };
 
 export const useQueueParams = () => {
@@ -48,6 +49,7 @@ export const useQueueParams = () => {
     person: searchParams.get('person'),
     age: pick(searchParams.get('age'), AGES, 'any'),
     attention: searchParams.get('attn') === '1',
+    hodLate: searchParams.get('hod') === '1',
     open: searchParams.get('open'),
   }), [searchParams]);
 

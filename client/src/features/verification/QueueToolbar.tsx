@@ -50,12 +50,13 @@ export const QueueToolbar = ({ params, patch, lookups, attentionAvailable, filte
   const [search, setSearch] = useUrlText(params.q, useCallback((q: string) => patch({ q }), [patch]));
 
   const attention = params.attention && attentionAvailable;
+  const hodLate = params.hodLate && attentionAvailable;
   const storeName = params.store ? lookups.stores.find((s) => s.id === params.store)?.name ?? 'Store' : null;
   const deptName = params.dept ? (params.dept === UNASSIGNED ? 'No department' : lookups.departments.find((d) => d.id === params.dept)?.name ?? 'Department') : null;
   const personName = params.person ? lookups.people.find((p) => p.id === params.person)?.name ?? 'Person' : null;
   const ageLabel = params.age !== 'any' ? AGE_SEGMENTS.find((a) => a.value === params.age)?.label ?? null : null;
 
-  const activeCount = (params.store ? 1 : 0) + (params.dept ? 1 : 0) + (params.person ? 1 : 0) + (params.age !== 'any' ? 1 : 0) + (attention ? 1 : 0);
+  const activeCount = (params.store ? 1 : 0) + (params.dept ? 1 : 0) + (params.person ? 1 : 0) + (params.age !== 'any' ? 1 : 0) + (attention ? 1 : 0) + (hodLate ? 1 : 0);
   const showLabel = shownCount == null ? 'Show results' : `Show ${shownCount} ${shownCount === 1 ? 'item' : 'items'}`;
 
   return (
@@ -186,6 +187,7 @@ export const QueueToolbar = ({ params, patch, lookups, attentionAvailable, filte
           {personName && <AppliedChip label={personName} onRemove={() => patch({ person: null })} />}
           {ageLabel && <AppliedChip label={ageLabel} onRemove={() => patch({ age: 'any' })} />}
           {attention && <AppliedChip label="Needs attention" onRemove={() => patch({ attention: false })} />}
+          {hodLate && <AppliedChip label="Late with HOD" onRemove={() => patch({ hodLate: false })} />}
           {params.q.trim() && <AppliedChip label={`Search: ${params.q.trim()}`} onRemove={() => patch({ q: '' })} />}
           <button
             type="button"
