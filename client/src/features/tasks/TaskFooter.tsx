@@ -5,7 +5,7 @@ import { BACK_LABEL, FORWARD_LABEL } from './taskStatusModel';
 import { TaskVerifyActions } from './TaskVerifyActions';
 import type { Task } from '../../api/task';
 
-interface TaskFooterProps {
+export interface TaskFooterProps {
   task: Task;
   canMove: boolean;
   /** The viewer is one of the people doing the work, so moving it on is their main button. */

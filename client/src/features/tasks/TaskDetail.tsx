@@ -19,7 +19,14 @@ import { TaskStatusLine } from './TaskStatusLine';
 import { TaskProgress } from './TaskProgress';
 import { TaskHandIn } from './TaskHandIn';
 import { TaskProperties } from './TaskProperties';
-import { TaskFooter } from './TaskFooter';
+import { TaskFooter, type TaskFooterProps } from './TaskFooter';
+import { flushMove, useHeldStatuses, withHeldStatus } from './heldMoves';
+import { useQuickMove } from './useQuickMove';
+import { taskFlowState } from './taskFlow';
+import { PhoneTaskBody } from './phone/PhoneTaskBody';
+import { PhoneTaskFooter } from './phone/PhoneTaskFooter';
+import { PHONE_PAGE_TINT } from './phone/phoneTaskDisplay';
+import { useIsPhone } from '../../lib/useMediaQuery';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
 import { BACK_STATUS, CAN_HOLD, PUBLISH_REMARK, draftPublishProblem } from './taskStatusModel';
 import { TaskStatusRemarkDialog } from './TaskStatusRemarkDialog';
@@ -172,11 +179,13 @@ interface TaskDetailBodyProps {
   onSaveDescription: (description: string) => Promise<unknown>;
   onDirtyChange: (field: 'title' | 'description', dirty: boolean) => void;
   properties: ReactNode;
+  /** Set on a phone while reading. Editing uses the same fields as a wide screen. */
+  phone: { needsMyDecision: boolean; frontLine: boolean; onMove?: (status: Task['status']) => void } | null;
 }
 
 const TaskDetailBody = ({
   task, editing, canEditText, editNote, canAttach, canRemoveFiles, isVerifier, currentUserId, nameOf, departments,
-  saveLabel, onSaveTitle, onSaveDescription, onDirtyChange, properties,
+  saveLabel, onSaveTitle, onSaveDescription, onDirtyChange, properties, phone,
 }: TaskDetailBodyProps) => {
   const departmentName = task.departmentId ? departments?.find((d) => d.id === task.departmentId)?.name : undefined;
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -202,6 +211,49 @@ const TaskDetailBody = ({
   );
   // Once the work is handed in, the photos are the proof, so they come before the details.
   const filesFirst = finished && !!task.attachments?.length;
+
+  const sentBackBanner = sentBackNote && (
+    <NoticeBanner tone="warning" icon={ShieldX}>
+      <p className="font-bold">Sent back for changes</p>
+      <p className="whitespace-pre-wrap break-words">{sentBackNote}</p>
+    </NoticeBanner>
+  );
+  const closingBanner = closingNote && (
+    <NoticeBanner tone="success" icon={ShieldCheck}>
+      <p className="font-bold">{task.autoClosedAt ? 'Closed automatically' : 'Approved'}</p>
+      <p className="whitespace-pre-wrap break-words">{closingNote}</p>
+    </NoticeBanner>
+  );
+  const lightbox = <ImageLightbox src={previewImage} items={previewItems} onChange={setPreviewImage} onClose={() => setPreviewImage(null)} />;
+
+  if (phone && !editing) {
+    return (
+      <>
+        <PhoneTaskBody
+          task={task}
+          departmentName={departmentName}
+          currentUserId={currentUserId}
+          isVerifier={isVerifier}
+          nameOf={nameOf}
+          files={files}
+          hasFiles={canAttach || !!task.attachments?.length}
+          notes={(
+            <>
+              <TaskHeadDecision task={task} departmentName={departmentName} departments={departments} nameOf={nameOf} buttonsInFooter={phone.needsMyDecision} />
+              {sentBackBanner}
+              {finished && !task.declinedAt && <TaskHandIn task={task} nameOf={nameOf} />}
+              {filesFirst && files}
+              {finished && !task.declinedAt && <TaskApprovalTrail task={task} />}
+              {closingBanner}
+            </>
+          )}
+          filesFirst={filesFirst}
+          {...phone}
+        />
+        {lightbox}
+      </>
+    );
+  }
 
   return (
     <>
@@ -234,23 +286,13 @@ const TaskDetailBody = ({
 
             <TaskHeadDecision task={task} departmentName={departmentName} departments={departments} nameOf={nameOf} />
 
-            {sentBackNote && (
-              <NoticeBanner tone="warning" icon={ShieldX}>
-                <p className="font-bold">Sent back for changes</p>
-                <p className="whitespace-pre-wrap break-words">{sentBackNote}</p>
-              </NoticeBanner>
-            )}
+            {sentBackBanner}
 
             {finished && !task.declinedAt && <TaskHandIn task={task} nameOf={nameOf} />}
             {filesFirst && files}
             {finished && !task.declinedAt && <TaskApprovalTrail task={task} />}
 
-            {closingNote && (
-              <NoticeBanner tone="success" icon={ShieldCheck}>
-                <p className="font-bold">{task.autoClosedAt ? 'Closed automatically' : 'Approved'}</p>
-                <p className="whitespace-pre-wrap break-words">{closingNote}</p>
-              </NoticeBanner>
-            )}
+            {closingBanner}
           </div>
         </div>
 
@@ -274,7 +316,7 @@ const TaskDetailBody = ({
         </div>
       </div>
 
-      <ImageLightbox src={previewImage} items={previewItems} onChange={setPreviewImage} onClose={() => setPreviewImage(null)} />
+      {lightbox}
     </>
   );
 };
@@ -287,7 +329,9 @@ interface TaskDetailProps {
 
 export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }: TaskDetailProps) => {
   const { data: fresh } = useTaskQuery(initialTask.id);
-  const task = fresh ?? initialTask;
+  const task = withHeldStatus(fresh ?? initialTask, useHeldStatuses());
+  const isPhone = useIsPhone();
+  const quickMove = useQuickMove();
   const { user } = useAuth();
   const frontLine = !!user && OWN_SCOPE_ROLES.includes(user.role);
   const approvers = useApprovers();
@@ -320,17 +364,27 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
   const fieldMutation = useUpdateTaskMutation({ silent: true });
   const textMutation = useUpdateTaskMutation({ silent: true, quietErrors: true });
   const statusMutation = useUpdateTaskMutation({ silent: true });
-  const commitMove = (toStatus: Task['status'], statusRemark: string) => statusMutation.mutate(
-    { id: task.id, payload: { status: toStatus, statusRemark: statusRemark || undefined } },
-    {
-      onSuccess: () => {
-        setAdvanceTo(null);
-        toast.success(task.status === 'done' ? 'Delegation reopened'
-          : toStatus === 'pending_approval' ? 'Marked completed, waiting for approval'
-          : `Moved to ${STATUS_LABEL[toStatus]}`);
+  const commitMove = async (toStatus: Task['status'], statusRemark: string) => {
+    if (!(await flushMove(task.id))) return;
+    statusMutation.mutate(
+      { id: task.id, payload: { status: toStatus, statusRemark: statusRemark || undefined } },
+      {
+        onSuccess: () => {
+          setAdvanceTo(null);
+          toast.success(task.status === 'done' ? 'Delegation reopened'
+            : toStatus === 'pending_approval' ? 'Marked completed, waiting for approval'
+            : `Moved to ${STATUS_LABEL[toStatus]}`);
+        },
       },
-    },
-  );
+    );
+  };
+  /** On a phone, starting and resuming need no popup: they happen at once, with an Undo. */
+  const requestMove = (toStatus: Task['status']) => {
+    if (isPhone && quickMove(task, toStatus)) return;
+    // The next step settles the last one, so its Undo does not stay over the popup.
+    void flushMove(task.id);
+    setAdvanceTo(toStatus);
+  };
   const deleteMutation = useDeleteTaskMutation();
   const stopRepeatMutation = useStopRepeatMutation();
   const confirm = useConfirm();
@@ -426,6 +480,25 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
     const person = id ? allUsers?.find((u) => u.id === id) : undefined;
     return person ? personName(person) : undefined;
   };
+  const needsMyDecision = taskFlowState(task, user).needsMyDecision;
+  const footerProps: TaskFooterProps = {
+    task,
+    canMove,
+    isWorker,
+    canApprove: canApproveTicket(approvers, taskApprovalSubject(task)),
+    finalApproval: isFinalApproval(approvers, task),
+    nextStatus,
+    onAdvance: () => {
+      if (task.status === 'draft') publish();
+      else if (nextStatus) requestMove(nextStatus);
+    },
+    onHold: CAN_HOLD.includes(task.status) ? () => requestMove('on_hold') : null,
+    onBack: BACK_STATUS[task.status] && !frontLine ? () => requestMove(BACK_STATUS[task.status] as Task['status']) : null,
+    onReopen: task.status === 'done' && user?.role === 'ADMIN' ? () => requestMove('in_progress') : null,
+    onSendAgain: task.declinedAt && task.userId === user?.id ? () => setSendingAgain(true) : null,
+    isAdvancing: statusMutation.isPending,
+    onClose,
+  };
   const sheetRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -435,7 +508,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
         ref={sheetRef}
         onInteractOutside={(e) => { if (dirty) e.preventDefault(); }}
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
-        className={DETAIL_SHEET_CLASS}
+        className={cn(DETAIL_SHEET_CLASS, 'max-sm:border-l-0')}
       >
         <TaskDetailHeader
           task={task}
@@ -448,7 +521,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
           onStopRepeat={canStopRepeat ? () => void askStopRepeat() : undefined}
         />
 
-        <div className={DETAIL_BODY_CLASS}>
+        <div className={isPhone && !editing ? cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', PHONE_PAGE_TINT) : DETAIL_BODY_CLASS}>
           <PhotoReviewContext.Provider value={task.status === 'pending_approval' && canApproveTicket(approvers, taskApprovalSubject(task)) ? { kind: 'task', ownerId: task.id } : null}>
           <TaskDetailBody
             task={task}
@@ -465,6 +538,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
             onSaveTitle={saveTitle}
             onSaveDescription={saveDescription}
             onDirtyChange={handleDirtyChange}
+            phone={isPhone ? { needsMyDecision, frontLine, onMove: canMove ? requestMove : undefined } : null}
             properties={(
               <TaskProperties
                 task={task}
@@ -492,24 +566,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
             <Button size="sm" className="font-display max-sm:flex-1" isLoading={anyFieldSaving} onClick={() => setEditWanted(false)}>Done</Button>
           </div>
         ) : (
-          <TaskFooter
-            task={task}
-            canMove={canMove}
-            isWorker={isWorker}
-            canApprove={canApproveTicket(approvers, taskApprovalSubject(task))}
-            finalApproval={isFinalApproval(approvers, task)}
-            nextStatus={nextStatus}
-            onAdvance={() => {
-              if (task.status === 'draft') publish();
-              else if (nextStatus) setAdvanceTo(nextStatus);
-            }}
-            onHold={CAN_HOLD.includes(task.status) ? () => setAdvanceTo('on_hold') : null}
-            onBack={BACK_STATUS[task.status] && !frontLine ? () => setAdvanceTo(BACK_STATUS[task.status] as Task['status']) : null}
-            onReopen={task.status === 'done' && user?.role === 'ADMIN' ? () => setAdvanceTo('in_progress') : null}
-            onSendAgain={task.declinedAt && task.userId === user?.id ? () => setSendingAgain(true) : null}
-            isAdvancing={statusMutation.isPending}
-            onClose={onClose}
-          />
+          isPhone ? <PhoneTaskFooter {...footerProps} needsMyDecision={needsMyDecision} /> : <TaskFooter {...footerProps} />
         )}
 
         <ActivitySheet entityType="Task" entityId={task.id} code={taskCode(task.id)} open={activityOpen} onOpenChange={setActivityOpen} />
@@ -528,7 +585,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
           toStatus={advanceTo}
           isSubmitting={statusMutation.isPending}
           onCancel={() => setAdvanceTo(null)}
-          onConfirm={(statusRemark) => commitMove(advanceTo, statusRemark)}
+          onConfirm={(statusRemark) => void commitMove(advanceTo, statusRemark)}
         />
       )}
 

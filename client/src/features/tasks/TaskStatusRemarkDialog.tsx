@@ -1,3 +1,5 @@
+import { ReasonSheet } from '../../components/reasonSheet';
+import { useIsPhone } from '../../lib/useMediaQuery';
 import { StatusRemarkDialog } from '../../components/statusRemarkDialog';
 import { StatusChip, type StatusChipStatus } from '../../components';
 import { STATUS_LABEL } from './taskDisplay';
@@ -51,18 +53,39 @@ export const TaskStatusRemarkDialog = ({
   const kind = moveKindOf(task.status, toStatus);
   const copy = MOVE_COPY[kind];
   const quickRemark = quickMoveRemark(task.status, toStatus);
+  const isPhone = useIsPhone();
+  const confirmLabel = confirmLabelFor(task.status, toStatus, STATUS_LABEL[toStatus]);
+  const suggestions = kind === 'reopen' ? REOPEN_SUGGESTIONS : REMARK_SUGGESTIONS[toStatus];
+  const confirm = (remark: string) => onConfirm(remark || quickRemark || '');
+
+  if (isPhone) {
+    return (
+      <ReasonSheet
+        title={task.status === 'pending_approval' ? 'Why take it back?' : copy.title ?? confirmLabel}
+        description={copy.line}
+        reasons={suggestions}
+        ownLabel={kind === 'review' ? 'Write your own' : undefined}
+        confirmLabel={confirmLabel}
+        optional={!!quickRemark}
+        isSubmitting={isSubmitting}
+        onCancel={onCancel}
+        onConfirm={confirm}
+      />
+    );
+  }
+
   return (
     <StatusRemarkDialog
       itemTitle={task.title}
       from={<StatusPill status={task.status} />}
       to={<StatusPill status={toStatus} />}
-      confirmLabel={confirmLabelFor(task.status, toStatus, STATUS_LABEL[toStatus])}
-      title={copy.title ?? confirmLabelFor(task.status, toStatus, STATUS_LABEL[toStatus])}
+      confirmLabel={confirmLabel}
+      title={copy.title ?? confirmLabel}
       description={copy.line}
-      suggestions={kind === 'reopen' ? REOPEN_SUGGESTIONS : REMARK_SUGGESTIONS[toStatus]}
+      suggestions={suggestions}
       onCancel={onCancel}
       optional={!!quickRemark}
-      onConfirm={(remark) => onConfirm(remark || quickRemark || '')}
+      onConfirm={confirm}
       isSubmitting={isSubmitting}
       nested={nested}
     />

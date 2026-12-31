@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { TaskStatusRemarkDialog } from './TaskStatusRemarkDialog';
+import { flushMove } from './heldMoves';
 import { useUpdateTaskMutation } from './hook';
 import { STATUS_LABEL } from './taskDisplay';
 import { useAuth } from '../../context/AuthContext';
@@ -18,7 +19,8 @@ export const useTaskStatusMove = () => {
   const [pendingMove, setPendingMove] = useState<Move | null>(null);
   const { mutate } = updateMutation;
 
-  const commitMove = useCallback(({ task, toStatus }: Move, statusRemark: string) => {
+  const commitMove = useCallback(async ({ task, toStatus }: Move, statusRemark: string) => {
+    if (!(await flushMove(task.id))) return;
     mutate(
       { id: task.id, payload: { status: toStatus, statusRemark: statusRemark || undefined } },
       {
@@ -62,6 +64,8 @@ export const useTaskStatusMove = () => {
       return;
     }
 
+    // The next step settles the last one, so its Undo does not stay over the popup.
+    void flushMove(task.id);
     setPendingMove({ task, toStatus });
   }, [isAdmin, frontLine]);
 
@@ -71,7 +75,7 @@ export const useTaskStatusMove = () => {
       toStatus={pendingMove.toStatus}
       isSubmitting={updateMutation.isPending}
       onCancel={() => setPendingMove(null)}
-      onConfirm={(statusRemark) => commitMove(pendingMove, statusRemark)}
+      onConfirm={(statusRemark) => void commitMove(pendingMove, statusRemark)}
     />
   );
 

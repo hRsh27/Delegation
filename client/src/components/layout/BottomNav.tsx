@@ -32,22 +32,21 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   exact: boolean;
-  tint: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Home', icon: LayoutGrid, exact: true, tint: 'primary' },
-  { to: '/tickets', label: 'Tickets', icon: TicketCheck, exact: false, tint: 'coral' },
-  { to: '/tasks', label: 'Delegation', icon: ClipboardList, exact: false, tint: 'info' },
-  { to: '/todo', label: 'To-do', icon: ListTodo, exact: false, tint: 'success' },
-  { to: '/checklists', label: 'Checklists', icon: ClipboardCheck, exact: false, tint: 'primary' },
+  { to: '/', label: 'Home', icon: LayoutGrid, exact: true },
+  { to: '/tickets', label: 'Tickets', icon: TicketCheck, exact: false },
+  { to: '/tasks', label: 'Delegation', icon: ClipboardList, exact: false },
+  { to: '/todo', label: 'To-do', icon: ListTodo, exact: false },
+  { to: '/checklists', label: 'Checklists', icon: ClipboardCheck, exact: false },
 ];
 
 const OWNER_NAV_ITEMS: NavItem[] = [
-  { to: '/admin/owner', label: 'Owner view', icon: Crown, exact: true, tint: 'primary' },
-  { to: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true, tint: 'info' },
-  { to: '/admin/scores', label: 'Scores', icon: ListOrdered, exact: false, tint: 'success' },
-  { to: '/team/fill', label: 'Checklist fill', icon: Grid3x3, exact: false, tint: 'success' },
+  { to: '/admin/owner', label: 'Owner view', icon: Crown, exact: true },
+  { to: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
+  { to: '/admin/scores', label: 'Scores', icon: ListOrdered, exact: false },
+  { to: '/team/fill', label: 'Checklist fill', icon: Grid3x3, exact: false },
 ];
 
 const APPROVAL_BADGE_TAB = '/';
@@ -60,12 +59,7 @@ const matchesTab = (pathname: string, to: string, exact: boolean) => {
   return pathname === to || (!exact && pathname.startsWith(`${to}/`));
 };
 
-const TINTS: Record<string, { pill: string; text: string }> = {
-  primary: { pill: 'bg-primary-500/15', text: 'text-primary-600 dark:text-primary-300' },
-  coral: { pill: 'bg-coral-500/15', text: 'text-coral-600 dark:text-coral-400' },
-  success: { pill: 'bg-success/15', text: 'text-success' },
-  info: { pill: 'bg-info/15', text: 'text-info' },
-};
+const ACTIVE_TEXT = 'text-primary-600 dark:text-primary-300';
 
 const QUICK_CREATE: { label: string; hint: string; to: string; icon: LucideIcon }[] = [
   { label: 'New ticket', hint: 'Report a problem to a team', to: '/tickets?create=1', icon: TicketCheck },
@@ -121,13 +115,12 @@ export const BottomNav = () => {
   return (
     <>
     <nav
-      className="app-bottom-chrome app-bottom-nav md:hidden fixed inset-x-0 bottom-0 z-40 px-3 pt-2 bg-background"
+      className="app-bottom-chrome app-bottom-nav md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-surface"
       style={{ paddingBottom: 'var(--nav-gap)' }}
       aria-label="Mobile navigation bar"
     >
-      <div className={`relative h-16 max-w-lg mx-auto grid ${GRID_COLS[items.length] ?? 'grid-cols-5'} gap-1 rounded-3xl border border-border bg-surface px-1.5 max-[359px]:gap-0 max-[359px]:px-0.5`}>
-        {items.map(({ to, label, icon: Icon, exact, tint }) => {
-          const look = TINTS[tint] ?? TINTS.primary;
+      <div className={`relative mx-auto grid h-18 max-w-lg ${GRID_COLS[items.length] ?? 'grid-cols-5'} px-1`}>
+        {items.map(({ to, label, icon: Icon, exact }) => {
           const isActive = matchesTab(location.pathname, to, exact);
           const badge = to in badges ? badges[to as keyof NavBadgeMap] : undefined;
           const summary = badge ? badgeSummary(badge) : '';
@@ -166,22 +159,18 @@ export const BottomNav = () => {
               aria-label={showsQueue ? undefined : summary ? `${label}, ${summary}` : label}
               className="group relative flex min-h-12 flex-col items-center justify-center gap-1 h-full min-w-0 rounded-2xl cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] motion-reduce:active:scale-100 transition-transform duration-150 [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none]"
             >
-              <span
-                className={`relative flex items-center justify-center h-8 rounded-full transition-[width,background-color] duration-200 ease-out motion-reduce:transition-none ${
-                  isActive ? `w-14 ${look.pill}` : 'w-12 bg-transparent'
-                }`}
-              >
+              <span className="relative flex h-7 w-12 items-center justify-center">
                 <Icon
                   size={21}
                   strokeWidth={isActive ? 2.5 : 2}
-                  className={`relative transition-colors duration-200 ${isActive ? look.text : 'text-text-muted group-hover:text-text'}`}
+                  className={`relative transition-colors duration-200 ${isActive ? ACTIVE_TEXT : 'text-text-muted group-hover:text-text'}`}
                 />
                 {badge && <NavCountBadge badge={badge} className="-top-1.5 left-1/2 ml-1.5" />}
                 {showsQueue && <VerifyQueueBadge compact className="-top-1.5 left-1/2 ml-1.5" />}
               </span>
               <span
                 className={`relative max-w-full truncate text-xs leading-none font-display transition-colors duration-200 max-[359px]:tracking-tighter ${
-                  isActive ? `${look.text} font-bold` : 'text-text-muted font-medium group-hover:text-text'
+                  isActive ? `${ACTIVE_TEXT} font-bold` : 'text-text-muted font-medium group-hover:text-text'
                 }`}
               >
                 {label}

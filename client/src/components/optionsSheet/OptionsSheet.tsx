@@ -141,13 +141,15 @@ interface OptionsSheetProps {
   triggerLabel?: string;
   /** true: never show the label; 'phone': hide it below `sm`, where the count sits beside the icon. */
   iconOnly?: boolean | 'phone';
+  /** No border around the icon below `sm`, for a bar of plain icons. */
+  plainOnPhone?: boolean;
   /** Sheet heading; defaults to "Filter and sort". */
   title?: string;
   children: ReactNode;
 }
 
 export const OptionsSheet = ({
-  isOpen, setIsOpen, activeCount, subtitle, onReset, canReset, onExport, showLabel, triggerLabel, iconOnly = false, title = 'Filter and sort', children,
+  isOpen, setIsOpen, activeCount, subtitle, onReset, canReset, onExport, showLabel, triggerLabel, iconOnly = false, plainOnPhone = false, title = 'Filter and sort', children,
 }: OptionsSheetProps) => {
   const shownLabel = iconOnly === true ? undefined : triggerLabel;
   const { contentRef, isDragging, style: dragStyle, handleProps: dragHandleProps } = useDraggableDialog(isOpen, true);
@@ -161,7 +163,7 @@ export const OptionsSheet = ({
             size="sm"
             title={triggerLabel ?? 'Options'}
             aria-label={activeCount > 0 ? `${triggerLabel ?? 'Options'}, ${activeCount} active` : (triggerLabel ?? 'Options')}
-            className={`group shrink-0 rounded-xl border transition-colors duration-150 ${shownLabel ? `h-9 pointer-coarse:h-11 gap-1.5 px-3 font-display font-semibold ${iconOnly === 'phone' ? 'max-sm:h-11 max-sm:min-w-11' : ''}` : 'size-11 sm:size-9 pointer-coarse:size-11 p-0'} ${activeCount > 0 ? 'border-primary-500/40 bg-primary-500/10 text-primary-700 hover:bg-primary-500/15 dark:text-primary-300' : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:bg-surface hover:text-text'}`}
+            className={`group shrink-0 rounded-xl border transition-colors duration-150 ${shownLabel ? `h-9 pointer-coarse:h-11 gap-1.5 px-3 font-display font-semibold ${iconOnly === 'phone' ? 'max-sm:h-11 max-sm:min-w-11' : ''}` : 'size-11 sm:size-9 pointer-coarse:size-11 p-0'} ${activeCount > 0 ? 'border-primary-500/40 bg-primary-500/10 text-primary-700 hover:bg-primary-500/15 dark:text-primary-300' : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:bg-surface hover:text-text'} ${plainOnPhone ? 'max-sm:border-transparent' : ''}`}
           >
             <ListFilter size={shownLabel ? 16 : 18} strokeWidth={2.25} aria-hidden="true" />
             {shownLabel && <span className={iconOnly === 'phone' ? 'max-sm:hidden' : undefined}>{shownLabel}</span>}

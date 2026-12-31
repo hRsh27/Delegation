@@ -25,6 +25,9 @@ export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, () => false);
 }
 
+/** Below Tailwind's `sm`: the widths where popups become bottom sheets. */
+export const useIsPhone = () => useMediaQuery('(max-width: 639px)');
+
 export const useIsMobile = () => useMediaQuery('(max-width: 767px)');
 
 /** A mouse or trackpad: safe to focus a field on open without a phone keyboard covering the sheet. */
