@@ -1,6 +1,11 @@
+import { useState } from 'react';
 import { ReasonSheet } from '../../components/reasonSheet';
 import { useIsPhone } from '../../lib/useMediaQuery';
 import { StatusRemarkDialog } from '../../components/statusRemarkDialog';
+import { UploadProgress } from '../../components/uploadProgress';
+import { TASK_FILE_RULE, screenFiles } from '../../lib/attachmentRules';
+import { AttachFilesToolbar } from './AttachFilesToolbar';
+import { StagedFileChips } from './StagedFileChips';
 import { StatusChip, type StatusChipStatus } from '../../components';
 import { STATUS_LABEL } from './taskDisplay';
 import { confirmLabelFor, moveKindOf, quickMoveRemark, type MoveKind } from './taskStatusModel';
@@ -10,8 +15,11 @@ interface TaskStatusRemarkDialogProps {
   task: Task;
   toStatus: Task['status'];
   onCancel: () => void;
-  onConfirm: (remark: string) => void;
+  onConfirm: (remark: string, files: File[]) => void;
   isSubmitting?: boolean;
+  /** The files are on their way up, this far. */
+  isUploading?: boolean;
+  progress?: number | null;
   nested?: boolean;
 }
 
@@ -48,15 +56,25 @@ const REMARK_SUGGESTIONS: Record<Task['status'], string[]> = {
 const REOPEN_SUGGESTIONS = ['Found a problem after approval', 'More work needed'];
 
 export const TaskStatusRemarkDialog = ({
-  task, toStatus, onCancel, onConfirm, isSubmitting, nested,
+  task, toStatus, onCancel, onConfirm, isSubmitting = false, isUploading = false, progress = null, nested,
 }: TaskStatusRemarkDialogProps) => {
+  const [files, setFiles] = useState<File[]>([]);
   const kind = moveKindOf(task.status, toStatus);
   const copy = MOVE_COPY[kind];
   const quickRemark = quickMoveRemark(task.status, toStatus);
   const isPhone = useIsPhone();
   const confirmLabel = confirmLabelFor(task.status, toStatus, STATUS_LABEL[toStatus]);
   const suggestions = kind === 'reopen' ? REOPEN_SUGGESTIONS : REMARK_SUGGESTIONS[toStatus];
-  const confirm = (remark: string) => onConfirm(remark || quickRemark || '');
+  const confirm = (remark: string) => onConfirm(remark || quickRemark || '', files);
+  const attachments = (
+    <div role="group" aria-label="Photo or file, optional" className="flex flex-col gap-2">
+      <span className="t-label">Photo or file <span className="font-normal text-text-muted">(optional)</span></span>
+      <AttachFilesToolbar boxed disabled={isSubmitting} onFiles={(added) => setFiles(screenFiles([...files, ...Array.from(added)], TASK_FILE_RULE))} />
+      {isUploading
+        ? <UploadProgress count={files.length} fraction={progress} />
+        : <StagedFileChips files={files} onRemove={(i) => setFiles((was) => was.filter((_, at) => at !== i))} />}
+    </div>
+  );
 
   if (isPhone) {
     return (
@@ -68,6 +86,8 @@ export const TaskStatusRemarkDialog = ({
         confirmLabel={confirmLabel}
         optional={!!quickRemark}
         isSubmitting={isSubmitting}
+        dirty={files.length > 0}
+        attachments={attachments}
         onCancel={onCancel}
         onConfirm={confirm}
       />
@@ -86,6 +106,8 @@ export const TaskStatusRemarkDialog = ({
       onCancel={onCancel}
       optional={!!quickRemark}
       onConfirm={confirm}
+      dirty={files.length > 0}
+      attachments={attachments}
       isSubmitting={isSubmitting}
       nested={nested}
     />

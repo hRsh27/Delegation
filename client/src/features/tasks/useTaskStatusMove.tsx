@@ -2,35 +2,19 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { TaskStatusRemarkDialog } from './TaskStatusRemarkDialog';
 import { flushMove } from './heldMoves';
-import { useUpdateTaskMutation } from './hook';
+import { useTaskMove, type TaskMove } from './useTaskMove';
 import { STATUS_LABEL } from './taskDisplay';
 import { useAuth } from '../../context/AuthContext';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
 import { FRONT_LINE_BACK_MESSAGE, isBackwardMove } from './taskStatusModel';
 import type { Task } from '../../api/task';
 
-type Move = { task: Task; toStatus: Task['status'] };
-
 export const useTaskStatusMove = () => {
-  const updateMutation = useUpdateTaskMutation({ silent: true });
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
   const frontLine = !!user && OWN_SCOPE_ROLES.includes(user.role);
-  const [pendingMove, setPendingMove] = useState<Move | null>(null);
-  const { mutate } = updateMutation;
-
-  const commitMove = useCallback(async ({ task, toStatus }: Move, statusRemark: string) => {
-    if (!(await flushMove(task.id))) return;
-    mutate(
-      { id: task.id, payload: { status: toStatus, statusRemark: statusRemark || undefined } },
-      {
-        onSuccess: () => {
-          setPendingMove(null);
-          toast.success(toStatus === 'pending_approval' ? 'Marked completed, waiting for approval' : `Moved to ${STATUS_LABEL[toStatus]}`);
-        },
-      },
-    );
-  }, [mutate]);
+  const [pendingMove, setPendingMove] = useState<TaskMove | null>(null);
+  const { commit, isMoving, isUploading, progress } = useTaskMove(() => setPendingMove(null));
 
   const requestMove = useCallback((task: Task, toStatus: Task['status']) => {
     if (task.status === toStatus) return;
@@ -73,9 +57,11 @@ export const useTaskStatusMove = () => {
     <TaskStatusRemarkDialog
       task={pendingMove.task}
       toStatus={pendingMove.toStatus}
-      isSubmitting={updateMutation.isPending}
-      onCancel={() => setPendingMove(null)}
-      onConfirm={(statusRemark) => void commitMove(pendingMove, statusRemark)}
+      isSubmitting={isMoving}
+      isUploading={isUploading}
+      progress={progress}
+      onCancel={() => { if (!isMoving) setPendingMove(null); }}
+      onConfirm={(statusRemark, files) => void commit(pendingMove, statusRemark, files)}
     />
   );
 

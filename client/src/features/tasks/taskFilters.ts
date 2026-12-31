@@ -1,4 +1,3 @@
-import { CalendarClock, Flag, Clock, ArrowDownAZ, type LucideIcon } from 'lucide-react';
 import type { Task } from '../../api/task';
 
 export type CategoryFilterKey = 'all' | 'issue' | 'delegation' | 'task' | 'work';
@@ -29,21 +28,25 @@ export const CATEGORY_PREDICATES: Record<CategoryFilterKey, (t: Task) => boolean
   work: (t) => t.category === 'delegation',
 };
 
+export type TaskScopeKey = 'all' | 'mine' | 'byMe';
+
 export type TaskSortKey = 'dueDate' | 'priority' | 'createdAt' | 'title';
 
-export const SORT_LABEL: Record<TaskSortKey, string> = {
-  dueDate: 'Due date',
-  priority: 'Priority',
-  createdAt: 'Created date',
-  title: 'Title',
-};
+export const SORT_OPTIONS: { value: TaskSortKey; label: string }[] = [
+  { value: 'dueDate', label: 'Due date, soonest first' },
+  { value: 'priority', label: 'Priority, highest first' },
+  { value: 'createdAt', label: 'Newest first' },
+  { value: 'title', label: 'Title, A to Z' },
+];
 
-export const SORT_ICON: Record<TaskSortKey, LucideIcon> = {
-  dueDate: CalendarClock,
-  priority: Flag,
-  createdAt: Clock,
-  title: ArrowDownAZ,
-};
+export const CATEGORY_OPTIONS: { value: CategoryFilterKey; label: string }[] = [
+  { value: 'all', label: 'All' },
+  // Only a link from another page asks for this one.
+  { value: 'work', label: 'Delegations and tasks' },
+  { value: 'issue', label: 'Issue' },
+  { value: 'delegation', label: 'Delegation' },
+  { value: 'task', label: 'Direct task' },
+];
 
 const PRIORITY_RANK: Record<Task['priority'], number> = { 
   low: 0, 

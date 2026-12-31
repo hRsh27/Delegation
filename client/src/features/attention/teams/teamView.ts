@@ -6,6 +6,9 @@ import type { RingCounts } from '../rings/ringView';
 export type TeamSpan = 'week' | 'month';
 export const TEAM_SPANS: readonly TeamSpan[] = ['week', 'month'];
 
+const SPAN_WORD: Record<TeamSpan, string> = { week: 'Week', month: 'Month' };
+export const spanWord = (span: TeamSpan) => SPAN_WORD[span];
+
 export const spanLabel = (span: TeamSpan, period: TeamPeriod) => `${period === 'current' ? 'This' : 'Last'} ${span}`;
 
 export const rangeText = ({ from, to }: { from: string; to: string }) => `${dayMonthOf(from)} to ${dayMonthOf(to)}`;

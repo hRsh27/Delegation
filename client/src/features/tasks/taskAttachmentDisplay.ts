@@ -1,5 +1,4 @@
 import { FileText, FileSpreadsheet, FileVideo, File as FileIcon, type LucideIcon } from 'lucide-react';
-import type { TaskAttachment } from '../../api/task';
 
 export const ACCEPTED_ATTACHMENT_TYPES = '.pdf,.csv,image/*,video/*';
 
@@ -19,9 +18,6 @@ export const attachmentTypeLabel = (mimeType: string): string => {
   if (mimeType.startsWith('image/')) return 'Image';
   return 'File';
 };
-
-export const coverPhotoFor = (attachments?: TaskAttachment[]): TaskAttachment | undefined =>
-  attachments?.find(a => isImageAttachment(a.mimeType));
 
 export const formatFileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;

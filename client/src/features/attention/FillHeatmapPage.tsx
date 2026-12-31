@@ -319,10 +319,12 @@ export const FillHeatmapPage = () => {
       ) : (
         <>
           <div className="contents sm:grid sm:gap-3 xl:auto-cols-fr xl:grid-flow-col">
+            {!data && win.from <= today && today <= win.to && <Skeleton className="h-22 rounded-2xl" />}
             {showToday && <FillTodayCard summary={todaySummary} showingWaiting={filter === 'waiting'} onToggleWaiting={() => setFilter(filter === 'waiting' ? 'all' : 'waiting')} />}
             {data && !narrowed && (
               <FillInsights className="max-sm:order-last" mostMissed={data.mostMissed ?? []} worstWeekday={data.worstWeekday} change={completionChange} hrefFor={checklistHref} />
             )}
+            {!data && <Skeleton className="h-22 rounded-2xl max-sm:order-last" />}
           </div>
           <section aria-label="People" className="flex flex-col gap-3">
             <SlidingTabs label="Show" value={filter === 'waiting' ? 'all' : filter} options={fillFilterOptions(filterCounts)} onChange={setFilter} size="sm" fill="phone" className="sm:w-fit max-sm:[&_button]:px-1 max-sm:[&_button>span]:gap-1 max-sm:[&_svg]:hidden max-[360px]:[&_button]:flex-auto max-[360px]:[&_button]:px-0" />
@@ -337,7 +339,7 @@ export const FillHeatmapPage = () => {
               <EmptyState size="compact" icon={Trophy} title="Nobody here" description="Try another filter." action={{ label: 'Show everyone', onClick: () => setFilter('all') }} />
             ) : (
               <TabSlide at={FILL_FILTERS.indexOf(filter)}>
-                <FillDayGrid data={data!} people={shown} days={days} label={win.label} updating={heatmap.isFetching} onOpenPerson={setOpenPerson} />
+                <FillDayGrid data={data!} people={shown} totals={narrowed ? undefined : data!.totals} days={days} label={win.label} updating={heatmap.isFetching} onOpenPerson={setOpenPerson} />
               </TabSlide>
             )}
           </section>

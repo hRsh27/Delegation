@@ -16,7 +16,8 @@ interface FillDayCellProps {
   onOpen: (userId: string, date: string, el: HTMLElement) => void;
 }
 
-const BOX = 'mx-auto flex size-11 items-center justify-center sm:size-9';
+/** Never wider than the narrowest day `useWholeDays` sets. */
+const BOX = 'mx-auto flex size-11 items-center justify-center sm:size-9 sm:pointer-fine:size-8';
 
 /** One day of one person. Only the press lives here: the grid owns a single popup, so a month of people stays light. */
 export const FillDayCell = memo(({ userId, personName, cell, future = false, selected = false, onOpen }: FillDayCellProps) => {

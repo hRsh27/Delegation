@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
+import { PANEL_CLASS } from '../../components';
 import type { FillHeatmap } from '../../api/exceptions';
 
 const WEEKDAY_NAME = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
@@ -18,7 +19,7 @@ interface FillInsightsProps {
 export const FillInsights = ({ mostMissed, worstWeekday, change, hrefFor, className }: FillInsightsProps) => {
   if (mostMissed.length === 0 && !worstWeekday && !change) return null;
   return (
-    <section aria-label="What gets missed" className={cn('flex flex-col gap-1 rounded-xl border border-border bg-surface p-3 sm:px-4', className)}>
+    <section aria-label="What gets missed" className={cn(PANEL_CLASS, 'flex flex-col gap-1 p-3 sm:px-4', className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className="t-card font-display font-bold leading-snug text-text">{mostMissed.length > 0 ? 'Missed most' : 'Trend'}</h2>
         {change && <p className="t-meta font-medium text-text-muted sm:hidden">Completion {change}</p>}

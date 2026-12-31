@@ -1,32 +1,21 @@
-import { lazy, Suspense, useState } from 'react';
-import {
-  Eye, Users, UserCheck, Send, Columns3, ArrowUpDown, LayoutGrid, Shapes, AlertTriangle, CheckSquare,
-  CircleDot, Flag, Tag as TagIcon, Store, Building2, UserPlus, FileEdit, type LucideIcon,
-} from 'lucide-react';
-import {
-  OptionsSheet, OptionSection, OptionSegmented, OptionSelect,
-  ChoiceChip, ChoiceIcon, ChoiceWrap, ChoiceClear,
-} from '../../components/optionsSheet';
-import { getStatusChipMeta, type StatusChipStatus } from '../../components/statusChip';
-import { STATUS_LABEL, PRIORITY_MAP } from './taskDisplay';
-import { SORT_LABEL, SORT_ICON, type TaskSortKey, type TaskFilters, type CategoryFilterKey } from './taskFilters';
-import { BOARD_GROUP_LABEL, BOARD_GROUP_ICON, type BoardGroupBy } from './taskBoardGroups';
+import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Collapse, Combobox, PeoplePicker, SelectDropdown } from '../../components';
+import { OptionsSheet, OptionSection, ChoiceChip, ChoiceIcon, ChoiceWrap } from '../../components/optionsSheet';
+import { getStatusChipMeta } from '../../components/statusChip';
+import { LabelsField } from '../tags/LabelsField';
+import { MOVABLE_STATUSES, PRIORITY_MAP, STATUS_LABEL, TASK_CHIP_KEY } from './taskDisplay';
+import { CATEGORY_OPTIONS, SORT_OPTIONS, type TaskSortKey, type TaskFilters } from './taskFilters';
+import { BOARD_GROUP_OPTIONS, type BoardGroupBy } from './taskBoardGroups';
 import { type TaskViewKey } from './taskViews';
 import { CARD_FIELD_CONFIG, type CardFieldKey, type CardFieldVisibility } from './cardFields';
 import { toggleValue } from '../../lib/toggleValue';
-import { LabelDisc } from '../../components/tagChip';
-import { avatarColorClass } from '../../lib/avatarColors';
-import { getInitials } from '../../lib/getInitials';
 import type { Task } from '../../api/task';
 import type { AssignableUser } from '../../api/users';
 import type { Tag } from '../../api/tags';
-import { UserMultiSelect } from '../../components/userMultiSelect';
 
-const PEOPLE_CHIP_LIMIT = 12;
-
-const UserForm = lazy(() =>
-  import('../admin/users/UserForm').then((m) => ({ default: m.UserForm })),
-);
+type Place = { id: string; name: string };
 
 interface TaskOptionsDialogProps {
   isOpen:           boolean;
@@ -46,174 +35,50 @@ interface TaskOptionsDialogProps {
   onToggleField:    (key: CardFieldKey) => void;
   assignableUsers?: AssignableUser[];
   tags?:            Tag[];
-  storeOptions:     { id: string; name: string }[];
-  departmentOptions: { id: string; name: string }[];
-  isAdmin?:         boolean;
+  storeOptions:     Place[];
+  departmentOptions: Place[];
   canExport:        boolean;
   onExport:         () => void;
   hideCategory?:    boolean;
-  scope?: {
-    value:    TaskScopeKey;
-    onChange: (next: TaskScopeKey) => void;
-  };
 }
 
-export type TaskScopeKey = 'all' | 'mine' | 'byMe';
-
-const CATEGORY_CHIPS: { value: Exclude<CategoryFilterKey, 'all'>; label: string; icon: LucideIcon; tone: string }[] = [
-  { value: 'issue', label: 'Issue', icon: AlertTriangle, tone: 'bg-danger' },
-  { value: 'delegation', label: 'Delegation', icon: Send, tone: 'bg-primary-600' },
-  { value: 'task', label: 'Direct task', icon: CheckSquare, tone: 'bg-success' },
-];
-
-const STATUS_CHIP_KEY: Record<Task['status'], StatusChipStatus | null> = {
-  draft: null,
-  todo: 'open',
-  in_progress: 'in_progress',
-  pending_approval: 'pending_approval',
-  done: 'completed',
-  on_hold: 'on_hold',
-};
-
-const STATUS_ORDER: Task['status'][] = ['todo', 'in_progress', 'on_hold', 'pending_approval', 'done'];
 const PRIORITY_ORDER: Task['priority'][] = ['high', 'medium', 'low'];
 
+const PlaceField = ({ label, places, value, onChange }: { label: string; places: Place[]; value: string; onChange: (id: string) => void }) => (
+  <OptionSection label={label}>
+    <Combobox label={label} value={value} onChange={onChange} placeholder="All" emptyOptionLabel="All" options={places.map((p) => ({ value: p.id, label: p.name }))} />
+  </OptionSection>
+);
+
+/** What to show comes first, then the order it comes in. What a card says is a setting of its own, folded away at the end. */
 export const TaskOptionsDialog = ({
   isOpen, setIsOpen, filters, onChange, onClearAll, activeCount, resultCount, totalCount,
   sort, onSortChange, view, groupBy, onGroupByChange, fieldVisibility, onToggleField,
-  assignableUsers, tags, storeOptions, departmentOptions, isAdmin = false, canExport, onExport, scope,
-  hideCategory = false,
+  assignableUsers, tags, storeOptions, departmentOptions, canExport, onExport, hideCategory = false,
 }: TaskOptionsDialogProps) => {
-  const [showAddUser, setShowAddUser] = useState(false);
-  const people = (assignableUsers ?? []).map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName ?? ''}`.trim(), first: u.firstName, occupation: u.occupation }));
-
-  const scopeValue: TaskScopeKey = scope?.value ?? 'all';
-
-  const personChips = (selected: string[], onPick: (ids: string[]) => void) => people.length > PEOPLE_CHIP_LIMIT ? (
-    <UserMultiSelect all selected={selected} onChange={onPick} />
-  ) : (
-    <ChoiceWrap>
-      {people.map((p) => (
-        <ChoiceChip
-          key={p.id}
-          active={selected.includes(p.id)}
-          onClick={() => onPick(toggleValue(selected, p.id))}
-          lead={
-            <span className={`flex items-center justify-center size-7 rounded-full text-white t-meta font-bold shrink-0 ${avatarColorClass(p.name)}`}>
-              {getInitials(p.name)}
-            </span>
-          }
-        >
-          {p.first}{p.occupation && <span className="font-medium opacity-75"> · {p.occupation}</span>}
-        </ChoiceChip>
-      ))}
-    </ChoiceWrap>
-  );
-
-  const allFieldsOn = CARD_FIELD_CONFIG.every(({ key }) => fieldVisibility[key]);
+  const [fieldsOpen, setFieldsOpen] = useState(false);
 
   return (
-    <>
-      <OptionsSheet
-        isOpen={isOpen}
-        setIsOpen={setIsOpen}
-        activeCount={activeCount}
-        subtitle={`${resultCount} of ${totalCount} delegations`}
-        onReset={onClearAll}
-        canReset={activeCount > 0 || scopeValue !== 'all'}
-        onExport={canExport ? onExport : undefined}
-        showLabel={`Show ${resultCount} ${resultCount === 1 ? 'delegation' : 'delegations'}`}
-        triggerLabel="Filter and sort"
-        iconOnly
-        plainOnPhone
-      >
-        {scope && (
-          <div className="max-sm:hidden">
-          <OptionSection icon={Eye} label="Show">
-            <OptionSegmented
-              options={[
-                { value: 'all' as const, label: 'Everyone', icon: Users },
-                { value: 'mine' as const, label: 'Assigned to me', icon: UserCheck },
-                { value: 'byMe' as const, label: 'Assigned by me', icon: Send },
-              ]}
-              value={scopeValue}
-              onChange={(next) => scope.onChange(next)}
-            />
-          </OptionSection>
-          </div>
-        )}
-
-        {view !== 'timeline' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            {view === 'board' && (
-              <OptionSection icon={Columns3} label="Group board by">
-                <OptionSelect labels={BOARD_GROUP_LABEL} icons={BOARD_GROUP_ICON} value={groupBy} onChange={onGroupByChange} />
-              </OptionSection>
-            )}
-            <OptionSection icon={ArrowUpDown} label="Sort by">
-              <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={sort} onChange={onSortChange} />
-            </OptionSection>
-          </div>
-        )}
-
-        <div className="max-sm:hidden">
-        <OptionSection
-          icon={LayoutGrid}
-          label="Show on cards"
-          aside={!allFieldsOn && (
-            <button
-              type="button"
-              onClick={() => CARD_FIELD_CONFIG.forEach(({ key }) => { if (!fieldVisibility[key]) onToggleField(key); })}
-              className="t-meta font-semibold text-text-muted hover:text-primary-600 px-1.5 py-0.5 pointer-coarse:min-h-11 pointer-coarse:px-3 rounded cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
-            >
-              Show all
-            </button>
-          )}
-        >
+    <OptionsSheet
+      isOpen={isOpen}
+      setIsOpen={setIsOpen}
+      activeCount={activeCount}
+      subtitle={`${resultCount} of ${totalCount} delegations`}
+      onReset={onClearAll}
+      canReset={activeCount > 0}
+      onExport={canExport ? onExport : undefined}
+      showLabel={`Show ${resultCount} ${resultCount === 1 ? 'delegation' : 'delegations'}`}
+      triggerLabel="Filter and sort"
+      iconOnly
+      plainOnPhone
+    >
+      <div className="flex flex-col gap-4">
+        <OptionSection label="Status">
           <ChoiceWrap>
-            {CARD_FIELD_CONFIG.map(({ key, label, icon }) => (
-              <ChoiceChip
-                key={key}
-                active={fieldVisibility[key]}
-                onClick={() => onToggleField(key)}
-                lead={<ChoiceIcon icon={icon} tone={fieldVisibility[key] ? 'bg-primary-600' : 'bg-solid-muted'} />}
-              >
-                {label}
-              </ChoiceChip>
-            ))}
-          </ChoiceWrap>
-        </OptionSection>
-        </div>
-
-        {!hideCategory && (
-          <OptionSection icon={Shapes} label="Category" aside={filters.category !== 'all' && <ChoiceClear onClick={() => onChange({ category: 'all' })} />}>
-            <ChoiceWrap>
-              {CATEGORY_CHIPS.map((c) => (
-                <ChoiceChip
-                  key={c.value}
-                  active={filters.category === c.value}
-                  onClick={() => onChange({ category: filters.category === c.value ? 'all' : c.value })}
-                  lead={<ChoiceIcon icon={c.icon} tone={c.tone} />}
-                >
-                  {c.label}
-                </ChoiceChip>
-              ))}
-            </ChoiceWrap>
-          </OptionSection>
-        )}
-
-        <OptionSection icon={CircleDot} label="Status" aside={filters.status !== 'all' && <ChoiceClear onClick={() => onChange({ status: 'all' })} />}>
-          <ChoiceWrap>
-            {STATUS_ORDER.map((s) => {
-              const key = STATUS_CHIP_KEY[s];
-              const meta = key ? getStatusChipMeta(key) : { icon: FileEdit, tone: 'bg-solid-muted' };
+            {MOVABLE_STATUSES.map((s) => {
+              const { icon, tone } = getStatusChipMeta(TASK_CHIP_KEY[s]);
               return (
-                <ChoiceChip
-                  key={s}
-                  active={filters.status === s}
-                  onClick={() => onChange({ status: filters.status === s ? 'all' : s })}
-                  lead={<ChoiceIcon icon={meta.icon} tone={meta.tone} />}
-                >
+                <ChoiceChip key={s} active={filters.status === s} onClick={() => onChange({ status: filters.status === s ? 'all' : s })} lead={<ChoiceIcon icon={icon} tone={tone} />}>
                   {STATUS_LABEL[s]}
                 </ChoiceChip>
               );
@@ -221,108 +86,75 @@ export const TaskOptionsDialog = ({
           </ChoiceWrap>
         </OptionSection>
 
-        <OptionSection icon={Flag} label="Priority" aside={filters.priority.length > 0 && <ChoiceClear onClick={() => onChange({ priority: [] })} />}>
+        <OptionSection label="Priority">
           <ChoiceWrap>
             {PRIORITY_ORDER.map((p) => (
-              <ChoiceChip
-                key={p}
-                active={filters.priority.includes(p)}
-                onClick={() => onChange({ priority: toggleValue(filters.priority, p) })}
-                lead={<ChoiceIcon icon={PRIORITY_MAP[p].icon} tone={PRIORITY_MAP[p].solid} />}
-              >
+              <ChoiceChip key={p} active={filters.priority.includes(p)} onClick={() => onChange({ priority: toggleValue(filters.priority, p) })} lead={<ChoiceIcon icon={PRIORITY_MAP[p].icon} tone={PRIORITY_MAP[p].solid} />}>
                 {PRIORITY_MAP[p].label}
               </ChoiceChip>
             ))}
           </ChoiceWrap>
         </OptionSection>
 
-        {!!tags?.length && (
-          <OptionSection icon={TagIcon} label="Labels" aside={filters.tagIds.length > 0 && <ChoiceClear onClick={() => onChange({ tagIds: [] })} />}>
-            <ChoiceWrap>
-              {tags.map((tag) => (
-                <ChoiceChip
-                  key={tag.id}
-                  active={filters.tagIds.includes(tag.id)}
-                  onClick={() => onChange({ tagIds: toggleValue(filters.tagIds, tag.id) })}
-                  lead={<LabelDisc tag={tag} className="size-6" />}
-                >
-                  {tag.name}
-                </ChoiceChip>
-              ))}
-            </ChoiceWrap>
-          </OptionSection>
-        )}
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4">
+          {!!assignableUsers?.length && (
+            <>
+              <OptionSection label="Given to">
+                <PeoplePicker title="Given to" placeholder="Anyone" people={assignableUsers} departments={departmentOptions} selected={filters.assigneeIds} onChange={(assigneeIds) => onChange({ assigneeIds })} />
+              </OptionSection>
+              <OptionSection label="Given by">
+                <PeoplePicker title="Given by" placeholder="Anyone" people={assignableUsers} departments={departmentOptions} selected={filters.raisedByIds} onChange={(raisedByIds) => onChange({ raisedByIds })} />
+              </OptionSection>
+            </>
+          )}
+          {storeOptions.length > 1 && <PlaceField label="Store" places={storeOptions} value={filters.storeId} onChange={(storeId) => onChange({ storeId })} />}
+          {departmentOptions.length > 1 && <PlaceField label="Department" places={departmentOptions} value={filters.departmentId} onChange={(departmentId) => onChange({ departmentId })} />}
+          {!!tags?.length && (
+            <OptionSection label="Labels">
+              <LabelsField hideHeading canCreate={false} tags={tags} selectedIds={filters.tagIds} onChange={(tagIds) => onChange({ tagIds })} />
+            </OptionSection>
+          )}
+          {!hideCategory && (
+            <OptionSection label="Kind">
+              <SelectDropdown aria-label="Kind" value={filters.category} options={CATEGORY_OPTIONS.filter((o) => o.value !== 'work' || filters.category === 'work')} onChange={(category) => onChange({ category })} />
+            </OptionSection>
+          )}
+        </div>
+      </div>
 
-        {storeOptions.length > 1 && (
-          <OptionSection icon={Store} label="Store" aside={!!filters.storeId && <ChoiceClear onClick={() => onChange({ storeId: '' })} />}>
-            <ChoiceWrap>
-              {storeOptions.map((s) => (
-                <ChoiceChip
-                  key={s.id}
-                  active={filters.storeId === s.id}
-                  onClick={() => onChange({ storeId: filters.storeId === s.id ? '' : s.id })}
-                  lead={<ChoiceIcon icon={Store} tone="bg-primary-600" />}
-                >
-                  {s.name}
-                </ChoiceChip>
-              ))}
-            </ChoiceWrap>
+      {view !== 'timeline' && (
+        <div className="grid grid-cols-1 gap-x-3 gap-y-4 border-t border-border/60 pt-4 sm:grid-cols-2">
+          <OptionSection label="Sort by">
+            <SelectDropdown aria-label="Sort by" value={sort} options={SORT_OPTIONS} onChange={onSortChange} />
           </OptionSection>
-        )}
-
-        {departmentOptions.length > 1 && (
-          <OptionSection icon={Building2} label="Department" aside={!!filters.departmentId && <ChoiceClear onClick={() => onChange({ departmentId: '' })} />}>
-            <ChoiceWrap>
-              {departmentOptions.map((d) => (
-                <ChoiceChip
-                  key={d.id}
-                  active={filters.departmentId === d.id}
-                  onClick={() => onChange({ departmentId: filters.departmentId === d.id ? '' : d.id })}
-                  lead={<ChoiceIcon icon={Building2} tone="bg-primary-600" />}
-                >
-                  {d.name}
-                </ChoiceChip>
-              ))}
-            </ChoiceWrap>
-          </OptionSection>
-        )}
-
-        {!!people.length && (
-          <OptionSection
-            icon={UserCheck}
-            label="Assigned to"
-            aside={
-              <span className="flex items-center gap-1">
-                {filters.assigneeIds.length > 0 && <ChoiceClear onClick={() => onChange({ assigneeIds: [] })} />}
-                {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => { setShowAddUser(true); setIsOpen(false); }}
-                    className="inline-flex items-center gap-1 t-meta font-semibold text-text-muted hover:text-primary-600 px-1.5 py-0.5 pointer-coarse:min-h-11 pointer-coarse:px-3 rounded cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
-                  >
-                    <UserPlus size={12} strokeWidth={2.5} />
-                    Add user
-                  </button>
-                )}
-              </span>
-            }
-          >
-            {personChips(filters.assigneeIds, (assigneeIds) => onChange({ assigneeIds }))}
-          </OptionSection>
-        )}
-
-        {!!people.length && (
-          <OptionSection icon={Users} label="Raised by" aside={filters.raisedByIds.length > 0 && <ChoiceClear onClick={() => onChange({ raisedByIds: [] })} />}>
-            {personChips(filters.raisedByIds, (raisedByIds) => onChange({ raisedByIds }))}
-          </OptionSection>
-        )}
-      </OptionsSheet>
-
-      {showAddUser && (
-        <Suspense fallback={null}>
-          <UserForm onClose={() => setShowAddUser(false)} />
-        </Suspense>
+          {view === 'board' && (
+            <OptionSection label="Group the board by">
+              <SelectDropdown aria-label="Group the board by" value={groupBy} options={BOARD_GROUP_OPTIONS} onChange={onGroupByChange} />
+            </OptionSection>
+          )}
+        </div>
       )}
-    </>
+
+      {/* A phone lists rows, not cards, so there is nothing to choose there. */}
+      <div className="flex flex-col border-t border-border/60 pt-1 max-sm:hidden">
+        <button
+          type="button"
+          aria-expanded={fieldsOpen}
+          aria-controls="task-card-fields"
+          onClick={() => setFieldsOpen((was) => !was)}
+          className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg text-left text-sm font-medium text-text-secondary outline-none transition-colors duration-150 ease-out hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40"
+        >
+          What each card shows
+          <ChevronDown className={cn('size-4 shrink-0 text-text-muted transition-transform duration-150', fieldsOpen && 'rotate-180')} aria-hidden />
+        </button>
+        <Collapse open={fieldsOpen} lazy id="task-card-fields">
+          <div className="flex flex-wrap gap-2 p-1">
+            {CARD_FIELD_CONFIG.map(({ key, label }) => (
+              <ChoiceChip key={key} active={fieldVisibility[key]} onClick={() => onToggleField(key)}>{label}</ChoiceChip>
+            ))}
+          </div>
+        </Collapse>
+      </div>
+    </OptionsSheet>
   );
 };

@@ -7,8 +7,8 @@ import { isHeadRole } from '../../lib/departmentHead';
 import { useSearchParams } from "react-router";
 import { readKept, writeKept } from "../../lib/keptForm";
 import { toast } from "sonner";
-import { MessageSquareText, Save, Inbox, X, Plus, FileSpreadsheet, Layers, UserCheck, PenLine } from "lucide-react";
-import { Skeleton, Fab, ViewToggle, EmptyState, InlineError, Button, SearchField, type ViewTab } from "../../components";
+import { MessageSquareText, Save, Inbox, Plus, FileSpreadsheet, Layers, UserCheck, PenLine } from "lucide-react";
+import { Skeleton, Fab, ViewToggle, EmptyState, InlineError, Button, SearchField, AppliedFilters, type AppliedFilter, type ViewTab } from "../../components";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { TableSkeleton } from "../../components/dataTable";
 import { CreatedRangeBanner, CreatedRangePicker, ScoreDrillBanner } from "../../components/createdRangeBanner";
@@ -33,17 +33,18 @@ import { PhoneTaskToolbar } from "./phone/PhoneTaskToolbar";
 import { PHONE_PAGE_TINT } from "./phone/phoneTaskDisplay";
 import { SmartTaskModal } from "./SmartTaskModal";
 import { TaskBulkImportModal } from "./bulkImport/TaskBulkImportModal";
-import { TaskOptionsDialog, type TaskScopeKey } from "./TaskOptionsDialog";
+import { TaskOptionsDialog } from "./TaskOptionsDialog";
 import { PhoneScopeSwitch } from "../../components/phoneScopeSwitch/PhoneScopeSwitch";
 import { TaskQuickStats, type QuickFilterKey } from "./TaskQuickStats";
 import { type BoardGroupBy } from "./taskBoardGroups";
-import { CATEGORY_PREDICATES, SORT_COMPARATORS, TASK_STATUS_FILTER_KEYS, isOverdueTask, type CategoryFilterKey, type TaskSortKey, type TaskFilters } from "./taskFilters";
+import { CATEGORY_PREDICATES, SORT_COMPARATORS, TASK_STATUS_FILTER_KEYS, isOverdueTask, type CategoryFilterKey, type TaskScopeKey, type TaskSortKey, type TaskFilters } from "./taskFilters";
 import { STATUS_LABEL, PRIORITY_MAP } from "./taskDisplay";
 import { useCardFieldVisibility, taskAssigneeIds } from "./cardFields";
 import { useAuth } from "../../context/AuthContext";
 import { OWN_SCOPE_ROLES } from "../../api/auth";
 import { useNotificationsQuery, useMarkNotificationReadMutation } from "../notifications/hooks";
 import { readQuickFilterParam } from "../../lib/readQuickFilterParam";
+import { WORK_GRID_CLASS } from '../../components/workCard';
 import { useViewSwap } from '@/lib/useViewSwap';
 import { useTabSlide } from '@/lib/useTabSlide';
 import { cn } from '@/lib/utils';
@@ -481,38 +482,38 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
   const resultTotal = paged ? pagedMeta?.total ?? 0 : localSorted.length;
   const loadedRemaining = paged && pagedMeta ? Math.max(0, pagedMeta.total - sorted.length) : 0;
 
-  const activeChips: { key: string; label: string; onClear: () => void; scope?: boolean }[] = [
-    ...(filters.status !== 'all' ? [{ key: 'status', label: `Status: ${STATUS_LABEL[filters.status]}`, onClear: () => updateFilters({ status: 'all' }) }] : []),
-    ...(!lockCategory && filters.category !== 'all' ? [{ key: 'category', label: `Category: ${filters.category === 'task' ? 'Direct task' : filters.category === 'issue' ? 'Issues' : filters.category === 'work' ? 'Delegations and tasks' : 'Delegations'}`, onClear: () => updateFilters({ category: 'all' }) }] : []),
+  const activeChips: (AppliedFilter & { scope?: boolean })[] = [
+    ...(filters.status !== 'all' ? [{ key: 'status', label: `Status: ${STATUS_LABEL[filters.status]}`, onRemove: () => updateFilters({ status: 'all' }) }] : []),
+    ...(!lockCategory && filters.category !== 'all' ? [{ key: 'category', label: `Kind: ${filters.category === 'task' ? 'Direct task' : filters.category === 'issue' ? 'Issues' : filters.category === 'work' ? 'Delegations and tasks' : 'Delegations'}`, onRemove: () => updateFilters({ category: 'all' }) }] : []),
     ...(filters.priority.length > 0 ? [{
       key: 'priority',
       label: `Priority: ${filters.priority.map(p => PRIORITY_MAP[p].label).join(', ')}`,
-      onClear: () => updateFilters({ priority: [] }),
+      onRemove: () => updateFilters({ priority: [] }),
     }] : []),
     ...(filters.storeId ? [{
       key: 'storeId',
       label: `Store: ${storeOptions.find(s => s.id === filters.storeId)?.name ?? 'Unknown'}`,
-      onClear: () => updateFilters({ storeId: '' }),
+      onRemove: () => updateFilters({ storeId: '' }),
     }] : []),
     ...(filters.departmentId ? [{
       key: 'departmentId',
       label: `Department: ${departmentNames.get(filters.departmentId) ?? 'Unknown'}`,
-      onClear: () => updateFilters({ departmentId: '' }),
+      onRemove: () => updateFilters({ departmentId: '' }),
     }] : []),
     ...(filters.assigneeIds.length > 0 ? [{
       key: 'assigneeIds',
       label: filters.assigneeIds.length === 1
-        ? `Assignee: ${assigneeNames.get(filters.assigneeIds[0]) ?? 'Unknown'}`
-        : `Assignees: ${filters.assigneeIds.length}`,
-      onClear: () => updateFilters({ assigneeIds: [] }),
+        ? `Given to: ${assigneeNames.get(filters.assigneeIds[0]) ?? 'Unknown'}`
+        : `Given to: ${filters.assigneeIds.length} people`,
+      onRemove: () => updateFilters({ assigneeIds: [] }),
       scope: isAssignedToMe && !!user && filters.assigneeIds.length === 1 && filters.assigneeIds[0] === user.id,
     }] : []),
     ...(filters.raisedByIds.length > 0 ? [{
       key: 'raisedByIds',
       label: filters.raisedByIds.length === 1
-        ? `Raised by: ${assigneeNames.get(filters.raisedByIds[0]) ?? 'Unknown'}`
-        : `Raised by: ${filters.raisedByIds.length}`,
-      onClear: () => updateFilters({ raisedByIds: [] }),
+        ? `Given by: ${assigneeNames.get(filters.raisedByIds[0]) ?? 'Unknown'}`
+        : `Given by: ${filters.raisedByIds.length} people`,
+      onRemove: () => updateFilters({ raisedByIds: [] }),
       scope: isAssignedByMe && !!user && filters.raisedByIds.length === 1 && filters.raisedByIds[0] === user.id,
     }] : []),
     ...(filters.tagIds.length > 0 ? [{
@@ -520,7 +521,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
       label: filters.tagIds.length <= 2
         ? `Labels: ${filters.tagIds.map(id => tagNames.get(id) ?? 'Unknown').join(', ')}`
         : `Labels: ${filters.tagIds.length}`,
-      onClear: () => updateFilters({ tagIds: [] }),
+      onRemove: () => updateFilters({ tagIds: [] }),
     }] : []),
   ];
 
@@ -528,7 +529,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
   const activeCount = filterChips.length;
   // A phone keeps the search field open while there is a search, so the chip would say it twice.
   const shownChips = searchTerm && !isPhone
-    ? [{ key: 'search', label: `Search: ${searchTerm}`, onClear: () => setSearch('') }, ...filterChips]
+    ? [{ key: 'search', label: `Search: ${searchTerm}`, onRemove: () => setSearch('') }, ...filterChips]
     : filterChips;
 
   const isEmpty = sorted.length === 0;
@@ -555,13 +556,11 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
               onToggleField={toggleField}
               assignableUsers={ownScopeOnly ? undefined : assignableUsers}
               tags={tags}
-              isAdmin={user?.role === "ADMIN"}
               canExport={isVerifier}
               onExport={() => setShowExport(true)}
               hideCategory={!!lockCategory}
               resultCount={resultTotal}
               totalCount={scopeTotal}
-              scope={scope}
             />
             </div>
             {!userId && (
@@ -594,34 +593,13 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
   );
 
   const chipsRow = shownChips.length > 0 && (
-    <div className="flex items-center gap-2 flex-wrap min-w-0 order-last basis-full">
-      {shownChips.map(chip => (
-        <span
-          key={chip.key}
-          className="flex items-center gap-1 min-w-0 max-w-full pl-3 pr-0.5 h-7 t-meta font-display font-medium rounded-full bg-primary-500/10 text-primary-700 dark:text-primary-300 border border-primary-500/20"
-        >
-          {chip.label}
-          <button
-            type="button"
-            onClick={chip.onClear}
-            aria-label={`Clear ${chip.label} filter`}
-            className="relative flex items-center justify-center size-6 shrink-0 rounded-full after:absolute after:-inset-2.5 cursor-pointer transition-colors duration-200 ease-in-out hover:bg-primary-500/15 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
-          >
-            <X size={14} />
-          </button>
-        </span>
-      ))}
-
+    <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-2">
+      <AppliedFilters items={shownChips} onClearAll={clearFilters} />
       {filterChips.length > 0 && (
-      <button
-        type="button"
-        onClick={saveFilters}
-        title="Save this filter combination as your default"
-        className="flex items-center gap-1.5 h-7 px-3 pointer-coarse:h-11 t-meta font-display font-semibold rounded-full text-text-muted hover:text-text hover:bg-surface-hover transition-colors duration-200 ease-in-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
-      >
-        <Save size={14} />
-        Save view
-      </button>
+        <Button variant="ghost" size="sm" onClick={saveFilters} title="Open delegations with these filters next time" className="pointer-coarse:h-11">
+          <Save aria-hidden="true" />
+          Save view
+        </Button>
       )}
     </div>
   );
@@ -710,7 +688,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
               onChange={scope.onChange}
             />
           )}
-          <div className="order-2 sm:order-none flex items-center gap-2 shrink-0 ml-auto">
+          <div className={`order-2 sm:order-none items-center gap-2 shrink-0 ml-auto ${ownScopeOnly ? 'contents sm:flex' : 'flex'}`}>
             <CreatedRangePicker createdRange={createdRange} className="hidden sm:inline-flex" />
             {headerActions}
           </div>
@@ -744,16 +722,18 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
             <TableSkeleton label="Loading delegations" />
           </div>
         )}
-        {isPending && view === 'list' && (
-          <ul className="hidden sm:flex flex-col gap-3" role="status" aria-label="Loading delegations">
+        {isPending && !isPhone && view === 'list' && (
+          <ul className={WORK_GRID_CLASS} role="status" aria-label="Loading delegations">
             {Array.from({ length: 6 }).map((_, i) => (
-              <li key={i} className="flex items-center gap-4 p-4 rounded-2xl border border-border/60 bg-surface">
-                <div className="flex flex-1 min-w-0 flex-col gap-2">
-                  <Skeleton className="h-4 w-2/3 rounded-md" />
-                  <Skeleton className="h-3 w-1/3 rounded-md" />
+              <li key={i} className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3">
+                <div className="flex flex-col gap-2">
+                  <Skeleton className="h-4 w-3/4 rounded-md" />
+                  <Skeleton className="h-3 w-1/2 rounded-md" />
                 </div>
-                <Skeleton className="h-6 w-20 rounded-full shrink-0" />
-                <Skeleton className="size-7 rounded-full shrink-0" />
+                <div className="flex gap-3">
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                </div>
               </li>
             ))}
           </ul>
@@ -766,13 +746,10 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
                   <Skeleton className="h-6 w-32 rounded-md" />
                 </div>
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="flex flex-col gap-3 p-3.5 rounded-2xl border border-border/60 bg-surface">
-                    <Skeleton className="h-5 w-3/4 rounded-md" />
-                    <Skeleton className="h-4 w-1/2 rounded-md" />
-                    <div className="flex justify-between items-center pt-2">
-                      <Skeleton className="h-5 w-16 rounded-md" />
-                      <Skeleton className="w-7 h-7 rounded-full" />
-                    </div>
+                  <div key={i} className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3">
+                    <Skeleton className="h-4 w-3/4 rounded-md" />
+                    <Skeleton className="h-3 w-1/2 rounded-md" />
+                    <Skeleton className="h-5 w-20 rounded-full" />
                   </div>
                 ))}
               </div>

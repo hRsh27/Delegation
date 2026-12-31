@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Check, Pencil } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { haptic } from '../../lib/haptics';
@@ -21,6 +21,10 @@ interface ReasonSheetProps {
   /** Lets the person confirm without picking anything. */
   optional?: boolean;
   isSubmitting?: boolean;
+  /** Sits under the reasons, such as a file picker. */
+  attachments?: ReactNode;
+  /** Something besides the reason would be lost on closing, such as chosen files. */
+  dirty?: boolean;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
 }
@@ -31,7 +35,7 @@ const ROW_CLASS =
 /** The phone popup for a change that needs a reason: tap one, or write it, then press the one button. */
 export const ReasonSheet = ({
   title, description, reasons, confirmLabel, ownLabel = 'Something else', placeholder = 'Say it in a few words',
-  tone = 'primary', minLength = 1, optional = false, isSubmitting = false, onCancel, onConfirm,
+  tone = 'primary', minLength = 1, optional = false, isSubmitting = false, attachments, dirty = false, onCancel, onConfirm,
 }: ReasonSheetProps) => {
   const [picked, setPicked] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
@@ -50,7 +54,7 @@ export const ReasonSheet = ({
     <Modal
       open
       onClose={() => { if (!isSubmitting) onCancel(); }}
-      dirty={writing && !!own.trim()}
+      dirty={dirty || (writing && !!own.trim())}
       title={title}
       description={description}
       closeButtonClassName="sr-only focus-visible:not-sr-only"
@@ -103,6 +107,7 @@ export const ReasonSheet = ({
           </div>
         )}
       </div>
+      {attachments && <div className="px-5 pt-3 pb-1">{attachments}</div>}
     </Modal>
   );
 };

@@ -13,7 +13,7 @@ import { TaskForm } from './TaskForm';
 import { TaskDescriptionField } from './TaskDescriptionField';
 import { TaskChecklistPanel } from './TaskChecklistPanel';
 import { TicketDescription } from '../tickets/detail/TicketDescription';
-import { STATUS_LABEL, NEXT_STATUS, taskCode } from './taskDisplay';
+import { NEXT_STATUS, taskCode } from './taskDisplay';
 import { TaskDetailHeader } from './TaskDetailHeader';
 import { TaskStatusLine } from './TaskStatusLine';
 import { TaskProgress } from './TaskProgress';
@@ -29,6 +29,7 @@ import { PHONE_PAGE_TINT } from './phone/phoneTaskDisplay';
 import { useIsPhone } from '../../lib/useMediaQuery';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
 import { BACK_STATUS, CAN_HOLD, PUBLISH_REMARK, draftPublishProblem } from './taskStatusModel';
+import { useTaskMove } from './useTaskMove';
 import { TaskStatusRemarkDialog } from './TaskStatusRemarkDialog';
 import { TaskAttachments } from './TaskAttachments';
 import { taskAssigneeIds } from './cardFields';
@@ -364,20 +365,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
   const fieldMutation = useUpdateTaskMutation({ silent: true });
   const textMutation = useUpdateTaskMutation({ silent: true, quietErrors: true });
   const statusMutation = useUpdateTaskMutation({ silent: true });
-  const commitMove = async (toStatus: Task['status'], statusRemark: string) => {
-    if (!(await flushMove(task.id))) return;
-    statusMutation.mutate(
-      { id: task.id, payload: { status: toStatus, statusRemark: statusRemark || undefined } },
-      {
-        onSuccess: () => {
-          setAdvanceTo(null);
-          toast.success(task.status === 'done' ? 'Delegation reopened'
-            : toStatus === 'pending_approval' ? 'Marked completed, waiting for approval'
-            : `Moved to ${STATUS_LABEL[toStatus]}`);
-        },
-      },
-    );
-  };
+  const move = useTaskMove(() => setAdvanceTo(null));
   /** On a phone, starting and resuming need no popup: they happen at once, with an Undo. */
   const requestMove = (toStatus: Task['status']) => {
     if (isPhone && quickMove(task, toStatus)) return;
@@ -496,7 +484,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
     onBack: BACK_STATUS[task.status] && !frontLine ? () => requestMove(BACK_STATUS[task.status] as Task['status']) : null,
     onReopen: task.status === 'done' && user?.role === 'ADMIN' ? () => requestMove('in_progress') : null,
     onSendAgain: task.declinedAt && task.userId === user?.id ? () => setSendingAgain(true) : null,
-    isAdvancing: statusMutation.isPending,
+    isAdvancing: statusMutation.isPending || move.isMoving,
     onClose,
   };
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -583,9 +571,11 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
         <TaskStatusRemarkDialog
           task={task}
           toStatus={advanceTo}
-          isSubmitting={statusMutation.isPending}
-          onCancel={() => setAdvanceTo(null)}
-          onConfirm={(statusRemark) => void commitMove(advanceTo, statusRemark)}
+          isSubmitting={move.isMoving}
+          isUploading={move.isUploading}
+          progress={move.progress}
+          onCancel={() => { if (!move.isMoving) setAdvanceTo(null); }}
+          onConfirm={(statusRemark, files) => void move.commit({ task, toStatus: advanceTo }, statusRemark, files)}
         />
       )}
 
