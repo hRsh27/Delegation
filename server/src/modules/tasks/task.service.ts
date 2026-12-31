@@ -23,7 +23,7 @@ import { auditService } from "../audit/audit.service.js"
 import { emitTaskEvent } from "../../sockets/taskEvent.js"
 import { isAdminOrPc, isOwnScopeRole, leadsDepartment, ledDepartmentIds } from "../../utils/roles.js"
 import { NOT_DELETED, additionalAssigneeTaskIds, buildVisibilityCondition, assertCanVerify, buildMutationCondition, assertCanSetReviewers, assertFrontLineCanEdit, assertReviewerMayUpdate } from "./taskAccess.js"
-import { peopleByIds, approverNames, tagsByTask, syncTaskTags, taskTagIds, syncTaskReviewers, reviewersByTask, replaceAdditionalAssignees, loadStatusUpdates } from "./taskRelations.js"
+import { peopleByIds, approverNames, tagsByTask, syncTaskTags, taskTagIds, syncTaskReviewers, reviewersByTask, replaceAdditionalAssignees, loadStatusUpdates, loadRemarks, holdReasonsByTask } from "./taskRelations.js"
 import { dropTaskSummaries, complianceReport, ownerStats, summary, pendingApproval } from "./taskReports.js"
 import { FRONT_LINE_BACK_MESSAGE, isBackwardMove } from "./taskStatusRules.js"
 import { resolvePeerReviewers } from "./peerDelegation.js"
@@ -138,13 +138,14 @@ export const taskService = {
         const taskIds = rows.map((t) => t.id);
         const decisionPeople = await peopleByIds([...new Set(rows.flatMap((t) => [t.assignmentApprovedBy, t.declinedBy, t.userId, t.assigneeId]).filter((v): v is string => !!v))]);
         const approvalMap = await approvalsByTask(taskIds);
-        const [attachmentRows, tagMap, coAssigneeMap, reviewerMap] = await Promise.all([
+        const [attachmentRows, tagMap, coAssigneeMap, reviewerMap, holdReasons] = await Promise.all([
             db.select({ taskId: taskAttachments.taskId, url: taskAttachments.url, mimeType: taskAttachments.mimeType })
                 .from(taskAttachments)
                 .where(inArray(taskAttachments.taskId, taskIds)),
             tagsByTask(taskIds),
             additionalAssigneeIdsByTask(taskIds),
             reviewersByTask(taskIds),
+            holdReasonsByTask(rows.filter((t) => t.status === "on_hold").map((t) => t.id)),
         ]);
         const coPeople = await peopleByIds([...new Set([...coAssigneeMap.values()].flat())].filter((id) => !decisionPeople.has(id)));
         const personById = (id: string) => decisionPeople.get(id) ?? coPeople.get(id) ?? null;
@@ -189,6 +190,7 @@ export const taskService = {
                 assigneePerson: task.assigneeId ? decisionPeople.get(task.assigneeId) ?? null : null,
                 additionalAssigneePeople: (coAssigneeMap.get(task.id) ?? []).map(personById).filter((p): p is NonNullable<ReturnType<typeof personById>> => p !== null),
                 departmentApprovals: approvalMap.get(task.id) ?? [],
+                holdReason: holdReasons.get(task.id) ?? null,
                 ...(includeChecklistSummary
                     ? { checklistSummary: checklistSummaryByTask.get(task.id) ?? { total: 0, done: 0, missingPhotos: 0 } }
                     : {}),
@@ -307,6 +309,7 @@ export const taskService = {
             ...(await approverNames(task)),
             departmentApprovals: await approvalsOf(task.id),
             statusUpdates: await loadStatusUpdates(task.id),
+            comments: await loadRemarks(task.id),
         };
     },
 
@@ -439,6 +442,7 @@ export const taskService = {
             if (beforeStatus !== "todo" && beforeStatus !== "in_progress") {
                 throw AppError.badRequest("Only a delegation that is To do or In progress can be put on hold.")
             }
+            if (!input.statusRemark?.trim()) throw AppError.badRequest("Say why this delegation is going on hold.")
         } else if (beforeStatus === "on_hold" && input.status !== undefined && input.status !== "on_hold" && input.status !== "in_progress") {
             throw AppError.badRequest("Resume this delegation to In Progress first.")
         } else if (input.status === "pending_approval" && beforeStatus !== "pending_approval") {
@@ -648,6 +652,7 @@ export const taskService = {
                 title: task.title,
                 userId: task.userId,
                 assigneeId: task.assigneeId ?? undefined,
+                additionalAssigneeIds: currentAdditionalIds,
             }, remark, user.sub, 'TASK'));
         }
 
@@ -711,6 +716,7 @@ export const taskService = {
             ...(await approverNames(task)),
             departmentApprovals: await approvalsOf(id),
             statusUpdates: await loadStatusUpdates(id),
+            comments: await loadRemarks(id),
         };
     },
 
@@ -831,7 +837,7 @@ export const taskService = {
         await auditService.record({ entityType: "Task", entityId: id, action: "VERIFY", actorId: user.sub, after: updated });
         await dropTaskSummaries();
 
-        return { ...updated!, additionalAssigneeIds: await additionalAssigneeIdsOf(id), ...(await approverNames(updated!)), departmentApprovals: await approvalsOf(id), statusUpdates: await loadStatusUpdates(id) };
+        return { ...updated!, additionalAssigneeIds: await additionalAssigneeIdsOf(id), ...(await approverNames(updated!)), departmentApprovals: await approvalsOf(id), statusUpdates: await loadStatusUpdates(id), comments: await loadRemarks(id) };
     },
 
     async redirect(id: string, newDepartmentId: string, user: AccessTokenPayload) {
@@ -1036,6 +1042,7 @@ export const taskService = {
             ...(await approverNames(updated)),
             departmentApprovals: await approvalsOf(id),
             statusUpdates: await loadStatusUpdates(id),
+            comments: await loadRemarks(id),
         };
     },
 

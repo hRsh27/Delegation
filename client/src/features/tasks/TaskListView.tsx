@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { IconChip, TagChips } from '../../components';
-import { TatText, WORK_CARD_CLASS, WORK_GRID_CLASS, WORK_META_CLASS, WORK_TITLE_CLASS } from '../../components/workCard';
+import { HoldReasonLine, TatText, WORK_CARD_CLASS, WORK_GRID_CLASS, WORK_META_CLASS, WORK_TITLE_CLASS } from '../../components/workCard';
 import { PriorityChip } from '../../components/priorityChip';
 import { useSharedNow } from '../../lib/useSharedNow';
 import { cn } from '@/lib/utils';
@@ -61,6 +61,7 @@ const TaskListViewComponent = ({
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span data-view-key={task.id} className={WORK_TITLE_CLASS}>{task.title}</span>
                     {meta && <span className={WORK_META_CLASS}>{meta}</span>}
+                    {task.status === 'on_hold' && <HoldReasonLine reason={task.holdReason} />}
                   </div>
                   <TaskMoveMenu task={task} onMove={requestMove} className="-mr-1 -mt-1 pointer-coarse:-mr-2 pointer-coarse:-mt-2" />
                 </div>

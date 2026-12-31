@@ -27,6 +27,16 @@ export type TaskStatusUpdate = {
     createdAt:     string;
 };
 
+/** Written on a delegation by anyone who can open it. */
+export type TaskRemark = {
+    id:        string;
+    body:      string;
+    taskId:    string;
+    authorId:  string;
+    author:    { id: string; email: string; firstName: string; role: string } | null;
+    createdAt: string;
+};
+
 export type TaskPerson = { id: string; email: string; firstName: string; lastName?: string | null; role: string };
 type TaskApprovalPerson = { id: string; firstName: string; lastName?: string | null };
 export type TaskDepartmentApproval = {
@@ -97,6 +107,10 @@ export type Task = {
     attachments?: TaskAttachment[];
     tags?: Tag[];
     statusUpdates?: TaskStatusUpdate[];
+    /** Only on a delegation opened on its own, newest first. */
+    comments?: TaskRemark[];
+    /** Only in lists: why it is on hold now. */
+    holdReason?: string | null;
     checklistSummary?: { total: number; done: number; missingPhotos: number };
     reviewers?: { id: string; firstName: string; lastName: string | null; email: string }[];
 };
@@ -288,6 +302,7 @@ const taskArrayDefaults = withArrayDefaults({
     checklists: arrayField(taskChecklistDefaults).optional(),
     attachments: arrayField(n.unknown()).optional(),
     statusUpdates: arrayField(n.unknown()).optional(),
+    comments: arrayField(n.unknown()).optional(),
     tags: arrayField(n.unknown()).optional(),
     reviewers: arrayField(n.unknown()).optional(),
 });
@@ -335,6 +350,9 @@ export const taskApi = {
     },
 
     getOne: (id: string) => apiFetch<ApiResponse<Task>>(`/tasks/${id}`).then(r => normalizeTask(r.data)),
+
+    addRemark: (id: string, body: string) =>
+        apiFetch<ApiResponse<TaskRemark>>(`/tasks/${id}/comments`, { method: 'POST', body: JSON.stringify({ body }) }).then(r => r.data),
 
     getSummary: (scope: SummaryScope = 'mine'): Promise<TaskSummary> =>
         apiFetch<ApiResponse<TaskSummary>>(`/tasks/summary?scope=${scope}`).then(r => r.data),

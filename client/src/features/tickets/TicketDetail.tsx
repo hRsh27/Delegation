@@ -10,6 +10,7 @@ import {
   DETAIL_BODY_CLASS, DETAIL_FOOTER_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_SHEET_CLASS, DETAIL_TITLE_CLASS,
 } from '../../components/detailLayout';
 import { DetailStatusLine } from '../../components/detailLines';
+import { HoldNote } from '../../components/remarks';
 import { isViewableKind, mediaKindFromMime, type LightboxItem } from '../../components/imageLightbox';
 import { useAuth } from '../../context/AuthContext';
 import { leadsDepartment } from '../../lib/departmentHead';
@@ -34,7 +35,6 @@ import {
 import { ChecklistPanel } from './ChecklistPanel';
 import { canClaim, isAwaitingClaim } from './claim/ticketClaim';
 import { DeclineTicketDialog } from './detail/DeclineTicketDialog';
-import { ProgressUpdatesPanel } from './detail/ProgressUpdatesPanel';
 import { RedirectTicketDialog } from './detail/RedirectTicketDialog';
 import { TicketActivitySheet } from './detail/TicketActivitySheet';
 import { TicketApprovalTrail } from './detail/TicketApprovalTrail';
@@ -45,8 +45,9 @@ import { TicketEditForm } from './detail/TicketEditForm';
 import { TicketFooter } from './detail/TicketFooter';
 import { TicketHandIn } from './detail/TicketHandIn';
 import { TicketHeadDecision } from './detail/TicketHeadDecision';
+import { TicketRemarks } from './detail/TicketRemarks';
 import { TicketProperties } from './detail/TicketProperties';
-import { ticketHandInOf, ticketWaitingLine } from './detail/ticketStatusModel';
+import { ticketHandInOf, ticketHoldOf, ticketWaitingLine } from './detail/ticketStatusModel';
 import { TicketStatusHistory } from './detail/TicketStatusHistory';
 import { ticketCode } from './ticketDisplay';
 import { TicketForm } from './TicketForm';
@@ -224,6 +225,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
   const finished = ticket.status === 'PENDING_APPROVAL' || ticket.status === 'CLOSED';
   const working = ticket.status === 'IN_PROGRESS' && !ticket.declinedAt && !awaitingHead;
   const handIn = ticketHandInOf(ticket);
+  const hold = ticketHoldOf(ticket);
   const otherPhotos = (ticket.attachments ?? []).filter((a) => !handIn || a.statusUpdateId !== handIn.id);
   const waiting = ticketWaitingLine(ticket, { now: useSharedNow(), viewerId: currentUser?.id, claimIsMine: canClaim(currentUser, ticket), departmentName });
   const showLoadingBar = isPending && initialTicket.statusUpdates === undefined;
@@ -277,7 +279,9 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
                     {ticket.description?.trim() && <TicketDescription description={ticket.description} />}
                   </div>
 
-                  {!finished && !awaitingHead && !ticket.declinedAt && <DetailStatusLine {...waiting} />}
+                  {!finished && !awaitingHead && !ticket.declinedAt && (hold
+                    ? <HoldNote since={hold.createdAt} by={hold.changedByUser?.firstName} reason={hold.remark} late={waiting.late} />
+                    : <DetailStatusLine {...waiting} />)}
 
                   {ticket.declinedAt && (
                     <NoticeBanner tone="danger" icon={Ban}>
@@ -323,7 +327,12 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
             )}
 
             <div className={cn(DETAIL_MAIN_CLASS, formOpen && 'max-lg:hidden')}>
-              {working && <ProgressUpdatesPanel ticket={ticket} canPost={workerCanMove} onPreview={openPreview} />}
+              <TicketRemarks
+                ticket={ticket}
+                inProgress={working}
+                isWorking={working && workerCanMove && ticket.assigneeId === currentUser?.id}
+                onPreview={openPreview}
+              />
 
               <TicketAttachments
                 ticketId={ticket.id}
@@ -339,7 +348,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
                 </PhotoReviewContext.Provider>
               )}
 
-              <TicketStatusHistory ticket={ticket} departmentName={departmentName} hideWorkUpdates={working} handInId={handIn?.id} onPreview={openPreview} />
+              <TicketStatusHistory ticket={ticket} departmentName={departmentName} handInId={handIn?.id} onPreview={openPreview} />
               <span className="sm:hidden"><CodeChip code={ticketCode(ticket.id)} noun="ticket" /></span>
             </div>
           </div>
