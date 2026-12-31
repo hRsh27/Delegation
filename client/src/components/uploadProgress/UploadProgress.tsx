@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react';
+import { BarFill } from '../progress';
 
 interface UploadProgressProps {
   count: number;
@@ -25,10 +26,7 @@ export const UploadProgress = ({ count, fraction, noun = { one: 'file', many: 'f
         aria-valuenow={percent ?? undefined}
         className="relative block h-1.5 w-full max-w-64 overflow-hidden rounded-full bg-surface-hover"
       >
-        <span
-          className="absolute inset-y-0 left-0 rounded-full bg-primary-500 transition-[width] duration-200 ease-out motion-reduce:transition-none"
-          style={{ width: `${percent ?? 8}%` }}
-        />
+        <BarFill percent={percent ?? 8} className="bg-primary-500" />
       </span>
     </div>
   );

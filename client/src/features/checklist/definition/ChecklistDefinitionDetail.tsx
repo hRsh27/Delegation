@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import { ArrowLeft, CalendarPlus, ClipboardX, Copy, ListTodo, Pencil } from 'lucide-react';
 import { Link, useParams, useNavigate } from 'react-router';
-import { Skeleton, Breadcrumbs, Button, EmptyState, InlineError, Loader, Switch, PANEL_CLASS } from '../../../components';
+import { Skeleton, Breadcrumbs, Button, EmptyState, InlineError, Loader, Switch, PANEL_CLASS, BarFill } from '../../../components';
 import { definitionState, addPeoplePath } from './definitionState';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../../context/AuthContext';
@@ -58,10 +58,7 @@ const RateTile = memo(function RateTile({ label, rate: rawRate, emptyLabel, inve
         <>
           <p className={cn('t-stat font-display tabular-nums leading-none', toneClass(rate))}>{rate}%</p>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
-            <div
-              className={cn('h-full w-full origin-left rounded-full transition-transform duration-500 ease-out', barClass(rate))}
-              style={{ transform: `scaleX(${rate / 100})` }}
-            />
+            <BarFill percent={rate} className={barClass(rate)} />
           </div>
           {caption && <span className="hidden t-meta font-display leading-snug text-text-muted sm:block">{caption}</span>}
         </>

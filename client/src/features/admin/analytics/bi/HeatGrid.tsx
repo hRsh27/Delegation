@@ -104,7 +104,7 @@ const HeatRowView = memo(function HeatRowView({ row, r, module, measure, period,
               style={value === null ? undefined : heatLook(value)}
               className={cn(
                 'flex h-8 w-full min-w-6 cursor-pointer items-center justify-center rounded-md t-meta font-display font-semibold tabular-nums outline-none sm:h-9 sm:min-w-9 pointer-coarse:h-10',
-                'transition-[box-shadow,transform] duration-150 ease-out hover:ring-2 hover:ring-primary-500/55 hover:ring-offset-1 hover:ring-offset-surface active:scale-[0.94]',
+                'transition-[box-shadow,transform,scale] duration-150 ease-out hover:ring-2 hover:ring-primary-500/55 hover:ring-offset-1 hover:ring-offset-surface active:scale-[0.985]',
                 'focus-visible:ring-2 focus-visible:ring-primary-500/70 focus-visible:ring-offset-1 focus-visible:ring-offset-surface',
                 value === null && 'bg-surface-hover/40 text-text-light',
               )}

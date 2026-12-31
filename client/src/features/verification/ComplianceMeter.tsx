@@ -43,7 +43,7 @@ export const ComplianceMeter = memo(function ComplianceMeter({ risk, className, 
         {segments.length === 0 ? (
           <span className="h-full w-full rounded-full bg-border" />
         ) : (
-          segments.map((s) => <span key={s.key} className={cn('h-full first:rounded-l-full last:rounded-r-full', s.cls)} style={{ width: `${(s.n / total) * 100}%` }} />)
+          segments.map((s) => <span key={s.key} className={cn('h-full transition-[width] duration-500 ease-out first:rounded-l-full last:rounded-r-full', s.cls)} style={{ width: `${(s.n / total) * 100}%` }} />)
         )}
       </div>
       {detail && !compact && <p className="t-meta font-display text-text-muted">{detail}</p>}

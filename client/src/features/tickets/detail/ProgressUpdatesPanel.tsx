@@ -76,7 +76,7 @@ const Composer = ({ ticketId, onPosted }: { ticketId: string; onPosted: () => vo
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PhotoAttachments photos={photos} onAddPhotos={addPhotos} onRemovePhoto={(i) => setPhotos((prev) => prev.filter((_, idx) => idx !== i))} />
-        <Button size="sm" onClick={send} isLoading={postMut.isPending} disabled={!canSend} className="ml-auto font-display">
+        <Button size="sm" onClick={send} isLoading={postMut.isPending} isSuccess={postMut.isSuccess} disabled={!canSend} className="ml-auto font-display">
           {!postMut.isPending && <Send aria-hidden="true" />}
           Post
         </Button>

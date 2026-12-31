@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { RollingCount } from '../../components/rollingCount';
 
 interface DashCardHeaderProps {
   id: string;
@@ -30,7 +31,7 @@ export const DashCardHeader = ({ id, title, count, countLabel, alert = false, su
               alert ? 'bg-alert text-white' : 'bg-primary-500/10 text-primary-700 dark:text-primary-300',
             )}
           >
-            {count > 99 ? '99+' : count}
+            <RollingCount value={count} max={99} />
           </span>
         )}
       </div>
@@ -45,7 +46,7 @@ export const DashCardLink = ({ to, children, label }: { to: string; children: Re
     viewTransition
     to={to}
     aria-label={label}
-    className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border px-3.5 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] pointer-fine:min-h-9"
+    className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border px-3.5 t-meta font-display font-semibold text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] pointer-fine:min-h-9"
   >
     {children}
     <ChevronRight className="size-4" aria-hidden="true" />

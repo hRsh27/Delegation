@@ -40,7 +40,7 @@ export const PhotosMissingBadge = ({ missing, onGoTo, className }: { missing: Ph
       aria-label={`${label}. Go to the first one.`}
       className={cn(
         'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-danger/40 px-3 t-meta font-display font-semibold text-danger outline-none',
-        'transition-colors duration-200 ease-in-out hover:border-danger hover:bg-danger/10 focus-visible:ring-2 focus-visible:ring-danger/40 active:scale-[0.985] sm:min-h-9',
+        'transition-[color,background-color,border-color,scale] duration-200 ease-in-out hover:border-danger hover:bg-danger/10 focus-visible:ring-2 focus-visible:ring-danger/40 active:scale-[0.985] sm:min-h-9',
         className,
       )}
     >

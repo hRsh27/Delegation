@@ -53,7 +53,7 @@ export const AttachmentGrid = ({ items, onOpen, canRemove, onRemove, removing = 
                   type="button"
                   onClick={() => onOpen(item)}
                   aria-label={`Open ${photoNoun} ${name}`}
-                  className="size-full overflow-hidden rounded-lg border border-border/60 bg-surface-hover cursor-zoom-in outline-none transition-[border-color,transform] duration-150 ease-out hover:border-primary-400 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
+                  className="size-full overflow-hidden rounded-lg border border-border/60 bg-surface-hover cursor-zoom-in outline-none transition-[border-color,transform,scale] duration-150 ease-out hover:border-primary-400 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
                 >
                   <ThumbImage src={item.url} alt={name} className="size-full object-cover" />
                 </button>

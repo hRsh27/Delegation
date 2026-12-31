@@ -42,9 +42,9 @@ export const QuickTodos = ({ now, onClose }: PanelProps) => {
                 type="button"
                 aria-label={`Mark done: ${todo.text}`}
                 onClick={() => update.mutate({ id: todo.id, payload: { completed: true } })}
-                className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-90 motion-reduce:active:scale-100"
+                className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] motion-reduce:active:scale-100"
               >
-                <span className="flex size-6 items-center justify-center rounded-full border-2 border-primary-500/50 text-transparent transition-colors duration-150 hover:border-primary-600 hover:text-primary-600">
+                <span className="flex size-6 items-center justify-center rounded-full border-2 border-primary-500/50 text-transparent transition-[color,background-color,border-color,scale] duration-150 hover:border-primary-600 hover:text-primary-600">
                   <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
                 </span>
               </button>

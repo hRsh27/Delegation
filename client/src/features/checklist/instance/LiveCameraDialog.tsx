@@ -306,9 +306,9 @@ export const LiveCameraDialog = ({ open, onClose, onCapture, multi = false, limi
                   onClick={snap}
                   disabled={state !== 'ready' || full || capturing}
                   aria-label={full ? 'Photo limit reached' : 'Capture photo'}
-                  className="group relative flex size-18 shrink-0 items-center justify-center rounded-full border-4 border-white outline-none transition-transform duration-150 ease-out disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-white/70 active:scale-95 [-webkit-tap-highlight-color:transparent]"
+                  className="group relative flex size-18 shrink-0 items-center justify-center rounded-full border-4 border-white outline-none transition-transform duration-150 ease-out disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-white/70 active:scale-[0.985] [-webkit-tap-highlight-color:transparent]"
                 >
-                  <span className={cn('flex size-14 items-center justify-center rounded-full bg-white transition-transform duration-150 ease-out', capturing ? 'scale-75' : 'group-active:scale-90')}>
+                  <span className={cn('flex size-14 items-center justify-center rounded-full bg-white transition-transform duration-150 ease-out', capturing ? 'scale-75' : 'group-active:scale-[0.985]')}>
                     {capturing && <Camera size={22} className="text-black/60 motion-safe:animate-pulse" aria-hidden />}
                   </span>
                 </button>

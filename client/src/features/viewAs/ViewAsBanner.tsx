@@ -27,7 +27,7 @@ export const ViewAsBanner = () => {
       <button
         type="button"
         onClick={exit}
-        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-white/30 bg-white/10 px-3 t-meta font-display font-semibold text-white outline-none transition-all duration-200 cursor-pointer hover:bg-white/20 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-white/60 sm:h-9"
+        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-white/30 bg-white/10 px-3 t-meta font-display font-semibold text-white outline-none transition-all duration-200 cursor-pointer hover:bg-white/20 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-white/60 sm:h-9"
       >
         <LogOut className="size-3.5" aria-hidden="true" />
         Exit preview

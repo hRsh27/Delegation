@@ -81,7 +81,7 @@ const QuestionRowImpl = ({ draft, index, onChange, onRemove, onDuplicate, storeI
       style={{ transform: CSS.Transform.toString(transform), transition }}
       aria-label={`Question ${number}`}
       data-question-key={draft.key}
-      className={cn('flex flex-col bg-surface', open && 'bg-surface-hover/30', isDragging && 'relative z-10 opacity-70 ring-2 ring-primary-500/30')}
+      className={cn('flex flex-col bg-surface', open && 'bg-surface-hover/30', isDragging && 'relative z-10 opacity-40 ring-2 ring-primary-500/30')}
     >
       <div className="flex items-start gap-1 px-1 py-2 sm:gap-2 sm:px-3">
         <button

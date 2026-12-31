@@ -72,7 +72,7 @@ export const PageTabs = <T extends string>({ label, tabs, value, onChange, phone
                   type="button"
                   aria-label={moreActive ? `More: ${moreActive.label}` : 'More tabs'}
                   className={cn(
-                    'flex w-full flex-col items-center justify-center gap-0.5 min-h-12 px-1 py-1.5 rounded-lg t-meta font-display font-semibold text-text-muted cursor-pointer outline-none transition-colors duration-200 hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.97]',
+                    'flex w-full flex-col items-center justify-center gap-0.5 min-h-12 px-1 py-1.5 rounded-lg t-meta font-display font-semibold text-text-muted cursor-pointer outline-none transition-[color,background-color,border-color,scale] duration-200 hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985]',
                     moreActive && PHONE_ACTIVE,
                   )}
                 >

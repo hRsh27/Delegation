@@ -7,10 +7,11 @@ import { HintPopover } from '../scores/HowCalculated';
 import { FIGURE_BAR, FIGURE_TEXT } from './scoreTone';
 import { STAT_BAR_SMALL, STAT_BOX, STAT_FIGURE, STAT_PHONE_CENTER, STAT_ROW_PHONE_CENTER, STAT_SURFACE_SELECTED } from '../../components/statSurface';
 import { useStatCountFormat } from '../../lib/statCount';
+import { BarFill } from '../../components/progress';
 
 export type FigureTone = 'good' | 'fair' | 'bad' | 'plain';
 
-const INTERACTIVE = 'relative transition-colors duration-150 ease-out hover:bg-surface-hover active:scale-[0.985]';
+const INTERACTIVE = 'relative transition-[color,background-color,border-color,scale] duration-150 ease-out hover:bg-surface-hover active:scale-[0.985]';
 const OVERLAY = 'absolute inset-0 rounded-2xl outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-primary-500/40';
 
 interface FigureCardProps {
@@ -103,10 +104,7 @@ export const FigureCard = ({ label, short, help, value, tone, bar, loading, text
       )}
       {bar !== undefined && (
         <span className={cn('relative h-1.5 w-full overflow-hidden rounded-full bg-surface-hover', compact && 'max-sm:hidden', interactive && 'pointer-events-none')} aria-hidden="true">
-          <span
-            className={cn('block h-full rounded-full transition-[width] duration-500 ease-out', value === null || failed ? 'bg-border-hover' : FIGURE_BAR[shownTone])}
-            style={{ width: `${loading || failed || bar === null ? 0 : Math.max(4, Math.min(100, bar))}%` }}
-          />
+          <BarFill percent={loading || failed || bar === null ? 0 : Math.max(4, bar)} className={value === null || failed ? 'bg-border-hover' : FIGURE_BAR[shownTone]} />
         </span>
       )}
     </div>

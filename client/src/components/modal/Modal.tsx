@@ -242,7 +242,7 @@ export const Modal = ({
           {showCloseButton && (
             <DialogClose
               className={cn(
-                'shrink-0 flex items-center justify-center size-9 pointer-coarse:size-11 -m-1 rounded-full text-text-muted hover:text-text hover:bg-surface-hover transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer active:scale-90',
+                'shrink-0 flex items-center justify-center size-9 pointer-coarse:size-11 -m-1 rounded-full text-text-muted hover:text-text hover:bg-surface-hover transition-[color,background-color,border-color,scale] outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer active:scale-[0.985]',
                 closeButtonClassName,
               )}
               aria-label="Close modal"

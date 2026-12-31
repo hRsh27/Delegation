@@ -24,7 +24,7 @@ export const PhoneScopeSwitch = <T extends string>({ options, value, allValue, o
               aria-label={label}
               onClick={() => choose(v)}
               className={cn(
-                'flex h-11 min-w-0 items-center justify-center rounded-lg border px-1.5 t-meta font-display font-semibold transition-[background-color,border-color,color,scale] duration-150 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.97] [-webkit-tap-highlight-color:transparent]',
+                'flex h-11 min-w-0 items-center justify-center rounded-lg border px-1.5 t-meta font-display font-semibold transition-[background-color,border-color,color,scale] duration-150 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent]',
                 on ? 'border-transparent bg-primary-700 text-white dark:bg-primary-600' : 'border-border/60 bg-surface text-text hover:border-border-hover',
               )}
             >

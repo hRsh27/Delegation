@@ -23,7 +23,7 @@ export const DangerStrip = ({ icon: Icon, children, onClick }: DangerStripProps)
     </>
   );
   return onClick ? (
-    <button type="button" onClick={onClick} className={cn(STRIP, 'cursor-pointer outline-none transition-[filter,transform] duration-150 ease-out hover:brightness-110 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 [-webkit-tap-highlight-color:transparent]')}>
+    <button type="button" onClick={onClick} className={cn(STRIP, 'cursor-pointer outline-none transition-[filter,transform,scale] duration-150 ease-out hover:brightness-110 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 [-webkit-tap-highlight-color:transparent]')}>
       {body}
     </button>
   ) : (

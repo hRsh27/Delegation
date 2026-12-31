@@ -79,7 +79,7 @@ export const PageNav = ({ page, totalPages, onPageChange, className }: PageNavPr
             disabled={page <= 1}
             aria-label="Go to previous page"
             className={cn(
-              "flex items-center gap-1.5 h-11 px-3 sm:px-4 text-sm sm:text-sm font-bold tracking-wide rounded-xl transition-all duration-200 cursor-pointer active:scale-95",
+              "flex items-center gap-1.5 h-11 px-3 sm:px-4 text-sm sm:text-sm font-bold tracking-wide rounded-xl transition-all duration-200 cursor-pointer active:scale-[0.985]",
               "text-text-muted hover:bg-surface-hover hover:text-text",
               "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/10",
               "disabled:opacity-50 disabled:pointer-events-none disabled:cursor-not-allowed"
@@ -105,7 +105,7 @@ export const PageNav = ({ page, totalPages, onPageChange, className }: PageNavPr
                 aria-current={p === page ? 'page' : undefined}
                 aria-label={`Page ${p}`}
                 className={cn(
-                  "flex items-center justify-center h-11 min-w-11 px-2 text-sm sm:text-sm font-bold rounded-xl border transition-all duration-200 cursor-pointer active:scale-95",
+                  "flex items-center justify-center h-11 min-w-11 px-2 text-sm sm:text-sm font-bold rounded-xl border transition-all duration-200 cursor-pointer active:scale-[0.985]",
                   "focus-visible:outline-none focus-visible:ring-4",
                   p === page
                     ? "bg-primary-600 border-primary-600 text-white hover:bg-primary-700 focus-visible:ring-primary-500/20"
@@ -125,7 +125,7 @@ export const PageNav = ({ page, totalPages, onPageChange, className }: PageNavPr
             disabled={page >= totalPages}
             aria-label="Go to next page"
             className={cn(
-              "flex items-center gap-1.5 h-11 px-3 sm:px-4 text-sm sm:text-sm font-bold tracking-wide rounded-xl transition-all duration-200 cursor-pointer active:scale-95",
+              "flex items-center gap-1.5 h-11 px-3 sm:px-4 text-sm sm:text-sm font-bold tracking-wide rounded-xl transition-all duration-200 cursor-pointer active:scale-[0.985]",
               "text-text-muted hover:bg-surface-hover hover:text-text",
               "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/10",
               "disabled:opacity-50 disabled:pointer-events-none disabled:cursor-not-allowed"

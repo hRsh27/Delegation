@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { getInitials } from '../../lib/getInitials';
 import { avatarColorClass } from '../../lib/avatarColors';
+import { BarFill } from '../progress';
 
 interface PersonRowProps {
   name: string;
@@ -44,7 +45,7 @@ export const PersonRow = ({ name, subtitle, metric, metricTone = 'default', inde
       {subtitle && <p className="t-meta font-display text-text-muted truncate">{subtitle}</p>}
       {progress != null && (
         <span className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
-          <span className={`block h-full rounded-full ${BAR_TONE_CLASS[metricTone]}`} style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} />
+          <BarFill percent={progress} className={BAR_TONE_CLASS[metricTone]} />
         </span>
       )}
     </div>

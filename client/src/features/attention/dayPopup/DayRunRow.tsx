@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 import { useCanOpen } from '../../owner/useReadOnlyViewer';
 import { runFactsOf } from './dayRuns';
+import { BarFill } from '../../../components/progress';
 
 const ROW = 'flex min-h-14 items-center gap-3 px-3 py-2';
 
@@ -24,7 +25,7 @@ export const DayRunRow = ({ run, name, now }: { run: ChecklistInstance; name: st
       <span className="flex w-14 shrink-0 flex-col items-end gap-1">
         <span className={cn('t-meta font-display font-bold tabular-nums', filled ? 'text-vivid-green-text' : missed ? 'text-vivid-red-text' : 'text-text-secondary')}>{done}/{total}</span>
         <span className="h-1 w-full overflow-hidden rounded-full bg-border/60" aria-hidden="true">
-          <span className={cn('block h-full rounded-full', filled ? 'bg-vivid-green' : missed ? 'bg-vivid-red' : 'bg-primary-500')} style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+          <BarFill percent={total ? (done / total) * 100 : 0} className={filled ? 'bg-vivid-green' : missed ? 'bg-vivid-red' : 'bg-primary-500'} />
         </span>
       </span>
     </>

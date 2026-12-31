@@ -26,7 +26,7 @@ const SEARCH_FROM = 8;
 
 const STEP_BUTTON = cn(
   'flex w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary cursor-pointer outline-none',
-  'transition-[background-color,color,transform] duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
+  'transition-[background-color,color,transform,scale] duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
   'hover:bg-surface-hover hover:text-text active:bg-surface-hover active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
   'disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100',
 );
@@ -104,7 +104,7 @@ const PersonRow = ({ person, active, onSelect }: { person: AuditPerson; active: 
       onClick={onSelect}
       className={cn(
         'group flex w-full items-center gap-3 rounded-xl p-2 text-left cursor-pointer outline-none',
-        'transition-[background-color,transform] duration-150 ease-out active:scale-[0.985] [-webkit-tap-highlight-color:transparent]',
+        'transition-[background-color,transform,scale] duration-150 ease-out active:scale-[0.985] [-webkit-tap-highlight-color:transparent]',
         'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40',
         active ? 'bg-primary-500/10 dark:bg-primary-500/20' : 'hover:bg-surface-hover active:bg-surface-hover',
       )}

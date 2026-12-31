@@ -27,7 +27,7 @@ const TILE = 'flex min-w-0 flex-col gap-2 rounded-2xl border p-3 text-left sm:p-
 const TILE_PLAIN = 'border-border bg-surface';
 const TILE_LEAD = 'border-primary-500/25 bg-primary-500/5 dark:bg-primary-500/10';
 const TILE_PICK =
-  'group cursor-pointer outline-none transition-[border-color,background-color,transform] duration-200 ease-out hover:border-primary-400/60 hover:bg-surface-hover/60 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-primary-500 motion-reduce:transition-none motion-reduce:active:scale-100';
+  'group cursor-pointer outline-none transition-[border-color,background-color,transform,scale] duration-200 ease-out hover:border-primary-400/60 hover:bg-surface-hover/60 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500 motion-reduce:transition-none motion-reduce:active:scale-100';
 
 const Kpi = ({ label, score, previous, detail, color, lead, onPick }: KpiTile) => {
   const body = (

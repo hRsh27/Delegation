@@ -81,7 +81,7 @@ export const CategorySettingsCard = ({ settings, className }: { settings: Settin
             )}
           />
         </ToggleList>
-        <SettingsSave dirty={isDirty} saving={mutation.isPending} onUndo={() => reset(fieldsOf(settings))} />
+        <SettingsSave dirty={isDirty} saving={mutation.isPending} saved={mutation.isSuccess} onUndo={() => reset(fieldsOf(settings))} />
       </SettingsCard>
     </form>
   );

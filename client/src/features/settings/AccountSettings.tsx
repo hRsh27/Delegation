@@ -46,7 +46,7 @@ const PasswordToggle = ({ shown, onToggle }: { shown: boolean; onToggle: () => v
   </button>
 );
 
-const WeekOffCard = ({ initial, isSaving, onSave, readOnly }: { initial: number[]; isSaving: boolean; onSave: (days: number[]) => void; readOnly: boolean }) => {
+const WeekOffCard = ({ initial, isSaving, isSaved, onSave, readOnly }: { initial: number[]; isSaving: boolean; isSaved: boolean; onSave: (days: number[]) => void; readOnly: boolean }) => {
   const [days, setDays] = useState<number[]>(initial);
   const dirty = days.join(',') !== initial.join(',');
   return (
@@ -59,7 +59,7 @@ const WeekOffCard = ({ initial, isSaving, onSave, readOnly }: { initial: number[
       <WeekdayPicker value={days} onChange={setDays} tone="off" maxSelected={6} disabled={readOnly} aria-label="Your weekly days off" />
       {!readOnly && (
         <div className="flex justify-end">
-          <Button type="button" variant="primary" size="sm" isLoading={isSaving} disabled={!dirty} onClick={() => onSave(days)}>
+          <Button type="button" variant="primary" size="sm" isLoading={isSaving} isSuccess={isSaved} disabled={!dirty} onClick={() => onSave(days)}>
             Save week off
           </Button>
         </div>
@@ -189,7 +189,7 @@ export const AccountSettings = () => {
               {!canEditHrFields && <p className="t-meta text-text-muted px-1">Your phone links your WhatsApp account. Contact an admin or PC to change it.</p>}
             </div>
             <div className="flex justify-end">
-              <Button type="submit" variant="primary" size="sm" isLoading={updateProfileMut.isPending} disabled={!profileDirty}>Save changes</Button>
+              <Button type="submit" variant="primary" size="sm" isLoading={updateProfileMut.isPending} isSuccess={updateProfileMut.isSuccess && !updateProfileMut.variables.weekOffDays} disabled={!profileDirty}>Save changes</Button>
             </div>
           </SettingsCard>
         </form>
@@ -205,6 +205,7 @@ export const AccountSettings = () => {
           initial={weekOff}
           readOnly={!canEditHrFields}
           isSaving={updateProfileMut.isPending}
+          isSaved={updateProfileMut.isSuccess && !!updateProfileMut.variables.weekOffDays}
           onSave={(weekOffDays) => updateProfileMut.mutate({ weekOffDays })}
         />
 
@@ -240,7 +241,7 @@ export const AccountSettings = () => {
               </p>
             )}
             <div className="flex justify-end">
-              <Button type="submit" variant="primary" size="sm" isLoading={changePasswordMut.isPending}>Change password</Button>
+              <Button type="submit" variant="primary" size="sm" isLoading={changePasswordMut.isPending} isSuccess={changePasswordMut.isSuccess}>Change password</Button>
             </div>
           </SettingsCard>
         </form>

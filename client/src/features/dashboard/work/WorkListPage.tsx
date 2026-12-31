@@ -207,7 +207,7 @@ export const WorkListPage = () => {
           type="button"
           onClick={goBack}
           aria-label="Back"
-          className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-surface text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.97] sm:size-10 cursor-pointer"
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-surface text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] sm:size-10 cursor-pointer"
         >
           <ArrowLeft size={18} aria-hidden="true" />
         </button>

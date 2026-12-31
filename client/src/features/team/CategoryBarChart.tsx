@@ -1,5 +1,5 @@
 import { BarChart3 } from 'lucide-react';
-import { EmptyState } from '../../components';
+import { EmptyState, BarFill } from '../../components';
 import { cn } from '../../lib/utils';
 import { formatPct } from '../../lib/percent';
 import { rateBarClass } from '../checklist/checklistDisplay';
@@ -39,10 +39,7 @@ export const CategoryBarChart = ({ bars }: { bars: CategoryBar[] }) => {
               </span>
               <span className="relative block h-2 w-full rounded-full bg-border/60 overflow-hidden">
                 {hasData && (
-                  <span
-                    className={cn('absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 ease-out', rateBarClass(rate))}
-                    style={{ width: `${Math.max(rate, 2)}%` }}
-                  />
+                  <BarFill percent={Math.max(rate, 2)} className={rateBarClass(rate)} />
                 )}
               </span>
             </button>

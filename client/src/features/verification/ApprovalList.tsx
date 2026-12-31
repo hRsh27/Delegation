@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, InlineError, Skeleton } from '../../components';
+import { Button, InlineError, Skeleton, Collapse } from '../../components';
 import { ApprovalCard } from './ApprovalCard';
 import { CARD_GRID, SECTION_BOX } from './cardGrid';
 import { ShowRest } from './ShowRest';
@@ -106,8 +106,8 @@ export const ApprovalList = memo(function ApprovalList({
         return (
           <section key={key} aria-label={[label, detail].filter(Boolean).join(', ')} className={SECTION_BOX}>
             <SectionHeader section={section} busy={busy} onToggle={onToggleSection} onApproveClean={onApproveClean} />
-            {open && (
-              <ul className={CARD_GRID}>
+            <Collapse lazy open={open} className="md:-mt-2">
+              <ul className={cn(CARD_GRID, 'md:pt-2')}>
                 {shown.map((row) => (
                   <ApprovalCard
                     key={row.id}
@@ -124,8 +124,8 @@ export const ApprovalList = memo(function ApprovalList({
                   />
                 ))}
               </ul>
-            )}
-            {open && <ShowRest hidden={rows.length - shown.length} onShow={() => onShowSection(key)} />}
+              <ShowRest hidden={rows.length - shown.length} onShow={() => onShowSection(key)} />
+            </Collapse>
           </section>
         );
       })}

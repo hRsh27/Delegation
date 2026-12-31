@@ -250,7 +250,7 @@ export const AccessoryTile = ({ name, checked, missing, interactive, onToggle, c
 }) => {
   const className = cn(
     'inline-flex items-center gap-2 h-11 sm:h-9 pointer-coarse:h-11 pl-2.5 pr-3.5 rounded-lg border t-meta font-medium select-none',
-    'transition-[background-color,border-color,color,transform] duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
+    'transition-[background-color,border-color,color,transform,scale] duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
     checked
       ? 'border-success/50 bg-success/10 dark:bg-success/15 text-text'
       : missing

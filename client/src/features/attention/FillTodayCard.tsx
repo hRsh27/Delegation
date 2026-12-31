@@ -57,7 +57,7 @@ export const FillTodayCard = ({ summary, showingWaiting, onToggleWaiting }: Fill
               {!showingWaiting && <ChevronRight className="max-sm:hidden" aria-hidden="true" />}
             </Button>
             {!readOnly && (
-              <Button type="button" size="sm" className="h-11 sm:h-9" isLoading={remind.isPending} onClick={() => void remindAll()} aria-label={`Remind ${waiting} ${waiting === 1 ? 'person' : 'people'}`}>
+              <Button type="button" size="sm" className="h-11 sm:h-9" isLoading={remind.isPending} isSuccess={remind.isSuccess} onClick={() => void remindAll()} aria-label={`Remind ${waiting} ${waiting === 1 ? 'person' : 'people'}`}>
                 <BellRing aria-hidden="true" />
                 Remind<span className="max-sm:hidden"> {waiting}</span>
               </Button>
@@ -67,7 +67,7 @@ export const FillTodayCard = ({ summary, showingWaiting, onToggleWaiting }: Fill
       </div>
       <span className="flex h-1.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
         {PARTS.filter((p) => summary[p.key] > 0).map((p) => (
-          <span key={p.key} className={cn('h-full rounded-full transition-[width] duration-200 ease-out motion-reduce:transition-none', p.bar)} style={{ width: `${(summary[p.key] / summary.people) * 100}%` }} />
+          <span key={p.key} className={cn('h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none', p.bar)} style={{ width: `${(summary[p.key] / summary.people) * 100}%` }} />
         ))}
       </span>
     </section>

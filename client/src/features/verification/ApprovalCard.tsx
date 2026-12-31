@@ -21,7 +21,7 @@ const ISSUE_TONE: Record<QueueGroup, string> = {
 };
 
 // An icon on a phone, where the row is one line. From md up the card has room to name the action.
-const ACTION = 'flex size-9 pointer-coarse:size-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border t-meta font-display font-semibold outline-none transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-primary-500/40 md:w-auto md:flex-1 pointer-coarse:md:w-auto motion-reduce:transition-none [-webkit-tap-highlight-color:transparent]';
+const ACTION = 'flex size-9 pointer-coarse:size-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border t-meta font-display font-semibold outline-none transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 md:w-auto md:flex-1 pointer-coarse:md:w-auto motion-reduce:transition-none [-webkit-tap-highlight-color:transparent]';
 
 const Waited = ({ since }: { since: number }) => {
   const now = useSharedNow();

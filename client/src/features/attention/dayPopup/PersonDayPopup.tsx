@@ -60,7 +60,7 @@ export const PersonDayPopup = ({ place, person, cell, today, prevDay, nextDay, o
             <span className="truncate">Person details</span>
           </Button>
           {canRemind && (
-            <Button type="button" size="sm" className="h-11 min-w-0 flex-1 sm:h-9" isLoading={remind.isPending} disabled={reminded} onClick={() => remind.mutate([person.userId])}>
+            <Button type="button" size="sm" className="h-11 min-w-0 flex-1 sm:h-9" isLoading={remind.isPending} isSuccess={remind.isSuccess} disabled={reminded} onClick={() => remind.mutate([person.userId])}>
               <BellRing aria-hidden="true" />
               <span className="truncate">{reminded ? 'Reminded' : 'Send reminder'}</span>
             </Button>

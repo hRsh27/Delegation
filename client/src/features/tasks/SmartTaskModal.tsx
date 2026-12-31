@@ -790,7 +790,7 @@ export const SmartTaskModal = ({ onClose }: SmartTaskModalProps) => {
                                         <button
                                             type="button"
                                             onClick={() => handleSend([choice.label, choice.hint].filter(Boolean).join(", "), choice.id)}
-                                            className="flex min-h-11 w-full cursor-pointer flex-col justify-center rounded-lg border border-border bg-surface px-3 py-2 text-left outline-none transition-colors duration-150 ease-out hover:border-primary-400 hover:bg-primary-500/5 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
+                                            className="flex min-h-11 w-full cursor-pointer flex-col justify-center rounded-lg border border-border bg-surface px-3 py-2 text-left outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out hover:border-primary-400 hover:bg-primary-500/5 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
                                         >
                                             <span className="t-card font-display font-semibold text-text">{choice.label}</span>
                                             {choice.hint && <span className="break-words t-meta text-text-muted">{choice.hint}</span>}

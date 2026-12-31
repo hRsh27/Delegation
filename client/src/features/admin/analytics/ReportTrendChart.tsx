@@ -262,7 +262,7 @@ export const ReportTrendChart = ({ data, series, groupBy, valueSuffix = '', yDom
                   // The picked pill takes its series' own colour, so it reads as the key for the bars below.
                   style={on ? { background: `color-mix(in oklab, ${s.color} 12%, var(--color-surface))`, ['--tw-ring-color' as string]: s.color } : undefined}
                   className={cn(
-                    'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 ring-inset t-meta font-display font-semibold outline-none transition-[background-color,box-shadow,color,transform] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 pointer-coarse:h-11 motion-reduce:transition-none',
+                    'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 ring-inset t-meta font-display font-semibold outline-none transition-[background-color,box-shadow,color,transform,scale] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 pointer-coarse:h-11 motion-reduce:transition-none',
                     on && 'ring-2 text-text',
                     !on && !empty && 'cursor-pointer bg-surface text-text-secondary ring-1 ring-border hover:ring-border-hover hover:bg-surface-hover active:scale-[0.985]',
                     empty && 'cursor-not-allowed bg-surface text-text-light ring-1 ring-border/60 opacity-60',

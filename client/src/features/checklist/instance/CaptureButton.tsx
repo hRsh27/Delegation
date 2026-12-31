@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Loader } from '../../../components';
+import { Loader, BarFill } from '../../../components';
 import { cn } from '@/lib/utils';
 import { LivePhotoTrigger } from './LivePhotoTrigger';
 import type { CaptureMethod } from '../../../api/ticket';
@@ -20,7 +20,7 @@ interface CaptureButtonProps {
 
 const BUTTON_BASE = cn(
   'inline-flex items-center justify-center gap-2 h-10 pointer-coarse:h-12 px-4 rounded-lg border t-card font-display font-semibold whitespace-nowrap',
-  'cursor-pointer select-none transition-colors duration-150 ease-out active:scale-[0.97] [-webkit-tap-highlight-color:transparent]',
+  'cursor-pointer select-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] [-webkit-tap-highlight-color:transparent]',
   'outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-500/50',
   'disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
 );
@@ -69,7 +69,7 @@ export const UploadingHint = ({ progress }: { progress?: number | null }) => {
       <span className="tabular-nums">{percent === null || percent === 0 ? 'Uploading…' : percent >= 100 ? 'Saving…' : `Uploading ${percent}%`}</span>
       {percent !== null && (
         <span className="h-1.5 w-20 overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
-          <span className="block h-full rounded-full bg-primary-500 transition-[width] duration-150" style={{ width: `${percent}%` }} />
+          <BarFill percent={percent} className="bg-primary-500" />
         </span>
       )}
     </span>

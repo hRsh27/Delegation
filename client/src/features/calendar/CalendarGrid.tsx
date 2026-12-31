@@ -112,7 +112,7 @@ export const CalendarGrid = ({ days, month, today, selectedDay, itemsByDay, onSe
                 aria-pressed={isSelected}
                 aria-current={isToday ? 'date' : undefined}
                 aria-label={`${longDate}, ${dayItems.length === 0 ? 'nothing due' : `${dayItems.length} ${dayItems.length === 1 ? 'item' : 'items'}`}${isToday ? ', today' : ''}`}
-                className={cn('flex h-12 @min-[38rem]:h-full @min-[38rem]:min-h-24 w-full flex-col items-center @min-[38rem]:items-stretch gap-0.5 @min-[38rem]:gap-1 p-1 @min-[38rem]:p-1.5 text-left cursor-pointer touch-manipulation transition-colors duration-150 ease-out active:scale-[0.97] @min-[38rem]:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500', CELL_CLASS[cellTone])}
+                className={cn('flex h-12 @min-[38rem]:h-full @min-[38rem]:min-h-24 w-full flex-col items-center @min-[38rem]:items-stretch gap-0.5 @min-[38rem]:gap-1 p-1 @min-[38rem]:p-1.5 text-left cursor-pointer touch-manipulation transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] @min-[38rem]:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500', CELL_CLASS[cellTone])}
               >
                 <span className="flex justify-center @min-[38rem]:justify-start">
                   <span className={cn('inline-flex size-7 items-center justify-center rounded-full t-meta font-display font-semibold tabular-nums transition-colors duration-150 @min-[38rem]:t-card', NUMBER_CLASS[numberTone])}>
