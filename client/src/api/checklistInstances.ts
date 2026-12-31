@@ -168,6 +168,8 @@ export type ChecklistInstance = {
   headClosesAt?:    string | null;
   /** The viewer is that head and may complete it now. Only the run's own page sends it. */
   canCompleteAsHead?: boolean;
+  /** Whether it is this viewer's turn to approve it or send it back. Left out where every run listed is theirs to decide. */
+  canDecide?: boolean;
   assigneeIds:      string[];
   reviewerIds:      string[];
   periodKey:        string;
@@ -699,6 +701,10 @@ export const checklistInstanceApi = {
     apiFetch<ApiResponse<ChecklistInstance[]> & { meta: ChecklistInstancePage }>(
       `/checklist-instances/pending-verification${buildQuery(paging)}`,
     ).then(r => ({ ...r, data: normalizeInstances(r.data) })),
+
+  /** For a PC: the ones department heads have left waiting too long, to watch and not to decide. */
+  getLateWithHead: () =>
+    apiFetch<ApiResponse<ChecklistInstance[]>>('/checklist-instances/late-with-head').then((r) => normalizeInstances(r.data)),
 
   getApprovalBoard: (days: number) =>
     apiFetch<ApiResponse<ApprovalBoardEntry[]>>(`/checklist-instances/approvals/checklists${buildQuery({ days })}`).then((r) => r.data),
