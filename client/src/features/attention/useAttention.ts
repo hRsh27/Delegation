@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
-import { peopleApi } from '../../api/exceptions';
+import { peopleApi, type TeamPeriod } from '../../api/exceptions';
 import { handleQueryRetry, useEntityMutation } from '../../lib/queryHelpers';
 
 const OVERSIGHT = new Set(['ADMIN', 'PC', 'OWNER', 'MANAGER', 'SENIOR']);
@@ -13,6 +13,7 @@ export const ATTENTION_KEYS = {
   heatmap: (from: string, to: string, departmentId: string, storeId: string) => ['exceptions', 'heatmap', from, to, departmentId, storeId] as const,
   fillTotals: (from: string, to: string, departmentId: string, storeId: string) => ['exceptions', 'fill-totals', from, to, departmentId, storeId] as const,
   rings: (on: string, departmentId: string, storeId: string) => ['exceptions', 'rings', on, departmentId, storeId] as const,
+  teams: (period: TeamPeriod) => ['exceptions', 'teams', period] as const,
   approvals: (from: string, to: string) => ['exceptions', 'approvals', from, to] as const,
   actionPoints: ['exceptions', 'action-points'] as const,
   approvalDays: (from: string, to: string) => ['exceptions', 'approval-days', from, to] as const,
@@ -87,6 +88,19 @@ export const useFillRings = (on: string, departmentId = '', storeId = '') => {
     staleTime: 30_000,
     refetchInterval: LIVE_MS,
     refetchIntervalInBackground: false,
+    placeholderData: (prev) => prev,
+  });
+};
+
+/** Each department's week and month, with its head and its people. */
+export const useTeamPerformance = (period: TeamPeriod, active: boolean) => {
+  const enabled = useCanOversee() && active;
+  return useQuery({
+    queryKey: ATTENTION_KEYS.teams(period),
+    queryFn: () => peopleApi.teams(period),
+    enabled,
+    retry: handleQueryRetry,
+    staleTime: 60_000,
     placeholderData: (prev) => prev,
   });
 };

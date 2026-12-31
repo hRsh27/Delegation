@@ -214,6 +214,25 @@ export interface FillRings {
   people: FillRingsPerson[];
 }
 
+export type TeamPeriod = 'current' | 'last';
+/** Checklists that came due over a period. One still open is in no percentage. */
+export interface TeamScore { filled: number; missed: number; open: number; completionPct: number | null; compliancePct: number | null }
+export interface TeamMember { userId: string; name: string; avatarUrl: string | null; isHead: boolean; week: TeamScore; month: TeamScore }
+export interface TeamPerformanceRow {
+  id: string;
+  name: string;
+  heads: { userId: string; name: string; avatarUrl: string | null }[];
+  week: TeamScore;
+  month: TeamScore;
+  people: TeamMember[];
+}
+export interface TeamPerformance {
+  today: string;
+  period: TeamPeriod;
+  windows: Record<'week' | 'month', { from: string; to: string }>;
+  teams: TeamPerformanceRow[];
+}
+
 const withFilter = (path: string, filter: { departmentId?: string; storeId?: string } = {}) => {
   const q = new URLSearchParams();
   if (filter.departmentId) q.set('departmentId', filter.departmentId);
@@ -243,6 +262,8 @@ export const peopleApi = {
     const path = withFilter('/exceptions/rings', filter);
     return apiFetch<{ success: boolean; data: FillRings }>(on ? `${path}${path.includes('?') ? '&' : '?'}on=${on}` : path).then((r) => r.data);
   },
+  teams: (period: TeamPeriod): Promise<TeamPerformance> =>
+    apiFetch<{ success: boolean; data: TeamPerformance }>(`/exceptions/teams?period=${period}`).then((r) => r.data),
   approvals: (from: string, to: string): Promise<TeamApprovals> =>
     apiFetch<{ success: boolean; data: TeamApprovals }>(`/exceptions/approvals?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`).then((r) => r.data),
   actionPoints: (): Promise<ActionPoints> =>

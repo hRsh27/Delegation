@@ -6,6 +6,10 @@ import { AppError } from '../../utils/AppError.js';
 import { exceptionService } from './exception.service.js';
 import { attentionService } from './attention.service.js';
 import { fillRingsService } from './fillRings.service.js';
+import { teamPerformanceService } from './teamPerformance.service.js';
+import { TEAM_PERIODS } from './teamPerformance.js';
+import { cachedReport } from '../../utils/reportCache.js';
+import { withScoreSlot } from '../scores/scoreSlots.js';
 import { cached, cacheKey } from '../../config/queryCache.js';
 import { approvalTatService } from '../reports/approvalTat.service.js';
 import { isAdminOrPc } from "../../utils/roles.js"
@@ -23,6 +27,7 @@ const heatmapSchema = filterSchema
   .refine((q) => q.from <= q.to, 'From must be on or before To')
   .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 62 * 86_400_000, 'Pick at most two months');
 const ringsSchema = filterSchema.extend({ on: DAY.refine((d) => !Number.isNaN(Date.parse(d)), 'Use a date like 2026-10-01').optional() });
+const teamsSchema = z.object({ period: z.enum(TEAM_PERIODS).default('current') });
 const remindSchema = z.object({ userIds: z.array(z.string().min(1).max(191)).min(1).max(300) });
 const approvalSchema = z
   .object({ from: z.string().datetime({ offset: true }), to: z.string().datetime({ offset: true }) })
@@ -58,6 +63,10 @@ exceptionRouter.get('/heatmap/totals', requireRole(...OVERSIGHT), asyncHandler(a
 exceptionRouter.get('/rings', requireRole(...OVERSIGHT), asyncHandler(async (req, res) => {
   const { on, ...filter } = ringsSchema.parse(req.query);
   res.json({ success: true, data: await fillRingsService.list(req.user!, on, filter) });
+}));
+exceptionRouter.get('/teams', requireRole(...OVERSIGHT), asyncHandler(async (req, res) => {
+  const { period } = teamsSchema.parse(req.query);
+  res.json({ success: true, data: await cachedReport('teams', req, () => withScoreSlot(() => teamPerformanceService.list(req.user!, period))) });
 }));
 exceptionRouter.get('/approvals', requireRole(...OVERSIGHT), asyncHandler(async (req, res) => {
   const { from, to } = approvalSchema.parse(req.query);

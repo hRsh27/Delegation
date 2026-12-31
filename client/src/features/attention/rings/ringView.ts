@@ -26,10 +26,12 @@ export const STATUS_LOOK: Record<RingStatus, { label: string; icon: LucideIcon; 
 };
 export const ARC_ORDER = ['filled', 'pending', 'missed'] as const;
 
-export const dueOf = (ring: FillRing) => ring.filled + ring.missed + ring.pending;
+export type RingCounts = Pick<FillRing, 'filled' | 'missed' | 'pending'>;
+
+export const dueOf = (ring: RingCounts) => ring.filled + ring.missed + ring.pending;
 
 /** One word for a ring: a missed checklist outweighs one still open, and it is filled only when all of it is. */
-export const statusOf = (ring: FillRing): RingStatus =>
+export const statusOf = (ring: RingCounts): RingStatus =>
   ring.missed > 0 ? 'missed' : ring.pending > 0 ? 'pending' : ring.filled > 0 ? 'filled' : 'none';
 
 const RANK: Record<RingStatus, number> = { missed: 0, pending: 1, filled: 2, none: 3 };
@@ -64,7 +66,7 @@ const GAP = 4;
 const CLOSED = 102;
 
 /** The ring as arcs of a circle 100 long, one for each status, with a gap between two of them. */
-export const arcsOf = (ring: FillRing): Arc[] => {
+export const arcsOf = (ring: RingCounts): Arc[] => {
   const due = dueOf(ring);
   const parts = ARC_ORDER.filter((s) => ring[s] > 0).length;
   const gap = parts > 1 ? GAP : 0;

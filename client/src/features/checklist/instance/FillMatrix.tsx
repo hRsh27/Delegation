@@ -1,17 +1,19 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { ChevronRight, Minus } from 'lucide-react';
+import { Fragment, memo, useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Check, ChevronRight, Minus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PANEL_CLASS } from '../../../components';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { formatWholePct } from '../../../lib/percent';
 import type { WeeklyCell, WeeklyCellState, WeeklyReport } from '../../../api/checklistInstances';
-import { STATE, cellLabel, groupByChecklist } from './fillMatrixState';
+import { STATE, cellLabel, cellRingOf, checklistKeyOf, dayRunsOf, groupByChecklist, monthPctOf, stillOpen, type DepartmentGroup } from './fillMatrixState';
 import { useScrollToToday } from '../../../lib/useScrollToToday';
 import { RECURRENCE_LABEL, splitRunTitle } from '../checklistDisplay';
-import { DAY_LOOK, DRAFT_LOOK, LATE_DISC } from '../../attention/attentionDisplay';
+import { DRAFT_LOOK } from '../../attention/attentionDisplay';
 import { ChecklistDayPopup } from '../../attention/dayPopup/ChecklistDayPopup';
 import { DAY_CELL_ATTR, stepDay } from '../../attention/dayPopup/dayCell';
 import { useDayPopup } from '../../attention/dayPopup/useDayPopup';
+import { DayRing } from '../../attention/rings/DayRing';
+import type { RingCounts } from '../../attention/rings/ringView';
 import { FillCountCell } from './FillCountCell';
 import { COMPLIANCE_HELP, COUNT_CELL_CLASS, COUNT_HEAD_CLASS, fillTone, formatCount } from './fillCount';
 
@@ -23,36 +25,20 @@ const SHORT_DATE = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: '
 
 const shortDate = (date: string) => SHORT_DATE.format(new Date(`${date}T00:00:00Z`));
 
-const Ring = ({ percent, tone, dashed, size = 28, children }: { percent: number; tone: string; dashed?: boolean; size?: number; children?: React.ReactNode }) => {
-  const r = 15;
-  const c = 2 * Math.PI * r;
-  return (
-    <span className={cn('relative inline-flex items-center justify-center shrink-0', tone)} style={{ width: size, height: size }}>
-      <svg viewBox="0 0 36 36" className="size-full -rotate-90" aria-hidden>
-        <circle cx="18" cy="18" r={r} fill="none" strokeWidth="4" className="stroke-border-hover" strokeDasharray={dashed ? '3 4' : undefined} />
-        {!dashed && percent > 0 && (
-          <circle cx="18" cy="18" r={r} fill="none" strokeWidth="4" strokeLinecap="round" stroke="currentColor" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(percent, 100) / 100)} />
-        )}
-      </svg>
-      {children && <span className="absolute inset-0 flex items-center justify-center">{children}</span>}
-    </span>
-  );
+type MarkedCell = Pick<WeeklyCell, 'state' | 'done' | 'total' | 'runs' | 'drafts'>;
+
+/** A day as a ring, the same as in By person. */
+const StateMark = ({ cell, small = false }: { cell: MarkedCell; small?: boolean }) => {
+  const { state } = cell;
+  const look = cell.drafts ? DRAFT_LOOK : { glyph: STATE[state].icon, tone: STATE[state].tone };
+  const Icon = look.glyph;
+  if (state === 'holiday') {
+    return <span className={cn('flex shrink-0 items-center justify-center', small ? 'size-4' : 'size-6 sm:size-7', look.tone)} aria-hidden="true">{Icon && <Icon size={small ? 12 : 16} />}</span>;
+  }
+  return <DayRing ring={cellRingOf(cell)} icon={stillOpen(cell) ? null : Icon} iconClassName={look.tone} started={cell.done > 0} small={small} />;
 };
 
-// A finished day is the same soft disc By person uses; only a day in progress keeps its ring, to show how far it got.
-const DISC: Partial<Record<WeeklyCellState, string>> = {
-  done: DAY_LOOK.done.cell,
-  late: LATE_DISC,
-  missed: DAY_LOOK.missed.cell,
-  partial: DAY_LOOK.partial.cell,
-};
-
-const StateMark = ({ state, percent, draft = false, small = false }: { state: WeeklyCellState; percent: number; draft?: boolean; small?: boolean }) => {
-  const Icon = draft ? DRAFT_LOOK.glyph : STATE[state].icon;
-  const disc = draft ? DRAFT_LOOK.disc : DISC[state];
-  if (disc) return <span className={cn('flex shrink-0 items-center justify-center', small ? 'size-4' : 'size-7', disc)} aria-hidden>{Icon && <Icon size={small ? 10 : 14} strokeWidth={3} />}</span>;
-  return <Ring percent={percent} tone={STATE[state].tone} dashed={state === 'holiday'} size={small ? 16 : 28}>{Icon && <Icon size={small ? 9 : 12} strokeWidth={3} />}</Ring>;
-};
+const LEGEND_CELL = { done: 0, total: 1 };
 
 const CELL_BOX = 'inline-flex items-center justify-center size-11 sm:size-10';
 
@@ -63,13 +49,12 @@ const PINNED_CELL = 'bg-surface transition-colors duration-150 group-hover:bg-su
 
 const DUE_STATES: ReadonlySet<WeeklyCellState> = new Set<WeeklyCellState>(['done', 'late', 'missed', 'open', 'partial']);
 
-const rowKeyOf = (row: WeeklyReportRow) => `${row.definitionId}|${row.storeId}|${row.scopeKey}`;
+const rowKeyOf = (row: WeeklyReportRow) => `${checklistKeyOf(row)}|${row.storeId}|${row.scopeKey}`;
 const hasRuns = (cell: WeeklyCell) => !!cell.runId || DUE_STATES.has(cell.state);
 
 type OpenDay = (row: string, date: string, el: HTMLElement) => void;
 
 const FillCell = memo(({ cell, name, rowKey, selected, onOpen }: { cell: WeeklyCell; name: string; rowKey: string; selected: boolean; onOpen: OpenDay }) => {
-  const percent = cell.total ? Math.round((cell.done / cell.total) * 100) : 0;
   const stateLabel = cellLabel(cell);
   const label = `${name}, ${shortDate(cell.date)}: ${stateLabel}${cell.total ? `, ${cell.done} of ${cell.total} done` : ''}${cell.compliance !== null ? `, compliance ${formatWholePct(cell.compliance)}` : ''}`;
 
@@ -108,7 +93,7 @@ const FillCell = memo(({ cell, name, rowKey, selected, onOpen }: { cell: WeeklyC
   if (!hasRuns(cell)) {
     return (
       <span role="img" className={cn(CELL_BOX, 'text-text-light')} title={`${shortDate(cell.date)}: ${stateLabel}`} aria-label={label}>
-        {cell.state === 'holiday' ? <StateMark state="holiday" percent={0} /> : <Minus size={14} aria-hidden />}
+        {cell.state === 'holiday' ? <StateMark cell={cell} /> : <Minus size={14} aria-hidden />}
       </span>
     );
   }
@@ -123,7 +108,7 @@ const FillCell = memo(({ cell, name, rowKey, selected, onOpen }: { cell: WeeklyC
       onClick={(e) => onOpen(rowKey, cell.date, e.currentTarget)}
       className={cn(CELL_BOX, 'cursor-pointer rounded-lg outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40', selected && 'bg-primary-500/15 ring-2 ring-inset ring-primary-500/50')}
     >
-      <StateMark state={cell.state} percent={percent} draft={!!cell.drafts} />
+      <StateMark cell={cell} />
     </button>
   );
 });
@@ -131,14 +116,20 @@ FillCell.displayName = 'FillCell';
 
 const openNote = (open: number) => (open ? `${open} open` : undefined);
 
+/** The rows in sight when the grid opens. Only they fade in. */
+const ROWS_IN = 14;
+
 interface MatrixRowProps {
+  index?: number;
   row: WeeklyReportRow;
   isShown: (date: string) => boolean;
   today: string;
   expandable?: boolean;
   expanded?: boolean;
-  onToggle?: (definitionId: string) => void;
+  onToggle?: (checklist: string) => void;
   nested?: boolean;
+  /** Sits under its department. */
+  grouped?: boolean;
   /** Another row opens, so this one keeps the same space at its start and the names line up. Phones put the arrow after the name. */
   indent?: boolean;
   /** The day of this row whose popup is open. */
@@ -146,17 +137,17 @@ interface MatrixRowProps {
   onOpen: OpenDay;
 }
 
-const MatrixRow = memo(({ row, isShown, today, expandable = false, expanded = false, onToggle, nested = false, indent = false, openDate, onOpen }: MatrixRowProps) => {
+const MatrixRow = memo(({ index = 0, row, isShown, today, expandable = false, expanded = false, onToggle, nested = false, grouped = false, indent = false, openDate, onOpen }: MatrixRowProps) => {
   // Most are daily, so only the others say how often they repeat.
   const repeat = !nested && row.recurrence && row.recurrence !== 'DAILY' ? RECURRENCE_LABEL[row.recurrence] : null;
   return (
-  <tr className={cn('group border-b border-border/60 transition-colors duration-150 last:border-0 hover:bg-surface-hover/40', nested && 'bg-surface-hover/30')}>
-    <th scope="row" className={cn('sticky left-0 z-10 bg-surface py-2.5 pr-3 font-normal transition-colors duration-150 group-hover:bg-surface-hover sm:pr-4', nested ? 'bg-linear-to-r from-surface-hover/30 to-surface-hover/30 pl-6 sm:pl-10' : 'pl-3 sm:pl-4')}>
+  <tr style={index < ROWS_IN ? ({ '--row': index } as CSSProperties) : undefined} className={cn(index < ROWS_IN && 'row-in', 'group border-b border-border/60 transition-colors duration-150 last:border-0 hover:bg-surface-hover/40', nested && 'bg-surface-hover/30')}>
+    <th scope="row" className={cn('sticky left-0 z-10 bg-surface py-2.5 pr-3 font-normal transition-colors duration-150 group-hover:bg-surface-hover sm:pr-4', nested ? 'bg-linear-to-r from-surface-hover/30 to-surface-hover/30 pl-9 sm:pl-12' : grouped ? 'pl-7 sm:pl-8' : 'pl-3 sm:pl-4')}>
       <span className="flex items-center gap-1">
         {expandable && (
           <button
             type="button"
-            onClick={() => onToggle?.(row.definitionId)}
+            onClick={() => onToggle?.(checklistKeyOf(row))}
             aria-expanded={expanded}
             aria-label={`${expanded ? 'Hide' : 'Show'} the people on ${row.name}`}
             className="inline-flex size-11 shrink-0 max-sm:order-last cursor-pointer items-center justify-center rounded-lg text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:size-8"
@@ -194,15 +185,77 @@ interface FillMatrixProps {
   label: string;
   framed?: boolean;
   people?: readonly WeeklyReportRow[];
+  /** The rows by department. Each department folds under its own line. */
+  groups?: readonly DepartmentGroup[];
+  /** Every department starts open, for a list that was searched or filtered. */
+  unfold?: boolean;
 }
 
-export const FillMatrix = ({ data, today, label, framed = true, people }: FillMatrixProps) => {
+interface DepartmentRowProps {
+  group: DepartmentGroup;
+  columns: readonly string[];
+  isMonthView: boolean;
+  today: string;
+  open: boolean;
+  onToggle: (id: string) => void;
+}
+
+const ringWords = ({ filled, missed, pending }: RingCounts) => `${filled} filled, ${missed} missed, ${pending} still open`;
+
+/** One department: its days and totals over all its checklists, which open under it. */
+const DepartmentRow = memo(({ group, columns, isMonthView, today, open, onToggle }: DepartmentRowProps) => {
+  const { rows, total } = group;
+  return (
+    <tr className="group border-b border-border/60 transition-colors duration-150 last:border-0 hover:bg-surface-hover/40">
+      <th scope="row" className="sticky left-0 z-10 bg-surface p-0 font-normal transition-colors duration-150 group-hover:bg-surface-hover">
+        <button
+          type="button"
+          onClick={() => onToggle(group.id)}
+          aria-expanded={open}
+          className="flex min-h-14 w-full cursor-pointer items-center gap-2 px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 sm:px-4"
+        >
+          <ChevronRight className={cn('size-4 shrink-0 text-text-muted transition-transform duration-150', open && 'rotate-90')} aria-hidden="true" />
+          <span className="flex w-28 flex-col sm:w-56 xl:w-80">
+            <span className="line-clamp-2 break-words leading-snug t-card font-display font-bold text-text">{group.name}</span>
+            <span className="t-meta text-text-muted">{rows.length === 1 ? '1 checklist' : `${rows.length} checklists`}</span>
+          </span>
+        </button>
+      </th>
+      {columns.map((key) => {
+        const ring = dayRunsOf(rows, key);
+        const pct = isMonthView ? monthPctOf(rows, key) : null;
+        const isEmpty = isMonthView ? pct === null : ring.filled + ring.missed + ring.pending === 0;
+        const words = isEmpty ? 'Nothing due' : isMonthView ? `${formatWholePct(pct)} filled` : ringWords(ring);
+        return (
+          <td key={key} className={cn('px-1 py-1 text-center align-middle', key === today && 'bg-primary-500/10')}>
+            <span role="img" aria-label={`${group.name}: ${words}`} title={words} className={cn(CELL_BOX, 'text-text-light')}>
+              {isEmpty || (isMonthView && pct === null)
+                ? <Minus size={14} aria-hidden="true" />
+                : pct !== null
+                  ? <span className={cn('t-card font-display font-bold tabular-nums', fillTone(pct).text)}>{formatWholePct(pct)}</span>
+                  : <DayRing ring={ring} icon={ring.missed > 0 ? (ring.filled > 0 ? Minus : X) : ring.pending > 0 ? null : Check} iconClassName={ring.missed > 0 ? 'text-vivid-red-text' : 'text-vivid-green-text'} started={ring.filled > 0} />}
+            </span>
+          </td>
+        );
+      })}
+      <td className={cn(COUNT_CELL_CLASS, PINNED_CELL, PIN_COMPLETION)}>
+        <FillCountCell done={total.completed} due={total.due} pct={total.completion} note={openNote(total.open)} />
+      </td>
+      <td className={cn(COUNT_CELL_CLASS, PINNED_CELL, PIN_COMPLIANCE, 'hidden border-l border-border/60 sm:table-cell')}>
+        <FillCountCell done={rows.reduce((n, r) => n + (r.answersGood ?? 0), 0)} due={rows.reduce((n, r) => n + (r.answersChecked ?? 0), 0)} pct={total.compliance} emptyTitle="No answers were checked in this period" />
+      </td>
+    </tr>
+  );
+});
+DepartmentRow.displayName = 'DepartmentRow';
+
+export const FillMatrix = ({ data, today, label, framed = true, people, groups, unfold = false }: FillMatrixProps) => {
   const isMonthView = data.kind === 'month';
   // A month stops at today: the days after it hold nothing to read. A week keeps its seven columns.
   const showsAll = isMonthView || data.columns.length <= 7;
   const isShown = useCallback((key: string) => showsAll || key <= today, [showsAll, today]);
   const peopleByChecklist = useMemo(() => groupByChecklist(people), [people]);
-  const anyExpandable = data.rows.some((row) => (peopleByChecklist.get(row.definitionId)?.length ?? 0) > 1);
+  const anyExpandable = data.rows.some((row) => (peopleByChecklist.get(checklistKeyOf(row))?.length ?? 0) > 1);
   const scrollerRef = useRef<HTMLDivElement>(null);
   // The first column widens once the people behind the rows arrive, which moves today along with it.
   useScrollToToday(scrollerRef, `${data.from}|${data.to}|${today}|${anyExpandable}`);
@@ -211,7 +264,7 @@ export const FillMatrix = ({ data, today, label, framed = true, people }: FillMa
   const picked = selection && [...data.rows, ...(people ?? [])].find((row) => rowKeyOf(row) === selection.row);
   const pickedCell = picked?.cells.find((c) => c.date === selection?.date);
   const pickedRunIds = useMemo(() => {
-    const kids = picked && data.rows.includes(picked) ? peopleByChecklist.get(picked.definitionId) : undefined;
+    const kids = picked && data.rows.includes(picked) ? peopleByChecklist.get(checklistKeyOf(picked)) : undefined;
     return new Set((kids ?? []).flatMap((kid) => kid.cells.find((c) => c.date === selection?.date)?.runId ?? []));
   }, [picked, data.rows, peopleByChecklist, selection?.date]);
   const dayBeside = (dir: -1 | 1) => (picked && selection ? stepDay(picked.cells, selection.date, dir, (c) => hasRuns(c) && isShown(c.date)) : undefined);
@@ -223,6 +276,25 @@ export const FillMatrix = ({ data, today, label, framed = true, people }: FillMa
     if (!next.delete(id)) next.add(id);
     return next;
   }), []);
+  // One department needs no opening. More start folded, and a search or filter opens them all; a press turns one over.
+  const startOpen = unfold || (groups?.length ?? 0) <= 1;
+  const [turned, setTurned] = useState<{ startOpen: boolean; ids: ReadonlySet<string> }>({ startOpen, ids: new Set() });
+  if (turned.startOpen !== startOpen) setTurned({ startOpen, ids: new Set() });
+  const toggleDepartment = useCallback((id: string) => setTurned((was) => {
+    const ids = new Set(was.ids);
+    if (!ids.delete(id)) ids.add(id);
+    return { ...was, ids };
+  }), []);
+  const shownColumns = useMemo(() => data.columns.filter((c) => isShown(c.key)).map((c) => c.key), [data.columns, isShown]);
+  const checklistRows = (rows: readonly WeeklyReportRow[]) => rows.flatMap((row, index) => {
+    const kids = peopleByChecklist.get(checklistKeyOf(row));
+    const expandable = !!kids && kids.length > 1;
+    const expanded = expandable && expandedIds.has(checklistKeyOf(row));
+    return [
+      <MatrixRow key={rowKeyOf(row)} index={index} row={row} isShown={isShown} today={today} grouped={!!groups} indent={anyExpandable} expandable={expandable} expanded={expanded} onToggle={toggle} openDate={openDateOf(row)} onOpen={open} />,
+      ...(kids && expanded ? kids.map((kid) => <MatrixRow key={rowKeyOf(kid)} row={kid} isShown={isShown} today={today} nested openDate={openDateOf(kid)} onOpen={open} />) : []),
+    ];
+  });
   return (
     <>
       <div ref={scrollerRef} role="region" aria-label="Fill matrix, scrolls sideways" tabIndex={0} className={cn(framed ? PANEL_CLASS : 'rounded-lg border border-border/40', 'relative max-h-[min(72svh,56rem)] scroll-pl-40 scroll-pr-4 scroll-pt-16 overflow-auto sm:scroll-pl-80 sm:scroll-pr-56 overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40')}>
@@ -249,15 +321,17 @@ export const FillMatrix = ({ data, today, label, framed = true, people }: FillMa
             </tr>
           </thead>
           <tbody>
-            {data.rows.flatMap((row) => {
-              const kids = peopleByChecklist.get(row.definitionId);
-              const expandable = !!kids && kids.length > 1;
-              const expanded = expandable && expandedIds.has(row.definitionId);
-              return [
-                <MatrixRow key={`${row.definitionId}-${row.storeId}-${row.scopeKey}`} row={row} isShown={isShown} today={today} indent={anyExpandable} expandable={expandable} expanded={expanded} onToggle={toggle} openDate={openDateOf(row)} onOpen={open} />,
-                ...(kids && expanded ? kids.map((kid) => <MatrixRow key={`${kid.definitionId}-${kid.storeId}-${kid.scopeKey}`} row={kid} isShown={isShown} today={today} nested openDate={openDateOf(kid)} onOpen={open} />) : []),
-              ];
-            })}
+            {groups
+              ? groups.map((group) => {
+                const isOpen = startOpen !== turned.ids.has(group.id);
+                return (
+                  <Fragment key={group.id}>
+                    <DepartmentRow group={group} columns={shownColumns} isMonthView={isMonthView} today={today} open={isOpen} onToggle={toggleDepartment} />
+                    {isOpen && checklistRows(group.rows)}
+                  </Fragment>
+                );
+              })
+              : checklistRows(data.rows)}
           </tbody>
         </table>
       </div>
@@ -274,7 +348,7 @@ export const FillMatrix = ({ data, today, label, framed = true, people }: FillMa
 const FillLegend = ({ data }: { data: WeeklyReport }) => {
   const isMonthView = data.kind === 'month';
   const holidayDays = Object.keys(data.holidays).sort();
-  const hasPartial = data.rows.some((r) => r.cells.some((c) => c.state === 'partial'));
+  const hasPartial = data.rows.some((r) => r.cells.some((c) => c.state === 'partial' && !stillOpen(c)));
   return (
     <>
       {holidayDays.length > 0 && (
@@ -290,13 +364,13 @@ const FillLegend = ({ data }: { data: WeeklyReport }) => {
           {(['done', 'late', 'missed', ...(hasPartial ? ['partial' as const] : []), 'open', 'holiday'] as WeeklyCellState[]).map((k) => {
             return (
               <li key={k} className="inline-flex items-center gap-1.5">
-                <StateMark state={k} percent={50} small />
+                <StateMark cell={k === 'partial' ? { state: k, done: 1, total: 2 } : { ...LEGEND_CELL, state: k }} small />
                 {STATE[k].label}
               </li>
             );
           })}
           <li className="inline-flex items-center gap-1.5">
-            <StateMark state="missed" percent={0} draft small />
+            <StateMark cell={{ ...LEGEND_CELL, state: 'missed', drafts: 1 }} small />
             {DRAFT_LOOK.label}
           </li>
         </ul>

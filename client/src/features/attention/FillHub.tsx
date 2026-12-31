@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useOrgToday } from '../checklist/useOrgToday';
 import { carryFilters, fillTabOf, type FillTab } from './carryFilters';
 import { FillHeatmapPage } from './FillHeatmapPage';
+import { TeamPerformancePanel } from './teams/TeamPerformancePanel';
 import { FillRingsPage } from './rings/FillRingsPage';
 
 // Import the modules directly, not the checklist barrel: the barrel drags in the builder and the run detail (~400 KB) that this page never shows.
@@ -47,6 +48,7 @@ export const FillHub = ({ tab }: { tab?: 'compliance' }) => {
   return (
     <div className="flex flex-col gap-3 pt-2.5 sm:gap-4">
       <SlidingTabs label="View" value={current} options={tabs} onChange={choose} size="sm" fill="phone" className="sm:w-fit max-sm:[&_button]:px-1.5 max-sm:[&_button>span]:gap-1.5 max-sm:[&_svg]:hidden" />
+      {current !== 'compliance' && <TeamPerformancePanel />}
       <div key={current} className="flex flex-col gap-4 animate-in fade-in duration-150 motion-reduce:animate-none">
         {current === 'rings' && <FillRingsPage />}
         {current === 'person' && <FillHeatmapPage />}

@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef } from 'react';
+import { memo, useMemo, useRef, type CSSProperties } from 'react';
 import { Minus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { FillHeatmap, HeatmapRow } from '../../api/exceptions';
@@ -6,21 +6,25 @@ import { useScrollToToday } from '../../lib/useScrollToToday';
 import { FillCountCell } from '../checklist/instance/FillCountCell';
 import { COMPLIANCE_HELP, COUNT_CELL_CLASS, COUNT_HEAD_CLASS, fillTone } from '../checklist/instance/fillCount';
 import { LevelAvatar } from './AttentionParts';
-import { DRAFT_LOOK, dayLookOf, dayMonthOf, weekdayOf } from './attentionDisplay';
+import { DRAFT_LOOK, LATE_LOOK, dayLookOf, dayMonthOf, weekdayOf } from './attentionDisplay';
 import { PersonDayPopup } from './dayPopup/PersonDayPopup';
 import { stepDay } from './dayPopup/dayCell';
 import { useDayPopup } from './dayPopup/useDayPopup';
 import { FillDayCell } from './FillDayCell';
 import { fillByDay } from './fillToday';
+import { DayRing } from './rings/DayRing';
+import type { RingCounts } from './rings/ringView';
 
-const LEGEND = [
-  dayLookOf({ state: 'done', done: 1 }),
-  dayLookOf({ state: 'done', done: 1, late: 1 }),
-  dayLookOf({ state: 'partial', done: 1 }),
-  dayLookOf({ state: 'missed', done: 0 }),
-  DRAFT_LOOK,
-  dayLookOf({ state: 'open', done: 0 }),
+const LEGEND: readonly { look: ReturnType<typeof dayLookOf>; ring: RingCounts }[] = [
+  { look: dayLookOf({ state: 'done', done: 1 }), ring: { filled: 1, pending: 0, missed: 0 } },
+  { look: LATE_LOOK, ring: { filled: 1, pending: 0, missed: 0 } },
+  { look: dayLookOf({ state: 'partial', done: 1 }), ring: { filled: 1, pending: 0, missed: 1 } },
+  { look: dayLookOf({ state: 'missed', done: 0 }), ring: { filled: 0, pending: 0, missed: 1 } },
+  { look: DRAFT_LOOK, ring: { filled: 0, pending: 0, missed: 1 } },
+  { look: dayLookOf({ state: 'open', done: 0 }), ring: { filled: 0, pending: 1, missed: 0 } },
 ];
+/** The rows in sight when the grid opens. Only they fade in, so a long list costs nothing more. */
+const ROWS_IN = 14;
 
 // From 640px up the two totals stay pinned at the right while the days scroll under them; a phone has no room to pin them.
 // An inset line, not a border: collapsed table borders don't travel with a sticky cell.
@@ -65,6 +69,7 @@ EveryoneRow.displayName = 'EveryoneRow';
 
 interface PersonRowProps {
   person: HeatmapRow;
+  index: number;
   shownDays: ReadonlySet<string>;
   today: string;
   /** The day of this row whose popup is open. */
@@ -74,8 +79,8 @@ interface PersonRowProps {
 }
 
 /** Memoised, so opening a day redraws one row and not the whole month. */
-const PersonRow = memo(({ person: p, shownDays, today, openDate, onOpenDay, onOpenPerson }: PersonRowProps) => (
-  <tr className="group transition-colors duration-150 hover:bg-surface-hover/40">
+const PersonRow = memo(({ person: p, index, shownDays, today, openDate, onOpenDay, onOpenPerson }: PersonRowProps) => (
+  <tr className={cn('group transition-colors duration-150 hover:bg-surface-hover/40', index < ROWS_IN && 'row-in')} style={index < ROWS_IN ? ({ '--row': index } as CSSProperties) : undefined}>
     <th scope="row" className={cn('sticky left-0 z-10 bg-surface px-2 py-1.5 text-left font-normal', ROW_HOVER)}>
       <button
         type="button"
@@ -163,18 +168,18 @@ export const FillDayGrid = ({ data, people, days, label, updating, onOpenPerson 
           </thead>
           <tbody className="divide-y divide-border/60">
             {people.length > 1 && <EveryoneRow people={people} days={days} today={today} />}
-            {people.map((p) => (
-              <PersonRow key={p.userId} person={p} shownDays={shownDays} today={today} openDate={openDateIn(p.userId)} onOpenDay={open} onOpenPerson={onOpenPerson} />
+            {people.map((p, i) => (
+              <PersonRow key={p.userId} person={p} index={i} shownDays={shownDays} today={today} openDate={openDateIn(p.userId)} onOpenDay={open} onOpenPerson={onOpenPerson} />
             ))}
           </tbody>
         </table>
       </div>
 
       <ul className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5" aria-label="Legend">
-        {LEGEND.map(({ label: name, disc, glyph: Glyph }) => (
-          <li key={name} className="flex items-center gap-1.5 whitespace-nowrap t-meta font-medium text-text-muted">
-            <span className={cn('flex size-4 shrink-0 items-center justify-center', disc)} aria-hidden="true">{Glyph && <Glyph size={10} strokeWidth={3.25} />}</span>
-            {name}
+        {LEGEND.map(({ look, ring }) => (
+          <li key={look.label} className="flex items-center gap-1.5 whitespace-nowrap t-meta font-medium text-text-muted">
+            <DayRing small ring={ring} icon={look.glyph} iconClassName={look.tone} />
+            {look.label}
           </li>
         ))}
         <li className="flex items-center gap-1.5 whitespace-nowrap t-meta font-medium text-text-muted">
