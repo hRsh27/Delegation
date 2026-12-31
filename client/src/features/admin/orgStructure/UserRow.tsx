@@ -3,7 +3,7 @@ import { Crown, GripVertical, TriangleAlert } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { Avatar, RoleChip, StateChip } from '../../../components';
-import { liftDragImage } from '../../../components/dragLift';
+import { liftDragImage } from '../../../lib/liftDragImage';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import type { AdminUser } from '../../../api/admin';
 import { OccupationTag } from '../users/UserBits';

@@ -84,11 +84,7 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
 
   return (
     <header
-      className={cn(
-        'relative shrink-0 mx-3 mt-3 rounded-xl border border-border/70 bg-surface bg-linear-to-r from-primary-500/[0.06] via-surface to-surface dark:from-primary-400/[0.09] z-30',
-        'max-sm:border-primary-500/15 max-sm:bg-linear-to-br max-sm:from-primary-500/[0.11] max-sm:via-primary-500/[0.03] max-sm:to-gold/[0.10]',
-        'dark:max-sm:border-primary-400/20 dark:max-sm:from-primary-400/[0.16] dark:max-sm:via-primary-400/[0.05] dark:max-sm:to-gold/[0.07]',
-      )}
+      className="relative z-30 shrink-0 border-b border-border bg-surface"
     >
       <div className="flex items-center gap-2 sm:gap-4 min-h-14 sm:min-h-16 px-3 sm:px-5">
         <div className="flex items-center gap-2 sm:gap-4 min-w-0">
@@ -96,7 +92,7 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
             <button
               type="button"
               onClick={() => { haptic('tap'); goBack(); }}
-              className={cn(ICON_BUTTON_CLASS, 'md:hidden -ml-1 border-border/60 bg-surface-hover/50')}
+              className={cn(ICON_BUTTON_CLASS, 'md:hidden -ml-1')}
               aria-label="Back"
             >
               <ArrowLeft size={18} strokeWidth={2} />
@@ -106,7 +102,7 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
             <button
               type="button"
               onClick={() => { haptic('tap'); pageBack.onBack(); }}
-              className={cn(ICON_BUTTON_CLASS, 'md:hidden -ml-1 border-border/60 bg-surface-hover/50')}
+              className={cn(ICON_BUTTON_CLASS, 'md:hidden -ml-1')}
               aria-label={pageBack.label}
             >
               <ArrowLeft size={18} strokeWidth={2} />
@@ -116,7 +112,7 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
             <button
               type="button"
               onClick={onToggleSidebar}
-              className={cn(ICON_BUTTON_CLASS, 'md:hidden -ml-1 border-border/60 bg-surface-hover/50', (showBack || pageBack) && 'max-md:hidden')}
+              className={cn(ICON_BUTTON_CLASS, 'md:hidden -ml-1', (showBack || pageBack) && 'max-md:hidden')}
               aria-label="Open menu"
               data-app-menu-button=""
             >
@@ -141,7 +137,7 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
             )}
           </NavLink>
 
-          <span className="hidden sm:block h-7 w-px shrink-0 bg-border/70" aria-hidden="true" />
+          {user && <span className="hidden sm:block h-7 w-px shrink-0 bg-border/70" aria-hidden="true" />}
 
           {phoneTitle && (
             <div className="sm:hidden flex flex-col min-w-0 leading-tight">
@@ -150,16 +146,16 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
             </div>
           )}
 
-          <HeaderHeading title={pageLabel ?? `${timeGreeting(now)}${firstName ? `, ${firstName}` : ''}`} date={currentDate} />
+          {user && <HeaderHeading title={pageLabel ?? `${timeGreeting(now)}${firstName ? `, ${firstName}` : ''}`} date={currentDate} />}
         </div>
 
         <div className="flex items-center gap-1 sm:gap-3 ml-auto shrink-0">
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <PreviewButton className={cn(ICON_BUTTON_CLASS, 'border-border/60 bg-surface-hover/50 text-text-secondary hover:bg-surface-hover hover:text-text')} />
+            <PreviewButton className={cn(ICON_BUTTON_CLASS, 'text-text-secondary')} />
             {user && <NotificationBell badgeRing={false} />}
             <button
               onClick={toggleTheme}
-              className={cn(ICON_BUTTON_CLASS, 'hidden sm:inline-flex overflow-hidden', 'border-border/60 bg-surface-hover/50 text-text-secondary hover:bg-surface-hover hover:text-text')}
+              className={cn(ICON_BUTTON_CLASS, 'hidden sm:inline-flex overflow-hidden', 'text-text-secondary')}
               title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               aria-label="Toggle visual theme"
             >
@@ -179,11 +175,10 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
                 <button
                   title={user.name}
                   aria-label={`Account menu, ${user.name}${user.role ? `, ${titleCase(user.role)}` : ''}`}
-                  className="flex items-center gap-2 h-11 px-1.5 sm:pl-1 sm:pr-2.5 rounded-full sm:border sm:border-border/60 sm:bg-surface-hover/40 text-text-secondary cursor-pointer transition-[color,background-color,border-color,scale] duration-200 hover:bg-surface-hover sm:hover:border-border-hover hover:text-text active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group"
+                  className="flex items-center gap-2 h-11 px-1.5 sm:pl-1 sm:pr-2.5 rounded-full text-text-secondary cursor-pointer transition-[color,background-color,border-color,scale] duration-200 hover:bg-surface-hover hover:text-text active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group"
                 >
-                  <span className="relative flex items-center justify-center size-8 rounded-full bg-primary-800 text-white font-display font-bold t-meta shrink-0 ring-2 ring-surface">
+                  <span className="relative flex items-center justify-center size-8 rounded-full bg-primary-800 dark:bg-primary-600 text-white font-display font-bold t-meta shrink-0">
                     {initials || <User size={14} strokeWidth={2.5} />}
-                    <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-success border-2 border-surface" aria-hidden="true" />
                   </span>
                   <span className="hidden lg:flex flex-col items-start min-w-0 leading-tight py-0.5">
                     <span className="max-w-[120px] truncate t-meta font-display font-bold text-text">{user.name}</span>

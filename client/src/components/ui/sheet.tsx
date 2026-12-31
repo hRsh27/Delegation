@@ -33,12 +33,15 @@ function SheetPortal({
 
 function SheetOverlay({
   className,
+  ref,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Overlay>) {
   const exitRef = useExitGhost<HTMLDivElement>()
+  // The portal hands its own ref down; spread after ours, it would replace it and the backdrop would vanish at once.
+  const overlayRef = React.useMemo(() => mergeRefs(exitRef, ref), [exitRef, ref])
   return (
     <SheetPrimitive.Overlay
-      ref={exitRef}
+      ref={overlayRef}
       data-slot="sheet-overlay"
       className={cn(
         "fixed inset-0 z-60 bg-black/50",

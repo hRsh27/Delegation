@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { plural } from '../../checklistDisplay';
 import { DefinitionStatePill } from '../DefinitionStatePill';
 import { definitionState } from '../definitionState';
+import { RevisionLogButton } from '../revisions/RevisionLogButton';
 import type { ChecklistDefinition } from '../../../../api/checklistDefinitions';
 
 interface BuilderHeaderProps {
@@ -13,7 +14,7 @@ interface BuilderHeaderProps {
 
 const subtitleOf = ({ existing, copySource }: Pick<BuilderHeaderProps, 'existing' | 'copySource'>) =>
   [
-    existing && `Version ${existing.version} · ${plural(existing.storeIds.length, 'store')}`,
+    existing && plural(existing.storeIds.length, 'store'),
     copySource && `Copy of "${copySource.name}". Give it its own name, then save.`,
     'Fill in the six steps. You can save a draft any time.',
   ].find(Boolean);
@@ -33,6 +34,7 @@ export const BuilderHeader = ({ name, existing, copySource, onBack }: BuilderHea
       <h1 className="line-clamp-2 t-section font-display font-bold leading-snug text-text">{name.trim() || existing?.name || 'New checklist'}</h1>
       <p className="hidden t-meta text-text-muted sm:block">{subtitleOf({ existing, copySource })}</p>
     </div>
+    {existing && <RevisionLogButton definition={existing} />}
     {existing && <DefinitionStatePill state={definitionState(existing)} />}
   </div>
 );

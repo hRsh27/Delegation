@@ -15,6 +15,19 @@ env:
   NODE_VERSION: '22'
 
 jobs:
+  # A repository without the deploy settings (a fork, say) has nowhere to ship to, so it skips with a
+  # notice instead of failing on every merge. Once VITE_API_URL is set, a missing VPS secret still fails.
+  not-configured:
+    name: Deploy not set up here
+    if: vars.VITE_API_URL == ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Say that nothing was deployed
+        run: |
+          message="Nothing was deployed. The VITE_API_URL variable is empty. To deploy from this repository, add it and the VPS secrets listed in docs/CICD_DEPLOYMENT.md under Settings > Secrets and variables > Actions."
+          echo "::warning title=Not deployed::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
+
   # The same checks as every branch and PR. `deploy` below needs them, so nothing ships if one fails.
   ci:
     name: CI
@@ -23,6 +36,7 @@ jobs:
   # Runs alongside the checks, so waiting for them adds little time to a release.
   build:
     name: Build client + server
+    if: vars.VITE_API_URL != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

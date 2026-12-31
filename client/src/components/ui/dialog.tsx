@@ -32,12 +32,15 @@ function DialogClose({
 
 function DialogOverlay({
   className,
+  ref,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
   const exitRef = useExitGhost<HTMLDivElement>()
+  // The portal hands its own ref down; spread after ours, it would replace it and the backdrop would vanish at once.
+  const overlayRef = React.useMemo(() => mergeRefs(exitRef, ref), [exitRef, ref])
   return (
     <DialogPrimitive.Overlay
-      ref={exitRef}
+      ref={overlayRef}
       data-slot="dialog-overlay"
       className={cn(
         "fixed inset-0 z-[80] bg-black/50",

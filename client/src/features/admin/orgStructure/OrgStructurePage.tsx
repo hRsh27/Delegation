@@ -235,7 +235,7 @@ export const OrgStructurePage = ({ embedded = false }: OrgStructurePageProps) =>
           icon={Inbox}
           title="Nothing set up yet"
           description="Add stores and departments, then assign people to them to see the structure here."
-          action={{ label: 'Open People & Teams', onClick: () => navigate('/admin/directory?tab=departments') }}
+          action={{ label: 'Open People and teams', onClick: () => navigate('/admin/directory?tab=departments') }}
         />
       );
     }

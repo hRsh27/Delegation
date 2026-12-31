@@ -7,7 +7,7 @@ import { isHeadRole } from '../../lib/departmentHead';
 import { useSearchParams } from "react-router";
 import { readKept, writeKept } from "../../lib/keptForm";
 import { toast } from "sonner";
-import { Wand2, Save, Inbox, X, Plus, FileSpreadsheet, Layers, UserCheck, PenLine } from "lucide-react";
+import { MessageSquareText, Save, Inbox, X, Plus, FileSpreadsheet, Layers, UserCheck, PenLine } from "lucide-react";
 import { Skeleton, Fab, ViewToggle, EmptyState, InlineError, Button, SearchField, type ViewTab } from "../../components";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { TableSkeleton } from "../../components/dataTable";
@@ -474,7 +474,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
 
   const activeChips: { key: string; label: string; onClear: () => void; scope?: boolean }[] = [
     ...(filters.status !== 'all' ? [{ key: 'status', label: `Status: ${STATUS_LABEL[filters.status]}`, onClear: () => updateFilters({ status: 'all' }) }] : []),
-    ...(!lockCategory && filters.category !== 'all' ? [{ key: 'category', label: `Category: ${filters.category === 'task' ? 'Direct Task' : filters.category === 'issue' ? 'Issues' : filters.category === 'work' ? 'Delegations and tasks' : 'Delegations'}`, onClear: () => updateFilters({ category: 'all' }) }] : []),
+    ...(!lockCategory && filters.category !== 'all' ? [{ key: 'category', label: `Category: ${filters.category === 'task' ? 'Direct task' : filters.category === 'issue' ? 'Issues' : filters.category === 'work' ? 'Delegations and tasks' : 'Delegations'}`, onClear: () => updateFilters({ category: 'all' }) }] : []),
     ...(filters.priority.length > 0 ? [{
       key: 'priority',
       label: `Priority: ${filters.priority.map(p => PRIORITY_MAP[p].label).join(', ')}`,
@@ -561,7 +561,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
                   onClick={() => setShowForm(true)}
                   className="hidden md:inline-flex"
                   menu={isVerifier ? [
-                    { key: 'smart', label: 'Smart Add', hint: 'Type it in plain words, the form fills itself', icon: Wand2, tone: 'bg-status-verify', onSelect: () => setShowSmartModal(true) },
+                    { key: 'smart', label: 'Smart add', hint: 'Type it in plain words, the form fills itself', icon: MessageSquareText, tone: 'bg-status-verify', onSelect: () => setShowSmartModal(true) },
                     { key: 'bulk', label: 'Bulk import', hint: 'Add many from an Excel or CSV file', icon: FileSpreadsheet, tone: 'bg-success-strong', onSelect: () => setShowBulkImport(true) },
                   ] : undefined}
                 />
@@ -573,7 +573,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
                   actions={[
                     { key: 'new', label: 'New delegation', description: 'Give someone a piece of work', icon: Plus, onClick: () => setShowForm(true) },
                     ...(isVerifier ? [
-                      { key: 'smart', label: 'Smart Add', description: 'Type or say it, the details fill in', icon: Wand2, tone: 'bg-status-verify', onClick: () => setShowSmartModal(true) },
+                      { key: 'smart', label: 'Smart add', description: 'Type or say it, the details fill in', icon: MessageSquareText, tone: 'bg-status-verify', onClick: () => setShowSmartModal(true) },
                       { key: 'bulk-import', label: 'Bulk import', description: 'Add many from an Excel or CSV file', icon: FileSpreadsheet, tone: 'bg-success-strong', onClick: () => setShowBulkImport(true) },
                     ] : []),
                   ]}

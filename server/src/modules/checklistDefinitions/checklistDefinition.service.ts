@@ -52,6 +52,20 @@ const SHARED_COLUMNS: Record<Exclude<SharedSetting, "reviewers">, (source: Defin
     scoringMode: ({ scoringMode }) => ({ scoringMode }),
 }
 
+/** The settings a share can touch, as the activity log compares them before and after. */
+const sharedStateOf = async (id: string, keys: string[], withReviewers: boolean) => {
+    const [row] = await db.select().from(checklistDefinitions).where(eq(checklistDefinitions.id, id)).limit(1)
+    if (!row) return {}
+    const reviewers = withReviewers
+        ? await db.select({ userId: checklistDefinitionReviewers.userId }).from(checklistDefinitionReviewers).where(eq(checklistDefinitionReviewers.definitionId, id))
+        : null
+    return {
+        version: row.version,
+        ...Object.fromEntries(Object.entries(row).filter(([key]) => keys.includes(key))),
+        ...(reviewers ? { reviewerIds: reviewers.map((r) => r.userId) } : {}),
+    }
+}
+
 /**
  * Runs already missed follow a new critical mark or a new number of days too, so a head can pick them up at once.
  * One kept open by a checklist that no longer stays open closes as missed.
@@ -75,6 +89,11 @@ const refreshLiveRuns = async (target: { id: string; isActive: boolean }, now: D
     } catch (err) {
         console.error(`[checklistDefinition] saved ${target.id} but could not refresh today's runs`, err)
     }
+}
+
+const hasRuns = async (definitionId: string): Promise<boolean> => {
+    const [run] = await db.select({ id: checklistInstances.id }).from(checklistInstances).where(eq(checklistInstances.definitionId, definitionId)).limit(1)
+    return !!run
 }
 
 export const checklistDefinitionService = {
@@ -305,6 +324,7 @@ export const checklistDefinitionService = {
 
         const oldStoreLinks = await db.select({ storeId: checklistDefinitionStores.storeId })
             .from(checklistDefinitionStores).where(eq(checklistDefinitionStores.definitionId, id))
+        const before = await this.getById(id)
         const affectedStoreIds = [...new Set([...oldStoreLinks.map(l => l.storeId), ...input.storeIds])]
         const oldReviewerLinks = await db.select({ userId: checklistDefinitionReviewers.userId })
             .from(checklistDefinitionReviewers).where(eq(checklistDefinitionReviewers.definitionId, id))
@@ -445,17 +465,18 @@ export const checklistDefinitionService = {
                 console.error(`[checklistDefinition.update] paused ${id} but could not clear today's runs`, err)
             }
         }
-        let syncOneTimeRun = false
-        if (!isActiveAfter && input.recurrence === "ONE_TIME" && activePeopleCount > 0) {
-            const [ran] = await db.select({ total: count() }).from(checklistInstances).where(eq(checklistInstances.definitionId, id))
-            syncOneTimeRun = Number(ran?.total ?? 0) > 0
-        }
+        const syncOneTimeRun = !isActiveAfter && input.recurrence === "ONE_TIME" && activePeopleCount > 0 && await hasRuns(id)
         if (isActiveAfter || syncOneTimeRun) {
             try {
                 const definitionForGeneration = await loadDefinitionForGeneration(id)
                 if (definitionForGeneration) {
                     const now = new Date()
                     liveRuns = await syncLiveInstances(definitionForGeneration, now)
+                    // Moved to a later day, a one-time checklist loses the run nobody started. It goes live again, to make a new one that day.
+                    if (syncOneTimeRun && !(await hasRuns(id))) {
+                        await db.update(checklistDefinitions).set({ isActive: true, updatedAt: now }).where(eq(checklistDefinitions.id, id))
+                        isActiveAfter = true
+                    }
                     if (isActiveAfter) await generateInstanceForDefinition(definitionForGeneration, now)
                 }
             } catch (err) {
@@ -467,7 +488,7 @@ export const checklistDefinitionService = {
         await refreshWaitingRuns(id)
         const updated = await this.getById(id)
         lateToday = wentLive && closedForToday(updated)
-        await auditService.record({ entityType: "ChecklistDefinition", entityId: id, action: "UPDATE", actorId, after: updated })
+        await auditService.record({ entityType: "ChecklistDefinition", entityId: id, action: "UPDATE", actorId, before, after: updated })
         emitToStores("checklist-definition:updated", affectedStoreIds, { definitionId: id })
         return { definition: updated, liveRuns, wentLive, paused: pausedForNoPeople, lateToday }
     },
@@ -542,14 +563,23 @@ export const checklistDefinitionService = {
     async saveRoster(definitions: { id: string; name: string; isActive: boolean }[], storeIds: string[], exhibitionRanges: ExhibitionRange[], actorId: string) {
         const now = new Date()
         const applied: { id: string; name: string }[] = []
+        const bounds = scheduleBounds({ recurrence: "DAILY", startDate: now.toISOString(), exhibitionRanges })
+        const rosterOf = (id: string) => db.select({
+            version: checklistDefinitions.version,
+            startDate: checklistDefinitions.startDate,
+            endDate: checklistDefinitions.endDate,
+            exhibitionRanges: checklistDefinitions.exhibitionRanges,
+        }).from(checklistDefinitions).where(eq(checklistDefinitions.id, id)).limit(1)
         for (const target of definitions) {
+            const [before] = await rosterOf(target.id)
             await db.update(checklistDefinitions).set({
-                ...scheduleBounds({ recurrence: "DAILY", startDate: now.toISOString(), exhibitionRanges }),
+                ...bounds,
                 version: sql`${checklistDefinitions.version} + 1`,
                 updatedAt: now,
             }).where(eq(checklistDefinitions.id, target.id))
+            const [after] = await rosterOf(target.id)
             await refreshLiveRuns(target, now)
-            await auditService.record({ entityType: "ChecklistDefinition", entityId: target.id, action: "UPDATE", actorId, after: { exhibitionRanges } })
+            await auditService.record({ entityType: "ChecklistDefinition", entityId: target.id, action: "UPDATE", actorId, before, after })
             applied.push({ id: target.id, name: target.name })
         }
         emitToStores("checklist-definition:updated", storeIds, { definitionId: applied[0]?.id ?? null })
@@ -603,6 +633,7 @@ export const checklistDefinitionService = {
         const failed: { id: string; name: string }[] = []
         await mapLimit(targets, SHARE_PARALLEL, async (target) => {
             try {
+                const before = await sharedStateOf(target.id, Object.keys(patch), !!reviewerIds)
                 await db.transaction(async (tx) => {
                     await tx.update(checklistDefinitions).set({ ...patch, version: sql`${checklistDefinitions.version} + 1`, updatedAt: now }).where(eq(checklistDefinitions.id, target.id))
                     if (patch.scoringMode === "POINTS") {
@@ -616,9 +647,10 @@ export const checklistDefinitionService = {
                     await tx.delete(checklistDefinitionReviewers).where(eq(checklistDefinitionReviewers.definitionId, target.id))
                     if (reviewerIds.length) await tx.insert(checklistDefinitionReviewers).values(reviewerIds.map((userId) => ({ definitionId: target.id, userId })))
                 })
+                const after = await sharedStateOf(target.id, Object.keys(patch), !!reviewerIds)
                 await refreshLiveRuns(target, now)
                 await refreshWaitingRuns(target.id)
-                await auditService.record({ entityType: "ChecklistDefinition", entityId: target.id, action: "UPDATE", actorId, after: { ...patch, ...(reviewerIds ? { reviewerIds } : {}), copiedFrom: source.name } })
+                await auditService.record({ entityType: "ChecklistDefinition", entityId: target.id, action: "UPDATE", actorId, before, after: { ...after, copiedFrom: source.name } })
                 applied.push({ id: target.id, name: target.name })
             } catch (err) {
                 console.error(`[checklistDefinition.shareSettings] could not change ${target.id}`, err)
@@ -636,8 +668,7 @@ export const checklistDefinitionService = {
         const [existing] = await db.select({ id: checklistDefinitions.id, recurrence: checklistDefinitions.recurrence }).from(checklistDefinitions).where(and(eq(checklistDefinitions.id, id), NOT_DELETED)).limit(1)
         if (!existing) throw AppError.notFound("Checklist not found")
         if (input.isActive && existing.recurrence === "ONE_TIME") {
-            const [ran] = await db.select({ total: count() }).from(checklistInstances).where(eq(checklistInstances.definitionId, id))
-            if (Number(ran?.total ?? 0) > 0) throw AppError.badRequest("This one-time checklist has already run. Duplicate it to run it again.")
+            if (await hasRuns(id)) throw AppError.badRequest("This one-time checklist has already run. Duplicate it to run it again.")
         }
         if (input.isActive) {
             const assigned = await db.select({ userId: checklistDefinitionAssignees.userId }).from(checklistDefinitionAssignees).where(eq(checklistDefinitionAssignees.definitionId, id))
@@ -677,6 +708,7 @@ export const checklistDefinitionService = {
         if (!row) throw AppError.notFound("That checklist is not deleted")
         await db.update(checklistDefinitions).set({ deletedAt: null, updatedAt: new Date() }).where(eq(checklistDefinitions.id, id))
         const restored = await this.getById(id)
+        await refreshLiveRuns(restored, new Date())
         await auditService.record({ entityType: "ChecklistDefinition", entityId: id, action: "RESTORE", actorId, after: restored })
         emitToStores("checklist-definition:updated", restored.storeIds, { definitionId: id })
         return restored

@@ -92,7 +92,7 @@ export const ApprovalBoard = ({ search, storeId = null, layout }: ApprovalBoardP
       ) : data?.length ? (
         <EmptyState icon={SearchX} title="No checklists match" description="Try another name or store." />
       ) : (
-        <EmptyState icon={CheckCircle2} tone="success" title="All caught up" description="No checklists have come in for approval yet." />
+        <EmptyState icon={CheckCircle2} tone="success" title="No checklists to approve" description="They show here once a store sends one in." />
       )}
       <RangeFooter days={days} loading={isPlaceholderData} onChange={setDays} />
     </div>

@@ -11,7 +11,7 @@ import {
 } from "./hook";
 import { useDepartmentsQuery } from "../tickets/hook";
 import { toast } from "sonner";
-import { Calendar, Sparkles, Send, Bot, UserPlus, User as UserIcon, History as HistoryIcon, ArrowLeft, Inbox, Trash2 } from "lucide-react";
+import { Calendar, MessageSquareText, Send, Bot, UserPlus, User as UserIcon, History as HistoryIcon, ArrowLeft, Inbox, Trash2 } from "lucide-react";
 import { dayKey, keyToDate } from "../../lib/dayKey";
 import { formatShortDateTime } from "./cardFields";
 import { Button, DatePicker, Input, Modal, Textarea } from "@/components";
@@ -486,7 +486,7 @@ export const SmartTaskModal = ({ onClose }: SmartTaskModalProps) => {
     const handleClearHistory = useCallback(async () => {
         const ok = await confirm({
             title: "Clear all chat history?",
-            description: "This permanently deletes every past Smart Add conversation. This can't be undone.",
+            description: "This permanently deletes every past Smart add conversation. This can't be undone.",
             confirmLabel: "Yes, clear all",
             cancelLabel: "Cancel",
         });
@@ -670,17 +670,14 @@ export const SmartTaskModal = ({ onClose }: SmartTaskModalProps) => {
             draggable
             contentClassName="accent-blue"
             icon={
-                <span className="relative inline-flex">
-                    <Sparkles className="w-5 h-5 text-primary-600" />
-                    <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-success ring-2 ring-surface" />
-                </span>
+                <MessageSquareText className="size-5 text-primary-600" />
             }
-            title="Smart Add"
+            title="Smart add"
             description={
                 review
-                    ? "Review extracted details below before creating."
+                    ? "Check the details, then create it."
                     : view === "history"
-                        ? "Your past Smart Add conversations."
+                        ? "Your past Smart add conversations."
                         : view === "transcript"
                             ? "A past conversation. Read only."
                             : "Type in English or Hinglish. I'll fill in the details."

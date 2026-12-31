@@ -2,12 +2,12 @@ import { db } from "../../config/db.js"
 import { tasks } from "../../db/schema/task.js"
 import { tickets, ticketStatusUpdates } from "../../db/schema/ticket.js"
 import { checklistInstances } from "../../db/schema/checklistInstance.js"
-import { checklistDefinitions } from "../../db/schema/checklistDefinition.js"
 import { checklistInstanceAssignees } from "../../db/schema/checklistInstance.js"
 import { users } from "../../db/schema/core.js"
 import { env } from "../../config/env.js"
 import { and, eq, gte, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm"
 import { coordinatorRunSql } from "../checklistInstances/checklistCoordinatorRun.js"
+import { parentNotDeletedExpr } from "../checklistInstances/checklistInstanceShared.js"
 import { inTeamOf } from "../departments/departmentTeams.js"
 
 export const APPROVAL_TAT_HOURS = 24
@@ -189,7 +189,7 @@ export const approvalTatService = {
                 .from(checklistInstances)
                 .where(and(
                     eq(checklistInstances.verificationStatus, "PENDING_APPROVAL"),
-                    sql`NOT EXISTS (SELECT 1 FROM ${checklistDefinitions} d WHERE d.id = ${checklistInstances.definitionId} AND d.deletedAt IS NOT NULL)`,
+                    parentNotDeletedExpr,
                     runDept,
                     notCoordinatorRun,
                 )),

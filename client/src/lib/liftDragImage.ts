@@ -1,5 +1,5 @@
 import type { DragEvent } from 'react';
-import { lifelessCopy } from '../../lib/useExitGhost';
+import { lifelessCopy } from './useExitGhost';
 
 /** The browser draws the picture for its own drag and drop, so it is handed a tilted copy to draw. */
 export const liftDragImage = (e: DragEvent<HTMLElement>) => {
@@ -7,7 +7,8 @@ export const liftDragImage = (e: DragEvent<HTMLElement>) => {
   const row = e.currentTarget;
   const box = row.getBoundingClientRect();
   const lift = lifelessCopy(row);
-  lift.dataset.dragLift = 'row';
+  lift.classList.add('drag-lift');
+  lift.style.setProperty('--lift-tilt', '1deg');
   // Room for the tilted corners and the shadow, out of sight. Already lifted: only one frame of it is ever drawn.
   const stage = document.createElement('div');
   stage.style.cssText = `position:fixed;top:0;left:-200vw;padding:40px;width:${box.width + 80}px;pointer-events:none`;

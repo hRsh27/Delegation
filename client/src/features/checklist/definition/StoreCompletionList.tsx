@@ -8,14 +8,14 @@ import type { ChecklistInstance } from '../../../api/checklistInstances';
 
 type StoreState = 'done' | 'progress' | 'todo' | 'missed' | 'opens' | 'none';
 
-// Text colour for the status word and the left accent. No icons: the word carries the state.
-const STATE_LOOK: Record<StoreState, { text: string; accent: string }> = {
-  done: { text: 'text-success', accent: 'border-l-success' },
-  progress: { text: 'text-primary-700 dark:text-primary-300', accent: 'border-l-primary-500' },
-  todo: { text: 'text-text-secondary', accent: 'border-l-border-hover' },
-  missed: { text: 'text-danger', accent: 'border-l-danger' },
-  opens: { text: 'text-text-secondary', accent: 'border-l-border-hover' },
-  none: { text: 'text-text-muted', accent: 'border-l-border' },
+// Text colour for the status word. No icons: the word carries the state.
+const STATE_LOOK: Record<StoreState, { text: string }> = {
+  done: { text: 'text-success' },
+  progress: { text: 'text-primary-700 dark:text-primary-300' },
+  todo: { text: 'text-text-secondary' },
+  missed: { text: 'text-danger' },
+  opens: { text: 'text-text-secondary' },
+  none: { text: 'text-text-muted' },
 };
 
 interface StoreRow {
@@ -111,7 +111,7 @@ export const StoreCompletionList = memo(function StoreCompletionList({ storeIds,
               </span>
             </>
           );
-          const card = cn(PANEL_CLASS, 'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-l-4 p-3', look.accent);
+          const card = cn(PANEL_CLASS, 'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 p-3');
           return (
             <li key={row.storeId}>
               {row.href ? (

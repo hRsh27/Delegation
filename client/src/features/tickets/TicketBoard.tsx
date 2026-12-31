@@ -22,10 +22,9 @@ import { useVerifyTicketMutation } from './hook';
 import type { Ticket } from '../../api/ticket';
 import { TicketBoardColumnsRow } from './board/TicketBoardColumnsRow';
 import { BoardTouchHint } from '../../components/BoardTouchHint';
-import { DragLift, settleIntoSlot } from '../../components/dragLift';
+import { DROP_ANIMATION, LIFTED } from '../../lib/dragLift';
 import { DRAG_SLOP_PX } from '../../lib/dragSlop';
 import { useHeldWhile } from '../../lib/useHeldWhile';
-import { usePrefersReducedMotion } from '../../lib/useMediaQuery';
 import { STATUS_CONFIG } from './ticketDisplay';
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '@/components/confirmDialog';
@@ -52,7 +51,6 @@ export const TicketBoard = ({ tickets: latestTickets, departmentNames, onOpen }:
   const verifyMutation = useVerifyTicketMutation();
   const { requestMove, statusRemarkDialog } = useTicketStatusMove();
   const tickets = useHeldWhile(latestTickets, !!statusRemarkDialog);
-  const reduceMotion = usePrefersReducedMotion();
   const [activeTicket, setActiveTicket] = useState<Ticket | null>(null);
   const [overlayWidth, setOverlayWidth] = useState<number | undefined>(undefined);
 
@@ -142,15 +140,17 @@ export const TicketBoard = ({ tickets: latestTickets, departmentNames, onOpen }:
       <TicketBoardColumnsRow tickets={tickets} onOpen={onOpen} departmentNames={departmentNames} />
       </div>
 
-      <DragOverlay dropAnimation={reduceMotion ? null : settleIntoSlot}>
+      <DragOverlay dropAnimation={DROP_ANIMATION}>
         {activeTicket && (
-          <DragLift style={{ width: overlayWidth }} className="max-w-[85vw] ring-2 ring-primary-500/20 rounded-2xl">
-            <TicketBoardCard
-              ticket={activeTicket}
-              onOpen={onOpen}
-              departmentName={activeTicket.departmentId ? departmentNames?.get(activeTicket.departmentId) : undefined}
-            />
-          </DragLift>
+          <div style={{ width: overlayWidth }} className="max-w-[85vw]">
+            <div className={`rounded-2xl ${LIFTED}`}>
+              <TicketBoardCard
+                ticket={activeTicket}
+                onOpen={onOpen}
+                departmentName={activeTicket.departmentId ? departmentNames?.get(activeTicket.departmentId) : undefined}
+              />
+            </div>
+          </div>
         )}
       </DragOverlay>
 

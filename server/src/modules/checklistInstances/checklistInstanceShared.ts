@@ -648,8 +648,10 @@ export const instanceConditions = (filter: InstanceListFilter): SQL | undefined 
     if (filter.excludeUserId) conditions.push(notOwnRunSql(filter.excludeUserId))
 
     if (filter.userId) {
+        // A paused checklist leaves its people's lists. A one-time one switches itself off as its run is made, so its run stays.
         conditions.push(sql`NOT (
-            ${checklistInstances.verificationStatus} = 'NOT_SUBMITTED' AND ${checklistInstances.rejectionCount} = 0
+            ${checklistInstances.recurrence} <> 'ONE_TIME'
+            AND ${checklistInstances.verificationStatus} = 'NOT_SUBMITTED' AND ${checklistInstances.rejectionCount} = 0
             AND EXISTS (SELECT 1 FROM ${checklistDefinitions} pd WHERE pd.id = ${checklistInstances.definitionId} AND pd.isActive = false)
         )`)
     }

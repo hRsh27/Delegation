@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, lateWindowProblem, runHeadWindowFor } from './lateWindow.js'
+import { formatClock, lateWindowProblem, runHeadWindowFor, windowTimesFor } from './lateWindow.js'
 
 describe('lateWindowProblem', () => {
     const daily = { recurrence: 'DAILY', opensTime: '09:30', cutoffTime: '18:30' }
@@ -53,5 +53,12 @@ describe('runHeadWindowFor', () => {
         expect(runHeadWindowFor('WEEKLY', { ...critical, staysOpen: true })).toEqual(none)
         expect(runHeadWindowFor('ONE_TIME', critical)).toEqual(none)
         expect(runHeadWindowFor('MONTHLY', { ...critical, isCritical: false })).toEqual(none)
+    })
+})
+
+describe('windowTimesFor', () => {
+    it('reads midnight with no opening time as open until the end of the day', () => {
+        expect(windowTimesFor('DAILY', { cutoffTime: '00:00' })).toEqual({ opensTime: null, cutoffTime: null, lateUntilTime: null })
+        expect(windowTimesFor('DAILY', { opensTime: '18:00', cutoffTime: '00:00' })).toEqual({ opensTime: '18:00', cutoffTime: '00:00', lateUntilTime: null })
     })
 })

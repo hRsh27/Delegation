@@ -1,6 +1,7 @@
 import type { Request, Response } from "express"
 import { checklistDefinitionService } from "./checklistDefinition.service.js"
-import { createChecklistDefinitionSchema, updateChecklistDefinitionSchema, setChecklistDefinitionActiveSchema, listChecklistDefinitionsQuerySchema, applyExhibitionRosterSchema, exhibitionRosterQuerySchema, startNextExhibitionSchema, shareSettingsSchema } from "./checklistDefinition.validation.js"
+import { checklistRevisionService } from "./checklistRevision.service.js"
+import { checklistRevisionsQuerySchema, createChecklistDefinitionSchema, updateChecklistDefinitionSchema, setChecklistDefinitionActiveSchema, listChecklistDefinitionsQuerySchema, applyExhibitionRosterSchema, exhibitionRosterQuerySchema, startNextExhibitionSchema, shareSettingsSchema } from "./checklistDefinition.validation.js"
 import { asyncHandler } from "../../utils/asyncHandler.js"
 import type { ChecklistRecurrence } from "./checklistDefinition.service.js"
 import { routeParam } from "../../utils/routeParam.js"
@@ -84,6 +85,11 @@ export const checklistDefinitionController = {
     getOne: asyncHandler(async (req: Request, res: Response) => {
         const definition = await checklistDefinitionService.getById(routeParam(req, "id"))
         res.json({ success: true, data: definition })
+    }),
+
+    revisions: asyncHandler(async (req: Request, res: Response) => {
+        const { page } = checklistRevisionsQuerySchema.parse(req.query)
+        res.json({ success: true, data: await checklistRevisionService.list(routeParam(req, "id"), page) })
     }),
 
     create: asyncHandler(async (req: Request, res: Response) => {

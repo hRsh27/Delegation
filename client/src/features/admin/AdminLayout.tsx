@@ -1,6 +1,7 @@
 import { Fragment, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSwipeToClose } from '../../lib/useSwipeToClose';
 import { NavLink, Outlet, useLocation } from 'react-router';
+import { Collapse } from '../../components/collapse';
 import { PageFrame } from '../../components/pageFrame';
 import { MaintenanceNotice } from '../../components/offlineBanner/MaintenanceNotice';
 import {
@@ -11,9 +12,11 @@ import {
   Tags,
   LogOut,
   Repeat,
+  CalendarOff,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  X,
   History,
   HeartPulse,
   Grid3x3,
@@ -30,14 +33,13 @@ import { BrandLogo } from "../../components/brandLogo";
 import { RouteFallback } from "../../components/skeleton";
 import { Breadcrumbs } from "../../components/breadcrumbs";
 import { PageHeaderTitleContext } from "../../components/pageHeader/pageHeaderContext";
-import { Popover, PopoverAnchor, PopoverContent } from "../../components/ui/popover";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../../components/ui/tooltip";
 import { AdminHeader } from "./AdminHeader";
 import { ViewAsBanner } from "../viewAs/ViewAsBanner";
 import { getAdminBreadcrumbs } from "./adminBreadcrumbs";
 import { NAV_CHILDREN, NAV_HEADING, NAV_RAIL_LINE, NAV_ROW_BUTTON, NAV_SCROLL, navChild, navIcon, navLink, navRow, type NavRowState } from '../../components/layout/navStyles';
+import { NavFlyout } from '../../components/layout/NavFlyout';
 import { useExpandedGroups } from '../../components/layout/useExpandedGroups';
-import { Collapse } from '../../components/collapse';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -59,41 +61,43 @@ interface AdminNavItem {
   icon: typeof LayoutDashboard;
   label: string;
   end: boolean;
+  ownerOnly?: boolean;
   /** Said in the top bar of a phone, where the full name takes two lines. */
   phoneLabel?: string;
   children?: AdminNavChild[];
 }
 
 const CHECKLIST_CHILDREN: AdminNavChild[] = [
-  { to: '/admin/scheduled-checklists', label: 'Recurring Checklists' },
-  { to: '/admin/dress-types', label: 'Dress Types' },
+  { to: '/admin/scheduled-checklists', label: 'Recurring checklists' },
+  { to: '/admin/dress-types', label: 'Dress types' },
   { to: '/admin/checklist-na', label: 'N/A rules' },
-  { to: '/admin/checklist-former', label: 'Former People' },
-  { to: '/admin/checklist-templates', label: 'Task Templates' },
+  { to: '/admin/checklist-former', label: 'Former people' },
+  { to: '/admin/checklist-templates', label: 'Task templates' },
   { to: '/admin/checklist-recycle', label: 'Recycle bin', adminOnly: true },
   { to: '/admin/checklist-test-data', label: 'Remove old runs', adminOnly: true },
 ];
 
 const NAV: AdminNavItem[] = [
   { group: 'insights', to: '/admin/owner', icon: Crown, label: 'Owner view', end: false },
-  { group: 'insights', to: '/admin', icon: LayoutDashboard, label: 'Overview & Analytics', phoneLabel: 'Overview', end: true },
-  { group: 'insights', to: '/admin/bi', icon: BarChart3, label: 'BI Dashboard', end: false },
+  { group: 'insights', to: '/admin', icon: LayoutDashboard, label: 'Overview', end: true },
+  { group: 'insights', to: '/admin/bi', icon: BarChart3, label: 'BI dashboard', end: false },
   { group: 'insights', to: '/admin/scores', icon: Trophy, label: 'Scores', end: false },
-  { group: 'insights', to: '/team/fill', icon: Grid3x3, label: 'Checklist Fill', end: false },
-  { group: 'people', to: '/admin/directory', icon: Contact, label: 'People & Teams', end: false },
+  { group: 'insights', to: '/team/fill', icon: Grid3x3, label: 'Checklist fill', end: false },
+  { group: 'insights', to: '/leave', icon: CalendarOff, label: 'Leave & holidays', end: false, ownerOnly: true },
+  { group: 'people', to: '/admin/directory', icon: Contact, label: 'People and teams', end: false },
   { group: 'checklists', to: '/admin/scheduled-checklists', icon: Repeat, label: 'Checklists', end: false, children: CHECKLIST_CHILDREN },
   { group: 'system', to: '/admin/labels', icon: Tags, label: 'Labels', end: false },
   { group: 'system', to: '/admin/reports', icon: FileDown, label: 'Reports', end: false },
-  { group: 'system', to: '/admin/audit-log', icon: History, label: 'Audit Log', end: false },
-  { group: 'system', to: '/admin/system-health', icon: HeartPulse, label: 'System Health', end: false },
+  { group: 'system', to: '/admin/audit-log', icon: History, label: 'Audit log', end: false },
+  { group: 'system', to: '/admin/system-health', icon: HeartPulse, label: 'System health', end: false },
   { group: 'system', to: '/admin/settings', icon: Settings, label: 'Settings', end: false },
 ];
 
 const PC_HIDDEN_PATHS = ['/admin/owner', '/admin/audit-log', '/admin/system-health'];
 
-const PAGE_GUTTER = 'mx-auto w-full max-w-(--container-width) px-3 sm:px-4 md:px-3';
+const PAGE_GUTTER = 'mx-auto w-full max-w-(--container-width) px-3 sm:px-4 lg:px-6';
 
-const NAV_FADE = 'pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]';
+const NAV_FADE = 'scroll-pb-6 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]';
 
 const RailTip = ({ label, children }: { label: string; children: ReactNode }) => (
   <Tooltip delayDuration={0}>
@@ -135,32 +139,44 @@ const matchesPath = (pathname: string, to: string) => pathname === to || pathnam
 const activeChildTo = (children: AdminNavChild[] | undefined, pathname: string) =>
   children?.filter((child) => matchesPath(pathname, child.to)).sort((a, b) => b.to.length - a.to.length)[0]?.to;
 
+/** Dashboard, area, page. */
+const MENU_LEVEL = 3;
+
 const RAIL_KEY = 'karya-admin-rail';
+
+/** Desktops remember the choice for good, tablets for this visit, phones not at all: their menu always starts closed. */
+const railStorage = () => {
+  if (window.matchMedia('(min-width: 1024px)').matches) return localStorage;
+  if (window.matchMedia('(min-width: 768px)').matches) return sessionStorage;
+  return null;
+};
+
+const readRailOpen = () => {
+  const isDesktop = window.matchMedia('(min-width: 1024px)').matches;
+  try {
+    const saved = railStorage()?.getItem(RAIL_KEY);
+    return isDesktop ? saved !== 'closed' : saved === 'open';
+  } catch {
+    return isDesktop;
+  }
+};
 
 export const AdminLayout = () => {
   const { logout, user } = useAuth();
   const location = useLocation();
 
-  const OWNER_NAV_PATHS = ['/admin/owner', '/admin', '/admin/bi', '/admin/scores', '/team/fill'];
+  const OWNER_NAV_PATHS = ['/admin/owner', '/admin', '/admin/bi', '/admin/scores', '/team/fill', '/leave'];
   const nav = user?.role === 'ADMIN'
-    ? NAV
+    ? NAV.filter((item) => !item.ownerOnly)
     : (user?.role === 'OWNER'
       ? NAV.filter((item) => OWNER_NAV_PATHS.includes(item.to))
-      : NAV.filter((item) => !PC_HIDDEN_PATHS.includes(item.to)))
+      : NAV.filter((item) => !item.ownerOnly && !PC_HIDDEN_PATHS.includes(item.to)))
       .map((item) => (item.children ? { ...item, children: item.children.filter((child) => !child.adminOnly) } : item));
 
-  const [sidebarOpen, setSidebarOpen] = useState(() => {
-    if (typeof window === 'undefined' || !window.matchMedia('(min-width: 1024px)').matches) return false;
-    try {
-      return localStorage.getItem(RAIL_KEY) !== 'closed';
-    } catch {
-      return true;
-    }
-  });
+  const [sidebarOpen, setSidebarOpen] = useState(readRailOpen);
   useEffect(() => {
-    if (!window.matchMedia('(min-width: 1024px)').matches) return;
     try {
-      localStorage.setItem(RAIL_KEY, sidebarOpen ? 'open' : 'closed');
+      railStorage()?.setItem(RAIL_KEY, sidebarOpen ? 'open' : 'closed');
     } catch {
       return;
     }
@@ -181,8 +197,11 @@ export const AdminLayout = () => {
   useEffect(() => {
     const mobileMq = window.matchMedia('(min-width: 768px)');
     const railMq = window.matchMedia('(min-width: 1024px)');
-    const handleMobileChange = (e: MediaQueryListEvent) => setIsMobileViewport(!e.matches);
-    const handleRailChange = (e: MediaQueryListEvent) => setSidebarOpen(e.matches);
+    const handleMobileChange = (e: MediaQueryListEvent) => {
+      setIsMobileViewport(!e.matches);
+      setSidebarOpen(readRailOpen());
+    };
+    const handleRailChange = () => setSidebarOpen(readRailOpen());
     mobileMq.addEventListener('change', handleMobileChange);
     railMq.addEventListener('change', handleRailChange);
     return () => {
@@ -216,8 +235,10 @@ export const AdminLayout = () => {
     .filter((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)))
     .sort((a, b) => b.to.length - a.to.length)[0];
 
-  const breadcrumbs = getAdminBreadcrumbs(location.pathname, location.search);
-  const pageLabel = currentNav?.label ?? breadcrumbs?.at(-1)?.label ?? 'Overview';
+  const trail = getAdminBreadcrumbs(location.pathname, location.search);
+  const pageLabel = currentNav?.label ?? trail?.at(-1)?.label ?? 'Overview';
+  // The top bar and the side menu already say where a first-level page is, so the trail shows only on pages inside one.
+  const breadcrumbs = trail && trail.length > MENU_LEVEL ? trail : null;
 
   const handleNavClick = () => {
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
@@ -225,8 +246,14 @@ export const AdminLayout = () => {
     }
   };
 
-  const [flyoutKey, setFlyoutKey] = useState<string | null>(null);
-  const suppressFlyoutReopenRef = useRef(false);
+  const navRef = useRef<HTMLElement>(null);
+  const drawerNavRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    for (const el of [navRef.current, drawerNavRef.current]) {
+      const current = Array.from(el?.querySelectorAll<HTMLElement>('[aria-current="page"]') ?? []).find((link) => !link.closest('[inert]'));
+      current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [location.pathname, sidebarOpen, isMobileViewport]);
 
   const renderNavItem = ({ to, icon: Icon, label, end, children }: AdminNavItem, isDrawer: boolean) => {
     const hasChildren = !!children?.length;
@@ -244,15 +271,8 @@ export const AdminLayout = () => {
         viewTransition
         to={to}
         end={end}
-        onClick={(e) => {
-          if (collapsedRail && hasChildren && window.matchMedia('(pointer: coarse)').matches) {
-            e.preventDefault();
-            setFlyoutKey(to);
-            return;
-          }
-          handleNavClick();
-          setFlyoutKey(null);
-        }}
+        aria-current={state === 'parent' ? 'false' : 'page'}
+        onClick={handleNavClick}
         className={navLink(showLabel, isDrawer)}
       >
         <span className={navIcon(state)}>
@@ -271,86 +291,9 @@ export const AdminLayout = () => {
           {collapsedRail && !hasChildren ? (
             <RailTip label={label}>{link}</RailTip>
           ) : collapsedRail && hasChildren ? (
-            <Popover open={flyoutKey === to} onOpenChange={(open) => setFlyoutKey(open ? to : null)}>
-              <PopoverAnchor asChild>
-                <div
-                  className="flex-1 min-w-0"
-                  data-nav-flyout-anchor={to}
-                  onMouseEnter={() => setFlyoutKey(to)}
-                  onMouseLeave={() => setFlyoutKey((k) => (k === to ? null : k))}
-                  onFocus={() => { if (!suppressFlyoutReopenRef.current) setFlyoutKey(to); }}
-                  onBlur={(e) => {
-                    const next = e.relatedTarget as Node | null;
-                    const movedIntoFlyout = document.querySelector(`[data-nav-flyout-content="${to}"]`)?.contains(next);
-                    if (!e.currentTarget.contains(next) && !movedIntoFlyout) {
-                      setFlyoutKey((k) => (k === to ? null : k));
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'ArrowDown') {
-                      e.preventDefault();
-                      (document.querySelector(`[data-nav-flyout-content="${to}"] a`) as HTMLAnchorElement | null)?.focus();
-                    }
-                  }}
-                >
-                  {link}
-                </div>
-              </PopoverAnchor>
-              <PopoverContent
-                side="right"
-                align="start"
-                sideOffset={10}
-                className="w-52 p-1.5"
-                onOpenAutoFocus={(e) => e.preventDefault()}
-                onFocusOutside={(e) => {
-                  if ((e.target as HTMLElement | null)?.closest('[data-nav-flyout-anchor]')) e.preventDefault();
-                }}
-                onPointerDownOutside={(e) => {
-                  if ((e.target as HTMLElement | null)?.closest('[data-nav-flyout-anchor]')) e.preventDefault();
-                }}
-                onMouseEnter={() => setFlyoutKey(to)}
-                onMouseLeave={() => setFlyoutKey(null)}
-                data-nav-flyout-content={to}
-              >
-                <p className="px-2.5 py-1.5 t-meta font-display font-bold text-text-muted">{label}</p>
-                {children!.map((child, childIndex) => {
-                  const isChildActive = child.to === activeChild;
-                  return (
-                    <NavLink
-                      viewTransition
-                      key={child.to}
-                      to={child.to}
-                      onClick={() => { handleNavClick(); setFlyoutKey(null); }}
-                      onKeyDown={(e) => {
-                        const links = Array.from(
-                          e.currentTarget.closest(`[data-nav-flyout-content="${to}"]`)?.querySelectorAll('a') ?? [],
-                        );
-                        const focusAnchor = () => {
-                          suppressFlyoutReopenRef.current = true;
-                          setFlyoutKey(null);
-                          (document.querySelector(`[data-nav-flyout-anchor="${to}"] a`) as HTMLAnchorElement | null)?.focus();
-                          suppressFlyoutReopenRef.current = false;
-                        };
-                        if (e.key === 'ArrowDown') {
-                          e.preventDefault();
-                          (links[childIndex + 1] as HTMLAnchorElement | undefined)?.focus();
-                        } else if (e.key === 'ArrowUp') {
-                          e.preventDefault();
-                          if (childIndex === 0) focusAnchor();
-                          else (links[childIndex - 1] as HTMLAnchorElement | undefined)?.focus();
-                        } else if (e.key === 'Escape') {
-                          e.preventDefault();
-                          focusAnchor();
-                        }
-                      }}
-                      className={navChild(isChildActive, isDrawer)}
-                    >
-                      <span className="truncate">{child.label}</span>
-                    </NavLink>
-                  );
-                })}
-              </PopoverContent>
-            </Popover>
+            <NavFlyout label={label} items={children.map((child) => ({ ...child, active: child.to === activeChild }))}>
+              {link}
+            </NavFlyout>
           ) : link}
 
           {hasChildren && showLabel && (
@@ -410,6 +353,7 @@ export const AdminLayout = () => {
     <div className="flex flex-col h-(--app-height) overflow-hidden bg-background text-text transition-colors duration-300 font-sans pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       <a
         href="#main-content"
+        inert={mobileDrawerOpen}
         onClick={(e) => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-xl focus:border focus:border-border focus:bg-surface focus:px-4 t-card font-display font-semibold text-text outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
       >
@@ -425,7 +369,7 @@ export const AdminLayout = () => {
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
           className={cn(
-            'md:hidden fixed inset-0 z-30 bg-black/50 motion-safe:backdrop-blur-[2px] touch-manipulation transition-opacity duration-200 ease-out motion-reduce:transition-none',
+            'md:hidden fixed inset-0 z-[45] bg-black/50 motion-safe:backdrop-blur-[2px] touch-manipulation transition-opacity duration-200 ease-out motion-reduce:transition-none',
             sidebarOpen ? 'opacity-100' : 'opacity-0 pointer-events-none',
           )}
         />
@@ -440,34 +384,44 @@ export const AdminLayout = () => {
           inert={!sidebarOpen}
           aria-label="Navigation menu"
           className={cn(
-            "md:hidden fixed top-0 bottom-0 left-0 z-50 w-72 max-w-[80vw] h-full flex flex-col rounded-r-3xl bg-surface border-r border-border px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[calc(1.5rem+var(--safe-bottom))] transition-[translate] duration-300 ease-in-out focus:outline-none",
+            "md:hidden fixed top-0 bottom-0 left-0 z-50 w-72 max-w-[80vw] h-full flex flex-col rounded-r-3xl bg-surface border-r border-border px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(1rem+var(--safe-bottom))] transition-[translate] duration-200 ease-out will-change-transform motion-reduce:transition-none focus:outline-none",
             sidebarOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
           )}
         >
-          <NavLink
-            to="/"
-            viewTransition
-            title="KaryaOS home"
-            className="flex min-h-11 items-center px-2 pb-4 mb-3 border-b border-border rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50"
-          >
-            <BrandLogo className="size-9" textClassName="text-xl" tagline />
-          </NavLink>
+          <div className="mb-3 flex shrink-0 items-center justify-between gap-2 border-b border-border pb-3">
+            <NavLink
+              to="/"
+              viewTransition
+              title="KaryaOS home"
+              className="flex min-h-11 min-w-0 items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50"
+            >
+              <BrandLogo className="size-9" textClassName="text-xl" />
+            </NavLink>
+            <button
+              type="button"
+              onClick={closeMobileDrawer}
+              aria-label="Close menu"
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-[color,background-color,border-color,scale] duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
 
-          <nav aria-label="Admin" className={cn(NAV_SCROLL, NAV_FADE)}>
+          <nav ref={drawerNavRef} aria-label="Admin" className={cn(NAV_SCROLL, NAV_FADE)}>
             {renderNav(true)}
           </nav>
 
           {user && <SignOutButton onSignOut={logout} showLabel />}
         </aside>
 
-        <div className="relative z-20 hidden h-full shrink-0 p-3 md:block">
+        <div className="relative z-20 hidden h-full shrink-0 md:block">
           <aside
             className={cn(
-              'flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface py-5 transition-[width,padding] duration-300 ease-out motion-reduce:transition-none',
+              'flex h-full flex-col overflow-hidden border-r border-border bg-surface py-4 transition-[width,padding] duration-300 ease-out motion-reduce:transition-none',
               sidebarOpen ? 'w-(--sidebar-width-expanded) px-4' : 'w-(--sidebar-width-collapsed) px-3',
             )}
           >
-            <nav aria-label="Admin" className={cn(NAV_SCROLL, NAV_FADE)}>
+            <nav ref={navRef} aria-label="Admin" className={cn(NAV_SCROLL, NAV_FADE)}>
               {renderNav(false)}
             </nav>
 
@@ -479,7 +433,7 @@ export const AdminLayout = () => {
             onClick={() => setSidebarOpen((v) => !v)}
             aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-            className="absolute top-1/2 right-3 z-30 flex size-6 translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out hover:border-primary-300 hover:text-primary-600 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 after:absolute after:-inset-2.5 after:rounded-full after:content-['']"
+            className="absolute top-1/2 right-0 z-30 flex size-6 translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out hover:border-primary-300 hover:text-primary-600 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 after:absolute after:-inset-2.5 after:rounded-full after:content-['']"
           >
             {sidebarOpen ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
           </button>

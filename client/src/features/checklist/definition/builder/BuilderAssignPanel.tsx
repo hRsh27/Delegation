@@ -88,7 +88,7 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
     >
       <BuilderReveal show={peopleTotal === 0 && !storeUsers.isPending}>
         <NoticeBanner tone="neutral" icon={PauseCircle}>
-          Nobody picked yet. You can still save it: it stays a draft and goes live once you add people.
+          Nobody picked yet. You can still save it. It stays a draft and goes live once you add people.
         </NoticeBanner>
       </BuilderReveal>
       <BuilderReveal show={hidden.length > 0}><HiddenPeopleNotice message={hiddenMessage} onRemove={() => onAssigneeIdsChange(shown)} /></BuilderReveal>
@@ -109,7 +109,7 @@ export const BuilderAssignPanel = ({ storeIds, assigneeIds, onAssigneeIdsChange,
           emptyHint={
             <p className="px-2 py-2 text-sm text-text-muted">
               Nobody works at {storeIds.length === 1 ? 'this store' : 'these stores'} yet. Set each person’s store in{' '}
-              <Link to="/admin/directory" className="font-semibold text-primary-700 underline underline-offset-2 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200">People & Teams</Link>
+              <Link to="/admin/directory" className="font-semibold text-primary-700 underline underline-offset-2 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200">People and teams</Link>
               , or pick a different store.
             </p>
           }

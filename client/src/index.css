@@ -106,13 +106,10 @@
   --color-gold: #d1ad53;
   --color-gold-leaf: #e5c982;
   --color-gold-deep: #765a00;
-  /* Score bars: a vivid top fading to a bright base, one pair per band. */
+  /* Score bars: one flat colour per band. */
   --color-chart-good: #059669;
-  --color-chart-good-light: #34d399;
   --color-chart-fair: #d97706;
-  --color-chart-fair-light: #fbbf24;
   --color-chart-low: #dc2626;
-  --color-chart-low-light: #f87171;
   --font-display: "IBM Plex Sans Variable", "Inter Variable", "Inter Fallback", "Noto Sans Devanagari", "Helvetica Neue", Arial, sans-serif;
   --font-figure: "IBM Plex Sans Variable", "Inter Variable", "Inter Fallback", "Noto Sans Devanagari", Arial, sans-serif;
 
@@ -170,6 +167,25 @@
 
 @media (prefers-reduced-motion: reduce) {
   .view-enter { animation: none; }
+}
+
+/* Something picked up to be dragged: it rises a little and tilts. lib/dragLift.ts straightens it on the way down. */
+@keyframes drag-lift {
+  from { rotate: 0deg; scale: 1; box-shadow: 0 0 0 0 rgb(23 42 94 / 0); }
+}
+
+.drag-lift {
+  rotate: var(--lift-tilt, 3deg);
+  scale: var(--lift-scale, 1.04);
+  box-shadow: 0 1rem 2rem -0.5rem rgb(23 42 94 / 0.24);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drag-lift { animation: drag-lift 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drag-lift { rotate: 0deg; scale: 1; }
 }
 
 @keyframes bar-grow {
@@ -236,26 +252,6 @@ input:-webkit-autofill:active {
   box-shadow: 0 0 0px 1000px var(--color-surface) inset !important;
   -webkit-text-fill-color: var(--color-text) !important;
   caret-color: var(--color-text);
-}
-
-.press-feedback {
-  position: relative;
-  overflow: hidden;
-}
-.press-feedback::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.45) 0%, transparent 65%);
-  opacity: 0;
-  transform: scale(0.6);
-  transition: opacity 0.35s ease, transform 0.35s ease;
-  pointer-events: none;
-}
-.press-feedback:active::after {
-  opacity: 1;
-  transform: scale(1.5);
-  transition: opacity 0s, transform 0s;
 }
 
 :root {
@@ -691,38 +687,6 @@ body {
   }
 }
 
-/* Picked up to be dragged. It straightens again in `components/dragLift/settleIntoSlot.ts`. */
-[data-drag-lift] {
-  --lift-tilt: 3deg;
-  position: relative;
-  isolation: isolate;
-}
-[data-drag-lift='row'] { --lift-tilt: 1deg; }
-[data-drag-lift]::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  box-shadow: 0 6px 12px -4px rgb(0 0 0 / 0.14), 0 20px 36px -10px rgb(0 0 0 / 0.26);
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-drag-lift] {
-    rotate: var(--lift-tilt);
-    scale: 1.04;
-    animation: drag-lift 220ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  [data-drag-lift]::before { animation: drag-lift-shadow 220ms ease-out; }
-}
-@keyframes drag-lift { from { rotate: 0deg; scale: 1; } }
-@keyframes drag-lift-shadow { from { opacity: 0; } }
-
-/* A card on its way to another column passes over the others, in its own column and the next. */
-[data-crossing], [data-board-column]:has([data-crossing]) {
-  position: relative;
-  z-index: 10;
-}
-
 /* Details that open under their row (components/collapse). */
 .fold {
   display: grid;
@@ -787,16 +751,10 @@ body {
 }
 
 @media (max-width: 639px) {
-  :root {
-    --font-sans: "Josefin Sans Variable", "Noto Sans Devanagari", "Helvetica Neue", Arial, sans-serif;
-    --font-display: var(--font-sans);
-    --font-figure: "Manrope Variable", "Josefin Sans Variable", "Noto Sans Devanagari", Arial, sans-serif;
-  }
-
-  body { font-weight: 500; letter-spacing: 0; }
+  body { letter-spacing: 0; }
   .t-title, .t-section { font-weight: clamp(600, var(--tw-font-weight, 400), 700); }
-  .t-figure { font-weight: clamp(700, var(--tw-font-weight, 400), 800); }
-  .t-stat { font-size: calc(1.3125rem * var(--type-scale, 1)); font-weight: 800; letter-spacing: -0.02em; }
+  .t-figure { font-weight: 700; }
+  .t-stat { font-size: calc(1.3125rem * var(--type-scale, 1)); font-weight: 700; letter-spacing: -0.02em; }
   .t-card { font-weight: clamp(600, var(--tw-font-weight, 400), 700); }
   .t-meta { font-weight: clamp(500, var(--tw-font-weight, 400), 600); }
 }
@@ -844,7 +802,6 @@ button, a, summary, [role="button"], [role="tab"] {
     --page-slide: 280ms cubic-bezier(0.32, 0.72, 0, 1);
     #main-content { view-transition-name: page; }
     .app-fab { view-transition-name: page-fab; }
-    .app-reminder-pill { view-transition-name: page-pill; }
     [data-sonner-toaster] { view-transition-name: page-toasts; }
   }
 
@@ -916,11 +873,6 @@ button, a, summary, [role="button"], [role="tab"] {
   :root[data-keyboard='open'] [data-slot='dialog-description'] {
     display: none;
   }
-}
-
-/* A page with its own bottom action bar (Next, Save) owns that spot: the floating reminder pill would sit on top of it. */
-:root:has(.app-action-bar) .app-reminder-pill {
-  display: none;
 }
 
 /* Printed reports: A4 with room for a binder edge; tinted chips keep their colour on paper. */

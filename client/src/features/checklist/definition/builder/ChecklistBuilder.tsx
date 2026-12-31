@@ -60,7 +60,7 @@ const orgTodayKey = () => todayPeriodBoundIso().slice(0, 10);
 const TRAIL = [
   { label: 'Dashboard', to: '/' },
   { label: 'Admin', to: '/admin' },
-  { label: 'Recurring Checklists', to: '/admin/scheduled-checklists' },
+  { label: 'Recurring checklists', to: '/admin/scheduled-checklists' },
 ];
 
 interface ChecklistBuilderProps {
@@ -431,8 +431,8 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     const fresh = template.items.filter(item => !have.has(item.label.trim().toLowerCase()));
     if (fresh.length < template.items.length) {
       toast.info(fresh.length === 0
-        ? 'Every step of this template is already in the checklist.'
-        : `Skipped ${template.items.length - fresh.length} steps that are already in the checklist.`);
+        ? 'Every question in this template is already in the checklist.'
+        : `Skipped ${template.items.length - fresh.length} ${template.items.length - fresh.length === 1 ? 'question' : 'questions'} already in the checklist.`);
     }
     const incoming = fresh.map(item => ({
       ...emptyItemDraft(),
@@ -575,7 +575,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
         setSavedDraftId(saved.id);
         markClean();
         justSavedRef.current = false;
-        toast.success('Draft saved', { description: 'Find it under Draft on the Recurring Checklists page.' });
+        toast.success('Draft saved', { description: 'Find it under Draft on the Recurring checklists page.' });
       },
     });
   };
@@ -591,7 +591,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     if (isEditing && existing?.isActive && !hasPeople) {
       const ok = await confirm({
         title: 'Save as a draft?',
-        description: "Nobody is assigned, so this checklist goes off everyone's list. Today's runs nobody started are removed. Runs already started stay.",
+        description: "Nobody is assigned, so this checklist goes off everyone's list. Today's runs that nobody has started are removed. Runs already started stay.",
         confirmLabel: 'Save as draft',
         cancelLabel: 'Keep editing',
       });
@@ -663,7 +663,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
           icon={ClipboardX}
           title="This checklist was deleted"
           description={`${isCopying ? "There's nothing left to copy." : "There's nothing left here to edit."} Its run history is still on the Checklist Compliance page if you need it.`}
-          action={{ label: 'Back to Recurring Checklists', icon: ArrowLeft, onClick: leave }}
+          action={{ label: 'Back to Recurring checklists', icon: ArrowLeft, onClick: leave }}
         />
       </div>
     );
@@ -819,7 +819,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     <EmbeddedBuilderContext.Provider value={embedded}>
     <AuditBuilderContext.Provider value={isAudit}>
       <div ref={pageTopRef} className={cn('flex min-w-0 flex-col', embedded ? 'min-h-0 flex-1' : 'scroll-mt-24 gap-4 pt-1 sm:pt-2.5')}>
-        {!embedded && <Breadcrumbs items={[...TRAIL, { label: isCopying ? 'Duplicate Checklist' : existing?.name ?? 'New Checklist' }]} className="max-sm:hidden" />}
+        {!embedded && <Breadcrumbs items={[...TRAIL, { label: isCopying ? 'Duplicate checklist' : existing?.name ?? 'New checklist' }]} className="max-sm:hidden" />}
         <div className={cn('relative flex min-w-0 flex-col', embedded ? 'min-h-0 flex-1' : PANEL_CLASS)}>
           {!embedded && (
             <div className="px-4 pt-3 sm:px-5 sm:pt-4">

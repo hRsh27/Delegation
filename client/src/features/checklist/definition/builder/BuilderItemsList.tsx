@@ -23,10 +23,9 @@ import {
   UNGROUPED, MAX_CHECKLIST_ITEMS, MAX_SECTION_NAME_LENGTH, type SectionId,
   groupBySection, containerOrderFor, normalizeItemOrder, cloneItemDraft, copiedSectionName,
 } from '../itemSections';
+import { DROP_ANIMATION, LIFTED } from '../../../../lib/dragLift';
 import { DRAG_SLOP_PX } from '../../../../lib/dragSlop';
 import { revealAfterRender, questionFieldOf } from './reveal';
-import { DragLift, settleIntoSlot } from '../../../../components/dragLift';
-import { usePrefersReducedMotion } from '../../../../lib/useMediaQuery';
 import { QuestionRow } from './QuestionRow';
 import { QuestionSection } from './QuestionSection';
 import type { SectionSettings } from './SectionSettingsDialog';
@@ -77,7 +76,6 @@ export const BuilderItemsList = ({
   onPreviewAll,
 }: BuilderItemsListProps) => {
   const confirm = useConfirm();
-  const reduceMotion = usePrefersReducedMotion();
   const [newSectionName, setNewSectionName] = useState('');
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(() => new Set(itemDrafts.length <= OPEN_ON_LOAD_UP_TO ? itemDrafts.map((d) => d.key) : []));
@@ -149,7 +147,7 @@ export const BuilderItemsList = ({
     if (count > 0) {
       const ok = await confirm({
         title: `Delete the "${name}" section?`,
-        description: `Its ${count} ${count === 1 ? 'question stays' : 'questions stay'} on the checklist and moves to No section.`,
+        description: `Its ${count} ${count === 1 ? 'question stays' : 'questions stay'} on the checklist and ${count === 1 ? 'moves' : 'move'} to No section.`,
         confirmLabel: 'Delete section',
         cancelLabel: 'Keep it',
         variant: 'danger',
@@ -339,12 +337,14 @@ export const BuilderItemsList = ({
           </SmoothRows>
         </div>
 
-        <DragOverlay dropAnimation={reduceMotion ? null : settleIntoSlot}>
+        <DragOverlay dropAnimation={DROP_ANIMATION}>
           {activeDraft && (
-            <DragLift shape="row" className="flex items-center gap-2 rounded-xl border border-primary-400 bg-surface px-3 py-2">
-              <GripVertical size={14} className="shrink-0 text-text-light" />
-              <span className="truncate text-sm font-display font-medium text-text">{activeDraft.label.trim() || 'Untitled question'}</span>
-            </DragLift>
+            <div>
+              <div className={`flex items-center gap-2 rounded-xl border border-primary-400 bg-surface px-3 py-2 [--lift-scale:1.02] [--lift-tilt:1deg] ${LIFTED}`}>
+                <GripVertical size={14} className="shrink-0 text-text-light" />
+                <span className="truncate text-sm font-display font-medium text-text">{activeDraft.label.trim() || 'Untitled question'}</span>
+              </div>
+            </div>
           )}
         </DragOverlay>
       </DndContext>

@@ -4,8 +4,6 @@ import { installTapHaptics } from './lib/haptics';
 import { installAlarmToneUnlock } from './features/checklist/instance/useAlarmTone';
 import '@fontsource-variable/inter/index.css';
 import '@fontsource-variable/ibm-plex-sans/index.css';
-import '@fontsource-variable/manrope/index.css';
-import '@fontsource-variable/josefin-sans/index.css';
 import '@fontsource-variable/noto-sans-devanagari/index.css';
 import './index.css';
 import { LazyMotion } from 'framer-motion';

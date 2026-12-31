@@ -22,6 +22,7 @@ import {
 import { noRunReason, scheduleFacts } from './definitionSchedule';
 import { listPathAt, useRememberOpened } from './listReturn';
 import { StoreCompletionList } from './StoreCompletionList';
+import { RevisionLogButton } from './revisions/RevisionLogButton';
 import { NextExhibitionDialog } from './NextExhibitionDialog';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
@@ -134,7 +135,7 @@ export const ChecklistDefinitionDetail = () => {
           icon={ClipboardX}
           title="This checklist was deleted"
           description={'Its history is still on the Compliance Board. Turn on "Show deleted checklists" there to see it.'}
-          action={{ label: 'Back to Recurring Checklists', icon: ArrowLeft, onClick: () => navigate(listPathAt(), { viewTransition: true }) }}
+          action={{ label: 'Back to Recurring checklists', icon: ArrowLeft, onClick: () => navigate(listPathAt(), { viewTransition: true }) }}
         />
       </div>
     );
@@ -177,12 +178,13 @@ export const ChecklistDefinitionDetail = () => {
         items={[
           { label: 'Dashboard', to: '/' },
           { label: 'Admin', to: '/admin' },
-          { label: 'Recurring Checklists', to: listPathAt(definition.id) },
+          { label: 'Recurring checklists', to: listPathAt(definition.id) },
           { label: definition.name },
         ]}
       />
 
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {canManage && <RevisionLogButton definition={definition} />}
         {canManage && !!definition.exhibitionRanges?.length && (
           <Button
             variant="outline"
@@ -252,7 +254,6 @@ export const ChecklistDefinitionDetail = () => {
             ...scheduleFacts(definition),
             { label: 'People', value: String(definition.assigneeIds.length) },
             { label: 'Copies', value: COPIES_LABEL[definition.responseMode] },
-            { label: 'Version', value: `v${definition.version}` },
           ].map((m) => (
             <div key={m.label} className="flex min-w-0 items-baseline gap-1.5" title={'title' in m ? m.title : undefined}>
               <dt className="shrink-0 text-text-muted">{m.label}</dt>

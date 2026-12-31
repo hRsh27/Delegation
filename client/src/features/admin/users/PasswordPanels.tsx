@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Copy, Eye, EyeOff, KeyRound, Wand2 } from 'lucide-react';
+import { ChevronRight, Copy, Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Input, ResultHero } from '../../../components';
 import { MenuActionContent } from '../../../components/dropdown/MenuActionContent';
@@ -122,7 +122,7 @@ export const ResetPasswordSection = ({ userId, email, defaultExpanded = false, o
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="primary" size="sm" onClick={createTemporary} isLoading={resetMutation.isPending} isSuccess={resetMutation.isSuccess}>
-            <Wand2 aria-hidden />
+            <RefreshCw aria-hidden />
             Create temporary password
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => setManual(true)} disabled={resetMutation.isPending}>
@@ -158,7 +158,7 @@ export const ResetPasswordSection = ({ userId, email, defaultExpanded = false, o
       />
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={generate} disabled={resetMutation.isPending}>
-          <Wand2 aria-hidden />
+          <RefreshCw aria-hidden />
           Generate
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={() => copyText(password)} disabled={!password || resetMutation.isPending}>

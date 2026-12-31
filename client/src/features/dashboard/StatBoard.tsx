@@ -44,9 +44,7 @@ export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps
         >
           <span className="flex min-w-0 flex-col gap-1">
             <span className="inline-flex items-center gap-2 t-meta font-display font-semibold text-white/80">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white/15" aria-hidden="true">
-                <SummaryIcon size={16} strokeWidth={2.5} />
-              </span>
+              <SummaryIcon size={16} className="shrink-0" aria-hidden="true" />
               {summary.label}
             </span>
           </span>
@@ -55,7 +53,7 @@ export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps
             : <span className="t-figure font-figure font-extrabold leading-none tabular-nums">{summary.failed ? '-' : summary.total}</span>}
         </StatLink>
 
-        <ul className="flex flex-col divide-y divide-white/10 rounded-xl bg-white/5 max-sm:hidden">
+        <ul className="-mx-3 flex flex-col divide-y divide-white/10 border-y border-white/10 max-sm:hidden">
           {summary.parts.map((p) => {
             const Icon = p.icon;
             return (
@@ -78,7 +76,7 @@ export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps
         </ul>
 
         {approvals && (
-          <div className="flex flex-col gap-1.5 rounded-xl bg-white/5 px-3 py-2 max-sm:hidden">
+          <div className="-mx-3 px-3 max-sm:hidden">
             <StatLink
               to={approvals.href ?? summary.href}
               aria-label={`${approvals.label}: ${approvals.failed ? 'could not load' : approvals.value}. Open`}

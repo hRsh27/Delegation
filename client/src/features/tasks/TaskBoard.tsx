@@ -6,16 +6,15 @@ import {
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { Inbox, Plus, ChevronDown } from "lucide-react";
 import { EmptyState } from "../../components";
-import { DragLift, settleIntoSlot } from "../../components/dragLift";
-import { BoardColumn, BoardGlide, boardFitsRow, boardRowClass } from "../../components/boardColumn";
+import { BoardCardSlot, BoardColumn, BoardRow, boardFitsRow } from "../../components/boardColumn";
 import { BoardTouchHint } from "../../components/BoardTouchHint";
 import { useAuth } from "../../context/AuthContext";
 import { TaskCard } from "./TaskCard";
 import { useTaskStatusMove } from "./useTaskStatusMove";
 import { canMoveTask } from "./taskPermissions";
+import { DROP_ANIMATION, LIFTED } from "../../lib/dragLift";
 import { DRAG_SLOP_PX } from "../../lib/dragSlop";
 import { useHeldWhile } from "../../lib/useHeldWhile";
-import { usePrefersReducedMotion } from "../../lib/useMediaQuery";
 import { isOverdueTask } from "./taskFilters";
 import { buildBoardColumns, type BoardGroupBy } from "./taskBoardGroups";
 import { taskAssigneeIds, type CardFieldVisibility } from "./cardFields";
@@ -66,7 +65,6 @@ const DraggableCard = ({ task, movable, ...cardProps }: CardProps) => {
   return (
     <div
       ref={setNodeRef}
-      data-board-card={task.id}
       {...listeners}
       onPointerDownCapture={(e) => { pressOrigin.current = { x: e.clientX, y: e.clientY }; }}
       onClickCapture={(e) => {
@@ -136,19 +134,20 @@ const Column = memo(({ columnKey, label, tasks, isDropTarget, fillsRow, assignee
           visible.map(task => {
             const movable = canMove(task);
             return (
-              <DraggableCard
-                key={task.id}
-                task={task}
-                isVerifier={isVerifier}
-                onOpen={onOpen}
-                assigneeNames={resolveAssigneeNames(task, assigneeNames)}
-                raisedByName={resolveRaisedByName(task, assigneeNames)}
-                departmentName={task.departmentId ? departmentNames?.get(task.departmentId) : undefined}
-                fields={fields}
-                isNewlyAssigned={newlyAssignedTaskIds?.has(task.id)}
-                onMove={movable ? onMove : undefined}
-                movable={movable}
-              />
+              <BoardCardSlot key={task.id} cardId={task.id} columnKey={columnKey} order={visible}>
+                <DraggableCard
+                  task={task}
+                  isVerifier={isVerifier}
+                  onOpen={onOpen}
+                  assigneeNames={resolveAssigneeNames(task, assigneeNames)}
+                  raisedByName={resolveRaisedByName(task, assigneeNames)}
+                  departmentName={task.departmentId ? departmentNames?.get(task.departmentId) : undefined}
+                  fields={fields}
+                  isNewlyAssigned={newlyAssignedTaskIds?.has(task.id)}
+                  onMove={movable ? onMove : undefined}
+                  movable={movable}
+                />
+              </BoardCardSlot>
             );
           })
         )}
@@ -183,7 +182,6 @@ const Column = memo(({ columnKey, label, tasks, isDropTarget, fillsRow, assignee
 const TaskBoardComponent = ({ tasks: latestTasks, assigneeNames, departmentNames, isVerifier = false, onOpen, onAddTask, fields, newlyAssignedTaskIds, isFiltered, groupBy = 'status' }: TaskBoardProps) => {
   const { requestMove, statusRemarkDialog } = useTaskStatusMove();
   const tasks = useHeldWhile(latestTasks, !!statusRemarkDialog);
-  const reduceMotion = usePrefersReducedMotion();
   const { user } = useAuth();
   const canMove = useCallback((task: Task) => canMoveTask(task, user), [user]);
   const [activeTask, setActiveTask] = useState<Task | null>(null);
@@ -223,7 +221,7 @@ const TaskBoardComponent = ({ tasks: latestTasks, assigneeNames, departmentNames
     >
       <div className="flex flex-col gap-3">
       <BoardTouchHint />
-      <BoardGlide cards={tasks} className={boardRowClass(columns.length)}>
+      <BoardRow scope={`tasks-${groupBy}`} columns={columns.length}>
         {columns.map(column => (
           <Column
             key={column.key}
@@ -245,22 +243,24 @@ const TaskBoardComponent = ({ tasks: latestTasks, assigneeNames, departmentNames
             isFiltered={isFiltered}
           />
         ))}
-      </BoardGlide>
+      </BoardRow>
       </div>
 
-      <DragOverlay dropAnimation={reduceMotion ? null : settleIntoSlot}>
+      <DragOverlay dropAnimation={DROP_ANIMATION}>
         {activeTask && (
-          <DragLift className="w-full ring-2 ring-primary-500/20 rounded-lg">
-            <TaskCard
-              task={activeTask}
-              isVerifier={isVerifier}
-              onOpen={onOpen}
-              assigneeNames={resolveAssigneeNames(activeTask, assigneeNames)}
-              raisedByName={resolveRaisedByName(activeTask, assigneeNames)}
-              departmentName={activeTask.departmentId ? departmentNames?.get(activeTask.departmentId) : undefined}
-              fields={fields}
-            />
-          </DragLift>
+          <div className="w-full">
+            <div className={`rounded-lg ${LIFTED}`}>
+              <TaskCard
+                task={activeTask}
+                isVerifier={isVerifier}
+                onOpen={onOpen}
+                assigneeNames={resolveAssigneeNames(activeTask, assigneeNames)}
+                raisedByName={resolveRaisedByName(activeTask, assigneeNames)}
+                departmentName={activeTask.departmentId ? departmentNames?.get(activeTask.departmentId) : undefined}
+                fields={fields}
+              />
+            </div>
+          </div>
         )}
       </DragOverlay>
 

@@ -59,7 +59,7 @@ export const FormerPeoplePage = () => {
 
   return (
     <div className="flex w-full flex-col gap-3 pt-2.5">
-      <PageHeader icon={UserMinus} title="Former People" />
+      <PageHeader icon={UserMinus} title="Former people" />
       {person ? (
         <FormerPersonHistory key={person.id} person={person} onBack={goBack} />
       ) : (

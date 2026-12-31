@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Building2, Store as StoreIcon, UserPlus, type LucideIcon } from 'lucide-react';
 import { Button } from '../../../../components';
@@ -7,16 +7,20 @@ import type { Store } from '../../../../api/stores';
 import type { Department } from '../../../../api/departments';
 import type { AdminUser } from '../../../../api/admin';
 
-const StoreForm = lazy(() => import('../../../admin/store/StoreForm').then((m) => ({ default: m.StoreForm })));
-const DepartmentForm = lazy(() => import('../../../admin/department/DepartmentForm').then((m) => ({ default: m.DepartmentForm })));
-const UserForm = lazy(() => import('../../../admin/users/UserForm').then((m) => ({ default: m.UserForm })));
+const loadStoreForm = () => import('../../../admin/store/StoreForm');
+const loadDepartmentForm = () => import('../../../admin/department/DepartmentForm');
+const loadUserForm = () => import('../../../admin/users/UserForm');
+
+const StoreForm = lazy(() => loadStoreForm().then((m) => ({ default: m.StoreForm })));
+const DepartmentForm = lazy(() => loadDepartmentForm().then((m) => ({ default: m.DepartmentForm })));
+const UserForm = lazy(() => loadUserForm().then((m) => ({ default: m.UserForm })));
 
 export type QuickAddKind = 'store' | 'department' | 'person';
 
-const KIND_META: Record<QuickAddKind, { label: string; icon: LucideIcon; roles: readonly string[] }> = {
-  store: { label: 'New store', icon: StoreIcon, roles: ['ADMIN', 'PC'] },
-  department: { label: 'New department', icon: Building2, roles: ['ADMIN', 'PC'] },
-  person: { label: 'New person', icon: UserPlus, roles: ['ADMIN'] },
+const KIND_META: Record<QuickAddKind, { label: string; icon: LucideIcon; roles: readonly string[]; load: () => Promise<unknown> }> = {
+  store: { label: 'New store', icon: StoreIcon, roles: ['ADMIN', 'PC'], load: loadStoreForm },
+  department: { label: 'New department', icon: Building2, roles: ['ADMIN', 'PC'], load: loadDepartmentForm },
+  person: { label: 'New person', icon: UserPlus, roles: ['ADMIN'], load: loadUserForm },
 };
 
 interface BuilderQuickAddProps {
@@ -30,6 +34,12 @@ export const BuilderQuickAdd = ({ kinds, storeIds = [], onStoreCreated, onPerson
   const { user } = useAuth();
   const [open, setOpen] = useState<QuickAddKind | null>(null);
   const allowed = kinds.filter((kind) => !!user && KIND_META[kind].roles.includes(user.role));
+  // Fetched before the tap, so the form rises at once instead of after a pause.
+  useEffect(() => {
+    kinds.forEach((kind) => {
+      if (user && KIND_META[kind].roles.includes(user.role)) KIND_META[kind].load().catch(() => undefined);
+    });
+  }, [kinds, user]);
   if (!allowed.length) return null;
 
   const close = () => setOpen(null);

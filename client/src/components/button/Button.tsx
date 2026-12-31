@@ -79,7 +79,6 @@ export function Button({
       aria-disabled={isDisabled}
       aria-busy={isLoading}
       className={cn(
-        'press-feedback',
         'inline-flex items-center justify-center font-semibold whitespace-nowrap',
         '[&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4',
         'transition-[color,background-color,border-color,scale] duration-150 ease-out cursor-pointer select-none',

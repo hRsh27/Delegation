@@ -99,7 +99,7 @@ export const ChecklistTemplateList = () => {
 
   return (
     <div className="flex w-full flex-col gap-3 pt-2.5 max-md:pb-20">
-      <PageHeader icon={ListChecks} title="Task Templates" />
+      <PageHeader icon={ListChecks} title="Task templates" />
 
       <OrgToolbar searchLabel="Search templates" searchPlaceholder="Search name or step" {...list.toolbar} newLabel="New template" onNew={openNew}>
         <OptionSection icon={Layers} label="Used on">

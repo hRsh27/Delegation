@@ -285,7 +285,7 @@ export const ChecklistTemplatesGrid = ({ className = '' }: ChecklistTemplatesGri
     <div className={cn('flex flex-col gap-4 w-full', className)}>
       <PageHeader
         icon={Repeat}
-        title="Recurring Checklists"
+        title="Recurring checklists"
       />
 
       <ChecklistStatusFigures

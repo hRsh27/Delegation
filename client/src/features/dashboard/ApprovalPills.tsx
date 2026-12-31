@@ -7,7 +7,7 @@ interface ApprovalPillsProps {
   parts: readonly BoardApprovalPart[];
   missing?: boolean;
   tone?: 'light' | 'dark';
-  /** From sm up, three equal small tiles in one row (short label over count). Phones keep one row of round chips. */
+  /** From sm up, three short figures in one plain row. Phones keep one row of round chips. */
   stacked?: boolean;
 }
 
@@ -34,7 +34,7 @@ const ApprovalPillsComponent = ({ parts, missing = false, tone = 'light', stacke
       const base = cn(
         'min-h-11 min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 t-meta font-medium leading-none sm:min-h-6',
         stacked
-          ? 'inline-flex max-sm:gap-2 max-sm:rounded-full max-sm:px-3.5 max-sm:t-card max-sm:font-semibold sm:flex-col sm:justify-center sm:gap-0.5 sm:rounded-lg sm:px-1 sm:py-1.5 sm:text-center sm:text-xs'
+          ? 'inline-flex max-sm:gap-2 max-sm:rounded-full max-sm:px-3.5 max-sm:t-card max-sm:font-semibold sm:justify-center sm:bg-transparent sm:px-1 sm:text-xs'
           : 'inline-flex',
         PILL[tone],
       );

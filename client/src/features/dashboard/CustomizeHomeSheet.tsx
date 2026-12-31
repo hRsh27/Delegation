@@ -20,7 +20,7 @@ export const CustomizeHomeSheet = ({ sections, focusId, isHidden, onChange, onSh
     <Modal hideDescriptionOnPhone
       open
       onClose={onClose}
-      title="Customize Home"
+      title="Customize home"
       description="Turn sections on or off. Saved on this device."
       icon={<LayoutDashboard size={18} aria-hidden="true" />}
       size="sm"

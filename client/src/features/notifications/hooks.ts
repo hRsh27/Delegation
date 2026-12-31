@@ -81,7 +81,7 @@ export const useMarkAllNotificationsReadMutation = () => {
         },
         onSuccess : (_data, _vars, context) => {
             const ids = (context?.previous ?? []).filter((n) => !n.isRead).map((n) => n.id);
-            toast.success("All caught up", ids.length === 0 ? undefined : {
+            toast.success("Marked all as read", ids.length === 0 ? undefined : {
                 duration : 8000,
                 action : {
                     label : "Undo",

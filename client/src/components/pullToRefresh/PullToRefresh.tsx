@@ -103,7 +103,7 @@ export const PullToRefresh = ({ onRefresh, children, className, disabled, scroll
     if (!pulling.current || touchStartY.current == null) return;
     const delta = e.touches[0].clientY - touchStartY.current;
     // The finger may be carrying a card instead of pulling the page.
-    if (delta <= 0 || (scrollRef.current?.scrollTop ?? 0) > 0 || document.querySelector('[data-drag-lift]')) {
+    if (delta <= 0 || (scrollRef.current?.scrollTop ?? 0) > 0 || document.querySelector('.drag-lift')) {
       pulling.current = false;
       paint(0);
       return;

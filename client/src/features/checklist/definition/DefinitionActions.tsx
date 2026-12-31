@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Copy, MoreVertical, Pause, Pencil, Play, Trash2, UserPlus } from 'lucide-react';
+import { Copy, History, MoreVertical, Pause, Pencil, Play, Trash2, UserPlus } from 'lucide-react';
 import { Dropdown, Switch } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { useSetChecklistDefinitionActiveMutation } from '../hook';
 import { CHECKLIST_CARD_ACTION_CLASS } from './checklistCard';
 import { addPeoplePath, definitionState } from './definitionState';
+import { RevisionLogDialog } from './revisions/RevisionLogDialog';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 
 interface DefinitionProps {
@@ -63,6 +65,7 @@ export const DefinitionMenu = ({ definition, onDelete, deleting, withPause = fal
   const { user } = useAuth();
   const canManage = useCanManage();
   const setActive = useSetChecklistDefinitionActiveMutation();
+  const [activityOpen, setActivityOpen] = useState(false);
   const { id, name, isActive } = definition;
   if (!canManage) return null;
   const canPause = withPause && definitionState(definition) !== 'draft';
@@ -75,6 +78,7 @@ export const DefinitionMenu = ({ definition, onDelete, deleting, withPause = fal
           { label: 'Edit in builder', hint: 'Questions, people and times', icon: Pencil, tone: 'bg-primary-600', onClick: () => navigate(`/admin/scheduled-checklists/builder/${id}`, { viewTransition: true }) },
           ...(canPause ? [{ ...SWITCH_LOOK[isActive ? 'pause' : 'resume'], onClick: () => setActive.mutate({ id, isActive: !isActive }) }] : []),
           { label: 'Duplicate', hint: 'Start a new one from this', icon: Copy, tone: 'bg-status-approve', onClick: () => navigate(`/admin/scheduled-checklists/builder?copyFrom=${id}`, { viewTransition: true }) },
+          { label: 'Activity', hint: 'Who changed what, and when', icon: History, tone: 'bg-primary-700', onClick: () => setActivityOpen(true) },
           ...(user?.role === 'ADMIN' ? [{ label: 'Delete', hint: 'Its past runs go too', icon: Trash2, tone: 'bg-alert', variant: 'destructive' as const, separatorBefore: true, onClick: onDelete }] : []),
         ]}
         trigger={
@@ -88,6 +92,7 @@ export const DefinitionMenu = ({ definition, onDelete, deleting, withPause = fal
           </button>
         }
       />
+      {activityOpen && <RevisionLogDialog definition={definition} onClose={() => setActivityOpen(false)} />}
     </span>
   );
 };

@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
-import { Popover, PopoverTrigger, PopoverContent } from '../ui/popover';
+import { useRef, useState, type PointerEvent } from 'react';
+import { Link } from 'react-router';
+import { Popover, PopoverAnchor, PopoverContent } from '../ui/popover';
 
 export interface SidebarSummaryData {
   total: number;
@@ -11,6 +12,9 @@ export interface SidebarSummaryData {
 }
 
 interface SidebarSummaryBadgeProps {
+  /** The page the count belongs to: a tap or click on it opens that page. */
+  to: string;
+  onNavigate?: () => void;
   label: string;
   data: SidebarSummaryData | undefined;
   completedLabel?: string;
@@ -28,7 +32,7 @@ const StatRow = ({ label, value, dotClassName }: { label: string; value: number;
   </div>
 );
 
-export const SidebarSummaryBadge = ({ label, data, completedLabel = 'Completed' }: SidebarSummaryBadgeProps) => {
+export const SidebarSummaryBadge = ({ to, onNavigate, label, data, completedLabel = 'Completed' }: SidebarSummaryBadgeProps) => {
   const [open, setOpen] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
 
@@ -49,23 +53,31 @@ export const SidebarSummaryBadge = ({ label, data, completedLabel = 'Completed' 
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <span
-          onMouseEnter={() => { cancelClose(); setOpen(true); }}
-          onMouseLeave={scheduleClose}
+      <PopoverAnchor asChild>
+        <Link
+          viewTransition
+          to={to}
+          tabIndex={-1}
           aria-hidden="true"
-          className={`shrink-0 min-w-[1.25rem] h-[1.125rem] px-1.5 rounded-full t-meta font-display font-bold flex items-center justify-center tabular-nums cursor-default ${
+          onClick={() => { cancelClose(); setOpen(false); onNavigate?.(); }}
+          onPointerEnter={(e: PointerEvent) => { if (e.pointerType === 'mouse') { cancelClose(); setOpen(true); } }}
+          onPointerLeave={scheduleClose}
+          className="flex min-h-10 shrink-0 items-center pointer-coarse:min-h-11"
+        >
+          <span className={`min-w-[1.25rem] h-[1.125rem] px-1.5 rounded-full t-meta font-display font-bold flex items-center justify-center tabular-nums ${
             data.overdue > 0
               ? 'bg-danger/10 text-danger'
               : 'bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-200'
           }`}
         >
-          {data.overdue > 0 ? data.overdue : data.due}
-        </span>
-      </PopoverTrigger>
+            {data.overdue > 0 ? data.overdue : data.due}
+          </span>
+        </Link>
+      </PopoverAnchor>
       <PopoverContent
         onMouseEnter={cancelClose}
         onMouseLeave={scheduleClose}
+        onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
         side="right"
         align="start"

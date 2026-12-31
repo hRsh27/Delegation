@@ -21,7 +21,6 @@ export const DraggableTicketCard = ({ ticket, onOpen, departmentName }: Draggabl
   return (
     <div
       ref={setNodeRef}
-      data-board-card={ticket.id}
       {...attributes}
       {...listeners}
       onPointerDownCapture={(e) => { pressOrigin.current = { x: e.clientX, y: e.clientY }; }}

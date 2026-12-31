@@ -1,4 +1,4 @@
-import { and, eq, lte, ne, sql } from "drizzle-orm"
+import { and, eq, isNull, lte, ne, sql } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { checklistDefinitions, checklistInstanceAssignees, checklistInstances } from "../../db/schema/index.js"
 import { AppError } from "../../utils/AppError.js"
@@ -26,6 +26,8 @@ export const assertNoSendBackBlock = async (
             eq(checklistInstances.verificationStatus, "REJECTED"),
             lte(checklistInstances.sentBackAt, new Date(now.getTime() - SEND_BACK_GRACE_MS)),
             ne(checklistInstances.id, instanceId),
+            // One in the recycle bin can't be opened to fix, so it holds nobody back.
+            isNull(checklistInstances.deletedAt),
             sql`NOT EXISTS (SELECT 1 FROM ${checklistDefinitions} d WHERE d.id = ${checklistInstances.definitionId} AND d.deletedAt IS NOT NULL)`,
         ))
         .limit(1)

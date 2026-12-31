@@ -32,7 +32,7 @@ export const LoginForm = () => {
   );
 
   return (
-    <AuthShell title="Welcome back" subtitle="Sign in to your account to continue.">
+    <AuthShell title="Sign in">
       {pendingCode ? (
         <LoginCodeStep challenge={pendingCode.challenge} emailHint={pendingCode.emailHint} onBack={() => { setPendingCode(null); mutation.reset(); }} />
       ) : (

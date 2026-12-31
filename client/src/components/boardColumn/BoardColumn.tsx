@@ -21,7 +21,6 @@ export const BoardColumn = ({ nodeRef, label, noun, count, overdueCount, icon, i
   <section
     ref={nodeRef}
     data-view-part="frame"
-    data-board-column={label}
     aria-label={`${label}, ${count} ${noun}${count === 1 ? '' : 's'}${overdueCount ? `, ${overdueCount} overdue` : ''}`}
     className={cn(BOARD_COLUMN_CLASS, fillsRow && 'xl:min-w-0', isOver ? BOARD_COLUMN_OVER : BOARD_COLUMN_IDLE)}
   >
@@ -43,7 +42,7 @@ export const BoardColumn = ({ nodeRef, label, noun, count, overdueCount, icon, i
           className="bg-danger/10 tabular-nums shrink-0"
         >
           <AlertTriangle size={12} strokeWidth={2.5} />
-          <RollingCount value={overdueCount} />
+          {overdueCount}
         </Badge>
       )}
     </div>

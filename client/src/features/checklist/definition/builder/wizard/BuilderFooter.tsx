@@ -60,6 +60,8 @@ export const BuilderFooter = ({
 }: Props) => {
   const embedded = useEmbeddedBuilder();
   const isLast = step === stepCount - 1;
+  // The main button already says "Save as draft" when nobody is picked; a second draft button beside it only confuses.
+  const showSaveDraft = !isEditing && !(isLast && canSubmit && !hasPeople);
   const saveState: SaveState = isSaving || isSavingDraft ? 'saving' : isDirty ? 'dirty' : 'saved';
   return (
     <div
@@ -99,7 +101,7 @@ export const BuilderFooter = ({
 
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {isEditing && <span className={cn(isLast && 'max-[22.5rem]:hidden')}><SaveStatus state={saveState} /></span>}
-        {!isEditing && (
+        {showSaveDraft && (
           <Button
             type="button"
             variant="outline"

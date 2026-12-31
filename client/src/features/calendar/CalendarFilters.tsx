@@ -6,7 +6,7 @@ const FILTERS: { key: CalendarFilterKey; label: string; short?: string; icon: Lu
   { key: 'checklist', label: 'Checklists', icon: CALENDAR_ITEM_ICON.checklist, tone: 'bg-solid-checklist' },
   { key: 'ticket', label: 'Tickets', icon: CALENDAR_ITEM_ICON.ticket, tone: 'bg-solid-ticket' },
   { key: 'delegation', label: 'Delegations', short: 'Delegation', icon: CALENDAR_ITEM_ICON.delegation, tone: 'bg-solid-delegation' },
-  { key: 'todo', label: 'To-Dos', icon: CALENDAR_ITEM_ICON.todo, tone: 'bg-solid-todo' },
+  { key: 'todo', label: 'To-dos', icon: CALENDAR_ITEM_ICON.todo, tone: 'bg-solid-todo' },
   { key: 'event', label: 'Events', icon: CalendarClock, tone: 'bg-solid-muted' },
 ];
 
