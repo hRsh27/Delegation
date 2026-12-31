@@ -370,9 +370,12 @@ export type AuditCounts = {
 /** One audit at one store, with how it went over the chosen days. */
 export type AuditBoardEntry = AuditCounts & { definitionId: string; storeId: string; name: string; storeName: string; latestDay: string };
 
-export type ApprovalResponseStatus = 'pending' | 'approved' | 'sent_back';
+export type ApprovalResponseStatus = 'pending' | 'approved' | 'sent_back' | 'missed';
 
 export type ApprovalCounts = { total: number; pending: number; approved: number; sentBack: number };
+
+/** `missed` is not in the total, since nothing came in. Only Admin and PC are told. */
+export type ResponseCounts = ApprovalCounts & { missed: number };
 
 /** One checklist at one store, with how many responses came in and how many still wait for the viewer. */
 export type ApprovalBoardEntry = ApprovalCounts & { definitionId: string; storeId: string; name: string; storeName: string; latestDay: string; lastSentAt: string | null };
@@ -382,7 +385,7 @@ export type ApprovalResponse = ChecklistInstance & { canDecide: boolean };
 
 export type ApprovalResponsesPage = {
   data: ApprovalResponse[];
-  meta: ChecklistInstancePage & { checklist: { name: string; storeName: string } | null; counts: ApprovalCounts };
+  meta: ChecklistInstancePage & { checklist: { name: string; storeName: string } | null; counts: ResponseCounts };
 };
 
 export type ChecklistInstanceSummary = {
@@ -752,11 +755,12 @@ export const checklistInstanceApi = {
       `/checklist-instances/admin/recycle${buildQuery({ ...filter })}`,
     ),
 
-  cleanupChecklists: () =>
-    apiFetch<ApiResponse<CleanupChecklist[]>>('/checklist-instances/admin/test-runs/checklists').then(r => r.data),
+  cleanupChecklists: (kind?: CleanupKind) =>
+    apiFetch<ApiResponse<CleanupChecklist[]>>(`/checklist-instances/admin/test-runs/checklists${buildQuery({ kind })}`).then(r => r.data),
 
   cleanupPeople: (filter: Omit<TestRunFilter, 'userIds'>) => {
     const params = new URLSearchParams();
+    if (filter.kind) params.set('kind', filter.kind);
     if (filter.definitionIds?.length) params.set('definitionIds', filter.definitionIds.join(','));
     if (filter.storeId) params.set('storeId', filter.storeId);
     if (filter.departmentId) params.set('departmentId', filter.departmentId);
@@ -914,7 +918,9 @@ export const checklistItemHistoryApi = {
     apiFetch<ApiResponse<ChecklistItemPrevious | null>>(`/checklist-instances/${instanceId}/items/${itemId}/previous`),
 };
 
-export type TestRunFilter = { userIds?: string[]; definitionIds?: string[]; storeId?: string; departmentId?: string; fromDate?: string; toDate?: string };
+export type CleanupKind = 'checklists' | 'audits';
+
+export type TestRunFilter = { kind?: CleanupKind; userIds?: string[]; definitionIds?: string[]; storeId?: string; departmentId?: string; fromDate?: string; toDate?: string };
 
 export type RecycledRun = {
   id: string;

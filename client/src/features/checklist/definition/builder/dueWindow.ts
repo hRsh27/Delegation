@@ -1,5 +1,5 @@
 import type { ChecklistRecurrence } from '../../../../api/checklistDefinitions';
-import { RECURRENCE_REGISTRY } from '../../recurrenceRegistry';
+import { RECURRENCE_REGISTRY, defaultDayWindow } from '../../recurrenceRegistry';
 import { ordinalDay } from '../../../../components/monthDayPicker';
 
 export const MAX_EARLY_LATE_DAYS = 30;
@@ -27,12 +27,22 @@ export const earlySentence = (earlyDays: number): string => pick(EARLY_TEXT, ear
 
 export const dueWindowSentence = (earlyDays: number, lateDays: number): string => `${earlySentence(earlyDays)}. ${pick(LATE_TEXT, lateDays)}`;
 
-export const staysOpenSentence = (recurrence: ChecklistRecurrence): string =>
-  `Open any day until it is submitted. The next one opens ${RECURRENCE_REGISTRY[recurrence].nextOpens}`;
+export const cycleOf = (recurrence: ChecklistRecurrence): string => (recurrence === 'WEEKLY' ? 'week' : 'month');
 
-/** Under the switch, in the builder and in bulk create. */
-export const staysOpenHint = (recurrence: ChecklistRecurrence, on: boolean): string =>
-  on ? `${staysOpenSentence(recurrence)}.` : 'Turn on when there is no fixed day.';
+/** How long an audit with no fixed day can still be filled once its week or month is over. */
+export const auditLateText = (recurrence: ChecklistRecurrence): string => `${days(defaultDayWindow(recurrence).lateDays)} after the ${cycleOf(recurrence)}`;
+
+/** An audit with no fixed day closes a few days after its week or month. A checklist waits until it is submitted. */
+export const staysOpenSentence = (recurrence: ChecklistRecurrence, isAudit: boolean): string =>
+  isAudit
+    ? `Open any day of the ${cycleOf(recurrence)} and until ${auditLateText(recurrence)}. Not done by then, it is missed`
+    : `Open any day until it is submitted. The next one opens ${RECURRENCE_REGISTRY[recurrence].nextOpens}`;
+
+/** The switch, in the builder and in bulk create. */
+export const staysOpenLabel = (isAudit: boolean): string => (isAudit ? 'No fixed day' : 'Stays open until done');
+
+export const staysOpenHint = (recurrence: ChecklistRecurrence, on: boolean, isAudit: boolean): string =>
+  on ? `${staysOpenSentence(recurrence, isAudit)}.` : 'Turn on when there is no fixed day.';
 
 export const criticalSentence = (headGraceDays: number): string =>
   headGraceDays > 0

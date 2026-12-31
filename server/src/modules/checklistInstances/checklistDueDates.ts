@@ -3,7 +3,7 @@ import { z } from "zod"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
 import { checklistDefinitionAssignees, checklistDefinitions } from "../../db/schema/index.js"
-import { staysOpenFor } from "../checklistDefinitions/lateWindow.js"
+import { openLateDays, staysOpenFor } from "../checklistDefinitions/lateWindow.js"
 import { dueDaysBetween, openCyclesBetween } from "../../utils/period.js"
 
 const MAX_RANGE_DAYS = 62
@@ -26,6 +26,7 @@ export const myDueDates = async (userId: string, from: string, to: string) => {
         earlyDays: checklistDefinitions.earlyDays,
         lateDays: checklistDefinitions.lateDays,
         staysOpen: checklistDefinitions.staysOpen,
+        scoringMode: checklistDefinitions.scoringMode,
     })
         .from(checklistDefinitions)
         .innerJoin(checklistDefinitionAssignees, and(eq(checklistDefinitionAssignees.definitionId, checklistDefinitions.id), eq(checklistDefinitionAssignees.userId, userId)))
@@ -37,7 +38,7 @@ export const myDueDates = async (userId: string, from: string, to: string) => {
     const offset = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES
     return rows.flatMap((row) => {
         const due = staysOpenFor(row.recurrence, row)
-            ? openCyclesBetween(row.recurrence, row.startDate, offset, from, to).map((cycle) => ({ ...cycle, lateDays: 0 }))
+            ? openCyclesBetween(row.recurrence, row.startDate, offset, from, to).map((cycle) => ({ ...cycle, lateDays: openLateDays(row.recurrence, row.scoringMode) }))
             : dueDaysBetween(row.recurrence, row.startDate, offset, row.occurrenceDays ?? null, from, to).map((dueOn) => ({ dueOn, earlyDays: row.earlyDays, lateDays: row.lateDays }))
         return due.map((day) => ({ definitionId: row.id, name: row.name, recurrence: row.recurrence, ...day }))
     })

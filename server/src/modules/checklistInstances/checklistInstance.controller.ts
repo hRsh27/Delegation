@@ -1,9 +1,10 @@
 import type { Request, Response } from "express"
 import { checklistInstanceService, type InstanceRecurrence, type InstanceVerificationStatus } from "./checklistInstance.service.js"
-import { setChecklistInstanceItemDoneSchema, verifyChecklistInstanceSchema, sendBackChecklistInstanceSchema, revokeChecklistInstanceSchema, waiveChecklistItemSchema, completeAllChecklistSchema, snoozeAlarmSchema, raiseChecklistTicketSchema, checklistInstanceComplianceReportQuerySchema, checklistInstanceByStoreReportQuerySchema, checklistInstanceScoreRunsQuerySchema, listChecklistInstancesQuerySchema, listPendingVerificationQuerySchema, approvalBoardQuerySchema, approvalResponsesQuerySchema, periodReportQuerySchema, decisionsQuerySchema, summaryQuerySchema, testRunPreviewSchema, testRunDeleteSchema, testRunPeopleSchema, deleteRunSchema, recycledRunsQuerySchema } from "./checklistInstance.validation.js"
+import { setChecklistInstanceItemDoneSchema, verifyChecklistInstanceSchema, sendBackChecklistInstanceSchema, revokeChecklistInstanceSchema, waiveChecklistItemSchema, completeAllChecklistSchema, snoozeAlarmSchema, raiseChecklistTicketSchema, checklistInstanceComplianceReportQuerySchema, checklistInstanceByStoreReportQuerySchema, checklistInstanceScoreRunsQuerySchema, listChecklistInstancesQuerySchema, listPendingVerificationQuerySchema, approvalBoardQuerySchema, approvalResponsesQuerySchema, periodReportQuerySchema, decisionsQuerySchema, summaryQuerySchema, testRunPreviewSchema, testRunDeleteSchema, testRunPeopleSchema, testRunChecklistsSchema, missedRunsQuerySchema, deleteRunSchema, recycledRunsQuerySchema } from "./checklistInstance.validation.js"
 import { dayRange, deleteRun, deleteTestRuns, peopleForCleanup, previewTestRuns, runChecklistsForCleanup, restoreRun, listRecycledRuns, purgeRun } from "./checklistRunDeletion.js"
 import { lateWithHead } from "./checklistInstanceQueries.js"
 import { approvalBoard, approvalResponses } from "./checklistApprovalBoard.js"
+import { missedRuns } from "./checklistMissedList.js"
 import { myRingingAlarms, snoozeAlarm } from "./checklistAlarm.js"
 import { dueDatesQuerySchema, myDueDates } from "./checklistDueDates.js"
 import { upcomingChecklists, upcomingQuerySchema } from "./checklistUpcoming.js"
@@ -133,6 +134,10 @@ export const checklistInstanceController = {
         res.json({ success: true, ...(await checklistInstanceService.decisions(req.user!, query)) })
     }),
 
+    missedRuns: asyncHandler(async (req: Request, res: Response) => {
+        res.json({ success: true, ...(await missedRuns(missedRunsQuerySchema.parse(req.query))) })
+    }),
+
     reopenApproval: asyncHandler(async (req: Request, res: Response) => {
         const instance = await checklistInstanceService.reopenApproval(routeParam(req, "id"), req.user!)
         res.json({ success: true, data: instance })
@@ -249,12 +254,12 @@ export const checklistInstanceController = {
     }),
 
     cleanupChecklists: asyncHandler(async (req: Request, res: Response) => {
-        res.json({ success: true, data: await runChecklistsForCleanup(req.user!) })
+        res.json({ success: true, data: await runChecklistsForCleanup(req.user!, testRunChecklistsSchema.parse(req.query).kind) })
     }),
 
     cleanupPeople: asyncHandler(async (req: Request, res: Response) => {
-        const { definitionIds, storeId, departmentId, fromDate, toDate } = testRunPeopleSchema.parse(req.query)
-        res.json({ success: true, data: await peopleForCleanup({ definitionIds, storeId, departmentId, ...dayRange(fromDate, toDate) }, req.user!) })
+        const { fromDate, toDate, ...rest } = testRunPeopleSchema.parse(req.query)
+        res.json({ success: true, data: await peopleForCleanup({ ...rest, ...dayRange(fromDate, toDate) }, req.user!) })
     }),
 
     previewTestRuns: asyncHandler(async (req: Request, res: Response) => {

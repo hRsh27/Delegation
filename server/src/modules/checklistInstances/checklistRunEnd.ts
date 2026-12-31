@@ -1,7 +1,7 @@
 import { AppError } from "../../utils/AppError.js"
 import { isAdminOrPc } from "../../utils/roles.js"
 import { clockParts } from "../../utils/clock.js"
-import { END_OF_DAY_CUTOFF, isOvernightWindow } from "../checklistDefinitions/lateWindow.js"
+import { END_OF_DAY_CUTOFF, isOvernightWindow, neverCloses } from "../checklistDefinitions/lateWindow.js"
 import { runNoun } from "./runNoun.js"
 
 
@@ -39,7 +39,7 @@ export const runDeadlineMs = (run: Pick<RunEndInput, "periodStart" | "periodEnd"
 const toMs = (now: Date | number) => (typeof now === "number" ? now : now.getTime())
 
 export const runClosingMs = (run: Pick<RunEndInput, "periodStart" | "periodEnd" | "cutoffTime" | "opensTime" | "lateUntilTime" | "lateDays" | "staysOpen">, offsetMinutes: number): number => {
-    if (run.staysOpen) return NEVER_CLOSES_MS
+    if (neverCloses(run)) return NEVER_CLOSES_MS
     const deadline = runDeadlineMs(run, offsetMinutes)
     if (run.lateDays) return deadline + run.lateDays * DAY_MS
     if (!run.lateUntilTime || !run.cutoffTime) return deadline

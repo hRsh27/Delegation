@@ -1023,6 +1023,13 @@
       "when": 1796461200000,
       "tag": "0145_audit_left_out",
       "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "5",
+      "when": 1796547600000,
+      "tag": "0146_audit_closes_when_late",
+      "breakpoints": true
     }
   ]
 }

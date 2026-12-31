@@ -20,7 +20,7 @@ import { notificationService } from "../notifications/notification.service.js"
 import { ticketService } from "../tickets/ticket.service.js"
 import { assertRunOpenForUser } from "./checklistMissedRun.js"
 import { canWorkEndedRun, isRunEnded, runClosedMessage, runClosingMs } from "./checklistRunEnd.js"
-import { alreadyInMessage, isFinishedOnMarks, runNoun } from "./runNoun.js"
+import { alreadyInMessage, isAuditRun, isFinishedOnMarks, runNoun } from "./runNoun.js"
 import { auditService } from "../audit/audit.service.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import type { VerifyChecklistInstanceInput, RaiseChecklistTicketInput } from "./checklistInstance.validation.js"
@@ -48,7 +48,7 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
     await assertCanFill(instanceRow, assigneeIds, user)
     const runOpenCheck = assertRunOpenForUser(instanceRow.id, user)
     runOpenCheck.catch(() => undefined)
-    assertInstanceEditable(instanceRow, user)
+    await assertInstanceEditable(instanceRow, user)
     await runOpenCheck
     if (!isDone && item.isDone && !canWorkEndedRun(user)
         && isRunEnded({ ...instanceRow, totalItems: 1, doneItems: 0 }, Date.now(), env.CHECKLIST_TIMEZONE_OFFSET_MINUTES)
@@ -57,7 +57,7 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
     }
 
     // assertCanFill let them in, so whoever is here may also change their mind before submitting.
-    const run = { verificationStatus: instanceRow.verificationStatus, assigneeIds: fillersOf(assigneeIds, user) }
+    const run = { verificationStatus: instanceRow.verificationStatus, scoringMode: instanceRow.scoringMode, assigneeIds: fillersOf(assigneeIds, user) }
     if (!isDone && item.isDone && !canReopenItem(item, user, run)) {
         throw AppError.forbidden("This step is already done. Only an admin can reopen it.")
     }
@@ -169,7 +169,7 @@ export const setItemDone = async (itemId: string, isDone: boolean, user: AccessT
         // The run is held first, so an answer can't slip in while someone else is submitting it.
         const [now] = await tx.select({ verificationStatus: checklistInstances.verificationStatus, scoringMode: checklistInstances.scoringMode, verifiedAt: checklistInstances.verifiedAt })
             .from(checklistInstances).where(eq(checklistInstances.id, instanceRow.id)).limit(1).for("update")
-        if (now) assertInstanceEditable(now, user)
+        if (now) await assertInstanceEditable({ ...now, id: instanceRow.id }, user)
         const [fresh] = await tx.select().from(checklistInstanceItems).where(eq(checklistInstanceItems.id, itemId)).limit(1).for("update")
         if (!fresh) throw AppError.notFound("Checklist item not found.")
 
@@ -295,7 +295,9 @@ export const submit = async (id: string, user: AccessTokenPayload) => {
     const assigneeIds = assigneeLinks.map((l) => l.userId)
     await assertCanFill(instance, assigneeIds, user)
     if (user.role === "PC" && !assigneeIds.includes(user.sub)) {
-        throw AppError.forbidden(`Only the people filling this ${runNoun(instance)} can submit it.`)
+        // A PC approves checklists, so the people on one send it in themselves. An audit is done once it is sent in.
+        if (!isAuditRun(instance)) throw AppError.forbidden("Only the people filling this checklist can submit it.")
+        await assertCoordinatorRunReviewer(id, user)
     }
 
     await assertRunOpenForUser(id, user)

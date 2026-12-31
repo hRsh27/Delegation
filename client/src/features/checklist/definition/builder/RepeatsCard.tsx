@@ -9,7 +9,8 @@ import { ChoiceTiles } from './ChoiceTile';
 import { ScheduleNote } from './ScheduleNote';
 import { pickLatest } from './pickLatest';
 import { SettingSwitch } from './SettingRow';
-import { staysOpenHint } from './dueWindow';
+import { useAuditBuilder } from './embeddedBuilder';
+import { staysOpenHint, staysOpenLabel } from './dueWindow';
 
 const RECURRENCE_ICON: Record<ChecklistRecurrence, LucideIcon> = {
   DAILY: Sun,
@@ -48,6 +49,7 @@ interface RepeatsCardProps {
 export const RepeatsCard = ({
   recurrence, onRecurrenceChange, activeWeekdays, onActiveWeekdaysChange, occurrenceDays, onOccurrenceDaysChange, staysOpen, onStaysOpenChange, tone,
 }: RepeatsCardProps) => {
+  const isAudit = useAuditBuilder();
   const { picker } = RECURRENCE_REGISTRY[recurrence];
   const left = PICKER_SIZE - occurrenceDays.length;
   const pickMore = left > 0 && `Pick ${left === PICKER_SIZE ? 'two' : 'one more'}`;
@@ -97,8 +99,8 @@ export const RepeatsCard = ({
         <div className="-mb-3 mt-1">
           <SettingSwitch
             id="schedule-stays-open"
-            label="Stays open until done"
-            hint={staysOpenHint(recurrence, staysOpen)}
+            label={staysOpenLabel(isAudit)}
+            hint={staysOpenHint(recurrence, staysOpen, isAudit)}
             checked={staysOpen}
             onChange={onStaysOpenChange}
           />

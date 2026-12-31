@@ -4,19 +4,20 @@ import { haptic } from '../../../lib/haptics';
 import { useRefreshOnNewDay } from '../useRefreshOnNewDay';
 import { useParams, useNavigate, useSearchParams } from 'react-router';
 import { useGoBack } from '../../../lib/historyBack';
-import { ArrowDown, ArrowLeft, CheckCheck, ClipboardCheck, ShieldQuestion, CornerUpLeft, Pencil, Clock, ClipboardX, ListTodo, RotateCcw, History } from 'lucide-react';
+import { ArrowDown, ArrowLeft, CheckCheck, ClipboardCheck, ShieldQuestion, CornerUpLeft, Pencil, Clock, ClipboardX, ListTodo, RotateCcw, History, Trash2 } from 'lucide-react';
+import { DeleteReasonDialog } from './DeleteReasonDialog';
 import { RunActivityDialog } from './RunActivityDialog';
 import { useMyExtraWorkingDaysQuery } from '../../admin/holidays/hook';
 import { cn } from '@/lib/utils';
 import {
   Button, CardMenu, EmptyState, IconChip, InlineError, NoticeBanner, PANEL_CLASS, Skeleton, SlidingTabs, StatusChip, VerificationNoteBanner, ApprovalStatusChip, VerifiedByChip, VerifiedAtChip, type DropdownAction, type SlidingTabOption } from '../../../components';
-import { useChecklistInstanceQuery, useRevokeChecklistSubmissionMutation } from '../hook';
+import { useChecklistInstanceQuery, useDeleteChecklistRunMutation, useRevokeChecklistSubmissionMutation } from '../hook';
 import { FillerCanChangeContext } from './useCanReopen';
 import { takeBackMsLeft } from './revokeWindow';
 import { runHasResponses, useResetRun } from './useResetRun';
 import { useReviewDraft } from '../../verification/useReviewDraft';
 import { canCompleteAllRun, canSelfCompleteAllRun, canWaiveRun } from './canWaive';
-import { answerRightsOf } from './answerRights';
+import { answerRightsOf, worksOnAudit } from './answerRights';
 import { NO_MARKS_TEXT, marksOptions, type MarksShow } from './marksFilter';
 import { AuditScorePanel, AuditSectionHeading } from './AuditScorePanel';
 import { finishesOnMarks, isFinishedOnMarks, isPointsScored, markStateOf, runNoun, sectionPoints, sectionStarting } from '../pointsScore';
@@ -147,6 +148,8 @@ export const ChecklistInstanceDetail = () => {
   useLayoutEffect(() => { if (listFinished) closeGroup(); }, [listFinished]);
   const [editAnswers, setEditAnswers] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const removeRun = useDeleteChecklistRunMutation();
   const goBackAfterDecision = useGoBack(user?.role === 'ADMIN' || user?.role === 'PC' ? '/verify' : '/checklists/approvals', { replace: true });
   const resetRun = useResetRun();
   const takeBack = useRevokeChecklistSubmissionMutation();
@@ -218,11 +221,15 @@ export const ChecklistInstanceDetail = () => {
     !!user && (user.role === 'ADMIN' || !instance.assigneeIds.includes(user.id)) && (isAdminOrPC || reviewsThis || decidesAsHead);
   const rights = answerRightsOf(user?.role);
   const canWork = canWorkRaw;
-  const answersLocked = isLocked && !rights.whenApproved;
+  const finishedOnMarks = isFinishedOnMarks(instance);
+  const onAudit = worksOnAudit(user?.role, instance);
+  // Admin and PC correct a finished audit right on its page, with undo, and nothing to take back first.
+  const correctsFinished = onAudit && finishedOnMarks && canWork;
+  const answersLocked = isLocked && !rights.whenApproved && !correctsFinished;
   const notYetOpen = isInstanceNotYetOpen(instance);
   const photosMissing = photosMissingOf(instance.items);
   const canSubmit =
-    (isAdmin || isMine || completesAsHead) && canWork && isComplete && !notYetOpen &&
+    (isAdmin || isMine || completesAsHead || onAudit) && canWork && isComplete && !notYetOpen &&
     (instance.verificationStatus === 'NOT_SUBMITTED' || instance.verificationStatus === 'REJECTED') &&
     photosMissing.count === 0;
   const resubmit = instance.verificationStatus === 'REJECTED';
@@ -237,7 +244,7 @@ export const ChecklistInstanceDetail = () => {
   // A run whose every question is not applicable still has to be handed in, so it counts as fillable too.
   const filling = canWork && !answersLocked && instance.items.length > 0;
   // Once a run is handed in with nothing left to add, the side column has no job and the questions take its room.
-  const showAside = filling && (!isSubmittedStatus(instance.verificationStatus) || left > 0 || photosMissing.count > 0);
+  const showAside = filling && (!isSubmittedStatus(instance.verificationStatus) || left > 0 || photosMissing.count > 0 || correctsFinished);
   // A uniform audit with a boys' and a girls' list asks which one first, then shows only that one.
   const groups = filling && !isSubmittedStatus(instance.verificationStatus) ? checkGroup.groups : [];
   const choosing = groups.length > 0;
@@ -296,7 +303,6 @@ export const ChecklistInstanceDetail = () => {
     if (!rowInView(id)) goToQuestion(id);
   };
   const verificationNote = instance.verificationNote;
-  const finishedOnMarks = isFinishedOnMarks(instance);
   const showBanners =
     completesAsHead ||
     inLateWindow ||
@@ -326,10 +332,11 @@ export const ChecklistInstanceDetail = () => {
   };
   const lateChip = inLateWindow ? <LateCountdownChip instance={instance} now={now} /> : null;
   // The person filling it may change any answer until they submit; after that, for 30 minutes, they take it back first.
-  const fillerCanChange = (isMine || completesAsHead) && instance.verificationStatus === 'NOT_SUBMITTED' && canWork && !answersLocked;
+  const fillerCanChange = (isMine || completesAsHead || onAudit) && instance.verificationStatus === 'NOT_SUBMITTED' && canWork && !answersLocked;
+  const showsUndo = isAudit && (fillerCanChange || correctsFinished);
   const changeMsLeft = takeBackMsLeft(instance, user?.id, now);
   const changeMinutesLeft = Math.max(1, Math.ceil(changeMsLeft / 60_000));
-  const changeAnswers = changeMsLeft > 0 && (
+  const changeAnswers = changeMsLeft > 0 && !correctsFinished && (
     <span className="flex flex-wrap items-center justify-between gap-2 pt-2">
       <span className="t-meta text-text-secondary">
         Spotted a mistake? You can change answers for {changeMinutesLeft} more {changeMinutesLeft === 1 ? 'minute' : 'minutes'}, then submit again.
@@ -357,7 +364,20 @@ export const ChecklistInstanceDetail = () => {
     { label: 'Edit template', hint: 'Changes apply to future runs, not this one', icon: Pencil, onClick: () => navigate(`/admin/scheduled-checklists/builder/${instance.definitionId}`, { viewTransition: true }) },
     { label: 'Activity', hint: 'Who answered or changed what', icon: History, onClick: () => setActivityOpen(true) },
     ...(canReset ? [{ label: 'Reset answers', hint: 'Clears every answer, remark and photo', icon: RotateCcw, variant: 'destructive' as const, separatorBefore: true, onClick: () => void resetRun.run(instance) }] : []),
+    ...(isAudit ? [{ label: 'Delete this audit', hint: 'Its marks stop counting', icon: Trash2, variant: 'destructive' as const, separatorBefore: !canReset, onClick: () => setDeleting(true) }] : []),
   ];
+
+  const deleteDialog = deleting && (
+    <DeleteReasonDialog
+      title="Delete this audit?"
+      description="Its answers, photos and marks stop counting for everyone. An admin can bring it back from the recycle bin."
+      confirmLabel="Delete"
+      placeholder="For example: filled twice by mistake"
+      isDeleting={removeRun.isPending}
+      onDelete={(reason) => removeRun.mutate({ id: instance.id, reason }, { onSuccess: goBackToList })}
+      onClose={() => setDeleting(false)}
+    />
+  );
 
   // A submitted run reads like the approval queue for everyone but the people who filled it.
   const filledItSelf = isMine || instance.submittedBy === user?.id;
@@ -384,6 +404,7 @@ export const ChecklistInstanceDetail = () => {
           ) : undefined}
         />
         {completedPopup}
+        {deleteDialog}
         {isAdminOrPC && <RunActivityDialog open={activityOpen} onClose={() => setActivityOpen(false)} instanceId={instance.id} items={instance.items} />}
       </div>
     );
@@ -473,7 +494,7 @@ export const ChecklistInstanceDetail = () => {
             <p className="t-meta font-display text-text-muted">
               {left} {left === 1 ? 'question is' : 'questions are'} still open.
             </p>
-            <CompleteAllAction instanceId={instance.id} openCount={left} onDone={isAudit ? onSubmitted : undefined} />
+            <CompleteAllAction instanceId={instance.id} noun={noun} openCount={left} onDone={isAudit ? onSubmitted : undefined} />
           </div>
         )}
       </div>
@@ -648,8 +669,8 @@ export const ChecklistInstanceDetail = () => {
               onNext={left > 0 ? goToNext : undefined}
               onGoToPhoto={goToQuestion}
               late={isAudit ? null : lateChip}
-              selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={onSubmitted} /> : undefined}
-              history={isAudit && fillerCanChange && <UndoRedoButtons runId={instance.id} onShow={showChanged} />}
+              selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} noun={noun} openCount={left} onDone={onSubmitted} /> : undefined}
+              history={showsUndo && <UndoRedoButtons runId={instance.id} onShow={showChanged} />}
             />
           )}
 
@@ -667,13 +688,14 @@ export const ChecklistInstanceDetail = () => {
             submit={submit}
             onNext={filling && left > 0 ? goToNext : undefined}
             onGoToPhoto={goToQuestion}
-            selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} openCount={left} onDone={onSubmitted} /> : undefined}
-            history={isAudit && fillerCanChange && <UndoRedoButtons runId={instance.id} onShow={showChanged} labelled />}
+            selfCompleteAll={showSelfCompleteAll ? <SelfCompleteAllAction instanceId={instance.id} noun={noun} openCount={left} onDone={onSubmitted} /> : undefined}
+            history={showsUndo && <UndoRedoButtons runId={instance.id} onShow={showChanged} labelled />}
           />
         )}
       </div>
     </div>
     {completedPopup}
+    {deleteDialog}
     {isAdminOrPC && (
       <RunActivityDialog open={activityOpen} onClose={() => setActivityOpen(false)} instanceId={instance.id} items={instance.items} />
     )}

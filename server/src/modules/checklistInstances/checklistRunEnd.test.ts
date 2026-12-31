@@ -273,4 +273,11 @@ describe("a run that stays open", () => {
         expect(runPhase(run, yearLater, IST)).toBe("late")
         expect(isRunEnded(run, yearLater, IST)).toBe(false)
     })
+
+    it("closes once its late days are over, when it has any", () => {
+        const audit = { ...run, lateDays: 3 }
+        expect(runPhase(audit, utc("2026-10-15T10:00:00").getTime(), IST)).toBe("late")
+        expect(isRunEnded(audit, utc("2026-10-15T10:00:00").getTime(), IST)).toBe(false)
+        expect(runPhase(audit, utc("2026-10-15T19:00:00").getTime(), IST)).toBe("closed")
+    })
 })
