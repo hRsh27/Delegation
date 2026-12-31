@@ -56,6 +56,12 @@ const startOf = (kind: PeriodBucketKind, day: string) =>
 const endOf = (kind: PeriodBucketKind, start: string) =>
     kind === "day" ? start : kind === "week" ? addDays(start, 6) : kind === "month" ? monthEndOf(start) : kind === "quarter" ? quarterEndOf(start) : `${start.slice(0, 4)}-12-31`
 
+/** The whole day, week, month, quarter or year that `day` falls in. */
+export const periodAround = (kind: PeriodBucketKind, day: string): { from: string; to: string } => {
+    const from = startOf(kind, day)
+    return { from, to: endOf(kind, from) }
+}
+
 const labelOf = (kind: PeriodBucketKind, start: string, end: string) => {
     if (kind === "day") return shortDay(start)
     if (kind === "week") return weekLabel(start, end)

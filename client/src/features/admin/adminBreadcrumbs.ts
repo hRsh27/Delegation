@@ -14,6 +14,7 @@ const FILL_REPORT_CRUMB: Record<string, string> = { departments: 'Departments', 
 const fillViewCrumb = (pathname: string, search: string): string | null => {
   if (pathname === '/team/fill/compliance') return 'Compliance';
   const params = new URLSearchParams(search);
+  if (params.get('by') === 'person') return 'By person';
   if (params.get('by') !== 'checklist') return null;
   return FILL_REPORT_CRUMB[params.get('report') ?? ''] ?? 'By checklist';
 };
