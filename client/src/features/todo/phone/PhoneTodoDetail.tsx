@@ -10,7 +10,7 @@ import { useDeleteTodoMutation, useUpdateTodoMutation } from '../hook';
 import { addedLabel } from '../todoDate';
 import { isOverdueTodo } from '../todoQuickFilters';
 import { PhoneTodoFields, PhoneTodoText } from './PhoneTodoFields';
-import { PhoneTodoFrame } from './PhoneTodoFrame';
+import { PhonePage } from '../../tasks/phone/PhonePage';
 import { useCompleteTodo } from './useCompleteTodo';
 import type { Todo } from '../../../api/todos';
 
@@ -59,7 +59,7 @@ export const PhoneTodoDetail = ({ todo, onClose }: PhoneTodoDetailProps) => {
   };
 
   return (
-    <PhoneTodoFrame
+    <PhonePage
       title="To-do"
       description="Changes save by themselves."
       leave="back"
@@ -96,6 +96,6 @@ export const PhoneTodoDetail = ({ todo, onClose }: PhoneTodoDetailProps) => {
         canCreateLabels={user?.role === 'ADMIN' || user?.role === 'PC'}
       />
       <p className="px-1 t-meta text-text-muted">{addedLabel(todo.createdAt)}. Only you see your to-dos.</p>
-    </PhoneTodoFrame>
+    </PhonePage>
   );
 };

@@ -7,7 +7,7 @@ import { taskScore } from '../../../lib/itemScore';
 import { taskAssigneeIds } from '../cardFields';
 import { taskCode } from '../taskDisplay';
 import { TaskProgress } from '../TaskProgress';
-import { PhoneChecklist } from './PhoneChecklist';
+import { PhoneTaskChecklist } from './PhoneTaskChecklist';
 import { PhoneTaskFacts } from './PhoneTaskFacts';
 import { PhoneTaskSummary } from './PhoneTaskSummary';
 
@@ -43,7 +43,7 @@ export const PhoneTaskBody = ({
       <div className={SECTION_CLASS}>{notes}</div>
 
       {task.checklists?.map((checklist) => (
-        <PhoneChecklist
+        <PhoneTaskChecklist
           key={checklist.id}
           checklist={checklist}
           taskId={task.id}

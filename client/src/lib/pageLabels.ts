@@ -1,4 +1,4 @@
-const PAGE_LABELS: { pattern: RegExp; label: string }[] = [
+const PAGE_LABELS: { pattern: RegExp; label: string; phoneLabel?: string }[] = [
   { pattern: /^\/$/, label: 'Home' },
   { pattern: /^\/tasks\/smart/, label: 'Smart delegations' },
   { pattern: /^\/tasks\/team/, label: 'Team delegations' },
@@ -6,6 +6,7 @@ const PAGE_LABELS: { pattern: RegExp; label: string }[] = [
   { pattern: /^\/tasks\/archived/, label: 'Archived delegations' },
   { pattern: /^\/tasks/, label: 'Delegations' },
   { pattern: /^\/tickets\/approvals/, label: 'Team approvals' },
+  { pattern: /^\/tickets\/turnaround/, label: 'Tickets', phoneLabel: 'Ticket speed' },
   { pattern: /^\/tickets/, label: 'Tickets' },
   { pattern: /^\/todo/, label: 'To-do' },
   { pattern: /^\/work/, label: 'Work list' },
@@ -34,4 +35,8 @@ const PAGE_LABELS: { pattern: RegExp; label: string }[] = [
   { pattern: /^\/admin/, label: 'Admin' },
 ];
 
-export const getPageLabel = (pathname: string): string | undefined => PAGE_LABELS.find((p) => p.pattern.test(pathname))?.label;
+const findPage = (pathname: string) => PAGE_LABELS.find((p) => p.pattern.test(pathname));
+
+export const getPageLabel = (pathname: string): string | undefined => findPage(pathname)?.label;
+
+export const getPhonePageLabel = (pathname: string): string | undefined => findPage(pathname)?.phoneLabel ?? findPage(pathname)?.label;

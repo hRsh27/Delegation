@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
-import type { Task } from '../../api/task';
 
-type Status = Task['status'];
+/** The status of a delegation or a ticket. Their ids never clash, so both are kept here. */
+type Status = string;
 
 interface HeldMove {
   to: Status;
@@ -68,7 +68,7 @@ const getStatuses = () => statuses;
 
 export const useHeldStatuses = () => useSyncExternalStore(subscribe, getStatuses);
 
-export const withHeldStatus = (task: Task, heldStatuses: ReadonlyMap<string, Status>): Task => {
-  const status = heldStatuses.get(task.id);
-  return status && status !== task.status ? { ...task, status } : task;
+export const withHeldStatus = <T extends { id: string; status: string }>(work: T, heldStatuses: ReadonlyMap<string, Status>): T => {
+  const status = heldStatuses.get(work.id);
+  return status && status !== work.status ? { ...work, status } : work;
 };

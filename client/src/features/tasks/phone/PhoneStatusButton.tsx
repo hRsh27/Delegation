@@ -6,14 +6,6 @@ import { taskMoves } from '../taskMoves';
 import { STATUS_LABEL } from '../taskDisplay';
 import type { PhoneStatus } from './phoneTaskDisplay';
 
-interface PhoneStatusButtonProps {
-  task: Task;
-  status: PhoneStatus;
-  frontLine: boolean;
-  /** Without it the status is only read. */
-  onMove?: (status: Task['status']) => void;
-}
-
 const StatusLabel = ({ status }: { status: PhoneStatus }) => (
   <>
     <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full text-white', status.tone)} aria-hidden="true">
@@ -23,20 +15,14 @@ const StatusLabel = ({ status }: { status: PhoneStatus }) => (
   </>
 );
 
-/** The status at the top of a delegation. A tap lists where it can go from here. */
-export const PhoneStatusButton = ({ task, status, frontLine, onMove }: PhoneStatusButtonProps) => {
-  const current = STATUS_LABEL[task.status];
-  const items: DropdownAction[] = onMove && task.status !== 'draft'
-    ? taskMoves(task, frontLine, (_task, to) => onMove(to))
-      .filter((move) => !move.disabled || move.label === current)
-      .map((move) => ({ ...move, heading: undefined, hint: move.label === current ? 'Now' : undefined }))
-    : [];
-
+/** The status at the top of a page. A tap lists where the work can go from here; with nowhere to go it is only read. */
+export const PhoneStatusMenu = ({ status, items, plain }: { status: PhoneStatus; items: DropdownAction[]; plain?: boolean }) => {
   if (!items.some((item) => !item.disabled)) {
     return <p className="flex items-center gap-1.5"><StatusLabel status={status} /></p>;
   }
   return (
     <Dropdown
+      plain={plain}
       title="Change status"
       items={items}
       trigger={(
@@ -51,4 +37,24 @@ export const PhoneStatusButton = ({ task, status, frontLine, onMove }: PhoneStat
       )}
     />
   );
+};
+
+interface PhoneStatusButtonProps {
+  task: Task;
+  status: PhoneStatus;
+  frontLine: boolean;
+  /** Without it the status is only read. */
+  onMove?: (status: Task['status']) => void;
+}
+
+/** The status at the top of a delegation. A tap lists where it can go from here. */
+export const PhoneStatusButton = ({ task, status, frontLine, onMove }: PhoneStatusButtonProps) => {
+  const current = STATUS_LABEL[task.status];
+  const items: DropdownAction[] = onMove && task.status !== 'draft'
+    ? taskMoves(task, frontLine, (_task, to) => onMove(to))
+      .filter((move) => !move.disabled || move.label === current)
+      .map((move) => ({ ...move, heading: undefined, hint: move.label === current ? 'Now' : undefined }))
+    : [];
+
+  return <PhoneStatusMenu status={status} items={items} />;
 };

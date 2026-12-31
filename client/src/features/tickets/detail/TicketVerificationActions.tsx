@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { StatusChip } from '../../../components';
 import { ApprovalButtons } from '../../../components/detailActions';
+import { ReasonSheet } from '../../../components/reasonSheet';
+import { useIsPhone } from '../../../lib/useMediaQuery';
 import { StatusRemarkDialog } from '../../../components/statusRemarkDialog';
+import { SEND_BACK_REASONS } from '../../../lib/sendBackReasons';
 import { TICKET_STATUS_LABEL } from '../../../lib/ticketStatusLabel';
 
 interface TicketVerificationActionsProps {
@@ -12,9 +15,8 @@ interface TicketVerificationActionsProps {
   onSendBack: (note: string) => void;
 }
 
-const SEND_BACK_SUGGESTIONS = ['Photo missing', 'Not fixed yet', 'Wrong item'];
-
 export const TicketVerificationActions = ({ ticketTitle, isPending, finalApproval, onApprove, onSendBack }: TicketVerificationActionsProps) => {
+  const isPhone = useIsPhone();
   const [sendingBack, setSendingBack] = useState(false);
 
   return (
@@ -27,7 +29,20 @@ export const TicketVerificationActions = ({ ticketTitle, isPending, finalApprova
         onSendBack={() => setSendingBack(true)}
       />
 
-      {sendingBack && (
+      {sendingBack && isPhone && (
+        <ReasonSheet
+          title="What needs fixing?"
+          description="The person working on it sees this."
+          reasons={SEND_BACK_REASONS}
+          placeholder="For example: the photo of the fixed counter is missing."
+          confirmLabel="Send back"
+          isSubmitting={isPending}
+          onCancel={() => setSendingBack(false)}
+          onConfirm={onSendBack}
+        />
+      )}
+
+      {sendingBack && !isPhone && (
         <StatusRemarkDialog
           title="Send back for changes"
           itemTitle={ticketTitle}
@@ -36,7 +51,7 @@ export const TicketVerificationActions = ({ ticketTitle, isPending, finalApprova
           confirmLabel="Send back"
           description="The person working on it sees this."
           placeholder="e.g. The photo of the fixed counter is missing."
-          suggestions={SEND_BACK_SUGGESTIONS}
+          suggestions={SEND_BACK_REASONS}
           isSubmitting={isPending}
           onCancel={() => setSendingBack(false)}
           onConfirm={(note) => onSendBack(note.trim())}

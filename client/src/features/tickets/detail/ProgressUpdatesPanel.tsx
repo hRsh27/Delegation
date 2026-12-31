@@ -8,6 +8,10 @@ import { NOTE_FIELD_CLASS } from '../../../components/textarea';
 import { formatDayTime } from '../../../lib/dateFormat';
 import { freshnessOf, lastWorkTouchOf, progressUpdatesOf, timeAgo } from '../../../lib/ticketProgress';
 import { useSharedNow } from '../../../lib/useSharedNow';
+import { useIsPhone } from '../../../lib/useMediaQuery';
+import { ReasonSheet } from '../../../components/reasonSheet';
+import { PhoneAvatar } from '../../tasks/phone/PhoneAvatar';
+import { useStagedPhotos } from '../useStagedPhotos';
 import { useTicketProgressMutation } from '../hook';
 import { PhotoAttachments } from '../TicketStatusRemarkDialog';
 import { StatusPhotos } from './StatusPhotos';
@@ -18,6 +22,8 @@ interface ProgressUpdatesPanelProps {
   ticket: Ticket;
   canPost: boolean;
   onPreview: (url: string, group?: string[]) => void;
+  /** The person looking, who reads as "You" on a phone. */
+  viewerId?: string;
 }
 
 const MAX_LENGTH = 1000;
@@ -86,9 +92,30 @@ const Composer = ({ ticketId, onPosted }: { ticketId: string; onPosted: () => vo
   );
 };
 
+const UpdateSheet = ({ ticketId, onClose }: { ticketId: string; onClose: () => void }) => {
+  const postMut = useTicketProgressMutation(ticketId);
+  const { photos, payload, onAddPhotos, onRemovePhoto } = useStagedPhotos();
+  return (
+    <ReasonSheet
+      title="What is happening?"
+      description="Everyone on this ticket sees it."
+      reasons={QUICK_UPDATES}
+      ownLabel="Write your own"
+      placeholder="For example: replaced the cable, testing it now."
+      confirmLabel="Post update"
+      isSubmitting={postMut.isPending}
+      attachments={<PhotoAttachments plain photos={photos} onAddPhotos={onAddPhotos} onRemovePhoto={onRemovePhoto} />}
+      dirty={photos.length > 0}
+      onCancel={onClose}
+      onConfirm={(remark) => postMut.mutate({ remark, ...payload }, { onSuccess: onClose })}
+    />
+  );
+};
+
 /** What the person doing the work said on the way. The writing box stays closed until it is asked for. */
-export const ProgressUpdatesPanel = ({ ticket, canPost, onPreview }: ProgressUpdatesPanelProps) => {
+export const ProgressUpdatesPanel = ({ ticket, canPost, onPreview, viewerId }: ProgressUpdatesPanelProps) => {
   const now = useSharedNow();
+  const isPhone = useIsPhone();
   const [writing, setWriting] = useState(false);
   const [showEarlier, setShowEarlier] = useState(false);
   const updates = progressUpdatesOf(ticket);
@@ -107,25 +134,27 @@ export const ProgressUpdatesPanel = ({ ticket, canPost, onPreview }: ProgressUpd
           </h3>
           {stale && lastTouch && <IconChip icon={History} tone="bg-alert" label={`Nothing since ${timeAgo(lastTouch, now)}`} />}
           {canPost && (
-            <button type="button" onClick={() => setWriting((v) => !v)} aria-expanded={writing} className={cn(TEXT_BUTTON, 'ml-auto -mr-2.5')}>
-              {!writing && <MessageSquarePlus className="size-4" aria-hidden="true" />}
-              {writing ? 'Cancel' : 'Add update'}
+            <button type="button" onClick={() => setWriting((v) => !v)} aria-expanded={isPhone ? undefined : writing} className={cn(TEXT_BUTTON, 'ml-auto -mr-2.5')}>
+              {(isPhone || !writing) && <MessageSquarePlus className="size-4" aria-hidden="true" />}
+              {writing && !isPhone ? 'Cancel' : 'Add update'}
             </button>
           )}
         </div>
-        {canPost && <Collapse open={writing}><Composer ticketId={ticket.id} onPosted={() => setWriting(false)} /></Collapse>}
+        {canPost && isPhone && writing && <UpdateSheet ticketId={ticket.id} onClose={() => setWriting(false)} />}
+        {canPost && !isPhone && <Collapse open={writing}><Composer ticketId={ticket.id} onPosted={() => setWriting(false)} /></Collapse>}
       </div>
 
       {updates.length > 0 && (
         <ol className="flex flex-col gap-3">
           {(showEarlier ? updates : updates.slice(0, VISIBLE_UPDATES)).map((update) => {
             const name = update.changedByUser?.firstName ?? 'Someone';
+            const shownName = isPhone && viewerId && update.changedBy === viewerId ? 'You' : name;
             return (
               <li key={update.id} className="flex gap-3">
-                <Avatar name={name} size="xs" />
+                {isPhone ? <PhoneAvatar name={name} size="sm" /> : <Avatar name={name} size="xs" />}
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="flex flex-wrap items-baseline justify-between gap-x-3 t-meta">
-                    <span className="font-display font-semibold text-text">{name}</span>
+                    <span className="font-display font-semibold text-text">{shownName}</span>
                     <time dateTime={update.createdAt} className="tabular-nums text-text-muted">{formatDayTime(new Date(update.createdAt))}</time>
                   </p>
                   {update.remark && <p className="t-card leading-relaxed whitespace-pre-wrap break-words text-text-secondary">{update.remark}</p>}

@@ -11,14 +11,17 @@ interface TicketActiveTagsProps {
   labelNames: Map<string, string>;
   categoryNames: Map<string, string>;
   subcategoryNames: Map<string, string>;
+  /** A phone keeps the search field open while there is a search, so the chip would say it twice. */
+  phone?: boolean;
 }
 
 const listLabel = (prefix: string, ids: string[], names: Map<string, string>, fallback: string) => {
   const first = names.get(ids[0]) ?? fallback;
-  return ids.length === 1 ? `${prefix}: ${first}` : `${prefix}: ${first} +${ids.length - 1}`;
+  const text = prefix ? `${prefix}: ${first}` : first;
+  return ids.length === 1 ? text : `${text} +${ids.length - 1}`;
 };
 
-export const TicketActiveTags = ({ organizer, allTickets, departmentNames, personNames, labelNames, categoryNames, subcategoryNames }: TicketActiveTagsProps) => {
+export const TicketActiveTags = ({ organizer, allTickets, departmentNames, personNames, labelNames, categoryNames, subcategoryNames, phone = false }: TicketActiveTagsProps) => {
   const { filters, search } = organizer;
   const patch = (next: Partial<typeof filters>) => {
     organizer.setFilters((prev) => ({ ...prev, ...next }));
@@ -31,7 +34,7 @@ export const TicketActiveTags = ({ organizer, allTickets, departmentNames, perso
   if (organizer.assigneeIdFilter) {
     items.push({ key: 'person-link', label: `Tickets for ${allTickets[0]?.assignee?.firstName ?? 'this person'}`, onRemove: clearPersonLink });
   }
-  if (search.trim()) {
+  if (search.trim() && !phone) {
     items.push({ key: 'search', label: `Search: ${search.trim()}`, onRemove: () => { organizer.setSearch(''); organizer.setPage(1); } });
   }
   if (filters.status !== 'all') {
@@ -54,7 +57,7 @@ export const TicketActiveTags = ({ organizer, allTickets, departmentNames, perso
     items.push({ key: 'subcategory', label: subcategoryNames.get(filters.subcategoryId) ?? 'Subcategory', onRemove: () => patch({ subcategoryId: '' }) });
   }
   if (filters.assigneeIds.length > 0) {
-    items.push({ key: 'assignees', label: listLabel('Assigned to', filters.assigneeIds, personNames, 'Person'), onRemove: () => patch({ assigneeIds: [] }) });
+    items.push({ key: 'assignees', label: listLabel(phone ? '' : 'Assigned to', filters.assigneeIds, personNames, 'Person'), onRemove: () => patch({ assigneeIds: [] }) });
   }
   if (filters.raisedByIds.length > 0) {
     items.push({ key: 'raisedBy', label: listLabel('Sent by', filters.raisedByIds, personNames, 'Person'), onRemove: () => patch({ raisedByIds: [] }) });

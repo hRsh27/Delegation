@@ -21,7 +21,7 @@ import { BrandLogo } from '../brandLogo';
 import { usePublicSettingsQuery } from '../../lib/maintenance';
 import { resolveLogoUrl } from '../../lib/uploadsBase';
 import { useIsMobile } from '../../lib/useMediaQuery';
-import { getPageLabel } from '../../lib/pageLabels';
+import { getPageLabel, getPhonePageLabel } from '../../lib/pageLabels';
 import { cn } from '@/lib/utils';
 import { haptic } from '../../lib/haptics';
 import { useHeaderBack } from './headerBack';
@@ -65,7 +65,7 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
   const showBack = hasBackArrow(location.pathname);
   const pageBack = useHeaderBack();
   const goBack = useGoBack(parentPath(location.pathname), { replace: true });
-  const phoneTitle = isHome ? timeGreeting(now) : pageLabel;
+  const phoneTitle = isHome ? timeGreeting(now) : user ? getPhonePageLabel(location.pathname) : undefined;
   const phoneDate = isHome && firstName ? `${firstName}, ${currentDate}` : currentDate;
 
   const isMobile = useIsMobile();

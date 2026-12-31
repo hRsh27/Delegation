@@ -5,7 +5,7 @@ import type { LucideIcon } from 'lucide-react';
 import { NavCountBadge } from './NavCountBadge';
 import { VerifyQueueBadge } from './VerifyQueueBadge';
 import { preloadPages, usePrefetchRoute } from '../../lib/routePrefetch';
-import { badgeSummary, useNavBadges, type NavBadgeMap } from './useNavBadges';
+import { badgeSummary, pendingSummary, useNavBadges, type NavBadgeMap } from './useNavBadges';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../ui/sheet';
 import type { QuickModule } from './quickSheet/QuickSheet';
 import { haptic } from '../../lib/haptics';
@@ -130,7 +130,7 @@ export const BottomNav = () => {
           const onLongPress = holdsCreate
             ? () => setQuickOpen(true)
             : holdsQuick
-              ? () => setQuick({ module: to as QuickModule, summary, open: true })
+              ? () => setQuick({ module: to as QuickModule, summary: badge && to === '/tickets' ? pendingSummary(badge) : summary, open: true })
               : null;
 
           const onTap = (e: MouseEvent) => {

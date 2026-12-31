@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
-import { AlertCircle, Ban, ShieldCheck, ShieldX } from 'lucide-react';
+import { AlertCircle, Ban, Check, ShieldCheck, ShieldX } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { useConfirm } from '@/components/confirmDialog';
 import { UPLOADS_BASE } from '../../lib/uploadsBase';
 import { Button, ImageLightbox, NoticeBanner } from '../../components';
-import { CodeChip } from '../../components/codeChip';
 import {
   DETAIL_BODY_CLASS, DETAIL_FOOTER_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_SHEET_CLASS, DETAIL_TITLE_CLASS,
 } from '../../components/detailLayout';
@@ -15,12 +15,14 @@ import { useAuth } from '../../context/AuthContext';
 import { leadsDepartment } from '../../lib/departmentHead';
 import { errorMessage } from '../../lib/queryHelpers';
 import { canApproveTicket, isFinalApproval } from '../../lib/ticketApproval';
+import { useIsPhone } from '../../lib/useMediaQuery';
 import { useSharedNow } from '../../lib/useSharedNow';
 import { useApprovers } from '../checklist/useApprovalCover';
 import { PhotoReviewContext } from '../checklist/instance/photoReviewContext';
 import { useCategoriesQuery } from '../settings/hook';
 import {
   useAddTicketStatusUpdateMutation,
+  useApproveAssignmentMutation,
   useAssignableUsersQuery,
   useDeclineTicketMutation,
   useDeleteTicketMutation,
@@ -48,12 +50,23 @@ import { TicketHeadDecision } from './detail/TicketHeadDecision';
 import { TicketProperties } from './detail/TicketProperties';
 import { ticketHandInOf, ticketWaitingLine } from './detail/ticketStatusModel';
 import { TicketStatusHistory } from './detail/TicketStatusHistory';
-import { ticketCode } from './ticketDisplay';
+import { flushMove, useHeldStatuses, withHeldStatus } from '../tasks/heldMoves';
+import { PhoneFormHeader } from '../tasks/phone/form/PhoneFormHeader';
+import { PhonePage } from '../tasks/phone/PhonePage';
+import { PHONE_PAGE_TINT } from '../tasks/phone/phoneTaskDisplay';
+import { NewChecklistForm } from './NewChecklistForm';
+import { PhoneTicketEdit } from './phone/form/PhoneTicketEdit';
+import { PhoneApproveTicket } from './phone/PhoneApproveTicket';
+import { PhoneTicketBody } from './phone/PhoneTicketBody';
+import { PhoneTicketFooter } from './phone/PhoneTicketFooter';
+import { openChecklistItems, personName } from './phone/phoneTicketDisplay';
+import { useTicketQuickMove } from './phone/useTicketQuickMove';
+import { useStagedPhotos } from './useStagedPhotos';
 import { TicketForm } from './TicketForm';
 import { canChangeTicket, canWithdrawTicket } from './ticketPermissions';
 import { TicketStatusRemarkDialog } from './TicketStatusRemarkDialog';
 import { OWN_SCOPE_ROLES, type Role } from '../../api/auth';
-import { RESTRICTED_STATUSES, type CaptureMethod, type RestrictedStatus, type Ticket, type TicketAttachment, type TicketStatus } from '../../api/ticket';
+import { RESTRICTED_STATUSES, type RestrictedStatus, type Ticket, type TicketAttachment, type TicketStatus } from '../../api/ticket';
 import type { AssignableUser } from '../../api/users';
 
 interface TicketDetailProps {
@@ -68,7 +81,8 @@ const MOVABLE_STATUSES: readonly TicketStatus[] = ['OPEN', 'IN_PROGRESS', 'ON_HO
 
 export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailProps) => {
   const { data: fresh, isPending } = useTicketQuery(initialTicket.id);
-  const ticket = fresh ?? initialTicket;
+  const isPhone = useIsPhone();
+  const ticket = withHeldStatus(fresh ?? initialTicket, useHeldStatuses());
 
   const { user: currentUser } = useAuth();
   const approvers = useApprovers();
@@ -91,6 +105,14 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
   const declineMut = useDeclineTicketMutation();
   const reopenMut = useReopenDeclinedMutation();
   const [declining, setDeclining] = useState(false);
+  const quickMove = useTicketQuickMove();
+  const autosaveMut = useUpdateTicketMutation({ silent: true });
+  const approveNewMut = useApproveAssignmentMutation();
+  const [approvingNew, setApprovingNew] = useState(false);
+  const [addingChecklist, setAddingChecklist] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const { data: everyone } = useAssignableUsersQuery(undefined, undefined, undefined, isPhone);
+  const nameOf = (id: string) => personName(everyone?.find((u) => u.id === id));
 
   const { data: assignableUsers } = useAssignableUsersQuery(ticket.departmentId ?? undefined);
   const { data: departments } = useDepartmentsQuery();
@@ -134,6 +156,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
     confirmLabel: 'Discard',
     cancelLabel: 'Keep editing',
     variant: 'danger',
+    plain: isPhone,
   });
 
   const requestClose = () => {
@@ -164,10 +187,13 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
   const handleDelete = async () => {
     const ok = await confirm({
       title: 'Delete this ticket?',
-      description: `"${ticket.title}" will be removed from every list for everyone working on it. An admin can still see it in the audit history.`,
-      confirmLabel: 'Delete ticket',
+      description: isPhone
+        ? 'It leaves every list for everyone working on it. An admin can still see it in the audit history.'
+        : `"${ticket.title}" will be removed from every list for everyone working on it. An admin can still see it in the audit history.`,
+      confirmLabel: isPhone ? 'Delete' : 'Delete ticket',
       cancelLabel: 'Keep it',
       variant: 'danger',
+      plain: isPhone,
     });
     if (!ok) return;
     deleteMut.mutate(ticket.id, { onSuccess: onClose });
@@ -176,10 +202,13 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
   const handleWithdraw = async () => {
     const ok = await confirm({
       title: 'Withdraw this ticket?',
-      description: `"${ticket.title}" will be taken off every list. Nobody has started on it yet, so nothing is lost. If you still need it later, raise it again.`,
-      confirmLabel: 'Withdraw ticket',
+      description: isPhone
+        ? 'It leaves every list. Nobody has started on it yet, so nothing is lost.'
+        : `"${ticket.title}" will be taken off every list. Nobody has started on it yet, so nothing is lost. If you still need it later, raise it again.`,
+      confirmLabel: isPhone ? 'Withdraw' : 'Withdraw ticket',
       cancelLabel: 'Keep it',
       variant: 'danger',
+      plain: isPhone,
     });
     if (!ok) return;
     deleteMut.mutate(ticket.id, { onSuccess: onClose });
@@ -187,14 +216,8 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
 
   const [quickStatusPick, setQuickStatusPick] = useState<RestrictedStatus | null>(null);
   const [sendingAgain, setSendingAgain] = useState(false);
-  const [quickStatusPhotos, setQuickStatusPhotos] = useState<File[]>([]);
-  const [quickStatusCaptureMethod, setQuickStatusCaptureMethod] = useState<CaptureMethod>('GALLERY');
-
-  const addQuickStatusPhotos = (files: FileList | null, method: CaptureMethod) => {
-    if (!files || !files.length) return;
-    setQuickStatusPhotos(prev => [...prev, ...Array.from(files)]);
-    setQuickStatusCaptureMethod(method);
-  };
+  const { photos: quickStatusPhotos, payload: photoPayload, onAddPhotos, onRemovePhoto, clear: clearPhotos } = useStagedPhotos();
+  const closeStatusPick = () => { setQuickStatusPick(null); clearPhotos(); };
 
   const showVerify = ticket.status === 'PENDING_APPROVAL' && canApproveTicket(approvers, ticket);
   const awaitingHead = !!ticket.awaitingHeadApproval && !ticket.declinedAt;
@@ -206,6 +229,16 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
   const canMove = !showVerify && !awaitingHead && !ticket.declinedAt && !isAwaitingClaim(ticket) && (isVerifier || workerCanMove);
 
   const handlePickStatus = (next: TicketStatus) => {
+    if (isPhone) {
+      if (next === 'IN_PROGRESS' && (ticket.status === 'OPEN' || ticket.status === 'ON_HOLD')) { quickMove(ticket); return; }
+      const open = next === 'PENDING_APPROVAL' ? openChecklistItems(ticket).length : 0;
+      if (open > 0) {
+        toast.error(open === 1 ? 'Tick the last checklist item first, or add a remark why not' : `Tick ${open} checklist items first, or add a remark why not`);
+        return;
+      }
+      // The next step settles the last one, so its Undo does not stay over the popup.
+      void flushMove(ticket.id);
+    }
     if ((RESTRICTED_STATUSES as readonly string[]).includes(next)) setQuickStatusPick(next as RestrictedStatus);
     else updateMut.mutate({ id: ticket.id, payload: { status: next } });
   };
@@ -220,22 +253,42 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
   const canSendAgain = !!ticket.declinedAt && ticket.userId === currentUser?.id;
   const canMoveDepartment = isAdmin && canEdit && !editing && !ticket.declinedAt && MOVABLE_STATUSES.includes(ticket.status);
   const canChangeDue = !ownScope && ticket.status !== 'PENDING_APPROVAL';
+  const headClaimedByOther = !!ticket.headClaimedBy && ticket.headClaimedBy !== currentUser?.id;
+  const needsMyDecision = canApproveAssignment && (!headClaimedByOther || isAdmin);
+  const canAddChecklist = isAdmin && ticket.status !== 'CLOSED' && !ticket.declinedAt;
   const formOpen = editing && canEdit;
+  const phoneEditing = isPhone && formOpen;
   const finished = ticket.status === 'PENDING_APPROVAL' || ticket.status === 'CLOSED';
   const working = ticket.status === 'IN_PROGRESS' && !ticket.declinedAt && !awaitingHead;
   const handIn = ticketHandInOf(ticket);
   const otherPhotos = (ticket.attachments ?? []).filter((a) => !handIn || a.statusUpdateId !== handIn.id);
   const waiting = ticketWaitingLine(ticket, { now: useSharedNow(), viewerId: currentUser?.id, claimIsMine: canClaim(currentUser, ticket), departmentName });
+  const photoList = (
+    <TicketAttachments
+      ticketId={ticket.id}
+      attachments={otherPhotos}
+      canEdit={canEdit}
+      canRemove={canRemovePhoto}
+      onPreview={setPreviewImage}
+    />
+  );
+  /** Back from the phone's edit page is the ticket itself. */
+  const leave = () => {
+    if (!phoneEditing) return requestClose();
+    void cancelEditing();
+    return false;
+  };
   const showLoadingBar = isPending && initialTicket.statusUpdates === undefined;
 
   return (
-    <Sheet open onOpenChange={v => { if (!v) return requestClose(); }}>
+    <Sheet open onOpenChange={v => { if (!v) return leave(); }}>
       <SheetContent
         showCloseButton={false}
+        data-full-page
         onInteractOutside={(e) => { if (editing && editDirty) e.preventDefault(); }}
         ref={sheetRef}
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
-        className={DETAIL_SHEET_CLASS}
+        className={cn(DETAIL_SHEET_CLASS, 'max-sm:border-l-0')}
       >
         {showLoadingBar && (
           <div className="absolute top-0 left-0 right-0 z-50 h-[3px] w-full bg-primary-500/15 overflow-hidden" aria-hidden>
@@ -243,17 +296,67 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
           </div>
         )}
 
+        {phoneEditing ? (
+          <PhoneFormHeader title="Edit ticket" description={ticket.title} leave="back" onLeave={() => void leave()} typing={typing}>
+            {(autosaveMut.isPending || autosaveMut.isSuccess) && (
+              <span role="status" className="flex items-center gap-1.5 px-2.5 t-meta text-text-muted">
+                {!autosaveMut.isPending && <Check className="size-3.5 text-success" aria-hidden="true" />}
+                {autosaveMut.isPending ? 'Saving…' : 'Saved'}
+              </span>
+            )}
+          </PhoneFormHeader>
+        ) : (
         <TicketDetailHeader
           ticket={ticket}
           raisedByName={raisedByName}
           onEdit={canEdit && !editing ? startEditing : undefined}
           onShowActivity={() => setActivityOpen(true)}
+          onAddChecklist={canAddChecklist ? () => setAddingChecklist(true) : undefined}
           onMoveDepartment={canMoveDepartment ? () => setMovingDepartment(true) : undefined}
           onDecline={canDecline ? () => setDeclining(true) : undefined}
           onDelete={role === 'ADMIN' ? () => void handleDelete() : undefined}
           isBusy={deleteMut.isPending}
         />
+        )}
 
+        {isPhone ? (
+          <div
+            className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', PHONE_PAGE_TINT)}
+            onFocus={(e) => setTyping(formOpen && e.target instanceof HTMLTextAreaElement)}
+            onBlur={() => setTyping(false)}
+          >
+            {formOpen ? (
+              <PhoneTicketEdit
+                ticket={ticket}
+                canChangeDue={canChangeDue}
+                canChangePriority={!ownScope}
+                canAssign={canRoute}
+                canCreateLabels={isVerifier}
+                people={assigneeOptions}
+                nameOf={nameOf}
+                onDirtyChange={setEditDirty}
+                onSave={(payload) => autosaveMut.mutateAsync({ id: ticket.id, payload })}
+              />
+            ) : (
+              <PhotoReviewContext.Provider value={showVerify ? { kind: 'ticket', ownerId: ticket.id } : null}>
+                <PhoneTicketBody
+                  ticket={ticket}
+                  userId={currentUser?.id}
+                  isVerifier={isVerifier}
+                  needsMyDecision={needsMyDecision}
+                  canPostUpdates={workerCanMove}
+                  teamName={departmentName}
+                  storeName={storeName}
+                  categoryLine={categoryLine.replace(' › ', ', ')}
+                  nameOf={nameOf}
+                  onMove={canMove && ticket.status !== 'CLOSED' ? handlePickStatus : undefined}
+                  onPreview={openPreview}
+                  photos={(otherPhotos.length > 0 || canEdit) && photoList}
+                />
+              </PhotoReviewContext.Provider>
+            )}
+          </div>
+        ) : (
         <div className={DETAIL_BODY_CLASS}>
           <div className={DETAIL_GRID_CLASS}>
             {formOpen ? (
@@ -325,27 +428,41 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
             <div className={cn(DETAIL_MAIN_CLASS, formOpen && 'max-lg:hidden')}>
               {working && <ProgressUpdatesPanel ticket={ticket} canPost={workerCanMove} onPreview={openPreview} />}
 
-              <TicketAttachments
-                ticketId={ticket.id}
-                attachments={otherPhotos}
-                canEdit={canEdit}
-                canRemove={canRemovePhoto}
-                onPreview={setPreviewImage}
-              />
+              {photoList}
 
-              {((ticket.checklists?.length ?? 0) > 0 || (isAdmin && ticket.status !== 'CLOSED' && !ticket.declinedAt)) && (
+              {((ticket.checklists?.length ?? 0) > 0 || canAddChecklist) && (
                 <PhotoReviewContext.Provider value={showVerify ? { kind: 'ticket', ownerId: ticket.id } : null}>
                   <ChecklistPanel ticketId={ticket.id} checklists={ticket.checklists} workerIds={ticket.assignee ? [ticket.assignee.id] : []} />
                 </PhotoReviewContext.Provider>
               )}
 
               <TicketStatusHistory ticket={ticket} departmentName={departmentName} hideWorkUpdates={working} handInId={handIn?.id} onPreview={openPreview} />
-              <span className="sm:hidden"><CodeChip code={ticketCode(ticket.id)} noun="ticket" /></span>
             </div>
           </div>
         </div>
 
-        {formOpen ? (
+        )}
+
+        {isPhone && !formOpen && (
+          <PhoneTicketFooter
+            ticket={ticket}
+            canMove={canMove}
+            isVerifier={isVerifier}
+            needsMyDecision={needsMyDecision}
+            canApprove={showVerify}
+            finalApproval={isFinalApproval(currentUser, ticket)}
+            isVerifying={verifyMut.isPending}
+            onVerify={(payload) => verifyMut.mutate({ id: ticket.id, payload }, { onSuccess: onClose })}
+            onMove={handlePickStatus}
+            onApproveNew={() => setApprovingNew(true)}
+            onDecline={() => setDeclining(true)}
+            onSendAgain={canSendAgain ? () => setSendingAgain(true) : null}
+            onReopen={canReopenDeclined ? () => reopenMut.mutate({ id: ticket.id }) : null}
+            onWithdraw={canWithdraw ? () => void handleWithdraw() : null}
+            isBusy={updateMut.isPending || statusUpdateMut.isPending || reopenMut.isPending || deleteMut.isPending}
+          />
+        )}
+        {!isPhone && (formOpen ? (
           <div className={cn(DETAIL_FOOTER_CLASS, 'flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end')}>
             {editMut.isError && (
               <p role="alert" className="flex min-w-0 items-start gap-1.5 t-meta font-display font-medium text-danger sm:mr-auto">
@@ -373,9 +490,19 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
             onWithdraw={canWithdraw ? () => void handleWithdraw() : null}
             isBusy={updateMut.isPending || statusUpdateMut.isPending || reopenMut.isPending || deleteMut.isPending}
           />
-        )}
+        ))}
 
         <ImageLightbox src={previewImage} items={previewItems} onChange={setPreviewImage} onClose={() => setPreviewImage(null)} />
+
+        {approvingNew && needsMyDecision && (
+          <PhoneApproveTicket
+            ticket={ticket}
+            assignedToMe={ticket.assigneeId === currentUser?.id}
+            isPending={approveNewMut.isPending}
+            onCancel={() => setApprovingNew(false)}
+            onConfirm={(choice) => approveNewMut.mutate({ id: ticket.id, ...choice }, { onSuccess: () => setApprovingNew(false) })}
+          />
+        )}
 
         <TicketActivitySheet ticketId={ticket.id} open={activityOpen} onOpenChange={setActivityOpen} />
 
@@ -398,6 +525,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
             title="Move to another department"
             description="Pick the right department. Its head claims and assigns it, and the clock restarts there. Total time still counts from when the ticket was raised."
             confirmLabel="Move ticket"
+            phone={{ title: ticket.departmentId ? 'Move to another team' : 'Choose a team', description: 'Its head assigns it, and the clock restarts there.', verb: 'Move to' }}
             onConfirm={(departmentId) => updateMut.mutate(
               { id: ticket.id, payload: { departmentId, assigneeId: null } },
               { onSuccess: () => setMovingDepartment(false) },
@@ -406,6 +534,12 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
         )}
 
       </SheetContent>
+
+      {addingChecklist && (
+        <PhonePage title="New checklist" description="Add steps to this ticket" leave="back" onLeave={() => setAddingChecklist(false)}>
+          <NewChecklistForm ticketId={ticket.id} onClose={() => setAddingChecklist(false)} />
+        </PhonePage>
+      )}
 
       {sendingAgain && (
         <TicketForm
@@ -425,18 +559,17 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
           toStatus={quickStatusPick}
           isSubmitting={statusUpdateMut.isPending}
           photos={quickStatusPhotos}
-          onAddPhotos={addQuickStatusPhotos}
-          onRemovePhoto={i => setQuickStatusPhotos(prev => prev.filter((_, idx) => idx !== i))}
-          onCancel={() => { setQuickStatusPick(null); setQuickStatusPhotos([]); }}
+          onAddPhotos={onAddPhotos}
+          onRemovePhoto={onRemovePhoto}
+          onCancel={closeStatusPick}
           onConfirm={(remark) => {
             statusUpdateMut.mutate(
               {
                 status: quickStatusPick,
                 remark: remark || undefined,
-                captureMethod: quickStatusPhotos.length ? quickStatusCaptureMethod : undefined,
-                files: quickStatusPhotos,
+                ...photoPayload,
               },
-              { onSuccess: () => { setQuickStatusPick(null); setQuickStatusPhotos([]); } },
+              { onSuccess: closeStatusPick },
             );
           }}
         />

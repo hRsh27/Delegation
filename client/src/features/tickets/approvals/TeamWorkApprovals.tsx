@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { CheckCircle2, CheckSquare, Clock, Hand, Inbox, type LucideIcon } from 'lucide-react';
+import { Check, CheckCircle2, CheckSquare, Clock, Hand, Inbox, type LucideIcon } from 'lucide-react';
 import { EmptyState, IconChip, InlineError, LoadIn, SearchField, Skeleton, SmoothCards } from '../../../components';
 import { WORK_GRID_CLASS } from '../../../components/workCard';
 import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
@@ -19,6 +19,10 @@ import { HeadRequestRow } from './HeadRequestRow';
 import { useAssignableUsersQuery, useTasksAwaitingHeadQuery } from '../../tasks/hook';
 import { HeadTaskRequestRow } from '../../tasks/HeadTaskRequestRow';
 import { awaitingRequests } from '../../tasks/taskFlow';
+import { useIsPhone } from '../../../lib/useMediaQuery';
+import { PhoneCountPills } from '../../tasks/phone/PhoneCountPills';
+import { PhoneEmpty } from '../../tasks/phone/PhoneEmpty';
+import { PhoneListSection, PhoneListSkeleton } from '../../tasks/phone/PhoneListRow';
 import type { Ticket } from '../../../api/ticket';
 import type { Task } from '../../../api/task';
 import { RollingCount } from '../../../components/rollingCount';
@@ -33,6 +37,13 @@ const STATUS_ITEMS: readonly StatusFigureItem<WorkStatus>[] = [
   { key: 'requests', kind: 'due', label: 'Ticket requests', short: 'Tickets', help: 'New ticket requests for your department' },
   { key: 'delegationRequests', kind: 'total', label: 'Delegation requests', short: 'Delegations', help: 'New delegation requests for your department' },
   { key: 'finished', kind: 'completed', label: 'Finished work', short: 'Finished', help: 'Delegations your team finished, waiting for your approval' },
+];
+
+const PHONE_PILLS: readonly { key: WorkStatus; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'requests', label: 'Tickets' },
+  { key: 'delegationRequests', label: 'Delegations' },
+  { key: 'finished', label: 'Finished' },
 ];
 
 const isWorkStatus = (value: string | null): value is WorkStatus => STATUS_ITEMS.some((item) => item.key === value);
@@ -63,6 +74,7 @@ const SectionTitle = ({ icon: Icon, title, count, hint }: { icon: LucideIcon; ti
 );
 
 export const TeamWorkApprovals = () => {
+  const isPhone = useIsPhone();
   const [params, setParams] = useSearchParams();
   const rawStatus = params.get('status');
   const status: WorkStatus = isWorkStatus(rawStatus) ? rawStatus : 'all';
@@ -143,6 +155,67 @@ export const TeamWorkApprovals = () => {
     schedule({ id, kind: 'task', verb: 'Sent back', label: title, run: rejectTaskRun(id, note, correction) });
   }, [schedule]);
 
+  const delegationRow = (task: Task) => (
+    <HeadTaskRequestRow
+      key={task.id}
+      task={task}
+      now={now}
+      raiserName={personName(task.raisedBy) ?? nameOf(task.userId)}
+      assigneeName={personName(task.assigneePerson) ?? nameOf(task.assigneeId)}
+      departmentName={departments?.find((d) => d.id === task.departmentId)?.name}
+    />
+  );
+  const finishedRow = (task: Task) => (
+    <TaskRow
+      key={task.id}
+      task={task}
+      asCard
+      showHeadStage={false}
+      now={now}
+      departmentName={departments?.find((d) => d.id === task.departmentId)?.name ?? null}
+      raisedByName={null}
+      onApprove={approveTask}
+      onSendBack={sendBackTask}
+    />
+  );
+
+  if (isPhone) {
+    const ticketRow = (ticket: Ticket) => ({ ticket, now, departmentName: departments?.find((d) => d.id === ticket.departmentId)?.name });
+    return (
+      <div className="flex w-full flex-col gap-4">
+        <PhoneCountPills fit label="Waiting for you" items={PHONE_PILLS} counts={counts} countsReady={!loading && !failed} active={status} onPick={toggleStatus} />
+        {loading && <PhoneListSkeleton label="Loading approvals" />}
+        {failed && <InlineError message="We couldn't load everything. Check your connection and try again." onRetry={refetchAll} />}
+        {!loading && !failed && waitingTotal === 0 && visibleUnclaimed.length === 0 && !filtering && (
+          <PhoneEmpty icon={Check} tone="done" title="Nothing waiting for you" text="No new requests and no finished work to check." />
+        )}
+        {!loading && !failed && filtering && visibleTotal + visibleUnclaimed.length === 0 && (
+          <PhoneEmpty icon={Inbox} title={needle ? 'Nothing matches' : 'Nothing here'} text={needle ? 'Try a different word.' : 'Nothing of this kind is waiting for you.'} />
+        )}
+        {!loading && visibleRequests.length > 0 && (
+          <PhoneListSection title="New tickets" count={visibleRequests.length}>
+            {visibleRequests.map((ticket) => <HeadRequestRow key={ticket.id} {...ticketRow(ticket)} />)}
+          </PhoneListSection>
+        )}
+        {!loading && visibleDelegationRequests.length > 0 && (
+          <PhoneListSection title="New delegations" count={visibleDelegationRequests.length}>
+            {visibleDelegationRequests.map(delegationRow)}
+          </PhoneListSection>
+        )}
+        {!loading && visibleUnclaimed.length > 0 && (
+          <PhoneListSection title="Nobody has claimed" count={visibleUnclaimed.length}>
+            {visibleUnclaimed.map((ticket) => <UnclaimedTicketRow key={ticket.id} {...ticketRow(ticket)} />)}
+          </PhoneListSection>
+        )}
+        {!loading && visibleTasks.length > 0 && (
+          <PhoneListSection title="Finished work" count={visibleTasks.length}>
+            {visibleTasks.map(finishedRow)}
+          </PhoneListSection>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex w-full flex-col gap-5">
       <StatusFigureStats
@@ -210,13 +283,7 @@ export const TeamWorkApprovals = () => {
               <SectionTitle icon={Inbox} title="New delegations" count={visibleDelegationRequests.length} hint="Given to your department. Nobody can start until you decide." />
               <div className={WORK_GRID_CLASS}>
                 <SmoothCards key={listKey} items={visibleDelegationRequests} cardKey={idOf}>
-                  {(task) => <HeadTaskRequestRow
-                    task={task}
-                    now={now}
-                    raiserName={personName(task.raisedBy) ?? nameOf(task.userId)}
-                    assigneeName={personName(task.assigneePerson) ?? nameOf(task.assigneeId)}
-                    departmentName={departments?.find((d) => d.id === task.departmentId)?.name}
-                  />}
+                  {delegationRow}
                 </SmoothCards>
               </div>
             </section>
@@ -243,16 +310,7 @@ export const TeamWorkApprovals = () => {
               <SectionTitle icon={CheckSquare} title="Finished work" count={visibleTasks.length} hint="Done by your team. Check it, then approve or send it back." />
               <div className={WORK_GRID_CLASS}>
                 <SmoothCards key={listKey} items={visibleTasks} cardKey={idOf}>
-                  {(task) => <TaskRow
-                    task={task}
-                    asCard
-                    showHeadStage={false}
-                    now={now}
-                    departmentName={departments?.find((d) => d.id === task.departmentId)?.name ?? null}
-                    raisedByName={null}
-                    onApprove={approveTask}
-                    onSendBack={sendBackTask}
-                  />}
+                  {finishedRow}
                 </SmoothCards>
               </div>
             </section>

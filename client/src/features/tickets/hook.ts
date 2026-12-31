@@ -156,13 +156,13 @@ export const useTicketProgressMutation = (ticketId: string) =>
     errorFallback: "Couldn't post the update. Try again.",
   });
 
-export const useTicketStatusMoveMutation = () =>
+export const useTicketStatusMoveMutation = (options?: { silent?: boolean }) =>
   useEntityMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: { status: RestrictedStatus; remark?: string } }) =>
+    mutationFn: ({ id, payload }: { id: string; payload: { status: RestrictedStatus; remark?: string; captureMethod?: CaptureMethod; files?: File[] } }) =>
       ticketApi.addStatusUpdate(id, payload).then(r => r.data),
     setDetailData: (updated) => ({ key: KEYS.detail(updated.id), data: updated }),
     invalidateKeys: [['tickets']],
-    successMessage: 'Status updated',
+    successMessage: options?.silent ? null : 'Status updated',
     retryable: true,
     errorFallback: "Couldn't change the status of the ticket. Try again.",
   });
@@ -266,12 +266,12 @@ export const useHeadClaimTicketMutation = () =>
     errorFallback: "Couldn't claim the ticket. Try again.",
   });
 
-export const useClaimTicketMutation = () =>
+export const useClaimTicketMutation = (successMessage = "It's yours. The clock has started.") =>
   useEntityMutation({
     mutationFn: ({ id }: { id: string }) => ticketApi.claim(id).then(r => r.data),
     setDetailData: (updated) => ({ key: KEYS.detail(updated.id), data: updated }),
     invalidateKeys: [['tickets'], ['scores']],
-    successMessage: "It's yours. The clock has started.",
+    successMessage,
     errorFallback: "Couldn't claim the ticket. Try again.",
   });
 

@@ -5,6 +5,8 @@ import { haptic } from '../../../lib/haptics';
 import { AssigneeField } from '../../assignees/AssigneeField';
 import { TatHoursPicker } from '../claim/TatHoursPicker';
 import { headApproveLabel, wholeHours } from '../claim/ticketClaim';
+import { useIsPhone } from '../../../lib/useMediaQuery';
+import { PhoneApproveTicket } from '../phone/PhoneApproveTicket';
 import { useAssignableUsersQuery } from '../hook';
 import type { Ticket } from '../../../api/ticket';
 
@@ -20,6 +22,7 @@ interface ApproveTicketDialogProps {
 
 /** The head's two choices for a new ticket, asked only once they tap Approve: how long it may take and, optionally, who does it. */
 export const ApproveTicketDialog = ({ open, ticket, departmentName, assignedToMe, isPending, onCancel, onConfirm }: ApproveTicketDialogProps) => {
+  const isPhone = useIsPhone();
   const [tatHours, setTatHours] = useState<number | null>(() => wholeHours(ticket.tatHours));
   const [pickedId, setPickedId] = useState('');
   const needsPerson = !ticket.assigneeId;
@@ -34,6 +37,8 @@ export const ApproveTicketDialog = ({ open, ticket, departmentName, assignedToMe
     haptic('tap');
     onConfirm({ tatHours, assigneeId: pickedId || undefined });
   };
+
+  if (isPhone) return open && <PhoneApproveTicket ticket={ticket} assignedToMe={assignedToMe} isPending={isPending} onCancel={onCancel} onConfirm={onConfirm} />;
 
   return (
     <Modal

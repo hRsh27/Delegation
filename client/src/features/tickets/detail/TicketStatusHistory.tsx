@@ -16,15 +16,18 @@ interface TicketStatusHistoryProps {
   hideWorkUpdates: boolean;
   /** The hand-in whose note and photos are already at the top of the sheet. */
   handInId?: string;
+  /** On a phone: the claim is a step of its own, and the viewer reads as "You". */
+  phone?: boolean;
+  viewerId?: string;
   onPreview: (url: string, group?: string[]) => void;
 }
 
 const VISIBLE_STEPS = 4;
 
-export const TicketStatusHistory = ({ ticket, departmentName, hideWorkUpdates, handInId, onPreview }: TicketStatusHistoryProps) => {
+export const TicketStatusHistory = ({ ticket, departmentName, hideWorkUpdates, handInId, phone = false, viewerId, onPreview }: TicketStatusHistoryProps) => {
   const [showAll, setShowAll] = useState(false);
   const list = useSmoothHeight<HTMLOListElement>(String(showAll));
-  const steps = historySteps(hideWorkUpdates ? { ...ticket, statusUpdates: ticket.statusUpdates.filter((u) => !isProgressUpdate(u)) } : ticket, departmentName);
+  const steps = historySteps(hideWorkUpdates ? { ...ticket, statusUpdates: ticket.statusUpdates.filter((u) => !isProgressUpdate(u)) } : ticket, departmentName, phone);
   const hidden = steps.length - VISIBLE_STEPS;
   // One hidden step is not worth a tap.
   const collapsible = hidden > 1;
@@ -34,7 +37,7 @@ export const TicketStatusHistory = ({ ticket, departmentName, hideWorkUpdates, h
     <section aria-label="Progress" className="flex min-w-0 flex-col gap-2">
       <h3 className="t-card font-display font-bold text-text">Progress</h3>
       <ol ref={list} className="flex flex-col">
-        {shown.map(({ id, icon: Icon, tone, label, who, whoNote, at, remark, photos, pending }, index) => {
+        {shown.map(({ id, icon: Icon, tone, label, who, whoId, whoNote, at, remark, photos, pending }, index) => {
           const isLast = index === shown.length - 1;
           const told = id === handInId;
           return (
@@ -51,7 +54,7 @@ export const TicketStatusHistory = ({ ticket, departmentName, hideWorkUpdates, h
               <div className={cn('flex min-w-0 flex-1 flex-col gap-1 pt-0.5', !isLast && 'pb-3')}>
                 <p className="flex flex-wrap items-baseline justify-between gap-x-3 t-meta">
                   <span className="font-display font-semibold text-text">{label}</span>
-                  <span className="tabular-nums text-text-muted">{[who?.firstName ?? whoNote, at && formatDayTime(new Date(at))].filter(Boolean).join(', ')}</span>
+                  <span className="tabular-nums text-text-muted">{[phone && viewerId && whoId === viewerId ? 'You' : who?.firstName ?? whoNote, at && formatDayTime(new Date(at))].filter(Boolean).join(', ')}</span>
                 </p>
                 {remark && !told && <p className="t-meta leading-relaxed whitespace-pre-wrap break-words text-text-secondary">{remark}</p>}
                 {!told && <StatusPhotos photos={photos} noun="proof photo" onPreview={onPreview} />}

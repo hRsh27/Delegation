@@ -14,9 +14,11 @@ export const TicketPriorityChipPicker = ({
   onChange,
   fullWidth = false,
   triggerClassName,
+  oneLine,
 }: {
   value: TicketPriority;
   onChange: (v: TicketPriority) => void;
   fullWidth?: boolean;
   triggerClassName?: string;
-}) => <PrioritySelect value={value} onChange={onChange} options={OPTIONS} fullWidth={fullWidth} triggerClassName={triggerClassName} />;
+  oneLine?: boolean;
+}) => <PrioritySelect value={value} onChange={onChange} options={OPTIONS} fullWidth={fullWidth} triggerClassName={triggerClassName} oneLine={oneLine} />;
