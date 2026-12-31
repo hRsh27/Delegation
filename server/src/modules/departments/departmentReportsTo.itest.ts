@@ -128,8 +128,8 @@ describe("a department that reports to one in another store", () => {
         expect((await getById(rohruRun, solanHead())).id).toBe(rohruRun)
         await expect(verify(rohruRun, { action: "APPROVE" }, otherHead())).rejects.toThrow()
         await verify(rohruRun, { action: "APPROVE" }, solanHead())
-        const [after] = await db.select({ stage: checklistInstances.approvalStage }).from(checklistInstances).where(eq(checklistInstances.id, rohruRun))
-        expect(after!.stage).toBe("PC")
+        const [after] = await db.select({ stage: checklistInstances.approvalStage, status: checklistInstances.verificationStatus }).from(checklistInstances).where(eq(checklistInstances.id, rohruRun))
+        expect(after).toEqual({ stage: null, status: "APPROVED" })
     })
 
     it("lets that head see its people by name", async () => {

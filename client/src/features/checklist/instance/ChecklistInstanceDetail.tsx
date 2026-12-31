@@ -208,13 +208,13 @@ export const ChecklistInstanceDetail = () => {
   const canWaive = canWaiveRun(user, instance) && !filledItAsHead;
   const isHeadViewer = isDepartmentHead(user);
   const reviewsThis = !!user && instance.reviewerIds.includes(user.id);
-  const headDone = instance.approvalStage === 'PC' && isHeadViewer && !reviewsThis;
+  // A department head decides on any run of their team that waits for them, picked as a reviewer or not.
+  const decidesAsHead = isHeadViewer && instance.approvalStage === 'HOD';
   const canReview =
     instance.verificationStatus === 'PENDING_APPROVAL' &&
-    !headDone &&
     !filledItAsHead &&
     !(user?.role === 'PC' && instance.coordinatorRun) &&
-    !!user && (user.role === 'ADMIN' || !instance.assigneeIds.includes(user.id)) && (isAdminOrPC || instance.reviewerIds.includes(user.id));
+    !!user && (user.role === 'ADMIN' || !instance.assigneeIds.includes(user.id)) && (isAdminOrPC || reviewsThis || decidesAsHead);
   const rights = answerRightsOf(user?.role);
   const canWork = canWorkRaw;
   const answersLocked = isLocked && !rights.whenApproved;
@@ -519,9 +519,9 @@ export const ChecklistInstanceDetail = () => {
 
           {instance.verificationStatus === 'PENDING_APPROVAL' && (
             <NoticeBanner tone="info" icon={ShieldQuestion}>
-              Submitted{instance.submittedByName ? ` by ${instance.submittedByName}` : ''}{isAdminOrPC && instance.submittedAt ? ` on ${formatDateTime(instance.submittedAt)}` : ''}. {instance.approvalStage === 'HOD' ? 'With the department head now. After they approve, PC gives the final OK.' : instance.hodApprovedAt ? 'The department head approved it. Waiting for the final OK from PC.' : 'Waiting for approval from PC.'}
+              Submitted{instance.submittedByName ? ` by ${instance.submittedByName}` : ''}{isAdminOrPC && instance.submittedAt ? ` on ${formatDateTime(instance.submittedAt)}` : ''}. {instance.approvalStage === 'HOD' ? 'Waiting for approval from the department head.' : instance.hodApprovedAt ? 'The department head approved it. Waiting for the final OK from PC.' : 'Waiting for approval from PC.'}
               {filledItAsHead && !isMine && ' You completed it for your team, so someone else approves it.'}
-              {isHeadViewer && !reviewsThis && !isMine && !filledItAsHead && ' You can see it because it is your team\'s. Only the reviewer picked on it can approve it.'}
+              {isHeadViewer && !canReview && !isMine && !filledItAsHead && ' You can see it because it is your team\'s.'}
               {changeAnswers}
             </NoticeBanner>
           )}
