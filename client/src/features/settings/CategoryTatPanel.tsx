@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Check, CheckCheck, ChartNoAxesColumn, Hourglass, Ticket, Timer } from 'lucide-react';
-import { Button, EmptyState, InlineError, Skeleton, StatTiles, useConfirm, ExportMenu, COMPACT_GRID, type StatTileItem } from '../../components';
+import { Button, EmptyState, InlineError, Skeleton, StatTiles, useConfirm, ExportMenu, COMPACT_GRID, type StatTileItem, BarFill } from '../../components';
 import { cn } from '@/lib/utils';
 import { PeriodTabControl } from '../dashboard/PeriodTabControl';
 import { exportTitle } from '../../lib/exportTable';
@@ -65,7 +65,7 @@ const TatRowCard = ({ row, applying, onApply }: TatRowCardProps) => {
       </header>
 
       <div className={cn('h-1.5 overflow-hidden rounded-full bg-surface-hover', unused)} role="img" aria-label={row.slaMetPct === null ? 'No on-time data yet' : `${row.slaMetPct} percent finished on time`}>
-        <div className={`h-full rounded-full origin-left transition-transform duration-200 ease-out ${SLA_BAR[tone]}`} style={{ transform: `scaleX(${(row.slaMetPct ?? 0) / 100})` }} />
+        <BarFill percent={row.slaMetPct ?? 0} className={SLA_BAR[tone]} />
       </div>
 
       <div className={cn('grid grid-cols-4 gap-2 sm:grid-cols-2 sm:gap-3', unused)}>

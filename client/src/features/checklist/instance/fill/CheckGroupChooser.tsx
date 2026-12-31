@@ -39,7 +39,7 @@ export const CheckGroupChooser = ({ groups, onPick }: { groups: CheckGroup[]; on
               onClick={() => onPick(group.key)}
               className={cn(
                 'group flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 text-left outline-none',
-                'transition-[background-color,transform] duration-150 ease-out hover:bg-surface-hover active:scale-[0.985] active:bg-surface-hover',
+                'transition-[background-color,transform,scale] duration-150 ease-out hover:bg-surface-hover active:scale-[0.985] active:bg-surface-hover',
                 'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]',
               )}
             >

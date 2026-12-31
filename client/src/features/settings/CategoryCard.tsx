@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Building2, Clock, ListTree, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { CardFact, CardFacts, ColorIconTile, CompactCard, COMPACT_CARD_TITLE, SelectMark, Switch } from '../../components';
+import { CardFact, CardFacts, ColorIconTile, CompactCard, COMPACT_CARD_TITLE, SelectMark, Switch, BarFill } from '../../components';
 import type { Category, CategoryTatRow } from '../../api/categories';
 import { categoryIconOf } from '../../lib/labelIcons';
 import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
@@ -20,7 +20,7 @@ const OnTime = ({ usage }: { usage?: CategoryTatRow }) => {
         <span className={cn('font-bold', SLA_TEXT[tone])}>{percent === null ? 'None finished yet' : `${percent}% on time`}</span>
       </span>
       <span className="h-1.5 overflow-hidden rounded-full bg-surface-hover" aria-hidden>
-        <span className={cn('block h-full origin-left rounded-full transition-transform duration-200 ease-out', SLA_BAR[tone])} style={{ transform: `scaleX(${(percent ?? 0) / 100})` }} />
+        <BarFill percent={percent ?? 0} className={SLA_BAR[tone]} />
       </span>
     </span>
   );

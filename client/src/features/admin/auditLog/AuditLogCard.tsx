@@ -7,6 +7,7 @@ import type { AuditLog, AuditSource } from '../../../api/auditLogs';
 import { AuditLogDiff, DiffChange, FactPill } from './AuditLogDiff';
 import { ActionDot, AuditSentence, AuditTime } from './AuditEntryParts';
 import { useAuditEntry } from './useAuditEntry';
+import { useSmoothHeight } from '../../../lib/useSmoothHeight';
 
 const INLINE_CHANGES = 2;
 
@@ -19,6 +20,7 @@ const SOURCE_TITLE: Partial<Record<AuditSource, string>> = {
 /** Card view: one card per change in a grid, headed by what happened and when. */
 export const AuditLogCard = memo(({ log, resolvers }: { log: AuditLog; resolvers?: AuditIdResolvers }) => {
   const [expanded, setExpanded] = useState(false);
+  const box = useSmoothHeight<HTMLDivElement>(String(expanded));
   const entry = useAuditEntry(log, resolvers);
   const { rows, facts, entity, action, status, priority, source, showSource, isDelete, isOneSided, isChangeKind } = entry;
 
@@ -40,7 +42,7 @@ export const AuditLogCard = memo(({ log, resolvers }: { log: AuditLog; resolvers
           <span className="ml-auto"><AuditTime log={log} entry={entry} /></span>
         </header>
 
-        <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
+        <div ref={box} className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
           <AuditSentence log={log} entry={entry} />
 
           {(showSource || status || priority) && (
@@ -73,7 +75,7 @@ export const AuditLogCard = memo(({ log, resolvers }: { log: AuditLog; resolvers
             <p className="t-meta font-medium text-text-muted">No field changes were recorded for this entry.</p>
           )}
 
-          {expanded && <AuditLogDiff rows={rows} />}
+          {expanded && <div className="view-enter"><AuditLogDiff rows={rows} /></div>}
         </div>
 
         {canExpand && (

@@ -34,7 +34,7 @@ export const AppearanceSettings = () => {
                   role="radio"
                   aria-checked={selected}
                   onClick={() => setPreference(value)}
-                  className={cn('relative flex flex-col items-stretch gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl border text-left transition-colors duration-150 ease-out cursor-pointer outline-none active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40', selected ? 'border-primary-500 bg-primary-500/5' : 'border-border hover:border-primary-500/50')}
+                  className={cn('relative flex flex-col items-stretch gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl border text-left transition-[color,background-color,border-color,scale] duration-150 ease-out cursor-pointer outline-none active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40', selected ? 'border-primary-500 bg-primary-500/5' : 'border-border hover:border-primary-500/50')}
                 >
                   <span aria-hidden="true" className="relative flex h-12 sm:h-16 overflow-hidden rounded-lg border border-border/60">
                     {value !== 'dark' && (

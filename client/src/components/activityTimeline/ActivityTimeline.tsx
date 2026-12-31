@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { AnimatePresence, m } from 'framer-motion';
 import { History, ChevronDown, Loader2, ArrowRight, ArrowRightLeft, PencilLine, Layers, CalendarClock, CircleCheck, ShieldCheck, Send } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -11,6 +10,7 @@ import { ChangeCompare } from './ChangeCompare';
 import { ENTRY_CLASS, HEADING_TILE_CLASS, NODE_CLASS, TONE, type ActivityTone } from './activityTones';
 import { ActivityValue } from './ActivityValue';
 import type { AuditEntityType, AuditLog } from '../../api/auditLogs';
+import { Collapse } from '../collapse';
 
 interface ActivityTimelineProps {
   entityType: AuditEntityType;
@@ -320,19 +320,9 @@ const ActivityTimelineRow = ({ log, resolvers }: { log: AuditLog; resolvers: Aud
 
         {!isSnapshot && shown.length > 0 && <ChangeList log={log} rows={shown} />}
 
-        <AnimatePresence initial={false}>
-          {isSnapshot && expanded && (
-            <m.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2, ease: 'easeInOut' }}
-              className="overflow-hidden"
-            >
-              <ChangeList log={log} rows={ordered} />
-            </m.div>
-          )}
-        </AnimatePresence>
+        {isSnapshot && (
+          <Collapse lazy open={expanded} className="-mt-2"><div className="pt-2"><ChangeList log={log} rows={ordered} /></div></Collapse>
+        )}
 
         {hiddenCount > 0 && (
           <button

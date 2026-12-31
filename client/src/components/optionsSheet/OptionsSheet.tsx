@@ -60,7 +60,7 @@ export const OptionSegmented = <T extends string>({ options, value, onChange }: 
           type="button"
           aria-pressed={active}
           onClick={() => onChange(v)}
-          className={`relative flex items-center gap-2 h-10 pointer-coarse:h-11 min-w-0 pl-1.5 pr-2 rounded-lg border text-left t-meta sm:text-xs font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.98] [-webkit-tap-highlight-color:transparent] ${
+          className={`relative flex items-center gap-2 h-10 pointer-coarse:h-11 min-w-0 pl-1.5 pr-2 rounded-lg border text-left t-meta sm:text-xs font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent] ${
             active
               ? 'border-transparent bg-primary-700 text-white dark:bg-primary-600'
               : 'border-border/60 bg-surface text-text hover:border-border-hover'
@@ -99,7 +99,7 @@ export const ChoiceChip = ({ active, onClick, lead, children }: { active: boolea
     type="button"
     aria-pressed={active}
     onClick={onClick}
-    className={`inline-flex items-center gap-1.5 h-8 pointer-coarse:h-11 ${lead ? 'pl-1' : 'pl-3'} pr-3 rounded-lg border t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent] ${
+    className={`inline-flex items-center gap-1.5 h-8 pointer-coarse:h-11 ${lead ? 'pl-1' : 'pl-3'} pr-3 rounded-lg border t-meta font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent] ${
       active
         ? 'border-transparent bg-primary-700 text-white dark:bg-primary-600'
         : 'border-border/60 bg-surface text-text hover:border-border-hover'

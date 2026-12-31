@@ -2,7 +2,7 @@ import { useAuth } from '../../context/AuthContext';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { TicketForm } from '../tickets/TicketForm';
 import { Check, CornerUpLeft, TicketPlus, ShieldCheck, Ticket as TicketIcon, CheckSquare, ChevronDown, AlertTriangle, Paperclip, UserRound, PanelRightOpen, type LucideIcon } from 'lucide-react';
-import { DepartmentChip, IconChip, PriorityChip, SmoothShow } from '../../components';
+import { Collapse, DepartmentChip, IconChip, PriorityChip, SmoothShow } from '../../components';
 import { DecisionButtons, MoreButton } from '../../components/detailActions';
 import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WorkPill, type WorkPillTone } from '../../components/workCard';
 import { taskCode } from '../tasks/taskDisplay';
@@ -326,11 +326,9 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
         )}
       </div>
 
-      {expanded && (
-        <div className="pt-3 border-t border-border/50">
-          {preview(flagForCorrection)}
-        </div>
-      )}
+      <Collapse lazy open={expanded} className="-mt-2.5">
+        <div className="pt-2.5"><div className="border-t border-border/50 pt-3">{preview(flagForCorrection)}</div></div>
+      </Collapse>
 
       <div role="group" aria-label={`Actions for ${title}`}>
         <DecisionButtons onSendBack={startCorrection} onApprove={onApprove} approveLabel={approveLabel} />

@@ -5,6 +5,7 @@ import { useSharedNow } from '../../../lib/useSharedNow';
 import { formatDate, formatPeriodSpan, getInstanceView, type InstanceView } from '../checklistDisplay';
 import { isFinishedOnMarks } from '../pointsScore';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
+import { BarFill } from '../../../components/progress';
 
 type Tone = 'good' | 'info' | 'warn' | 'bad' | 'muted';
 
@@ -65,7 +66,7 @@ export const DefinitionRunRow = memo(function DefinitionRunRow({ instance, store
       viewTransition
       className={cn(
         'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 rounded-xl border bg-surface p-3 outline-none',
-        'transition-[border-color,transform] duration-150 ease-out hover:border-border-hover active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
+        'transition-[border-color,transform,scale] duration-150 ease-out hover:border-border-hover active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
         rule.tone === 'bad' ? 'border-danger/40' : 'border-border',
       )}
     >
@@ -74,7 +75,7 @@ export const DefinitionRunRow = memo(function DefinitionRunRow({ instance, store
       <span className="truncate t-meta text-text-muted">{meta || ' '}</span>
       <span className="text-right t-meta font-semibold tabular-nums text-text-secondary">{view.done}/{view.total}</span>
       <span className="col-span-2 h-1 overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
-        <span className={cn('block h-full rounded-full', TONE_BAR[rule.tone])} style={{ width: `${pct}%` }} />
+        <BarFill percent={pct} className={TONE_BAR[rule.tone]} />
       </span>
     </Link>
   );

@@ -74,7 +74,7 @@ export const ViewAsPicker = ({ onClose }: { onClose: () => void }) => {
                     type="button"
                     onClick={() => void pick(u.id)}
                     disabled={busyId !== null}
-                    className="group flex min-h-14 w-full items-center gap-3 rounded-xl border border-border/60 bg-surface px-3 py-2 text-left outline-none transition-all duration-150 cursor-pointer hover:border-primary-300 hover:bg-primary-500/5 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-wait disabled:opacity-60"
+                    className="group flex min-h-14 w-full items-center gap-3 rounded-xl border border-border/60 bg-surface px-3 py-2 text-left outline-none transition-all duration-150 cursor-pointer hover:border-primary-300 hover:bg-primary-500/5 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-wait disabled:opacity-60"
                   >
                     <Avatar name={name} src={resolveAvatarUrl(u.avatarUrl)} size="md" />
                     <span className="flex min-w-0 flex-1 flex-col gap-1">

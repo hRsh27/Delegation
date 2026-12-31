@@ -1,9 +1,8 @@
 import { memo, useId, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, Hash, Layers, Store as StoreIcon, Users as UsersIcon } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { EntityIconTile, AvatarStack, StatePill } from '../../../components';
+import { EntityIconTile, AvatarStack, StatePill, Collapse } from '../../../components';
 import { CardChip, ScorePill } from '../directory/orgScores';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import type { OrgMovePatch, StoreNode } from './orgStructureDisplay';
@@ -114,63 +113,52 @@ const StoreSectionComponent = ({
         </div>
       </div>
 
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            id={panelId}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: 'easeInOut' }}
-            className="overflow-hidden"
-          >
-            <div className="border-t border-border bg-surface-hover/30 p-4 sm:p-5">
-              {node.departments.length === 0 && node.directUsers.length === 0 ? (
-                <p className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-6 text-center t-meta font-display text-text-muted">
-                  <Layers className="size-4 shrink-0 text-text-light" aria-hidden />
-                  This store has no departments or staff yet. Add its first department on the Departments tab.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  <p className="flex items-center gap-2 t-meta font-display font-bold text-text-muted">
-                    <Layers className="size-3.5" aria-hidden />
-                    Departments
-                    <span className="rounded-md bg-border/60 px-1.5 text-text-secondary tabular-nums">{node.departments.length}</span>
-                  </p>
-                <TreeList label={`Departments in ${node.store.name}`}>
-                  {node.departments.map((d) => (
-                    <TreeItem key={d.department.id} tone="coral">
-                      <DepartmentSection
-                        node={d}
-                        isOpen={isDeptOpen(d.department.id)}
-                        forceOpen={forceOpen}
-                        isDeptOpen={isDeptOpen}
-                        onToggle={onToggleDept}
-                        onDropUser={onDropUser}
-                        onUserDragStart={onUserDragStart}
-                        onUserDragEnd={onUserDragEnd}
-                      />
-                    </TreeItem>
-                  ))}
-                  {node.directUsers.length > 0 && (
-                    <TreeItem tone="leaf">
-                      <div className="flex flex-col gap-0.5 rounded-xl border border-border bg-surface p-2">
-                        <p className="px-2.5 py-1.5 t-meta font-display font-bold text-text-secondary">
-                          Store staff with no department
-                        </p>
-                        {node.directUsers.map((u) => (
-                          <UserRow key={u.id} user={u} onDragStart={onUserDragStart} onDragEnd={onUserDragEnd} />
-                        ))}
-                      </div>
-                    </TreeItem>
-                  )}
-                </TreeList>
-                </div>
+      <Collapse lazy open={open} id={panelId}>
+        <div className="border-t border-border bg-surface-hover/30 p-4 sm:p-5">
+          {node.departments.length === 0 && node.directUsers.length === 0 ? (
+            <p className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-6 text-center t-meta font-display text-text-muted">
+              <Layers className="size-4 shrink-0 text-text-light" aria-hidden />
+              This store has no departments or staff yet. Add its first department on the Departments tab.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="flex items-center gap-2 t-meta font-display font-bold text-text-muted">
+                <Layers className="size-3.5" aria-hidden />
+                Departments
+                <span className="rounded-md bg-border/60 px-1.5 text-text-secondary tabular-nums">{node.departments.length}</span>
+              </p>
+            <TreeList label={`Departments in ${node.store.name}`}>
+              {node.departments.map((d) => (
+                <TreeItem key={d.department.id} tone="coral">
+                  <DepartmentSection
+                    node={d}
+                    isOpen={isDeptOpen(d.department.id)}
+                    forceOpen={forceOpen}
+                    isDeptOpen={isDeptOpen}
+                    onToggle={onToggleDept}
+                    onDropUser={onDropUser}
+                    onUserDragStart={onUserDragStart}
+                    onUserDragEnd={onUserDragEnd}
+                  />
+                </TreeItem>
+              ))}
+              {node.directUsers.length > 0 && (
+                <TreeItem tone="leaf">
+                  <div className="flex flex-col gap-0.5 rounded-xl border border-border bg-surface p-2">
+                    <p className="px-2.5 py-1.5 t-meta font-display font-bold text-text-secondary">
+                      Store staff with no department
+                    </p>
+                    {node.directUsers.map((u) => (
+                      <UserRow key={u.id} user={u} onDragStart={onUserDragStart} onDragEnd={onUserDragEnd} />
+                    ))}
+                  </div>
+                </TreeItem>
               )}
+            </TreeList>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </div>
+      </Collapse>
     </div>
   );
 };

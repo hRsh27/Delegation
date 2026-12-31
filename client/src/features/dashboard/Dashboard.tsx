@@ -12,6 +12,7 @@ import { MaintenanceNotice } from '../../components/offlineBanner/MaintenanceNot
 import { PageMaintenance } from '../../components/error/PageMaintenance';
 import { isPathUnderMaintenance, maintenancePageLabel } from '../../lib/maintenance';
 import { invalidateDashboardQueries } from '../../lib/dashboardQuery';
+import { glideRail } from '../../lib/railGlide';
 import { hasBackArrow } from '../../lib/appNav';
 import { useEdgeSwipeOpen } from '../../lib/useEdgeSwipeOpen';
 import { useEdgeSwipeBack } from '../../lib/useEdgeSwipeBack';
@@ -95,11 +96,11 @@ export const Dashboard = () => {
     [isHome, queryClient],
   );
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
-  const toggleSidebar = useCallback(() => setSidebarOpen((v) => !v), []);
+  const toggleSidebar = useCallback(() => glideRail(() => setSidebarOpen((v) => !v)), []);
   const pathname = location.pathname;
 
   const page = useMemo(() => (
-    <main id="main-content" tabIndex={-1} inert={mobileDrawerOpen} className="flex-1 min-w-0 relative outline-none">
+    <main id="main-content" data-rail-page="" tabIndex={-1} inert={mobileDrawerOpen} className="flex-1 min-w-0 relative outline-none">
       <PullToRefresh onRefresh={handleRefresh} scrollKey={pathname} className="relative z-10 h-full overflow-y-auto overflow-x-hidden overscroll-contain pointer-coarse:[scrollbar-width:none] pointer-coarse:[&::-webkit-scrollbar]:hidden">
         <div className="min-h-full flex flex-col">
           <div className={`px-3 pt-3.5 sm:px-4 lg:px-6 ${isHome ? 'pb-[calc(10rem+var(--safe-bottom))]' : 'pb-[calc(13rem+var(--safe-bottom))]'} md:pb-8 max-w-(--container-width) mx-auto w-full flex-1 flex flex-col`}>

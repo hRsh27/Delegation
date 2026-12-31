@@ -2,7 +2,8 @@ import { cn } from '@/lib/utils';
 
 /** One look for both side menus (main and admin): plain icons, one highlight for the current page, space instead of lines. */
 
-const ACTIVE = 'bg-primary-500/10 font-semibold text-primary-700 dark:bg-primary-500/15 dark:text-primary-200';
+/** The tint comes from `NavHighlight`, rendered inside the row. */
+const ACTIVE = 'font-semibold text-primary-700 dark:text-primary-200';
 
 /** `current` is the page on screen. `parent` holds the open sub-page, which carries the highlight itself. */
 export type NavRowState = 'current' | 'parent' | 'idle';
@@ -10,7 +11,7 @@ export type NavRowState = 'current' | 'parent' | 'idle';
 /** The whole row, link and buttons together, so the highlight never stops halfway. */
 export const navRow = (state: NavRowState) =>
   cn(
-    'group/row flex items-center rounded-lg transition-colors duration-150 ease-out',
+    'group/row relative isolate flex items-center rounded-lg transition-colors duration-150 ease-out',
     state === 'current' && ACTIVE,
     state === 'parent' && 'font-semibold text-text hover:bg-surface-hover',
     state === 'idle' && 'font-medium text-text-secondary hover:bg-surface-hover hover:text-text',
@@ -34,7 +35,7 @@ export const NAV_CHILDREN = 'ml-5.5 flex flex-col gap-0.5 border-l border-border
 
 export const navChild = (active: boolean, drawer: boolean) =>
   cn(
-    'flex min-w-0 items-center rounded-lg px-3 t-meta outline-none transition-colors duration-150 pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40',
+    'relative isolate flex min-w-0 items-center rounded-lg px-3 t-meta outline-none transition-colors duration-150 pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40',
     drawer ? 'min-h-11' : 'min-h-8',
     active ? ACTIVE : 'font-medium text-text-secondary hover:bg-surface-hover hover:text-text',
   );

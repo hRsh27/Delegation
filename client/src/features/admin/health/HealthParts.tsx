@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, EmptyState, IconChip, PANEL_CLASS, RoleChip } from '../../../components';
+import { Button, EmptyState, IconChip, PANEL_CLASS, RoleChip, BarFill } from '../../../components';
 import type { Role } from '../../../api/auth';
 import type { HealthJob, SystemHealth } from '../../../api/systemHealth';
 import type { HealthCheck } from './healthChecks';
@@ -110,7 +110,7 @@ export const BiggestTables = ({ tables }: { tables: SystemHealth['database']['bi
         <li key={t.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 t-meta sm:grid-cols-[minmax(0,14rem)_1fr_auto]">
           <span className="truncate font-semibold text-text" title={t.name}>{jobTitle(t.name.replace(/_/g, '-'))}</span>
           <span className="col-span-2 row-start-2 h-1.5 overflow-hidden rounded-full bg-surface-hover sm:col-span-1 sm:col-start-2 sm:row-start-1">
-            <span className="block h-full rounded-full bg-primary-500" style={{ width: `${Math.max(3, (t.sizeMb / biggestMb) * 100)}%` }} />
+            <BarFill percent={Math.max(3, (t.sizeMb / biggestMb) * 100)} className="bg-primary-500" />
           </span>
           <span className="tabular-nums text-text-muted sm:w-44 sm:text-right">{t.sizeMb} MB · {plural(t.rows, 'row', 'rows')}</span>
         </li>

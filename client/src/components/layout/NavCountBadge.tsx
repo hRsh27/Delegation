@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
 import type { NavBadge } from './useNavBadges';
+import { RollingCount } from '../rollingCount';
 
 export const NavCountBadge = ({ badge, className }: { badge: NavBadge; className?: string }) => {
   const late = badge.overdue > 0;
@@ -14,7 +15,7 @@ export const NavCountBadge = ({ badge, className }: { badge: NavBadge; className
         className,
       )}
     >
-      {count > 99 ? '99+' : count}
+      <RollingCount value={count} max={99} />
     </span>
   );
 };

@@ -43,8 +43,8 @@ export const Fab = ({ actions, icon, sheetTitle = 'Create', 'aria-label': ariaLa
       disabled={!hasMore && primary?.disabled}
       aria-label={ariaLabel ?? (hasMore ? sheetTitle : primary?.label)}
       className={cn(
-        'flex items-center justify-center size-14 rounded-full bg-primary-800 text-white cursor-pointer transition-[background-color,transform] duration-150 ease-out',
-        'ring-4 ring-background pointer-fine:hover:bg-primary-700 active:scale-95 focus-visible:outline-none focus-visible:ring-primary-500/40',
+        'flex items-center justify-center size-14 rounded-full bg-primary-800 text-white cursor-pointer transition-[background-color,transform,scale] duration-150 ease-out',
+        'ring-4 ring-background pointer-fine:hover:bg-primary-700 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-primary-500/40',
         'disabled:opacity-50 disabled:cursor-not-allowed [-webkit-tap-highlight-color:transparent]',
       )}
     >

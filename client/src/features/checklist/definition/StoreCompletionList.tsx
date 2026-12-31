@@ -119,7 +119,7 @@ export const StoreCompletionList = memo(function StoreCompletionList({ storeIds,
                   to={row.href}
                   viewTransition
                   aria-label={`${row.name}: ${row.label}. Open this store's run`}
-                  className={cn(card, 'min-h-11 outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-surface-hover/50 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40')}
+                  className={cn(card, 'min-h-11 outline-none transition-[background-color,transform,scale] duration-150 ease-out hover:bg-surface-hover/50 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40')}
                 >
                   {body}
                 </Link>

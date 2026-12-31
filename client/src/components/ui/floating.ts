@@ -12,5 +12,5 @@ export const FLOATING_SURFACE = 'z-[80] rounded-xl border border-border bg-surfa
 /** Unfolds out of the side nearest its button and folds back into it, a little faster than it came. The keyframes are in `index.css`. */
 export const FLOATING_MOTION = 'float-motion';
 
-/** On a phone the same things rise from the bottom instead: a touch quicker than a full form's sheet, because they open far more often. */
-export const SHEET_MOTION = 'max-sm:data-[state=open]:duration-320 max-sm:data-[state=closed]:duration-240';
+/** On a phone the same things rise from the bottom instead: as quick as beside their button, because they open far more often than a full form. */
+export const SHEET_MOTION = 'max-sm:data-[state=open]:duration-300 max-sm:data-[state=closed]:duration-200';

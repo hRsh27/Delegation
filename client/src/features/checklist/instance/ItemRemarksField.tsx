@@ -134,7 +134,7 @@ export const RemarkDialog = ({ item, instanceId, mode, saved, missing, onClose }
           <DialogClose asChild>
             <Button type="button" variant="outline" className="pointer-coarse:h-12">Cancel</Button>
           </DialogClose>
-          <Button type="button" variant={mode === 'no' ? 'danger' : 'primary'} onClick={() => void save()} disabled={saveDisabled} isLoading={mutation.isPending} className="pointer-coarse:h-12">
+          <Button type="button" variant={mode === 'no' ? 'danger' : 'primary'} onClick={() => void save()} disabled={saveDisabled} isLoading={mutation.isPending} isSuccess={mutation.isSuccess} className="pointer-coarse:h-12">
             {removing ? 'Remove remark' : copy.save}
           </Button>
         </DialogFooter>

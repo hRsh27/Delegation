@@ -27,7 +27,7 @@ export const QueueTabBar = ({ tab, counts, onChange }: QueueTabBarProps) => (
           aria-selected={on}
           onClick={() => onChange(value)}
           className={cn(
-            'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 max-sm:h-auto max-sm:min-h-11 max-sm:min-w-0 max-sm:flex-col max-sm:justify-center max-sm:gap-0 max-sm:rounded-xl max-sm:px-1 max-sm:py-1 t-meta font-display font-semibold outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] pointer-coarse:h-11 [-webkit-tap-highlight-color:transparent]',
+            'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 max-sm:h-auto max-sm:min-h-11 max-sm:min-w-0 max-sm:flex-col max-sm:justify-center max-sm:gap-0 max-sm:rounded-xl max-sm:px-1 max-sm:py-1 t-meta font-display font-semibold outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] pointer-coarse:h-11 [-webkit-tap-highlight-color:transparent]',
             on ? 'bg-surface text-text ring-1 ring-border/60' : 'text-text-muted hover:text-text',
           )}
         >

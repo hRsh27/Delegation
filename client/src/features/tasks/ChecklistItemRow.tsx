@@ -245,7 +245,7 @@ export const ChecklistItemRow = ({
                   void saved.then((ok) => { if (ok) completeItem.mutate(item.id); });
                 }}
                 disabled={completeItem.isPending || updateRemarks.isPending}
-                className="ml-auto inline-flex items-center justify-center gap-1.5 h-8 pointer-coarse:h-10 px-3 rounded-lg bg-primary-600 text-white t-meta font-display font-semibold hover:bg-primary-700 active:scale-[0.985] cursor-pointer transition-[background-color,transform] duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+                className="ml-auto inline-flex items-center justify-center gap-1.5 h-8 pointer-coarse:h-10 px-3 rounded-lg bg-primary-600 text-white t-meta font-display font-semibold hover:bg-primary-700 active:scale-[0.985] cursor-pointer transition-[background-color,transform,scale] duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
               >
                 {completeItem.isPending ? <Loader2 size={14} className="animate-spin" /> : <CheckSquare size={14} />}
                 Mark done

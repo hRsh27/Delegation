@@ -9,7 +9,7 @@ const FIVE_MINUTES = 5 * 60_000;
 const KEY =
   'flex h-11 short:h-10 items-center justify-center rounded-lg text-sm font-medium tabular-nums cursor-pointer outline-none transition-[color,background-color,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-40 [-webkit-tap-highlight-color:transparent]';
 const KEY_ON = 'bg-primary-800 text-white dark:bg-primary-600';
-const KEY_OFF = 'bg-surface-hover/70 text-text active:bg-surface-active active:scale-[0.97]';
+const KEY_OFF = 'bg-surface-hover/70 text-text active:bg-surface-active active:scale-[0.985]';
 
 interface TimePadProps {
   value: Date | null;

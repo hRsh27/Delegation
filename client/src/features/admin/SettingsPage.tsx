@@ -159,7 +159,7 @@ export const SettingsPage = () => {
                   <Button type="button" variant="ghost" size="sm" disabled={mutation.isPending} onClick={() => reset(toFormValues(settings))} className="pointer-coarse:h-11">
                     Discard
                   </Button>
-                  <Button type="submit" variant="primary" size="sm" isLoading={mutation.isPending} className="pointer-coarse:h-11">
+                  <Button type="submit" variant="primary" size="sm" isLoading={mutation.isPending} isSuccess={mutation.isSuccess} className="pointer-coarse:h-11">
                     Save changes
                   </Button>
                 </div>

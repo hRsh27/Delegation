@@ -7,7 +7,7 @@ import { mergeItems, splitItems } from './auditLists';
 const POINT_CHOICES = [1, 2, 3, 4, 5, 10, 15, 20, 25, 50, 100];
 
 const ROW_BUTTON =
-  'flex h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted outline-none transition-[background-color,color,scale] duration-150 ease-out active:scale-90 focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:h-11 pointer-coarse:min-w-10';
+  'flex h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted outline-none transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:h-11 pointer-coarse:min-w-10';
 
 const pointText = (value: number) => `${value} ${value === 1 ? 'point' : 'points'}`;
 

@@ -248,7 +248,7 @@ export const StreakGoalCard = () => {
                     title={d.value === null ? 'Nothing due' : formatPct(d.value)}
                     className={cn(
                       'flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-lg t-meta font-display tabular-nums leading-none sm:aspect-auto sm:h-12',
-                      'transition-[transform,box-shadow,filter] duration-150 ease-out hover:brightness-105 hover:ring-2 hover:ring-primary-500/40 active:scale-95',
+                      'transition-[transform,box-shadow,filter,scale] duration-150 ease-out hover:brightness-105 hover:ring-2 hover:ring-primary-500/40 active:scale-[0.985]',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/60',
                       isToday ? TODAY_LOOK : CELL_LOOK[state],
                       openIndex === i && 'ring-2 ring-primary-500/70',

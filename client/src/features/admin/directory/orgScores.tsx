@@ -2,7 +2,7 @@ import { useContext, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { ClipboardCheck, ClipboardList, TicketCheck, Trophy, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { CountUp, IconChip, Skeleton } from '../../../components';
+import { CountUp, IconChip, Skeleton, BarFill } from '../../../components';
 import type { ExplorerBlock, ExplorerRow } from '../../../api/scores';
 import { OrgScoresContext, scoresHref, type ScoreKind } from './orgScoreData';
 import { rateTone } from '../../dashboard/dashboardDisplay';
@@ -60,7 +60,7 @@ const MODULES: { key: 'checklist' | 'ticket' | 'delegation'; label: string; icon
 
 const ScoreBar = ({ value, tone, delay }: { value: number; tone: ScoreTone; delay: number }) => (
   <span className={cn('relative block h-1.5 w-full overflow-hidden rounded-full', TONE_TRACK[tone])} style={{ '--stat-delay': `${delay}ms` } as CSSProperties} aria-hidden="true">
-    <span className={cn('bar-grow absolute inset-y-0 left-0 rounded-full', TONE_BAR[tone])} style={{ width: `${Math.max(3, Math.min(100, value))}%` }} />
+    <BarFill percent={Math.max(3, value)} className={cn('bar-grow', TONE_BAR[tone])} />
   </span>
 );
 
@@ -104,7 +104,7 @@ export const ScoreDial = ({ kind, id, name, row, from, to, failed }: ScoreProps)
       to={scoresHref(kind, id, name, from, to)}
       aria-label={overall === null ? `Open ${name}'s scores` : `${name} scores ${Math.round(overall)}% this month. Open scores`}
       title="Score this month"
-      className="rounded-full outline-none transition-transform duration-150 ease-out hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-primary-500/40 motion-reduce:transform-none"
+      className="rounded-full outline-none transition-transform duration-150 ease-out hover:scale-105 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 motion-reduce:transform-none"
     >
       <ScoreRing value={overall} tone={overall === null ? 'neutral' : rateTone(overall, row?.totalDue ?? 0)} />
     </Link>

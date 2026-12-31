@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { RollingCount } from '../rollingCount';
 
 export interface FilterPill<K extends string> {
   key: K;
@@ -47,7 +48,7 @@ export const FilterPills = <K extends string>({ label: groupLabel, pills, active
             <span className="sm:hidden">{short}</span>
             <span className="max-sm:hidden">{label}</span>
           </span>
-          {count !== undefined && <span className={cn('font-bold tabular-nums max-sm:order-first max-sm:t-card max-sm:font-bold', !on && 'sm:text-text-muted')}>{count ?? '–'}</span>}
+          {count !== undefined && <span className={cn('font-bold tabular-nums max-sm:order-first max-sm:t-card max-sm:font-bold', !on && 'sm:text-text-muted')}>{count === null ? '–' : <RollingCount value={count} />}</span>}
         </button>
       );
     })}
