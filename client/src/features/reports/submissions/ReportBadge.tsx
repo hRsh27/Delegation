@@ -4,6 +4,7 @@ import { IconChip } from '../../../components/iconChip';
 import type { ChecklistRecurrence } from '../../../api/checklistDefinitions';
 import type { SubmissionPersonRole } from '../../../api/checklistReports';
 import { RECURRENCE_LABEL } from '../../checklist/recurrenceRegistry';
+import { BarFill } from '../../../components/progress';
 
 export type BadgeTone = 'good' | 'info' | 'warn' | 'bad' | 'muted' | 'plain';
 
@@ -53,6 +54,6 @@ const barTone = (pct: number) => (pct >= 90 ? 'bg-success' : pct >= 70 ? 'bg-war
 /** A thin bar under a percentage, so a column of scores reads at a glance. */
 export const ComplianceBar = ({ pct, className }: { pct: number; className?: string }) => (
   <span className={cn('block h-1.5 w-full overflow-hidden rounded-full bg-border/70', className)} aria-hidden="true">
-    <span className={cn('block h-full rounded-full', barTone(pct))} style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+    <BarFill percent={pct} className={barTone(pct)} />
   </span>
 );

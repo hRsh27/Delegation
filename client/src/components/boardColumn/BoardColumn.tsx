@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '../ui/badge';
+import { RollingCount } from '../rollingCount';
 import { BOARD_COLUMN_CLASS, BOARD_COLUMN_IDLE, BOARD_COLUMN_OVER } from './boardRow';
 
 interface BoardColumnProps {
@@ -20,6 +21,7 @@ export const BoardColumn = ({ nodeRef, label, noun, count, overdueCount, icon, i
   <section
     ref={nodeRef}
     data-view-part="frame"
+    data-board-column={label}
     aria-label={`${label}, ${count} ${noun}${count === 1 ? '' : 's'}${overdueCount ? `, ${overdueCount} overdue` : ''}`}
     className={cn(BOARD_COLUMN_CLASS, fillsRow && 'xl:min-w-0', isOver ? BOARD_COLUMN_OVER : BOARD_COLUMN_IDLE)}
   >
@@ -31,7 +33,7 @@ export const BoardColumn = ({ nodeRef, label, noun, count, overdueCount, icon, i
           </span>
         )}
         <h3 className="t-card font-display font-bold text-text leading-tight">{label}</h3>
-        <Badge variant="default" className="min-w-6 justify-center bg-primary-500/10 tabular-nums">{count}</Badge>
+        <Badge variant="default" className="min-w-6 justify-center bg-primary-500/10 tabular-nums"><RollingCount value={count} /></Badge>
       </div>
 
       {overdueCount > 0 && (
@@ -41,7 +43,7 @@ export const BoardColumn = ({ nodeRef, label, noun, count, overdueCount, icon, i
           className="bg-danger/10 tabular-nums shrink-0"
         >
           <AlertTriangle size={12} strokeWidth={2.5} />
-          {overdueCount}
+          <RollingCount value={overdueCount} />
         </Badge>
       )}
     </div>

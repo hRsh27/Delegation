@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes } from 'react';
+import { useEffect, useState, type ButtonHTMLAttributes } from 'react';
+import { Check } from 'lucide-react';
 import { Loader } from '../loaders/Loader';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -11,6 +12,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
+  /** Whether the last press worked, such as a mutation's `isSuccess`. Shows a tick for a moment each time it turns true. */
+  isSuccess?: boolean;
 }
 
 const variantMap: Record<NonNullable<ButtonProps['variant']>, string> = {
@@ -37,17 +40,37 @@ const sizeMap: Record<NonNullable<ButtonProps['size']>, string> = {
   lg: 'h-11 px-6 text-base gap-2 rounded-lg',
 };
 
+const TICK_MS = 1200;
+
+/** True for a moment after `isSuccess` turns true. */
+const useTick = (isSuccess: boolean): boolean => {
+  const [seen, setSeen] = useState(isSuccess);
+  const [ticked, setTicked] = useState(false);
+  if (seen !== isSuccess) {
+    setSeen(isSuccess);
+    setTicked(isSuccess);
+  }
+  useEffect(() => {
+    if (!ticked) return;
+    const timer = setTimeout(() => setTicked(false), TICK_MS);
+    return () => clearTimeout(timer);
+  }, [ticked]);
+  return ticked;
+};
+
 export function Button({
   children,
   variant = 'primary',
   size = 'md',
   isLoading = false,
+  isSuccess = false,
   disabled,
   className,
   type = 'button',
   ...props
 }: ButtonProps) {
   const isDisabled = disabled || isLoading;
+  const ticked = useTick(isSuccess) && !isLoading;
 
   return (
     <button
@@ -59,8 +82,8 @@ export function Button({
         'press-feedback',
         'inline-flex items-center justify-center font-semibold whitespace-nowrap',
         '[&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4',
-        'transition-colors duration-150 ease-out cursor-pointer select-none',
-        'active:scale-[0.98]',
+        'transition-[color,background-color,border-color,scale] duration-150 ease-out cursor-pointer select-none',
+        'active:scale-[0.985]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         'disabled:opacity-60 disabled:cursor-not-allowed disabled:pointer-events-none disabled:active:scale-100',
         sizeMap[size],
@@ -76,7 +99,8 @@ export function Button({
           variant={variant === 'danger' ? 'white' : 'slate'}
         />
       )}
-      <span className={cn('inline-flex items-center gap-inherit', isLoading && 'opacity-90')}>
+      {ticked && <Check className="tick-in" aria-hidden="true" />}
+      <span className={cn('inline-flex items-center gap-inherit', isLoading && 'opacity-90', ticked && '[&>svg]:hidden')}>
         {children}
       </span>
     </button>

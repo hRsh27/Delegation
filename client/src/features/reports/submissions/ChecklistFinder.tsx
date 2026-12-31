@@ -415,7 +415,7 @@ const FrequencyToggle = ({ on, dim = false, onClick, children }: { on: boolean; 
     aria-pressed={on}
     onClick={onClick}
     className={cn(
-      'flex cursor-pointer items-center rounded-full p-0.5 outline-none transition-all duration-200 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:min-h-11',
+      'flex cursor-pointer items-center rounded-full p-0.5 outline-none transition-all duration-200 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:min-h-11',
       on ? '[&>span]:outline-2 [&>span]:outline-offset-2 [&>span]:outline-primary-500/70' : 'hover:opacity-80',
       dim && 'opacity-50',
     )}
@@ -547,7 +547,7 @@ export const ChecklistFinder = ({
                       <button
                         type="button"
                         onClick={() => onOpen(m.checklist.id)}
-                        className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border/60 bg-surface p-3 text-left outline-none transition-colors duration-150 hover:border-primary-400/60 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
+                        className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border/60 bg-surface p-3 text-left outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-primary-400/60 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
                       >
                         <span className="flex min-w-0 flex-1 flex-col gap-2">
                           <span className="line-clamp-2 t-card font-display font-semibold leading-snug text-text">{m.checklist.title}</span>

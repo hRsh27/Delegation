@@ -121,7 +121,7 @@ export const ResetPasswordSection = ({ userId, email, defaultExpanded = false, o
           Make a temporary password and share it with them. They will be asked to choose their own the first time they sign in, so nobody else ever knows it.
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="primary" size="sm" onClick={createTemporary} isLoading={resetMutation.isPending}>
+          <Button type="button" variant="primary" size="sm" onClick={createTemporary} isLoading={resetMutation.isPending} isSuccess={resetMutation.isSuccess}>
             <Wand2 aria-hidden />
             Create temporary password
           </Button>
@@ -169,7 +169,7 @@ export const ResetPasswordSection = ({ userId, email, defaultExpanded = false, o
         <Button type="button" variant="ghost" size="sm" onClick={collapse} disabled={resetMutation.isPending}>
           Cancel
         </Button>
-        <Button type="submit" variant="primary" size="sm" isLoading={resetMutation.isPending}>
+        <Button type="submit" variant="primary" size="sm" isLoading={resetMutation.isPending} isSuccess={resetMutation.isSuccess}>
           Set temporary password
         </Button>
       </div>

@@ -2,7 +2,7 @@ import { useAuth } from '../../context/AuthContext';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { TicketForm } from '../tickets/TicketForm';
 import { Check, CornerUpLeft, TicketPlus, ShieldCheck, Ticket as TicketIcon, CheckSquare, ChevronDown, AlertTriangle, Paperclip, UserRound, MoreHorizontal, PanelRightOpen, type LucideIcon } from 'lucide-react';
-import { Button, Dropdown, IconChip, PriorityChip, DepartmentChip } from '../../components';
+import { Button, Dropdown, IconChip, PriorityChip, DepartmentChip, Collapse } from '../../components';
 import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WORK_NUMBER_CLASS, WorkPill, workNumber, type WorkPillTone } from '../../components/workCard';
 import { haptic } from '../../lib/haptics';
 import { taskCode } from '../tasks/taskDisplay';
@@ -185,7 +185,9 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
           <ChevronDown size={16} aria-hidden className={cn('transition-transform duration-150', expanded && 'rotate-180')} />
           {expanded ? 'Hide checklist' : 'Check the checklist'}
         </button>
-        {expanded && <div className="border-t border-border/50 pt-3">{preview(flagForCorrection)}</div>}
+        <Collapse lazy open={expanded} className="-mt-3">
+          <div className="pt-3"><div className="border-t border-border/50 pt-3">{preview(flagForCorrection)}</div></div>
+        </Collapse>
 
         <div role="group" aria-label={`Actions for ${title}`} className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 border-t border-border/50 pt-3 sm:flex sm:justify-end">
           <Dropdown
@@ -344,11 +346,9 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
         )}
       </div>
 
-      {expanded && (
-        <div className="pt-3 border-t border-border/50">
-          {preview(flagForCorrection)}
-        </div>
-      )}
+      <Collapse lazy open={expanded} className="-mt-2.5">
+        <div className="pt-2.5"><div className="border-t border-border/50 pt-3">{preview(flagForCorrection)}</div></div>
+      </Collapse>
 
       <div role="group" aria-label={`Actions for ${title}`}>
         <DecisionButtons onSendBack={startCorrection} onApprove={onApprove} approveLabel={approveLabel} />

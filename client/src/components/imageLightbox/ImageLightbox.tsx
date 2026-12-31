@@ -220,7 +220,7 @@ const MediaFrame = ({ item, index, count, noun, go }: FrameProps) => {
           href={item.src}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-4 t-card font-display font-semibold text-black outline-none transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-white/60"
+          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-4 t-card font-display font-semibold text-black outline-none transition-[opacity,transform,scale] duration-150 ease-out hover:opacity-90 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-white/60"
         >
           <ExternalLink size={16} aria-hidden="true" />
           Open
@@ -230,7 +230,7 @@ const MediaFrame = ({ item, index, count, noun, go }: FrameProps) => {
           download={item.name ?? true}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/30 px-4 t-card font-display font-semibold text-white outline-none transition-[border-color,transform] duration-150 ease-out hover:border-white/60 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-white/60"
+          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/30 px-4 t-card font-display font-semibold text-white outline-none transition-[border-color,transform,scale] duration-150 ease-out hover:border-white/60 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-white/60"
         >
           <Download size={16} aria-hidden="true" />
           Download

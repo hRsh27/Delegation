@@ -89,10 +89,10 @@ function DialogContent({
           <DialogPrimitive.Close
             data-slot="dialog-close"
             className={cn(
-              "absolute top-4 right-4 flex items-center justify-center size-10 rounded-full text-text-muted z-10 cursor-pointer transition-colors duration-150",
+              "absolute top-4 right-4 flex items-center justify-center size-10 rounded-full text-text-muted z-10 cursor-pointer transition-[color,background-color,border-color,scale] duration-150",
               "hover:text-text hover:bg-surface-hover",
               "outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40",
-              "active:scale-90 disabled:pointer-events-none"
+              "active:scale-[0.985] disabled:pointer-events-none"
             )}
           >
             <XIcon size={18} strokeWidth={2.5} />

@@ -214,7 +214,7 @@ export const NeedsApprovalCard = ({ hideStats = false, full = false }: { hideSta
               onClick={() => setSendBackRow(row)}
               aria-label={`Send back ${row.title}`}
               title="Send back (S)"
-              className="inline-flex size-11 cursor-pointer items-center justify-center gap-1.5 rounded-full t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:bg-vivid-red/10 hover:text-vivid-red-text focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.97] disabled:opacity-50 sm:w-auto sm:px-3 pointer-fine:h-9"
+              className="inline-flex size-11 cursor-pointer items-center justify-center gap-1.5 rounded-full t-meta font-display font-semibold text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 hover:bg-vivid-red/10 hover:text-vivid-red-text focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985] disabled:opacity-50 sm:w-auto sm:px-3 pointer-fine:h-9"
             >
               <Undo2 className="size-4 sm:hidden" aria-hidden="true" />
               <span className="max-sm:hidden">Send back</span>
@@ -224,7 +224,7 @@ export const NeedsApprovalCard = ({ hideStats = false, full = false }: { hideSta
               onClick={() => approve(row)}
               aria-label={`Approve ${row.title}`}
               title="Approve (A)"
-              className="inline-flex h-11 cursor-pointer items-center rounded-full bg-vivid-green px-4 t-meta font-display font-bold text-on-vivid outline-none transition-colors duration-150 hover:bg-vivid-green/85 focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.97] disabled:opacity-50 pointer-fine:h-9"
+              className="inline-flex h-11 cursor-pointer items-center rounded-full bg-vivid-green px-4 t-meta font-display font-bold text-on-vivid outline-none transition-[color,background-color,border-color,scale] duration-150 hover:bg-vivid-green/85 focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985] disabled:opacity-50 pointer-fine:h-9"
             >
               Approve
             </button>
@@ -234,7 +234,7 @@ export const NeedsApprovalCard = ({ hideStats = false, full = false }: { hideSta
             to={row.link}
             viewTransition
             aria-label={`Review ${row.title}`}
-            className="inline-flex h-11 items-center gap-1 rounded-full border border-border px-4 t-meta font-display font-bold text-text outline-none transition-colors duration-150 hover:border-border-hover hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.97] pointer-fine:h-9"
+            className="inline-flex h-11 items-center gap-1 rounded-full border border-border px-4 t-meta font-display font-bold text-text outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985] pointer-fine:h-9"
           >
             Review
             <ChevronRight className="size-4" aria-hidden="true" />
@@ -355,7 +355,7 @@ export const NeedsApprovalCard = ({ hideStats = false, full = false }: { hideSta
                   <button
                     type="button"
                     onClick={() => { setBucket('all'); setFilter('all'); }}
-                    className="inline-flex h-11 cursor-pointer items-center rounded-full border border-border px-4 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985] pointer-fine:h-9"
+                    className="inline-flex h-11 cursor-pointer items-center rounded-full border border-border px-4 t-meta font-display font-semibold text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985] pointer-fine:h-9"
                   >
                     Clear the filter
                   </button>

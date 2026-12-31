@@ -17,7 +17,7 @@ export const QuestionTypePalette = memo(function QuestionTypePalette({ onPick }:
                   onClick={() => onPick(entry)}
                   aria-label={`Add a ${entry.label} question`}
                   title={entry.hint}
-                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-sm font-display font-medium text-text-secondary outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:min-h-11"
+                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-sm font-display font-medium text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 hover:bg-surface-hover hover:text-text active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:min-h-11"
                 >
                   <span className={`flex size-7 shrink-0 items-center justify-center rounded-full ${GROUP_TILE[entry.group]}`}>
                     <Icon size={14} aria-hidden />

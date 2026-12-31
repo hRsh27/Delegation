@@ -1,9 +1,8 @@
 import { memo, useId, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, Crown, Layers, TriangleAlert, Users } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { EntityIconTile, AvatarStack, StatePill } from '../../../components';
+import { EntityIconTile, AvatarStack, StatePill, Collapse } from '../../../components';
 import { CardChip, ScorePill } from '../directory/orgScores';
 import { needsOwnHead } from '../../departments/departmentOptions';
 import { ReportsTo } from '../../departments/ReportsTo';
@@ -111,52 +110,41 @@ const DepartmentSectionComponent = ({ node, isOpen, forceOpen, isDeptOpen, onTog
         </div>
       </div>
 
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            id={panelId}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: 'easeInOut' }}
-            className="overflow-hidden"
-          >
-            <div className="p-3 border-t border-border/70 bg-surface-hover/40">
-              {node.users.length === 0 && node.subs.length === 0 ? (
-                <p className="px-2.5 py-3 t-meta font-display text-text-muted">Nobody is in this department yet. Drag someone here, or use Move to on their row.</p>
-              ) : (
-                <TreeList label={`People in ${department.name}`}>
-                  {node.users.map((u) => (
-                    <TreeItem key={u.id} tone="leaf" className="pb-1.5 last:pb-0">
-                      <UserRow
-                        user={u}
-                        isHead={isDepartmentHead(u)}
-                        storeMismatch={node.storeMismatch.get(u.id)}
-                        onDragStart={onUserDragStart}
-                        onDragEnd={onUserDragEnd}
-                      />
-                    </TreeItem>
-                  ))}
-                  {node.subs.map((sub) => (
-                    <TreeItem key={sub.department.id} tone="primary" className="pb-1.5 last:pb-0">
-                      <DepartmentSection
-                        node={sub}
-                        isOpen={isDeptOpen(sub.department.id)}
-                        forceOpen={forceOpen}
-                        isDeptOpen={isDeptOpen}
-                        onToggle={onToggle}
-                        onDropUser={onDropUser}
-                        onUserDragStart={onUserDragStart}
-                        onUserDragEnd={onUserDragEnd}
-                      />
-                    </TreeItem>
-                  ))}
-                </TreeList>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Collapse lazy open={open} id={panelId}>
+        <div className="p-3 border-t border-border/70 bg-surface-hover/40">
+          {node.users.length === 0 && node.subs.length === 0 ? (
+            <p className="px-2.5 py-3 t-meta font-display text-text-muted">Nobody is in this department yet. Drag someone here, or use Move to on their row.</p>
+          ) : (
+            <TreeList label={`People in ${department.name}`}>
+              {node.users.map((u) => (
+                <TreeItem key={u.id} tone="leaf" className="pb-1.5 last:pb-0">
+                  <UserRow
+                    user={u}
+                    isHead={isDepartmentHead(u)}
+                    storeMismatch={node.storeMismatch.get(u.id)}
+                    onDragStart={onUserDragStart}
+                    onDragEnd={onUserDragEnd}
+                  />
+                </TreeItem>
+              ))}
+              {node.subs.map((sub) => (
+                <TreeItem key={sub.department.id} tone="primary" className="pb-1.5 last:pb-0">
+                  <DepartmentSection
+                    node={sub}
+                    isOpen={isDeptOpen(sub.department.id)}
+                    forceOpen={forceOpen}
+                    isDeptOpen={isDeptOpen}
+                    onToggle={onToggle}
+                    onDropUser={onDropUser}
+                    onUserDragStart={onUserDragStart}
+                    onUserDragEnd={onUserDragEnd}
+                  />
+                </TreeItem>
+              ))}
+            </TreeList>
+          )}
+        </div>
+      </Collapse>
     </div>
   );
 };

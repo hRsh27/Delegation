@@ -25,6 +25,8 @@ import {
 } from '../itemSections';
 import { DRAG_SLOP_PX } from '../../../../lib/dragSlop';
 import { revealAfterRender, questionFieldOf } from './reveal';
+import { DragLift, settleIntoSlot } from '../../../../components/dragLift';
+import { usePrefersReducedMotion } from '../../../../lib/useMediaQuery';
 import { QuestionRow } from './QuestionRow';
 import { QuestionSection } from './QuestionSection';
 import type { SectionSettings } from './SectionSettingsDialog';
@@ -75,6 +77,7 @@ export const BuilderItemsList = ({
   onPreviewAll,
 }: BuilderItemsListProps) => {
   const confirm = useConfirm();
+  const reduceMotion = usePrefersReducedMotion();
   const [newSectionName, setNewSectionName] = useState('');
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(() => new Set(itemDrafts.length <= OPEN_ON_LOAD_UP_TO ? itemDrafts.map((d) => d.key) : []));
@@ -336,12 +339,12 @@ export const BuilderItemsList = ({
           </SmoothRows>
         </div>
 
-        <DragOverlay>
+        <DragOverlay dropAnimation={reduceMotion ? null : settleIntoSlot}>
           {activeDraft && (
-            <div className="flex cursor-grabbing items-center gap-2 rounded-xl border border-primary-400 bg-surface px-3 py-2">
+            <DragLift shape="row" className="flex items-center gap-2 rounded-xl border border-primary-400 bg-surface px-3 py-2">
               <GripVertical size={14} className="shrink-0 text-text-light" />
               <span className="truncate text-sm font-display font-medium text-text">{activeDraft.label.trim() || 'Untitled question'}</span>
-            </div>
+            </DragLift>
           )}
         </DragOverlay>
       </DndContext>

@@ -863,6 +863,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
               savedDraftId={savedDraftId}
               isSaving={mutation.isPending}
               isSavingDraft={saveDraftMutation.isPending}
+              isDraftSaved={saveDraftMutation.isSuccess}
               hasError={mutation.isError}
               errorMessage={mutation.error instanceof Error ? mutation.error.message : "Couldn't save this checklist. Try again."}
               isConflict={isEditing && isConflict}

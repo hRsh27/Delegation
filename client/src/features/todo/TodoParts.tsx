@@ -25,7 +25,7 @@ export const TodoCheck = ({ todo, onToggle, className }: { todo: Todo; onToggle:
   >
     <span
       className={cn(
-        'flex items-center justify-center size-6 rounded-full border-2 transition-all duration-200 ease-in-out active:scale-90',
+        'flex items-center justify-center size-6 rounded-full border-2 transition-all duration-200 ease-in-out active:scale-[0.985]',
         todo.completed ? 'bg-success border-success text-white' : 'border-border-hover text-transparent hover:border-success hover:text-success',
       )}
     >

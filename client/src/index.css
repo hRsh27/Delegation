@@ -174,7 +174,6 @@
 
 @keyframes bar-grow {
   from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
 }
 
 @keyframes ring-fill {
@@ -209,7 +208,7 @@
   .load-in > :nth-child(6) { animation-delay: 200ms; }
   .bar-grow {
     transform-origin: left;
-    animation: bar-grow 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: bar-grow 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
     animation-delay: calc(var(--stat-delay, 0ms) + 150ms);
   }
   .ring-fill {
@@ -673,7 +672,7 @@ body {
 @keyframes float-open {
   from {
     opacity: 0;
-    transform: translate3d(var(--float-x), var(--float-y), 0) scale(0.985);
+    transform: translate3d(var(--float-x), var(--float-y), 0) scale(0.96);
     clip-path: var(--float-fold);
   }
   40% { opacity: 1; }
@@ -687,10 +686,76 @@ body {
   40% { opacity: 0.9; }
   to {
     opacity: 0;
-    transform: translate3d(var(--float-x), var(--float-y), 0) scale(0.985);
+    transform: translate3d(var(--float-x), var(--float-y), 0) scale(0.96);
     clip-path: var(--float-fold);
   }
 }
+
+/* Picked up to be dragged. It straightens again in `components/dragLift/settleIntoSlot.ts`. */
+[data-drag-lift] {
+  --lift-tilt: 3deg;
+  position: relative;
+  isolation: isolate;
+}
+[data-drag-lift='row'] { --lift-tilt: 1deg; }
+[data-drag-lift]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 6px 12px -4px rgb(0 0 0 / 0.14), 0 20px 36px -10px rgb(0 0 0 / 0.26);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-drag-lift] {
+    rotate: var(--lift-tilt);
+    scale: 1.04;
+    animation: drag-lift 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  [data-drag-lift]::before { animation: drag-lift-shadow 220ms ease-out; }
+}
+@keyframes drag-lift { from { rotate: 0deg; scale: 1; } }
+@keyframes drag-lift-shadow { from { opacity: 0; } }
+
+/* A card on its way to another column passes over the others, in its own column and the next. */
+[data-crossing], [data-board-column]:has([data-crossing]) {
+  position: relative;
+  z-index: 10;
+}
+
+/* Details that open under their row (components/collapse). */
+.fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fold[data-open='false'] { grid-template-rows: 0fr; opacity: 0; }
+@media (min-width: 640px) and (prefers-reduced-motion: no-preference) {
+  .fold > * { transition: filter 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .fold[data-open='false'] > * { filter: blur(5px); }
+}
+
+.bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  transform-origin: left;
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease-out;
+}
+
+/* A count in a badge (components/rollingCount). The leaving number takes no room, so the badge fits the new one at once. */
+.rolling-count { position: relative; display: inline-grid; justify-items: center; overflow: clip; }
+.rolling-count-out { position: absolute; }
+[data-roll='up'] { --roll: 100%; }
+[data-roll='down'] { --roll: -100%; }
+[data-roll] > .rolling-count-in { animation: roll-in 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+[data-roll] > .rolling-count-out { animation: roll-out 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@keyframes roll-in { from { opacity: 0; transform: translateY(var(--roll)); } }
+@keyframes roll-out { to { opacity: 0; transform: translateY(calc(var(--roll) * -1)); } }
+
+@keyframes tick-in { from { opacity: 0; transform: scale(0.5); } }
+.tick-in { animation: tick-in 200ms cubic-bezier(0.3, 1.2, 0.5, 1); }
 
 /* A closing popup's copy only leaves: nothing inside it starts over. */
 [data-exit-ghost] * {

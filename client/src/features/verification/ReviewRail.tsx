@@ -22,7 +22,7 @@ const RailItem = ({ row, active, onOpen }: { row: ChecklistRow; active: boolean;
         onClick={() => onOpen(row.id)}
         aria-current={active ? 'true' : undefined}
         className={cn(
-          'flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-left outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]',
+          'flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-left outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]',
           active ? 'border-primary-500/40 bg-primary-500/10' : 'border-transparent hover:border-border-hover hover:bg-surface-hover/60',
         )}
       >

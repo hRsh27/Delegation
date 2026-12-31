@@ -11,6 +11,9 @@ import {
 import {
   Button, Combobox,
   ChecklistItemDraftRow, AddStepButton, STEP_LIST, SmoothRows, emptyChecklistItemDraft, moveDraftItem, type ChecklistItemDraft,
+  BarFill,
+  RollingCount,
+  Collapse,
 } from '../../components';
 import { SmoothItem } from '../../components/smoothItem';
 import {
@@ -289,13 +292,10 @@ const ChecklistBlock = ({
             </h4>
             <div className="flex items-center gap-3 mt-1.5 max-w-xs">
               <div className="h-2 flex-1 bg-surface-hover rounded-full overflow-hidden border border-border/50">
-                <div
-                  className={`h-full rounded-full transition-all duration-700 ease-out ${isComplete ? 'bg-primary-500' : 'bg-info'}`}
-                  style={{ width: `${progress}%` }}
-                />
+                <BarFill percent={progress} className={isComplete ? 'bg-primary-500' : 'bg-info'} />
               </div>
               <span className={`t-meta font-bold tabular-nums min-w-8 shrink-0 ${isComplete ? 'text-primary-600' : 'text-text-muted'}`}>
-                {doneCount}/{checklist.items.length}
+                <RollingCount value={doneCount} />/{checklist.items.length}
               </span>
             </div>
           </div>
@@ -315,7 +315,7 @@ const ChecklistBlock = ({
         )}
       </div>
 
-      <div className={`transition-all duration-300 ease-in-out ${open ? 'opacity-100 max-h-[5000px]' : 'opacity-0 max-h-0 overflow-hidden'}`}>
+      <Collapse open={open}>
         <div className="flex flex-col gap-3 sm:gap-4 p-2.5 sm:p-4 bg-surface-hover/30">
           {checklist.items.length === 0 && (
             <div className="p-6 sm:p-8 text-center text-sm font-medium text-text-muted bg-surface rounded-xl border-2 border-border">
@@ -346,7 +346,7 @@ const ChecklistBlock = ({
               </SmoothItem>
             ))}
         </div>
-      </div>
+      </Collapse>
     </div>
   );
 };
@@ -455,6 +455,7 @@ export const ChecklistPanel = ({ ticketId, checklists, workerIds = [] }: Checkli
                   onClick={handleApplyTemplate}
                   disabled={!templateId}
                   isLoading={applyTemplate.isPending}
+                  isSuccess={applyTemplate.isSuccess}
                   className="whitespace-nowrap shrink-0"
                 >
                   Apply

@@ -40,7 +40,7 @@ const EmployeeIdCard = ({ settings }: { settings: Settings }) => {
           <span className="t-meta font-display text-text-muted">The next person looks like</span>
           <span className="min-w-0 break-all text-right t-card font-display font-bold tabular-nums text-text">{example}-0001</span>
         </div>
-        <SettingsSave dirty={isDirty} saving={mutation.isPending} onUndo={() => reset({ employeeIdPrefix: saved })} />
+        <SettingsSave dirty={isDirty} saving={mutation.isPending} saved={mutation.isSuccess} onUndo={() => reset({ employeeIdPrefix: saved })} />
       </SettingsCard>
     </form>
   );

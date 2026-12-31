@@ -18,7 +18,7 @@ export const PhotoTile = ({ src, alt, onOpen, live = false, width = 160, classNa
     aria-label={live ? `Open ${alt}, taken with the camera` : `Open ${alt}`}
     className={cn(
       'relative aspect-square w-full cursor-zoom-in overflow-hidden rounded-md border border-border/60 bg-surface-hover outline-none',
-      'transition-[border-color,transform] duration-150 ease-out hover:border-primary-400 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
+      'transition-[border-color,transform,scale] duration-150 ease-out hover:border-primary-400 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
       className,
     )}
   >

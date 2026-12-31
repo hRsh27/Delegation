@@ -59,7 +59,7 @@ export const ChecklistIconField = ({ value, onChange, checklistName }: Checklist
                 onClick={() => pick(key)}
                 onKeyDown={(e) => onRadioKeyDown(e, index, CHECKLIST_ICON_KEYS.length, (next) => onChange(CHECKLIST_ICON_KEYS[next]))}
                 className={cn(
-                  'flex h-11 cursor-pointer items-center justify-center rounded-xl border outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-95 focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:pointer-fine:h-10',
+                  'flex h-11 cursor-pointer items-center justify-center rounded-xl border outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:pointer-fine:h-10',
                   chosen ? 'border-transparent bg-primary-700 text-white dark:bg-primary-600' : 'border-border/60 bg-surface text-text-secondary hover:border-border-hover hover:text-text',
                 )}
               >

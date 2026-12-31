@@ -140,7 +140,7 @@ export function DatePicker({
             aria-pressed={active}
             onClick={() => { selectDay(target); setViewMonth(target); }}
             className={cn(
-              'h-8 min-w-0 whitespace-nowrap rounded-lg border t-meta font-display font-semibold cursor-pointer outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.97] pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-40 [-webkit-tap-highlight-color:transparent]',
+              'h-8 min-w-0 whitespace-nowrap rounded-lg border t-meta font-display font-semibold cursor-pointer outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-40 [-webkit-tap-highlight-color:transparent]',
               active ? 'border-transparent bg-primary-800 text-white dark:bg-primary-600' : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:text-text',
             )}
           >

@@ -9,6 +9,7 @@ import { RunStatusChips } from '../../checklist/instance/RunStatusChips';
 import { answerText } from '../../checklist/instance/answerText';
 import { useCanOpen } from '../../owner/useReadOnlyViewer';
 import { itemsByNeed, markOf, runFactsOf, type AnswerMark, type RunFacts } from './dayRuns';
+import { Collapse } from '../../../components/collapse';
 
 const FIRST_ANSWERS = 4;
 
@@ -31,7 +32,7 @@ const AnswerBar = ({ counts }: { counts: Record<AnswerMark, number> }) => {
     <div className="flex flex-col gap-1.5">
       <span className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-border/60" aria-hidden="true">
         {MARKS.filter((m) => counts[m] > 0).map((m) => (
-          <span key={m} className={cn('h-full', MARK[m].bar)} style={{ width: `${(counts[m] / total) * 100}%` }} />
+          <span key={m} className={cn('h-full transition-[width] duration-500 ease-out', MARK[m].bar)} style={{ width: `${(counts[m] / total) * 100}%` }} />
         ))}
       </span>
       <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 t-meta font-medium text-text-secondary" aria-label="Questions">
@@ -111,8 +112,8 @@ export const DayRunCard = ({ run, title, now, collapsible, defaultOpen, ownerId 
         </button>
       ) : heading}
 
-      {open && (
-        <>
+      <Collapse lazy open={open} className="-mt-3">
+        <div className="flex flex-col gap-3 pt-3">
           <div className="flex flex-wrap items-center gap-1.5"><RunStatusChips instance={run} now={now} /></div>
           {!facts.untouched && <AnswerBar counts={facts.counts} />}
           <div className="flex flex-col gap-1.5">
@@ -155,8 +156,8 @@ export const DayRunCard = ({ run, title, now, collapsible, defaultOpen, ownerId 
               <ChevronRight size={16} aria-hidden="true" />
             </Link>
           )}
-        </>
-      )}
+        </div>
+      </Collapse>
     </section>
   );
 };

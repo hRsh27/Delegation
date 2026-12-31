@@ -22,7 +22,7 @@ const TicketForm = lazy(() => import('../tickets/TicketForm').then((m) => ({ def
 const TodoFormModal = lazy(() => import('../todo/TodoFormModal').then((m) => ({ default: m.TodoFormModal })));
 
 const NAV_BUTTON =
-  'flex size-10 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-lg text-text-muted transition-colors duration-150 ease-out hover:bg-surface-hover hover:text-text active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:opacity-50 pointer-fine:size-9';
+  'flex size-10 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-lg text-text-muted transition-[color,background-color,border-color,scale] duration-150 ease-out hover:bg-surface-hover hover:text-text active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:opacity-50 pointer-fine:size-9';
 
 export const CalendarPage = () => {
   const { user } = useAuth();
@@ -173,7 +173,7 @@ export const CalendarPage = () => {
           <button
             type="button"
             onClick={goToToday}
-            className="min-h-11 shrink-0 self-stretch cursor-pointer touch-manipulation rounded-xl border border-primary-500/25 bg-primary-500/10 px-3 sm:px-4 t-meta font-display font-semibold text-primary-700 transition-[background-color,border-color,transform] duration-150 ease-out hover:border-primary-500/40 hover:bg-primary-500/15 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:opacity-50 dark:text-primary-300"
+            className="min-h-11 shrink-0 self-stretch cursor-pointer touch-manipulation rounded-xl border border-primary-500/25 bg-primary-500/10 px-3 sm:px-4 t-meta font-display font-semibold text-primary-700 transition-[background-color,border-color,transform,scale] duration-150 ease-out hover:border-primary-500/40 hover:bg-primary-500/15 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:opacity-50 dark:text-primary-300"
           >
             Today
           </button>

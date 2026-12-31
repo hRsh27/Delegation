@@ -29,7 +29,7 @@ export const CalendarFilters = ({ hidden, onToggle }: CalendarFiltersProps) => (
           title={`${on ? 'Hide' : 'Show'} ${label.toLowerCase()}${key === 'todo' ? '. Only you see your to-dos' : ''}`}
           onClick={() => onToggle(key)}
           className={cn(
-            'inline-flex h-12 min-w-0 flex-auto cursor-pointer touch-manipulation flex-col items-center justify-center gap-0.5 rounded-lg border t-meta font-display font-semibold outline-none transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:h-9 sm:flex-none sm:flex-row sm:gap-1.5 sm:px-3 sm:pointer-coarse:h-11',
+            'inline-flex h-12 min-w-0 flex-auto cursor-pointer touch-manipulation flex-col items-center justify-center gap-0.5 rounded-lg border t-meta font-display font-semibold outline-none transition-[background-color,border-color,color,transform,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:h-9 sm:flex-none sm:flex-row sm:gap-1.5 sm:px-3 sm:pointer-coarse:h-11',
             on ? 'border-border/60 bg-surface text-text hover:border-border-hover' : 'border-transparent bg-surface-hover/60 text-text-light hover:bg-surface-hover',
           )}
         >

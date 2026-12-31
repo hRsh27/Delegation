@@ -3,7 +3,7 @@ import { AlertTriangle, ClipboardCheck, Clock, Eye, Send, ShieldCheck, Store, Us
 import { memo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
-import { ENTITY_CARD_CLASS } from '../../../components';
+import { ENTITY_CARD_CLASS, BarFill } from '../../../components';
 import {
   complianceToneClass,
   formatDueShort,
@@ -39,7 +39,7 @@ const Metric = ({ label, value, sub, pct, bar, text }: { label: string; value: s
       </span>
     </div>
     <span className="h-1 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
-      <span className={cn('block h-full rounded-full transition-[width] duration-500 ease-out', bar)} style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+      <BarFill percent={pct} className={bar} />
     </span>
   </div>
 );
@@ -170,7 +170,7 @@ export const ChecklistInstanceCard = memo(({ instance, assignees, storeName }: C
         onClick={() => setPreviewOpen(true)}
         aria-label={`Preview submitted answers: ${instance.title}${canChange ? '. Actions available' : ''}`}
         title={canChange ? (showAdminDialog ? 'Preview. Revoke or send questions back' : 'Preview. You can still take it back or correct it') : 'Preview what was submitted'}
-        className="absolute right-3 top-3 hidden size-9 cursor-pointer sm:flex items-center justify-center rounded-full border border-border/60 bg-surface/90 text-text-muted outline-none backdrop-blur-sm transition-[color,background-color,border-color,transform] duration-150 ease-out hover:border-primary-500/40 hover:bg-primary-500/[0.06] hover:text-primary-700 focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-95 pointer-coarse:size-11 dark:hover:text-primary-300"
+        className="absolute right-3 top-3 hidden size-9 cursor-pointer sm:flex items-center justify-center rounded-full border border-border/60 bg-surface/90 text-text-muted outline-none backdrop-blur-sm transition-[color,background-color,border-color,transform,scale] duration-150 ease-out hover:border-primary-500/40 hover:bg-primary-500/[0.06] hover:text-primary-700 focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] pointer-coarse:size-11 dark:hover:text-primary-300"
       >
         <Eye size={16} aria-hidden />
         {canChange && <span className="absolute right-0 top-0 size-2.5 rounded-full border-2 border-surface bg-status-progress" aria-hidden />}

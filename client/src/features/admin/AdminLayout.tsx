@@ -37,6 +37,7 @@ import { ViewAsBanner } from "../viewAs/ViewAsBanner";
 import { getAdminBreadcrumbs } from "./adminBreadcrumbs";
 import { NAV_CHILDREN, NAV_HEADING, NAV_RAIL_LINE, NAV_ROW_BUTTON, NAV_SCROLL, navChild, navIcon, navLink, navRow, type NavRowState } from '../../components/layout/navStyles';
 import { useExpandedGroups } from '../../components/layout/useExpandedGroups';
+import { Collapse } from '../../components/collapse';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -366,33 +367,24 @@ export const AdminLayout = () => {
         </div>
 
         {hasChildren && showLabel && (
-          <div
-            inert={!isExpanded}
-            aria-hidden={!isExpanded}
-            className={cn(
-              'grid overflow-hidden transition-[grid-template-rows,opacity] duration-250 ease-out motion-reduce:transition-none',
-              isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
-            )}
-          >
-            <div className="min-h-0">
-              <div className={NAV_CHILDREN}>
-                {children!.map((child) => {
-                  const isChildActive = child.to === activeChild;
-                  return (
-                    <NavLink
-                      viewTransition
-                      key={child.to}
-                      to={child.to}
-                      onClick={handleNavClick}
-                      className={navChild(isChildActive, isDrawer)}
-                    >
-                      <span className="truncate">{child.label}</span>
-                    </NavLink>
-                  );
-                })}
-              </div>
+          <Collapse open={isExpanded}>
+            <div className={NAV_CHILDREN}>
+              {children!.map((child) => {
+                const isChildActive = child.to === activeChild;
+                return (
+                  <NavLink
+                    viewTransition
+                    key={child.to}
+                    to={child.to}
+                    onClick={handleNavClick}
+                    className={navChild(isChildActive, isDrawer)}
+                  >
+                    <span className="truncate">{child.label}</span>
+                  </NavLink>
+                );
+              })}
             </div>
-          </div>
+          </Collapse>
         )}
       </div>
     );
@@ -487,7 +479,7 @@ export const AdminLayout = () => {
             onClick={() => setSidebarOpen((v) => !v)}
             aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-            className="absolute top-1/2 right-3 z-30 flex size-6 translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted outline-none transition-colors duration-150 ease-out hover:border-primary-300 hover:text-primary-600 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 after:absolute after:-inset-2.5 after:rounded-full after:content-['']"
+            className="absolute top-1/2 right-3 z-30 flex size-6 translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out hover:border-primary-300 hover:text-primary-600 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 after:absolute after:-inset-2.5 after:rounded-full after:content-['']"
           >
             {sidebarOpen ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
           </button>

@@ -7,7 +7,7 @@ import { TONE_URL, playAlarmTone, useAlarmMuted } from '../checklist/instance/us
 // A website can't choose the sound of a lock-screen notification, so on Android the person sets our tone
 // as KaryaOS's notification sound once; iPhones always use their own sound.
 const DOWNLOAD_CLASS =
-  'inline-flex h-8 pointer-coarse:h-11 items-center justify-center gap-1.5 rounded-md border border-border bg-transparent px-3 t-meta font-medium text-text-secondary transition-all duration-200 ease-in-out hover:border-border-hover hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] max-sm:flex-1';
+  'inline-flex h-8 pointer-coarse:h-11 items-center justify-center gap-1.5 rounded-md border border-border bg-transparent px-3 t-meta font-medium text-text-secondary transition-all duration-200 ease-in-out hover:border-border-hover hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.985] max-sm:flex-1';
 
 const ANDROID_STEPS = [
   'Download the tone below.',

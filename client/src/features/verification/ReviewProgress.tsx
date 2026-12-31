@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { complianceToneClass } from '../checklist/checklistDisplay';
 import type { ReviewScores } from './reviewScore';
+import { BarFill } from '../../components/progress';
 
 interface ReviewProgressProps {
   scores: ReviewScores;
@@ -24,10 +25,7 @@ export const ReviewProgress = memo(function ReviewProgress({ scores, picked, toC
       </p>
       {toCheck > 0 && (
         <div className="h-1 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
-          <div
-            className="h-full w-full origin-left rounded-full bg-success transition-transform duration-200 ease-out motion-reduce:transition-none"
-            style={{ transform: `scaleX(${checked / toCheck})` }}
-          />
+          <BarFill percent={(checked / toCheck) * 100} className="bg-success" />
         </div>
       )}
     </div>

@@ -1,6 +1,6 @@
 import { ClipboardCheck, ClipboardList, TicketCheck, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { PANEL_CLASS, Skeleton, SlidingTabs, type SlidingTabOption } from '../../components';
+import { PANEL_CLASS, Skeleton, SlidingTabs, type SlidingTabOption, BarFill } from '../../components';
 import { DeltaBadge } from '../../components/deltaBadge/DeltaBadge';
 import { ScoreToneChip } from '../dashboard/ScoreToneChip';
 import { MODULE_COLOR } from '../admin/biDashboard/biDashboardData';
@@ -37,7 +37,7 @@ const ModuleSummary = ({ module, row }: { module: ScoreModule; row: ExplorerRow 
         </span>
       </div>
       <span className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
-        <span className={cn('block h-full rounded-full transition-[width] duration-500 ease-out', barTone(block.completion))} style={{ width: `${width}%` }} />
+        <BarFill percent={width} className={barTone(block.completion)} />
       </span>
       <CountsLine done={block.done} late={block.late} notDone={block.notDone} open={block.open} />
       <dl className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border/60 pt-2 t-meta">

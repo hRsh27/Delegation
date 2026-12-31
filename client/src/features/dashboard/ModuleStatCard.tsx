@@ -14,7 +14,7 @@ import type { BoardColumn, BoardRow } from './boardTypes';
 
 // Each row is a small figure cell: label on top, count under it.
 // Phones: one strip split by hairlines. From sm up: centred tiles, two per row.
-const ROW_BASE = 'relative z-10 flex min-h-11 min-w-0 flex-col items-start justify-center gap-0.5 px-2 outline-none transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985] first:pl-0 last:pr-0 sm:items-center sm:rounded-lg sm:bg-surface-hover/60 sm:px-1.5 sm:py-1.5 sm:text-center sm:first:pl-1.5 sm:last:pr-1.5 sm:pointer-fine:min-h-12';
+const ROW_BASE = 'relative z-10 flex min-h-11 min-w-0 flex-col items-start justify-center gap-0.5 px-2 outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985] first:pl-0 last:pr-0 sm:items-center sm:rounded-lg sm:bg-surface-hover/60 sm:px-1.5 sm:py-1.5 sm:text-center sm:first:pl-1.5 sm:last:pr-1.5 sm:pointer-fine:min-h-12';
 
 // Short words keep every cell on one line.
 const SHORT_LABEL: Partial<Record<string, string>> = { completed: 'Done' };
@@ -50,7 +50,7 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
     // Each module is its own rounded card, so the grid needs no hairline dividers.
     <div
       className={cn(
-        'relative flex min-w-0 flex-col justify-start gap-1.5 overflow-hidden rounded-2xl bg-surface p-4 text-left ring-1 ring-inset ring-border/60 transition-[box-shadow,ring-color] duration-150 ease-out hover:ring-primary-500/40 active:scale-[0.985] max-sm:gap-2 sm:min-h-44 2xl:p-5',
+        'relative flex min-w-0 flex-col justify-start gap-1.5 overflow-hidden rounded-2xl bg-surface p-4 text-left ring-1 ring-inset ring-border/60 transition-[box-shadow,ring-color,scale] duration-150 ease-out hover:ring-primary-500/40 active:scale-[0.985] max-sm:gap-2 sm:min-h-44 2xl:p-5',
         // Approvals on a phone: title and total on the left, its figures beside them, chips underneath.
         // On a PC the approvals card leads the row, since it is the one that needs action.
         isApprovals && 'lg:order-first',

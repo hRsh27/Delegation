@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import type { Notification } from '@/api/notifications';
 import { NotificationItem } from './NotificationItem';
 import { notificationLook, clusterSubjects, formatRelativeShort } from './notificationDisplay';
+import { Collapse } from '../../components/collapse';
 
 interface NotificationClusterProps {
   items: Notification[];
@@ -63,8 +64,8 @@ export const NotificationCluster = ({ items, onOpen, onSwipeRead, onMarkAllRead,
         </div>
       </button>
 
-      {open && (
-        <div id={listId} className="flex flex-col gap-0.5 pl-3 ml-4 border-l border-border/60">
+      <Collapse lazy open={open} id={listId}>
+        <div className="flex flex-col gap-0.5 pl-3 ml-4 border-l border-border/60">
           {unread.length > 0 && (
             <button
               type="button"
@@ -81,7 +82,7 @@ export const NotificationCluster = ({ items, onOpen, onSwipeRead, onMarkAllRead,
             ))}
           </ul>
         </div>
-      )}
+      </Collapse>
     </li>
   );
 };

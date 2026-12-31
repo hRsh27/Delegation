@@ -93,7 +93,7 @@ export const ReminderPill = ({ badges }: { badges: NavBadgeMap }) => {
           onClick={() => { haptic('tap'); setOpen(true); }}
           aria-haspopup="dialog"
           aria-label={`Reminders: ${reminderLabel(totals)}. Open the list.`}
-          className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-full py-1 pl-1 pr-2 outline-none transition-transform duration-150 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
+          className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-full py-1 pl-1 pr-2 outline-none transition-transform duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
         >
           <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', look.tile)} aria-hidden="true">
             <Icon size={16} strokeWidth={2.5} />

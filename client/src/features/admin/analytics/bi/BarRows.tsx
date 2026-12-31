@@ -10,6 +10,7 @@ import { drillTargets, type DrillTarget } from '../../../scores/scoresDisplay';
 import { deltaOf, rowDue, rowValue, type BiMeasure, type BiModule } from './biMetrics';
 import { DeltaChip } from './DeltaChip';
 import { nextFocusIndex, type KeySteps } from './keyStep';
+import { BarFill } from '../../../../components/progress';
 
 const rowKey = (row: ExplorerRow) => `${row.kind}:${row.id}`;
 
@@ -84,10 +85,7 @@ export const BarRows = ({ rows, module, measure, onOpen, onIntent, previous }: B
                   </span>
                 </span>
                 <span className="relative h-2.5 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
-                  <span
-                    className={cn('block h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none', TONE_BAR[tone])}
-                    style={{ width: rounded === null ? '0%' : `${Math.max(rounded, rounded > 0 ? 2 : 0)}%` }}
-                  />
+                  <BarFill percent={rounded === null ? 0 : Math.max(rounded, rounded > 0 ? 2 : 0)} className={TONE_BAR[tone]} />
                   {prior !== null && (
                     <span className="absolute inset-y-0 w-0.5 bg-text/70" style={{ left: `${Math.min(99.5, Math.max(0, prior))}%` }} title={`Before: ${formatPct(prior)}`} />
                   )}

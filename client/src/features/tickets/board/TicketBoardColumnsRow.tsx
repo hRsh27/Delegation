@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { boardFitsRow, boardRowClass } from '../../../components/boardColumn';
+import { BoardGlide, boardFitsRow, boardRowClass } from '../../../components/boardColumn';
 import type { Ticket } from '../../../api/ticket';
 import { TicketBoardColumn } from './TicketBoardColumn';
 import { TICKET_BOARD_COLUMNS } from './ticketBoardColumns';
@@ -19,7 +19,7 @@ export const TicketBoardColumnsRow = memo(({ tickets, onOpen, departmentNames }:
   }, [tickets]);
 
   return (
-    <div className={boardRowClass(TICKET_BOARD_COLUMNS.length)}>
+    <BoardGlide cards={tickets} className={boardRowClass(TICKET_BOARD_COLUMNS.length)}>
       {TICKET_BOARD_COLUMNS.map((status) => (
         <TicketBoardColumn
           key={status}
@@ -30,6 +30,6 @@ export const TicketBoardColumnsRow = memo(({ tickets, onOpen, departmentNames }:
           departmentNames={departmentNames}
         />
       ))}
-    </div>
+    </BoardGlide>
   );
 });

@@ -31,7 +31,7 @@ export interface ChartContext {
 
 /** Every node is the same width so stacked teams line up in clean columns. */
 const NODE = 'oc-node relative flex w-52 flex-col gap-2 rounded-xl border bg-surface p-3 text-left';
-const NODE_BUTTON = 'cursor-pointer outline-none transition-[border-color,transform] duration-150 ease-out hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]';
+const NODE_BUTTON = 'cursor-pointer outline-none transition-[border-color,transform,scale] duration-150 ease-out hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]';
 
 const Meta = ({ children }: { children: ReactNode }) => (
   <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 t-meta font-display text-text-muted tabular-nums">{children}</span>

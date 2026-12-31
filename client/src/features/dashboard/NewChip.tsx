@@ -33,7 +33,7 @@ export const NewChip = ({ items, label, moreHref }: { items: NewItem[]; label: s
         onClick={() => setOpen(true)}
         aria-label={`${items.length} new for you in ${label}. Show them`}
         aria-haspopup="dialog"
-        className="pointer-events-auto relative z-10 inline-flex h-6 shrink-0 animate-in cursor-pointer items-center gap-1.5 rounded-lg border border-border/60 bg-surface px-2 t-meta font-display font-semibold leading-none tabular-nums text-text outline-none transition-[border-color,scale] duration-150 ease-out fade-in zoom-in-95 hover:border-border-hover active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-primary-500/40 motion-reduce:animate-none pointer-coarse:h-7"
+        className="pointer-events-auto relative z-10 inline-flex h-6 shrink-0 animate-in cursor-pointer items-center gap-1.5 rounded-lg border border-border/60 bg-surface px-2 t-meta font-display font-semibold leading-none tabular-nums text-text outline-none transition-[border-color,scale] duration-150 ease-out fade-in zoom-in-95 hover:border-border-hover active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 motion-reduce:animate-none pointer-coarse:h-7"
       >
         <span className="size-2 rounded-full bg-success-strong" aria-hidden="true" />
         New {items.length}
@@ -57,7 +57,7 @@ export const NewChip = ({ items, label, moreHref }: { items: NewItem[]; label: s
                   viewTransition
                   onClick={() => { rememberDashboardOrigin(item.href); setOpen(false); }}
                   aria-label={`${index + 1}. ${item.title}. ${item.detail}${score ? `. ${score.label} ${score.value}` : ''}`}
-                  className="flex min-h-14 items-center gap-3 rounded-xl border border-border/60 bg-surface px-3 py-2.5 outline-none transition-colors duration-150 ease-out hover:border-primary-500/40 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]"
+                  className="flex min-h-14 items-center gap-3 rounded-xl border border-border/60 bg-surface px-3 py-2.5 outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out hover:border-primary-500/40 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]"
                 >
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-500/10 t-meta font-display font-bold tabular-nums text-primary-700 dark:bg-primary-500/15 dark:text-primary-200" aria-hidden="true">
                     {index + 1}

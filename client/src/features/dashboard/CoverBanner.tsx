@@ -18,7 +18,7 @@ const CoverBannerContent = ({ to }: { to: string }) => {
     <Link
       to={to}
       viewTransition
-      className="group flex min-h-14 items-center gap-3 rounded-xl border border-vivid-blue/30 bg-vivid-blue/8 p-3 outline-none transition-colors duration-150 hover:border-vivid-blue/60 focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]"
+      className="group flex min-h-14 items-center gap-3 rounded-xl border border-vivid-blue/30 bg-vivid-blue/8 p-3 outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-vivid-blue/60 focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]"
     >
       <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-vivid-blue text-white" aria-hidden="true">
         <UserCheck size={18} strokeWidth={2.25} />

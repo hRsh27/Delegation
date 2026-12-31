@@ -20,6 +20,7 @@ interface Props {
   savedDraftId?: string;
   isSaving: boolean;
   isSavingDraft: boolean;
+  isDraftSaved: boolean;
   hasError: boolean;
   errorMessage: string;
   isConflict: boolean;
@@ -54,7 +55,7 @@ const TOUCH = 'pointer-coarse:h-11';
 
 export const BuilderFooter = ({
   above, step, stepCount, stepValid, triedNext, blockReason, isEditing, isDirty, canSubmit, hasPeople, hasName, savedDraftId,
-  isSaving, isSavingDraft, hasError, errorMessage, isConflict,
+  isSaving, isSavingDraft, isDraftSaved, hasError, errorMessage, isConflict,
   onBack, onNext, onSaveDraft, onSaveStay, onSubmit, onReloadLatest,
 }: Props) => {
   const embedded = useEmbeddedBuilder();
@@ -105,6 +106,7 @@ export const BuilderFooter = ({
             size="md"
             onClick={onSaveDraft}
             isLoading={isSavingDraft}
+            isSuccess={isDraftSaved}
             disabled={!hasName}
             title={hasName ? 'Save what you have and finish later' : 'Give it a name first'}
             className={TOUCH}

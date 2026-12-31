@@ -140,7 +140,7 @@ export const HomePage = () => {
       <button
         type="button"
         onClick={() => setCustomizing('menu')}
-        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border/60 bg-surface px-4 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 ease-out cursor-pointer hover:border-primary-500/40 hover:text-text active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
+        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border/60 bg-surface px-4 t-meta font-display font-semibold text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out cursor-pointer hover:border-primary-500/40 hover:text-text active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
       >
         <SlidersHorizontal size={14} aria-hidden="true" />
         Customize Home

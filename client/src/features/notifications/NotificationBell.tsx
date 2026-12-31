@@ -13,6 +13,7 @@ import { haptic } from '../../lib/haptics';
 import { setAppBadge } from '../../lib/push';
 import { AttentionStrip } from './AttentionStrip';
 import { PushOffer } from './PushOffer';
+import { RollingCount } from '../../components/rollingCount';
 
 interface NotificationBellProps {
   tone?: 'light' | 'dark';
@@ -94,7 +95,7 @@ const NotificationTabs = ({ value, onChange, unread }: { value: NotificationFilt
         {key === 'unread' && unread > 0 && (
           <span className="min-w-5 rounded-full bg-alert px-1.5 text-center t-meta font-bold leading-5 tabular-nums text-white">
             <span className="sr-only">, </span>
-            {unread > 99 ? '99+' : unread}
+            <RollingCount value={unread} max={99} />
           </span>
         )}
       </button>
@@ -139,7 +140,7 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
       type="button"
       onClick={onClick}
       className={cn(
-        "relative flex items-center justify-center size-10 pointer-coarse:size-11 rounded-full border transition-colors duration-200 cursor-pointer touch-manipulation active:scale-95",
+        "relative flex items-center justify-center size-10 pointer-coarse:size-11 rounded-full border transition-[color,background-color,border-color,scale] duration-200 cursor-pointer touch-manipulation active:scale-[0.985]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500",
         tone === 'dark'
           ? cn("border-transparent text-white/70 hover:text-white hover:bg-white/10", open && "bg-white/10 text-white")
@@ -170,7 +171,7 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
           "animate-in zoom-in duration-300",
           justArrived && "animate-pulse"
         )}>
-          {unreadCount > 9 ? '9+' : unreadCount}
+          <RollingCount value={unreadCount} max={9} />
         </span>
       )}
     </button>

@@ -56,7 +56,7 @@ export const RingGrid = ({ rows, module, measure, onOpen, onIntent, previous }: 
                 onFocus={() => targets[0] && onIntent?.(row, targets[0].view)}
                 className={cn(
                   // Open cells: the ring is the shape, so no box around each one; a border shows only on hover.
-                  'flex min-h-40 w-full flex-col items-center justify-start gap-2 rounded-xl border border-transparent px-2 py-3 text-center outline-none transition-[border-color,transform] duration-150 ease-out cursor-pointer active:scale-[0.985]',
+                  'flex min-h-40 w-full flex-col items-center justify-start gap-2 rounded-xl border border-transparent px-2 py-3 text-center outline-none transition-[border-color,transform,scale] duration-150 ease-out cursor-pointer active:scale-[0.985]',
                   'focus-visible:ring-2 focus-visible:ring-primary-500/50',
                   'pointer-fine:hover:border-border-hover',
                 )}

@@ -1,18 +1,21 @@
 import {
   DndContext, DragOverlay, useDraggable, useDroppable, MouseSensor, TouchSensor, useSensor, useSensors,
-  pointerWithin, rectIntersection, defaultDropAnimationSideEffects,
-  type CollisionDetection, type DropAnimation, type DragStartEvent, type DragEndEvent,
+  pointerWithin, rectIntersection,
+  type CollisionDetection, type DragStartEvent, type DragEndEvent,
 } from '@dnd-kit/core';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { Inbox, Plus, ChevronDown } from "lucide-react";
 import { EmptyState } from "../../components";
-import { BoardColumn, boardFitsRow, boardRowClass } from "../../components/boardColumn";
+import { DragLift, settleIntoSlot } from "../../components/dragLift";
+import { BoardColumn, BoardGlide, boardFitsRow, boardRowClass } from "../../components/boardColumn";
 import { BoardTouchHint } from "../../components/BoardTouchHint";
 import { useAuth } from "../../context/AuthContext";
 import { TaskCard } from "./TaskCard";
 import { useTaskStatusMove } from "./useTaskStatusMove";
 import { canMoveTask } from "./taskPermissions";
 import { DRAG_SLOP_PX } from "../../lib/dragSlop";
+import { useHeldWhile } from "../../lib/useHeldWhile";
+import { usePrefersReducedMotion } from "../../lib/useMediaQuery";
 import { isOverdueTask } from "./taskFilters";
 import { buildBoardColumns, type BoardGroupBy } from "./taskBoardGroups";
 import { taskAssigneeIds, type CardFieldVisibility } from "./cardFields";
@@ -28,14 +31,6 @@ const resolveRaisedByName = (task: Task, assigneeNames: Map<string, string>) =>
 const collisionDetection: CollisionDetection = (args) => {
   const withinPointer = pointerWithin(args);
   return withinPointer.length > 0 ? withinPointer : rectIntersection(args);
-};
-
-const DROP_ANIMATION: DropAnimation = {
-  duration: 250,
-  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-  sideEffects: defaultDropAnimationSideEffects({
-    styles: { active: { opacity: '0.4' } },
-  }),
 };
 
 interface TaskBoardProps {
@@ -71,6 +66,7 @@ const DraggableCard = ({ task, movable, ...cardProps }: CardProps) => {
   return (
     <div
       ref={setNodeRef}
+      data-board-card={task.id}
       {...listeners}
       onPointerDownCapture={(e) => { pressOrigin.current = { x: e.clientX, y: e.clientY }; }}
       onClickCapture={(e) => {
@@ -184,8 +180,10 @@ const Column = memo(({ columnKey, label, tasks, isDropTarget, fillsRow, assignee
   );
 });
 
-const TaskBoardComponent = ({ tasks, assigneeNames, departmentNames, isVerifier = false, onOpen, onAddTask, fields, newlyAssignedTaskIds, isFiltered, groupBy = 'status' }: TaskBoardProps) => {
+const TaskBoardComponent = ({ tasks: latestTasks, assigneeNames, departmentNames, isVerifier = false, onOpen, onAddTask, fields, newlyAssignedTaskIds, isFiltered, groupBy = 'status' }: TaskBoardProps) => {
   const { requestMove, statusRemarkDialog } = useTaskStatusMove();
+  const tasks = useHeldWhile(latestTasks, !!statusRemarkDialog);
+  const reduceMotion = usePrefersReducedMotion();
   const { user } = useAuth();
   const canMove = useCallback((task: Task) => canMoveTask(task, user), [user]);
   const [activeTask, setActiveTask] = useState<Task | null>(null);
@@ -225,7 +223,7 @@ const TaskBoardComponent = ({ tasks, assigneeNames, departmentNames, isVerifier 
     >
       <div className="flex flex-col gap-3">
       <BoardTouchHint />
-      <div className={boardRowClass(columns.length)}>
+      <BoardGlide cards={tasks} className={boardRowClass(columns.length)}>
         {columns.map(column => (
           <Column
             key={column.key}
@@ -247,12 +245,12 @@ const TaskBoardComponent = ({ tasks, assigneeNames, departmentNames, isVerifier 
             isFiltered={isFiltered}
           />
         ))}
-      </div>
+      </BoardGlide>
       </div>
 
-      <DragOverlay dropAnimation={DROP_ANIMATION}>
+      <DragOverlay dropAnimation={reduceMotion ? null : settleIntoSlot}>
         {activeTask && (
-          <div className="w-full rotate-1 scale-105 ring-2 ring-primary-500/20 rounded-lg cursor-grabbing will-change-transform">
+          <DragLift className="w-full ring-2 ring-primary-500/20 rounded-lg">
             <TaskCard
               task={activeTask}
               isVerifier={isVerifier}
@@ -262,7 +260,7 @@ const TaskBoardComponent = ({ tasks, assigneeNames, departmentNames, isVerifier 
               departmentName={activeTask.departmentId ? departmentNames?.get(activeTask.departmentId) : undefined}
               fields={fields}
             />
-          </div>
+          </DragLift>
         )}
       </DragOverlay>
 

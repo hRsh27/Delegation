@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import type { AuditEntityType } from '../../api/auditLogs';
 import { ActivityTimeline } from './ActivityTimeline';
 import { TONE } from './activityTones';
+import { Collapse } from '../collapse';
 
 export const FullChangeLog = ({ entityType, entityId }: { entityType: AuditEntityType; entityId: string }) => {
   const { user } = useAuth();
@@ -24,7 +25,9 @@ export const FullChangeLog = ({ entityType, entityId }: { entityType: AuditEntit
         {open ? 'Hide full change log' : 'Full change log (Admin)'}
         <ChevronDown size={16} strokeWidth={2.5} className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
-      {open && <ActivityTimeline entityType={entityType} entityId={entityId} />}
+      <Collapse lazy open={open} className="-mt-3">
+        <div className="pt-3"><ActivityTimeline entityType={entityType} entityId={entityId} /></div>
+      </Collapse>
     </div>
   );
 };
