@@ -61,7 +61,7 @@ export const FillPeriodTable = ({ rows, loading, onOpen }: FillPeriodTableProps)
                 </td>
                 <td className={cn(COUNT_CELL_CLASS, 'border-l border-border/60')}>
                   {compliance == null
-                    ? <span className="t-card font-display font-semibold text-text-light">-</span>
+                    ? <span className="t-card font-display font-semibold text-text-light">–</span>
                     : <span className={cn('t-card font-display font-bold tabular-nums', fillTone(compliance).text)}>{formatWholePct(compliance)}</span>}
                 </td>
               </tr>

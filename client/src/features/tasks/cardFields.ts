@@ -1,20 +1,7 @@
+import { getTaskChecklistProgress } from '../../lib/checklistProgress';
 import { formatDayMonth, formatDayTime } from '../../lib/dateFormat';
 import { useEffect, useState } from 'react';
-import {
-  SquareStack,
-  Users,
-  CalendarClock,
-  ListChecks,
-  Flag,
-  Tag,
-  Bug,
-  UserCheck,
-  UserCog,
-  Building2,
-  CalendarPlus,
-  History,
-  type LucideIcon,
-} from 'lucide-react';
+import { Bug, UserCheck, type LucideIcon } from 'lucide-react';
 import type { Task } from '../../api/task';
 
 export type CardFieldKey =
@@ -29,17 +16,17 @@ export type CardFieldKey =
   | 'created'
   | 'updated';
 
-export const CARD_FIELD_CONFIG: { key: CardFieldKey; label: string; icon: LucideIcon }[] = [
-  { key: 'status', label: 'Status', icon: SquareStack },
-  { key: 'raisedBy', label: 'Raised by', icon: UserCog },
-  { key: 'assignee', label: 'Assignee', icon: Users },
-  { key: 'dueDate', label: 'Due date', icon: CalendarClock },
-  { key: 'subtasks', label: 'Subtasks', icon: ListChecks },
-  { key: 'priority', label: 'Priority', icon: Flag },
-  { key: 'category', label: 'Category', icon: Tag },
-  { key: 'department', label: 'Department', icon: Building2 },
-  { key: 'created', label: 'Created', icon: CalendarPlus },
-  { key: 'updated', label: 'Updated', icon: History },
+export const CARD_FIELD_CONFIG: { key: CardFieldKey; label: string }[] = [
+  { key: 'status', label: 'Status' },
+  { key: 'raisedBy', label: 'Given by' },
+  { key: 'assignee', label: 'Given to' },
+  { key: 'dueDate', label: 'Due date' },
+  { key: 'subtasks', label: 'Checklist' },
+  { key: 'priority', label: 'Priority' },
+  { key: 'category', label: 'Kind' },
+  { key: 'department', label: 'Department' },
+  { key: 'created', label: 'Created' },
+  { key: 'updated', label: 'Updated' },
 ];
 
 export type CardFieldVisibility = Record<CardFieldKey, boolean>;
@@ -99,3 +86,17 @@ export const formatShortDateTime = (iso: string) => formatDayTime(new Date(iso))
 
 export const taskAssigneeIds = (task: Pick<Task, 'assigneeId' | 'additionalAssigneeIds'>): string[] =>
   [task.assigneeId, ...(task.additionalAssigneeIds ?? [])].filter((id): id is string => !!id);
+
+/** The quiet line under a card's title, with only the facts switched on. */
+export const taskCardMeta = (task: Task, fields: CardFieldVisibility, names: { assignees: string[]; department?: string; raisedBy?: string }): string => {
+  const { progress } = getTaskChecklistProgress(task);
+  return [
+    fields.dueDate && task.dueDate && `Due ${formatShortDate(task.dueDate)}`,
+    fields.assignee && (names.assignees.length ? names.assignees.join(', ') : 'Unassigned'),
+    fields.department && names.department,
+    fields.subtasks && progress !== null && `${progress}% checked`,
+    fields.raisedBy && names.raisedBy && `By ${names.raisedBy.split(' ')[0]}`,
+    fields.created && `Created ${formatShortDateTime(task.createdAt)}`,
+    fields.updated && `Updated ${formatShortDateTime(task.updatedAt)}`,
+  ].filter(Boolean).join(' • ');
+};

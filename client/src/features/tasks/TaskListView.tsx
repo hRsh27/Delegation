@@ -1,15 +1,15 @@
 import { memo } from 'react';
 import { IconChip, TagChips } from '../../components';
-import {
-  TatText, WORK_CARD_CLASS, WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_GRID_CLASS, WORK_META_CLASS,
-} from '../../components/workCard';
+import { TatText, WORK_CARD_CLASS, WORK_GRID_CLASS, WORK_META_CLASS, WORK_TITLE_CLASS } from '../../components/workCard';
 import { PriorityChip } from '../../components/priorityChip';
 import { useSharedNow } from '../../lib/useSharedNow';
+import { cn } from '@/lib/utils';
 import { taskTat } from './taskTat';
-import { PRIORITY_MAP, taskCode } from './taskDisplay';
-import { formatShortDate, taskAssigneeIds, type CardFieldVisibility } from './cardFields';
-import { getTaskChecklistProgress } from '../../lib/checklistProgress';
+import { PRIORITY_MAP } from './taskDisplay';
+import { CATEGORY_CONFIG, taskAssigneeIds, taskCardMeta, type CardFieldVisibility } from './cardFields';
+import { TaskMoveMenu } from './TaskMoveMenu';
 import { TaskStatusChip } from './TaskStatusChip';
+import { useTaskStatusMove } from './useTaskStatusMove';
 import type { Task } from '../../api/task';
 
 interface TaskListViewProps {
@@ -30,54 +30,56 @@ const TaskListViewComponent = ({
   onOpen,
   fields,
   newlyAssignedTaskIds,
-}: TaskListViewProps) => (
-  <ul className={WORK_GRID_CLASS}>
-    {tasks.map((task) => {
-      const checklist = getTaskChecklistProgress(task);
-      const department = task.departmentId ? departmentNames?.get(task.departmentId) : undefined;
-      const owners = taskAssigneeIds(task).map((id) => assigneeNames?.get(id)).filter((n): n is string => !!n);
-      const meta = [
-        fields.assignee && (owners.length ? owners.join(', ') : 'Unassigned'),
-        fields.department && department,
-        fields.dueDate && task.dueDate && `Due ${formatShortDate(task.dueDate)}`,
-        checklist.progress !== null && fields.subtasks && `${checklist.progress}% checked`,
-      ].filter(Boolean).join(' • ');
+}: TaskListViewProps) => {
+  const { requestMove, statusRemarkDialog } = useTaskStatusMove();
+  return (
+    <>
+      <ul className={WORK_GRID_CLASS}>
+        {tasks.map((task) => {
+          const finished = task.status === 'done' || task.status === 'pending_approval';
+          const meta = taskCardMeta(task, fields, {
+            assignees: taskAssigneeIds(task).map((id) => assigneeNames?.get(id)).filter((n): n is string => !!n),
+            department: task.departmentId ? departmentNames?.get(task.departmentId) : undefined,
+            raisedBy: assigneeNames?.get(task.userId),
+          });
 
-      return (
-        <li key={task.id}>
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => onOpen(task)}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter' && e.key !== ' ') return;
-              e.preventDefault();
-              onOpen(task);
-            }}
-            className={WORK_CARD_CLASS}
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              <span className={WORK_CODE_CLASS}>{taskCode(task.id)}</span>
-              {newlyAssignedTaskIds?.has(task.id) && (
-                <IconChip tone="bg-success-strong" label="New" className="shrink-0" />
-              )}
-              {fields.status && <TaskStatusChip status={task.status} declined={!!task.declinedAt} className="ml-auto" />}
-            </div>
+          return (
+            <li key={task.id}>
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => onOpen(task)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+                  e.preventDefault();
+                  onOpen(task);
+                }}
+                className={cn(WORK_CARD_CLASS, 'justify-between p-3')}
+              >
+                <div className="flex min-w-0 items-start gap-2">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span data-view-key={task.id} className={WORK_TITLE_CLASS}>{task.title}</span>
+                    {meta && <span className={WORK_META_CLASS}>{meta}</span>}
+                  </div>
+                  <TaskMoveMenu task={task} onMove={requestMove} className="-mr-1 -mt-1 pointer-coarse:-mr-2 pointer-coarse:-mt-2" />
+                </div>
 
-            <span data-view-key={task.id} className={WORK_CARD_TITLE_CLASS}>{task.title}</span>
-
-            {meta && <span className={WORK_META_CLASS}>{meta}</span>}
-
-            <div className="flex min-w-0 flex-wrap items-center gap-2 pt-1">
-              {fields.priority && <PriorityChip meta={PRIORITY_MAP[task.priority]} muted={task.status === 'done' || task.status === 'pending_approval'} />}
-              <TagChips tags={task.tags} max={2} />
-              {fields.dueDate && <TaskTat task={task} />}
-            </div>
-          </div>
-        </li>
-      );
-    })}
-  </ul>
-);
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+                  {newlyAssignedTaskIds?.has(task.id) && <IconChip tone="bg-success-strong" label="New" className="shrink-0" />}
+                  {fields.status && <TaskStatusChip status={task.status} declined={!!task.declinedAt} />}
+                  {fields.priority && !finished && <PriorityChip meta={PRIORITY_MAP[task.priority]} />}
+                  <TagChips tags={task.tags} max={2} />
+                  {fields.category && <IconChip icon={CATEGORY_CONFIG[task.category].icon} tone={CATEGORY_CONFIG[task.category].solid} label={CATEGORY_CONFIG[task.category].label} />}
+                  {fields.dueDate && <TaskTat task={task} />}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {statusRemarkDialog}
+    </>
+  );
+};
 
 export const TaskListView = memo(TaskListViewComponent);

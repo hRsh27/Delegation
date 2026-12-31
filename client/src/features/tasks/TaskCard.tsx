@@ -1,41 +1,23 @@
-import {
-  Trash2,
-  User,
-  UserCog,
-  ShieldQuestion,
-  CalendarPlus,
-  CalendarDays,
-  History,
-  MoreHorizontal,
-  ExternalLink,
-} from "lucide-react";
+import { ExternalLink, MoreHorizontal, Trash2, UserCog } from "lucide-react";
 import { useDeleteTaskMutation, usePrefetchTask } from "./hook";
 import { useAuth } from "../../context/AuthContext";
 import { OWN_SCOPE_ROLES } from "../../api/auth";
 import { TaskVerifyActions } from "./TaskVerifyActions";
 import { canApproveTicket, isFinalApproval, taskApprovalSubject } from "../../lib/ticketApproval";
 import { useApprovers } from "../checklist/useApprovalCover";
-import { PRIORITY_MAP, STATUS_LABEL } from "./taskDisplay";
-import { isOverdueTask, OVERDUE_EXEMPT_STATUSES } from "./taskFilters";
+import { useSharedNow } from "../../lib/useSharedNow";
+import { PRIORITY_MAP } from "./taskDisplay";
 import { taskMoves } from "./taskMoves";
-import { TaskScoreBadge } from "./TaskScoreBadge";
+import { taskTat } from "./taskTat";
 import { TaskSourceBadge } from "./TaskSourceBadge";
 import { TaskFlowChips } from "./TaskFlowChips";
-import { taskFlowState } from "./taskFlow";
-import { coverPhotoFor } from "./taskAttachmentDisplay";
-import { UPLOADS_BASE } from "../../lib/uploadsBase";
-import { ThumbImage } from "../../components/thumbImage";
-import { avatarColorClass } from "../../lib/avatarColors";
-import { StatusChip } from "../../components/statusChip";
+import { TaskStatusChip } from "./TaskStatusChip";
 import { PriorityChip } from "../../components/priorityChip";
 import { TagChips } from "../../components/tagChip";
-import { DepartmentChip } from "../../components/departmentChip";
 import { IconChip } from "../../components/iconChip";
-import { getInitials } from "../../lib/getInitials";
-import { getTaskChecklistProgress } from "../../lib/checklistProgress";
-import { ChecklistProgressBar } from "../../components/progress";
-import { DeclinedNote, WORK_BOARD_CARD_CLASS } from "../../components/workCard";
-import { CATEGORY_CONFIG, formatShortDate, formatShortDateTime, type CardFieldVisibility } from "./cardFields";
+import { DeclinedNote, TatText, WORK_BOARD_CARD_CLASS, WORK_META_CLASS, WORK_TITLE_CLASS } from "../../components/workCard";
+import { CATEGORY_CONFIG, taskCardMeta, type CardFieldVisibility } from "./cardFields";
+import { cn } from "@/lib/utils";
 import { Dropdown } from "@/components/dropdown";
 import { useConfirm } from "../../components";
 import type { Task } from "../../api/task";
@@ -51,44 +33,22 @@ interface TaskCardProps {
   fields: CardFieldVisibility;
   isNewlyAssigned?: boolean;
   onMove?: (task: Task, toStatus: Task['status']) => void;
+  /** Left out where the column already says it. */
+  showStatus?: boolean;
 }
 
-const MAX_VISIBLE_AVATARS = 3;
-
-const daysLeftLabel = (dueDate: string) => {
-  const diffMs = new Date(dueDate).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0);
-  const days = Math.round(diffMs / 86_400_000);
-  if (days < 0) return `${Math.abs(days)}d overdue`;
-  if (days === 0) return 'Due today';
-  return `${days} day${days === 1 ? '' : 's'} left`;
-};
-
-export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentName, isVerifier, onOpen, fields, isNewlyAssigned, onMove }: TaskCardProps) => {
+export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentName, isVerifier, onOpen, fields, isNewlyAssigned, onMove, showStatus = false }: TaskCardProps) => {
   const deleteMutation = useDeleteTaskMutation();
   const authUser = useAuth().user;
   const canDelete = authUser?.role === 'ADMIN';
   const frontLine = !!authUser && OWN_SCOPE_ROLES.includes(authUser.role);
   const confirm = useConfirm();
-  const priority = PRIORITY_MAP[task.priority];
-  const coverPhoto = coverPhotoFor(task.attachments);
-  const isOverdue = isOverdueTask(task);
-  const { doneItems, totalItems, progress } = getTaskChecklistProgress(task);
-
   const approvers = useApprovers();
-  const flow = taskFlowState(task, approvers);
-  const showDoneBadge = fields.status && task.status === 'done' && !flow.declined;
-  const showDeclinedBadge = fields.status && flow.declined;
-  const canApprove = canApproveTicket(approvers, taskApprovalSubject(task));
-  const showReviewBadge = fields.status && task.status === 'pending_approval' && !canApprove;
-  const showVerifyActions = task.status === 'pending_approval' && canApprove;
-
-  const showChecklistBar = fields.subtasks && progress !== null;
-  const showDueCell = fields.dueDate && !!task.dueDate;
-  const clockStopped = OVERDUE_EXEMPT_STATUSES.has(task.status);
-  const dueIsToday = !!task.dueDate && !clockStopped && !isOverdue && new Date(task.dueDate).toDateString() === new Date().toDateString();
-  const dueTone = task.status === 'done' ? 'text-text-secondary' : isOverdue ? 'text-danger' : dueIsToday ? 'text-warning' : 'text-text';
-  const showCategory = fields.category || task.category === 'issue';
-  const showScoreBadge = fields.status && task.status !== 'done' && task.status !== 'pending_approval' && !flow.awaiting;
+  const showVerifyActions = task.status === 'pending_approval' && canApproveTicket(approvers, taskApprovalSubject(task));
+  const finished = task.status === 'done' || task.status === 'pending_approval';
+  const category = CATEGORY_CONFIG[task.category];
+  const meta = taskCardMeta(task, fields, { assignees: assigneeNames, department: departmentName, raisedBy: raisedByName });
+  const tat = taskTat(task, useSharedNow()).state;
 
   const prefetchHandlers = usePrefetchTask(task.id);
 
@@ -124,7 +84,7 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
       )}
 
       <div className="flex items-start gap-2">
-        <h4 data-view-key={task.id} className={`flex-1 min-w-0 t-card font-display font-semibold text-text leading-snug line-clamp-2 break-words ${onMove || isVerifier ? 'pr-9' : ''}`}>
+        <h4 data-view-key={task.id} className={cn(WORK_TITLE_CLASS, 'flex-1 pr-8')}>
           {task.title}
         </h4>
         <TaskSourceBadge aiMeta={task.aiMeta} />
@@ -146,161 +106,34 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
               aria-label="Delegation actions"
               className="flex items-center justify-center size-8 pointer-coarse:size-11 rounded-lg text-text-muted hover:text-text hover:bg-surface-hover transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
             >
-              <MoreHorizontal size={16} strokeWidth={2.5} />
+              <MoreHorizontal size={16} aria-hidden />
             </button>
           )}
         />
       </div>
 
-      {coverPhoto && (
-        <ThumbImage
-          src={`${UPLOADS_BASE}${coverPhoto.url}`}
-          alt=""
-          width={640}
-          className="w-full aspect-[5/2] rounded-xl object-cover"
-        />
-      )}
+      {meta && <span className={cn(WORK_META_CLASS, 'line-clamp-3')}>{meta}</span>}
 
-      {task.description && (
-        <p className="t-meta text-text-secondary leading-snug line-clamp-2">
-          {task.description}
-        </p>
-      )}
+      {task.declinedAt && task.declineReason && <DeclinedNote reason={task.declineReason} by={task.decliner?.firstName} />}
 
-      {showChecklistBar && <ChecklistProgressBar done={doneItems} total={totalItems} />}
-
-      {flow.declined && task.declineReason && (
-        <DeclinedNote reason={task.declineReason} by={task.decliner?.firstName} />
-      )}
-
-      {(fields.department || fields.priority || showCategory || showScoreBadge || flow.awaiting || flow.headApproved || !!task.tags?.length) && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <TaskFlowChips task={task} />
-          {fields.department && departmentName && <DepartmentChip name={departmentName} />}
-
-          {fields.priority && priority && <PriorityChip meta={priority} />}
-
-          <TagChips tags={task.tags} max={2} />
-
-          {showCategory && (() => {
-            const cat = CATEGORY_CONFIG[task.category];
-            return <IconChip icon={cat.icon} tone={cat.solid} label={cat.label} />;
-          })()}
-
-          {showScoreBadge && <TaskScoreBadge status={task.status} />}
-        </div>
-      )}
-
-      {(fields.created || fields.updated) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-meta font-semibold text-text-light tabular-nums">
-          {fields.created && !fields.updated && (
-            <span className="flex items-center gap-1" title={`Created ${formatShortDateTime(task.createdAt)}`}>
-              <CalendarPlus size={12} strokeWidth={2.5} />
-              {formatShortDateTime(task.createdAt)}
-            </span>
-          )}
-
-          {fields.updated && (
-            <span
-              className="flex items-center gap-1"
-              title={fields.created ? `Created ${formatShortDateTime(task.createdAt)}. Updated ${formatShortDateTime(task.updatedAt)}` : `Updated ${formatShortDateTime(task.updatedAt)}`}
-            >
-              <History size={12} strokeWidth={2.5} />
-              {formatShortDateTime(task.updatedAt)}
-            </span>
-          )}
-        </div>
-      )}
-
-      {((fields.raisedBy && raisedByName) || showDueCell) && (
-        <div className={`grid gap-2 ${((fields.raisedBy && raisedByName) && showDueCell) ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          {fields.raisedBy && raisedByName && (
-            <div className="min-w-0 flex flex-col gap-1">
-              <span className="t-meta font-display font-medium text-text-muted">Raised by</span>
-              <span className="flex items-center gap-1.5 min-w-0">
-                <span className={`flex items-center justify-center size-5 rounded-full text-white t-meta font-bold shrink-0 ${avatarColorClass(raisedByName)}`} aria-hidden="true">
-                  {getInitials(raisedByName).slice(0, 1)}
-                </span>
-                <span className="t-meta font-display font-semibold text-text truncate" title={raisedByName}>{raisedByName}</span>
-              </span>
-            </div>
-          )}
-          {showDueCell && (
-            <div className="min-w-0 flex flex-col gap-1">
-              <span className="t-meta font-display font-medium text-text-muted">Due</span>
-              <span className="flex flex-wrap items-center gap-x-1.5 min-w-0">
-                <CalendarDays size={14} strokeWidth={2.25} className={`shrink-0 ${dueTone}`} aria-hidden="true" />
-                <span className={`t-meta font-display font-semibold whitespace-nowrap ${dueTone}`} title={isOverdue ? 'Overdue' : 'Due date'}>
-                  {formatShortDate(task.dueDate!)}
-                </span>
-                {!clockStopped && (
-                  <span className={`t-meta font-display font-medium shrink-0 ${dueTone}`}>{daysLeftLabel(task.dueDate!)}</span>
-                )}
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="flex items-center justify-between gap-2 pt-2 sm:pt-2.5 border-t border-border/50 dark:border-white/[0.06]">
-        {fields.assignee ? (
-          assigneeNames.length > 0 ? (
-            <div className="flex items-center gap-1.5 min-w-0">
-              <div className="flex items-center -space-x-1.5 shrink-0">
-                {assigneeNames.slice(0, MAX_VISIBLE_AVATARS).map((name, i) => (
-                  <div
-                    key={name + i}
-                    className={`flex items-center justify-center size-7 rounded-full text-white t-meta font-bold ring-2 ring-surface shrink-0 ${avatarColorClass(name)}`}
-                    title={`Assigned to ${name}`}
-                  >
-                    {getInitials(name)}
-                  </div>
-                ))}
-                {assigneeNames.length > MAX_VISIBLE_AVATARS && (
-                  <div
-                    className="flex items-center justify-center size-7 rounded-full bg-surface-hover text-text-secondary t-meta font-bold ring-2 ring-surface shrink-0"
-                    title={assigneeNames.slice(MAX_VISIBLE_AVATARS).join(', ')}
-                  >
-                    +{assigneeNames.length - MAX_VISIBLE_AVATARS}
-                  </div>
-                )}
-              </div>
-              <span className="t-meta font-semibold text-text-secondary truncate">
-                {assigneeNames[0]}
-                {assigneeNames.length > 1 ? ` +${assigneeNames.length - 1}` : ''}
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5 min-w-0">
-              <div
-                className="flex items-center justify-center size-7 rounded-full bg-surface-hover text-text-light ring-2 ring-surface shrink-0"
-                title="Unassigned"
-              >
-                <User size={14} strokeWidth={2.5} />
-              </div>
-              <span className="t-meta font-semibold text-text-light truncate">Unassigned</span>
-            </div>
-          )
-        ) : (
-          <span />
-        )}
-
-        <div
-          className="shrink-0"
-          onPointerDown={(e) => { if (showVerifyActions) e.stopPropagation(); }}
-          onClick={(e) => { if (showVerifyActions) e.stopPropagation(); }}
-        >
-          {showVerifyActions ? (
-            <TaskVerifyActions task={task} compact finalApproval={isFinalApproval(approvers, task)} />
-          ) : showDeclinedBadge ? (
-            <StatusChip status="declined" label="Declined" />
-          ) : showDoneBadge ? (
-            <StatusChip status="completed" label="Done" />
-          ) : showReviewBadge ? (
-            <StatusChip status="in_review" label={STATUS_LABEL.pending_approval} icon={ShieldQuestion} />
-          ) : null}
-        </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 empty:hidden">
+        {fields.status && (showStatus || !!task.declinedAt) && <TaskStatusChip status={task.status} declined={!!task.declinedAt} />}
+        <TaskFlowChips task={task} />
+        {fields.priority && !finished && <PriorityChip meta={PRIORITY_MAP[task.priority]} />}
+        <TagChips tags={task.tags} max={2} />
+        {(fields.category || task.category === 'issue') && <IconChip icon={category.icon} tone={category.solid} label={category.label} />}
+        {fields.dueDate && <TatText state={tat} className="ml-auto" />}
       </div>
+
+      {showVerifyActions && (
+        <div
+          className="flex justify-end border-t border-border/60 pt-2"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <TaskVerifyActions task={task} compact finalApproval={isFinalApproval(approvers, task)} />
+        </div>
+      )}
     </div>
   );
 };

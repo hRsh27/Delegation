@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { SearchField } from '../../../components';
 import { haptic } from '../../../lib/haptics';
 import { useStatCountFormat } from '../../../lib/statCount';
-import type { TaskScopeKey } from '../TaskOptionsDialog';
+import type { TaskScopeKey } from '../taskFilters';
 import type { QuickFilterCounts, QuickFilterKey } from '../TaskQuickStats';
 
 const TABS: { value: TaskScopeKey; label: string }[] = [
