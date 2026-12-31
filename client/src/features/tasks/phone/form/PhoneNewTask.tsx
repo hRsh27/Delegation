@@ -11,7 +11,7 @@ import type { AssignableUser } from '../../../../api/users';
 import { AssigneeField } from '../../../assignees/AssigneeField';
 import { LabelsDropdown } from '../../../tags/LabelsDropdown';
 import { AttachFilesToolbar } from '../../AttachFilesToolbar';
-import { StagedFileChips } from '../../StagedFileChips';
+import { StagedFileChips } from '../../../../components/attachmentGrid';
 import type { TaskFields } from '../../TaskForm';
 import { TaskFormDepartmentField } from '../../TaskFormDepartmentField';
 import { PHONE_PAGE_TINT } from '../phoneTaskDisplay';

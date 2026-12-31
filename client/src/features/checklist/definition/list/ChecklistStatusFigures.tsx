@@ -1,4 +1,4 @@
-import { CheckCircle2, FileClock, Layers, PauseCircle } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, FileClock, Layers, PauseCircle } from 'lucide-react';
 import { FilterPills, type FilterPill } from '../../../../components';
 import type { StatusFilter } from './listOptions';
 
@@ -8,6 +8,7 @@ const ITEMS: readonly FilterPill<StatusFilter>[] = [
   { key: 'active', label: 'Active', help: 'Running on schedule', icon: CheckCircle2, tone: 'bg-success-strong' },
   { key: 'draft', label: 'Draft', help: 'Not finished, or nobody added yet', icon: FileClock, tone: 'bg-coral-500' },
   { key: 'paused', label: 'Paused', help: 'Switched off for now', icon: PauseCircle, tone: 'bg-gold-deep' },
+  { key: 'audit', label: 'Audit', help: 'Every audit, with its audit score and fill score', icon: ClipboardCheck, tone: 'bg-solid-checklist' },
 ];
 
 interface ChecklistStatusFiguresProps {
@@ -19,7 +20,7 @@ interface ChecklistStatusFiguresProps {
   onChange: (status: StatusFilter) => void;
 }
 
-/** How many checklists are in each state, in one slim row. Pressing one shows only those; pressing it again shows all. */
+/** How many checklists are in each state, and how many are audits, in one slim row. Pressing one shows only those; pressing it again shows all. */
 export const ChecklistStatusFigures = ({ counts, isLoading, isError, onRetry, active, onChange }: ChecklistStatusFiguresProps) => (
   <FilterPills
     label="Checklists by status"

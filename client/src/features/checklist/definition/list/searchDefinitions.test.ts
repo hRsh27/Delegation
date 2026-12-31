@@ -7,7 +7,7 @@ const make = (id: string, name: string, over: Partial<ChecklistDefinition> = {})
 
 const index = buildDefinitionIndex(
   [
-    make('a', 'Accounts Head - Daily'),
+    make('a', 'Accounts Head - Daily', { scoringMode: 'POINTS' }),
     make('b', 'Gold tally', { storeIds: ['s2'], assigneeIds: ['u2'], isActive: false }),
     make('c', 'Account opening', { assigneeIds: [], isActive: false }),
     make('d', 'Old store check', { storeIds: ['gone'], assigneeIds: ['left'] }),
@@ -27,7 +27,8 @@ describe('matchDefinitions', () => {
   it('never matches across two fields', () => expect(ids('daily solan')).toEqual([]));
   it('keeps everything, in order, when nothing is typed', () => expect(ids('  ')).toEqual(['a', 'b', 'c', 'd']));
   it('narrows the rows to one status and still counts them all', () => {
-    expect(matchDefinitions(index, 'account', 'draft')).toMatchObject({ rows: [{ id: 'c' }], counts: { all: 2, active: 1, draft: 1, paused: 0 } });
+    expect(matchDefinitions(index, 'account', 'draft')).toMatchObject({ rows: [{ id: 'c' }], counts: { all: 2, active: 1, draft: 1, paused: 0, audit: 1 } });
     expect(ids('', 'paused')).toEqual(['b']);
+    expect(ids('', 'audit')).toEqual(['a']);
   });
 });

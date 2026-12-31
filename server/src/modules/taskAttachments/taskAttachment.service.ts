@@ -1,9 +1,10 @@
 import path from "node:path";
 import fs from "node:fs";
 import { db } from "../../config/db.js";
-import { tasks, taskAdditionalAssignees, taskAttachments } from "../../db/schema/index.js";
+import { tasks, taskAdditionalAssignees, taskAttachments, taskCommentAttachments } from "../../db/schema/index.js";
 import { eq, and, inArray, isNull, gt } from "drizzle-orm";
 import { repeatWindowStart, splitRepeatedUploads } from "../../utils/repeatedUploads.js";
+import { removeUploadedFile } from "../../utils/uploadFiles.js";
 import { createId } from "@paralleldrive/cuid2";
 import { AppError } from "../../utils/AppError.js";
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js";
@@ -76,12 +77,11 @@ export const taskAttachmentService = {
             throw AppError.forbidden("You don't have access to this delegation's attachments");
         }
 
-        const absolutePath = path.resolve(process.cwd(), "uploads", "task-attachments", path.basename(attachment.url));
-        fs.unlink(absolutePath, (err) => {
-            if (err) console.error("Failed to delete task attachment file from disk:", err);
+        await db.transaction(async (tx) => {
+            await tx.delete(taskCommentAttachments).where(eq(taskCommentAttachments.url, attachment.url));
+            await tx.delete(taskAttachments).where(eq(taskAttachments.id, attachmentId));
         });
-
-        await db.delete(taskAttachments).where(eq(taskAttachments.id, attachmentId));
+        removeUploadedFile(attachment.url);
         return attachment;
     },
 };

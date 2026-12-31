@@ -18,6 +18,8 @@ import { TaskDetailHeader } from './TaskDetailHeader';
 import { TaskStatusLine } from './TaskStatusLine';
 import { TaskProgress } from './TaskProgress';
 import { TaskHandIn } from './TaskHandIn';
+import { TaskHoldNote } from './TaskHoldNote';
+import { TaskRemarks } from './TaskRemarks';
 import { TaskProperties } from './TaskProperties';
 import { TaskFooter, type TaskFooterProps } from './TaskFooter';
 import { flushMove, useHeldStatuses, withHeldStatus } from './heldMoves';
@@ -65,6 +67,7 @@ interface TaskDetailBodyProps {
   onSaveTitle: (title: string) => Promise<unknown>;
   onSaveDescription: (description: string) => Promise<unknown>;
   onDirtyChange: (field: 'title' | 'description', dirty: boolean) => void;
+  onUnsentRemark: (unsent: boolean) => void;
   properties: ReactNode;
   /** Set on a phone, where reading and editing both have a layout of their own. */
   phone: { needsMyDecision: boolean; frontLine: boolean; onMove?: (status: Task['status']) => void } | null;
@@ -72,7 +75,7 @@ interface TaskDetailBodyProps {
 
 const TaskDetailBody = ({
   task, editing, canEditText, editNote, canAttach, canRemoveFiles, isVerifier, currentUserId, nameOf, departments,
-  saveLabel, onSaveTitle, onSaveDescription, onDirtyChange, properties, phone,
+  saveLabel, onSaveTitle, onSaveDescription, onDirtyChange, onUnsentRemark, properties, phone,
 }: TaskDetailBodyProps) => {
   const departmentName = task.departmentId ? departments?.find((d) => d.id === task.departmentId)?.name : undefined;
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -88,17 +91,32 @@ const TaskDetailBody = ({
   const sentBackNote = finished || task.verificationNote === complaint ? null : task.verificationNote;
   const closingNote = task.status === 'done' ? task.verificationNote : null;
 
+  // Files go in with a remark and are shown under it. The rest came with the delegation or with a change of status.
+  const remarkFileIds = new Set((task.comments ?? []).flatMap((c) => (c.attachments ?? []).map((a) => a.id)));
+  const otherFiles = (task.attachments ?? []).filter((a) => finished || !remarkFileIds.has(a.id));
+  const canAddFiles = canAttach && (task.status === 'draft' || task.status === 'done');
   const files = (
     <TaskAttachments
       taskId={task.id}
-      attachments={task.attachments ?? []}
-      canEdit={canAttach}
+      attachments={otherFiles}
+      canEdit={canAddFiles}
       canRemove={canRemoveFiles}
       onPreview={setPreviewImage}
     />
   );
   // Once the work is handed in, the photos are the proof, so they come before the details.
   const filesFirst = finished && !!task.attachments?.length;
+  const remarks = (
+    <TaskRemarks
+      task={task}
+      canRemoveFiles={(authorId) => canRemoveFiles && (isVerifier || authorId === currentUserId)}
+      onPreview={setPreviewImage}
+      onUnsentChange={onUnsentRemark}
+    />
+  );
+
+  const onHold = task.status === 'on_hold' && !task.awaitingHeadApproval && !task.declinedAt;
+  const holdNote = onHold && <TaskHoldNote task={task} nameOf={nameOf} />;
 
   const sentBackBanner = (
     <>
@@ -134,10 +152,11 @@ const TaskDetailBody = ({
           isVerifier={isVerifier}
           nameOf={nameOf}
           files={files}
-          hasFiles={canAttach || !!task.attachments?.length}
+          hasFiles={canAddFiles || otherFiles.length > 0}
           notes={(
             <>
               <TaskHeadDecision task={task} departmentName={departmentName} departments={departments} nameOf={nameOf} buttonsInFooter={phone.needsMyDecision} />
+              {holdNote}
               {sentBackBanner}
               {finished && !task.declinedAt && <TaskHandIn task={task} nameOf={nameOf} />}
               {filesFirst && files}
@@ -146,6 +165,7 @@ const TaskDetailBody = ({
             </>
           )}
           filesFirst={filesFirst}
+          remarks={remarks}
           {...phone}
         />
         {lightbox}
@@ -199,7 +219,8 @@ const TaskDetailBody = ({
           {editing && editNote && <p className="t-meta text-text-muted">{editNote}</p>}
 
           <div className={cn('flex flex-col gap-3 empty:hidden sm:gap-4', editing && 'max-lg:hidden')}>
-            {!finished && !task.awaitingHeadApproval && !task.declinedAt && <TaskStatusLine task={task} nameOf={nameOf} departmentName={departmentName} />}
+            {holdNote}
+            {!finished && !onHold && !task.awaitingHeadApproval && !task.declinedAt && <TaskStatusLine task={task} nameOf={nameOf} departmentName={departmentName} />}
 
             <TaskHeadDecision task={task} departmentName={departmentName} departments={departments} nameOf={nameOf} />
 
@@ -227,6 +248,8 @@ const TaskDetailBody = ({
               workerIds={taskAssigneeIds(task)}
             />
           )}
+
+          {remarks}
 
           {!task.declinedAt && <TaskProgress task={task} nameOf={nameOf} />}
           <span className="sm:hidden"><CodeChip code={taskCode(task.id)} noun="delegation" /></span>
@@ -259,6 +282,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
   const [editWanted, setEditWanted] = useState(initialMode === 'edit');
   const [typing, setTyping] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [unsentRemark, setUnsentRemark] = useState(false);
   const [dirtyFields, setDirtyFields] = useState<{ title: boolean; description: boolean }>({ title: false, description: false });
   const handleDirtyChange = useCallback((field: 'title' | 'description', dirty: boolean) => {
     setDirtyFields((prev) => (prev[field] === dirty ? prev : { ...prev, [field]: dirty }));
@@ -353,12 +377,12 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
 
   const dirty = dirtyFields.title || dirtyFields.description;
   const requestClose = async () => {
-    if (!dirty) return onClose();
+    if (!dirty && !unsentRemark) return onClose();
     const ok = await confirm({
-      title: 'Discard changes?',
-      description: 'Your edits to this delegation will be lost.',
-      confirmLabel: 'Discard',
-      cancelLabel: 'Keep editing',
+      title: dirty ? 'Discard changes?' : 'Leave without sending?',
+      description: dirty ? 'Your edits to this delegation will be lost.' : 'Your remark has not been sent yet.',
+      confirmLabel: dirty ? 'Discard' : 'Leave',
+      cancelLabel: dirty ? 'Keep editing' : 'Stay',
       variant: 'danger',
     });
     if (ok) onClose();
@@ -422,7 +446,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
         showCloseButton={false}
         data-full-page
         ref={sheetRef}
-        onInteractOutside={(e) => { if (dirty) e.preventDefault(); }}
+        onInteractOutside={(e) => { if (dirty || unsentRemark) e.preventDefault(); }}
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
         className={cn(DETAIL_SHEET_CLASS, 'max-sm:border-l-0')}
       >
@@ -461,6 +485,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
             onSaveTitle={saveTitle}
             onSaveDescription={saveDescription}
             onDirtyChange={handleDirtyChange}
+            onUnsentRemark={setUnsentRemark}
             phone={isPhone ? { needsMyDecision, frontLine, onMove: canMove ? requestMove : undefined } : null}
             properties={(
               <TaskProperties

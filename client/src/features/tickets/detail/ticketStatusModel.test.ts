@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ticket, TicketStatus, TicketStatusUpdate } from '../../../api/ticket';
-import { ticketHandInOf, ticketMoves, ticketWaitingLine } from './ticketStatusModel';
+import { ticketHandInOf, ticketHoldOf, ticketMoves, ticketWaitingLine } from './ticketStatusModel';
 
 const HOUR = 3_600_000;
 const now = Date.parse('2026-12-29T10:00:00.000Z');
@@ -68,9 +68,11 @@ describe('ticketWaitingLine', () => {
     expect(line(ticket({ tatDueAt: ago(50) })).late).toBe('Late by 2 days');
   });
 
-  it('gives the reason while it is on hold', () => {
+  it('says how long it has been on hold, and gives the reason', () => {
     const held = ticket({ status: 'ON_HOLD', statusUpdates: [update('h', 'IN_PROGRESS', 'ON_HOLD', 5, 'Waiting for parts')] });
-    expect(line(held).who).toBe('On hold for 5 hours: Waiting for parts');
+    expect(line(held).who).toBe('On hold for 5 hours');
+    expect(ticketHoldOf(held)?.remark).toBe('Waiting for parts');
+    expect(ticketHoldOf({ ...held, status: 'IN_PROGRESS' })).toBeNull();
   });
 
   it('tells the person it was given to that the clock starts at the claim', () => {

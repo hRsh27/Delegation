@@ -1,5 +1,6 @@
 import type { ChecklistDefinition } from '../../../../api/checklistDefinitions';
 import { definitionState } from '../definitionState';
+import { isPointsScored } from '../../pointsScore';
 import type { StatusFilter } from './listOptions';
 
 export interface SearchEntry {
@@ -35,13 +36,15 @@ export interface DefinitionMatches {
 
 export const matchDefinitions = (index: readonly SearchEntry[], term: string, status: StatusFilter): DefinitionMatches => {
   const rows: ChecklistDefinition[] = [];
-  const counts: Record<StatusFilter, number> = { all: 0, active: 0, draft: 0, paused: 0 };
+  const counts: Record<StatusFilter, number> = { all: 0, active: 0, draft: 0, paused: 0, audit: 0 };
   for (const { definition, text } of index) {
     if (!text.includes(term)) continue;
     const own = STATUS_OF[definitionState(definition)];
     counts.all += 1;
     counts[own] += 1;
-    if (status === 'all' || status === own) rows.push(definition);
+    const isAudit = isPointsScored(definition);
+    if (isAudit) counts.audit += 1;
+    if (status === 'all' || status === own || (status === 'audit' && isAudit)) rows.push(definition);
   }
   return { rows, counts };
 };

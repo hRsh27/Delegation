@@ -76,6 +76,8 @@ export type ListChecklistDefinitionsFilter = {
     recurrence?: ChecklistRecurrence
     isActive?: boolean
     draft?: boolean
+    /** Only the ones scored in marks. */
+    audit?: boolean
     createdFrom?: string
     createdTo?: string
     page?: number

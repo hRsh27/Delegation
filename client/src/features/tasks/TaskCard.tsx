@@ -16,7 +16,7 @@ import { TaskStatusChip } from "./TaskStatusChip";
 import { PriorityChip } from "../../components/priorityChip";
 import { TagChips } from "../../components/tagChip";
 import { IconChip } from "../../components/iconChip";
-import { DeclinedNote, TatText, WORK_BOARD_CARD_CLASS, WORK_META_CLASS, WORK_TITLE_CLASS } from "../../components/workCard";
+import { DeclinedNote, HoldReasonLine, TatText, WORK_BOARD_CARD_CLASS, WORK_META_CLASS, WORK_TITLE_CLASS } from "../../components/workCard";
 import { CATEGORY_CONFIG, taskCardMeta, type CardFieldVisibility } from "./cardFields";
 import { cn } from "@/lib/utils";
 import { Dropdown } from "@/components/dropdown";
@@ -113,6 +113,7 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
 
       {meta && <span className={cn(WORK_META_CLASS, 'line-clamp-3')}>{meta}</span>}
 
+      {task.status === 'on_hold' && <HoldReasonLine reason={task.holdReason} />}
       {task.declinedAt && task.declineReason && <DeclinedNote reason={task.declineReason} by={task.decliner?.firstName} />}
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 empty:hidden">

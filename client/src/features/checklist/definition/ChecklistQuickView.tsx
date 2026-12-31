@@ -3,10 +3,12 @@ import { Modal, SlidingTabs, TabSlide, type SlidingTabOption } from '../../../co
 import { cn } from '@/lib/utils';
 import { ChecklistBuilder } from './builder/ChecklistBuilder';
 import { ChecklistScoreBreakdown } from '../instance/ChecklistScoreBreakdown';
+import { DEFAULT_DAYS } from '../instance/useAuditHistoryFilters';
 import { isPointsScored } from '../pointsScore';
-import { smallInverseRateToneClass, smallRateToneClass, plural } from '../checklistDisplay';
+import { complianceToneClass, smallInverseRateToneClass, smallRateToneClass, plural } from '../checklistDisplay';
 import { RevisionLog } from './revisions/RevisionLog';
 import { longScheduleLabel } from './scheduleLabel';
+import type { AuditScores } from './auditScores';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 
 type QuickTab = 'scores' | 'edit' | 'activity';
@@ -19,6 +21,8 @@ const TABS: SlidingTabOption<QuickTab>[] = [
 
 interface ChecklistQuickViewProps {
   definition: ChecklistDefinition | null;
+  /** What it scored, when it is an audit. */
+  auditScores?: AuditScores;
   initialTab?: QuickTab;
   onClose: () => void;
 }
@@ -32,13 +36,25 @@ const StatTile = ({ label, tip, value, tone }: { label: string; tip: string; val
   </div>
 );
 
-const ScoresPanel = ({ definition }: { definition: ChecklistDefinition }) => (
+const auditTone = (value: number | null | undefined) => (value == null ? undefined : complianceToneClass(value));
+
+const ScoresPanel = ({ definition, auditScores }: { definition: ChecklistDefinition; auditScores?: AuditScores }) => (
   <div className="flex min-w-0 flex-col gap-4">
     <dl aria-label="Scores" className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
       <StatTile label="Done now" tip="How much of the current run is done" value={definition.currentRate} tone={definition.currentRate === 100 ? 'text-success' : undefined} />
-      <StatTile label="Done overall" tip="Across every run so far" value={definition.completionRate} tone={definition.completionRate === null ? undefined : smallRateToneClass(definition.completionRate)} />
-      <StatTile label="Photos passed" tip="Photos that passed the check" value={definition.qualityRate} />
-      <StatTile label="Flagged" tip="Answers that raised an issue" value={definition.issueRate} tone={definition.issueRate ? smallInverseRateToneClass(definition.issueRate) : undefined} />
+      {isPointsScored(definition) ? (
+        <>
+          <StatTile label="Audit score" tip={`Average marks over the last ${DEFAULT_DAYS} days`} value={auditScores?.auditScore ?? null} tone={auditTone(auditScores?.auditScore)} />
+          <StatTile label="Fill score" tip={`How many were filled over the last ${DEFAULT_DAYS} days`} value={auditScores?.fillScore ?? null} tone={auditTone(auditScores?.fillScore)} />
+          <StatTile label="Photos passed" tip="Photos that passed the check" value={definition.qualityRate} />
+        </>
+      ) : (
+        <>
+          <StatTile label="Done overall" tip="Across every run so far" value={definition.completionRate} tone={definition.completionRate === null ? undefined : smallRateToneClass(definition.completionRate)} />
+          <StatTile label="Photos passed" tip="Photos that passed the check" value={definition.qualityRate} />
+          <StatTile label="Flagged" tip="Answers that raised an issue" value={definition.issueRate} tone={definition.issueRate ? smallInverseRateToneClass(definition.issueRate) : undefined} />
+        </>
+      )}
     </dl>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 px-4 py-3">
       <p className="min-w-0 text-sm text-text-secondary">
@@ -49,7 +65,7 @@ const ScoresPanel = ({ definition }: { definition: ChecklistDefinition }) => (
   </div>
 );
 
-const QuickViewModal = ({ definition, open, initialTab, onClose }: { definition: ChecklistDefinition; open: boolean; initialTab: QuickTab; onClose: () => void }) => {
+const QuickViewModal = ({ definition, auditScores, open, initialTab, onClose }: { definition: ChecklistDefinition; auditScores?: AuditScores; open: boolean; initialTab: QuickTab; onClose: () => void }) => {
   const [tab, setTab] = useState<QuickTab>(initialTab);
   // Once opened, the editor stays behind the other tabs, so switching never drops what was typed.
   const [editing, setEditing] = useState(initialTab === 'edit');
@@ -82,7 +98,7 @@ const QuickViewModal = ({ definition, open, initialTab, onClose }: { definition:
       <TabSlide at={TABS.findIndex((t) => t.value === tab)} className="flex min-h-0 min-w-0 flex-1 flex-col">
       {tab === 'scores' && (
         <div className="custom-scrollbar relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
-          <ScoresPanel definition={definition} />
+          <ScoresPanel definition={definition} auditScores={auditScores} />
         </div>
       )}
       {tab === 'activity' && (
@@ -103,11 +119,11 @@ const QuickViewModal = ({ definition, open, initialTab, onClose }: { definition:
 };
 
 /** Keeps the last checklist while the popup slides away, and starts afresh each time it opens. */
-export const ChecklistQuickView = ({ definition, initialTab = 'scores', onClose }: ChecklistQuickViewProps) => {
+export const ChecklistQuickView = ({ definition, auditScores, initialTab = 'scores', onClose }: ChecklistQuickViewProps) => {
   const open = definition !== null;
   const [shown, setShown] = useState({ definition, open, turn: 0 });
   if (shown.open !== open || (definition && shown.definition !== definition)) {
     setShown({ definition: definition ?? shown.definition, open, turn: open && !shown.open ? shown.turn + 1 : shown.turn });
   }
-  return shown.definition && <QuickViewModal key={shown.turn} definition={shown.definition} open={open} initialTab={initialTab} onClose={onClose} />;
+  return shown.definition && <QuickViewModal key={shown.turn} definition={shown.definition} auditScores={auditScores} open={open} initialTab={initialTab} onClose={onClose} />;
 };

@@ -1,8 +1,8 @@
 import type { TagSummary } from "../tags/tagSummary.js"
 import { db } from "../../config/db.js"
-import { taskAdditionalAssignees, taskStatusUpdates, tags, taskTags, taskReviewers } from "../../db/schema/index.js"
+import { taskAdditionalAssignees, taskAttachments, taskCommentAttachments, taskComments, taskStatusUpdates, tags, taskTags, taskReviewers } from "../../db/schema/index.js"
 import { users } from "../../db/schema/core.js"
-import { eq, inArray, asc, desc } from "drizzle-orm"
+import { and, eq, inArray, asc, desc } from "drizzle-orm"
 
 export const peopleByIds = async (ids: string[]) => {
     if (!ids.length) return new Map<string, { id: string; email: string; firstName: string; lastName: string | null; role: string }>();
@@ -120,4 +120,34 @@ export const loadStatusUpdates = async (taskId: string) => {
         .where(eq(taskStatusUpdates.taskId, taskId))
         .orderBy(desc(taskStatusUpdates.createdAt));
     return rows.map((r) => ({ ...r.update, changedByUser: r.changedByUser }));
+};
+
+/** Every remark, newest first, with the files sent along. The files are the delegation's own rows, so removing one takes it off both. */
+export const loadRemarks = async (taskId: string) => {
+    const sentFiles = db.select({ remarkId: taskComments.id, file: taskAttachments })
+        .from(taskComments)
+        .innerJoin(taskCommentAttachments, eq(taskCommentAttachments.commentId, taskComments.id))
+        .innerJoin(taskAttachments, and(eq(taskAttachments.taskId, taskComments.taskId), eq(taskAttachments.url, taskCommentAttachments.url)))
+        .where(eq(taskComments.taskId, taskId))
+        .orderBy(asc(taskCommentAttachments.id));
+    const remarkRows = db.select({
+        remark: { id: taskComments.id, body: taskComments.body, taskId: taskComments.taskId, authorId: taskComments.authorId, createdAt: taskComments.createdAt },
+        author: { id: users.id, email: users.email, firstName: users.firstName, role: users.role },
+    })
+        .from(taskComments)
+        .leftJoin(users, eq(taskComments.authorId, users.id))
+        .where(eq(taskComments.taskId, taskId))
+        .orderBy(desc(taskComments.createdAt));
+    const [rows, files] = await Promise.all([remarkRows, sentFiles]);
+    return rows.map((r) => ({ ...r.remark, author: r.author, attachments: files.filter((f) => f.remarkId === r.remark.id).map((f) => f.file) }));
+};
+
+/** Why each of these is on hold now: the note of its latest move to on hold. */
+export const holdReasonsByTask = async (taskIds: string[]): Promise<Map<string, string>> => {
+    if (!taskIds.length) return new Map();
+    const rows = await db.select({ taskId: taskStatusUpdates.taskId, remark: taskStatusUpdates.remark })
+        .from(taskStatusUpdates)
+        .where(and(inArray(taskStatusUpdates.taskId, taskIds), eq(taskStatusUpdates.toStatus, "on_hold")))
+        .orderBy(asc(taskStatusUpdates.createdAt));
+    return new Map(rows.map((r) => [r.taskId, r.remark]));
 };
