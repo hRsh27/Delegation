@@ -190,6 +190,30 @@ export interface ActionPoints {
   sentBackRuns: number;
 }
 
+export type RingCadence = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'QUARTERLY';
+export interface RingWaiting { name: string; dueOn: string; state: 'missed' | 'pending' }
+export interface FillRing {
+  filled: number;
+  missed: number;
+  pending: number;
+  /** The checklists that are not filled, missed ones first. */
+  waiting: RingWaiting[];
+}
+export interface FillRingsPerson {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  departmentName: string | null;
+  storeName: string | null;
+  rings: Record<RingCadence, FillRing>;
+}
+export interface FillRings {
+  on: string;
+  today: string;
+  windows: Record<RingCadence, { from: string; to: string }>;
+  people: FillRingsPerson[];
+}
+
 const withFilter = (path: string, filter: { departmentId?: string; storeId?: string } = {}) => {
   const q = new URLSearchParams();
   if (filter.departmentId) q.set('departmentId', filter.departmentId);
@@ -214,6 +238,10 @@ export const peopleApi = {
     const path = withFilter('/exceptions/heatmap/totals', filter);
     const sep = path.includes('?') ? '&' : '?';
     return apiFetch<{ success: boolean; data: FillTotals }>(`${path}${sep}from=${from}&to=${to}`).then((r) => r.data);
+  },
+  rings: (on: string, filter: { departmentId?: string; storeId?: string } = {}): Promise<FillRings> => {
+    const path = withFilter('/exceptions/rings', filter);
+    return apiFetch<{ success: boolean; data: FillRings }>(on ? `${path}${path.includes('?') ? '&' : '?'}on=${on}` : path).then((r) => r.data);
   },
   approvals: (from: string, to: string): Promise<TeamApprovals> =>
     apiFetch<{ success: boolean; data: TeamApprovals }>(`/exceptions/approvals?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`).then((r) => r.data),

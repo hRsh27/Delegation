@@ -5,6 +5,7 @@ import { asyncHandler } from '../../utils/asyncHandler.js';
 import { AppError } from '../../utils/AppError.js';
 import { exceptionService } from './exception.service.js';
 import { attentionService } from './attention.service.js';
+import { fillRingsService } from './fillRings.service.js';
 import { cached, cacheKey } from '../../config/queryCache.js';
 import { approvalTatService } from '../reports/approvalTat.service.js';
 import { isAdminOrPc } from "../../utils/roles.js"
@@ -21,6 +22,7 @@ const heatmapSchema = filterSchema
   .extend({ from: DAY, to: DAY })
   .refine((q) => q.from <= q.to, 'From must be on or before To')
   .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 62 * 86_400_000, 'Pick at most two months');
+const ringsSchema = filterSchema.extend({ on: DAY.refine((d) => !Number.isNaN(Date.parse(d)), 'Use a date like 2026-10-01').optional() });
 const remindSchema = z.object({ userIds: z.array(z.string().min(1).max(191)).min(1).max(300) });
 const approvalSchema = z
   .object({ from: z.string().datetime({ offset: true }), to: z.string().datetime({ offset: true }) })
@@ -52,6 +54,10 @@ exceptionRouter.get('/heatmap', requireRole(...OVERSIGHT), asyncHandler(async (r
 exceptionRouter.get('/heatmap/totals', requireRole(...OVERSIGHT), asyncHandler(async (req, res) => {
   const { from, to, ...filter } = heatmapSchema.parse(req.query);
   res.json({ success: true, data: await attentionService.fillTotals(req.user!, from, to, filter) });
+}));
+exceptionRouter.get('/rings', requireRole(...OVERSIGHT), asyncHandler(async (req, res) => {
+  const { on, ...filter } = ringsSchema.parse(req.query);
+  res.json({ success: true, data: await fillRingsService.list(req.user!, on, filter) });
 }));
 exceptionRouter.get('/approvals', requireRole(...OVERSIGHT), asyncHandler(async (req, res) => {
   const { from, to } = approvalSchema.parse(req.query);
