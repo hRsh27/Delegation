@@ -7,6 +7,8 @@ import { db } from "../../config/db.js"
 import { auditLogs, departments, notifications, refreshTokens, users, type Role } from "../../db/schema/core.js"
 import { tasks, taskDepartmentApprovals, taskStatusUpdates, taskComments } from "../../db/schema/task.js"
 import { hashPassword } from "../../utils/password.js"
+import { borrowAuthority } from "../approvalCover/borrowAuthority.js"
+import { approvesOwnDelegation } from "./taskAccess.js"
 import { bootApp, PASSWORD } from "../../test/integrationHarness.js"
 
 type Person = { id: string; email: string }
@@ -358,7 +360,7 @@ describe("a delegation given to the PC", () => {
     const patch = (key: string, id: string, body: Record<string, unknown>) => as(key, request(app).patch(`/tasks/${id}`)).send(body)
     const givenToPc = (body: Record<string, unknown> = {}) => createTask("admin", { departmentId: departmentIds.a, assigneeId: people.pc!.id, ...body })
 
-    it("lets the PC change it, do it and hand it in, and an admin approve it", async () => {
+    it("lets the PC change it, do it, hand it in and give the final approval once the head has", async () => {
         const { id } = await givenToPc()
         const edited = await patch("pc", id, { title: "Match the cash book", dueDate: dueIn(5), priority: "high" })
         expect(edited.status).toBe(200)
@@ -369,11 +371,14 @@ describe("a delegation given to the PC", () => {
 
         const decide = (key: string) => as(key, request(app).patch(`/tasks/${id}/verify`)).send({ action: "APPROVE" })
         expect((await decide("pc")).status).toBe(403)
-        expect((await decide("admin")).status).toBe(200)
+        expect((await decide("headA")).body.data.approvalStage).toBe("PC")
+        const queue = await as("pc", request(app).get("/tasks/pending-approval?limit=20"))
+        expect(queue.body.data.map((row: { id: string }) => row.id)).toContain(id)
+        expect((await decide("pc")).status).toBe(200)
         expect((await taskRow(id)).status).toBe("done")
     })
 
-    it("tells an admin when the PC hands in and no head has to approve first", async () => {
+    it("asks the PC to approve their own work when no head has to first", async () => {
         const { id } = await createTask("admin", { departmentId: departmentIds.a, assigneeId: people.pc!.id })
         await db.update(users).set({ isActive: false }).where(eq(users.id, people.headA!.id))
         try {
@@ -384,8 +389,14 @@ describe("a delegation given to the PC", () => {
         }
         const told = await db.select({ who: notifications.recipientId, type: notifications.type }).from(notifications).where(eq(notifications.taskId, id))
         const asked = told.filter((n) => n.type === "TASK_PENDING_VERIFICATION").map((n) => n.who)
-        expect(asked).toContain(people.admin!.id)
-        expect(asked).not.toContain(people.pc!.id)
+        expect(asked).toEqual([people.pc!.id])
+        expect((await as("pc", request(app).patch(`/tasks/${id}/verify`)).send({ action: "APPROVE" })).status).toBe(200)
+    })
+
+    it("does not let someone covering for the PC approve work of their own", () => {
+        const pc = { sub: "p1", role: "PC" as const }
+        expect(approvesOwnDelegation(pc)).toBe(true)
+        expect(approvesOwnDelegation(borrowAuthority({ sub: "h1", role: "MANAGER" }, { id: "p1", role: "PC", departmentId: null, storeId: null }))).toBe(false)
     })
 
     it("lets the PC work as an extra person too, but not choose who does it", async () => {
