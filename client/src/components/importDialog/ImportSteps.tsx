@@ -5,10 +5,12 @@ interface ImportStepsProps {
   steps: readonly string[];
   /** The step being worked on; the number of steps once all are done. */
   current: number;
+  /** Two short steps fit on a phone with both names. */
+  allNames?: boolean;
 }
 
 /** Where someone is in an import, in one line. A phone names only the open step. */
-export const ImportSteps = ({ steps, current }: ImportStepsProps) => (
+export const ImportSteps = ({ steps, current, allNames = false }: ImportStepsProps) => (
   <ol aria-label="Steps" className="flex items-center gap-2">
     {steps.map((step, i) => {
       const reached = i <= current;
@@ -28,7 +30,7 @@ export const ImportSteps = ({ steps, current }: ImportStepsProps) => (
           >
             {i < current ? <Check size={14} /> : i + 1}
           </span>
-          <span className={cn('whitespace-nowrap t-meta font-display transition-colors duration-200', i === current ? 'font-bold text-text' : 'font-medium text-text-muted max-sm:sr-only')}>{step}</span>
+          <span className={cn('whitespace-nowrap t-meta font-display transition-colors duration-200', i === current ? 'font-bold text-text' : cn('font-medium text-text-muted', !allNames && 'max-sm:sr-only'))}>{step}</span>
         </li>
       );
     })}

@@ -1,17 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { toast } from 'sonner';
-import { haptic } from '../../lib/haptics';
-import { clearKept, readKept, writeKept } from '../../lib/keptForm';
-import { useAuth } from '../../context/AuthContext';
 import { ListTodo, Check, CalendarDays, Flag, Trash2 } from 'lucide-react';
 import { Button, Modal, DatePicker, Switch } from '../../components';
+import { useIsPhone } from '../../lib/useMediaQuery';
 import { FormField } from '../tickets/form/FormField';
 import { QuickDueOptions } from '../tickets/form/QuickDueOptions';
 import { TaskPriorityChipPicker } from '../tasks/TaskPriorityChipPicker';
 import { LabelsField } from '../tags/LabelsField';
-import { useTagsQuery } from '../tags/hook';
-import { useCreateTodoMutation, useUpdateTodoMutation, useDeleteTodoMutation } from './hook';
-import type { Todo, TodoPriority } from '../../api/todos';
+import { PhoneNewTodo } from './phone/PhoneNewTodo';
+import { TODO_COUNT_FROM, TODO_MAX_LENGTH, useTodoForm } from './useTodoForm';
+import type { Todo } from '../../api/todos';
 
 interface TodoFormModalProps {
   todo?: Todo;
@@ -19,99 +15,15 @@ interface TodoFormModalProps {
   onClose: () => void;
 }
 
-const MAX_LENGTH = 200;
-const COUNT_FROM = 150;
+export const TodoFormModal = (props: TodoFormModalProps) => {
+  const isPhone = useIsPhone();
+  const form = useTodoForm(props);
+  const {
+    isEdit, text, changeText, dueDate, setDueDate, priority, setPriority, completed, setCompleted, tagIds, setTagIds, tags,
+    canCreateLabels, error, isBusy, isDirty, dueOverdue, finish, handleDelete, handleSubmit,
+  } = form;
 
-interface KeptTodo {
-  text?: string;
-  priority?: TodoPriority;
-  dueDate?: string | null;
-  tagIds?: string[];
-}
-
-export const TodoFormModal = ({ todo, defaultDueDate, onClose }: TodoFormModalProps) => {
-  const isEdit = !!todo;
-  const { user } = useAuth();
-  const keptKey = `todo:${user?.id ?? 'anon'}`;
-  const [kept] = useState(() => (todo ? null : readKept<KeptTodo>(keptKey)));
-  const [text, setText] = useState(todo?.text ?? kept?.text ?? '');
-  const [dueDate, setDueDate] = useState<Date | null>(todo?.dueDate ? new Date(todo.dueDate) : defaultDueDate ?? (kept?.dueDate ? new Date(kept.dueDate) : null));
-  const [priority, setPriority] = useState<TodoPriority>(todo?.priority ?? kept?.priority ?? 'medium');
-  const [completed, setCompleted] = useState(todo?.completed ?? false);
-  const [tagIds, setTagIds] = useState<string[]>(todo?.tags?.map((tag) => tag.id) ?? kept?.tagIds ?? []);
-  const { data: tags = [] } = useTagsQuery();
-  const [error, setError] = useState<string | null>(null);
-
-  const createMut = useCreateTodoMutation();
-  const updateMut = useUpdateTodoMutation();
-  const deleteMut = useDeleteTodoMutation();
-  const isBusy = createMut.isPending || updateMut.isPending;
-
-  const finish = () => {
-    clearKept(keptKey);
-    onClose();
-  };
-
-  useEffect(() => {
-    if (isEdit) return undefined;
-    const timer = setTimeout(() => {
-      if (text.trim()) writeKept(keptKey, { text, priority, dueDate: dueDate ? dueDate.toISOString() : null, tagIds });
-      else clearKept(keptKey);
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [isEdit, keptKey, text, priority, dueDate, tagIds]);
-
-  useEffect(() => {
-    if (!kept?.text) return;
-    toast.info('Brought back what you were typing.', {
-      action: {
-        label: 'Start over',
-        onClick: () => {
-          clearKept(keptKey);
-          setText('');
-          setDueDate(null);
-          setPriority('medium');
-          setTagIds([]);
-        },
-      },
-    });
-  }, [kept, keptKey]);
-
-  const dueIso = dueDate?.toISOString() ?? null;
-  const savedDue = todo?.dueDate ? new Date(todo.dueDate).toISOString() : null;
-  const labelsChanged = tagIds.length !== (todo?.tags?.length ?? 0) || !!todo?.tags?.some((tag) => !tagIds.includes(tag.id));
-  const isDirty = todo
-    ? text.trim() !== todo.text || priority !== todo.priority || completed !== todo.completed || dueIso !== savedDue || labelsChanged
-    : text.trim().length > 0 || (dueDate?.getTime() ?? null) !== (defaultDueDate?.getTime() ?? null);
-
-  const handleDelete = () => {
-    if (!todo) return;
-    deleteMut.mutate(todo.id);
-    finish();
-  };
-
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = text.trim();
-    if (!trimmed) {
-      setError('Write what needs doing first.');
-      haptic('error');
-      return;
-    }
-    if (todo) {
-      updateMut.mutate(
-        { id: todo.id, payload: { text: trimmed, priority, completed, dueDate: dueIso, ...(labelsChanged ? { tagIds } : {}) } },
-        { onSuccess: finish },
-      );
-    } else {
-      createMut.mutate(
-        { text: trimmed, priority, dueDate: dueIso ?? undefined, tagIds },
-        { onSuccess: () => { haptic('success'); finish(); } },
-      );
-    }
-  };
-
-  const dueOverdue = !!dueDate && dueDate < new Date() && !completed;
+  if (isPhone && !isEdit) return <PhoneNewTodo form={form} />;
 
   return (
     <Modal
@@ -129,7 +41,7 @@ export const TodoFormModal = ({ todo, defaultDueDate, onClose }: TodoFormModalPr
       dirty={isDirty && !isBusy}
       footer={
         <div className="flex items-center justify-end gap-2 sm:gap-3 w-full">
-          {todo && (
+          {isEdit && (
             <Button type="button" variant="ghost" size="sm" onClick={handleDelete} disabled={isBusy} className="mr-auto font-display text-danger hover:bg-danger/10 max-sm:h-11">
               <Trash2 size={16} aria-hidden="true" />
               Delete
@@ -153,13 +65,13 @@ export const TodoFormModal = ({ todo, defaultDueDate, onClose }: TodoFormModalPr
             rows={2}
             placeholder="e.g. Call the vendor about the display case"
             value={text}
-            onChange={(e) => { setText(e.target.value); if (error) setError(null); }}
+            onChange={(e) => changeText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
-            maxLength={MAX_LENGTH}
+            maxLength={TODO_MAX_LENGTH}
             aria-invalid={!!error}
             className="field-box max-h-48 resize-none [field-sizing:content]"
           />
-          {text.length > COUNT_FROM && <span className="self-end t-meta tabular-nums text-text-muted">{text.length}/{MAX_LENGTH}</span>}
+          {text.length > TODO_COUNT_FROM && <span className="self-end t-meta tabular-nums text-text-muted">{text.length}/{TODO_MAX_LENGTH}</span>}
         </FormField>
 
         {isEdit && (
@@ -192,7 +104,7 @@ export const TodoFormModal = ({ todo, defaultDueDate, onClose }: TodoFormModalPr
           <TaskPriorityChipPicker value={priority} onChange={setPriority} fullWidth />
         </FormField>
 
-        <LabelsField tags={tags} selectedIds={tagIds} onChange={setTagIds} canCreate={user?.role === 'ADMIN' || user?.role === 'PC'} />
+        <LabelsField tags={tags} selectedIds={tagIds} onChange={setTagIds} canCreate={canCreateLabels} />
       </form>
     </Modal>
   );

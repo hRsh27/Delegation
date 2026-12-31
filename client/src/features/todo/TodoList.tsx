@@ -3,8 +3,8 @@ import { toast } from 'sonner';
 import { CheckCheck, Trash2, ListTodo, FilterX, ChevronDown } from 'lucide-react';
 import { Skeleton, EmptyState, InlineError, RollingCount, Collapse, SmoothRows } from '../../components';
 import { cn } from '@/lib/utils';
-import { useUpdateTodoMutation, useDeleteTodoMutation, useClearCompletedMutation } from './hook';
-import { useConfirm } from '../../components/confirmDialog/ConfirmDialog';
+import { useUpdateTodoMutation, useDeleteTodoMutation } from './hook';
+import { useClearCompleted } from './useClearCompleted';
 import { groupTodosByDue } from './todoGroups';
 import { EditTodoModal } from './EditTodoModal';
 import { TODO_VIEW_BODY, TODO_VIEW_GROUPED, type TodoViewKey } from './todoViews';
@@ -26,14 +26,12 @@ interface TodoListProps {
 }
 
 const UNDO_MS = 6000;
-const CLEAR_BATCH_MAX = 500;
 const COMPLETED_PREVIEW = 5;
 
 export const TodoList = ({ todos, view, sort, quickFilter, filtered, isPending, isError, onRetry, onClearFilters }: TodoListProps) => {
   const updateMut = useUpdateTodoMutation();
   const deleteMut = useDeleteTodoMutation();
-  const clearMut = useClearCompletedMutation();
-  const confirm = useConfirm();
+  const { clear, isClearing } = useClearCompleted();
   const [editing, setEditing] = useState<Todo | null>(null);
   const [completedOpen, setCompletedOpen] = useState<boolean | null>(null);
 
@@ -60,17 +58,6 @@ export const TodoList = ({ todos, view, sort, quickFilter, filtered, isPending, 
     completed: todos.filter((t) => t.completed),
   }), [todos]);
 
-  const clearCompleted = async (list: readonly Todo[]) => {
-    const batch = list.slice(0, CLEAR_BATCH_MAX);
-    const ok = await confirm({
-      title: batch.length === 1 ? "Clear this completed to-do?" : `Clear ${batch.length} completed to-dos?`,
-      description: "They leave your list. You can undo right after.",
-      confirmLabel: "Clear",
-      variant: "danger",
-    });
-    if (ok) clearMut.mutate(batch.map((t) => t.id));
-  };
-
   if (isPending) return <TodoListSkeleton />;
   if (isError) return <InlineError message="Couldn't load your to-dos. Check your connection and try again." onRetry={onRetry} />;
   if (todos.length === 0) {
@@ -88,12 +75,7 @@ export const TodoList = ({ todos, view, sort, quickFilter, filtered, isPending, 
       <EmptyState
         icon={ListTodo}
         title="Your list is empty"
-        description={
-          <>
-            <span className="sm:hidden">Tap the + button to add a to-do. Tick it off here when it is done.</span>
-            <span className="hidden sm:inline">Type a to-do in the box above and press Enter. Tick it off here when it is done.</span>
-          </>
-        }
+        description="Type a to-do in the box above and press Enter. Tick it off here when it is done."
       />
     );
   }
@@ -111,8 +93,8 @@ export const TodoList = ({ todos, view, sort, quickFilter, filtered, isPending, 
   const clearAction = completed.length > 0 ? (
     <button
       type="button"
-      onClick={() => void clearCompleted(completed)}
-      disabled={clearMut.isPending}
+      onClick={() => void clear(completed)}
+      disabled={isClearing}
       className="inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 px-2.5 -my-2 rounded-lg t-meta font-display font-semibold text-text-muted hover:text-danger hover:bg-danger/10 disabled:opacity-50 transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
     >
       <Trash2 size={13} aria-hidden="true" />
@@ -176,7 +158,7 @@ const CaughtUp = () => (
     </span>
     <div className="min-w-0">
       <p className="t-card font-display font-bold text-text">Nothing left on your list</p>
-      <p className="t-meta font-medium text-text-secondary"><span className="sm:hidden">Tap the + button to add the next one.</span><span className="hidden sm:inline">Type in the box above and press Enter to add the next one.</span></p>
+      <p className="t-meta font-medium text-text-secondary">Type in the box above and press Enter to add the next one.</p>
     </div>
   </div>
 );

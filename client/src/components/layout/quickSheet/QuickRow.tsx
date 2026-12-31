@@ -87,10 +87,12 @@ interface QuickListProps {
   total: number;
   emptyTitle: string;
   emptyHint: string;
+  /** Rows split by lines instead of boxes. */
+  flat?: boolean;
   children: ReactNode;
 }
 
-export const QuickList = ({ pending, error, onRetry, total, emptyTitle, emptyHint, children }: QuickListProps) => {
+export const QuickList = ({ pending, error, onRetry, total, emptyTitle, emptyHint, flat = false, children }: QuickListProps) => {
   if (pending) {
     return (
       <div className="flex flex-col gap-2" role="status" aria-label="Loading">
@@ -116,7 +118,7 @@ export const QuickList = ({ pending, error, onRetry, total, emptyTitle, emptyHin
   }
   return (
     <>
-      <ul className="flex flex-col gap-2">{children}</ul>
+      <ul className={cn('flex flex-col', !flat && 'gap-2')}>{children}</ul>
       {total > QUICK_MAX && <p className="px-1 t-meta text-text-muted">And {total - QUICK_MAX} more. Open the full list to see them.</p>}
     </>
   );
