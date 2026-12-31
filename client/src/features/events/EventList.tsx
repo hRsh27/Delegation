@@ -25,6 +25,7 @@ import { EventCards, EventRows, EventTable, type EventViewProps } from './EventV
 import { StatusFigureStats } from '../dashboard/StatusFigureStats';
 import type { Event } from '@/api/events';
 import { useViewSwap } from '@/lib/useViewSwap';
+import { RollingCount } from '../../components/rollingCount';
 
 const loadEventForm = () => import('./EventForm');
 const EventForm = lazy(() =>
@@ -121,7 +122,7 @@ export const EventList = () => {
       <section aria-label={title} className="flex flex-col gap-3">
         <h2 className="flex items-center gap-2 t-card font-display font-bold text-text">
           {title}
-          <span className="t-meta font-semibold tabular-nums text-text-muted">{list.length}</span>
+          <span className="t-meta font-semibold tabular-nums text-text-muted"><RollingCount value={list.length} /></span>
         </h2>
         <ViewComponent items={list} isPast={isPast} canManage={canManage} deletingId={deletingId} onEdit={setEditingEvent} onDelete={askDelete} />
       </section>

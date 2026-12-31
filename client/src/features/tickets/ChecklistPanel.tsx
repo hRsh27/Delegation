@@ -492,7 +492,7 @@ export const ChecklistPanel = ({ ticketId, checklists, workerIds = [] }: Checkli
 
           <div className="flex flex-col gap-2">
             <h5 className="t-label">
-              Steps <span className="font-medium tabular-nums text-text-muted">{itemDrafts.length}</span>
+              Steps <span className="font-medium tabular-nums text-text-muted"><RollingCount value={itemDrafts.length} /></span>
             </h5>
 
             <div className={STEP_LIST}>

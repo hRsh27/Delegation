@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, SlidingTabs, type SlidingTabOption } from '../../../components';
+import { Modal, SlidingTabs, TabSlide, type SlidingTabOption } from '../../../components';
 import { cn } from '@/lib/utils';
 import { ChecklistBuilder } from './builder/ChecklistBuilder';
 import { ChecklistScoreBreakdown } from '../instance/ChecklistScoreBreakdown';
@@ -79,6 +79,7 @@ const QuickViewModal = ({ definition, open, initialTab, onClose }: { definition:
       <div className="shrink-0 px-4 pt-3 sm:hidden">
         <SlidingTabs<QuickTab> label="Checklist view" value={tab} options={TABS} onChange={show} size="sm" fill />
       </div>
+      <TabSlide at={TABS.findIndex((t) => t.value === tab)} className="flex min-h-0 min-w-0 flex-1 flex-col">
       {tab === 'scores' && (
         <div className="custom-scrollbar relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
           <ScoresPanel definition={definition} />
@@ -96,6 +97,7 @@ const QuickViewModal = ({ definition, open, initialTab, onClose }: { definition:
           <ChecklistBuilder definitionId={definition.id} onDone={onClose} embedded onDirtyChange={setDirty} />
         </div>
       )}
+      </TabSlide>
     </Modal>
   );
 };

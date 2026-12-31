@@ -211,7 +211,7 @@ const Branch = memo(({ entry, ctx }: { entry: ChartEntry; ctx: ChartContext }) =
         {hasChildren && <Toggle entry={entry} open={open} onToggle={() => ctx.onToggle(entry.key)} />}
       </div>
       {open && (
-        <ul className={cn(stacked && 'oc-stack')} aria-label={`Under ${titleOf(entry)}`}>
+        <ul className={cn('view-enter', stacked && 'oc-stack')} aria-label={`Under ${titleOf(entry)}`}>
           {entry.children.map((child) => <Branch key={child.key} entry={child} ctx={ctx} />)}
         </ul>
       )}

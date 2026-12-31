@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { TONE } from '../../../components/activityTimeline/activityTones';
 import { formatDayTime } from '../../../lib/dateFormat';
 import { isProgressUpdate } from '../../../lib/ticketProgress';
+import { useSmoothHeight } from '../../../lib/useSmoothHeight';
 import type { Ticket } from '../../../api/ticket';
 import { historySteps } from './historySteps';
 import { StatusPhotos } from './StatusPhotos';
@@ -22,6 +23,7 @@ const VISIBLE_STEPS = 4;
 
 export const TicketStatusHistory = ({ ticket, departmentName, hideWorkUpdates, handInId, onPreview }: TicketStatusHistoryProps) => {
   const [showAll, setShowAll] = useState(false);
+  const list = useSmoothHeight<HTMLOListElement>(String(showAll));
   const steps = historySteps(hideWorkUpdates ? { ...ticket, statusUpdates: ticket.statusUpdates.filter((u) => !isProgressUpdate(u)) } : ticket, departmentName);
   const hidden = steps.length - VISIBLE_STEPS;
   // One hidden step is not worth a tap.
@@ -31,7 +33,7 @@ export const TicketStatusHistory = ({ ticket, departmentName, hideWorkUpdates, h
   return (
     <section aria-label="Progress" className="flex min-w-0 flex-col gap-2">
       <h3 className="t-card font-display font-bold text-text">Progress</h3>
-      <ol className="flex flex-col">
+      <ol ref={list} className="flex flex-col">
         {shown.map(({ id, icon: Icon, tone, label, who, whoNote, at, remark, photos, pending }, index) => {
           const isLast = index === shown.length - 1;
           const told = id === handInId;

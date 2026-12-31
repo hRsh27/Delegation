@@ -159,7 +159,7 @@ export const DataCheckPage = () => {
                 {showPassed ? 'Hide' : 'Show'} {passed.length} passed {passed.length === 1 ? 'check' : 'checks'}
                 <ChevronDown size={16} aria-hidden className={cn('transition-transform duration-200 motion-reduce:transition-none', showPassed && 'rotate-180')} />
               </Button>
-              {showPassed && <Group title="Passed" checks={passed} />}
+              {showPassed && <div className="view-enter"><Group title="Passed" checks={passed} /></div>}
             </section>
           )}
         </>

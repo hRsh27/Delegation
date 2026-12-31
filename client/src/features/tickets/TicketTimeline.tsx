@@ -2,6 +2,7 @@ import { TicketFlowChips } from './TicketFlowChips';
 import { memo, useMemo } from 'react';
 import { PRIORITY_CONFIG, formatDueLabel } from './ticketDisplay';
 import type { Ticket } from '../../api/ticket';
+import { RollingCount } from '../../components/rollingCount';
 
 interface TicketTimelineProps {
   tickets: Ticket[];
@@ -195,7 +196,7 @@ const TicketTimelineComponent = ({ tickets, onOpen }: TicketTimelineProps) => {
         <section className="flex flex-col gap-2">
           <header className="flex items-center gap-2">
             <h3 className="t-card font-display font-semibold text-text">No due date</h3>
-            <span className="t-meta font-semibold text-text-muted tabular-nums">{undated.length}</span>
+            <span className="t-meta font-semibold text-text-muted tabular-nums"><RollingCount value={undated.length} /></span>
             <span className="flex-1 h-px bg-border/50" />
           </header>
 
