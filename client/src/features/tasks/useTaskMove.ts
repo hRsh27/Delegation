@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { flushMove } from './heldMoves';
 import { useAddMoveFilesMutation, useUpdateTaskMutation } from './hook';
 import { STATUS_LABEL } from './taskDisplay';
 import { TASK_FILE_RULE, reportDropped } from '../../lib/attachmentRules';
@@ -19,6 +20,8 @@ export const useTaskMove = (onMoved: () => void) => {
   const addFiles = useAddMoveFilesMutation(setProgress);
 
   const commit = async (move: TaskMove, statusRemark: string, files: File[]) => {
+    // A change still waiting out its Undo goes first. If it fails, nothing is built on it.
+    if (!(await flushMove(move.task.id))) return;
     try {
       if (files.length) {
         const { data } = await addFiles.mutateAsync({ id: move.task.id, files });

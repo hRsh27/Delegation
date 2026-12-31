@@ -8,11 +8,12 @@ interface SearchFieldProps {
   label: string;
   placeholder?: string;
   className?: string;
+  autoFocus?: boolean;
   /** A chance to get the list ready before the first key. */
   onFocus?: () => void;
 }
 
-export const SearchField = ({ value, onChange, label, placeholder = 'Search', className, onFocus }: SearchFieldProps) => {
+export const SearchField = ({ value, onChange, label, placeholder = 'Search', className, autoFocus, onFocus }: SearchFieldProps) => {
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Escape' || !value) return;
     e.preventDefault();
@@ -26,6 +27,7 @@ export const SearchField = ({ value, onChange, label, placeholder = 'Search', cl
       <Search size={16} strokeWidth={2.25} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
       <input
         type="search"
+        autoFocus={autoFocus}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={handleKeyDown}

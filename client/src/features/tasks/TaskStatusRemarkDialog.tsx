@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { ReasonSheet } from '../../components/reasonSheet';
+import { useIsPhone } from '../../lib/useMediaQuery';
 import { StatusRemarkDialog } from '../../components/statusRemarkDialog';
 import { UploadProgress } from '../../components/uploadProgress';
 import { TASK_FILE_RULE, screenFiles } from '../../lib/attachmentRules';
@@ -60,28 +62,52 @@ export const TaskStatusRemarkDialog = ({
   const kind = moveKindOf(task.status, toStatus);
   const copy = MOVE_COPY[kind];
   const quickRemark = quickMoveRemark(task.status, toStatus);
+  const isPhone = useIsPhone();
+  const confirmLabel = confirmLabelFor(task.status, toStatus, STATUS_LABEL[toStatus]);
+  const suggestions = kind === 'reopen' ? REOPEN_SUGGESTIONS : REMARK_SUGGESTIONS[toStatus];
+  const confirm = (remark: string) => onConfirm(remark || quickRemark || '', files);
+  const attachments = (
+    <div role="group" aria-label="Photo or file, optional" className="flex flex-col gap-2">
+      <span className="t-label">Photo or file <span className="font-normal text-text-muted">(optional)</span></span>
+      <AttachFilesToolbar boxed disabled={isSubmitting} onFiles={(added) => setFiles(screenFiles([...files, ...Array.from(added)], TASK_FILE_RULE))} />
+      {isUploading
+        ? <UploadProgress count={files.length} fraction={progress} />
+        : <StagedFileChips files={files} onRemove={(i) => setFiles((was) => was.filter((_, at) => at !== i))} />}
+    </div>
+  );
+
+  if (isPhone) {
+    return (
+      <ReasonSheet
+        title={task.status === 'pending_approval' ? 'Why take it back?' : copy.title ?? confirmLabel}
+        description={copy.line}
+        reasons={suggestions}
+        ownLabel={kind === 'review' ? 'Write your own' : undefined}
+        confirmLabel={confirmLabel}
+        optional={!!quickRemark}
+        isSubmitting={isSubmitting}
+        dirty={files.length > 0}
+        attachments={attachments}
+        onCancel={onCancel}
+        onConfirm={confirm}
+      />
+    );
+  }
+
   return (
     <StatusRemarkDialog
       itemTitle={task.title}
       from={<StatusPill status={task.status} />}
       to={<StatusPill status={toStatus} />}
-      confirmLabel={confirmLabelFor(task.status, toStatus, STATUS_LABEL[toStatus])}
-      title={copy.title ?? confirmLabelFor(task.status, toStatus, STATUS_LABEL[toStatus])}
+      confirmLabel={confirmLabel}
+      title={copy.title ?? confirmLabel}
       description={copy.line}
-      suggestions={kind === 'reopen' ? REOPEN_SUGGESTIONS : REMARK_SUGGESTIONS[toStatus]}
+      suggestions={suggestions}
       onCancel={onCancel}
       optional={!!quickRemark}
-      onConfirm={(remark) => onConfirm(remark || quickRemark || '', files)}
+      onConfirm={confirm}
       dirty={files.length > 0}
-      attachments={(
-        <div role="group" aria-label="Photo or file, optional" className="flex flex-col gap-2">
-          <span className="t-label">Photo or file <span className="font-normal text-text-muted">(optional)</span></span>
-          <AttachFilesToolbar boxed disabled={isSubmitting} onFiles={(added) => setFiles(screenFiles([...files, ...Array.from(added)], TASK_FILE_RULE))} />
-          {isUploading
-            ? <UploadProgress count={files.length} fraction={progress} />
-            : <StagedFileChips files={files} onRemove={(i) => setFiles((was) => was.filter((_, at) => at !== i))} />}
-        </div>
-      )}
+      attachments={attachments}
       isSubmitting={isSubmitting}
       nested={nested}
     />
