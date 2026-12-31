@@ -1,7 +1,7 @@
 import { memo, useMemo, useRef, type CSSProperties } from 'react';
 import { Minus } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { FillHeatmap, HeatmapRow } from '../../api/exceptions';
+import type { FillHeatmap, FillTotals, HeatmapRow } from '../../api/exceptions';
 import { useScrollToToday } from '../../lib/useScrollToToday';
 import { FillCountCell } from '../checklist/instance/FillCountCell';
 import { COMPLIANCE_HELP, COUNT_CELL_CLASS, COUNT_HEAD_CLASS, fillTone } from '../checklist/instance/fillCount';
@@ -12,6 +12,7 @@ import { stepDay } from './dayPopup/dayCell';
 import { useDayPopup } from './dayPopup/useDayPopup';
 import { FillDayCell } from './FillDayCell';
 import { fillByDay } from './fillToday';
+import { useWholeDays } from './useWholeDays';
 import { DayRing } from './rings/DayRing';
 import type { RingCounts } from './rings/ringView';
 
@@ -36,10 +37,18 @@ const HEAD = 'sticky top-0 border-b border-border/60 bg-surface';
 
 const sumOf = (people: readonly HeatmapRow[], pick: (p: HeatmapRow) => number | undefined) => people.reduce((n, p) => n + (pick(p) ?? 0), 0);
 
-const EveryoneRow = memo(({ people, days, today }: { people: readonly HeatmapRow[]; days: readonly string[]; today: string }) => {
+interface EveryoneRowProps {
+  people: readonly HeatmapRow[];
+  /** Each checklist once, as in the figures above the grid. Without it the people shown are added up. */
+  totals?: FillTotals;
+  days: readonly string[];
+  today: string;
+}
+
+const EveryoneRow = memo(({ people, totals, days, today }: EveryoneRowProps) => {
   const byDay = fillByDay(people);
-  const due = sumOf(people, (p) => p.due);
-  const filled = due - sumOf(people, (p) => p.missed);
+  const due = totals?.due ?? sumOf(people, (p) => p.due);
+  const filled = totals?.done ?? due - sumOf(people, (p) => p.missed);
   const good = sumOf(people, (p) => p.answersGood);
   const checked = sumOf(people, (p) => p.answersChecked);
   return (
@@ -121,15 +130,18 @@ PersonRow.displayName = 'PersonRow';
 interface FillDayGridProps {
   data: FillHeatmap;
   people: readonly HeatmapRow[];
+  /** Given when everyone is shown. */
+  totals?: FillTotals;
   days: readonly string[];
   label: string;
   updating: boolean;
   onOpenPerson: (userId: string) => void;
 }
 
-export const FillDayGrid = ({ data, people, days, label, updating, onOpenPerson }: FillDayGridProps) => {
+export const FillDayGrid = ({ data, people, totals, days, label, updating, onOpenPerson }: FillDayGridProps) => {
   const { today } = data;
   const scrollerRef = useRef<HTMLDivElement>(null);
+  useWholeDays(scrollerRef, days.length);
   useScrollToToday(scrollerRef, `${data.from}|${today}`);
   const { selection, open, close, moveTo, openDateIn } = useDayPopup(scrollerRef);
   const shownDays = useMemo(() => new Set(days), [days]);
@@ -145,7 +157,7 @@ export const FillDayGrid = ({ data, people, days, label, updating, onOpenPerson 
 
   return (
     <>
-      <div ref={scrollerRef} className={cn('relative scroll-pl-36 scroll-pr-4 scroll-pt-14 overflow-auto sm:scroll-pl-64 sm:scroll-pr-56 overscroll-x-contain rounded-2xl border border-border/60 bg-surface custom-scrollbar transition-opacity duration-200 sm:max-h-[min(72svh,56rem)]', updating && 'opacity-80')}>
+      <div ref={scrollerRef} className="relative scroll-pl-36 scroll-pr-4 scroll-pt-14 overflow-auto sm:scroll-pl-64 sm:scroll-pr-56 overscroll-x-contain rounded-2xl border border-border/60 bg-surface custom-scrollbar sm:max-h-[min(72svh,56rem)]" aria-busy={updating}>
         <table className="w-max min-w-full border-collapse">
           <caption className="sr-only">Checklist fill by person, {label}</caption>
           <thead>
@@ -154,7 +166,7 @@ export const FillDayGrid = ({ data, people, days, label, updating, onOpenPerson 
               {days.map((d) => {
                 const isToday = d === today;
                 return (
-                  <th key={d} scope="col" data-today={isToday} className={cn(HEAD, 'z-20 w-6 min-w-6 px-0 py-2 text-center', isToday && 'bg-[color-mix(in_oklab,var(--color-primary-500)_10%,var(--color-surface))]')}>
+                  <th key={d} scope="col" data-today={isToday} className={cn(HEAD, 'z-20 w-(--day,1.5rem) min-w-(--day,1.5rem) px-0 py-2 text-center', isToday && 'bg-[color-mix(in_oklab,var(--color-primary-500)_10%,var(--color-surface))]')}>
                     <span className={cn('flex flex-col items-center leading-tight', d > today && 'opacity-50')}>
                       <span className={cn('t-meta font-semibold tabular-nums', isToday ? 'text-primary-700 dark:text-primary-300' : 'text-text-secondary')}>{Number(d.slice(8))}</span>
                       <span className="t-meta text-text-muted">{weekdayOf(d).slice(0, 1)}</span>
@@ -167,7 +179,7 @@ export const FillDayGrid = ({ data, people, days, label, updating, onOpenPerson 
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
-            {people.length > 1 && <EveryoneRow people={people} days={days} today={today} />}
+            {people.length > 1 && <EveryoneRow people={people} totals={totals} days={days} today={today} />}
             {people.map((p, i) => (
               <PersonRow key={p.userId} person={p} index={i} shownDays={shownDays} today={today} openDate={openDateIn(p.userId)} onOpenDay={open} onOpenPerson={onOpenPerson} />
             ))}

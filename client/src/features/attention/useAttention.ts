@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useState } from 'react';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { peopleApi, type TeamPeriod } from '../../api/exceptions';
 import { handleQueryRetry, useEntityMutation } from '../../lib/queryHelpers';
@@ -92,17 +92,24 @@ export const useFillRings = (on: string, departmentId = '', storeId = '') => {
   });
 };
 
+const teamPerformanceOptions = (period: TeamPeriod) => queryOptions({
+  queryKey: ATTENTION_KEYS.teams(period),
+  queryFn: () => peopleApi.teams(period),
+  retry: handleQueryRetry,
+  staleTime: 60_000,
+});
+
 /** Each department's week and month, with its head and its people. */
-export const useTeamPerformance = (period: TeamPeriod, active: boolean) => {
-  const enabled = useCanOversee() && active;
-  return useQuery({
-    queryKey: ATTENTION_KEYS.teams(period),
-    queryFn: () => peopleApi.teams(period),
-    enabled,
-    retry: handleQueryRetry,
-    staleTime: 60_000,
-    placeholderData: (prev) => prev,
-  });
+export const useTeamPerformance = (period: TeamPeriod) => {
+  const enabled = useCanOversee();
+  return useQuery({ ...teamPerformanceOptions(period), enabled, placeholderData: (prev) => prev });
+};
+
+/** Fetches the teams as the pointer reaches the panel, so it opens on its rows and not on a skeleton. */
+export const usePrefetchTeamPerformance = (period: TeamPeriod) => {
+  const enabled = useCanOversee();
+  const queryClient = useQueryClient();
+  return useCallback(() => { if (enabled) void queryClient.prefetchQuery(teamPerformanceOptions(period)); }, [enabled, queryClient, period]);
 };
 
 export const useTeamApprovals = (fromIso: string, toIso: string) => {
