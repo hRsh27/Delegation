@@ -1,9 +1,9 @@
 import { memo } from 'react';
-import { Avatar } from '../../components';
+import { Avatar, HodLateLine } from '../../components';
 import { cn } from '@/lib/utils';
 import { DecisionTimeChip } from './DecisionTimeChip';
 import { useSharedNow } from '../../lib/useSharedNow';
-import { decisionTime, isAwaitingDecision, leaveDays, leaveRange, stillOpenText, type LeaveViewProps } from './leaveDisplay';
+import { HOD_LEAVE_ASK, decisionTime, hodWaitOfLeave, isAwaitingDecision, leaveDays, leaveRange, stillOpenText, type LeaveViewProps } from './leaveDisplay';
 import { LeaveActionButtons } from './LeaveActionButtons';
 import { LeaveSection } from './LeaveSection';
 import { LeaveStatusChip } from './LeaveStatusChip';
@@ -17,6 +17,7 @@ export const LeaveRows = memo(({ groups, today, isBusy, actionsFor }: LeaveViewP
           <ul className="flex flex-col gap-2">
             {group.entries.map((entry) => {
               const work = stillOpenText(entry, today);
+              const hodWait = hodWaitOfLeave(entry, now);
               const busy = isBusy(entry.id);
               return (
                 <li
@@ -40,6 +41,7 @@ export const LeaveRows = memo(({ groups, today, isBusy, actionsFor }: LeaveViewP
                     <DecisionTimeChip entry={entry} />
                   </span>
                   <LeaveActionButtons entry={entry} actions={actionsFor(entry)} />
+                  {hodWait && <HodLateLine wait={hodWait} ask={HOD_LEAVE_ASK} className="order-last w-full" />}
                 </li>
               );
             })}

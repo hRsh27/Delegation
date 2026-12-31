@@ -50,6 +50,15 @@ export const statusForNewLeave = (actor: LeaveActor, target: LeaveTarget): Leave
 export const canDecideLeave = (actor: LeaveActor, target: LeaveTarget, status: LeaveStatus): boolean =>
     target.id !== actor.sub && canManageLeave(actor, target) && isAwaitingDecision(status)
 
+export type DepartmentHead = { id: string; role: string; departmentId: string | null }
+
+/** Whether an undecided request has an HOD who can decide it: of the person's department, or of the one it reports to. */
+export const awaitsHodDecision = (target: LeaveTarget, status: LeaveStatus, reportsToId: string | null, heads: readonly DepartmentHead[]): boolean =>
+    heads.some(({ id, role, departmentId }) => {
+        const reportingDepartmentIds = target.departmentId && departmentId === reportsToId ? [target.departmentId] : []
+        return canDecideLeave({ sub: id, role, departmentId, reportingDepartmentIds }, target, status)
+    })
+
 export const canRemoveLeave = (actor: LeaveActor, target: LeaveTarget, leave: { status: LeaveStatus; startDate: string }, today: string): boolean =>
     canManageLeave(actor, target) || (target.id === actor.sub && actor.role !== "OWNER" && (leave.status !== "APPROVED" || leave.startDate > today))
 

@@ -1,6 +1,7 @@
 import { scoresOf } from '../checklist/pointsScore';
 import { personPhotos } from '../checklist/teamCheckPhotos';
 import { conditionalPhoto, itemFlags, photoBreakdown } from '../checklist/instance/reviewFlags';
+import { hodWaitOf, type HodWait } from '../../lib/hodLate';
 import type { ChecklistInstance } from '../../api/checklistInstances';
 
 export const UNASSIGNED = '__unassigned__';
@@ -145,6 +146,10 @@ export const personKeyOf = (row: ChecklistRow): string => row.instance.submitted
 
 export const waitingSinceOf = (instance: Pick<ChecklistInstance, 'submittedAt' | 'periodStart'>): number =>
   new Date(instance.submittedAt ?? instance.periodStart).getTime();
+
+/** How late the HOD is with this run, or null when it isn't waiting on the HOD or is still within the days allowed. */
+export const hodWaitOfRow = ({ instance, waitingSince }: Pick<ChecklistRow, 'instance' | 'waitingSince'>, now: number): HodWait | null =>
+  instance.verificationStatus === 'PENDING_APPROVAL' && instance.approvalStage === 'HOD' ? hodWaitOf(waitingSince, now) : null;
 
 export const formatWaiting = (since: number, now: number): string => {
   const diff = Math.max(0, now - since);

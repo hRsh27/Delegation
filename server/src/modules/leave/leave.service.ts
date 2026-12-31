@@ -5,7 +5,7 @@ import { departments, personLeaves, users } from "../../db/schema/core.js"
 import { tasks } from "../../db/schema/task.js"
 import { tickets } from "../../db/schema/ticket.js"
 import { AppError } from "../../utils/AppError.js"
-import { ledDepartmentIds } from "../../utils/roles.js"
+import { DEPARTMENT_HEAD_ROLES, ledDepartmentIds } from "../../utils/roles.js"
 import { auditService } from "../audit/audit.service.js"
 import { notifySafely } from "../notifications/notificationCore.js"
 import { orgLocalDate } from "../checklistInstances/checklistReportRange.js"
@@ -13,7 +13,7 @@ import { dropRunsOfPeopleOnLeaveOn, generateDueInstances } from "../../jobs/chec
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import type { CreateLeaveInput } from "./leave.validation.js"
 import {
-    canAskForOwnLeave, canDecideLeave, isAwaitingDecision, canManageLeave, canRemoveLeave, decideByOf, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave,
+    awaitsHodDecision, canAskForOwnLeave, canDecideLeave, isAwaitingDecision, canManageLeave, canRemoveLeave, decideByOf, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave,
     type LeaveActor, type LeaveTarget,
 } from "./leaveRules.js"
 import { notifyLeaveDecided, notifyLeaveRequested } from "./leaveNotifications.js"
@@ -105,6 +105,7 @@ export const leaveService = {
             isActive: users.isActive,
             departmentId: users.departmentId,
             departmentName: departments.name,
+            reportsToId: departments.reportsToId,
         })
             .from(personLeaves)
             .innerJoin(users, eq(users.id, personLeaves.userId))
@@ -122,6 +123,10 @@ export const leaveService = {
         const today = orgLocalDate(Date.now())
         const current = [...new Set(rows.filter((r) => r.endDate >= today && r.status !== "DECLINED" && !isLimited(r)).map((r) => r.userId))]
         const open = await openItemCounts(current)
+
+        const heads = rows.some((r) => isAwaitingDecision(r.status))
+            ? await db.select({ id: users.id, role: users.role, departmentId: users.departmentId }).from(users).where(and(inArray(users.role, DEPARTMENT_HEAD_ROLES), eq(users.isActive, true)))
+            : []
 
         return rows.map((r) => {
             const limited = isLimited(r)
@@ -148,6 +153,7 @@ export const leaveService = {
                 openTickets: showOpen ? open.get(r.userId)?.tickets ?? 0 : 0,
                 openDelegations: showOpen ? open.get(r.userId)?.delegations ?? 0 : 0,
                 mine: r.userId === actor.sub,
+                awaitsHod: awaitsHodDecision(target, r.status, r.reportsToId, heads),
                 canDecide: canDecideLeave(who, target, r.status),
                 canRemove: canRemoveLeave(who, target, r, today),
             }

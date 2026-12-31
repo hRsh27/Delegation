@@ -1,10 +1,25 @@
 import { describe, expect, it } from "vitest"
-import { decideByOf, leaveReminderDue, canAskForOwnLeave, canDecideLeave, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave } from "./leaveRules.js"
+import { awaitsHodDecision, decideByOf, leaveReminderDue, canAskForOwnLeave, canDecideLeave, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave } from "./leaveRules.js"
 
 describe("eachDay", () => {
     it("lists every day, ends included", () => {
         expect(eachDay("2026-10-30", "2026-11-02")).toEqual(["2026-10-30", "2026-10-31", "2026-11-01", "2026-11-02"])
         expect(eachDay("2026-10-30", "2026-10-30")).toEqual(["2026-10-30"])
+    })
+})
+
+describe("awaitsHodDecision", () => {
+    const seller = { id: "seller", role: "USER", departmentId: "sales", isActive: true }
+    const head = { id: "head", role: "MANAGER", departmentId: "sales" }
+    const above = { id: "above", role: "SENIOR", departmentId: "retail" }
+    it("is true while the department's HOD, or the one it reports to, can decide", () => {
+        expect(awaitsHodDecision(seller, "PENDING", null, [head])).toBe(true)
+        expect(awaitsHodDecision(seller, "PENDING", "retail", [above])).toBe(true)
+    })
+    it("is false once decided, without an HOD, and for the only HOD's own request", () => {
+        expect(awaitsHodDecision(seller, "APPROVED", null, [head])).toBe(false)
+        expect(awaitsHodDecision(seller, "PENDING", null, [above])).toBe(false)
+        expect(awaitsHodDecision({ ...head, isActive: true }, "PENDING", null, [head])).toBe(false)
     })
 })
 
