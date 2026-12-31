@@ -37,8 +37,8 @@ export const FillAside = ({
       <PhotosMissingBadge missing={progress.photosMissing} onGoTo={onGoToPhoto} className="w-full justify-center" />
       {history}
       <ChecklistSubmitError submit={submit} />
-      {canSubmit ? (
-        <ChecklistSubmitButton submit={submit} resubmit={resubmit} className="w-full" />
+      {canSubmit || submit.sending ? (
+        <ChecklistSubmitButton submit={submit} resubmit={resubmit} className="view-enter w-full" />
       ) : progress.left > 0 && onNext ? (
         <Button variant="outline" size="md" className="h-11 w-full font-display" onClick={onNext}>
           Next question

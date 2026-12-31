@@ -7,6 +7,7 @@ import type { Role } from '../../api/auth';
 import { TICKET_STATUS_LABEL } from '../../lib/ticketStatusLabel';
 import type { TicketStatus } from '../../api/ticket';
 import { ROLE_LABEL } from '../../features/admin/roleBadge';
+import { TabSlide } from '../tabSlide';
 import { Segmented } from '../segmented';
 import { PriorityChip } from '../priorityChip';
 import { StatusChip, getStatusChipMeta, type StatusChipStatus } from '../statusChip';
@@ -268,7 +269,7 @@ export const ActivityFeed = ({ entityType, entityId }: { entityType: ActivityEnt
       {isError && !isPending && <p className="t-meta font-medium text-danger">Could not load the activity. Refresh to try again.</p>}
 
       {data && (
-        <>
+        <TabSlide at={FILTERS.findIndex((f) => f.value === filter)} className="flex flex-col gap-4">
           {matching.length === 0 && <p className="py-4 text-center text-sm text-text-muted">Nothing here yet.</p>}
           {groups.map((group) => {
             const label = dayLabel(group.date);
@@ -300,7 +301,7 @@ export const ActivityFeed = ({ entityType, entityId }: { entityType: ActivityEnt
             </button>
           )}
           {data.truncated && <p className="t-meta font-medium text-text-muted">Older history is not shown.</p>}
-        </>
+        </TabSlide>
       )}
     </section>
   );

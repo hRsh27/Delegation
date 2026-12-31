@@ -1,6 +1,7 @@
+import { useId } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { SlidingTabs } from '../slidingTabs';
+import { SlidingTabs, TogglePill } from '../slidingTabs';
 
 interface PhoneScopeSwitchProps<T extends string> {
   options: Array<{ value: T; label: string; shortLabel?: string; icon?: LucideIcon }>;
@@ -10,6 +11,7 @@ interface PhoneScopeSwitchProps<T extends string> {
 }
 
 export const PhoneScopeSwitch = <T extends string>({ options, value, allValue, onChange }: PhoneScopeSwitchProps<T>) => {
+  const pillId = useId();
   const choose = (next: T) => onChange(next === value ? allValue : next);
   return (
     <>
@@ -24,11 +26,12 @@ export const PhoneScopeSwitch = <T extends string>({ options, value, allValue, o
               aria-label={label}
               onClick={() => choose(v)}
               className={cn(
-                'flex h-11 min-w-0 items-center justify-center rounded-lg border px-1.5 t-meta font-display font-semibold transition-[background-color,border-color,color,scale] duration-150 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent]',
-                on ? 'border-transparent bg-primary-700 text-white dark:bg-primary-600' : 'border-border/60 bg-surface text-text hover:border-border-hover',
+                'relative flex h-11 min-w-0 items-center justify-center rounded-lg border px-1.5 t-meta font-display font-semibold transition-[background-color,border-color,color,scale] duration-150 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent]',
+                on ? 'border-transparent text-white' : 'border-border/60 bg-surface text-text hover:border-border-hover',
               )}
             >
-              <span className="line-clamp-2 text-center leading-tight">{shortLabel ?? label}</span>
+              {on && <TogglePill id={pillId} solid className="-inset-px rounded-lg" />}
+              <span className="relative z-10 line-clamp-2 text-center leading-tight">{shortLabel ?? label}</span>
             </button>
           );
         })}

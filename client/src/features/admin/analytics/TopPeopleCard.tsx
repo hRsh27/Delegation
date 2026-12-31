@@ -2,7 +2,7 @@ import { useId, useMemo } from 'react';
 import { Link } from 'react-router';
 import { Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { EmptyState, InlineError, PANEL_CLASS, Skeleton } from '../../../components';
+import { EmptyState, InlineError, PANEL_CLASS, Skeleton, CountPct } from '../../../components';
 import { UNASSIGNED_ROW_ID } from '../../../api/scores';
 import { exportPct, exportTitle, type TableRows } from '../../../lib/exportTable';
 import { getInitials } from '../../../lib/getInitials';
@@ -78,7 +78,7 @@ export const TopPeopleCard = ({ scoreWindow: { from, to } }: { scoreWindow: Over
                 <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-500/10 t-meta font-display font-semibold text-primary-700 dark:bg-primary-500/15 dark:text-primary-300">{getInitials(row.name)}</span>
                 <span className="min-w-0 flex-1 line-clamp-2 t-card font-display font-semibold leading-snug text-text">{row.name}</span>
                 <span className="shrink-0 t-meta font-medium tabular-nums text-text-muted">{row.due} due</span>
-                <span className={cn('w-14 shrink-0 text-right t-card font-display font-bold tabular-nums', TONE_TEXT[toneOf(row.score)])}>{formatPctFixed(row.score)}</span>
+                <span className={cn('w-14 shrink-0 text-right t-card font-display font-bold tabular-nums', TONE_TEXT[toneOf(row.score)])}><CountPct value={row.score} /></span>
               </Link>
             </li>
           ))}

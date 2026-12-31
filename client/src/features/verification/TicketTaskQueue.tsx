@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type Key } from 'react';
 import { Check, CheckCircle2, SearchX, ChevronRight, Inbox } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button, EmptyState, InlineError, LoadIn, Skeleton, SmoothCards, useConfirm } from '../../components';
+import { Button, EmptyState, InlineError, LoadIn, Skeleton, SmoothCards, useConfirm, type Side, RollingCount } from '../../components';
 import { WORK_CARD_CLASS, WORK_CARD_TITLE_CLASS, WORK_META_CLASS, WorkPill } from '../../components/workCard';
 import { cn } from '@/lib/utils';
 import { approveTaskRun, approveTicketRun, rejectTaskRun, rejectTicketRun, type ChecklistCorrection } from './decisionRequests';
@@ -72,7 +72,7 @@ const SectionTitle = ({ title, count }: { title: string; count?: number }) => (
   <div className="flex items-center gap-2">
     <h2 className="t-section font-display font-bold text-text">{title}</h2>
     {count != null && count > 0 && (
-      <span className="px-2 py-0.5 rounded-full bg-border/50 t-meta font-display font-medium text-text-muted tabular-nums">{count}</span>
+      <span className="px-2 py-0.5 rounded-full bg-border/50 t-meta font-display font-medium text-text-muted tabular-nums"><RollingCount value={count} /></span>
     )}
   </div>
 );
@@ -102,6 +102,7 @@ interface TicketTaskQueueProps {
     schedule: (request: DecisionRequest) => void;
     hold: (ids: string[]) => void;
     release: (ids: string[]) => void;
+    leaveTo: (key: Key) => Side;
   };
   refresh: (target?: DecisionTarget | DecisionTarget[]) => Promise<unknown>;
   layout: RowLayout;
@@ -113,7 +114,7 @@ export const TicketTaskQueue = ({
 }: TicketTaskQueueProps) => {
   const compact = layout === 'list';
   const confirm = useConfirm();
-  const { heldIds, schedule, hold, release } = decisions;
+  const { heldIds, schedule, hold, release, leaveTo } = decisions;
   const tickets = useMemo(() => allTickets.filter((t) => !heldIds.has(t.id)), [allTickets, heldIds]);
   const tasks = useMemo(() => allTasks.filter((t) => !heldIds.has(t.id)), [allTasks, heldIds]);
 
@@ -285,7 +286,7 @@ export const TicketTaskQueue = ({
             onClick={bulkApprove}
           >
             {!bulkApproving && <Check aria-hidden />}
-            Approve {selectedCount} selected
+            Approve <RollingCount value={selectedCount} /> selected
           </Button>}
         </div>
       )}
@@ -295,7 +296,7 @@ export const TicketTaskQueue = ({
           <SectionHeading section="tickets" stats={ticketStats} now={now} />
           <div className={ROW_GRID[layout]}>
             {visibleTickets.length === 0 && !ticketsFailed && <div className="col-span-full"><EmptyState size="compact" icon={CheckCircle2} tone="success" title="No tickets waiting here" /></div>}
-            <SmoothCards key={`${selectionKey}|${filterKey}`} items={visibleTickets} cardKey={idOf}>
+            <SmoothCards key={`${selectionKey}|${filterKey}`} items={visibleTickets} cardKey={idOf} leaveTo={leaveTo}>
               {(t) => <TicketRow
                 ticket={t}
                 now={now}
@@ -318,7 +319,7 @@ export const TicketTaskQueue = ({
           <SectionHeading section="delegations" stats={taskStats} now={now} />
           <div className={ROW_GRID[layout]}>
             {visibleTasks.length === 0 && !tasksFailed && <div className="col-span-full"><EmptyState size="compact" icon={CheckCircle2} tone="success" title="No delegations waiting here" /></div>}
-            <SmoothCards key={`${selectionKey}|${filterKey}`} items={visibleTasks} cardKey={idOf}>
+            <SmoothCards key={`${selectionKey}|${filterKey}`} items={visibleTasks} cardKey={idOf} leaveTo={leaveTo}>
               {(t) => <TaskRow
                 task={t}
                 now={now}

@@ -17,13 +17,13 @@ export const TOGGLE_OFF = 'text-text-muted hover:text-text';
 
 const SPRING = { type: 'spring', stiffness: 520, damping: 40, mass: 0.7 } as const;
 
-export const TogglePill = ({ id, solid = false }: { id: string; solid?: boolean }) => {
+export const TogglePill = ({ id, solid = false, className }: { id: string; solid?: boolean; className?: string }) => {
   const reduce = useReducedMotion();
   return (
     <m.span
       layoutId={id}
       transition={reduce ? { duration: 0 } : SPRING}
-      className={cn('absolute inset-0 rounded-full', solid ? 'bg-primary-700 dark:bg-primary-600' : 'bg-surface ring-1 ring-border/60')}
+      className={cn('absolute inset-0 rounded-full', solid ? 'bg-primary-700 dark:bg-primary-600' : 'bg-surface ring-1 ring-border/60', className)}
       aria-hidden="true"
     />
   );

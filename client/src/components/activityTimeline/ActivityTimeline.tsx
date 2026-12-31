@@ -11,6 +11,7 @@ import { ENTRY_CLASS, HEADING_TILE_CLASS, NODE_CLASS, TONE, type ActivityTone } 
 import { ActivityValue } from './ActivityValue';
 import type { AuditEntityType, AuditLog } from '../../api/auditLogs';
 import { Collapse } from '../collapse';
+import { RollingCount } from '../rollingCount';
 
 interface ActivityTimelineProps {
   entityType: AuditEntityType;
@@ -117,7 +118,7 @@ export const ActivityTimeline = ({ entityType, entityId, limit: initialLimit = P
           <span>Change log</span>
           {ready && total > 0 && (
             <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-surface-hover t-meta font-display font-bold text-text-secondary tabular-nums">
-              {total}
+              <RollingCount value={total} />
             </span>
           )}
         </h3>
@@ -139,7 +140,7 @@ export const ActivityTimeline = ({ entityType, entityId, limit: initialLimit = P
                 >
                   <Icon size={12} strokeWidth={2.5} className={active ? 'text-primary-600 dark:text-primary-400' : ''} />
                   <span className={key === 'all' ? '' : 'hidden sm:inline'}>{label}</span>
-                  {key === 'status' && counts.status > 0 && <span className="tabular-nums text-text-light">{counts.status}</span>}
+                  {key === 'status' && counts.status > 0 && <span className="tabular-nums text-text-light"><RollingCount value={counts.status} /></span>}
                 </button>
               );
             })}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Bell, BellRing, CheckCheck } from 'lucide-react';
-import { Button, EmptyState, FilterPills, InlineError, PageHeader, PANEL_CLASS, Skeleton, SlidingTabs } from '../../components';
+import { Button, EmptyState, FilterPills, InlineError, PageHeader, PANEL_CLASS, Skeleton, SlidingTabs, TabSlide } from '../../components';
 import { cn } from '@/lib/utils';
 import type { Notification } from '../../api/notifications';
 import { haptic } from '../../lib/haptics';
@@ -79,24 +79,26 @@ export const NotificationsPage = () => {
         <FilterPills label="Filter by kind" pills={KIND_FILTERS} active={kind} onPick={setKind} />
       </div>
 
-      {loading && <ListSkeleton />}
-      {failed && <InlineError message="Couldn't load notifications." onRetry={() => void pages.refetch()} />}
-      {!loading && !failed && shown.length === 0 && !pages.hasNextPage && <EmptyState icon={empty.icon} title={empty.title} description={empty.description} />}
+      <TabSlide at={readFilter === 'unread' ? 1 : 0} className="flex flex-col gap-6 empty:hidden">
+        {loading && <ListSkeleton />}
+        {failed && <InlineError message="Couldn't load notifications." onRetry={() => void pages.refetch()} />}
+        {!loading && !failed && shown.length === 0 && !pages.hasNextPage && <EmptyState icon={empty.icon} title={empty.title} description={empty.description} />}
 
-      {shown.length > 0 && (
-        <div className="flex flex-col gap-4">
-          {groupNotifications(shown).map((group) => (
-            <section key={group.label} aria-labelledby={`group-${group.label}`} className={cn(PANEL_CLASS, 'flex flex-col overflow-hidden')}>
-              <h2 id={`group-${group.label}`} className="border-b border-border/60 px-4 py-2.5 t-meta font-display font-semibold text-text-secondary">{group.label}</h2>
-              <ul className="flex flex-col divide-y divide-border/60">
-                {group.items.map((n) => (
-                  <NotificationItem key={n.id} notification={n} onOpen={open} onSwipeRead={swipeRead} roomy />
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-      )}
+        {shown.length > 0 && (
+          <div className="flex flex-col gap-4">
+            {groupNotifications(shown).map((group) => (
+              <section key={group.label} aria-labelledby={`group-${group.label}`} className={cn(PANEL_CLASS, 'flex flex-col overflow-hidden')}>
+                <h2 id={`group-${group.label}`} className="border-b border-border/60 px-4 py-2.5 t-meta font-display font-semibold text-text-secondary">{group.label}</h2>
+                <ul className="flex flex-col divide-y divide-border/60">
+                  {group.items.map((n) => (
+                    <NotificationItem key={n.id} notification={n} onOpen={open} onSwipeRead={swipeRead} roomy />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+      </TabSlide>
 
       {pages.isError && pages.data && <InlineError message="Couldn't load more." onRetry={() => void pages.fetchNextPage()} />}
 

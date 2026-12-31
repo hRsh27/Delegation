@@ -19,12 +19,13 @@ export const ChecklistSubmitButton = memo(function ChecklistSubmitButton({ submi
     <Button
       variant="primary"
       size="md"
-      className={cn('gap-2 h-11 bg-success hover:bg-success/90 text-white font-display', className)}
+      className={cn('gap-2 h-11 bg-success hover:bg-success/90 text-white font-display', submit.sent && 'pointer-events-none', className)}
       isLoading={submit.pending}
+      isSuccess={submit.sent}
       onClick={submit.send}
     >
       <Send size={16} aria-hidden />
-      {resubmit ? 'Submit again' : submit.label}
+      {submit.sent ? 'Sent' : resubmit ? 'Submit again' : submit.label}
     </Button>
   );
 });

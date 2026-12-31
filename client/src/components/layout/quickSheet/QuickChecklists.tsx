@@ -3,6 +3,7 @@ import { useMyFocusChecklistsQuery } from '../../../features/checklist/hook';
 import { instanceDeadline, isInstanceEnded, isInstanceOverdue } from '../../../features/checklist/checklistDisplay';
 import { DASHBOARD_QUERY_OPTIONS } from '../../../lib/dashboardQuery';
 import { DueChip } from '../../dueChip';
+import { RollingCount } from '../../rollingCount';
 import { QuickAction, QuickList, QuickRow } from './QuickRow';
 import { QUICK_MAX, type PanelProps } from './quickShared';
 
@@ -40,7 +41,7 @@ export const QuickChecklists = ({ now, onClose }: PanelProps) => {
           hot={run.verificationStatus === 'REJECTED' || isInstanceOverdue(run, complete, now)}
           meta={
             <>
-              <span className="t-meta font-medium tabular-nums text-text-muted">{done} of {run.items.length} done</span>
+              <span className="t-meta font-medium tabular-nums text-text-muted"><RollingCount value={done} /> of {run.items.length} done</span>
               {deadline > 0 && <DueChip at={deadline} now={now} />}
             </>
           }

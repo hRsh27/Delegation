@@ -4,7 +4,7 @@ import { useGoBack } from '../../lib/historyBack';
 import { setHeaderBack } from '../../components/layout/headerBack';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { Button, EmptyState, ViewToggle } from '../../components';
+import { Button, EmptyState, ViewToggle, TabSlide, RollingCount } from '../../components';
 import { Breadcrumbs } from '../../components/breadcrumbs';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useTicketsByStatusQuery } from '../tickets/hook';
@@ -45,7 +45,7 @@ import { useQueueParams, type QueueParamsPatch } from './useQueueParams';
 import { useQueueShortcuts } from './useQueueShortcuts';
 import { useRefreshAfterDecision } from './useRefreshAfterDecision';
 import { useReviewDraft, type ReviewDraft } from './useReviewDraft';
-import { DAY_MS, UNASSIGNED, isDecidable, personKeyOf, type ChecklistRow, type ChecklistView, type QueueTab } from './verificationModel';
+import { QUEUE_TAB_ORDER, DAY_MS, UNASSIGNED, isDecidable, personKeyOf, type ChecklistRow, type ChecklistView, type QueueTab } from './verificationModel';
 import { useViewSwap } from '@/lib/useViewSwap';
 
 // The empty-state message follows the tile the user tapped.
@@ -112,7 +112,7 @@ export const VerificationQueue = () => {
   const changeView = useCallback((group: ChecklistView) => patch(group === 'checklist' ? { group, dept: null, person: null, age: 'any', attention: false, hodLate: false } : { group }), [patch]);
 
   const refresh = useRefreshAfterDecision();
-  const { heldIds, schedule, hold, release } = useDeferredDecisions({ afterSaved: refresh });
+  const { heldIds, schedule, hold, release, leaveTo } = useDeferredDecisions({ afterSaved: refresh });
   const { rows: visibleRows, counts: pillCounts, hodLate } = useVisibleChecklistRows(allRows, filters, heldIds, now);
   const { sections, openRows, toggleSection, showWholeSection } = useChecklistSections(visibleRows, filters.group);
 
@@ -324,7 +324,7 @@ export const VerificationQueue = () => {
   const counter = reviewedCount !== null && dayTotal > 0 ? (
     <span role="status" className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-border/60 bg-surface t-meta font-display font-medium text-text-secondary tabular-nums">
       <CheckCheck size={14} aria-hidden className="text-success" />
-      {reviewedCount}/{dayTotal} reviewed
+      <RollingCount value={reviewedCount} />/{dayTotal} reviewed
     </span>
   ) : null;
 
@@ -344,7 +344,7 @@ export const VerificationQueue = () => {
       isLoading={!!bulk}
       onClick={() => void (approvesEverything ? approveEverything() : approveAllClean())}
     >
-      {bulk ? `Approving ${Math.min(bulk.done + 1, bulk.total)} of ${bulk.total}` : <>{approvesEverything ? 'Approve all' : 'Approve ready'}<span className="max-sm:hidden tabular-nums"> ({bulkCount})</span></>}
+      {bulk ? `Approving ${Math.min(bulk.done + 1, bulk.total)} of ${bulk.total}` : <>{approvesEverything ? 'Approve all' : 'Approve ready'}<span className="max-sm:hidden tabular-nums"> (<RollingCount value={bulkCount} />)</span></>}
     </Button>
   ) : null;
   const ticketTaskFailed = useMemo(() => ({ tickets: ticketsQuery.isError, tasks: tasksQuery.isError }), [ticketsQuery.isError, tasksQuery.isError]);
@@ -424,104 +424,107 @@ export const VerificationQueue = () => {
         trailing={approveAction}
       />
 
-      {(checklistsFailed || ticketsFailed || tasksFailed) && !checklistQuery.isPending && (
-        <button type="button" onClick={retryEverything} className="self-start t-meta font-display font-semibold text-danger underline-offset-2 hover:underline cursor-pointer">
-          Some sections did not load. Try again
-        </button>
-      )}
+      <TabSlide at={QUEUE_TAB_ORDER.indexOf(params.tab)} className="flex flex-col gap-3 sm:gap-4 empty:hidden">
+        {(checklistsFailed || ticketsFailed || tasksFailed) && !checklistQuery.isPending && (
+          <button type="button" onClick={retryEverything} className="self-start t-meta font-display font-semibold text-danger underline-offset-2 hover:underline cursor-pointer">
+            Some sections did not load. Try again
+          </button>
+        )}
 
-      {showChecklists && (
-        <HodLateNotice
-          counts={hodLate}
-          one="checklist"
-          many="checklists"
-          action={params.hodLate ? { label: 'Show all', onClick: clearHodLate } : { label: 'Show them', onClick: showHodLate }}
-        />
-      )}
+        {showChecklists && (
+          <HodLateNotice
+            counts={hodLate}
+            one="checklist"
+            many="checklists"
+            action={params.hodLate ? { label: 'Show all', onClick: clearHodLate } : { label: 'Show them', onClick: showHodLate }}
+          />
+        )}
 
-      {nothingHere && !showBoard && (filtersActive ? (
-        <EmptyState
-          icon={SearchX}
-          title="Nothing matches these filters"
-          description="Try another store, person or age, or clear the search."
-          action={{ label: 'Clear filters', onClick: clearFilters }}
-        />
-      ) : (
-        <EmptyState
-          icon={CheckCircle2}
-          tone="success"
-          title="Nothing to verify"
-          description={CAUGHT_UP_COPY[params.tab]}
-          action={params.tab === 'all' ? undefined : { label: 'Show everything waiting', onClick: showAllSections, icon: Inbox }}
-        />
-      ))}
+        {nothingHere && !showBoard && (filtersActive ? (
+          <EmptyState
+            icon={SearchX}
+            title="Nothing matches these filters"
+            description="Try another store, person or age, or clear the search."
+            action={{ label: 'Clear filters', onClick: clearFilters }}
+          />
+        ) : (
+          <EmptyState
+            icon={CheckCircle2}
+            tone="success"
+            title="Nothing to verify"
+            description={CAUGHT_UP_COPY[params.tab]}
+            action={params.tab === 'all' ? undefined : { label: 'Show everything waiting', onClick: showAllSections, icon: Inbox }}
+          />
+        ))}
 
-      {params.dept && showTicketTask && (
-        <Breadcrumbs items={[{ label: 'Verification', to: rootHref }, { label: departmentNameOf(params.dept) }]} />
-      )}
+        {params.dept && showTicketTask && (
+          <Breadcrumbs items={[{ label: 'Verification', to: rootHref }, { label: departmentNameOf(params.dept) }]} />
+        )}
 
-      {showChecklists && (showBoard || pillCounts.waiting > 0 || checklistQuery.isPending) && (
-        <div className="flex items-center justify-between gap-2">
-          {params.tab === 'checklists' && !showBoard
-            ? <ApprovalPills counts={checklistQuery.isPending ? null : pillCounts} active={pill} onPick={pickPill} />
-            : <h2 className="t-section font-display font-bold text-text">Checklists</h2>}
-          <div className="flex shrink-0 items-center gap-2">
-            {showBoard && <ViewToggle iconOnly shortcuts={false} tabs={BOARD_LAYOUTS} value={layout} onChange={swapView} storageKey={LAYOUT_KEY.board} />}
-            <ChecklistGroupSwitch value={view} onChange={changeView} />
+        {showChecklists && (showBoard || pillCounts.waiting > 0 || checklistQuery.isPending) && (
+          <div className="flex items-center justify-between gap-2">
+            {params.tab === 'checklists' && !showBoard
+              ? <ApprovalPills counts={checklistQuery.isPending ? null : pillCounts} active={pill} onPick={pickPill} />
+              : <h2 className="t-section font-display font-bold text-text">Checklists</h2>}
+            <div className="flex shrink-0 items-center gap-2">
+              {showBoard && <ViewToggle iconOnly shortcuts={false} tabs={BOARD_LAYOUTS} value={layout} onChange={swapView} storageKey={LAYOUT_KEY.board} />}
+              <ChecklistGroupSwitch value={view} onChange={changeView} />
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {showBoard && <div ref={stageRef} className="relative"><ApprovalBoard search={params.q} storeId={params.store} layout={layout} /></div>}
+        {showBoard && <div ref={stageRef} className="relative"><ApprovalBoard search={params.q} storeId={params.store} layout={layout} /></div>}
 
-      {showChecklists && !showBoard && (
-        <ApprovalList
-          sections={sections}
-          listKey={`${filterKey}|${atOnce}`}
-          activeId={isDesktop ? activeId : null}
-          groupedByDay={view === 'date'}
-          acrossDepartments
-          busy={!!bulk}
-          isPending={checklistQuery.isPending}
-          loadFailed={checklistsFailed}
-          onRetry={retryChecklists}
-          hasMore={hasMore}
-          remaining={Math.max(0, checklistTotal - instances.length)}
-          isFetchingMore={checklistQuery.isFetchingNextPage}
-          onLoadMore={loadMore}
-          onToggleSection={toggleSection}
-          onShowSection={showWholeSection}
-          onApproveClean={approveSectionClean}
-          onOpen={openRun}
-          onApprove={approve}
-          onSendBack={startSendBack}
-        />
-      )}
+        {showChecklists && !showBoard && (
+          <ApprovalList
+            sections={sections}
+            listKey={`${filterKey}|${atOnce}`}
+            activeId={isDesktop ? activeId : null}
+            groupedByDay={view === 'date'}
+            acrossDepartments
+            busy={!!bulk}
+            isPending={checklistQuery.isPending}
+            loadFailed={checklistsFailed}
+            onRetry={retryChecklists}
+            hasMore={hasMore}
+            remaining={Math.max(0, checklistTotal - instances.length)}
+            isFetchingMore={checklistQuery.isFetchingNextPage}
+            onLoadMore={loadMore}
+            onToggleSection={toggleSection}
+            onShowSection={showWholeSection}
+            onApproveClean={approveSectionClean}
+            onOpen={openRun}
+            onApprove={approve}
+            onSendBack={startSendBack}
+            leaveTo={leaveTo}
+          />
+        )}
 
-      {showTicketTask && (
-        <TicketTaskQueue
-          tab={params.tab}
-          tickets={filteredTickets}
-          tasks={filteredTasks}
-          isPending={ticketsQuery.isPending || tasksQuery.isPending}
-          departmentId={params.dept}
-          departmentNameOf={departmentNameOf}
-          filtersActive={filtersActive}
-          filterKey={filterKey}
-          hideEmpty={nothingHere}
-          failed={ticketTaskFailed}
-          onRetry={retryAll}
-          onShowAll={showAllSections}
-          onOpenDepartment={openDepartment}
-          onClearDepartment={clearDepartment}
-          onClearFilters={clearFilters}
-          now={now}
-          personNameById={personNameById}
-          decisions={{ heldIds, schedule, hold, release }}
-          refresh={refresh}
-          layout="cards"
-        />
-      )}
+        {showTicketTask && (
+          <TicketTaskQueue
+            tab={params.tab}
+            tickets={filteredTickets}
+            tasks={filteredTasks}
+            isPending={ticketsQuery.isPending || tasksQuery.isPending}
+            departmentId={params.dept}
+            departmentNameOf={departmentNameOf}
+            filtersActive={filtersActive}
+            filterKey={filterKey}
+            hideEmpty={nothingHere}
+            failed={ticketTaskFailed}
+            onRetry={retryAll}
+            onShowAll={showAllSections}
+            onOpenDepartment={openDepartment}
+            onClearDepartment={clearDepartment}
+            onClearFilters={clearFilters}
+            now={now}
+            personNameById={personNameById}
+            decisions={{ heldIds, schedule, hold, release, leaveTo }}
+            refresh={refresh}
+            layout="cards"
+          />
+        )}
+      </TabSlide>
 
       {showChecklists && canSeeDecided && (
         <ApprovalHistory waitingIds={waitingChecklistIds} />

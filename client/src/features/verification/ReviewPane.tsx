@@ -1,6 +1,6 @@
 import { memo, startTransition, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CornerUpLeft, MessageSquarePlus, Ticket } from 'lucide-react';
-import { Button, IconChip, Modal, PANEL_CLASS, SlidingTabs, VerificationNoteBanner } from '../../components';
+import { Button, IconChip, Modal, PANEL_CLASS, SlidingTabs, VerificationNoteBanner, TabSlide } from '../../components';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../context/AuthContext';
 import { itemFlags } from '../checklist/instance/reviewFlags';
@@ -186,12 +186,14 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
         )}
 
         <AuditRunContext.Provider value={isAudit}>
+        <TabSlide at={['all', 'full', 'cut'].indexOf(show)}>
         <ol className="flex flex-col gap-2" aria-label="Questions">
           {(settled ? ordered : ordered.slice(0, FIRST_QUESTIONS)).map((item, index) => (show === 'all' || markStateOf(item) === show) && (
             <li key={item.id}>{renderQuestion(item, index + 1)}</li>
           ))}
         </ol>
         {show !== 'all' && !ordered.some((item) => markStateOf(item) === show) && <p className="t-card text-text-muted">{NO_MARKS_TEXT[show]}</p>}
+        </TabSlide>
         </AuditRunContext.Provider>
       </div>
       </ReviewEditsProvider>

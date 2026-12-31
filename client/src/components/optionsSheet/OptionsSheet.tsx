@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { CountBadge } from '../countBadge';
+import { RollingCount } from '../rollingCount';
 import { ListFilter, SlidersHorizontal, X, RotateCcw, FileDown, type LucideIcon } from 'lucide-react';
 import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog';
 import { Button } from '../button';
@@ -165,7 +166,7 @@ export const OptionsSheet = ({
             <ListFilter size={shownLabel ? 16 : 18} strokeWidth={2.25} aria-hidden="true" />
             {shownLabel && <span className={iconOnly === 'phone' ? 'max-sm:hidden' : undefined}>{shownLabel}</span>}
             {shownLabel && activeCount > 0 && (
-              <span className="flex min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 t-meta font-bold tabular-nums text-white dark:bg-primary-400 dark:text-primary-950">{activeCount}</span>
+              <span className="flex min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 t-meta font-bold tabular-nums text-white dark:bg-primary-400 dark:text-primary-950"><RollingCount value={activeCount} /></span>
             )}
           </Button>
         </DialogTrigger>

@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { cn } from '@/lib/utils';
 import { complianceToneClass, formatDateLocal } from '../checklist/checklistDisplay';
+import { RollingCount } from '../../components';
 import type { ChecklistRow } from './verificationModel';
 
 const personNameOf = (row: ChecklistRow): string => row.instance.submittedByName ?? row.assigneeNames[0] ?? 'Unassigned';
@@ -47,7 +48,7 @@ export const ReviewRail = memo(function ReviewRail({ rows, openRow, onOpen }: Re
     >
       <h3 className="flex items-center justify-between gap-2 px-3 t-meta font-display font-semibold text-text-secondary">
         <span className="truncate">{personNameOf(openRow)}</span>
-        <span className="shrink-0 rounded-full bg-surface-hover px-1.5 tabular-nums text-text-muted">{rows.length}</span>
+        <span className="shrink-0 rounded-full bg-surface-hover px-1.5 tabular-nums text-text-muted"><RollingCount value={rows.length} /></span>
       </h3>
       <ul className="flex flex-col gap-1">
         {rows.map((r) => <RailItem key={r.id} row={r} active={r.id === openRow.id} onOpen={onOpen} />)}

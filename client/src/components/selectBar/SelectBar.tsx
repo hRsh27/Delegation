@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Check, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '../button';
+import { RollingCount } from '../rollingCount';
 import { STICKY_BAR } from './stickyBar';
 
 interface SelectBarProps {
@@ -20,7 +21,7 @@ interface SelectBarProps {
 /** The actions for the items being picked on a page. */
 export const SelectBar = ({ label, count, allShown, busy = false, onToggleAll, onClose, columns, children }: SelectBarProps) => (
   <div role="region" aria-label={label} className={STICKY_BAR}>
-    <span className="t-card font-display font-bold tabular-nums text-text max-sm:flex-1" aria-live="polite">{count ? `${count} picked` : 'Tap to pick'}</span>
+    <span className="t-card font-display font-bold tabular-nums text-text max-sm:flex-1" aria-live="polite">{count ? <><RollingCount value={count} /> picked</> : 'Tap to pick'}</span>
     <Button type="button" variant="ghost" size="sm" onClick={onToggleAll} className="pointer-coarse:h-11">{allShown ? 'Clear all' : 'Pick all'}</Button>
     <Button type="button" variant="ghost" size="sm" onClick={onClose} disabled={busy} aria-label="Done picking" className="-mr-2 size-9 p-0 pointer-coarse:size-11 sm:hidden">
       <X aria-hidden />

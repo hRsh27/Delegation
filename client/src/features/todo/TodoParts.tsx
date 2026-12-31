@@ -6,6 +6,7 @@ import { PRIORITY_MAP } from '../tasks/taskDisplay';
 import { Dropdown } from '@/components/dropdown';
 import { cn } from '@/lib/utils';
 import { DatePicker } from '../../components';
+import { flyTick } from '../../lib/flyTick';
 import { addedLabel, dueLabel } from './todoDate';
 import type { TodoStatusKey } from './todoStatus';
 import type { TodoActions } from './todoActions';
@@ -18,7 +19,11 @@ const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 export const TodoCheck = ({ todo, onToggle, className }: { todo: Todo; onToggle: (todo: Todo) => void; className?: string }) => (
   <button
     type="button"
-    onClick={(e) => { e.stopPropagation(); onToggle(todo); }}
+    onClick={(e) => {
+      e.stopPropagation();
+      if (!todo.completed) flyTick(e.currentTarget);
+      onToggle(todo);
+    }}
     aria-pressed={todo.completed}
     aria-label={todo.completed ? `Mark "${todo.text}" as not done` : `Mark "${todo.text}" as done`}
     className={cn('shrink-0 flex items-center justify-center size-11 rounded-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]', className)}

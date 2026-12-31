@@ -1,7 +1,7 @@
-import { memo } from 'react';
+import { memo, type Key } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, InlineError, LoadIn, Skeleton, SmoothCards, SmoothShow } from '../../components';
+import { Button, InlineError, LoadIn, Skeleton, RollingCount, SmoothCards, SmoothShow, type Side } from '../../components';
 import { ApprovalCard } from './ApprovalCard';
 import { CARD_GRID, SECTION_BOX } from './cardGrid';
 import { ShowRest } from './ShowRest';
@@ -52,7 +52,7 @@ const SectionHeader = ({ section, busy, onToggle, onApproveClean }: SectionHeade
           <span className="min-w-0 truncate t-card font-display font-bold text-text">{label}</span>
           {detail && <span className="shrink-0 t-meta font-medium text-text-muted max-[359px]:hidden">{detail}</span>}
           <span className="shrink-0 rounded-full bg-surface-hover px-2 t-meta font-display font-semibold tabular-nums text-text-secondary">
-            {rows.length}<span className="sr-only"> waiting</span>
+            <RollingCount value={rows.length} /><span className="sr-only"> waiting</span>
           </span>
           <ChevronDown size={16} aria-hidden="true" className={cn('shrink-0 text-text-muted transition-transform duration-150 ease-out motion-reduce:transition-none', !open && '-rotate-90')} />
         </button>
@@ -66,7 +66,7 @@ const SectionHeader = ({ section, busy, onToggle, onApproveClean }: SectionHeade
           onClick={() => onApproveClean(section)}
           aria-label={`Approve ${cleanIds.length} with no issues from ${[label, detail].filter(Boolean).join(', ')}`}
         >
-          Approve {cleanIds.length} ready
+          Approve <RollingCount value={cleanIds.length} /> ready
         </Button>
       )}
     </div>
@@ -96,11 +96,12 @@ interface ApprovalListProps {
   onOpen: (id: string) => void;
   onApprove: (id: string) => void;
   onSendBack: (id: string) => void;
+  leaveTo?: (key: Key) => Side;
 }
 
 /** Runs waiting for approval, grouped by day or department. PC, department heads and Admin all use this list. */
 export const ApprovalList = memo(function ApprovalList({
-  sections, listKey, activeId, groupedByDay, acrossDepartments, busy, isPending, loadFailed, onRetry, remaining, hasMore, isFetchingMore, onLoadMore, onToggleSection, onShowSection, onApproveClean, onOpen, onApprove, onSendBack,
+  sections, listKey, activeId, groupedByDay, acrossDepartments, busy, isPending, loadFailed, onRetry, remaining, hasMore, isFetchingMore, onLoadMore, onToggleSection, onShowSection, onApproveClean, onOpen, onApprove, onSendBack, leaveTo,
 }: ApprovalListProps) {
   if (isPending) return <ApprovalListSkeleton />;
   if (loadFailed) return <InlineError message="We couldn't load the checklists waiting for review. Check your connection and try again." onRetry={onRetry} />;
@@ -116,7 +117,7 @@ export const ApprovalList = memo(function ApprovalList({
                 <SmoothShow show={open} className="md:-mt-2">
                   <div className="flex flex-col md:gap-2 md:pt-2">
                     <ul className={CARD_GRID}>
-                      <SmoothCards as="li" items={shown} cardKey={rowKey}>
+                      <SmoothCards as="li" items={shown} cardKey={rowKey} leaveTo={leaveTo}>
                         {(row) => (
                           <ApprovalCard
                             row={row}

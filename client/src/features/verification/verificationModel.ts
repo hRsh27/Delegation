@@ -9,6 +9,9 @@ export const ALL = 'all';
 
 export type QueueView = 'waiting' | 'decided';
 export type QueueTab = 'all' | 'checklists' | 'tickets' | 'delegations';
+
+/** As they sit in the bar. */
+export const QUEUE_TAB_ORDER: readonly QueueTab[] = ['all', 'checklists', 'tickets', 'delegations'];
 export type SortKey = 'oldest' | 'overdue' | 'compliance' | 'newest';
 export type GroupBy = 'date' | 'department';
 /** One card per checklist, or every waiting run in sections. */

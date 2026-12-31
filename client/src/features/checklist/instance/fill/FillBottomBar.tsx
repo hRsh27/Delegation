@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ArrowDown, Camera, CheckCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, ChecklistProgressBar, PANEL_CLASS } from '../../../../components';
+import { Button, ChecklistProgressBar, PANEL_CLASS, RollingCount } from '../../../../components';
 import { ChecklistSubmitButton, ChecklistSubmitError } from '../ChecklistSubmitBar';
 import type { SubmitRun } from './useSubmitRun';
 import type { FillProgress, PhotosMissing } from './fillProgress';
@@ -56,12 +56,12 @@ export const FillProgressText = ({ progress, className }: { progress: FillProgre
   return (
     <p className={cn('min-w-0 t-card font-display font-semibold text-text tabular-nums', className)}>
       {left === 0 && photosMissing.count > 0 ? (
-        <span className="text-text">All {total} answered</span>
+        <span data-tally="" className="text-text">All {total} answered</span>
       ) : left === 0 ? (
-        <span className="inline-flex items-center gap-1.5 text-success"><CheckCheck className="size-4 shrink-0" aria-hidden /> {total === 0 ? 'All not applicable' : `All ${total} done`}</span>
+        <span data-tally="" className="inline-flex items-center gap-1.5 text-success"><CheckCheck className="tick-in size-4 shrink-0" aria-hidden /> {total === 0 ? 'All not applicable' : `All ${total} done`}</span>
       ) : (
         <>
-          <span className={overdue ? 'text-danger' : 'text-text'}>{left} left</span>
+          <span data-tally="" className={cn('inline-block', overdue ? 'text-danger' : 'text-text')}><RollingCount value={left} /> left</span>
           <span className="t-meta font-medium text-text-muted"> of {total}</span>
         </>
       )}
@@ -91,8 +91,8 @@ export const FillBottomBar = ({ progress, canSubmit, resubmit, submit, onNext, o
       <FillProgressText progress={progress} className="min-w-16 flex-1" />
       {late}
       {history}
-      {canSubmit ? (
-        <ChecklistSubmitButton submit={submit} resubmit={resubmit} className="shrink-0" />
+      {canSubmit || submit.sending ? (
+        <ChecklistSubmitButton submit={submit} resubmit={resubmit} className="view-enter shrink-0" />
       ) : progress.left > 0 && onNext ? (
         <Button variant="primary" size="md" className="h-11 shrink-0 font-display" onClick={onNext}>
           Next

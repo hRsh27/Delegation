@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStatCountFormat } from '../../lib/statCount';
+import { CountUp } from '../../components/countUp';
 import { Skeleton } from '../../components/skeleton';
 import { STAT_FIGURE } from '../../components/statSurface';
 import { ApprovalPills } from './ApprovalPills';
@@ -31,7 +32,7 @@ const countClass = (row: BoardRow) => (row.missing || row.value === 0 ? 'text-te
 const RowCount = ({ row }: { row: BoardRow }) =>
   row.loading
     ? <Skeleton className="h-3.5 w-5 shrink-0" />
-    : <span className={cn('shrink-0 font-bold tabular-nums leading-none t-stat sm:t-card sm:font-display sm:font-bold', countClass(row))}>{row.missing ? '-' : row.value}</span>;
+    : <span className={cn('shrink-0 font-bold tabular-nums leading-none t-stat sm:t-card sm:font-display sm:font-bold', countClass(row))}>{row.missing ? '-' : <CountUp value={row.value} />}</span>;
 
 interface ModuleStatCardProps {
   column: BoardColumn;
@@ -52,8 +53,6 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
       className={cn(
         'relative flex min-w-0 flex-col justify-start gap-1.5 overflow-hidden rounded-2xl bg-surface p-4 text-left ring-1 ring-inset ring-border/60 transition-[box-shadow,ring-color,scale] duration-150 ease-out hover:ring-primary-500/40 active:scale-[0.985] max-sm:gap-2 2xl:p-5',
         // Approvals on a phone: title and total on the left, its figures beside them, chips underneath.
-        // On a PC the approvals card leads the row, since it is the one that needs action.
-        isApprovals && 'lg:order-first',
         isApprovals && 'min-[360px]:max-sm:grid min-[360px]:max-sm:grid-cols-[auto_minmax(0,1fr)] min-[360px]:max-sm:items-center min-[360px]:max-sm:gap-x-4 min-[360px]:max-sm:gap-y-3',
         className,
       )}
@@ -75,7 +74,7 @@ const ModuleStatCardComponent = ({ column, className }: ModuleStatCardProps) => 
           <span className="flex min-w-0 flex-col gap-0.5">
             {column.loading
               ? <Skeleton className="h-7 w-10" />
-              : <span className={cn('t-figure max-sm:text-3xl sm:t-stat', STAT_FIGURE, column.total > 0 ? tone.value : 'text-text-light')}>{column.failed ? '-' : formatCount(column.total)}</span>}
+              : <span className={cn('t-figure max-sm:text-3xl sm:t-stat', STAT_FIGURE, column.total > 0 ? tone.value : 'text-text-light')}>{column.failed ? '-' : <CountUp value={column.total} format={formatCount} />}</span>}
             <span className="t-meta text-text-muted line-clamp-2 max-sm:hidden">{column.totalLabel}</span>
             {column.hint && (
               <span className="inline-flex min-w-0 items-center gap-1.5 t-meta font-semibold text-primary-700 dark:text-primary-300">

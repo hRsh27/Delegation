@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { CheckCheck, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { IconChip, Collapse } from '../../../components';
+import { IconChip, Collapse, RollingCount } from '../../../components';
 
 interface CompletedGroupProps {
   id: string;
@@ -30,7 +30,7 @@ export const CompletedGroup = ({ id, count, total, hint, open, onToggle, bodyCla
         <span className="t-card font-display font-bold text-text">Completed</span>
         <span className="t-meta text-text-muted">{hint}</span>
       </span>
-      <IconChip label={total === undefined ? count : `${count} of ${total}`} />
+      <IconChip label={total === undefined ? count : <><RollingCount value={count} /> of {total}</>} />
       <ChevronDown size={16} aria-hidden className={cn('shrink-0 text-text-muted transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]', open && 'rotate-180')} />
     </button>
     <Collapse id={`${id}-body`} open={open} innerClassName={cn('pt-3', bodyClassName)}>
