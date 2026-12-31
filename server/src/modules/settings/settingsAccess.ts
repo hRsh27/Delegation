@@ -17,6 +17,7 @@ export const ADMIN_ONLY_SETTINGS = [
     "notificationRetentionDays",
     "inboundMessageRetentionDays",
     "autoCloseDays",
+    "taskAutoApproveHours",
     "employeeIdPrefix",
 ] as const
 

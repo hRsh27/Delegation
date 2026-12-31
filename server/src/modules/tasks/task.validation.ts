@@ -136,6 +136,10 @@ export const declineTaskSchema = z.object({
     reason : z.string().trim().min(1, "Say why you are declining it.").max(500),
 });
 
+export const reopenTaskSchema = z.object({
+    complaint : z.string().trim().min(1, "Say what is not as you asked.").max(1000),
+});
+
 export const verifyTaskSchema = z.object({
     action : z.enum(["APPROVE", "REJECT"]),
     note : z.string().optional(),

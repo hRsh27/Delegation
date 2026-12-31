@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { ChevronDown, Plus, UserPlus } from 'lucide-react';
 import { PickerShell } from '../../components/dateTime/PickerShell';
 import { OptionList, type ListOption } from '../../components/dropdown/OptionList';
@@ -10,6 +10,7 @@ import { FIELD_LABEL_CLASS, FIELD_CARD_CLASS } from '../tasks/taskFormFieldStyle
 import { useAuth } from '../../context/AuthContext';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
 import { UserForm } from '../admin/users/UserForm';
+import { PhoneAvatar } from '../tasks/phone/PhoneAvatar';
 import { sharedNameIds, underName } from '../../components/userMultiSelect/people';
 import type { AssignableUser } from '../../api/users';
 import { useDepartmentsQuery } from '../tickets/hook';
@@ -26,6 +27,8 @@ interface AssigneeFieldProps {
   emptyText?: string;
   pickerTitle?: string;
   allowCreate?: boolean;
+  /** The phone forms open the list from a row of their own, as a plain sheet. */
+  trigger?: ReactElement;
 }
 
 const isHead = (u: AssignableUser) => u.role === 'MANAGER' || u.role === 'SENIOR';
@@ -48,7 +51,7 @@ const PersonChip = ({ user, main }: { user: AssignableUser; main: boolean }) => 
   );
 };
 
-export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false, disabled = false, hideLabel = false, single = false, hintFor, emptyText = 'No assignable users', pickerTitle, allowCreate = true }: AssigneeFieldProps) => {
+export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false, disabled = false, hideLabel = false, single = false, hintFor, emptyText = 'No assignable users', pickerTitle, allowCreate = true, trigger }: AssigneeFieldProps) => {
   const { user: currentUser } = useAuth();
   const isAdmin = currentUser?.role === 'ADMIN';
   const showRoles = !!currentUser && !OWN_SCOPE_ROLES.includes(currentUser.role);
@@ -165,20 +168,68 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
     </button>
   );
 
+  const plain = !!trigger;
+
   const sheetOptions: ListOption[] = orderedUsers.map((u) => {
     const name = nameOf(u);
     return {
       value: u.id,
       label: name,
       hint: underName(u.occupation, !grouped && hintOf(u), showRoles && (isHead(u) ? 'Head' : !u.occupation && 'Team member'), sharedNames.has(u.id) && u.email),
+      note: plain && !single && activeIds.length > 1 && u.id === activeIds[0] ? 'Main person' : undefined,
       group: grouped ? hintOf(u) ?? 'No department' : undefined,
-      lead: (
+      lead: plain ? <PhoneAvatar name={name} /> : (
         <span className={`flex items-center justify-center size-8 rounded-full t-meta font-bold text-white shrink-0 ${avatarColorClass(name)}`}>
           {getInitials(name)}
         </span>
       ),
     };
   });
+
+  const picker = (
+    <PickerShell
+      bare
+      list
+      open={sheetOpen}
+      onOpenChange={onPickerOpenChange}
+      trigger={trigger ?? triggerButton}
+      plain={plain}
+      subtitle={plain && !single ? 'The first person you tick is the main one.' : undefined}
+      title={pickerTitle ?? (single ? 'Assign to' : 'Assign to (pick one or more)')}
+      sheetFooter={isPhone && !single && (
+        <Button variant="primary" onClick={() => onPickerOpenChange(false)} className="w-full h-11 font-display">
+          {!activeIds.length ? 'Done' : plain ? `Done, ${activeIds.length} ${activeIds.length === 1 ? 'person' : 'people'}` : `Done, ${activeIds.length} selected`}
+        </Button>
+      )}
+    >
+      <OptionList
+        lined={plain}
+        multiple={!single}
+        options={sheetOptions}
+        selected={activeIds}
+        isLoading={isLoading}
+        emptyText={emptyText}
+        searchable
+        searchPlaceholder="Search people…"
+        onToggle={(id) => {
+          if (single) { onChange([id]); setSheetOpen(false); } else toggle(id);
+        }}
+        topActions={[
+          ...(single ? [{ key: 'none', label: 'Unassigned', onSelect: () => { onChange([]); setSheetOpen(false); } }] : []),
+          ...(isAdmin && allowCreate ? [{ key: 'create', label: 'Create new user', icon: UserPlus, tone: 'primary' as const, onSelect: () => { setSheetOpen(false); setIsCreatingUser(true); } }] : []),
+        ]}
+      />
+    </PickerShell>
+  );
+
+  const createUser = isCreatingUser && (
+    <UserForm
+      onClose={() => setIsCreatingUser(false)}
+      onCreated={(created) => onChange(single ? [created.id] : [...selectedIds, created.id])}
+    />
+  );
+
+  if (trigger) return <>{picker}{createUser}</>;
 
   return (
     <div className={`group/field flex w-full min-w-0 flex-col gap-1.5 ${FIELD_CARD_CLASS}`}>
@@ -192,47 +243,11 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
           <div className="flex w-full flex-wrap items-center gap-1.5 min-h-10 rounded-lg border border-border/60 bg-surface p-1">{chips.length ? chips : <span className="pl-1.5 t-meta text-text-light">Nobody yet</span>}</div>
         )}
 
-        {!disabled && (
-          <PickerShell
-            bare
-            list
-            open={sheetOpen}
-            onOpenChange={onPickerOpenChange}
-            trigger={triggerButton}
-            title={pickerTitle ?? (single ? 'Assign to' : 'Assign to (pick one or more)')}
-            sheetFooter={isPhone && !single && (
-              <Button variant="primary" onClick={() => onPickerOpenChange(false)} className="w-full h-11 font-display">
-                {activeIds.length ? `Done, ${activeIds.length} selected` : 'Done'}
-              </Button>
-            )}
-          >
-            <OptionList
-              multiple={!single}
-              options={sheetOptions}
-              selected={activeIds}
-              isLoading={isLoading}
-              emptyText={emptyText}
-              searchable
-              searchPlaceholder="Search people…"
-              onToggle={(id) => {
-                if (single) { onChange([id]); setSheetOpen(false); } else toggle(id);
-              }}
-              topActions={[
-                ...(single ? [{ key: 'none', label: 'Unassigned', onSelect: () => { onChange([]); setSheetOpen(false); } }] : []),
-                ...(isAdmin && allowCreate ? [{ key: 'create', label: 'Create new user', icon: UserPlus, tone: 'primary' as const, onSelect: () => { setSheetOpen(false); setIsCreatingUser(true); } }] : []),
-              ]}
-            />
-          </PickerShell>
-        )}
+        {!disabled && picker}
 
       </div>
 
-      {isCreatingUser && (
-        <UserForm
-          onClose={() => setIsCreatingUser(false)}
-          onCreated={(created) => onChange(single ? [created.id] : [...selectedIds, created.id])}
-        />
-      )}
+      {createUser}
     </div>
   );
 };

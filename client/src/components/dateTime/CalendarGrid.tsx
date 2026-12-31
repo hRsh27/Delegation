@@ -26,6 +26,8 @@ interface CalendarGridProps {
   onHover?: (day: Date | null) => void;
   today: Date;
   minDate?: Date;
+  /** Arrows with no disc behind them, and the chosen day in a circle. */
+  plain?: boolean;
 }
 
 const navButton =
@@ -35,10 +37,11 @@ const navButton =
 const MAX_WEEKS = 6;
 const DAY_HEIGHT = 'h-9 pointer-coarse:h-11 short:h-10 short:pointer-coarse:h-10';
 
-export const CalendarGrid = ({ month, onMonthChange, getDayState, onSelect, onHover, today, minDate }: CalendarGridProps) => {
+export const CalendarGrid = ({ month, onMonthChange, getDayState, onSelect, onHover, today, minDate, plain = false }: CalendarGridProps) => {
   const [mode, setMode] = useState<'days' | 'months'>('days');
   const [jumpYear, setJumpYear] = useState(month.getFullYear());
   const gridRef = useRef<HTMLDivElement>(null);
+  const arrow = cn(navButton, plain && 'bg-transparent text-text');
   const pendingFocus = useRef<Date | null>(null);
   const swipeFrom = useRef<{ x: number; y: number } | null>(null);
   const [slide, setSlide] = useState('');
@@ -105,11 +108,11 @@ export const CalendarGrid = ({ month, onMonthChange, getDayState, onSelect, onHo
     <div className="flex flex-col gap-2" onMouseLeave={() => onHover?.(null)}>
       <div className="flex items-center justify-between gap-1">
         {mode === 'days' ? (
-          <button type="button" onClick={() => step(-1)} disabled={prevDisabled} aria-label="Previous month" className={navButton}>
+          <button type="button" onClick={() => step(-1)} disabled={prevDisabled} aria-label="Previous month" className={arrow}>
             <ChevronLeft size={18} />
           </button>
         ) : (
-          <button type="button" onClick={() => setJumpYear((y) => y - 1)} aria-label="Previous year" className={navButton}>
+          <button type="button" onClick={() => setJumpYear((y) => y - 1)} aria-label="Previous year" className={arrow}>
             <ChevronLeft size={18} />
           </button>
         )}
@@ -126,11 +129,11 @@ export const CalendarGrid = ({ month, onMonthChange, getDayState, onSelect, onHo
         </button>
 
         {mode === 'days' ? (
-          <button type="button" onClick={() => step(1)} aria-label="Next month" className={navButton}>
+          <button type="button" onClick={() => step(1)} aria-label="Next month" className={arrow}>
             <ChevronRight size={18} />
           </button>
         ) : (
-          <button type="button" onClick={() => setJumpYear((y) => y + 1)} aria-label="Next year" className={navButton}>
+          <button type="button" onClick={() => setJumpYear((y) => y + 1)} aria-label="Next year" className={arrow}>
             <ChevronRight size={18} />
           </button>
         )}
@@ -195,6 +198,7 @@ export const CalendarGrid = ({ month, onMonthChange, getDayState, onSelect, onHo
                     'w-full text-sm font-display font-medium tabular-nums transition-[color,background-color,scale] duration-150 ease-out active:scale-[0.985] outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:z-10 [-webkit-tap-highlight-color:transparent]',
                     roundLeft ? 'rounded-l-lg' : 'rounded-l-none',
                     roundRight ? 'rounded-r-lg' : 'rounded-r-none',
+                    plain && 'mx-auto w-auto aspect-square rounded-full',
                     disabled ? 'text-text-light/40 cursor-not-allowed' : 'cursor-pointer',
                     solid && 'bg-primary-800 text-white font-semibold hover:brightness-110 dark:bg-primary-600',
                     inRange && !solid && 'bg-primary-500/12 dark:bg-primary-400/15 text-text',

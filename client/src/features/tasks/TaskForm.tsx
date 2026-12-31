@@ -34,6 +34,8 @@ import { FormField, StepHeading } from '../tickets/form/FormField';
 import { FORM_GRID_CLASS, FORM_PANEL_CLASS } from '../tickets/form/formConstants';
 import { FIELD_CARD_CLASS } from './taskFormFieldStyles';
 import { errorMessage } from '../../lib/queryHelpers';
+import { PhoneNewTask } from './phone/form/PhoneNewTask';
+import { useIsPhone } from '../../lib/useMediaQuery';
 import { RepeatPicker } from './recurrence/RepeatPicker';
 import { createRepeatDraft, dateKeyOf, draftToRule, type RepeatDraft } from './recurrence/repeatDraft';
 
@@ -77,6 +79,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
   const ownScopeOnly = !!user && OWN_SCOPE_ROLES.includes(user.role);
   const startsOnOwnDepartment = ownScopeOnly || (user?.role === 'MANAGER' || user?.role === 'SENIOR');
   const mutation = useCreateTaskWithAttachmentsMutation();
+  const isPhone = useIsPhone();
   const [creatingDepartment, setCreatingDepartment] = useState(false);
   const { data: allAssignable, isLoading: isLoadingAllUsers } = useAssignableUsersQuery();
   const { data: departments, isLoading: isLoadingDepts } = useDepartmentsQuery();
@@ -112,6 +115,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
   } = useForm<TaskFields>({
     resolver: zodResolver(baseSchema),
     defaultValues: {
+      title: '',
       priority: 'medium',
       departmentId: startsOnOwnDepartment ? user?.departmentId ?? '' : '',
       description: '',
@@ -152,7 +156,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
         label: 'Start over',
         onClick: () => {
           clearKept(keptKey);
-          reset({ priority: 'medium', departmentId: startsOnOwnDepartment ? user?.departmentId ?? '' : '', description: '' });
+          reset({ title: '', priority: 'medium', departmentId: startsOnOwnDepartment ? user?.departmentId ?? '' : '', description: '' });
           setAssigneeIds([]);
           setExtraDepartmentIds([]);
           setTagIds([]);
@@ -201,6 +205,10 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
   const approvalNamesLabel = approvalDepartmentNames.length > 1
     ? `${approvalDepartmentNames.slice(0, -1).join(', ')} and ${approvalDepartmentNames[approvalDepartmentNames.length - 1]}`
     : approvalDepartmentNames[0];
+
+  const approvalNote = approvalDepartmentNames.length > 1
+    ? `The ${approvalNamesLabel} heads each approve this first.`
+    : approvalNamesLabel ? `The ${approvalNamesLabel} head approves this first.` : 'The department head approves this first.';
 
   const isBusy = mutation.isPending || isSubmitting;
   const isCreateBusy = isBusy && !saveAsDraft;
@@ -300,6 +308,53 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
     />
   );
 
+  const departmentForm = creatingDepartment && (
+    <DepartmentForm
+      onClose={() => setCreatingDepartment(false)}
+      onCreated={(created) => changePrimaryDepartment(created.id, (value) => setValue('departmentId', value, { shouldValidate: true, shouldDirty: true }))}
+    />
+  );
+  const peopleCount = (id: string) => assigneeIds.filter((p) => userDepartmentOf(p) === id).length;
+  const addFiles = (list: FileList) => setFiles((prev) => [...prev, ...Array.from(list)]);
+  const removeFile = (index: number) => setFiles((prev) => prev.filter((_, i) => i !== index));
+  const changeDue = (to: Date | null) => setDateRange((range) => ({ from: to && range.from && range.from > to ? null : range.from, to }));
+  const submit = handleSubmit(onSubmit, () => haptic('error'));
+
+  if (isPhone) {
+    return (
+      <PhoneNewTask
+        control={control}
+        onSubmit={submit}
+        onLeave={() => void cancel()}
+        errors={{ title: errors.title?.message, department: errors.departmentId?.message }}
+        files={{ list: files, onAdd: addFiles, onRemove: removeFile }}
+        team={{
+          id: departmentId ?? '',
+          ids: selectedDepartmentIds,
+          multiple: !ownScopeOnly,
+          onChange: changePrimaryDepartment,
+          onChangeMany: changeDepartments,
+          departments,
+          isLoading: isLoadingDepts,
+          peopleCount,
+          onCreateNew: isVerifier ? () => setCreatingDepartment(true) : undefined,
+          fieldId: DEPARTMENT_FIELD_ID,
+        }}
+        approvalNote={needsHeadOk ? approvalNote : null}
+        people={{ canName, ids: assigneeIds, onChange: setAssigneeIds, users: assignableUsers, isLoading: isLoadingUsers }}
+        due={{ value: dateRange.to, onChange: changeDue }}
+        repeat={{ enabled: repeatOn, onEnabledChange: setRepeatOn, draft: repeat, onDraftChange: setRepeat, result: repeatResult, dueDate: dueIso, disabled: isBusy }}
+        labels={{ tags: tags ?? [], ids: tagIds, onChange: setTagIds, canCreate: isVerifier }}
+        status={mutation.isError || submitCount > 0 ? statusLine : null}
+        busy={isCreateBusy ? 'create' : isDraftBusy ? 'draft' : null}
+        onSaveDraft={canSaveDraft ? () => setSaveAsDraft(true) : null}
+        onCreate={() => setSaveAsDraft(false)}
+      >
+        {departmentForm}
+      </PhoneNewTask>
+    );
+  }
+
   return (
     <Modal
       open
@@ -354,7 +409,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
     >
       <form
         id="task-form"
-        onSubmit={handleSubmit(onSubmit, () => haptic('error'))}
+        onSubmit={submit}
         className={FORM_GRID_CLASS}
         noValidate
         aria-busy={isBusy}
@@ -392,10 +447,10 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
                   onChange={field.onChange}
                   rows={5}
                   placeholder="e.g. Check the hallmark records against the register and note any gaps."
-                  toolbar={<AttachFilesToolbar onFiles={(list) => setFiles((prev) => [...prev, ...Array.from(list)])} disabled={isBusy} />}
+                  toolbar={<AttachFilesToolbar onFiles={addFiles} disabled={isBusy} />}
                 >
                   {files.length > 0 && (
-                    <StagedFileChips files={files} onRemove={(i) => setFiles((prev) => prev.filter((_, idx) => idx !== i))} />
+                    <StagedFileChips files={files} onRemove={removeFile} />
                   )}
                 </TaskDescriptionField>
               )}
@@ -426,7 +481,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
                     multiple={!ownScopeOnly}
                     selectedIds={[field.value, ...extraDepartmentIds].filter((d): d is string => !!d)}
                     onChangeMany={(ids) => changeDepartments(ids, field.onChange)}
-                    peopleCount={(id) => assigneeIds.filter((p) => userDepartmentOf(p) === id).length}
+                    peopleCount={peopleCount}
                     departments={departments}
                     isLoading={isLoadingDepts}
                     triggerClassName="w-full"
@@ -442,9 +497,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
               <ShieldQuestion className="mt-0.5 size-4 shrink-0 text-text-muted" aria-hidden />
               <span className="min-w-0">
                 <span className="font-semibold text-text">
-                  {approvalDepartmentNames.length > 1
-                    ? `The ${approvalNamesLabel} heads each approve this first.`
-                    : approvalNamesLabel ? `The ${approvalNamesLabel} head approves this first.` : 'The department head approves this first.'}
+                  {approvalNote}
                 </span>{' '}
                 Work starts after that.
               </span>
@@ -482,7 +535,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
               due
               hideQuickPicks
               value={dateRange.to}
-              onChange={(to) => setDateRange((range) => ({ from: to && range.from && range.from > to ? null : range.from, to }))}
+              onChange={changeDue}
               placeholder="Choose a due day"
               minDate={new Date()}
             />
@@ -521,12 +574,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
         </div>
       </form>
 
-      {creatingDepartment && (
-        <DepartmentForm
-          onClose={() => setCreatingDepartment(false)}
-          onCreated={(created) => changePrimaryDepartment(created.id, (value) => setValue('departmentId', value, { shouldValidate: true, shouldDirty: true }))}
-        />
-      )}
+      {departmentForm}
     </Modal>
   );
 };

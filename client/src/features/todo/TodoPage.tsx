@@ -18,7 +18,13 @@ import { DEFAULT_TODO_VIEW, TODO_VIEW_KEYS, TODO_VIEW_TABS, type TodoViewKey } f
 import { CreateTodoModal } from './CreateTodoModal';
 import { TodoQuickAdd } from './TodoQuickAdd';
 import { TodoImportModal } from './TodoImportModal';
+import { PhoneTodoFilter } from './phone/PhoneTodoFilter';
+import { PhoneTodoList } from './phone/PhoneTodoList';
+import { PhoneTodoToolbar } from './phone/PhoneTodoToolbar';
+import { PHONE_PAGE_TINT } from '../tasks/phone/phoneTaskDisplay';
 import { useTodosQuery } from './hook';
+import { cn } from '@/lib/utils';
+import { useIsPhone } from '../../lib/useMediaQuery';
 import { readQuickFilterParam } from '../../lib/readQuickFilterParam';
 import { readOneOf, useUrlSync } from '../../lib/useUrlSync';
 import { useViewSwap } from '../../lib/useViewSwap';
@@ -42,12 +48,16 @@ export const TodoPage = () => {
   const [viewFromUrl] = useState(() => searchParams.has('view'));
   const { user } = useAuth();
   const [priority, setPriority] = useState<TodoPriorityFilter>(() => readOneOf(searchParams, 'priority', PRIORITIES) ?? 'all');
-  const [sort, setSort] = useState<TodoSortKey>(() => readOneOf(searchParams, 'sort', SORT_KEYS) ?? 'created');
+  const isPhone = useIsPhone();
+  // A phone groups the list by day, so it starts by due date. A choice of order wins on every screen.
+  const defaultSort: TodoSortKey = isPhone ? 'due' : 'created';
+  const [chosenSort, setSort] = useState<TodoSortKey | null>(() => readOneOf(searchParams, 'sort', SORT_KEYS));
+  const sort = chosenSort ?? defaultSort;
   const [search, setSearch] = useState(() => searchParams.get('q') ?? '');
   useUrlSync({
     q: search,
     priority: priority === 'all' ? null : priority,
-    sort: sort === 'created' ? null : sort,
+    sort: sort === defaultSort ? null : sort,
     status: quickFilter,
     view: view === DEFAULT_TODO_VIEW ? null : view,
     quickFilter: null,
@@ -82,6 +92,7 @@ export const TodoPage = () => {
     const searched = needle ? byPriority.filter((t) => t.text.toLowerCase().includes(needle)) : byPriority;
     return sortTodos(searched, sort);
   }, [todos, quickFilter, priority, needle, sort]);
+  const isFiltered = quickFilter !== null || priority !== 'all' || needle !== '';
   const shownCount = visible.length;
 
   const clearFilters = () => {
@@ -95,11 +106,15 @@ export const TodoPage = () => {
     ...(priority === 'all' ? [] : [{ key: 'priority', label: `${PRIORITY_MAP[priority].label} priority`, onRemove: () => setPriority('all') }]),
   ];
 
+  const resetOptions = () => { setPriority('all'); setSort(null); };
+  const canReset = priority !== 'all' || sort !== defaultSort;
+
   const openForm = () => setShowForm(true);
   const openImport = () => setShowImport(true);
 
   return (
-    <div className="flex flex-col gap-3 sm:gap-4 pt-2.5 mx-auto w-full max-w-(--container-width)">
+    <div className="flex flex-col gap-3 sm:gap-4 pt-2.5 max-sm:isolate max-sm:-mt-3.5 max-sm:pt-0 mx-auto w-full max-w-(--container-width)">
+      {isPhone && <div aria-hidden="true" className={cn('fixed inset-0 -z-10', PHONE_PAGE_TINT)} />}
       <h1 className="sr-only">To-do</h1>
       <PageBackButton />
       <CreatedRangeBanner range={createdRange.range} onClear={createdRange.clear} noun="to-dos" />
@@ -112,6 +127,34 @@ export const TodoPage = () => {
         ]}
       />
 
+      {isPhone && (
+        <>
+          <PhoneTodoToolbar
+            search={search}
+            onSearch={setSearch}
+            action={<PhoneTodoFilter priority={priority} onPriority={setPriority} sort={sort} onSort={setSort} onReset={resetOptions} canReset={canReset} shownCount={shownCount} />}
+            counts={quickCounts}
+            countsReady={dataUpdatedAt > 0}
+            quickFilter={quickFilter}
+            onQuickFilter={toggleQuickFilter}
+          />
+          {/* The priority filter shows on its button; the days came from a link, so they need a way out. */}
+          <AppliedFilters items={applied.filter(({ key }) => key === 'due')} />
+          <PhoneTodoList
+            allTodos={allTodos}
+            todos={visible}
+            sort={sort}
+            quickFilter={quickFilter}
+            filtered={isFiltered}
+            isPending={isPending}
+            isError={isError}
+            onRetry={() => void refetch()}
+            onClearFilters={clearFilters}
+          />
+        </>
+      )}
+
+      {!isPhone && <>
       <TodoQuickStats
         counts={quickCounts}
         active={quickFilter}
@@ -158,8 +201,8 @@ export const TodoPage = () => {
               setIsOpen={setShowOptions}
               activeCount={priority === 'all' ? 0 : 1}
               subtitle={`${shownCount} of ${todos.length} to-dos`}
-              onReset={() => { setPriority('all'); setSort('created'); }}
-              canReset={priority !== 'all' || sort !== 'created'}
+              onReset={resetOptions}
+              canReset={canReset}
               showLabel={`Show ${shownCount} ${shownCount === 1 ? 'to-do' : 'to-dos'}`}
               triggerLabel="Filter"
               iconOnly
@@ -205,13 +248,14 @@ export const TodoPage = () => {
           view={view}
           sort={sort}
           quickFilter={quickFilter}
-          filtered={quickFilter !== null || priority !== 'all' || needle !== ''}
+          filtered={isFiltered}
           isPending={isPending}
           isError={isError}
           onRetry={() => void refetch()}
           onClearFilters={clearFilters}
         />
       </div>
+      </>}
 
       <CreateTodoModal open={showForm || createFromUrl} onClose={closeForm} />
       {showImport && <TodoImportModal onClose={() => setShowImport(false)} />}

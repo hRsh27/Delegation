@@ -8,6 +8,7 @@ import { taskTat } from './taskTat';
 import { PRIORITY_MAP } from './taskDisplay';
 import { CATEGORY_CONFIG, taskAssigneeIds, taskCardMeta, type CardFieldVisibility } from './cardFields';
 import { TaskMoveMenu } from './TaskMoveMenu';
+import { TaskNewsChip } from './TaskNewsChip';
 import { TaskStatusChip } from './TaskStatusChip';
 import { useTaskStatusMove } from './useTaskStatusMove';
 import type { Task } from '../../api/task';
@@ -65,7 +66,7 @@ const TaskListViewComponent = ({
                 </div>
 
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-                  {newlyAssignedTaskIds?.has(task.id) && <IconChip tone="bg-success-strong" label="New" className="shrink-0" />}
+                  <TaskNewsChip task={task} otherwise={newlyAssignedTaskIds?.has(task.id) ? 'New' : null} className="shrink-0" />
                   {fields.status && <TaskStatusChip status={task.status} declined={!!task.declinedAt} />}
                   {fields.priority && !finished && <PriorityChip meta={PRIORITY_MAP[task.priority]} />}
                   <TagChips tags={task.tags} max={2} />

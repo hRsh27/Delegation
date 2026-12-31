@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { UPLOADS_BASE } from '../../lib/uploadsBase';
 import { toast } from 'sonner';
-import { ShieldCheck, ShieldX } from 'lucide-react';
+import { RotateCcw, ShieldCheck, ShieldX } from 'lucide-react';
 import { Button, ImageLightbox, NoticeBanner, useConfirm } from '../../components';
 import { isViewableKind, mediaKindFromMime, type LightboxItem } from '../../components/imageLightbox';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
@@ -10,7 +10,7 @@ import { ActivitySheet } from '../../components/activitySheet';
 import { useTaskQuery, useUpdateTaskMutation, useDeleteTaskMutation, useStopRepeatMutation, useAssignableUsersQuery } from './hook';
 import { useDepartmentsQuery } from '../tickets/hook';
 import { TaskForm } from './TaskForm';
-import { TaskDescriptionField } from './TaskDescriptionField';
+import { DescriptionEditor, TitleEditor } from './TaskTextEditors';
 import { TaskChecklistPanel } from './TaskChecklistPanel';
 import { TicketDescription } from '../tickets/detail/TicketDescription';
 import { NEXT_STATUS, taskCode } from './taskDisplay';
@@ -25,10 +25,11 @@ import { useQuickMove } from './useQuickMove';
 import { taskFlowState } from './taskFlow';
 import { PhoneTaskBody } from './phone/PhoneTaskBody';
 import { PhoneTaskFooter } from './phone/PhoneTaskFooter';
+import { PhoneFormGroup } from './phone/form/PhoneFormRow';
 import { PHONE_PAGE_TINT } from './phone/phoneTaskDisplay';
 import { useIsPhone } from '../../lib/useMediaQuery';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
-import { BACK_STATUS, CAN_HOLD, PUBLISH_REMARK, draftPublishProblem } from './taskStatusModel';
+import { BACK_STATUS, CAN_HOLD, PUBLISH_REMARK, draftPublishProblem, isBackwardMove } from './taskStatusModel';
 import { useTaskMove } from './useTaskMove';
 import { TaskStatusRemarkDialog } from './TaskStatusRemarkDialog';
 import { TaskAttachments } from './TaskAttachments';
@@ -41,125 +42,10 @@ import { PhotoReviewContext } from '../checklist/instance/photoReviewContext';
 import { useApprovers } from '../checklist/useApprovalCover';
 import { TaskApprovalTrail } from './TaskApprovalTrail';
 import { TaskHeadDecision } from './TaskHeadDecision';
-import { canAssignTask, canEditTaskContent, canMoveTask, viewOnlyReason } from './taskPermissions';
-import { DETAIL_SHEET_CLASS, DETAIL_BODY_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_TITLE_CLASS, DETAIL_FOOTER_CLASS } from '../../components/detailLayout';
+import { ReopenTaskDialog } from './ReopenTaskDialog';
+import { canAssignTask, canEditTaskContent, canMoveTask, canReopenAsRaiser, viewOnlyReason } from './taskPermissions';
+import { DETAIL_SHEET_CLASS, DETAIL_BODY_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_FOOTER_CLASS } from '../../components/detailLayout';
 import { cn } from '@/lib/utils';
-
-type SaveState = 'idle' | 'saving' | 'error';
-
-const useAutoGrow = (value: string) => {
-  const ref = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
-  return ref;
-};
-
-const NotSaved = ({ onRetry }: { onRetry: () => void }) => (
-  <p role="alert" className="flex items-center gap-2 t-meta font-display font-medium text-danger">
-    Not saved.
-    <button
-      type="button"
-      onClick={onRetry}
-      className="inline-flex items-center h-8 pointer-coarse:h-11 px-2 -my-1 pointer-coarse:-my-2.5 rounded-md font-semibold underline-offset-2 hover:underline cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
-    >
-      Retry
-    </button>
-  </p>
-);
-
-const useAutoSavedText = (value: string, save: (next: string) => Promise<unknown>) => {
-  const [text, setText] = useState(value);
-  const [prevValue, setPrevValue] = useState(value);
-  const [state, setState] = useState<SaveState>('idle');
-
-  if (value !== prevValue) {
-    setPrevValue(value);
-    if (state === 'idle') setText(value);
-  }
-
-  const commit = (next: string) => {
-    setState('saving');
-    save(next).then(
-      () => {
-        setText((cur) => (cur.trim() === next.trim() ? next : cur));
-        setState('idle');
-      },
-      () => setState('error'),
-    );
-  };
-
-  return { text, setText, state, commit, dirty: state === 'error' || (state === 'idle' && text !== value) };
-};
-
-interface EditorProps {
-  value: string;
-  onSave: (val: string) => Promise<unknown>;
-  onDirtyChange: (dirty: boolean) => void;
-}
-
-const TitleEditor = ({ value, onSave, onDirtyChange, isViewMode }: EditorProps & { isViewMode: boolean }) => {
-  const { text, setText, state, commit, dirty } = useAutoSavedText(value, onSave);
-  const [emptyError, setEmptyError] = useState(false);
-  const ref = useAutoGrow(text);
-  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
-
-  if (isViewMode) {
-    return <h2 className={DETAIL_TITLE_CLASS}>{value}</h2>;
-  }
-
-  const handleBlur = () => {
-    const trimmed = text.trim();
-    if (!trimmed) {
-      setText(value);
-      setEmptyError(true);
-      return;
-    }
-    setEmptyError(false);
-    if (trimmed !== value || state === 'error') commit(trimmed);
-    else if (text !== value) setText(value);
-  };
-
-  return (
-    <div className="flex flex-col gap-1 flex-1 min-w-0">
-      <textarea
-        ref={ref}
-        value={text}
-        rows={1}
-        onChange={(e) => { setText(e.target.value); if (emptyError) setEmptyError(false); }}
-        onBlur={handleBlur}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
-        placeholder="Delegation title"
-        aria-label="Delegation title"
-        aria-invalid={emptyError || state === 'error'}
-        className="block t-title font-display font-bold leading-snug w-full px-3 py-1 -ml-3 rounded-md border-0 bg-transparent text-text resize-none overflow-hidden outline-none transition-colors duration-150 ease-out focus:bg-surface-hover/50 focus:ring-2 focus:ring-primary-500/30"
-      />
-      {emptyError && <p role="alert" className="t-meta font-display font-medium text-danger">Title can't be empty</p>}
-      {state === 'error' && <NotSaved onRetry={() => commit(text.trim())} />}
-    </div>
-  );
-};
-
-const PlainDescriptionEditor = ({ value, onSave, onDirtyChange }: EditorProps) => {
-  const { text, setText, state, commit, dirty } = useAutoSavedText(value, onSave);
-  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <TaskDescriptionField
-        value={text}
-        onChange={setText}
-        onBlur={() => { if (text !== value || state === 'error') commit(text); }}
-        rows={3}
-        placeholder="Add more detail…"
-      />
-      {state === 'error' && <NotSaved onRetry={() => commit(text)} />}
-    </div>
-  );
-};
 
 const personName = (u: AssignableUser) => `${u.firstName}${u.lastName ? ` ${u.lastName}` : ''}`;
 
@@ -180,7 +66,7 @@ interface TaskDetailBodyProps {
   onSaveDescription: (description: string) => Promise<unknown>;
   onDirtyChange: (field: 'title' | 'description', dirty: boolean) => void;
   properties: ReactNode;
-  /** Set on a phone while reading. Editing uses the same fields as a wide screen. */
+  /** Set on a phone, where reading and editing both have a layout of their own. */
   phone: { needsMyDecision: boolean; frontLine: boolean; onMove?: (status: Task['status']) => void } | null;
 }
 
@@ -198,7 +84,8 @@ const TaskDetailBody = ({
   const onDescriptionDirty = useCallback((d: boolean) => onDirtyChange('description', d), [onDirtyChange]);
 
   const finished = task.status === 'pending_approval' || task.status === 'done';
-  const sentBackNote = finished ? null : task.verificationNote;
+  const complaint = task.status === 'done' || task.declinedAt ? null : task.raiserComplaint;
+  const sentBackNote = finished || task.verificationNote === complaint ? null : task.verificationNote;
   const closingNote = task.status === 'done' ? task.verificationNote : null;
 
   const files = (
@@ -213,15 +100,25 @@ const TaskDetailBody = ({
   // Once the work is handed in, the photos are the proof, so they come before the details.
   const filesFirst = finished && !!task.attachments?.length;
 
-  const sentBackBanner = sentBackNote && (
-    <NoticeBanner tone="warning" icon={ShieldX}>
-      <p className="font-bold">Sent back for changes</p>
-      <p className="whitespace-pre-wrap break-words">{sentBackNote}</p>
-    </NoticeBanner>
+  const sentBackBanner = (
+    <>
+      {complaint && (
+        <NoticeBanner tone="warning" icon={RotateCcw}>
+          <p className="font-bold">{finished ? 'Revised by raiser' : 'Revised by raiser. Please do it again.'}</p>
+          <p className="whitespace-pre-wrap break-words">{complaint}</p>
+        </NoticeBanner>
+      )}
+      {sentBackNote && (
+        <NoticeBanner tone="warning" icon={ShieldX}>
+          <p className="font-bold">Sent back for changes</p>
+          <p className="whitespace-pre-wrap break-words">{sentBackNote}</p>
+        </NoticeBanner>
+      )}
+    </>
   );
   const closingBanner = closingNote && (
     <NoticeBanner tone="success" icon={ShieldCheck}>
-      <p className="font-bold">{task.autoClosedAt ? 'Closed automatically' : 'Approved'}</p>
+      <p className="font-bold">{task.autoClosedAt ? 'Approved automatically' : 'Approved'}</p>
       <p className="whitespace-pre-wrap break-words">{closingNote}</p>
     </NoticeBanner>
   );
@@ -256,6 +153,25 @@ const TaskDetailBody = ({
     );
   }
 
+  if (phone) {
+    return (
+      <div className="flex flex-col gap-3 p-3">
+        {canEditText ? (
+          <PhoneFormGroup>
+            <TitleEditor phone value={task.title} isViewMode={false} onSave={onSaveTitle} onDirtyChange={onTitleDirty} />
+            <DescriptionEditor phone value={task.description ?? ''} onSave={onSaveDescription} onDirtyChange={onDescriptionDirty} />
+          </PhoneFormGroup>
+        ) : (
+          <div className="flex flex-col gap-1.5 px-1 pt-1">
+            <h2 className="t-title font-display font-semibold break-words text-text">{task.title}</h2>
+            {editNote && <p className="text-sm text-text-muted">{editNote}</p>}
+          </div>
+        )}
+        {properties}
+      </div>
+    );
+  }
+
   return (
     <>
       <div className={DETAIL_GRID_CLASS}>
@@ -270,7 +186,7 @@ const TaskDetailBody = ({
             {saveLabel && editing && <p className="t-meta font-display text-text-muted" role="status">{saveLabel}</p>}
 
             {canEditText && editing ? (
-              <PlainDescriptionEditor
+              <DescriptionEditor
                 value={task.description ?? ''}
                 onSave={onSaveDescription}
                 onDirtyChange={onDescriptionDirty}
@@ -338,8 +254,10 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
   const approvers = useApprovers();
 
   const [sendingAgain, setSendingAgain] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const [advanceTo, setAdvanceTo] = useState<Task['status'] | null>(null);
   const [editWanted, setEditWanted] = useState(initialMode === 'edit');
+  const [typing, setTyping] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [dirtyFields, setDirtyFields] = useState<{ title: boolean; description: boolean }>({ title: false, description: false });
   const handleDirtyChange = useCallback((field: 'title' | 'description', dirty: boolean) => {
@@ -349,6 +267,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
   const isPC = user?.role === 'PC';
 
   const canMove = canMoveTask(task, user);
+  const raiserCanReopen = canReopenAsRaiser(task, user);
   const isViewOnly = !canEditTaskContent(task, user);
   const isVerifier = isPC || user?.role === 'ADMIN';
   const canReassign = !frontLine && !isPC;
@@ -368,6 +287,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
   const move = useTaskMove(() => setAdvanceTo(null));
   /** On a phone, starting and resuming need no popup: they happen at once, with an Undo. */
   const requestMove = (toStatus: Task['status']) => {
+    if (raiserCanReopen && isBackwardMove(task.status, toStatus)) { setReopening(true); return; }
     if (isPhone && quickMove(task, toStatus)) return;
     // The next step settles the last one, so its Undo does not stay over the popup.
     void flushMove(task.id);
@@ -389,11 +309,11 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
   const saveTitle = (title: string) => textMutation.mutateAsync({ id: task.id, payload: { title } });
   const saveDescription = (description: string) => textMutation.mutateAsync({ id: task.id, payload: { description } });
 
-  const changeDepartment = async (departmentId: string | null) => {
+  const changeDepartment = async (departmentId: string | null, alsoIn: string[] = []) => {
     if (departmentId === (task.departmentId ?? null)) return;
     const current = taskAssigneeIds(task);
     const outside = departmentId
-      ? current.filter((id) => allUsers?.find((u) => u.id === id)?.departmentId !== departmentId)
+      ? current.filter((id) => ![departmentId, ...alsoIn].includes(allUsers?.find((u) => u.id === id)?.departmentId ?? ''))
       : [];
     if (!outside.length) {
       handleUpdate({ departmentId });
@@ -443,6 +363,12 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
     });
     if (ok) onClose();
   };
+  const phoneEditing = isPhone && editing;
+  /** Back from the phone's edit page is the delegation itself, unless it opened straight into editing or has unsaved words. */
+  const leavePage = () => {
+    if (phoneEditing && initialMode !== 'edit' && !textMutation.isError) setEditWanted(false);
+    else void requestClose();
+  };
   const askDelete = async () => {
     const ok = await confirm({
       title: 'Delete this delegation?',
@@ -481,8 +407,9 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
       else if (nextStatus) requestMove(nextStatus);
     },
     onHold: CAN_HOLD.includes(task.status) ? () => requestMove('on_hold') : null,
-    onBack: BACK_STATUS[task.status] && !frontLine ? () => requestMove(BACK_STATUS[task.status] as Task['status']) : null,
-    onReopen: task.status === 'done' && user?.role === 'ADMIN' ? () => requestMove('in_progress') : null,
+    onBack: BACK_STATUS[task.status] && !frontLine && !raiserCanReopen ? () => requestMove(BACK_STATUS[task.status] as Task['status']) : null,
+    onReopen: raiserCanReopen ? () => setReopening(true)
+      : task.status === 'done' && user?.role === 'ADMIN' ? () => requestMove('in_progress') : null,
     onSendAgain: task.declinedAt && task.userId === user?.id ? () => setSendingAgain(true) : null,
     isAdvancing: statusMutation.isPending || move.isMoving,
     onClose,
@@ -490,9 +417,10 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
   const sheetRef = useRef<HTMLDivElement>(null);
 
   return (
-    <Sheet open onOpenChange={(v) => { if (!v) void requestClose(); }}>
+    <Sheet open onOpenChange={(v) => { if (!v) leavePage(); }}>
       <SheetContent
         showCloseButton={false}
+        data-full-page
         ref={sheetRef}
         onInteractOutside={(e) => { if (dirty) e.preventDefault(); }}
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
@@ -504,12 +432,19 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
           onShowActivity={() => setActivityOpen(true)}
           onEdit={canEdit ? () => setEditWanted(!editing) : undefined}
           editing={editing}
+          typing={typing}
+          saveLabel={anyFieldSaving ? 'Saving…' : anySaved && !fieldMutation.isError ? 'Saved' : null}
+          onLeave={leavePage}
           onDelete={user?.role === 'ADMIN' ? () => void askDelete() : undefined}
           isDeleting={deleteMutation.isPending}
           onStopRepeat={canStopRepeat ? () => void askStopRepeat() : undefined}
         />
 
-        <div className={isPhone && !editing ? cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', PHONE_PAGE_TINT) : DETAIL_BODY_CLASS}>
+        <div
+          className={isPhone ? cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', PHONE_PAGE_TINT) : DETAIL_BODY_CLASS}
+          onFocus={(e) => setTyping(phoneEditing && e.target instanceof HTMLTextAreaElement)}
+          onBlur={() => setTyping(false)}
+        >
           <PhotoReviewContext.Provider value={task.status === 'pending_approval' && canApproveTicket(approvers, taskApprovalSubject(task)) ? { kind: 'task', ownerId: task.id } : null}>
           <TaskDetailBody
             task={task}
@@ -542,16 +477,16 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
                 departments={departments}
                 isLoadingDepts={isLoadingDepts}
                 onUpdate={handleUpdate}
-                onChangeDepartment={(id) => void changeDepartment(id)}
+                onChangeDepartment={(id, alsoIn) => void changeDepartment(id, alsoIn)}
               />
             )}
           />
           </PhotoReviewContext.Provider>
         </div>
 
-        {editing && task.status !== 'draft' ? (
+        {phoneEditing && typing ? null : editing && task.status !== 'draft' ? (
           <div className={cn(DETAIL_FOOTER_CLASS, 'flex justify-end')}>
-            <Button size="sm" className="font-display max-sm:flex-1" isLoading={anyFieldSaving} onClick={() => setEditWanted(false)}>Done</Button>
+            <Button size={isPhone ? 'lg' : 'sm'} className="font-display max-sm:flex-1" isLoading={anyFieldSaving} onClick={() => setEditWanted(false)}>Done</Button>
           </div>
         ) : (
           isPhone ? <PhoneTaskFooter {...footerProps} needsMyDecision={needsMyDecision} /> : <TaskFooter {...footerProps} />
@@ -566,6 +501,8 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
           prefill={{ title: task.title, description: task.description, priority: task.priority, departmentId: task.departmentId }}
         />
       )}
+
+      {reopening && <ReopenTaskDialog task={task} onClose={() => setReopening(false)} />}
 
       {advanceTo && (
         <TaskStatusRemarkDialog

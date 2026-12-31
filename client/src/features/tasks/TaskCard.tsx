@@ -1,4 +1,4 @@
-import { ExternalLink, MoreHorizontal, Trash2, UserCog } from "lucide-react";
+import { ExternalLink, MoreHorizontal, Trash2 } from "lucide-react";
 import { useDeleteTaskMutation, usePrefetchTask } from "./hook";
 import { useAuth } from "../../context/AuthContext";
 import { OWN_SCOPE_ROLES } from "../../api/auth";
@@ -11,6 +11,7 @@ import { taskMoves } from "./taskMoves";
 import { taskTat } from "./taskTat";
 import { TaskSourceBadge } from "./TaskSourceBadge";
 import { TaskFlowChips } from "./TaskFlowChips";
+import { TaskNewsChip } from "./TaskNewsChip";
 import { TaskStatusChip } from "./TaskStatusChip";
 import { PriorityChip } from "../../components/priorityChip";
 import { TagChips } from "../../components/tagChip";
@@ -79,9 +80,7 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
       className={WORK_BOARD_CARD_CLASS}
     >
 
-      {isNewlyAssigned && raisedByName && (
-        <IconChip icon={UserCog} tone="bg-success-strong" label={`New from ${raisedByName}`} className="self-start" />
-      )}
+      <TaskNewsChip task={task} otherwise={isNewlyAssigned && raisedByName ? `New from ${raisedByName}` : null} className="self-start" />
 
       <div className="flex items-start gap-2">
         <h4 data-view-key={task.id} className={cn(WORK_TITLE_CLASS, 'flex-1 pr-8')}>

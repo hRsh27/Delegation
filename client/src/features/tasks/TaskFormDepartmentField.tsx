@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { DepartmentField } from '../departments/DepartmentField';
 import { FIELD_LABEL_CLASS, FIELD_CARD_CLASS } from './taskFormFieldStyles';
 import type { Department } from '../../api/departments';
@@ -15,9 +16,10 @@ interface TaskFormDepartmentFieldProps {
   triggerClassName?: string;
   onCreateNew?: () => void;
   peopleCount?: (departmentId: string) => number;
+  trigger?: ReactElement;
 }
 
-export const TaskFormDepartmentField = ({ value, onChange, multiple, selectedIds, onChangeMany, departments, isLoading, disabled = false, hideLabel = false, triggerClassName, onCreateNew, peopleCount }: TaskFormDepartmentFieldProps) => (
+export const TaskFormDepartmentField = ({ value, onChange, multiple, selectedIds, onChangeMany, departments, isLoading, disabled = false, hideLabel = false, triggerClassName, onCreateNew, peopleCount, trigger }: TaskFormDepartmentFieldProps) => (
   <div className={`group/field flex flex-col justify-end gap-1.5 ${FIELD_CARD_CLASS}`}>
     {!hideLabel && (
       <label className={FIELD_LABEL_CLASS}>
@@ -37,6 +39,8 @@ export const TaskFormDepartmentField = ({ value, onChange, multiple, selectedIds
       onCreateNew={onCreateNew}
       peopleCount={peopleCount}
       className={triggerClassName}
+      trigger={trigger}
+      label={trigger ? 'Which team?' : undefined}
     />
   </div>
 );

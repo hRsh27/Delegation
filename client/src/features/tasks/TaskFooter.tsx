@@ -34,13 +34,14 @@ export const TaskFooter = ({ task, canMove, isWorker, canApprove, finalApproval,
   const advance: DetailAction | null = canMove && nextStatus
     ? { label: FORWARD_LABEL[task.status] ?? `Move to ${STATUS_LABEL[nextStatus]}`, icon: ChevronRight, onClick: onAdvance }
     : null;
+  const reopen: DetailAction[] = onReopen ? [{ label: BACK_LABEL.done ?? 'Reopen', icon: RotateCcw, onClick: onReopen }] : [];
   const others: DetailAction[] = canMove
     ? [
         ...(onHold ? [{ label: 'Put on hold', icon: PauseCircle, onClick: onHold }] : []),
         ...(onBack ? [{ label: BACK_LABEL[task.status] ?? 'Move back', icon: Undo2, onClick: onBack }] : []),
-        ...(onReopen ? [{ label: BACK_LABEL.done ?? 'Reopen', icon: RotateCcw, onClick: onReopen }] : []),
+        ...reopen,
       ]
-    : [];
+    : reopen;
   const primary = onSendAgain
     ? { label: 'Edit and send again', icon: RotateCcw, onClick: onSendAgain }
     : advance && (isWorker || task.status === 'draft') ? advance : null;

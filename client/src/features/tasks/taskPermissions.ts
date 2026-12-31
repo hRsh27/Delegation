@@ -45,3 +45,8 @@ export const canEditTaskContent = (task: Task, user: Viewer): boolean => {
   const isAssignee = taskAssigneeIds(task).includes(user.id);
   return isCreator && (task.status === 'draft' || !isAssignee);
 };
+
+/** The person who gave the work out, and is not doing it, may send it back before or after it is approved. */
+export const canReopenAsRaiser = (task: Task, user: Viewer): boolean =>
+  !!user && task.userId === user.id && !taskAssigneeIds(task).includes(user.id) && !task.declinedAt
+  && (task.status === 'pending_approval' || task.status === 'done');

@@ -25,6 +25,7 @@ export type Settings = {
     notificationRetentionDays : number;
     inboundMessageRetentionDays : number;
     autoCloseDays : number;
+    taskAutoApproveHours : number;
     employeeIdPrefix : string;
     categoryDepartmentId : string | null;
     categoryPriority : CategoryPriority | null;
