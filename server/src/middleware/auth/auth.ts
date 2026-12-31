@@ -12,7 +12,7 @@ import { AUTH_USER_TTL_SECONDS, authUserKey } from "./authCache.js";
 import { settingsService } from "../../modules/settings/settings.service.js";
 import { reportingDepartmentIdsOf } from "../../modules/departments/departmentTeams.js";
 
-export type AccessTokenPayload = { sub: string; role: Role; departmentId?: string; storeId?: string; reportingDepartmentIds?: string[]; iat?: number };
+export type AccessTokenPayload = { sub: string; role: Role; departmentId?: string; storeId?: string; reportingDepartmentIds?: string[]; /** Acting for someone who is away. */ isCover?: boolean; iat?: number };
 
 export const passwordChangeStamp = () => new Date(Math.floor(Date.now() / 1000) * 1000);
 

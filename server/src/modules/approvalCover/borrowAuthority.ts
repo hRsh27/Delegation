@@ -9,4 +9,5 @@ export const borrowAuthority = (user: AccessTokenPayload, cover: CoverIdentity):
     departmentId: cover.departmentId ?? undefined,
     storeId: cover.storeId ?? undefined,
     reportingDepartmentIds: cover.reportingDepartmentIds,
+    isCover: true,
 })

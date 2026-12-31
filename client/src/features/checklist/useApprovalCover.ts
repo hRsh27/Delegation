@@ -18,7 +18,7 @@ export const useApprovalCoverQuery = () =>
 
 const COVER_ROLES: readonly Role[] = ['ADMIN', 'PC', 'MANAGER', 'SENIOR'];
 
-export type ApproverProfile = DepartmentLead & { id: string };
+export type ApproverProfile = DepartmentLead & { id: string; isCover?: boolean };
 
 export const useApprovers = (): ApproverProfile[] => {
   const { user } = useAuth();
@@ -37,6 +37,7 @@ export const useApprovers = (): ApproverProfile[] => {
         role: row.fromRole === 'ADMIN' ? 'PC' : row.fromRole,
         departmentId: row.fromDepartmentId,
         reportingDepartmentIds: reportingDepartmentIds(departments ?? [], row.fromDepartmentId),
+        isCover: true,
       }));
     return [own, ...borrowed];
   }, [user, received, departments]);

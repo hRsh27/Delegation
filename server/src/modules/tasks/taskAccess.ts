@@ -65,11 +65,14 @@ const buildOwnVisibilityCondition = async (user: AccessTokenPayload) => {
     return withReviewer;
 };
 
+/** The PC gives the final word on every delegation, their own work included. Someone covering for the PC does not get that on work of their own. */
+export const approvesOwnDelegation = (user: AccessTokenPayload): boolean => user.role === "ADMIN" || (user.role === "PC" && !user.isCover);
+
 export const assertCanVerify = async (
     task: { id: string; departmentId: string | null; assigneeId: string | null; userId: string; approvalStage: ApprovalStage | null },
     user: AccessTokenPayload,
 ) => {
-    if (user.role !== "ADMIN") {
+    if (!approvesOwnDelegation(user)) {
         const additional = (await db.select({ userId: taskAdditionalAssignees.userId })
             .from(taskAdditionalAssignees)
             .where(eq(taskAdditionalAssignees.taskId, task.id))).map((r) => r.userId);
@@ -85,6 +88,7 @@ export const assertCanVerify = async (
             throw AppError.forbidden("This delegation is waiting for the heads of the departments involved. Your department has already approved it, or it is not yours to approve.");
         }
     }
+    if (stage === "PC" && approvesOwnDelegation(user)) return;
     const [reviewer] = stage === "PC"
         ? await db.select({ id: taskReviewers.id })
             .from(taskReviewers)
