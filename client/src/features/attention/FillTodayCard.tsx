@@ -1,6 +1,6 @@
 import { BellRing, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, useConfirm } from '../../components';
+import { Button, PANEL_CLASS, useConfirm } from '../../components';
 import { useIsReadOnlyViewer } from '../owner/useReadOnlyViewer';
 import type { TodayGroup, TodaySummary } from './fillToday';
 import { useRemindMutation } from './useAttention';
@@ -42,7 +42,7 @@ export const FillTodayCard = ({ summary, showingWaiting, onToggleWaiting }: Fill
   };
 
   return (
-    <section aria-label="Today" className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-3 sm:px-4">
+    <section aria-label="Today" className={cn(PANEL_CLASS, 'flex flex-col gap-2 p-3 sm:px-4')}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-36 flex-1 flex-col">
           <p className="t-card font-display font-bold leading-snug text-text">

@@ -1,14 +1,16 @@
 import { memo } from 'react';
 import { cn } from '@/lib/utils';
+import { CountUp } from '../../../components';
+import { formatWholePct } from '../../../lib/percent';
 import { arcsOf, STATUS_LOOK, statusOf, type RingCounts } from './ringView';
 
 const CIRCLE = { cx: 24, cy: 24, r: 20, fill: 'none', pathLength: 100 } as const;
 
 /**
  * One ring split by status: green for filled, blue for pending, red for missed. All three arcs stay on the page, so a
- * change of period sweeps them to their new length. The icon says the same without colour; a score shows in its place.
+ * change of period sweeps them to their new length. The icon says the same without colour; a score shows in its place and counts to its new value.
  */
-export const StatusRing = memo(function StatusRing({ ring, large = false, value }: { ring: RingCounts; large?: boolean; value?: string }) {
+export const StatusRing = memo(function StatusRing({ ring, large = false, score }: { ring: RingCounts; large?: boolean; score?: number | null }) {
   const look = STATUS_LOOK[statusOf(ring)];
   const Icon = look.icon;
   return (
@@ -26,9 +28,9 @@ export const StatusRing = memo(function StatusRing({ ring, large = false, value 
           />
         ))}
       </svg>
-      {value === undefined
+      {score === undefined
         ? <Icon className={cn(large ? 'size-6' : 'size-5', look.text)} />
-        : <span className="t-meta font-display font-bold tabular-nums text-text">{value}</span>}
+        : <span className="t-meta font-display font-bold tabular-nums text-text">{score === null ? '–' : <CountUp value={Math.round(score)} format={formatWholePct} />}</span>}
     </span>
   );
 });
