@@ -70,6 +70,7 @@ export const TaskOptionsDialog = ({
       showLabel={`Show ${resultCount} ${resultCount === 1 ? 'delegation' : 'delegations'}`}
       triggerLabel="Filter and sort"
       iconOnly
+      plainOnPhone
     >
       <div className="flex flex-col gap-4">
         <OptionSection label="Status">
@@ -134,7 +135,8 @@ export const TaskOptionsDialog = ({
         </div>
       )}
 
-      <div className="flex flex-col border-t border-border/60 pt-1">
+      {/* A phone lists rows, not cards, so there is nothing to choose there. */}
+      <div className="flex flex-col border-t border-border/60 pt-1 max-sm:hidden">
         <button
           type="button"
           aria-expanded={fieldsOpen}

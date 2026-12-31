@@ -193,7 +193,11 @@ export const apiFetch = async <T>(path: string, options: RequestInit = {}): Prom
   const promise = exec();
   if (dedupKey) {
     inFlightGets.set(dedupKey, promise);
-    promise.finally(() => inFlightGets.delete(dedupKey));
+    promise.finally(() => { if (inFlightGets.get(dedupKey) === promise) inFlightGets.delete(dedupKey); });
+  } else {
+    // A read that started before this write may hold the old data, so a refetch after the write must not share it.
+    const forgetOlderReads = () => inFlightGets.clear();
+    promise.then(forgetOlderReads, forgetOlderReads);
   }
 
   return promise;

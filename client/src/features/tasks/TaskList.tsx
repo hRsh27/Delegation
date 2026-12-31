@@ -27,14 +27,17 @@ import { TaskListView } from "./TaskListView";
 import { TaskTable } from "./TaskTable";
 import { TaskTimeline } from "./TaskTimeline";
 import { TASK_VIEWS, TASK_VIEW_LABEL, TASK_VIEW_ICON, defaultTaskView, isTaskViewKey, type TaskViewKey } from "./taskViews";
-import { useIsMobile } from "../../lib/useMediaQuery";
+import { useIsMobile, useIsPhone } from "../../lib/useMediaQuery";
+import { PhoneTaskList, PhoneTaskListSkeleton } from "./phone/PhoneTaskList";
+import { PhoneTaskToolbar } from "./phone/PhoneTaskToolbar";
+import { PHONE_PAGE_TINT } from "./phone/phoneTaskDisplay";
 import { SmartTaskModal } from "./SmartTaskModal";
 import { TaskBulkImportModal } from "./bulkImport/TaskBulkImportModal";
 import { TaskOptionsDialog } from "./TaskOptionsDialog";
 import { PhoneScopeSwitch } from "../../components/phoneScopeSwitch/PhoneScopeSwitch";
 import { TaskQuickStats, type QuickFilterKey } from "./TaskQuickStats";
 import { type BoardGroupBy } from "./taskBoardGroups";
-import { CATEGORY_PREDICATES, SORT_COMPARATORS, TASK_STATUS_FILTER_KEYS, isOverdueTask, type CategoryFilterKey, type TaskSortKey, type TaskFilters } from "./taskFilters";
+import { CATEGORY_PREDICATES, SORT_COMPARATORS, TASK_STATUS_FILTER_KEYS, isOverdueTask, type CategoryFilterKey, type TaskScopeKey, type TaskSortKey, type TaskFilters } from "./taskFilters";
 import { STATUS_LABEL, PRIORITY_MAP } from "./taskDisplay";
 import { useCardFieldVisibility, taskAssigneeIds } from "./cardFields";
 import { useAuth } from "../../context/AuthContext";
@@ -44,8 +47,8 @@ import { readQuickFilterParam } from "../../lib/readQuickFilterParam";
 import { WORK_GRID_CLASS } from '../../components/workCard';
 import { useViewSwap } from '@/lib/useViewSwap';
 import { useTabSlide } from '@/lib/useTabSlide';
+import { cn } from '@/lib/utils';
 
-type TaskScopeKey = 'all' | 'mine' | 'byMe';
 const TASK_SCOPES: readonly TaskScopeKey[] = ['all', 'mine', 'byMe'];
 
 const QUICK_FILTER_VALUES = ["pending", "completed", "due", "delayed"] as const;
@@ -126,6 +129,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   const isVerifier = user?.role === "PC" || user?.role === "ADMIN";
   const ownScopeOnly = !!user && OWN_SCOPE_ROLES.includes(user.role);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -523,7 +527,8 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
 
   const filterChips = activeChips.filter((chip) => !chip.scope);
   const activeCount = filterChips.length;
-  const shownChips = searchTerm
+  // A phone keeps the search field open while there is a search, so the chip would say it twice.
+  const shownChips = searchTerm && !isPhone
     ? [{ key: 'search', label: `Search: ${searchTerm}`, onRemove: () => setSearch('') }, ...filterChips]
     : filterChips;
 
@@ -587,8 +592,21 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
     </>
   );
 
+  const chipsRow = shownChips.length > 0 && (
+    <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-2">
+      <AppliedFilters items={shownChips} onClearAll={clearFilters} />
+      {filterChips.length > 0 && (
+        <Button variant="ghost" size="sm" onClick={saveFilters} title="Open delegations with these filters next time" className="pointer-coarse:h-11">
+          <Save aria-hidden="true" />
+          Save view
+        </Button>
+      )}
+    </div>
+  );
+
   return (
-    <div className="flex flex-col gap-3 pt-2.5 mx-auto w-full max-w-(--container-width) transition-all duration-300">
+    <div className="flex flex-col gap-3 pt-2.5 max-sm:isolate max-sm:-mt-3.5 max-sm:pt-0 mx-auto w-full max-w-(--container-width) transition-all duration-300">
+      {isPhone && <div aria-hidden="true" className={cn('fixed inset-0 -z-10', PHONE_PAGE_TINT)} />}
       <PageBackButton />
       <CreatedRangeBanner range={createdRange.range} onClear={createdRange.clear} noun="delegations" />
       <ScoreDrillBanner drill={scoreDrill} noun="delegations" />
@@ -596,15 +614,30 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
       <div className="flex flex-col gap-3">
         <h1 className="sr-only">{title ?? 'Delegations'}</h1>
 
-        {isHeadRole(user?.role) && <WaitingForMe />}
-        <TaskQuickStats
+        {isPhone && (
+          <PhoneTaskToolbar
+            scope={scope}
+            search={search}
+            onSearch={setSearch}
+            actions={headerActions}
+            extra={toolbarExtra}
+            counts={shownQuickCounts}
+            countsReady={loadedTasks !== undefined}
+            quickFilter={quickFilter}
+            onQuickFilter={toggleQuickFilter}
+          />
+        )}
+
+        {/* A phone list opens with "Your turn", so this is only needed there while part of the list is still to load. */}
+        {isHeadRole(user?.role) && (!isPhone || pagedQuery.hasNextPage) && <WaitingForMe />}
+        {!isPhone && <TaskQuickStats
           counts={shownQuickCounts}
           active={quickFilter}
           onToggle={toggleQuickFilter}
           isLoading={isPending}
           error={isError && loadedTasks === undefined}
           onRetry={() => void refetchTasks()}
-        />
+        />}
 
         {!userId && (user?.role === 'MANAGER' || user?.role === 'SENIOR') && (
           <TaskTeamStrip
@@ -613,7 +646,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
           />
         )}
 
-        <div className="flex items-center gap-x-3 gap-y-2 flex-wrap">
+        {isPhone ? chipsRow : <div className="flex items-center gap-x-3 gap-y-2 flex-wrap">
           <div className="hidden sm:block">
             <ViewToggle iconOnly={!!toolbarExtra} tabs={VIEW_TABS} value={view} onChange={swapView} storageKey={`view:tasks:${user?.id ?? "anon"}`} />
           </div>
@@ -628,17 +661,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
 
           {toolbarExtra}
 
-          {shownChips.length > 0 && (
-            <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-2">
-              <AppliedFilters items={shownChips} onClearAll={clearFilters} />
-              {filterChips.length > 0 && (
-                <Button variant="ghost" size="sm" onClick={saveFilters} title="Open delegations with these filters next time" className="pointer-coarse:h-11 max-sm:hidden">
-                  <Save aria-hidden="true" />
-                  Save view
-                </Button>
-              )}
-            </div>
-          )}
+          {chipsRow}
 
           {listMeta?.loadingMore && (
             <span role="status" className="t-meta font-semibold tracking-tight text-text-muted tabular-nums">
@@ -669,8 +692,10 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
             <CreatedRangePicker createdRange={createdRange} className="hidden sm:inline-flex" />
             {headerActions}
           </div>
-        </div>
+        </div>}
       </div>
+
+      {isPending && isPhone && <PhoneTaskListSkeleton />}
 
       {isError && (
         <InlineError message="We couldn't load your delegations. Check your connection and try again." onRetry={() => void refetchTasks()} />
@@ -697,8 +722,8 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
             <TableSkeleton label="Loading delegations" />
           </div>
         )}
-        {isPending && (
-          <ul className={`${WORK_GRID_CLASS} ${view === 'list' ? '' : 'sm:hidden'}`} role="status" aria-label="Loading delegations">
+        {isPending && !isPhone && view === 'list' && (
+          <ul className={WORK_GRID_CLASS} role="status" aria-label="Loading delegations">
             {Array.from({ length: 6 }).map((_, i) => (
               <li key={i} className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3">
                 <div className="flex flex-col gap-2">
@@ -734,7 +759,17 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
 
         {!isPending && !isError && !isEmpty && (
           <>
-            {view === 'list' && (
+            {view === 'list' && isPhone && (
+              <PhoneTaskList
+                tasks={sorted}
+                assigneeNames={assigneeNames}
+                newlyAssignedTaskIds={newlyAssignedTaskIds}
+                complete={!pagedQuery.hasNextPage}
+                onOpen={handleOpen}
+              />
+            )}
+
+            {view === 'list' && !isPhone && (
               <TaskListView
                 tasks={sorted}
                 departmentNames={departmentNames}

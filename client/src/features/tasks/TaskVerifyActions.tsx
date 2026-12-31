@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Check, CornerUpLeft, Loader2 } from 'lucide-react';
 import { ApprovalButtons } from '../../components/detailActions';
+import { ReasonSheet } from '../../components/reasonSheet';
+import { useIsPhone } from '../../lib/useMediaQuery';
 import { StatusRemarkDialog } from '../../components/statusRemarkDialog';
 import { useVerifyTaskMutation } from './hook';
 import { TaskStatusChip } from './TaskStatusChip';
@@ -23,11 +25,29 @@ const iconButtonClass = (tone: 'success' | 'danger') =>
 
 export const TaskVerifyActions = ({ task, compact = false, onDecided, nested = false, finalApproval = true }: TaskVerifyActionsProps) => {
   const verifyMut = useVerifyTaskMutation();
+  const isPhone = useIsPhone();
   const [sendingBack, setSendingBack] = useState(false);
 
   const approve = () => verifyMut.mutate({ id: task.id, payload: { action: 'APPROVE' } }, { onSuccess: onDecided });
 
-  const sendBackDialog = sendingBack && (
+  const sendBack = (note: string) => verifyMut.mutate(
+    { id: task.id, payload: { action: 'REJECT', note } },
+    { onSuccess: () => { setSendingBack(false); onDecided?.(); } },
+  );
+  const sendBackPlaceholder = "e.g. The second counter's photos are missing. Please add them and mark it completed again.";
+
+  const sendBackDialog = sendingBack && (isPhone ? (
+    <ReasonSheet
+      title="What needs fixing?"
+      description="Everyone on this delegation sees this."
+      reasons={SEND_BACK_SUGGESTIONS}
+      placeholder={sendBackPlaceholder}
+      confirmLabel="Send back"
+      isSubmitting={verifyMut.isPending}
+      onCancel={() => setSendingBack(false)}
+      onConfirm={sendBack}
+    />
+  ) : (
     <StatusRemarkDialog
       nested={nested}
       title="Send back for changes"
@@ -36,16 +56,13 @@ export const TaskVerifyActions = ({ task, compact = false, onDecided, nested = f
       to={<TaskStatusChip status="in_progress" />}
       confirmLabel="Send back"
       description="Everyone on this delegation sees this."
-      placeholder="e.g. The second counter's photos are missing. Please add them and mark it completed again."
+      placeholder={sendBackPlaceholder}
       suggestions={SEND_BACK_SUGGESTIONS}
       isSubmitting={verifyMut.isPending}
       onCancel={() => setSendingBack(false)}
-      onConfirm={(note) => verifyMut.mutate(
-        { id: task.id, payload: { action: 'REJECT', note } },
-        { onSuccess: () => { setSendingBack(false); onDecided?.(); } },
-      )}
+      onConfirm={sendBack}
     />
-  );
+  ));
 
   if (compact) {
     return (

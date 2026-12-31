@@ -28,6 +28,8 @@ export const CATEGORY_PREDICATES: Record<CategoryFilterKey, (t: Task) => boolean
   work: (t) => t.category === 'delegation',
 };
 
+export type TaskScopeKey = 'all' | 'mine' | 'byMe';
+
 export type TaskSortKey = 'dueDate' | 'priority' | 'createdAt' | 'title';
 
 export const SORT_OPTIONS: { value: TaskSortKey; label: string }[] = [

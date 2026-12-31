@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { TaskStatusRemarkDialog } from './TaskStatusRemarkDialog';
+import { flushMove } from './heldMoves';
 import { useTaskMove, type TaskMove } from './useTaskMove';
 import { STATUS_LABEL } from './taskDisplay';
 import { useAuth } from '../../context/AuthContext';
@@ -47,6 +48,8 @@ export const useTaskStatusMove = () => {
       return;
     }
 
+    // The next step settles the last one, so its Undo does not stay over the popup.
+    void flushMove(task.id);
     setPendingMove({ task, toStatus });
   }, [isAdmin, frontLine]);
 
