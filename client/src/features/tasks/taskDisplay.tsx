@@ -61,19 +61,7 @@ export const STATUS_LABEL = {
   on_hold: 'On hold',
 } satisfies Record<Task['status'], string>;
 
-export const TASK_SCORE: Record<Task['status'], number> = {
-  draft: 0,
-  todo: 0,
-  
-  in_progress: 0.25,
-  pending_approval: 0.75,
-  done: 1,
-  on_hold: 0,
-};
-
 export const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 0, 0);
-
-export const taskScorePercent = (status: Task['status']) => Math.round(TASK_SCORE[status] * 100);
 
 export const NEXT_STATUS: Record<Task['status'], Task['status'] | null> = {
 

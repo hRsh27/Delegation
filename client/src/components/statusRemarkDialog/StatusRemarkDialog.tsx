@@ -23,6 +23,8 @@ interface StatusRemarkDialogProps {
   nested?: boolean;
   history?: ReactNode;
   attachments?: ReactNode;
+  /** Something besides the remark would be lost on closing, such as chosen files. */
+  dirty?: boolean;
   suggestions?: string[];
   optional?: boolean;
   confirmWithNoteLabel?: string;
@@ -31,7 +33,7 @@ interface StatusRemarkDialogProps {
 
 export const StatusRemarkDialog = ({
   itemTitle, from, to, confirmLabel, description, placeholder,
-  onCancel, onConfirm, isSubmitting = false, nested = false, history, attachments, suggestions,
+  onCancel, onConfirm, isSubmitting = false, nested = false, history, attachments, dirty = false, suggestions,
   optional = false, confirmWithNoteLabel, title,
 }: StatusRemarkDialogProps) => {
   const isTouch = useMediaQuery('(pointer: coarse)');
@@ -67,7 +69,7 @@ export const StatusRemarkDialog = ({
       open
       onClose={onCancel}
       modal={!nested}
-      dirty={!isEmpty}
+      dirty={!isEmpty || dirty}
       size="md"
       title={title ?? (optional ? 'Add a note?' : 'Add a remark')}
       description={description}

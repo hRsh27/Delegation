@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '../button';
 import { PickerShell } from '../dateTime/PickerShell';
 import { PeopleChecklist, type PeopleGrouping } from './PeopleChecklist';
+import { userLabel } from './people';
 import { usePickedPeople } from './usePickedPeople';
 
 interface PeoplePickerProps {
@@ -38,6 +39,8 @@ export const PeoplePicker = ({ title, storeIds, people, departments, selected, o
   const [open, setOpen] = useState(false);
   const { data: assignable = NO_USERS, isLoading, isError, refetch } = useAssignableUsersQuery(undefined, undefined, storeIds, !people);
   const { picked, toggle, setPeople } = usePickedPeople(selected, onChange);
+  const listed = people ?? assignable;
+  const only = picked.size === 1 ? listed.find((u) => picked.has(u.id)) : undefined;
 
   return (
     <PickerShell
@@ -52,13 +55,13 @@ export const PeoplePicker = ({ title, storeIds, people, departments, selected, o
       trigger={(
         <button type="button" className="field-box group flex cursor-pointer items-center gap-2 text-left">
           <Users size={16} className="shrink-0 text-text-muted" aria-hidden />
-          <span className={cn('min-w-0 flex-1 truncate', !picked.size && 'text-text-muted')}>{picked.size ? pickedText(picked.size) : placeholder}</span>
+          <span className={cn('min-w-0 flex-1 truncate', !picked.size && 'text-text-muted')}>{only ? userLabel(only) : picked.size ? pickedText(picked.size) : placeholder}</span>
           <ChevronDown size={16} className="shrink-0 text-text-muted transition-transform duration-150 ease-out group-aria-expanded:rotate-180" aria-hidden />
         </button>
       )}
     >
       <PeopleChecklist
-        people={people ?? assignable}
+        people={listed}
         departments={departments}
         isLoading={isLoading}
         isError={isError}
