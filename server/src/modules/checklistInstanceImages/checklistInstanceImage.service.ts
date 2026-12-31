@@ -3,7 +3,7 @@ import fs from "node:fs"
 import { removeUploadedFile } from "../../utils/uploadFiles.js";
 import { db } from "../../config/db.js";
 import { checklistInstanceItems, checklistInstances, checklistInstanceImages, checklistInstanceAssignees } from "../../db/schema/index.js";
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 import { AppError } from "../../utils/AppError.js";
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js";
@@ -40,7 +40,7 @@ const parseTakenAt = (raw: string | undefined): Date | null => {
 }
 
 const assertCanUpload = async (user: AccessTokenPayload, item: { instanceId: string }) => {
-    const [instance] = await db.select().from(checklistInstances).where(eq(checklistInstances.id, item.instanceId)).limit(1);
+    const [instance] = await db.select().from(checklistInstances).where(and(eq(checklistInstances.id, item.instanceId), isNull(checklistInstances.deletedAt))).limit(1);
     if (!instance) throw AppError.notFound("Checklist instance not found");
     assertInstanceEditable(instance, user);
     await assertRunOpenForUser(instance.id, user);

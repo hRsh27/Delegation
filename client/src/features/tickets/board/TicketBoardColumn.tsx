@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { Inbox } from 'lucide-react';
 import { EmptyState } from '../../../components';
-import { BoardColumn } from '../../../components/boardColumn';
+import { BoardCardSlot, BoardColumn } from '../../../components/boardColumn';
 import { getStatusChipMeta, type StatusChipStatus } from '../../../components/statusChip';
 import { STATUS_CONFIG, formatDueLabel } from '../ticketDisplay';
 import type { Ticket } from '../../../api/ticket';
@@ -43,12 +43,13 @@ export const TicketBoardColumn = memo(({ status, tickets, fillsRow, onOpen, depa
       <div className="flex flex-col gap-2 flex-1 min-h-36">
         {tickets.length === 0 && <EmptyState size="compact" icon={Inbox} title="No tickets here" />}
         {visible.map((ticket) => (
-          <DraggableTicketCard
-            key={ticket.id}
-            ticket={ticket}
-            onOpen={onOpen}
-            departmentName={ticket.departmentId ? departmentNames?.get(ticket.departmentId) : undefined}
-          />
+          <BoardCardSlot key={ticket.id} cardId={ticket.id} columnKey={status} order={visible}>
+            <DraggableTicketCard
+              ticket={ticket}
+              onOpen={onOpen}
+              departmentName={ticket.departmentId ? departmentNames?.get(ticket.departmentId) : undefined}
+            />
+          </BoardCardSlot>
         ))}
         {hiddenCount > 0 && (
           <button

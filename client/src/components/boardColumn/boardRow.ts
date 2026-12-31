@@ -17,7 +17,7 @@ export const boardRowClass = (columns: number) =>
   );
 
 export const BOARD_COLUMN_CLASS =
-  '@container flex flex-col gap-2 h-full rounded-lg border p-2 transition-colors duration-200 ease-in-out flex-1 min-w-[280px] sm:min-w-[320px] snap-start';
+  '@container flex flex-col gap-2 h-full rounded-lg border p-2 transition-colors duration-200 ease-in-out flex-1 min-w-[280px] sm:min-w-[320px] snap-start has-data-moving:z-10';
 
 export const BOARD_COLUMN_IDLE = 'border-border/70 bg-surface-hover/40';
 export const BOARD_COLUMN_OVER = 'border-primary-400 bg-primary-500/8';

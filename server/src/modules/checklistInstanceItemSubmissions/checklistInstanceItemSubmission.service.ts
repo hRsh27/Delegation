@@ -8,7 +8,7 @@ import {
     dressTypes,
     users,
 } from "../../db/schema/index.js"
-import { eq, sql } from "drizzle-orm"
+import { and, eq, isNull, sql } from "drizzle-orm"
 import { AppError } from "../../utils/AppError.js"
 import { syncVerificationStatus, assertInstanceOpen, assertInstanceEditable } from "../checklistInstances/checklistInstance.service.js"
 import { canReopenItem, fillersOf } from "../checklistInstances/checklistInstanceShared.js"
@@ -24,7 +24,7 @@ import { runNoun } from "../checklistInstances/runNoun.js"
 
 export const assertCanAccess = async (instanceId: string, user: AccessTokenPayload) => {
     const [[instance], assignees] = await Promise.all([
-        db.select().from(checklistInstances).where(eq(checklistInstances.id, instanceId)).limit(1),
+        db.select().from(checklistInstances).where(and(eq(checklistInstances.id, instanceId), isNull(checklistInstances.deletedAt))).limit(1),
         db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees).where(eq(checklistInstanceAssignees.instanceId, instanceId)),
     ])
     if (!instance) throw AppError.notFound("Checklist not found")
