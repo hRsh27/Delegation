@@ -94,7 +94,7 @@ export const notifyTicketAutoClosed = async (entity: VerifiableEntity, days: num
   });
 }
 
-export const notifyTaskAutoClosed = async (entity: VerifiableEntity, days: number) => {
+export const notifyTaskAutoClosed = async (entity: VerifiableEntity, hours: number) => {
   const recipientIds = new Set<string>();
   if (entity.assigneeId) recipientIds.add(entity.assigneeId.toString());
   for (const id of entity.additionalAssigneeIds ?? []) recipientIds.add(id.toString());
@@ -102,11 +102,19 @@ export const notifyTaskAutoClosed = async (entity: VerifiableEntity, days: numbe
   if (!recipientIds.size) return [];
   return notifyMany([...recipientIds], {
     type: 'TASK_AUTO_CLOSED',
-    title: 'Closed automatically',
-    message: `"${entity.title}" was closed automatically. Nobody approved it within ${days} ${days === 1 ? 'day' : 'days'} of hand-in.`,
+    title: 'Approved automatically',
+    message: `"${entity.title}" was approved automatically. Nobody answered within ${hours} ${hours === 1 ? 'hour' : 'hours'}. The person who raised it can still reopen it.`,
     taskId: entity._id.toString(),
   });
 }
+
+export const notifyTaskReopenedByRaiser = async (task: { _id: string; title: string }, complaint: string, recipientIds: (string | null)[], actorId: string) =>
+  notifyMany([...new Set(recipientIds.filter((id): id is string => !!id && id !== actorId))], {
+    type: 'TASK_REJECTED',
+    title: 'Revised by raiser',
+    message: `"${task.title}" is not as asked. Please do it again: ${complaint}`,
+    taskId: task._id,
+  });
 
 export const notifyApprovalEscalation = async (entity: { _id: string; title: string }, kind: 'TICKET' | 'TASK', hoursWaiting: number) => {
   const recipientIds = await activeEscalationIds();

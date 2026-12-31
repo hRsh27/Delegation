@@ -1030,6 +1030,13 @@
       "when": 1796547600000,
       "tag": "0146_audit_closes_when_late",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "5",
+      "when": 1796634000000,
+      "tag": "0147_task_auto_approve_reopen",
+      "breakpoints": true
     }
   ]
 }

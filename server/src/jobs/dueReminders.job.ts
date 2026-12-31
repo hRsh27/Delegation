@@ -3,6 +3,8 @@ import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, lte, ne, notInArray, 
 import { db } from '../config/db.js';
 import { env } from '../config/env.js';
 import { users, tickets, tasks, todos, taskAdditionalAssignees, taskDepartmentApprovals, checklistInstances, checklistInstanceAssignees, checklistInstanceItems, checklistDefinitions, checklistDefinitionAssignees, notifications } from '../db/schema/index.js';
+import { taskApprovalReminderHours } from './autoCloseRules.js';
+import { configuredAutoApproveHours } from './taskAutoClose.job.js';
 import { exhibitionStartingOn } from '../modules/scores/workingDayRules.js';
 import { forEachLimit } from '../utils/forEachLimit.js';
 import { notificationService } from '../modules/notifications/notification.service.js';
@@ -401,12 +403,13 @@ const taskApprovalChasers = async (now: Date) => {
       .where(and(inArray(taskDepartmentApprovals.taskId, pending.map((t) => t.id)), eq(taskDepartmentApprovals.completionStatus, 'pending')))
     : [];
   const completionByTask = groupValues(completionRows, (row) => row.taskId, (row) => row.departmentId);
+  const reminderHours = taskApprovalReminderHours(configuredAutoApproveHours());
   for (const t of pending) {
     const hours = (now.getTime() - waitingSince(t)) / HOUR_MS;
     if (hours >= ESCALATE_HOURS && !t.approvalEscalatedAt) {
       await notificationService.notifyApprovalEscalation({ _id: t.id, title: t.title }, 'TASK', Math.floor(hours));
       await db.update(tasks).set({ approvalEscalatedAt: now, approvalReminderSentAt: t.approvalReminderSentAt ?? now }).where(eq(tasks.id, t.id));
-    } else if (hours >= REMINDER_HOURS && !t.approvalReminderSentAt) {
+    } else if (hours >= reminderHours && !t.approvalReminderSentAt) {
       await notificationService.notifyPendingVerification(
         { _id: t.id, title: t.title, departmentId: t.departmentId, departmentIds: completionByTask.get(t.id), userId: t.userId, assigneeId: t.assigneeId, reviewerIds: [] },
         'TASK', t.approvalStage ?? 'PC', Math.floor(hours),

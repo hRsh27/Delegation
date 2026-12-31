@@ -16,6 +16,7 @@ type NumericField =
   | 'maxUploadSizeMb'
   | 'maxUploadFiles'
   | 'autoCloseDays'
+  | 'taskAutoApproveHours'
   | 'accessTokenExpiresMinutes'
   | 'refreshTokenExpiresDays'
   | 'auditRetentionDays'
@@ -95,11 +96,12 @@ export const TicketsSection = ({ isAdmin }: SectionProps) => {
   const { control, formState: { errors } } = useFormContext<SettingsFields>();
   return (
     <>
-      <SettingsCard icon={Clock} title="Due times" hint={isAdmin ? 'A ticket or delegation handed in and never approved closes by itself after those days. 0 turns it off.' : undefined}>
+      <SettingsCard icon={Clock} title="Due times" hint={isAdmin ? 'Work handed in and never answered is approved by itself after this time. 0 turns it off.' : undefined}>
         <TwoColumns>
           <NumberField name="defaultTatHours" label="New ticket is due after" suffix="hours" />
           <AdminOnly show={isAdmin}>
-            <NumberField name="autoCloseDays" label="Close waiting approvals after" suffix="days" />
+            <NumberField name="autoCloseDays" label="Close waiting tickets after" suffix="days" />
+            <NumberField name="taskAutoApproveHours" label="Approve waiting delegations after" suffix="hours" />
           </AdminOnly>
         </TwoColumns>
       </SettingsCard>

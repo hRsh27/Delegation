@@ -11,6 +11,8 @@ import type { Task } from '../../../api/task';
 import { useHeldStatuses, withHeldStatus } from '../heldMoves';
 import { TURN_LABEL, groupByTurn, type TurnAction } from '../taskTurn';
 import { useQuickMove } from '../useQuickMove';
+import { TaskNewsChip } from '../TaskNewsChip';
+import { taskNewsOf } from '../taskNews';
 import { useTaskStatusMove } from '../useTaskStatusMove';
 import { PhoneAvatar } from './PhoneAvatar';
 import { phoneDue, phonePeople, phoneStatusOf } from './phoneTaskDisplay';
@@ -45,10 +47,11 @@ const Row = ({ task, now, userId, nameOf, isNew, action, onOpen, onAct }: RowPro
           <span data-view-key={task.id} className="line-clamp-2 break-words t-card font-display font-semibold text-text">{task.title}</span>
           <span className="flex min-w-0 gap-1 t-meta text-text-muted">
             <span className="sr-only">{status.label}.</span>
-            {isNew && <span className="shrink-0 font-semibold text-success-strong dark:text-success">New ·</span>}
+            {isNew && !taskNewsOf(task, now) && <span className="shrink-0 font-semibold text-success-strong dark:text-success">New ·</span>}
             <span className="truncate">{people.label}</span>
             <span className={cn('shrink-0 tabular-nums', due.late && 'font-semibold text-alert dark:text-danger')}>· {due.text}</span>
           </span>
+          <TaskNewsChip task={task} className="self-start" />
         </span>
         {!action && <ChevronRight size={16} className="mr-3 shrink-0 text-text-light" aria-hidden="true" />}
       </button>

@@ -342,6 +342,15 @@ export const useRemoveTaskTeamMutation = () =>
         errorFallback: "Couldn't take the team off. Try again.",
     });
 
+export const useReopenTaskMutation = () =>
+    useEntityMutation({
+        mutationFn: ({ id, complaint }: { id: string; complaint: string }) => taskApi.reopenByRaiser(id, complaint),
+        setDetailData: (updatedTask) => ({ key: TASK_KEYS.detail(updatedTask.id), data: updatedTask }),
+        invalidateKeys: [['tasks'], ['scores']],
+        successMessage: 'Reopened. The team has been told to do it again.',
+        errorFallback: "Couldn't reopen the delegation. Try again.",
+    });
+
 export const useReopenDeclinedTaskMutation = () =>
     useEntityMutation({
         mutationFn: ({ id }: { id: string }) => taskApi.reopenDeclined(id),

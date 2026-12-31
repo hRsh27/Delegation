@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { PriorityChip, DepartmentChip, TagChip, IconChip } from '../../components';
+import { TaskNewsChip } from './TaskNewsChip';
 import { TaskStatusChip } from './TaskStatusChip';
 import { avatarColorClass } from '../../lib/avatarColors';
 import { getInitials } from '../../lib/getInitials';
@@ -108,7 +109,10 @@ const TaskTableComponent = ({
                           title="Newly assigned to you"
                         />
                       )}
-                      <span className="t-card font-display font-semibold text-text line-clamp-2 leading-snug break-words min-w-0" data-view-key={task.id} title={task.title}>{task.title}</span>
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <span className="t-card font-display font-semibold text-text line-clamp-2 leading-snug break-words" data-view-key={task.id} title={task.title}>{task.title}</span>
+                        <TaskNewsChip task={task} className="self-start" />
+                      </span>
                     </div>
                   </td>
 

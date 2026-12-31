@@ -6,27 +6,29 @@ import { auditService } from '../modules/audit/audit.service.js';
 import { emitTaskEvent } from '../sockets/taskEvent.js';
 import { notificationService, notifySafely } from '../modules/notifications/notification.service.js';
 import { dropTaskSummaries } from '../modules/tasks/taskReports.js';
-import { autoCloseCutoff, autoCloseNote, dayCount } from './autoCloseRules.js';
-import { configuredAutoCloseDays } from './ticketAutoClose.job.js';
+import { settingsService } from '../modules/settings/settings.service.js';
+import { autoApproveCutoff, autoApproveHoursFrom, autoApproveNote, hourCount } from './autoCloseRules.js';
 
 const BATCH_SIZE = 200;
 
-export const closeStaleTaskApprovals = async (now: Date = new Date(), days: number | null = configuredAutoCloseDays()): Promise<number> => {
-  if (!days) return 0;
+export const configuredAutoApproveHours = (): number | null => autoApproveHoursFrom(settingsService.getCached().taskAutoApproveHours);
+
+export const closeStaleTaskApprovals = async (now: Date = new Date(), hours: number | null = configuredAutoApproveHours()): Promise<number> => {
+  if (!hours) return 0;
   const handedIn = sql`COALESCE(${tasks.submittedAt}, ${tasks.updatedAt})`;
   const clockStart = sql`GREATEST(${handedIn}, COALESCE(${tasks.autoCloseFrom}, ${handedIn}))`;
   const stale = await db.select().from(tasks).where(and(
     eq(tasks.status, 'pending_approval'),
     isNull(tasks.deletedAt),
-    lte(clockStart, autoCloseCutoff(now, days)),
+    lte(clockStart, autoApproveCutoff(now, hours)),
   )).orderBy(asc(clockStart)).limit(BATCH_SIZE);
 
   if (!stale.length) return 0;
   if (stale.length === BATCH_SIZE) {
-    console.warn(`Delegation auto-close: hit the ${BATCH_SIZE}-delegation batch cap, the rest close on the next run.`);
+    console.warn(`Delegation auto-approve: hit the ${BATCH_SIZE}-delegation batch cap, the rest are approved on the next run.`);
   }
 
-  const note = autoCloseNote(days);
+  const note = autoApproveNote(hours);
   let closed = 0;
   for (const task of stale) {
     const done = await db.transaction(async (tx) => {
@@ -79,12 +81,12 @@ export const closeStaleTaskApprovals = async (now: Date = new Date(), days: numb
       userId: task.userId,
       assigneeId: task.assigneeId,
       additionalAssigneeIds,
-    }, days));
+    }, hours));
   }
 
   if (closed > 0) {
     await dropTaskSummaries();
-    console.log(`Delegation auto-close: closed ${closed} delegation(s) waiting over ${dayCount(days)} for approval`);
+    console.log(`Delegation auto-approve: approved ${closed} delegation(s) waiting over ${hourCount(hours)}`);
   }
   return closed;
 };

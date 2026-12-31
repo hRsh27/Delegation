@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { UPLOADS_BASE } from '../../lib/uploadsBase';
 import { toast } from 'sonner';
-import { ShieldCheck, ShieldX } from 'lucide-react';
+import { RotateCcw, ShieldCheck, ShieldX } from 'lucide-react';
 import { Button, ImageLightbox, NoticeBanner, useConfirm } from '../../components';
 import { isViewableKind, mediaKindFromMime, type LightboxItem } from '../../components/imageLightbox';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
@@ -28,7 +28,7 @@ import { PhoneTaskFooter } from './phone/PhoneTaskFooter';
 import { PHONE_PAGE_TINT } from './phone/phoneTaskDisplay';
 import { useIsPhone } from '../../lib/useMediaQuery';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
-import { BACK_STATUS, CAN_HOLD, PUBLISH_REMARK, draftPublishProblem } from './taskStatusModel';
+import { BACK_STATUS, CAN_HOLD, PUBLISH_REMARK, draftPublishProblem, isBackwardMove } from './taskStatusModel';
 import { useTaskMove } from './useTaskMove';
 import { TaskStatusRemarkDialog } from './TaskStatusRemarkDialog';
 import { TaskAttachments } from './TaskAttachments';
@@ -41,7 +41,8 @@ import { PhotoReviewContext } from '../checklist/instance/photoReviewContext';
 import { useApprovers } from '../checklist/useApprovalCover';
 import { TaskApprovalTrail } from './TaskApprovalTrail';
 import { TaskHeadDecision } from './TaskHeadDecision';
-import { canAssignTask, canEditTaskContent, canMoveTask, viewOnlyReason } from './taskPermissions';
+import { ReopenTaskDialog } from './ReopenTaskDialog';
+import { canAssignTask, canEditTaskContent, canMoveTask, canReopenAsRaiser, viewOnlyReason } from './taskPermissions';
 import { DETAIL_SHEET_CLASS, DETAIL_BODY_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_TITLE_CLASS, DETAIL_FOOTER_CLASS } from '../../components/detailLayout';
 import { cn } from '@/lib/utils';
 
@@ -198,7 +199,8 @@ const TaskDetailBody = ({
   const onDescriptionDirty = useCallback((d: boolean) => onDirtyChange('description', d), [onDirtyChange]);
 
   const finished = task.status === 'pending_approval' || task.status === 'done';
-  const sentBackNote = finished ? null : task.verificationNote;
+  const complaint = task.status === 'done' || task.declinedAt ? null : task.raiserComplaint;
+  const sentBackNote = finished || task.verificationNote === complaint ? null : task.verificationNote;
   const closingNote = task.status === 'done' ? task.verificationNote : null;
 
   const files = (
@@ -213,15 +215,25 @@ const TaskDetailBody = ({
   // Once the work is handed in, the photos are the proof, so they come before the details.
   const filesFirst = finished && !!task.attachments?.length;
 
-  const sentBackBanner = sentBackNote && (
-    <NoticeBanner tone="warning" icon={ShieldX}>
-      <p className="font-bold">Sent back for changes</p>
-      <p className="whitespace-pre-wrap break-words">{sentBackNote}</p>
-    </NoticeBanner>
+  const sentBackBanner = (
+    <>
+      {complaint && (
+        <NoticeBanner tone="warning" icon={RotateCcw}>
+          <p className="font-bold">{finished ? 'Revised by raiser' : 'Revised by raiser. Please do it again.'}</p>
+          <p className="whitespace-pre-wrap break-words">{complaint}</p>
+        </NoticeBanner>
+      )}
+      {sentBackNote && (
+        <NoticeBanner tone="warning" icon={ShieldX}>
+          <p className="font-bold">Sent back for changes</p>
+          <p className="whitespace-pre-wrap break-words">{sentBackNote}</p>
+        </NoticeBanner>
+      )}
+    </>
   );
   const closingBanner = closingNote && (
     <NoticeBanner tone="success" icon={ShieldCheck}>
-      <p className="font-bold">{task.autoClosedAt ? 'Closed automatically' : 'Approved'}</p>
+      <p className="font-bold">{task.autoClosedAt ? 'Approved automatically' : 'Approved'}</p>
       <p className="whitespace-pre-wrap break-words">{closingNote}</p>
     </NoticeBanner>
   );
@@ -338,6 +350,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
   const approvers = useApprovers();
 
   const [sendingAgain, setSendingAgain] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const [advanceTo, setAdvanceTo] = useState<Task['status'] | null>(null);
   const [editWanted, setEditWanted] = useState(initialMode === 'edit');
   const [activityOpen, setActivityOpen] = useState(false);
@@ -349,6 +362,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
   const isPC = user?.role === 'PC';
 
   const canMove = canMoveTask(task, user);
+  const raiserCanReopen = canReopenAsRaiser(task, user);
   const isViewOnly = !canEditTaskContent(task, user);
   const isVerifier = isPC || user?.role === 'ADMIN';
   const canReassign = !frontLine && !isPC;
@@ -368,6 +382,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
   const move = useTaskMove(() => setAdvanceTo(null));
   /** On a phone, starting and resuming need no popup: they happen at once, with an Undo. */
   const requestMove = (toStatus: Task['status']) => {
+    if (raiserCanReopen && isBackwardMove(task.status, toStatus)) { setReopening(true); return; }
     if (isPhone && quickMove(task, toStatus)) return;
     // The next step settles the last one, so its Undo does not stay over the popup.
     void flushMove(task.id);
@@ -481,8 +496,9 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
       else if (nextStatus) requestMove(nextStatus);
     },
     onHold: CAN_HOLD.includes(task.status) ? () => requestMove('on_hold') : null,
-    onBack: BACK_STATUS[task.status] && !frontLine ? () => requestMove(BACK_STATUS[task.status] as Task['status']) : null,
-    onReopen: task.status === 'done' && user?.role === 'ADMIN' ? () => requestMove('in_progress') : null,
+    onBack: BACK_STATUS[task.status] && !frontLine && !raiserCanReopen ? () => requestMove(BACK_STATUS[task.status] as Task['status']) : null,
+    onReopen: raiserCanReopen ? () => setReopening(true)
+      : task.status === 'done' && user?.role === 'ADMIN' ? () => requestMove('in_progress') : null,
     onSendAgain: task.declinedAt && task.userId === user?.id ? () => setSendingAgain(true) : null,
     isAdvancing: statusMutation.isPending || move.isMoving,
     onClose,
@@ -566,6 +582,8 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
           prefill={{ title: task.title, description: task.description, priority: task.priority, departmentId: task.departmentId }}
         />
       )}
+
+      {reopening && <ReopenTaskDialog task={task} onClose={() => setReopening(false)} />}
 
       {advanceTo && (
         <TaskStatusRemarkDialog

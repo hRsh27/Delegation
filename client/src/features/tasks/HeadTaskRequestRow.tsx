@@ -9,6 +9,7 @@ import { RequestCard } from '../tickets/approvals/RequestCard';
 import { formatShortDate } from './cardFields';
 import { PRIORITY_MAP, taskCode } from './taskDisplay';
 import { TaskDetail } from './TaskDetail';
+import { TaskNewsChip } from './TaskNewsChip';
 import { leadsDepartment } from '../../lib/departmentHead';
 import type { Task } from '../../api/task';
 
@@ -46,7 +47,7 @@ export const HeadTaskRequestRow = ({ task, now, raiserName, assigneeName, depart
         meta={meta}
         waitingSince={task.createdAt}
         now={now}
-        pills={<PriorityChip meta={PRIORITY_MAP[task.priority]} />}
+        pills={<><TaskNewsChip task={task} /><PriorityChip meta={PRIORITY_MAP[task.priority]} /></>}
         onOpen={() => setOpen(true)}
         onDecline={() => setDeclining(true)}
         onApprove={() => approveMut.mutate({ id: task.id })}

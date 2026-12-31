@@ -312,6 +312,7 @@ export const settings = mysqlTable('Settings', {
   notificationRetentionDays: int('notificationRetentionDays').notNull().default(90),
   inboundMessageRetentionDays: int('inboundMessageRetentionDays').notNull().default(7),
   autoCloseDays: int('autoCloseDays').notNull().default(3),
+  taskAutoApproveHours: int('taskAutoApproveHours').notNull().default(24),
   employeeIdPrefix: varchar('employeeIdPrefix', { length: 16 }).notNull().default('EMP'),
   employeeIdNext: int('employeeIdNext').notNull().default(1),
   categoryDepartmentId: varchar('categoryDepartmentId', { length: 191 }).references(() => departments.id, { onDelete: 'set null' }),
