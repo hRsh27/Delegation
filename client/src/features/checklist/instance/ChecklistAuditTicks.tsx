@@ -119,7 +119,7 @@ interface AuditTickRowProps {
 export const AuditTickRow = ({ name, checked, missing, interactive, onToggle, critical = false, points = null }: AuditTickRowProps) => {
   const className = cn(
     'flex w-full items-center gap-2.5 min-h-13 sm:min-h-11 pointer-coarse:min-h-13 px-3 py-2 rounded-lg border text-left select-none',
-    'transition-[background-color,border-color,color,transform] duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
+    'transition-[background-color,border-color,color,transform,scale] duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
     checked
       ? 'border-success/50 bg-success/10 dark:bg-success/15 text-text'
       : missing
@@ -190,7 +190,7 @@ interface AuditCaptureButtonProps {
 export const AuditCaptureButton = ({ icon: Icon, label, live, accept, onFiles, burst = false, limit, solid = false }: AuditCaptureButtonProps) => {
   const className = cn(
     'flex flex-1 sm:flex-none sm:min-w-32 items-center justify-center gap-2 h-12 sm:h-10 pointer-coarse:h-12 px-4 rounded-lg border t-card font-medium whitespace-nowrap',
-    'cursor-pointer select-none transition-colors duration-200 ease-out active:scale-[0.985] [-webkit-tap-highlight-color:transparent]',
+    'cursor-pointer select-none transition-[color,background-color,border-color,scale] duration-200 ease-out active:scale-[0.985] [-webkit-tap-highlight-color:transparent]',
     'focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 focus-within:ring-offset-background',
     solid
       ? 'border-transparent bg-primary-800 text-white hover:bg-primary-900 dark:bg-primary-500 dark:hover:bg-primary-400'

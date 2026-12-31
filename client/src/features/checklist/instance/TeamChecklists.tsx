@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { ChevronRight, ClipboardList, Clock3, Kanban, LayoutGrid, LayoutList, Table2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { AppliedFilters, Combobox, EmptyState, IconChip, InlineError, SearchField, Skeleton, SlidingTabs, ViewToggle, type AppliedFilter, type SlidingTabOption, type ViewTab, PageBackButton } from '../../../components';
+import { AppliedFilters, Combobox, EmptyState, IconChip, InlineError, SearchField, Skeleton, SlidingTabs, ViewToggle, type AppliedFilter, type SlidingTabOption, type ViewTab, PageBackButton, BarFill } from '../../../components';
 import { ChoiceChip, ChoiceWrap, OptionSection, OptionsSheet } from '../../../components/optionsSheet';
 import { ChecklistInstanceTable } from './ChecklistInstanceTable';
 import { ChecklistInstanceCard } from './ChecklistInstanceCard';
@@ -381,7 +381,7 @@ export const TeamChecklists = () => {
                       <span className="flex w-24 shrink-0 flex-col items-end gap-1 max-sm:hidden">
                         <span className="t-meta font-display font-bold tabular-nums text-text">{view.progress}%</span>
                         <span className="h-1.5 w-full overflow-hidden rounded-full bg-border/60" aria-hidden="true">
-                          <span className={cn('block h-full rounded-full', barTone)} style={{ width: `${Math.max(0, Math.min(100, view.progress))}%` }} />
+                          <BarFill percent={view.progress} className={barTone} />
                         </span>
                       </span>
                       <ChevronRight className="size-4 shrink-0 text-text-light" aria-hidden="true" />

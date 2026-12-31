@@ -136,7 +136,7 @@ const RingCard = ({ row, cell, showRuns, label, sub, onPick }: RingCardProps) =>
       aria-label={`${label}: ${formatWholePct(cell.completionPct)} of checklists completed. Show in the table`}
       className={cn(
         PANEL_CLASS,
-        'flex w-full min-h-11 items-center gap-3 p-2.5 text-left outline-none transition-[border-color,transform] duration-150 ease-out hover:border-border-hover active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
+        'flex w-full min-h-11 items-center gap-3 p-2.5 text-left outline-none transition-[border-color,transform,scale] duration-150 ease-out hover:border-border-hover active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
       )}
     >
       <ScoreCardBody cell={cell} showRuns={showRuns} label={row.left ? `${label} (left)` : label} sub={sub} />

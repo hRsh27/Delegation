@@ -6,6 +6,7 @@ import { STAT_BAR_SMALL, STAT_FIGURE, STAT_LABEL } from '../statSurface';
 import { useStatCountFormat } from '../../lib/statCount';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { BarFill } from '../progress';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -135,10 +136,7 @@ export function QuickFilterStats<K extends string>({
                 <>
                   <span className="t-meta font-medium text-text-muted tabular-nums">{percent}% of {total}</span>
                   <div className="h-1 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800/80">
-                    <div
-                      className={cn('h-full rounded-full transition-all duration-500 ease-out', tile.accentBar)}
-                      style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
-                    />
+                    <BarFill percent={percent} className={tile.accentBar} />
                   </div>
                 </>
               ) : (

@@ -192,7 +192,7 @@ export const CalendarGrid = ({ month, onMonthChange, getDayState, onSelect, onHo
                   onKeyDown={(e) => handleKeyDown(e, day)}
                   className={cn(
                     DAY_HEIGHT,
-                    'w-full text-sm font-display font-medium tabular-nums transition-[color,background-color,scale] duration-150 ease-out active:scale-95 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:z-10 [-webkit-tap-highlight-color:transparent]',
+                    'w-full text-sm font-display font-medium tabular-nums transition-[color,background-color,scale] duration-150 ease-out active:scale-[0.985] outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:z-10 [-webkit-tap-highlight-color:transparent]',
                     roundLeft ? 'rounded-l-lg' : 'rounded-l-none',
                     roundRight ? 'rounded-r-lg' : 'rounded-r-none',
                     disabled ? 'text-text-light/40 cursor-not-allowed' : 'cursor-pointer',

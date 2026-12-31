@@ -1,6 +1,8 @@
 import { CheckSquare } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { BarFill } from '.';
+import { RollingCount } from '../rollingCount';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -43,10 +45,7 @@ export const ChecklistProgressBar = ({ done, total, className, tone = 'auto', ba
         aria-label={`${done} of ${total} done`}
         className={cn("flex-1 bg-surface-hover rounded-full overflow-hidden", thin ? "h-1.5" : "h-2")}
       >
-        <div
-          className={cn("h-full w-full rounded-full origin-left transition-transform duration-500 ease-out", fill)}
-          style={{ transform: `scaleX(${done > 0 ? Math.max(percent, 4) / 100 : 0})` }}
-        />
+        <BarFill percent={done > 0 ? Math.max(percent, 4) : 0} className={fill} />
       </div>
 
       {!bare && (
@@ -56,7 +55,7 @@ export const ChecklistProgressBar = ({ done, total, className, tone = 'auto', ba
             complete ? "text-success" : "text-text-muted"
           )}
         >
-          {done}/{total}
+          <RollingCount value={done} />/{total}
         </span>
       )}
     </div>

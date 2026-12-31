@@ -3,6 +3,7 @@ import { Crown, GripVertical, TriangleAlert } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { Avatar, RoleChip, StateChip } from '../../../components';
+import { liftDragImage } from '../../../lib/liftDragImage';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import type { AdminUser } from '../../../api/admin';
 import { OccupationTag } from '../users/UserBits';
@@ -45,6 +46,7 @@ export const UserRow = memo(({ user, isHead, storeMismatch, onDragStart, onDragE
           'application/json',
           JSON.stringify({ id: user.id, departmentId: user.departmentId, storeId: user.storeId })
         );
+        liftDragImage(e);
         setIsBeingDragged(true);
         onDragStart?.(user);
       }}
@@ -53,7 +55,7 @@ export const UserRow = memo(({ user, isHead, storeMismatch, onDragStart, onDragE
         onDragEnd?.();
       }}
       className={cn(
-        '@container group flex min-h-14 items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent transition-colors duration-200 hover:bg-surface hover:border-border/70',
+        '@container group flex min-h-14 items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent transition-[background-color,border-color,opacity] duration-200 hover:bg-surface hover:border-border/70',
         draggable && 'cursor-grab active:cursor-grabbing',
         isBeingDragged && 'opacity-40',
         className

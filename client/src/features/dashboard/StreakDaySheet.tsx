@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleDashed, Clock3, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Modal } from '../../components';
+import { Button, Modal, BarFill } from '../../components';
 import { formatPct } from '../../lib/percent';
 import { STREAK_LABEL, type StreakDay, type StreakKind } from './useStreak';
 import { dayFixLink, dayState, moduleDayStats, type DayState } from './streakDay';
@@ -92,10 +92,7 @@ export const StreakDaySheet = ({ days, index, goal, kind, userId, today, canSeeH
 
         {day.value !== null && (
           <div className="relative h-2 overflow-hidden rounded-full bg-surface-hover" role="img" aria-label={`Score ${formatPct(day.value)} against a goal of ${goal}%`}>
-            <span
-              className={cn('block h-full rounded-full transition-[width] duration-300 ease-out', state === 'met' || state === 'open' ? 'bg-primary-600' : 'bg-danger')}
-              style={{ width: `${Math.min(100, day.value)}%` }}
-            />
+            <BarFill percent={day.value} className={state === 'met' || state === 'open' ? 'bg-primary-600' : 'bg-danger'} />
             <span className="absolute inset-y-0 w-0.5 bg-text" style={{ left: `${goal}%` }} aria-hidden="true" />
           </div>
         )}
@@ -118,7 +115,7 @@ export const StreakDaySheet = ({ days, index, goal, kind, userId, today, canSeeH
                     <span className="t-card font-display font-bold tabular-nums text-text">{s.pct === null ? '-' : formatPct(s.pct)}</span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-surface-hover">
-                    <span className="block h-full rounded-full bg-primary-600 transition-[width] duration-300 ease-out" style={{ width: `${s.pct ?? 0}%` }} />
+                    <BarFill percent={s.pct ?? 0} className="bg-primary-600" />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <span className="t-meta font-medium text-text-secondary tabular-nums">

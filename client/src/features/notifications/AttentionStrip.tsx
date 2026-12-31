@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { ClipboardCheck, ClipboardList, ListTodo, TicketCheck, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { badgeSummary, useNavBadges, type NavBadgeMap } from '../../components/layout/useNavBadges';
+import { RollingCount } from '../../components/rollingCount';
 
 const SECTIONS: { to: keyof NavBadgeMap; label: string; icon: LucideIcon }[] = [
   { to: '/tasks', label: 'Delegations', icon: ClipboardList },
@@ -37,7 +38,7 @@ export const AttentionStrip = ({ onNavigate }: { onNavigate: () => void }) => {
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{label}</span>
                 <span className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 tabular-nums font-bold text-white', late ? 'bg-danger' : 'bg-primary-600 dark:bg-primary-500')}>
-                  {count > 99 ? '99+' : count}
+                  <RollingCount value={count} max={99} />
                 </span>
                 <span className="sr-only">{late ? 'overdue' : 'pending'}</span>
               </Link>

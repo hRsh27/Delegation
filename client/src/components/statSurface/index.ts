@@ -1,6 +1,6 @@
 export const STAT_SURFACE = 'rounded-2xl bg-surface ring-1 ring-inset ring-border/60';
 
-export const STAT_SURFACE_ACTION = 'cursor-pointer transition-colors duration-200 ease-out hover:bg-surface-hover active:scale-[0.985]';
+export const STAT_SURFACE_ACTION = 'cursor-pointer transition-[color,background-color,border-color,scale] duration-200 ease-out hover:bg-surface-hover active:scale-[0.985]';
 
 export const STAT_SURFACE_SELECTED = 'bg-primary-500/[0.09] ring-primary-500/40 hover:bg-primary-500/[0.12]';
 

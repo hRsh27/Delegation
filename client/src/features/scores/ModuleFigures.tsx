@@ -2,6 +2,7 @@ import { cn } from '@/lib/utils';
 import { SCORE_LABEL } from '../../lib/scoreLabels';
 import { ScorePct } from './ScorePct';
 import { barTone } from './scoresDisplay';
+import { BarFill } from '../../components/progress';
 
 interface ModuleFiguresProps {
   completion: number | null;
@@ -22,7 +23,7 @@ export const ModuleFigures = ({ completion, compliance, onTime }: ModuleFiguresP
           <dt className="truncate t-meta text-text-muted">{f.label}</dt>
           <dd className="t-stat font-display leading-tight"><ScorePct value={f.value} strong /></dd>
           <span className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
-            <span className={cn('block h-full rounded-full transition-[width] duration-500 ease-out', barTone(f.value))} style={{ width: `${f.value === null ? 0 : Math.max(4, Math.min(100, f.value))}%` }} />
+            <BarFill percent={f.value === null ? 0 : Math.max(4, f.value)} className={barTone(f.value)} />
           </span>
         </div>
       ))}

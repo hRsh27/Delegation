@@ -199,7 +199,7 @@ export const ApprovalCoverCard = ({ openRequest = 0 }: { openRequest?: number })
             </p>
           )}
 
-          <Button variant="primary" onClick={submit} isLoading={start.isPending} disabled={!canStart} className="w-full gap-1.5 font-display pointer-coarse:min-h-11 sm:w-fit">
+          <Button variant="primary" onClick={submit} isLoading={start.isPending} isSuccess={start.isSuccess} disabled={!canStart} className="w-full gap-1.5 font-display pointer-coarse:min-h-11 sm:w-fit">
             {!start.isPending && <CalendarClock size={16} aria-hidden="true" />}
             Start cover
           </Button>

@@ -3,7 +3,7 @@ import { Trash2, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
 import { useDeleteTaskChecklistMutation } from './hook';
 import type { TaskChecklist } from '../../api/taskChecklist';
 import { ChecklistItemRow } from './ChecklistItemRow';
-import { useConfirm } from '../../components';
+import { useConfirm, BarFill, RollingCount, Collapse } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 
 export const ChecklistBlock = ({
@@ -65,17 +65,12 @@ export const ChecklistBlock = ({
             </h4>
             <div className="flex items-center gap-2 max-w-[240px]">
               <div className="h-1.5 flex-1 bg-surface-hover rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-700 ease-out ${
-                    isComplete ? 'bg-primary-500' : 'bg-info'
-                  }`}
-                  style={{ width: `${progress}%` }}
-                />
+                <BarFill percent={progress} className={isComplete ? 'bg-primary-500' : 'bg-info'} />
               </div>
               <span className={`t-meta font-bold min-w-8 shrink-0 ${
                 isComplete ? 'text-primary-700 dark:text-primary-300' : 'text-text-muted'
               }`}>
-                {doneCount}/{checklist.items.length}
+                <RollingCount value={doneCount} />/{checklist.items.length}
               </span>
             </div>
           </div>
@@ -95,9 +90,7 @@ export const ChecklistBlock = ({
         )}
       </div>
 
-      <div
-        className={`transition-all duration-300 ease-in-out ${open ? 'opacity-100 max-h-[5000px]' : 'opacity-0 max-h-0 overflow-hidden'}`}
-      >
+      <Collapse open={open}>
         <div className="flex flex-col gap-3 sm:gap-4 p-3 sm:p-4 bg-surface-hover/30">
           {checklist.items.length === 0 && (
             <div className="p-6 sm:p-8 t-meta text-center font-display font-medium text-text-muted bg-surface rounded-xl border border-border">
@@ -114,7 +107,7 @@ export const ChecklistBlock = ({
             />
           ))}
         </div>
-      </div>
+      </Collapse>
     </div>
   );
 };

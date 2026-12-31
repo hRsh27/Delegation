@@ -48,7 +48,7 @@ const PersonButton = ({ node, onOpen, hint }: { node: PersonNode; onOpen: (id: s
   <button
     type="button"
     onClick={() => onOpen(node.id)}
-    className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border/60 bg-surface px-3 py-2 text-left outline-none transition-colors duration-150 hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]"
+    className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border/60 bg-surface px-3 py-2 text-left outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]"
   >
     <Avatar name={fullName(node.user)} src={resolveAvatarUrl(node.user.avatarUrl)} size="sm" />
     <span className="min-w-0 flex-1 truncate t-card font-display font-semibold text-text">{fullName(node.user)}</span>
@@ -59,7 +59,7 @@ const PersonButton = ({ node, onOpen, hint }: { node: PersonNode; onOpen: (id: s
 const WorkRow = ({ to, title, meta, tone }: { to: string; title: string; meta: string; tone?: 'danger' }) => (
   <Link
     to={to}
-    className="flex min-h-11 items-center gap-2 rounded-xl border border-border/60 bg-surface px-3 py-2 outline-none transition-colors duration-150 hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]"
+    className="flex min-h-11 items-center gap-2 rounded-xl border border-border/60 bg-surface px-3 py-2 outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]"
   >
     <span className="min-w-0 flex-1 truncate t-card font-display font-semibold text-text">{title}</span>
     <span className={cn('shrink-0 t-meta font-display font-semibold', tone === 'danger' ? 'text-danger' : 'text-text-muted')}>{meta}</span>

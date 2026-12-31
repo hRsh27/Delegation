@@ -32,7 +32,7 @@ export const MonthDayPicker = ({ value, onChange, maxSelected, disabled, classNa
             onClick={() => toggle(day)}
             className={cn(
               'flex h-11 cursor-pointer select-none items-center justify-center rounded-xl border t-meta font-display font-semibold tabular-nums transition-all duration-150 ease-out',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 pointer-fine:h-9',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 pointer-fine:h-9',
               selected
                 ? 'border-primary-700 bg-primary-700 text-white dark:border-primary-500 dark:bg-primary-500'
                 : 'border-border bg-surface text-text-secondary hover:bg-surface-hover hover:text-text',

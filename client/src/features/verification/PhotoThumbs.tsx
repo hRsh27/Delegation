@@ -48,7 +48,7 @@ export const PhotoThumbs = memo(function PhotoThumbs({ files, label = 'Photo', m
         const src = srcOf(file);
         const alt = file.name ?? `${label} ${i + 1}`;
         if (!isPhoto(file)) {
-          const tileClass = 'flex size-16 sm:size-20 flex-col items-center justify-center gap-1 rounded-lg border border-border/70 bg-surface-hover p-1.5 text-center outline-none transition-[border-color,transform] duration-150 ease-out hover:border-primary-400 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer';
+          const tileClass = 'flex size-16 sm:size-20 flex-col items-center justify-center gap-1 rounded-lg border border-border/70 bg-surface-hover p-1.5 text-center outline-none transition-[border-color,transform,scale] duration-150 ease-out hover:border-primary-400 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer';
           const body = (
             <>
               <FileIcon mimeType={file.mimeType ?? ''} />

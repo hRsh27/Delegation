@@ -5,7 +5,7 @@ import {
   useSetChecklistInstanceItemDoneMutation,
   useUploadChecklistInstanceImagesMutation,
 } from '../hook';
-import { IconChip } from '../../../components';
+import { IconChip, BarFill } from '../../../components';
 import { cn } from '@/lib/utils';
 import { ChecklistItemCardHeader } from './ChecklistItemCardHeader';
 import { ItemCardShell } from './ItemCardShell';
@@ -130,10 +130,7 @@ export const PhotoScoreCard = ({ item, instanceId, canWork, isLocked }: PhotoSco
               aria-label={`Score ${score} of ${scale}`}
               className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-hover"
             >
-              <div
-                className={cn('h-full w-full origin-left rounded-full transition-transform duration-500 ease-out', percent >= 80 ? 'bg-success' : percent >= 50 ? 'bg-primary-500' : 'bg-danger')}
-                style={{ transform: `scaleX(${percent / 100})` }}
-              />
+              <BarFill percent={percent} className={percent >= 80 ? 'bg-success' : percent >= 50 ? 'bg-primary-500' : 'bg-danger'} />
             </div>
             <span className="shrink-0 t-meta font-bold tabular-nums text-text-muted">{score}/{scale} · {percent}%</span>
           </div>

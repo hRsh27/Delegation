@@ -28,7 +28,7 @@ const CLOCK_REFRESH_MS = 30_000;
 const ICON_BUTTON =
   'items-center justify-center size-10 pointer-coarse:size-11 rounded-xl text-text-muted ' +
   'transition-all duration-200 ease-out cursor-pointer ' +
-  'hover:text-text hover:bg-surface-hover active:scale-95 ' +
+  'hover:text-text hover:bg-surface-hover active:scale-[0.985] ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500';
 
 const roleLabel = (role: Role) => ROLE_META[role]?.label ?? role;
@@ -130,7 +130,7 @@ export const AdminHeader = ({ onToggleSidebar, pageLabel, phoneLabel = pageLabel
                 <button
                   title={user.name}
                   aria-label={`Account menu, ${user.name}${user.role ? `, ${roleLabel(user.role)}` : ''}`}
-                  className="flex items-center gap-2.5 h-11 px-1.5 sm:pl-1 sm:pr-2.5 rounded-full text-text-secondary cursor-pointer transition-colors duration-200 hover:bg-surface-hover hover:text-text active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group"
+                  className="flex items-center gap-2.5 h-11 px-1.5 sm:pl-1 sm:pr-2.5 rounded-full text-text-secondary cursor-pointer transition-[color,background-color,border-color,scale] duration-200 hover:bg-surface-hover hover:text-text active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group"
                 >
                   <span className="relative flex items-center justify-center size-8 rounded-full bg-primary-800 dark:bg-primary-600 text-white font-display font-bold t-meta shrink-0">
                     {initials || <User size={14} strokeWidth={2.5} />}

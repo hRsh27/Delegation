@@ -98,7 +98,7 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "relative z-10 data-[state=active]:text-text data-[state=active]:font-semibold data-[state=inactive]:hover:text-text focus-visible:ring-primary-500/50 focus-visible:outline-none focus-visible:ring-2 inline-flex flex-[1_0_auto] items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-display font-medium whitespace-nowrap transition-colors duration-200 ease-in-out disabled:pointer-events-none disabled:opacity-50 cursor-pointer active:scale-[0.97] text-text-muted",
+        "relative z-10 data-[state=active]:text-text data-[state=active]:font-semibold data-[state=inactive]:hover:text-text focus-visible:ring-primary-500/50 focus-visible:outline-none focus-visible:ring-2 inline-flex flex-[1_0_auto] items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-display font-medium whitespace-nowrap transition-[color,background-color,border-color,scale] duration-200 ease-in-out disabled:pointer-events-none disabled:opacity-50 cursor-pointer active:scale-[0.985] text-text-muted",
         className,
       )}
       {...props}

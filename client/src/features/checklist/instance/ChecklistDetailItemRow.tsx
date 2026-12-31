@@ -3,7 +3,7 @@ import { memo, useContext, type ReactElement } from 'react';
 import { AlertTriangle, Camera, Check, Copy, CornerUpLeft, History, ImageOff, MessageSquareText, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ROW_PILL, ROW_PILL_NEUTRAL } from './rowPill';
-import { ActionLabel, IconChip, NoticeBanner, ToggleChip } from '../../../components';
+import { ActionLabel, IconChip, NoticeBanner, ToggleChip, Collapse } from '../../../components';
 import { Switch } from '../../../components/switch';
 import { RetakePhotoPanel } from './RetakePhotoPanel';
 import { itemFlags, photoBreakdown } from './reviewFlags';
@@ -270,15 +270,7 @@ export const DetailItemRow = memo(({
             </div>
           )}
           {selecting && onNoteChange && (
-            <div
-              className={cn(
-                'grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none',
-                showPickedPanel ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
-              )}
-              inert={!showPickedPanel}
-              aria-hidden={!showPickedPanel}
-            >
-            <div className="min-h-0 overflow-hidden">
+            <Collapse open={showPickedPanel}>
             <div className="flex flex-col gap-2 border-t border-border/50 px-3 py-2.5 sm:px-4">
               {hasPhotos && onTogglePhotoOnly && (
                 <label htmlFor={`photo-only-${item.id}`} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 sm:min-h-9 sm:pointer-coarse:min-h-11">
@@ -306,8 +298,7 @@ export const DetailItemRow = memo(({
                 className="field-box"
               />
             </div>
-            </div>
-            </div>
+            </Collapse>
           )}
         </div>
       </div>

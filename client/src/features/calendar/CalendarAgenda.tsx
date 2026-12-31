@@ -79,7 +79,7 @@ export const CalendarAgenda = ({ day, today, items, isPending, onOpenItem, onCre
                     type="button"
                     onClick={() => onCreate(kind)}
                     aria-label={`New ${label.toLowerCase()}`}
-                    className="flex h-11 flex-1 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-surface px-2 t-meta font-display font-semibold text-text-secondary transition-[border-color,color,transform] duration-150 ease-out hover:border-primary-500/40 hover:text-primary-700 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:text-primary-300 pointer-fine:h-9"
+                    className="flex h-11 flex-1 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-surface px-2 t-meta font-display font-semibold text-text-secondary transition-[border-color,color,transform,scale] duration-150 ease-out hover:border-primary-500/40 hover:text-primary-700 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:hover:text-primary-300 pointer-fine:h-9"
                   >
                     <Icon size={14} strokeWidth={2.5} />
                     {label}
@@ -98,7 +98,7 @@ export const CalendarAgenda = ({ day, today, items, isPending, onOpenItem, onCre
                   <button
                     type="button"
                     onClick={() => onOpenItem(item.link)}
-                    className="group flex min-h-14 w-full cursor-pointer touch-manipulation items-center gap-2 rounded-xl px-2 py-2.5 text-left transition-[background-color,transform] duration-150 ease-out hover:bg-surface-hover active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+                    className="group flex min-h-14 w-full cursor-pointer touch-manipulation items-center gap-2 rounded-xl px-2 py-2.5 text-left transition-[background-color,transform,scale] duration-150 ease-out hover:bg-surface-hover active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
                   >
                     <span className="w-16 shrink-0 whitespace-nowrap text-right t-meta font-display font-semibold tabular-nums text-text-muted">
                       {item.allDay ? 'Due' : item.date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })}

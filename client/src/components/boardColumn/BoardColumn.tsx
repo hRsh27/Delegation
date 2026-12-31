@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '../ui/badge';
-import { ColumnCount } from './ColumnCount';
+import { RollingCount } from '../rollingCount';
 import { BOARD_COLUMN_CLASS, BOARD_COLUMN_IDLE, BOARD_COLUMN_OVER } from './boardRow';
 
 interface BoardColumnProps {
@@ -32,7 +32,7 @@ export const BoardColumn = ({ nodeRef, label, noun, count, overdueCount, icon, i
           </span>
         )}
         <h3 className="t-card font-display font-bold text-text leading-tight">{label}</h3>
-        <Badge variant="default" className="min-w-6 justify-center bg-primary-500/10 tabular-nums"><ColumnCount count={count} /></Badge>
+        <Badge variant="default" className="min-w-6 justify-center bg-primary-500/10 tabular-nums"><RollingCount value={count} /></Badge>
       </div>
 
       {overdueCount > 0 && (

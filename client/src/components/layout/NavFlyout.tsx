@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
+import { NavHighlight } from './NavHighlight';
 import { navChild } from './navStyles';
 import { Popover, PopoverAnchor, PopoverContent } from '../ui/popover';
 
@@ -135,6 +136,7 @@ export const NavFlyout = ({ label, headingTo, items, children }: NavFlyoutProps)
           </button>
         ) : (
           <Link key={to} viewTransition to={to} onClick={close} aria-current={active ? 'page' : undefined} className={navChild(active, false)}>
+            {active && <NavHighlight />}
             <span className="truncate">{itemLabel}</span>
           </Link>
         ))}

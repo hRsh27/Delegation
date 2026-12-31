@@ -24,7 +24,7 @@ interface RadioCardsProps<T extends string> {
 const KEY_STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 const CARD_CLASS =
-  'relative flex min-h-14 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border p-2.5 text-left outline-none transition-[border-color,background-color,box-shadow] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/50 disabled:cursor-not-allowed disabled:opacity-50 sm:gap-3 sm:p-3';
+  'relative flex min-h-14 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border p-2.5 text-left outline-none transition-[border-color,background-color,box-shadow,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/50 disabled:cursor-not-allowed disabled:opacity-50 sm:gap-3 sm:p-3';
 
 const CARD_STATE = {
   on: 'border-primary-500 bg-primary-500/6 ring-1 ring-inset ring-primary-500 dark:bg-primary-500/12',

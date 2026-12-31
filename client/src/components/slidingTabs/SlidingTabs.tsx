@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TOGGLE_ITEM, TOGGLE_OFF, TOGGLE_ON, TOGGLE_SIZE_MD, TOGGLE_SIZE_SM, TOGGLE_TRACK, TogglePill } from './toggleStyle';
 import { useInstantChoice } from './useInstantChoice';
+import { RollingCount } from '../rollingCount';
 
 export interface SlidingTabOption<T extends string> {
   value: T;
@@ -73,7 +74,7 @@ export function SlidingTabs<T extends string>({ label, value, options, onChange,
                   )}
                   aria-hidden="true"
                 >
-                  {option.badge > 99 ? '99+' : option.badge}
+                  <RollingCount value={option.badge} max={99} />
                 </span>
               )}
               {Trailing && <Trailing className="size-3.5 shrink-0 opacity-70 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />}

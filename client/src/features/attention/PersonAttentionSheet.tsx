@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, BarChart3, BellRing, CalendarClock, CheckCheck, CircleDot, ClipboardList, MessageCircle, Repeat, Ticket, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../../components/ui/sheet';
-import { Button, DepartmentChip, IconChip, InlineError, NoticeBanner, RoleChip, Skeleton, StoreChip } from '../../components';
+import { Button, DepartmentChip, IconChip, InlineError, NoticeBanner, RoleChip, Skeleton, StoreChip, BarFill } from '../../components';
 import { RadialGauge } from '../../components/radialGauge/RadialGauge';
 import { useIsMobile } from '../../lib/useMediaQuery';
 import { handleQueryRetry } from '../../lib/queryHelpers';
@@ -53,7 +53,7 @@ const MonthStat = ({ label, value }: { label: string; value: number | null | und
     <span className="t-meta font-medium text-text-muted line-clamp-1">{label}</span>
     <span className={cn('t-stat font-display font-bold tabular-nums leading-none', scoreTone(value))}>{pctText(value)}</span>
     <span className="h-1 w-full overflow-hidden rounded-full bg-border/60">
-      <span className={cn('block h-full rounded-full transition-[width] duration-500 ease-out', scoreBar(value))} style={{ width: `${Math.max(0, Math.min(100, value ?? 0))}%` }} />
+      <BarFill percent={value ?? 0} className={scoreBar(value)} />
     </span>
   </div>
 );
@@ -72,7 +72,7 @@ const Section = ({ icon: Icon, title, aside, children }: { icon: LucideIcon; tit
 );
 
 const ROW_BOX = 'flex items-center gap-3 min-h-14 rounded-xl border border-border/60 bg-surface px-3 py-2.5';
-const ROW_LINK = `${ROW_BOX} outline-none transition-colors duration-150 hover:border-primary-300 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40`;
+const ROW_LINK = `${ROW_BOX} outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-primary-300 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40`;
 
 const RowLink = ({ to, open, children }: { to: string; open: boolean; children: ReactNode }) =>
   open ? <Link to={to} viewTransition className={ROW_LINK}>{children}</Link> : <div className={ROW_BOX}>{children}</div>;
@@ -274,7 +274,7 @@ export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetPr
                               </span>
                               <span className="flex items-center gap-2">
                                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-border/60">
-                                  <span className={cn('block h-full rounded-full', r.state === 'missed' ? 'bg-danger' : r.state === 'submitted' ? 'bg-success' : 'bg-primary-500')} style={{ width: `${pct}%` }} />
+                                  <BarFill percent={pct} className={r.state === 'missed' ? 'bg-danger' : r.state === 'submitted' ? 'bg-success' : 'bg-primary-500'} />
                                 </span>
                                 <span className="t-meta font-semibold tabular-nums text-text-secondary">{r.doneItems}/{r.totalItems}</span>
                               </span>
@@ -329,6 +329,7 @@ export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetPr
                 className="h-11 min-w-0 flex-1 pointer-fine:h-10"
                 onClick={() => remind.mutate([d.userId])}
                 isLoading={remind.isPending}
+                isSuccess={remind.isSuccess}
                 disabled={recently || !d.isActive}
               >
                 <BellRing className="size-4" aria-hidden />

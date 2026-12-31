@@ -40,7 +40,7 @@ export const IconGrid = ({ label, icon, solid, onIcon }: IconGridProps) => (
       <Choice key={key} name={name} active={key === icon} onPick={() => onIcon(key)}>
         <span
           className={cn(
-            'flex size-8 items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 ease-out group-active:scale-90',
+            'flex size-8 items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 ease-out group-active:scale-[0.985]',
             key === icon ? cn('text-white', solid) : 'text-text-secondary group-hover:bg-surface-hover group-hover:text-text',
           )}
         >
@@ -68,7 +68,7 @@ export const LabelStylePicker = ({ color, icon, onColor, onIcon }: LabelStylePic
           <Choice key={c.key} name={c.name} active={c.key === color} onPick={() => onColor(c.key)}>
             <span
               className={cn(
-                'flex size-6 items-center justify-center rounded-full text-white transition-[scale,box-shadow] duration-150 ease-out group-hover:scale-110 group-active:scale-95',
+                'flex size-6 items-center justify-center rounded-full text-white transition-[scale,box-shadow] duration-150 ease-out group-hover:scale-110 group-active:scale-[0.985]',
                 c.dot,
                 c.key === color && 'ring-2 ring-primary-600 ring-offset-2 ring-offset-surface dark:ring-primary-300',
               )}

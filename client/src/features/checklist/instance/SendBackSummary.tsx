@@ -83,7 +83,7 @@ export const SendBackSummary = ({ instance, now, showLockNote, onGoTo }: SendBac
                     type="button"
                     onClick={() => onGoTo(item)}
                     className={cn(
-                      'group flex w-full cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 text-left outline-none transition-colors duration-150 ease-out active:scale-[0.995] focus-visible:ring-2 focus-visible:ring-primary-500/40',
+                      'group flex w-full cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 text-left outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
                       done ? 'border-border/50 bg-surface-hover/30 hover:border-border-hover' : 'border-danger/25 bg-danger/[0.03] hover:border-danger/45',
                     )}
                   >

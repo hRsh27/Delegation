@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { RollingCount } from '../rollingCount';
 
 interface CountBadgeProps {
   count: number;
@@ -22,7 +23,7 @@ export const CountBadge = ({ count, max = 9, tone = 'brand', className, label }:
         className,
       )}
     >
-      {count > max ? `${max}+` : count}
+      <RollingCount value={count} max={max} />
     </span>
   );
 };
