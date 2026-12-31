@@ -2,14 +2,16 @@ import { memo } from 'react';
 import { Check, CornerUpLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { NUM_CLASS, TABLE_FRAME_CLASS, TD_CLASS, TD_STICKY_CLASS, TH_CLASS, TH_CORNER_CLASS, TR_CLASS, activateOnKey } from '../../components/dataTable';
+import { HodLateLine } from '../../components';
 import { haptic } from '../../lib/haptics';
+import { useSharedNow } from '../../lib/useSharedNow';
 import { complianceToneClass, formatDateTime } from '../checklist/checklistDisplay';
 import { filledByText, standInOf } from '../checklist/standIn';
 import { FULL_DATE, parseAt } from './decisionDisplay';
 import type { ResponseState } from './responseState';
 import { issueLabel, scoreOf } from './runFacts';
 import { StateTag } from './StateTag';
-import type { ChecklistRow } from './verificationModel';
+import { hodWaitOfRow, type ChecklistRow } from './verificationModel';
 
 const ICON_BUTTON = 'flex size-9 pointer-coarse:size-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40';
 // A phone is too narrow to keep the name pinned and still read the other columns.
@@ -33,6 +35,7 @@ interface ResponsesTableProps {
 
 /** One checklist's responses as rows: which checklist, where, which date, who filled it, how it scored and what was decided. */
 export const ResponsesTable = memo(function ResponsesTable({ name, storeName, lines, onOpen, onApprove, onSendBack }: ResponsesTableProps) {
+  const now = useSharedNow();
   const anyPending = lines.some((line) => line.state === 'pending');
   return (
     <div className={TABLE_FRAME_CLASS}>
@@ -58,6 +61,7 @@ export const ResponsesTable = memo(function ResponsesTable({ name, storeName, li
             const score = Math.round(scoreOf(risk));
             const issue = issueLabel(risk);
             const checkedAt = instance.verifiedAt ? parseAt(instance.verifiedAt) : null;
+            const hodWait = state === 'pending' ? hodWaitOfRow(row, now) : null;
             const decided = state === 'approved' || state === 'sent_back';
             return (
               <tr key={id} data-queue-row={state === 'pending' ? id : undefined} tabIndex={0} onClick={() => onOpen(id)} onKeyDown={activateOnKey(() => onOpen(id))} className={TR_CLASS}>
@@ -68,7 +72,12 @@ export const ResponsesTable = memo(function ResponsesTable({ name, storeName, li
                 <td className={cn(TD_CLASS, 'whitespace-nowrap tabular-nums')}>{instance.submittedAt ? formatDateTime(instance.submittedAt) : '–'}</td>
                 <td className={cn(TD_CLASS, NUM_CLASS, 'font-display font-bold', complianceToneClass(score))}>{score}%</td>
                 <td className={cn(TD_CLASS, 'whitespace-nowrap', issue ? 'text-text' : 'text-text-muted')}>{issue ?? 'None'}</td>
-                <td className={TD_CLASS}><StateTag state={state} /></td>
+                <td className={TD_CLASS}>
+                  <div className="flex flex-col items-start gap-1">
+                    <StateTag state={state} />
+                    {hodWait && <HodLateLine wait={hodWait} className="whitespace-nowrap" />}
+                  </div>
+                </td>
                 <td className={cn(TD_CLASS, 'whitespace-nowrap')} title={decided && checkedAt ? FULL_DATE.format(checkedAt) : undefined}>{(decided && instance.verifiedByName) || '–'}</td>
                 {anyPending && (
                   <td className={cn(TD_CLASS, 'w-28 py-1')} onClick={(e) => e.stopPropagation()}>

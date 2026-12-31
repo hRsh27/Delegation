@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { CheckCircle2, SearchX, ShieldCheck } from 'lucide-react';
-import { Button, EmptyState, PageHeader, SearchField, ViewToggle } from '../../../components';
+import { Button, EmptyState, HodLateBanner, PageHeader, SearchField, ViewToggle } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { useUrlText } from '../../../lib/useUrlText';
 import { isHeadRole } from '../../../lib/departmentHead';
@@ -27,7 +27,9 @@ import { useViewSwap } from '@/lib/useViewSwap';
 
 const NO_INSTANCES: ChecklistInstance[] = [];
 
-const OLDEST_FIRST: ChecklistFilters = { q: '', store: null, dept: null, person: null, age: 'any', attention: false, sort: 'oldest', group: 'date' };
+const OLDEST_FIRST: ChecklistFilters = { q: '', store: null, dept: null, person: null, age: 'any', attention: false, hodLate: false, sort: 'oldest', group: 'date' };
+
+const HOD_LATE = 'hod-late';
 
 const isPill = (value: string | null): value is ApprovalPill => value === 'old' || value === 'attention';
 
@@ -47,10 +49,11 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
   const [params, setParams] = useSearchParams();
   const search = params.get('q') ?? '';
   const show = params.get('show');
+  const onlyHodLate = show === HOD_LATE;
   const pill: ApprovalPill = isPill(show) ? show : 'waiting';
   const [layout, setLayout] = useApprovalLayout('board');
   const { stageRef, swapView } = useViewSwap(layout, setLayout);
-  const byChecklist = pill === 'waiting' && params.get('by') !== 'date';
+  const byChecklist = pill === 'waiting' && !onlyHodLate && params.get('by') !== 'date';
   const patch = useCallback((change: Record<string, string>) => setParams((prev) => {
     const next = new URLSearchParams(prev);
     for (const [key, value] of Object.entries(change)) if (value) next.set(key, value); else next.delete(key);
@@ -62,12 +65,12 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
   const clearFilters = useCallback(() => patch({ q: '', show: '' }), [patch]);
 
   const filters = useMemo<ChecklistFilters>(
-    () => ({ ...OLDEST_FIRST, q: search, age: pill === 'old' ? '1' : 'any', attention: pill === 'attention' }),
-    [search, pill],
+    () => ({ ...OLDEST_FIRST, q: search, age: pill === 'old' ? '1' : 'any', attention: pill === 'attention', hodLate: onlyHodLate }),
+    [search, pill, onlyHodLate],
   );
-  const { rows, counts } = useVisibleChecklistRows(allRows, filters, hiddenIds, now);
+  const { rows, counts, hodLate } = useVisibleChecklistRows(allRows, filters, hiddenIds, now);
   const { sections, toggleSection, showWholeSection } = useChecklistSections(rows, 'date');
-  const filtersActive = !!search || pill !== 'waiting';
+  const filtersActive = !!search || pill !== 'waiting' || onlyHodLate;
   const { bulk, approveClean } = useBulkApprove({ hold, release, refresh });
   const approveSectionClean = useCallback((section: ChecklistSection) => approveClean(section.cleanIds, filtersActive, section), [approveClean, filtersActive]);
   const cleanIds = useMemo(() => rows.filter((row) => row.risk.clean).map((row) => row.id), [rows]);
@@ -133,7 +136,7 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
           <div className="flex min-w-0 items-center justify-between gap-2 lg:justify-start">
             {byChecklist
               ? <h2 className="t-section font-display font-bold text-text lg:sr-only">Checklists</h2>
-              : <ApprovalPills counts={query.isPending ? null : counts} active={pill} onPick={pickPill} />}
+              : <ApprovalPills counts={query.isPending ? null : counts} active={onlyHodLate ? null : pill} onPick={pickPill} />}
             <div className="flex shrink-0 items-center gap-2">
               {byChecklist && <ViewToggle iconOnly shortcuts={false} tabs={BOARD_LAYOUTS} value={layout} onChange={swapView} storageKey={LAYOUT_KEY.board} />}
               <ChecklistGroupSwitch value={byChecklist ? 'checklist' : 'date'} onChange={changeView} byDepartment={false} />
@@ -141,6 +144,13 @@ export const ChecklistApprovals = ({ embedded = false }: { embedded?: boolean })
           </div>
         </div>
       )}
+
+      <HodLateBanner
+        counts={hodLate}
+        one="checklist"
+        many="checklists"
+        action={{ label: onlyHodLate ? 'Show all' : 'Show them', onClick: () => patch({ show: onlyHodLate ? '' : HOD_LATE }) }}
+      />
 
       {byChecklist && <div ref={stageRef} className="relative"><ApprovalBoard search={search} layout={layout} /></div>}
 

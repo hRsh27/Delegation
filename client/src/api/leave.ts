@@ -26,6 +26,8 @@ export interface LeaveEntry {
   openTickets: number;
   openDelegations: number;
   mine: boolean;
+  /** Undecided, and the department has an HOD who can decide it. */
+  awaitsHod: boolean;
   canDecide: boolean;
   canRemove: boolean;
 }
