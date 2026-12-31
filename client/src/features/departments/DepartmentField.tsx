@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { Building2, ChevronDown, Plus, X } from 'lucide-react';
 import { PickerShell } from '../../components/dateTime/PickerShell';
 import { OptionList, type ListOption } from '../../components/dropdown/OptionList';
@@ -25,6 +25,8 @@ interface DepartmentFieldProps {
   className?: string;
   /** What it is for, when a screen has several: "Department for Cashier". */
   label?: string;
+  /** The phone forms open the list from a row of their own, as a plain sheet. Ticks are handed over once, when it closes. */
+  trigger?: ReactElement;
 }
 
 export const DepartmentTile = ({ name, size }: { name: string | null; size: 'sm' | 'md' }) => (
@@ -41,9 +43,11 @@ export const DepartmentTile = ({ name, size }: { name: string | null; size: 'sm'
 );
 
 export const DepartmentField = ({
-  id, value = '', onChange, selectedIds = [], onChangeMany, multiple = false, departments, isLoading = false, disabled = false, noneLabel, onCreateNew, peopleCount, className, label,
+  id, value = '', onChange, selectedIds = [], onChangeMany, multiple = false, departments, isLoading = false, disabled = false, noneLabel, onCreateNew, peopleCount, className, label, trigger: rowTrigger,
 }: DepartmentFieldProps) => {
+  const plain = !!rowTrigger;
   const [open, setOpen] = useState(false);
+  const [draftIds, setDraftIds] = useState<string[] | null>(null);
   const { data: stores } = useStoresQuery();
   const storeName = useMemo(() => new Map((stores ?? []).map((s) => [s.id, s.name])), [stores]);
 
@@ -54,6 +58,18 @@ export const DepartmentField = ({
   const pickedList = activeIds.map((pid) => byId.get(pid)).filter((d): d is Department => !!d);
   const picked = pickedList[0];
   const extraCount = pickedList.length - 1;
+
+  const tickedIds = draftIds ?? activeIds;
+  const changeOpen = (next: boolean) => {
+    if (plain && multiple) {
+      if (next) setDraftIds(activeIds);
+      else if (draftIds) {
+        if (draftIds.join() !== activeIds.join()) onChangeMany?.(draftIds);
+        setDraftIds(null);
+      }
+    }
+    setOpen(next);
+  };
 
   const options = useMemo<ListOption[]>(
     () => [
@@ -72,7 +88,9 @@ export const DepartmentField = ({
       setOpen(false);
       return;
     }
-    onChangeMany?.(activeIds.includes(pid) ? activeIds.filter((x) => x !== pid) : [...activeIds, pid]);
+    const next = tickedIds.includes(pid) ? tickedIds.filter((x) => x !== pid) : [...tickedIds, pid];
+    if (plain) setDraftIds(next);
+    else onChangeMany?.(next);
   };
 
   const peopleWord = (departmentId: string) => {
@@ -177,22 +195,32 @@ export const DepartmentField = ({
     </button>
   );
 
+  const shownOptions = plain
+    ? options.map((o) => ({
+        ...o,
+        lead: undefined,
+        hint: activeIds.includes(o.value) && peopleWord(o.value) ? `${peopleWord(o.value)} on this` : o.hint,
+        note: tickedIds.length > 1 && tickedIds[0] === o.value ? 'Main team' : undefined,
+      }))
+    : options;
+
   const list = (
     <OptionList
+      lined={plain}
       multiple={multiple}
-      options={options}
-      selected={multiple ? activeIds : [value]}
+      options={shownOptions}
+      selected={multiple ? tickedIds : [value]}
       isLoading={isLoading}
       emptyText="No departments yet"
       searchable
-      searchPlaceholder="Search departments…"
+      searchPlaceholder={plain ? 'Search teams…' : 'Search departments…'}
       onToggle={toggle}
       topActions={onCreateNew ? [{
         key: 'create',
         label: 'New department',
         icon: Plus,
         tone: 'primary' as const,
-        onSelect: () => { setOpen(false); onCreateNew(); },
+        onSelect: () => { changeOpen(false); onCreateNew(); },
       }] : undefined}
     />
   );
@@ -202,12 +230,14 @@ export const DepartmentField = ({
       bare
       list
       open={open}
-      onOpenChange={setOpen}
-      trigger={trigger}
+      onOpenChange={changeOpen}
+      trigger={rowTrigger ?? trigger}
+      plain={plain}
+      subtitle={plain && multiple ? 'The first team you tick is the main one.' : undefined}
       title={label ?? (multiple ? 'Choose departments' : 'Choose a department')}
       sheetFooter={multiple && (
-        <Button variant="primary" onClick={() => setOpen(false)} className="w-full h-11 font-display">
-          {activeIds.length ? `Done, ${activeIds.length} selected` : 'Done'}
+        <Button variant="primary" onClick={() => changeOpen(false)} className="w-full h-11 font-display">
+          {!tickedIds.length ? 'Done' : plain ? `Done, ${tickedIds.length} ${tickedIds.length === 1 ? 'team' : 'teams'}` : `Done, ${tickedIds.length} selected`}
         </Button>
       )}
     >
@@ -215,7 +245,7 @@ export const DepartmentField = ({
     </PickerShell>
   );
 
-  return multiple ? (
+  return multiple && !plain ? (
     <div className="flex w-full min-w-0 flex-col gap-1.5">
       {picker}
       {chips}
