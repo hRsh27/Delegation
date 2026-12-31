@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { Check, CornerUpLeft } from 'lucide-react';
 import { Button, Textarea, ToggleChip } from '../../../components';
+import { SEND_BACK_CLASS } from '../../../components/detailActions/decisionLook';
 import { cn } from '@/lib/utils';
 import { QUICK_REASONS, hasReason, toggleReason } from './sendBackNote';
 
@@ -26,11 +27,11 @@ export const ReviewActions = ({ onSendBack, onApprove, busy, approving, pickedCo
     <Button
       size="sm"
       variant="outline"
-      className={cn('border-danger/30 text-danger hover:bg-danger/10 hover:border-danger/50 hover:text-danger', stretch && 'flex-1 sm:flex-none')}
+      className={cn(pickedCount > 0 ? 'border-danger/40 text-danger hover:border-danger/60 hover:bg-danger/10 hover:text-danger' : SEND_BACK_CLASS, stretch && 'flex-1 sm:flex-none')}
       disabled={busy}
       onClick={onSendBack}
     >
-      <CornerUpLeft size={14} aria-hidden />
+      <CornerUpLeft aria-hidden />
       {pickedCount > 0 ? (
         <>
           Send back <span className="sm:hidden">({pickedCount})</span>
@@ -41,13 +42,14 @@ export const ReviewActions = ({ onSendBack, onApprove, busy, approving, pickedCo
     </Button>
     <Button
       size="sm"
-      className={cn('bg-success-strong text-white hover:bg-success-strong/90 hover:text-white', stretch && 'flex-1 sm:flex-none')}
+      variant="success"
+      className={cn(stretch && 'flex-1 sm:flex-none')}
       disabled={busy || pickedCount > 0}
       title={pickedCount > 0 ? 'Untick the questions first, or send them back' : undefined}
       isLoading={approving}
       onClick={onApprove}
     >
-      {!approving && <Check size={14} aria-hidden />}
+      {!approving && <Check aria-hidden />}
       {approveLabel}
       {showKeys && !approving && <Key>A</Key>}
     </Button>

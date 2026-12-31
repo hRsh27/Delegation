@@ -50,11 +50,12 @@ export const UnclaimedTicketRow = ({ ticket, now, departmentName }: UnclaimedTic
         <span className={WORK_META_CLASS} title={meta}>{meta}</span>
       </button>
 
-      <div className="flex items-center border-t border-border/50 pt-3 sm:justify-end">
+      <div className="mt-auto flex items-center border-t border-border/50 pt-3">
         <Button
+          size="sm"
           variant={late ? 'primary' : 'outline'}
           onClick={() => setGiving(true)}
-          className="gap-1.5 font-display transition-all duration-200 ease-out max-sm:h-11 max-sm:w-full"
+          className="w-full font-display"
         >
           <UserPlus size={16} aria-hidden="true" />
           {holder ? 'Give to someone else' : 'Give to someone'}

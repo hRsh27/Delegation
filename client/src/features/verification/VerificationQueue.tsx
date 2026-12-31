@@ -4,7 +4,7 @@ import { useGoBack } from '../../lib/historyBack';
 import { setHeaderBack } from '../../components/layout/headerBack';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { Button, EmptyState, HodLateBanner, ViewToggle } from '../../components';
+import { Button, EmptyState, ViewToggle } from '../../components';
 import { Breadcrumbs } from '../../components/breadcrumbs';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useTicketsByStatusQuery } from '../tickets/hook';
@@ -21,6 +21,7 @@ import { BOARD_LAYOUTS, LAYOUT_KEY, useApprovalLayout } from './approvalLayout';
 import { ApprovalList } from './ApprovalList';
 import { ApprovalPills, type ApprovalPill } from './ApprovalPills';
 import { ApprovalHistory } from './ApprovalHistory';
+import { HodLateNotice } from './HodLateNotice';
 import { QueueToolbar } from './QueueToolbar';
 import { QueueTabBar } from './QueueTabBar';
 import { taskWaitingSince, ticketWaitingSince } from './sectionStats';
@@ -107,8 +108,8 @@ export const VerificationQueue = () => {
   const changeView = useCallback((group: ChecklistView) => patch(group === 'checklist' ? { group, dept: null, person: null, age: 'any', attention: false, hodLate: false } : { group }), [patch]);
 
   const refresh = useRefreshAfterDecision();
-  const { heldIds, hiddenIds, leavingIds, schedule, hold, release } = useDeferredDecisions({ afterSaved: refresh });
-  const { rows: visibleRows, counts: pillCounts, hodLate } = useVisibleChecklistRows(allRows, filters, hiddenIds, now);
+  const { heldIds, schedule, hold, release } = useDeferredDecisions({ afterSaved: refresh });
+  const { rows: visibleRows, counts: pillCounts, hodLate } = useVisibleChecklistRows(allRows, filters, heldIds, now);
   const { sections, openRows, toggleSection, showWholeSection } = useChecklistSections(visibleRows, filters.group);
 
   const canSeeDecided = viewer?.role !== 'APPROVAL_MANAGER';
@@ -118,6 +119,7 @@ export const VerificationQueue = () => {
     [decisionsQuery.data],
   );
 
+  const filterKey = [params.q, params.store, params.dept, params.person, params.age, params.attention, params.hodLate, params.sort, view].join('|');
   const filtersActive = !!(params.q.trim() || params.store || params.dept || params.person || params.age !== 'any' || params.attention || params.hodLate);
   const clearFilters = useCallback(() => patch({ q: '', store: null, dept: null, person: null, age: 'any', attention: false, hodLate: false }), [patch]);
 
@@ -285,7 +287,7 @@ export const VerificationQueue = () => {
     const { openId } = latest.current;
     if (openId && ids.includes(openId)) showRun(null);
   }, [showRun]);
-  const { bulk, approveMany, approveClean } = useBulkApprove({ hold, release, refresh, onStart: closeIfApproved });
+  const { bulk, atOnce, approveMany, approveClean } = useBulkApprove({ hold, release, refresh, onStart: closeIfApproved });
   const approveAllClean = useCallback(() => approveClean(cleanRows.map((r) => r.id), filtersActive), [approveClean, cleanRows, filtersActive]);
   const approveEverything = useCallback(() => {
     const withHod = visibleRows.filter(({ instance }) => instance.approvalStage === 'HOD').length;
@@ -330,7 +332,8 @@ export const VerificationQueue = () => {
   const bulkCount = viewer?.role === 'ADMIN' ? 0 : approvesEverything ? visibleRows.length : cleanRows.length;
   const approveAction = showChecklists && bulkCount > 0 ? (
     <Button
-      className="shrink-0 bg-success-strong text-white hover:bg-success-strong/90 hover:text-white h-10 pointer-coarse:h-12"
+      variant="success"
+      className="shrink-0 pointer-coarse:h-12"
       disabled={!!bulk}
       isLoading={!!bulk}
       onClick={() => void (approvesEverything ? approveEverything() : approveAllClean())}
@@ -378,7 +381,7 @@ export const VerificationQueue = () => {
   if (openRow && detailOpen) {
     const fromPerson = visibleRows.filter((r) => personKeyOf(r) === personKeyOf(openRow));
     return (
-      <div className="view-enter flex flex-col gap-3 sm:gap-4 pt-2.5 w-full max-w-4xl lg:max-w-none mx-auto">
+      <div className="flex flex-col gap-3 sm:gap-4 pt-2.5 w-full max-w-4xl lg:max-w-none mx-auto">
         <button type="button" onClick={closeRun} className={cn(BACK_BUTTON, 'w-fit max-md:hidden')}>
           <ArrowLeft size={16} aria-hidden />
           Back to list
@@ -394,7 +397,7 @@ export const VerificationQueue = () => {
   }
 
   return (
-    <div className="view-enter flex flex-col gap-3 sm:gap-4 pt-2.5 w-full max-w-(--container-width) mx-auto">
+    <div className="flex flex-col gap-3 sm:gap-4 pt-2.5 w-full max-w-(--container-width) mx-auto">
       <div className="flex items-center justify-between gap-3 max-sm:hidden">
         <button type="button" onClick={goBack} className={cn(BACK_BUTTON, 'max-md:hidden')}>
           <ArrowLeft size={16} aria-hidden />
@@ -422,7 +425,7 @@ export const VerificationQueue = () => {
       )}
 
       {showChecklists && (
-        <HodLateBanner
+        <HodLateNotice
           counts={hodLate}
           one="checklist"
           many="checklists"
@@ -468,7 +471,7 @@ export const VerificationQueue = () => {
       {showChecklists && !showBoard && (
         <ApprovalList
           sections={sections}
-          leavingIds={leavingIds}
+          listKey={`${filterKey}|${atOnce}`}
           activeId={isDesktop ? activeId : null}
           groupedByDay={view === 'date'}
           acrossDepartments
@@ -498,6 +501,7 @@ export const VerificationQueue = () => {
           departmentId={params.dept}
           departmentNameOf={departmentNameOf}
           filtersActive={filtersActive}
+          filterKey={filterKey}
           hideEmpty={nothingHere}
           failed={ticketTaskFailed}
           onRetry={retryAll}

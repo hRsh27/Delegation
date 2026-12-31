@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CalendarClock, CalendarOff, Info, Plus, UserCheck, UserMinus, X } from 'lucide-react';
-import { Button, Collapse, Combobox, DateRangePicker, InlineError, Input, NoticeBanner, Skeleton, StatePill, type ComboboxOption, type DateRangeValue, type StatePillTone } from '../../components';
+import { Button, Collapse, Combobox, DateRangePicker, InlineError, Input, NoticeBanner, SmoothShow, StatePill, type ComboboxOption, type DateRangeValue, type StatePillTone } from '../../components';
 import { underName } from '../../components/userMultiSelect/people';
 import { ROLE_LABEL } from '../admin/roleBadge';
 import { endOfDay } from '../../lib/dateRange';
@@ -117,7 +117,7 @@ export const ApprovalCoverCard = ({ openRequest = 0 }: { openRequest?: number })
             <CalendarClock size={18} strokeWidth={2.25} />
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex flex-wrap items-center gap-2">
+            <span className="flex min-h-6 flex-wrap items-center gap-2">
               <h2 id={titleId} className="t-card font-display font-bold text-text">Approval cover</h2>
               {state && <StatePill tone={state.tone} label={state.label} />}
             </span>
@@ -138,29 +138,27 @@ export const ApprovalCoverCard = ({ openRequest = 0 }: { openRequest?: number })
           )}
         </header>
 
-        {cover.isPending ? (
-          <Skeleton className="h-16 rounded-xl" />
-        ) : cover.isError ? (
-          <InlineError message="We couldn't load your covers." onRetry={() => void cover.refetch()} />
-        ) : (
-          <>
-            {received.length > 0 && (
-              <ul className="flex flex-col gap-2" aria-label="People you are covering">
-                {received.map((row) => (
-                  <CoverLine key={row.id} row={row} mine={false} onStop={(id) => stop.mutate(id)} stopping={stop.isPending && stop.variables === row.id} />
-                ))}
-              </ul>
-            )}
-            {given.length > 0 && (
-              <ul className="flex flex-col gap-2" aria-label="People covering for you">
-                {given.map((row) => (
-                  <CoverLine key={row.id} row={row} mine onStop={(id) => stop.mutate(id)} stopping={stop.isPending && stop.variables === row.id} />
-                ))}
-              </ul>
-            )}
-          </>
-        )}
+        {cover.isError && <InlineError message="We couldn't load your covers." onRetry={() => void cover.refetch()} />}
       </div>
+
+      <SmoothShow show={received.length > 0 || given.length > 0}>
+        <div className="flex flex-col gap-4 pt-4">
+          {received.length > 0 && (
+            <ul className="flex flex-col gap-2" aria-label="People you are covering">
+              {received.map((row) => (
+                <CoverLine key={row.id} row={row} mine={false} onStop={(id) => stop.mutate(id)} stopping={stop.isPending && stop.variables === row.id} />
+              ))}
+            </ul>
+          )}
+          {given.length > 0 && (
+            <ul className="flex flex-col gap-2" aria-label="People covering for you">
+              {given.map((row) => (
+                <CoverLine key={row.id} row={row} mine onStop={(id) => stop.mutate(id)} stopping={stop.isPending && stop.variables === row.id} />
+              ))}
+            </ul>
+          )}
+        </div>
+      </SmoothShow>
 
       <Collapse open={open} id={formId}>
         <div className="flex flex-col gap-4 pt-4">

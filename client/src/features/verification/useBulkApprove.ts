@@ -12,6 +12,9 @@ export interface BulkProgress {
   total: number;
 }
 
+/** A bigger batch leaves the list at once, so the page never moves dozens of cards. */
+const MOVE_AT_MOST = 12;
+
 interface Options extends Pick<ReturnType<typeof useDeferredDecisions>, 'hold' | 'release'> {
   refresh: ReturnType<typeof useRefreshAfterDecision>;
   onStart?: (ids: string[]) => void;
@@ -44,5 +47,5 @@ export const useBulkApprove = ({ hold, release, refresh, onStart }: Options) => 
     });
   }, [approveMany]);
 
-  return { bulk, approveMany, approveClean };
+  return { bulk, atOnce: !!bulk && bulk.total > MOVE_AT_MOST, approveMany, approveClean };
 };

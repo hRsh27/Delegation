@@ -1,12 +1,16 @@
 import { memo } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, InlineError, Skeleton, Collapse } from '../../components';
+import { Button, InlineError, LoadIn, Skeleton, SmoothCards, SmoothShow } from '../../components';
 import { ApprovalCard } from './ApprovalCard';
 import { CARD_GRID, SECTION_BOX } from './cardGrid';
 import { ShowRest } from './ShowRest';
 import type { ChecklistSection } from './checklistSections';
 import type { ShownSection } from './useChecklistSections';
+import type { ChecklistRow } from './verificationModel';
+
+const sectionKey = (section: ShownSection) => section.key;
+const rowKey = (row: ChecklistRow) => row.id;
 
 const SKELETON_TITLES = ['w-2/3', 'w-1/2', 'w-3/5', 'w-2/5', 'w-1/2', 'w-2/3', 'w-3/5', 'w-1/2', 'w-2/5'];
 
@@ -57,7 +61,7 @@ const SectionHeader = ({ section, busy, onToggle, onApproveClean }: SectionHeade
         <Button
           size="sm"
           variant="ghost"
-          className="shrink-0 text-success hover:bg-success/10 hover:text-success pointer-coarse:h-11"
+          className="shrink-0 text-success hover:bg-success/10 hover:text-success"
           disabled={busy}
           onClick={() => onApproveClean(section)}
           aria-label={`Approve ${cleanIds.length} with no issues from ${[label, detail].filter(Boolean).join(', ')}`}
@@ -71,7 +75,8 @@ const SectionHeader = ({ section, busy, onToggle, onApproveClean }: SectionHeade
 
 interface ApprovalListProps {
   sections: ShownSection[];
-  leavingIds: ReadonlySet<string>;
+  /** Changes with the filters, so only a decided run moves and a filtered list is simply there. */
+  listKey: string;
   activeId: string | null;
   /** Runs under a day heading name their department and store; runs under a department heading name their day. */
   groupedByDay: boolean;
@@ -95,40 +100,46 @@ interface ApprovalListProps {
 
 /** Runs waiting for approval, grouped by day or department. PC, department heads and Admin all use this list. */
 export const ApprovalList = memo(function ApprovalList({
-  sections, leavingIds, activeId, groupedByDay, acrossDepartments, busy, isPending, loadFailed, onRetry, remaining, hasMore, isFetchingMore, onLoadMore, onToggleSection, onShowSection, onApproveClean, onOpen, onApprove, onSendBack,
+  sections, listKey, activeId, groupedByDay, acrossDepartments, busy, isPending, loadFailed, onRetry, remaining, hasMore, isFetchingMore, onLoadMore, onToggleSection, onShowSection, onApproveClean, onOpen, onApprove, onSendBack,
 }: ApprovalListProps) {
   if (isPending) return <ApprovalListSkeleton />;
   if (loadFailed) return <InlineError message="We couldn't load the checklists waiting for review. Check your connection and try again." onRetry={onRetry} />;
   return (
-    <div className="flex min-w-0 flex-col gap-3 md:gap-4">
-      {sections.map((section) => {
-        const { key, label, detail, open, shown, rows } = section;
-        return (
-          <section key={key} aria-label={[label, detail].filter(Boolean).join(', ')} className={SECTION_BOX}>
-            <SectionHeader section={section} busy={busy} onToggle={onToggleSection} onApproveClean={onApproveClean} />
-            <Collapse lazy open={open} className="md:-mt-2">
-              <ul className={cn(CARD_GRID, 'md:pt-2')}>
-                {shown.map((row) => (
-                  <ApprovalCard
-                    key={row.id}
-                    row={row}
-                    active={row.id === activeId}
-                    leaving={leavingIds.has(row.id)}
-                    showDepartment={groupedByDay && acrossDepartments}
-                    showStore={groupedByDay}
-                    showPeriod={!groupedByDay}
-                    showStage={acrossDepartments}
-                    onOpen={onOpen}
-                    onApprove={onApprove}
-                    onSendBack={onSendBack}
-                  />
-                ))}
-              </ul>
-              <ShowRest hidden={rows.length - shown.length} onShow={() => onShowSection(key)} />
-            </Collapse>
-          </section>
-        );
-      })}
+    <LoadIn className="relative flex min-w-0 flex-col">
+      <SmoothCards key={listKey} items={sections} cardKey={sectionKey}>
+        {(section) => {
+          const { key, label, detail, open, shown, rows } = section;
+          return (
+            <div className="pb-3 md:pb-4">
+              <section aria-label={[label, detail].filter(Boolean).join(', ')} className={SECTION_BOX}>
+                <SectionHeader section={section} busy={busy} onToggle={onToggleSection} onApproveClean={onApproveClean} />
+                <SmoothShow show={open} className="md:-mt-2">
+                  <div className="flex flex-col md:gap-2 md:pt-2">
+                    <ul className={CARD_GRID}>
+                      <SmoothCards as="li" items={shown} cardKey={rowKey}>
+                        {(row) => (
+                          <ApprovalCard
+                            row={row}
+                            active={row.id === activeId}
+                            showDepartment={groupedByDay && acrossDepartments}
+                            showStore={groupedByDay}
+                            showPeriod={!groupedByDay}
+                            showStage={acrossDepartments}
+                            onOpen={onOpen}
+                            onApprove={onApprove}
+                            onSendBack={onSendBack}
+                          />
+                        )}
+                      </SmoothCards>
+                    </ul>
+                    <ShowRest hidden={rows.length - shown.length} onShow={() => onShowSection(key)} />
+                  </div>
+                </SmoothShow>
+              </section>
+            </div>
+          );
+        }}
+      </SmoothCards>
       {hasMore && (
         <div className="flex flex-col items-center gap-1.5">
           <Button variant="outline" size="sm" isLoading={isFetchingMore} onClick={onLoadMore} className="pointer-coarse:h-11">
@@ -137,6 +148,6 @@ export const ApprovalList = memo(function ApprovalList({
           <p className="text-center t-meta font-display text-text-muted">Sorting and filters work on the checklists loaded so far.</p>
         </div>
       )}
-    </div>
+    </LoadIn>
   );
 });

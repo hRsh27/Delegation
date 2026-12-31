@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Check, Loader2, CheckCircle2, SearchX, ChevronRight, Inbox } from 'lucide-react';
+import { Check, CheckCircle2, SearchX, ChevronRight, Inbox } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button, EmptyState, InlineError, Skeleton, useConfirm } from '../../components';
+import { Button, EmptyState, InlineError, LoadIn, Skeleton, SmoothCards, useConfirm } from '../../components';
 import { WORK_CARD_CLASS, WORK_CARD_TITLE_CLASS, WORK_META_CLASS, WorkPill } from '../../components/workCard';
 import { cn } from '@/lib/utils';
 import { approveTaskRun, approveTicketRun, rejectTaskRun, rejectTicketRun, type ChecklistCorrection } from './decisionRequests';
@@ -15,6 +15,8 @@ import { SectionTitle as SectionHeading } from './SectionTitle';
 import { summarize, taskWaitingSince, ticketWaitingSince } from './sectionStats';
 import type { Ticket } from '../../api/ticket';
 import type { Task } from '../../api/task';
+
+const idOf = (item: { id: string }) => item.id;
 
 interface DepartmentGroup {
   id: string;
@@ -83,6 +85,8 @@ interface TicketTaskQueueProps {
   departmentId: string | null;
   departmentNameOf: (id: string | null) => string;
   filtersActive: boolean;
+  /** Changes with the filters, so only a decided card moves. */
+  filterKey: string;
   /** The page shows one empty state for every list, so this list stays quiet when empty. */
   hideEmpty?: boolean;
   failed: { tickets: boolean; tasks: boolean };
@@ -104,7 +108,7 @@ interface TicketTaskQueueProps {
 }
 
 export const TicketTaskQueue = ({
-  tab, tickets: allTickets, tasks: allTasks, isPending, departmentId, departmentNameOf, filtersActive, hideEmpty = false, failed, onRetry, onShowAll, onOpenDepartment, onClearDepartment, onClearFilters,
+  tab, tickets: allTickets, tasks: allTasks, isPending, departmentId, departmentNameOf, filtersActive, filterKey, hideEmpty = false, failed, onRetry, onShowAll, onOpenDepartment, onClearDepartment, onClearFilters,
   now, personNameById, decisions, refresh, layout,
 }: TicketTaskQueueProps) => {
   const compact = layout === 'list';
@@ -249,9 +253,9 @@ export const TicketTaskQueue = ({
         {groups.length === 0 ? emptyState : (
           <section className="flex flex-col gap-3" aria-label="Tickets and delegations by department">
             <SectionTitle title="Tickets and delegations by department" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+            <LoadIn className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
               {groups.map((g) => <DepartmentGroupCard key={g.id} group={g} now={now} onOpen={onOpenDepartment} />)}
-            </div>
+            </LoadIn>
           </section>
         )}
       </>
@@ -274,15 +278,15 @@ export const TicketTaskQueue = ({
       {selectableIds.length > 0 && (
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button size="sm" variant="ghost" onClick={toggleSelectAll}>{allSelected ? 'Clear selection' : 'Select all'}</Button>
-          <Button
+          {selectedCount > 0 && <Button
             size="sm"
-            className="bg-success-strong text-white hover:bg-success-strong/90 hover:text-white"
-            disabled={selectedCount === 0 || bulkApproving}
+            variant="success"
+            isLoading={bulkApproving}
             onClick={bulkApprove}
           >
-            {bulkApproving ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Check size={14} aria-hidden />}
-            Approve {selectedCount > 0 ? `${selectedCount} selected` : 'selected'}
-          </Button>
+            {!bulkApproving && <Check aria-hidden />}
+            Approve {selectedCount} selected
+          </Button>}
         </div>
       )}
 
@@ -291,9 +295,8 @@ export const TicketTaskQueue = ({
           <SectionHeading section="tickets" stats={ticketStats} now={now} />
           <div className={ROW_GRID[layout]}>
             {visibleTickets.length === 0 && !ticketsFailed && <div className="col-span-full"><EmptyState size="compact" icon={CheckCircle2} tone="success" title="No tickets waiting here" /></div>}
-            {visibleTickets.map((t) => (
-              <TicketRow
-                key={t.id}
+            <SmoothCards key={`${selectionKey}|${filterKey}`} items={visibleTickets} cardKey={idOf}>
+              {(t) => <TicketRow
                 ticket={t}
                 now={now}
                 departmentName={t.departmentId ? departmentNameOf(t.departmentId) : null}
@@ -304,8 +307,8 @@ export const TicketTaskQueue = ({
                 onToggleSelect={toggleSelect}
                 compact={compact}
                 asCard={!compact}
-              />
-            ))}
+              />}
+            </SmoothCards>
           </div>
         </section>
       )}
@@ -315,9 +318,8 @@ export const TicketTaskQueue = ({
           <SectionHeading section="delegations" stats={taskStats} now={now} />
           <div className={ROW_GRID[layout]}>
             {visibleTasks.length === 0 && !tasksFailed && <div className="col-span-full"><EmptyState size="compact" icon={CheckCircle2} tone="success" title="No delegations waiting here" /></div>}
-            {visibleTasks.map((t) => (
-              <TaskRow
-                key={t.id}
+            <SmoothCards key={`${selectionKey}|${filterKey}`} items={visibleTasks} cardKey={idOf}>
+              {(t) => <TaskRow
                 task={t}
                 now={now}
                 departmentName={t.departmentId ? departmentNameOf(t.departmentId) : null}
@@ -328,8 +330,8 @@ export const TicketTaskQueue = ({
                 onToggleSelect={toggleSelect}
                 compact={compact}
                 asCard={!compact}
-              />
-            ))}
+              />}
+            </SmoothCards>
           </div>
         </section>
       )}

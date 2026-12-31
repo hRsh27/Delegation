@@ -1,12 +1,12 @@
 import { useAuth } from '../../context/AuthContext';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { TicketForm } from '../tickets/TicketForm';
-import { Check, CornerUpLeft, TicketPlus, ShieldCheck, Ticket as TicketIcon, CheckSquare, ChevronDown, AlertTriangle, Paperclip, UserRound, MoreHorizontal, PanelRightOpen, type LucideIcon } from 'lucide-react';
-import { Button, Dropdown, IconChip, PriorityChip, DepartmentChip, Collapse } from '../../components';
+import { Check, CornerUpLeft, TicketPlus, ShieldCheck, Ticket as TicketIcon, CheckSquare, ChevronDown, AlertTriangle, Paperclip, UserRound, PanelRightOpen, type LucideIcon } from 'lucide-react';
+import { Collapse, DepartmentChip, IconChip, PriorityChip, SmoothShow } from '../../components';
+import { DecisionButtons, MoreButton } from '../../components/detailActions';
 import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WorkPill, type WorkPillTone } from '../../components/workCard';
-import { haptic } from '../../lib/haptics';
 import { taskCode } from '../tasks/taskDisplay';
-import { DecisionButtons, ROW_LINK, ROW_META, ROW_SURFACE, ROW_TITLE, WaitingTag } from './rowParts';
+import { ROW_LINK, ROW_META, ROW_SURFACE, ROW_TITLE, WaitingTag } from './rowParts';
 import { CorrectionDialog } from './CorrectionDialog';
 import { previewCorrectionItems, type CorrectionItem, type SendBackPayload } from './correctionItems';
 import { useReviewDraft } from './useReviewDraft';
@@ -120,6 +120,9 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
   const complete = summary && summary.total > 0 && summary.done === summary.total && summary.missingPhotos === 0;
   const attentionNeeded = summary && summary.total > 0 && (summary.done < summary.total || summary.missingPhotos > 0);
 
+  /** Known only from the summary: without one the button stays, since there may be a checklist. */
+  const hasChecklist = summary?.total !== 0;
+
   const correctionDialog = (
     <CorrectionDialog
       items={correctionItems}
@@ -180,47 +183,25 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
         )}
         <EvidenceStrip files={evidence} />
 
-        <button type="button" aria-expanded={expanded} onClick={onToggleExpanded} className={ROW_LINK}>
-          <ChevronDown size={16} aria-hidden className={cn('transition-transform duration-150', expanded && 'rotate-180')} />
-          {expanded ? 'Hide checklist' : 'Check the checklist'}
-        </button>
-        <Collapse lazy open={expanded} className="-mt-3">
+        {hasChecklist && (
+          <button type="button" aria-expanded={expanded} onClick={onToggleExpanded} className={ROW_LINK}>
+            <ChevronDown size={16} aria-hidden className={cn('transition-transform duration-150', expanded && 'rotate-180')} />
+            {expanded ? 'Hide checklist' : 'Check the checklist'}
+          </button>
+        )}
+        <SmoothShow show={expanded} className="-mt-3">
           <div className="pt-3"><div className="border-t border-border/50 pt-3">{preview(flagForCorrection)}</div></div>
-        </Collapse>
+        </SmoothShow>
 
-        <div role="group" aria-label={`Actions for ${title}`} className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 border-t border-border/50 pt-3 sm:flex sm:justify-end">
-          <Dropdown
-            align="start"
+        <div role="group" aria-label={`Actions for ${title}`} className="mt-auto flex items-center gap-2 border-t border-border/50 pt-3">
+          <MoreButton
             title={title}
             items={[
               { label: 'Open details', icon: PanelRightOpen, onClick: onOpen },
               ...(raiseTicketFrom ? [{ label: 'Raise a ticket about it', icon: TicketPlus, onClick: () => setRaising(true) }] : []),
             ]}
-            trigger={
-              <button
-                type="button"
-                aria-label={`More for ${title}`}
-                className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border/70 text-text-secondary outline-none transition-colors duration-150 ease-out hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:mr-auto"
-              >
-                <MoreHorizontal size={18} aria-hidden="true" />
-              </button>
-            }
           />
-          <Button
-            variant="outline"
-            onClick={() => { haptic('tap'); startCorrection(); }}
-            className="h-11 gap-1.5 border-danger/30 font-display text-danger transition-all duration-200 ease-out hover:border-danger/50 hover:bg-danger/10 hover:text-danger"
-          >
-            <CornerUpLeft size={16} aria-hidden="true" />
-            Send back
-          </Button>
-          <Button
-            onClick={() => { haptic('tap'); onApprove(); }}
-            className="h-11 gap-1.5 bg-success-strong font-display text-white transition-all duration-200 ease-out hover:bg-success-strong/90 hover:text-white"
-          >
-            <Check size={16} aria-hidden="true" />
-            <span className="truncate">{approveLabel}</span>
-          </Button>
+          <DecisionButtons className="flex-1" onSendBack={startCorrection} onApprove={onApprove} approveLabel={approveLabel.startsWith('Approve now') ? 'Approve now' : 'Approve'} approveHint={approveLabel} />
         </div>
 
         {raising && raiseTicket}
