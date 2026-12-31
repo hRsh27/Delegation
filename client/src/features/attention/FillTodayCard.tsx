@@ -10,7 +10,7 @@ const MAX_REMIND = 300;
 
 const PARTS: readonly { key: TodayGroup; word: string; bar: string }[] = [
   { key: 'filled', word: 'filled', bar: 'bg-vivid-green' },
-  { key: 'started', word: 'started', bar: 'bg-primary-500' },
+  { key: 'started', word: 'started', bar: 'bg-vivid-pending' },
   { key: 'missed', word: 'past the deadline', bar: 'bg-vivid-red' },
   { key: 'notStarted', word: 'not started', bar: 'bg-border-hover' },
   { key: 'opensLater', word: 'open later', bar: 'bg-border' },
