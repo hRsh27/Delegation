@@ -609,3 +609,96 @@ describe("audits", () => {
         })
     })
 })
+
+describe("a PC on audits", () => {
+    const answer = (who: keyof typeof ids, itemId: string, payload: Record<string, unknown>) => call(who, "patch", `/checklist-instance-items/${itemId}`).send(payload)
+    const yes = { isDone: true, booleanAnswer: "YES" }
+    const submitAs = (who: keyof typeof ids, runId: string) => call(who, "patch", `/checklist-instances/${runId}/submit`)
+
+    it("changes answers, submits for the people on it and corrects it after, like an admin", async () => {
+        const run = await runOf(await create({ scoringMode: "POINTS" }))
+        const items = await itemsOf(run.id)
+        for (const item of items) expect((await answer("worker", item.id, yes)).status).toBe(200)
+        expect((await answer("pc", items[0]!.id, { isDone: false })).status).toBe(200)
+        expect((await answer("pc", items[0]!.id, yes)).status).toBe(200)
+        expect((await submitAs("pc", run.id)).status).toBe(200)
+
+        expect((await answer("worker", items[0]!.id, { isDone: true, booleanAnswer: "NO" })).status).toBe(403)
+        expect((await answer("pc", items[0]!.id, { isDone: true, booleanAnswer: "NO" })).status).toBe(200)
+        expect((await itemsOf(run.id))[0]).toMatchObject({ booleanAnswer: "NO", isDone: true })
+    })
+
+    it("leaves a checklist, and an audit a PC fills, to others", async () => {
+        const checklist = await runOf(await create())
+        for (const item of await itemsOf(checklist.id)) expect((await answer("worker", item.id, yes)).status).toBe(200)
+        expect((await submitAs("pc", checklist.id)).status).toBe(403)
+
+        const own = await runOf(await create({ scoringMode: "POINTS", assigneeIds: [ids.pc] }))
+        const [first, ...rest] = await itemsOf(own.id)
+        for (const item of [first!, ...rest]) expect((await answer("pc", item.id, yes)).status).toBe(200)
+        expect((await submitAs("pc", own.id)).status).toBe(200)
+        expect((await answer("pc", first!.id, { isDone: true, booleanAnswer: "NO" })).status).toBe(403)
+    })
+
+    it("removes old audits but never a checklist, and an admin can bring them back", async () => {
+        const [auditId, checklistId] = [await create({ scoringMode: "POINTS" }), await create()]
+        const [audit, checklist] = [await runOf(auditId), await runOf(checklistId)]
+        const filter = { definitionIds: [auditId, checklistId], kind: "checklists" }
+
+        const listed = async (who: "admin" | "pc", kind = "") => ((await call(who, "get", `/checklist-instances/admin/test-runs/checklists${kind}`)).body.data as { id: string }[]).map((c) => c.id).filter((id) => filter.definitionIds.includes(id))
+        expect((await listed("admin")).sort()).toEqual([auditId, checklistId].sort())
+        expect(await listed("admin", "?kind=audits")).toEqual([auditId])
+        expect(await listed("pc", "?kind=checklists")).toEqual([auditId])
+
+        expect((await call("worker", "post", "/checklist-instances/admin/test-runs/preview").send(filter)).status).toBe(403)
+        expect((await call("admin", "post", "/checklist-instances/admin/test-runs/preview").send(filter)).body.data).toMatchObject({ total: 1 })
+        const preview = (await call("pc", "post", "/checklist-instances/admin/test-runs/preview").send(filter)).body.data as { total: number; sample: { id: string }[] }
+        expect(preview.sample.map((r) => r.id)).toEqual([audit.id])
+        expect((await call("pc", "post", "/checklist-instances/admin/test-runs/delete").send({ ...filter, expectedCount: 1, reason: "Test audits" })).status).toBe(200)
+        expect(await runOf(auditId)).toBeUndefined()
+        expect((await runOf(checklistId)).id).toBe(checklist.id)
+
+        expect((await call("pc", "post", `/checklist-instances/${audit.id}/restore`)).status).toBe(403)
+        expect((await call("admin", "post", `/checklist-instances/${audit.id}/restore`)).status).toBe(200)
+        expect((await call("pc", "delete", `/checklist-instances/${checklist.id}`).send({ reason: "Not mine" })).status).toBe(403)
+        expect((await call("pc", "delete", `/checklist-instances/${audit.id}`).send({ reason: "Filled twice" })).status).toBe(200)
+    })
+})
+
+describe("the missed list", () => {
+    const missedOn = async (day: string, extra: Record<string, unknown>) => {
+        const run = await runOf(await create(extra))
+        const at = new Date(`${day}T00:00:00.000Z`)
+        await db.update(checklistInstances).set({ periodStart: at, periodEnd: new Date(at.getTime() + 86_400_000), periodKey: day }).where(eq(checklistInstances.id, run.id))
+        return run
+    }
+    // Two workdays in one month, far enough back to have closed.
+    const [older, newer] = ["2026-09-08", "2026-09-10"]
+    const read = async (who: keyof typeof ids, from: string, to: string) => call(who, "get", `/checklist-instances/missed?from=${from}&to=${to}&limit=100`)
+
+    it("shows Admin and PC what nobody filled, by due day, and nothing that was filled", async () => {
+        const audit = await missedOn(newer, { scoringMode: "POINTS", recurrence: "WEEKLY" })
+        const checklist = await missedOn(older, {})
+        const filled = await missedOn(newer, { scoringMode: "POINTS" })
+        await db.update(checklistInstanceItems).set({ isDone: true }).where(eq(checklistInstanceItems.instanceId, filled.id))
+        await db.update(checklistInstances).set({ verificationStatus: "APPROVED", submittedAt: new Date(`${newer}T06:00:00Z`) }).where(eq(checklistInstances.id, filled.id))
+
+        const { data, meta } = (await read("pc", "2026-09-01", "2026-09-30")).body as { data: { id: string; assigneeNames: string[]; doneItems: number; totalItems: number }[]; meta: { days: { day: string; missed: number }[] } }
+        const mine = data.filter((run) => [audit.id, checklist.id, filled.id].includes(run.id))
+        expect(mine.map((run) => run.id)).toEqual([audit.id, checklist.id])
+        expect(mine[0]).toMatchObject({ scoringMode: "POINTS", assigneeNames: ["worker"], doneItems: 0, totalItems: 3 })
+        expect(meta.days.map((d) => d.day)).toEqual([newer, older])
+        expect((await read("admin", older, older)).body.meta.days).toEqual([{ day: older, missed: 1 }])
+        expect((await read("worker", older, newer)).status).toBe(403)
+        expect((await read("admin", "2026-01-01", "2026-09-30")).status).toBe(400)
+    })
+
+    it("shows it under one checklist's responses to those who see every store", async () => {
+        const run = await missedOn(orgLocalDate(Date.now() - 8 * 86_400_000), { scoringMode: "POINTS", recurrence: "WEEKLY" })
+        const path = `/checklist-instances/approvals/checklists/${run.definitionId}?storeId=${storeId}&days=30&status=missed`
+        const seen = (await call("pc", "get", path)).body
+        expect(seen.meta).toMatchObject({ total: 1, counts: { total: 0, missed: 1 } })
+        expect(seen.data.map((r: { id: string }) => r.id)).toEqual([run.id])
+        expect((await call("worker", "get", path)).body).toMatchObject({ data: [], meta: { total: 0 } })
+    })
+})

@@ -1,3 +1,6 @@
+export const CLEANUP_KINDS = ["checklists", "audits"] as const
+export type CleanupKind = (typeof CLEANUP_KINDS)[number]
+
 const DAY_MS = 86_400_000
 
 export const dayRange = (fromDate?: string, toDate?: string): { from?: Date; to?: Date } => ({

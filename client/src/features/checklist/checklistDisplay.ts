@@ -187,8 +187,11 @@ const toMinutes = (time: string): number => {
   return hours * 60 + minutes;
 };
 
+/** Waits until it is submitted, however late that is. One with late days closes after them, as an audit does. */
+export const neverCloses = (instance: Pick<InstanceWindow, 'staysOpen' | 'lateDays'>): boolean => !!instance.staysOpen && !instance.lateDays;
+
 export const instanceClosing = (instance: InstanceWindow): number => {
-  if (instance.staysOpen) return NEVER_CLOSES_MS;
+  if (neverCloses(instance)) return NEVER_CLOSES_MS;
   const deadline = instanceDeadline(instance);
   if (instance.lateDays) return deadline + instance.lateDays * DAY_MS;
   if (!instance.lateUntilTime || !instance.cutoffTime) return deadline;
@@ -199,9 +202,9 @@ export const instanceClosing = (instance: InstanceWindow): number => {
 export const isInstanceInLateWindow = (instance: InstanceWindow, isComplete: boolean, now: number = Date.now()): boolean =>
   (!!instance.lateUntilTime || !!instance.lateDays || !!instance.staysOpen) && !isComplete && instanceDeadline(instance) <= now && now < instanceClosing(instance);
 
-/** When a late run stops taking answers. Nothing for one that stays open until it is submitted. */
+/** When a late run stops taking answers. Nothing for one that waits until it is submitted. */
 export const instanceLateUntilLabel = (instance: InstanceWindow): string | null => {
-  if (instance.staysOpen) return null;
+  if (neverCloses(instance)) return null;
   if (instance.lateDays) return `the end of ${formatDayMonthUtc(new Date(new Date(instance.periodStart).getTime() + instance.lateDays * DAY_MS))}`;
   return instance.lateUntilTime ? formatClockTime(instance.lateUntilTime) : null;
 };

@@ -1,4 +1,6 @@
 import type { Role } from '../../../api/auth';
+import type { ChecklistInstance } from '../../../api/checklistInstances';
+import { isPointsScored } from '../pointsScore';
 
 export interface AnswerRights {
   readonly anyRun: boolean;
@@ -23,3 +25,7 @@ const BY_ROLE: Readonly<Partial<Record<Role, AnswerRights>>> = {
 
 export const answerRightsOf = (role: Role | string | null | undefined): AnswerRights =>
   BY_ROLE[role as Role] ?? NONE;
+
+/** Admin and PC fill, submit and correct any audit as its own people do. One a PC fills is left to the others. */
+export const worksOnAudit = (role: Role | string | null | undefined, run: Pick<ChecklistInstance, 'scoringMode' | 'coordinatorRun'>): boolean =>
+  isPointsScored(run) && (role === 'ADMIN' || (role === 'PC' && !run.coordinatorRun));

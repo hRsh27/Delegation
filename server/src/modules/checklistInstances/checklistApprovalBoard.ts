@@ -6,9 +6,10 @@ import { isAdminOrPc } from "../../utils/roles.js"
 import { approvalCoverService } from "../approvalCover/approvalCover.service.js"
 import { headLooksAfterRunSql } from "./checklistHeadDepartments.js"
 import { buildMeta, countInstances, dayStartUtc, hydrateInstances, isHod, notAuditExpr, paginate, parentNotDeletedExpr, pendingApprovalScope } from "./checklistInstanceShared.js"
+import { missedRunSql } from "./checklistMissedList.js"
 import { addDays, orgLocalDate } from "./checklistReportRange.js"
 
-export type ApprovalResponseStatus = "pending" | "approved" | "sent_back"
+export type ApprovalResponseStatus = "pending" | "approved" | "sent_back" | "missed"
 
 export interface ApprovalCounts {
     total: number
@@ -16,6 +17,9 @@ export interface ApprovalCounts {
     approved: number
     sentBack: number
 }
+
+/** `missed` is never part of `total`: nothing came in. */
+export type ResponseCounts = ApprovalCounts & { missed: number }
 
 const RESPONDED = ["PENDING_APPROVAL", "APPROVED", "REJECTED"] as const
 
@@ -48,7 +52,7 @@ const scopeOf = async (user: AccessTokenPayload, days: number) => {
         or(gte(checklistInstances.periodStart, from), gte(checklistInstances.submittedAt, from), waiting),
         visible && or(visible, waiting),
     )
-    return { waiting, responded }
+    return { from, waiting, responded }
 }
 
 const countsOf = (waiting: SQL) => ({
@@ -88,20 +92,24 @@ interface ResponsesQuery {
 /** One checklist's responses at one store, latest date first. The counts always cover every status. */
 export const approvalResponses = async (user: AccessTokenPayload, definitionId: string, { storeId, days, status, page, limit }: ResponsesQuery) => {
     const paging = paginate(page, limit)
-    const { waiting, responded } = await scopeOf(user, days)
-    const all = and(responded, eq(checklistInstances.definitionId, definitionId), eq(checklistInstances.storeId, storeId))
-    const byStatus: Record<ApprovalResponseStatus, SQL> = {
+    const { from, waiting, responded } = await scopeOf(user, days)
+    const here = and(eq(checklistInstances.definitionId, definitionId), eq(checklistInstances.storeId, storeId))
+    const all = and(responded, here)
+    // Only those who look after every store are told what was never sent in.
+    const missed = isAdminOrPc(user.role) ? and(missedRunSql, here, gte(checklistInstances.periodStart, from)) : undefined
+    const byStatus: Record<Exclude<ApprovalResponseStatus, "missed">, SQL> = {
         pending: waiting,
         approved: eq(checklistInstances.verificationStatus, "APPROVED"),
         sent_back: eq(checklistInstances.verificationStatus, "REJECTED"),
     }
-    const where = status ? and(all, byStatus[status]) : all
+    const where = status === "missed" ? (missed ?? sql`FALSE`) : status ? and(all, byStatus[status]) : all
 
-    const [[counts], [checklist], total, rows] = await Promise.all([
+    const [[counts], missedCount, [checklist], total, rows] = await Promise.all([
         db.select(countsOf(waiting)).from(checklistInstances).where(all),
+        missed ? countInstances(missed) : 0,
         db.select({ name: checklistDefinitions.name, storeName: stores.name })
             .from(checklistDefinitions)
-            .innerJoin(checklistInstances, and(eq(checklistInstances.definitionId, checklistDefinitions.id), all))
+            .innerJoin(checklistInstances, and(eq(checklistInstances.definitionId, checklistDefinitions.id), or(all, missed)))
             .innerJoin(stores, eq(stores.id, checklistInstances.storeId))
             .limit(1),
         countInstances(where),
@@ -118,6 +126,6 @@ export const approvalResponses = async (user: AccessTokenPayload, definitionId: 
     const mineIds = new Set(mine.map((row) => row.id))
     return {
         data: runs.map((run) => ({ ...run, canDecide: mineIds.has(run.id) })),
-        meta: { ...buildMeta(paging, total), checklist: checklist ?? null, counts: counts satisfies ApprovalCounts | undefined },
+        meta: { ...buildMeta(paging, total), checklist: checklist ?? null, counts: counts && ({ ...counts, missed: missedCount } satisfies ResponseCounts) },
     }
 }

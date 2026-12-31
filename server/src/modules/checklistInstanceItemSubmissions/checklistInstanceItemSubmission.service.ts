@@ -51,7 +51,7 @@ export const assertPersonPhotosEditable = async (submission: { isDone: boolean; 
 export const assertSubmissionRunEditable = async (instanceId: string, user: AccessTokenPayload) => {
     const [instance] = await db.select({ verificationStatus: checklistInstances.verificationStatus, scoringMode: checklistInstances.scoringMode, verifiedAt: checklistInstances.verifiedAt })
         .from(checklistInstances).where(eq(checklistInstances.id, instanceId)).limit(1)
-    if (instance) assertInstanceEditable(instance, user)
+    if (instance) await assertInstanceEditable({ ...instance, id: instanceId }, user)
     await assertRunOpenForUser(instanceId, user)
 }
 
@@ -166,7 +166,7 @@ export const checklistInstanceItemSubmissionService = {
         await assertSubmissionRunEditable(item.instanceId, user)
 
         // The same rule as any other answer: whoever fills the run may change their mind until they submit it.
-        const run = { verificationStatus: instance.verificationStatus, assigneeIds: fillersOf(assigneeIds, user) }
+        const run = { verificationStatus: instance.verificationStatus, scoringMode: instance.scoringMode, assigneeIds: fillersOf(assigneeIds, user) }
         const assertMayReopen = (current: { isDone: boolean; isNotApplicable: boolean }) => {
             if (!isDone && current.isDone && !canReopenItem(current, user, run)) {
                 throw AppError.forbidden("This check is already submitted. Only an admin can reopen it.")

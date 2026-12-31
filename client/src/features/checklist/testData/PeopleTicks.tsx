@@ -7,13 +7,14 @@ import { plural } from '../checklistDisplay';
 const SHOWN_FIRST = 12;
 
 interface PeopleTicksProps {
+  noun: 'audit' | 'run';
   people: readonly CleanupPerson[];
   excluded: ReadonlySet<string>;
   onChange: (excluded: ReadonlySet<string>) => void;
 }
 
 /** Everyone whose runs would go. Unticking a person keeps theirs. */
-export const PeopleTicks = ({ people, excluded, onChange }: PeopleTicksProps) => {
+export const PeopleTicks = ({ noun, people, excluded, onChange }: PeopleTicksProps) => {
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? people : people.slice(0, SHOWN_FIRST);
   const picked = people.filter((p) => !excluded.has(p.id)).length;
@@ -29,8 +30,8 @@ export const PeopleTicks = ({ people, excluded, onChange }: PeopleTicksProps) =>
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col">
-          <h2 className="t-card font-display font-bold text-text">Whose runs <span className="font-medium tabular-nums text-text-muted">{picked} of {people.length}</span></h2>
-          <p className="t-meta text-text-muted">Untick anyone whose runs should stay.</p>
+          <h2 className="t-card font-display font-bold text-text">Whose {noun}s <span className="font-medium tabular-nums text-text-muted">{picked} of {people.length}</span></h2>
+          <p className="t-meta text-text-muted">Untick anyone whose {noun}s should stay.</p>
         </div>
         <Button type="button" variant="ghost" size="sm" className="shrink-0 pointer-coarse:h-11" onClick={() => onChange(allPicked ? new Set(people.map((p) => p.id)) : new Set())}>
           {allPicked ? 'Untick all' : 'Tick all'}
@@ -54,7 +55,7 @@ export const PeopleTicks = ({ people, excluded, onChange }: PeopleTicksProps) =>
                 <SelectMark selected={on} />
                 <Avatar name={p.name} size="sm" />
                 <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium leading-snug text-text">{p.name}{p.isActive ? '' : ' (left)'}</span>
-                <span className="shrink-0 t-meta tabular-nums text-text-muted">{plural(p.runs, 'run')}</span>
+                <span className="shrink-0 t-meta tabular-nums text-text-muted">{plural(p.runs, noun)}</span>
               </button>
             </li>
           );

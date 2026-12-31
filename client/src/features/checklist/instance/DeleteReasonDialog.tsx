@@ -14,13 +14,15 @@ interface DeleteReasonDialogProps {
   onClose: () => void;
 }
 
-/** Asks why before runs are deleted for good. The reason goes to the audit log. */
+/** Asks why before runs are deleted. The reason goes to the audit log. */
 export const DeleteReasonDialog = ({ title, description, confirmLabel, placeholder, isDeleting, onDelete, onClose }: DeleteReasonDialogProps) => {
   const reasonId = useId();
   const [text, setText] = useState('');
   const reason = text.trim();
   return (
     <Modal
+      // Its step in the browser history goes first, so the page can leave as soon as the delete is done.
+      closeOnBack={!isDeleting}
       open
       onClose={() => { if (!isDeleting) onClose(); }}
       title={title}

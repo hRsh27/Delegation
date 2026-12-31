@@ -4,6 +4,8 @@ export type ApprovalStage = 'HOD' | 'PC';
 
 interface Approver extends DepartmentLead {
   id: string;
+  /** Standing in for someone who is away. */
+  isCover?: boolean;
 }
 
 interface ApprovalTicket {
@@ -14,6 +16,8 @@ interface ApprovalTicket {
   approvalStage?: ApprovalStage | null;
   reviewers?: { id: string }[];
   completionPendingDepartmentIds?: string[];
+  /** The PC has the final word on every delegation, their own work included. Not so on a ticket. */
+  pcApprovesOwn?: boolean;
 }
 
 export const stageOf = (ticket: Pick<ApprovalTicket, 'approvalStage'>): ApprovalStage => ticket.approvalStage ?? 'PC';
@@ -34,6 +38,7 @@ export const canApproveTicket = (users: Approvers, ticket: ApprovalTicket): bool
 const canApproveAs = (user: Approver | null | undefined, ticket: ApprovalTicket): boolean => {
   if (!user) return false;
   if (user.role === 'ADMIN') return true;
+  if (user.role === 'PC' && ticket.pcApprovesOwn && !user.isCover) return stageOf(ticket) === 'PC';
   if (ticket.assigneeId === user.id || ticket.assigneeIds?.includes(user.id)) return false;
   if (stageOf(ticket) === 'HOD') {
     if (ticket.completionPendingDepartmentIds?.length) {
@@ -67,6 +72,7 @@ export const taskApprovalSubject = (task: {
   assigneeId: task.assigneeId,
   assigneeIds: [...(task.assigneeId ? [task.assigneeId] : []), ...(task.additionalAssigneeIds ?? [])],
   approvalStage: task.approvalStage ?? null,
+  pcApprovesOwn: true,
   reviewers: task.reviewers,
   completionPendingDepartmentIds: (task.departmentApprovals ?? []).filter((a) => a.completion === 'pending').map((a) => a.departmentId),
 });

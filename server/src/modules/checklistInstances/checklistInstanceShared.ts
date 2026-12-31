@@ -20,7 +20,7 @@ import { groupBy } from "../../utils/groupBy.js"
 import { accessoriesForPerson, inListOrder, loadAuditLists } from "./auditLists.js"
 import { approvalCoverService } from "../approvalCover/approvalCover.service.js"
 import { CAN_VERIFY_BY_ROLE, coverCanVerify } from "./checklistVerifyRules.js"
-import { assertCoordinatorRunReviewer, coordinatorAssigneeIds, coordinatorRunSql } from "./checklistCoordinatorRun.js"
+import { assertCoordinatorRunReviewer, coordinatorAssigneeIds, coordinatorRunSql, isCoordinatorRun } from "./checklistCoordinatorRun.js"
 import { type ChecklistItem, type ItemValueInput } from "./checklistItemValidators.js"
 import { dropScoreCache } from "../scores/scoreCache.js"
 import { eq, and, or, inArray, isNull, asc, sql, gt, lt, type SQL } from "drizzle-orm"
@@ -29,7 +29,7 @@ import { AppError } from "../../utils/AppError.js"
 import { notificationService } from "../notifications/notification.service.js"
 import { ticketService } from "../tickets/ticket.service.js"
 import { notIdleHolidayRunSql } from "../scores/offDayRules.js"
-import { closedBeforeTodayExpr, closedFromPastDayExpr, closedWithinADaySql, currentRunSql, missedInstanceIds, localNowSql, runDeadlineSql } from "./checklistMissedRun.js"
+import { closedBeforeTodayExpr, closedFromPastDayExpr, closedWithinADaySql, currentRunSql, missedInstanceIds, localNowSql, neverClosesSql, runDeadlineSql } from "./checklistMissedRun.js"
 import { headClosingMs, hasRunDeadlinePassed, isRunEnded, runClosingMs, runPhase } from "./checklistRunEnd.js"
 import { completedAsHeadSql, waitsForHeadSql, runFillerIds } from "./checklistHeadAccess.js"
 import { headDepartmentIdsOf, headLooksAfterRunSql } from "./checklistHeadDepartments.js"
@@ -41,7 +41,7 @@ import { orgLocalDate, addDays, utcSql, asOrgDay } from "./checklistReportRange.
 import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { clockParts } from "../../utils/clock.js"
 import { runEarlyDays } from "../checklistDefinitions/lateWindow.js"
-import { isFinishedOnMarks, runNoun } from "./runNoun.js"
+import { isAuditRun, isFinishedOnMarks, runNoun } from "./runNoun.js"
 
 /** OPEN is everything not finished: FILLABLE is what can still be filled, MISSED what closed unfinished on a working day. */
 export type InstanceStatusFilter = "OPEN" | "FILLABLE" | "MISSED" | "JUST_MISSED" | "DUE" | "COMPLETED" | "OVERDUE"
@@ -264,25 +264,30 @@ export const assertInstanceOpen = (instance: { opensTime: string | null; periodS
     throw AppError.badRequest(`This ${runNoun(instance)} doesn't open until ${instance.opensTime}. Come back then.`)
 }
 
-export const assertInstanceEditable = (instance: { verificationStatus: string; scoringMode?: string | null; verifiedAt?: Date | null }, user: AccessTokenPayload) => {
-    if (instance.verificationStatus === "APPROVED" && user.role !== "ADMIN") {
+/** An approved run is locked for everyone but an admin. Nobody approved a finished audit, so a PC may still correct one no PC filled. */
+export const assertInstanceEditable = async (instance: { id: string; verificationStatus: string; scoringMode?: string | null; verifiedAt?: Date | null }, user: AccessTokenPayload) => {
+    if (instance.verificationStatus !== "APPROVED" || user.role === "ADMIN") return
+    const mayCorrect = user.role === "PC" && isFinishedOnMarks(instance) && !(await isCoordinatorRun(instance.id))
+    if (!mayCorrect) {
         throw AppError.forbidden(`This ${runNoun(instance)} is ${isFinishedOnMarks(instance) ? "completed" : "approved"} and locked. Ask an admin to reopen it if something needs to change.`)
     }
 }
 
 /**
- * Who may clear a done step back to unanswered. An admin always may. Whoever the run is assigned to may change their
+ * Who may clear a done step back to unanswered. An admin always may, and a PC on an audit that isn't sent in yet.
+ * Whoever the run is assigned to may change their
  * mind freely until they submit it; "not applicable" can also be taken back until the run is approved
  * (assertInstanceEditable guards that). Once submitted, the filler takes the run back first (revokeSubmission).
  */
 export const canReopenItem = (
     item: { isNotApplicable: boolean },
     user: Pick<AccessTokenPayload, "role"> & { sub?: string },
-    run?: { verificationStatus: string; assigneeIds: readonly string[] },
+    run?: { verificationStatus: string; scoringMode?: string | null; assigneeIds: readonly string[] },
 ) =>
     user.role === "ADMIN"
     || item.isNotApplicable
-    || (!!run && !!user.sub && run.verificationStatus === "NOT_SUBMITTED" && run.assigneeIds.includes(user.sub))
+    || (!!run && !!user.sub && run.verificationStatus === "NOT_SUBMITTED"
+        && (run.assigneeIds.includes(user.sub) || (user.role === "PC" && isAuditRun(run))))
 
 /** Who counts as filling the run for `user`, once assertCanFill has let them in: its people, and a department head finishing it for them. */
 export const fillersOf = (assigneeIds: readonly string[], user: Pick<AccessTokenPayload, "role" | "sub">) =>
@@ -627,7 +632,7 @@ export const NOT_FINISHED_STATUSES: readonly InstanceStatusFilter[] = ["OPEN", "
 
 export const inWindowExpr = (now: Date = new Date()): SQL => {
     const windowStart = new Date(`${addDays(orgLocalDate(now), -SUMMARY_WINDOW_DAYS)}T00:00:00.000Z`)
-    return sql`(${checklistInstances.recurrence} = 'ONE_TIME' OR ${checklistInstances.staysOpen} = 1 OR ${checklistInstances.periodStart} >= ${utcSql(windowStart)})`
+    return sql`(${checklistInstances.recurrence} = 'ONE_TIME' OR ${neverClosesSql} OR ${checklistInstances.periodStart} >= ${utcSql(windowStart)})`
 }
 
 export const dayStartUtc = (day: string) => new Date(`${day}T00:00:00.000Z`)

@@ -12,7 +12,7 @@ import { AuditFields } from '../builder/AuditFields';
 import { listIdsOf, listItems } from '../builder/auditLists';
 import { peopleCount, splitByVisible } from '../builder/peopleSplit';
 import { useStorePeople } from '../builder/useStorePeople';
-import { staysOpenHint } from '../builder/dueWindow';
+import { staysOpenHint, staysOpenLabel } from '../builder/dueWindow';
 import { SettingSwitch } from '../builder/SettingRow';
 import { DayWindowFields } from '../builder/DayWindowFields';
 import { AnswerTypeSelect, ItemOptionsField, ProofSelect } from './AnswerTypeControls';
@@ -90,8 +90,8 @@ const Schedule = ({ group, update }: { group: EditableGroup; update: (patch: Par
       <SmoothShow show={offersStaysOpen(group)} className="-my-3">
         <SettingSwitch
           id={`${group.key}-stays-open`}
-          label="Stays open until done"
-          hint={staysOpenHint(group.recurrence || 'WEEKLY', group.staysOpen)}
+          label={staysOpenLabel(group.isAudit)}
+          hint={staysOpenHint(group.recurrence || 'WEEKLY', group.staysOpen, group.isAudit)}
           checked={group.staysOpen}
           onChange={(staysOpen) => set({ staysOpen })}
         />

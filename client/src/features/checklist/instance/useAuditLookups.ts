@@ -19,6 +19,8 @@ export const useAuditLookups = () => {
     return {
       /** They see only the audits they fill, so there is no one to pick. */
       ownOnly,
+      /** Admin and PC see every store's audits and may remove old ones. */
+      orgWide,
       pending: !stores || !people,
       storeNames,
       peopleNames,

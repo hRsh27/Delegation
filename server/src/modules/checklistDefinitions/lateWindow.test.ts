@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, lateWindowProblem, runHeadWindowFor, windowTimesFor } from './lateWindow.js'
+import { formatClock, lateWindowProblem, neverCloses, openLateDays, runHeadWindowFor, windowTimesFor } from './lateWindow.js'
 
 describe('lateWindowProblem', () => {
     const daily = { recurrence: 'DAILY', opensTime: '09:30', cutoffTime: '18:30' }
@@ -53,6 +53,20 @@ describe('runHeadWindowFor', () => {
         expect(runHeadWindowFor('WEEKLY', { ...critical, staysOpen: true })).toEqual(none)
         expect(runHeadWindowFor('ONE_TIME', critical)).toEqual(none)
         expect(runHeadWindowFor('MONTHLY', { ...critical, isCritical: false })).toEqual(none)
+    })
+})
+
+describe('one that stays open', () => {
+    it('gives an audit its last days and a checklist none', () => {
+        expect(openLateDays('WEEKLY', 'POINTS')).toBe(3)
+        expect(openLateDays('MONTHLY', 'POINTS')).toBe(5)
+        expect(openLateDays('MONTHLY', 'RULE')).toBe(0)
+    })
+
+    it('never closes only without last days', () => {
+        expect(neverCloses({ staysOpen: true, lateDays: 0 })).toBe(true)
+        expect(neverCloses({ staysOpen: true, lateDays: 3 })).toBe(false)
+        expect(neverCloses({ staysOpen: false, lateDays: 0 })).toBe(false)
     })
 })
 

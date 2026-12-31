@@ -58,6 +58,12 @@ describe("a run that stays open", () => {
     it("names no last day", () => {
         expect(noticeContent([run({ ...weekly, daysLeft: -7 })], questions({ a: 4 })).message).toMatch(/It stays open until you submit it/)
     })
+
+    it("follows the usual late days when it closes after them", () => {
+        const audit = { ...weekly, lateDays: 3 }
+        expect(timeline(audit, 6, -22)).toEqual(timeline({ ...audit, staysOpen: false }, 6, -22))
+        expect(noticeContent([run({ ...audit, daysLeft: -1 })], questions({ a: 4 })).message).not.toMatch(/stays open until/)
+    })
 })
 
 describe("planNotices", () => {
