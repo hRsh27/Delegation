@@ -1,9 +1,19 @@
 import { windowFor, type ScorePeriod } from '../dashboard/scorePeriods';
 
-export type FillTab = 'person' | 'checklist' | 'compliance';
+export type FillTab = 'rings' | 'person' | 'checklist' | 'compliance';
 
 type Place = { store: string; department: string };
 type Shared = Place & { period: string | null; offset: string };
+
+/** By person was the first view once, so an address saved then has its filters but does not name a view. */
+const OLD_PERSON_KEYS = ['scope', 'back', 'show', 'sort'];
+
+/** The view an address under /team/fill opens. Full view comes first. */
+export const fillTabOf = (p: URLSearchParams): Exclude<FillTab, 'compliance'> => {
+  const by = p.get('by');
+  if (by === 'checklist' || by === 'person') return by;
+  return OLD_PERSON_KEYS.some((key) => p.has(key)) ? 'person' : 'rings';
+};
 
 /** By person has no Day or Quarter, and By checklist has no All, so those land on the nearest view the other tab has. */
 const PERIOD_ON: Record<'person' | 'checklist', Record<string, string>> = {
@@ -12,6 +22,7 @@ const PERIOD_ON: Record<'person' | 'checklist', Record<string, string>> = {
 };
 
 const readShared = (tab: FillTab, p: URLSearchParams): Shared => {
+  if (tab === 'rings') return { store: p.get('store') ?? '', department: p.get('dept') ?? '', period: null, offset: '0' };
   if (tab === 'person') return { store: p.get('store') ?? '', department: p.get('dept') ?? '', period: p.get('scope') ?? 'month', offset: p.get('back') ?? '0' };
   if (tab === 'checklist') return { store: p.get('storeId') ?? '', department: p.get('departmentId') ?? '', period: p.get('period') ?? 'week', offset: p.get('offset') ?? '0' };
   return { store: p.get('store') ?? '', department: '', period: null, offset: '0' };
@@ -38,10 +49,15 @@ export const carryFilters = (from: FillTab, to: FillTab, current: URLSearchParam
     }
     return next;
   }
-  const next = from === 'compliance' ? new URLSearchParams() : new URLSearchParams(current);
+  if (to === 'rings') {
+    const next = new URLSearchParams();
+    setOrDrop(next, 'store', shared.store);
+    setOrDrop(next, 'dept', shared.department);
+    return next;
+  }
+  const next = from === 'compliance' || from === 'rings' ? new URLSearchParams() : new URLSearchParams(current);
   next.delete('q');
-  if (to === 'checklist') next.set('by', 'checklist');
-  else next.delete('by');
+  next.set('by', to);
   const keys = to === 'person'
     ? { store: 'store', department: 'dept', period: 'scope', offset: 'back' }
     : { store: 'storeId', department: 'departmentId', period: 'period', offset: 'offset' };

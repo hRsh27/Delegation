@@ -11,7 +11,7 @@ import { filledByText, standInOf } from '../checklist/standIn';
 import { stageNote } from '../checklist/approvalStage';
 import { ScoreRing } from './ScoreRing';
 import { issueLabel, scoreOf, waitedFor } from './runFacts';
-import { DAY_MS, groupOf, hodWaitOfRow, type ChecklistRow, type QueueGroup } from './verificationModel';
+import { DAY_MS, groupOf, hodWaitOfRow, isDecidable, type ChecklistRow, type QueueGroup } from './verificationModel';
 
 const LATE_AFTER_MS = 3 * DAY_MS;
 
@@ -48,7 +48,7 @@ interface ApprovalCardProps {
   onSendBack: (id: string) => void;
 }
 
-/** One run waiting for approval: its score, who sent it, what is wrong, and the two decisions. A row on phones, a card from md up. */
+/** One run waiting for approval: its score, who sent it, what is wrong, and the two decisions, left out when the viewer only watches it. A row on phones, a card from md up. */
 export const ApprovalCard = memo(function ApprovalCard({ row, heading, active, showDepartment, showStore, showPeriod, showStage, onOpen, onApprove, onSendBack }: ApprovalCardProps) {
   const { id, instance, risk } = row;
   const title = heading ?? instance.title;
@@ -92,7 +92,7 @@ export const ApprovalCard = memo(function ApprovalCard({ row, heading, active, s
           </span>
         </button>
 
-        <div className="flex shrink-0 items-center gap-2 md:px-3 md:pb-3">
+        {isDecidable(row) && <div className="flex shrink-0 items-center gap-2 md:px-3 md:pb-3">
           <button
             type="button"
             aria-label={`Send back ${title}`}
@@ -116,7 +116,7 @@ export const ApprovalCard = memo(function ApprovalCard({ row, heading, active, s
             <Check size={16} aria-hidden />
             <span className="max-md:hidden">Approve</span>
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   );

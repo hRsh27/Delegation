@@ -1,32 +1,32 @@
 import { describe, expect, it } from "vitest"
-import { approveOutcome, canSendBackAt, stageOf } from "./checklistApprovalStage.js"
+import { canDecideAt, stageOf } from "./checklistApprovalStage.js"
 
-const head = { asHead: true, asFinal: false }
-const pc = { asHead: false, asFinal: true }
-const nobody = { asHead: false, asFinal: false }
+const nobody = { asHead: false, asPc: false, asFinal: false }
+const head = { ...nobody, asHead: true }
+const pc = { ...nobody, asPc: true }
+const admin = { ...nobody, asFinal: true }
 
 describe("checklist approval stages", () => {
-    it("moves a head's approval on to PC", () => {
-        expect(approveOutcome("HOD", head)).toBe("MOVE_TO_PC")
+    it("lets the head decide while it is with them", () => {
+        expect(canDecideAt("HOD", head)).toBe(true)
     })
 
-    it("lets PC or Admin give the final OK at either stage", () => {
-        expect(approveOutcome("HOD", pc)).toBe("FINAL")
-        expect(approveOutcome("PC", pc)).toBe("FINAL")
+    it("lets a PC decide only what is not with a head", () => {
+        expect(canDecideAt("HOD", pc)).toBe(false)
+        expect(canDecideAt("PC", pc)).toBe(true)
     })
 
-    it("stops a head once the run has moved on to PC", () => {
-        expect(approveOutcome("PC", head)).toBe("FORBIDDEN")
-        expect(canSendBackAt("PC", head)).toBe(false)
+    it("lets an admin decide at either stage", () => {
+        expect(canDecideAt("HOD", admin)).toBe(true)
+        expect(canDecideAt("PC", admin)).toBe(true)
     })
 
-    it("lets the head send back while it is with them", () => {
-        expect(canSendBackAt("HOD", head)).toBe(true)
+    it("keeps a head out of a run that waits for PC", () => {
+        expect(canDecideAt("PC", head)).toBe(false)
     })
 
     it("refuses anyone without authority", () => {
-        expect(approveOutcome("HOD", nobody)).toBe("FORBIDDEN")
-        expect(canSendBackAt("HOD", nobody)).toBe(false)
+        expect(canDecideAt("HOD", nobody)).toBe(false)
     })
 
     it("treats an older run with no stage as waiting for PC", () => {

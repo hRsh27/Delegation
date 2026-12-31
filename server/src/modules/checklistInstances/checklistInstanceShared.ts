@@ -31,7 +31,7 @@ import { ticketService } from "../tickets/ticket.service.js"
 import { notIdleHolidayRunSql } from "../scores/offDayRules.js"
 import { closedBeforeTodayExpr, closedFromPastDayExpr, closedWithinADaySql, currentRunSql, missedInstanceIds, localNowSql, runDeadlineSql } from "./checklistMissedRun.js"
 import { headClosingMs, hasRunDeadlinePassed, isRunEnded, runClosingMs, runPhase } from "./checklistRunEnd.js"
-import { completedAsHeadSql, runFillerIds } from "./checklistHeadAccess.js"
+import { completedAsHeadSql, waitsForHeadSql, runFillerIds } from "./checklistHeadAccess.js"
 import { headDepartmentIdsOf, headLooksAfterRunSql } from "./checklistHeadDepartments.js"
 import { inTeamOf } from "../departments/departmentTeams.js"
 import { bumpVersions } from "../../config/queryCache.js"
@@ -690,21 +690,27 @@ const notOwnRunSql = (userId: string) => sql`NOT EXISTS (
     WHERE oa.instanceId = ${checklistInstances.id} AND oa.userId = ${userId}
 )`
 
+/** The waiting runs this person decides, the same rule as canDecideAt. Undefined for an admin, who decides any. */
 export const pendingApprovalScope = async (user: AccessTokenPayload): Promise<SQL | undefined> => {
     if (user.role === "ADMIN") return undefined
+    const covers = await approvalCoverService.activeCoversFor(user.sub)
+    const people = [{ id: user.sub, role: user.role, departmentId: user.departmentId }, ...covers]
     const notOwnRun = notOwnRunSql(user.sub)
     const notCoordinatorRun = sql`NOT ${coordinatorRunSql}`
-    const covers = await approvalCoverService.activeCoversFor(user.sub)
-    if (covers.some((cover) => cover.role === "ADMIN")) return user.role === "PC" ? and(notOwnRun, notCoordinatorRun) : notOwnRun
-    if (user.role === "PC" || covers.some((cover) => cover.role === "PC")) return and(notOwnRun, notCoordinatorRun)
-    const reviewerIds = [user.sub, ...covers.map((cover) => cover.id)]
-    const parts: SQL[] = [sql`EXISTS (
-        SELECT 1 FROM ${checklistInstanceReviewers} r
-        WHERE r.instanceId = ${checklistInstances.id} AND r.userId IN (${sql.join(reviewerIds.map((id) => sql`${id}`), sql`, `)})
-    )`]
+    const pcLimit = user.role === "PC" ? notCoordinatorRun : undefined
+    if (covers.some((cover) => cover.role === "ADMIN")) return and(notOwnRun, pcLimit)
+    const parts: SQL[] = []
+    if (people.some((person) => person.role === "PC")) parts.push(and(notCoordinatorRun, sql`NOT ${waitsForHeadSql}`)!)
+    const reviewerIds = people.filter((person) => person.role !== "PC").map((person) => person.id)
+    if (reviewerIds.length) {
+        parts.push(sql`EXISTS (
+            SELECT 1 FROM ${checklistInstanceReviewers} r
+            WHERE r.instanceId = ${checklistInstances.id} AND r.userId IN (${sql.join(reviewerIds.map((id) => sql`${id}`), sql`, `)})
+        )`)
+    }
     // A department head also sees every run they look after that is still waiting on the HOD stage,
     // not only runs they were explicitly picked to review on.
-    const headDepartmentIds = [...new Set([user, ...covers].filter(isHod).map((p) => p.departmentId).filter((id): id is string => !!id))]
+    const headDepartmentIds = [...new Set(people.filter(isHod).map((p) => p.departmentId).filter((id): id is string => !!id))]
     if (headDepartmentIds.length) {
         parts.push(and(
             eq(checklistInstances.approvalStage, "HOD"),
@@ -712,7 +718,7 @@ export const pendingApprovalScope = async (user: AccessTokenPayload): Promise<SQ
         )!)
     }
     const notCompletedAsHead = isHod(user) ? sql`NOT ${completedAsHeadSql(user.sub)}` : undefined
-    return and(notOwnRun, notCompletedAsHead, sql`(${sql.join(parts, sql` OR `)})`)
+    return and(notOwnRun, pcLimit, notCompletedAsHead, sql`(${sql.join(parts, sql` OR `)})`)
 }
 
 export const SUMMARY_TTL_SECONDS = 10

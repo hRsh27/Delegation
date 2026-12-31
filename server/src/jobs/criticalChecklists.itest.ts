@@ -131,8 +131,8 @@ describe("critical checklists: a department head completes what their team misse
         const queueOf = async (who: Who) => ((await as(who).get("/checklist-instances/pending-verification")).body.data as { id: string }[]).map((r) => r.id)
         expect(await queueOf("head")).not.toContain(run.id)
         expect(await queueOf("senior")).toContain(run.id)
-        expect((await as("senior").patch(`/checklist-instances/${run.id}/verify`).send({ action: "APPROVE" })).body.data).toMatchObject({ approvalStage: "PC" })
-        expect((await as("pc").patch(`/checklist-instances/${run.id}/verify`).send({ action: "APPROVE" })).body.data).toMatchObject({ verificationStatus: "APPROVED" })
+        expect((await as("senior").patch(`/checklist-instances/${run.id}/verify`).send({ action: "APPROVE" })).body.data).toMatchObject({ verificationStatus: "APPROVED", approvalStage: null })
+        expect(await queueOf("pc")).not.toContain(run.id)
         expect((await criticalFor("head")).some((r) => r.id === run.id)).toBe(false)
     })
 
@@ -245,7 +245,7 @@ describe("critical checklists of a sub-department: the head of the main departme
         const filled = await goldRun(shift(today, -3))
         await completeAs("goldHead", filled.id)
         expect(await queueOf("mainHead")).toContain(filled.id)
-        expect((await as("mainHead").patch(`/checklist-instances/${filled.id}/verify`).send({ action: "APPROVE" })).body.data).toMatchObject({ approvalStage: "PC" })
+        expect((await as("mainHead").patch(`/checklist-instances/${filled.id}/verify`).send({ action: "APPROVE" })).body.data).toMatchObject({ verificationStatus: "APPROVED", approvalStage: null })
 
         await db.update(users).set({ isActive: false }).where(eq(users.id, people.goldHead.id))
         const open = await goldRun(today)

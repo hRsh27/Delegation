@@ -29,7 +29,7 @@ import { assertCoordinatorRunReviewer } from "./checklistCoordinatorRun.js"
 import { env } from "../../config/env.js"
 import { stripSecretItemFields, sameStoredValue, getPopulatedInstanceById, assertInstanceOpen, assertInstanceEditable, canReopenItem, fillersOf, auditItemSnapshot, assertConditionalActionsSatisfied, applyConditionalSideEffects, deriveInstanceItemCompletion, syncVerificationStatus, assertNotOwnRun, assertCanVerify, countsAgainstCompliance, loadWaivable, dropChecklistSummaries } from "./checklistInstanceShared.js"
 import { loadAuditItemScore } from "./auditScore.js"
-import { approveOutcome, canSendBackAt, firstApprovalStage, stageAuthority, stageHeadIds, stageOf } from "./checklistApprovalStage.js"
+import { canDecideAt, currentStage, firstApprovalStage, stageAuthority, stageHeadIds, type ChecklistApprovalStage } from "./checklistApprovalStage.js"
 import { assertCanFill, mayCompleteAsHead, runFillerIds } from "./checklistHeadAccess.js"
 import { headDepartmentIdsOf } from "./checklistHeadDepartments.js"
 import { isAdminOrPc } from "../../utils/roles.js"
@@ -227,7 +227,7 @@ const commitSubmission = async (instance: typeof checklistInstances.$inferSelect
     // it checked has something missing, and again once a reviewer sent it back.
     const finishes = instance.scoringMode === "POINTS" && instance.rejectionCount === 0 && !(await hasMissingTicks(instance.id))
     const verificationStatus = finishes ? "APPROVED" as const : "PENDING_APPROVAL" as const
-    const stage = finishes ? null : instance.hodApprovedAt ? "PC" : await firstApprovalStage(instance.id, fillerIds, assigneeDepartmentIds)
+    const stage = finishes ? null : await firstApprovalStage(instance.id, fillerIds, assigneeDepartmentIds)
     const [submitted] = await db.transaction(async (tx) => {
         // The run is held before its questions are looked at, in the order an answer takes them, so the two can't block each other.
         await tx.select({ id: checklistInstances.id }).from(checklistInstances).where(eq(checklistInstances.id, instance.id)).for("update")
@@ -237,7 +237,8 @@ const commitSubmission = async (instance: typeof checklistInstances.$inferSelect
                 // On time or late is told by the first time it was sent, not by a later resend.
                 completedFirstAt: instance.completedFirstAt ?? now,
                 ...(finishes ? { verifiedBy: null, verifiedAt: null } : {}),
-                approvalStage: stage, approvalReminderSentAt: null, approvalEscalatedAt: null, updatedAt: now,
+                approvalStage: stage, hodApprovedBy: null, hodApprovedAt: null,
+                approvalReminderSentAt: null, approvalEscalatedAt: null, updatedAt: now,
             })
             .where(and(
                 eq(checklistInstances.id, instance.id),
@@ -388,6 +389,9 @@ export const revokeSubmission = async (id: string, input: { itemId?: string; not
     return getPopulatedInstanceById(id)
 }
 
+const cannotDecideMessage = (stage: ChecklistApprovalStage, run: Parameters<typeof runNoun>[0]) =>
+    `Only ${stage === "HOD" ? "the department head" : "PC"} or an admin can decide on this ${runNoun(run)}.`
+
 export const sendBack = async (id: string, input: { itemIds: string[]; note: string; fixByHours?: number; photoOnlyItemIds?: string[]; submissionIds?: string[] }, user: AccessTokenPayload) => {
     const [instance] = await db.select().from(checklistInstances).where(and(eq(checklistInstances.id, id), isNull(checklistInstances.deletedAt))).limit(1)
     if (!instance) throw AppError.notFound("Checklist instance not found")
@@ -403,9 +407,9 @@ export const sendBack = async (id: string, input: { itemIds: string[]; note: str
     const fillerIds = await runFillerIds(instance, assigneeLinks.map((l) => l.userId))
     assertNotOwnRun(fillerIds, user)
     await assertCoordinatorRunReviewer(id, user)
-    const stage = stageOf(instance)
-    if (!adminReopen && !canSendBackAt(stage, await stageAuthority(user, assigneeDepartmentIds, reviewerLinks.map((l) => l.userId)))) {
-        throw AppError.forbidden("The department head already approved this. Only PC or an admin can send it back now.")
+    const stage = await currentStage(instance, fillerIds, assigneeDepartmentIds)
+    if (!adminReopen && !canDecideAt(stage, await stageAuthority(user, assigneeDepartmentIds, reviewerLinks.map((l) => l.userId)))) {
+        throw AppError.forbidden(cannotDecideMessage(stage, instance))
     }
 
     const wanted = [...new Set(input.itemIds)]
@@ -773,35 +777,16 @@ export const verify = async (id: string, input: VerifyChecklistInstanceInput, us
 
     const now = new Date()
     let afterRow: typeof instance
-    const stage = stageOf(instance)
+    const stage = await currentStage(instance, fillerIds, assigneeDepartmentIds)
     const stageMatches = instance.approvalStage ? eq(checklistInstances.approvalStage, instance.approvalStage) : isNull(checklistInstances.approvalStage)
     const authority = await stageAuthority(user, assigneeDepartmentIds, reviewerLinks.map((l) => l.userId))
-    const outcome = input.action === "APPROVE" ? approveOutcome(stage, authority) : canSendBackAt(stage, authority) ? "FINAL" : "FORBIDDEN"
-    if (outcome === "FORBIDDEN") {
-        throw AppError.forbidden(stage === "PC" ? "The department head already approved this. PC gives the final OK." : `Only the department head, PC or an admin can decide on this ${runNoun(instance)}.`)
-    }
-
-    if (input.action === "APPROVE" && outcome === "MOVE_TO_PC") {
-        afterRow = { ...instance, approvalStage: "PC", hodApprovedBy: user.sub, hodApprovedAt: now, updatedAt: now }
-        const [moved] = await db.update(checklistInstances).set({
-            approvalStage: "PC", hodApprovedBy: user.sub, hodApprovedAt: now,
-            approvalReminderSentAt: null, approvalEscalatedAt: null, updatedAt: now,
-        }).where(and(eq(checklistInstances.id, id), eq(checklistInstances.verificationStatus, "PENDING_APPROVAL"), stageMatches))
-        if (moved.affectedRows === 0) throw AppError.conflict(`Someone already decided on this ${runNoun(instance)}. Refresh to see where it stands.`)
-        await saveItemRemarks(id, input.itemRemarks)
-        notificationService
-            .notifyChecklistPendingVerification({ _id: instance.id, title: instance.title, storeId: instance.storeId, assigneeIds: assigneeLinks.map((l) => l.userId) })
-            .catch((err) => console.error("Failed to notify PC after the head approved:", err))
-        await auditService.record({ entityType: "ChecklistInstance", entityId: id, action: "APPROVE", actorId: user.sub, before: instance, after: afterRow })
-        await dropChecklistSummaries(assigneeLinks.map((l) => l.userId))
-        const moving = await getPopulatedInstanceById(id)
-        emitChecklistEvent("checklist-instance:updated", { storeId: instance.storeId }, { instanceId: id })
-        return moving!
-    }
+    if (!canDecideAt(stage, authority)) throw AppError.forbidden(cannotDecideMessage(stage, instance))
 
     if (input.action === "APPROVE") {
-        afterRow = { ...instance, verificationStatus: "APPROVED", verifiedBy: user.sub, verifiedAt: now, verificationNote: input.note ?? null, updatedAt: now }
+        const headApproval = stage === "HOD" && authority.asHead ? { hodApprovedBy: user.sub, hodApprovedAt: now } : {}
+        afterRow = { ...instance, ...headApproval, approvalStage: null, verificationStatus: "APPROVED", verifiedBy: user.sub, verifiedAt: now, verificationNote: input.note ?? null, updatedAt: now }
         const [approved] = await db.update(checklistInstances).set({
+            ...headApproval,
             verificationStatus: "APPROVED",
             verifiedBy: user.sub,
             verifiedAt: now,
@@ -871,10 +856,16 @@ export const reopenApproval = async (id: string, user: AccessTokenPayload) => {
         throw AppError.badRequest(`Only an approved ${runNoun(instance)} can be reopened for approval.`)
     }
 
+    const assigneeLinks = await db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees).where(eq(checklistInstanceAssignees.instanceId, id))
+    const assigneeIds = assigneeLinks.map((l) => l.userId)
+    const [fillerIds, headDepartmentIds] = await Promise.all([runFillerIds(instance, assigneeIds), headDepartmentIdsOf(instance, assigneeIds)])
+    const stage = await firstApprovalStage(id, fillerIds, headDepartmentIds)
     const now = new Date()
     const [reopened] = await db.update(checklistInstances).set({
         verificationStatus: "PENDING_APPROVAL",
-        approvalStage: "PC",
+        approvalStage: stage,
+        hodApprovedBy: null,
+        hodApprovedAt: null,
         verifiedBy: null,
         verifiedAt: null,
         verificationNote: null,
@@ -887,10 +878,9 @@ export const reopenApproval = async (id: string, user: AccessTokenPayload) => {
     await auditService.record({
         entityType: "ChecklistInstance", entityId: id, action: "REOPEN_APPROVAL", actorId: user.sub,
         before: { verificationStatus: instance.verificationStatus, verifiedBy: instance.verifiedBy, verifiedAt: instance.verifiedAt, verificationNote: instance.verificationNote },
-        after: { verificationStatus: "PENDING_APPROVAL" },
+        after: { verificationStatus: "PENDING_APPROVAL", approvalStage: stage },
     })
-    const assigneeLinks = await db.select({ userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees).where(eq(checklistInstanceAssignees.instanceId, id))
-    await dropChecklistSummaries(assigneeLinks.map((l) => l.userId))
+    await dropChecklistSummaries(assigneeIds)
     emitChecklistEvent("checklist-instance:updated", { storeId: instance.storeId }, { instanceId: id })
     return getPopulatedInstanceById(id)
 }

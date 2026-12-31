@@ -22,6 +22,8 @@ import { ApprovalList } from './ApprovalList';
 import { ApprovalPills, type ApprovalPill } from './ApprovalPills';
 import { ApprovalHistory } from './ApprovalHistory';
 import { HodLateNotice } from './HodLateNotice';
+import { DecidedFooter } from './DecidedFooter';
+import { ResponseSheet } from './ResponseSheet';
 import { QueueToolbar } from './QueueToolbar';
 import { QueueTabBar } from './QueueTabBar';
 import { taskWaitingSince, ticketWaitingSince } from './sectionStats';
@@ -36,14 +38,14 @@ import { useBulkApprove } from './useBulkApprove';
 import { useChecklistSections } from './useChecklistSections';
 import { useDecidedTodayQuery } from './useChecklistDecisions';
 import {
-  useAutoLoadPages, useChecklistQueueQuery, useChecklistRows, useNow, useQueueLookups, useVisibleChecklistRows,
+  useAutoLoadPages, useChecklistQueueQuery, useChecklistRows, useLateWithHeadQuery, useNow, useQueueLookups, useVisibleChecklistRows,
 } from './useChecklistQueue';
 import { useDeferredDecisions } from './useDeferredDecisions';
 import { useQueueParams, type QueueParamsPatch } from './useQueueParams';
 import { useQueueShortcuts } from './useQueueShortcuts';
 import { useRefreshAfterDecision } from './useRefreshAfterDecision';
 import { useReviewDraft, type ReviewDraft } from './useReviewDraft';
-import { DAY_MS, UNASSIGNED, personKeyOf, type ChecklistRow, type ChecklistView, type QueueTab } from './verificationModel';
+import { DAY_MS, UNASSIGNED, isDecidable, personKeyOf, type ChecklistRow, type ChecklistView, type QueueTab } from './verificationModel';
 import { useViewSwap } from '@/lib/useViewSwap';
 
 // The empty-state message follows the tile the user tapped.
@@ -98,8 +100,10 @@ export const VerificationQueue = () => {
   const hasMore = !!checklistQuery.hasNextPage;
   useAutoLoadPages(checklistQuery);
   const lookups = useQueueLookups();
-  const waitingChecklistIds = useMemo(() => new Set(instances.map((i) => i.id)), [instances]);
-  const allRows = useChecklistRows(instances, lookups);
+  const { data: lateWithHead } = useLateWithHeadQuery();
+  const watchedAndMine = useMemo(() => (lateWithHead?.length ? [...instances, ...lateWithHead] : instances), [instances, lateWithHead]);
+  const waitingChecklistIds = useMemo(() => new Set(watchedAndMine.map((i) => i.id)), [watchedAndMine]);
+  const allRows = useChecklistRows(watchedAndMine, lookups);
 
   // The cards count whole checklists, so a filter on single runs falls back to the list of runs.
   const narrowsRuns = !!(params.dept || params.person || params.age !== 'any' || params.attention || params.hodLate);
@@ -211,7 +215,7 @@ export const VerificationQueue = () => {
   const approve = useCallback((id: string, itemRemarks?: ItemRemark[]) => {
     const { rows, openId, draft: current } = latest.current;
     const row = rows.find((r) => r.id === id);
-    if (!row) return;
+    if (!row || !isDecidable(row)) return;
     if (openId === id && Date.now() - openedAt.current < OPEN_TAP_GUARD_MS) return;
     if (openId === id && current && current.pickedIds.length > 0) {
       toast('Untick the questions first, or send them back.');
@@ -248,7 +252,8 @@ export const VerificationQueue = () => {
   }, [showRun]);
 
   const startSendBack = useCallback((id: string) => {
-    const { openId, draft: current } = latest.current;
+    const { rows, openId, draft: current } = latest.current;
+    if (!rows.some((r) => r.id === id && isDecidable(r))) return;
     setCursor(id);
     if (openId === id && current) {
       current.setSending(true);
@@ -282,7 +287,8 @@ export const VerificationQueue = () => {
     onHelp: () => setHelpOpen(true),
   });
 
-  const cleanRows = useMemo(() => visibleRows.filter((r) => r.risk.clean), [visibleRows]);
+  const cleanRows = useMemo(() => visibleRows.filter((r) => r.risk.clean && isDecidable(r)), [visibleRows]);
+  const mineCount = useMemo(() => visibleRows.filter(isDecidable).length, [visibleRows]);
   const closeIfApproved = useCallback((ids: string[]) => {
     const { openId } = latest.current;
     if (openId && ids.includes(openId)) showRun(null);
@@ -290,10 +296,10 @@ export const VerificationQueue = () => {
   const { bulk, atOnce, approveMany, approveClean } = useBulkApprove({ hold, release, refresh, onStart: closeIfApproved });
   const approveAllClean = useCallback(() => approveClean(cleanRows.map((r) => r.id), filtersActive), [approveClean, cleanRows, filtersActive]);
   const approveEverything = useCallback(() => {
-    const withHod = visibleRows.filter(({ instance }) => instance.approvalStage === 'HOD').length;
-    return approveMany(visibleRows.map((r) => r.id), {
-      title: `Approve all ${visibleRows.length} ${visibleRows.length === 1 ? 'checklist' : 'checklists'}?`,
-      description: `${filtersActive ? 'Every checklist in your current view' : 'Every checklist waiting here'} is approved right away, including ones with failed answers or missing photos${withHod > 0 ? `, and ${withHod} the HOD has not approved yet` : ''}. Use this only when you have already checked them.`,
+    const mine = visibleRows.filter(isDecidable);
+    return approveMany(mine.map((r) => r.id), {
+      title: `Approve all ${mine.length} ${mine.length === 1 ? 'checklist' : 'checklists'}?`,
+      description: `${filtersActive ? 'Every checklist in your current view' : 'Every checklist waiting here'} is approved right away, including ones with failed answers or missing photos. Use this only when you have already checked them.`,
     });
   }, [approveMany, visibleRows, filtersActive]);
   const approveSectionClean = useCallback((section: ChecklistSection) => approveClean(section.cleanIds, filtersActive, section), [approveClean, filtersActive]);
@@ -329,7 +335,7 @@ export const VerificationQueue = () => {
   const showTicketTask = params.tab !== 'checklists';
   // Only the PC approves the whole queue at once. An admin decides runs one by one, or the ready ones in a section.
   const approvesEverything = viewer?.role === 'PC';
-  const bulkCount = viewer?.role === 'ADMIN' ? 0 : approvesEverything ? visibleRows.length : cleanRows.length;
+  const bulkCount = viewer?.role === 'ADMIN' ? 0 : approvesEverything ? mineCount : cleanRows.length;
   const approveAction = showChecklists && bulkCount > 0 ? (
     <Button
       variant="success"
@@ -389,7 +395,7 @@ export const VerificationQueue = () => {
         <div className={cn('flex flex-col gap-4', fromPerson.length > 1 && 'lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start xl:grid-cols-[19rem_minmax(0,1fr)]')}>
           {fromPerson.length > 1 && <ReviewRail rows={fromPerson} openRow={openRow} onOpen={openRun} />}
           <div key={openRow.id} className="view-enter min-w-0">
-            <ReviewPane showKeys row={openRow} draft={draft} onApprove={approveFromPane} onSendBack={sendBack} />
+            <ReviewPane showKeys row={openRow} draft={draft} readOnly={!isDecidable(openRow)} footer={isDecidable(openRow) ? undefined : <DecidedFooter instance={openRow.instance} />} onApprove={approveFromPane} onSendBack={sendBack} />
           </div>
         </div>
       </div>
@@ -521,7 +527,8 @@ export const VerificationQueue = () => {
         <ApprovalHistory waitingIds={waitingChecklistIds} />
       )}
 
-      <ReviewSheet showKeys row={reviewing} draft={draft} onApprove={approveFromPane} onSendBack={sendBack} onClose={closeRun} />
+      <ReviewSheet showKeys row={reviewing && isDecidable(reviewing) ? reviewing : null} draft={draft} onApprove={approveFromPane} onSendBack={sendBack} onClose={closeRun} />
+      <ResponseSheet row={reviewing && !isDecidable(reviewing) ? reviewing : null} onClose={closeRun} />
       <ShortcutsHelp open={helpOpen} onClose={closeHelp} />
     </div>
   );

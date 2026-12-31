@@ -62,12 +62,12 @@ const Stage = ({ number, title, text, skipped = false, aside, children }: StageP
 
 const headText = ({ headIds, skipsHead, pcFillsIn }: ApprovalPath, hasPeople: boolean) => {
   if (!hasPeople) return 'Set by the people you pick in the next step.';
-  if (skipsHead === 'always') return pcFillsIn ? 'Skipped, because a PC fills it in.' : 'Skipped. It goes straight to the final approval.';
-  return headIds.length === 1 ? 'They approve it or send it back.' : 'Any one of them approves it or sends it back.';
+  if (skipsHead === 'always') return pcFillsIn ? 'Skipped, because a PC fills it in.' : 'Skipped. A PC or Admin approves it instead.';
+  return headIds.length === 1 ? 'They approve it or send it back. Their approval is final.' : 'Any one of them approves it or sends it back. That approval is final.';
 };
 
 const noHeadText = (departments: readonly string[]) =>
-  `${joinNames(departments)} ${departments.length === 1 ? 'has' : 'have'} no department head, so ${departments.length === 1 ? 'it goes' : 'they go'} straight to the final approval.`;
+  `${joinNames(departments)} ${departments.length === 1 ? 'has' : 'have'} no department head, so a PC or Admin approves ${departments.length === 1 ? 'its' : 'their'} checklists.`;
 
 export const BuilderReviewersPanel = ({ storeIds, assigneeIds, responseMode, isCritical, reviewerIds, onReviewerIdsChange, people }: BuilderReviewersPanelProps) => {
   const everyone = useAssignableUsersQuery();
@@ -91,7 +91,7 @@ export const BuilderReviewersPanel = ({ storeIds, assigneeIds, responseMode, isC
       aside={
         <BuilderSection title="Good to know" icon={Info} tone={TONE}>
           <ul className="flex flex-col gap-3">
-            <SummaryLine icon={CheckCheck}>The final approval can be given without waiting for the head.</SummaryLine>
+            <SummaryLine icon={CheckCheck}>Only the head or an Admin can approve a checklist that has a head, not a PC.</SummaryLine>
             <SummaryLine icon={Undo2}>Sending it back reopens only the questions that need fixing.</SummaryLine>
             <SummaryLine icon={BellRing}>If it waits too long, the people you add here get the reminder.</SummaryLine>
           </ul>
@@ -109,7 +109,7 @@ export const BuilderReviewersPanel = ({ storeIds, assigneeIds, responseMode, isC
         <ol className="flex flex-col">
           <Stage number={1} title="Staff send it in" text={hasPeople ? `${peopleCount(fillers.length)} can fill it in.` : 'You pick them in the next step.'} />
 
-          <Stage number={2} title="Department head checks it" text={everyone.isPending ? 'Finding the head…' : headText(path, hasPeople)} skipped={hasPeople && path.skipsHead === 'always'}>
+          <Stage number={2} title="Department head approves it" text={everyone.isPending ? 'Finding the head…' : headText(path, hasPeople)} skipped={hasPeople && path.skipsHead === 'always'}>
             {everyone.isPending && <Skeleton className="h-8 w-32 rounded-lg" />}
             {path.headIds.length > 0 && <SelectedPeopleChips ids={path.headIds} label="Department heads" />}
             {headless.length > 0 && <ScheduleNote>{noHeadText(headless)}</ScheduleNote>}
@@ -117,8 +117,8 @@ export const BuilderReviewersPanel = ({ storeIds, assigneeIds, responseMode, isC
 
           <Stage
             number={3}
-            title="Final approval"
-            text="Any PC or Admin can approve it. Add anyone else who should."
+            title="Who else can approve"
+            text="An Admin always can, and a PC only when there is no head. Add anyone else who should."
             aside={reviewerIds.length > 0 && <Button variant="ghost" size="sm" onClick={() => onReviewerIdsChange([])} className="shrink-0 pointer-coarse:min-h-11">Clear all</Button>}
           >
             <ChecklistReviewersField storeIds={storeIds} selected={reviewerIds} onChange={onReviewerIdsChange} />

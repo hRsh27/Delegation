@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carryFilters } from './carryFilters';
+import { carryFilters, fillTabOf } from './carryFilters';
 
 const TODAY = '2026-12-23';
 const go = (from: Parameters<typeof carryFilters>[0], to: Parameters<typeof carryFilters>[1], query: string) =>
@@ -21,6 +21,18 @@ describe('carryFilters', () => {
     const quarter = go('checklist', 'person', 'by=checklist&period=quarter&offset=-3');
     expect(quarter).toMatchObject({ scope: 'month' });
     expect(quarter).not.toHaveProperty('back');
+  });
+
+  it('opens Full view first, with only the store and department carried over', () => {
+    expect(go('person', 'rings', 'by=person&store=s1&dept=d1&scope=week&back=-2&q=ravi')).toEqual({ store: 's1', dept: 'd1' });
+    expect(go('rings', 'person', 'store=s1&ring=WEEKLY&on=2026-12-01')).toEqual({ by: 'person', store: 's1' });
+    expect(fillTabOf(new URLSearchParams('store=s1'))).toBe('rings');
+  });
+
+  it('still opens By person for an address saved before Full view', () => {
+    expect(fillTabOf(new URLSearchParams('scope=week&back=-1'))).toBe('person');
+    expect(fillTabOf(new URLSearchParams('by=person'))).toBe('person');
+    expect(fillTabOf(new URLSearchParams('by=checklist&scope=week'))).toBe('checklist');
   });
 
   it('clears a store that was cleared on the tab being left', () => {

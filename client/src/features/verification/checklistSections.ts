@@ -1,5 +1,5 @@
 import { orgDayKey } from '../checklist/orgTime';
-import { DAY_MS, groupOf, type ChecklistRow, type QueueGroup } from './verificationModel';
+import { DAY_MS, groupOf, isDecidable, type ChecklistRow, type QueueGroup } from './verificationModel';
 
 export interface ChecklistSection {
   key: string;
@@ -41,7 +41,7 @@ const sectionsBy = (rows: readonly ChecklistRow[], headOf: (row: ChecklistRow) =
     const section = sections.get(head.key) ?? { ...head, rows: [], cleanIds: [], issues: { critical: 0, attention: 0 } };
     sections.set(head.key, section);
     section.rows.push(row);
-    if (row.risk.clean) section.cleanIds.push(row.id);
+    if (row.risk.clean && isDecidable(row)) section.cleanIds.push(row.id);
     const group = groupOf(row);
     if (group !== 'ready') section.issues[group] += 1;
   }

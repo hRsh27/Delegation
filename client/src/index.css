@@ -100,6 +100,8 @@
   --color-sky-brand: #293681;
   --color-sky-brand-ink: #ffffff;
   --color-sky-brand-text: #293681;
+  /* Still to be filled, beside the vivid green and red of a filled and a missed ring. */
+  --color-vivid-pending: #2563eb;
   --color-on-vivid: #07140d;
 
   --font-sans: "IBM Plex Sans Variable", "Inter Variable", "Inter Fallback", "Noto Sans Devanagari", "Helvetica Neue", Arial, sans-serif;
@@ -410,6 +412,7 @@ body {
   --color-vivid-blue-text: #8ab0ff;
   --color-vivid-sky: #38bdf8;
   --color-vivid-sky-text: #7dd3fc;
+  --color-vivid-pending: #5b8cff;
   --color-vivid-purple: #8b5cf6;
   --color-vivid-purple-text: #c4b5fd;
   --color-sky-brand-text: #a5b4fc;

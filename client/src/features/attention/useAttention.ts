@@ -12,6 +12,7 @@ export const ATTENTION_KEYS = {
   person: (id: string) => ['exceptions', 'person', id] as const,
   heatmap: (from: string, to: string, departmentId: string, storeId: string) => ['exceptions', 'heatmap', from, to, departmentId, storeId] as const,
   fillTotals: (from: string, to: string, departmentId: string, storeId: string) => ['exceptions', 'fill-totals', from, to, departmentId, storeId] as const,
+  rings: (on: string, departmentId: string, storeId: string) => ['exceptions', 'rings', on, departmentId, storeId] as const,
   approvals: (from: string, to: string) => ['exceptions', 'approvals', from, to] as const,
   actionPoints: ['exceptions', 'action-points'] as const,
   approvalDays: (from: string, to: string) => ['exceptions', 'approval-days', from, to] as const,
@@ -72,6 +73,21 @@ export const useFillTotals = (from: string, to: string, departmentId = '', store
     enabled,
     retry: handleQueryRetry,
     staleTime: 10 * 60_000,
+  });
+};
+
+/** Who has filled their daily, weekly, monthly and quarterly checklists around one day. An empty day is today. */
+export const useFillRings = (on: string, departmentId = '', storeId = '') => {
+  const enabled = useCanOversee();
+  return useQuery({
+    queryKey: ATTENTION_KEYS.rings(on, departmentId, storeId),
+    queryFn: () => peopleApi.rings(on, { departmentId: departmentId || undefined, storeId: storeId || undefined }),
+    enabled,
+    retry: handleQueryRetry,
+    staleTime: 30_000,
+    refetchInterval: LIVE_MS,
+    refetchIntervalInBackground: false,
+    placeholderData: (prev) => prev,
   });
 };
 

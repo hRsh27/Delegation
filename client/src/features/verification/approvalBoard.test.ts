@@ -36,10 +36,6 @@ describe('boardGroups', () => {
 });
 
 describe('countsAfter', () => {
-  it('takes a head\'s approval out of pending, but leaves it for the PC to approve', () => {
-    expect(countsAfter({ total: 6, pending: 3, approved: 2, sentBack: 1 }, ['with_pc'])).toEqual({ total: 6, pending: 2, approved: 2, sentBack: 1 });
-  });
-
   it('moves each decision out of pending into its new status', () => {
     expect(countsAfter({ total: 6, pending: 3, approved: 2, sentBack: 1 }, ['approved', 'sent_back'])).toEqual({ total: 6, pending: 1, approved: 3, sentBack: 2 });
   });

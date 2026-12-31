@@ -15,7 +15,6 @@ import { AuditSections } from '../checklist/instance/AuditScorePanel';
 import { AuditRunContext } from '../checklist/instance/itemNumber';
 import { NO_MARKS_TEXT, marksOptions, type MarksShow } from '../checklist/instance/marksFilter';
 import { isPointsScored, markStateOf } from '../checklist/pointsScore';
-import { approveLabelFor } from '../checklist/approvalStage';
 import { CorrectionDialog } from './CorrectionDialog';
 import { ApprovalRemarksDialog } from './ApprovalRemarksDialog';
 import { PlainAnswerRow } from './PlainAnswerRow';
@@ -227,7 +226,6 @@ interface FooterProps {
 }
 
 const ReviewPaneFooter = memo(function ReviewPaneFooter({ row, draft, onApprove, onSendBack, showKeys = false }: FooterProps) {
-  const { user } = useAuth();
   const [remarking, setRemarking] = useState(false);
   const { items } = row.instance;
   const { pickedIds, pickedSet, looksRightSet } = draft;
@@ -235,7 +233,6 @@ const ReviewPaneFooter = memo(function ReviewPaneFooter({ row, draft, onApprove,
   const scores = useMemo(() => projectReviewScores(row.instance, pickedSet), [row.instance, pickedSet]);
   const toCheck = useMemo(() => reviewQuestions(items).toCheck, [items]);
   const checked = toCheck.reduce((n, i) => n + (pickedSet.has(i.id) || looksRightSet.has(i.id) ? 1 : 0), 0);
-  const approveLabel = approveLabelFor(user?.role, row.instance);
 
   return (
     <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
@@ -261,7 +258,6 @@ const ReviewPaneFooter = memo(function ReviewPaneFooter({ row, draft, onApprove,
           busy={false}
           approving={false}
           pickedCount={pickedIds.length}
-          approveLabel={approveLabel}
           onSendBack={() => draft.setSending(true)}
           onApprove={() => onApprove(row)}
         />
@@ -270,7 +266,7 @@ const ReviewPaneFooter = memo(function ReviewPaneFooter({ row, draft, onApprove,
         open={remarking}
         title={row.instance.title}
         items={items}
-        approveLabel={approveLabel}
+        approveLabel="Approve"
         onClose={() => setRemarking(false)}
         onConfirm={(itemRemarks) => { setRemarking(false); onApprove(row, itemRemarks); }}
       />

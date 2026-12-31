@@ -103,18 +103,18 @@ export type DayCell = {
 type Scope = { orgWide: true; departmentId?: string; storeId?: string } | { orgWide: false; departmentId: string }
 
 const offsetMs = () => env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * MINUTE_MS
-const orgDay = (ms: number) => new Date(ms + offsetMs()).toISOString().slice(0, 10)
+export const orgDay = (ms: number) => new Date(ms + offsetMs()).toISOString().slice(0, 10)
 const localToUtcMs = (local: string) => Date.parse(`${local}Z`) - offsetMs()
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00.000Z`) + n * DAY_MS).toISOString().slice(0, 10)
-const fullName = (u: { firstName: string; lastName: string | null }) => `${u.firstName} ${u.lastName ?? ""}`.trim()
+export const fullName = (u: { firstName: string; lastName: string | null }) => `${u.firstName} ${u.lastName ?? ""}`.trim()
 
-const scopeOf = (viewer: AccessTokenPayload, filter: { departmentId?: string; storeId?: string } = {}): Scope | null => {
+export const scopeOf = (viewer: AccessTokenPayload, filter: { departmentId?: string; storeId?: string } = {}): Scope | null => {
     if (isAdminOrPc(viewer.role)) return { orgWide: true, departmentId: filter.departmentId, storeId: filter.storeId }
     if (isHod(viewer) && viewer.departmentId) return { orgWide: false, departmentId: viewer.departmentId }
     return null
 }
 
-const userScope = (scope: Scope): SQL | undefined =>
+export const userScope = (scope: Scope): SQL | undefined =>
     and(
         eq(users.isActive, true),
         ne(users.role, "OWNER"),
@@ -188,7 +188,7 @@ const loadTodayRuns = async (where: SQL | undefined, now: number): Promise<Today
  * Scores leaves out audits, and an unfinished run due on a Sunday or holiday, so the day grid does too. While that
  * run can still be filled it stays in view.
  */
-const countsInScoresSql = sql`(${notAuditExpr} AND (${runDeadlineSql} > ${localNowSql} OR ${notIdleHolidayRunSql("`ChecklistInstance`")}))`
+export const countsInScoresSql = sql`(${notAuditExpr} AND (${runDeadlineSql} > ${localNowSql} OR ${notIdleHolidayRunSql("`ChecklistInstance`")}))`
 
 const loadDailyFill = async (where: SQL | undefined, from: string, to: string, today: string): Promise<Map<string, Map<string, { total: number; missed: number; done: number }>>> => {
     const dueDay = sql<string>`DATE_FORMAT(DATE_SUB(${runDeadlineSql}, INTERVAL 1 SECOND), '%Y-%m-%d')`
@@ -224,7 +224,7 @@ const loadDailyFill = async (where: SQL | undefined, from: string, to: string, t
     return out
 }
 
-const filledSql = sql`(${checklistInstances.submittedAt} IS NOT NULL OR ${checklistInstances.verificationStatus} IN ('PENDING_APPROVAL', 'APPROVED'))`
+export const filledSql = sql`(${checklistInstances.submittedAt} IS NOT NULL OR ${checklistInstances.verificationStatus} IN ('PENDING_APPROVAL', 'APPROVED'))`
 
 /** Exhibition checklists of the people in `where` with runs between `from` and `to`, for the day-by-day grid. */
 const loadExhibitionDays = async (where: SQL | undefined, from: string, to: string): Promise<Map<string, PersonExhibitions>> => {

@@ -17,6 +17,7 @@ checklistInstanceRouter.get("/audits", checklistInstanceController.auditRuns)
 checklistInstanceRouter.get("/audits/board", checklistInstanceController.auditBoard)
 checklistInstanceRouter.get("/audit-history", requireRole("ADMIN", "PC", "MANAGER", "SENIOR"), checklistInstanceController.auditHistory)
 checklistInstanceRouter.get("/pending-verification", checklistInstanceController.listPendingVerification)
+checklistInstanceRouter.get("/late-with-head", checklistInstanceController.lateWithHead)
 // Open to everyone who signs in, like the waiting list: each person sees only the runs they approve or look after.
 checklistInstanceRouter.get("/approvals/checklists", checklistInstanceController.approvalBoard)
 checklistInstanceRouter.get("/approvals/checklists/:definitionId", checklistInstanceController.approvalResponses)
