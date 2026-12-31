@@ -1,4 +1,6 @@
 import { Fragment, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { glideRail } from '../../lib/railGlide';
+import { usePrefetchRoute } from '../../lib/routePrefetch';
 import { useSwipeToClose } from '../../lib/useSwipeToClose';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { Collapse } from '../../components/collapse';
@@ -38,6 +40,7 @@ import { AdminHeader } from "./AdminHeader";
 import { ViewAsBanner } from "../viewAs/ViewAsBanner";
 import { getAdminBreadcrumbs } from "./adminBreadcrumbs";
 import { NAV_CHILDREN, NAV_HEADING, NAV_RAIL_LINE, NAV_ROW_BUTTON, NAV_SCROLL, navChild, navIcon, navLink, navRow, type NavRowState } from '../../components/layout/navStyles';
+import { NavHighlight } from '../../components/layout/NavHighlight';
 import { NavFlyout } from '../../components/layout/NavFlyout';
 import { useExpandedGroups } from '../../components/layout/useExpandedGroups';
 
@@ -164,6 +167,7 @@ const readRailOpen = () => {
 export const AdminLayout = () => {
   const { logout, user } = useAuth();
   const location = useLocation();
+  const prefetchRoute = usePrefetchRoute();
 
   const OWNER_NAV_PATHS = ['/admin/owner', '/admin', '/admin/bi', '/admin/scores', '/team/fill', '/leave'];
   const nav = user?.role === 'ADMIN'
@@ -187,6 +191,7 @@ export const AdminLayout = () => {
   const mobileDrawerOpen = isMobileViewport && sidebarOpen;
   const mobileDrawerRef = useRef<HTMLElement>(null);
   const closeMobileDrawer = useCallback(() => setSidebarOpen(false), [setSidebarOpen]);
+  const toggleSidebar = useCallback(() => glideRail(() => setSidebarOpen((v) => !v)), []);
   const drawerSwipe = useSwipeToClose(closeMobileDrawer);
   const wasMobileDrawerOpenRef = useRef(false);
 
@@ -273,6 +278,9 @@ export const AdminLayout = () => {
         end={end}
         aria-current={state === 'parent' ? 'false' : 'page'}
         onClick={handleNavClick}
+        onMouseEnter={() => prefetchRoute(to)}
+        onFocus={() => prefetchRoute(to)}
+        onTouchStart={() => prefetchRoute(to)}
         className={navLink(showLabel, isDrawer)}
       >
         <span className={navIcon(state)}>
@@ -287,7 +295,8 @@ export const AdminLayout = () => {
         key={to}
         className="animate-in fade-in duration-150 ease-out motion-reduce:animate-none"
       >
-        <div className={navRow(state)}>
+        <div data-nav-row={to} className={navRow(state)}>
+          {state === 'current' && <NavHighlight />}
           {collapsedRail && !hasChildren ? (
             <RailTip label={label}>{link}</RailTip>
           ) : collapsedRail && hasChildren ? (
@@ -322,6 +331,7 @@ export const AdminLayout = () => {
                     onClick={handleNavClick}
                     className={navChild(isChildActive, isDrawer)}
                   >
+                    {isChildActive && isExpanded && <NavHighlight />}
                     <span className="truncate">{child.label}</span>
                   </NavLink>
                 );
@@ -361,7 +371,7 @@ export const AdminLayout = () => {
       </a>
       <ViewAsBanner />
       <div inert={mobileDrawerOpen}>
-        <AdminHeader onToggleSidebar={() => setSidebarOpen(v => !v)} pageLabel={pageLabel} phoneLabel={currentNav?.phoneLabel} />
+        <AdminHeader onToggleSidebar={toggleSidebar} pageLabel={pageLabel} phoneLabel={currentNav?.phoneLabel} />
       </div>
 
       <div className="flex flex-1 min-h-0 relative">
@@ -369,7 +379,7 @@ export const AdminLayout = () => {
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
           className={cn(
-            'md:hidden fixed inset-0 z-[45] bg-black/50 motion-safe:backdrop-blur-[2px] touch-manipulation transition-opacity duration-200 ease-out motion-reduce:transition-none',
+            'md:hidden fixed inset-0 z-[45] bg-black/50 motion-safe:backdrop-blur-[2px] touch-manipulation transition-opacity duration-280 ease-out motion-reduce:transition-none',
             sidebarOpen ? 'opacity-100' : 'opacity-0 pointer-events-none',
           )}
         />
@@ -384,7 +394,7 @@ export const AdminLayout = () => {
           inert={!sidebarOpen}
           aria-label="Navigation menu"
           className={cn(
-            "md:hidden fixed top-0 bottom-0 left-0 z-50 w-72 max-w-[80vw] h-full flex flex-col rounded-r-3xl bg-surface border-r border-border px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(1rem+var(--safe-bottom))] transition-[translate] duration-200 ease-out will-change-transform motion-reduce:transition-none focus:outline-none",
+            "md:hidden fixed top-0 bottom-0 left-0 z-50 w-72 max-w-[80vw] h-full flex flex-col rounded-r-3xl bg-surface border-r border-border px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(1rem+var(--safe-bottom))] transition-[translate] duration-280 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform motion-reduce:transition-none focus:outline-none",
             sidebarOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
           )}
         >
@@ -414,10 +424,12 @@ export const AdminLayout = () => {
           {user && <SignOutButton onSignOut={logout} showLabel />}
         </aside>
 
-        <div className="relative z-20 hidden h-full shrink-0 md:block">
+        <div data-rail="" className="relative z-20 hidden h-full shrink-0 md:block">
+          {/* The menu's surface and edge. It reaches past the left of the screen, so it can slide without a gap. */}
+          <span data-rail-edge="" aria-hidden="true" className="absolute inset-y-0 right-0 w-(--sidebar-width-expanded) border-r border-border bg-surface" />
           <aside
             className={cn(
-              'flex h-full flex-col overflow-hidden border-r border-border bg-surface py-4 transition-[width,padding] duration-300 ease-out motion-reduce:transition-none',
+              'relative flex h-full flex-col overflow-hidden border-r border-transparent py-4',
               sidebarOpen ? 'w-(--sidebar-width-expanded) px-4' : 'w-(--sidebar-width-collapsed) px-3',
             )}
           >
@@ -430,7 +442,8 @@ export const AdminLayout = () => {
 
           <button
             type="button"
-            onClick={() => setSidebarOpen((v) => !v)}
+            data-rail-edge=""
+            onClick={toggleSidebar}
             aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             className="absolute top-1/2 right-0 z-30 flex size-6 translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-muted outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out hover:border-primary-300 hover:text-primary-600 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 after:absolute after:-inset-2.5 after:rounded-full after:content-['']"
@@ -439,7 +452,7 @@ export const AdminLayout = () => {
           </button>
         </div>
 
-        <div inert={mobileDrawerOpen} className="flex min-w-0 flex-1 flex-col bg-background">
+        <div data-rail-page="" inert={mobileDrawerOpen} className="flex min-w-0 flex-1 flex-col bg-background">
           {breadcrumbs && (
             <div className={cn(PAGE_GUTTER, 'shrink-0 pt-3.5 pb-2 max-sm:hidden')}>
               <Breadcrumbs items={breadcrumbs} />

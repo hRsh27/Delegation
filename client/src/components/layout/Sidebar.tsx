@@ -23,6 +23,7 @@ import { NavCountBadge } from './NavCountBadge';
 import { NavFlyout } from './NavFlyout';
 import { VerifyQueueBadge } from './VerifyQueueBadge';
 import { useExpandedGroups } from './useExpandedGroups';
+import { NavHighlight } from './NavHighlight';
 import { NAV_CHILDREN, NAV_HEADING, NAV_RAIL_LINE, NAV_ROW_BUTTON, NAV_SCROLL, navChild, navIcon, navLink, navRow, type NavRowState } from './navStyles';
 import {
   Crown,
@@ -430,7 +431,8 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
       <div key={to} className={entranceProps.className} style={entranceProps.style}>
         {/* An open group keeps its own row in view while its pages scroll, so "Archived" never shows without "Delegations". */}
         <div className={hasChildren && showLabel && isExpanded ? 'sticky top-0 z-20 bg-surface' : undefined}>
-        <div className={navRow(state)}>
+        <div data-nav-row={to} className={navRow(state)}>
+          {state === 'current' && <NavHighlight />}
           {hasChildren && !showLabel ? (
             <NavFlyout
               label={label}
@@ -527,6 +529,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
                     aria-current={isActiveChild ? 'page' : undefined}
                     className={navChild(isActiveChild, isDrawer)}
                   >
+                    {isActiveChild && isExpanded && <NavHighlight />}
                     {child.label}
                   </Link>
                 );
@@ -609,7 +612,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
       <div
         onClick={onNavigate}
         aria-hidden="true"
-        className={`md:hidden fixed inset-0 z-[45] bg-black/50 motion-safe:backdrop-blur-[2px] touch-manipulation transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+        className={`md:hidden fixed inset-0 z-[45] bg-black/50 motion-safe:backdrop-blur-[2px] touch-manipulation transition-opacity duration-280 ease-out motion-reduce:transition-none ${
           isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       />
@@ -624,7 +627,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
           onKeyDown={trapDrawerFocus}
           {...swipe.handlers}
           style={swipe.dragStyle}
-          className={`fixed top-0 left-0 z-50 w-[280px] max-w-[85vw] h-dvh flex flex-col rounded-r-3xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(1.25rem+var(--safe-bottom))] bg-surface border-r border-border transition-[translate] duration-200 ease-out will-change-transform motion-reduce:transition-none ${
+          className={`fixed top-0 left-0 z-50 w-[280px] max-w-[85vw] h-dvh flex flex-col rounded-r-3xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(1.25rem+var(--safe-bottom))] bg-surface border-r border-border transition-[translate] duration-280 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform motion-reduce:transition-none ${
             isOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
           }`}
         >
@@ -633,9 +636,11 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
       )}
 
       {!isMobile && (
-      <div className="relative shrink-0 h-full z-20">
+      <div data-rail="" className="relative shrink-0 h-full z-20">
+        {/* The menu's surface and edge. It reaches past the left of the screen, so it can slide without a gap. */}
+        <span data-rail-edge="" aria-hidden="true" className="absolute inset-y-0 right-0 w-(--sidebar-width-expanded) border-r border-border bg-surface" />
         <aside
-          className={`flex flex-col h-full border-r border-border overflow-hidden py-4 bg-surface transition-[width,padding] duration-300 ease-out motion-reduce:transition-none ${
+          className={`relative flex flex-col h-full border-r border-transparent overflow-hidden py-4 ${
             isOpen ? 'w-(--sidebar-width-expanded) px-4' : 'w-(--sidebar-width-collapsed) px-3'
           }`}
         >
@@ -645,6 +650,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
         {onToggleCollapse && (
           <button
             type="button"
+            data-rail-edge=""
             onClick={onToggleCollapse}
             aria-label={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             title={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}
