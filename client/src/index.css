@@ -175,8 +175,8 @@
 }
 
 .drag-lift {
-  rotate: 3deg;
-  scale: 1.04;
+  rotate: var(--lift-tilt, 3deg);
+  scale: var(--lift-scale, 1.04);
   box-shadow: 0 1rem 2rem -0.5rem rgb(23 42 94 / 0.24);
 }
 

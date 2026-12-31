@@ -340,7 +340,7 @@ export const BuilderItemsList = ({
         <DragOverlay dropAnimation={DROP_ANIMATION}>
           {activeDraft && (
             <div>
-              <div className={`flex items-center gap-2 rounded-xl border border-primary-400 bg-surface px-3 py-2 ${LIFTED}`}>
+              <div className={`flex items-center gap-2 rounded-xl border border-primary-400 bg-surface px-3 py-2 [--lift-scale:1.02] [--lift-tilt:1deg] ${LIFTED}`}>
                 <GripVertical size={14} className="shrink-0 text-text-light" />
                 <span className="truncate text-sm font-display font-medium text-text">{activeDraft.label.trim() || 'Untitled question'}</span>
               </div>
