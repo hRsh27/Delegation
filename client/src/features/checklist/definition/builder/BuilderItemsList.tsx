@@ -23,6 +23,7 @@ import {
   UNGROUPED, MAX_CHECKLIST_ITEMS, MAX_SECTION_NAME_LENGTH, type SectionId,
   groupBySection, containerOrderFor, normalizeItemOrder, cloneItemDraft, copiedSectionName,
 } from '../itemSections';
+import { DROP_ANIMATION, LIFTED } from '../../../../lib/dragLift';
 import { DRAG_SLOP_PX } from '../../../../lib/dragSlop';
 import { revealAfterRender, questionFieldOf } from './reveal';
 import { QuestionRow } from './QuestionRow';
@@ -336,11 +337,13 @@ export const BuilderItemsList = ({
           </SmoothRows>
         </div>
 
-        <DragOverlay>
+        <DragOverlay dropAnimation={DROP_ANIMATION}>
           {activeDraft && (
-            <div className="flex cursor-grabbing items-center gap-2 rounded-xl border border-primary-400 bg-surface px-3 py-2">
-              <GripVertical size={14} className="shrink-0 text-text-light" />
-              <span className="truncate text-sm font-display font-medium text-text">{activeDraft.label.trim() || 'Untitled question'}</span>
+            <div>
+              <div className={`flex items-center gap-2 rounded-xl border border-primary-400 bg-surface px-3 py-2 ${LIFTED}`}>
+                <GripVertical size={14} className="shrink-0 text-text-light" />
+                <span className="truncate text-sm font-display font-medium text-text">{activeDraft.label.trim() || 'Untitled question'}</span>
+              </div>
             </div>
           )}
         </DragOverlay>

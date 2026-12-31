@@ -169,6 +169,25 @@
   .view-enter { animation: none; }
 }
 
+/* Something picked up to be dragged: it rises a little and tilts. lib/dragLift.ts straightens it on the way down. */
+@keyframes drag-lift {
+  from { rotate: 0deg; scale: 1; box-shadow: 0 0 0 0 rgb(23 42 94 / 0); }
+}
+
+.drag-lift {
+  rotate: 3deg;
+  scale: 1.04;
+  box-shadow: 0 1rem 2rem -0.5rem rgb(23 42 94 / 0.24);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drag-lift { animation: drag-lift 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drag-lift { rotate: 0deg; scale: 1; }
+}
+
 @keyframes bar-grow {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }

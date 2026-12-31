@@ -9,12 +9,10 @@ import {
   useSensors,
   pointerWithin,
   rectIntersection,
-  defaultDropAnimationSideEffects,
   type CollisionDetection,
   type DragStartEvent,
   type DragOverEvent,
   type DragEndEvent,
-  type DropAnimation,
 } from '@dnd-kit/core';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -24,7 +22,9 @@ import { useVerifyTicketMutation } from './hook';
 import type { Ticket } from '../../api/ticket';
 import { TicketBoardColumnsRow } from './board/TicketBoardColumnsRow';
 import { BoardTouchHint } from '../../components/BoardTouchHint';
+import { DROP_ANIMATION, LIFTED } from '../../lib/dragLift';
 import { DRAG_SLOP_PX } from '../../lib/dragSlop';
+import { useHeldWhile } from '../../lib/useHeldWhile';
 import { STATUS_CONFIG } from './ticketDisplay';
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '@/components/confirmDialog';
@@ -44,24 +44,13 @@ interface TicketBoardProps {
 
 const columnName = (id: unknown) => STATUS_CONFIG[id as Ticket['status']]?.label ?? String(id);
 
-const dropAnimationConfig: DropAnimation = {
-  duration: 250,
-  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-  sideEffects: defaultDropAnimationSideEffects({
-    styles: {
-      active: {
-        opacity: '0.4',
-      },
-    },
-  }),
-};
-
-export const TicketBoard = ({ tickets, departmentNames, onOpen }: TicketBoardProps) => {
+export const TicketBoard = ({ tickets: latestTickets, departmentNames, onOpen }: TicketBoardProps) => {
   const { user } = useAuth();
   const approvers = useApprovers();
   const confirm = useConfirm();
   const verifyMutation = useVerifyTicketMutation();
   const { requestMove, statusRemarkDialog } = useTicketStatusMove();
+  const tickets = useHeldWhile(latestTickets, !!statusRemarkDialog);
   const [activeTicket, setActiveTicket] = useState<Ticket | null>(null);
   const [overlayWidth, setOverlayWidth] = useState<number | undefined>(undefined);
 
@@ -151,17 +140,16 @@ export const TicketBoard = ({ tickets, departmentNames, onOpen }: TicketBoardPro
       <TicketBoardColumnsRow tickets={tickets} onOpen={onOpen} departmentNames={departmentNames} />
       </div>
 
-      <DragOverlay dropAnimation={dropAnimationConfig}>
+      <DragOverlay dropAnimation={DROP_ANIMATION}>
         {activeTicket && (
-          <div
-            style={{ width: overlayWidth }}
-            className="max-w-[85vw] rotate-1 scale-105 ring-2 ring-primary-500/20 rounded-2xl cursor-grabbing will-change-transform"
-          >
-            <TicketBoardCard
-              ticket={activeTicket}
-              onOpen={onOpen}
-              departmentName={activeTicket.departmentId ? departmentNames?.get(activeTicket.departmentId) : undefined}
-            />
+          <div style={{ width: overlayWidth }} className="max-w-[85vw]">
+            <div className={`rounded-2xl ${LIFTED}`}>
+              <TicketBoardCard
+                ticket={activeTicket}
+                onOpen={onOpen}
+                departmentName={activeTicket.departmentId ? departmentNames?.get(activeTicket.departmentId) : undefined}
+              />
+            </div>
           </div>
         )}
       </DragOverlay>
