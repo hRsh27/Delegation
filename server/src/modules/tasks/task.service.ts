@@ -508,6 +508,7 @@ export const taskService = {
             update.hodApprovedAt = null;
             update.approvalReminderSentAt = null;
             update.approvalEscalatedAt = null;
+            update.autoCloseFrom = null;
         } else if (input.status !== undefined && input.status !== "pending_approval" && beforeStatus === "pending_approval") {
             update.approvalStage = null;
             update.hodApprovedBy = null;
@@ -519,6 +520,7 @@ export const taskService = {
             update.verifiedAt = null;
             update.verificationNote = null;
             update.autoClosedAt = null;
+            update.raiserComplaint = null;
         }
 
         const nextDepartmentId = rest.departmentId !== undefined ? rest.departmentId : existing.departmentId;
@@ -756,6 +758,7 @@ export const taskService = {
                 update.approvalStage = null;
                 update.hodApprovedBy = null;
                 update.hodApprovedAt = null;
+                if (task.userId === user.sub) update.raiserComplaint = input.note ?? null;
                 await clearCompletion(tx, id);
                 await reopenTaskChecklistItems(tx, id, input, user.sub, new Date());
             }
@@ -993,6 +996,47 @@ export const taskService = {
             additionalAssigneeIds,
         }, note, user.sub));
         return { ...updated, additionalAssigneeIds: await additionalAssigneeIdsOf(id), ...(await approverNames(updated)), departmentApprovals: await approvalsOf(id) };
+    },
+
+    /** The person who gave the work out sends it back to be done again, before or after it was approved. */
+    async reopenByRaiser(id: string, complaint: string, user: AccessTokenPayload) {
+        const [task] = await db.select().from(tasks).where(and(eq(tasks.id, id), eq(tasks.userId, user.sub), NOT_DELETED)).limit(1);
+        if (!task) throw AppError.notFound("Delegation not found");
+        const workers = [task.assigneeId, ...(await additionalAssigneeIdsOf(id))];
+        if (workers.includes(user.sub)) throw AppError.forbidden("You are doing this delegation yourself, so you can't send it back.");
+        if (task.declinedAt) throw AppError.badRequest("This delegation was declined.");
+        if (task.status !== "pending_approval" && task.status !== "done") throw AppError.badRequest("Only a delegation that was marked completed can be reopened.");
+
+        const now = new Date();
+        await db.transaction(async (tx) => {
+            const [result] = await tx.update(tasks).set({
+                status: "in_progress",
+                raiserComplaint: complaint,
+                approvalStage: null,
+                hodApprovedBy: null,
+                hodApprovedAt: null,
+                verifiedBy: null,
+                verifiedAt: null,
+                verificationNote: null,
+                autoClosedAt: null,
+                updatedAt: now,
+            }).where(and(eq(tasks.id, id), eq(tasks.status, task.status), isNull(tasks.declinedAt), NOT_DELETED));
+            if (result.affectedRows === 0) throw AppError.conflict("Someone changed this delegation a moment ago. Open it again and retry.");
+            await clearCompletion(tx, id);
+            await tx.insert(taskStatusUpdates).values({ taskId: id, changedBy: user.sub, fromStatus: task.status, toStatus: "in_progress", remark: complaint });
+        });
+
+        const { updated } = await finishHeadDecision(id, task, "UPDATE", user);
+        await notifySafely(() => notificationService.notifyTaskReopenedByRaiser({ _id: id, title: task.title }, complaint, [...workers, task.hodApprovedBy, task.verifiedBy], user.sub));
+        return {
+            ...updated,
+            tags: (await tagsByTask([id])).get(id) ?? [],
+            reviewers: (await reviewersByTask([id])).get(id) ?? [],
+            additionalAssigneeIds: await additionalAssigneeIdsOf(id),
+            ...(await approverNames(updated)),
+            departmentApprovals: await approvalsOf(id),
+            statusUpdates: await loadStatusUpdates(id),
+        };
     },
 
     async reopenDeclined(id: string, user: AccessTokenPayload) {

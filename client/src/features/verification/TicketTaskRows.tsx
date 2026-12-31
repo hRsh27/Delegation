@@ -23,6 +23,7 @@ import { summarizeChecklists } from './checklistSummary';
 import { formatWaiting } from './verificationModel';
 import { TicketDetail } from '../tickets/TicketDetail';
 import { TaskDetail } from '../tasks/TaskDetail';
+import { TaskNewsChip } from '../tasks/TaskNewsChip';
 import type { Ticket } from '../../api/ticket';
 import type { Task } from '../../api/task';
 
@@ -462,6 +463,7 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
     meta: [task.assigneePerson ? `Done by ${task.assigneePerson.firstName}` : null, departmentName, task.dueDate ? `Due ${shortDate(task.dueDate)}` : null].filter(Boolean).join(' • '),
     pills: (
       <>
+        <TaskNewsChip task={task} />
         <PriorityChip meta={PRIORITY_MAP[task.priority]} />
         <StagePill label={stageLabel} showHeadStage={showHeadStage} />
       </>
@@ -480,6 +482,7 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
         facts={[raisedByName ? `Sent by ${raisedByName}` : null, task.dueDate ? `due ${new Date(task.dueDate).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : 'no due date'].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())}
         chips={
           <>
+            <TaskNewsChip task={task} />
             <PriorityChip meta={PRIORITY_MAP[task.priority]} />
             {departmentName && <DepartmentChip name={departmentName} />}
             {task.departmentId && <IconChip icon={ShieldCheck} tone={task.approvalStage === 'HOD' ? 'bg-status-verify' : 'bg-primary-600'} label={task.approvalStage === 'HOD' ? (headsStillWaiting(task) > 1 ? `${headsStillWaiting(task)} heads approve first` : 'Head approves first') : task.hodApprovedAt ? 'Head approved, final check' : 'Final approval'} />}

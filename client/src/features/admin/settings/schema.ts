@@ -36,6 +36,7 @@ export const settingsSchema = z.object({
   notificationRetentionDays: retentionDays,
   inboundMessageRetentionDays: retentionDays,
   autoCloseDays: z.number().int().min(0, 'Use 0 to turn it off').max(30, 'Must be 30 days or less'),
+  taskAutoApproveHours: z.number().int().min(0, 'Use 0 to turn it off').max(720, 'Must be 720 hours (30 days) or less'),
   androidAppUrl: appLink,
   iosAppUrl: appLink,
 });
@@ -53,6 +54,7 @@ export const FIELD_SECTION: Record<keyof SettingsFields, SectionKey> = {
   maxUploadFiles: 'tickets',
   allowedImageTypes: 'tickets',
   autoCloseDays: 'tickets',
+  taskAutoApproveHours: 'tickets',
   notifyTaskDeadlineReminders: 'notifications',
   notifyChecklistOverdueReminders: 'notifications',
   checklistAlarmTimes: 'notifications',

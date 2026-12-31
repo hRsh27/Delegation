@@ -20,6 +20,7 @@ const ADMIN_ONLY_SETTINGS = [
     "maxUploadFiles",
     "allowedImageTypes",
     "autoCloseDays",
+    "taskAutoApproveHours",
     "checklistAlarmTimes",
     "employeeIdPrefix",
 ] as const

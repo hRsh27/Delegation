@@ -146,6 +146,8 @@ export const tasks = mysqlTable(
     verificationNote: text('verificationNote'),
     autoClosedAt: datetime('autoClosedAt', { mode: 'date' }),
     autoCloseFrom: datetime('autoCloseFrom', { mode: 'date' }),
+    /** What the raiser said was not as asked. Kept until the work is approved again. */
+    raiserComplaint: text('raiserComplaint'),
     submittedAt: datetime('submittedAt', { mode: 'date' }),
     submissionNote: text('submissionNote'),
     aiMeta: json('aiMeta').$type<TaskAiMeta>(),

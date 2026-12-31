@@ -16,11 +16,11 @@ let cache: typeof settings.$inferSelect | null = null;
 
 const REFRESH_INTERVAL_MS = 30_000;
 
-const restartAutoCloseClock = async () => {
-    const now = new Date();
-    await db.update(tickets).set({ autoCloseFrom: now }).where(and(eq(tickets.status, "PENDING_APPROVAL"), isNull(tickets.deletedAt)));
-    await db.update(tasks).set({ autoCloseFrom: now }).where(and(eq(tasks.status, "pending_approval"), isNull(tasks.deletedAt)));
-};
+const restartTicketAutoClose = () =>
+    db.update(tickets).set({ autoCloseFrom: new Date() }).where(and(eq(tickets.status, "PENDING_APPROVAL"), isNull(tickets.deletedAt)));
+
+const restartTaskAutoApprove = () =>
+    db.update(tasks).set({ autoCloseFrom: new Date() }).where(and(eq(tasks.status, "pending_approval"), isNull(tasks.deletedAt)));
 
 const loadOrCreate = async () => {
     const [existing] = await db.select().from(settings).limit(1);
@@ -67,7 +67,8 @@ export const settingsService = {
         await db.update(settings).set({ ...fields, updatedAt: new Date() }).where(eq(settings.id, id));
         const [updated] = await db.select().from(settings).where(eq(settings.id, id)).limit(1);
         cache = updated!;
-        if (before.autoCloseDays === 0 && cache.autoCloseDays > 0) await restartAutoCloseClock();
+        if (before.autoCloseDays === 0 && cache.autoCloseDays > 0) await restartTicketAutoClose();
+        if (before.taskAutoApproveHours === 0 && cache.taskAutoApproveHours > 0) await restartTaskAutoApprove();
         await auditService.record({ entityType: "Settings", entityId: id, action: "UPDATE", actorId, before, after: cache });
         return cache;
     },

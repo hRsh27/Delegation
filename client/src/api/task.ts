@@ -82,6 +82,8 @@ export type Task = {
     verifier?:        { id: string; firstName: string; lastName: string | null } | null;
     verificationNote: string | null;
     autoClosedAt?: string | null;
+    /** What the raiser said was not as asked, until the work is approved again. */
+    raiserComplaint?: string | null;
     aiMeta?: {
         rawInput : string;
         inputMode : "voice" | "text";
@@ -367,6 +369,9 @@ export const taskApi = {
 
     decline: (id: string, reason: string) =>
         apiFetch<ApiResponse<Task>>(`/tasks/${id}/decline`, { method: 'POST', body: JSON.stringify({ reason }) }).then(r => normalizeTask(r.data)),
+
+    reopenByRaiser: (id: string, complaint: string) =>
+        apiFetch<ApiResponse<Task>>(`/tasks/${id}/reopen`, { method: 'POST', body: JSON.stringify({ complaint }) }).then(r => normalizeTask(r.data)),
 
     reopenDeclined: (id: string) =>
         apiFetch<ApiResponse<Task>>(`/tasks/${id}/reopen-declined`, { method: 'POST' }).then(r => normalizeTask(r.data)),
