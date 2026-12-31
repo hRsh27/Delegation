@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { ChevronRight, Store } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { EmptyState, InlineError, PANEL_CLASS, Skeleton } from '../../components';
+import { EmptyState, InlineError, PANEL_CLASS, Skeleton, CountPct } from '../../components';
 import { formatPctFixed } from '../../lib/percent';
 import { DashCardHeader, DashCardLink } from '../dashboard/DashCardHeader';
 import { scorecardRowHref } from '../dashboard/scoreDrill';
@@ -57,7 +57,7 @@ export const OwnerStoresCard = ({ from, to }: { from: string; to: string }) => {
                 >
                   <span className="min-w-0 flex-1 line-clamp-2 t-card font-display font-semibold leading-snug text-text">{row.name}</span>
                   <span className="shrink-0 t-meta font-medium tabular-nums text-text-muted">{row.totalDue} due</span>
-                  <span className={cn('w-16 shrink-0 text-right t-card font-display font-bold tabular-nums', TONE_TEXT[tone])}>{formatPctFixed(row.overall)}</span>
+                  <span className={cn('w-16 shrink-0 text-right t-card font-display font-bold tabular-nums', TONE_TEXT[tone])}><CountPct value={row.overall} /></span>
                   <ChevronRight className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
                 </Link>
               </li>

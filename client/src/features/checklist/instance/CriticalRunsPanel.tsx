@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { Button, IconChip, InlineError } from '../../../components';
 import { PANEL_CLASS } from '../../../components/entityCard';
 import { useAuth } from '../../../context/AuthContext';
+import { useSmoothHeight } from '../../../lib/useSmoothHeight';
 import { useSharedNow } from '../../../lib/useSharedNow';
 import type { HeadCriticalRun } from '../../../api/checklistInstances';
 import { DashCardHeader } from '../../dashboard/DashCardHeader';
@@ -52,6 +53,7 @@ export const CriticalRunsPanel = () => {
   const isHead = isDepartmentHead(user);
   const { data, isError, refetch } = useHeadCriticalRunsQuery(isHead);
   const [showAll, setShowAll] = useState(false);
+  const list = useSmoothHeight<HTMLUListElement>(String(showAll));
   const runs = useMemo(() => [...(data ?? [])].sort(byHeadUrgency), [data]);
 
   if (!isHead) return null;
@@ -72,7 +74,7 @@ export const CriticalRunsPanel = () => {
         subtitle={missed ? 'Your team missed some. You can complete them.' : 'Still with your team. If one is missed, you can complete it.'}
         subtitleAlwaysVisible
       />
-      <ul className="flex flex-col divide-y divide-border/60">
+      <ul ref={list} className="flex flex-col divide-y divide-border/60">
         {shown.map((run) => <CriticalRow key={run.id} run={run} now={now} />)}
       </ul>
       {runs.length > PREVIEW && (

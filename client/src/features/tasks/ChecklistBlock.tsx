@@ -42,7 +42,7 @@ export const ChecklistBlock = ({
   };
 
   return (
-    <div className={`rounded-xl border transition-colors duration-200 overflow-hidden ${
+    <div data-tally-scope="" className={`rounded-xl border transition-colors duration-200 overflow-hidden ${
       isComplete ? 'bg-surface-hover/40 border-border/60' : 'bg-surface border-border'
     }`}>
       <div
@@ -67,7 +67,7 @@ export const ChecklistBlock = ({
               <div className="h-1.5 flex-1 bg-surface-hover rounded-full overflow-hidden">
                 <BarFill percent={progress} className={isComplete ? 'bg-primary-500' : 'bg-info'} />
               </div>
-              <span className={`t-meta font-bold min-w-8 shrink-0 ${
+              <span data-tally="" className={`t-meta font-bold min-w-8 shrink-0 ${
                 isComplete ? 'text-primary-700 dark:text-primary-300' : 'text-text-muted'
               }`}>
                 <RollingCount value={doneCount} />/{checklist.items.length}

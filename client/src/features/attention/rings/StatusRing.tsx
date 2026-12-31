@@ -1,15 +1,14 @@
 import { memo } from 'react';
 import { cn } from '@/lib/utils';
-import type { FillRing } from '../../../api/exceptions';
-import { arcsOf, STATUS_LOOK, statusOf } from './ringView';
+import { arcsOf, STATUS_LOOK, statusOf, type RingCounts } from './ringView';
 
 const CIRCLE = { cx: 24, cy: 24, r: 20, fill: 'none', pathLength: 100 } as const;
 
 /**
  * One ring split by status: green for filled, blue for pending, red for missed. All three arcs stay on the page, so a
- * change of period sweeps them to their new length. The icon says the same without colour.
+ * change of period sweeps them to their new length. The icon says the same without colour; a score shows in its place.
  */
-export const StatusRing = memo(function StatusRing({ ring, large = false }: { ring: FillRing; large?: boolean }) {
+export const StatusRing = memo(function StatusRing({ ring, large = false, value }: { ring: RingCounts; large?: boolean; value?: string }) {
   const look = STATUS_LOOK[statusOf(ring)];
   const Icon = look.icon;
   return (
@@ -27,7 +26,9 @@ export const StatusRing = memo(function StatusRing({ ring, large = false }: { ri
           />
         ))}
       </svg>
-      <Icon className={cn(large ? 'size-6' : 'size-5', look.text)} />
+      {value === undefined
+        ? <Icon className={cn(large ? 'size-6' : 'size-5', look.text)} />
+        : <span className="t-meta font-display font-bold tabular-nums text-text">{value}</span>}
     </span>
   );
 });

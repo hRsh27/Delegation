@@ -9,6 +9,7 @@ import { useDepartmentsQuery } from '../../tickets/hook';
 import { useAuth } from '../../../context/AuthContext';
 import { WeeklyExportMenu } from './WeeklyExportMenu';
 import { FillMatrix } from './FillMatrix';
+import { groupByDepartment } from './fillMatrixState';
 import { PeriodTabControl } from '../../dashboard/PeriodTabControl';
 import { FilterPanel, FilterSection } from '../../attention/FilterPanel';
 import { FILL_SORTS, FILL_SORT_OPTIONS, sortByScore } from './fillView';
@@ -92,8 +93,8 @@ export const ChecklistWeeklyReport = () => {
   const range = windowFor(period, offset, today);
   const appliedStoreId = view === 'stores' ? undefined : storeId || undefined;
   const appliedDepartmentId = canPickDepartment ? departmentId || undefined : undefined;
-  const { data, isPending, isError, isPlaceholderData, refetch } = usePeriodReportQuery(range.from, range.to, appliedStoreId, appliedDepartmentId, view !== 'periods', 'checklist');
-  const peopleReport = usePeriodReportQuery(range.from, range.to, appliedStoreId, appliedDepartmentId, view === 'checklists', 'scope');
+  const { data, isPending, isError, isPlaceholderData, refetch } = usePeriodReportQuery(range.from, range.to, appliedStoreId, appliedDepartmentId, view !== 'periods', 'department');
+  const peopleReport = usePeriodReportQuery(range.from, range.to, appliedStoreId, appliedDepartmentId, view === 'checklists', 'departmentPeople');
   const people = peopleReport.isPlaceholderData ? undefined : peopleReport.data?.rows;
 
   const departmentScores = useDepartmentScoresQuery(range.from, range.to, storeId || undefined, view === 'departments');
@@ -121,16 +122,17 @@ export const ChecklistWeeklyReport = () => {
     const present = new Set((rows ?? []).map((r) => r.recurrence));
     return [{ value: 'all', label: 'Any' }, ...RECURRENCE_ORDER.filter((x) => present.has(x) || x === repeat).map((value) => ({ value: value as string, label: RECURRENCE_LABEL[value] }))];
   }, [rows, repeat]);
-  const showCounts = useMemo(() => ({
-    all: matchedRows.length,
-    behind: matchedRows.filter((r) => matchesShow(r, 'behind')).length,
-    missed: matchedRows.filter((r) => matchesShow(r, 'missed')).length,
-  }), [matchedRows]);
+  // A checklist that several departments fill has a row in each, and counts once here.
+  const showCounts = useMemo(() => {
+    const count = (which: FillShow) => new Set(matchedRows.filter((r) => matchesShow(r, which)).map((r) => r.definitionId)).size;
+    return { all: count('all'), behind: count('behind'), missed: count('missed') };
+  }, [matchedRows]);
   const visibleRows = useMemo(() => matchedRows.filter((r) => matchesShow(r, show)), [matchedRows, show]);
   const shownData = useMemo(
     () => (data ? { ...data, rows: sortByScore(visibleRows, (r) => r.completion, (r) => `${r.name} ${r.storeName}`, sort) } : undefined),
     [data, visibleRows, sort],
   );
+  const departmentGroups = useMemo(() => groupByDepartment(shownData?.rows ?? [], sort), [shownData, sort]);
   const summary = useMemo<FillSummary | undefined>(
     () => (!data ? undefined : visibleRows.length === data.rows.length ? data.summary : summarizeRows(visibleRows)),
     [data, visibleRows],
@@ -355,7 +357,7 @@ export const ChecklistWeeklyReport = () => {
           {visibleRows.length === 0 ? (
             <EmptyState icon={SearchX} title="No checklists match" description="Try another search or filter." action={{ label: 'Clear search and filters', onClick: clearNarrowing }} />
           ) : (
-            <FillMatrix data={shownData} today={today} label={range.label} people={people} />
+            <FillMatrix data={shownData} today={today} label={range.label} people={people} groups={departmentGroups} unfold={!!needle || show !== 'all'} />
           )}
 
           {isPlaceholderData && (

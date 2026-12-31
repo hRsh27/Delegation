@@ -61,7 +61,7 @@ interface EntryRowProps<E extends StoreEntry> {
 const EntryRow = <E extends StoreEntry>({ entry, to, today, columns, timeColumn, nested = false }: EntryRowProps<E>) => {
   const navigate = useNavigate();
   return (
-    <tr onClick={(e) => { if (!e.defaultPrevented) void navigate(to, { viewTransition: true }); }} className={TR_CLASS}>
+    <tr onClick={(e) => { if (!e.defaultPrevented) void navigate(to, { viewTransition: true }); }} className={cn(TR_CLASS, nested && 'view-enter')}>
       <td className={cn(NAME_CELL, nested && 'pl-9')}>
         <Link viewTransition to={to} data-view-key={to} aria-label={`${entry.name}, ${entry.storeName}`} className={cn(NAME, 'line-clamp-2', nested ? 'font-medium text-text-secondary' : 'font-semibold text-text')}>
           {entry.name}

@@ -1,9 +1,11 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { AlertTriangle, ArrowLeft, ArrowRight, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, NoticeBanner, SlidingTabs, type SlidingTabOption } from '../../../components';
+import { Button, NoticeBanner, SlidingTabs, type SlidingTabOption, TabSlide } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
+import { MoveCards } from '../../../components/moveCards';
+import { useSavedOrder } from '../../../lib/savedOrder';
 import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
 import { AnalyticsControlBar, GroupBySelect, type GroupBy } from './GroupByControl';
@@ -97,11 +99,15 @@ const OverviewTabs = memo(({ groupBy, from, to, windowFrom, windowTo, isOrgWideR
   return (
     <section id={SECTIONS_ANCHOR_ID} tabIndex={-1} aria-label="Performance by area" className="flex flex-col gap-3 scroll-mt-4 focus:outline-none">
       <SlidingTabs label="Performance area" options={SECTION_TABS} value={section} onChange={(v) => patch({ tab: v === DEFAULT_SECTION ? null : v })} size="sm" fill="phone" className="w-full sm:w-fit max-sm:[&_button]:px-1" />
-      <Section groupBy={groupBy} from={from} to={to} windowFrom={windowFrom} windowTo={windowTo} isOrgWideRole={isOrgWideRole} />
+      <TabSlide at={SECTION_TABS.findIndex((t) => t.value === section)}>
+        <Section groupBy={groupBy} from={from} to={to} windowFrom={windowFrom} windowTo={windowTo} isOrgWideRole={isOrgWideRole} />
+      </TabSlide>
     </section>
   );
 });
 OverviewTabs.displayName = 'OverviewTabs';
+
+type OverviewCard = 'live' | 'scores' | 'ranking' | 'counts';
 
 export const OrgOverview = () => {
   const { user } = useAuth();
@@ -129,6 +135,20 @@ export const OrgOverview = () => {
 
   const departmentsQuery = useDepartmentsQuery(!orgWide);
   const storesQuery = useStoresQuery(!orgWide);
+
+  const cards: Record<OverviewCard, () => ReactNode> = {
+    live: () => <LiveFigures from={windowFrom} to={windowTo} />,
+    scores: () => <div className="flex flex-col gap-3"><BiOverview windowFrom={windowFrom} windowTo={windowTo} orgWide={orgWide} simple={isPhone && orgWide} /></div>,
+    ranking: () => scoreWindow && (
+      <div className={cn('grid grid-cols-1 gap-3', !isPhone && user?.role !== 'PC' && 'xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
+        <OverviewRanking scoreWindow={scoreWindow} />
+        {!isPhone && user?.role !== 'PC' && <TopPeopleCard scoreWindow={scoreWindow} />}
+      </div>
+    ),
+    counts: () => <OrgCountsStrip />,
+  };
+  const cardIds: readonly OverviewCard[] = orgWide ? ['live', 'scores', ...(scoreWindow ? (['ranking'] as const) : []), 'counts'] : ['scores'];
+  const [order, moveCard] = useSavedOrder(`tm-overview-order:${user?.id ?? 'anon'}`, cardIds);
 
   return (
     <ExportRegistryProvider>
@@ -167,15 +187,7 @@ export const OrgOverview = () => {
           </>
         ) : (
           <>
-            {orgWide && <LiveFigures from={windowFrom} to={windowTo} />}
-            <BiOverview windowFrom={windowFrom} windowTo={windowTo} orgWide={orgWide} simple={isPhone && orgWide} />
-            {orgWide && scoreWindow && (
-              <div className={cn('grid grid-cols-1 gap-3', !isPhone && user?.role !== 'PC' && 'xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
-                <OverviewRanking scoreWindow={scoreWindow} />
-                {!isPhone && user?.role !== 'PC' && <TopPeopleCard scoreWindow={scoreWindow} />}
-              </div>
-            )}
-            {orgWide && <OrgCountsStrip />}
+            <MoveCards cards={order.map((id) => ({ id, node: cards[id]() }))} onMove={moveCard} className="gap-3" />
             <Button variant="ghost" size="sm" onClick={() => patch({ classic: '1' })} className="min-h-11 self-center">
               Detailed numbers
               <ArrowRight className="size-4" aria-hidden="true" />

@@ -11,6 +11,9 @@ import { ENTRY_CLASS, HEADING_TILE_CLASS, NODE_CLASS, TONE, type ActivityTone } 
 import { ActivityValue } from './ActivityValue';
 import type { AuditEntityType, AuditLog } from '../../api/auditLogs';
 import { Collapse } from '../collapse';
+import { TogglePill } from '../slidingTabs/toggleStyle';
+import { TabSlide } from '../tabSlide';
+import { RollingCount } from '../rollingCount';
 
 interface ActivityTimelineProps {
   entityType: AuditEntityType;
@@ -117,7 +120,7 @@ export const ActivityTimeline = ({ entityType, entityId, limit: initialLimit = P
           <span>Change log</span>
           {ready && total > 0 && (
             <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-surface-hover t-meta font-display font-bold text-text-secondary tabular-nums">
-              {total}
+              <RollingCount value={total} />
             </span>
           )}
         </h3>
@@ -133,13 +136,14 @@ export const ActivityTimeline = ({ entityType, entityId, limit: initialLimit = P
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilter(key)}
-                  className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full t-meta font-display font-semibold transition-all duration-200 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 ${
-                    active ? 'bg-surface text-text ring-1 ring-border' : 'text-text-muted hover:text-text'
+                  className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full t-meta font-display font-semibold relative transition-colors duration-200 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 ${
+                    active ? 'text-text' : 'text-text-muted hover:text-text'
                   }`}
                 >
-                  <Icon size={12} strokeWidth={2.5} className={active ? 'text-primary-600 dark:text-primary-400' : ''} />
-                  <span className={key === 'all' ? '' : 'hidden sm:inline'}>{label}</span>
-                  {key === 'status' && counts.status > 0 && <span className="tabular-nums text-text-light">{counts.status}</span>}
+                  {active && <TogglePill />}
+                  <Icon size={12} strokeWidth={2.5} className={`relative ${active ? 'text-primary-600 dark:text-primary-400' : ''}`} />
+                  <span className={key === 'all' ? 'relative' : 'relative hidden sm:inline'}>{label}</span>
+                  {key === 'status' && counts.status > 0 && <span className="relative tabular-nums text-text-light"><RollingCount value={counts.status} /></span>}
                 </button>
               );
             })}
@@ -179,7 +183,9 @@ export const ActivityTimeline = ({ entityType, entityId, limit: initialLimit = P
         <p className="t-meta text-text-muted">No {filter === 'status' ? 'status moves' : 'edits'} in the loaded history.</p>
       )}
 
-      {ready && groups.map((group) => {
+      {ready && groups.length > 0 && (
+      <TabSlide at={FILTERS.findIndex((f) => f.key === filter)} className="flex flex-col gap-4">
+      {groups.map((group) => {
         const label = dayLabel(group.date);
         return (
           <div key={group.key} className="flex flex-col gap-3" role="group" aria-label={label.full}>
@@ -200,6 +206,8 @@ export const ActivityTimeline = ({ entityType, entityId, limit: initialLimit = P
           </div>
         );
       })}
+      </TabSlide>
+      )}
 
       {ready && rows.length < total && (
         <button

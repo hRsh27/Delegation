@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePrefersReducedMotion } from '../../lib/useMediaQuery';
 
-const DURATION_MS = 600;
+const DURATION_MS = 300;
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
 interface CountUpProps {

@@ -1,7 +1,7 @@
 import { startTransition, useCallback } from 'react';
 import { useSearchParams } from 'react-router';
 import { CalendarHeart, CalendarOff } from 'lucide-react';
-import { SlidingTabs, type SlidingTabOption } from '../../components';
+import { SlidingTabs, type SlidingTabOption, TabSlide } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { HolidaysPage } from '../admin/holidays';
 import { LeavePage } from './LeavePage';
@@ -30,7 +30,9 @@ export const TimeOffPage = () => {
         <h1 className="max-sm:sr-only t-section font-display font-bold text-text">Leave and holidays</h1>
         <SlidingTabs label="Leave or holidays" value={tab} options={TABS} onChange={setTab} fill="phone" />
       </div>
-      {tab === 'leave' ? <LeavePage /> : <HolidaysPage canManage={canManageHolidays} />}
+      <TabSlide at={TABS.findIndex((t) => t.value === tab)}>
+        {tab === 'leave' ? <LeavePage /> : <HolidaysPage canManage={canManageHolidays} />}
+      </TabSlide>
     </div>
   );
 };

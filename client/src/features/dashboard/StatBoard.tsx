@@ -1,7 +1,12 @@
 import { memo } from 'react';
 import { ChevronRight, Info, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CountUp } from '../../components/countUp';
+import { MoveCards } from '../../components/moveCards';
 import { Skeleton } from '../../components/skeleton';
+import { useAuth } from '../../context/AuthContext';
+import { useMediaQuery } from '../../lib/useMediaQuery';
+import { useSavedOrder } from '../../lib/savedOrder';
 import { ModuleStatCard } from './ModuleStatCard';
 import { StatLink } from './StatLink';
 import type { BoardColumn, BoardSummary } from './boardTypes';
@@ -25,6 +30,13 @@ interface StatBoardProps {
 export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps) => {
   const SummaryIcon = summary.icon;
   const approvals = summary.approvals;
+  const { user } = useAuth();
+  // On a PC the approvals card leads the row, since it is the one that needs action.
+  const approvalsLead = useMediaQuery('(min-width: 1024px)');
+  const keys = columns.map(({ key }) => key);
+  const usual = approvalsLead ? [...keys].sort((a, b) => Number(b === 'approvals') - Number(a === 'approvals')) : keys;
+  const [order, move] = useSavedOrder(`tm-home-cards:${user?.id ?? 'anon'}`, usual);
+  const columnOf = new Map(columns.map((column) => [column.key, column]));
   const odd = columns.length % 2 === 1;
 
   return (
@@ -50,7 +62,7 @@ export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps
           </span>
           {summary.loading
             ? <Skeleton className="h-8 w-12 bg-white/15" />
-            : <span className="t-figure font-figure font-extrabold leading-none tabular-nums">{summary.failed ? '-' : summary.total}</span>}
+            : <span className="t-figure font-figure font-extrabold leading-none tabular-nums">{summary.failed ? '-' : <CountUp value={summary.total} />}</span>}
         </StatLink>
 
         <ul className="-mx-3 flex flex-col divide-y divide-white/10 border-y border-white/10 max-sm:hidden">
@@ -67,7 +79,7 @@ export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps
                   <span className="min-w-0 flex-1 truncate t-card font-display font-semibold">{p.label}</span>
                   {p.loading
                     ? <Skeleton className="h-4 w-6 bg-white/15" />
-                    : <span className="t-card font-figure font-extrabold tabular-nums">{p.missing ? '-' : p.value}</span>}
+                    : <span className="t-card font-figure font-extrabold tabular-nums">{p.missing ? '-' : <CountUp value={p.value} />}</span>}
                   <ChevronRight size={16} className="shrink-0 text-white/60 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
                 </StatLink>
               </li>
@@ -86,7 +98,7 @@ export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps
               <span className="min-w-0 flex-1 truncate t-card font-display font-semibold">{approvals.label}</span>
               {approvals.loading
                 ? <Skeleton className="h-4 w-6 bg-white/15" />
-                : <span className="t-card font-figure font-extrabold tabular-nums">{approvals.failed ? '-' : approvals.value}</span>}
+                : <span className="t-card font-figure font-extrabold tabular-nums">{approvals.failed ? '-' : <CountUp value={approvals.value} />}</span>}
               <ChevronRight size={16} className="shrink-0 text-white/60 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
             </StatLink>
           </div>
@@ -95,15 +107,16 @@ export const StatBoard = memo(({ summary, columns, label, note }: StatBoardProps
         {note && <p className="t-meta text-white/60">{note}</p>}
       </section>
 
-      <div className={cn('grid grid-cols-1 gap-3', COLS[columns.length] ?? COLS[4])}>
-        {columns.map((column, index) => (
-          <ModuleStatCard
-            key={column.key}
-            column={column}
-            className={odd && index === columns.length - 1 ? 'lg:col-span-2 xl:col-span-1' : undefined}
-          />
-        ))}
-      </div>
+      <MoveCards
+        grid
+        cards={order.map((key, index) => ({
+          id: key,
+          node: <ModuleStatCard column={columnOf.get(key)!} className="h-full" />,
+          className: odd && index === order.length - 1 ? 'lg:col-span-2 xl:col-span-1' : undefined,
+        }))}
+        onMove={move}
+        className={cn('grid-cols-1 gap-3', COLS[columns.length] ?? COLS[4])}
+      />
     </div>
   );
 });

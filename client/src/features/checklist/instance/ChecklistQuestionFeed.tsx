@@ -1,6 +1,6 @@
 import { memo, useCallback } from 'react';
 import { AlarmClock, Camera, Clock, ListRestart, Send, type LucideIcon } from 'lucide-react';
-import { Button, PANEL_CLASS, Skeleton } from '../../../components';
+import { Button, ChecklistProgressBar, PANEL_CLASS, RollingCount, Skeleton, SmoothRows, SmoothShow } from '../../../components';
 import { cn } from '@/lib/utils';
 import { useNow } from '../../../lib/useNow';
 import { useAuth } from '../../../context/AuthContext';
@@ -22,7 +22,7 @@ import { PhotosMissingBadge } from './fill/FillBottomBar';
 import { focusRow } from './focusRow';
 import { isPointsScored } from '../pointsScore';
 import { submitSummaryOf } from './fill/submitSummary';
-import { useSubmitRun } from './fill/useSubmitRun';
+import { useSubmitRun, type SubmitRun } from './fill/useSubmitRun';
 import type { ChecklistInstance, ChecklistVerificationStatus } from '../../../api/checklistInstances';
 
 // The phone feed for one cadence tab: every question of every listed run, answered in place under one short header
@@ -63,7 +63,7 @@ const RunHeader = ({ run, view, now, title, canStartOver, ownRun }: RunHeaderPro
             <status.icon className="size-3.5 shrink-0" aria-hidden />
             {status.text}
           </span>
-          <span className="tabular-nums" aria-label={`${view.done} of ${view.total} done`}>{view.done}/{view.total}</span>
+          <span data-tally="" className="tabular-nums" aria-label={`${view.done} of ${view.total} done`}><RollingCount value={view.done} />/{view.total}</span>
         </p>
       </div>
       {canStartOver && (
@@ -85,27 +85,22 @@ const RunHeader = ({ run, view, now, title, canStartOver, ownRun }: RunHeaderPro
   );
 };
 
-const SubmitRunBar = ({ run }: { run: ChecklistInstance }) => {
-  const resubmit = run.verificationStatus === 'REJECTED';
-  const summary = useCallback(() => submitSummaryOf(run), [run]);
-  const submit = useSubmitRun(run.id, summary);
-  return (
-    <div className="flex flex-col gap-2 rounded-xl border border-success/40 bg-success/[0.06] p-3">
-      <div className="flex items-center gap-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-success text-white" aria-hidden>
-          <Send size={16} strokeWidth={2.25} />
-        </span>
-        <p className="min-w-0 flex-1 t-card font-display font-semibold leading-snug text-text break-words">
-          {resubmit ? 'Ready to send again' : 'All answered, ready to submit'}
-        </p>
-        <Button variant="primary" size="md" className="h-11 shrink-0" onClick={() => void submit.send()} disabled={submit.pending} isLoading={submit.pending}>
-          {resubmit ? 'Resubmit' : 'Submit'}
-        </Button>
-      </div>
-      {submit.failed && <p role="alert" className="t-meta font-display font-semibold text-danger">{submit.errorText}</p>}
+const SubmitRunBar = ({ submit, resubmit }: { submit: SubmitRun; resubmit: boolean }) => (
+  <div className="flex flex-col gap-2 rounded-xl border border-success/40 bg-success/[0.06] p-3">
+    <div className="flex items-center gap-3">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-success text-white" aria-hidden>
+        <Send size={16} strokeWidth={2.25} />
+      </span>
+      <p className="min-w-0 flex-1 t-card font-display font-semibold leading-snug text-text break-words">
+        {submit.sent ? 'Sent for approval' : resubmit ? 'Ready to send again' : 'All answered, ready to submit'}
+      </p>
+      <Button variant={submit.sent ? 'success' : 'primary'} size="md" className={cn('h-11 shrink-0', submit.sent && 'pointer-events-none')} onClick={() => void submit.send()} disabled={submit.pending} isLoading={submit.pending} isSuccess={submit.sent}>
+        {submit.sent ? 'Sent' : resubmit ? 'Resubmit' : 'Submit'}
+      </Button>
     </div>
-  );
-};
+    {submit.failed && <p role="alert" className="t-meta font-display font-semibold text-danger">{submit.errorText}</p>}
+  </div>
+);
 
 /** One run's questions. Reads the run's own cache (seeded from the list) so answers show the moment they are given. */
 const FeedRun = memo(({ seed, updatedAt, hideTitle }: { seed: ChecklistInstance; updatedAt: number; hideTitle: boolean }) => {
@@ -124,14 +119,17 @@ const FeedRun = memo(({ seed, updatedAt, hideTitle }: { seed: ChecklistInstance;
   const fillerCanChange = (isMine || onAudit) && run.verificationStatus === 'NOT_SUBMITTED' && canWork;
   // Same rule as the run page: Admin/PC reset any run, the person filling it starts their own run over before submitting.
   const canStartOver = (isAdminOrPC || fillerCanChange) && runHasResponses(run);
+  const summary = useCallback(() => submitSummaryOf(run), [run]);
+  const submit = useSubmitRun(run.id, summary);
   const title = hideTitle ? `${runCadenceLabel(run)} questions` : displayTitle(run.title);
 
   return (
     <FillerCanChangeContext.Provider value={fillerCanChange}>
       <PhotoRemovalProvider value={!isSubmittedStatus(run.verificationStatus)}>
         <CorrectionRoundContext.Provider value={sentBackAtOf(run)}>
-          <section aria-label={title} className="flex flex-col gap-2">
+          <section data-tally-scope="" aria-label={title} className="flex flex-col gap-2">
             <RunHeader run={run} view={view} now={now} title={title} canStartOver={canStartOver} ownRun={!isAdminOrPC} />
+            {(canWork || submit.sending) && <ChecklistProgressBar done={view.done} total={view.total} tone={view.overdue ? 'danger' : 'auto'} bare thin className="px-1" />}
             {run.items.map((item) => (
               <DetailItemRow
                 key={item.id}
@@ -148,7 +146,9 @@ const FeedRun = memo(({ seed, updatedAt, hideTitle }: { seed: ChecklistInstance;
               />
             ))}
             {canWork && <PhotosMissingBadge missing={photosMissing} onGoTo={focusRow} className="w-full justify-center" />}
-            {canSubmit && <SubmitRunBar run={run} />}
+            <SmoothShow show={canSubmit || submit.sending} className="-mt-2">
+              <div className="pt-2"><SubmitRunBar submit={submit} resubmit={run.verificationStatus === 'REJECTED'} /></div>
+            </SmoothShow>
           </section>
         </CorrectionRoundContext.Provider>
       </PhotoRemovalProvider>
@@ -171,6 +171,8 @@ interface ChecklistQuestionFeedProps {
 /** An audit is filled on its own page, so it counts once; a checklist counts its questions. */
 const countOf = (runs: readonly ChecklistInstance[]) => runs.reduce((sum, run) => sum + (isPointsScored(run) ? 1 : run.items.length), 0);
 
+const idOf = (run: ChecklistInstance) => run.id;
+
 const FeedRuns = ({ runs, updatedAt, hideTitles }: { runs: readonly ChecklistInstance[]; updatedAt: number; hideTitles: boolean }) => {
   const audits = runs.filter(isPointsScored);
   return (
@@ -178,7 +180,9 @@ const FeedRuns = ({ runs, updatedAt, hideTitles }: { runs: readonly ChecklistIns
       {audits.length > 0 && (hideTitles
         ? <ChecklistQuestionList instances={audits} />
         : <div className="flex flex-col gap-2.5">{audits.map((run) => <ChecklistInstanceCard key={run.id} instance={run} />)}</div>)}
-      {runs.map((run) => !isPointsScored(run) && <FeedRun key={run.id} seed={run} updatedAt={updatedAt} hideTitle={hideTitles} />)}
+      <SmoothRows items={runs.filter((run) => !isPointsScored(run))} rowKey={idOf} className="-mb-5 flex flex-col empty:hidden">
+        {(run) => <div className="pb-5"><FeedRun seed={run} updatedAt={updatedAt} hideTitle={hideTitles} /></div>}
+      </SmoothRows>
     </>
   );
 };

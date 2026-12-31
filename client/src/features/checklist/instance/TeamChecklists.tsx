@@ -8,7 +8,7 @@ import { ChoiceChip, ChoiceWrap, OptionSection, OptionsSheet } from '../../../co
 import { ChecklistInstanceTable } from './ChecklistInstanceTable';
 import { ChecklistInstanceCard } from './ChecklistInstanceCard';
 import { ChecklistCadenceTabs, ChecklistScopeTabs } from './ChecklistListTabs';
-import { cadenceNoun, countRuns, useCadenceTab } from './useCadenceTab';
+import { CADENCE_TABS, cadenceNoun, countRuns, useCadenceTab } from './useCadenceTab';
 import { cadenceRange, isDatedCadence, TEAM_WINDOWS, WINDOW_LABEL } from './cadenceWindow';
 import { UpcomingChecklists } from './UpcomingChecklists';
 import { ChecklistInstanceBoard } from './ChecklistInstanceBoard';
@@ -30,6 +30,7 @@ import { useStoresQuery, useAssignableUsersQuery } from '../../tickets/hook';
 import { useChecklistInstanceSummaryQuery } from '../hook';
 import { runCadenceLabel, formatDateTime, formatPeriodSpan, getInstanceView, isUnderReview, todayPeriodBoundIso, displayTitle } from '../checklistDisplay';
 import { useViewSwap } from '@/lib/useViewSwap';
+import { useTabSlide } from '@/lib/useTabSlide';
 
 type Tab = 'pending' | 'due' | 'overdue' | 'completed' | 'all';
 type Window = 'current' | 'longer';
@@ -151,6 +152,7 @@ export const TeamChecklists = () => {
     setPage(1);
   };
   const { stageRef, swapView } = useViewSwap(layout, (next) => patch({ view: next === 'list' ? null : next }));
+  useTabSlide(stageRef, CADENCE_TABS.findIndex((t) => t.value === cadenceTab));
 
   const todayBound = todayPeriodBoundIso();
   const { from, to } = cadenceRange(cadence, unit, todayBound.slice(0, 10));

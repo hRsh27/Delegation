@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router';
 import { CalendarDays, ClipboardCheck, Trash2, UserCheck } from 'lucide-react';
-import { Button, SlidingTabs, type SlidingTabOption } from '../../../components';
+import { Button, SlidingTabs, TabSlide, type SlidingTabOption } from '../../../components';
 import { AuditPeopleChecked } from './AuditPeopleChecked';
 import { AuditRuns } from './AuditRuns';
 import { TAB_CHOICES, useAuditHistoryFilters, type AuditHistoryFilters } from './useAuditHistoryFilters';
@@ -29,9 +29,11 @@ export const AuditHistory = () => {
           </Button>
         )}
       </div>
-      {tab === 'people'
-        ? <AuditPeopleChecked filters={filters} lookups={lookups} />
-        : <AuditRuns filters={filters} lookups={lookups} grouped={tab === 'audits'} />}
+      <TabSlide at={tabs.findIndex((t) => t.value === tab)} className="flex flex-col gap-4">
+        {tab === 'people'
+          ? <AuditPeopleChecked filters={filters} lookups={lookups} />
+          : <AuditRuns filters={filters} lookups={lookups} grouped={tab === 'audits'} />}
+      </TabSlide>
     </div>
   );
 };

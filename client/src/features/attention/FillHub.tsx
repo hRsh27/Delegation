@@ -1,13 +1,14 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { CircleDashed, ClipboardCheck, ListChecks, Users } from 'lucide-react';
-import { Skeleton } from '../../components';
+import { Skeleton, TabSlide } from '../../components';
 import { SlidingTabs, type SlidingTabOption } from '../../components/slidingTabs';
 import { ADMIN_AREA_ROLES } from '../../api/auth';
 import { useAuth } from '../../context/AuthContext';
 import { useOrgToday } from '../checklist/useOrgToday';
 import { carryFilters, fillTabOf, type FillTab } from './carryFilters';
 import { FillHeatmapPage } from './FillHeatmapPage';
+import { TeamPerformancePanel } from './teams/TeamPerformancePanel';
 import { FillRingsPage } from './rings/FillRingsPage';
 
 // Import the modules directly, not the checklist barrel: the barrel drags in the builder and the run detail (~400 KB) that this page never shows.
@@ -47,7 +48,8 @@ export const FillHub = ({ tab }: { tab?: 'compliance' }) => {
   return (
     <div className="flex flex-col gap-3 pt-2.5 sm:gap-4">
       <SlidingTabs label="View" value={current} options={tabs} onChange={choose} size="sm" fill="phone" className="sm:w-fit max-sm:[&_button]:px-1.5 max-sm:[&_button>span]:gap-1.5 max-sm:[&_svg]:hidden" />
-      <div key={current} className="flex flex-col gap-4 animate-in fade-in duration-150 motion-reduce:animate-none">
+      {current !== 'compliance' && <TeamPerformancePanel />}
+      <TabSlide at={tabs.findIndex((t) => t.value === current)} className="flex flex-col gap-4">
         {current === 'rings' && <FillRingsPage />}
         {current === 'person' && <FillHeatmapPage />}
         {current === 'checklist' && (
@@ -60,7 +62,7 @@ export const FillHub = ({ tab }: { tab?: 'compliance' }) => {
             <ChecklistComplianceBoard />
           </Suspense>
         )}
-      </div>
+      </TabSlide>
     </div>
   );
 };

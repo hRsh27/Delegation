@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft, Inbox } from 'lucide-react';
-import { Button, EmptyState, InlineError, Skeleton, SmoothCards, SmoothShow, ViewToggle } from '../../components';
+import { Button, EmptyState, InlineError, Skeleton, SmoothCards, SmoothShow, ViewToggle, RollingCount } from '../../components';
 import { TableSkeleton } from '../../components/dataTable';
 import type { ApprovalBoardEntry, ApprovalResponse, ApprovalResponseStatus } from '../../api/checklistInstances';
 import { useAuth } from '../../context/AuthContext';
@@ -202,7 +202,7 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
             disabled={!!bulk}
             onClick={() => { cleanIds.forEach((id) => markSentBack(id, false)); void approveClean(cleanIds, pill !== 'all'); }}
           >
-            {bulk ? `Approving ${Math.min(bulk.done + 1, bulk.total)} of ${bulk.total}` : `Approve ${cleanIds.length} ready`}
+            {bulk ? `Approving ${Math.min(bulk.done + 1, bulk.total)} of ${bulk.total}` : <>Approve <RollingCount value={cleanIds.length} /> ready</>}
           </Button>
         </SmoothShow>
       </div>

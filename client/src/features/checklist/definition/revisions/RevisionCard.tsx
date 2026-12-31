@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, Minus, Pause, Pencil, Play, Plus, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Avatar } from '../../../../components';
+import { useSmoothHeight } from '../../../../lib/useSmoothHeight';
 import type { ChecklistRevision, ChecklistRevisionChange } from '../../../../api/checklistDefinitions';
 import { formatDateTime } from '../../checklistDisplay';
 import { changeCaption, namesText, revisionNumber } from './revisionText';
@@ -70,6 +71,7 @@ const ChangeRow = ({ change }: { change: ChecklistRevisionChange }) => {
 
 export const RevisionCard = ({ entry }: { entry: ChecklistRevision }) => {
   const [expanded, setExpanded] = useState(false);
+  const list = useSmoothHeight<HTMLUListElement>(String(expanded));
   const changes = entry.changes ?? [];
   // Never hide a single row behind a button that takes as much room as the row.
   const collapsible = changes.length > CHANGES_SHOWN + 1;
@@ -98,7 +100,7 @@ export const RevisionCard = ({ entry }: { entry: ChecklistRevision }) => {
       )}
 
       {shown.length > 0 && (
-        <ul className="flex flex-col gap-3 border-t border-border/60 pt-3">
+        <ul ref={list} className="flex flex-col gap-3 border-t border-border/60 pt-3">
           {shown.map((change, index) => <ChangeRow key={`${change.kind}-${change.label}-${index}`} change={change} />)}
         </ul>
       )}

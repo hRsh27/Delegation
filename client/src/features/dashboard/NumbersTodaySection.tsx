@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { SlidingTabs, type SlidingTabOption } from '../../components';
+import { SlidingTabs, type SlidingTabOption, TabSlide } from '../../components';
 import { HomeStats, type StatScope } from './HomeStats';
 import { STATS_VIEW_SCHEMA, type StatsView } from './work/statsRegistry';
 import type { ApprovalFigure } from './approvalFigures';
@@ -23,7 +23,7 @@ export const NumbersTodaySection = ({ view, scope, teamLabel, kpi, approval, sco
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <h2 id={headingId} className="sr-only">{STATS_VIEW_SCHEMA[view].heading}</h2>
       <SlidingTabs label="Whose numbers to show" value={scope} options={scopeOptions} onChange={onScopeChange} size="sm" fill="phone" className="self-start max-sm:w-full" />
-      {stats}
+      <TabSlide at={scopeOptions.findIndex((o) => o.value === scope)}>{stats}</TabSlide>
     </section>
   );
 };

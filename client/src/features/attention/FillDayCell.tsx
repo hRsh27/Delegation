@@ -1,8 +1,9 @@
 import { memo } from 'react';
 import { cn } from '@/lib/utils';
 import type { DayCell } from '../../api/exceptions';
-import { dayLookOf, dayMonthOf } from './attentionDisplay';
+import { dayLookOf, dayMonthOf, dayRingOf } from './attentionDisplay';
 import { DAY_CELL_ATTR } from './dayPopup/dayCell';
+import { DayRing } from './rings/DayRing';
 
 interface FillDayCellProps {
   userId: string;
@@ -32,7 +33,7 @@ export const FillDayCell = memo(({ userId, personName, cell, future = false, sel
     );
   }
 
-  const half = cell.state === 'open' && (!!cell.started || cell.done > 0);
+  const started = cell.state === 'open' && (!!cell.started || cell.done > 0);
   return (
     <button
       type="button"
@@ -44,9 +45,7 @@ export const FillDayCell = memo(({ userId, personName, cell, future = false, sel
       onClick={(e) => onOpen(userId, cell.date, e.currentTarget)}
       className={cn(BOX, 'cursor-pointer rounded-lg outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40', selected && 'bg-primary-500/15 ring-2 ring-inset ring-primary-500/50')}
     >
-      <span aria-hidden="true" className={cn('flex size-6 items-center justify-center sm:size-7', look.disc)}>
-        {Glyph ? <Glyph size={14} strokeWidth={3} /> : half && <span className="size-2 rounded-full bg-primary-500" />}
-      </span>
+      <DayRing ring={dayRingOf(cell)} icon={Glyph} iconClassName={look.tone} started={started} />
     </button>
   );
 });

@@ -51,32 +51,32 @@ export const DAY_LOOK: Record<DayState, { cell: string; label: string; glyph: Lu
   noExhibition: { cell: 'text-text-light', label: 'No exhibition', glyph: Minus },
 };
 
-// Every day is a circle so the grid reads as one set. Filled, partly filled and missed days are soft
-// discs with a tick, dash or cross; open days are a primary-tinted ring; days with nothing due are a faint ring.
-export const DAY_DISC: Record<DayState, string> = {
-  done: DAY_LOOK.done.cell,
-  partial: DAY_LOOK.partial.cell,
-  missed: DAY_LOOK.missed.cell,
-  open: 'rounded-full border-2 border-primary-500/60 bg-primary-500/5 text-primary-600 dark:text-primary-300',
-  none: 'rounded-full border border-border/70 text-text-light',
+type DayLook = { label: string; glyph: LucideIcon | null; tone: string };
+
+const DAY_TONE: Record<DayState, string> = {
+  done: 'text-vivid-green-text',
+  partial: 'text-vivid-red-text',
+  missed: 'text-vivid-red-text',
+  open: 'text-vivid-pending',
+  none: 'text-text-light',
   // Between exhibitions, for someone who only has exhibition checklists: a dash, not a ring.
   noExhibition: 'text-text-light',
 };
 
-export const LATE_DISC = 'rounded-full bg-status-progress/15 text-late dark:bg-status-progress/25';
-/** Everything was answered and the time ran out before anyone submitted it: solid red, so it stands out from a plain miss. */
-export const DRAFT_LOOK = { disc: 'rounded-full bg-alert text-white', label: 'Filled, not submitted', glyph: Send };
-const LATE_LOOK = { disc: LATE_DISC, label: 'Filled late', glyph: Clock3 };
-
-type DayLook = { disc: string; label: string; glyph: LucideIcon | null };
+/** Everything was answered and the time ran out before anyone submitted it, so it is told apart from a plain miss. */
+export const DRAFT_LOOK: DayLook = { label: 'Filled, not submitted', glyph: Send, tone: 'text-vivid-red-text' };
+export const LATE_LOOK: DayLook = { label: 'Filled late', glyph: Clock3, tone: 'text-late' };
 
 /** How a day reads in the grid: a finished day with a late one in it says so, and a day begun but not finished does too. */
 export const dayLookOf = (cell: Pick<DayCell, 'state' | 'late' | 'started' | 'done' | 'drafts'>): DayLook => {
   if (cell.drafts) return DRAFT_LOOK;
   if (cell.state === 'done' && cell.late) return LATE_LOOK;
-  const look = { disc: DAY_DISC[cell.state], label: DAY_LOOK[cell.state].label, glyph: DAY_LOOK[cell.state].glyph };
+  const look = { label: DAY_LOOK[cell.state].label, glyph: DAY_LOOK[cell.state].glyph, tone: DAY_TONE[cell.state] };
   return cell.state === 'open' && (cell.started || cell.done > 0) ? { ...look, label: 'Started, still open' } : look;
 };
+
+/** A day's checklists by status, for its ring. */
+export const dayRingOf = ({ total, done, missed }: Pick<DayCell, 'total' | 'done' | 'missed'>) => ({ filled: done, missed, pending: Math.max(total - done - missed, 0) });
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

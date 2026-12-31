@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
-import { Collapse, InlineError, PANEL_CLASS, Skeleton } from '../../components';
+import { Collapse, InlineError, PANEL_CLASS, RollingCount, Skeleton } from '../../components';
 import { HistoryToggle } from './HistoryToggle';
 
 const MONTH_FMT = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -27,7 +27,7 @@ export const HistoryMonthPanel = <T,>({ month, open, onToggle, query, days, tota
   return (
     <section className={cn(PANEL_CLASS, 'min-w-0 overflow-hidden')}>
       <HistoryToggle level="month" open={open} controls={panelId} onToggle={onToggle} label={MONTH_FMT.format(new Date(`${month}-01T00:00:00.000Z`))}>
-        {data && <span className="rounded-full bg-surface-hover px-2 text-text-secondary">{total}<span className="sr-only"> {noun}</span></span>}
+        {data && <span className="rounded-full bg-surface-hover px-2 text-text-secondary"><RollingCount value={total} /><span className="sr-only"> {noun}</span></span>}
       </HistoryToggle>
       <Collapse id={panelId} open={open}>
         {data ? (days.length > 0 ? days.map(children) : (

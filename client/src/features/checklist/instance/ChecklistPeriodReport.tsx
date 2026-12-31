@@ -13,7 +13,7 @@ import { handleQueryRetry } from '../../../lib/queryHelpers';
 import { exportWholePct, exportTitle, type TableRows } from '../../../lib/exportTable';
 import { formatWholePct } from '../../../lib/percent';
 import { GOOD_FROM, FAIR_FROM } from '../../../lib/scoreBands';
-import { rateToneClass } from '../checklistDisplay';
+import { fillTone } from './fillCount';
 import { RECURRENCE_LABEL } from '../recurrenceRegistry';
 import { PeriodTabControl } from '../../dashboard/PeriodTabControl';
 import { scoresHref } from '../../admin/directory/orgScoreData';
@@ -37,9 +37,9 @@ const keyToDate = (key: string) => new Date(Number(key.slice(0, 4)), Number(key.
 
 const formatCount = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-const toneOf = (pct: number | null) => (pct === null ? 'text-text-muted' : rateToneClass(pct));
+const toneOf = (pct: number | null) => (pct === null ? 'text-text-muted' : fillTone(pct).text);
 const ringColor = (pct: number | null) =>
-  pct === null ? 'var(--color-border-hover)' : pct >= GOOD_FROM ? 'var(--color-success)' : pct >= FAIR_FROM ? 'var(--color-warning)' : 'var(--color-danger)';
+  pct === null ? 'var(--color-border-hover)' : pct >= GOOD_FROM ? 'var(--color-vivid-green)' : pct >= FAIR_FROM ? 'var(--color-gold)' : 'var(--color-vivid-red)';
 
 const rowDomId = (id: string) => `period-row-${id}`;
 

@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ArrowDown, ArrowUp, Building2, ChevronRight, Store } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { EmptyState, InlineError, PANEL_CLASS, SlidingTabs, Skeleton, type SlidingTabOption } from '../../../components';
+import { EmptyState, InlineError, PANEL_CLASS, SlidingTabs, Skeleton, TabSlide, type SlidingTabOption, CountPct } from '../../../components';
 import type { ExplorerRow, ExplorerView } from '../../../api/scores';
 import { exportTitle } from '../../../lib/exportTable';
 import { formatPctFixed } from '../../../lib/percent';
@@ -111,6 +111,7 @@ export const OverviewRanking = memo(({ scoreWindow }: { scoreWindow: OverviewSco
       ) : rows.length === 0 ? (
         <div className="px-4 pb-4"><EmptyState size="compact" icon={group === 'department' ? Building2 : Store} title="Nothing was due" description="No scores for this period yet." /></div>
       ) : (
+        <TabSlide at={GROUPS.findIndex((g) => g.value === group)}>
         <table className="w-full border-collapse">
           <caption className="sr-only">Scores by {group}, sortable</caption>
           <thead className="border-y border-border/60 max-sm:sr-only">
@@ -132,12 +133,13 @@ export const OverviewRanking = memo(({ scoreWindow }: { scoreWindow: OverviewSco
                   <td key={m} className={cn('px-2 text-right t-meta font-medium tabular-nums max-sm:hidden', row[m].score === null ? 'text-text-light' : 'text-text-secondary')}>{formatPctFixed(row[m].score)}</td>
                 ))}
                 <td className="px-2 text-right t-meta font-medium tabular-nums text-text-secondary max-sm:hidden">{row.totalDue}</td>
-                <td className={cn('px-2 text-right t-card font-display font-bold tabular-nums', TONE_TEXT[toneOf(row.overall)])}>{formatPctFixed(row.overall)}</td>
+                <td className={cn('px-2 text-right t-card font-display font-bold tabular-nums', TONE_TEXT[toneOf(row.overall)])}><CountPct value={row.overall} /></td>
                 <td className="w-9 pr-4 text-right"><ChevronRight className="size-4 text-text-muted" aria-hidden="true" /></td>
               </tr>
             ))}
           </tbody>
         </table>
+        </TabSlide>
       )}
     </section>
   );

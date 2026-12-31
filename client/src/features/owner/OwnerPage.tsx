@@ -1,6 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { SlidingTabs, type SlidingTabOption } from '../../components';
+import { MoveCards } from '../../components/moveCards';
+import { useAuth } from '../../context/AuthContext';
+import { useSavedOrder } from '../../lib/savedOrder';
 import { useAnalyticsRefresh } from '../admin/analytics/useAnalyticsQueries';
 import { useOrgToday } from '../checklist/useOrgToday';
 import { ExceptionsCard } from '../dashboard/ExceptionsCard';
@@ -23,7 +26,11 @@ const PERIODS: readonly SlidingTabOption<OwnerPeriod>[] = [
   { value: 'month', label: 'This month', shortLabel: 'Month' },
 ];
 
+const OWNER_CARDS = ['score', 'days', 'heads', 'exceptions'] as const;
+type OwnerCard = (typeof OWNER_CARDS)[number];
+
 export const OwnerPage = () => {
+  const { user } = useAuth();
   const today = useOrgToday();
   const [period, setPeriod] = useState<OwnerPeriod>('month');
 
@@ -48,6 +55,30 @@ export const OwnerPage = () => {
     void queryClient.invalidateQueries({ queryKey: ['assignable-users'] });
   };
 
+  const [order, moveCard] = useSavedOrder(`tm-owner-order:${user?.id ?? 'anon'}`, OWNER_CARDS);
+  const cards: Record<OwnerCard, ReactNode> = {
+    score: (
+      <OwnerScoreStrip
+        total={nowFresh?.total}
+        before={priorFresh?.total}
+        failed={failed}
+        onRetry={retry}
+        detailHref={`/admin/scores?${new URLSearchParams({ view: 'module', from: current.from, to: current.to }).toString()}`}
+      />
+    ),
+    days: (
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <OwnerDayByDay />
+        <div className="flex min-w-0 flex-col gap-3">
+          <OwnerApprovalsCard from={current.from} to={current.to} />
+          <OwnerStoresCard from={current.from} to={current.to} />
+        </div>
+      </div>
+    ),
+    heads: <DepartmentHeadsCard departments={nowFresh?.rows} loading={!nowFresh && !now.isError} failed={failed} onRetry={retry} from={current.from} to={current.to} />,
+    exceptions: <ExceptionsCard />,
+  };
+
   return (
     <div className="flex w-full flex-col gap-3 pt-2.5">
       <h1 className="sr-only">Owner view</h1>
@@ -56,25 +87,7 @@ export const OwnerPage = () => {
         <RefreshButton updatedAt={updatedAt} isRefreshing={isRefreshing} onRefresh={refreshAll} />
       </div>
 
-      <OwnerScoreStrip
-        total={nowFresh?.total}
-        before={priorFresh?.total}
-        failed={failed}
-        onRetry={retry}
-        detailHref={`/admin/scores?${new URLSearchParams({ view: 'module', from: current.from, to: current.to }).toString()}`}
-      />
-
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <OwnerDayByDay />
-        <div className="flex min-w-0 flex-col gap-3">
-          <OwnerApprovalsCard from={current.from} to={current.to} />
-          <OwnerStoresCard from={current.from} to={current.to} />
-        </div>
-      </div>
-
-      <DepartmentHeadsCard departments={nowFresh?.rows} loading={!nowFresh && !now.isError} failed={failed} onRetry={retry} from={current.from} to={current.to} />
-
-      <ExceptionsCard />
+      <MoveCards cards={order.map((id) => ({ id, node: cards[id] }))} onMove={moveCard} className="gap-3" />
     </div>
   );
 };

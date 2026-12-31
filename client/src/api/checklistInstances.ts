@@ -474,7 +474,8 @@ export type ChecklistPendingApproval = {
 // 'partial' is a day of a folded checklist where some people filled it and some did not.
 export type WeeklyCellState = 'done' | 'late' | 'missed' | 'open' | 'partial' | 'holiday' | 'off' | 'noExhibition' | 'upcoming' | 'summary';
 // 'scope' gives one row per person's copy of a checklist. 'checklist' folds them into one row per checklist.
-export type PeriodReportGrouping = 'scope' | 'checklist';
+// 'department' and 'departmentPeople' are the same two, split by department.
+export type PeriodReportGrouping = 'scope' | 'checklist' | 'department' | 'departmentPeople';
 export type WeeklyCell = {
   date: string;
   state: WeeklyCellState;
@@ -482,6 +483,8 @@ export type WeeklyCell = {
   done: number;
   total: number;
   compliance: number | null;
+  /** On a day with several runs folded into one cell: how many are filled, missed and still open. */
+  runs?: { filled: number; missed: number; open: number };
   due?: number;
   onTime?: number;
   late?: number;
@@ -523,7 +526,7 @@ export type WeeklyReport = {
   columns: { key: string; label: string }[];
   days: string[];
   holidays: Record<string, string>;
-  rows: (ReportScore & { definitionId: string; scopeKey: string; name: string; recurrence?: ChecklistRecurrence; storeId: string; storeName: string; cells: WeeklyCell[] })[];
+  rows: (ReportScore & { departmentId?: string; departmentName?: string; definitionId: string; scopeKey: string; name: string; recurrence?: ChecklistRecurrence; storeId: string; storeName: string; cells: WeeklyCell[] })[];
   byStore: StoreScore[];
   summary: ReportScore;
 };

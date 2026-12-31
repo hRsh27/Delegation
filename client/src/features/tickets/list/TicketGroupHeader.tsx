@@ -1,5 +1,6 @@
 import { Building2, ListChecks, User } from 'lucide-react';
 import { EntityIconTile, IconChip } from '../../../components';
+import { RollingCount } from '../../../components/rollingCount';
 
 interface TicketGroupHeaderProps {
   label: string;
@@ -18,7 +19,7 @@ export const TicketGroupHeader = ({ label, groupBy, ticketCount, stats }: Ticket
         <h3 className="min-w-0 t-card font-display font-bold text-text leading-snug break-words">
           {label}
         </h3>
-        <span className="t-meta font-semibold text-text-muted tabular-nums shrink-0">{ticketCount}</span>
+        <span className="t-meta font-semibold text-text-muted tabular-nums shrink-0"><RollingCount value={ticketCount} /></span>
       </div>
 
       {stats.total > 0 && (

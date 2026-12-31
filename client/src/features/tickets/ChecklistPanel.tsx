@@ -33,6 +33,7 @@ import { errorMessage } from '../../lib/queryHelpers';
 import type { Checklist, ChecklistItem, CaptureMethod } from '../../api/ticket';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../../components/ui/badge';
+import { useDoneTick } from '../../lib/useTick';
 
 interface ChecklistPanelProps {
   ticketId: string;
@@ -48,6 +49,7 @@ const ItemRow = ({
   isAdmin: boolean;
   canWork: boolean;
 }) => {
+  const { ref: tickRef } = useDoneTick<HTMLSpanElement>(item.isDone);
   const [remarks, setRemarks] = useState(item.remarks ?? '');
   const updateItem = useUpdateChecklistItemMutation(ticketId);
   const updateRemarks = useUpdateChecklistItemRemarksMutation(ticketId);
@@ -83,6 +85,7 @@ const ItemRow = ({
     >
       <div className="flex items-start gap-3 sm:gap-3">
         <span
+          ref={tickRef}
           className={`mt-0.5 flex items-center justify-center w-6 h-6 rounded-md shrink-0 transition-all ${
             item.isDone
               ? 'bg-primary-500 text-white'
@@ -271,7 +274,7 @@ const ChecklistBlock = ({
   };
 
   return (
-    <div className={`rounded-xl border transition-colors duration-200 overflow-hidden ${
+    <div data-tally-scope="" className={`rounded-xl border transition-colors duration-200 overflow-hidden ${
       isComplete ? 'bg-surface-hover/40 border-border/60' : 'bg-surface border-border'
     }`}>
       <div
@@ -294,7 +297,7 @@ const ChecklistBlock = ({
               <div className="h-2 flex-1 bg-surface-hover rounded-full overflow-hidden border border-border/50">
                 <BarFill percent={progress} className={isComplete ? 'bg-primary-500' : 'bg-info'} />
               </div>
-              <span className={`t-meta font-bold tabular-nums min-w-8 shrink-0 ${isComplete ? 'text-primary-600' : 'text-text-muted'}`}>
+              <span data-tally="" className={`t-meta font-bold tabular-nums min-w-8 shrink-0 ${isComplete ? 'text-primary-600' : 'text-text-muted'}`}>
                 <RollingCount value={doneCount} />/{checklist.items.length}
               </span>
             </div>
@@ -489,7 +492,7 @@ export const ChecklistPanel = ({ ticketId, checklists, workerIds = [] }: Checkli
 
           <div className="flex flex-col gap-2">
             <h5 className="t-label">
-              Steps <span className="font-medium tabular-nums text-text-muted">{itemDrafts.length}</span>
+              Steps <span className="font-medium tabular-nums text-text-muted"><RollingCount value={itemDrafts.length} /></span>
             </h5>
 
             <div className={STEP_LIST}>

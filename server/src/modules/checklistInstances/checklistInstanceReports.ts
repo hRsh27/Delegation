@@ -18,7 +18,7 @@ import {
     checklistDefinitions,
 
 } from "../../db/schema/index.js"
-import { eq, and, inArray, desc, asc, sql, gt, isNull, lte, ne } from "drizzle-orm"
+import { eq, and, inArray, desc, asc, sql, gt, isNull, lte, ne, type SQL } from "drizzle-orm"
 import { isHandedIn, runDeadlineMs } from "./checklistRunEnd.js"
 import { doneWithPhotoOn } from "./answerPhotoSql.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
@@ -33,6 +33,7 @@ import { isAdminOrPc } from "../../utils/roles.js"
 import { clockParts } from "../../utils/clock.js"
 import { notAuditExpr, parentNotDeletedExpr, paginate, buildMeta, isHod, instanceInWholeDepartmentCondition, instanceInTeamCondition, headTeamOf } from "./checklistInstanceShared.js"
 import { addRunQuestions, emptyQuestionTally, fillCountsOf, type FillCounts, type QuestionTally } from "./fillCounts.js"
+import { countsIn } from "../departments/departmentTeams.js"
 import { foldDayStates } from "./foldDayStates.js"
 import { exhibitionDayCover } from "./exhibitionRunPlan.js"
 import { groupBy as groupRows } from "../../utils/groupBy.js"
@@ -214,12 +215,51 @@ export const personRuns = async (personId: string, filter: { page?: number; limi
     }
 }
 
+type RunDepartment = { id: string; name: string }
+
+const NO_DEPARTMENT: RunDepartment = { id: "no-department", name: "No department" }
+const SHARED_DEPARTMENTS: RunDepartment = { id: "shared", name: "Shared by departments" }
+
+/**
+ * The one department each run is listed under: the one whose people have to fill it, so the figures of all departments
+ * add up to the total. Narrowed to a department, a run it shares with others is its own.
+ */
+const runDepartments = async (runWhere: SQL | undefined, counted: { departmentId?: string; storeId?: string }) => {
+    const [rows, all] = await Promise.all([
+        db.selectDistinct({ runId: checklistInstanceAssignees.instanceId, departmentId: users.departmentId })
+            .from(checklistInstanceAssignees)
+            .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceAssignees.instanceId))
+            .innerJoin(users, eq(users.id, checklistInstanceAssignees.userId))
+            .where(runWhere),
+        db.select({ id: departments.id, name: departments.name, reportsToId: departments.reportsToId }).from(departments),
+    ])
+    const names = new Map(all.map((d) => [d.id, d.name]))
+    const homes = new Map(all.map((d) => [d.id, countsIn(d, counted)]))
+    const byRun = new Map<string, Set<string>>()
+    for (const { runId, departmentId } of rows) {
+        const home = departmentId ? homes.get(departmentId) : undefined
+        if (!home) continue
+        const ids = byRun.get(runId)
+        if (ids) ids.add(home)
+        else byRun.set(runId, new Set([home]))
+    }
+    return (runId: string): RunDepartment => {
+        const ids = [...(byRun.get(runId) ?? [])]
+        const id = counted.departmentId && ids.includes(counted.departmentId) ? counted.departmentId : ids[0]
+        if (!id) return NO_DEPARTMENT
+        return ids.length > 1 && id !== counted.departmentId ? SHARED_DEPARTMENTS : { id, name: names.get(id) ?? NO_DEPARTMENT.name }
+    }
+}
+
 // groupBy "scope" gives one row per checklist, store and assignee scope (a person's own copy shows up as its own row).
 // groupBy "checklist" folds every scope and store of one checklist into a single row.
-export type PeriodReportGrouping = "scope" | "checklist"
+// "department" and "departmentPeople" are the same two, split by the department whose people the runs are for.
+export const PERIOD_REPORT_GROUPINGS = ["scope", "checklist", "department", "departmentPeople"] as const
+export type PeriodReportGrouping = (typeof PERIOD_REPORT_GROUPINGS)[number]
 
 export const periodReport = async (user: AccessTokenPayload, from: string, to: string, storeId?: string, departmentId?: string, groupBy: PeriodReportGrouping = "scope", dailyOnly = false) => {
-    const byChecklist = groupBy === "checklist"
+    const byChecklist = groupBy === "checklist" || groupBy === "department"
+    const byDepartment = groupBy === "department" || groupBy === "departmentPeople"
     const DAY = 86_400_000
     const startMs = Date.parse(`${from}T00:00:00.000Z`)
     const endMs = Date.parse(`${to}T00:00:00.000Z`)
@@ -389,11 +429,14 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         return true
     })
 
-    type Group = { definitionId: string; scopeKey: string; name: string; storeId: string; storeIds: Set<string>; runs: Run[] }
+    const departmentOf = byDepartment ? await runDepartments(and(...conditions), { departmentId: headDepartmentId, storeId }) : undefined
+
+    type Group = { department?: RunDepartment; definitionId: string; scopeKey: string; name: string; storeId: string; storeIds: Set<string>; runs: Run[] }
     const grouped = new Map<string, Group>()
     for (const r of countable) {
-        const key = byChecklist ? r.definitionId : `${r.definitionId}|${r.storeId}|${r.scopeKey}`
-        const g = grouped.get(key) ?? { definitionId: r.definitionId, scopeKey: byChecklist ? "" : r.scopeKey, name: r.title, storeId: r.storeId, storeIds: new Set<string>(), runs: [] }
+        const department = departmentOf?.(r.id)
+        const key = [department?.id ?? "", r.definitionId, ...(byChecklist ? [] : [r.storeId, r.scopeKey])].join("|")
+        const g = grouped.get(key) ?? { department, definitionId: r.definitionId, scopeKey: byChecklist ? "" : r.scopeKey, name: r.title, storeId: r.storeId, storeIds: new Set<string>(), runs: [] }
         g.runs.push(r)
         g.storeIds.add(r.storeId)
         g.name = r.title
@@ -462,9 +505,13 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
                 return { date, state: stateOf(last) as CellState, runId: last.id, done: Number(last.done), total: Number(last.total), ...(isDraft(last) ? { drafts: 1 } : {}), compliance: pctOf(Number(last.wGood), scoredOf(last)) }
             }
             const drafts = dayRuns.filter(isDraft).length
+            const states = dayRuns.map(stateOf)
+            const missed = states.filter((s) => s === "missed").length
+            const open = states.filter((s) => s === "open").length
             return {
+                runs: { filled: states.length - missed - open, missed, open },
                 ...(drafts ? { drafts } : {}),
-                date, state: foldDayStates(dayRuns.map(stateOf)) as CellState, runId: null as string | null,
+                date, state: foldDayStates(states) as CellState, runId: null as string | null,
                 done: dayRuns.reduce((n, r) => n + Number(r.done), 0),
                 total: dayRuns.reduce((n, r) => n + Number(r.total), 0),
                 compliance: pctOf(dayRuns.reduce((n, r) => n + Number(r.wGood), 0), dayRuns.reduce((n, r) => n + scoredOf(r), 0)),
@@ -472,6 +519,7 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         })
         const onlyStore = g.storeIds.size === 1 ? g.storeId : ""
         return {
+            ...(g.department ? { departmentId: g.department.id, departmentName: g.department.name } : {}),
             definitionId: g.definitionId,
             scopeKey: g.scopeKey,
             name: g.name,
