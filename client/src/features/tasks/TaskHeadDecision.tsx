@@ -3,10 +3,10 @@ import { Ban, RotateCcw, UserMinus } from 'lucide-react';
 import { Button } from '../../components';
 import { useConfirm } from '../../components/confirmDialog/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
-import { DeclineTicketDialog } from '../tickets/detail/DeclineTicketDialog';
 import { HeadApprovedBanner } from '../tickets/detail/HeadApprovedBanner';
 import { HeadDecisionPanel } from '../tickets/detail/HeadDecisionPanel';
-import { useApproveTaskAssignmentMutation, useDeclineTaskMutation, useRemoveTaskTeamMutation, useReopenDeclinedTaskMutation } from './hook';
+import { DeclineTaskDialog } from './DeclineTaskDialog';
+import { useApproveTaskAssignmentMutation, useRemoveTaskTeamMutation, useReopenDeclinedTaskMutation } from './hook';
 import { canApproveTaskNow, canDecideOnTask, taskFlowState } from './taskFlow';
 import { leadsDepartment } from '../../lib/departmentHead';
 import type { Task } from '../../api/task';
@@ -17,14 +17,15 @@ interface TaskHeadDecisionProps {
   departmentName?: string;
   departments?: Department[];
   nameOf: (id: string | null | undefined) => string | undefined;
+  /** Approve and Decline sit in the bar at the bottom, so they are not repeated here. */
+  buttonsInFooter?: boolean;
 }
 
 const LIVE_STATUSES: readonly Task['status'][] = ['todo', 'in_progress', 'on_hold'];
 
-export const TaskHeadDecision = ({ task, departmentName, departments, nameOf }: TaskHeadDecisionProps) => {
+export const TaskHeadDecision = ({ task, departmentName, departments, nameOf, buttonsInFooter = false }: TaskHeadDecisionProps) => {
   const { user } = useAuth();
   const approveMut = useApproveTaskAssignmentMutation();
-  const declineMut = useDeclineTaskMutation();
   const reopenMut = useReopenDeclinedTaskMutation();
   const removeTeamMut = useRemoveTaskTeamMutation();
   const confirm = useConfirm();
@@ -97,7 +98,8 @@ export const TaskHeadDecision = ({ task, departmentName, departments, nameOf }: 
           departments={decisions}
           canDecide={canApprove}
           isApproving={approveMut.isPending}
-          isDeclining={declineMut.isPending}
+          isDeclining={false}
+          buttonsElsewhere={buttonsInFooter}
           onApprove={() => approveMut.mutate({ id: task.id })}
           onDecline={() => setDeclining(true)}
         />
@@ -138,14 +140,7 @@ export const TaskHeadDecision = ({ task, departmentName, departments, nameOf }: 
         </div>
       )}
 
-      <DeclineTicketDialog
-        noun="delegation"
-        open={declining}
-        ticketTitle={task.title}
-        isPending={declineMut.isPending}
-        onCancel={() => setDeclining(false)}
-        onConfirm={(reason) => declineMut.mutate({ id: task.id, reason }, { onSuccess: () => setDeclining(false) })}
-      />
+      <DeclineTaskDialog task={task} open={declining} onClose={() => setDeclining(false)} />
     </>
   );
 };

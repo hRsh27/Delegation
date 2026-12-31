@@ -4,9 +4,10 @@ import { EvidenceThumb } from '../checklist/instance/EvidenceThumb';
 import { FailedPhotoNote } from '../checklist/instance/FailedPhotoNote';
 import { passingPhotos } from '../checklist/photoQuality';
 import { useState } from 'react';
-import { useConfirm } from '../../components';
+import { cn } from '@/lib/utils';
+import { Collapse, useConfirm } from '../../components';
 import {
-  Trash2, Loader2, CheckSquare, Camera, RotateCcw, Image as ImageIcon, AlertCircle, MessageSquarePlus, CalendarDays, CircleCheck
+  Trash2, Loader2, Check, CheckSquare, ChevronDown, Camera, RotateCcw, Image as ImageIcon, AlertCircle, MessageSquarePlus, CalendarDays, CircleCheck
 } from 'lucide-react';
 import {
   useUpdateTaskChecklistItemMutation,
@@ -16,6 +17,7 @@ import {
   useUploadTaskImagesMutation,
   useDeleteTaskImageMutation,
 } from './hook';
+import { formatShortDate } from './cardFields';
 import type { TaskChecklistItem, CaptureMethod } from '../../api/taskChecklist';
 import { errorMessage } from '../../lib/queryHelpers';
 import { useDoneTick } from '../../lib/useTick';
@@ -23,16 +25,21 @@ import { IconChip } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 
 export const ChecklistItemRow = ({
-  item, taskId, isAdmin, canWork,
+  item, taskId, isAdmin, canWork, asRow = false,
 }: {
   item:     TaskChecklistItem;
   taskId:   string;
   isAdmin:  boolean;
   canWork:  boolean;
+  /** A plain row on a phone: a tap opens the remark and photos under it. */
+  asRow?:   boolean;
 }) => {
   const [remarks, setRemarks] = useState(item.remarks ?? '');
   const { ref: tickRef } = useDoneTick<HTMLSpanElement>(item.isDone);
   const [expanded, setExpanded] = useState(() => !!item.remarks || (item.images?.length ?? 0) > 0 || item.requiredImageCount > 0);
+
+  const [rowOpen, setRowOpen] = useState(false);
+  const showTools = expanded || asRow;
 
   const updateItem    = useUpdateTaskChecklistItemMutation(taskId);
   const updateRemarks = useUpdateTaskItemRemarksMutation(taskId);
@@ -67,6 +74,202 @@ export const ChecklistItemRow = ({
 
   const photoRoom = Math.max(0, Math.min(item.maxImageCount ?? MAX_LIVE_PHOTOS, MAX_LIVE_PHOTOS) - clearImages.length);
   const photosSatisfied = item.requiredImageCount > 0 && qualifying >= item.requiredImageCount;
+
+  const finish = () => {
+    const remarkChanged = remarks !== (item.remarks ?? '');
+    const saved = remarkChanged ? updateRemarks.mutateAsync({ id: item.id, remarks }).then(() => true, () => false) : Promise.resolve(true);
+    void saved.then((ok) => { if (ok) completeItem.mutate(item.id); });
+  };
+  const finishing = completeItem.isPending || updateRemarks.isPending;
+  const photosMissing = item.requiredImageCount > 0 && !photosSatisfied;
+
+  const adminButtons = (
+    <>
+      {isAdmin && item.isDone && (
+        <button
+          type="button"
+          onClick={() => updateItem.mutate({ id: item.id, payload: { isDone: false } })}
+          disabled={updateItem.isPending}
+          className="flex items-center justify-center size-8 pointer-coarse:size-11 text-text-light hover:text-warning hover:bg-warning/10 rounded-md transition-colors cursor-pointer disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-warning/30"
+          title="Reopen item"
+          aria-label="Reopen item"
+        >
+          <RotateCcw size={16} />
+        </button>
+      )}
+      {canDelete && (
+        <button
+          type="button"
+          onClick={() => void askDelete()}
+          disabled={deleteItem.isPending}
+          className="flex items-center justify-center size-8 pointer-coarse:size-11 text-text-light hover:text-danger hover:bg-danger/10 rounded-md transition-colors cursor-pointer disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-danger/30"
+          title="Delete item"
+          aria-label="Delete item"
+        >
+          <Trash2 size={16} />
+        </button>
+      )}
+    </>
+  );
+
+  const details = (
+    <>
+      {images.length > 0 && (
+        <div className="flex flex-wrap gap-3 pl-7.5">
+          {images.map(img => (
+            <EvidenceThumb
+              key={img.id}
+              image={img}
+              siblings={images}
+              onDelete={canWork && !item.isDone ? deleteImage.mutate : undefined}
+              deleting={deleteImage.isPending}
+            />
+          ))}
+        </div>
+      )}
+      {failedCount > 0 && (
+        <div className="pl-7.5">
+          <FailedPhotoNote count={failedCount} needsMore={item.requiredImageCount > 0 && qualifying < item.requiredImageCount} />
+        </div>
+      )}
+
+      <div className="pl-7.5 flex flex-col gap-2">
+        {(!canWork || item.isDone) && item.remarks && (
+          <div className="border-l-2 border-border-hover pl-2 t-meta text-text-secondary">
+            {item.remarks}
+          </div>
+        )}
+
+        {canWork && !item.isDone && (
+          <div className="flex flex-col gap-2">
+            {showTools && (<>
+            <textarea
+              value={remarks}
+              onChange={e => setRemarks(e.target.value)}
+              placeholder="Add a remark, e.g. why this can't be done yet"
+              rows={2}
+              className="field-box resize-none"
+            />
+
+            {(uploadImages.isError || completeItem.isError) && (
+              <div className="flex items-start gap-2 px-3 py-2 bg-danger/10 rounded-lg border border-danger/20">
+                 <AlertCircle size={14} className="mt-0.5 shrink-0 text-danger" />
+                 <p className="t-meta text-danger font-medium">
+                  {uploadImages.isError
+                    ? errorMessage(uploadImages.error, "Couldn't save that. Try again.")
+                    : errorMessage(completeItem.error, "Couldn't save that. Try again.")}
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <LivePhotoTrigger className="flex items-center gap-1.5 t-meta font-display font-semibold px-3 h-9 pointer-coarse:h-11 rounded-lg border border-dashed border-border-hover text-text-secondary bg-surface-hover/30 hover:border-primary-400 hover:text-primary-600 cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary-500/40" burst limit={photoRoom} onFiles={files => handleFiles(files, 'LIVE')}>
+                  <Camera size={14} />
+                  Take photo
+                </LivePhotoTrigger>
+
+                {!item.requiresLivePhoto && (
+                  <label className="flex items-center gap-1.5 t-meta font-display font-semibold px-3 h-9 pointer-coarse:h-11 rounded-lg border border-dashed border-border-hover text-text-secondary bg-surface-hover/30 hover:border-primary-400 hover:text-primary-600 cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary-500/40">
+                    <ImageIcon size={14} />
+                    Gallery
+                    <input
+                      type="file" accept="image/*" multiple
+                      className="sr-only" onChange={e => { handleFiles(e.target.files, 'GALLERY'); e.target.value = ''; }}
+                    />
+                  </label>
+                )}
+
+                {uploadImages.isPending && <Loader2 size={18} className="animate-spin text-info ml-2" />}
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap sm:ml-auto">
+                <button
+                  type="button"
+                  onClick={() => updateRemarks.mutate({ id: item.id, remarks })}
+                  disabled={updateRemarks.isPending || remarks === (item.remarks ?? '')}
+                  className="flex items-center gap-1.5 t-meta font-display font-semibold px-3 h-9 pointer-coarse:h-11 rounded-lg text-text-secondary hover:text-text hover:bg-surface-hover cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-border-hover"
+                >
+                  {updateRemarks.isPending && <Loader2 size={16} className="animate-spin" />}
+                  Save remark
+                </button>
+              </div>
+            </div>
+            </>)}
+
+            <div className="flex items-center gap-2">
+              {!showTools && (
+                <button
+                  type="button"
+                  onClick={() => setExpanded(true)}
+                  className="-ml-2 inline-flex items-center gap-1.5 h-8 pointer-coarse:h-10 px-2 rounded-lg t-meta font-display font-semibold text-text-secondary hover:text-text hover:bg-surface-hover cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+                >
+                  <MessageSquarePlus size={14} aria-hidden="true" />
+                  Remark or photo
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={finish}
+                disabled={finishing}
+                className="ml-auto inline-flex items-center justify-center gap-1.5 h-8 pointer-coarse:h-11 px-3 rounded-lg bg-primary-600 text-white t-meta font-display font-semibold hover:bg-primary-700 active:scale-[0.985] cursor-pointer transition-[background-color,transform,scale] duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+              >
+                {completeItem.isPending ? <Loader2 size={14} className="animate-spin" /> : <CheckSquare size={14} />}
+                Mark done
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+
+  if (asRow) {
+    return (
+      <div className="flex flex-col border-t border-border/50">
+        <div className="flex items-center">
+          <button
+            type="button"
+            onClick={() => { if (photosMissing) setRowOpen(true); else finish(); }}
+            disabled={item.isDone || !canWork || finishing}
+            aria-label={item.isDone ? `${item.label}, done` : `Mark done: ${item.label}`}
+            className="-ml-2.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-default"
+          >
+            <span ref={tickRef} className={cn('flex size-5.5 items-center justify-center rounded-full', item.isDone ? 'bg-success-strong text-white' : 'border-[1.5px] border-border-hover')}>
+              {finishing ? <Loader2 className="size-3 animate-spin text-text-muted" aria-hidden="true" /> : item.isDone && <Check className="size-3.5" aria-hidden="true" />}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setRowOpen((v) => !v)}
+            aria-expanded={rowOpen}
+            className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 py-2 pr-4 pl-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
+          >
+            <span className={cn('min-w-0 flex-1 break-words text-sm', item.isDone ? 'text-text-muted' : 'text-text')}>{item.label}</span>
+            {item.requiredImageCount > 0 && (
+              <span className={cn('flex shrink-0 items-center gap-1 t-meta tabular-nums', photosSatisfied ? 'text-text-muted' : 'font-semibold text-text')}>
+                <Camera size={16} aria-hidden="true" />
+                {qualifying}/{item.requiredImageCount}
+                <span className="sr-only">photos</span>
+              </span>
+            )}
+            <ChevronDown size={16} className={cn('shrink-0 text-text-light transition-transform duration-150 ease-out', rowOpen && 'rotate-180')} aria-hidden="true" />
+          </button>
+        </div>
+        <Collapse open={rowOpen} lazy>
+          <div className="flex flex-col gap-2 pr-4 pb-3 pl-1">
+            {(item.dueAt || item.completedAt) && (
+              <p className="pl-7.5 t-meta text-text-muted">
+                {item.isDone && item.completedAt ? `Done ${formatShortDate(item.completedAt)}` : item.dueAt && `Due ${formatShortDate(item.dueAt)}`}
+              </p>
+            )}
+            {details}
+            <div className="flex justify-end empty:hidden">{adminButtons}</div>
+          </div>
+        </Collapse>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -119,144 +322,11 @@ export const ChecklistItemRow = ({
         </div>
 
         <div className="flex items-center gap-1.5 opacity-100 sm:opacity-0 sm:group-hover/card:opacity-100 transition-opacity focus-within:opacity-100">
-          {isAdmin && item.isDone && (
-            <button
-              type="button"
-              onClick={() => updateItem.mutate({ id: item.id, payload: { isDone: false } })}
-              disabled={updateItem.isPending}
-              className="flex items-center justify-center size-8 pointer-coarse:size-11 text-text-light hover:text-warning hover:bg-warning/10 rounded-md transition-colors cursor-pointer disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-warning/30"
-              title="Reopen item"
-              aria-label="Reopen item"
-            >
-              <RotateCcw size={16} />
-            </button>
-          )}
-          {canDelete && (
-            <button
-              type="button"
-              onClick={() => void askDelete()}
-              disabled={deleteItem.isPending}
-              className="flex items-center justify-center size-8 pointer-coarse:size-11 text-text-light hover:text-danger hover:bg-danger/10 rounded-md transition-colors cursor-pointer disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-danger/30"
-              title="Delete item"
-              aria-label="Delete item"
-            >
-              <Trash2 size={16} />
-            </button>
-          )}
+          {adminButtons}
         </div>
       </div>
 
-      {images.length > 0 && (
-        <div className="flex flex-wrap gap-3 pl-7.5">
-          {images.map(img => (
-            <EvidenceThumb
-              key={img.id}
-              image={img}
-              siblings={images}
-              onDelete={canWork && !item.isDone ? deleteImage.mutate : undefined}
-              deleting={deleteImage.isPending}
-            />
-          ))}
-        </div>
-      )}
-      {failedCount > 0 && (
-        <div className="pl-7.5">
-          <FailedPhotoNote count={failedCount} needsMore={item.requiredImageCount > 0 && qualifying < item.requiredImageCount} />
-        </div>
-      )}
-
-      <div className="pl-7.5 flex flex-col gap-2">
-        {(!canWork || item.isDone) && item.remarks && (
-          <div className="border-l-2 border-border-hover pl-2 t-meta text-text-secondary">
-            {item.remarks}
-          </div>
-        )}
-
-        {canWork && !item.isDone && (
-          <div className="flex flex-col gap-2">
-            {expanded && (<>
-            <textarea
-              value={remarks}
-              onChange={e => setRemarks(e.target.value)}
-              placeholder="Add a remark, e.g. why this can't be done yet"
-              rows={2}
-              className="field-box resize-none"
-            />
-
-            {(uploadImages.isError || completeItem.isError) && (
-              <div className="flex items-start gap-2 px-3 py-2 bg-danger/10 rounded-lg border border-danger/20">
-                 <AlertCircle size={14} className="mt-0.5 shrink-0 text-danger" />
-                 <p className="t-meta text-danger font-medium">
-                  {uploadImages.isError
-                    ? errorMessage(uploadImages.error, "Couldn't save that. Try again.")
-                    : errorMessage(completeItem.error, "Couldn't save that. Try again.")}
-                </p>
-              </div>
-            )}
-
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-2 flex-wrap">
-              <div className="flex items-center gap-2 flex-wrap">
-                <LivePhotoTrigger className="flex items-center gap-1.5 t-meta font-display font-semibold px-3 h-9 rounded-lg border border-dashed border-border-hover text-text-secondary bg-surface-hover/30 hover:border-primary-400 hover:text-primary-600 cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary-500/40" burst limit={photoRoom} onFiles={files => handleFiles(files, 'LIVE')}>
-                  <Camera size={14} />
-                  Take photo
-                </LivePhotoTrigger>
-
-                {!item.requiresLivePhoto && (
-                  <label className="flex items-center gap-1.5 t-meta font-display font-semibold px-3 h-9 rounded-lg border border-dashed border-border-hover text-text-secondary bg-surface-hover/30 hover:border-primary-400 hover:text-primary-600 cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary-500/40">
-                    <ImageIcon size={14} />
-                    Gallery
-                    <input
-                      type="file" accept="image/*" multiple
-                      className="sr-only" onChange={e => { handleFiles(e.target.files, 'GALLERY'); e.target.value = ''; }}
-                    />
-                  </label>
-                )}
-
-                {uploadImages.isPending && <Loader2 size={18} className="animate-spin text-info ml-2" />}
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap sm:ml-auto">
-                <button
-                  type="button"
-                  onClick={() => updateRemarks.mutate({ id: item.id, remarks })}
-                  disabled={updateRemarks.isPending || remarks === (item.remarks ?? '')}
-                  className="flex items-center gap-1.5 t-meta font-display font-semibold px-3 h-9 rounded-lg text-text-secondary hover:text-text hover:bg-surface-hover cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-border-hover"
-                >
-                  {updateRemarks.isPending && <Loader2 size={16} className="animate-spin" />}
-                  Save remark
-                </button>
-              </div>
-            </div>
-            </>)}
-
-            <div className="flex items-center gap-2">
-              {!expanded && (
-                <button
-                  type="button"
-                  onClick={() => setExpanded(true)}
-                  className="-ml-2 inline-flex items-center gap-1.5 h-8 pointer-coarse:h-10 px-2 rounded-lg t-meta font-display font-semibold text-text-secondary hover:text-text hover:bg-surface-hover cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
-                >
-                  <MessageSquarePlus size={14} aria-hidden="true" />
-                  Remark or photo
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  const remarkChanged = remarks !== (item.remarks ?? '');
-                  const saved = remarkChanged ? updateRemarks.mutateAsync({ id: item.id, remarks }).then(() => true, () => false) : Promise.resolve(true);
-                  void saved.then((ok) => { if (ok) completeItem.mutate(item.id); });
-                }}
-                disabled={completeItem.isPending || updateRemarks.isPending}
-                className="ml-auto inline-flex items-center justify-center gap-1.5 h-8 pointer-coarse:h-10 px-3 rounded-lg bg-primary-600 text-white t-meta font-display font-semibold hover:bg-primary-700 active:scale-[0.985] cursor-pointer transition-[background-color,transform,scale] duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
-              >
-                {completeItem.isPending ? <Loader2 size={14} className="animate-spin" /> : <CheckSquare size={14} />}
-                Mark done
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+      {details}
     </div>
   );
 };

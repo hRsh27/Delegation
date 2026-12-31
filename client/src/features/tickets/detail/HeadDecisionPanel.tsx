@@ -38,6 +38,8 @@ interface HeadDecisionPanelProps {
   approveDisabled?: boolean;
   decideText?: string;
   claim?: HeadClaimControl;
+  /** Keeps the words and leaves the buttons to the caller. */
+  buttonsElsewhere?: boolean;
 }
 
 export const HeadDecisionPanel = ({
@@ -56,6 +58,7 @@ export const HeadDecisionPanel = ({
   approveDisabled = false,
   decideText,
   claim,
+  buttonsElsewhere = false,
 }: HeadDecisionPanelProps) => {
   const busy = isApproving || isDeclining || !!claim?.isClaiming;
   const mustClaim = !!claim && !claim.claimedBy;
@@ -114,7 +117,7 @@ export const HeadDecisionPanel = ({
 
       {showDecide && children}
 
-      {acting && (
+      {acting && !buttonsElsewhere && (
         <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end sm:gap-3">
           <Button
             variant="outline"

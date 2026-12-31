@@ -27,7 +27,10 @@ import { TaskListView } from "./TaskListView";
 import { TaskTable } from "./TaskTable";
 import { TaskTimeline } from "./TaskTimeline";
 import { TASK_VIEWS, TASK_VIEW_LABEL, TASK_VIEW_ICON, defaultTaskView, isTaskViewKey, type TaskViewKey } from "./taskViews";
-import { useIsMobile } from "../../lib/useMediaQuery";
+import { useIsMobile, useIsPhone } from "../../lib/useMediaQuery";
+import { PhoneTaskList, PhoneTaskListSkeleton } from "./phone/PhoneTaskList";
+import { PhoneTaskToolbar } from "./phone/PhoneTaskToolbar";
+import { PHONE_PAGE_TINT } from "./phone/phoneTaskDisplay";
 import { SmartTaskModal } from "./SmartTaskModal";
 import { TaskBulkImportModal } from "./bulkImport/TaskBulkImportModal";
 import { TaskOptionsDialog, type TaskScopeKey } from "./TaskOptionsDialog";
@@ -43,6 +46,7 @@ import { useNotificationsQuery, useMarkNotificationReadMutation } from "../notif
 import { readQuickFilterParam } from "../../lib/readQuickFilterParam";
 import { useViewSwap } from '@/lib/useViewSwap';
 import { useTabSlide } from '@/lib/useTabSlide';
+import { cn } from '@/lib/utils';
 
 const TASK_SCOPES: readonly TaskScopeKey[] = ['all', 'mine', 'byMe'];
 
@@ -124,6 +128,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   const isVerifier = user?.role === "PC" || user?.role === "ADMIN";
   const ownScopeOnly = !!user && OWN_SCOPE_ROLES.includes(user.role);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -521,7 +526,8 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
 
   const filterChips = activeChips.filter((chip) => !chip.scope);
   const activeCount = filterChips.length;
-  const shownChips = searchTerm
+  // A phone keeps the search field open while there is a search, so the chip would say it twice.
+  const shownChips = searchTerm && !isPhone
     ? [{ key: 'search', label: `Search: ${searchTerm}`, onClear: () => setSearch('') }, ...filterChips]
     : filterChips;
 
@@ -587,8 +593,42 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
     </>
   );
 
+  const chipsRow = shownChips.length > 0 && (
+    <div className="flex items-center gap-2 flex-wrap min-w-0 order-last basis-full">
+      {shownChips.map(chip => (
+        <span
+          key={chip.key}
+          className="flex items-center gap-1 min-w-0 max-w-full pl-3 pr-0.5 h-7 t-meta font-display font-medium rounded-full bg-primary-500/10 text-primary-700 dark:text-primary-300 border border-primary-500/20"
+        >
+          {chip.label}
+          <button
+            type="button"
+            onClick={chip.onClear}
+            aria-label={`Clear ${chip.label} filter`}
+            className="relative flex items-center justify-center size-6 shrink-0 rounded-full after:absolute after:-inset-2.5 cursor-pointer transition-colors duration-200 ease-in-out hover:bg-primary-500/15 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+          >
+            <X size={14} />
+          </button>
+        </span>
+      ))}
+
+      {filterChips.length > 0 && (
+      <button
+        type="button"
+        onClick={saveFilters}
+        title="Save this filter combination as your default"
+        className="flex items-center gap-1.5 h-7 px-3 pointer-coarse:h-11 t-meta font-display font-semibold rounded-full text-text-muted hover:text-text hover:bg-surface-hover transition-colors duration-200 ease-in-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+      >
+        <Save size={14} />
+        Save view
+      </button>
+      )}
+    </div>
+  );
+
   return (
-    <div className="flex flex-col gap-3 pt-2.5 mx-auto w-full max-w-(--container-width) transition-all duration-300">
+    <div className="flex flex-col gap-3 pt-2.5 max-sm:isolate max-sm:-mt-3.5 max-sm:pt-0 mx-auto w-full max-w-(--container-width) transition-all duration-300">
+      {isPhone && <div aria-hidden="true" className={cn('fixed inset-0 -z-10', PHONE_PAGE_TINT)} />}
       <PageBackButton />
       <CreatedRangeBanner range={createdRange.range} onClear={createdRange.clear} noun="delegations" />
       <ScoreDrillBanner drill={scoreDrill} noun="delegations" />
@@ -596,15 +636,30 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
       <div className="flex flex-col gap-3">
         <h1 className="sr-only">{title ?? 'Delegations'}</h1>
 
-        {isHeadRole(user?.role) && <WaitingForMe />}
-        <TaskQuickStats
+        {isPhone && (
+          <PhoneTaskToolbar
+            scope={scope}
+            search={search}
+            onSearch={setSearch}
+            actions={headerActions}
+            extra={toolbarExtra}
+            counts={shownQuickCounts}
+            countsReady={loadedTasks !== undefined}
+            quickFilter={quickFilter}
+            onQuickFilter={toggleQuickFilter}
+          />
+        )}
+
+        {/* A phone list opens with "Your turn", so this is only needed there while part of the list is still to load. */}
+        {isHeadRole(user?.role) && (!isPhone || pagedQuery.hasNextPage) && <WaitingForMe />}
+        {!isPhone && <TaskQuickStats
           counts={shownQuickCounts}
           active={quickFilter}
           onToggle={toggleQuickFilter}
           isLoading={isPending}
           error={isError && loadedTasks === undefined}
           onRetry={() => void refetchTasks()}
-        />
+        />}
 
         {!userId && (user?.role === 'MANAGER' || user?.role === 'SENIOR') && (
           <TaskTeamStrip
@@ -613,7 +668,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
           />
         )}
 
-        <div className="flex items-center gap-x-3 gap-y-2 flex-wrap">
+        {isPhone ? chipsRow : <div className="flex items-center gap-x-3 gap-y-2 flex-wrap">
           <div className="hidden sm:block">
             <ViewToggle iconOnly={!!toolbarExtra} tabs={VIEW_TABS} value={view} onChange={swapView} storageKey={`view:tasks:${user?.id ?? "anon"}`} />
           </div>
@@ -628,40 +683,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
 
           {toolbarExtra}
 
-          {shownChips.length > 0 && (
-            <div className="flex items-center gap-2 flex-wrap min-w-0 order-last basis-full">
-              {shownChips.map(chip => (
-                <span
-                  key={chip.key}
-                  className="flex items-center gap-1 min-w-0 max-w-full pl-3 pr-0.5 h-7 t-meta font-display font-medium rounded-full bg-primary-500/10 text-primary-700 dark:text-primary-300 border border-primary-500/20"
-                >
-                  {chip.label}
-                  <button
-                    type="button"
-                    onClick={chip.onClear}
-                    aria-label={`Clear ${chip.label} filter`}
-                    className="relative flex items-center justify-center size-6 shrink-0 rounded-full after:absolute after:-inset-2.5 cursor-pointer transition-colors duration-200 ease-in-out hover:bg-primary-500/15 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
-                  >
-                    <X size={14} />
-                  </button>
-                </span>
-              ))}
-
-              {filterChips.length > 0 && (
-              <button
-                type="button"
-                onClick={saveFilters}
-                title="Save this filter combination as your default"
-                className="flex items-center gap-1.5 h-7 px-3 pointer-coarse:h-11 t-meta font-display font-semibold rounded-full text-text-muted hover:text-text hover:bg-surface-hover transition-colors duration-200 ease-in-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
-              >
-                <Save size={14} />
-                Save view
-              </button>
-              )}
-            </div>
-          )}
-
-       
+          {chipsRow}
 
           {listMeta?.loadingMore && (
             <span role="status" className="t-meta font-semibold tracking-tight text-text-muted tabular-nums">
@@ -692,27 +714,10 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
             <CreatedRangePicker createdRange={createdRange} className="hidden sm:inline-flex" />
             {headerActions}
           </div>
-        </div>
+        </div>}
       </div>
 
-      {isPending && (
-        <ul className="sm:hidden flex flex-col gap-3" role="status" aria-label="Loading delegations">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <li key={i} className="flex flex-col gap-2 p-3 rounded-2xl border border-border/60 bg-surface">
-              <div className="flex items-start gap-2">
-                <Skeleton className="h-4 flex-1 rounded-md" />
-                <Skeleton className="size-7 rounded-full" />
-              </div>
-              <Skeleton className="h-3 w-1/3 rounded-md" />
-              <div className="flex gap-1.5">
-                <Skeleton className="h-6 w-20 rounded-full" />
-                <Skeleton className="h-6 w-16 rounded-full" />
-                <Skeleton className="h-6 w-20 rounded-full" />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      {isPending && isPhone && <PhoneTaskListSkeleton />}
 
       {isError && (
         <InlineError message="We couldn't load your delegations. Check your connection and try again." onRetry={() => void refetchTasks()} />
@@ -777,7 +782,17 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
 
         {!isPending && !isError && !isEmpty && (
           <>
-            {view === 'list' && (
+            {view === 'list' && isPhone && (
+              <PhoneTaskList
+                tasks={sorted}
+                assigneeNames={assigneeNames}
+                newlyAssignedTaskIds={newlyAssignedTaskIds}
+                complete={!pagedQuery.hasNextPage}
+                onOpen={handleOpen}
+              />
+            )}
+
+            {view === 'list' && !isPhone && (
               <TaskListView
                 tasks={sorted}
                 departmentNames={departmentNames}

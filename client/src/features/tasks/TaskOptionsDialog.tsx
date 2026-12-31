@@ -125,6 +125,7 @@ export const TaskOptionsDialog = ({
         showLabel={`Show ${resultCount} ${resultCount === 1 ? 'delegation' : 'delegations'}`}
         triggerLabel="Filter and sort"
         iconOnly
+        plainOnPhone
       >
         {scope && (
           <div className="max-sm:hidden">
@@ -155,6 +156,7 @@ export const TaskOptionsDialog = ({
           </div>
         )}
 
+        <div className="max-sm:hidden">
         <OptionSection
           icon={LayoutGrid}
           label="Show on cards"
@@ -181,6 +183,7 @@ export const TaskOptionsDialog = ({
             ))}
           </ChoiceWrap>
         </OptionSection>
+        </div>
 
         {!hideCategory && (
           <OptionSection icon={Shapes} label="Category" aside={filters.category !== 'all' && <ChoiceClear onClick={() => onChange({ category: 'all' })} />}>
