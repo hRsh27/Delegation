@@ -7,6 +7,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '../ui/dialog';
+import { cn } from '@/lib/utils';
 import { Button } from '../button';
 
 interface ConfirmOptions {
@@ -15,6 +16,8 @@ interface ConfirmOptions {
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: 'default' | 'danger';
+  /** On a phone: the quiet sheet, with the words on the left and both buttons on one line. */
+  plain?: boolean;
 }
 
 interface ConfirmState extends ConfirmOptions {
@@ -43,12 +46,12 @@ export const ConfirmDialogProvider = ({ children }: { children: ReactNode }) => 
     <ConfirmContext.Provider value={confirm}>
       {children}
       <Dialog open={!!state} onOpenChange={(open) => !open && handleClose(false)}>
-        <DialogContent showCloseButton={false} className="sm:max-w-sm">
-          <DialogHeader>
+        <DialogContent showCloseButton={false} className={cn('sm:max-w-sm', shown?.plain && 'max-sm:gap-4 max-sm:p-5')}>
+          <DialogHeader className={shown?.plain ? 'gap-0.5 text-left' : undefined}>
             <DialogTitle>{shown?.title}</DialogTitle>
             {shown?.description && <DialogDescription>{shown.description}</DialogDescription>}
           </DialogHeader>
-          <DialogFooter>
+          <DialogFooter className={shown?.plain ? 'mt-0 flex-row gap-2 max-sm:[&>button]:h-11 max-sm:[&>button]:flex-1' : undefined}>
             <Button type="button" variant="outline" size="sm" onClick={() => handleClose(false)}>
               {shown?.cancelLabel ?? 'Cancel'}
             </Button>

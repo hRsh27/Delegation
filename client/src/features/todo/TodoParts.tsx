@@ -1,9 +1,8 @@
-import { CalendarClock, Check, MoreVertical, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { CalendarClock, Check, Trash2 } from 'lucide-react';
 import { WORK_META_CLASS, WORK_TITLE_CLASS } from '../../components/workCard';
 import { PriorityChip } from '../../components/priorityChip';
 import { TagChips } from '../../components/tagChip';
 import { PRIORITY_MAP } from '../tasks/taskDisplay';
-import { Dropdown } from '@/components/dropdown';
 import { cn } from '@/lib/utils';
 import { DatePicker } from '../../components';
 import { flyTick } from '../../lib/flyTick';
@@ -60,52 +59,30 @@ interface TodoRowActionsProps {
 }
 
 export const TodoRowActions = ({ todo, actions, className }: TodoRowActionsProps) => (
-  <>
-    <div
-      onClick={stop}
-      className={cn('hidden sm:flex shrink-0 items-center gap-0.5 transition-opacity duration-150 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100', className)}
+  <div
+    onClick={stop}
+    className={cn('flex shrink-0 items-center gap-0.5 transition-opacity duration-150 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100', className)}
+  >
+    <DatePicker
+      due
+      commitOnClose
+      align="end"
+      value={todo.dueDate ? new Date(todo.dueDate) : null}
+      onChange={(date) => actions.onSetDue(todo, date)}
+      trigger={<button type="button" aria-label={`Set a due date for "${todo.text}"`} title="Set due date" className={ACTION_CLASS}>
+        <CalendarClock size={16} aria-hidden="true" />
+      </button>}
+    />
+    <button
+      type="button"
+      onClick={() => actions.onDelete(todo)}
+      aria-label={`Delete "${todo.text}"`}
+      title="Delete"
+      className={cn(ACTION_CLASS, 'hover:bg-danger/10 hover:text-danger')}
     >
-      <DatePicker
-        due
-        commitOnClose
-        align="end"
-        value={todo.dueDate ? new Date(todo.dueDate) : null}
-        onChange={(date) => actions.onSetDue(todo, date)}
-        trigger={<button type="button" aria-label={`Set a due date for "${todo.text}"`} title="Set due date" className={ACTION_CLASS}>
-          <CalendarClock size={16} aria-hidden="true" />
-        </button>}
-      />
-      <button
-        type="button"
-        onClick={() => actions.onDelete(todo)}
-        aria-label={`Delete "${todo.text}"`}
-        title="Delete"
-        className={cn(ACTION_CLASS, 'hover:bg-danger/10 hover:text-danger')}
-      >
-        <Trash2 size={16} aria-hidden="true" />
-      </button>
-    </div>
-
-    <span className="shrink-0 sm:hidden" onClick={stop}>
-      <Dropdown
-        title="To-do"
-        items={[
-          { label: todo.completed ? 'Reopen' : 'Mark done', icon: todo.completed ? RotateCcw : Check, onClick: () => actions.onComplete(todo) },
-          { label: 'Edit', icon: Pencil, onClick: () => actions.onEdit(todo) },
-          { label: 'Delete', icon: Trash2, variant: 'destructive', onClick: () => actions.onDelete(todo) },
-        ]}
-        trigger={(
-          <button
-            type="button"
-            aria-label={`More actions for "${todo.text}"`}
-            className="flex items-center justify-center size-11 -my-2 -mr-1.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
-          >
-            <MoreVertical size={18} />
-          </button>
-        )}
-      />
-    </span>
-  </>
+      <Trash2 size={16} aria-hidden="true" />
+    </button>
+  </div>
 );
 
 const DUE_TONE: Partial<Record<TodoStatusKey, string>> = { overdue: 'font-semibold text-danger', today: 'font-semibold text-text' };

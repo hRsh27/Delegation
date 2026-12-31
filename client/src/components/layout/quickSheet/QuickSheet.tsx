@@ -55,9 +55,11 @@ const QuickSheet = ({ open, module, summary, onClose }: QuickSheetProps) => {
       >
         <SheetGrabHandle targetRef={contentRef} onClose={onClose} />
         <div className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-800 text-white" aria-hidden="true">
-            <Icon className="size-5" strokeWidth={2.25} />
-          </span>
+          {module !== '/todo' && (
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-800 text-white" aria-hidden="true">
+              <Icon className="size-5" strokeWidth={2.25} />
+            </span>
+          )}
           <div className="flex min-w-0 flex-1 flex-col">
             <SheetTitle className="t-section font-display font-bold text-text">{look.title}</SheetTitle>
             <SheetDescription className="t-meta font-medium text-text-muted">{summary || 'Nothing pending'}</SheetDescription>

@@ -16,16 +16,21 @@ interface SwipeRowProps {
   right?: SwipeAction;
   left?: SwipeAction;
   className?: string;
+  /** Square and in full colour, for rows that share one white group. */
+  solid?: boolean;
   children: ReactNode;
 }
 
 const HINT_TONE = { success: 'bg-success/15 text-success', danger: 'bg-danger/15 text-danger' } as const;
+const SOLID_TONE = { success: 'bg-success-strong text-white', danger: 'bg-alert text-white' } as const;
 
-export const SwipeRow = ({ right, left, className, children }: SwipeRowProps) => {
+export const SwipeRow = ({ right, left, className, solid = false, children }: SwipeRowProps) => {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const rightHintRef = useRef<HTMLDivElement>(null);
   const leftHintRef = useRef<HTMLDivElement>(null);
   const gesture = useRef({ x: 0, y: 0, dx: 0, axis: null as 'x' | 'y' | null, armed: false });
+
+  const tones = solid ? SOLID_TONE : HINT_TONE;
 
   const paint = (dx: number) => {
     if (surfaceRef.current) surfaceRef.current.style.transform = dx ? `translateX(${dx}px)` : '';
@@ -62,14 +67,14 @@ export const SwipeRow = ({ right, left, className, children }: SwipeRowProps) =>
   };
 
   return (
-    <div className={cn('relative rounded-2xl', className)}>
+    <div className={cn('relative', !solid && 'rounded-2xl', className)}>
       {right && (
-        <div ref={rightHintRef} aria-hidden="true" className={cn('absolute inset-0 flex items-center justify-start gap-2 rounded-2xl pl-4 t-meta font-display font-semibold opacity-0 sm:hidden', HINT_TONE[right.tone])}>
+        <div ref={rightHintRef} aria-hidden="true" className={cn('absolute inset-0 flex items-center justify-start gap-2 pl-4 t-meta font-display font-semibold opacity-0 sm:hidden', !solid && 'rounded-2xl', tones[right.tone])}>
           {right.icon}{right.label}
         </div>
       )}
       {left && (
-        <div ref={leftHintRef} aria-hidden="true" className={cn('absolute inset-0 flex items-center justify-end gap-2 rounded-2xl pr-4 t-meta font-display font-semibold opacity-0 sm:hidden', HINT_TONE[left.tone])}>
+        <div ref={leftHintRef} aria-hidden="true" className={cn('absolute inset-0 flex items-center justify-end gap-2 pr-4 t-meta font-display font-semibold opacity-0 sm:hidden', !solid && 'rounded-2xl', tones[left.tone])}>
           {left.label}{left.icon}
         </div>
       )}

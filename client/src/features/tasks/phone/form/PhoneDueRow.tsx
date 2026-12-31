@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import { DatePicker } from '../../../../components';
 import { dueClock, formatDay } from '../../../../components/dateTime/calendarCore';
 import { PhoneFormRow } from './PhoneFormRow';
@@ -9,9 +10,14 @@ interface PhoneDueRowProps {
   onChange: (due: Date | null) => void;
   minDate?: Date;
   disabled?: boolean;
+  /** Its time has passed: shown in red. */
+  late?: boolean;
+  /** Said instead of the date, such as "Yesterday, 6:00 PM". */
+  text?: string;
+  placeholder?: string;
 }
 
-export const PhoneDueRow = ({ value, onChange, minDate, disabled }: PhoneDueRowProps) => (
+export const PhoneDueRow = ({ value, onChange, minDate, disabled, late = false, text, placeholder }: PhoneDueRowProps) => (
   <DatePicker
     due
     plain
@@ -25,7 +31,8 @@ export const PhoneDueRow = ({ value, onChange, minDate, disabled }: PhoneDueRowP
       <PhoneFormRow
         label="Due"
         disabled={disabled}
-        value={value && <span className="tabular-nums">{WEEKDAY.format(value)} {formatDay(value)}, {dueClock(value)}</span>}
+        placeholder={placeholder}
+        value={value && <span className={cn('tabular-nums', late && 'font-semibold text-alert dark:text-danger')}>{text ?? `${WEEKDAY.format(value)} ${formatDay(value)}, ${dueClock(value)}`}</span>}
       />
     )}
   />

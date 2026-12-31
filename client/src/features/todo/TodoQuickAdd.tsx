@@ -53,6 +53,7 @@ export const TodoQuickAdd = () => {
         className={cn(
           'flex flex-1 min-w-0 items-center gap-3 h-11 px-3.5 rounded-xl border bg-surface cursor-text transition-colors duration-150',
           'border-border/60 hover:border-border-hover focus-within:border-primary-400',
+          'max-sm:border-transparent max-sm:bg-coral-50 dark:max-sm:bg-background',
         )}
       >
         <Plus size={18} strokeWidth={2.25} className="shrink-0 text-text-muted" aria-hidden="true" />
@@ -82,7 +83,7 @@ export const TodoQuickAdd = () => {
           isSuccess={createMut.isSuccess}
           disabled={!trimmed}
           aria-label="Add the to-do"
-          className="h-11 shrink-0 rounded-xl px-4 font-display sm:hidden"
+          className={cn('h-11 shrink-0 rounded-xl px-4 font-display sm:hidden', !trimmed && 'hidden')}
         >
           Add
         </Button>
