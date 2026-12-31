@@ -83,6 +83,10 @@ export interface WaitingLine {
 export const handInOf = (task: Pick<Task, 'statusUpdates'>) =>
   (task.statusUpdates ?? []).find((u) => u.toStatus === 'pending_approval' && u.fromStatus !== 'pending_approval') ?? null;
 
+/** The move that put it on hold, while it still is. */
+export const holdOf = (task: Pick<Task, 'status' | 'statusUpdates'>) =>
+  (task.status === 'on_hold' && (task.statusUpdates ?? []).find((u) => u.toStatus === 'on_hold')) || null;
+
 export const waitingLine = (
   task: Task,
   now: number,

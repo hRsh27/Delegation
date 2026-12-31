@@ -1,8 +1,8 @@
 import type { TagSummary } from "../tags/tagSummary.js"
 import { db } from "../../config/db.js"
-import { taskAdditionalAssignees, taskStatusUpdates, tags, taskTags, taskReviewers } from "../../db/schema/index.js"
+import { taskAdditionalAssignees, taskComments, taskStatusUpdates, tags, taskTags, taskReviewers } from "../../db/schema/index.js"
 import { users } from "../../db/schema/core.js"
-import { eq, inArray, asc, desc } from "drizzle-orm"
+import { and, eq, inArray, asc, desc } from "drizzle-orm"
 
 export const peopleByIds = async (ids: string[]) => {
     if (!ids.length) return new Map<string, { id: string; email: string; firstName: string; lastName: string | null; role: string }>();
@@ -120,4 +120,26 @@ export const loadStatusUpdates = async (taskId: string) => {
         .where(eq(taskStatusUpdates.taskId, taskId))
         .orderBy(desc(taskStatusUpdates.createdAt));
     return rows.map((r) => ({ ...r.update, changedByUser: r.changedByUser }));
+};
+
+export const loadRemarks = async (taskId: string) => {
+    const rows = await db.select({
+        remark: { id: taskComments.id, body: taskComments.body, taskId: taskComments.taskId, authorId: taskComments.authorId, createdAt: taskComments.createdAt },
+        author: { id: users.id, email: users.email, firstName: users.firstName, role: users.role },
+    })
+        .from(taskComments)
+        .leftJoin(users, eq(taskComments.authorId, users.id))
+        .where(eq(taskComments.taskId, taskId))
+        .orderBy(desc(taskComments.createdAt));
+    return rows.map((r) => ({ ...r.remark, author: r.author }));
+};
+
+/** Why each of these is on hold now: the note of its latest move to on hold. */
+export const holdReasonsByTask = async (taskIds: string[]): Promise<Map<string, string>> => {
+    if (!taskIds.length) return new Map();
+    const rows = await db.select({ taskId: taskStatusUpdates.taskId, remark: taskStatusUpdates.remark })
+        .from(taskStatusUpdates)
+        .where(and(inArray(taskStatusUpdates.taskId, taskIds), eq(taskStatusUpdates.toStatus, "on_hold")))
+        .orderBy(asc(taskStatusUpdates.createdAt));
+    return new Map(rows.map((r) => [r.taskId, r.remark]));
 };

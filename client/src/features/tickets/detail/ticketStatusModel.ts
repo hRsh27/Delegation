@@ -37,6 +37,10 @@ export const ticketHandInOf = (ticket: Pick<Ticket, 'status' | 'statusUpdates'>)
     ? (ticket.statusUpdates ?? []).find((u) => u.toStatus === 'PENDING_APPROVAL')
     : null) ?? null;
 
+/** The move that put it on hold, while it still is. */
+export const ticketHoldOf = (ticket: Pick<Ticket, 'status' | 'statusUpdates'>): TicketStatusUpdate | null =>
+  (ticket.status === 'ON_HOLD' && (ticket.statusUpdates ?? []).find((u) => u.toStatus === 'ON_HOLD')) || null;
+
 type WaitingFields = Pick<Ticket,
   'status' | 'assigneeId' | 'assignee' | 'tatHours' | 'tatDueAt' | 'statusUpdates' | 'claimOpenedAt' | 'claimedAt' | 'awaitingHeadApproval' | 'declinedAt'>
   & Partial<Pick<Ticket, 'headClaimer' | 'assignmentApprover'>>;
@@ -65,9 +69,8 @@ export const ticketWaitingLine = (
 
   if (isAwaitingClaim(ticket)) return { who: waitingForClaim(ticket, claimIsMine, departmentName), late };
   if (ticket.status === 'ON_HOLD') {
-    const since = (ticket.statusUpdates ?? []).find((u) => u.toStatus === 'ON_HOLD');
-    const held = since ? `On hold for ${roughSpan(now - new Date(since.createdAt).getTime())}` : 'On hold';
-    return { who: since?.remark ? `${held}: ${since.remark}` : held, late };
+    const since = ticketHoldOf(ticket);
+    return { who: since ? `On hold for ${roughSpan(now - new Date(since.createdAt).getTime())}` : 'On hold', late };
   }
   if (!name) return { who: 'Waiting for someone to be assigned', late };
   if (ticket.status === 'OPEN') return { who: mine ? 'Waiting for you to start' : `Waiting for ${name} to start`, late };

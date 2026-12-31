@@ -1,37 +1,24 @@
 import path from "node:path"
 import fs from "node:fs"
 import { db } from "../../config/db.js"
-import { tasks, taskAdditionalAssignees, taskComments, taskCommentAttachments, taskAttachments, taskReviewers } from "../../db/schema/index.js"
+import { tasks, taskAdditionalAssignees, taskComments, taskCommentAttachments, taskAttachments } from "../../db/schema/index.js"
 import { users } from "../../db/schema/core.js"
-import { eq, and, asc, inArray, isNull, type SQL } from "drizzle-orm"
+import { eq, and, asc, inArray, type SQL } from "drizzle-orm"
 import { createId } from "@paralleldrive/cuid2"
 import { AppError } from "../../utils/AppError.js"
 import { notificationService, notifySafely } from "../notifications/notification.service.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import type { CreateTaskCommentInput } from "./taskComment.validation.js"
-import { isDepartmentHead } from "../tickets/ticketApproval.js"
-import { isInvolvedHead } from "../tasks/taskDepartmentApprovals.js"
-import { isAdminOrPc } from "../../utils/roles.js"
+import { emitTaskEvent } from "../../sockets/taskEvent.js"
+import { NOT_DELETED, buildVisibilityCondition } from "../tasks/taskAccess.js"
 
-const assertCanComment = async (user: AccessTokenPayload, task: typeof tasks.$inferSelect) => {
-    if (isAdminOrPc(user.role) || user.role === "APPROVAL_MANAGER") return;
-    if (task.userId === user.sub) return;
-    if (task.assigneeId && task.assigneeId === user.sub) return;
-
-    const additionalAssignees = await db.select({ userId: taskAdditionalAssignees.userId })
-        .from(taskAdditionalAssignees)
-        .where(eq(taskAdditionalAssignees.taskId, task.id));
-    if (additionalAssignees.some((a) => a.userId === user.sub)) return;
-
-    const headSeesAll = user.role === "MANAGER" || task.status === "pending_approval" || task.awaitingHeadApproval || task.declinedAt !== null;
-    if (headSeesAll && isDepartmentHead(user, task)) return;
-    if (headSeesAll && await isInvolvedHead(task.id, user)) return;
-
-    const [reviewer] = await db.select({ id: taskReviewers.id }).from(taskReviewers)
-        .where(and(eq(taskReviewers.taskId, task.id), eq(taskReviewers.userId, user.sub))).limit(1);
-    if (reviewer) return;
-
-    throw AppError.forbidden("You don't have access to this delegation's activity");
+/** Whoever can open a delegation can read its remarks and write one. */
+const findVisibleTask = async (taskId: string, user: AccessTokenPayload) => {
+    const [task] = await db.select().from(tasks)
+        .where(and(eq(tasks.id, taskId), NOT_DELETED, await buildVisibilityCondition(user)))
+        .limit(1);
+    if (!task) throw AppError.notFound("Delegation not found");
+    return task;
 };
 
 const findCommentsWithDetails = async (where: SQL) => {
@@ -59,25 +46,15 @@ const findCommentsWithDetails = async (where: SQL) => {
 
 export const taskCommentService = {
     async list(taskId: string, user: AccessTokenPayload) {
-        const [task] = await db.select().from(tasks).where(and(eq(tasks.id, taskId), isNull(tasks.deletedAt))).limit(1);
-        if (!task) throw AppError.notFound("Delegation not found");
-        await assertCanComment(user, task);
-
+        await findVisibleTask(taskId, user);
         return findCommentsWithDetails(eq(taskComments.taskId, taskId));
     },
 
     async create(taskId: string, input: CreateTaskCommentInput, files: Express.Multer.File[], user: AccessTokenPayload) {
-        const [task] = await db.select().from(tasks).where(and(eq(tasks.id, taskId), isNull(tasks.deletedAt))).limit(1);
-        if (!task) {
-            files.forEach((f) => fs.unlink(f.path, () => {}));
-            throw AppError.notFound("Delegation not found");
-        }
-        try {
-            await assertCanComment(user, task);
-        } catch (err) {
+        const task = await findVisibleTask(taskId, user).catch((err: unknown) => {
             files.forEach((f) => fs.unlink(f.path, () => {}));
             throw err;
-        }
+        });
 
         const attachments = files.map((file) => ({
             url: `/uploads/task-comment-attachments/${path.basename(file.path)}`,
@@ -114,8 +91,19 @@ export const taskCommentService = {
             }
         });
 
-        const helpers = (await db.select({ userId: taskAdditionalAssignees.userId }).from(taskAdditionalAssignees).where(eq(taskAdditionalAssignees.taskId, task.id))).map((r) => r.userId);
-        if (task.status !== "draft") await notifySafely(() => notificationService.notifyCommentAdded({ _id: task.id, title: task.title, participantIds: [task.assigneeId, task.userId, ...helpers] }, "TASK", user.sub));
+        emitTaskEvent("task:updated", { userId: task.userId, assigneeId: task.assigneeId, departmentId: task.departmentId }, task);
+
+        if (task.status !== "draft") {
+            const [helpers, authors] = await Promise.all([
+                db.select({ id: taskAdditionalAssignees.userId }).from(taskAdditionalAssignees).where(eq(taskAdditionalAssignees.taskId, task.id)),
+                db.selectDistinct({ id: taskComments.authorId }).from(taskComments).where(eq(taskComments.taskId, task.id)),
+            ]);
+            await notifySafely(() => notificationService.notifyCommentAdded({
+                _id: task.id,
+                title: task.title,
+                participantIds: [task.assigneeId, task.userId, ...[...helpers, ...authors].map((person) => person.id)],
+            }, "TASK", user.sub, input.body?.trim() ?? ""));
+        }
 
         const [comment] = await findCommentsWithDetails(eq(taskComments.id, commentId));
         return comment!;

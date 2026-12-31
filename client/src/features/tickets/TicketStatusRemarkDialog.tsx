@@ -2,7 +2,9 @@ import { useLiveOnlyAttachments } from '../../lib/useLiveOnlyAttachments';
 import { LivePhotoTrigger } from '../checklist/instance/LivePhotoTrigger';
 import { Camera, ImageUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ReasonSheet } from '../../components/reasonSheet';
 import { StatusRemarkDialog } from '../../components/statusRemarkDialog';
+import { useIsPhone } from '../../lib/useMediaQuery';
 import { TONE } from '../../components/activityTimeline/activityTones';
 import { StatusChip, type StatusChipStatus } from '../../components/statusChip';
 import { StatusPhotoThumbnail } from './detail/StatusPhotoThumbnail';
@@ -144,19 +146,41 @@ const moveCopy = (from: Ticket['status'], to: Ticket['status']): MoveCopy => {
 export const TicketStatusRemarkDialog = ({
   ticket, toStatus, onCancel, onConfirm, isSubmitting, nested,
   photos, onAddPhotos, onRemovePhoto,
-}: TicketStatusRemarkDialogProps) => (
-  <StatusRemarkDialog
-    itemTitle={ticket.title}
-    from={chip(ticket.status)}
-    to={chip(toStatus)}
-    {...moveCopy(ticket.status, toStatus)}
-    onCancel={onCancel}
-    onConfirm={onConfirm}
-    isSubmitting={isSubmitting}
-    nested={nested}
-    attachments={photos && onAddPhotos && onRemovePhoto && (
-      <PhotoAttachments photos={photos} onAddPhotos={onAddPhotos} onRemovePhoto={onRemovePhoto} />
-    )}
-    history={!!ticket.statusUpdates?.length && <HistoryPreview statusUpdates={ticket.statusUpdates} />}
-  />
-);
+}: TicketStatusRemarkDialogProps) => {
+  const isPhone = useIsPhone();
+  const { suggestions, ...copy } = moveCopy(ticket.status, toStatus);
+  const attachments = photos && onAddPhotos && onRemovePhoto && (
+    <PhotoAttachments photos={photos} onAddPhotos={onAddPhotos} onRemovePhoto={onRemovePhoto} />
+  );
+
+  if (isPhone) {
+    return (
+      <ReasonSheet
+        {...copy}
+        reasons={suggestions}
+        ownLabel={toStatus === 'PENDING_APPROVAL' ? 'Write your own' : undefined}
+        isSubmitting={isSubmitting}
+        dirty={!!photos?.length}
+        attachments={attachments}
+        onCancel={onCancel}
+        onConfirm={onConfirm}
+      />
+    );
+  }
+
+  return (
+    <StatusRemarkDialog
+      itemTitle={ticket.title}
+      from={chip(ticket.status)}
+      to={chip(toStatus)}
+      {...copy}
+      suggestions={suggestions}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+      isSubmitting={isSubmitting}
+      nested={nested}
+      attachments={attachments}
+      history={!!ticket.statusUpdates?.length && <HistoryPreview statusUpdates={ticket.statusUpdates} />}
+    />
+  );
+};

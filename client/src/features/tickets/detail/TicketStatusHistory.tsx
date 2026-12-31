@@ -12,8 +12,6 @@ import { StatusPhotos } from './StatusPhotos';
 interface TicketStatusHistoryProps {
   ticket: Ticket;
   departmentName?: string;
-  /** Work updates are listed on their own while the work is going on, so they are left out here. */
-  hideWorkUpdates: boolean;
   /** The hand-in whose note and photos are already at the top of the sheet. */
   handInId?: string;
   onPreview: (url: string, group?: string[]) => void;
@@ -21,10 +19,11 @@ interface TicketStatusHistoryProps {
 
 const VISIBLE_STEPS = 4;
 
-export const TicketStatusHistory = ({ ticket, departmentName, hideWorkUpdates, handInId, onPreview }: TicketStatusHistoryProps) => {
+export const TicketStatusHistory = ({ ticket, departmentName, handInId, onPreview }: TicketStatusHistoryProps) => {
   const [showAll, setShowAll] = useState(false);
   const list = useSmoothHeight<HTMLOListElement>(String(showAll));
-  const steps = historySteps(hideWorkUpdates ? { ...ticket, statusUpdates: ticket.statusUpdates.filter((u) => !isProgressUpdate(u)) } : ticket, departmentName);
+  // Work updates are among the remarks.
+  const steps = historySteps({ ...ticket, statusUpdates: ticket.statusUpdates.filter((u) => !isProgressUpdate(u)) }, departmentName);
   const hidden = steps.length - VISIBLE_STEPS;
   // One hidden step is not worth a tap.
   const collapsible = hidden > 1;

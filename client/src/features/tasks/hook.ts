@@ -566,6 +566,14 @@ export const useAddMoveFilesMutation = (onProgress?: UploadProgress) =>
         errorFallback: "Couldn't add the files, so the status was not changed. Try again.",
     });
 
+export const useAddTaskRemarkMutation = (id: string) =>
+    useEntityMutation({
+        mutationFn: (body: string) => taskApi.addRemark(id, body),
+        invalidateKeys: [TASK_KEYS.detail(id)],
+        successMessage: null,
+        errorFallback: "Couldn't send the remark. Try again.",
+    });
+
 export const useDeleteTaskAttachmentMutation = () =>
     useEntityMutation({
         mutationFn: (id: string) => taskApi.deleteAttachment(id),

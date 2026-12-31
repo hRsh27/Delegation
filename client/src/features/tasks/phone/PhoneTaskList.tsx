@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '../../../components';
+import { HoldReasonLine } from '../../../components/workCard';
 import { useAuth } from '../../../context/AuthContext';
 import { getTaskChecklistProgress } from '../../../lib/checklistProgress';
 import { haptic } from '../../../lib/haptics';
@@ -51,6 +52,7 @@ const Row = ({ task, now, userId, nameOf, isNew, action, onOpen, onAct }: RowPro
             <span className="truncate">{people.label}</span>
             <span className={cn('shrink-0 tabular-nums', due.late && 'font-semibold text-alert dark:text-danger')}>· {due.text}</span>
           </span>
+          {task.status === 'on_hold' && <HoldReasonLine reason={task.holdReason} />}
           <TaskNewsChip task={task} className="self-start" />
         </span>
         {!action && <ChevronRight size={16} className="mr-3 shrink-0 text-text-light" aria-hidden="true" />}

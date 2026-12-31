@@ -18,6 +18,8 @@ import { TaskDetailHeader } from './TaskDetailHeader';
 import { TaskStatusLine } from './TaskStatusLine';
 import { TaskProgress } from './TaskProgress';
 import { TaskHandIn } from './TaskHandIn';
+import { TaskHoldNote } from './TaskHoldNote';
+import { TaskRemarks } from './TaskRemarks';
 import { TaskProperties } from './TaskProperties';
 import { TaskFooter, type TaskFooterProps } from './TaskFooter';
 import { flushMove, useHeldStatuses, withHeldStatus } from './heldMoves';
@@ -100,6 +102,9 @@ const TaskDetailBody = ({
   // Once the work is handed in, the photos are the proof, so they come before the details.
   const filesFirst = finished && !!task.attachments?.length;
 
+  const onHold = task.status === 'on_hold' && !task.awaitingHeadApproval && !task.declinedAt;
+  const holdNote = onHold && <TaskHoldNote task={task} nameOf={nameOf} />;
+
   const sentBackBanner = (
     <>
       {complaint && (
@@ -138,6 +143,7 @@ const TaskDetailBody = ({
           notes={(
             <>
               <TaskHeadDecision task={task} departmentName={departmentName} departments={departments} nameOf={nameOf} buttonsInFooter={phone.needsMyDecision} />
+              {holdNote}
               {sentBackBanner}
               {finished && !task.declinedAt && <TaskHandIn task={task} nameOf={nameOf} />}
               {filesFirst && files}
@@ -146,6 +152,7 @@ const TaskDetailBody = ({
             </>
           )}
           filesFirst={filesFirst}
+          remarks={<TaskRemarks task={task} />}
           {...phone}
         />
         {lightbox}
@@ -199,7 +206,8 @@ const TaskDetailBody = ({
           {editing && editNote && <p className="t-meta text-text-muted">{editNote}</p>}
 
           <div className={cn('flex flex-col gap-3 empty:hidden sm:gap-4', editing && 'max-lg:hidden')}>
-            {!finished && !task.awaitingHeadApproval && !task.declinedAt && <TaskStatusLine task={task} nameOf={nameOf} departmentName={departmentName} />}
+            {holdNote}
+            {!finished && !onHold && !task.awaitingHeadApproval && !task.declinedAt && <TaskStatusLine task={task} nameOf={nameOf} departmentName={departmentName} />}
 
             <TaskHeadDecision task={task} departmentName={departmentName} departments={departments} nameOf={nameOf} />
 
@@ -227,6 +235,8 @@ const TaskDetailBody = ({
               workerIds={taskAssigneeIds(task)}
             />
           )}
+
+          <TaskRemarks task={task} />
 
           {!task.declinedAt && <TaskProgress task={task} nameOf={nameOf} />}
           <span className="sm:hidden"><CodeChip code={taskCode(task.id)} noun="delegation" /></span>

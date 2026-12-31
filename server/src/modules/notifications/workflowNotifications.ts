@@ -193,13 +193,15 @@ export const notifyCompletionPartlyApproved = async (entity: VerifiableEntity, r
   });
 }
 
-export const notifyCommentAdded = async (entity: { _id: string; title: string; participantIds: (string | null | undefined)[] }, kind: 'TICKET' | 'TASK', authorId: string) => {
-  const recipientIds = entity.participantIds.filter((id): id is string => !!id && id !== authorId);
+export const notifyCommentAdded = async (entity: { _id: string; title: string; participantIds: (string | null | undefined)[] }, kind: 'TICKET' | 'TASK', authorId: string, text: string) => {
+  const recipientIds = [...new Set(entity.participantIds)].filter((id): id is string => !!id && id !== authorId);
+  const [author] = await db.select({ firstName: users.firstName }).from(users).where(eq(users.id, authorId)).limit(1);
+  const short = text.length > 120 ? `${text.slice(0, 117)}...` : text;
   const idField = kind === 'TICKET' ? { ticketId: entity._id } : { taskId: entity._id };
   return notifyMany(recipientIds, {
     type: `${kind}_COMMENT`,
-    title: 'New comment',
-    message: `Someone commented on "${entity.title}".`,
+    title: 'New remark',
+    message: `${author?.firstName ?? 'Someone'} on "${entity.title}": ${short || 'added a file'}`,
     ...idField,
   });
 }
