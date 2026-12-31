@@ -1,6 +1,6 @@
 import { Fragment, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { glideRail } from '../../lib/railGlide';
-import { usePrefetchRoute } from '../../lib/routePrefetch';
+import { usePreloadMenu, useWarmLink } from '../../lib/routePrefetch';
 import { useSwipeToClose } from '../../lib/useSwipeToClose';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { Collapse } from '../../components/collapse';
@@ -167,7 +167,7 @@ const readRailOpen = () => {
 export const AdminLayout = () => {
   const { logout, user } = useAuth();
   const location = useLocation();
-  const prefetchRoute = usePrefetchRoute();
+  const warmLink = useWarmLink();
 
   const OWNER_NAV_PATHS = ['/admin/owner', '/admin', '/admin/bi', '/admin/scores', '/team/fill', '/leave'];
   const nav = user?.role === 'ADMIN'
@@ -176,6 +176,8 @@ export const AdminLayout = () => {
       ? NAV.filter((item) => OWNER_NAV_PATHS.includes(item.to))
       : NAV.filter((item) => !item.ownerOnly && !PC_HIDDEN_PATHS.includes(item.to)))
       .map((item) => (item.children ? { ...item, children: item.children.filter((child) => !child.adminOnly) } : item));
+
+  usePreloadMenu(['/', ...nav.map((item) => item.to)]);
 
   const [sidebarOpen, setSidebarOpen] = useState(readRailOpen);
   useEffect(() => {
@@ -278,9 +280,7 @@ export const AdminLayout = () => {
         end={end}
         aria-current={state === 'parent' ? 'false' : 'page'}
         onClick={handleNavClick}
-        onMouseEnter={() => prefetchRoute(to)}
-        onFocus={() => prefetchRoute(to)}
-        onTouchStart={() => prefetchRoute(to)}
+        {...warmLink(to)}
         className={navLink(showLabel, isDrawer)}
       >
         <span className={navIcon(state)}>
@@ -291,10 +291,7 @@ export const AdminLayout = () => {
     );
 
     return (
-      <div
-        key={to}
-        className="animate-in fade-in duration-150 ease-out motion-reduce:animate-none"
-      >
+      <div key={to}>
         <div data-nav-row={to} className={navRow(state)}>
           {state === 'current' && <NavHighlight />}
           {collapsedRail && !hasChildren ? (
@@ -329,6 +326,7 @@ export const AdminLayout = () => {
                     key={child.to}
                     to={child.to}
                     onClick={handleNavClick}
+                    {...warmLink(child.to)}
                     className={navChild(isChildActive, isDrawer)}
                   >
                     {isChildActive && isExpanded && <NavHighlight />}

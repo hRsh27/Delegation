@@ -1,6 +1,6 @@
 import { db } from "../../config/db.js"
 import { tasks, taskAdditionalAssignees, taskReviewers } from "../../db/schema/index.js"
-import { eq, and, or, inArray, isNull, sql } from "drizzle-orm"
+import { eq, and, ne, or, inArray, isNull, sql } from "drizzle-orm"
 import { AppError } from "../../utils/AppError.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import type { UpdateTaskInput } from "./task.validation.js"
@@ -102,6 +102,21 @@ export const buildMutationCondition = async (user: AccessTokenPayload) => {
     return additionalIds.length
         ? or(selfAndDepartmentCondition(user), inArray(tasks.id, additionalIds))
         : selfAndDepartmentCondition(user);
+};
+
+const PEOPLE_FIELDS = ["assigneeId", "additionalAssigneeIds", "departmentId", "reviewerIds"] as const;
+
+/** Those who approve delegations leave them alone, except that a PC does the work given to them. Who does it stays with whoever gave it, so a PC never hands work on and then approves it. */
+export const assertReviewerMayUpdate = async (taskId: string, input: UpdateTaskInput, user: AccessTokenPayload) => {
+    if (user.role === "APPROVAL_MANAGER") throw AppError.forbidden("An approval manager can only act on a delegation through the verification queue.");
+    if (user.role !== "PC") return;
+    const [mine] = await db.select({ id: tasks.id }).from(tasks)
+        .where(and(eq(tasks.id, taskId), ne(tasks.status, "draft"), or(eq(tasks.assigneeId, user.sub), inArray(tasks.id, await additionalAssigneeTaskIds(user.sub)))))
+        .limit(1);
+    if (!mine) throw AppError.forbidden("A PC can only change a delegation that is given to them. The rest are approved from the verification queue.");
+    if (PEOPLE_FIELDS.some((field) => input[field] !== undefined)) {
+        throw AppError.forbidden("Only the person who gave you this delegation, or an admin, can change who does it.");
+    }
 };
 
 export const assertCanSetReviewers = (reviewerIds: string[] | undefined, user: AccessTokenPayload) => {

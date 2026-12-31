@@ -328,6 +328,7 @@ export const UserList = () => {
           departments={departments ?? []}
           stores={stores ?? []}
           openAll={list.activeFilterCount > 0 || filters.q !== ''}
+          phone={phone}
           renderCard={renderCard}
           renderRows={(people, team) => (
             <UserRows

@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { Collapse } from '../collapse';
 import { useConfirm } from '../confirmDialog';
 import { useIsMobile } from '../../lib/useMediaQuery';
-import { usePrefetchRoute } from '../../lib/routePrefetch';
+import { usePreloadMenu, useWarmLink } from '../../lib/routePrefetch';
 import { isAuditTab } from '../../features/checklist/instance/useCadenceTab';
 import { useOrgToday } from '../../features/checklist/useOrgToday';
 import { useChecklistReportDownload } from '../../features/checklist/report/useChecklistReport';
@@ -142,7 +142,7 @@ interface SidebarProps {
 
 const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProps) => {
   const location = useLocation();
-  const prefetchRoute = usePrefetchRoute();
+  const warmLink = useWarmLink();
   const isMobile = useIsMobile();
   const swipe = useSwipeToClose(onNavigate);
   const isAdmin = user?.role === 'ADMIN';
@@ -324,6 +324,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
   const matchesPath = (path: string) => location.pathname === path || location.pathname.startsWith(`${path}/`);
   const isShadowed = (to: string) => topPaths.some((path) => path !== to && path.startsWith(`${to}/`) && matchesPath(path));
   const hasMainItems = navItems.length > 0;
+  usePreloadMenu(topPaths);
 
   const NAV_GROUPS: { title: string; paths: readonly string[] }[] = isOwner
     ? [{ title: 'Owner', paths: adminNavItems.map((i) => i.to) }]
@@ -347,10 +348,6 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
     const isHere = hasActiveChild || (to === '/' || isShadowed(to) ? location.pathname === to : matchesPath(to));
     const childIsShown = hasActiveChild && showLabel && isExpanded;
     const state: NavRowState = !isHere ? 'idle' : childIsShown ? 'parent' : 'current';
-    const entranceProps = {
-      className: 'animate-in fade-in duration-150 ease-out motion-reduce:animate-none',
-      style: { animationFillMode: 'backwards' as const },
-    };
 
     if (soon) {
       return (
@@ -361,9 +358,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
             'flex items-center rounded-xl text-sm font-semibold text-text-muted/60 cursor-not-allowed select-none',
             isDrawer ? 'px-3 py-3' : 'px-3 py-2.5',
             showLabel ? 'justify-between' : 'md:justify-center md:px-0',
-            entranceProps.className,
           ].join(' ')}
-          style={entranceProps.style}
         >
           <span className="flex items-center min-w-0">
             <span className="flex items-center justify-center shrink-0 size-7 text-text-light">
@@ -394,9 +389,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
         end={to === '/' || isShadowed(to)}
         aria-current={childIsShown ? 'false' : 'page'}
         onClick={handleNavClick}
-        onMouseEnter={() => prefetchRoute(to)}
-        onFocus={() => prefetchRoute(to)}
-        onTouchStart={() => prefetchRoute(to)}
+        {...warmLink(to)}
         className={navLink(showLabel, isDrawer)}
       >
         <span className={navIcon(state)}>
@@ -428,7 +421,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
     ) : null;
 
     return (
-      <div key={to} className={entranceProps.className} style={entranceProps.style}>
+      <div key={to}>
         {/* An open group keeps its own row in view while its pages scroll, so "Archived" never shows without "Delegations". */}
         <div className={hasChildren && showLabel && isExpanded ? 'sticky top-0 z-20 bg-surface' : undefined}>
         <div data-nav-row={to} className={navRow(state)}>
@@ -523,6 +516,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
                 return (
                   <Link
                     viewTransition
+                    {...warmLink(child.to)}
                     key={child.to}
                     to={child.to}
                     onClick={handleNavClick}

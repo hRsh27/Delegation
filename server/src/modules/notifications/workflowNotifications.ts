@@ -46,10 +46,12 @@ export const notifyPendingVerification = async (entity: VerifiableEntity, kind: 
       .where(and(eq(users.role, 'PC'), eq(users.isActive, true), or(...scopeConditions)));
     recipientIds.push(...pcs.map((p) => p.id));
   }
-  if (!recipientIds.length) recipientIds = await activeVerifierIds();
 
+  // No one approves their own work. When that leaves no one, as when the PC did it, every admin and other PC hears of it.
   const workers = new Set([entity.assigneeId, ...(entity.additionalAssigneeIds ?? [])].filter((id): id is string => Boolean(id)));
-  recipientIds = recipientIds.filter((id) => !workers.has(id));
+  const others = (ids: string[]) => ids.filter((id) => !workers.has(id));
+  recipientIds = others(recipientIds);
+  if (!recipientIds.length) recipientIds = others(await activeVerifierIds());
   if (!recipientIds.length) return [];
 
   const idField = kind === 'TICKET' ? { ticketId: entity._id.toString() } : { taskId: entity._id.toString() };

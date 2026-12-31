@@ -121,11 +121,11 @@ export const Dashboard = () => {
                 <ChecklistAlarmBanner />
                 <AlertsPermissionPrompt />
               </Suspense>
-              <Suspense fallback={<RouteFallback />}>
-                <PageFrame key={pathname} className="flex-1 flex flex-col h-full">
+              <PageFrame key={pathname} className="flex-1 flex flex-col h-full">
+                <Suspense fallback={<RouteFallback />}>
                   {pageUnderMaintenance ? <PageMaintenance pageName={maintenancePageLabel(pathname)} /> : <Outlet />}
-                </PageFrame>
-              </Suspense>
+                </Suspense>
+              </PageFrame>
             </div>
           </div>
         </div>
