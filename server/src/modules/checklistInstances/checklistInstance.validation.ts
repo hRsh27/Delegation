@@ -2,6 +2,7 @@ import { TICKET_PRIORITIES } from "../../db/schema/ticket.js"
 import { z } from "zod"
 import { CAPTURE_METHODS } from "../../db/schema/task.js"
 import { objectId } from "../../utils/index.js"
+import { CLEANUP_KINDS } from "./cleanupFilter.js"
 import { SNOOZE_CHOICES } from "./alarmSnooze.js"
 
 export const setChecklistInstanceItemDoneSchema = z.object({
@@ -146,7 +147,7 @@ export const approvalBoardQuerySchema = z.object({ days: approvalDays })
 export const approvalResponsesQuerySchema = z.object({
     storeId: z.string().min(1).max(191),
     days: approvalDays,
-    status: z.enum(["pending", "approved", "sent_back"]).optional(),
+    status: z.enum(["pending", "approved", "sent_back", "missed"]).optional(),
     page: z.coerce.number().int().min(1).optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
 })
@@ -160,6 +161,15 @@ export const decisionsQuerySchema = z.object({
 })
 
 const reportDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-09-28").refine((d) => !Number.isNaN(Date.parse(d + "T00:00:00Z")), "That is not a real date")
+
+export const missedRunsQuerySchema = z.object({
+    from: reportDay,
+    to: reportDay,
+    page: z.coerce.number().int().min(1).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+}).refine((q) => q.from <= q.to, "From must be on or before To")
+  .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 31 * 86_400_000, "Pick at most one month")
+
 export const periodReportQuerySchema = z.object({
     from: reportDay,
     to: reportDay,
@@ -174,7 +184,10 @@ export const periodReportQuerySchema = z.object({
 
 const dayString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-11-30")
 
+const cleanupKind = z.enum(CLEANUP_KINDS).optional()
+
 const testRunFilter = {
+    kind: cleanupKind,
     userIds: z.array(objectId).max(500).optional(),
     definitionIds: z.array(objectId).max(200).optional(),
     storeId: objectId.optional(),
@@ -187,7 +200,10 @@ const daysInOrder = (v: { fromDate?: string; toDate?: string }) => !v.fromDate |
 
 export const testRunPreviewSchema = z.object(testRunFilter).refine(daysInOrder, { message: "The start day has to be on or before the end day.", path: ["toDate"] })
 
+export const testRunChecklistsSchema = z.object({ kind: cleanupKind })
+
 export const testRunPeopleSchema = z.object({
+    kind: cleanupKind,
     definitionIds: z.string().optional().transform((v) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : undefined)).pipe(z.array(objectId).max(200).optional()),
     storeId: objectId.optional(),
     departmentId: objectId.optional(),

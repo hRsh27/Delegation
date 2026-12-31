@@ -8,7 +8,7 @@ import type { ChecklistInstance } from '../../../api/checklistInstances';
 const MIN_REASON = 5;
 const REASONS = ['Device not working', 'Technical issue', 'No internet', 'On leave'] as const;
 
-export const CompleteAllAction = ({ instanceId, openCount, onDone }: { instanceId: string; openCount: number; onDone?: (run: ChecklistInstance) => void }) => {
+export const CompleteAllAction = ({ instanceId, noun, openCount, onDone }: { instanceId: string; noun: string; openCount: number; onDone?: (run: ChecklistInstance) => void }) => {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const completeAll = useCompleteAllMutation();
@@ -34,7 +34,7 @@ export const CompleteAllAction = ({ instanceId, openCount, onDone }: { instanceI
         size="md"
         icon={<ListChecks className="size-5" />}
         title={`Close ${openCount} open ${openCount === 1 ? 'question' : 'questions'}`}
-        description="They are waived, so nobody's compliance drops. The checklist is then submitted and shown in purple as done by you."
+        description={`They are waived, so nobody's compliance drops. The ${noun} is then submitted and shown in purple as done by you.`}
         footer={
           <div className="flex w-full items-center justify-end gap-2">
             <Button variant="ghost" onClick={close} disabled={completeAll.isPending}>Cancel</Button>

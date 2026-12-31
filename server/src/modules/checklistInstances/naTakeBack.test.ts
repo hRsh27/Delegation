@@ -14,6 +14,14 @@ describe("canReopenItem", () => {
         expect(canReopenItem({ isNotApplicable: false }, { role: "USER", sub: "u1" }, { ...draft, verificationStatus: "REJECTED" })).toBe(false)
     })
 
+    it("lets a PC change an audit's answers until it is sent in, and never a checklist's", () => {
+        const audit = { verificationStatus: "NOT_SUBMITTED", scoringMode: "POINTS", assigneeIds: ["u1"] }
+        const pc = { role: "PC", sub: "pc1" } as const
+        expect(canReopenItem({ isNotApplicable: false }, pc, audit)).toBe(true)
+        expect(canReopenItem({ isNotApplicable: false }, pc, { ...audit, verificationStatus: "APPROVED" })).toBe(false)
+        expect(canReopenItem({ isNotApplicable: false }, pc, { ...audit, scoringMode: "RULE" })).toBe(false)
+    })
+
     it("keeps any other done step locked for everyone but an admin", () => {
         expect(canReopenItem({ isNotApplicable: false }, { role: "USER" })).toBe(false)
         expect(canReopenItem({ isNotApplicable: false }, { role: "PC" })).toBe(false)

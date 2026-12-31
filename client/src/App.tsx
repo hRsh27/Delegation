@@ -401,14 +401,19 @@ const router = createBrowserRouter([
               { path: '/admin/scheduled-checklists/:definitionId', element: <ChecklistDefinitionDetail /> },
               { path: '/admin/tickets', element: <TicketList /> },
               { path: '/admin/reports', element: <ReportsPage /> },
-              { element: <PcDeskRoute />, children: [{ path: '/admin/reports/checklists', element: <ChecklistSubmissionsPage /> }] },
+              {
+                element: <PcDeskRoute />,
+                children: [
+                  { path: '/admin/reports/checklists', element: <ChecklistSubmissionsPage /> },
+                  { path: '/admin/checklist-test-data', element: <TestDataCleanupPage /> },
+                ],
+              },
               { element: <BiDeskRoute />, children: [{ path: '/admin/bi', element: <BiDashboardPage /> }] },
               {
                 element: <AdminOnlyRoute />,
                 children: [
                   { path: '/admin/audit-log', element: <AuditLogPage /> },
                   { path: '/admin/system-health', element: <SystemHealthPage /> },
-                  { path: '/admin/checklist-test-data', element: <TestDataCleanupPage /> },
                   { path: '/admin/checklist-recycle', element: <AdminRecycleView /> },
                 ],
               },

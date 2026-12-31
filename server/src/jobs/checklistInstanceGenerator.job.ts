@@ -31,7 +31,7 @@ import { emitChecklistEvent } from "../sockets/checklistEvent.js"
 import { syncVerificationStatus, dropChecklistSummaries, deadlineExpr, localNowExpr } from "../modules/checklistInstances/checklistInstance.service.js"
 import { leaveUserIdsOn } from "../modules/leave/leaveLookup.js"
 import { exhibitionTitle, firstWorkingDate, holidayApplies, isInExhibitions, isPastEndDate, isScheduledDay, missingIds, storesWithoutAssigneesOn, workingPeople, type ExhibitionRange } from "../modules/scores/workingDayRules.js"
-import { isOvernightWindow, runDayWindowFor, runHeadWindowFor, staysOpenFor, windowTimesFor } from "../modules/checklistDefinitions/lateWindow.js"
+import { isOvernightWindow, openLateDays, runDayWindowFor, runHeadWindowFor, staysOpenFor, windowTimesFor } from "../modules/checklistDefinitions/lateWindow.js"
 import { orgLocalDate } from "../modules/checklistInstances/checklistReportRange.js"
 import { loadExtraDays, loadHolidays, withSubDepartments, type HolidayRule } from "../modules/scores/offDayRules.js"
 import { runDeadlineMs } from "../modules/checklistInstances/checklistRunEnd.js"
@@ -44,11 +44,11 @@ import { accessoriesForPerson, type AuditLists, type PersonLook } from "../modul
 /** `earlyDays` comes with a period that is open all week or month: how long before its due day it opens. */
 type RunPeriod = Period & { earlyDays?: number }
 
-const timeWindowFor = (definition: Pick<GenerationDefinition, "recurrence" | "opensTime" | "cutoffTime" | "lateUntilTime" | "earlyDays" | "lateDays" | "staysOpen" | "isCritical" | "headGraceDays">, period: RunPeriod) => {
+const timeWindowFor = (definition: Pick<GenerationDefinition, "recurrence" | "opensTime" | "cutoffTime" | "lateUntilTime" | "earlyDays" | "lateDays" | "staysOpen" | "scoringMode" | "isCritical" | "headGraceDays">, period: RunPeriod) => {
     const staysOpen = staysOpenFor(definition.recurrence, definition)
     return {
         ...windowTimesFor(definition.recurrence, definition),
-        ...runDayWindowFor(definition.recurrence, staysOpen ? { earlyDays: period.earlyDays ?? definition.earlyDays, lateDays: 0 } : definition),
+        ...runDayWindowFor(definition.recurrence, staysOpen ? { earlyDays: period.earlyDays ?? definition.earlyDays, lateDays: openLateDays(definition.recurrence, definition.scoringMode) } : definition),
         ...runHeadWindowFor(definition.recurrence, definition),
         staysOpen,
     }
@@ -697,7 +697,7 @@ const WAITING_STATUSES = ["NOT_SUBMITTED", "REJECTED"] as const
 const waitingRunSql = and(
     isNull(checklistInstances.deletedAt),
     inArray(checklistInstances.verificationStatus, [...WAITING_STATUSES]),
-    or(eq(checklistInstances.staysOpen, true), sql`${runClosingSql} > ${localNowExpr}`),
+    sql`${runClosingSql} > ${localNowExpr}`,
 )
 
 /**

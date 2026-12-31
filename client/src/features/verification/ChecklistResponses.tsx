@@ -4,6 +4,7 @@ import { ArrowLeft, Inbox } from 'lucide-react';
 import { Button, EmptyState, InlineError, Skeleton, SmoothCards, SmoothShow, ViewToggle } from '../../components';
 import { TableSkeleton } from '../../components/dataTable';
 import type { ApprovalBoardEntry, ApprovalResponse, ApprovalResponseStatus } from '../../api/checklistInstances';
+import { useAuth } from '../../context/AuthContext';
 import { useGoBack } from '../../lib/historyBack';
 import { cn } from '@/lib/utils';
 import { useOrgToday } from '../checklist/useOrgToday';
@@ -21,10 +22,11 @@ import { RangeFooter } from './RangeFooter';
 import { ResponseCard } from './ResponseCard';
 import { ResponseSheet } from './ResponseSheet';
 import { ResponsesTable } from './ResponsesTable';
+import { seesMissedRuns } from './missedRuns';
 import { responseStateOf, type ResponseState } from './responseState';
 import { ReviewSheet, type SendBackPayload } from './ReviewPane';
 import { BACK_BUTTON } from './rowParts';
-import { ALL_LOOK, APPROVED_LOOK, PENDING_LOOK, SENT_BACK_LOOK } from './statusPills';
+import { ALL_LOOK, APPROVED_LOOK, MISSED_LOOK, PENDING_LOOK, SENT_BACK_LOOK } from './statusPills';
 import { useApprovalRange, useApprovalResponsesQuery, useBoardGroup } from './useApprovalBoard';
 import { useBulkApprove } from './useBulkApprove';
 import { useChecklistRows, useQueueLookups } from './useChecklistQueue';
@@ -45,9 +47,10 @@ const NOTHING: Record<StatusPill, string> = {
   pending: 'Nothing here is waiting for you.',
   approved: 'Nothing has been approved here.',
   sent_back: 'Nothing has been sent back here.',
+  missed: 'Nothing was missed here.',
 };
 
-const isStatus = (value: string | null): value is ApprovalResponseStatus => value === 'pending' || value === 'approved' || value === 'sent_back';
+const isStatus = (value: string | null): value is ApprovalResponseStatus => value === 'pending' || value === 'approved' || value === 'sent_back' || value === 'missed';
 
 interface StoreResponsesProps {
   definitionId: string;
@@ -63,6 +66,7 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
   const [layout, setLayout] = useApprovalLayout('responses');
   const { stageRef, swapView } = useViewSwap(layout, setLayout);
   const today = useOrgToday();
+  const seesMissed = seesMissedRuns(useAuth().user?.role);
   const goBack = useGoBack('/checklists/approvals');
 
   const query = useApprovalResponsesQuery(definitionId, storeId, days, pill === 'all' ? undefined : pill);
@@ -90,7 +94,7 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
   }, [responseById, heldIds, sentBackIds]);
 
   const shown = useMemo(() => rows.filter(({ id }) => {
-    if (pill === 'all') return true;
+    if (pill === 'all' || pill === 'missed') return true;
     if (pill === 'pending') return waitsForMe(id) && !heldIds.has(id);
     return (!waitsForMe(id) || heldIds.has(id)) && stateNow(id) === pill;
   }), [rows, pill, waitsForMe, heldIds, stateNow]);
@@ -162,6 +166,7 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
     { ...PENDING_LOOK, key: 'pending' as const, label: 'Pending', count: counts?.pending ?? null },
     { ...APPROVED_LOOK, key: 'approved' as const, label: 'Approved', count: counts?.approved ?? null },
     { ...SENT_BACK_LOOK, key: 'sent_back' as const, label: 'Sent back', count: counts?.sentBack ?? null },
+    ...(seesMissed ? [{ ...MISSED_LOOK, key: 'missed' as const, label: 'Missed', help: 'Never sent in, and too late now', count: meta?.counts.missed ?? null }] : []),
   ];
 
   return (

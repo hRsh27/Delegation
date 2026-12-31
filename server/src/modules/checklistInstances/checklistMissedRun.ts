@@ -15,8 +15,11 @@ export const runDeadlineSql = sql`CASE
     ELSE TIMESTAMP(DATE(${checklistInstances.periodStart}), CONCAT(${checklistInstances.cutoffTime}, ':00'))
 END`
 
+/** neverCloses, in SQL. */
+export const neverClosesSql = sql`(${checklistInstances.staysOpen} = 1 AND ${checklistInstances.lateDays} = 0)`
+
 export const runClosingSql = sql`CASE
-    WHEN ${checklistInstances.staysOpen} = 1 THEN TIMESTAMP(${NEVER_CLOSES})
+    WHEN ${neverClosesSql} THEN TIMESTAMP(${NEVER_CLOSES})
     WHEN ${checklistInstances.lateDays} > 0 THEN DATE_ADD(${runDeadlineSql}, INTERVAL ${checklistInstances.lateDays} DAY)
     WHEN ${checklistInstances.cutoffTime} IS NOT NULL AND ${checklistInstances.lateUntilTime} IS NOT NULL
         THEN DATE_ADD(${runDeadlineSql}, INTERVAL GREATEST(0, TIME_TO_SEC(TIMEDIFF(CONCAT(${checklistInstances.lateUntilTime}, ':00'), CONCAT(${checklistInstances.cutoffTime}, ':00')))) SECOND)

@@ -6,7 +6,7 @@ import type { ChecklistInstance } from '../../../api/checklistInstances';
 
 const MIN_REASON = 5;
 
-export const SelfCompleteAllAction = ({ instanceId, openCount, onDone }: { instanceId: string; openCount: number; onDone?: (run: ChecklistInstance) => void }) => {
+export const SelfCompleteAllAction = ({ instanceId, noun, openCount, onDone }: { instanceId: string; noun: string; openCount: number; onDone?: (run: ChecklistInstance) => void }) => {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const completeAll = useCompleteAllMutation();
@@ -32,7 +32,7 @@ export const SelfCompleteAllAction = ({ instanceId, openCount, onDone }: { insta
         size="md"
         icon={<ListChecks className="size-5" />}
         title={`Close ${openCount} remaining ${openCount === 1 ? 'question' : 'questions'}?`}
-        description="Each one gets its good answer and counts in your compliance. A question that still needs a photo is left out of the score. The checklist is then submitted."
+        description={`Each one gets its good answer and counts in your compliance. A question that still needs a photo is left out of the score. The ${noun} is then submitted.`}
         footer={
           <div className="flex w-full items-center justify-end gap-2">
             <Button variant="ghost" onClick={close} disabled={completeAll.isPending}>Cancel</Button>

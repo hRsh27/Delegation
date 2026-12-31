@@ -3,10 +3,12 @@ import type { Department } from '../../../../api/departments';
 import { formatWeekdays } from '../../../../components/weekdayPicker';
 import { matchesTerms, searchTerms } from '../../../../components/dropdown/optionFilter';
 import { plural } from '../../checklistDisplay';
+import { isPointsScored } from '../../pointsScore';
 import { staysOpenFor } from '../../recurrenceRegistry';
 import { departmentLabelBeside } from '../../../departments/departmentOptions';
 import { RESPONSE_MODE_LABEL } from '../form/formConstants';
 import type { BuilderSnapshot } from './builderModel';
+import { staysOpenLabel } from './dueWindow';
 import { canOfferLateWindow, isOvernightWindow, isTimedRecurrence } from './scheduleWindow';
 import { clockLabel, windowSentence } from './scheduleSummary';
 
@@ -48,7 +50,7 @@ const RULES: readonly SettingRule[] = [
     setting: 'dayWindow',
     applies: (s) => !isTimedRecurrence(s.recurrence),
     value: (s) => (staysOpen(s) ? [true] : [s.earlyDays, s.lateDays]),
-    text: (s) => (staysOpen(s) ? 'Stays open until done' : `Fill from ${plural(s.earlyDays, 'day')} before to ${plural(s.lateDays, 'day')} after`),
+    text: (s) => (staysOpen(s) ? staysOpenLabel(isPointsScored(s)) : `Fill from ${plural(s.earlyDays, 'day')} before to ${plural(s.lateDays, 'day')} after`),
   },
   {
     setting: 'critical',

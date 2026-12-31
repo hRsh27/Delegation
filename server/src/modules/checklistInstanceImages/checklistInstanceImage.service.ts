@@ -42,7 +42,7 @@ const parseTakenAt = (raw: string | undefined): Date | null => {
 const assertCanUpload = async (user: AccessTokenPayload, item: { instanceId: string }) => {
     const [instance] = await db.select().from(checklistInstances).where(and(eq(checklistInstances.id, item.instanceId), isNull(checklistInstances.deletedAt))).limit(1);
     if (!instance) throw AppError.notFound("Checklist instance not found");
-    assertInstanceEditable(instance, user);
+    await assertInstanceEditable(instance, user);
     await assertRunOpenForUser(instance.id, user);
     const assigneeLinks = await db.select({ userId: checklistInstanceAssignees.userId })
         .from(checklistInstanceAssignees)

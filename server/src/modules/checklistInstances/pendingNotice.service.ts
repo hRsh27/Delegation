@@ -1,4 +1,4 @@
-import { and, asc, between, eq, inArray, or, sql } from "drizzle-orm"
+import { and, asc, between, inArray, or, sql } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
 import { checklistInstanceAssignees, checklistInstanceItems, checklistInstances, MAX_EARLY_LATE_DAYS } from "../../db/schema/index.js"
@@ -6,7 +6,7 @@ import { groupBy, groupValues } from "../../utils/groupBy.js"
 import { DATED_RECURRENCES, type DatedRecurrence } from "../checklistDefinitions/dayWindow.js"
 import { notifyMany } from "../notifications/notificationCore.js"
 import { parentNotDeletedExpr } from "./checklistInstanceShared.js"
-import { asleepRunSql } from "./checklistMissedRun.js"
+import { asleepRunSql, neverClosesSql } from "./checklistMissedRun.js"
 import { addDays, orgLocalDate } from "./checklistReportRange.js"
 import { marksToSave, noticeContent, planNotices, reminderDue, type PendingNotice, type PendingRun, type RunQuestions } from "./pendingNotice.js"
 
@@ -30,12 +30,12 @@ const openRunsOn = async (today: string): Promise<PendingRun[]> => {
     }).from(checklistInstances).where(and(
         or(
             between(checklistInstances.periodStart, new Date(addDays(today, -MAX_EARLY_LATE_DAYS)), new Date(addDays(today, MAX_EARLY_LATE_DAYS))),
-            eq(checklistInstances.staysOpen, true),
+            neverClosesSql,
         ),
         inArray(checklistInstances.recurrence, DATED_RECURRENCES),
         inArray(checklistInstances.verificationStatus, ["NOT_SUBMITTED", "REJECTED"]),
         sql`${daysLeft} <= ${checklistInstances.earlyDays}`,
-        or(eq(checklistInstances.staysOpen, true), sql`${daysLeft} >= -${checklistInstances.lateDays}`),
+        or(neverClosesSql, sql`${daysLeft} >= -${checklistInstances.lateDays}`),
         sql`NOT ${asleepRunSql}`,
         parentNotDeletedExpr,
     ))

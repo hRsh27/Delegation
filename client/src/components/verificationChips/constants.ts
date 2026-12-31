@@ -1,4 +1,5 @@
 import {
+  AlarmClockOff,
   CircleDashed,
   Clock,
   CornerUpLeft,
@@ -76,6 +77,12 @@ export const APPROVAL_STATUS_CONFIG: Readonly<Record<string, ApprovalStatusMeta>
     tone: 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800/60 dark:text-slate-400 dark:ring-slate-700',
     disc: 'bg-coral-500',
     icon: CircleDashed,
+  }),
+  MISSED: Object.freeze({
+    label: 'Missed',
+    tone: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-500/30',
+    disc: 'bg-coral-600',
+    icon: AlarmClockOff,
   }),
   SUBMITTED: Object.freeze({
     label: 'Submitted',

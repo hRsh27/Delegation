@@ -3,6 +3,7 @@ import { formatWeekdays } from '../../../../components';
 import type { ChecklistExhibitionReset, ChecklistRecurrence } from '../../../../api/checklistDefinitions';
 import { formatDate, plural } from '../../checklistDisplay';
 import { staysOpenFor } from '../../recurrenceRegistry';
+import { useAuditBuilder } from './embeddedBuilder';
 import { criticalSentence } from './dueWindow';
 import { rosterSentence, type ExhibitionDraft } from './exhibitionRange';
 import { EXHIBITION_RESET_COPY } from './exhibitionReset';
@@ -39,10 +40,11 @@ export const ScheduleSummary = ({
   storeIds, storeNames, recurrence, startDate, endDate, activeWeekdays, occurrenceDays, exhibitions, exhibitionReset,
   opensTime, cutoffTime, lateUntilTime, earlyDays, lateDays, staysOpen, isCritical, headGraceDays, includeOnLeave,
 }: ScheduleSummaryProps) => {
+  const isAudit = useAuditBuilder();
   const isDaily = recurrence === 'DAILY';
   const hasRoster = isDaily && exhibitions.length > 0;
   const showsLate = !hasRoster && !!lateUntilTime && canOfferLateWindow(recurrence, opensTime, cutoffTime);
-  const dayWindow = dayWindowSentence(recurrence, earlyDays, lateDays, staysOpen);
+  const dayWindow = dayWindowSentence(recurrence, earlyDays, lateDays, staysOpen, isAudit);
   const openText = [
     hasRoster && EXHIBITION_RESET_COPY[exhibitionReset].window,
     isTimedRecurrence(recurrence) && windowSentence(opensTime, cutoffTime, isOvernightWindow(opensTime, cutoffTime)),

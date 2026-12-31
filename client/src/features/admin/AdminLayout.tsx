@@ -77,7 +77,7 @@ const CHECKLIST_CHILDREN: AdminNavChild[] = [
   { to: '/admin/checklist-former', label: 'Former people' },
   { to: '/admin/checklist-templates', label: 'Task templates' },
   { to: '/admin/checklist-recycle', label: 'Recycle bin', adminOnly: true },
-  { to: '/admin/checklist-test-data', label: 'Remove old runs', adminOnly: true },
+  { to: '/admin/checklist-test-data', label: 'Remove old runs' },
 ];
 
 const NAV: AdminNavItem[] = [

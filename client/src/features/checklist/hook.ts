@@ -1049,9 +1049,9 @@ export const useDeleteChecklistRunMutation = () =>
     mutationFn: ({ id, reason }: { id: string; reason: string }) => checklistInstanceApi.deleteRun(id, reason),
     removeKey: (_result, vars) => KEYS.instanceDetail(vars.id),
     invalidateKeys: [['checklist-instances'], ['scores']],
-    successMessage: 'Run deleted. Scores and lists no longer count it.',
+    successMessage: 'Deleted. Scores and lists no longer count it.',
     successHaptic: 'warning',
-    errorFallback: "Couldn't delete the run. Try again.",
+    errorFallback: "Couldn't delete it. Try again.",
   });
 
 export const useRestoreChecklistRunMutation = () =>

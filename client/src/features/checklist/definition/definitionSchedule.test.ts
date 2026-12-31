@@ -52,6 +52,8 @@ describe('scheduleFacts', () => {
   it('shows no early, late or critical days for one that stays open', () => {
     const shown = facts({ recurrence: 'MONTHLY', staysOpen: true, earlyDays: 5, lateDays: 5, isCritical: true });
     expect(shown).toMatchObject({ Due: 'Any day of the month', 'Stays open': 'Until it is submitted' });
+    expect(facts({ recurrence: 'MONTHLY', staysOpen: true, scoringMode: 'POINTS' })).toMatchObject({ 'Stays open': 'Until 5 days after the month' });
+    expect(facts({ recurrence: 'WEEKLY', staysOpen: true, scoringMode: 'POINTS' })).toMatchObject({ 'Stays open': 'Until 3 days after the week' });
     expect(shown).not.toHaveProperty('Shows early');
     expect(shown).not.toHaveProperty('Critical');
   });

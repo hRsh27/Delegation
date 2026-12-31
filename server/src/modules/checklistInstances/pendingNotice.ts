@@ -1,4 +1,5 @@
 import { noticeDaysFor, type DatedRecurrence } from "../checklistDefinitions/dayWindow.js"
+import { neverCloses } from "../checklistDefinitions/lateWindow.js"
 import { groupBy, groupValues } from "../../utils/groupBy.js"
 
 /** Extra reminders in the last days before the due date. */
@@ -17,7 +18,7 @@ export type PendingRun = {
     daysLeft: number
     earlyDays: number
     lateDays: number
-    /** Open until it is submitted, so reminders go on after the due date. */
+    /** With no late days, it is open until it is submitted and reminders go on after the due date. */
     staysOpen?: boolean
     /** The last reminder day already sent, or null when none was. */
     dueNoticeDaysLeft: number | null
@@ -38,7 +39,7 @@ export const reminderDays = ({ recurrence, daysLeft, earlyDays, lateDays, staysO
     const farthest = noticeDaysFor(recurrence)
     const first = Math.min(farthest, earlyDays)
     const before = [first, ...COUNTDOWN_DAYS.filter((day) => day < first)]
-    if (staysOpen) return [...before, ...weeklyFrom(daysLeft)]
+    if (neverCloses({ staysOpen, lateDays })) return [...before, ...weeklyFrom(daysLeft)]
     const after = lateDays > 0 ? [...new Set([-1, -Math.min(farthest, lateDays)])] : []
     return [...before, ...after]
 }
@@ -84,11 +85,12 @@ const shorten = (text: string, max: number) => {
     return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean
 }
 
-const whenText = ({ daysLeft, lateDays, staysOpen }: PendingRun): string => {
+const whenText = (run: PendingRun): string => {
+    const { daysLeft, lateDays } = run
     if (daysLeft > 1) return `Due in ${daysLeft} days`
     if (daysLeft === 1) return "Due tomorrow"
     if (daysLeft === 0) return "Due today"
-    return !staysOpen && -daysLeft >= lateDays ? "Overdue, last day" : "Overdue"
+    return !neverCloses(run) && -daysLeft >= lateDays ? "Overdue, last day" : "Overdue"
 }
 
 const timingText = (run: PendingRun, many: boolean): string => {
@@ -96,7 +98,7 @@ const timingText = (run: PendingRun, many: boolean): string => {
     const them = many ? "them" : "it"
     if (run.daysLeft > 0) return `${it} is due on ${DAY_FMT.format(run.dueOn)}. You can submit ${them} early.`
     if (run.daysLeft === 0) return `${it} is due today.`
-    if (run.staysOpen) return `${it} was due on ${DAY_FMT.format(run.dueOn)}. It stays open until you submit it; it counts as filled late.`
+    if (neverCloses(run)) return `${it} was due on ${DAY_FMT.format(run.dueOn)}. It stays open until you submit it; it counts as filled late.`
     const lastDay = DAY_FMT.format(new Date(run.dueOn.getTime() + run.lateDays * DAY_MS))
     return `${it} was due on ${DAY_FMT.format(run.dueOn)}. You can still submit it until the end of ${lastDay}; it counts as filled late.`
 }

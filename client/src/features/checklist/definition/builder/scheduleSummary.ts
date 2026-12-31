@@ -2,7 +2,7 @@ import type { ChecklistRecurrence } from '../../../../api/checklistDefinitions';
 import { ordinalDay } from '../../../../components/monthDayPicker';
 import { RECURRENCE_REGISTRY, staysOpenFor } from '../../recurrenceRegistry';
 import { formatDayMonthYear } from '../../../../lib/dateFormat';
-import { dueWindowSentence, staysOpenSentence } from './dueWindow';
+import { cycleOf, dueWindowSentence, staysOpenSentence } from './dueWindow';
 
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -40,7 +40,7 @@ export const repeatSentence = (recurrence: ChecklistRecurrence, startDate: strin
   if (!date) return recurrence === 'ONE_TIME' ? 'Pick the due date.' : 'Pick a start date to see when it runs.';
   const weekday = WEEKDAY_NAMES[date.getDay()];
   const from = `starting ${formatDayMonthYear(date)}`;
-  if (staysOpenFor(recurrence, staysOpen)) return `Once every ${recurrence === 'WEEKLY' ? 'week' : 'month'}, on any day, ${from}`;
+  if (staysOpenFor(recurrence, staysOpen)) return `Once every ${cycleOf(recurrence)}, on any day, ${from}`;
   switch (recurrence) {
     case 'TWICE_WEEKLY':
       return picked.length === 2 ? `Every ${pickedLabel(recurrence, picked)}, ${from}` : 'Pick the two days of the week it runs.';
@@ -68,7 +68,7 @@ export const windowSentence = (opensTime: string, cutoffTime: string, overnight:
   return `Open ${clockLabel(opensTime)} to ${clockLabel(cutoffTime)}${overnight ? ', closes the next morning' : ''}`;
 };
 
-export const dayWindowSentence = (recurrence: ChecklistRecurrence, earlyDays: number, lateDays: number, staysOpen = false): string | null => {
-  if (staysOpenFor(recurrence, staysOpen)) return `${staysOpenSentence(recurrence)}. Past the end of the ${recurrence === 'WEEKLY' ? 'week' : 'month'} it counts as late.`;
+export const dayWindowSentence = (recurrence: ChecklistRecurrence, earlyDays: number, lateDays: number, staysOpen = false, isAudit = false): string | null => {
+  if (staysOpenFor(recurrence, staysOpen)) return `${staysOpenSentence(recurrence, isAudit)}. Past the end of the ${cycleOf(recurrence)} it counts as late.`;
   return RECURRENCE_REGISTRY[recurrence].leadDays === 0 ? null : dueWindowSentence(earlyDays, lateDays);
 };
