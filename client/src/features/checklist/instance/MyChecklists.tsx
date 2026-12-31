@@ -22,7 +22,7 @@ import { ChecklistCadenceTabs, ChecklistScopeTabs } from './ChecklistListTabs';
 import { ChecklistQuestionList } from './ChecklistQuestionList';
 import { ChecklistQuestionFeed, FeedSkeleton } from './ChecklistQuestionFeed';
 import { useMyProfileQuery } from '../../settings/hook';
-import { cadenceNoun, countRuns, useCadenceTab } from './useCadenceTab';
+import { CADENCE_TABS, cadenceNoun, countRuns, useCadenceTab } from './useCadenceTab';
 import { cadenceRange, isDatedCadence, OWN_WINDOW, withYesterday, type DayRange } from './cadenceWindow';
 import { UpcomingChecklists } from './UpcomingChecklists';
 import { CompletedGroup } from './CompletedGroup';
@@ -34,6 +34,7 @@ import { isSubmittedStatus } from './PhotoRemovalContext';
 import { MyChecklistsQuickStats, type MyChecklistsQuickFilterKey, type MyChecklistsQuickFilterCounts } from './MyChecklistsQuickStats';
 import { RECURRENCE_LABEL, VERIFICATION_STATUS_LABEL, VERIFICATION_CHIP, todayPeriodBoundIso, instanceDeadline, isChecklistVisibleInWindow, isInstanceEnded, isInstanceInLateWindow, isPastAudit, getInstanceView } from '../checklistDisplay';
 import { isPointsScored } from '../pointsScore';
+import { useHeldWhile } from '../../../lib/useHeldWhile';
 import { useNow } from '../../../lib/useNow';
 import { windowLabel } from '../../scores/useScoreWindow';
 import { PeoplePicker } from '../../../components/userMultiSelect';
@@ -41,6 +42,7 @@ import { readCsv, readOneOf, useUrlSync } from '../../../lib/useUrlSync';
 import type { ChecklistInstance, ChecklistInstanceStatus, ChecklistVerificationStatus } from '../../../api/checklistInstances';
 import type { ChecklistRecurrence } from '../../../api/checklistDefinitions';
 import { useViewSwap } from '@/lib/useViewSwap';
+import { useTabSlide } from '@/lib/useTabSlide';
 
 type View = 'list' | 'board' | 'table';
 /** What the list area shows: a picked view, the questions-only links, or (phones, one cadence) every question to answer in place. */
@@ -163,6 +165,7 @@ export const MyChecklists = () => {
   const isNarrow = useMediaQuery(NARROW_QUERY);
   const view: View = isNarrow ? 'board' : pickedView;
   const { stageRef, swapView } = useViewSwap(view, setView);
+  useTabSlide(stageRef, CADENCE_TABS.findIndex((t) => t.value === cadenceTab));
   // A JS check, not a CSS toggle: the feed mounts live answer cards, so it must not also render hidden beside the cards.
   const isPhone = useIsMobile();
   const [sort, setSort] = useState<SortKey>(() => readOneOf(searchParams, 'sort', SORT_KEYS) ?? 'recent');
@@ -288,6 +291,8 @@ export const MyChecklists = () => {
 
   const { pending: pendingRuns, done: doneRuns } = useDoneLast(instances, isRunDone);
   const [doneOpen, setDoneOpen] = useState(true);
+  // A finished run folds away and opens under Completed; a new filter or page starts the feed again, once its runs are here.
+  const feedKey = useHeldWhile(JSON.stringify([instanceFilter, page]), isPlaceholderData);
 
   const lateNowCount = useMemo(
     () => instances.filter((i) => isInstanceInLateWindow(i, isRunAnswered(i), now)).length,
@@ -331,7 +336,7 @@ export const MyChecklists = () => {
   ].filter(Boolean).join(', ') || countRuns(cadenceTab, 0);
   const toggleDone = () => setDoneOpen((v) => !v);
   const listBody: Record<ListMode, () => ReactNode> = {
-    feed: () => <ChecklistQuestionFeed pending={pendingRuns} done={doneRuns} updatedAt={dataUpdatedAt} doneOpen={doneOpen} onToggleDone={toggleDone} hideTitles={questionView} />,
+    feed: () => <ChecklistQuestionFeed key={feedKey} pending={pendingRuns} done={doneRuns} updatedAt={dataUpdatedAt} doneOpen={doneOpen} onToggleDone={toggleDone} hideTitles={questionView} />,
     questions: () => <ChecklistQuestionList instances={instances} />,
     list: () => (
       <div className="flex flex-col gap-6">

@@ -102,6 +102,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
 
   const [pendingAnswer, setPendingAnswer] = useState<Answer | null>(null);
   const [justPicked, setJustPicked] = useState<Answer | null>(null);
+  const [tapped, setTapped] = useState<Answer | null>(null);
   const [editingSaved, setEditingSaved] = useState(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const sheetAnswer = useRef<Answer | null>(null);
@@ -155,6 +156,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
   }, []);
   const save = useCallback((answer: Answer, reason: string | undefined) => {
     setJustPicked(answer);
+    setTapped(answer);
     // Typed words stay on screen until they are safely saved; a photo is already saved, so its sheet can go now.
     if (!reason) closeEditor();
     mutateDone(
@@ -397,6 +399,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
           ANSWER_BASE,
           audit && accepted.length > 0 && 'flex-col gap-0 py-1 leading-tight sm:flex-row sm:gap-2',
           filled ? look.saved : on ? look.picked : look.idle,
+          on && tapped === value && 'answer-pop',
           interactive ? 'cursor-pointer' : cn('cursor-not-allowed', !on && 'opacity-50'),
         )}
       >

@@ -42,6 +42,9 @@ import { OWN_SCOPE_ROLES } from "../../api/auth";
 import { useNotificationsQuery, useMarkNotificationReadMutation } from "../notifications/hooks";
 import { readQuickFilterParam } from "../../lib/readQuickFilterParam";
 import { useViewSwap } from '@/lib/useViewSwap';
+import { useTabSlide } from '@/lib/useTabSlide';
+
+const TASK_SCOPES: readonly TaskScopeKey[] = ['all', 'mine', 'byMe'];
 
 const QUICK_FILTER_VALUES = ["pending", "completed", "due", "delayed"] as const;
 
@@ -304,6 +307,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
       }
     },
   } : undefined;
+  useTabSlide(stageRef, TASK_SCOPES.indexOf(scope?.value ?? 'all'));
 
   const saveFilters = () => {
     try {

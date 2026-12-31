@@ -42,7 +42,7 @@ export const BoardColumn = ({ nodeRef, label, noun, count, overdueCount, icon, i
           className="bg-danger/10 tabular-nums shrink-0"
         >
           <AlertTriangle size={12} strokeWidth={2.5} />
-          {overdueCount}
+          <RollingCount value={overdueCount} />
         </Badge>
       )}
     </div>

@@ -2,7 +2,7 @@ import { useAuth } from '../../context/AuthContext';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { TicketForm } from '../tickets/TicketForm';
 import { Check, CornerUpLeft, TicketPlus, ShieldCheck, Ticket as TicketIcon, CheckSquare, ChevronDown, AlertTriangle, Paperclip, UserRound, PanelRightOpen, type LucideIcon } from 'lucide-react';
-import { Collapse, DepartmentChip, IconChip, PriorityChip, SmoothShow } from '../../components';
+import { Collapse, DepartmentChip, IconChip, PriorityChip, SmoothShow, RollingCount } from '../../components';
 import { DecisionButtons, MoreButton } from '../../components/detailActions';
 import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WorkPill, type WorkPillTone } from '../../components/workCard';
 import { taskCode } from '../tasks/taskDisplay';
@@ -298,7 +298,7 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
             complete ? 'bg-success/10 text-success' : attentionNeeded ? 'bg-alert text-white' : 'bg-border/40 text-text-muted',
           )}>
             {attentionNeeded && <AlertTriangle size={12} strokeWidth={2.5} aria-hidden />}
-            {summary.done}/{summary.total} done
+            <RollingCount value={summary.done} />/{summary.total} done
             {summary.missingPhotos > 0 && `, ${summary.missingPhotos} photo${summary.missingPhotos === 1 ? '' : 's'} missing`}
           </span>
         )}

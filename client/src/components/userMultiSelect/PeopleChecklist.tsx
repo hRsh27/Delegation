@@ -3,6 +3,7 @@ import { Search, SearchX } from 'lucide-react';
 import type { AssignableUser } from '../../api/users';
 import { Button } from '../button';
 import { InlineError } from '../inlineError';
+import { RollingCount } from '../rollingCount';
 import { Skeleton } from '../skeleton';
 import { SlidingTabs } from '../slidingTabs';
 import { groupByDepartment, groupByOccupation, sharedNameIds, underName, userLabel, type PeopleGroup } from './people';
@@ -29,7 +30,7 @@ const GroupHead = ({ label, users, picked, onSetAll }: GroupHeadProps) => {
   return (
     <div className="flex min-h-9 items-center justify-between gap-2 pl-2">
       <h4 className="min-w-0 truncate text-sm font-display font-bold text-text">
-        {label} <span className="t-meta font-medium tabular-nums text-text-muted">{count > 0 ? `${count} of ${users.length}` : users.length}</span>
+        {label} <span className="t-meta font-medium tabular-nums text-text-muted">{count > 0 ? <><RollingCount value={count} /> of {users.length}</> : users.length}</span>
       </h4>
       {onSetAll && (
         <Button variant="ghost" size="sm" aria-label={`${all ? 'Clear' : 'Select all'}: ${label}`} onClick={() => onSetAll(users.map((u) => u.id), !all)} className="shrink-0 pointer-coarse:h-11">

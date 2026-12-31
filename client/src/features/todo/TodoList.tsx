@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { CheckCheck, Trash2, ListTodo, FilterX, ChevronDown } from 'lucide-react';
-import { Skeleton, EmptyState, InlineError } from '../../components';
+import { Skeleton, EmptyState, InlineError, RollingCount, Collapse, SmoothRows } from '../../components';
 import { cn } from '@/lib/utils';
 import { useUpdateTodoMutation, useDeleteTodoMutation, useClearCompletedMutation } from './hook';
 import { useConfirm } from '../../components/confirmDialog/ConfirmDialog';
@@ -99,6 +99,8 @@ export const TodoList = ({ todos, view, sort, quickFilter, filtered, isPending, 
   }
 
   const Body = TODO_VIEW_BODY[view];
+  // Only what is added, ticked or deleted moves: a new filter or order starts the list again.
+  const listKey = `${sort}|${quickFilter ?? ''}`;
   const grouped = sort === 'due' && TODO_VIEW_GROUPED[view];
   const showPending = quickFilter !== 'completed';
   const showCompleted = quickFilter === 'completed' || (quickFilter === null && completed.length > 0);
@@ -125,18 +127,20 @@ export const TodoList = ({ todos, view, sort, quickFilter, filtered, isPending, 
           {caughtUp ? (
             <CaughtUp />
           ) : grouped ? (
-            groupTodosByDue(pending).map((group) => (
-              <div key={group.key} role="group" aria-label={group.label} className="flex flex-col gap-2">
+            <SmoothRows key={listKey} items={groupTodosByDue(pending)} rowKey={(group) => group.key} className="-mb-2 flex flex-col">
+              {(group) => (
+              <div role="group" aria-label={group.label} className="flex flex-col gap-2 pb-2">
                 <div data-view-part="" data-view-key={group.key} className="flex items-center gap-2 px-0.5 pt-1">
                   <h4 className={cn('t-meta font-display font-semibold', group.key === 'overdue' ? 'text-danger' : 'text-text-secondary')}>{group.label}</h4>
-                  <span className="t-meta font-semibold text-text-muted tabular-nums">{group.todos.length}</span>
+                  <span className="t-meta font-semibold text-text-muted tabular-nums"><RollingCount value={group.todos.length} /></span>
                   <span className="h-px flex-1 bg-border/60" aria-hidden="true" />
                 </div>
                 <Body todos={group.todos} actions={actions} />
               </div>
-            ))
+              )}
+            </SmoothRows>
           ) : (
-            <Body todos={pending} actions={actions} />
+            <Body key={listKey} todos={pending} actions={actions} />
           )}
         </TodoSection>
       )}
@@ -155,7 +159,7 @@ export const TodoList = ({ todos, view, sort, quickFilter, filtered, isPending, 
               <span className="t-meta font-display font-medium text-text-muted">Ticked-off to-dos show up here.</span>
             </div>
           ) : (
-            <CappedRows todos={completed} max={COMPLETED_PREVIEW} Body={Body} actions={actions} />
+            <CappedRows key={listKey} todos={completed} max={COMPLETED_PREVIEW} Body={Body} actions={actions} />
           )}
         </TodoSection>
       )}
@@ -222,7 +226,7 @@ const TodoSection = ({ label, dotClassName, count, open = true, onToggle, action
     <>
       <span className={cn('size-2 rounded-full shrink-0', dotClassName)} aria-hidden="true" />
       <h3 className="t-card font-display font-bold text-text">{label}</h3>
-      <span className="t-meta font-semibold text-text-muted tabular-nums">{count}</span>
+      <span className="t-meta font-semibold text-text-muted tabular-nums" data-tally={label === 'Completed' ? '' : undefined}><RollingCount value={count} /></span>
       {onToggle && <ChevronDown size={16} className={cn('text-text-muted transition-transform duration-200 ease-in-out', open && 'rotate-180')} aria-hidden="true" />}
     </>
   );
@@ -244,7 +248,7 @@ const TodoSection = ({ label, dotClassName, count, open = true, onToggle, action
         )}
         {action && <div className="ml-auto">{action}</div>}
       </header>
-      {open && <div className={cn('@container flex flex-col gap-2', onToggle && 'view-enter')}>{children}</div>}
+      <Collapse open={open} lazy innerClassName="@container flex flex-col gap-2">{children}</Collapse>
     </section>
   );
 };

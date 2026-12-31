@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowLeft, ChevronRight, Globe2, SearchX, User, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { EmptyState, InlineError, PANEL_CLASS, Skeleton, SlidingTabs, type SlidingTabOption } from '../../components';
+import { EmptyState, InlineError, PANEL_CLASS, Skeleton, SlidingTabs, type SlidingTabOption, TabSlide } from '../../components';
 import { Button } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import type { ExplorerRow, ExplorerView } from '../../api/scores';
@@ -303,41 +303,43 @@ export const ScoresPage = () => {
               </div>
             )}
 
-            {matrix ? (
-              <ScoresFillMatrix
-                from={win.from}
-                to={win.to}
-                today={win.today}
-                windowLabel={win.label}
-                storeId={matrixStoreId || undefined}
-                departmentId={matrixDepartmentId || undefined}
-                storeName={storeOptions.find((o) => o.value === matrixStoreId)?.label}
-                departmentName={departmentOptions.find((o) => o.value === matrixDepartmentId)?.label}
-                filtered={!!storeId || !!departmentId}
-                onClearFilters={clearFilters}
-              />
-            ) : visibleRows.length === 0 ? (
-              <EmptyState
-                size="compact"
-                icon={SearchX}
-                title="Nothing was due in this period"
-                description={filtered ? 'Try another period, or clear the filters.' : 'Try another period.'}
-                action={filtered ? { label: 'Clear filters', onClick: clearFilters } : undefined}
-              />
-            ) : (
-              <ScoresTable
-                view={shownView}
-                rows={visibleRows}
-                ranks={ranks}
-                modules={tableModules}
-                sortKey={sortKey}
-                ascending={ascending}
-                onSort={sortBy}
-                onOpen={(r) => setOpenKey(`${r.kind}:${r.id}`)}
-                onDrill={drill}
-                caption={`Scores by ${VIEW_LABEL[shownView].toLowerCase()}, ${win.label}`}
-              />
-            )}
+            <TabSlide at={viewOptions.findIndex((o) => o.value === view) + (matrix ? viewOptions.length : 0)}>
+              {matrix ? (
+                <ScoresFillMatrix
+                  from={win.from}
+                  to={win.to}
+                  today={win.today}
+                  windowLabel={win.label}
+                  storeId={matrixStoreId || undefined}
+                  departmentId={matrixDepartmentId || undefined}
+                  storeName={storeOptions.find((o) => o.value === matrixStoreId)?.label}
+                  departmentName={departmentOptions.find((o) => o.value === matrixDepartmentId)?.label}
+                  filtered={!!storeId || !!departmentId}
+                  onClearFilters={clearFilters}
+                />
+              ) : visibleRows.length === 0 ? (
+                <EmptyState
+                  size="compact"
+                  icon={SearchX}
+                  title="Nothing was due in this period"
+                  description={filtered ? 'Try another period, or clear the filters.' : 'Try another period.'}
+                  action={filtered ? { label: 'Clear filters', onClick: clearFilters } : undefined}
+                />
+              ) : (
+                <ScoresTable
+                  view={shownView}
+                  rows={visibleRows}
+                  ranks={ranks}
+                  modules={tableModules}
+                  sortKey={sortKey}
+                  ascending={ascending}
+                  onSort={sortBy}
+                  onOpen={(r) => setOpenKey(`${r.kind}:${r.id}`)}
+                  onDrill={drill}
+                  caption={`Scores by ${VIEW_LABEL[shownView].toLowerCase()}, ${win.label}`}
+                />
+              )}
+            </TabSlide>
             {!matrix && visibleRows.length > 0 && idleModuleNames.length > 0 && (
               <p className="t-meta text-text-muted">Nothing due in {idleModuleNames.join(', ')} this period.</p>
             )}

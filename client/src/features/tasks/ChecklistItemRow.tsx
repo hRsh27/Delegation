@@ -18,6 +18,7 @@ import {
 } from './hook';
 import type { TaskChecklistItem, CaptureMethod } from '../../api/taskChecklist';
 import { errorMessage } from '../../lib/queryHelpers';
+import { useDoneTick } from '../../lib/useTick';
 import { IconChip } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 
@@ -30,6 +31,7 @@ export const ChecklistItemRow = ({
   canWork:  boolean;
 }) => {
   const [remarks, setRemarks] = useState(item.remarks ?? '');
+  const { ref: tickRef } = useDoneTick<HTMLSpanElement>(item.isDone);
   const [expanded, setExpanded] = useState(() => !!item.remarks || (item.images?.length ?? 0) > 0 || item.requiredImageCount > 0);
 
   const updateItem    = useUpdateTaskChecklistItemMutation(taskId);
@@ -76,6 +78,7 @@ export const ChecklistItemRow = ({
     >
       <div className="flex items-start gap-2">
         <span
+          ref={tickRef}
           className={`mt-px flex items-center justify-center size-5 rounded-md shrink-0 transition-colors ${
             item.isDone
               ? 'bg-success text-white'

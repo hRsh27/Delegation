@@ -2,10 +2,10 @@ import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { ChevronRight, UserRoundCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { EmptyState, InlineError, PANEL_CLASS, Skeleton } from '../../components';
+import { EmptyState, InlineError, PANEL_CLASS, Skeleton, CountPct } from '../../components';
 import type { ExplorerRow } from '../../api/scores';
 import { getInitials } from '../../lib/getInitials';
-import { formatPct, formatPctFixed } from '../../lib/percent';
+import { formatPct } from '../../lib/percent';
 import { DashCardHeader, DashCardLink } from '../dashboard/DashCardHeader';
 import { scorecardRowHref } from '../dashboard/scoreDrill';
 import { TONE_TEXT, TONE_WORD, toneOf } from '../dashboard/scoreTone';
@@ -32,7 +32,7 @@ const HeadItem = ({ row, rank, href }: { row: HeadRow; rank: number; href: strin
             {row.departmentName}
           </span>
         </span>
-        <span className={cn('shrink-0 t-card font-display font-bold tabular-nums', TONE_TEXT[tone])}>{formatPctFixed(row.score)}</span>
+        <span className={cn('shrink-0 t-card font-display font-bold tabular-nums', TONE_TEXT[tone])}><CountPct value={row.score} /></span>
         <ChevronRight className="size-4 shrink-0 text-text-muted transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
       </Link>
     </li>

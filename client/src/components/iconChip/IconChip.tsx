@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { RollingCount } from '../rollingCount';
 
 const BASE =
   'inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 not-last:pr-1.5 t-meta font-display font-semibold leading-tight whitespace-nowrap tabular-nums text-text';
@@ -39,7 +40,7 @@ export const IconChip = ({ icon: Icon, label, tone, toneStyle, className, title,
         </span>
       )}
       {hasDot && <span className={cn('size-2 shrink-0 rounded-full', tone)} style={toneStyle} aria-hidden="true" />}
-      <span className={cn('min-w-0 truncate', iconOnly && 'max-sm:sr-only', labelClassName)}>{label}</span>
+      <span className={cn('min-w-0 truncate', iconOnly && 'max-sm:sr-only', labelClassName)}>{typeof label === 'number' ? <RollingCount value={label} /> : label}</span>
       {iconOnly ? <span className="contents max-sm:hidden">{children}</span> : children}
     </span>
   );

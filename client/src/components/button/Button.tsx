@@ -1,6 +1,7 @@
-import { useEffect, useState, type ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes } from 'react';
 import { Check } from 'lucide-react';
 import { Loader } from '../loaders/Loader';
+import { useTick } from '../../lib/useTick';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -42,24 +43,6 @@ const sizeMap: Record<NonNullable<ButtonProps['size']>, string> = {
   lg: 'h-11 px-6 text-base gap-2 rounded-lg',
 };
 
-const TICK_MS = 1200;
-
-/** True for a moment after `isSuccess` turns true. */
-const useTick = (isSuccess: boolean): boolean => {
-  const [seen, setSeen] = useState(isSuccess);
-  const [ticked, setTicked] = useState(false);
-  if (seen !== isSuccess) {
-    setSeen(isSuccess);
-    setTicked(isSuccess);
-  }
-  useEffect(() => {
-    if (!ticked) return;
-    const timer = setTimeout(() => setTicked(false), TICK_MS);
-    return () => clearTimeout(timer);
-  }, [ticked]);
-  return ticked;
-};
-
 export function Button({
   children,
   variant = 'primary',
@@ -90,7 +73,8 @@ export function Button({
         sizeMap[size],
         variantMap[variant],
         variant === 'primary' && !hasOwnBackground(className) && PRIMARY_CLASS,
-        className
+        className,
+        ticked && 'border-transparent bg-success-strong text-white hover:bg-success-strong dark:bg-success-strong dark:hover:bg-success-strong'
       )}
       {...props}
     >

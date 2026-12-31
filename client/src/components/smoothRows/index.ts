@@ -1,2 +1,2 @@
 export { SmoothRows, SmoothShow } from './SmoothRows';
-export { SmoothCards } from './SmoothCards';
+export { SmoothCards, type Side } from './SmoothCards';

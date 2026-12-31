@@ -3,7 +3,7 @@ import { ArrowLeft, Building2, ClipboardList, ScanSearch, Store } from 'lucide-r
 import { cn } from '@/lib/utils';
 import {
   Avatar, Button, ChecklistProgressBar, COMPACT_GRID, CompactCardSkeleton, EmptyState, InlineError, LoadIn, PageNav, PANEL_CLASS, SlidingTabs,
-  type SlidingTabOption,
+  type SlidingTabOption, TabSlide,
 } from '../../../components';
 import type { Role } from '../../../api/admin';
 import { ROLE_META } from '../../admin/roleBadge';
@@ -96,7 +96,7 @@ export const FormerPersonHistory = ({ person, onBack }: { person: FormerPersonRo
       </section>
 
       <SlidingTabs label="History" value={tab} onChange={setTab} options={tabs} fill="phone" className="sm:self-start" />
-      {tab === 'runs' ? <Runs personId={person.id} /> : <Audits personId={person.id} />}
+      <TabSlide at={tab === 'runs' ? 0 : 1}>{tab === 'runs' ? <Runs personId={person.id} /> : <Audits personId={person.id} />}</TabSlide>
     </div>
   );
 };

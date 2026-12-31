@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { CircleDashed, ClipboardCheck, ListChecks, Users } from 'lucide-react';
-import { Skeleton } from '../../components';
+import { Skeleton, TabSlide } from '../../components';
 import { SlidingTabs, type SlidingTabOption } from '../../components/slidingTabs';
 import { ADMIN_AREA_ROLES } from '../../api/auth';
 import { useAuth } from '../../context/AuthContext';
@@ -49,7 +49,7 @@ export const FillHub = ({ tab }: { tab?: 'compliance' }) => {
     <div className="flex flex-col gap-3 pt-2.5 sm:gap-4">
       <SlidingTabs label="View" value={current} options={tabs} onChange={choose} size="sm" fill="phone" className="sm:w-fit max-sm:[&_button]:px-1.5 max-sm:[&_button>span]:gap-1.5 max-sm:[&_svg]:hidden" />
       {current !== 'compliance' && <TeamPerformancePanel />}
-      <div key={current} className="flex flex-col gap-4 animate-in fade-in duration-150 motion-reduce:animate-none">
+      <TabSlide at={tabs.findIndex((t) => t.value === current)} className="flex flex-col gap-4">
         {current === 'rings' && <FillRingsPage />}
         {current === 'person' && <FillHeatmapPage />}
         {current === 'checklist' && (
@@ -62,7 +62,7 @@ export const FillHub = ({ tab }: { tab?: 'compliance' }) => {
             <ChecklistComplianceBoard />
           </Suspense>
         )}
-      </div>
+      </TabSlide>
     </div>
   );
 };

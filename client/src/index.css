@@ -735,13 +735,36 @@ body {
 .rolling-count-out { position: absolute; }
 [data-roll='up'] { --roll: 100%; }
 [data-roll='down'] { --roll: -100%; }
-[data-roll] > .rolling-count-in { animation: roll-in 240ms cubic-bezier(0.22, 1, 0.36, 1); }
-[data-roll] > .rolling-count-out { animation: roll-out 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+[data-roll] > .rolling-count-in { animation: roll-in 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+[data-roll] > .rolling-count-out { animation: roll-out 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 @keyframes roll-in { from { opacity: 0; transform: translateY(var(--roll)); } }
 @keyframes roll-out { to { opacity: 0; transform: translateY(calc(var(--roll) * -1)); } }
 
 @keyframes tick-in { from { opacity: 0; transform: scale(0.5); } }
 .tick-in { animation: tick-in 200ms cubic-bezier(0.3, 1.2, 0.5, 1); }
+
+/* An answer that was just given: the button gives under the finger and springs back. */
+@keyframes answer-pop {
+  35% { transform: scale(0.95); }
+  70% { transform: scale(1.025); }
+}
+.answer-pop { animation: answer-pop 340ms cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .tick-in, .answer-pop { animation: none; }
+}
+
+/* Every press in the app: down in 120ms, then a soft spring back. A finger covers more of the button than a mouse, so it gives more there. */
+@media (prefers-reduced-motion: no-preference) {
+  .active\:scale-\[0\.985\]:not(:active) { transition-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+  .active\:scale-\[0\.985\]:active { transition-duration: 120ms; }
+  @media (hover: none) {
+    .active\:scale-\[0\.985\]:not(:active) { transition-duration: 220ms; }
+    .active\:scale-\[0\.985\]:not(:disabled):active { scale: 0.965; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .active\:scale-\[0\.985\]:active { scale: 1; }
+}
 
 /* A closing popup's copy only leaves: nothing inside it starts over. */
 [data-exit-ghost] * {

@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Check, Flame, Minus, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ADMIN_AREA_ROLES } from '../../api/auth';
-import { InlineError, PeriodStepper, Skeleton, SlidingTabs } from '../../components';
+import { InlineError, PeriodStepper, Skeleton, SlidingTabs, TabSlide, CountUp, RollingCount } from '../../components';
 import { PANEL_CLASS } from '../../components/entityCard';
 import { useAuth } from '../../context/AuthContext';
 import { formatPct } from '../../lib/percent';
@@ -151,7 +151,7 @@ export const StreakGoalCard = () => {
         />
       )}
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-8">
+      <TabSlide at={available.indexOf(activeKind)} className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-8">
         <div className="flex flex-wrap items-center justify-between gap-3 lg:w-64 lg:shrink-0 lg:flex-col lg:items-stretch lg:gap-4">
           <div className="flex min-w-0 items-center gap-3">
             <span
@@ -166,7 +166,7 @@ export const StreakGoalCard = () => {
             <div className="flex min-w-0 flex-col gap-0.5">
               {current > 0 ? (
                 <span className="flex items-baseline gap-1.5">
-                  <span className="t-figure font-figure font-extrabold leading-none tabular-nums text-text">{current}</span>
+                  <span className="t-figure font-figure font-extrabold leading-none tabular-nums text-text"><CountUp value={current} /></span>
                   <span className="t-card font-display font-semibold text-text-secondary">{current === 1 ? 'day' : 'days'} in a row</span>
                 </span>
               ) : (
@@ -197,7 +197,7 @@ export const StreakGoalCard = () => {
               <StepButton label={`Lower the goal to ${goal - GOAL_STEP} percent`} onClick={() => setGoal(goal - GOAL_STEP)} disabled={goal <= GOAL_MIN}>
                 <Minus size={14} aria-hidden="true" />
               </StepButton>
-              <span className="min-w-12 text-center t-card font-display font-bold tabular-nums text-text" aria-live="polite">{goal}%</span>
+              <span className="min-w-12 text-center t-card font-display font-bold tabular-nums text-text" aria-live="polite"><RollingCount value={goal} />%</span>
               <StepButton label={`Raise the goal to ${goal + GOAL_STEP} percent`} onClick={() => setGoal(goal + GOAL_STEP)} disabled={goal >= GOAL_MAX}>
                 <Plus size={14} aria-hidden="true" />
               </StepButton>
@@ -279,7 +279,7 @@ export const StreakGoalCard = () => {
           </div>
           <p className="t-meta text-text-muted max-sm:hidden">The big number is that day&apos;s score out of 100. Tap a day to see what was done. A day with nothing due won&apos;t break your streak.</p>
         </div>
-      </div>
+      </TabSlide>
 
       {openIndex !== null && user && (
         <StreakDaySheet

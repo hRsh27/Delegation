@@ -1,4 +1,4 @@
-import { useId, useRef, useEffect, type KeyboardEvent } from 'react';
+import { useRef, useEffect, type KeyboardEvent } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { VIEW_ICONS } from './viewIconMap';
 import { cn } from '@/lib/utils';
@@ -29,7 +29,6 @@ const isTypingTarget = (el: EventTarget | null) => {
 
 export function ViewToggle<V extends string>({ tabs, value, onChange, storageKey, shortcuts = true, iconOnly = false }: ViewToggleProps<V>) {
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const pillId = useId();
 
   const pick = (key: V) => {
     onChange(key);
@@ -119,7 +118,7 @@ export function ViewToggle<V extends string>({ tabs, value, onChange, storageKey
           aria-label={`${tab.label} view`}
           className={cn(TOGGLE_ITEM, TOGGLE_SIZE_SM, 'gap-1.5 px-3', tab.mobileHidden && 'max-sm:hidden', value === tab.key ? TOGGLE_ON : TOGGLE_OFF)}
         >
-          {value === tab.key && <TogglePill id={`${pillId}-pill`} />}
+          {value === tab.key && <TogglePill />}
           <span className="relative z-10 inline-flex items-center gap-1.5">
             {Icon && <Icon size={16} strokeWidth={2.25} className={value === tab.key ? 'text-primary-700 dark:text-primary-300' : 'text-text-muted'} />}
             {!iconOnly && <span className="hidden md:inline">{tab.label}</span>}

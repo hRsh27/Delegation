@@ -1,12 +1,13 @@
 import { Suspense, lazy, startTransition, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
 import { Globe2, SlidersHorizontal, User, Users } from 'lucide-react';
-import { HomeSection } from './HomeSection';
+import { MoveCards } from '../../components/moveCards';
 import { CustomizeHomeSheet } from './CustomizeHomeSheet';
 import { useHomeLayout, type HomeSectionId } from './homeLayout';
 import { haptic } from '../../lib/haptics';
 import { useAuth } from '../../context/AuthContext';
 import { useNow } from '../../lib/useNow';
+import { useSavedOrder } from '../../lib/savedOrder';
 import { Skeleton, type SlidingTabOption } from '../../components';
 import { useTicketsPagedQuery } from '../tickets/hook';
 import { NumbersTodaySection } from './NumbersTodaySection';
@@ -127,10 +128,17 @@ export const HomePage = () => {
   const sectionIds: readonly HomeSectionId[] = hasTabs
     ? ['stats', 'streak', ...(dashboardView.isHod ? (['myTeam'] as const) : []), ...(canUseScoreExplorer(user?.role) ? (['teamWeek'] as const) : [])]
     : ['stats', 'streak'];
+  const [order, moveSection] = useSavedOrder(`tm-home-order:${userId ?? 'anon'}`, sectionIds);
   const shown = (id: HomeSectionId) => !layout.isHidden(id);
   const hiddenCount = layout.hiddenCount(sectionIds);
-  const section = (id: HomeSectionId, node: ReactNode) =>
-    shown(id) ? <HomeSection id={id} onHold={setCustomizing}>{node}</HomeSection> : null;
+  const criticalRuns = dashboardView.isHod && <Suspense fallback={null}><CriticalRunsPanel /></Suspense>;
+  const sectionNodes: Record<HomeSectionId, () => ReactNode> = {
+    // The critical runs stay with the numbers, so they travel as one.
+    stats: () => (criticalRuns ? <div className="flex flex-col gap-6">{statSection()}{criticalRuns}</div> : statSection()),
+    streak: () => <StreakGoalCard />,
+    myTeam: () => <Suspense fallback={PANEL_FALLBACK}><MyTeamCard /></Suspense>,
+    teamWeek: () => <Suspense fallback={PANEL_FALLBACK}><TeamWeekHeat /></Suspense>,
+  };
 
   const customizeFooter = (
     <div className="flex flex-col items-center gap-2 pt-2">
@@ -148,10 +156,7 @@ export const HomePage = () => {
           <span className="tabular-nums text-text-muted">{hiddenCount} hidden</span>
         )}
       </button>
-      <p className="t-meta text-text-muted">
-        <span className="pointer-fine:hidden">Press and hold any section to hide or show it.</span>
-        <span className="pointer-coarse:hidden">Pick which sections show on your Home.</span>
-      </p>
+      <p className="t-meta text-text-muted">Hold a card to move it.</p>
     </div>
   );
 
@@ -166,24 +171,14 @@ export const HomePage = () => {
       <OvertimeNotice today={orgToday} />
       <EnableAlertsBanner />
 
-      {hasTabs ? (
-        <>
-          {section('stats', statSection())}
-          {dashboardView.isHod && <Suspense fallback={null}><CriticalRunsPanel /></Suspense>}
-          {section('streak', <StreakGoalCard />)}
-          <Suspense fallback={PANEL_FALLBACK}>
-            {dashboardView.isHod && section('myTeam', <MyTeamCard />)}
-            {section('teamWeek', <TeamWeekHeat />)}
-          </Suspense>
-          {customizeFooter}
-        </>
-      ) : (
-        <>
-          {section('stats', statSection())}
-          {section('streak', <StreakGoalCard />)}
-          {customizeFooter}
-        </>
-      )}
+      {!shown('stats') && criticalRuns}
+      <MoveCards
+        cards={order.filter(shown).map((id) => ({ id, node: sectionNodes[id]() }))}
+        onMove={moveSection}
+        onHold={setCustomizing}
+        className="gap-6"
+      />
+      {customizeFooter}
 
       {customizing && (
         <CustomizeHomeSheet

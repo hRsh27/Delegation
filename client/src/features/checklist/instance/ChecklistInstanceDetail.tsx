@@ -237,7 +237,7 @@ export const ChecklistInstanceDetail = () => {
   // A run whose every question is not applicable still has to be handed in, so it counts as fillable too.
   const filling = canWork && !answersLocked && instance.items.length > 0;
   // Once a run is handed in with nothing left to add, the side column has no job and the questions take its room.
-  const showAside = filling && (!isSubmittedStatus(instance.verificationStatus) || left > 0 || photosMissing.count > 0);
+  const showAside = filling && (submit.sending || !isSubmittedStatus(instance.verificationStatus) || left > 0 || photosMissing.count > 0);
   // A uniform audit with a boys' and a girls' list asks which one first, then shows only that one.
   const groups = filling && !isSubmittedStatus(instance.verificationStatus) ? checkGroup.groups : [];
   const choosing = groups.length > 0;
@@ -361,7 +361,7 @@ export const ChecklistInstanceDetail = () => {
 
   // A submitted run reads like the approval queue for everyone but the people who filled it.
   const filledItSelf = isMine || instance.submittedBy === user?.id;
-  const showsReview = canReview || (!filledItSelf && !editAnswers && isSubmittedStatus(instance.verificationStatus));
+  const showsReview = !submit.sending && (canReview || (!filledItSelf && !editAnswers && isSubmittedStatus(instance.verificationStatus)));
   if (showsReview) {
     const mayEdit = isAdminOrPC && !answersLocked;
     return (
@@ -485,7 +485,7 @@ export const ChecklistInstanceDetail = () => {
           className={cn('self-start max-sm:self-stretch', filling && left > 0 && show === 'all' && 'max-sm:hidden')} />
       )}
 
-      {showBanners && (
+      {showBanners && !(submit.sending && isSubmittedStatus(instance.verificationStatus)) && (
         <div className="flex flex-col gap-3">
           {completesAsHead ? (
             <HeadCompleteBanner closesAt={instance.headClosesAt} sentBack={resubmit} onFill={left > 0 ? goToNext : undefined} />

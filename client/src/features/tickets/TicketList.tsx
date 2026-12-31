@@ -34,6 +34,10 @@ import type { Draft } from '../../api/drafts';
 import { useDraftsQuery } from '../drafts/hook';
 import { DraftsDialog } from '../drafts/DraftsDialog';
 import { useViewSwap } from '@/lib/useViewSwap';
+import type { ScopeFilter } from './list/ticketFilters';
+import { useTabSlide } from '@/lib/useTabSlide';
+
+const TICKET_SCOPES: readonly ScopeFilter[] = ['ALL', 'ASSIGNED_TO_ME', 'CREATED_BY_ME', 'TO_CLAIM'];
 
 const VIEW_TABS: ViewTab<TicketView>[] = [
   { key: 'list', label: 'List', icon: LayoutList },
@@ -90,6 +94,7 @@ export const TicketList = () => {
   const selfLink = !!assigneeIdFilter && assigneeIdFilter === user?.id;
   const viewState = useTicketViewState(user);
   const { stageRef, swapView } = useViewSwap(viewState.view, viewState.setView);
+  useTabSlide(stageRef, TICKET_SCOPES.indexOf(viewState.scopeFilter));
   const paged = viewState.view === 'list' || viewState.view === 'table';
   const personId = selfLink ? undefined : assigneeIdFilter;
   const boardQuery = useTicketsBoardQuery(!paged, personId);

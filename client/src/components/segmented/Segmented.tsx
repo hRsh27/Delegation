@@ -27,7 +27,6 @@ interface SegmentedProps<T extends string> {
 
 export const Segmented = <T extends string>({ label, options, value, onChange, className, iconOnlyOnMobile = false, solid = false }: SegmentedProps<T>) => {
   const hintId = useId();
-  const pillId = useId();
   const [shownHint, setShownHint] = useState<T | null>(null);
   const [shown, choose] = useInstantChoice(value, onChange);
   const onClass = solid ? TOGGLE_ON_SOLID : TOGGLE_ON;
@@ -67,7 +66,7 @@ export const Segmented = <T extends string>({ label, options, value, onChange, c
               shown === o.value ? onClass : TOGGLE_OFF,
             )}
           >
-            {shown === o.value && <TogglePill id={`${pillId}-pill`} solid={solid} />}
+            {shown === o.value && <TogglePill solid={solid} />}
             <span className="relative z-10 inline-flex items-center gap-1.5">
               {o.icon}
               <span className={cn(iconOnlyOnMobile && 'max-sm:sr-only')}>

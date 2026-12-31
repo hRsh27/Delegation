@@ -3,7 +3,7 @@ import { defaultDropAnimationSideEffects, type DropAnimation } from '@dnd-kit/co
 /** The card under the finger: it lifts and tilts as it is picked up (`index.css`). Goes inside a plain element, which is what dnd-kit measures. */
 export const LIFTED = 'drag-lift cursor-grabbing will-change-transform';
 
-const SETTLE = { duration: 320, easing: 'cubic-bezier(0.3, 1.2, 0.5, 1)' };
+const SETTLE = { duration: 400, easing: 'cubic-bezier(0.3, 1.2, 0.5, 1)' };
 const dimOriginal = defaultDropAnimationSideEffects({ styles: { active: { opacity: '0.4' } } });
 
 /** Let go, the card straightens up as it springs back into its slot. */

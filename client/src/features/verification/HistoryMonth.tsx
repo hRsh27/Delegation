@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import { Collapse, InlineError, PANEL_CLASS, Skeleton } from '../../components';
+import { Collapse, InlineError, PANEL_CLASS, Skeleton, RollingCount } from '../../components';
 import { decidedCount } from './decisionMonths';
 import { HistoryDay, type ReopenControl } from './HistoryDay';
 import { HistoryToggle } from './HistoryToggle';
@@ -34,7 +34,7 @@ export const HistoryMonth = ({ month, result, today, current, reopen }: HistoryM
   return (
     <section className={cn(PANEL_CLASS, 'min-w-0 overflow-hidden')}>
       <HistoryToggle level="month" open={open} controls={panelId} onToggle={() => setOpen((was) => !was)} label={MONTH_FMT.format(new Date(`${month}-01T00:00:00.000Z`))}>
-        {data && <span className="rounded-full bg-surface-hover px-2 text-text-secondary">{total}<span className="sr-only"> decisions</span></span>}
+        {data && <span className="rounded-full bg-surface-hover px-2 text-text-secondary"><RollingCount value={total} /><span className="sr-only"> decisions</span></span>}
       </HistoryToggle>
       <Collapse id={panelId} open={open}>
         {data ? (days.length > 0 ? days.map((day, i) => (
