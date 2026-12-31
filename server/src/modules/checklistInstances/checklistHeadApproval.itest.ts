@@ -4,11 +4,11 @@ import { eq, inArray } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { auditLogs, departments, notifications, stores, users, type Role } from "../../db/schema/core.js"
 import { checklistDefinitions } from "../../db/schema/checklistDefinition.js"
-import { checklistInstanceAssignees, checklistInstanceItems, checklistInstances } from "../../db/schema/checklistInstance.js"
+import { checklistInstanceAssignees, checklistInstanceItems, checklistInstanceReviewers, checklistInstances } from "../../db/schema/checklistInstance.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { bootApp, createTestUsers, removeTestUsers } from "../../test/integrationHarness.js"
-import { reopenApproval, submit, verify } from "./checklistInstanceActions.js"
-import { pendingApprovalPreview } from "./checklistInstanceQueries.js"
+import { reopenApproval, sendBack, submit, verify } from "./checklistInstanceActions.js"
+import { getById, lateWithHead, pendingApprovalPreview } from "./checklistInstanceQueries.js"
 import { addDays, orgLocalDate } from "./checklistReportRange.js"
 
 const storeId = createId()
@@ -93,6 +93,33 @@ describe("a department head's approval", () => {
     })
 })
 
+describe("a checklist that has a head to approve it", () => {
+    it("is not the PC's to decide, even when they are picked as a reviewer", async () => {
+        const id = await filledRun(ids.seller)
+        await db.insert(checklistInstanceReviewers).values({ instanceId: id, userId: ids.pc })
+        await submit(id, seller())
+        expect(await waitsFor(pc(), id)).toBe(false)
+        await expect(verify(id, { action: "APPROVE" }, pc())).rejects.toThrow("Only the department head or an admin")
+        await expect(verify(id, { action: "REJECT", note: "No" }, pc())).rejects.toThrow("Only the department head or an admin")
+        const [item] = await db.select({ id: checklistInstanceItems.id }).from(checklistInstanceItems).where(eq(checklistInstanceItems.instanceId, id))
+        await expect(sendBack(id, { itemIds: [item!.id], note: "No" }, pc())).rejects.toThrow("Only the department head or an admin")
+        expect((await getById(id, pc())).canDecide).toBe(false)
+        expect((await getById(id, head())).canDecide).toBe(true)
+        expect((await getById(id, admin())).canDecide).toBe(true)
+    })
+
+    it("shows the PC a late one to watch, not one still in time", async () => {
+        const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000)
+        const late = await filledRun(ids.seller, { verificationStatus: "PENDING_APPROVAL", approvalStage: "HOD", submittedAt: daysAgo(9) })
+        const inTime = await filledRun(ids.seller, { verificationStatus: "PENDING_APPROVAL", approvalStage: "HOD", submittedAt: daysAgo(7) })
+        const watched = await lateWithHead(pc())
+        expect(watched.find((run) => run.id === late)).toMatchObject({ canDecide: false })
+        expect(watched.some((run) => run.id === inTime)).toBe(false)
+        expect(await waitsFor(pc(), late)).toBe(false)
+        expect(await lateWithHead(head())).toEqual([])
+    })
+})
+
 describe("a checklist its head can't approve", () => {
     it("waits for the PC when the department has no head", async () => {
         const id = await filledRun(ids.cleaner)
@@ -111,11 +138,16 @@ describe("a checklist its head can't approve", () => {
         expect(await waitsFor(pc(), id)).toBe(true)
     })
 
-    it("can still be approved by the PC while the head is late", async () => {
+    it("goes to the PC when the only head leaves while it waits", async () => {
         const id = await filledRun(ids.seller)
         await submit(id, seller())
-        expect(await waitsFor(pc(), id)).toBe(true)
-        await verify(id, { action: "APPROVE" }, pc())
+        await db.update(users).set({ isActive: false }).where(eq(users.id, ids.head))
+        try {
+            expect(await waitsFor(pc(), id)).toBe(true)
+            await verify(id, { action: "APPROVE" }, pc())
+        } finally {
+            await db.update(users).set({ isActive: true }).where(eq(users.id, ids.head))
+        }
         expect(await stateOf(id)).toMatchObject({ status: "APPROVED", verifiedBy: ids.pc, hodApprovedBy: null })
     })
 

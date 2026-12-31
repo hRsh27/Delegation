@@ -91,7 +91,7 @@ export const BuilderReviewersPanel = ({ storeIds, assigneeIds, responseMode, isC
       aside={
         <BuilderSection title="Good to know" icon={Info} tone={TONE}>
           <ul className="flex flex-col gap-3">
-            <SummaryLine icon={CheckCheck}>A PC or Admin can approve it without waiting for the head.</SummaryLine>
+            <SummaryLine icon={CheckCheck}>Only the head or an Admin can approve a checklist that has a head, not a PC.</SummaryLine>
             <SummaryLine icon={Undo2}>Sending it back reopens only the questions that need fixing.</SummaryLine>
             <SummaryLine icon={BellRing}>If it waits too long, the people you add here get the reminder.</SummaryLine>
           </ul>
@@ -118,7 +118,7 @@ export const BuilderReviewersPanel = ({ storeIds, assigneeIds, responseMode, isC
           <Stage
             number={3}
             title="Who else can approve"
-            text="Any PC or Admin can approve it when there is no head, or when the head is late. Add anyone else who should."
+            text="An Admin always can, and a PC only when there is no head. Add anyone else who should."
             aside={reviewerIds.length > 0 && <Button variant="ghost" size="sm" onClick={() => onReviewerIdsChange([])} className="shrink-0 pointer-coarse:min-h-11">Clear all</Button>}
           >
             <ChecklistReviewersField storeIds={storeIds} selected={reviewerIds} onChange={onReviewerIdsChange} />

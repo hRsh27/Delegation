@@ -29,7 +29,7 @@ import { assertCoordinatorRunReviewer } from "./checklistCoordinatorRun.js"
 import { env } from "../../config/env.js"
 import { stripSecretItemFields, sameStoredValue, getPopulatedInstanceById, assertInstanceOpen, assertInstanceEditable, canReopenItem, fillersOf, auditItemSnapshot, assertConditionalActionsSatisfied, applyConditionalSideEffects, deriveInstanceItemCompletion, syncVerificationStatus, assertNotOwnRun, assertCanVerify, countsAgainstCompliance, loadWaivable, dropChecklistSummaries } from "./checklistInstanceShared.js"
 import { loadAuditItemScore } from "./auditScore.js"
-import { canDecideAt, firstApprovalStage, stageAuthority, stageHeadIds, stageOf, type ChecklistApprovalStage } from "./checklistApprovalStage.js"
+import { canDecideAt, currentStage, firstApprovalStage, stageAuthority, stageHeadIds, type ChecklistApprovalStage } from "./checklistApprovalStage.js"
 import { assertCanFill, mayCompleteAsHead, runFillerIds } from "./checklistHeadAccess.js"
 import { headDepartmentIdsOf } from "./checklistHeadDepartments.js"
 import { isAdminOrPc } from "../../utils/roles.js"
@@ -390,7 +390,7 @@ export const revokeSubmission = async (id: string, input: { itemId?: string; not
 }
 
 const cannotDecideMessage = (stage: ChecklistApprovalStage, run: Parameters<typeof runNoun>[0]) =>
-    `Only ${stage === "HOD" ? "the department head, PC" : "PC"} or an admin can decide on this ${runNoun(run)}.`
+    `Only ${stage === "HOD" ? "the department head" : "PC"} or an admin can decide on this ${runNoun(run)}.`
 
 export const sendBack = async (id: string, input: { itemIds: string[]; note: string; fixByHours?: number; photoOnlyItemIds?: string[]; submissionIds?: string[] }, user: AccessTokenPayload) => {
     const [instance] = await db.select().from(checklistInstances).where(and(eq(checklistInstances.id, id), isNull(checklistInstances.deletedAt))).limit(1)
@@ -407,7 +407,7 @@ export const sendBack = async (id: string, input: { itemIds: string[]; note: str
     const fillerIds = await runFillerIds(instance, assigneeLinks.map((l) => l.userId))
     assertNotOwnRun(fillerIds, user)
     await assertCoordinatorRunReviewer(id, user)
-    const stage = stageOf(instance)
+    const stage = await currentStage(instance, fillerIds, assigneeDepartmentIds)
     if (!adminReopen && !canDecideAt(stage, await stageAuthority(user, assigneeDepartmentIds, reviewerLinks.map((l) => l.userId)))) {
         throw AppError.forbidden(cannotDecideMessage(stage, instance))
     }
@@ -777,7 +777,7 @@ export const verify = async (id: string, input: VerifyChecklistInstanceInput, us
 
     const now = new Date()
     let afterRow: typeof instance
-    const stage = stageOf(instance)
+    const stage = await currentStage(instance, fillerIds, assigneeDepartmentIds)
     const stageMatches = instance.approvalStage ? eq(checklistInstances.approvalStage, instance.approvalStage) : isNull(checklistInstances.approvalStage)
     const authority = await stageAuthority(user, assigneeDepartmentIds, reviewerLinks.map((l) => l.userId))
     if (!canDecideAt(stage, authority)) throw AppError.forbidden(cannotDecideMessage(stage, instance))

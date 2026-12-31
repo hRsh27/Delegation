@@ -189,10 +189,11 @@ export const notifyStaleApprovals = async (now: Date = new Date()) => {
     }
 
     if (escalations.length) {
+        const assigneesBy = groupUserIds(await db.select({ instanceId: checklistInstanceAssignees.instanceId, userId: checklistInstanceAssignees.userId }).from(checklistInstanceAssignees).where(inArray(checklistInstanceAssignees.instanceId, escalations.map((e) => e.id))))
         const notifiedIds: string[] = []
         for (const row of escalations) {
             try {
-                await notificationService.notifyChecklistApprovalEscalation({ _id: row.id, title: row.title, storeId: row.storeId, hoursWaiting: hoursWaiting(row) })
+                await notificationService.notifyChecklistApprovalEscalation({ _id: row.id, title: row.title, storeId: row.storeId, assigneeIds: assigneesBy.get(row.id) ?? [], stage: row.stage, isCritical: row.isCritical, hoursWaiting: hoursWaiting(row) })
                 notifiedIds.push(row.id)
             } catch (err) {
                 console.error(`Checklist approval escalation failed for instance ${row.id}:`, err)

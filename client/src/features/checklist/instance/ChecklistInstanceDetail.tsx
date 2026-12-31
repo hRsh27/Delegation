@@ -212,6 +212,7 @@ export const ChecklistInstanceDetail = () => {
   const decidesAsHead = isHeadViewer && instance.approvalStage === 'HOD';
   const canReview =
     instance.verificationStatus === 'PENDING_APPROVAL' &&
+    instance.canDecide !== false &&
     !filledItAsHead &&
     !(user?.role === 'PC' && instance.coordinatorRun) &&
     !!user && (user.role === 'ADMIN' || !instance.assigneeIds.includes(user.id)) && (isAdminOrPC || reviewsThis || decidesAsHead);
