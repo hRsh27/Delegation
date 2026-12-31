@@ -24,7 +24,8 @@ const SPEC: { key: string; role: Role; department: "a" | "b" | "c" | null }[] = 
     { key: "workerA", role: "USER", department: "a" },
     { key: "workerB", role: "USER", department: "b" },
     { key: "workerC", role: "USER", department: "c" },
-    { key: "pc", role: "PC", department: null },
+    { key: "pc", role: "PC", department: "a" },
+    { key: "admin", role: "ADMIN", department: null },
 ]
 
 const as = (key: string, req: request.Test) => req.set("Authorization", `Bearer ${tokens[key]}`)
@@ -350,5 +351,54 @@ describe("following a delegation from another department", () => {
         expect(res.status).toBe(200)
         expect(res.body.data.awaitingHeadApproval).toBe(false)
         expect(res.body.data.additionalAssigneeIds).toEqual([])
+    })
+})
+
+describe("a delegation given to the PC", () => {
+    const patch = (key: string, id: string, body: Record<string, unknown>) => as(key, request(app).patch(`/tasks/${id}`)).send(body)
+    const givenToPc = (body: Record<string, unknown> = {}) => createTask("admin", { departmentId: departmentIds.a, assigneeId: people.pc!.id, ...body })
+
+    it("lets the PC change it, do it and hand it in, and an admin approve it", async () => {
+        const { id } = await givenToPc()
+        const edited = await patch("pc", id, { title: "Match the cash book", dueDate: dueIn(5), priority: "high" })
+        expect(edited.status).toBe(200)
+        expect(edited.body.data.title).toBe("Match the cash book")
+
+        expect((await patch("pc", id, { status: "in_progress", statusRemark: "started" })).status).toBe(200)
+        expect((await patch("pc", id, { status: "pending_approval", statusRemark: "done" })).status).toBe(200)
+
+        const decide = (key: string) => as(key, request(app).patch(`/tasks/${id}/verify`)).send({ action: "APPROVE" })
+        expect((await decide("pc")).status).toBe(403)
+        expect((await decide("admin")).status).toBe(200)
+        expect((await taskRow(id)).status).toBe("done")
+    })
+
+    it("tells an admin when the PC hands in and no head has to approve first", async () => {
+        const { id } = await createTask("admin", { departmentId: departmentIds.a, assigneeId: people.pc!.id })
+        await db.update(users).set({ isActive: false }).where(eq(users.id, people.headA!.id))
+        try {
+            await patch("pc", id, { status: "in_progress", statusRemark: "started" })
+            await patch("pc", id, { status: "pending_approval", statusRemark: "done" })
+        } finally {
+            await db.update(users).set({ isActive: true }).where(eq(users.id, people.headA!.id))
+        }
+        const told = await db.select({ who: notifications.recipientId, type: notifications.type }).from(notifications).where(eq(notifications.taskId, id))
+        const asked = told.filter((n) => n.type === "TASK_PENDING_VERIFICATION").map((n) => n.who)
+        expect(asked).toContain(people.admin!.id)
+        expect(asked).not.toContain(people.pc!.id)
+    })
+
+    it("lets the PC work as an extra person too, but not choose who does it", async () => {
+        const { id } = await createTask("admin", { departmentId: departmentIds.a, assigneeId: people.workerA!.id, additionalAssigneeIds: [people.pc!.id] })
+        expect((await patch("pc", id, { status: "in_progress", statusRemark: "started" })).status).toBe(200)
+        for (const change of [{ assigneeId: people.workerB!.id }, { additionalAssigneeIds: [] }, { departmentId: departmentIds.b }, { reviewerIds: [people.pc!.id] }]) {
+            expect((await patch("pc", id, change)).status).toBe(403)
+        }
+    })
+
+    it("keeps everyone else's delegations closed to the PC", async () => {
+        const { id } = await createTask("admin", { departmentId: departmentIds.a, assigneeId: people.workerA!.id })
+        expect((await patch("pc", id, { title: "Mine now" })).status).toBe(403)
+        expect((await patch("pc", id, { status: "in_progress", statusRemark: "x" })).status).toBe(403)
     })
 })

@@ -7,8 +7,11 @@ type Viewer = (DepartmentLead & { id: string }) | null | undefined;
 const canMutateTask = (task: Task, user: Viewer): boolean => {
   if (!user) return false;
   if (user.role === 'ADMIN') return true;
-  if (user.role === 'PC' || user.role === 'APPROVAL_MANAGER') return false;
-  return task.userId === user.id || taskAssigneeIds(task).includes(user.id);
+  if (user.role === 'APPROVAL_MANAGER') return false;
+  const isGivenToMe = taskAssigneeIds(task).includes(user.id);
+  // A PC approves other people's work, so they change only what is given to them.
+  if (user.role === 'PC') return isGivenToMe && task.status !== 'draft';
+  return task.userId === user.id || isGivenToMe;
 };
 
 const statusFrozen = (task: Task, user: Viewer): boolean =>
@@ -19,7 +22,7 @@ export const canMoveTask = (task: Task, user: Viewer): boolean =>
 
 export const viewOnlyReason = (task: Task, user: Viewer): string | null => {
   if (!user || canEditTaskContent(task, user)) return null;
-  if (user.role === 'PC') return 'PC reviews delegations from the approval queue.';
+  if (user.role === 'PC' && !canMutateTask(task, user)) return 'You approve this delegation. You can change only the ones given to you.';
   if (user.role === 'APPROVAL_MANAGER') return 'Approval managers review delegations from the approval queue.';
   if (task.declinedAt) return 'This delegation was declined. The department head can reopen it.';
   if (task.status === 'done' && user.role !== 'ADMIN') return 'This delegation is approved and closed. Only an admin can change it.';
@@ -29,7 +32,7 @@ export const viewOnlyReason = (task: Task, user: Viewer): string | null => {
 };
 
 export const canAssignTask = (task: Task, user: Viewer): boolean => {
-  if (!user || task.declinedAt) return false;
+  if (!user || user.role === 'PC' || task.declinedAt) return false;
   if (task.status === 'draft') return canEditTaskContent(task, user);
   if (task.status === 'done' && user.role !== 'ADMIN') return false;
   return canEditTaskContent(task, user) || leadsDepartment(user, task.departmentId);

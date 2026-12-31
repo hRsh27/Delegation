@@ -22,7 +22,7 @@ import { notificationService, notifySafely } from "../notifications/notification
 import { auditService } from "../audit/audit.service.js"
 import { emitTaskEvent } from "../../sockets/taskEvent.js"
 import { isAdminOrPc, isOwnScopeRole, leadsDepartment, ledDepartmentIds } from "../../utils/roles.js"
-import { NOT_DELETED, additionalAssigneeTaskIds, buildVisibilityCondition, assertCanVerify, buildMutationCondition, assertCanSetReviewers, assertFrontLineCanEdit } from "./taskAccess.js"
+import { NOT_DELETED, additionalAssigneeTaskIds, buildVisibilityCondition, assertCanVerify, buildMutationCondition, assertCanSetReviewers, assertFrontLineCanEdit, assertReviewerMayUpdate } from "./taskAccess.js"
 import { peopleByIds, approverNames, tagsByTask, syncTaskTags, taskTagIds, syncTaskReviewers, reviewersByTask, replaceAdditionalAssignees, loadStatusUpdates } from "./taskRelations.js"
 import { dropTaskSummaries, complianceReport, ownerStats, summary, pendingApproval } from "./taskReports.js"
 import { FRONT_LINE_BACK_MESSAGE, isBackwardMove } from "./taskStatusRules.js"
@@ -373,9 +373,7 @@ export const taskService = {
     },
 
     async update(id: string, input: UpdateTaskInput, user: AccessTokenPayload) {
-        if (user.role === "PC" || user.role === "APPROVAL_MANAGER") {
-            throw AppError.forbidden(`${user.role === "PC" ? "PC" : "An approval manager"} can only act on a delegation through the verification queue.`)
-        }
+        await assertReviewerMayUpdate(id, input, user);
 
         let mutationCondition = await buildMutationCondition(user);
         const where = mutationCondition ? and(eq(tasks.id, id), mutationCondition, NOT_DELETED) : and(eq(tasks.id, id), NOT_DELETED);
