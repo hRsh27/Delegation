@@ -36,6 +36,7 @@ import { DraftsDialog } from '../drafts/DraftsDialog';
 import { useViewSwap } from '@/lib/useViewSwap';
 import type { ScopeFilter } from './list/ticketFilters';
 import { useTabSlide } from '@/lib/useTabSlide';
+import { RollingCount } from '../../components/rollingCount';
 
 const TICKET_SCOPES: readonly ScopeFilter[] = ['ALL', 'ASSIGNED_TO_ME', 'CREATED_BY_ME', 'TO_CLAIM'];
 
@@ -246,7 +247,7 @@ export const TicketList = () => {
               <Button variant="outline" size="sm" onClick={() => setShowDrafts(true)} className="h-9 max-sm:h-11 font-display font-semibold">
                 <FileClock size={16} aria-hidden />
                 <span className="max-sm:sr-only">Drafts</span>
-                <span className="t-meta font-bold tabular-nums text-primary-700 dark:text-primary-300">{draftCount}</span>
+                <span className="t-meta font-bold tabular-nums text-primary-700 dark:text-primary-300"><RollingCount value={draftCount} /></span>
               </Button>
             )}
             <div className={ownScopeOnly ? 'hidden sm:contents' : 'contents'}>

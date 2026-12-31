@@ -7,6 +7,7 @@ import { WaitChip } from '../../components/dueChip';
 import { Skeleton } from '../../components/skeleton';
 import { InlineError } from '../../components/inlineError';
 import { useIsMobile } from '../../lib/useMediaQuery';
+import { useTabSlide } from '../../lib/useTabSlide';
 import { useNow } from '../../lib/useNow';
 import { useApprovalSources } from './useApprovalSources';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -21,6 +22,7 @@ import { Segmented } from '../../components/segmented/Segmented';
 import { ACTIVITY_CATEGORY_LABEL } from './dashboardDisplay';
 import { CATEGORY_ICON, CATEGORY_TILE } from './categoryLook';
 import { DashCardHeader, DashCardLink } from './DashCardHeader';
+import { RollingCount } from '../../components/rollingCount';
 
 type ApprovalCategory = ApprovalKind;
 
@@ -123,6 +125,8 @@ export const NeedsApprovalCard = ({ hideStats = false, full = false }: { hideSta
   const activeFilter: 'all' | ApprovalCategory = full
     ? (filter !== 'all' && typeTotals[filter] > 0 ? filter : 'all')
     : (filter !== 'all' && bucketRows.some((r) => r.category === filter) ? filter : 'all');
+  const rowsRef = useRef<HTMLDivElement>(null);
+  useTabSlide(rowsRef, activeFilter === 'all' ? -1 : CATEGORIES.indexOf(activeFilter));
   const rows = useMemo(() => (activeFilter === 'all' ? bucketRows : bucketRows.filter((r) => r.category === activeFilter)), [bucketRows, activeFilter]);
 
   const previewLimit = isMobile ? MOBILE_PREVIEW_LIMIT : PREVIEW_LIMIT;
@@ -310,7 +314,7 @@ export const NeedsApprovalCard = ({ hideStats = false, full = false }: { hideSta
               )}
             </div>
 
-            <div className="flex flex-col divide-y divide-border/60">
+            <div ref={rowsRef} className="flex flex-col divide-y divide-border/60">
               {grouped ? (
                 CATEGORIES.map((category) => {
                   const items = rows.filter((r) => r.category === category);
@@ -323,7 +327,7 @@ export const NeedsApprovalCard = ({ hideStats = false, full = false }: { hideSta
                       <div className="flex items-center justify-between gap-3 bg-surface-hover/40 px-4 py-2 sm:px-5">
                         <h4 className="flex items-center gap-2 t-meta font-display font-bold text-text">
                           <IconChip icon={CATEGORY_ICON[category]} tone={CATEGORY_TILE[category]} label={CATEGORY_PLURAL[category]} />
-                          <span className="tabular-nums text-text-muted">{groupTotal}</span>
+                          <span className="tabular-nums text-text-muted"><RollingCount value={groupTotal} /></span>
                         </h4>
                         {hidden > 0 && (
                           <button

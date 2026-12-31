@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { useSmoothHeight } from '../../../lib/useSmoothHeight';
 
 interface TicketDescriptionProps {
   description?: string;
@@ -36,6 +37,7 @@ export const TicketDescription = ({ description }: TicketDescriptionProps) => {
 
   const trimmedText = description?.split('\n').filter((line) => !BLANK_PROMPT.test(line)).join('\n').trim();
   const isExpanded = !!trimmedText && expandedText === trimmedText;
+  const words = useSmoothHeight<HTMLParagraphElement>(String(isExpanded));
   const isLongText = !!trimmedText && (trimmedText.length > 350 || trimmedText.split('\n').length > 6);
 
   return (
@@ -43,6 +45,7 @@ export const TicketDescription = ({ description }: TicketDescriptionProps) => {
       {trimmedText ? (
         <div className="flex flex-col gap-1">
           <p
+            ref={words}
             className={`max-w-[72ch] text-sm font-medium text-text-muted leading-relaxed whitespace-pre-wrap break-words select-text ${
               isLongText && !isExpanded ? 'line-clamp-6' : ''
             }`}

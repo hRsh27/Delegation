@@ -4,7 +4,7 @@ import { useGoBack } from '../../../lib/historyBack';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { AlarmClock, ArrowLeft, CalendarClock, ChevronRight, Clock3, Inbox, Layers } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { EmptyState, FilterPills, IconChip, InlineError, PANEL_CLASS, Skeleton, SlidingTabs, type SlidingTabOption } from '../../../components';
+import { EmptyState, FilterPills, IconChip, InlineError, PANEL_CLASS, Skeleton, SlidingTabs, TabSlide, type SlidingTabOption } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { OWN_SCOPE_ROLES } from '../../../api/auth';
 import { dashboardApi, type WorkGroup, type WorkKind, type WorkMetric, type WorkRow } from '../../../api/dashboard';
@@ -256,11 +256,11 @@ export const WorkListPage = () => {
           description={metric === 'delayed' ? 'Everything open is still on time.' : 'There is no work in this view right now.'}
         />
       ) : (
-        <div className="flex flex-col gap-4">
+        <TabSlide at={metricOptions.findIndex((o) => o.value === metric)} className="flex flex-col gap-4">
           {shownGroups.filter((g) => g.total > 0 || g.failed).map((g) => (
             <GroupSection key={g.kind} group={g} metric={metric} team={team} now={now} onRetry={() => void query.refetch()} />
           ))}
-        </div>
+        </TabSlide>
       )}
     </div>
   );

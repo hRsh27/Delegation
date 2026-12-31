@@ -5,6 +5,7 @@ import { PRIORITY_MAP } from './taskDisplay';
 import { isOverdueTask } from './taskFilters';
 import { taskAssigneeIds, type CardFieldVisibility } from './cardFields';
 import type { Task } from '../../api/task';
+import { RollingCount } from '../../components/rollingCount';
 
 interface TaskTimelineProps {
   tasks: Task[];
@@ -220,7 +221,7 @@ const TaskTimelineComponent = ({
           <section className="flex flex-col gap-2">
             <header className="flex items-center gap-2">
               <h3 className="t-card font-display font-semibold text-text">No due date</h3>
-              <span className="t-meta font-semibold text-text-muted tabular-nums">{undated.length}</span>
+              <span className="t-meta font-semibold text-text-muted tabular-nums"><RollingCount value={undated.length} /></span>
               <span className="flex-1 h-px bg-border/50" />
             </header>
 

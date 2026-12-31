@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ChevronDown, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Collapse, EmptyState, IconChip, InlineError, Skeleton, SlidingTabs } from '../../../components';
+import { Collapse, EmptyState, IconChip, InlineError, Skeleton, SlidingTabs, TabSlide } from '../../../components';
 import { PANEL_CLASS } from '../../../components/entityCard';
 import type { TeamPeriod } from '../../../api/exceptions';
 import { PersonAttentionSheet } from '../PersonAttentionSheet';
@@ -78,7 +78,7 @@ export const TeamPerformancePanel = () => {
               The score is checklists filled out of checklists due. Pending ones are not counted yet.
             </p>
           </div>
-          {body()}
+          <TabSlide at={PERIOD_TABS.findIndex((t) => t.value === period)}>{body()}</TabSlide>
         </div>
       </Collapse>
       <PersonAttentionSheet userId={openPerson} onClose={() => setOpenPerson(null)} />
