@@ -31,6 +31,8 @@ interface LabelsDropdownProps {
   align?: PopupAlign;
   /** The button that opens the list. */
   trigger: ReactNode;
+  /** The plain phone sheet of the delegation forms. */
+  plain?: boolean;
 }
 
 type View = 'pick' | 'create' | 'manage';
@@ -55,7 +57,7 @@ const BackBar = ({ title, onBack }: { title: string; onBack: () => void }) => (
 );
 
 /** Tick labels in a list. People who may add one can also make a new label here and keep the old ones tidy. */
-export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedIds, align, trigger }: LabelsDropdownProps) => {
+export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedIds, align, trigger, plain = false }: LabelsDropdownProps) => {
   const queryClient = useQueryClient();
   const createTag = useCreateTagMutation();
   const deleteTag = useDeleteTagMutation();
@@ -167,6 +169,7 @@ export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedI
   const pickView = (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <OptionList
+        lined={plain}
         multiple
         options={options}
         selected={selectedIds}
@@ -177,7 +180,7 @@ export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedI
           ? [
               {
                 key: 'new',
-                label: (query) => (query ? (findLabelClash(tags, query) ? null : `Create “${query}”`) : 'Create new label'),
+                label: (query) => (query ? (findLabelClash(tags, query) ? null : `Create “${query}”`) : plain ? 'New label' : 'Create new label'),
                 icon: Plus,
                 tone: 'primary',
                 onSelect: (query) => { startNew(query); setView('create'); },
@@ -354,6 +357,7 @@ export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedI
   return (
     <PickerShell
       bare
+      plain={plain && view === 'pick'}
       list={view === 'pick'}
       align={align}
       open={open}
@@ -364,7 +368,7 @@ export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedI
       sheetFooter={
         view === 'pick' ? (
           <Button variant="primary" onClick={() => setOpen(false)} className="h-11 w-full font-display">
-            {selectedIds.length ? `Done, ${selectedIds.length} selected` : 'Done'}
+            {!selectedIds.length ? 'Done' : plain ? `Done, ${selectedIds.length} ${selectedIds.length === 1 ? 'label' : 'labels'}` : `Done, ${selectedIds.length} selected`}
           </Button>
         ) : view === 'create' ? createButton : undefined
       }

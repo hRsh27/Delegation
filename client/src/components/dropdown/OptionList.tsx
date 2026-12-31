@@ -9,6 +9,8 @@ export interface ListOption {
   value: string;
   label: string;
   hint?: string;
+  /** A quiet word after the name, such as "Main person". */
+  note?: string;
   group?: string;
   keywords?: readonly string[];
   lead?: ReactNode;
@@ -38,6 +40,8 @@ interface OptionListProps {
   label?: string;
   /** Rows above the options, scrolling with them. */
   topActions?: ListAction[];
+  /** Tall rows split by hairlines with a tick on the chosen ones, as on the phone's reason sheets. */
+  lined?: boolean;
   /** Rows under the options, always in view. */
   actions?: ListAction[];
 }
@@ -51,7 +55,9 @@ const TYPEAHEAD_MS = 600;
 const MARK_CLASS = 'rounded-[3px] bg-primary-500/20 px-0.5 font-bold text-primary-800 dark:bg-primary-400/25 dark:text-primary-100';
 const ROW_CLASS = 'flex w-full min-h-11 items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-sm font-display leading-snug cursor-pointer outline-none select-none [-webkit-tap-highlight-color:transparent] pointer-fine:min-h-10';
 
-const ActionRow = ({ action, query }: { action: ListAction; query: string }) => {
+const LINED_ROW_CLASS = 'min-h-14 gap-3 rounded-none border-b border-border/50 px-0 pr-4 text-base';
+
+const ActionRow = ({ action, query, lined }: { action: ListAction; query: string; lined: boolean }) => {
   const label = typeof action.label === 'function' ? action.label(query) : action.label;
   if (!label) return null;
   const Icon = action.icon;
@@ -65,6 +71,7 @@ const ActionRow = ({ action, query }: { action: ListAction; query: string }) => 
         action.tone === 'primary'
           ? 'text-primary-700 dark:text-primary-300 hover:bg-primary-500/10 active:bg-primary-500/10'
           : 'text-text-muted hover:bg-surface-hover active:bg-surface-hover',
+        lined && 'min-h-12 rounded-none px-0 text-base font-medium',
       )}
     >
       {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
@@ -81,10 +88,11 @@ interface OptionRowProps {
   active: boolean;
   selected: boolean;
   multiple: boolean;
+  lined: boolean;
 }
 
 /** Holds no handlers of its own: the list answers for every row, so moving through it redraws two rows, not all of them. */
-const OptionRow = memo(({ id, index, option, terms, active, selected, multiple }: OptionRowProps) => {
+const OptionRow = memo(({ id, index, option, terms, active, selected, multiple, lined }: OptionRowProps) => {
   const via = matchedKeyword(option, terms);
   const nested = terms.length === 0 && option.nestedLabel;
   return (
@@ -101,16 +109,18 @@ const OptionRow = memo(({ id, index, option, terms, active, selected, multiple }
         selected ? 'bg-primary-500/10 font-semibold text-primary-800 dark:text-primary-200' : 'text-text pointer-fine:data-active:bg-surface-hover',
         selected && 'pointer-fine:data-active:bg-primary-500/18',
         !option.value && !selected && 'text-text-muted',
+        lined && LINED_ROW_CLASS,
+        lined && (selected ? 'bg-transparent text-text dark:text-text' : 'font-normal'),
       )}
     >
       {nested && <span aria-hidden className="ml-3 h-3 w-2.5 shrink-0 self-start mt-2 rounded-bl-md border-b border-l border-border-hover" />}
       {option.lead}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="line-clamp-2 break-words">{nested || highlightTerms(option.label, terms, MARK_CLASS)}</span>
+        <span className="line-clamp-2 break-words">{nested || highlightTerms(option.label, terms, MARK_CLASS)}{option.note && <span className="ml-2 t-meta font-medium text-text-muted">{option.note}</span>}</span>
         {option.hint && <span className="line-clamp-1 break-words t-meta font-medium text-text-secondary">{option.hint}</span>}
         {via && <span className="line-clamp-1 break-words t-meta font-normal text-text-muted">has {highlightTerms(via, terms, MARK_CLASS)}</span>}
       </span>
-      {multiple ? (
+      {multiple && !lined ? (
         <span
           aria-hidden
           className={cn(
@@ -121,7 +131,7 @@ const OptionRow = memo(({ id, index, option, terms, active, selected, multiple }
           <Check size={14} />
         </span>
       ) : (
-        selected && <Check className="size-4 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden />
+        selected && <Check className={cn('shrink-0 text-primary-600 dark:text-primary-300', lined ? 'size-5' : 'size-4')} aria-hidden />
       )}
     </li>
   );
@@ -133,7 +143,7 @@ OptionRow.displayName = 'OptionRow';
  * that is a bounded flex column, which `PickerShell list` is.
  */
 export const OptionList = ({
-  options, selected, onToggle, multiple = false, searchable, searchPlaceholder = 'Search…', emptyText = 'No options', isLoading = false, label, actions, topActions,
+  options, selected, onToggle, multiple = false, searchable, searchPlaceholder = 'Search…', emptyText = 'No options', isLoading = false, label, actions, topActions, lined = false,
 }: OptionListProps) => {
   const listId = useId();
   const [query, setQuery] = useState('');
@@ -235,7 +245,7 @@ export const OptionList = ({
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="search"
-            className="field-box pl-9 pr-10 border-border! shadow-none!"
+            className={cn('field-box pl-9 pr-10 shadow-none!', lined ? 'border-transparent! bg-coral-50 dark:bg-background' : 'border-border!')}
           />
           {query && (
             <button
@@ -251,8 +261,8 @@ export const OptionList = ({
         </div>
       )}
 
-      <div ref={scrollerRef} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar">
-        {!needle && topActions?.map((a) => <ActionRow key={a.key} action={a} query={needle} />)}
+      <div ref={scrollerRef} className={cn('relative min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar', lined && '-mr-4')}>
+        {!needle && topActions?.map((a) => <ActionRow key={a.key} action={a} query={needle} lined={lined} />)}
         <ul
           ref={listRef}
           id={listId}
@@ -267,7 +277,7 @@ export const OptionList = ({
           onMouseDown={(e) => { if (showSearch) e.preventDefault(); }}
           onMouseMove={(e) => { const i = indexAt(e); if (i >= 0 && i !== current) setActive(i); }}
           onClick={(e) => { const option = shown[indexAt(e)]; if (option) onToggle(option.value); }}
-          className="flex flex-col gap-0.5 outline-none"
+          className={cn('flex flex-col outline-none', !lined && 'gap-0.5')}
         >
           {isLoading ? (
             <li className="px-3 py-3 text-sm font-display text-text-muted">Loading…</li>
@@ -280,9 +290,9 @@ export const OptionList = ({
             shown.map((option, i) => (
               <Fragment key={option.value || '__empty__'}>
                 {option.group && option.group !== shown[i - 1]?.group && (
-                  <li role="presentation" className="sticky top-0 z-10 bg-surface px-3 pb-1 pt-2 t-meta font-display font-bold text-text-muted">{option.group}</li>
+                  <li role="presentation" className={cn('sticky top-0 z-10 bg-surface pb-1 pt-2 t-meta font-display font-bold text-text-muted', !lined && 'px-3')}>{option.group}</li>
                 )}
-                <OptionRow id={rowId(i)} index={i} option={option} terms={terms} active={i === current} selected={chosen.has(option.value)} multiple={multiple} />
+                <OptionRow id={rowId(i)} index={i} option={option} terms={terms} active={i === current} selected={chosen.has(option.value)} multiple={multiple} lined={lined} />
               </Fragment>
             ))
           )}
@@ -291,8 +301,8 @@ export const OptionList = ({
       </div>
 
       {actions && actions.length > 0 && (
-        <div className="shrink-0 border-t border-border/60 pt-1.5 empty:hidden">
-          {actions.map((a) => <ActionRow key={a.key} action={a} query={needle} />)}
+        <div className={cn('shrink-0 empty:hidden', !lined && 'border-t border-border/60 pt-1.5')}>
+          {actions.map((a) => <ActionRow key={a.key} action={a} query={needle} lined={lined} />)}
         </div>
       )}
     </div>

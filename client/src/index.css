@@ -904,6 +904,13 @@ body { pointer-events: auto !important; }
   max-height: var(--sheet-room, 92dvh);
 }
 
+/* A full page starts at the top of the screen, so it fills the 8px a bottom sheet leaves open above itself. */
+@media (max-width: 639px) {
+  :root[data-keyboard='open'] [data-slot='sheet-content'][data-full-page] {
+    max-height: calc(var(--sheet-room, 100dvh) + 8px);
+  }
+}
+
 /* Room for the field's own label and hint around it. */
 :is([data-slot='dialog-content'], [data-slot='sheet-content']) :is(input, textarea) {
   scroll-margin-block: 3rem;
