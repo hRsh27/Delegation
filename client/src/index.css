@@ -783,19 +783,14 @@ button, a, summary, [role="button"], [role="tab"] {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: 160ms;
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-}
+/* Opening a popup sets both of these on the body. Passed down, they made the browser restyle the whole page each time.
+   Every popup that blocks the page has a backdrop over it, so the page does not need to be switched off as well. */
+@property --removed-body-scroll-bar-size { syntax: '*'; inherits: false; }
+body { pointer-events: auto !important; }
 
 /* Phones: the old page slides out as the new one slides in, while the header and bottom bar stay put and keep taking taps.
    `lib/pageSlide.ts` sets data-page-slide; without it nothing is captured and the page simply changes. */
-@media (max-width: 767px) {
-  :root { view-transition-name: none; }
-}
+:root { view-transition-name: none; }
 
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
   :root[data-page-slide] {

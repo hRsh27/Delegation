@@ -117,7 +117,7 @@ const readSavedFilters = (userId?: string, lockCategory?: CategoryFilterKey): Pa
   }
 };
 
-export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle, emptyDescription }: TaskListProps = {}) => {
+export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle, emptyDescription }: TaskListProps) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
