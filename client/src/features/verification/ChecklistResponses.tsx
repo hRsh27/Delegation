@@ -4,10 +4,8 @@ import { ArrowLeft, Inbox } from 'lucide-react';
 import { Button, EmptyState, InlineError, Skeleton, SmoothCards, SmoothShow, ViewToggle } from '../../components';
 import { TableSkeleton } from '../../components/dataTable';
 import type { ApprovalBoardEntry, ApprovalResponse, ApprovalResponseStatus } from '../../api/checklistInstances';
-import { useAuth } from '../../context/AuthContext';
 import { useGoBack } from '../../lib/historyBack';
 import { cn } from '@/lib/utils';
-import { isHeadRole } from '../../lib/departmentHead';
 import { useOrgToday } from '../checklist/useOrgToday';
 import { entryKey } from '../checklist/storeBoard/groupStores';
 import { StoreSwitch } from '../checklist/storeBoard/StoreSwitch';
@@ -65,8 +63,6 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
   const [layout, setLayout] = useApprovalLayout('responses');
   const { stageRef, swapView } = useViewSwap(layout, setLayout);
   const today = useOrgToday();
-  const { user } = useAuth();
-  const isHead = isHeadRole(user?.role);
   const goBack = useGoBack('/checklists/approvals');
 
   const query = useApprovalResponsesQuery(definitionId, storeId, days, pill === 'all' ? undefined : pill);
@@ -90,8 +86,8 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
     if (!response) return 'approved';
     if (!heldIds.has(id) || !response.canDecide) return responseStateOf(response);
     if (sentBackIds.has(id)) return 'sent_back';
-    return isHead && response.approvalStage === 'HOD' ? 'with_pc' : 'approved';
-  }, [responseById, heldIds, sentBackIds, isHead]);
+    return 'approved';
+  }, [responseById, heldIds, sentBackIds]);
 
   const shown = useMemo(() => rows.filter(({ id }) => {
     if (pill === 'all') return true;

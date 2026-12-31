@@ -41,7 +41,7 @@ export const notifyChecklistAwaitingHead = async (instance: VerifiableChecklistI
   return notifyMany(headIds, {
     type: 'CHECKLIST_PENDING_VERIFICATION',
     title: `${await runTitleOf(instance)} waiting for you`,
-    message: `"${instance.title}" was submitted by your team. Approve it to send it on to PC, or send it back.`,
+    message: `"${instance.title}" was submitted by your team. Approve it or send it back.`,
     checklistInstanceId: instance._id.toString(),
   });
 }
