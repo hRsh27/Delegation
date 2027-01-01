@@ -3,6 +3,7 @@ import type { Task } from '../../../api/task';
 import { useNow } from '../../../lib/useNow';
 import { TicketDescription } from '../../tickets/detail/TicketDescription';
 import { PhoneAvatar } from './PhoneAvatar';
+import { PhoneSteps } from './PhoneSteps';
 import { PhoneStatusButton } from './PhoneStatusButton';
 import { phoneDue, phonePeople, phoneStatusOf } from './phoneTaskDisplay';
 
@@ -43,14 +44,7 @@ export const PhoneTaskSummary = ({ task, currentUserId, needsMyDecision, frontLi
       </div>
 
       {at >= 0 && !task.declinedAt && (
-        <ol aria-label="Steps" className="grid grid-cols-4 gap-1">
-          {STEPS.map((step, i) => (
-            <li key={step} aria-current={i === at ? 'step' : undefined} className="flex min-w-0 flex-col gap-1.5">
-              <span className={cn('h-1 rounded-full', i <= at ? 'bg-primary-600' : 'bg-border')} aria-hidden="true" />
-              <span className={cn('truncate text-xs', i === at ? 'font-semibold text-text' : 'text-text-light')}>{step}</span>
-            </li>
-          ))}
-        </ol>
+        <PhoneSteps steps={STEPS} at={at} />
       )}
     </section>
   );

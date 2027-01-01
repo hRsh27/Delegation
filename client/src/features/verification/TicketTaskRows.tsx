@@ -13,6 +13,14 @@ import { useReviewDraft } from './useReviewDraft';
 import type { ChecklistCorrection } from './decisionRequests';
 import type { PreviewChecklist } from './checklistSummary';
 import { cn } from '@/lib/utils';
+import { ReasonSheet } from '../../components/reasonSheet';
+import { roughSpan } from '../../lib/duration';
+import { useIsPhone } from '../../lib/useMediaQuery';
+import { SEND_BACK_REASONS } from '../../lib/sendBackReasons';
+import { PhoneAvatar } from '../tasks/phone/PhoneAvatar';
+import { PhoneDecision, PhoneListRow } from '../tasks/phone/PhoneListRow';
+import { phoneStatusOf } from '../tasks/phone/phoneTaskDisplay';
+import { personName, phoneTicketStatus } from '../tickets/phone/phoneTicketDisplay';
 import { PhotoThumbs } from './PhotoThumbs';
 import { useTaskQuery } from '../tasks/hook';
 import { PRIORITY_CONFIG, ticketCode } from '../tickets/ticketDisplay';
@@ -52,6 +60,8 @@ const HOUR_MS = 3_600_000;
 
 interface WaitingInfo {
   label: string;
+  /** The same time in plain words: "1 hour", never "<1 hour". */
+  span: string;
   title: string;
   tone: 'normal' | 'slow' | 'late';
 }
@@ -59,8 +69,9 @@ interface WaitingInfo {
 const waitingInfo = (sinceMs: number, now: number): WaitingInfo => {
   const hours = (now - sinceMs) / HOUR_MS;
   const label = formatWaiting(sinceMs, now);
-  if (hours >= 24) return { label, title: `Waiting ${label}, over 24h`, tone: 'late' };
-  return { label, title: `Waiting ${label}`, tone: hours >= 12 ? 'slow' : 'normal' };
+  const span = roughSpan(now - sinceMs);
+  if (hours >= 24) return { label, span, title: `Waiting ${label}, over 24h`, tone: 'late' };
+  return { label, span, title: `Waiting ${label}`, tone: hours >= 12 ? 'slow' : 'normal' };
 };
 
 const MAX_THUMBS = 4;
@@ -94,13 +105,14 @@ interface QueueRowProps {
   onWarm?: () => void;
   compact?: boolean;
   /** Draw it like the Tickets and Delegation list cards (Team approvals) instead of the queue row. */
-  card?: { code: string; meta: string; pills: ReactNode };
+  card?: { code: string; meta: string; pills: ReactNode; phoneAvatar: ReactNode; doneBy?: string };
 }
 
 const WAIT_PILL: Record<WaitingInfo['tone'], WorkPillTone> = { normal: 'neutral', slow: 'warning', late: 'urgent' };
 
 const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting, facts, chips, note, evidence, onOpen, onApprove, approveLabel = 'Approve', onSendBack, rowId, correctionItems, workerNames, selection, expanded, onToggleExpanded, preview, summary, onWarm, compact = false, card }: QueueRowProps) => {
   const [raising, setRaising] = useState(false);
+  const isPhone = useIsPhone();
   const draft = useReviewDraft(rowId);
 
   const flagForCorrection = (itemId: string) => {
@@ -141,6 +153,35 @@ const QueueRow = ({ raiseTicketFrom, raiseTicketPath, icon: Icon, title, waiting
       prefill={{ title: `Follow up: ${raiseTicketFrom}`.slice(0, 190), description: `Raised from the verification queue about "${raiseTicketFrom}".${raiseTicketPath ? ` Original: ${window.location.origin}${raiseTicketPath}` : ''}` }}
     />
   );
+
+  if (card && isPhone) {
+    return (
+      <>
+        <PhoneListRow
+          id={rowId}
+          title={title}
+          avatar={card.phoneAvatar}
+          onOpen={onOpen}
+          buttons={<PhoneDecision title={title} backLabel="Send back" onBack={startCorrection} onApprove={onApprove} />}
+        >
+          <span className="break-words">
+            {card.doneBy && `${card.doneBy} · `}<span className={cn('tabular-nums', waiting.tone === 'late' && 'font-semibold text-alert dark:text-danger')}>Finished {waiting.span} ago</span>
+          </span>
+        </PhoneListRow>
+        {hasChecklist || !draft.sending ? correctionDialog : (
+          <ReasonSheet
+            title="What needs fixing?"
+            description="The person working on it sees this."
+            reasons={SEND_BACK_REASONS}
+            placeholder="For example: the photo of the fixed counter is missing."
+            confirmLabel="Send back"
+            onCancel={() => draft.setSending(false)}
+            onConfirm={(note) => sendCorrection({ itemIds: [], note })}
+          />
+        )}
+      </>
+    );
+  }
 
   if (card) {
     return (
@@ -389,6 +430,8 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
   const stageLabel = ticket.departmentId ? (ticket.approvalStage === 'HOD' ? 'Head approves first' : ticket.hodApprovedAt ? 'Head approved, final check' : 'Final approval') : null;
   const card = !asCard ? undefined : {
     code: ticketCode(ticket.id),
+    phoneAvatar: <PhoneAvatar name={personName(ticket.assignee)} status={phoneTicketStatus(ticket)} />,
+    doneBy: personName(ticket.assignee),
     meta: [raisedByName ? `Sent by ${raisedByName}` : null, ticket.assignee ? `Handled by ${ticket.assignee.firstName}` : 'Nobody on it yet', departmentName].filter(Boolean).join(' • '),
     pills: (
       <>
@@ -460,6 +503,8 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
     : null;
   const card = !asCard ? undefined : {
     code: taskCode(task.id),
+    phoneAvatar: <PhoneAvatar name={personName(task.assigneePerson)} status={phoneStatusOf(task)} />,
+    doneBy: personName(task.assigneePerson),
     meta: [task.assigneePerson ? `Done by ${task.assigneePerson.firstName}` : null, departmentName, task.dueDate ? `Due ${shortDate(task.dueDate)}` : null].filter(Boolean).join(' • '),
     pills: (
       <>

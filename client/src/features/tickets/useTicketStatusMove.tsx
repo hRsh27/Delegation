@@ -3,12 +3,17 @@ import { toast } from 'sonner';
 import { TicketStatusRemarkDialog } from './TicketStatusRemarkDialog';
 import { useTicketStatusMoveMutation } from './hook';
 import { RESTRICTED_STATUSES, type Ticket, type RestrictedStatus } from '../../api/ticket';
+import { useIsPhone } from '../../lib/useMediaQuery';
+import { useStagedPhotos } from './useStagedPhotos';
 import { useAuth } from '../../context/AuthContext';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
 
 export const useTicketStatusMove = () => {
   const moveMutation = useTicketStatusMoveMutation();
   const { user } = useAuth();
+  const isPhone = useIsPhone();
+  const { payload, clear, ...staged } = useStagedPhotos();
+  const close = () => { setPendingMove(null); clear(); };
   const isVerifier = user?.role === 'ADMIN' || user?.role === 'PC';
   const [pendingMove, setPendingMove] = useState<{ ticket: Ticket; toStatus: RestrictedStatus } | null>(null);
 
@@ -49,11 +54,12 @@ export const useTicketStatusMove = () => {
       ticket={pendingMove.ticket}
       toStatus={pendingMove.toStatus}
       isSubmitting={moveMutation.isPending}
-      onCancel={() => setPendingMove(null)}
+      {...(isPhone ? staged : undefined)}
+      onCancel={close}
       onConfirm={(remark) => {
         moveMutation.mutate(
-          { id: pendingMove.ticket.id, payload: { status: pendingMove.toStatus, remark: remark || undefined } },
-          { onSuccess: () => setPendingMove(null) },
+          { id: pendingMove.ticket.id, payload: { status: pendingMove.toStatus, remark: remark || undefined, ...payload } },
+          { onSuccess: close },
         );
       }}
     />

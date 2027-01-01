@@ -7,7 +7,7 @@ import { PhoneFormGroup } from '../../tasks/phone/form/PhoneFormRow';
 import { PRIORITY_MAP } from '../../tasks/taskDisplay';
 import { dueLabel } from '../todoDate';
 import { TODO_IMPORT_COLUMNS, downloadTemplate, importNoteOf, warningsOf, type ImportDraft, type TodoImport } from '../useTodoImport';
-import { PhoneTodoFrame } from './PhoneTodoFrame';
+import { PhonePage } from '../../tasks/phone/PhonePage';
 
 const STEPS = ['Choose file', 'Check'];
 
@@ -54,7 +54,7 @@ export const PhoneTodoImport = ({ work, onClose }: { work: TodoImport; onClose: 
   };
 
   return (
-    <PhoneTodoFrame
+    <PhonePage
       title="Add from a file"
       description="Upload an Excel or CSV file. You check every row before anything is added."
       leave="close"
@@ -98,6 +98,6 @@ export const PhoneTodoImport = ({ work, onClose }: { work: TodoImport; onClose: 
           </section>
         </>
       )}
-    </PhoneTodoFrame>
+    </PhonePage>
   );
 };

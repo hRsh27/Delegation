@@ -9,26 +9,19 @@ import { Collapse, useConfirm } from '../../components';
 import {
   Trash2, Loader2, Check, CheckSquare, ChevronDown, Camera, RotateCcw, Image as ImageIcon, AlertCircle, MessageSquarePlus, CalendarDays, CircleCheck
 } from 'lucide-react';
-import {
-  useUpdateTaskChecklistItemMutation,
-  useUpdateTaskItemRemarksMutation,
-  useCompleteTaskChecklistItemMutation,
-  useDeleteTaskChecklistItemMutation,
-  useUploadTaskImagesMutation,
-  useDeleteTaskImageMutation,
-} from './hook';
 import { formatShortDate } from './cardFields';
-import type { TaskChecklistItem, CaptureMethod } from '../../api/taskChecklist';
+import type { CaptureMethod } from '../../api/taskChecklist';
+import type { ChecklistItemActions, WorkChecklistItem } from './checklistItemActions';
 import { errorMessage } from '../../lib/queryHelpers';
 import { useDoneTick } from '../../lib/useTick';
 import { IconChip } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 
 export const ChecklistItemRow = ({
-  item, taskId, isAdmin, canWork, asRow = false,
+  item, actions, isAdmin, canWork, asRow = false,
 }: {
-  item:     TaskChecklistItem;
-  taskId:   string;
+  item:     WorkChecklistItem;
+  actions:  ChecklistItemActions;
   isAdmin:  boolean;
   canWork:  boolean;
   /** A plain row on a phone: a tap opens the remark and photos under it. */
@@ -41,10 +34,7 @@ export const ChecklistItemRow = ({
   const [rowOpen, setRowOpen] = useState(false);
   const showTools = expanded || asRow;
 
-  const updateItem    = useUpdateTaskChecklistItemMutation(taskId);
-  const updateRemarks = useUpdateTaskItemRemarksMutation(taskId);
-  const completeItem  = useCompleteTaskChecklistItemMutation(taskId);
-  const deleteItem    = useDeleteTaskChecklistItemMutation(taskId);
+  const { updateItem, updateRemarks, completeItem, deleteItem, uploadImages, deleteImage } = actions;
   const canDelete     = useAuth().user?.role === 'ADMIN';
   const confirm = useConfirm();
   const askDelete = async () => {
@@ -57,8 +47,6 @@ export const ChecklistItemRow = ({
     });
     if (ok) deleteItem.mutate(item.id);
   };
-  const uploadImages  = useUploadTaskImagesMutation(taskId);
-  const deleteImage   = useDeleteTaskImageMutation(taskId);
 
   const images = item.images ?? [];
   const clearImages = passingPhotos(images);

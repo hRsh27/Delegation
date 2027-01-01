@@ -2,10 +2,10 @@ import { useRef, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { DETAIL_FOOTER_CLASS, DETAIL_SHEET_CLASS } from '../../../components/detailLayout';
-import { PhoneFormHeader } from '../../tasks/phone/form/PhoneFormHeader';
-import { PHONE_PAGE_TINT } from '../../tasks/phone/phoneTaskDisplay';
+import { PhoneFormHeader } from './form/PhoneFormHeader';
+import { PHONE_PAGE_TINT } from './phoneTaskDisplay';
 
-interface PhoneTodoFrameProps {
+interface PhonePageProps {
   title: string;
   description: string;
   leave: 'back' | 'close';
@@ -20,7 +20,7 @@ interface PhoneTodoFrameProps {
 }
 
 /** A full page over the list: a top bar, white groups on the tinted page, and one line of buttons. */
-export const PhoneTodoFrame = ({ title, description, leave, onLeave, typing, onTyping, action, footer, children }: PhoneTodoFrameProps) => {
+export const PhonePage = ({ title, description, leave, onLeave, typing, onTyping, action, footer, children }: PhonePageProps) => {
   const sheetRef = useRef<HTMLDivElement>(null);
   return (
     <Sheet open onOpenChange={(open) => { if (!open) onLeave(); }}>

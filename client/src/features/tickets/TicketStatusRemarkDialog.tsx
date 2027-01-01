@@ -3,8 +3,8 @@ import { LivePhotoTrigger } from '../checklist/instance/LivePhotoTrigger';
 import { Camera, ImageUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ReasonSheet } from '../../components/reasonSheet';
-import { StatusRemarkDialog } from '../../components/statusRemarkDialog';
 import { useIsPhone } from '../../lib/useMediaQuery';
+import { StatusRemarkDialog } from '../../components/statusRemarkDialog';
 import { TONE } from '../../components/activityTimeline/activityTones';
 import { StatusChip, type StatusChipStatus } from '../../components/statusChip';
 import { StatusPhotoThumbnail } from './detail/StatusPhotoThumbnail';
@@ -64,21 +64,27 @@ const HistoryPreview = ({ statusUpdates }: { statusUpdates: Ticket['statusUpdate
 const PHOTO_BUTTON_CLASS =
   'inline-flex items-center justify-center gap-1.5 t-meta font-display font-semibold px-3 h-9 pointer-coarse:h-11 rounded-lg border border-border text-text-secondary bg-surface hover:border-primary-400 hover:text-primary-700 cursor-pointer transition-colors duration-150 focus-within:ring-2 focus-within:ring-primary-500/40 [&_svg]:text-primary-600 dark:[&_svg]:text-primary-300';
 
-const PhotoAttachments = ({
-  photos, onAddPhotos, onRemovePhoto,
+const PLAIN_PHOTO_BUTTON_CLASS =
+  'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg pr-3 text-sm font-display font-semibold text-text-secondary outline-none transition-colors duration-150 ease-out active:text-text focus-within:ring-2 focus-within:ring-primary-500/40';
+
+export const PhotoAttachments = ({
+  photos, onAddPhotos, onRemovePhoto, plain = false,
 }: {
   photos: File[];
   onAddPhotos: (files: FileList | null, method: CaptureMethod) => void;
   onRemovePhoto: (index: number) => void;
+  /** Words without boxes, as on the phone's reason sheets. */
+  plain?: boolean;
 }) => {
   const liveOnly = useLiveOnlyAttachments();
+  const button = plain ? PLAIN_PHOTO_BUTTON_CLASS : PHOTO_BUTTON_CLASS;
   return (
     <div role="group" aria-label="Photos (optional)" className="flex flex-wrap items-center gap-2">
-      <LivePhotoTrigger className={PHOTO_BUTTON_CLASS} onFiles={(files) => onAddPhotos(files, 'LIVE')}>
+      <LivePhotoTrigger className={button} onFiles={(files) => onAddPhotos(files, 'LIVE')}>
         <Camera size={16} strokeWidth={2.25} />
-        <span>Camera</span>
+        <span>{plain ? 'Photo' : 'Camera'}</span>
       </LivePhotoTrigger>
-      {!liveOnly && <label className={PHOTO_BUTTON_CLASS}>
+      {!liveOnly && <label className={button}>
         <ImageUp size={16} strokeWidth={2.25} />
         <span>Gallery</span>
         <input
@@ -104,6 +110,9 @@ const PhotoAttachments = ({
 interface MoveCopy {
   title: string;
   description: string;
+  phoneDescription?: string;
+  /** The phone's row for typing it yourself. */
+  ownLabel?: string;
   confirmLabel: string;
   suggestions: string[];
   placeholder: string;
@@ -121,6 +130,8 @@ const moveCopy = (from: Ticket['status'], to: Ticket['status']): MoveCopy => {
   if (to === 'PENDING_APPROVAL') return {
     title: 'What was done?',
     description: 'It goes to PC for approval.',
+    phoneDescription: 'PC checks it next.',
+    ownLabel: 'Write your own',
     confirmLabel: HAND_IN_LABEL,
     suggestions: ['Fixed and checked', 'Part replaced', 'Work finished'],
     placeholder: 'e.g. Replaced the cable and printed a test page.',
@@ -148,39 +159,41 @@ export const TicketStatusRemarkDialog = ({
   photos, onAddPhotos, onRemovePhoto,
 }: TicketStatusRemarkDialogProps) => {
   const isPhone = useIsPhone();
-  const { suggestions, ...copy } = moveCopy(ticket.status, toStatus);
+  const { phoneDescription, ownLabel, ...copy } = moveCopy(ticket.status, toStatus);
   const attachments = photos && onAddPhotos && onRemovePhoto && (
-    <PhotoAttachments photos={photos} onAddPhotos={onAddPhotos} onRemovePhoto={onRemovePhoto} />
+    <PhotoAttachments plain={isPhone} photos={photos} onAddPhotos={onAddPhotos} onRemovePhoto={onRemovePhoto} />
   );
 
   if (isPhone) {
     return (
       <ReasonSheet
-        {...copy}
-        reasons={suggestions}
-        ownLabel={toStatus === 'PENDING_APPROVAL' ? 'Write your own' : undefined}
+        title={copy.title}
+        description={phoneDescription ?? copy.description}
+        reasons={copy.suggestions}
+        ownLabel={ownLabel}
+        placeholder={copy.placeholder}
+        confirmLabel={copy.confirmLabel}
+        optional={copy.optional}
         isSubmitting={isSubmitting}
-        dirty={!!photos?.length}
         attachments={attachments}
+        dirty={!!photos?.length}
         onCancel={onCancel}
         onConfirm={onConfirm}
       />
     );
   }
-
   return (
-    <StatusRemarkDialog
-      itemTitle={ticket.title}
-      from={chip(ticket.status)}
-      to={chip(toStatus)}
-      {...copy}
-      suggestions={suggestions}
-      onCancel={onCancel}
-      onConfirm={onConfirm}
-      isSubmitting={isSubmitting}
-      nested={nested}
-      attachments={attachments}
-      history={!!ticket.statusUpdates?.length && <HistoryPreview statusUpdates={ticket.statusUpdates} />}
-    />
+  <StatusRemarkDialog
+    itemTitle={ticket.title}
+    from={chip(ticket.status)}
+    to={chip(toStatus)}
+    {...copy}
+    onCancel={onCancel}
+    onConfirm={onConfirm}
+    isSubmitting={isSubmitting}
+    nested={nested}
+    attachments={attachments}
+    history={!!ticket.statusUpdates?.length && <HistoryPreview statusUpdates={ticket.statusUpdates} />}
+  />
   );
 };

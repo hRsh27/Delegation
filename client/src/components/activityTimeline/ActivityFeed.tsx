@@ -15,6 +15,7 @@ import { PRIORITY_CONFIG } from '../../features/tickets/ticketDisplay';
 import { type ActivityEntity, type ActivityEvent, type ActivityKind, type ActivitySummary } from '../../api/activity';
 import { Skeleton } from '../skeleton';
 import { activityQueryOptions } from './activityQuery';
+import { chipKey, dayLabel, groupByDay, timeLabel } from './activityWords';
 import { ChangeCompare } from './ChangeCompare';
 import { ENTRY_CLASS, NODE_CLASS, TONE, type ActivityTone } from './activityTones';
 
@@ -54,16 +55,6 @@ const FILTERS: readonly { value: Filter; label: string }[] = [
 
 const DAY = 86_400_000;
 
-const STATUS_ALIAS: Record<string, StatusChipStatus> = { done: 'completed', todo: 'open' };
-
-const chipKey = (label: string | null | undefined): StatusChipStatus | null => {
-  if (!label) return null;
-  const key = label.trim().toLowerCase().replace(/\s+/g, '_');
-  const alias = STATUS_ALIAS[key];
-  if (alias) return alias;
-  return getStatusChipMeta(key as StatusChipStatus) ? (key as StatusChipStatus) : null;
-};
-
 const Remark = ({ text }: { text: string }) => (
   <p className="rounded-lg bg-surface-hover/60 px-3 py-2 text-sm leading-relaxed text-text-secondary whitespace-pre-wrap break-words">{text}</p>
 );
@@ -91,19 +82,6 @@ const StatusStep = ({ from, to }: { from?: string | null; to: string }) => {
   );
 };
 
-const dayLabel = (date: Date) => {
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  const full = date
-    .toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) })
-    .replace(/,/g, '');
-  if (date.toDateString() === today.toDateString()) return { lead: 'Today', full };
-  if (date.toDateString() === yesterday.toDateString()) return { lead: 'Yesterday', full };
-  return { lead: null, full };
-};
-
-const timeLabel = (date: Date) => date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
 const shortDate = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/,/g, '') : 'No date';
 
@@ -124,18 +102,6 @@ const sentence = (e: ActivityEvent, thing: string) => {
     case 'declined': return `declined this ${thing}`;
     case 'reopened': return `reopened this ${thing}`;
   }
-};
-
-const groupByDay = (events: ActivityEvent[]) => {
-  const groups: { key: string; date: Date; events: ActivityEvent[] }[] = [];
-  for (const e of events) {
-    const date = new Date(e.at);
-    const key = date.toDateString();
-    const last = groups[groups.length - 1];
-    if (last?.key === key) last.events.push(e);
-    else groups.push({ key, date, events: [e] });
-  }
-  return groups;
 };
 
 const Detail = ({ e }: { e: ActivityEvent }) => {

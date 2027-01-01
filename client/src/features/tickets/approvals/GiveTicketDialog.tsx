@@ -3,6 +3,9 @@ import { UserPlus } from 'lucide-react';
 import { Button, Modal } from '../../../components';
 import { haptic } from '../../../lib/haptics';
 import { AssigneeField } from '../../assignees/AssigneeField';
+import { useIsPhone } from '../../../lib/useMediaQuery';
+import { PhoneChooseSheet } from '../../tasks/phone/form/PhoneChooseSheet';
+import { usePeopleOptions } from '../phone/usePeopleOptions';
 import { useAssignableUsersQuery } from '../hook';
 import type { Ticket } from '../../../api/ticket';
 
@@ -16,9 +19,12 @@ interface GiveTicketDialogProps {
 
 /** Picks the one person an unclaimed ticket goes to. They are told at once and claim it to start their clock. */
 export const GiveTicketDialog = ({ open, ticket, isPending, onCancel, onConfirm }: GiveTicketDialogProps) => {
+  const isPhone = useIsPhone();
   const [pickedId, setPickedId] = useState('');
   const { data: people, isLoading } = useAssignableUsersQuery(ticket.departmentId ?? undefined, undefined, undefined, open);
   const choices = people?.filter((p) => p.id !== ticket.assigneeId);
+
+  const options = usePeopleOptions(choices);
 
   const close = () => {
     if (!isPending) onCancel();
@@ -28,6 +34,23 @@ export const GiveTicketDialog = ({ open, ticket, isPending, onCancel, onConfirm 
     haptic('tap');
     onConfirm(pickedId);
   };
+
+  if (isPhone) {
+    return open && (
+      <PhoneChooseSheet
+        title="Who should do it?"
+        description="They get an alert. Their time starts when they claim it."
+        options={options}
+        searchPlaceholder="Search people"
+        emptyText="Nobody else is in this team yet"
+        isLoading={isLoading}
+        confirmLabel={(person) => (person ? `Give to ${choices?.find((p) => p.id === person.value)?.firstName ?? person.label}` : 'Choose a person')}
+        isPending={isPending}
+        onCancel={onCancel}
+        onConfirm={onConfirm}
+      />
+    );
+  }
 
   return (
     <Modal
