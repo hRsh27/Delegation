@@ -59,7 +59,7 @@ export const DepartmentCard = memo(({
   return (
     <div
       className={cn(
-        'group relative flex min-w-0 flex-col px-3 py-2.5 transition-colors duration-150 ease-out hover:bg-surface-hover/60 sm:gap-3 sm:rounded-xl sm:border sm:border-border/60 sm:bg-surface sm:p-3 sm:hover:border-primary-300 sm:dark:hover:border-primary-500/50',
+        'group relative flex min-w-0 flex-col px-3 py-2.5 transition-colors duration-150 ease-out hover:bg-surface-hover/60 sm:gap-3 sm:rounded-2xl sm:border sm:border-transparent sm:bg-surface sm:shadow-card sm:p-3 sm:hover:border-primary-300 sm:dark:hover:border-primary-500/50',
         busy && 'pointer-events-none opacity-60',
       )}
     >
@@ -105,8 +105,8 @@ export const DepartmentCard = memo(({
             onEdit={() => onEdit(department)}
             onDelete={onDelete ? () => onDelete(department) : undefined}
             isDeleting={isDeleting}
-            editLabel={`Edit ${department.name}`}
-            deleteLabel={`Delete ${department.name}`}
+            name={department.name}
+        noun="department"
             extraItems={[...(onAddSub ? [{ label: 'Add sub-department', icon: Network, onClick: () => onAddSub(department) }] : []), { label: department.isActive ? 'Deactivate' : 'Activate', icon: department.isActive ? CircleOff : CirclePower, onClick: () => onToggleActive(department) }]}
           />
         </div>

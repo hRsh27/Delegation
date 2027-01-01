@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { UserPlus } from 'lucide-react';
 import { Button, Modal } from '../../../components';
 import { haptic } from '../../../lib/haptics';
 import { AssigneeField } from '../../assignees/AssigneeField';
@@ -57,18 +56,15 @@ export const GiveTicketDialog = ({ open, ticket, isPending, onCancel, onConfirm 
       open={open}
       onClose={close}
       size="md"
-      closeButtonClassName="sm:hidden"
-      icon={<UserPlus className="size-5" />}
       title={ticket.assigneeId ? 'Give it to someone else' : 'Give it to someone'}
       description="They get an alert straight away. Their clock starts when they claim it."
-      hideDescriptionOnPhone
       footer={
-        <div className="flex w-full items-center justify-end gap-3">
-          <Button variant="outline" size="sm" onClick={close} disabled={isPending} className="hidden font-display sm:inline-flex">Cancel</Button>
-          <Button size="sm" onClick={confirm} isLoading={isPending} disabled={!pickedId} className="font-display max-sm:h-11 max-sm:w-full">
+        <>
+<Button variant="outline" onClick={close} disabled={isPending}>Cancel</Button>
+<Button onClick={confirm} isLoading={isPending} disabled={!pickedId}>
             Give ticket
           </Button>
-        </div>
+</>
       }
     >
       <div className="flex flex-col gap-4">

@@ -2,11 +2,9 @@ import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { ChevronDown, Hand, Plus, UserPlus } from 'lucide-react';
 import { PickerShell } from '../../components/dateTime/PickerShell';
 import { OptionList, type ListOption } from '../../components/dropdown/OptionList';
-import { Button } from '../../components/button';
-import { useMediaQuery } from '../../lib/useMediaQuery';
 import { avatarColorClass } from '../../lib/avatarColors';
 import { getInitials } from '../../lib/getInitials';
-import { FIELD_LABEL_CLASS, FIELD_CARD_CLASS } from '../tasks/taskFormFieldStyles';
+import { FIELD_LABEL_CLASS } from '../tasks/taskFormFieldStyles';
 import { useAuth } from '../../context/AuthContext';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
 import { UserForm } from '../admin/users/UserForm';
@@ -29,7 +27,7 @@ interface AssigneeFieldProps {
   allowCreate?: boolean;
   /** Offers to choose nobody as the first person, where that means something, such as anyone in the team. */
   nobody?: { label: string; hint: string };
-  /** The phone forms open the list from a row of their own, as a plain sheet. */
+  /** The phone forms open the list from a row of their own, as a fromRow sheet. */
   trigger?: ReactElement;
 }
 
@@ -58,7 +56,6 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
   const isAdmin = currentUser?.role === 'ADMIN';
   const showRoles = !!currentUser && !OWN_SCOPE_ROLES.includes(currentUser.role);
   const [isCreatingUser, setIsCreatingUser] = useState(false);
-  const isPhone = useMediaQuery('(max-width: 639px)');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [draftIds, setDraftIds] = useState<string[] | null>(null);
@@ -121,7 +118,7 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
       type="button"
       aria-label={pickerLabel}
       title="Change assignee"
-      className="group/assign flex w-full min-w-0 items-center gap-2 h-10 pointer-coarse:h-11 pl-1.5 pr-3 rounded-lg border border-border bg-surface text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 [-webkit-tap-highlight-color:transparent]"
+      className="field-frame group/assign flex w-full min-w-0 items-center gap-2 h-10 pointer-coarse:h-11 pl-1.5 pr-3 rounded-lg border border-border bg-surface text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 [-webkit-tap-highlight-color:transparent]"
     >
       {picked ? (
         <span className={`flex items-center justify-center size-7 rounded-full t-meta font-bold text-white shrink-0 ${avatarColorClass(nameOf(picked))}`} aria-hidden="true">
@@ -148,7 +145,7 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
       type="button"
       aria-label={pickerLabel}
       title={single ? 'Change assignee' : 'Add or remove people'}
-      className="group/assign flex w-full flex-wrap items-center gap-1.5 min-h-10 pointer-coarse:min-h-11 max-w-full min-w-0 rounded-lg border border-border bg-surface p-1 pr-3 text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 [-webkit-tap-highlight-color:transparent]"
+      className="field-frame group/assign flex w-full flex-wrap items-center gap-1.5 min-h-10 pointer-coarse:min-h-11 max-w-full min-w-0 rounded-lg border border-border bg-surface p-1 pr-3 text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 [-webkit-tap-highlight-color:transparent]"
     >
       {chips}
       {selectedUsers.length === 0 ? (
@@ -170,7 +167,7 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
     </button>
   );
 
-  const plain = !!trigger;
+  const fromRow = !!trigger;
 
   const sheetOptions: ListOption[] = orderedUsers.map((u) => {
     const name = nameOf(u);
@@ -178,9 +175,9 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
       value: u.id,
       label: name,
       hint: underName(u.occupation, !grouped && hintOf(u), showRoles && (isHead(u) ? 'Head' : !u.occupation && 'Team member'), sharedNames.has(u.id) && u.email),
-      note: plain && !single && activeIds.length > 1 && u.id === activeIds[0] ? 'Main person' : undefined,
+      note: fromRow && !single && activeIds.length > 1 && u.id === activeIds[0] ? 'Main person' : undefined,
       group: grouped ? hintOf(u) ?? 'No department' : undefined,
-      lead: plain ? <PhoneAvatar name={name} /> : (
+      lead: fromRow ? <PhoneAvatar name={name} /> : (
         <span className={`flex items-center justify-center size-8 rounded-full t-meta font-bold text-white shrink-0 ${avatarColorClass(name)}`}>
           {getInitials(name)}
         </span>
@@ -204,17 +201,11 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
       open={sheetOpen}
       onOpenChange={onPickerOpenChange}
       trigger={trigger ?? triggerButton}
-      plain={plain}
-      subtitle={plain && !single ? 'The first person you tick is the main one.' : undefined}
+      subtitle={fromRow && !single ? 'The first person you tick is the main one.' : undefined}
       title={pickerTitle ?? (single ? 'Assign to' : 'Assign to (pick one or more)')}
-      sheetFooter={isPhone && !single && (
-        <Button variant="primary" onClick={() => onPickerOpenChange(false)} className="w-full h-11 font-display">
-          {!activeIds.length ? 'Done' : plain ? `Done, ${activeIds.length} ${activeIds.length === 1 ? 'person' : 'people'}` : `Done, ${activeIds.length} selected`}
-        </Button>
-      )}
+      done={!single}
     >
       <OptionList
-        lined={plain}
         multiple={!single}
         options={sheetOptions}
         selected={nobody && !activeIds.length ? [''] : activeIds}
@@ -243,7 +234,7 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
   if (trigger) return <>{picker}{createUser}</>;
 
   return (
-    <div className={`group/field flex w-full min-w-0 flex-col gap-1.5 ${FIELD_CARD_CLASS}`}>
+    <div className="group/field flex w-full min-w-0 flex-col gap-1.5">
       {!hideLabel && (
         <label className={FIELD_LABEL_CLASS}>
           {single ? 'Assignee' : 'Assignees'}

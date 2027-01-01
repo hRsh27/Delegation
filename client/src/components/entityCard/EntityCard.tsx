@@ -1,20 +1,10 @@
 import type { LucideIcon } from 'lucide-react';
 import { StateChip } from '../stateChip';
 import { Pencil, Copy, Trash2, MoreVertical } from 'lucide-react';
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { cn } from '@/lib/utils';
 import { Loader } from '../loaders/Loader';
 import { Switch } from '../switch';
 import { Dropdown, type DropdownAction } from '../dropdown';
-
-function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
-
-export const ENTITY_CARD_CLASS =
-  'group relative flex flex-col justify-between p-4 sm:p-5 bg-surface rounded-2xl border border-border/40 dark:border-t-white/10 transition-colors duration-150 hover:border-border-hover';
-
-export const PANEL_CLASS = 'bg-surface rounded-2xl border border-border/40 dark:border-t-white/10';
 
 interface EntityIconTileProps {
   icon: LucideIcon;
@@ -66,10 +56,11 @@ interface EntityCardActionsProps {
   onEdit: () => void;
   onDelete?: () => void;
   isDeleting: boolean;
-  editLabel: string;
-  deleteLabel?: string;
+  /** The one thing these act on, which heads the phone menu. */
+  name: string;
+  /** What it is, such as "store": the rows read "Edit store" and "Delete store". */
+  noun: string;
   onDuplicate?: () => void;
-  duplicateLabel?: string;
   extraItems?: DropdownAction[];
 }
 
@@ -85,6 +76,7 @@ interface CardMenuProps {
 export const CardMenu = ({ name, items, busy = false, disabled = false }: CardMenuProps) => (
   <Dropdown
     align="end"
+    title={name}
     items={items}
     trigger={
       <button
@@ -99,15 +91,15 @@ export const CardMenu = ({ name, items, busy = false, disabled = false }: CardMe
   />
 );
 
-export const EntityCardActions = ({ onEdit, onDelete, isDeleting, editLabel, deleteLabel, onDuplicate, duplicateLabel, extraItems = [] }: EntityCardActionsProps) => (
+export const EntityCardActions = ({ onEdit, onDelete, isDeleting, name, noun, onDuplicate, extraItems = [] }: EntityCardActionsProps) => (
   <CardMenu
-    name={editLabel}
+    name={name}
     busy={isDeleting}
     items={[
-      { label: editLabel, icon: Pencil, onClick: onEdit },
-      ...(onDuplicate ? [{ label: duplicateLabel ?? 'Duplicate', icon: Copy, onClick: onDuplicate }] : []),
+      { label: `Edit ${noun}`, icon: Pencil, onClick: onEdit },
+      ...(onDuplicate ? [{ label: 'Make a copy', icon: Copy, onClick: onDuplicate }] : []),
       ...extraItems,
-      ...(onDelete ? [{ label: deleteLabel ?? 'Delete', icon: Trash2, variant: 'destructive' as const, separatorBefore: true, onClick: onDelete }] : []),
+      ...(onDelete ? [{ label: `Delete ${noun}`, icon: Trash2, variant: 'destructive' as const, separatorBefore: true, onClick: onDelete }] : []),
     ]}
   />
 );

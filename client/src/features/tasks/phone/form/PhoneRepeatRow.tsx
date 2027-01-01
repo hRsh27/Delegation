@@ -1,5 +1,5 @@
 import { useState, type ComponentProps } from 'react';
-import { Button, Modal } from '../../../../components';
+import { Modal } from '../../../../components';
 import { RepeatPicker } from '../../recurrence/RepeatPicker';
 import type { RepeatPattern } from '../../recurrence/repeatDraft';
 import { PhoneFormRow } from './PhoneFormRow';
@@ -29,11 +29,6 @@ export const PhoneRepeatRow = (props: ComponentProps<typeof RepeatPicker>) => {
         open={open}
         onClose={() => setOpen(false)}
         title="Does it repeat?"
-        closeButtonClassName="sr-only focus-visible:not-sr-only"
-        headerClassName="border-b-0 px-4 pb-1"
-        bodyClassName="px-4 pt-0"
-        footerClassName="border-t-0 px-4"
-        footer={<Button size="lg" className="w-full font-display" onClick={() => setOpen(false)}>Done</Button>}
       >
         <RepeatPicker {...props} />
       </Modal>

@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
 import { Button, Modal } from '../../components';
 import { Collapse } from '../../components/collapse';
 import type { BulkCategoryChange, Category, CategoryPriority } from '../../api/categories';
-import { FormField } from '../admin/users/FormField';
+import { FormField } from '../../components/form';
 import { AssigneeField } from '../assignees/AssigneeField';
 import { DepartmentField } from '../departments/DepartmentField';
 import { useAssignableUsersQuery } from '../tickets/hook';
@@ -61,17 +60,15 @@ export const CategoryBulkForm = ({ categories, onClose, onDone }: CategoryBulkFo
     <Modal
       open
       onClose={onClose}
-      icon={<SlidersHorizontal className="size-5" />}
       title={`Edit ${count}`}
       description="Only what you change here is changed. The rest stays as it is on each one."
-      hideDescriptionOnPhone
       dirty={(changes > 0 || peopleMissing) && !update.isPending}
       draggable
       footer={
         <>
-          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={update.isPending} className="max-sm:h-11">Cancel</Button>
-          <Button type="button" variant="primary" size="sm" onClick={save} isLoading={update.isPending} disabled={changes === 0 || !!hoursError || peopleMissing} className="max-sm:h-11">Save changes</Button>
-        </>
+<Button type="button" variant="outline" onClick={onClose} disabled={update.isPending}>Cancel</Button>
+<Button type="button" variant="primary" onClick={save} isLoading={update.isPending} disabled={changes === 0 || !!hoursError || peopleMissing}>Save changes</Button>
+</>
       }
     >
       <div className="load-in flex flex-col gap-5">

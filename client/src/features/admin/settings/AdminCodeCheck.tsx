@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyRound, MailCheck } from 'lucide-react';
+import { MailCheck } from 'lucide-react';
 import { Button, Input, Modal } from '../../../components';
 import { notifyError } from '../../../lib/queryHelpers';
 import { settingApi } from '../../../api/settings';
@@ -39,17 +39,16 @@ export const AdminCodeCheck = ({ open, onCancel, onVerified }: AdminCodeCheckPro
     <Modal
       open={open}
       onClose={close}
-      icon={<KeyRound className="size-5" />}
       title="Check you can receive the code first"
       description="Admins will need a code from their email at every sign-in. Send yourself one now and type it back, so nobody gets locked out if email is not delivering."
       size="md"
       footer={
         <>
-          <Button type="button" variant="outline" size="sm" onClick={close} className="max-sm:h-11">Cancel</Button>
-          <Button type="button" variant="primary" size="sm" disabled={code.length !== CODE_LENGTH} onClick={() => onVerified(code)} className="max-sm:h-11">
+<Button type="button" variant="outline" onClick={close}>Cancel</Button>
+<Button type="button" variant="primary" disabled={code.length !== CODE_LENGTH} onClick={() => onVerified(code)}>
             Turn it on
           </Button>
-        </>
+</>
       }
     >
       <div className="flex flex-col gap-3">

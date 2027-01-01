@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Check, Minus, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ADMIN_AREA_ROLES } from '../../../api/auth';
-import { Button, InlineError, Modal, Skeleton } from '../../../components';
+import { InlineError, Modal, Skeleton } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { dayFromKey, longDayText, weekdayText } from '../../../lib/dayText';
 import { useHolidaysQuery } from '../../admin/holidays/hook';
@@ -12,10 +12,11 @@ import { FormChoices } from '../../workPage/form/FormFields';
 import type { DayState } from '../streakDay';
 import { StreakDaySheet } from '../StreakDaySheet';
 import {
-  GOAL_MAX, GOAL_MIN, GOAL_STEP, STREAK_KINDS, STREAK_LABEL,
-  daysFor, summariseStreak, useStreakDays, useStreakGoal, useStreakKind, type StreakKind,
+GOAL_MAX,GOAL_MIN,GOAL_STEP,STREAK_KINDS,STREAK_LABEL,
+daysFor,summariseStreak,useStreakDays,useStreakGoal,useStreakKind,type StreakKind,
 } from '../useStreak';
 import { streakWeeks, type StreakCell } from './streakWeeks';
+import { CARD_CLASS } from '@/components/card';
 
 const HISTORY_ROLES = new Set(['ADMIN', 'PC', 'MANAGER', 'SENIOR']);
 const WEEK_DAYS = 7;
@@ -171,7 +172,7 @@ export const StreakSection = ({ full }: StreakSectionProps) => {
       {pending && <Skeleton className={cn('rounded-2xl', full ? 'h-96' : 'h-32')} />}
       {failed && <InlineError message="Couldn't load your streak." onRetry={streak.retry} />}
       {!pending && !failed && (
-        <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
+        <div className={cn(CARD_CLASS, 'flex flex-col gap-3 p-4')}>
           {!hasData && <p className="text-sm text-text-muted">Your streak starts with your first finished work.</p>}
           {hasData && <StreakFigure streak={streak} withBest={full} />}
           {hasData && (full ? <StreakWeeks streak={streak} onOpen={setDayIndex} /> : <WeekCircles cells={cells.slice(end - WEEK_DAYS, end)} />)}
@@ -182,11 +183,6 @@ export const StreakSection = ({ full }: StreakSectionProps) => {
         onClose={() => setWeeksOpen(false)}
         title={`${dayCount(streak.current)} at ${streak.goal}% or more`}
         description={`Best so far: ${dayCount(streak.best)}.`}
-        closeButtonClassName="max-sm:sr-only max-sm:focus-visible:not-sr-only"
-        headerClassName="border-b-0 pb-2"
-        bodyClassName="pt-1"
-        footerClassName="border-t-0 max-sm:hidden"
-        footer={<Button onClick={() => setWeeksOpen(false)} className="font-display">Done</Button>}
       >
         <StreakWeeks streak={streak} onOpen={setDayIndex} />
       </Modal>

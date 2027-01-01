@@ -1,13 +1,11 @@
-import { useRef, type ReactNode } from 'react';
-import { SheetGrabHandle } from '@/components/sheetGrabHandle';
+import { type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, BarChart3, BellRing, CalendarClock, CheckCheck, CircleDot, ClipboardList, MessageCircle, Repeat, Ticket, X, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, BarChart3, BellRing, CalendarClock, CheckCheck, CircleDot, ClipboardList, MessageCircle, Repeat, Ticket, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../../components/ui/sheet';
+import { SidePanel } from '../../components/sidePanel';
 import { Button, DepartmentChip, IconChip, InlineError, NoticeBanner, RoleChip, Skeleton, StoreChip, BarFill } from '../../components';
 import { RadialGauge } from '../../components/radialGauge/RadialGauge';
-import { useIsMobile } from '../../lib/useMediaQuery';
 import { handleQueryRetry } from '../../lib/queryHelpers';
 import { ApiError } from '../../api/http';
 import { scoreApi } from '../../api/scores';
@@ -20,6 +18,7 @@ import { LevelAvatar, WeekDots } from './AttentionParts';
 import { LEVEL_LOOK, RUN_LOOK, agoLabel, deadlineLabel, levelOfDetail, pctText, remindedRecently, scoreBar, scoreTone, whatsAppLink } from './attentionDisplay';
 import { GOOD_FROM, FAIR_FROM } from '../../lib/scoreBands';
 import { useCanOpen, useIsReadOnlyViewer } from '../owner/useReadOnlyViewer';
+import { CARD_CLASS } from '@/components/card';
 
 const gaugeColor = (v: number | null | undefined) =>
   v === null || v === undefined ? 'var(--color-border-hover)' : v >= GOOD_FROM ? 'var(--color-success)' : v >= FAIR_FROM ? 'var(--color-warning)' : 'var(--color-danger)';
@@ -49,7 +48,7 @@ const Gauge = ({ value, label, caption }: { value: number | null | undefined; la
 );
 
 const MonthStat = ({ label, value }: { label: string; value: number | null | undefined }) => (
-  <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-border/60 bg-surface px-2 py-2.5 sm:px-3">
+  <div className={cn(CARD_CLASS, 'flex min-w-0 flex-col gap-1 px-2 py-2.5 sm:px-3')}>
     <span className="t-meta font-medium text-text-muted line-clamp-1">{label}</span>
     <span className={cn('t-stat font-display font-bold tabular-nums leading-none', scoreTone(value))}>{pctText(value)}</span>
     <span className="h-1 w-full overflow-hidden rounded-full bg-border/60">
@@ -71,7 +70,7 @@ const Section = ({ icon: Icon, title, aside, children }: { icon: LucideIcon; tit
   </section>
 );
 
-const ROW_BOX = 'flex items-center gap-3 min-h-14 rounded-xl border border-border/60 bg-surface px-3 py-2.5';
+const ROW_BOX = `${CARD_CLASS} flex min-h-14 items-center gap-3 border border-transparent px-4 py-2.5`;
 const ROW_LINK = `${ROW_BOX} outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-primary-300 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40`;
 
 const RowLink = ({ to, open, children }: { to: string; open: boolean; children: ReactNode }) =>
@@ -100,8 +99,6 @@ interface PersonAttentionSheetProps {
 }
 
 export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetProps) => {
-  const isMobile = useIsMobile();
-  const contentRef = useRef<HTMLDivElement>(null);
   const now = useNow();
   const today = useOrgToday();
   const monthFrom = `${today.slice(0, 8)}01`;
@@ -145,67 +142,83 @@ export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetPr
   const whatsApp = d?.phone ? whatsAppLink(d.phone, whatsAppText) : null;
 
   return (
-    <Sheet open={!!userId} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <SheetContent
-        ref={contentRef}
-        side={isMobile ? 'bottom' : 'right'}
-        showCloseButton={false}
-        className={cn(
-          'p-0 flex flex-col overflow-clip font-sans shadow-none gap-0',
-          isMobile ? 'max-h-[92dvh] rounded-t-2xl' : 'w-full sm:max-w-[520px] h-full',
-        )}
-      >
-        <SheetTitle className="sr-only">{d?.name ?? 'Person'}</SheetTitle>
-        <SheetDescription className="sr-only">Live view of today's checklists, scores and open work.</SheetDescription>
-
-        {isMobile && <SheetGrabHandle targetRef={contentRef} onClose={onClose} />}
-
-        <header className="flex items-start gap-3 border-b border-border/60 px-4 pt-3 pb-3 sm:px-6 sm:pt-5 sm:pb-4">
-          {d ? (
-            <>
-              <LevelAvatar name={d.name} src={d.avatarUrl} level={level} size="lg" />
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <p className="t-section font-display font-bold text-text leading-tight line-clamp-2">{d.name}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  <RoleChip role={d.role as Role} />
-                  {d.departmentName && <DepartmentChip name={d.departmentName} />}
-                  {d.storeName && <StoreChip name={d.storeName} />}
-                </div>
-                <p className="flex items-center gap-1.5 t-meta font-medium text-text-muted">
-                  <span className="relative flex size-2">
-                    <span className="absolute inline-flex size-full rounded-full bg-success opacity-60 animate-ping motion-reduce:animate-none" />
-                    <span className="relative inline-flex size-2 rounded-full bg-success" />
-                  </span>
-                  Live, updated {agoLabel(new Date(detail.dataUpdatedAt || now).toISOString(), now)}
-                </p>
-              </div>
-            </>
-          ) : (
-            <div className="flex-1" />
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="-mr-2 -mt-1 flex size-11 shrink-0 items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer"
-          >
-            <X className="size-5" aria-hidden />
-          </button>
-        </header>
-
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+    <SidePanel
+      open={!!userId}
+      onClose={onClose}
+      title={d?.name ?? 'Person'}
+      description={d && (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="relative flex size-2">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:animate-none" />
+            <span className="relative inline-flex size-2 rounded-full bg-success" />
+          </span>
+          Live, updated {agoLabel(new Date(detail.dataUpdatedAt || now).toISOString(), now)}
+        </span>
+      )}
+      lead={d && (
+        <div className="flex flex-col items-center gap-2">
+          <LevelAvatar name={d.name} src={d.avatarUrl} level={level} size="lg" />
+          <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
+            <RoleChip role={d.role as Role} />
+            {d.departmentName && <DepartmentChip name={d.departmentName} />}
+            {d.storeName && <StoreChip name={d.storeName} />}
+          </div>
+        </div>
+      )}
+      footer={d && (
+        <>
+            {!readOnly && (
+              <Button
+                type="button"
+                variant="primary"
+               
+                className="flex-1"
+                onClick={() => remind.mutate([d.userId])}
+                isLoading={remind.isPending}
+                isSuccess={remind.isSuccess}
+                disabled={recently || !d.isActive}
+              >
+                <BellRing className="size-4" aria-hidden />
+                <span className="truncate">{recently && d.lastRemindedAt ? `Reminded ${agoLabel(d.lastRemindedAt, now)}` : 'Send reminder'}</span>
+              </Button>
+            )}
+            {readOnly && <span className="min-w-0 flex-1 t-meta font-medium text-text-muted">View only</span>}
+            {whatsApp && !readOnly && (
+              <a
+                href={whatsApp}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`WhatsApp ${firstName}`}
+                className="inline-flex h-11 min-w-11 pointer-fine:h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border bg-surface sm:px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-success/50 hover:text-success focus-visible:ring-2 focus-visible:ring-primary-500/40"
+              >
+                <MessageCircle className="size-4" aria-hidden />
+                <span className="max-sm:sr-only">WhatsApp</span>
+              </a>
+            )}
+            <Link
+              to={scoresHref('person', d.userId, d.name, monthFrom, today)}
+              viewTransition
+              aria-label="Full score"
+              className="inline-flex h-11 min-w-11 pointer-fine:h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border bg-surface sm:px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-primary-300 hover:text-primary-700 dark:hover:text-primary-300 focus-visible:ring-2 focus-visible:ring-primary-500/40"
+            >
+              <BarChart3 className="size-4" aria-hidden />
+              <span className="max-sm:sr-only">Full score</span>
+            </Link>
+        </>
+      )}
+    >
           {detail.isPending ? (
             <DetailSkeleton />
           ) : forbidden ? (
-            <div className="p-4 sm:p-6">
+            <div>
               <NoticeBanner tone="neutral" icon={AlertTriangle}>You can only open people in your own department.</NoticeBanner>
             </div>
           ) : detail.isError || !d ? (
-            <div className="p-4 sm:p-6">
+            <div>
               <InlineError message="Couldn't load this person." onRetry={() => void detail.refetch()} />
             </div>
           ) : (
-            <div className="flex flex-col gap-6 px-4 py-4 sm:px-6 sm:py-5">
+            <div className="flex flex-col gap-6">
               {level ? (
                 <div className={cn('flex items-start gap-3 rounded-xl border p-3.5', level === 'red' ? 'border-danger/30' : 'border-warning/30', LEVEL_LOOK[level].soft)}>
                   <AlertTriangle className={cn('size-5 shrink-0', LEVEL_LOOK[level].text)} aria-hidden />
@@ -317,50 +330,6 @@ export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetPr
               )}
             </div>
           )}
-        </div>
-
-        {d && (
-          <footer className="flex items-center gap-2 border-t border-border/60 bg-surface px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))] sm:px-6">
-            {!readOnly && (
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                className="h-11 min-w-0 flex-1 pointer-fine:h-10"
-                onClick={() => remind.mutate([d.userId])}
-                isLoading={remind.isPending}
-                isSuccess={remind.isSuccess}
-                disabled={recently || !d.isActive}
-              >
-                <BellRing className="size-4" aria-hidden />
-                <span className="truncate">{recently && d.lastRemindedAt ? `Reminded ${agoLabel(d.lastRemindedAt, now)}` : 'Send reminder'}</span>
-              </Button>
-            )}
-            {readOnly && <span className="min-w-0 flex-1 t-meta font-medium text-text-muted">View only</span>}
-            {whatsApp && !readOnly && (
-              <a
-                href={whatsApp}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`WhatsApp ${firstName}`}
-                className="inline-flex h-11 min-w-11 pointer-fine:h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface sm:px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-success/50 hover:text-success focus-visible:ring-2 focus-visible:ring-primary-500/40"
-              >
-                <MessageCircle className="size-4" aria-hidden />
-                <span className="max-sm:sr-only">WhatsApp</span>
-              </a>
-            )}
-            <Link
-              to={scoresHref('person', d.userId, d.name, monthFrom, today)}
-              viewTransition
-              aria-label="Full score"
-              className="inline-flex h-11 min-w-11 pointer-fine:h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface sm:px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-primary-300 hover:text-primary-700 dark:hover:text-primary-300 focus-visible:ring-2 focus-visible:ring-primary-500/40"
-            >
-              <BarChart3 className="size-4" aria-hidden />
-              <span className="max-sm:sr-only">Full score</span>
-            </Link>
-          </footer>
-        )}
-      </SheetContent>
-    </Sheet>
+    </SidePanel>
   );
 };

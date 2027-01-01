@@ -100,11 +100,11 @@ export const SettingSpreadPicker = ({ open, texts, targets, onClose, onApply }: 
       title="Choose questions"
       footer={
         <>
-          <Button variant="outline" onClick={close}>Cancel</Button>
-          <Button onClick={() => onApply(picked)} disabled={picked.size === 0} className="tabular-nums">
+<Button variant="outline" onClick={close}>Cancel</Button>
+<Button onClick={() => onApply(picked)} disabled={picked.size === 0}>
             {picked.size === 0 ? 'Apply' : `Apply to ${plural(picked.size, 'question')}`}
           </Button>
-        </>
+</>
       }
     >
       <PickList texts={texts} targets={targets} picked={picked} onPick={setPicked} />

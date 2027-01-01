@@ -7,7 +7,7 @@
 export const FLOATING_GAP = 6;
 export const FLOATING_EDGE = 12;
 
-export const FLOATING_SURFACE = 'z-[80] rounded-xl border border-border bg-surface outline-none';
+export const FLOATING_SURFACE = 'z-[80] rounded-2xl border border-transparent bg-surface shadow-float outline-none dark:border-border';
 
 /** Unfolds out of the side nearest its button and folds back into it, a little faster than it came. The keyframes are in `index.css`. */
 export const FLOATING_MOTION = 'float-motion';

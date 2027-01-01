@@ -7,6 +7,8 @@ import type { SpreadPlan } from './questionSettings';
 import { SettingChips } from './SettingChips';
 import { SettingSpreadPicker } from './SettingSpreadPicker';
 import type { SettingSpread } from './useSettingSpread';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -26,7 +28,7 @@ const PromptCard = ({ plan: { texts, targets }, onApply, onDismiss }: PromptCard
   };
 
   return (
-    <section aria-label="Use this setting on other questions" className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3 sm:p-4">
+    <section aria-label="Use this setting on other questions" className={cn(CARD_CLASS, 'flex flex-col gap-3 p-3 sm:p-4')}>
       <div className="flex items-start gap-2">
         <div role="status" className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="t-card font-display font-bold text-text">Use on other questions too?</p>

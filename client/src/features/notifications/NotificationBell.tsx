@@ -221,8 +221,8 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
         showCloseButton={false}
         ref={panelRef}
         onOpenAutoFocus={(e) => { e.preventDefault(); panelRef.current?.focus({ preventScroll: true }); }}
-        className="w-full sm:max-w-[400px] p-0 flex flex-col h-full overflow-clip font-sans shadow-none">
-        <SheetHeader className="flex flex-col gap-2.5 border-b border-border/60 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-left shrink-0">
+        className="overflow-clip p-0 sm:max-w-[400px]">
+        <SheetHeader className="flex flex-col gap-2.5 border-b border-border/60 px-4 pt-3 pb-3 text-left shrink-0">
           <SheetTitle className="sr-only">Notifications</SheetTitle>
           <SheetDescription className="sr-only">Updates about your delegations, tickets and checklists</SheetDescription>
           <div className="flex items-center gap-1">
@@ -243,7 +243,7 @@ export const NotificationBell = ({ tone = 'light', badgeRing = true, accent = fa
           <NotificationList notifications={notifications} isPending={isPending} isError={isError && notifications.length === 0} onRetry={() => void refetch()} filter={filter} onOpen={handleClick} onSwipeRead={(n) => { haptic('tap'); markRead.mutate(n.id); }} onMarkAllRead={(items) => { haptic('tap'); items.forEach((n) => markRead.mutate(n.id)); }} roomy />
         </div>
 
-        <div className="shrink-0 border-t border-border/60 px-4 py-2 pb-[max(0.5rem,var(--safe-bottom))]">
+        <div className="shrink-0 border-t border-border/60 px-4 py-2 ">
           <button
             type="button"
             onClick={() => { setOpen(false); navigate('/notifications'); }}

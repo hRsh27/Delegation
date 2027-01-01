@@ -1,4 +1,4 @@
-import { useConfirm } from '../../components/confirmDialog/ConfirmDialog';
+import { useConfirm } from '../../components/confirmDialog';
 import { useClearCompletedMutation } from './hook';
 import type { Todo } from '../../api/todos';
 
@@ -15,7 +15,6 @@ export const useClearCompleted = () => {
       description: 'They leave your list. You can undo right after.',
       confirmLabel: 'Clear',
       variant: 'danger',
-      plain: true,
     });
     if (ok) clearMut.mutate(batch.map((t) => t.id));
   };

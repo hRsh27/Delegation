@@ -73,9 +73,9 @@ export const WeekdayPicker = ({
             disabled={disabled}
             onClick={() => toggle(d.value)}
             className={cn(
-              'flex min-h-11 min-w-0 items-center justify-center rounded-lg border t-meta font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 ease-out cursor-pointer select-none sm:min-h-10',
+              'flex min-h-11 min-w-0 items-center justify-center rounded-full border t-meta font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 ease-out cursor-pointer select-none sm:min-h-10',
               'outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50',
-              selected ? PICKED_TONE[tone] : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:text-text',
+              selected ? PICKED_TONE[tone] : 'border-transparent bg-background text-text-secondary hover:border-border-hover hover:text-text',
             )}
           >
             <span className="sm:hidden">{d.letter}</span>

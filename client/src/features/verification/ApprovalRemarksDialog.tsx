@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Camera, Check, CheckCircle2, Flag, Minus, X, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Camera, Check, Flag, Minus, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Modal } from '../../components';
 import { itemFlags } from '../checklist/instance/reviewFlags';
@@ -64,26 +64,17 @@ export const ApprovalRemarksDialog = ({ open, title, items, approveLabel, busy =
       open={open}
       onClose={close}
       size="2xl"
-      icon={<CheckCircle2 className="size-5" />}
       title={approveLabel}
       description={title}
-      contentClassName="max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none"
-      footer={
-        <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <p className="t-meta font-display text-text-muted">
-            {written.length === 0
-              ? 'Remarks are optional. Leave them blank to approve as it is.'
-              : `${written.length} ${written.length === 1 ? 'remark' : 'remarks'} will be saved with your approval.`}
-          </p>
-          <span className="flex items-center gap-2">
-            <Button variant="ghost" onClick={close} disabled={busy}>Cancel</Button>
-            <Button onClick={() => onConfirm(written)} isLoading={busy} variant="success">
-              {!busy && <Check size={16} strokeWidth={2.75} aria-hidden />}
-              {approveLabel}
-            </Button>
-          </span>
-        </div>
-      }
+      footerNote={written.length === 0
+        ? 'Remarks are optional. Leave them blank to approve as it is.'
+        : `${written.length} ${written.length === 1 ? 'remark' : 'remarks'} will be saved with your approval.`}
+      footer={(
+        <>
+          <Button variant="outline" onClick={close} disabled={busy}>Cancel</Button>
+          <Button onClick={() => onConfirm(written)} isLoading={busy} variant="success">{approveLabel}</Button>
+        </>
+      )}
     >
       <div className="flex flex-col gap-3">
         <p className="flex flex-wrap items-center gap-x-2 t-meta font-display font-semibold text-text-secondary">

@@ -24,7 +24,6 @@ export const PhoneChecklist = <T extends { id: string; isDone: boolean }>({ titl
       confirmLabel: 'Delete',
       cancelLabel: 'Keep it',
       variant: 'danger',
-      plain: true,
     });
     if (ok) onDelete?.();
   };

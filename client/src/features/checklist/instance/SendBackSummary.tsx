@@ -7,6 +7,7 @@ import { runNoun } from '../pointsScore';
 import { isInCorrectionRound, sentBackAtOf } from './correctionRound';
 import { isSendBackLocking } from './sendBackLock';
 import type { ChecklistInstance, ChecklistInstanceItem } from '../../../api/checklistInstances';
+import { CARD_CLASS } from '@/components/card';
 
 interface SendBackSummaryProps {
   instance: ChecklistInstance;
@@ -34,7 +35,7 @@ export const SendBackSummary = ({ instance, now, showLockNote, onGoTo }: SendBac
   const remark = instance.verificationNote?.trim();
 
   return (
-    <section aria-labelledby="send-back-heading" className="flex flex-col overflow-hidden rounded-2xl border border-danger/30 bg-surface">
+    <section aria-labelledby="send-back-heading" className={cn(CARD_CLASS, 'flex flex-col overflow-hidden border border-danger/30')}>
       <header className="flex items-start gap-3 border-b border-danger/15 bg-danger/[0.06] px-4 py-3.5 sm:px-5">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-danger text-white" aria-hidden="true">
           <CornerUpLeft size={18} strokeWidth={2.25} />

@@ -30,6 +30,8 @@ import type { Checklist, ChecklistItem, CaptureMethod } from '../../api/ticket';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../../components/ui/badge';
 import { useDoneTick } from '../../lib/useTick';
+import { CARD_CLASS, CARD_INSET_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface ChecklistPanelProps {
   ticketId: string;
@@ -73,11 +75,7 @@ const ItemRow = ({
   return (
     <div
       id={`ticket-item-${item.id}`}
-      className={`group/card flex flex-col gap-3 sm:gap-4 p-3.5 sm:p-5 rounded-xl border transition-all duration-200 min-w-0 ${
-        item.isDone
-          ? 'bg-surface-hover/40 border-border/60 opacity-80'
-          : 'bg-surface border-border hover:border-border-hover'
-      }`}
+      className={cn(CARD_CLASS, 'group/card flex min-w-0 flex-col gap-3 p-3.5 transition-opacity duration-200 sm:gap-4 sm:p-4', item.isDone && 'opacity-80')}
     >
       <div className="flex items-start gap-3 sm:gap-3">
         <span
@@ -195,13 +193,13 @@ const ItemRow = ({
 
             <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-2 flex-wrap">
               <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
-                <LivePhotoTrigger className="flex items-center justify-center gap-2 text-sm font-medium px-4 min-h-11 sm:min-h-9 rounded-lg border border-border text-text-secondary bg-surface hover:bg-surface-hover cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-border-hover" burst limit={photoRoom} onFiles={files => handleFiles(files, 'LIVE')}>
+                <LivePhotoTrigger className="flex items-center justify-center gap-2 text-sm font-medium px-4 min-h-11 sm:min-h-9 rounded-full border border-border text-text-secondary bg-surface hover:bg-surface-hover cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-border-hover" burst limit={photoRoom} onFiles={files => handleFiles(files, 'LIVE')}>
                   <Camera size={16} />
                   Camera
                 </LivePhotoTrigger>
 
                 {!item.requiresLivePhoto && (
-                  <label className="flex items-center justify-center gap-2 text-sm font-medium px-4 min-h-11 sm:min-h-9 rounded-lg border border-border text-text-secondary bg-surface hover:bg-surface-hover cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-border-hover">
+                  <label className="flex items-center justify-center gap-2 text-sm font-medium px-4 min-h-11 sm:min-h-9 rounded-full border border-border text-text-secondary bg-surface hover:bg-surface-hover cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-border-hover">
                     <ImageIcon size={16} />
                     Gallery
                     <input
@@ -219,7 +217,7 @@ const ItemRow = ({
                   type="button"
                   onClick={() => updateRemarks.mutate({ id: item.id, remarks })}
                   disabled={updateRemarks.isPending || !remarks.trim()}
-                  className="flex items-center justify-center gap-1.5 text-sm font-medium px-4 min-h-11 sm:min-h-9 rounded-lg text-text-secondary hover:text-text hover:bg-surface-hover cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-border-hover"
+                  className="flex items-center justify-center gap-1.5 text-sm font-medium px-4 min-h-11 sm:min-h-9 rounded-full text-text-secondary hover:text-text hover:bg-surface-hover cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-border-hover"
                 >
                   {updateRemarks.isPending && <Loader2 size={16} className="animate-spin" />}
                   Save note
@@ -229,7 +227,7 @@ const ItemRow = ({
                   type="button"
                   onClick={() => completeItem.mutate(item.id)}
                   disabled={completeItem.isPending}
-                  className="flex items-center justify-center gap-2 text-sm font-medium px-5 min-h-11 sm:min-h-9 rounded-lg bg-primary-600 text-white hover:bg-primary-700 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50"
+                  className="flex items-center justify-center gap-2 text-sm font-medium px-5 min-h-11 sm:min-h-9 rounded-full bg-primary-600 text-white hover:bg-primary-700 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50"
                 >
                   {completeItem.isPending ? <Loader2 size={16} className="animate-spin" /> : <CheckSquare size={16} />}
                   Mark done
@@ -270,11 +268,9 @@ const ChecklistBlock = ({
   };
 
   return (
-    <div data-tally-scope="" className={`rounded-xl border transition-colors duration-200 overflow-hidden ${
-      isComplete ? 'bg-surface-hover/40 border-border/60' : 'bg-surface border-border'
-    }`}>
+    <div data-tally-scope="" className={cn(CARD_INSET_CLASS, 'overflow-hidden rounded-2xl')}>
       <div
-        className={`group flex items-center justify-between gap-3 px-3 sm:px-5 py-2.5 sm:py-4 cursor-pointer transition-colors hover:bg-surface-hover/60 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-inset ${open ? 'border-b border-border/60' : ''}`}
+        className="group flex items-center justify-between gap-3 px-3 sm:px-5 py-2.5 sm:py-4 cursor-pointer transition-colors hover:bg-surface-hover/60 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-inset"
         onClick={toggle}
         onKeyDown={onToggleKeyDown}
         role="button"
@@ -315,9 +311,9 @@ const ChecklistBlock = ({
       </div>
 
       <Collapse open={open}>
-        <div className="flex flex-col gap-3 sm:gap-4 p-2.5 sm:p-4 bg-surface-hover/30">
+        <div className="flex flex-col gap-2 px-3 pt-1 pb-3">
           {checklist.items.length === 0 && (
-            <div className="p-6 sm:p-8 text-center text-sm font-medium text-text-muted bg-surface rounded-xl border-2 border-border">
+            <div className="p-6 sm:p-8 text-center text-sm font-medium text-text-muted rounded-2xl bg-surface">
               No items in this checklist yet.
             </div>
           )}

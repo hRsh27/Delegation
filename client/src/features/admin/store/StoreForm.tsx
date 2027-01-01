@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Building2, CalendarOff, ExternalLink, Hash, MapPin, Store as StoreIcon, Users } from 'lucide-react';
-import { Input, Button, Modal, InlineError, BadgeIconTile, WeekdayPicker, badgeTone, formatWeekdays } from '../../../components';
-import { useCreateStoreMutation, useUpdateStoreMutation, useUsersQuery } from '../hook';
-import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
+import { ExternalLink } from 'lucide-react';
+import { Input, Modal, InlineError, WeekdayPicker } from '../../../components';
+import { useCreateStoreMutation, useUpdateStoreMutation } from '../hook';
+import { useStoresQuery } from '../../tickets/hook';
 import { isDuplicateName } from '../orgCounts';
 import { useDiscardGuard } from '../useDiscardGuard';
 import { useFinePointer } from '../../../lib/useMediaQuery';
-import { FormField, FormPreview, FormSection } from '../users/FormField';
+import { FormField, FormGroup } from '../../../components/form';
 import type { Store } from '../../../api/stores';
 
 const buildStoreSchema = (existing: Store[] | undefined, ignoreId: string | undefined) =>
@@ -42,8 +42,6 @@ const suggestCode = (name: string, taken: Set<string>) => {
   return stem;
 };
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 interface StoreFormProps {
   onClose: () => void;
   store?: Store;
@@ -60,8 +58,6 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
   const mutation = isEditing ? updateMutation : createMutation;
 
   const { data: stores } = useStoresQuery();
-  const { data: departments } = useDepartmentsQuery();
-  const { data: users } = useUsersQuery();
   const schema = useMemo(() => buildStoreSchema(stores, store?.id), [stores, store?.id]);
   const takenCodes = useMemo(
     () => new Set((stores ?? []).filter((s) => s.id !== store?.id && s.code).map((s) => (s.code ?? '').toUpperCase())),
@@ -83,16 +79,13 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
     defaultValues: { name: store?.name || prefillName || '', code: initialCode, address: store?.address || '', weekOffDays: store?.weekOffDays ? [...store.weekOffDays] : [] },
   });
 
-  const [nameValue, codeValue, addressValue, weekOffValue] = useWatch({ control, name: ['name', 'code', 'address', 'weekOffDays'] });
+  const [codeValue, addressValue] = useWatch({ control, name: ['code', 'address'] });
   const codeIsSuggested = !isEditing && !!codeValue && codeValue === suggestedCode;
 
   const isPending = mutation.isPending;
   const requestClose = useDiscardGuard(isDirty, isPending, onClose);
 
-  const departmentCount = store ? (departments ?? []).filter((d) => d.storeId === store.id).length : 0;
-  const peopleCount = store ? (users ?? []).filter((u) => u.isActive && u.storeId === store.id).length : 0;
   const address = addressValue?.trim();
-  const previewTone = badgeTone(store?.id ?? 'new-store');
 
   const nameField = register('name', {
     onChange: (e: { target: { value: string } }) => {
@@ -119,54 +112,25 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
     }
   };
 
-  const footer = (
-    <>
-      <Button type="button" variant="outline" size="sm" onClick={requestClose} disabled={isPending}>
-        Cancel
-      </Button>
-      <Button type="submit" form="store-form" variant="primary" size="sm" isLoading={isPending}>
-        {isEditing ? 'Save changes' : 'Create store'}
-      </Button>
-    </>
-  );
-
   return (
-    <Modal hideDescriptionOnPhone
+    <Modal
       open
       onClose={requestClose}
-      icon={<StoreIcon className="w-5 h-5" />}
       title={isEditing ? 'Edit store' : 'New store'}
       description={isEditing ? "Update this store's name, code and address." : 'Add a place where checklists run.'}
-      footer={footer}
+      submit={{ label: isEditing ? 'Save' : 'Create', spokenLabel: isEditing ? 'Save changes' : 'Create store', form: 'store-form', isLoading: isPending }}
       draggable
     >
       <form id="store-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <fieldset disabled={isPending} className="load-in flex flex-col gap-5 disabled:opacity-60">
-          {(isEditing || !!nameValue?.trim()) && <FormPreview
-            tone={previewTone}
-            leadShape="square"
-            lead={<BadgeIconTile icon={StoreIcon} tone={previewTone} size="md" />}
-            title={nameValue?.trim() || 'New store'}
-            subtitle={address || 'No address yet'}
-            facts={[
-              !!codeValue?.trim() && { icon: Hash, label: codeValue.trim().toUpperCase() },
-              isEditing && { icon: Building2, label: plural(departmentCount, 'department', 'departments') },
-              isEditing && { icon: Users, label: plural(peopleCount, 'person', 'people') },
-              weekOffValue.length > 0 && { icon: CalendarOff, label: `Off ${formatWeekdays(weekOffValue)}` },
-            ]}
-          />}
 
-          <FormSection title="Basics" icon={StoreIcon} description="The name and code used across checklists.">
-            <Input id="name" label="Store name" icon={StoreIcon} placeholder="e.g. Karol Bagh" autoFocus={finePointer} error={errors.name?.message} {...nameField} />
-            <div className="flex flex-col gap-1">
-              <Input id="code" label="Code (optional)" icon={Hash} placeholder="e.g. KB01" autoCapitalize="characters" error={errors.code?.message} {...register('code')} />
-              {codeIsSuggested && <p className="t-meta font-display text-text-muted">Filled in from the name. Type over it to use your own.</p>}
-            </div>
-          </FormSection>
-
-          <FormSection title="Location" icon={MapPin} tone="bg-status-approve" description="Where the store is.">
-            <div className="flex flex-col gap-1.5">
-              <Input id="address" label="Address (optional)" icon={MapPin} placeholder="e.g. 12 Main Market, Karol Bagh" error={errors.address?.message} {...register('address')} />
+          <FormGroup>
+            <Input id="name" label="Store name" placeholder="e.g. Karol Bagh" autoFocus={finePointer} error={errors.name?.message} {...nameField} />
+            <FormField htmlFor="code" label="Code (optional)" hint={codeIsSuggested && 'Filled in from the name. Type over it to use your own.'}>
+              <Input id="code" placeholder="e.g. KB01" autoCapitalize="characters" error={errors.code?.message} {...register('code')} />
+            </FormField>
+            <FormField htmlFor="address" label="Address (optional)">
+              <Input id="address" placeholder="e.g. 12 Main Market, Karol Bagh" error={errors.address?.message} {...register('address')} />
               {address && (
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
@@ -178,11 +142,11 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
                   Check it on Google Maps
                 </a>
               )}
-            </div>
-          </FormSection>
+            </FormField>
+          </FormGroup>
 
-          <FormSection title="Week off" icon={CalendarOff} tone="bg-gold-deep" description="Days this store is closed for the team.">
-            <FormField label="Weekly days off" hint="For anyone here without a week off of their own." error={errors.weekOffDays?.message}>
+          <FormGroup>
+            <FormField stack label="Weekly days off" hint="For anyone here without a week off of their own." error={errors.weekOffDays?.message}>
               <Controller
                 control={control}
                 name="weekOffDays"
@@ -191,7 +155,7 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
                 )}
               />
             </FormField>
-          </FormSection>
+          </FormGroup>
         </fieldset>
 
         {mutation.isError && (

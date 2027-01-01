@@ -71,7 +71,6 @@ export const EventList = () => {
       confirmLabel: 'Delete',
       cancelLabel: 'Keep it',
       variant: 'danger',
-      plain: true,
     });
     if (ok) deleteEvent(event.id, { onSuccess: close });
   };

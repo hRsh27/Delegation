@@ -1,17 +1,17 @@
-import { useState, useRef, useEffect, useCallback, } from "react";
+import { useState, useRef, useEffect, useCallback,} from "react";
 import {
-    useAssignableUsersQuery,
-    useCreateSmartTaskMutation,
-    useParseSmartTaskMutation,
-    useCreateSmartTaskConversationMutation,
-    useUpdateSmartTaskConversationMutation,
-    useSmartTaskConversationsQuery,
-    useSmartTaskConversationQuery,
-    useDeleteAllSmartTaskConversationsMutation,
+useAssignableUsersQuery,
+useCreateSmartTaskMutation,
+useParseSmartTaskMutation,
+useCreateSmartTaskConversationMutation,
+useUpdateSmartTaskConversationMutation,
+useSmartTaskConversationsQuery,
+useSmartTaskConversationQuery,
+useDeleteAllSmartTaskConversationsMutation,
 } from "./hook";
 import { useDepartmentsQuery } from "../tickets/hook";
 import { toast } from "sonner";
-import { Calendar, MessageSquareText, Send, Bot, UserPlus, User as UserIcon, History as HistoryIcon, ArrowLeft, Inbox, Trash2 } from "lucide-react";
+import { Calendar, Send, Bot, UserPlus, User as UserIcon, History as HistoryIcon, ArrowLeft, Inbox, Trash2 } from "lucide-react";
 import { dayKey, keyToDate } from "../../lib/dayKey";
 import { formatShortDateTime } from "./cardFields";
 import { Button, DatePicker, Input, Modal, Textarea } from "@/components";
@@ -25,7 +25,7 @@ import { TaskFormDepartmentField } from "./TaskFormDepartmentField";
 import { TaskFormAssigneeField } from "./TaskFormAssigneeField";
 import { VoiceNoteRecorder } from "./VoiceNoteRecorder";
 import {
-    departmentChoices, levenshteinDistance, matchDepartments, matchPeople, mentionedPeople, personChoices, personName, type MatchChoice,
+departmentChoices,levenshteinDistance,matchDepartments,matchPeople,mentionedPeople,personChoices,personName,type MatchChoice,
 } from "./smartTaskMatch";
 import type { SmartTaskParseResult } from "@/api/task";
 import type { Department } from "@/api/departments";
@@ -669,9 +669,6 @@ export const SmartTaskModal = ({ onClose }: SmartTaskModalProps) => {
             size="xl"
             draggable
             contentClassName="accent-blue"
-            icon={
-                <MessageSquareText className="size-5 text-primary-600" />
-            }
             title="Smart add"
             description={
                 review
@@ -682,13 +679,7 @@ export const SmartTaskModal = ({ onClose }: SmartTaskModalProps) => {
                             ? "A past conversation. Read only."
                             : "Type in English or Hinglish. I'll fill in the details."
             }
-            footer={
-                review && !skipConfirmation && (
-                    <Button variant="primary" onClick={() => handleCreate()} isLoading={createMutation.isPending}>
-                        Create task
-                    </Button>
-                )
-            }
+            submit={review && !skipConfirmation ? { label: 'Create', spokenLabel: 'Create task', onClick: () => void handleCreate(), isLoading: createMutation.isPending } : undefined}
         >
             <div className="flex flex-col gap-4">
                 {!review && (

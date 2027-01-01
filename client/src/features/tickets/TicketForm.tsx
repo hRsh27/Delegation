@@ -7,12 +7,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlertCircle, Check, FileClock, Type, AlignLeft, Building2, Flag, Camera, Image as ImageIcon, Route, Clock, UserCheck, ShieldQuestion, ListTree, Lightbulb, X } from 'lucide-react';
+import { AlertCircle, FileClock, Camera, Image as ImageIcon, Route, Clock, UserCheck, ShieldQuestion, Lightbulb, X } from 'lucide-react';
 
 import { Button, Modal, Input, Combobox, ColorIconTile, DepartmentChip, IconChip, PriorityChip } from '../../components';
 import { useIsPhone } from '../../lib/useMediaQuery';
 import { cn } from '@/lib/utils';
-import { useConfirm } from '@/components/confirmDialog';
 import { leadsDepartment } from '../../lib/departmentHead';
 import { useCreateTicketMutation, useAssignableUsersQuery, useDepartmentsQuery, useDepartmentsWithHeadQuery } from './hook';
 import { hoursText } from '../settings/categoryChoices';
@@ -31,14 +30,16 @@ import { CategoryForm } from '../settings/CategoryForm';
 import { DepartmentForm } from '../admin/department/DepartmentForm';
 import { AssignmentModeToggle } from './form/AssignmentModeToggle';
 import { DueDateField } from './form/DueDateField';
-import { FormField, StepHeading } from './form/FormField';
+import { FormField } from '../../components/form';
+import { StepHeading } from './form/StepHeading';
 import { missingTicketFields } from './form/missingTicketFields';
 import { PhoneNewTicket } from './phone/form/PhoneNewTicket';
 import { ticketRoute } from './phone/phoneTicketDisplay';
 import { FormProgress } from './form/FormProgress';
 import { TicketPriorityChipPicker } from './form/TicketPriorityChipPicker';
 import { autoTitleFor } from './form/autoTitle';
-import { FORM_GRID_CLASS, FORM_PANEL_CLASS } from './form/formConstants';
+import { FORM_CARD_CLASS } from '../../components/form';
+import { FORM_GRID_CLASS } from './form/formConstants';
 import { formatClock12, formatDayMonthYear } from '../../lib/dateFormat';
 import { categoryIconOf } from '../../lib/labelIcons';
 import { hoursUntil, PRIORITY_CONFIG } from './ticketDisplay';
@@ -76,7 +77,6 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
   const { user } = useAuth();
   const isPhone = useIsPhone();
   const navigate = useNavigate();
-  const confirm = useConfirm();
   const isVerifier = user?.role === 'PC' || user?.role === 'ADMIN';
   const ownScopeOnly = !!user && OWN_SCOPE_ROLES.includes(user.role);
   const { data: departments } = useDepartmentsQuery();
@@ -431,43 +431,6 @@ Who is affected: `;
     onClose();
   };
 
-  const handleCancel = async () => {
-    if (dirty && !(await confirm({
-      title: 'Discard changes?',
-      description: 'What you entered here will be lost.',
-      confirmLabel: 'Discard',
-      cancelLabel: 'Keep editing',
-      variant: 'danger',
-    }))) return;
-    discard();
-  };
-
-  const footer = (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full gap-2 sm:gap-3">
-      {mutation.isError ? (
-        <p role="alert" className="flex items-start gap-1.5 t-meta font-medium font-display text-danger min-w-0">
-          <AlertCircle size={14} className="shrink-0 mt-0.5" aria-hidden />
-          <span className="min-w-0 break-words">{errorMessage(mutation.error, "Couldn't create the ticket. Try again.")}</span>
-        </p>
-      ) : (
-        <FormProgress control={control} subcategoryRequired={subcategoryRequired} showOnPhone={submitCount > 0} />
-      )}
-
-      <div className="flex items-center justify-end gap-2 sm:gap-3 shrink-0">
-        <Button type="button" variant="outline" size="sm" onClick={handleCancel} disabled={submitting} className="hidden sm:inline-flex font-display">
-          Cancel
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={() => void handleSaveDraft()} isLoading={saveDraft.isPending} disabled={submitting} className="max-sm:h-11 font-display">
-          {!saveDraft.isPending && <FileClock size={16} aria-hidden />}
-          {draft ? 'Update draft' : 'Save draft'}
-        </Button>
-        <Button type="submit" form="ticket-form" variant="primary" size="sm" isLoading={submitting} disabled={saveDraft.isPending || !modeChosen} className="max-sm:flex-1 max-sm:h-11 font-display">
-          {!submitting && <Check size={16} strokeWidth={2.5} />}
-          {submitting ? (photos.length ? 'Adding photos…' : 'Creating…') : 'Create ticket'}
-        </Button>
-      </div>
-    </div>
-  );
 
   const activeSubcategories = useMemo(() => (selectedCategory?.subcategories ?? []).filter((s) => s.isActive || s.id === subcategoryId), [selectedCategory, subcategoryId]);
   const selectedSubcategory = activeSubcategories.find((s) => s.id === subcategoryId) ?? null;
@@ -525,7 +488,6 @@ Who is affected: `;
     <div data-field="dueDate">
       <FormField
         label="Due"
-        icon={<Clock size={14} className="text-text-light" />}
         required={assignmentMode === 'MANUAL'}
         optional={assignmentMode === 'AUTO'}
         hint={assignmentMode === 'AUTO'
@@ -571,7 +533,6 @@ Who is affected: `;
     <div data-field="categoryId">
       <FormField
         label={label}
-        icon={<Route size={14} className="text-text-light" />}
         required={required}
         optional={!required}
         hint={hint}
@@ -620,7 +581,6 @@ Who is affected: `;
     <div data-field="subcategoryId">
       <FormField
         label="Subcategory"
-        icon={<ListTree size={14} className="text-text-light" />}
         required
         error={errors.subcategoryId?.message}
       >
@@ -648,7 +608,6 @@ Who is affected: `;
     <div data-field="departmentId">
       <FormField
         label="Department"
-        icon={<Building2 size={14} className="text-text-light" />}
         required
         error={errors.departmentId?.message}
       >
@@ -706,7 +665,6 @@ Who is affected: `;
                     <div data-field="assigneeId">
                       <FormField
                         label="Person"
-                        icon={<UserCheck size={14} className="text-text-light" />}
                         optional
                         hint={emptyTeamId && emptyTeamId === departmentId
                           ? 'Nobody is in this team yet, so this is optional. The ticket waits until someone is added.'
@@ -736,7 +694,7 @@ Who is affected: `;
             )}
 
               {assignmentMode === 'MANUAL' && (
-                <FormField label="Priority" icon={<Flag size={14} className="text-text-light" />}>
+                <FormField label="Priority">
                   <TicketPriorityChipPicker fullWidth value={priority} onChange={v => setValue('priority', v, { shouldDirty: true })} />
                 </FormField>
               )}
@@ -841,26 +799,38 @@ Who is affected: `;
       onClose={discard}
       dirty={dirty}
       size="2xl"
-      header={<div className="w-full sm:max-w-xs">{modeToggle}</div>}
+      header={<div className="w-64 max-w-full">{modeToggle}</div>}
       title={draft ? 'Finish draft ticket' : 'New ticket'}
       description="Pick how it is routed, then describe the problem."
-      footer={footer}
+      submit={{ label: 'Create', spokenLabel: 'Create ticket', form: 'ticket-form', isLoading: submitting, disabled: saveDraft.isPending || !modeChosen }}
+      footerNote={mutation.isError ? (
+        <p role="alert" className="flex items-start gap-1.5 font-medium text-danger">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span className="min-w-0 break-words">{errorMessage(mutation.error, "Couldn't create the ticket. Try again.")}</span>
+        </p>
+      ) : (
+        <FormProgress control={control} subcategoryRequired={subcategoryRequired} showOnPhone={submitCount > 0} />
+      )}
+      footer={(
+        <Button variant="outline" onClick={() => void handleSaveDraft()} isLoading={saveDraft.isPending} disabled={submitting}>
+          {!saveDraft.isPending && <FileClock aria-hidden />}
+          {draft ? 'Update draft' : 'Save draft'}
+        </Button>
+      )}
       contentClassName="h-[90dvh] sm:h-[min(90dvh,46rem)]"
-      bodyClassName="p-0 sm:p-0 overflow-y-auto"
+      bodyClassName="p-0"
     >
       <form
         ref={formRef}
         id="ticket-form"
         onSubmit={(e) => handleSubmit(onSubmit, onInvalid)(e)}
-        className={cn(FORM_GRID_CLASS, 'max-sm:pt-4 sm:pb-3 md:grid-cols-2 lg:grid-cols-2 lg:gap-6')}
+        className={cn(FORM_GRID_CLASS, 'md:grid-cols-2 lg:grid-cols-2')}
         noValidate
       >
-        <div className="flex min-w-0 flex-col gap-6">
-          {modeChosen && whereSection}
-        </div>
+        {modeChosen && <div className={FORM_CARD_CLASS}>{whereSection}</div>}
 
         {modeChosen && (
-          <div className={cn(FORM_PANEL_CLASS, 'gap-4')}>
+          <div className={FORM_CARD_CLASS}>
             <section className="flex min-w-0 flex-col gap-4" aria-label="What happened">
               <StepHeading step={2} title="What happened" />
 
@@ -868,7 +838,6 @@ Who is affected: `;
               <FormField
                 label="Title"
                 htmlFor="title"
-                icon={<Type size={14} className="text-text-light" />}
                 required
                 hint={assignmentMode === 'AUTO' && !categoryId ? 'Filled in when you pick a category. You can change it.' : undefined}
                 error={errors.title?.message}
@@ -885,7 +854,6 @@ Who is affected: `;
               <FormField
                 label="Description"
                 htmlFor="description"
-                icon={<AlignLeft size={14} className="text-text-light" />}
                 required={assignmentMode === 'MANUAL'}
                 optional={assignmentMode !== 'MANUAL'}
                 error={errors.description?.message}

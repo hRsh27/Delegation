@@ -44,8 +44,8 @@ export const CustomRoleCard = memo(({ role, isUpdating, isDeleting, onEdit, onDe
           onEdit={() => onEdit(role)}
           onDelete={() => onDelete(role)}
           isDeleting={isDeleting}
-          editLabel={`Edit ${role.name} role`}
-          deleteLabel={`Delete ${role.name} role`}
+          name={role.name}
+        noun="role"
           extraItems={[{ label: role.isActive ? 'Turn off' : 'Turn on', icon: role.isActive ? CircleOff : CirclePower, onClick: () => onToggleActive(role) }]}
         />
       }

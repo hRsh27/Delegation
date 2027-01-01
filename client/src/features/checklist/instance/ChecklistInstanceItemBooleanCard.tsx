@@ -1,14 +1,14 @@
 import { memo, useCallback, useContext, useId, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { haptic } from '../../../lib/haptics';
-import { AlertTriangle, Camera, Check, CircleSlash, ImageUp, MessageSquareText, Pencil, RotateCcw, TicketPlus, BellRing, X, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Camera, Check, CircleSlash, ImageUp, MessageSquareText, Pencil, RotateCcw, TicketPlus, BellRing, type LucideIcon } from 'lucide-react';
 import {
-  useSetChecklistInstanceItemDoneMutation,
-  useUploadChecklistInstanceImagesMutation,
-  useDeleteChecklistInstanceImageMutation,
+useSetChecklistInstanceItemDoneMutation,
+useUploadChecklistInstanceImagesMutation,
+useDeleteChecklistInstanceImageMutation,
 } from '../hook';
 import { Button, IconChip, Textarea } from '../../../components';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
+import { Modal } from '../../../components/modal';
 import { cn } from '@/lib/utils';
 import { ChecklistItemCardHeader } from './ChecklistItemCardHeader';
 import { ItemCardShell } from './ItemCardShell';
@@ -259,7 +259,6 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
   // An audit keeps all three answers in reach, so changing one never needs the answer cleared first.
   const canMarkNa = interactive && (audit || !item.isDone) && pendingAnswer === null && !setItemDone.isPending && item.allowNotApplicable !== false;
 
-  const pendingTone = pendingAnswer ? toneFor(accepted, pendingAnswer) : 'plain';
   const pendingLabel = pendingAnswer === 'NO' ? labels.no : labels.yes;
   const sheetTitle = needsReason
     ? (pendingAnswer === 'NO' ? (item.itemType === 'PASS_FAIL' ? "What made it fail?" : "What's not right?") : `Why is it ${pendingLabel}?`)
@@ -436,7 +435,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
               onClick={() => { haptic('tap'); if (na.needsReason) setNaOpen(true); else na.markNow(); }}
               aria-label={`Mark not applicable: ${item.label}`}
               title="Not applicable"
-              className="group flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-surface-hover/50 px-3 font-display text-sm font-semibold text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out hover:border-border-hover hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] sm:t-card pointer-coarse:min-h-11 [-webkit-tap-highlight-color:transparent]"
+              className="group flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border/60 bg-surface-hover/50 px-3 font-display text-sm font-semibold text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out hover:border-border-hover hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] sm:t-card pointer-coarse:min-h-11 [-webkit-tap-highlight-color:transparent]"
             >
               <CircleSlash size={14} aria-hidden className="shrink-0 text-text-light transition-colors duration-150 group-hover:text-text" />
               N/A
@@ -487,32 +486,26 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
         </div>
       )}
 
-      <Dialog open={pendingAnswer !== null} onOpenChange={(next) => { if (!next && !saving) cancelPending(); }}>
-        <DialogContent className="flex max-h-[90dvh] flex-col gap-4 sm:max-w-md" onOpenAutoFocus={(e) => { if (!needsReason) e.preventDefault(); }}>
-          <DialogHeader className="items-start text-left">
-            <span className={cn('flex size-11 items-center justify-center rounded-2xl text-white', pendingTone === 'bad' ? 'bg-danger' : pendingTone === 'good' ? 'bg-success-strong' : 'bg-primary-600')} aria-hidden="true">
-              {pendingAnswer === 'NO' ? <X size={20} strokeWidth={3} /> : <Check size={20} strokeWidth={3} />}
-            </span>
-            <DialogTitle className="text-lg">{sheetTitle}</DialogTitle>
-            <DialogDescription className="t-card font-medium text-text-secondary">{item.label}</DialogDescription>
-          </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto pt-2">{followUpBody}</div>
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" disabled={saving} onClick={cancelPending} className="pointer-coarse:h-12">Cancel</Button>
+      <Modal
+        open={pendingAnswer !== null}
+        onClose={() => { if (!saving) cancelPending(); }}
+        title={sheetTitle}
+        description={item.label}
+        footer={(
+          <>
+            <Button variant="outline" disabled={saving} onClick={cancelPending}>Cancel</Button>
             <Button
-              type="button"
-              variant="primary"
               disabled={!readyToSave || uploading}
               isLoading={saving}
               onClick={() => { if (pendingAnswer) commit(pendingAnswer, needsReason ? reasonDraft.trim() : undefined); }}
-              className="pointer-coarse:h-12"
             >
-              {!saving && <Check size={16} strokeWidth={2.75} aria-hidden="true" />}
               Save {pendingAnswer === 'NO' ? labels.no : labels.yes}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        )}
+      >
+        {followUpBody}
+      </Modal>
 
       {item.issueId && shownAnswer && !activeActions.includes('CREATE_ISSUE') && (
         <p className="flex items-start gap-1.5 t-meta font-display text-text-muted">

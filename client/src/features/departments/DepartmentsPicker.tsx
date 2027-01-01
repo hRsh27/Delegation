@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from '../../components/button';
 import { PickerShell } from '../../components/dateTime/PickerShell';
 import { OptionList } from '../../components/dropdown/OptionList';
 import { useDepartmentsQuery, useStoresQuery } from '../tickets/hook';
@@ -38,7 +37,7 @@ export const DepartmentsPicker = ({ id, title, selected, onChange, trigger }: De
           <ChevronDown className="size-4 shrink-0 text-text-muted transition-transform duration-150 group-aria-expanded:rotate-180" aria-hidden />
         </button>
       )}
-      sheetFooter={<Button variant="primary" onClick={() => setOpen(false)} className="h-11 w-full font-display">Done</Button>}
+      done
     >
       <OptionList
         multiple

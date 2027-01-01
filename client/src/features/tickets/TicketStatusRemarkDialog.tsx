@@ -62,7 +62,7 @@ const HistoryPreview = ({ statusUpdates }: { statusUpdates: Ticket['statusUpdate
 };
 
 const PHOTO_BUTTON_CLASS =
-  'inline-flex items-center justify-center gap-1.5 t-meta font-display font-semibold px-3 h-9 pointer-coarse:h-11 rounded-lg border border-border text-text-secondary bg-surface hover:border-primary-400 hover:text-primary-700 cursor-pointer transition-colors duration-150 focus-within:ring-2 focus-within:ring-primary-500/40 [&_svg]:text-primary-600 dark:[&_svg]:text-primary-300';
+  'inline-flex items-center justify-center gap-1.5 t-meta font-display font-semibold px-3 h-9 pointer-coarse:h-11 rounded-full border border-border text-text-secondary bg-surface hover:border-primary-400 hover:text-primary-700 cursor-pointer transition-colors duration-150 focus-within:ring-2 focus-within:ring-primary-500/40 [&_svg]:text-primary-600 dark:[&_svg]:text-primary-300';
 
 const PLAIN_PHOTO_BUTTON_CLASS =
   'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg pr-3 text-sm font-display font-semibold text-text-secondary outline-none transition-colors duration-150 ease-out active:text-text focus-within:ring-2 focus-within:ring-primary-500/40';

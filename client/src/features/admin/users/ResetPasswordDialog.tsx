@@ -1,4 +1,3 @@
-import { KeyRound } from 'lucide-react';
 import { Modal } from '../../../components';
 import type { AdminUser } from '../../../api/admin';
 import { ResetPasswordSection } from './PasswordPanels';
@@ -14,7 +13,6 @@ export const ResetPasswordDialog = ({ user, onClose }: ResetPasswordDialogProps)
     open
     onClose={onClose}
     size="md"
-    icon={<KeyRound className="w-5 h-5" />}
     title={`Reset password for ${fullName(user)}`}
     description="They will choose their own password the next time they sign in."
   >

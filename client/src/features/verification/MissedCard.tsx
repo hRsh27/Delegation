@@ -9,7 +9,7 @@ import { RECURRENCE_LABEL } from '../checklist/recurrenceRegistry';
 export const MissedCard = memo(function MissedCard({ run }: { run: MissedRun }) {
   const { id, title, storeName, assigneeNames, doneItems, totalItems, recurrence } = run;
   return (
-    <li className="relative flex min-w-0 flex-col gap-1 border-t border-border/50 p-3 transition-colors duration-150 ease-out pointer-fine:hover:bg-surface-hover/60 md:rounded-2xl md:border md:border-border/60 md:bg-surface pointer-fine:md:hover:border-border-hover pointer-fine:md:hover:bg-surface [contain-intrinsic-size:auto_6rem] [content-visibility:auto]">
+    <li className="relative flex min-w-0 flex-col gap-1 border-t border-border/50 p-3 transition-colors duration-150 ease-out pointer-fine:hover:bg-surface-hover/60 md:rounded-2xl md:border md:border-transparent md:bg-surface md:shadow-card pointer-fine:md:hover:border-border-hover pointer-fine:md:hover:bg-surface [contain-intrinsic-size:auto_6rem] [content-visibility:auto]">
       <Link
         viewTransition
         to={`/checklists/${id}`}

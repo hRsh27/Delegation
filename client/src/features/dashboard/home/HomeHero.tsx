@@ -10,6 +10,8 @@ import { useMyFocusChecklistsQuery } from '../../checklist/hook';
 import { usePcApprovalBuckets } from '../../pc/usePcApprovalBuckets';
 import type { PhoneStatus } from '../../tasks/phone/phoneTaskDisplay';
 import { RoundIcon } from '../../workPage/RecordDetail';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface HeroProps {
   icon: PhoneStatus['icon'];
@@ -23,7 +25,7 @@ interface HeroProps {
 const Hero = ({ icon, tone, title, line, action }: HeroProps) => {
   const navigate = useNavigate();
   return (
-    <section aria-label={title} className="flex min-h-18 items-center gap-3 rounded-2xl bg-surface p-3 sm:p-4">
+    <section aria-label={title} className={cn(CARD_CLASS, 'flex min-h-18 items-center gap-3 p-3 sm:p-4')}>
       <RoundIcon icon={icon} tone={tone} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <h2 className="text-base font-display font-semibold text-text">{title}</h2>

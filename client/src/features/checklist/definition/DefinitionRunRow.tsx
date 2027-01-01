@@ -6,6 +6,7 @@ import { formatDate, formatPeriodSpan, getInstanceView, type InstanceView } from
 import { isFinishedOnMarks } from '../pointsScore';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 import { BarFill } from '../../../components/progress';
+import { CARD_CLASS } from '@/components/card';
 
 type Tone = 'good' | 'info' | 'warn' | 'bad' | 'muted';
 
@@ -65,9 +66,9 @@ export const DefinitionRunRow = memo(function DefinitionRunRow({ instance, store
       to={`/checklists/${instance.id}`}
       viewTransition
       className={cn(
-        'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 rounded-xl border bg-surface p-3 outline-none',
+        CARD_CLASS, 'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 border p-3 outline-none',
         'transition-[border-color,transform,scale] duration-150 ease-out hover:border-border-hover active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
-        rule.tone === 'bad' ? 'border-danger/40' : 'border-border',
+        rule.tone === 'bad' ? 'border-danger/40' : 'border-transparent',
       )}
     >
       <span className="line-clamp-2 t-card font-display font-semibold leading-snug text-text">{storeName || formatPeriodSpan(instance)}</span>

@@ -5,8 +5,9 @@ import type { TaskPropertiesProps } from '../../TaskProperties';
 import { useLabelEdits, usePropertyEdits } from '../../taskPropertyEdits';
 import { PhoneDueRow } from './PhoneDueRow';
 import { PhoneFormPriority } from './PhoneFormPriority';
-import { PhoneFormGroup, PhoneFormRow } from './PhoneFormRow';
+import { PhoneFormRow } from './PhoneFormRow';
 import { LabelsValue, PeopleValue, TeamsValue } from './PhoneFormValues';
+import { RowGroup } from '../../../../components/form';
 
 type PhoneTaskFieldsProps = Omit<TaskPropertiesProps, 'editing' | 'currentUserId'>;
 
@@ -19,7 +20,7 @@ export const PhoneTaskFields = (props: PhoneTaskFieldsProps) => {
 
   return (
     <>
-      <PhoneFormGroup>
+      <RowGroup>
         {canAssign && canReassign && (
           <AssigneeField
             selectedIds={selectedIds}
@@ -45,21 +46,20 @@ export const PhoneTaskFields = (props: PhoneTaskFieldsProps) => {
           />
         )}
         {canEditDetails && <PhoneDueRow value={task.dueDate ? new Date(task.dueDate) : null} onChange={saveDue} />}
-      </PhoneFormGroup>
+      </RowGroup>
 
       {canEditDetails && (
         <>
           <PhoneFormPriority value={task.priority} onChange={(priority) => onUpdate({ priority })} />
-          <PhoneFormGroup>
+          <RowGroup>
             <LabelsDropdown
-              plain
               tags={labels.known}
               selectedIds={labels.ids}
               onChange={labels.change}
               canCreate={canCreateLabels}
               trigger={<PhoneFormRow label="Labels" placeholder="None" value={labels.ids.length > 0 && <LabelsValue tags={labels.ids.flatMap((id) => labels.known.find((t) => t.id === id) ?? [])} />} />}
             />
-          </PhoneFormGroup>
+          </RowGroup>
         </>
       )}
     </>

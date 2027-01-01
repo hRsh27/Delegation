@@ -15,6 +15,7 @@ import { fillByDay } from './fillToday';
 import { useWholeDays } from './useWholeDays';
 import { DayRing } from './rings/DayRing';
 import type { RingCounts } from './rings/ringView';
+import { CARD_CLASS } from '@/components/card';
 
 const LEGEND: readonly { look: ReturnType<typeof dayLookOf>; ring: RingCounts }[] = [
   { look: dayLookOf({ state: 'done', done: 1 }), ring: { filled: 1, pending: 0, missed: 0 } },
@@ -157,7 +158,7 @@ export const FillDayGrid = ({ data, people, totals, days, label, updating, onOpe
 
   return (
     <>
-      <div ref={scrollerRef} className="relative scroll-pl-36 scroll-pr-4 scroll-pt-14 overflow-auto sm:scroll-pl-64 sm:scroll-pr-56 overscroll-x-contain rounded-2xl border border-border/60 bg-surface custom-scrollbar sm:max-h-[min(72svh,56rem)]" aria-busy={updating}>
+      <div ref={scrollerRef} className={cn(CARD_CLASS, 'relative scroll-pl-36 scroll-pr-4 scroll-pt-14 overflow-auto sm:scroll-pl-64 sm:scroll-pr-56 overscroll-x-contain custom-scrollbar sm:max-h-[min(72svh,56rem)]')} aria-busy={updating}>
         <table className="w-max min-w-full border-collapse">
           <caption className="sr-only">Checklist fill by person, {label}</caption>
           <thead>

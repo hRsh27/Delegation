@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Users } from 'lucide-react';
-import { Button, Modal, PeopleChecklist, SmoothShow, Switch } from '../../../components';
+import { Modal, PeopleChecklist, SmoothShow, Switch } from '../../../components';
 import { underName } from '../../../components/userMultiSelect/people';
 import { usePickedPeople } from '../../../components/userMultiSelect/usePickedPeople';
 import type { DressTypeOverview } from '../../../api/dressTypes';
@@ -55,19 +54,12 @@ export const DressTypePeopleDialog = ({ type, types, onClose }: DressTypePeopleD
       onClose={onClose}
       dirty={changes > 0 && !saving}
       size="xl"
-      icon={<Users className="size-5" aria-hidden />}
       title={`People in ${type.name}`}
       description="Tick who is checked on this list."
       contentClassName="h-[90dvh] sm:h-[min(90dvh,44rem)]"
       bodyClassName="gap-3 overflow-clip"
-      footer={(
-        <div className="flex w-full items-center justify-between gap-3">
-          <span className="min-w-0 t-meta tabular-nums text-text-muted" aria-live="polite">{summary || `${picked.size} on this list`}</span>
-          <Button onClick={() => save({ id: type.id, join, leave, onlyHere }, { onSuccess: onClose })} disabled={changes === 0} isLoading={saving} className="shrink-0 max-sm:h-11">
-            Save people
-          </Button>
-        </div>
-      )}
+      submit={{ label: 'Save', spokenLabel: 'Save people', onClick: () => save({ id: type.id, join, leave, onlyHere }, { onSuccess: onClose }), disabled: changes === 0, isLoading: saving }}
+      footerNote={<span className="tabular-nums" aria-live="polite">{summary || `${picked.size} on this list`}</span>}
     >
       <div className="flex min-h-0 flex-1 flex-col">
         <PeopleChecklist

@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Flag, ArrowUpDown, FileSpreadsheet, Plus } from 'lucide-react';
+import { FileSpreadsheet, Plus } from 'lucide-react';
 import { AppliedFilters, Fab, SearchField, SlidingTabs, PageBackButton, ViewToggle, type AppliedFilter } from '../../components';
 import { CreateButton } from '../../components/createButton';
 import { useAuth } from '@/context/AuthContext';
 import { CreatedRangeBanner, CreatedRangePicker } from '../../components/createdRangeBanner';
 import { useCreatedRange, useDueRange } from '../../lib/createdRange';
 import {
-  OptionsSheet, OptionSection, OptionSegmented, ChoiceChip, ChoiceIcon, ChoiceWrap, ChoiceClear,
+OptionsSheet,OptionSection,OptionSegmented,ChoiceChip,ChoiceIcon,ChoiceWrap,ChoiceClear,
 } from '../../components/optionsSheet';
 import { PRIORITY_MAP } from '../tasks/taskDisplay';
 import { TodoList } from './TodoList';
@@ -207,7 +207,7 @@ export const TodoPage = () => {
               triggerLabel="Filter"
               iconOnly
             >
-              <OptionSection icon={Flag} label="Priority" aside={priority !== 'all' && <ChoiceClear onClick={() => setPriority('all')} />}>
+              <OptionSection label="Priority" aside={priority !== 'all' && <ChoiceClear onClick={() => setPriority('all')} />}>
                 <ChoiceWrap>
                   {PRIORITIES.map((p) => (
                     <ChoiceChip
@@ -222,7 +222,7 @@ export const TodoPage = () => {
                 </ChoiceWrap>
               </OptionSection>
 
-              <OptionSection icon={ArrowUpDown} label="Sort by">
+              <OptionSection label="Sort by">
                 <OptionSegmented
                   options={SORT_KEYS.map((k) => ({ value: k, label: TODO_SORT_LABEL[k], icon: TODO_SORT_ICON[k] }))}
                   value={sort}

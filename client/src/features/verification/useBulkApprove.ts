@@ -23,7 +23,7 @@ export const useBulkApprove = ({ hold, release, refresh }: Options) => {
 
   const approveMany = useCallback(async (items: readonly BulkItem[], ask: { title: string; description: string }) => {
     if (items.length === 0) return;
-    const ok = await confirm({ ...ask, plain: true, variant: 'success', cancelLabel: 'Go back', confirmLabel: items.length === 1 ? 'Approve' : 'Approve all' });
+    const ok = await confirm({ ...ask, variant: 'success', cancelLabel: 'Go back', confirmLabel: items.length === 1 ? 'Approve' : 'Approve all' });
     if (!ok) return;
     const byId = new Map(items.map((item) => [item.id, item]));
     const ids = [...byId.keys()];

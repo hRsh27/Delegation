@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { ImportCheck } from './ImportCheck';
+import { CARD_CLASS } from '@/components/card';
 
 export interface ImportColumn<T> {
   key: string;
@@ -29,7 +30,7 @@ export const ImportCards = <T,>({ label, columns, rows, rowKey, rowName, isPicke
     {rows.map((row) => {
       const picked = isPicked(row);
       return (
-        <li key={rowKey(row)} className="flex flex-col gap-2 rounded-lg border border-border/70 bg-surface p-3">
+        <li key={rowKey(row)} className={cn(CARD_CLASS, 'flex flex-col gap-2 p-3')}>
           <label className="flex h-8 w-fit cursor-pointer items-center gap-2 pointer-coarse:h-11 has-disabled:cursor-not-allowed">
             <ImportCheck checked={picked} disabled={!canPick(row)} onChange={(next) => onPick(row, next)} label={`Add ${rowName(row)}`} />
             <span className="t-meta font-display font-semibold text-text-secondary">{picked ? 'Will be added' : 'Left out'}</span>

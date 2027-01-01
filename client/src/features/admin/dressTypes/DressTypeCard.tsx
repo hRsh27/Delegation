@@ -56,8 +56,8 @@ export const DressTypeCard = memo(({ type, busy, onOpen, onEditPeople, onToggleA
           onEdit={() => onEdit(type)}
           onDelete={() => onDelete(type)}
           isDeleting={busy}
-          editLabel={`Edit ${name}`}
-          deleteLabel={`Delete ${name}`}
+          name={name}
+        noun="dress type"
           extraItems={[...peopleActions, { label: isActive ? 'Turn off' : 'Turn on', icon: isActive ? CircleOff : CirclePower, onClick: () => onToggleActive(type) }]}
         />
       )}

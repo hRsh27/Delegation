@@ -6,11 +6,12 @@ import { useMyExtraWorkingDaysQuery } from '../../admin/holidays/hook';
 import { useApprovalCoverQuery } from '../../checklist/useApprovalCover';
 import { PhoneListRow } from '../../tasks/phone/PhoneListRow';
 import { RoundIcon } from '../../workPage/RecordDetail';
+import { CARD_CLASS } from '@/components/card';
 
 /** "Sunday 10 Jan" */
 const dayLabel = (day: Date) => `${day.toLocaleDateString(undefined, { weekday: 'long' })} ${day.getDate()} ${monthText(day)}`;
 
-const NOTICE_CLASS = 'overflow-clip rounded-2xl bg-surface';
+const NOTICE_CLASS = `${CARD_CLASS} overflow-clip`;
 
 /** The next extra working day this person works. */
 export const WorkingDayNotice = ({ today }: { today: string }) => {

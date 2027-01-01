@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { useSharedNow } from '../../lib/useSharedNow';
 import { ticketDueText } from '../tickets/phone/phoneTicketDisplay';
 import type { Ticket } from '../../api/ticket';
+import { ROW_GROUP_CLASS } from '../../components/form';
 
 interface OverdueTicketsPopupProps {
   tickets: readonly Ticket[];
@@ -112,18 +113,14 @@ export const OverdueTicketsPopup = memo(({ tickets, total, userId, onOpenChange 
       onClose={later}
       title={lateCount === 1 ? 'You have a late ticket' : `You have ${lateCount} late tickets`}
       description={lateCount === 1 ? 'Open it and post an update, so everyone knows where it stands.' : 'Open each one and post an update, so everyone knows where it stands.'}
-      closeButtonClassName="max-sm:sr-only max-sm:focus-visible:not-sr-only"
-      headerClassName="border-b-0 pb-2"
-      bodyClassName="gap-0 px-0 py-0"
-      footerClassName="border-t-0"
       footer={(
-        <div className="flex w-full gap-2 sm:justify-end">
-          <Button size="lg" variant="outline" onClick={later} className="min-w-0 font-display max-sm:flex-1">Remind me later</Button>
-          <Button size="lg" onClick={gotIt} className="min-w-0 font-display max-sm:flex-1">Got it</Button>
-        </div>
+        <>
+<Button variant="outline" onClick={later}>Remind me later</Button>
+<Button onClick={gotIt}>Got it</Button>
+</>
       )}
     >
-      <ul className="flex flex-col divide-y divide-border/50 pl-5">
+      <ul className={ROW_GROUP_CLASS}>
         {shown.map((t) => (
           <li key={t.id}>
             <button type="button" onClick={() => openTicket(t.id)} className={ROW_CLASS}>

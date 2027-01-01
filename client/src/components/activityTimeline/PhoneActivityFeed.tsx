@@ -6,6 +6,8 @@ import { Skeleton } from '../skeleton';
 import { activityQueryOptions } from './activityQuery';
 import { dayLabel, groupByDay, timeLabel } from './activityWords';
 import { phoneSentence } from './phoneSentence';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 const PAGE = 20;
 
@@ -19,7 +21,7 @@ export const PhoneActivityFeed = ({ entityType, entityId, noun }: { entityType: 
 
   if (isPending) {
     return (
-      <div role="status" aria-label="Loading activity" className="flex flex-col gap-4 rounded-2xl bg-surface p-4">
+      <div role="status" aria-label="Loading activity" className={cn(CARD_CLASS, 'flex flex-col gap-4 p-4')}>
         {Array.from({ length: 4 }, (_, i) => <div key={i} className="flex items-center gap-3"><Skeleton className="size-9 rounded-full" /><Skeleton className="h-4 w-48" /></div>)}
       </div>
     );
@@ -34,7 +36,7 @@ export const PhoneActivityFeed = ({ entityType, entityId, noun }: { entityType: 
         return (
           <section key={group.key} aria-label={full} className="flex flex-col gap-2">
             <h3 className="px-1 text-sm font-semibold text-text-secondary">{lead ?? full}</h3>
-            <ol className="flex flex-col overflow-clip rounded-2xl bg-surface pl-3">
+            <ol className={cn(CARD_CLASS, 'flex flex-col overflow-clip pl-3')}>
               {group.events.map((event) => {
                 const name = event.actor?.name ?? 'System';
                 return (
@@ -56,7 +58,7 @@ export const PhoneActivityFeed = ({ entityType, entityId, noun }: { entityType: 
         <button
           type="button"
           onClick={() => setShown((n) => n + PAGE)}
-          className="flex min-h-12 cursor-pointer items-center justify-center rounded-2xl bg-surface text-sm font-display font-semibold text-primary-600 outline-none transition-colors duration-150 ease-out active:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300"
+          className={cn(CARD_CLASS, 'flex min-h-12 cursor-pointer items-center justify-center text-sm font-display font-semibold text-primary-600 outline-none transition-colors duration-150 ease-out active:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300')}
         >
           Show earlier ({hidden})
         </button>

@@ -1,13 +1,14 @@
 import { Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, PriorityChip, StatusChip } from '../../../components';
-import { useConfirm } from '../../../components/confirmDialog/ConfirmDialog';
+import { useConfirm } from '../../../components/confirmDialog';
 import { ImportCheck, ImportDropzone, ImportIssue, ImportNote, ImportPickBar, ImportSteps } from '../../../components/importDialog';
-import { PhoneFormGroup } from '../../tasks/phone/form/PhoneFormRow';
 import { PRIORITY_MAP } from '../../tasks/taskDisplay';
 import { dueLabel } from '../todoDate';
 import { TODO_IMPORT_COLUMNS, downloadTemplate, importNoteOf, warningsOf, type ImportDraft, type TodoImport } from '../useTodoImport';
 import { PhonePage } from '../../tasks/phone/PhonePage';
+import { RowGroup } from '../../../components/form';
+import { CARD_CLASS } from '@/components/card';
 
 const STEPS = ['Choose file', 'Check'];
 
@@ -48,7 +49,6 @@ export const PhoneTodoImport = ({ work, onClose }: { work: TodoImport; onClose: 
       confirmLabel: 'Discard',
       cancelLabel: 'Keep checking',
       variant: 'danger',
-      plain: true,
     });
     if (ok) onClose();
   };
@@ -78,23 +78,23 @@ export const PhoneTodoImport = ({ work, onClose }: { work: TodoImport; onClose: 
             <ImportPickBar picked={chosen.length} total={rows.length} issue={warned > 0 ? { tone: 'check', text: `${warned} ${warned === 1 ? 'needs' : 'need'} a look` } : null} onPickAll={setAll} />
           </div>
           {note && <ImportNote>{note}</ImportNote>}
-          <ul aria-label="Rows in your file" className="flex flex-col divide-y divide-border/50 overflow-clip rounded-2xl bg-surface pl-4">
+          <ul aria-label="Rows in your file" className={cn(CARD_CLASS, 'flex flex-col divide-y divide-border/50 overflow-clip pl-4')}>
             {rows.map((row) => <ImportRow key={row.rowIndex} row={row} onPick={() => toggle(row.rowIndex)} />)}
           </ul>
         </>
       ) : (
         <>
-          <ImportDropzone onFile={readFile} reading={isReading} limit="up to 500 rows" className="rounded-2xl bg-surface py-9" />
+          <ImportDropzone onFile={readFile} reading={isReading} limit="up to 500 rows" className={cn(CARD_CLASS, 'py-9')} />
           <section aria-label="What goes in the sheet" className="flex flex-col gap-1.5">
             <h2 className="px-1 t-meta font-display font-semibold text-text-secondary">What goes in the sheet</h2>
-            <PhoneFormGroup>
+            <RowGroup>
               {TODO_IMPORT_COLUMNS.map(({ name, required, help }) => (
                 <div key={name} className="flex min-h-13 items-center justify-between gap-4 py-2 pr-4">
                   <span className="shrink-0 text-sm font-semibold text-text">{name}</span>
                   <span className="text-right t-meta text-text-muted">{required ? `Needed. ${help}` : help}</span>
                 </div>
               ))}
-            </PhoneFormGroup>
+            </RowGroup>
           </section>
         </>
       )}

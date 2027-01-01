@@ -36,6 +36,7 @@ import { DEFAULT_DAYS } from '../instance/useAuditHistoryFilters';
 import { useAuditScores } from './useAuditScores';
 import { ChecklistDefinitionRows, ChecklistDefinitionTable } from './ChecklistDefinitionViews';
 import { checklistDefinitionApi, type ChecklistRecurrence } from '../../../api/checklistDefinitions';
+import { CARD_CLASS } from '@/components/card';
 
 interface ChecklistTemplatesGridProps {
   className?: string;
@@ -55,7 +56,7 @@ const FILTER_PARAMS = ['recurrence', 'store', 'department', 'user', 'period', 'g
 const BUILDER_PATH = '/admin/scheduled-checklists/builder';
 
 const ChecklistCardSkeleton = () => (
-  <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-surface p-3 sm:flex-col sm:items-stretch sm:p-4">
+  <div className={cn(CARD_CLASS, 'flex items-center gap-3 p-3 sm:flex-col sm:items-stretch sm:p-4')}>
     <div className="flex flex-1 flex-col gap-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-4 w-3/4" /><Skeleton className="h-3 w-1/2" /></div>
     <div className="flex items-center justify-between gap-3"><Skeleton className="hidden size-8 rounded-full sm:block" /><Skeleton className="size-11 rounded-full sm:size-12" /></div>
   </div>

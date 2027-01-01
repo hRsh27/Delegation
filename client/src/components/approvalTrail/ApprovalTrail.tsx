@@ -2,6 +2,7 @@ import { Check, Send, ShieldCheck, UserCheck, type LucideIcon } from 'lucide-rea
 import { cn } from '@/lib/utils';
 import { formatDayTime } from '../../lib/dateFormat';
 import type { ApprovalStage } from '../../lib/ticketApproval';
+import { CARD_INSET_CLASS } from '@/components/card';
 
 type StepState = 'done' | 'current';
 
@@ -58,7 +59,7 @@ export const ApprovalTrail = (props: ApprovalTrailProps) => {
   const steps = buildSteps(props);
 
   return (
-    <ol aria-label="Approval progress" className={cn('grid gap-2 rounded-xl border border-border/60 bg-surface p-2.5 sm:p-3', steps.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+    <ol aria-label="Approval progress" className={cn(CARD_INSET_CLASS, 'grid gap-2 p-2.5 sm:p-3', steps.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
       {steps.map((step, index) => {
         const Icon = step.state === 'done' ? Check : step.icon;
         return (

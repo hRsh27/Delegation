@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { BriefcaseBusiness, CheckCircle2, FileSpreadsheet, ListChecks } from 'lucide-react';
+import { CheckCircle2, FileSpreadsheet, ListChecks } from 'lucide-react';
 import { Avatar, Button, Combobox, EmptyState, InlineError, Modal, Skeleton, type ComboboxOption } from '../../../components';
 import { SHEET_FILES, isAcceptedFile } from '../../../components/importDialog/importFile';
 import type { AdminUser, OccupationFileRow } from '../../../api/admin';
@@ -8,6 +8,8 @@ import { useOccupationSuggestionsQuery, useReadOccupationFilesMutation, useSetOc
 import { matchDesignations } from './designationMatch';
 import { occupationGroups, type PersonToSet } from './occupationPlan';
 import { fullName, peopleCount, type DepartmentNameOf } from './userDisplay';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface OccupationSuggestDialogProps {
   /** Everyone whose occupation the viewer can set. */
@@ -31,7 +33,7 @@ interface PersonLineProps {
 const PersonLine = ({ person: { user, checklists, found }, place, value, options, disabled, onChange }: PersonLineProps) => {
   const name = fullName(user);
   return (
-    <li className="flex flex-col gap-2 rounded-xl border border-border/60 bg-surface p-3 sm:flex-row sm:items-center sm:gap-3">
+    <li className={cn(CARD_CLASS, 'flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-3')}>
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <Avatar name={name} src={user.avatarUrl} size="sm" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -185,18 +187,13 @@ export const OccupationSuggestDialog = ({ people, occupations, occupationNames, 
       onClose={onClose}
       dirty={changed.size > 0 || files.size > 0}
       size="xl"
-      icon={<BriefcaseBusiness className="size-5" />}
       title="Set occupations"
       description="Picked from the checklists each person fills. Change any that are wrong, then save."
-      hideDescriptionOnPhone
       contentClassName="h-[90dvh] sm:h-[min(90dvh,48rem)]"
-      bodyClassName="gap-4"
       footer={(
-        <Button
-          onClick={() => saveMut.mutate(toSave.map(({ id, occupation }) => ({ id, occupation })), { onSuccess: onClose })}
+        <Button onClick={() => saveMut.mutate(toSave.map(({ id, occupation }) => ({ id, occupation })), { onSuccess: onClose })}
           disabled={toSave.length === 0}
           isLoading={saveMut.isPending}
-          className="max-sm:h-11 max-sm:w-full"
         >
           {toSave.length ? `Save ${peopleCount(toSave.length)}` : 'Save'}
         </Button>

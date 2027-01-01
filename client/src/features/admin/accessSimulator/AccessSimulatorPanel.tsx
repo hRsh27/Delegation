@@ -6,6 +6,7 @@ import { ROLE_META, ROLE_ORDER } from '../roleBadge';
 import { useCustomRolesQuery } from '../hook';
 import { CAPABILITY_MATRIX, roleIsReadOnly, lookupRoleFor } from './rolePermissionMatrix';
 import type { Role } from '../../../api/admin';
+import { CARD_INSET_CLASS } from '@/components/card';
 
 const PILL_CLASS = 'flex items-center gap-2 min-h-11 sm:min-h-9 px-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40';
 const pillState = (on: boolean) => (on ? 'border-primary-500 bg-primary-500/8 dark:bg-primary-500/15' : 'border-border bg-surface hover:border-primary-300');
@@ -91,7 +92,7 @@ export const AccessSimulatorPanel = () => {
         {groups.map((g) => (
           <div key={g.group} className="flex flex-col gap-1.5">
             <h4 className="t-meta font-display font-bold text-text-secondary">{g.group}</h4>
-            <ul className="flex flex-col divide-y divide-border/60 rounded-xl border border-border/60 bg-surface overflow-hidden">
+            <ul className={cn(CARD_INSET_CLASS, 'flex flex-col divide-y divide-border/60 overflow-hidden')}>
               {g.capabilities.map((c) => {
                 const allowed = c.roles.includes(lookupRole) && (!readOnly || c.kind === 'view');
                 return (

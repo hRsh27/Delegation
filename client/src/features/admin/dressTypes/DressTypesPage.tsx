@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ArrowDownAZ, ClipboardCheck, Plus, SearchX, Shirt, Users, type LucideIcon } from 'lucide-react';
+import { Plus, SearchX, Shirt } from 'lucide-react';
 import { COMPACT_GRID, CompactCardSkeleton, EmptyState, InlineError, LoadIn, PageHeader, PageNav, useConfirm } from '../../../components';
 import { OptionSection, OptionSelect } from '../../../components/optionsSheet';
 import type { DressType, DressTypeOverview } from '../../../api/dressTypes';
@@ -14,7 +14,6 @@ import { useDeleteDressTypeMutation, useDressTypeOverviewQuery, useUpdateDressTy
 
 type SortKey = 'name' | 'people' | 'audits';
 const SORT_LABEL: Record<SortKey, string> = { name: 'Name A-Z', people: 'People, most first', audits: 'Audits, most first' };
-const SORT_ICON: Record<SortKey, LucideIcon> = { name: ArrowDownAZ, people: Users, audits: ClipboardCheck };
 const SORTERS: Record<SortKey, ((a: DressTypeOverview, b: DressTypeOverview) => number) | null> = {
   name: null,
   people: (a, b) => b.people.length - a.people.length,
@@ -119,8 +118,8 @@ export const DressTypesPage = () => {
 
       <OrgToolbar searchLabel="Search dress types" searchPlaceholder="Search a type or person" {...list.toolbar} newLabel="New type" onNew={() => setEditing('new')}>
         <OrgStatusSection value={list.status} onChange={list.changeStatus} counts={list.statusCounts} />
-        <OptionSection icon={ArrowDownAZ} label="Sort by">
-          <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={list.sort} onChange={list.changeSort} />
+        <OptionSection label="Sort by">
+          <OptionSelect labels={SORT_LABEL} value={list.sort} onChange={list.changeSort} />
         </OptionSection>
       </OrgToolbar>
 

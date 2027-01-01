@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { Building2 } from 'lucide-react';
 import { Button, Combobox, Modal } from '../../../components';
 import { useIsPhone } from '../../../lib/useMediaQuery';
 import { PhoneChooseSheet } from '../../tasks/phone/form/PhoneChooseSheet';
-import { FormField } from '../form/FormField';
+import { FormField } from '../../../components/form';
 
 interface RedirectTicketDialogProps {
   open: boolean;
@@ -52,20 +51,18 @@ export const RedirectTicketDialog = ({ open, ticketTitle, currentDepartmentId, d
       open={open}
       onClose={close}
       size="md"
-      closeButtonClassName="sm:hidden"
-      icon={<Building2 className="size-5" />}
       title={title}
       description={description}
       footer={
-        <div className="flex w-full items-center justify-end gap-3">
-          <Button variant="outline" size="sm" onClick={close} disabled={isPending} className="hidden sm:inline-flex font-display">Cancel</Button>
-          <Button variant="primary" size="sm" onClick={() => onConfirm(departmentId)} isLoading={isPending} disabled={!departmentId} className="max-sm:w-full font-display">{confirmLabel}</Button>
-        </div>
+        <>
+<Button variant="outline" onClick={close} disabled={isPending}>Cancel</Button>
+<Button variant="primary" onClick={() => onConfirm(departmentId)} isLoading={isPending} disabled={!departmentId}>{confirmLabel}</Button>
+</>
       }
     >
       <div className="flex flex-col gap-3">
         <p className="rounded-lg border border-border/60 bg-surface-hover/50 px-3 py-2 t-card font-display font-semibold text-text line-clamp-2 break-words">{ticketTitle}</p>
-        <FormField label="Which team should handle it?" icon={<Building2 className="text-text-light" />}>
+        <FormField label="Which team should handle it?">
           <Combobox
             value={departmentId}
             onChange={setDepartmentId}

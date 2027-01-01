@@ -20,7 +20,6 @@ interface PhoneDueRowProps {
 export const PhoneDueRow = ({ value, onChange, minDate, disabled, late = false, text, placeholder }: PhoneDueRowProps) => (
   <DatePicker
     due
-    plain
     commitOnClose
     title="When is it due?"
     value={value}

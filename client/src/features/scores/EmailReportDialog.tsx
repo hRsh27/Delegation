@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Mail, MailX, Send } from 'lucide-react';
+import { MailX, Send } from 'lucide-react';
 import type { ExplorerModule, ExplorerRecurrence, ScoreEmailSubject } from '../../api/scores';
 import { Button, Combobox, InlineError, Modal, NoticeBanner, PeoplePicker, Textarea, type ComboboxOption } from '../../components';
 import { Segmented } from '../../components/segmented';
 import { underName, userLabel } from '../../components/userMultiSelect/people';
 import { useAuth } from '../../context/AuthContext';
-import { FormField } from '../admin/users/FormField';
+import { FormField } from '../../components/form';
 import { useDepartmentsQuery, useStoresQuery } from '../tickets/hook';
 import { teamDepartmentIds } from '../departments/departmentOptions';
 import { MAX_EMAIL_PEOPLE, isPinnedToDepartment, suggestedRecipients, type EmailSubject } from './scoreEmail';
@@ -81,17 +81,16 @@ export const EmailReportDialog = ({ initial, from, to, periodLabel, module, recu
       onClose={onClose}
       dirty={!send.isPending && (picked !== null || note.trim() !== '')}
       size="md"
-      icon={<Mail className="size-5" />}
       title="Email the score report"
       description={periodLabel}
       footer={(
         <>
-          <Button type="button" variant="outline" onClick={onClose} disabled={send.isPending}>Cancel</Button>
-          <Button type="button" onClick={submit} disabled={!ready} isLoading={send.isPending} className="gap-2">
+<Button type="button" variant="outline" onClick={onClose} disabled={send.isPending}>Cancel</Button>
+<Button type="button" onClick={submit} disabled={!ready} isLoading={send.isPending}>
             <Send className="size-4" aria-hidden />
             {sendTo.length > 1 ? `Send to ${sendTo.length}` : 'Send'}
           </Button>
-        </>
+</>
       )}
     >
       <div className="flex flex-col gap-4">

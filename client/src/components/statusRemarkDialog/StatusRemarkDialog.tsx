@@ -3,7 +3,6 @@ import { ArrowRight } from 'lucide-react';
 import { ToggleChip } from '../toggleChip';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { Modal } from '../modal';
-import { Button } from '../button';
 import { NOTE_FIELD_CLASS } from '../textarea';
 import { cn } from '@/lib/utils';
 
@@ -73,23 +72,7 @@ export const StatusRemarkDialog = ({
       size="md"
       title={title ?? (optional ? 'Add a note?' : 'Add a remark')}
       description={description}
-      footer={
-        <div className="flex w-full justify-end gap-3">
-          <Button type="button" variant="outline" size="sm" onClick={onCancel} className="hidden sm:inline-flex">
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            form="status-remark-form"
-            variant="primary"
-            size="sm"
-            isLoading={isSubmitting}
-            className="max-sm:w-full"
-          >
-            {optional && !isEmpty ? (confirmWithNoteLabel ?? confirmLabel) : confirmLabel}
-          </Button>
-        </div>
-      }
+      submit={{ label: optional && !isEmpty ? (confirmWithNoteLabel ?? confirmLabel) : confirmLabel, form: 'status-remark-form', isLoading: isSubmitting }}
     >
       <form id="status-remark-form" onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
         <div className="flex flex-col gap-1.5">

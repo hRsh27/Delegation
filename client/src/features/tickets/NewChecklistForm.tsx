@@ -5,6 +5,8 @@ import {
 } from '../../components';
 import { errorMessage } from '../../lib/queryHelpers';
 import { useAddChecklistMutation, useApplyChecklistTemplateMutation, useAssignableUsersQuery, useChecklistTemplatesQuery } from './hook';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 /** Makes a checklist on a ticket, from a template or step by step. */
 export const NewChecklistForm = ({ ticketId, onClose }: { ticketId: string; onClose: () => void }) => {
@@ -47,7 +49,7 @@ export const NewChecklistForm = ({ ticketId, onClose }: { ticketId: string; onCl
   };
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-5 p-3.5 sm:p-5 sm:border border-border rounded-2xl bg-surface min-w-0">
+    <div className={cn(CARD_CLASS, 'flex flex-col gap-4 sm:gap-5 p-3.5 sm:p-5 min-w-0')}>
       <div className="flex items-center gap-3 pb-4 border-b border-border/60 max-sm:hidden">
         <div className="flex items-center justify-center w-9 h-9 bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 rounded-lg shrink-0">
           <ListChecks size={18} />

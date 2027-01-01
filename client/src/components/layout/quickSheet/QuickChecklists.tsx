@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useMyFocusChecklistsQuery } from '../../../features/checklist/hook';
-import { instanceDeadline, isInstanceEnded, isInstanceOverdue } from '../../../features/checklist/checklistDisplay';
+import { instanceDeadline, isInstanceEnded } from '../../../features/checklist/checklistDisplay';
 import { DASHBOARD_QUERY_OPTIONS } from '../../../lib/dashboardQuery';
 import { DueChip } from '../../dueChip';
 import { RollingCount } from '../../rollingCount';
@@ -17,7 +17,7 @@ export const QuickChecklists = ({ now, onClose }: PanelProps) => {
           const done = c.items.filter((i) => i.isDone).length;
           const complete = c.items.length > 0 && done === c.items.length;
           const label = c.verificationStatus === 'REJECTED' ? 'Fix' : complete ? 'Submit' : 'Fill';
-          return { run: c, done, complete, label, deadline: instanceDeadline(c), rank: c.verificationStatus === 'REJECTED' ? 0 : complete ? 1 : 2 };
+          return { run: c, done, label, deadline: instanceDeadline(c), rank: c.verificationStatus === 'REJECTED' ? 0 : complete ? 1 : 2 };
         })
         .sort((a, b) => a.rank - b.rank || a.deadline - b.deadline),
     [query.data, now],
@@ -32,13 +32,12 @@ export const QuickChecklists = ({ now, onClose }: PanelProps) => {
       emptyTitle="All checklists are in"
       emptyHint="Nothing to fill or send right now."
     >
-      {runs.slice(0, QUICK_MAX).map(({ run, done, complete, label, deadline }) => (
+      {runs.slice(0, QUICK_MAX).map(({ run, done, label, deadline }) => (
         <QuickRow
           key={run.id}
           title={run.title}
           to={`/checklists/${run.id}`}
           onOpen={onClose}
-          hot={run.verificationStatus === 'REJECTED' || isInstanceOverdue(run, complete, now)}
           meta={
             <>
               <span className="t-meta font-medium tabular-nums text-text-muted"><RollingCount value={done} /> of {run.items.length} done</span>

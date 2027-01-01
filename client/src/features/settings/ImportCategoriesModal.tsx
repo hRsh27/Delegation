@@ -22,6 +22,7 @@ import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
 import { EMPTY_OPTIONS, MIN_ROWS_BY_DEFAULT, defaultOptions, hasOwnValues, isActionable, newSubcategories, toRows, unmatchedTeams, type CategoryRow, type RowOptions } from './categoryImportRows';
 import { useCategoryDefaults, useCreateManyCategoriesMutation, useDownloadCategoriesMutation } from './hook';
 import { hoursText } from './categoryChoices';
+import { CARD_CLASS } from '@/components/card';
 
 interface ImportCategoriesModalProps {
   onClose: () => void;
@@ -66,7 +67,7 @@ interface SubcategoryBreakdownProps {
 }
 
 const SubcategoryBreakdown = ({ rowName, subcategories }: SubcategoryBreakdownProps) => (
-  <ul className="flex flex-col rounded-lg border border-border bg-surface" aria-label={`Sub category details of ${rowName}`}>
+  <ul className={cn(CARD_CLASS, 'flex flex-col')} aria-label={`Sub category details of ${rowName}`}>
     {subcategories.map((sub) => (
       <li key={sub.name} className="flex flex-col gap-1.5 border-b border-border/60 px-3 py-2 last:border-b-0 sm:flex-row sm:items-start sm:gap-3">
         <div className="flex min-w-0 flex-col sm:w-56 sm:shrink-0">

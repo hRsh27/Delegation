@@ -3,10 +3,11 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Modal } from '../../../components';
+import { Modal } from '../../../components';
 import { Switch } from '../../../components/switch';
 import { haptic } from '../../../lib/haptics';
 import { HOME_SECTION_LABEL, type HomeSectionId } from '../homeLayout';
+import { ROW_GROUP_CLASS } from '../../../components/form';
 
 interface SectionLineProps {
   id: HomeSectionId;
@@ -65,15 +66,10 @@ export const CustomizeHome = ({ open, sections, isHidden, onChange, onMove, onCl
       onClose={onClose}
       title="Change what shows here"
       description="Hold a line and drag it to move it."
-      closeButtonClassName="max-sm:sr-only max-sm:focus-visible:not-sr-only"
-      headerClassName="border-b-0 pb-2"
-      bodyClassName="py-0"
-      footerClassName="border-t-0"
-      footer={<Button onClick={onClose} className="font-display max-sm:h-11 max-sm:w-full max-sm:text-base">Done</Button>}
     >
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={() => haptic('tap')} onDragEnd={drop}>
         <SortableContext items={[...sections]} strategy={verticalListSortingStrategy}>
-          <ul className="flex flex-col divide-y divide-border/50">
+          <ul className={ROW_GROUP_CLASS}>
             {sections.map((id) => <SectionLine key={id} id={id} visible={!isHidden(id)} onChange={(visible) => onChange(id, visible)} />)}
           </ul>
         </SortableContext>

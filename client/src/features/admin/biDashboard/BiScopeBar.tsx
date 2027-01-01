@@ -7,6 +7,8 @@ import { Segmented } from '../../../components/segmented';
 import { MODULE_LABEL } from '../../../lib/scoreLabels';
 import { BI_SELECT_TRIGGER } from '../biSelectStyle';
 import { MODULES, type BiModule, type Option } from './biDashboardData';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 const MODULE_OPTIONS: { value: BiModule; label: string; shortLabel?: string }[] = [
   { value: 'all', label: 'All work', shortLabel: 'All' },
@@ -50,7 +52,7 @@ export const BiScopeBar = ({ pinned, stores, departments, people, peopleLoading,
   );
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3 sm:p-4" role="group" aria-label="Filters">
+    <div className={cn(CARD_CLASS, 'flex flex-col gap-3 p-3 sm:p-4')} role="group" aria-label="Filters">
       <div className="flex flex-col gap-2 @min-[58rem]:flex-row @min-[58rem]:items-center @min-[58rem]:justify-between">
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           {!pinned && (

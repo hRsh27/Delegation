@@ -40,7 +40,7 @@ function DropdownMenuContent({
         collisionPadding={collisionPadding}
         className={cn(
           FLOATING_SURFACE,
-          "max-h-(--radix-dropdown-menu-content-available-height) min-w-[12rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto overscroll-contain p-1.5",
+          "max-h-(--radix-dropdown-menu-content-available-height) min-w-[12rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto overscroll-contain py-1.5",
           FLOATING_MOTION,
           className,
         )}

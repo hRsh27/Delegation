@@ -12,6 +12,7 @@ import type { TicketFilters } from '../list/TicketFilterFields';
 import { SORT_LABEL, type TicketSortKey } from '../list/ticketSort';
 import { PRIORITY_CONFIG, STATUS_CONFIG } from '../ticketDisplay';
 import type { TicketSettingsMenuProps } from '../TicketSettingsMenu';
+import { ROW_GROUP_CLASS } from '../../../components/form';
 
 const PRIORITIES = [
   { value: 'LOW', level: 'low' },
@@ -54,18 +55,14 @@ export const PhoneTicketFilter = ({ isOpen, setIsOpen, organizer, departments, a
         open={isOpen}
         onClose={close}
         title="Filter and sort"
-        closeButtonClassName="sr-only focus-visible:not-sr-only"
-        headerClassName="border-b-0 pb-2"
-        bodyClassName="gap-4 px-0 py-0"
-        footerClassName="border-t-0"
         footer={(
-          <div className="flex w-full gap-2">
-            <Button size="lg" variant="outline" className="shrink-0 px-5 font-display" disabled={activeCount === 0} onClick={() => patch({ status: 'all', priority: [], departmentId: '', categoryId: '', subcategoryId: '', assigneeIds: [], raisedByIds: [], labelIds: [] })}>Reset</Button>
-            <Button size="lg" className="min-w-0 flex-1 font-display" onClick={close}>Show {resultTotal} {resultTotal === 1 ? 'ticket' : 'tickets'}</Button>
-          </div>
+          <>
+<Button variant="outline" disabled={activeCount === 0} onClick={() => patch({ status: 'all', priority: [], departmentId: '', categoryId: '', subcategoryId: '', assigneeIds: [], raisedByIds: [], labelIds: [] })}>Reset</Button>
+<Button onClick={close}>Show {resultTotal} {resultTotal === 1 ? 'ticket' : 'tickets'}</Button>
+</>
         )}
       >
-        <div role="group" aria-label="Priority" className="flex flex-col gap-2 px-5">
+        <div role="group" aria-label="Priority" className="flex flex-col gap-2">
           <span className="t-label" aria-hidden="true">Priority</span>
           <div className="grid grid-cols-4 gap-1.5">
             {PRIORITIES.map(({ value, level }) => {
@@ -78,7 +75,7 @@ export const PhoneTicketFilter = ({ isOpen, setIsOpen, organizer, departments, a
                   aria-pressed={on}
                   onClick={() => { haptic('tap'); patch({ priority: toggleValue(filters.priority, value) }); }}
                   className={cn(
-                    'flex h-11 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-lg border px-0.5 t-meta font-medium outline-none transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]',
+                    'flex h-11 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-full border px-0.5 t-meta font-medium outline-none transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]',
                     on ? PRIORITY_SELECTED_CLASS[level] : 'border-border/60 bg-surface text-text-secondary',
                   )}
                 >
@@ -92,9 +89,9 @@ export const PhoneTicketFilter = ({ isOpen, setIsOpen, organizer, departments, a
           </div>
         </div>
 
-        <div className="flex flex-col pl-5">
+        <div className="flex flex-col gap-2">
           <span className="t-label">Show only</span>
-          <div className="flex flex-col divide-y divide-border/50">
+          <div className={ROW_GROUP_CLASS}>
             <PhonePickRow rowClassName={ROW_CLASS} label="Status" title="Which status?" placeholder="Any" noneLabel="Any" options={STATUSES} selected={filters.status === 'all' ? [] : [filters.status]} onChange={([id]) => patch({ status: (id as TicketFilters['status'] | undefined) ?? 'all' })} />
             {people.length > 0 && (
               <>

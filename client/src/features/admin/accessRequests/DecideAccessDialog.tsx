@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import { Ban, UserCheck } from 'lucide-react';
 import { Button, Combobox, Modal, Textarea } from '../../../components';
 import { cn } from '@/lib/utils';
 import type { AccessRequest, GrantableRole } from '../../../api/accessRequests';
@@ -11,7 +10,7 @@ import { requesterName } from './accessRequestDisplay';
 
 const GRANTABLE: GrantableRole[] = ROLE_ORDER.filter((r): r is GrantableRole => r !== 'ADMIN' && r !== 'OWNER');
 
-const PILL = 'flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-3 t-meta font-display font-semibold outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-fine:min-h-9';
+const PILL = 'flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-3 t-meta font-display font-semibold outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-fine:min-h-9';
 const PILL_STATE = {
   on: 'border-primary-500 bg-primary-500/10 text-primary-700 dark:text-primary-300',
   off: 'border-border text-text-secondary hover:border-border-hover',
@@ -42,13 +41,11 @@ const ApproveBody = ({ request, onClose }: DialogProps) => {
       onClose={onClose}
       title={`Approve ${requesterName(request)}`}
       description="Pick what they can do. You can change any of this later in their profile."
-      hideDescriptionOnPhone
-      icon={<UserCheck size={18} aria-hidden="true" />}
       footer={
-        <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="ghost" onClick={onClose} className="pointer-coarse:h-11">Cancel</Button>
-          <Button onClick={submit} isLoading={approve.isPending} className="pointer-coarse:h-11">Create account</Button>
-        </div>
+        <>
+<Button variant="ghost" onClick={onClose}>Cancel</Button>
+<Button onClick={submit} isLoading={approve.isPending}>Create account</Button>
+</>
       }
     >
       <div className="flex flex-col gap-4">
@@ -97,20 +94,16 @@ const DeclineBody = ({ request, onClose }: DialogProps) => {
       onClose={onClose}
       title={`Decline ${requesterName(request)}?`}
       description="They get an email saying the request was not approved."
-      icon={<Ban size={18} aria-hidden="true" />}
-      iconTone="danger"
       footer={
-        <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="ghost" onClick={onClose} className="pointer-coarse:h-11">Cancel</Button>
-          <Button
-            variant="danger"
+        <>
+<Button variant="ghost" onClick={onClose}>Cancel</Button>
+<Button variant="danger"
             onClick={() => decline.mutate({ id: request.id, note: note.trim() || undefined }, { onSuccess: onClose })}
             isLoading={decline.isPending}
-            className="pointer-coarse:h-11"
           >
             Decline
           </Button>
-        </div>
+</>
       }
     >
       <Textarea id="decline-note" label="Reason (optional, included in the email)" rows={3} maxLength={191} value={note} onChange={(e) => setNote(e.target.value)} />

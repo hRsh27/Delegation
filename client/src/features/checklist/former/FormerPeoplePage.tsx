@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { ArrowDownAZ, ArrowUpDown, CalendarClock, ClipboardList, SearchX, UserMinus, type LucideIcon } from 'lucide-react';
+import { SearchX, UserMinus } from 'lucide-react';
 import { COMPACT_GRID, CompactCardSkeleton, EmptyState, InlineError, LoadIn, PageHeader, PageNav } from '../../../components';
 import { OptionSection, OptionSelect } from '../../../components/optionsSheet';
 import { useGoBack } from '../../../lib/historyBack';
@@ -13,7 +13,6 @@ import { toRow, type FormerPersonRow } from './formerPeople';
 
 type SortKey = 'recent' | 'name' | 'runs';
 const SORT_LABEL: Record<SortKey, string> = { recent: 'Left most recently', name: 'Name A-Z', runs: 'Checklists, most first' };
-const SORT_ICON: Record<SortKey, LucideIcon> = { recent: CalendarClock, name: ArrowDownAZ, runs: ClipboardList };
 const SORTERS: Record<SortKey, ((a: FormerPersonRow, b: FormerPersonRow) => number) | null> = {
   recent: (a, b) => Date.parse(b.leftAt) - Date.parse(a.leftAt),
   name: null,
@@ -65,8 +64,8 @@ export const FormerPeoplePage = () => {
       ) : (
         <>
           <OrgToolbar searchLabel="Search former people" searchPlaceholder="Search name or team" {...list.toolbar}>
-            <OptionSection icon={ArrowUpDown} label="Sort by">
-              <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={list.sort} onChange={list.changeSort} />
+            <OptionSection label="Sort by">
+              <OptionSelect labels={SORT_LABEL} value={list.sort} onChange={list.changeSort} />
             </OptionSection>
           </OrgToolbar>
           {renderContent()}

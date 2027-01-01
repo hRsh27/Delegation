@@ -7,6 +7,7 @@ import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import type { AdminUser } from '../../../api/admin';
 import { fullName } from './userDisplay';
 import { canBeSame, type PlannedRow, type RowAction } from './userImportPlan';
+import { CARD_CLASS } from '@/components/card';
 
 type Planned = PlannedRow<AdminUser>;
 
@@ -149,7 +150,7 @@ interface UserImportListProps extends Pick<RowProps, 'describe'> {
 
 /** One group of people from the file, as rows with a line between them. */
 export const UserImportList = ({ label, rows, storeOf, describe, onAction }: UserImportListProps) => (
-  <SmoothRows label={label} items={rows} rowKey={({ row }) => row.rowIndex} className="flex flex-col divide-y divide-border/60 rounded-lg border border-border/60 bg-surface px-3">
+  <SmoothRows label={label} items={rows} rowKey={({ row }) => row.rowIndex} className={cn(CARD_CLASS, 'flex flex-col divide-y divide-border/60 px-3')}>
     {(planned) => (
       <ImportRow planned={planned} store={storeOf(planned)} describe={describe} onAction={(action) => onAction(planned.row.rowIndex, action)} />
     )}

@@ -8,6 +8,7 @@ import { AuditLogDiff, DiffChange, FactPill } from './AuditLogDiff';
 import { ActionDot, AuditSentence, AuditTime } from './AuditEntryParts';
 import { useAuditEntry } from './useAuditEntry';
 import { useSmoothHeight } from '../../../lib/useSmoothHeight';
+import { CARD_CLASS } from '@/components/card';
 
 const INLINE_CHANGES = 2;
 
@@ -31,7 +32,7 @@ export const AuditLogCard = memo(({ log, resolvers }: { log: AuditLog; resolvers
 
   return (
     <li className="flex">
-      <article className="flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border/60 bg-surface transition-colors duration-200 hover:border-border-hover">
+      <article className={cn(CARD_CLASS, 'flex w-full min-w-0 flex-col overflow-hidden border border-transparent transition-colors duration-200 hover:border-border-hover')}>
         <header className="flex items-center gap-2 border-b border-border/50 bg-surface-hover/50 px-3 py-2 sm:px-4">
           <ActionDot entry={entry} size="sm" />
           <span className="t-card font-display font-bold text-text">{action.label}</span>

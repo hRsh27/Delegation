@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CalendarPlus, CheckCircle2, Info, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, type LucideIcon } from 'lucide-react';
 import { Button, DatePicker, Modal } from '../../../components';
 import type { ChecklistExhibitionReset, ExhibitionRange } from '../../../api/checklistDefinitions';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
@@ -91,17 +91,16 @@ export const NextExhibitionDialog = ({ open, onClose, definitionId, ranges, rese
       open={open}
       onClose={onClose}
       size="md"
-      icon={<CalendarPlus className="size-5" />}
       title="Start next exhibition"
       description={`Starts today, ${dayLabel(today)}. ${EXHIBITION_RESET_COPY[reset].startNext}`}
       dirty={!!(location || venue || venueClass)}
       footer={
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
-          <Button variant="ghost" onClick={onClose} className="w-full sm:w-auto pointer-coarse:h-11">Cancel</Button>
-          <Button onClick={submit} disabled={!!problem} isLoading={mutation.isPending} className="w-full sm:w-auto pointer-coarse:h-11">
+        <>
+<Button variant="ghost" onClick={onClose}>Cancel</Button>
+<Button onClick={submit} disabled={!!problem} isLoading={mutation.isPending}>
             Start today
           </Button>
-        </div>
+</>
       }
     >
       <div className="flex flex-col gap-4">

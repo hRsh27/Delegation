@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ChevronRight, ListTree, ZoomIn } from 'lucide-react';
+import { ChevronRight, ZoomIn } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ExplorerRow, ExplorerView, MatrixBucket, MatrixCell, MatrixParams, MatrixPeriod } from '../../../../api/scores';
 import { Button, ExportMenu, InlineError, Modal, Skeleton } from '../../../../components';
@@ -14,6 +14,7 @@ import { BI_MODULES, type DetailRow } from './biMetrics';
 import { ScoreRing } from './ScoreRing';
 import { useBiMatrix } from './useBiMatrix';
 import { CountsLine } from '../../../scores/ScorePct';
+import { CARD_INSET_CLASS } from '@/components/card';
 
 export interface BiDetail {
   row: DetailRow;
@@ -94,7 +95,7 @@ const Body = ({ detail, matrixParams, onClose, onZoom, allowZoom = true }: BodyP
             const b = row.whole[m];
             const Icon = CATEGORY_ICON[m];
             return (
-              <section key={m} aria-label={MODULE_LABEL[m]} className="flex flex-col gap-3 rounded-xl border border-border/60 bg-surface p-3">
+              <section key={m} aria-label={MODULE_LABEL[m]} className={cn(CARD_INSET_CLASS, 'flex flex-col gap-3 p-3')}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
                     <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg text-white', CATEGORY_TILE[m])} aria-hidden="true">
@@ -124,7 +125,7 @@ const Body = ({ detail, matrixParams, onClose, onZoom, allowZoom = true }: BodyP
       )}
 
       {idle.length > 0 && (
-        <p className="rounded-xl border border-border/60 bg-surface px-3 py-2.5 t-meta font-medium text-text-muted">
+        <p className={cn(CARD_INSET_CLASS, 'px-3 py-2.5 t-meta font-medium text-text-muted')}>
           {scored.length === 0 ? 'Nothing was due in this period.' : `Nothing due for ${joinAnd(idle.map((m) => MODULE_LABEL[m]))} in this period.`}
         </p>
       )}
@@ -249,20 +250,15 @@ export const BiDetailDialog = ({ detail, win, matrixParams, onClose, onDrill, on
       onClose={onClose}
       draggable
       size="3xl"
-      icon={<ListTree className="h-5 w-5" />}
       title={detail?.row.name ?? ''}
       description={detail ? detailSubtitle(detail.row, win.label) : undefined}
-      bodyClassName="max-h-[75dvh] overflow-y-auto"
       footer={detail && (
-        <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+        <>
             {targets.map((t) => (
               <Button
                 key={t.view}
                 type="button"
-                size="sm"
                 variant="outline"
-                className="pointer-coarse:min-h-11"
                 onClick={() => {
                   onClose();
                   onDrill(detail.row, t.view);
@@ -272,7 +268,6 @@ export const BiDetailDialog = ({ detail, win, matrixParams, onClose, onDrill, on
                 <ChevronRight className="size-4" aria-hidden="true" />
               </Button>
             ))}
-          </div>
           <ExportMenu
               labelOnPhone
               aria-label={`Export ${detail.row.name}`}
@@ -281,7 +276,7 @@ export const BiDetailDialog = ({ detail, win, matrixParams, onClose, onDrill, on
               title={exportTitle({ what: `Overview, ${detail.row.name}`, from: win.from, to: win.to, period: win.label })}
               getRows={buildRows}
             />
-        </div>
+        </>
       )}
     >
       {detail && <Body detail={detail} win={win} matrixParams={matrixParams} onClose={onClose} onDrill={onDrill} onZoom={onZoom} allowZoom={allowZoom} />}

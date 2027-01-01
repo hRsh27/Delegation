@@ -13,9 +13,10 @@ import { useCompleteTodo } from './useCompleteTodo';
 import type { TodoQuickFilterKey } from '../TodoQuickStats';
 import type { TodoSortKey } from '../todoSort';
 import type { Todo } from '../../../api/todos';
+import { CARD_CLASS } from '@/components/card';
 
 const DONE_PREVIEW = 5;
-const GROUP_CLASS = 'overflow-clip rounded-2xl bg-surface';
+const GROUP_CLASS = `${CARD_CLASS} overflow-clip`;
 const HEADING_CLASS = 'flex items-center gap-1.5 px-1 t-meta font-display font-semibold text-text-secondary';
 const TEXT_BUTTON_CLASS = 'flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]';
 

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Building2, ListChecks } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 import {
-  Button, ChecklistItemDraftRow, AddStepButton, STEP_LIST, SmoothRows, Combobox, InlineError, Input, Modal, Segmented, emptyChecklistItemDraft, moveDraftItem,
-  type ChecklistItemDraft,
+ChecklistItemDraftRow,AddStepButton,STEP_LIST,SmoothRows,Combobox,InlineError,Input,Modal,Segmented,emptyChecklistItemDraft,moveDraftItem,
+type ChecklistItemDraft
 } from '../../../components';
 import { SmoothItem } from '../../../components/smoothItem';
 import type { ChecklistTemplate, ChecklistTemplateTarget } from '../../../api/checklistTemplates';
@@ -11,7 +11,7 @@ import { errorMessage } from '../../../lib/queryHelpers';
 import { useAssignableUsersQuery } from '../../tickets/hook';
 import { useCreateChecklistTemplateMutation, useDepartmentsQuery, useUpdateChecklistTemplateMutation } from '../hook';
 import { useDiscardGuard } from '../useDiscardGuard';
-import { FormField } from '../users/FormField';
+import { FormField } from '../../../components/form';
 import { TARGET_ICON, TARGET_LABEL } from './templateTarget';
 import { copyDrafts, toDraft, toNewItems, toSavedItems } from './templateDraft';
 
@@ -106,19 +106,12 @@ export const ChecklistTemplateForm = ({ template, copy = false, onClose }: Check
 
   return (
     <Modal
-      hideDescriptionOnPhone
       open
       onClose={requestClose}
-      icon={<ListChecks aria-hidden />}
       title={editing ? 'Edit template' : copy ? 'Copy template' : 'New template'}
       description="Steps you add to one task or ticket at a time. For work that repeats by itself, use Recurring checklists."
       size="2xl"
-      footer={(
-        <>
-          <Button type="button" variant="outline" size="sm" onClick={requestClose} disabled={isPending}>Cancel</Button>
-          <Button type="submit" form={FORM_ID} variant="primary" size="sm" isLoading={isPending}>{editing ? 'Save changes' : 'Create template'}</Button>
-        </>
-      )}
+      submit={{ label: editing ? 'Save' : 'Create', spokenLabel: editing ? 'Save changes' : 'Create template', form: FORM_ID, isLoading: isPending }}
     >
       <form id={FORM_ID} onSubmit={submit} noValidate>
         <fieldset disabled={isPending} className="flex min-w-0 flex-col gap-4 disabled:opacity-60">

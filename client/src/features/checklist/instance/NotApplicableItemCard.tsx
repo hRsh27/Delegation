@@ -9,6 +9,8 @@ import { ItemCardShell } from './ItemCardShell';
 import { ItemNumberContext } from './itemNumber';
 import { ChecklistItemIconTile } from './ChecklistItemIconTile';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
+import { CARD_INSET_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface NotApplicableItemCardProps {
   item: ChecklistInstanceItem;
@@ -42,7 +44,7 @@ export const NotApplicableItemCard = memo(function NotApplicableItemCard({ item,
             </div>
           </div>
           {reason && (
-            <p className="px-3 py-2 rounded-lg bg-surface border border-border/60 t-meta text-text-secondary leading-relaxed whitespace-pre-wrap break-words">
+            <p className={cn(CARD_INSET_CLASS, 'px-3 py-2 t-meta text-text-secondary leading-relaxed whitespace-pre-wrap break-words')}>
               <span className="font-display font-semibold text-text-muted">Reason: </span>
               {reason}
             </p>

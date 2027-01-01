@@ -156,8 +156,8 @@ export const AdminRecycleView = () => {
         resultText={null}
         onClearFilters={clearAll}
       >
-        {fields.map(({ key, label, icon, any, find, options }) => (
-          <OptionSection key={key} icon={icon} label={label}>
+        {fields.map(({ key, label, any, find, options }) => (
+          <OptionSection key={key} label={label}>
             <Combobox label={label} value={filters[key]} onChange={(value) => patch({ [key]: value })} options={options} emptyOptionLabel={any} placeholder={any} searchPlaceholder={find} />
           </OptionSection>
         ))}

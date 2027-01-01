@@ -6,6 +6,7 @@ import type { Role } from '../../../api/auth';
 import type { HealthJob, SystemHealth } from '../../../api/systemHealth';
 import type { HealthCheck } from './healthChecks';
 import { JOB_STATUS, LEVEL_CHIP, LEVEL_TILE, jobLastRun, jobTitle, plural, timeAgo, type ChipLevel } from './constants';
+import { CARD_INSET_CLASS } from '@/components/card';
 
 const MISSING_PREVIEW = 12;
 const LIST_CLASS = cn(PANEL_CLASS, 'flex flex-col divide-y divide-border/60 overflow-hidden');
@@ -63,7 +64,7 @@ export const PeopleWithoutAlerts = ({ alerts }: { alerts: SystemHealth['alerts']
       </p>
       <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((person) => (
-          <li key={person.id} className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border/60 bg-surface px-3 py-2">
+          <li key={person.id} className={cn(CARD_INSET_CLASS, 'flex min-h-11 items-center justify-between gap-3 px-3 py-2')}>
             <span className="min-w-0 break-words text-sm font-semibold text-text">{person.name}</span>
             <RoleChip role={person.role as Role} />
           </li>

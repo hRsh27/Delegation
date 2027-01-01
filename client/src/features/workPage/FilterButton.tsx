@@ -27,15 +27,11 @@ export const FilterButton = ({ title = 'Filter', count, doneLabel, onReset, text
         open={open}
         onClose={close}
         title={title}
-        headerClassName="border-b-0 pb-2"
-        closeButtonClassName="max-sm:sr-only max-sm:focus-visible:not-sr-only"
-        bodyClassName="gap-4"
-        footerClassName="border-t-0"
         footer={(
-          <div className="flex w-full gap-2 sm:justify-end">
-            {onReset && <Button variant="outline" disabled={count === 0} onClick={onReset} className="shrink-0 px-5 font-display">Clear</Button>}
-            <Button onClick={close} className="min-w-0 max-sm:flex-1 font-display">{doneLabel}</Button>
-          </div>
+          <>
+{onReset && <Button variant="outline" disabled={count === 0} onClick={onReset}>Clear</Button>}
+<Button onClick={close}>{doneLabel}</Button>
+</>
         )}
       >
         {children}

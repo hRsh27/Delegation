@@ -55,13 +55,13 @@ const Toaster = ({ ...props }: ToasterProps) => {
       icons={ICONS}
       toastOptions={{
         classNames: {
-          toast: "!items-center !gap-3 !rounded-2xl !border !border-border/60 !bg-surface !p-3.5 !shadow-none",
+          toast: "!items-center !gap-3 !rounded-2xl !border !border-transparent dark:!border-border !bg-surface !p-3.5 !shadow-float",
           icon: "!m-0 !size-8 !shrink-0",
           content: "!gap-0.5",
           title: "t-card font-display !font-bold !text-text",
           description: "t-meta font-display !text-text-muted",
           closeButton: "!bg-surface !border-border !text-text-light hover:!text-text hover:!bg-surface-hover",
-          actionButton: "!min-h-11 !rounded-lg !bg-primary-600 !px-4 !text-sm !font-semibold !text-white hover:!bg-primary-700 sm:!min-h-9",
+          actionButton: "!min-h-11 !rounded-full !bg-primary-600 !px-4 !text-sm !font-semibold !text-white hover:!bg-primary-700 sm:!min-h-9",
           cancelButton: "!min-h-11 !rounded-lg !bg-surface-hover !px-4 !text-sm !font-semibold !text-text-secondary sm:!min-h-9",
         },
       }}

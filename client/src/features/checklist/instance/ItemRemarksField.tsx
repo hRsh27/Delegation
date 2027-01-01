@@ -1,9 +1,8 @@
 import { memo, useCallback, useState } from 'react';
-import { MessageSquare, MessageSquareWarning, Ban, Pencil, X } from 'lucide-react';
+import { MessageSquare, MessageSquareWarning, Ban, Pencil } from 'lucide-react';
 import { useSetChecklistInstanceItemDoneMutation } from '../hook';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '../../../components/ui/dialog';
-import { Button, Textarea } from '../../../components';
-import { useConfirm } from '@/components/confirmDialog';
+import { Modal } from '../../../components/modal';
+import { Textarea } from '../../../components';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 import { hasInlineNa } from './fill/inlineNa';
 import { useMarkNotApplicable } from './useMarkNotApplicable';
@@ -57,23 +56,7 @@ interface RemarkDialogProps {
 export const RemarkDialog = ({ item, instanceId, mode, saved, missing, onClose }: RemarkDialogProps) => {
   const [value, setValue] = useState(saved);
   const mutation = useSetChecklistInstanceItemDoneMutation(instanceId);
-  const confirm = useConfirm();
   const dirty = value.trim() !== saved;
-
-  const handleOpenChange = async (next: boolean) => {
-    if (next) return;
-    if (dirty) {
-      const ok = await confirm({
-        title: 'Discard this?',
-        description: "What you've typed hasn't been saved.",
-        confirmLabel: 'Discard',
-        cancelLabel: 'Keep editing',
-        variant: 'danger',
-      });
-      if (!ok) return;
-    }
-    onClose();
-  };
 
   const save = async () => {
     const text = value.trim();
@@ -101,45 +84,30 @@ export const RemarkDialog = ({ item, instanceId, mode, saved, missing, onClose }
   const removing = mode === 'remark' && !!saved && !value.trim();
 
   return (
-    <Dialog open onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader className="items-start text-left">
-          <span
-            className={`flex size-11 items-center justify-center rounded-2xl ${mode === 'no' ? 'bg-danger text-white' : mode === 'na' ? 'bg-surface-hover text-text-secondary' : 'bg-primary-600 text-white'}`}
-            aria-hidden="true"
-          >
-            {mode === 'no' ? <X size={20} strokeWidth={3} /> : mode === 'na' ? <Ban size={20} strokeWidth={2.5} /> : <MessageSquare size={18} strokeWidth={2.5} />}
-          </span>
-          <DialogTitle className="text-lg">{copy.title}</DialogTitle>
-          <DialogDescription className="t-card font-medium text-text-secondary">{item.label}</DialogDescription>
-        </DialogHeader>
-
-        <div className="flex flex-col gap-1.5">
-          <Textarea
-            id={`item-note-${item.id}`}
-            label={mode === 'remark' && missing ? "This item is overdue. Say why it isn't done yet." : reasonOptional ? `Optional. ${copy.hint}` : copy.hint}
-            labelClassName="font-medium"
-            autoFocus
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            rows={3}
-            maxLength={1000}
-            placeholder={copy.placeholder}
-            className="min-h-0 px-3 py-2 rounded-lg resize-none"
-          />
-          {removing && <span className="t-meta text-text-light">Saving an empty box removes the remark.</span>}
-        </div>
-
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button type="button" variant="outline" className="pointer-coarse:h-12">Cancel</Button>
-          </DialogClose>
-          <Button type="button" variant={mode === 'no' ? 'danger' : 'primary'} onClick={() => void save()} disabled={saveDisabled} isLoading={mutation.isPending} isSuccess={mutation.isSuccess} className="pointer-coarse:h-12">
-            {removing ? 'Remove remark' : copy.save}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Modal
+      open
+      onClose={onClose}
+      dirty={dirty}
+      title={copy.title}
+      description={item.label}
+      submit={{ label: 'Save', spokenLabel: removing ? 'Remove remark' : copy.save, onClick: () => void save(), disabled: saveDisabled, isLoading: mutation.isPending }}
+    >
+      <div className="flex flex-col gap-1.5">
+        <Textarea
+          id={`item-note-${item.id}`}
+          label={mode === 'remark' && missing ? "This item is overdue. Say why it isn't done yet." : reasonOptional ? `Optional. ${copy.hint}` : copy.hint}
+          labelClassName="font-medium"
+          autoFocus
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          rows={3}
+          maxLength={1000}
+          placeholder={copy.placeholder}
+          className="min-h-0 resize-none"
+        />
+        {removing && <span className="t-meta text-text-light">Saving an empty box removes the remark.</span>}
+      </div>
+    </Modal>
   );
 };
 
@@ -158,7 +126,7 @@ export const RemarkAddControl = ({ item, instanceId, required, canEdit, classNam
         aria-label={missing ? 'Add reason (overdue)' : 'Add remark'}
         title={missing ? 'Add reason (overdue)' : 'Add remark'}
         className={cn(
-          'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:size-8 pointer-coarse:size-11 [-webkit-tap-highlight-color:transparent]',
+          'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:size-8 pointer-coarse:size-11 [-webkit-tap-highlight-color:transparent]',
           missing
             ? 'border-danger/25 bg-danger/10 text-danger hover:bg-danger/15'
             : 'border-transparent bg-surface-hover/70 text-text-muted hover:bg-surface-hover hover:text-text',

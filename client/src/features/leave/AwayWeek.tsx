@@ -2,6 +2,7 @@ import { cn } from '@/lib/utils';
 import type { LeaveEntry } from '../../api/leave';
 import { dayFromKey, weekdayText } from '../../lib/dayText';
 import { addDays } from './leaveDisplay';
+import { CARD_CLASS } from '@/components/card';
 
 const DAYS = 7;
 
@@ -15,7 +16,7 @@ export const AwayWeek = ({ entries, today }: { entries: readonly LeaveEntry[]; t
   return (
     <section aria-label="Away in the next 7 days" className="flex flex-col gap-1.5">
       <h2 className="px-1 t-meta font-display font-semibold text-text-secondary">Away in the next 7 days</h2>
-      <ul className="grid grid-cols-7 rounded-2xl bg-surface px-2 py-3">
+      <ul className={cn(CARD_CLASS, 'grid grid-cols-7 px-2 py-3')}>
         {days.map(({ date, names }) => {
           const day = dayFromKey(date);
           return (

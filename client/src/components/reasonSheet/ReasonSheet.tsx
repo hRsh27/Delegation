@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { haptic } from '../../lib/haptics';
 import { Button } from '../button';
 import { Modal } from '../modal';
+import { ROW_GROUP_CLASS } from '../form';
 import { NOTE_FIELD_CLASS } from '../textarea';
 
 const MAX_REASON = 1000;
@@ -33,7 +34,7 @@ interface ReasonSheetProps {
 }
 
 const ROW_CLASS =
-  'flex min-h-12 w-full cursor-pointer items-center gap-3 py-2 pr-5 text-left text-base text-text outline-none transition-colors duration-150 ease-out active:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]';
+  'flex min-h-12 w-full cursor-pointer items-center gap-3 py-2 pr-4 text-left text-base text-text outline-none transition-colors duration-150 ease-out active:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]';
 
 /** The phone popup for a change that needs a reason: tap one, or write it, then press the one button. */
 export const ReasonSheet = ({
@@ -60,30 +61,24 @@ export const ReasonSheet = ({
       dirty={dirty || (writing && !!own.trim())}
       title={title}
       description={description}
-      closeButtonClassName="max-sm:sr-only max-sm:focus-visible:not-sr-only"
-      headerClassName="border-b-0 pb-2"
-      bodyClassName="gap-0 px-0 py-0"
-      footerClassName="border-t-0"
       footer={(
         <>
-          <Button variant="outline" className="font-display max-sm:hidden" disabled={isSubmitting} onClick={onCancel}>{cancelLabel}</Button>
-          <Button
-            variant={tone}
-            className="font-display max-sm:h-11 max-sm:w-full max-sm:text-base"
+<Button variant="outline" disabled={isSubmitting} onClick={onCancel}>{cancelLabel}</Button>
+<Button variant={tone}
             disabled={!ready}
             isLoading={isSubmitting}
             onClick={() => { if (tone === 'danger') haptic('warning'); onConfirm(reason); }}
           >
             {confirmLabel}
           </Button>
-        </>
+</>
       )}
     >
-      <div role="radiogroup" aria-label={title} className="flex flex-col pl-5">
+      <div role="radiogroup" aria-label={title} className={ROW_GROUP_CLASS}>
         {reasons.map((label) => {
           const on = !writing && picked === label;
           return (
-            <button key={label} type="button" role="radio" aria-checked={on} onClick={() => pick(label)} className={cn(ROW_CLASS, 'border-b border-border/50', on && 'font-semibold')}>
+            <button key={label} type="button" role="radio" aria-checked={on} onClick={() => pick(label)} className={cn(ROW_CLASS, on && 'font-semibold')}>
               <span className="min-w-0 flex-1 break-words">{label}</span>
               {on && <Check size={18} className="shrink-0 text-primary-600 dark:text-primary-300" aria-hidden="true" />}
             </button>
@@ -95,7 +90,7 @@ export const ReasonSheet = ({
           {writing && <Check size={18} className="shrink-0 text-primary-600 dark:text-primary-300" aria-hidden="true" />}
         </button>
         {writing && (
-          <div className="flex flex-col gap-1.5 pr-5 pb-1">
+          <div className="flex flex-col gap-1.5 py-3 pr-4">
             <textarea
               autoFocus
               value={own}
@@ -112,7 +107,7 @@ export const ReasonSheet = ({
           </div>
         )}
       </div>
-      {attachments && <div className="px-5 pt-3 pb-1">{attachments}</div>}
+      {attachments}
     </Modal>
   );
 };

@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, ClipboardList, Loader2, ShieldCheck, Tag, Ticket, TriangleAlert, UserMinus } from 'lucide-react';
+import { CheckCircle2, ClipboardList, Loader2, ShieldCheck, Tag, Ticket, TriangleAlert } from 'lucide-react';
 import { Button, Combobox, InlineError, Modal, NoticeBanner } from '../../../components';
 import { useOccupationOf } from '../department/useOccupationNames';
 import { useOffboardingQuery, useOffboardUserMutation } from '../hook';
 import type { AdminUser } from '../../../api/admin';
 import type { Department } from '../../../api/departments';
 import { isDepartmentHead } from '../roleBadge';
-import { FormField } from './FormField';
+import { FormField } from '../../../components/form';
 import { fullName } from './userDisplay';
 
 interface OffboardDialogProps {
@@ -64,11 +64,11 @@ export const OffboardDialog = ({ user, people, department, onClose }: OffboardDi
 
   const footer = (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={requestClose} disabled={offboard.isPending}>Cancel</Button>
-      <Button type="button" variant="primary" size="sm" onClick={confirm} disabled={!canConfirm} isLoading={offboard.isPending}>
+<Button type="button" variant="outline" onClick={requestClose} disabled={offboard.isPending}>Cancel</Button>
+<Button type="button" variant="primary" onClick={confirm} disabled={!canConfirm} isLoading={offboard.isPending}>
         Deactivate {user.firstName}
       </Button>
-    </>
+</>
   );
 
   return (
@@ -76,7 +76,6 @@ export const OffboardDialog = ({ user, people, department, onClose }: OffboardDi
       open
       onClose={requestClose}
       size="md"
-      icon={<UserMinus className="w-5 h-5" />}
       title={`Deactivate ${fullName(user)}?`}
       description="They can no longer log in. Their name stays on everything they worked on. You can switch them back on later."
       footer={footer}

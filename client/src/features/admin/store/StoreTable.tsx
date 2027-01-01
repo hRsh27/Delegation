@@ -121,8 +121,8 @@ const StoreTableComponent = ({
                       onEdit={() => onEdit(s)}
                       onDelete={onDelete ? () => onDelete(s) : undefined}
                       isDeleting={isDeleting}
-                      editLabel={`Edit ${s.name} store`}
-                      deleteLabel={`Delete ${s.name} store`}
+                      name={s.name}
+        noun="store"
                     />
                   </div>
                 </td>

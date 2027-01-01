@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { FormProvider, useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { BellRing, BriefcaseBusiness, Building2, CalendarOff, CircleSlash, CornerLeftUp, Crown, Images, Network, ShieldCheck, SlidersHorizontal, Store as StoreIcon, UserX, Users, type LucideIcon } from 'lucide-react';
-import { Input, Button, Modal, Combobox, InlineError, Skeleton, Avatar, BadgeIconTile, WeekdayPicker, badgeTone, formatWeekdays } from '../../../components';
+import { Crown, UserX } from 'lucide-react';
+import { Input, Modal, Combobox, InlineError, Skeleton, Avatar, WeekdayPicker } from '../../../components';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
 import { useCreateDepartmentMutation, useUpdateDepartmentMutation, useUsersQuery } from '../hook';
 import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
@@ -11,7 +11,7 @@ import { isDuplicateName } from '../orgCounts';
 import { ROLE_LABEL, isDepartmentHead } from '../roleBadge';
 import { useDiscardGuard } from '../useDiscardGuard';
 import { useFinePointer } from '../../../lib/useMediaQuery';
-import { FormField, FormPreview, FormSection, ToggleField, ToggleList } from '../users/FormField';
+import { FormField, FormGroup, ToggleField } from '../../../components/form';
 import { WHOLE_COMPANY, byShortName, departmentOptions } from '../../departments/departmentOptions';
 import { joinNames } from '../../checklist/definition/builder/rosterShare';
 import { fullName } from '../users/userDisplay';
@@ -49,11 +49,11 @@ const buildDepartmentSchema = (existing: Department[] | undefined, stores: Store
 type DepartmentFields = z.infer<ReturnType<typeof buildDepartmentSchema>>;
 
 const SETTINGS = [
-  { name: 'headOptional', icon: UserX, label: 'No head needed', description: 'Admin or PC approve its work.' },
-  { name: 'alarmReminders', icon: BellRing, label: 'Checklist alarms', description: 'Rings their phones at the alarm times in Settings, and 30 minutes before a daily one closes.' },
-  { name: 'checklistNaAllowed', icon: CircleSlash, label: 'Allow N/A on checklists', description: 'Staff can mark a question as not applicable.' },
-  { name: 'checklistGalleryAllowed', icon: Images, label: 'Allow gallery photos', description: 'Staff can add a photo from the gallery, not only take one.' },
-] as const satisfies readonly { name: keyof DepartmentFields; icon: LucideIcon; label: string; description: string }[];
+  { name: 'headOptional', label: 'No head needed', description: 'Admin or PC approve its work.' },
+  { name: 'alarmReminders', label: 'Checklist alarms', description: 'Rings their phones at the alarm times in Settings, and 30 minutes before a daily one closes.' },
+  { name: 'checklistNaAllowed', label: 'Allow N/A on checklists', description: 'Staff can mark a question as not applicable.' },
+  { name: 'checklistGalleryAllowed', label: 'Allow gallery photos', description: 'Staff can add a photo from the gallery, not only take one.' },
+] as const satisfies readonly { name: keyof DepartmentFields; label: string; description: string }[];
 
 /** How a department works. A new sub-department starts with the ways of the department around it. */
 const workingsOf = (department: Department | undefined) => ({
@@ -97,11 +97,11 @@ const DepartmentHeads = ({ heads, isPending, headOptional, ledFrom }: Department
         <span><span className="font-semibold text-warning">No head yet.</span> Give a Manager or Senior this department on the People page.</span>
       </p>
     ) : (
-      <ul className="flex flex-col divide-y divide-border/60 rounded-xl border border-border">
+      <ul className="flex flex-col divide-y divide-border/60 ">
         {heads.map((h) => {
           const name = `${h.firstName} ${h.lastName ?? ''}`.trim();
           return (
-            <li key={h.id} className="flex min-h-12 items-center gap-3 px-3 py-2">
+            <li key={h.id} className="flex min-h-12 items-center gap-3 py-2">
               <Avatar name={name} src={resolveAvatarUrl(h.avatarUrl)} size="sm" />
               <span className="min-w-0 flex-1 break-words line-clamp-2 t-card font-display font-semibold text-text">{name}</span>
               <span className="flex shrink-0 items-center gap-1 t-meta font-display font-semibold text-gold-deep dark:text-gold">
@@ -140,7 +140,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
   });
   const { register, handleSubmit, control, trigger, setValue, getValues, getFieldState, formState: { errors, isDirty, isSubmitted } } = form;
 
-  const [headOptional, nameValue, storeIdValue, parentIdValue, reportsToValue, weekOffValue] = useWatch({ control, name: ['headOptional', 'name', 'storeId', 'parentId', 'reportsToId', 'weekOffDays'] });
+  const [headOptional, nameValue, storeIdValue, parentIdValue, reportsToValue] = useWatch({ control, name: ['headOptional', 'name', 'storeId', 'parentId', 'reportsToId'] });
   const hasSubs = isEditing && !!departments?.some((d) => d.parentId === department.id);
   const parentOptions = useMemo(
     () => (departments ?? [])
@@ -190,7 +190,6 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
   const storeName = stores?.find((st) => st.id === storeIdValue)?.name;
   const typedName = nameValue.trim();
   const isPending = mutation.isPending;
-  const previewTone = badgeTone(department?.id ?? 'new-department');
   const requestClose = useDiscardGuard(isDirty, isPending, onClose);
 
   const onSubmit = (data: DepartmentFields) => {
@@ -213,49 +212,24 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
 
   const noun = parentIdValue ? 'sub-department' : 'department';
 
-  const footer = (
-    <>
-      <Button type="button" variant="outline" size="sm" onClick={requestClose} disabled={isPending}>
-        Cancel
-      </Button>
-      <Button type="submit" form="department-form" variant="primary" size="sm" isLoading={isPending}>
-        {isEditing ? 'Save changes' : `Create ${noun}`}
-      </Button>
-    </>
-  );
-
   return (
-    <Modal hideDescriptionOnPhone
+    <Modal
       open
       onClose={requestClose}
-      icon={<Building2 className="w-5 h-5" />}
       title={`${isEditing ? 'Edit' : 'New'} ${noun}`}
       description={
         isEditing
           ? 'Its name, where it sits, its occupations and how it works.'
           : 'Pick the store first, then name the department inside it.'
       }
-      footer={footer}
+      submit={{ label: isEditing ? 'Save' : 'Create', spokenLabel: isEditing ? 'Save changes' : `Create ${noun}`, form: 'department-form', isLoading: isPending }}
       draggable
     >
       <FormProvider {...form}>
       <form id="department-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <fieldset disabled={isPending} className="load-in flex flex-col gap-5 disabled:opacity-60">
-          {(isEditing || !!typedName) && <FormPreview
-            tone={previewTone}
-            leadShape="square"
-            lead={<BadgeIconTile icon={Building2} tone={previewTone} size="md" />}
-            title={typedName || `New ${noun}`}
-            subtitle={[storeName ?? WHOLE_COMPANY, parentName].filter(Boolean).join(' › ')}
-            facts={[
-              isEditing && { icon: Users, label: `${members.length} ${members.length === 1 ? 'person' : 'people'}` },
-              weekOffValue.length > 0 && { icon: CalendarOff, label: `Off ${formatWeekdays(weekOffValue)}` },
-              !!reportsToName && { icon: CornerLeftUp, label: `Reports to ${reportsToName}` },
-              headOptional && { icon: ShieldCheck, label: 'No head needed' },
-            ]}
-          />}
 
-          <FormSection title="Basics" icon={Building2} description="Where it sits and its name there.">
+          <FormGroup>
             <FormField htmlFor="storeId" label="Store" hint={storeIdValue ? undefined : 'Whole company suits teams like HR that serve every store.'}>
               <Controller
                 control={control}
@@ -264,7 +238,6 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
                   <Combobox
                     label="Store"
                     id="storeId"
-                    icon={StoreIcon}
                     value={field.value}
                     onChange={(next) => changeStore(next, field.onChange)}
                     isLoading={isStoresLoading}
@@ -277,7 +250,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
             </FormField>
 
             {hasSubs ? (
-              <p className="t-meta font-display text-text-muted">It has sub-departments, so it stays a department of its own. They move with it.</p>
+              <p className="px-4 py-3 t-meta text-text-muted">It has sub-departments, so it stays a department of its own. They move with it.</p>
             ) : (parentOptions.length > 0 || !!parentIdValue) && (
               <FormField htmlFor="parentId" label="Inside department (optional)" hint={parentIdValue ? 'Its own head approves its work. With no head, Admin or PC do.' : 'Pick one to make this a sub-department.'}>
                 <Controller
@@ -287,7 +260,6 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
                     <Combobox
                       label="Inside department"
                       id="parentId"
-                      icon={Network}
                       value={field.value}
                       onChange={(next) => changeParent(next, field.onChange)}
                       placeholder="Search departments..."
@@ -300,7 +272,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
             )}
 
             {reportsHere.length > 0 ? (
-              <p className="t-meta font-display text-text-muted">
+              <p className="px-4 py-3 t-meta text-text-muted">
                 {joinNames(reportsHere.map((d) => d.name))} {reportsHere.length === 1 ? 'reports' : 'report'} here: approvals and leave come to this head, and scores count here.
               </p>
             ) : !parentIdValue && (reportsToOptions.length > 0 || !!reportsToValue) && (
@@ -318,7 +290,6 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
                     <Combobox
                       label="Reports to"
                       id="reportsToId"
-                      icon={CornerLeftUp}
                       value={field.value}
                       onChange={field.onChange}
                       placeholder="Search departments..."
@@ -331,21 +302,21 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
             )}
 
             <FormField htmlFor="name" label={parentIdValue ? 'Sub-department name' : 'Department name'} hint={storeName && typedName && !errors.name ? `Reads as “${parentName ? `${parentName} › ` : ''}${typedName} · ${storeName}” wherever the store is not shown.` : undefined}>
-              <Input id="name" icon={Building2} placeholder={parentIdValue ? 'e.g. Gold' : 'e.g. Sales'} autoFocus={finePointer} error={errors.name?.message} {...register('name')} />
+              <Input id="name" placeholder={parentIdValue ? 'e.g. Gold' : 'e.g. Sales'} autoFocus={finePointer} error={errors.name?.message} {...register('name')} />
             </FormField>
-          </FormSection>
+          </FormGroup>
 
-          <FormSection title="Occupations" icon={BriefcaseBusiness} tone="bg-success-strong" description="What people do here, picked when you add or edit a person.">
-            <OccupationsField
+          <FormGroup>
+            <FormField stack label="Occupations">
+              <OccupationsField
               peopleWith={peopleWith}
               hint={parentName ? `People here can also have an occupation from ${parentName}.` : 'People in its sub-departments can have these too.'}
             />
-          </FormSection>
+            </FormField>
+          </FormGroup>
 
-          <FormSection title="How it works" icon={SlidersHorizontal} tone="bg-status-approve" description="Who leads it and what its checklists allow.">
+          <FormGroup title="How it works">
             {isEditing && <DepartmentHeads heads={heads} isPending={isUsersLoading} headOptional={headOptional} ledFrom={reportsToName} />}
-
-            <ToggleList>
               {SETTINGS.map(({ name, ...row }) => (
                 <Controller
                   key={name}
@@ -354,11 +325,10 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
                   render={({ field }) => <ToggleField id={name} checked={field.value} onChange={field.onChange} {...row} />}
                 />
               ))}
-            </ToggleList>
-          </FormSection>
+          </FormGroup>
 
-          <FormSection title="Week off" icon={CalendarOff} tone="bg-gold-deep" description="Days this team does not work.">
-            <FormField label="Weekly days off" hint="For anyone here without a week off of their own." error={errors.weekOffDays?.message}>
+          <FormGroup>
+            <FormField stack label="Weekly days off" hint="For anyone here without a week off of their own." error={errors.weekOffDays?.message}>
               <Controller
                 control={control}
                 name="weekOffDays"
@@ -367,7 +337,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
                 )}
               />
             </FormField>
-          </FormSection>
+          </FormGroup>
         </fieldset>
 
         {mutation.isError && (

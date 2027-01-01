@@ -27,7 +27,7 @@ interface FilterPanelProps {
 
 // One button that opens every control for a list: view, period, place and layout. It closes with
 // Done, so a phone user is never left hunting for how to get back to the list.
-const STEP_BUTTON = 'hidden size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border/60 bg-surface text-text-muted outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border/60 sm:inline-flex';
+const STEP_BUTTON = 'hidden size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border/60 bg-surface text-text-muted outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border/60 sm:inline-flex';
 
 export const FilterPanel = ({ label, count, onReset, step, children }: FilterPanelProps) => {
   const [open, setOpen] = useState(false);
@@ -51,21 +51,17 @@ export const FilterPanel = ({ label, count, onReset, step, children }: FilterPan
         <button
           type="button"
           aria-label={`${label === 'Filters' ? label : 'Period and filters'}${count ? `, ${count} applied` : ''}`}
-          className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-border/60 bg-surface px-3.5 t-meta font-display font-semibold text-text outline-none transition-colors duration-150 hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 data-[state=open]:border-primary-500/50"
+          className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-border/60 bg-surface px-3.5 t-meta font-display font-semibold text-text outline-none transition-colors duration-150 hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 data-[state=open]:border-primary-500/50"
         >
           <SlidersHorizontal className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
           <span className="whitespace-nowrap max-sm:sr-only">{label}</span>
           <CountBadge count={count} label={`${count} filters applied`} />
         </button>
       )}
-      sheetFooter={(
-        <div className="flex gap-2">
-          {resettable && <Button type="button" variant="outline" className="h-11 flex-1 font-display" onClick={onReset}>Reset</Button>}
-          <Button type="button" className="h-11 flex-1 font-display" onClick={close}>Done</Button>
-        </div>
-      )}
+      done
+      start={resettable && { label: 'Reset', onClick: onReset }}
     >
-      {asSheet ? <div className="flex flex-col gap-4 pt-1">{children}</div> : (
+      {asSheet ? <div className="flex flex-col gap-4">{children}</div> : (
         <>
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-2.5">
             <h2 className="t-card font-display font-bold text-text">Filters</h2>

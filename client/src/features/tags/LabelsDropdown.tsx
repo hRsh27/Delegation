@@ -18,6 +18,7 @@ import { LabelDisc, TagChip } from '../../components/tagChip';
 import { LabelStylePicker } from './LabelStylePicker';
 import { MAX_LABELS } from './maxLabels';
 import type { Tag } from '../../api/tags';
+import { CARD_INSET_CLASS } from '@/components/card';
 
 const STARTER_LABELS = ['Travel', 'Billing', 'Expense', 'Marketing', 'Audit', 'Tax'];
 
@@ -31,17 +32,16 @@ interface LabelsDropdownProps {
   align?: PopupAlign;
   /** The button that opens the list. */
   trigger: ReactNode;
-  /** The plain phone sheet of the delegation forms. */
-  plain?: boolean;
 }
 
 type View = 'pick' | 'create' | 'manage';
 
 const STARTER_CLASS =
-  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border/60 bg-surface pl-1.5 pr-2.5 text-sm font-medium text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover active:scale-[0.985] disabled:opacity-60 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]';
+  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border/60 bg-surface pl-1.5 pr-2.5 text-sm font-medium text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover active:scale-[0.985] disabled:opacity-60 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]';
 
+/** Beside its field only: a phone sheet has the title and Back in its own header. */
 const BackBar = ({ title, onBack }: { title: string; onBack: () => void }) => (
-  <div className="flex items-center gap-2">
+  <div className="flex items-center gap-2 max-sm:hidden">
     <button
       type="button"
       onClick={onBack}
@@ -50,14 +50,12 @@ const BackBar = ({ title, onBack }: { title: string; onBack: () => void }) => (
     >
       <ChevronLeft size={18} strokeWidth={2.5} />
     </button>
-    {/* The phone sheet already has this title on top, so there it says where the arrow goes. */}
-    <span className="t-card font-display font-bold text-text max-sm:hidden">{title}</span>
-    <span className="text-sm font-medium text-text-secondary sm:hidden">All labels</span>
+    <span className="t-card font-display font-bold text-text">{title}</span>
   </div>
 );
 
 /** Tick labels in a list. People who may add one can also make a new label here and keep the old ones tidy. */
-export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedIds, align, trigger, plain = false }: LabelsDropdownProps) => {
+export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedIds, align, trigger }: LabelsDropdownProps) => {
   const queryClient = useQueryClient();
   const createTag = useCreateTagMutation();
   const deleteTag = useDeleteTagMutation();
@@ -169,7 +167,6 @@ export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedI
   const pickView = (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <OptionList
-        lined={plain}
         multiple
         options={options}
         selected={selectedIds}
@@ -180,7 +177,7 @@ export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedI
           ? [
               {
                 key: 'new',
-                label: (query) => (query ? (findLabelClash(tags, query) ? null : `Create “${query}”`) : plain ? 'New label' : 'Create new label'),
+                label: (query) => (query ? (findLabelClash(tags, query) ? null : `Create “${query}”`) : 'New label'),
                 icon: Plus,
                 tone: 'primary',
                 onSelect: (query) => { startNew(query); setView('create'); },
@@ -217,23 +214,14 @@ export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedI
     </div>
   );
 
-  const createButton = (
-    <Button
-      type="button"
-      variant="primary"
-      disabled={!trimmed || !!clash || createTag.isPending || atCap}
-      onClick={() => create(trimmed, chosenColor, chosenIcon, () => setView('pick'))}
-      className="h-11 w-full font-display"
-    >
-      {createTag.isPending ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Plus size={16} strokeWidth={2.75} aria-hidden="true" />}
-      Create and add{trimmed ? ` “${trimmed}”` : ''}
-    </Button>
-  );
+  const canCreateTyped = !!trimmed && !clash && !createTag.isPending && !atCap;
+  const createTyped = () => create(trimmed, chosenColor, chosenIcon, () => setView('pick'));
+  const backToList = () => { setView('pick'); setConfirmingId(null); setStylingId(null); };
 
   const createView = (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <BackBar title="New label" onBack={() => setView('pick')} />
+        <BackBar title="New label" onBack={backToList} />
         {tags.length > 0 && (
           <button type="button" onClick={() => setView('manage')} className="inline-flex items-center gap-1 h-8 pointer-coarse:h-11 px-2 rounded-lg t-meta font-display font-semibold text-text-secondary hover:bg-surface-hover cursor-pointer">
             <Settings2 size={13} aria-hidden="true" />
@@ -249,7 +237,7 @@ export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedI
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
-            if (trimmed && !clash && !createTag.isPending) create(trimmed, chosenColor, chosenIcon, () => setView('pick'));
+            if (canCreateTyped) createTyped();
           }
         }}
         placeholder="Label name"
@@ -266,13 +254,13 @@ export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedI
       )}
       <TagChip tag={{ name: trimmed || 'Label name', color: chosenColor, icon: chosenIcon }} className={cn('max-w-full self-start', !trimmed && 'text-text-muted')} />
       <LabelStylePicker color={chosenColor} icon={chosenIcon} onColor={setNewColor} onIcon={setNewIcon} />
-      {!asSheet && <div className="sticky -bottom-3 -mx-3 -mb-3 border-t border-border bg-surface p-3">{createButton}</div>}
+      {!asSheet && <div className="sticky -bottom-3 -mx-3 -mb-3 border-t border-border bg-surface p-3"><Button disabled={!canCreateTyped} isLoading={createTag.isPending} onClick={createTyped} className="w-full">Create and add</Button></div>}
     </div>
   );
 
   const manageView = (
     <div className="flex flex-col gap-3">
-      <BackBar title="Manage labels" onBack={() => { setView('pick'); setConfirmingId(null); setStylingId(null); }} />
+      <BackBar title="Manage labels" onBack={backToList} />
       <p className="px-1 t-meta font-medium text-text-muted">Tap an icon to change it. A deleted label comes off every delegation and to-do. One used on a ticket can't be deleted.</p>
       {canDeleteLabels && tags.length > 0 && (
         confirmingAll ? (
@@ -300,7 +288,7 @@ export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedI
           const confirming = confirmingId === tag.id;
           const busy = deleteTag.isPending && confirming;
           return (
-            <li key={tag.id} className="flex flex-col gap-2 rounded-xl border border-border/60 bg-surface px-2 py-1.5">
+            <li key={tag.id} className={cn(CARD_INSET_CLASS, 'flex flex-col gap-2 px-2 py-1.5')}>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -357,7 +345,6 @@ export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedI
   return (
     <PickerShell
       bare
-      plain={plain && view === 'pick'}
       list={view === 'pick'}
       align={align}
       open={open}
@@ -365,13 +352,11 @@ export const LabelsDropdown = ({ tags, selectedIds, onChange, canCreate, lockedI
       trigger={trigger}
       title={view === 'pick' ? 'Labels' : view === 'create' ? 'New label' : 'Manage labels'}
       popoverClassName="w-(--radix-popover-trigger-width) min-w-[min(20rem,calc(100vw-1.5rem))]"
-      sheetFooter={
-        view === 'pick' ? (
-          <Button variant="primary" onClick={() => setOpen(false)} className="h-11 w-full font-display">
-            {!selectedIds.length ? 'Done' : plain ? `Done, ${selectedIds.length} ${selectedIds.length === 1 ? 'label' : 'labels'}` : `Done, ${selectedIds.length} selected`}
-          </Button>
-        ) : view === 'create' ? createButton : undefined
-      }
+      subtitle={view === 'pick' && selectedIds.length ? `${selectedIds.length} ${selectedIds.length === 1 ? 'label' : 'labels'}` : undefined}
+      done={view === 'create'
+        ? { label: 'Create', spokenLabel: `Create and add ${trimmed}`.trim(), onClick: createTyped, disabled: !canCreateTyped, isLoading: createTag.isPending }
+        : true}
+      start={view !== 'pick' && { label: 'Back', onClick: backToList }}
     >
       {view === 'pick' ? pickView : view === 'create' ? createView : manageView}
     </PickerShell>

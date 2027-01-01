@@ -2,7 +2,6 @@ import { useMemo, useState, type ReactElement } from 'react';
 import { Building2, ChevronDown, Plus, X } from 'lucide-react';
 import { PickerShell } from '../../components/dateTime/PickerShell';
 import { OptionList, type ListOption } from '../../components/dropdown/OptionList';
-import { Button } from '../../components/button';
 import { avatarColorClass } from '../../lib/avatarColors';
 import { cn } from '@/lib/utils';
 import { useStoresQuery } from '../tickets/hook';
@@ -25,7 +24,7 @@ interface DepartmentFieldProps {
   className?: string;
   /** What it is for, when a screen has several: "Department for Cashier". */
   label?: string;
-  /** The phone forms open the list from a row of their own, as a plain sheet. Ticks are handed over once, when it closes. */
+  /** The phone forms open the list from a row of their own, as a fromRow sheet. Ticks are handed over once, when it closes. */
   trigger?: ReactElement;
 }
 
@@ -45,7 +44,8 @@ export const DepartmentTile = ({ name, size }: { name: string | null; size: 'sm'
 export const DepartmentField = ({
   id, value = '', onChange, selectedIds = [], onChangeMany, multiple = false, departments, isLoading = false, disabled = false, noneLabel, onCreateNew, peopleCount, className, label, trigger: rowTrigger,
 }: DepartmentFieldProps) => {
-  const plain = !!rowTrigger;
+  // Opened from a row of a form: ticks are kept until the list closes.
+  const fromRow = !!rowTrigger;
   const [open, setOpen] = useState(false);
   const [draftIds, setDraftIds] = useState<string[] | null>(null);
   const { data: stores } = useStoresQuery();
@@ -61,7 +61,7 @@ export const DepartmentField = ({
 
   const tickedIds = draftIds ?? activeIds;
   const changeOpen = (next: boolean) => {
-    if (plain && multiple) {
+    if (fromRow && multiple) {
       if (next) setDraftIds(activeIds);
       else if (draftIds) {
         if (draftIds.join() !== activeIds.join()) onChangeMany?.(draftIds);
@@ -89,7 +89,7 @@ export const DepartmentField = ({
       return;
     }
     const next = tickedIds.includes(pid) ? tickedIds.filter((x) => x !== pid) : [...tickedIds, pid];
-    if (plain) setDraftIds(next);
+    if (fromRow) setDraftIds(next);
     else onChangeMany?.(next);
   };
 
@@ -195,10 +195,9 @@ export const DepartmentField = ({
     </button>
   );
 
-  const shownOptions = plain
+  const shownOptions = fromRow
     ? options.map((o) => ({
         ...o,
-        lead: undefined,
         hint: activeIds.includes(o.value) && peopleWord(o.value) ? `${peopleWord(o.value)} on this` : o.hint,
         note: tickedIds.length > 1 && tickedIds[0] === o.value ? 'Main team' : undefined,
       }))
@@ -206,14 +205,13 @@ export const DepartmentField = ({
 
   const list = (
     <OptionList
-      lined={plain}
       multiple={multiple}
       options={shownOptions}
       selected={multiple ? tickedIds : [value]}
       isLoading={isLoading}
       emptyText="No departments yet"
       searchable
-      searchPlaceholder={plain ? 'Search teams…' : 'Search departments…'}
+      searchPlaceholder={fromRow ? 'Search teams…' : 'Search departments…'}
       onToggle={toggle}
       topActions={onCreateNew ? [{
         key: 'create',
@@ -232,20 +230,15 @@ export const DepartmentField = ({
       open={open}
       onOpenChange={changeOpen}
       trigger={rowTrigger ?? trigger}
-      plain={plain}
-      subtitle={plain && multiple ? 'The first team you tick is the main one.' : undefined}
+      subtitle={fromRow && multiple ? 'The first team you tick is the main one.' : undefined}
       title={label ?? (multiple ? 'Choose departments' : 'Choose a department')}
-      sheetFooter={multiple && (
-        <Button variant="primary" onClick={() => changeOpen(false)} className="w-full h-11 font-display">
-          {!tickedIds.length ? 'Done' : plain ? `Done, ${tickedIds.length} ${tickedIds.length === 1 ? 'team' : 'teams'}` : `Done, ${tickedIds.length} selected`}
-        </Button>
-      )}
+      done={multiple}
     >
       {list}
     </PickerShell>
   );
 
-  return multiple && !plain ? (
+  return multiple && !fromRow ? (
     <div className="flex w-full min-w-0 flex-col gap-1.5">
       {picker}
       {chips}

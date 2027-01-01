@@ -20,7 +20,7 @@ export const DecisionCard = memo(function DecisionCard({ decision, canReopen, re
   const who = decision.actorName?.trim() || 'Unknown';
 
   return (
-    <li className="relative flex min-w-0 gap-3 border-t border-border/50 p-3 transition-colors duration-150 ease-out pointer-fine:hover:bg-surface-hover/60 md:rounded-2xl md:border md:border-border/60 md:bg-surface pointer-fine:md:hover:border-border-hover pointer-fine:md:hover:bg-surface [contain-intrinsic-size:auto_6rem] [content-visibility:auto]">
+    <li className="relative flex min-w-0 gap-3 border-t border-border/50 p-3 transition-colors duration-150 ease-out pointer-fine:hover:bg-surface-hover/60 md:rounded-2xl md:border md:border-transparent md:bg-surface md:shadow-card pointer-fine:md:hover:border-border-hover pointer-fine:md:hover:bg-surface [contain-intrinsic-size:auto_6rem] [content-visibility:auto]">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 items-start justify-between gap-2">
           <Link

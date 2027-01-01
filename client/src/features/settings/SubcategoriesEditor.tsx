@@ -9,7 +9,7 @@ import { categoryIconOf } from '../../lib/labelIcons';
 import { DepartmentField } from '../departments/DepartmentField';
 import { useAssignableUsersQuery } from '../tickets/hook';
 import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
-import { FormField } from '../admin/users/FormField';
+import { FormField } from '../../components/form';
 import { ChoicePills, DueWithin } from './ChoicePills';
 import { HOURS_ERROR, PRIORITY_CHOICES, hoursText, isHours, personName } from './categoryChoices';
 import { useDepartmentsQuery } from './hook';
@@ -74,7 +74,7 @@ const EditorRow = ({ store, categoryDepartmentId, sub, onDone }: EditorRowProps)
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-primary-500/40 bg-surface p-3">
+    <div className="flex flex-col gap-3 rounded-xl bg-background p-3">
       <Input
         aria-label="Subcategory name"
         placeholder="e.g. Ceiling fan"

@@ -11,6 +11,7 @@ import type { DepartmentNode, OrgMovePatch } from './orgStructureDisplay';
 import { fullName, isDepartmentHead, isLeavingDropTarget, readDraggedUser, sameDeptsOpen } from './orgStructureDisplay';
 import { UserRow } from './UserRow';
 import { TreeItem, TreeList } from './TreeBranch';
+import { CARD_CLASS } from '@/components/card';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -64,10 +65,10 @@ const DepartmentSectionComponent = ({ node, isOpen, forceOpen, isDeptOpen, onTog
         onDropUser(dragged.id, { departmentId: department.id, ...(department.storeId ? { storeId: department.storeId } : {}) });
       }}
       className={cn(
-        '@container flex flex-col rounded-2xl border overflow-hidden bg-surface transition-colors duration-200',
+        CARD_CLASS, '@container flex flex-col border overflow-hidden transition-colors duration-200',
         isDropTarget
           ? 'border-primary-400 bg-primary-500/10 dark:bg-primary-500/15 outline outline-2 -outline-offset-2 outline-primary-500/40'
-          : 'border-border hover:border-primary-300'
+          : 'border-transparent hover:border-primary-300'
       )}
     >
       <div className="relative">

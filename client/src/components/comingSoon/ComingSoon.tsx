@@ -1,6 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
 import { IconChip } from '../iconChip';
 import { OrbitDecoration } from '../orbitDecoration';
+import { CARD_INSET_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface ComingSoonProps {
   icon: LucideIcon;
@@ -30,7 +32,7 @@ export const ComingSoon = ({ icon: Icon, title, description, features }: ComingS
         {features.map((feature) => (
           <li
             key={feature}
-            className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-surface px-4 py-2.5 text-sm text-text-secondary"
+            className={cn(CARD_INSET_CLASS, 'flex items-center gap-2.5 px-4 py-2.5 text-sm text-text-secondary')}
           >
             <span className="size-1.5 shrink-0 rounded-full bg-primary-500" />
             {feature}

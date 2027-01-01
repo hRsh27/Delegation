@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Check, Clock, ListPlus, ListTree } from 'lucide-react';
+import { Check, Clock, ListTree } from 'lucide-react';
 import { Button, Modal, SelectDropdown, Skeleton } from '../../components';
 import { useCategoriesQuery, useCreateManyCategoriesMutation, useDepartmentsQuery } from './hook';
 import { STARTER_CATEGORIES, normalizeCategoryName, suggestDepartmentId } from './starterCategories';
 import { hoursText } from './categoryChoices';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface StarterCategoriesModalProps {
   onClose: () => void;
@@ -53,21 +55,19 @@ export const StarterCategoriesModal = ({ onClose }: StarterCategoriesModalProps)
 
   const footer = (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={onClose} className="max-sm:h-11">Cancel</Button>
-      <Button type="button" variant="primary" size="sm" disabled={ready.length === 0} isLoading={createMany.isPending} onClick={submit} className="max-sm:h-11">
+<Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+<Button type="button" variant="primary" disabled={ready.length === 0} isLoading={createMany.isPending} onClick={submit}>
         {ready.length === 0 ? 'Nothing to add' : `Add ${ready.length} ${ready.length === 1 ? 'category' : 'categories'}`}
       </Button>
-    </>
+</>
   );
 
   return (
     <Modal
       open
       onClose={onClose}
-      icon={<ListPlus className="size-5" />}
       title="Add the usual categories"
       description="Each one is added with its subcategories and due times. You can change anything later."
-      hideDescriptionOnPhone
       footer={footer}
       size="xl"
       draggable
@@ -91,7 +91,7 @@ export const StarterCategoriesModal = ({ onClose }: StarterCategoriesModalProps)
           </div>
           <ul className="flex flex-col gap-2">
             {rows.map((row) => (
-              <li key={row.name} className="flex flex-col gap-2 rounded-xl border border-border/60 bg-surface p-3 sm:flex-row sm:items-center sm:gap-3">
+              <li key={row.name} className={cn(CARD_CLASS, 'flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-3')}>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="break-words t-card font-display font-semibold text-text">{row.name}</span>
                   <span className="inline-flex items-center gap-1 t-meta font-display text-text-muted">

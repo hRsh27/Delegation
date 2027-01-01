@@ -5,6 +5,7 @@ import { RoundIcon } from '../../workPage/RecordDetail';
 import { WORK_KIND } from '../../workPage/workKinds';
 import { groupStatus, type ChecklistGroup } from '../review/checklistGroups';
 import { groupSentText } from '../review/groupSentText';
+import { CARD_CLASS } from '@/components/card';
 
 interface ChecklistProps {
   group: ChecklistGroup;
@@ -26,7 +27,7 @@ export const ChecklistCard = ({ group, now, onOpen }: ChecklistProps & { now: nu
       <button
         type="button"
         onClick={() => onOpen(group)}
-        className="flex min-w-0 cursor-pointer flex-col justify-between gap-3 rounded-2xl bg-surface p-4 text-left outline-none transition-colors duration-150 ease-out pointer-fine:hover:bg-surface-hover/60 focus-visible:ring-2 focus-visible:ring-primary-500/40"
+        className={cn(CARD_CLASS, 'flex min-w-0 cursor-pointer flex-col justify-between gap-3 p-4 text-left outline-none transition-colors duration-150 ease-out pointer-fine:hover:bg-surface-hover/60 focus-visible:ring-2 focus-visible:ring-primary-500/40')}
       >
         <span className="flex w-full min-w-0 items-center justify-between gap-3">
           <span className="flex min-w-0 flex-col gap-0.5">

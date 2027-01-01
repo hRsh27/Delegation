@@ -2,6 +2,8 @@ import { ArrowRight, Merge } from 'lucide-react';
 import { Button, TagChip } from '../../../components';
 import type { TagDuplicateGroup } from '../../../api/tags';
 import { plural, usageText } from './labelUsage';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface DuplicateGroupsProps {
   groups: readonly TagDuplicateGroup[];
@@ -13,7 +15,7 @@ interface DuplicateGroupsProps {
 export const DuplicateGroups = ({ groups, busyKey, canMerge, onMerge }: DuplicateGroupsProps) => {
   if (groups.length === 0) return null;
   return (
-    <section aria-label="Labels that look like the same thing" className="overflow-hidden rounded-2xl border border-border/60 bg-surface">
+    <section aria-label="Labels that look like the same thing" className={cn(CARD_CLASS, 'overflow-hidden')}>
       <div className="flex items-center gap-3 p-3 sm:px-4">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-danger text-white" aria-hidden>
           <Merge className="size-4" />

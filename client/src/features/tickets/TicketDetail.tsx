@@ -157,7 +157,6 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
     confirmLabel: 'Discard',
     cancelLabel: 'Keep editing',
     variant: 'danger',
-    plain: isPhone,
   });
 
   const requestClose = () => {
@@ -194,7 +193,6 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
       confirmLabel: isPhone ? 'Delete' : 'Delete ticket',
       cancelLabel: 'Keep it',
       variant: 'danger',
-      plain: isPhone,
     });
     if (!ok) return;
     deleteMut.mutate(ticket.id, { onSuccess: onClose });
@@ -209,7 +207,6 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
       confirmLabel: isPhone ? 'Withdraw' : 'Withdraw ticket',
       cancelLabel: 'Keep it',
       variant: 'danger',
-      plain: isPhone,
     });
     if (!ok) return;
     deleteMut.mutate(ticket.id, { onSuccess: onClose });
@@ -291,7 +288,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
         onInteractOutside={(e) => { if (editing && editDirty) e.preventDefault(); }}
         ref={sheetRef}
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
-        className={cn(DETAIL_SHEET_CLASS, 'max-sm:border-l-0')}
+        className={DETAIL_SHEET_CLASS}
       >
         {showLoadingBar && (
           <div className="absolute top-0 left-0 right-0 z-50 h-[3px] w-full bg-primary-500/15 overflow-hidden" aria-hidden>

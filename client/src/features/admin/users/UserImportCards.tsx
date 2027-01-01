@@ -7,7 +7,7 @@ import type { ImportRole } from '../../../api/admin';
 import type { Department } from '../../../api/departments';
 import { DepartmentField } from '../../departments/DepartmentField';
 import { ROLE_META } from '../roleBadge';
-import { FormField } from './FormField';
+import { FormField } from '../../../components/form';
 import { generatePassword } from './passwordTools';
 import { peopleCount } from './userDisplay';
 import { storeNameOf, type DesignationGroup } from './userImportPlan';

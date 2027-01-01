@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Ban, Check, CornerUpLeft, ShieldCheck, Trash2, Undo2 } from 'lucide-react';
+import { Ban, Check, CornerUpLeft, Trash2, Undo2 } from 'lucide-react';
 import { Button, Modal, Textarea, ToggleChip } from '../../../components';
 import { useConfirm } from '@/components/confirmDialog';
 import { cn } from '@/lib/utils';
@@ -89,28 +89,24 @@ export const AdminRunActionsDialog = ({ instance, onClose }: AdminRunActionsDial
       open
       onClose={() => { if (!busy) onClose(); }}
       title={instance.title}
-      icon={<ShieldCheck size={18} aria-hidden="true" />}
       size="lg"
       dirty={count > 0 || trimmed.length > 0}
-      bodyClassName="flex flex-col gap-5"
+      footerNote={<p className={cn('font-medium', !trimmed && 'text-warning')} aria-live="polite">{hint}</p>}
       footer={(
-        <div className="flex w-full flex-col gap-2">
-          <p className={cn('t-meta font-medium', trimmed ? 'text-text-muted' : 'text-warning')} aria-live="polite">{hint}</p>
-          <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] gap-2 sm:flex sm:justify-end">
-            <Button type="button" variant="outline" disabled={busy} onClick={onClose} className="h-11 sm:h-9">Close</Button>
+        <>
+            <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Close</Button>
             {recorrecting ? (
-              <Button type="button" disabled={!ready} isLoading={sendBack.isPending} onClick={recorrect} className="h-11 sm:h-9">
+              <Button type="button" disabled={!ready} isLoading={sendBack.isPending} onClick={recorrect}>
                 {!sendBack.isPending && <CornerUpLeft size={16} aria-hidden="true" />}
                 Send {count} back
               </Button>
             ) : (
-              <Button type="button" variant="danger" disabled={!ready} isLoading={revoke.isPending} onClick={() => void revokeAll()} className="h-11 sm:h-9">
+              <Button type="button" variant="danger" disabled={!ready} isLoading={revoke.isPending} onClick={() => void revokeAll()}>
                 {!revoke.isPending && <Undo2 size={15} aria-hidden="true" />}
                 Revoke all
               </Button>
             )}
-          </div>
-        </div>
+        </>
       )}
     >
       <div className="flex flex-wrap items-center gap-2">

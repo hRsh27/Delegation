@@ -1,11 +1,11 @@
 import { lazy, startTransition, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import { ArrowUpDown, Building2, Download, FileUp, LayoutGrid, Layers, List as ListIcon, ListChecks, ListPlus, MoreHorizontal, Pencil, SearchX, Table2, Tag, Trash2 } from 'lucide-react';
+import { Download, FileUp, LayoutGrid, List as ListIcon, ListChecks, ListPlus, MoreHorizontal, Pencil, SearchX, Table2, Tag, Trash2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import type { Category } from '../../api/categories';
 import {
-  Button, Combobox, COMPACT_GRID, CompactCardSkeleton, Dropdown, EmptyState, FormChunkFallback, InlineError, LoadIn, PageNav, SelectBar, Skeleton,
-  type DropdownAction, type ViewTab,
+Button,Combobox,COMPACT_GRID,CompactCardSkeleton,Dropdown,EmptyState,FormChunkFallback,InlineError,LoadIn,PageNav,SelectBar,Skeleton,
+type DropdownAction,type ViewTab,
 } from '../../components';
 import { ChoiceChip, ChoiceIcon, ChoiceWrap, OptionSection, OptionSelect } from '../../components/optionsSheet';
 import { preloadWhenIdle } from '../../lib/preloadWhenIdle';
@@ -16,7 +16,7 @@ import { useOrgList } from '../admin/directory/useOrgList';
 import { PeriodTabControl } from '../dashboard/PeriodTabControl';
 import { CategoryCard } from './CategoryCard';
 import { CategoryRows, CategoryTable } from './CategoryViews';
-import { CATEGORY_NEEDS, NEED_KEYS, SORT_ICON, SORT_LABEL, categorySorters, matchesCategory, type CategoryNeed, type UsageById } from './categoryFilters';
+import { CATEGORY_NEEDS, NEED_KEYS, SORT_LABEL, categorySorters, matchesCategory, type CategoryNeed, type UsageById } from './categoryFilters';
 import { useCategoriesQuery, useCategoryDefaults, useCategoryUsage, useDownloadCategoriesMutation, useUpdateCategoryMutation } from './hook';
 import { STARTER_CATEGORIES, normalizeCategoryName } from './starterCategories';
 import { useRemoveCategories } from './useRemoveCategories';
@@ -234,7 +234,7 @@ const Categories = ({ tabs, canSeeReport, isAdmin, setParam }: CategoriesProps) 
                 type="button"
                 aria-label="More category actions"
                 disabled={isClearing || exportFile.isPending}
-                className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:opacity-50 sm:size-9 pointer-coarse:size-11"
+                className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:opacity-50 sm:size-9 pointer-coarse:size-11"
               >
                 <MoreHorizontal className="size-4" aria-hidden />
               </button>
@@ -244,11 +244,11 @@ const Categories = ({ tabs, canSeeReport, isAdmin, setParam }: CategoriesProps) 
       >
         <OrgStatusSection value={list.status} onChange={list.changeStatus} counts={list.statusCounts} />
         {teamOptions.length > 1 && (
-          <OptionSection icon={Building2} label="Team">
+          <OptionSection label="Team">
             <Combobox id="category-team-filter" label="Team" value={teamId} onChange={(id) => setParam('dept', id)} options={teamOptions} emptyOptionLabel="All teams" placeholder="All teams" />
           </OptionSection>
         )}
-        <OptionSection icon={Layers} label="Worth a look">
+        <OptionSection label="Worth a look">
           <ChoiceWrap>
             {NEED_KEYS.filter(canShow).map((key) => (
               <ChoiceChip key={key} active={activeNeed === key} onClick={() => setParam('need', activeNeed === key ? null : key)} lead={<ChoiceIcon icon={CATEGORY_NEEDS[key].icon} tone={CATEGORY_NEEDS[key].tone} />}>
@@ -257,8 +257,8 @@ const Categories = ({ tabs, canSeeReport, isAdmin, setParam }: CategoriesProps) 
             ))}
           </ChoiceWrap>
         </OptionSection>
-        <OptionSection icon={ArrowUpDown} label="Sort by">
-          <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={list.sort} onChange={list.changeSort} />
+        <OptionSection label="Sort by">
+          <OptionSelect labels={SORT_LABEL} value={list.sort} onChange={list.changeSort} />
         </OptionSection>
       </OrgToolbar>
 

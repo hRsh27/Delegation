@@ -5,6 +5,7 @@ import { FillCountCell } from '../checklist/instance/FillCountCell';
 import { formatWholePct } from '../../lib/percent';
 import { COMPLIANCE_HELP, COUNT_CELL_CLASS, COUNT_HEAD_CLASS, fillTone } from '../checklist/instance/fillCount';
 import { LevelAvatar } from './AttentionParts';
+import { CARD_CLASS } from '@/components/card';
 
 interface FillPeriodTableProps {
   rows: ExplorerRow[];
@@ -15,7 +16,7 @@ interface FillPeriodTableProps {
 // Year and All views: one line per person with their totals for the whole range. There are no day
 // columns, because a range that long has too many days to show side by side.
 export const FillPeriodTable = ({ rows, loading, onOpen }: FillPeriodTableProps) => (
-  <div className="max-h-[min(72svh,56rem)] overflow-auto overscroll-x-contain rounded-2xl border border-border/60 bg-surface custom-scrollbar">
+  <div className={cn(CARD_CLASS, 'max-h-[min(72svh,56rem)] overflow-auto overscroll-x-contain custom-scrollbar')}>
     <table className="w-full min-w-[30rem] border-collapse">
       <caption className="sr-only">Checklist fill by person for this period</caption>
       <thead>
