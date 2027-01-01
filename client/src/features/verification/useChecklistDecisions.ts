@@ -12,6 +12,7 @@ const DAY_PAGE_SIZE = 30;
 const STALE_MS = 30_000;
 const LATELY_DAYS = 7;
 const LATELY_COUNT = 3;
+const TODAY_LIMIT = 200;
 
 const dayBefore = (day: string, days: number): string => new Date(Date.parse(day) - days * DAY_MS).toISOString().slice(0, 10);
 
@@ -21,6 +22,19 @@ export const useLatelyDecidedQuery = (today: string) => {
   return useQuery({
     queryKey: [...DECISIONS_KEY, 'lately', today],
     queryFn: () => checklistDecisionApi.list({ from: dayBefore(today, LATELY_DAYS), limit: LATELY_COUNT }).then((r) => r.data),
+    enabled: !!token,
+    retry: handleQueryRetry,
+    placeholderData: keepPreviousData,
+    staleTime: STALE_MS,
+  });
+};
+
+/** How many different checklists were approved or sent back today. */
+export const useCheckedTodayQuery = () => {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: [...DECISIONS_KEY, 'today'],
+    queryFn: () => checklistDecisionApi.list({ limit: TODAY_LIMIT }).then((r) => new Set(r.data.map((d) => d.instanceId)).size),
     enabled: !!token,
     retry: handleQueryRetry,
     placeholderData: keepPreviousData,

@@ -4,6 +4,9 @@ import { useTicketPendingApprovalQuery } from '../tickets/hook';
 import { useChecklistPendingApprovalQuery } from '../checklist/hook';
 import { DASHBOARD_QUERY_OPTIONS } from '../../lib/dashboardQuery';
 
+/** Opens a PC's queue as a list where each item has its own Send back and Approve. */
+const PC_QUEUE = '/verify?by=day';
+
 export const useApprovalSources = () => {
   const { user } = useAuth();
   const role = user?.role;
@@ -30,7 +33,7 @@ export const useApprovalSources = () => {
     reviewsAllWork,
     isHod,
     reportsErrors,
-    queueHref: reviewsAllWork ? '/verify' : isHod ? ((tasks.data?.total ?? 0) + (tickets.data?.total ?? 0) > 0 ? '/tickets/approvals' : '/tickets/approvals?tab=checklists') : null,
+    queueHref: reviewsAllWork ? (role === 'PC' ? PC_QUEUE : '/verify') : isHod ? ((tasks.data?.total ?? 0) + (tickets.data?.total ?? 0) > 0 ? '/tickets/approvals' : '/tickets/approvals?tab=checklists') : null,
     tasks,
     tickets,
     checklists,

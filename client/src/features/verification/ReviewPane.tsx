@@ -18,6 +18,7 @@ import { isPointsScored, markStateOf } from '../checklist/pointsScore';
 import { CorrectionDialog } from './CorrectionDialog';
 import { ApprovalRemarksDialog } from './ApprovalRemarksDialog';
 import { PlainAnswerRow } from './PlainAnswerRow';
+import { ReviewQuestion } from './review/ReviewQuestion';
 import { ReviewFacts } from './ReviewFacts';
 import { ReviewProgress } from './ReviewProgress';
 import type { ItemRemark } from './decisionRequests';
@@ -39,6 +40,12 @@ const NONE: ReadonlySet<string> = new Set();
 const NO_PICKS: Readonly<Record<string, string>> = {};
 const ignore = () => {};
 
+const withOrWithout = (from: ReadonlySet<string>, id: string, on: boolean): ReadonlySet<string> => {
+  const next = new Set(from);
+  if (on) next.add(id); else next.delete(id);
+  return next;
+};
+
 /** Runs after the question is drawn again as a line or a card, so the keyboard stays where the reviewer is. */
 const focusQuestion = (id: string, scroll = false) => requestAnimationFrame(() => {
   const el = document.getElementById(`item-${id}`);
@@ -59,9 +66,11 @@ interface BodyProps {
   onItemNote: (itemId: string, note: string) => void;
   /** Nothing left to decide: the answers show as they are, without the review buttons. */
   readOnly?: boolean;
+  /** Questions as plain rows that fill the panel, in place of a card each. */
+  flat?: boolean;
 }
 
-const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, photoOnlySet, looksRightSet, onTogglePicked, onPickWith, onToggleLooksRight, onTogglePhotoOnly, onItemNote, readOnly = false }: BodyProps) {
+const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, photoOnlySet, looksRightSet, onTogglePicked, onPickWith, onToggleLooksRight, onTogglePhotoOnly, onItemNote, readOnly = false, flat = false }: BodyProps) {
   const { instance, risk } = row;
   const { user } = useAuth();
   const rights = answerRightsOf(user?.role);
@@ -77,6 +86,9 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
   // Read once when the review opens: a question that is fixed here stays open while the reviewer is on it.
   const [plainAtOpen] = useState<ReadonlySet<string>>(() => new Set(ordered.filter(isPlainAnswer).map((i) => i.id)));
   const [openedIds, setOpenedIds] = useState(NONE);
+  const [closedIds, setClosedIds] = useState(NONE);
+  /** Plain rows whose full question is out, to change its answer. */
+  const [editingIds, setEditingIds] = useState(NONE);
   const [settled, setSettled] = useState(false);
   const [show, setShow] = useState<'all' | MarksShow>('all');
   useEffect(() => {
@@ -91,12 +103,17 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
     setOpenedIds((prev) => new Set(prev).add(id));
     focusQuestion(id);
   }, []);
+  const editQuestion = useCallback((id: string) => {
+    setEditingIds((prev) => new Set(prev).add(id));
+    focusQuestion(id);
+  }, []);
+  const toggleQuestion = (id: string, open: boolean) => {
+    setClosedIds((prev) => withOrWithout(prev, id, open));
+    setOpenedIds((prev) => withOrWithout(prev, id, !open));
+  };
   const toggleLooksRight = useCallback((id: string) => {
-    setOpenedIds((prev) => {
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
+    setOpenedIds((prev) => withOrWithout(prev, id, false));
+    setEditingIds((prev) => withOrWithout(prev, id, false));
     onToggleLooksRight(id);
     focusQuestion(id);
   }, [onToggleLooksRight]);
@@ -118,7 +135,27 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
     else onTogglePicked(itemId);
   }, [pickedSet, correctionById, onTogglePicked, onPickWith]);
 
-  const renderQuestion = (item: ChecklistInstanceItem, number: number) => (isOpen(item) ? (
+  const renderRow = (item: ChecklistInstanceItem, number: number) => {
+    const open = isOpen(item) && !closedIds.has(item.id);
+    return (
+      <ReviewQuestion
+        item={item}
+        number={number}
+        open={open}
+        readOnly={readOnly}
+        looksRight={looksRightSet.has(item.id)}
+        picked={pickedSet.has(item.id)}
+        canWaive={canWaive}
+        canRaiseTicket={canRaiseTicket}
+        onEdit={canSetAnswers ? editQuestion : undefined}
+        onToggle={(id) => toggleQuestion(id, open)}
+        onToggleLooksRight={toggleLooksRight}
+        onTogglePicked={togglePicked}
+      />
+    );
+  };
+
+  const renderCard = (item: ChecklistInstanceItem, number: number) => (isOpen(item) || editingIds.has(item.id) ? (
     <DetailItemRow
       key={item.id}
       item={item}
@@ -143,11 +180,17 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
     />
   ) : <PlainAnswerRow item={item} number={number} looksRight={looksRightSet.has(item.id)} onOpen={openQuestion} />);
 
+  const renderQuestion = (item: ChecklistInstanceItem, number: number) => {
+    if (!flat) return renderCard(item, number);
+    return editingIds.has(item.id) ? <div className="px-4 py-3 sm:px-5">{renderCard(item, number)}</div> : renderRow(item, number);
+  };
+
   return (
     <PhotoReviewContext.Provider value={!readOnly && instance.verificationStatus === 'PENDING_APPROVAL' ? { kind: 'run', ownerId: instance.id } : null}>
       <ReviewEditsProvider instanceId={instance.id} items={items} enabled={canSetAnswers} canUnanswer={rights.unanswer}>
-      <div className="flex flex-col gap-4">
+      <div className={cn('flex flex-col', flat ? 'divide-y divide-border/50 *:not-first:not-last:px-4 *:not-first:not-last:py-3 sm:*:not-first:not-last:px-5' : 'gap-4')}>
         <ReviewFacts
+          flat={flat}
           id={`review-summary-${instance.id}`}
           risk={risk}
           items={items}
@@ -187,7 +230,7 @@ const ReviewPaneBody = memo(function ReviewPaneBody({ row, picked, pickedSet, ph
 
         <AuditRunContext.Provider value={isAudit}>
         <TabSlide at={['all', 'full', 'cut'].indexOf(show)}>
-        <ol className="flex flex-col gap-2" aria-label="Questions">
+        <ol className={cn('flex flex-col', flat ? 'divide-y divide-border/50' : 'gap-2')} aria-label="Questions">
           {(settled ? ordered : ordered.slice(0, FIRST_QUESTIONS)).map((item, index) => (show === 'all' || markStateOf(item) === show) && (
             <li key={item.id}>{renderQuestion(item, index + 1)}</li>
           ))}
@@ -227,7 +270,7 @@ interface FooterProps {
   onSendBack: (row: ChecklistRow, payload: SendBackPayload) => void;
 }
 
-const ReviewPaneFooter = memo(function ReviewPaneFooter({ row, draft, onApprove, onSendBack, showKeys = false }: FooterProps) {
+export const ReviewPaneFooter = memo(function ReviewPaneFooter({ row, draft, onApprove, onSendBack, showKeys = false }: FooterProps) {
   const [remarking, setRemarking] = useState(false);
   const { items } = row.instance;
   const { pickedIds, pickedSet, looksRightSet } = draft;
@@ -288,6 +331,9 @@ const bodyProps = (row: ChecklistRow, draft: ReviewDraft) => ({
   onTogglePhotoOnly: draft.togglePhotoOnly,
   onItemNote: draft.setItemNote,
 });
+
+/** The answers and figures as plain rows, for a page that brings its own heading and footer. */
+export const ReviewRows = ({ row, draft }: { row: ChecklistRow; draft: ReviewDraft }) => <ReviewPaneBody flat key={row.id} {...bodyProps(row, draft)} />;
 
 interface PaneProps extends FooterProps {
   readOnly?: boolean;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ApprovalBoardEntry } from '../../../api/checklistInstances';
-import { checklistGroups, groupLine, type RunWork } from './checklistGroups';
+import { boardFor, checklistGroups, groupLine, groupStatus, type RunWork } from './checklistGroups';
 
 const entry = (definitionId: string, approved: number, total: number, storeId = 's1') =>
   ({ definitionId, storeId, name: `Check ${definitionId}`, storeName: storeId === 's1' ? 'Solan' : 'Karol Bagh', approved, total }) as ApprovalBoardEntry;
@@ -23,5 +23,24 @@ describe('checklistGroups', () => {
   it('names the store only when there are several', () => {
     const { allApproved } = checklistGroups([], [entry('a', 1, 1), entry('a', 2, 2, 's2')]);
     expect(allApproved.map(groupLine)).toEqual(['Solan · 1 of 1 approved', 'Karol Bagh · 2 of 2 approved']);
+  });
+});
+
+describe('boardFor', () => {
+  const board = [entry('a', 1, 2), entry('b', 1, 1)];
+
+  it('finds a checklist by its name or by a run in it, and a filter keeps only the waiting ones', () => {
+    const names = (list: readonly ApprovalBoardEntry[]) => list.map((e) => e.definitionId);
+    expect(names(boardFor(board, [], '', false))).toEqual(['a', 'b']);
+    expect(names(boardFor(board, [run('1', 'a')], 'ravi', false))).toEqual(['a']);
+    expect(names(boardFor(board, [], 'CHECK B', false))).toEqual(['b']);
+    expect(names(boardFor(board, [run('1', 'a')], 'check', true))).toEqual(['a']);
+  });
+});
+
+describe('groupStatus', () => {
+  it('says what is still open before it says done', () => {
+    const { waiting, allApproved, others } = checklistGroups([run('1', 'a')], [entry('a', 1, 3), entry('b', 1, 1), { ...entry('c', 1, 2), sentBack: 1 }]);
+    expect([...waiting, ...others, ...allApproved].map((g) => groupStatus(g).label)).toEqual(['1 waiting', '1 sent back', 'Done']);
   });
 });
