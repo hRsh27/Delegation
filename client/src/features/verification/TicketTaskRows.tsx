@@ -15,6 +15,7 @@ import type { ChecklistCorrection } from './decisionRequests';
 import type { PreviewChecklist } from './checklistSummary';
 import { cn } from '@/lib/utils';
 import { ReasonSheet } from '../../components/reasonSheet';
+import { stageOf, type ApprovalStage } from '../../lib/ticketApproval';
 import { roughSpan } from '../../lib/duration';
 import { useIsPhone } from '../../lib/useMediaQuery';
 import { SEND_BACK_REASONS } from '../../lib/sendBackReasons';
@@ -395,7 +396,7 @@ interface SelectableProps {
 interface CardProps {
   /** Renders the work-card look instead of the compact row. */
   asCard?: boolean;
-  /** Show the "Head approves first" pill. Off where the head is the reviewer. */
+  /** Show the "With the head" pill. Off where the head is the reviewer. */
   showHeadStage?: boolean;
 }
 
@@ -407,18 +408,19 @@ interface DecisionProps {
   onSendBack: (id: string, title: string, note: string, correction?: ChecklistCorrection) => void;
 }
 
-/** The approval-stage pill on a card. "Head approves first" is left off where the head is the one looking. */
-const StagePill = ({ label, showHeadStage }: { label: string | null; showHeadStage: boolean }) => {
-  const headFirst = !!label?.endsWith(' first');
-  if (!label || (headFirst && !showHeadStage)) return null;
-  return <WorkPill label={label} tone={headFirst ? 'warning' : 'review'} />;
-};
+const stageLabelOf = (stage: ApprovalStage, heads = 1): string => (stage === 'PC' ? 'With the PC' : heads > 1 ? `With ${heads} heads` : 'With the head');
+
+/** Who has to approve it, on a card. Left off where the head is the one looking. */
+const StagePill = ({ stage, heads, showHeadStage }: { stage: ApprovalStage; heads?: number; showHeadStage: boolean }) =>
+  (stage === 'HOD' && !showHeadStage ? null : <WorkPill label={stageLabelOf(stage, heads)} tone={stage === 'HOD' ? 'warning' : 'review'} />);
+
+const StageChip = ({ stage, heads }: { stage: ApprovalStage; heads?: number }) =>
+  <IconChip icon={ShieldCheck} tone={stage === 'HOD' ? 'bg-status-verify' : 'bg-primary-600'} label={stageLabelOf(stage, heads)} />;
 
 const asEvidence = (list: { id: string; url: string; mimeType: string; originalFilename: string | null }[]): EvidenceFile[] =>
   list.map((a) => ({ id: a.id, url: a.url, mimeType: a.mimeType, name: a.originalFilename }));
 
 export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false, asCard = false, showHeadStage = true }: { ticket: Ticket } & DecisionProps & SelectableProps & CardProps) {
-  const runsEverything = runsDelegations(useAuth().user);
   const [expanded, setExpanded] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
   const ticketCorrections = useMemo(() => previewCorrectionItems(flatItems(ticket.checklists)), [ticket.checklists]);
@@ -428,7 +430,7 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
   const since = new Date(latest?.createdAt ?? ticket.updatedAt).getTime();
   const waiting = waitingInfo(since, now);
   const files = asEvidence([...(latest?.photos ?? []), ...ticket.attachments.filter((a) => !(latest?.photos ?? []).some((p) => p.id === a.id))]);
-  const stageLabel = ticket.departmentId ? (ticket.approvalStage === 'HOD' ? 'Head approves first' : ticket.hodApprovedAt ? 'Head approved, final check' : 'Final approval') : null;
+  const stage = stageOf(ticket);
   const card = !asCard ? undefined : {
     code: ticketCode(ticket.id),
     phoneAvatar: <PhoneAvatar name={personName(ticket.assignee)} status={phoneTicketStatus(ticket)} />,
@@ -437,7 +439,7 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
     pills: (
       <>
         <PriorityChip meta={PRIORITY_CONFIG[ticket.priority]} />
-        <StagePill label={stageLabel} showHeadStage={showHeadStage} />
+        {ticket.departmentId && <StagePill stage={stage} showHeadStage={showHeadStage} />}
       </>
     ),
   };
@@ -456,7 +458,7 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
           <>
             <PriorityChip meta={PRIORITY_CONFIG[ticket.priority]} />
             {departmentName && <DepartmentChip name={departmentName} />}
-            {ticket.departmentId && <IconChip icon={ShieldCheck} tone={ticket.approvalStage === 'HOD' ? 'bg-status-verify' : 'bg-primary-600'} label={ticket.approvalStage === 'HOD' ? 'Head approves first' : ticket.hodApprovedAt ? 'Head approved, final check' : 'Final approval'} />}
+            {ticket.departmentId && <StageChip stage={stage} />}
           </>
         }
         note={latest?.remark?.trim() || null}
@@ -472,7 +474,6 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
         )}
         onOpen={() => setShowDetail(true)}
         onApprove={() => onApprove(ticket.id, ticket.title)}
-        approveLabel={ticket.approvalStage === 'HOD' && ticket.departmentId ? (runsEverything ? 'Approve now' : 'Approve, send to PC') : 'Approve'}
         onSendBack={(text, correction) => onSendBack(ticket.id, ticket.title, text, correction)}
         rowId={ticket.id}
         correctionItems={ticketCorrections}
@@ -499,9 +500,8 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
   const latest = handIns.length ? handIns.reduce((a, b) => (new Date(b.createdAt) > new Date(a.createdAt) ? b : a)) : null;
   const since = new Date(task.submittedAt ?? latest?.createdAt ?? task.updatedAt).getTime();
   const waiting = waitingInfo(since, now);
-  const stageLabel = task.departmentId
-    ? task.approvalStage === 'HOD' ? (headsStillWaiting(task) > 1 ? `${headsStillWaiting(task)} heads approve first` : 'Head approves first') : task.hodApprovedAt ? 'Head approved, final check' : 'Final approval'
-    : null;
+  const stage = stageOf(task);
+  const headsLeft = headsStillWaiting(task);
   const card = !asCard ? undefined : {
     code: taskCode(task.id),
     phoneAvatar: <PhoneAvatar name={personName(task.assigneePerson)} status={phoneStatusOf(task)} />,
@@ -511,7 +511,7 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
       <>
         <TaskNewsChip task={task} />
         <PriorityChip meta={PRIORITY_MAP[task.priority]} />
-        <StagePill label={stageLabel} showHeadStage={showHeadStage} />
+        {task.departmentId && <StagePill stage={stage} heads={headsLeft} showHeadStage={showHeadStage} />}
       </>
     ),
   };
@@ -531,7 +531,7 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
             <TaskNewsChip task={task} />
             <PriorityChip meta={PRIORITY_MAP[task.priority]} />
             {departmentName && <DepartmentChip name={departmentName} />}
-            {task.departmentId && <IconChip icon={ShieldCheck} tone={task.approvalStage === 'HOD' ? 'bg-status-verify' : 'bg-primary-600'} label={task.approvalStage === 'HOD' ? (headsStillWaiting(task) > 1 ? `${headsStillWaiting(task)} heads approve first` : 'Head approves first') : task.hodApprovedAt ? 'Head approved, final check' : 'Final approval'} />}
+            {task.departmentId && <StageChip stage={stage} heads={headsLeft} />}
           </>
         }
         note={latest?.remark?.trim() || null}
@@ -548,7 +548,7 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
         )}
         onOpen={() => setShowDetail(true)}
         onApprove={() => onApprove(task.id, task.title)}
-        approveLabel={task.approvalStage === 'HOD' && task.departmentId ? (runsEverything ? 'Approve now (skips the head)' : headsStillWaiting(task) > 1 ? 'Approve for my department' : 'Approve, send to PC') : 'Approve'}
+        approveLabel={stage === 'HOD' && headsLeft > 1 && !runsEverything ? 'Approve for my department' : 'Approve'}
         onSendBack={(text, correction) => onSendBack(task.id, task.title, text, correction)}
         rowId={task.id}
         correctionItems={taskCorrections}

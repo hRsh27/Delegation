@@ -23,12 +23,14 @@ export const notifyPendingVerification = async (entity: VerifiableEntity, kind: 
   const idFieldOf = () => (kind === 'TICKET' ? { ticketId: entity._id.toString() } : { taskId: entity._id.toString() });
   if (stage === 'HOD') {
     const headDepartments = entity.departmentIds?.length ? entity.departmentIds : entity.departmentId ? [entity.departmentId.toString()] : [];
-    const headIds = await departmentHeadIds(headDepartments, [entity.assigneeId, kind === 'TICKET' ? entity.userId : null, ...(entity.additionalAssigneeIds ?? [])]);
+    const workerIds = [entity.assigneeId, ...(entity.additionalAssigneeIds ?? [])].filter((id): id is string => Boolean(id));
+    const headIds = await departmentHeadIds(headDepartments, workerIds);
     if (headIds.length) {
-      return notifyMany(headIds, {
+      const reviewerIds = (entity.reviewerIds ?? []).filter((id) => !workerIds.includes(id));
+      return notifyMany([...new Set([...headIds, ...reviewerIds])], {
         type: `${kind}_PENDING_VERIFICATION`,
         title: waitText ? 'Still waiting for your approval' : kind === 'TICKET' ? 'Ticket waiting for your approval' : 'Delegation waiting for your approval',
-        message: waitText ? `"${entity.title}" ${waitText}. Approve it or send it back.` : `"${entity.title}" is done. As department head you approve it first, then it goes to PC.`,
+        message: waitText ? `"${entity.title}" ${waitText}. Approve it or send it back.` : `"${entity.title}" is done. Approve it to close it, or send it back.`,
         ...idFieldOf(),
       });
     }
@@ -59,7 +61,7 @@ export const notifyPendingVerification = async (entity: VerifiableEntity, kind: 
   return notifyMany(recipientIds, {
     type: `${kind}_PENDING_VERIFICATION`,
     title: waitText ? 'Still waiting for your approval' : kind === 'TICKET' ? 'Ticket awaiting verification' : 'Delegation awaiting verification',
-    message: waitText ? `"${entity.title}" ${waitText}. Approve it or send it back.` : entity.departmentId ? `"${entity.title}" is ready for your final approval.` : `"${entity.title}" is ready for your review.`,
+    message: waitText ? `"${entity.title}" ${waitText}. Approve it or send it back.` : entity.departmentId ? `"${entity.title}" is ready for your approval.` : `"${entity.title}" is ready for your review.`,
     ...idField,
   });
 }
@@ -179,17 +181,6 @@ export const notifyUnassignedReminder = async (entity: { _id: string; title: str
   });
 }
 
-export const notifyStageHandOff = async (entity: VerifiableEntity, kind: 'TICKET' | 'TASK', actorId: string) => {
-  const recipientIds = [entity.assigneeId, entity.userId, ...(entity.additionalAssigneeIds ?? [])].filter((id): id is string => Boolean(id)).filter((id) => id !== actorId);
-  const idField = kind === 'TICKET' ? { ticketId: entity._id.toString() } : { taskId: entity._id.toString() };
-  return notifyMany(recipientIds, {
-    type: `${kind}_HOD_APPROVED`,
-    title: 'Department head approved',
-    message: `"${entity.title}" was approved by the department head. It is now with PC for the final approval.`,
-    ...idField,
-  });
-}
-
 export const notifyCompletionPartlyApproved = async (entity: VerifiableEntity, remaining: number, actorId: string) => {
   const recipientIds = [entity.assigneeId, entity.userId, ...(entity.additionalAssigneeIds ?? [])].filter((id): id is string => Boolean(id)).filter((id) => id !== actorId);
   const [approver] = await db.select({ firstName: users.firstName, lastName: users.lastName }).from(users).where(eq(users.id, actorId)).limit(1);
@@ -197,7 +188,7 @@ export const notifyCompletionPartlyApproved = async (entity: VerifiableEntity, r
   return notifyMany(recipientIds, {
     type: 'TASK_HOD_APPROVED',
     title: 'One department head approved',
-    message: `${approverName} approved "${entity.title}". Waiting for ${remaining} more department head${remaining === 1 ? '' : 's'} before it goes to PC.`,
+    message: `${approverName} approved "${entity.title}". Waiting for ${remaining} more department head${remaining === 1 ? '' : 's'} before it closes.`,
     taskId: entity._id.toString(),
   });
 }

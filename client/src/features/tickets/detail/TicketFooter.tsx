@@ -12,7 +12,6 @@ interface TicketFooterProps {
   canMove: boolean;
   isVerifier: boolean;
   canApprove: boolean;
-  finalApproval: boolean;
   isVerifying: boolean;
   onVerify: (payload: VerifyTicketPayload) => void;
   onMove: (to: TicketStatus) => void;
@@ -32,18 +31,17 @@ const moveIcon = (from: TicketStatus, to: TicketStatus): LucideIcon => {
 
 /** What this person can do next, and nothing else. */
 export const TicketFooter = ({
-  ticket, canMove, isVerifier, canApprove, finalApproval, isVerifying, onVerify, onMove, onSendAgain, onReopen, onWithdraw, isBusy,
+  ticket, canMove, isVerifier, canApprove, isVerifying, onVerify, onMove, onSendAgain, onReopen, onWithdraw, isBusy,
 }: TicketFooterProps) => {
   const { user } = useAuth();
   const { claim, isClaiming } = useClaimTicket(ticket);
 
   if (canApprove) {
     return (
-      <ApprovalBar finalApproval={finalApproval}>
+      <ApprovalBar>
         <TicketVerificationActions
           ticketTitle={ticket.title}
           isPending={isVerifying}
-          finalApproval={finalApproval}
           onApprove={() => onVerify({ action: 'APPROVE' })}
           onSendBack={(note) => onVerify({ action: 'REJECT', note })}
         />

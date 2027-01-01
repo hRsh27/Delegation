@@ -132,7 +132,7 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
         >
-          <TaskVerifyActions task={task} compact finalApproval={isFinalApproval(approvers, task)} />
+          <TaskVerifyActions task={task} compact finalApproval={isFinalApproval(approvers, taskApprovalSubject(task))} />
         </div>
       )}
     </div>

@@ -34,28 +34,24 @@ export const isDepartmentHeadOf = (users: Approvers, ticket: Pick<ApprovalTicket
 export const canApproveTicket = (users: Approvers, ticket: ApprovalTicket): boolean =>
   approversOf(users).some((user) => canApproveAs(user, ticket));
 
+const isNamedReviewer = (user: Approver, ticket: ApprovalTicket): boolean => !!ticket.reviewers?.some((r) => r.id === user.id);
+
 const canApproveAs = (user: Approver | null | undefined, ticket: ApprovalTicket): boolean => {
   if (!user) return false;
   const runsEverything = isAdminOrPc(user.role);
   if (runsEverything && !user.isCover) return true;
   if (ticket.assigneeId === user.id || ticket.assigneeIds?.includes(user.id)) return false;
-  if (runsEverything) return true;
-  if (stageOf(ticket) === 'HOD') {
-    if (ticket.completionPendingDepartmentIds?.length) {
-      return ticket.completionPendingDepartmentIds.some((id) => leadsDepartment(user, id));
-    }
-    return isDepartmentHead(user, ticket) && ticket.userId !== user.id;
-  }
-  return !!ticket.reviewers?.some((r) => r.id === user.id);
+  if (runsEverything || isNamedReviewer(user, ticket)) return true;
+  if (stageOf(ticket) !== 'HOD') return false;
+  return ticket.completionPendingDepartmentIds?.length
+    ? ticket.completionPendingDepartmentIds.some((id) => leadsDepartment(user, id))
+    : isDepartmentHead(user, ticket);
 };
 
-export const isFinalApproval = (users: Approvers, ticket: Pick<ApprovalTicket, 'approvalStage'>): boolean =>
-  stageOf(ticket) === 'PC' || approversOf(users).some((user) => isAdminOrPc(user.role));
-
-export const STAGE_LABEL: Record<ApprovalStage, string> = {
-  HOD: 'With the department head',
-  PC: 'With the final approver (PC)',
-};
+/** With several departments on a delegation each head answers only for their own, so it stays open until the last one approves. */
+export const isFinalApproval = (users: Approvers, ticket: ApprovalTicket): boolean =>
+  approversOf(users).some((user) => isAdminOrPc(user.role) || isNamedReviewer(user, ticket))
+  || (ticket.completionPendingDepartmentIds ?? []).every((id) => approversOf(users).some((user) => leadsDepartment(user, id)));
 
 export const taskApprovalSubject = (task: {
   departmentId?: string | null;

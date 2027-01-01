@@ -230,7 +230,7 @@ describe("completion across departments", () => {
     }
     const verify = (key: string, id: string, body: Record<string, unknown>) => as(key, request(app).patch(`/tasks/${id}/verify`)).send(body)
 
-    it("asks the head of every involved department before the PC", async () => {
+    it("asks the head of every involved department", async () => {
         const { id, submitted } = await liveAndSubmitted()
         expect(submitted.approvalStage).toBe("HOD")
         const pending = (submitted.departmentApprovals as { departmentId: string; completion: string }[]).filter((r) => r.completion === "pending").map((r) => r.departmentId).sort()
@@ -252,8 +252,7 @@ describe("completion across departments", () => {
         expect((await verify("headB", task.id, { action: "APPROVE" })).status).not.toBe(200)
         const approved = await verify("headA", task.id, { action: "APPROVE" })
         expect(approved.status).toBe(200)
-        expect(approved.body.data.approvalStage).toBe("PC")
-        expect((await verify("pc", task.id, { action: "APPROVE" })).body.data.status).toBe("done")
+        expect(approved.body.data).toMatchObject({ status: "done", approvalStage: null, verifiedBy: people.headA!.id })
     })
 
     it("lets a head choose the person on a draft and then publish it", async () => {
@@ -275,7 +274,7 @@ describe("completion across departments", () => {
         expect((await verify("headA", task.id, { action: "APPROVE" })).status).toBe(403)
     })
 
-    it("hands over to the PC only after the last head approves", async () => {
+    it("closes only once the last head approves, with no second approval from the PC", async () => {
         const { id } = await liveAndSubmitted()
         expect((await verify("headA", id, { action: "APPROVE" })).body.data.approvalStage).toBe("HOD")
         const first = await verify("headB", id, { action: "APPROVE" })
@@ -284,16 +283,13 @@ describe("completion across departments", () => {
         expect(first.body.data.approvalStage).toBe("HOD")
         expect(await pendingIds("headB")).not.toContain(id)
         expect(await pendingIds("headC")).toContain(id)
+        expect(await pendingIds("pc")).toContain(id)
         expect((await verify("headB", id, { action: "APPROVE" })).status).toBe(403)
 
         const last = await verify("headC", id, { action: "APPROVE" })
         expect(last.status).toBe(200)
-        expect(last.body.data.approvalStage).toBe("PC")
-        expect(await pendingIds("pc")).toContain(id)
-
-        const done = await verify("pc", id, { action: "APPROVE" })
-        expect(done.status).toBe(200)
-        expect(done.body.data.status).toBe("done")
+        expect(last.body.data).toMatchObject({ status: "done", approvalStage: null })
+        expect(await pendingIds("pc")).not.toContain(id)
     })
 
     it("sends it back to work when any head rejects, and asks everyone again next time", async () => {

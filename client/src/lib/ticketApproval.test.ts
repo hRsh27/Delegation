@@ -23,3 +23,21 @@ describe('a PC approving their own work', () => {
     expect(canApproveTicket({ ...pc, isCover: true }, { ...task, assigneeId: 'x' })).toBe(true);
   });
 });
+
+describe('a department head approving finished work', () => {
+  const head = { id: 'h1', role: 'MANAGER' as const, departmentId: 'd1' };
+  const atHead = { ...task, assigneeId: 'x', approvalStage: 'HOD' as const };
+
+  it('closes it, unless they did the work', () => {
+    expect(canApproveTicket(head, atHead)).toBe(true);
+    expect(isFinalApproval(head, atHead)).toBe(true);
+    expect(canApproveTicket(head, { ...atHead, assigneeId: 'h1' })).toBe(false);
+    expect(canApproveTicket(head, { ...atHead, approvalStage: 'PC' as const })).toBe(false);
+  });
+
+  it('answers only for their own department when others are on it too', () => {
+    const shared = taskApprovalSubject({ ...atHead, departmentApprovals: [{ departmentId: 'd1', completion: 'pending' }, { departmentId: 'd2', completion: 'pending' }] });
+    expect(canApproveTicket(head, shared)).toBe(true);
+    expect(isFinalApproval(head, shared)).toBe(false);
+  });
+});

@@ -37,7 +37,7 @@ const StatusPill = ({ status }: { status: Task['status'] }) => (
 );
 
 const MOVE_COPY: Record<MoveKind, { title?: string; line: string }> = {
-  review: { title: 'What was done?', line: 'Your head checks it next, then PC.' },
+  review: { title: 'What was done?', line: 'It goes for approval next.' },
   finish: { title: 'What was done?', line: 'It closes now, and whoever gave it is told.' },
   hold: { title: 'Why is it on hold?', line: 'The due date keeps running.' },
   reopen: { title: 'Why reopen it?', line: 'It needs approval again.' },

@@ -77,21 +77,20 @@ export const assertCanVerify = async (
         throw AppError.forbidden("You can't approve a delegation assigned to you. Someone else has to review it.");
     }
     const stage: ApprovalStage = task.approvalStage ?? "PC";
-    if (stage === "HOD" && !isAdminOrPc(user.role)) {
+    const [reviewer] = await db.select({ id: taskReviewers.id })
+        .from(taskReviewers)
+        .where(and(eq(taskReviewers.taskId, task.id), eq(taskReviewers.userId, user.sub)))
+        .limit(1);
+    if (canApproveAtStage("PC", task, user, !!reviewer)) return;
+    if (stage === "HOD") {
         const rows = await approvalRowsOf(task.id);
         if (completionPendingDepartments(rows).length > 0) {
             if (canApproveCompletion(rows, user)) return;
             throw AppError.forbidden("This delegation is waiting for the heads of the departments involved. Your department has already approved it, or it is not yours to approve.");
         }
     }
-    const [reviewer] = stage === "PC"
-        ? await db.select({ id: taskReviewers.id })
-            .from(taskReviewers)
-            .where(and(eq(taskReviewers.taskId, task.id), eq(taskReviewers.userId, user.sub)))
-            .limit(1)
-        : [];
-    if (canApproveAtStage(stage, task, user, !!reviewer)) return;
-    throw AppError.forbidden(stage === "HOD" ? "This delegation is waiting for the department head to approve first." : "This delegation is waiting for the PC to give the final approval.");
+    if (canApproveAtStage(stage, task, user, false)) return;
+    throw AppError.forbidden(stage === "HOD" ? "This delegation is waiting for the department head to approve it." : "This delegation is waiting for the PC to approve it.");
 };
 
 export const buildMutationCondition = async (user: AccessTokenPayload) => {

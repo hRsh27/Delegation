@@ -18,9 +18,13 @@ describe("canApproveAtStage", () => {
     expect(canApproveAtStage("HOD", ticket, user("PC", "pc1"), false)).toBe(true)
   })
 
-  it("stops a head approving a ticket they raised or work on", () => {
-    expect(canApproveAtStage("HOD", ticket, user("MANAGER", "raiser"), false)).toBe(false)
+  it("stops a head approving a ticket they work on, though not one they only raised", () => {
+    expect(canApproveAtStage("HOD", ticket, user("MANAGER", "raiser"), false)).toBe(true)
     expect(canApproveAtStage("HOD", ticket, user("MANAGER", "worker"), false)).toBe(false)
+  })
+
+  it("lets a named reviewer approve without waiting for the head", () => {
+    expect(canApproveAtStage("HOD", ticket, user("USER", "u1"), true)).toBe(true)
   })
 
   it("lets PC and named reviewers approve at the PC stage, but not heads", () => {
