@@ -11,18 +11,18 @@ useDeleteAllSmartTaskConversationsMutation,
 } from "./hook";
 import { useDepartmentsQuery } from "../tickets/hook";
 import { toast } from "sonner";
-import { Calendar, Send, Bot, UserPlus, User as UserIcon, History as HistoryIcon, ArrowLeft, Inbox, Trash2 } from "lucide-react";
+import { Send, Bot, UserPlus, User as UserIcon, History as HistoryIcon, ArrowLeft, Inbox, Trash2 } from "lucide-react";
 import { dayKey, keyToDate } from "../../lib/dayKey";
 import { formatShortDateTime } from "./cardFields";
-import { Button, DatePicker, Input, Modal, Textarea } from "@/components";
+import { Button, Combobox, DatePicker, Input, Modal, Textarea } from "@/components";
 import { Badge } from "@/components/ui/badge";
 import { useConfirm } from "@/components/confirmDialog";
 import { useAuth } from "../../context/AuthContext";
 import { UserForm } from "../admin/users/UserForm";
-import { FIELD_LABEL_CLASS, FIELD_LABEL_ICON_CLASS } from "./taskFormFieldStyles";
-import { TaskFormPrioritySelector } from "./TaskFormPrioritySelector";
-import { TaskFormDepartmentField } from "./TaskFormDepartmentField";
-import { TaskFormAssigneeField } from "./TaskFormAssigneeField";
+import { FormField, FormGroup } from "@/components/form";
+import { personOptions } from "@/components/userMultiSelect/people";
+import { DepartmentField } from "../departments/DepartmentField";
+import { TaskPriorityChipPicker } from "./TaskPriorityChipPicker";
 import { VoiceNoteRecorder } from "./VoiceNoteRecorder";
 import {
 departmentChoices,levenshteinDistance,matchDepartments,matchPeople,mentionedPeople,personChoices,personName,type MatchChoice,
@@ -877,58 +877,46 @@ export const SmartTaskModal = ({ onClose }: SmartTaskModalProps) => {
                 )}
 
                 {review && (
-                    <div className="flex flex-col gap-5 pt-2 border-t border-border/60">
-                        <Input
-                            id="smart-title"
-                            label="Title"
-                            value={review.title}
-                            onChange={(e) => setReview({ ...review, title: e.target.value })}
-                            labelClassName={FIELD_LABEL_CLASS}
-                        />
+                    <FormGroup title="Check it before you create it" note={parsed && parsed.confidence < 0.6 && "I'm not sure I got all of this right, so look at each row."}>
+                        <Input id="smart-title" label="Title" value={review.title} onChange={(e) => setReview({ ...review, title: e.target.value })} />
                         <Textarea
                             id="smart-context"
-                            label="Context"
+                            label="Details"
                             rows={3}
+                            className="min-h-0"
                             value={review.context}
-
-                            
                             onChange={(e) => setReview({ ...review, context: e.target.value })}
                         />
-                        <TaskFormPrioritySelector
-                            value={review.priority}
-                            onChange={(v) => setReview({ ...review, priority: v })}
-                        />
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                            <div className="flex flex-col gap-2">
-                                <span className={FIELD_LABEL_CLASS}>
-                                    <Calendar size={14} className={FIELD_LABEL_ICON_CLASS} aria-hidden />
-                                    Due date
-                                </span>
-                                <DatePicker
-                                    value={review.dueDate ? keyToDate(review.dueDate) : null}
-                                    onChange={(day) => setReview({ ...review, dueDate: day ? dayKey(day) : "" })}
-                                    placeholder="Choose a due day"
-                                />
-                            </div>
-                            <TaskFormDepartmentField
+                        <FormField label="Department">
+                            <DepartmentField
                                 value={review.departmentId}
                                 onChange={(v) => setReview({ ...review, departmentId: v })}
                                 departments={departments}
                                 isLoading={isLoadingDepts}
+                                noneLabel="No department"
                             />
-                        </div>
-                        <TaskFormAssigneeField
-                            value={review.assigneeId}
-                            onChange={(v) => setReview({ ...review, assigneeId: v })}
-                            users={assignableUsers}
-                            isLoading={isLoadingUsers}
-                        />
-                        {parsed && parsed.confidence < 0.6 && (
-                            <p className="t-meta font-medium text-warning bg-warning/10 border border-warning/20 rounded px-3 py-2">
-                                I'm not sure I got all of this right. Check each field before you create it.
-                            </p>
-                        )}
-                    </div>
+                        </FormField>
+                        <FormField label="Assign to">
+                            <Combobox
+                                label="Assign to"
+                                value={review.assigneeId}
+                                onChange={(v) => setReview({ ...review, assigneeId: v })}
+                                isLoading={isLoadingUsers}
+                                emptyOptionLabel="Nobody yet"
+                                options={personOptions(assignableUsers ?? [])}
+                            />
+                        </FormField>
+                        <FormField label="Due">
+                            <DatePicker
+                                value={review.dueDate ? keyToDate(review.dueDate) : null}
+                                onChange={(day) => setReview({ ...review, dueDate: day ? dayKey(day) : "" })}
+                                placeholder="Choose a due day"
+                            />
+                        </FormField>
+                        <FormField stack label="Priority">
+                            <TaskPriorityChipPicker value={review.priority} onChange={(v) => setReview({ ...review, priority: v })} fullWidth />
+                        </FormField>
+                    </FormGroup>
                 )}
             </div>
         </Modal>

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
-import { ChevronDown, Hand, Plus, UserPlus } from 'lucide-react';
+import { ChevronDown, Hand, UserPlus } from 'lucide-react';
 import { PickerShell } from '../../components/dateTime/PickerShell';
 import { OptionList, type ListOption } from '../../components/dropdown/OptionList';
 import { avatarColorClass } from '../../lib/avatarColors';
@@ -113,30 +113,28 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
 
   const picked = selectedUsers[0];
   const pickedNote = picked && underName(picked.occupation, hintOf(picked));
+  const fieldChevron = <ChevronDown size={16} className="ml-auto shrink-0 text-text-muted transition-transform duration-150 group-aria-expanded/assign:rotate-180" aria-hidden="true" />;
   const singleTrigger = (
     <button
       type="button"
       aria-label={pickerLabel}
       title="Change assignee"
-      className="field-frame group/assign flex w-full min-w-0 items-center gap-2 h-10 pointer-coarse:h-11 pl-1.5 pr-3 rounded-lg border border-border bg-surface text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 [-webkit-tap-highlight-color:transparent]"
+      className="group/assign field-box flex min-w-0 cursor-pointer items-center gap-2 py-0.5 pl-1.5 text-left [-webkit-tap-highlight-color:transparent]"
     >
       {picked ? (
-        <span className={`flex items-center justify-center size-7 rounded-full t-meta font-bold text-white shrink-0 ${avatarColorClass(nameOf(picked))}`} aria-hidden="true">
+        <span data-solo className={`flex items-center justify-center size-7 rounded-full t-meta font-bold text-white shrink-0 ${avatarColorClass(nameOf(picked))}`} aria-hidden="true">
           {getInitials(nameOf(picked))}
         </span>
       ) : (
-        <span className="flex items-center justify-center size-7 rounded-full border border-border-hover text-text-muted shrink-0" aria-hidden="true">
+        <span data-solo className="flex items-center justify-center size-7 rounded-full border border-border-hover text-text-muted shrink-0" aria-hidden="true">
           <UserPlus size={14} strokeWidth={2.25} />
         </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={`truncate text-sm font-medium ${picked ? 'text-text' : 'text-text-muted'}`}>{picked ? nameOf(picked) : 'Nobody yet'}</span>
+        <span className={`truncate leading-tight ${picked ? 'text-text' : 'font-normal text-text-light'}`}>{picked ? nameOf(picked) : 'Nobody yet'}</span>
         {pickedNote && <span className="truncate t-meta text-text-muted leading-tight">{pickedNote}</span>}
       </span>
-      <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-primary-600 dark:text-primary-300">
-        {picked ? 'Change' : 'Pick'}
-        <ChevronDown size={16} strokeWidth={2.5} className="transition-transform duration-150 group-aria-expanded/assign:rotate-180" aria-hidden="true" />
-      </span>
+      {fieldChevron}
     </button>
   );
 
@@ -144,26 +142,13 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
     <button
       type="button"
       aria-label={pickerLabel}
-      title={single ? 'Change assignee' : 'Add or remove people'}
-      className="field-frame group/assign flex w-full flex-wrap items-center gap-1.5 min-h-10 pointer-coarse:min-h-11 max-w-full min-w-0 rounded-lg border border-border bg-surface p-1 pr-3 text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 [-webkit-tap-highlight-color:transparent]"
+      title="Add or remove people"
+      className="group/assign field-box flex min-w-0 cursor-pointer items-center gap-1.5 py-1 text-left [-webkit-tap-highlight-color:transparent]"
     >
-      {chips}
-      {selectedUsers.length === 0 ? (
-        <span className="inline-flex items-center gap-1.5 h-7 pl-1.5 t-meta font-display font-semibold text-text-muted">
-          <UserPlus size={14} strokeWidth={2.25} aria-hidden="true" />
-          Nobody yet
-        </span>
-      ) : single ? (
-        <span className="inline-flex items-center h-8 px-3 rounded-full border border-border-hover t-meta font-medium text-text-muted transition-colors duration-150 group-hover/assign:border-primary-400 group-hover/assign:text-primary-600">
-          Change
-        </span>
-      ) : null}
-      {!single && (
-        <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-primary-600 dark:text-primary-300" aria-hidden="true">
-          <Plus size={14} strokeWidth={2.5} />
-          Add
-        </span>
-      )}
+      {selectedUsers.length > 0
+        ? <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">{chips}</span>
+        : <span className="min-w-0 flex-1 font-normal text-text-light">Nobody yet</span>}
+      {fieldChevron}
     </button>
   );
 

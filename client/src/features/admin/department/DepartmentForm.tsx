@@ -84,7 +84,7 @@ interface DepartmentHeadsProps {
 }
 
 const DepartmentHeads = ({ heads, isPending, headOptional, ledFrom }: DepartmentHeadsProps) => (
-  <FormField label="Department head">
+  <FormField label="Head">
     {isPending ? (
       <Skeleton className="h-12 w-full rounded-xl" />
     ) : heads.length === 0 && ledFrom ? (
@@ -210,6 +210,16 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
     }
   };
 
+  /** What the picks above mean, said once under them. */
+  const placeNotes = [
+    !storeIdValue && 'Whole company suits teams like HR that serve every store.',
+    hasSubs && 'It has sub-departments, so it stays a department of its own. They move with it.',
+    parentIdValue && 'Its own head approves its work. With no head, Admin or PC do.',
+    reportsHere.length > 0 && `${joinNames(reportsHere.map((d) => d.name))} ${reportsHere.length === 1 ? 'reports' : 'report'} here: approvals and leave come to this head, and scores count here.`,
+    reportsToName && `${leads.length > 0 ? `${joinNames(leads)} ${leads.length === 1 ? 'approves' : 'approve'}` : 'It has no head yet, so Admin or PC approve'} its checklists, tickets, delegations and leave, and its score counts in ${reportsToName}.`,
+    storeName && typedName && !errors.name && `Reads as “${parentName ? `${parentName} › ` : ''}${typedName} · ${storeName}” wherever the store is not shown.`,
+  ].filter((note) => !!note);
+
   const noun = parentIdValue ? 'sub-department' : 'department';
 
   return (
@@ -223,14 +233,15 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
           : 'Pick the store first, then name the department inside it.'
       }
       submit={{ label: isEditing ? 'Save' : 'Create', spokenLabel: isEditing ? 'Save changes' : `Create ${noun}`, form: 'department-form', isLoading: isPending }}
+      size="lg"
       draggable
     >
       <FormProvider {...form}>
       <form id="department-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <fieldset disabled={isPending} className="load-in flex flex-col gap-5 disabled:opacity-60">
 
-          <FormGroup>
-            <FormField htmlFor="storeId" label="Store" hint={storeIdValue ? undefined : 'Whole company suits teams like HR that serve every store.'}>
+          <FormGroup title="Where it sits" note={placeNotes.length > 0 && placeNotes.join(' ')}>
+            <FormField htmlFor="storeId" label="Store">
               <Controller
                 control={control}
                 name="storeId"
@@ -249,10 +260,8 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
               />
             </FormField>
 
-            {hasSubs ? (
-              <p className="px-4 py-3 t-meta text-text-muted">It has sub-departments, so it stays a department of its own. They move with it.</p>
-            ) : (parentOptions.length > 0 || !!parentIdValue) && (
-              <FormField htmlFor="parentId" label="Inside department (optional)" hint={parentIdValue ? 'Its own head approves its work. With no head, Admin or PC do.' : 'Pick one to make this a sub-department.'}>
+            {!hasSubs && (parentOptions.length > 0 || !!parentIdValue) && (
+              <FormField htmlFor="parentId" label="Inside">
                 <Controller
                   control={control}
                   name="parentId"
@@ -263,7 +272,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
                       value={field.value}
                       onChange={(next) => changeParent(next, field.onChange)}
                       placeholder="Search departments..."
-                      emptyOptionLabel="None, it is a main department"
+                      emptyOptionLabel="No other department"
                       options={parentOptions}
                     />
                   )}
@@ -271,18 +280,8 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
               </FormField>
             )}
 
-            {reportsHere.length > 0 ? (
-              <p className="px-4 py-3 t-meta text-text-muted">
-                {joinNames(reportsHere.map((d) => d.name))} {reportsHere.length === 1 ? 'reports' : 'report'} here: approvals and leave come to this head, and scores count here.
-              </p>
-            ) : !parentIdValue && (reportsToOptions.length > 0 || !!reportsToValue) && (
-              <FormField
-                htmlFor="reportsToId"
-                label="Reports to (optional)"
-                hint={reportsToName
-                  ? `${leads.length > 0 ? `${joinNames(leads)} ${leads.length === 1 ? 'approves' : 'approve'}` : 'It has no head yet, so Admin or PC approve'} its checklists, tickets, delegations and leave, and its score counts in ${reportsToName}.`
-                  : 'Pick one when a head in another store leads this team.'}
-              >
+            {reportsHere.length === 0 && !parentIdValue && (reportsToOptions.length > 0 || !!reportsToValue) && (
+              <FormField htmlFor="reportsToId" label="Reports to">
                 <Controller
                   control={control}
                   name="reportsToId"
@@ -293,7 +292,7 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
                       value={field.value}
                       onChange={field.onChange}
                       placeholder="Search departments..."
-                      emptyOptionLabel="Nobody, it stands on its own"
+                      emptyOptionLabel="Nobody"
                       options={reportsToOptions}
                     />
                   )}
@@ -301,18 +300,12 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
               </FormField>
             )}
 
-            <FormField htmlFor="name" label={parentIdValue ? 'Sub-department name' : 'Department name'} hint={storeName && typedName && !errors.name ? `Reads as “${parentName ? `${parentName} › ` : ''}${typedName} · ${storeName}” wherever the store is not shown.` : undefined}>
-              <Input id="name" placeholder={parentIdValue ? 'e.g. Gold' : 'e.g. Sales'} autoFocus={finePointer} error={errors.name?.message} {...register('name')} />
-            </FormField>
+            <Input id="name" label="Name" placeholder={parentIdValue ? 'e.g. Gold' : 'e.g. Sales'} autoFocus={finePointer} error={errors.name?.message} {...register('name')} />
+
           </FormGroup>
 
-          <FormGroup>
-            <FormField stack label="Occupations">
-              <OccupationsField
-              peopleWith={peopleWith}
-              hint={parentName ? `People here can also have an occupation from ${parentName}.` : 'People in its sub-departments can have these too.'}
-            />
-            </FormField>
+          <FormGroup title="Occupations" note={parentName ? `People here can also have an occupation from ${parentName}.` : 'People in its sub-departments can have these too.'}>
+            <OccupationsField peopleWith={peopleWith} />
           </FormGroup>
 
           <FormGroup title="How it works">
@@ -328,12 +321,12 @@ export const DepartmentForm = ({ onClose, department, onCreated, prefillName, pr
           </FormGroup>
 
           <FormGroup>
-            <FormField stack label="Weekly days off" hint="For anyone here without a week off of their own." error={errors.weekOffDays?.message}>
+            <FormField stack label="Weekly days off" error={errors.weekOffDays?.message}>
               <Controller
                 control={control}
                 name="weekOffDays"
                 render={({ field }) => (
-                  <WeekdayPicker value={field.value} onChange={field.onChange} tone="off" maxSelected={6} aria-label="Weekly days off for this department" />
+                  <WeekdayPicker value={field.value} onChange={field.onChange} tone="off" maxSelected={6} noneText="Tap each day off. It covers anyone here without one of their own." aria-label="Weekly days off for this department" />
                 )}
               />
             </FormField>

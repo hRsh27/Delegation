@@ -119,18 +119,19 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
       title={isEditing ? 'Edit store' : 'New store'}
       description={isEditing ? "Update this store's name, code and address." : 'Add a place where checklists run.'}
       submit={{ label: isEditing ? 'Save' : 'Create', spokenLabel: isEditing ? 'Save changes' : 'Create store', form: 'store-form', isLoading: isPending }}
+      size="lg"
       draggable
     >
       <form id="store-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <fieldset disabled={isPending} className="load-in flex flex-col gap-5 disabled:opacity-60">
 
-          <FormGroup>
-            <Input id="name" label="Store name" placeholder="e.g. Karol Bagh" autoFocus={finePointer} error={errors.name?.message} {...nameField} />
-            <FormField htmlFor="code" label="Code (optional)" hint={codeIsSuggested && 'Filled in from the name. Type over it to use your own.'}>
-              <Input id="code" placeholder="e.g. KB01" autoCapitalize="characters" error={errors.code?.message} {...register('code')} />
+          <FormGroup title="Store" note={codeIsSuggested && 'The code came from the name. Type over it to use your own.'}>
+            <Input id="name" label="Name" placeholder="e.g. Karol Bagh" autoFocus={finePointer} error={errors.name?.message} {...nameField} />
+            <FormField htmlFor="code" label="Code">
+              <Input id="code" placeholder="Optional, e.g. KB01" autoCapitalize="characters" error={errors.code?.message} {...register('code')} />
             </FormField>
-            <FormField htmlFor="address" label="Address (optional)">
-              <Input id="address" placeholder="e.g. 12 Main Market, Karol Bagh" error={errors.address?.message} {...register('address')} />
+            <FormField htmlFor="address" label="Address">
+              <Input id="address" placeholder="Optional" error={errors.address?.message} {...register('address')} />
               {address && (
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
@@ -146,12 +147,12 @@ export const StoreForm = ({ onClose, store, onCreated, prefillName }: StoreFormP
           </FormGroup>
 
           <FormGroup>
-            <FormField stack label="Weekly days off" hint="For anyone here without a week off of their own." error={errors.weekOffDays?.message}>
+            <FormField stack label="Weekly days off" error={errors.weekOffDays?.message}>
               <Controller
                 control={control}
                 name="weekOffDays"
                 render={({ field }) => (
-                  <WeekdayPicker value={field.value} onChange={field.onChange} tone="off" maxSelected={6} aria-label="Weekly days off for this store" />
+                  <WeekdayPicker value={field.value} onChange={field.onChange} tone="off" maxSelected={6} noneText="Tap each day off. It covers anyone here without one of their own." aria-label="Weekly days off for this store" />
                 )}
               />
             </FormField>

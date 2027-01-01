@@ -6,7 +6,7 @@ import { useOffboardingQuery, useOffboardUserMutation } from '../hook';
 import type { AdminUser } from '../../../api/admin';
 import type { Department } from '../../../api/departments';
 import { isDepartmentHead } from '../roleBadge';
-import { FormField } from '../../../components/form';
+import { FormField, FormGroup, ROW_GROUP_CLASS } from '../../../components/form';
 import { fullName } from './userDisplay';
 
 interface OffboardDialogProps {
@@ -17,7 +17,7 @@ interface OffboardDialogProps {
 }
 
 const Line = ({ icon: Icon, children }: { icon: typeof Ticket; children: React.ReactNode }) => (
-  <li className="flex items-start gap-2.5 text-sm text-text-secondary">
+  <li className="flex items-start gap-2.5 py-3 pr-4 text-sm text-text">
     <Icon size={16} className="text-text-light shrink-0 mt-0.5" aria-hidden />
     <span>{children}</span>
   </li>
@@ -75,7 +75,7 @@ export const OffboardDialog = ({ user, people, department, onClose }: OffboardDi
     <Modal
       open
       onClose={requestClose}
-      size="md"
+      size="lg"
       title={`Deactivate ${fullName(user)}?`}
       description="They can no longer log in. Their name stays on everything they worked on. You can switch them back on later."
       footer={footer}
@@ -104,9 +104,9 @@ export const OffboardDialog = ({ user, people, department, onClose }: OffboardDi
 
         {summary && summary.hasOpenWork && (
           <>
-            <div className="flex flex-col gap-2">
-              <p className="t-meta font-display font-semibold text-text-secondary">Still open with them</p>
-              <ul className="flex flex-col gap-2">
+            <section className="flex flex-col gap-1.5">
+              <h3 className="px-4 text-sm font-medium text-text-muted">Still open with them</h3>
+              <ul className={ROW_GROUP_CLASS}>
                 {summary.openTickets > 0 && <Line icon={Ticket}>{summary.openTickets} open ticket{summary.openTickets === 1 ? '' : 's'}</Line>}
                 {summary.openTasks > 0 && <Line icon={ClipboardList}>{summary.openTasks} open task{summary.openTasks === 1 ? '' : 's'}</Line>}
                 {summary.checklists.length > 0 && (
@@ -116,22 +116,26 @@ export const OffboardDialog = ({ user, people, department, onClose }: OffboardDi
                   <Line icon={Tag}>Receives tickets for {summary.categories.length} categor{summary.categories.length === 1 ? 'y' : 'ies'}: {summary.categories.map((c) => c.name).join(', ')}</Line>
                 )}
               </ul>
-            </div>
+            </section>
 
-            <FormField
-              htmlFor="takeover"
-              label={<>Who takes over? <span className="text-danger">*</span></>}
-              hint={holdsChecklists ? 'A checklist can only go to someone who works in its store.' : undefined}
-              error={takeoverBlocked ? 'They fill in checklists, so pick someone from their store.' : undefined}
-            >
-              <Combobox
-                id="takeover"
-                value={takeoverId}
-                onChange={setTakeoverId}
-                placeholder="Search people..."
-                options={options}
-              />
-            </FormField>
+            <FormGroup note={holdsChecklists && 'A checklist can only go to someone who works in its store.'}>
+              <FormField
+                htmlFor="takeover"
+                label="Goes to"
+                required
+                error={takeoverBlocked ? 'They fill in checklists, so pick someone from their store.' : undefined}
+              >
+                <Combobox
+                  id="takeover"
+                  label="Who takes over?"
+                  value={takeoverId}
+                  onChange={setTakeoverId}
+                  placeholder="Choose who takes over"
+                  searchPlaceholder="Search people…"
+                  options={options}
+                />
+              </FormField>
+            </FormGroup>
             {options.length === 0 && (
               <p className="t-meta text-text-muted">There is nobody else active to take over. Add or reactivate someone first.</p>
             )}

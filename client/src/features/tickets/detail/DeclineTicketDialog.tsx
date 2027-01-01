@@ -3,11 +3,12 @@ import { Building2, CheckCheck, Copy, FileQuestion } from 'lucide-react';
 import { Button, Modal, ToggleChip } from '../../../components';
 import { ReasonSheet } from '../../../components/reasonSheet';
 import { useIsPhone } from '../../../lib/useMediaQuery';
-import { NOTE_FIELD_CLASS } from '../../../components/textarea';
+import { FormField, FormGroup } from '../../../components/form';
 import { haptic } from '../../../lib/haptics';
 
 /** The server refuses a shorter reason. */
 const MIN_REASON = 5;
+const MAX_REASON = 1000;
 const QUICK_REASONS = [
   { label: 'Not our department', icon: Building2 },
   { label: 'Already done', icon: CheckCheck },
@@ -56,7 +57,7 @@ export const DeclineTicketDialog = ({ noun = 'ticket', open, ticketTitle, isPend
     <Modal
       open={open}
       onClose={close}
-      size="md"
+      size="lg"
       title={`Decline this ${noun}`}
       description="It closes and goes back to the person who sent it with your reason. It does not count in anyone's score."
       footer={
@@ -68,28 +69,27 @@ export const DeclineTicketDialog = ({ noun = 'ticket', open, ticketTitle, isPend
 </>
       }
     >
-      <div className="flex flex-col gap-3">
-        <p className="rounded-lg border border-border/60 bg-surface-hover/50 px-3 py-2 t-card font-display font-semibold text-text line-clamp-2 break-words">{ticketTitle}</p>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick reasons">
-          {quickReasons.map(({ label, icon: Icon }) => (
-            <ToggleChip key={label} tone="danger" on={trimmed === label} onClick={() => setReason(label)}>
-              <Icon className="size-4" aria-hidden="true" />
-              {label}
-            </ToggleChip>
-          ))}
-        </div>
-        <label htmlFor="decline-reason" className="t-label">Why are you declining it?</label>
-        <textarea
-          id="decline-reason"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          rows={3}
-          maxLength={1000}
-          placeholder="For example: this is for the IT team, please raise it with them."
-          className={NOTE_FIELD_CLASS}
-        />
-        <p className="t-meta text-text-muted">{trimmed.length < MIN_REASON ? `At least ${MIN_REASON} characters.` : `${trimmed.length} of 1000`}</p>
-      </div>
+      <FormGroup title={ticketTitle} note={trimmed.length < MIN_REASON ? `At least ${MIN_REASON} characters.` : `${trimmed.length} of ${MAX_REASON}`}>
+        <FormField stack htmlFor="decline-reason" label="Why are you declining it?">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick reasons">
+            {quickReasons.map(({ label, icon: Icon }) => (
+              <ToggleChip key={label} tone="danger" on={trimmed === label} onClick={() => setReason(label)}>
+                <Icon className="size-4" aria-hidden="true" />
+                {label}
+              </ToggleChip>
+            ))}
+          </div>
+          <textarea
+            id="decline-reason"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={3}
+            maxLength={MAX_REASON}
+            placeholder="For example: this is for the IT team, please raise it with them."
+            className="field-box resize-none"
+          />
+        </FormField>
+      </FormGroup>
     </Modal>
   );
 };

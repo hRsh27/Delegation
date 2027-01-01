@@ -54,6 +54,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           {Icon && (
             <Icon
               aria-hidden
+              data-solo
               className={cn("pointer-events-none absolute left-3 size-4 text-text-light transition-colors duration-150 group-focus-within:text-primary-600 dark:group-focus-within:text-primary-300", iconClassName)}
             />
           )}
@@ -62,6 +63,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             aria-invalid={!!error}
             aria-describedby={errorId}
+            data-suffix={suffix ? '' : undefined}
             className={cn(
               "field-box",
               Icon && "pl-9",
