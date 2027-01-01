@@ -1,113 +1,72 @@
-import { useMemo, useState } from 'react';
+import { CheckCheck } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { Bell, BellRing, CheckCheck } from 'lucide-react';
-import { Button, EmptyState, FilterPills, InlineError, PageHeader, PANEL_CLASS, Skeleton, SlidingTabs, TabSlide } from '../../components';
-import { cn } from '@/lib/utils';
-import type { Notification } from '../../api/notifications';
-import { haptic } from '../../lib/haptics';
-import { useMarkAllNotificationsReadMutation, useMarkNotificationReadMutation, useNotificationPages, useUnreadCountQuery } from './hooks';
-import { groupNotifications, KIND_FILTERS, matchesKind, notificationPath, type KindFilter } from './notificationDisplay';
-import { NotificationItem } from './NotificationItem';
-import { EnableAlertsBanner } from './EnableAlertsBanner';
+import { Button } from '../../components';
+import { ROW_GROUP_CLASS } from '../../components/form';
+import { deviceWord } from '../../lib/deviceWord';
+import { useIsPhone } from '../../lib/useMediaQuery';
+import { useNow } from '../../lib/useNow';
+import type { ChecklistAlarm } from '../../api/checklistInstances';
+import { AlarmRow } from '../checklist/instance/AlarmRow';
+import { useMyAlarms, useSnoozeAlarm } from '../checklist/instance/useAlarms';
+import { SplitView, WorkPage } from '../workPage/WorkPage';
+import { DeviceAlertSwitches } from './DeviceAlertSwitches';
+import { useMarkAllNotificationsReadMutation, useUnreadCountQuery } from './hooks';
+import { NotificationFeed } from './NotificationFeed';
+import { NotificationMenu } from './NotificationMenu';
 
-type ReadFilter = 'all' | 'unread';
-
-const EMPTY_COPY: Record<ReadFilter, { icon: typeof Bell; title: string; description: string }> = {
-  all: { icon: BellRing, title: 'No notifications', description: 'You hear about your delegations, tickets and checklists here.' },
-  unread: { icon: CheckCheck, title: 'Nothing unread', description: 'You have read everything. Switch to All to see earlier updates.' },
+const AlarmGroup = ({ title, alarms, now, onUndo, busy }: { title: string; alarms: readonly ChecklistAlarm[]; now: number; /** Takes the snooze back. */ onUndo?: (instanceId: string) => void; busy?: boolean }) => {
+  const navigate = useNavigate();
+  if (!alarms.length) return null;
+  return (
+    <section aria-label={title} className="flex flex-col gap-1.5">
+      <h2 className="px-1 t-meta font-display font-semibold text-text-secondary">{title} <span className="font-medium tabular-nums text-text-light">{alarms.length}</span></h2>
+      <ul className={ROW_GROUP_CLASS}>
+        {alarms.map((alarm) => (
+          <AlarmRow
+            key={alarm.instanceId}
+            alarm={alarm}
+            now={now}
+            onOpen={() => navigate(`/checklists/${alarm.instanceId}`)}
+            action={onUndo && <Button size="sm" variant="outline" disabled={busy} onClick={() => onUndo(alarm.instanceId)} aria-label={`Ring again now: ${alarm.title}`} className="shrink-0 pointer-coarse:h-11">Undo</Button>}
+          />
+        ))}
+      </ul>
+    </section>
+  );
 };
 
-const ListSkeleton = () => (
-  <div className={cn(PANEL_CLASS, 'flex flex-col gap-2 p-3')} role="status" aria-label="Loading notifications">
-    {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
-  </div>
-);
+const MarkAllRead = () => {
+  const { data: unread = 0 } = useUnreadCountQuery();
+  const markAllRead = useMarkAllNotificationsReadMutation();
+  if (!unread) return null;
+  return (
+    <Button variant="outline" size="sm" onClick={() => markAllRead.mutate()} isLoading={markAllRead.isPending} className="bg-surface pointer-coarse:h-11">
+      <CheckCheck aria-hidden="true" />
+      Mark all as read
+    </Button>
+  );
+};
 
 export const NotificationsPage = () => {
-  const [readFilter, setReadFilter] = useState<ReadFilter>('all');
-  const [kind, setKind] = useState<KindFilter>('all');
-  const navigate = useNavigate();
-  const pages = useNotificationPages(readFilter === 'unread');
-  const { data: unreadCount = 0 } = useUnreadCountQuery();
-  const markRead = useMarkNotificationReadMutation();
-  const markAllRead = useMarkAllNotificationsReadMutation();
-
-  const shown = useMemo(() => (pages.data?.pages.flat() ?? []).filter((n) => matchesKind(n.type, kind)), [pages.data, kind]);
-
-  const open = (n: Notification) => {
-    if (!n.isRead) markRead.mutate(n.id);
-    const path = notificationPath(n);
-    if (path) navigate(path, { viewTransition: true });
-  };
-
-  const swipeRead = (n: Notification) => {
-    haptic('tap');
-    markRead.mutate(n.id);
-  };
-
-  const empty = EMPTY_COPY[readFilter];
-  const loading = pages.isPending;
-  const failed = pages.isError && !pages.data;
+  const now = useNow(30_000);
+  const isPhone = useIsPhone();
+  const { ringing, snoozed } = useMyAlarms(now);
+  const { cancel, isPending } = useSnoozeAlarm();
 
   return (
-    <div className="flex w-full flex-col gap-6 pt-2.5">
-      <PageHeader
-        icon={Bell}
-        title="Notifications"
-      />
-
-      <EnableAlertsBanner />
-
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <SlidingTabs
-            label="Show notifications"
-            value={readFilter}
-            onChange={setReadFilter}
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'unread', label: 'Unread', badge: unreadCount, badgeTone: 'danger' },
-            ]}
-          />
-          {unreadCount > 0 && (
-            <Button variant="outline" size="sm" onClick={() => markAllRead.mutate()} isLoading={markAllRead.isPending} className="shrink-0 pointer-coarse:h-11">
-              <CheckCheck size={16} aria-hidden="true" className="max-[359px]:hidden" />
-              Mark all read
-            </Button>
-          )}
-        </div>
-        <FilterPills label="Filter by kind" pills={KIND_FILTERS} active={kind} onPick={setKind} />
-      </div>
-
-      <TabSlide at={readFilter === 'unread' ? 1 : 0} className="flex flex-col gap-6 empty:hidden">
-        {loading && <ListSkeleton />}
-        {failed && <InlineError message="Couldn't load notifications." onRetry={() => void pages.refetch()} />}
-        {!loading && !failed && shown.length === 0 && !pages.hasNextPage && <EmptyState icon={empty.icon} title={empty.title} description={empty.description} />}
-
-        {shown.length > 0 && (
-          <div className="flex flex-col gap-4">
-            {groupNotifications(shown).map((group) => (
-              <section key={group.label} aria-labelledby={`group-${group.label}`} className={cn(PANEL_CLASS, 'flex flex-col overflow-hidden')}>
-                <h2 id={`group-${group.label}`} className="border-b border-border/60 px-4 py-2.5 t-meta font-display font-semibold text-text-secondary">{group.label}</h2>
-                <ul className="flex flex-col divide-y divide-border/60">
-                  {group.items.map((n) => (
-                    <NotificationItem key={n.id} notification={n} onOpen={open} onSwipeRead={swipeRead} roomy />
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
+    <WorkPage title="Notifications" bare>
+      <SplitView
+        sideWidth="narrow"
+        side={(
+          <>
+            <div className="contents max-xl:hidden"><AlarmGroup title="Ringing now" alarms={ringing} now={now} /></div>
+            <AlarmGroup title="Snoozed" alarms={snoozed} now={now} onUndo={cancel} busy={isPending} />
+            <div className="contents max-sm:hidden"><DeviceAlertSwitches title={`On this ${deviceWord()}`} /></div>
+          </>
         )}
-      </TabSlide>
-
-      {pages.isError && pages.data && <InlineError message="Couldn't load more." onRetry={() => void pages.fetchNextPage()} />}
-
-      {pages.hasNextPage && (
-        <Button variant="outline" onClick={() => void pages.fetchNextPage()} isLoading={pages.isFetchingNextPage} className="self-center pointer-coarse:h-11">
-          {shown.length === 0 ? 'Look further back' : 'Load older'}
-        </Button>
-      )}
-
-    </div>
+      >
+        <NotificationFeed alarmsBeside action={isPhone ? <NotificationMenu /> : <MarkAllRead />} />
+      </SplitView>
+    </WorkPage>
   );
 };

@@ -8,7 +8,7 @@ import { useSavedOrder } from '../../lib/savedOrder';
 import { useIsPhone } from '../../lib/useMediaQuery';
 import { CriticalRunsPanel } from '../checklist/instance/CriticalRunsPanel';
 import { useOrgToday } from '../checklist/useOrgToday';
-import { EnableAlertsBanner } from '../notifications/EnableAlertsBanner';
+import { AlertsOffCard } from '../notifications/AlertsOffCard';
 import { canUseScoreExplorer } from '../scores/teamScoreView';
 import { useTicketsPagedQuery } from '../tickets/hook';
 import { useDetailBeside } from '../workPage/RecordDetail';
@@ -130,7 +130,7 @@ export const HomePage = () => {
   const banners = (
     <>
       <CoverNotice />
-      <EnableAlertsBanner />
+      <AlertsOffCard canDismiss />
     </>
   );
   const hasToolbar = view.hasTeamTabs || !isPhone;

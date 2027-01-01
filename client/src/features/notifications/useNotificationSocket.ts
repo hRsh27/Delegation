@@ -1,11 +1,12 @@
 import { useEffect, useRef } from "react";
 import { haptic } from "../../lib/haptics";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { useAuth } from "../../context/AuthContext";
 import { connectSocket, releaseSocket } from "../../lib/socket";
 import { notificationApi, type Notification } from "../../api/notifications";
 import { notificationPath } from "./notificationDisplay";
+import { hasAlarmScreen } from "../checklist/instance/useAlarmTone";
+import { showNotificationPopup } from "./showNotificationPopup";
 import { CHECKLIST_ALARMS_KEY } from "../checklist/alarmKeys";
 import { playNotificationChime } from "../../lib/notificationChime";
 
@@ -57,24 +58,22 @@ export const useNotificationSocket = ({ onArrive, navigate }: Options = {}) => {
 
             const doNavigate = navigateRef.current;
             if (!doNavigate || !n?.id || !n.title) return;
-            const path = notificationPath({ type: n.type, ticketId: n.ticketId ?? null, taskId: n.taskId ?? null, checklistInstanceId: n.checklistInstanceId ?? null });
-            const id = n.id;
-            toast.info(n.title, {
-                id,
-                description: n.message,
-                duration: 8000,
-                dismissible: true,
-                action: path
-                    ? {
-                        label: "Open",
-                        onClick: () => {
-                            notificationApi.markRead(id)
-                                .then(() => queryClient.invalidateQueries({ queryKey: ["notifications"] }))
-                                .catch(() => undefined);
-                            doNavigate(path);
-                        },
-                    }
-                    : undefined,
+            // An alarm takes the screen by itself, so a card about the same thing would only cover it.
+            if (n.type === "CHECKLIST_ALARM" && hasAlarmScreen()) return;
+            showNotificationPopup({
+                id: n.id,
+                type: n.type ?? "",
+                title: n.title,
+                message: n.message,
+                path: notificationPath({ type: n.type, ticketId: n.ticketId ?? null, taskId: n.taskId ?? null, checklistInstanceId: n.checklistInstanceId ?? null }),
+            }, {
+                onOpen: ({ id, path }) => {
+                    notificationApi.markRead(id)
+                        .then(() => queryClient.invalidateQueries({ queryKey: ["notifications"] }))
+                        .catch(() => undefined);
+                    if (path) doNavigate(path);
+                },
+                onSeeAll: () => doNavigate("/notifications"),
             });
         };
 

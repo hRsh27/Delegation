@@ -4,7 +4,7 @@ import { setChecklistInstanceItemDoneSchema, verifyChecklistInstanceSchema, send
 import { dayRange, deleteRun, deleteTestRuns, peopleForCleanup, previewTestRuns, runChecklistsForCleanup, restoreRun, listRecycledRuns, purgeRun } from "./checklistRunDeletion.js"
 import { approvalBoard, approvalResponses } from "./checklistApprovalBoard.js"
 import { missedRuns } from "./checklistMissedList.js"
-import { myRingingAlarms, snoozeAlarm } from "./checklistAlarm.js"
+import { cancelSnooze, myRingingAlarms, snoozeAlarm } from "./checklistAlarm.js"
 import { dueDatesQuerySchema, myDueDates } from "./checklistDueDates.js"
 import { upcomingChecklists, upcomingQuerySchema } from "./checklistUpcoming.js"
 import { asyncHandler } from "../../utils/asyncHandler.js"
@@ -303,6 +303,9 @@ export const checklistInstanceController = {
     snoozeAlarm: asyncHandler(async (req: Request, res: Response) => {
         const { choice } = snoozeAlarmSchema.parse(req.body)
         res.json({ success: true, data: await snoozeAlarm(routeParam(req, "id"), choice, req.user!) })
+    }),
+    cancelSnooze: asyncHandler(async (req: Request, res: Response) => {
+        res.json({ success: true, data: await cancelSnooze(routeParam(req, "id"), req.user!) })
     }),
     completeAll: asyncHandler(async (req: Request, res: Response) => {
         const input = completeAllChecklistSchema.parse(req.body)

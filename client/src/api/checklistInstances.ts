@@ -585,6 +585,8 @@ export type ChecklistAlarm = {
   /** The open questions in checklist order; at most 30, so `openItems` can be larger. */
   openQuestions: string[];
   snoozeChoices: AlarmSnoozeChoice[];
+  /** When "tomorrow" would ring. Missing from an older server. */
+  tomorrowAt?: string;
   snoozedUntil: string | null;
   /** When the server last rang it (an alarm time, 30 min before a daily one closes, or when a snooze ran out); the app rings once for each new value. */
   rungAt: string | null;
@@ -812,6 +814,9 @@ export const checklistInstanceApi = {
       method: 'POST',
       body: JSON.stringify({ choice }),
     }).then(r => r.data),
+
+  cancelSnooze: (id: string) =>
+    apiFetch<ApiResponse<{ instanceId: string; snoozedUntil: null }>>(`/checklist-instances/${id}/alarm/snooze`, { method: 'DELETE' }).then(r => r.data),
 
   raiseTicket: (id: string, itemId: string, payload: { note: string; tatHours: number; priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' }) =>
     apiFetch<ApiResponse<ChecklistInstance>>(`/checklist-instances/${id}/items/${itemId}/raise-ticket`, {
