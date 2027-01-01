@@ -15,6 +15,5 @@ export const TicketApprovalTrail = ({ ticket }: { ticket: Ticket }) => (
     hodName={personName(ticket.hodApprover)}
     finalAt={ticket.verifiedAt ?? ticket.closedAt}
     finalName={ticket.autoClosedAt ? 'Closed automatically' : personName(ticket.verifier)}
-    hideHead
   />
 );

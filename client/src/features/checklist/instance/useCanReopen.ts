@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import { ADMIN_AREA_ROLES } from '../../../api/auth';
 import { useAuth } from '../../../context/AuthContext';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 
@@ -15,4 +16,10 @@ export const useCanReopen = (): boolean => {
 export const useAskedAgain = (item: Pick<ChecklistInstanceItem, 'isDone' | 'sendBackNote'>): boolean => {
   const fillerCanChange = useContext(FillerCanChangeContext);
   return !item.isDone && (!!item.sendBackNote || !fillerCanChange);
+};
+
+/** Admin and PC may take an approval back so it is reviewed again. */
+export const useCanReopenApproval = (): boolean => {
+  const { user } = useAuth();
+  return !!user && ADMIN_AREA_ROLES.includes(user.role);
 };

@@ -120,9 +120,6 @@ export interface ChecklistRow {
   haystack: string;
 }
 
-/** Whether the viewer decides this run, not only watches a late department head. */
-export const isDecidable = (row: Pick<ChecklistRow, 'instance'>): boolean => row.instance.canDecide !== false;
-
 export const waitingSinceOf = (instance: Pick<ChecklistInstance, 'submittedAt' | 'periodStart'>): number =>
   new Date(instance.submittedAt ?? instance.periodStart).getTime();
 

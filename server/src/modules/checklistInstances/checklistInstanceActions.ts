@@ -25,7 +25,7 @@ import { auditService } from "../audit/audit.service.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import type { VerifyChecklistInstanceInput, RaiseChecklistTicketInput } from "./checklistInstance.validation.js"
 import { emitChecklistEvent } from "../../sockets/checklistEvent.js"
-import { assertCoordinatorRunReviewer } from "./checklistCoordinatorRun.js"
+import { assertMayFillCoordinatorRun } from "./checklistCoordinatorRun.js"
 import { env } from "../../config/env.js"
 import { stripSecretItemFields, sameStoredValue, getPopulatedInstanceById, assertInstanceOpen, assertInstanceEditable, canReopenItem, fillersOf, auditItemSnapshot, assertConditionalActionsSatisfied, applyConditionalSideEffects, deriveInstanceItemCompletion, syncVerificationStatus, assertNotOwnRun, assertCanVerify, countsAgainstCompliance, loadWaivable, dropChecklistSummaries } from "./checklistInstanceShared.js"
 import { loadAuditItemScore } from "./auditScore.js"
@@ -297,7 +297,7 @@ export const submit = async (id: string, user: AccessTokenPayload) => {
     if (user.role === "PC" && !assigneeIds.includes(user.sub)) {
         // A PC approves checklists, so the people on one send it in themselves. An audit is done once it is sent in.
         if (!isAuditRun(instance)) throw AppError.forbidden("Only the people filling this checklist can submit it.")
-        await assertCoordinatorRunReviewer(id, user)
+        await assertMayFillCoordinatorRun(id, user)
     }
 
     await assertRunOpenForUser(id, user)
@@ -392,12 +392,12 @@ export const revokeSubmission = async (id: string, input: { itemId?: string; not
 }
 
 const cannotDecideMessage = (stage: ChecklistApprovalStage, run: Parameters<typeof runNoun>[0]) =>
-    `Only ${stage === "HOD" ? "the department head" : "PC"} or an admin can decide on this ${runNoun(run)}.`
+    `Only ${stage === "HOD" ? "the department head, PC" : "PC"} or an admin can decide on this ${runNoun(run)}.`
 
 export const sendBack = async (id: string, input: { itemIds: string[]; note: string; fixByHours?: number; photoOnlyItemIds?: string[]; submissionIds?: string[] }, user: AccessTokenPayload) => {
     const [instance] = await db.select().from(checklistInstances).where(and(eq(checklistInstances.id, id), isNull(checklistInstances.deletedAt))).limit(1)
     if (!instance) throw AppError.notFound("Checklist instance not found")
-    const adminReopen = user.role === "ADMIN" && instance.verificationStatus === "APPROVED"
+    const adminReopen = isAdminOrPc(user.role) && instance.verificationStatus === "APPROVED"
     if (instance.verificationStatus !== "PENDING_APPROVAL" && !adminReopen) {
         throw AppError.badRequest(`Questions can only be sent back while the ${runNoun(instance)} is waiting for approval.`)
     }
@@ -408,7 +408,6 @@ export const sendBack = async (id: string, input: { itemIds: string[]; note: str
     await assertCanVerify(assigneeDepartmentIds, reviewerLinks.map((l) => l.userId), user)
     const fillerIds = await runFillerIds(instance, assigneeLinks.map((l) => l.userId))
     assertNotOwnRun(fillerIds, user)
-    await assertCoordinatorRunReviewer(id, user)
     const stage = await currentStage(instance, fillerIds, assigneeDepartmentIds)
     if (!adminReopen && !canDecideAt(stage, await stageAuthority(user, assigneeDepartmentIds, reviewerLinks.map((l) => l.userId)))) {
         throw AppError.forbidden(cannotDecideMessage(stage, instance))
@@ -513,7 +512,6 @@ export const raiseTicket = async (id: string, itemId: string, input: RaiseCheckl
     await assertCanVerify(assigneeDepartmentIds, reviewerLinks.map((l) => l.userId), user)
     const fillerIds = await runFillerIds(instance, assigneeLinks.map((l) => l.userId))
     assertNotOwnRun(fillerIds, user)
-    await assertCoordinatorRunReviewer(id, user)
 
     const [item] = await db.select().from(checklistInstanceItems)
         .where(and(eq(checklistInstanceItems.id, itemId), eq(checklistInstanceItems.instanceId, id))).limit(1)
@@ -652,7 +650,7 @@ export const completeAll = async (id: string, input: { reason: string }, user: A
             if (!actor?.canCompleteAll) throw AppError.forbidden("Only an Admin, a PC or someone given Complete all can close every question at once.")
             await assertCanVerify(await headDepartmentIdsOf(instance, assigneeIds), reviewerLinks.map((l) => l.userId), user)
         }
-        await assertCoordinatorRunReviewer(id, user)
+        await assertMayFillCoordinatorRun(id, user)
         if (instance.verificationStatus === "APPROVED") throw AppError.badRequest(alreadyInMessage(instance))
     }
     assertInstanceOpen(instance)
@@ -775,7 +773,6 @@ export const verify = async (id: string, input: VerifyChecklistInstanceInput, us
     await assertCanVerify(assigneeDepartmentIds, reviewerLinks.map((l) => l.userId), user)
     const fillerIds = await runFillerIds(instance, assigneeLinks.map((l) => l.userId))
     assertNotOwnRun(fillerIds, user)
-    await assertCoordinatorRunReviewer(id, user)
 
     const now = new Date()
     let afterRow: typeof instance
@@ -851,7 +848,7 @@ export const verify = async (id: string, input: VerifyChecklistInstanceInput, us
 }
 
 export const reopenApproval = async (id: string, user: AccessTokenPayload) => {
-    if (user.role !== "ADMIN") throw AppError.forbidden("Only an admin can reopen an approval.")
+    if (!isAdminOrPc(user.role)) throw AppError.forbidden("Only an admin or PC can reopen an approval.")
     const [instance] = await db.select().from(checklistInstances).where(and(eq(checklistInstances.id, id), isNull(checklistInstances.deletedAt))).limit(1)
     if (!instance) throw AppError.notFound("Checklist instance not found")
     if (instance.verificationStatus !== "APPROVED") {

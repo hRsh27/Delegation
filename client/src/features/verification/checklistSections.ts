@@ -1,5 +1,6 @@
 import { orgDayKey } from '../checklist/orgTime';
 import { dayFromKey, dayText } from '../../lib/dayText';
+import { yearIsClear } from './sentTime';
 import { DAY_MS } from './verificationModel';
 
 const WEEKDAY_FMT = new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' });
@@ -10,11 +11,11 @@ const NEAR_DAYS: Record<number, string> = { 0: 'Today', 1: 'Yesterday' };
 
 export const dayHeading = (dayKey: string, today: string): { label: string; detail: string } => {
   const day = new Date(`${dayKey}T00:00:00.000Z`);
-  const daysAgo = Math.round((Date.parse(`${today}T00:00:00.000Z`) - day.getTime()) / DAY_MS);
-  const sameYear = dayKey.slice(0, 4) === today.slice(0, 4);
+  const now = Date.parse(`${today}T00:00:00.000Z`);
+  const daysAgo = Math.round((now - day.getTime()) / DAY_MS);
   return {
     label: NEAR_DAYS[daysAgo] ?? WEEKDAY_FMT.format(day),
-    detail: (sameYear ? DAY_FMT : DAY_YEAR_FMT).format(day),
+    detail: (yearIsClear(day.getTime(), now) ? DAY_FMT : DAY_YEAR_FMT).format(day),
   };
 };
 

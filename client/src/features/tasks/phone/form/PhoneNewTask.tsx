@@ -49,7 +49,7 @@ interface PhoneNewTaskProps {
   labels: { tags: Tag[]; ids: string[]; onChange: (ids: string[]) => void; canCreate: boolean };
   status: ReactNode;
   busy: 'create' | 'draft' | null;
-  onSaveDraft: (() => void) | null;
+  onSaveDraft: () => void;
   onCreate: () => void;
   children?: ReactNode;
 }
@@ -172,11 +172,9 @@ export const PhoneNewTask = ({
         <div className={cn(DETAIL_FOOTER_CLASS, 'flex flex-col gap-2')}>
           {status}
           <div className="flex gap-2">
-            {onSaveDraft && (
-              <Button type="submit" form="task-form" size="lg" variant="outline" className="shrink-0 px-4 font-display" disabled={isBusy} isLoading={busy === 'draft'} onClick={onSaveDraft}>
-                Save draft
-              </Button>
-            )}
+            <Button type="submit" form="task-form" size="lg" variant="outline" className="shrink-0 px-4 font-display" disabled={isBusy} isLoading={busy === 'draft'} onClick={onSaveDraft}>
+              Save draft
+            </Button>
             <Button type="submit" form="task-form" size="lg" className="min-w-0 flex-1 px-3 font-display" disabled={isBusy} isLoading={busy === 'create'} onClick={onCreate}>
               Create delegation
             </Button>

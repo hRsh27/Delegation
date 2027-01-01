@@ -14,6 +14,8 @@ export interface ChecklistGroup {
   storeName: string | null;
   runs: RunWork[];
   approved: number;
+  /** Waiting for someone else, such as the team head. */
+  withOthers: number;
   total: number;
 }
 
@@ -29,13 +31,13 @@ export const checklistGroups = (runs: readonly RunWork[], board: readonly Approv
   const severalStores = new Set([...board.map((e) => e.storeId), ...runs.map((r) => r.storeId)]).size > 1;
   const groups = new Map<string, ChecklistGroup>();
   for (const entry of board) {
-    const { definitionId, storeId, name, storeName, approved, total } = entry;
-    groups.set(entryKey(entry), { key: entryKey(entry), name, definitionId, storeId, storeName: severalStores ? storeName : null, runs: [], approved, total });
+    const { definitionId, storeId, name, storeName, approved, withOthers, total } = entry;
+    groups.set(entryKey(entry), { key: entryKey(entry), name, definitionId, storeId, storeName: severalStores ? storeName : null, runs: [], approved, withOthers, total });
   }
   for (const run of runs) {
     const { definitionId, storeId } = run.row.instance;
     const key = entryKey({ definitionId, storeId });
-    const group = groups.get(key) ?? { key, name: run.title, definitionId, storeId, storeName: severalStores ? run.row.storeName : null, runs: [], approved: 0, total: 0 };
+    const group = groups.get(key) ?? { key, name: run.title, definitionId, storeId, storeName: severalStores ? run.row.storeName : null, runs: [], approved: 0, withOthers: 0, total: 0 };
     groups.set(key, { ...group, runs: [...group.runs, run] });
   }
   const all = [...groups.values()].sort((a, b) => b.runs.length - a.runs.length || a.name.localeCompare(b.name));
@@ -47,5 +49,5 @@ export const checklistGroups = (runs: readonly RunWork[], board: readonly Approv
   };
 };
 
-export const groupLine = ({ storeName, runs, approved, total }: ChecklistGroup): string =>
-  [storeName, runs.length > 0 && `${runs.length} waiting`, total > 0 && `${approved} of ${total} approved`].filter(Boolean).join(' · ');
+export const groupLine = ({ storeName, runs, approved, withOthers, total }: ChecklistGroup): string =>
+  [storeName, runs.length > 0 && `${runs.length} waiting`, withOthers > 0 && `${withOthers} with someone else`, total > 0 && `${approved} of ${total} approved`].filter(Boolean).join(' · ');

@@ -1,9 +1,9 @@
-import { Check, Clock, Minus, Send, ShieldCheck, UserCheck, type LucideIcon } from 'lucide-react';
+import { Check, Send, ShieldCheck, UserCheck, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatDayTime } from '../../lib/dateFormat';
 import type { ApprovalStage } from '../../lib/ticketApproval';
 
-type StepState = 'done' | 'current' | 'waiting' | 'skipped';
+type StepState = 'done' | 'current';
 
 export interface ApprovalTrailProps {
   pending: boolean;
@@ -15,7 +15,6 @@ export interface ApprovalTrailProps {
   hodProgress?: { done: number; total: number } | null;
   finalAt?: string | null;
   finalName?: string | null;
-  hideHead?: boolean;
 }
 
 interface Step {
@@ -29,32 +28,22 @@ interface Step {
 const shortWhen = (value: string | null | undefined) => (value ? formatDayTime(new Date(value)) : null);
 
 const buildSteps = (p: ApprovalTrailProps): Step[] => {
-  const steps = buildAllSteps(p);
-  return p.hideHead ? steps.filter((s) => s.key !== 'hod') : steps;
-};
-
-const buildAllSteps = (p: ApprovalTrailProps): Step[] => {
-  const hodDone = !!p.hodApprovedAt;
-  const hodSkipped = !hodDone && (p.closed || (p.pending && p.stage === 'PC'));
+  const withHead = p.pending && p.stage === 'HOD';
+  const heads = withHead && p.hodProgress && p.hodProgress.total > 1 ? p.hodProgress : null;
   return [
     { key: 'work', label: 'Work done', icon: Send, state: 'done', detail: shortWhen(p.submittedAt) ?? 'Handed in' },
+    // Older work was approved by the head first and by the PC after.
+    ...(p.hodApprovedAt
+      ? [{ key: 'hod', label: 'Department head', icon: UserCheck, state: 'done' as const, detail: [p.hodName, shortWhen(p.hodApprovedAt)].filter(Boolean).join(', ') }]
+      : []),
     {
-      key: 'hod',
-      label: 'Department head',
-      icon: UserCheck,
-      state: hodDone ? 'done' : hodSkipped ? 'skipped' : p.pending && p.stage === 'HOD' ? 'current' : 'waiting',
-      detail: hodDone
-        ? [p.hodName, shortWhen(p.hodApprovedAt)].filter(Boolean).join(', ')
-        : hodSkipped ? 'Skipped' : p.pending && p.stage === 'HOD' ? (p.hodProgress && p.hodProgress.total > 1 ? `${p.hodProgress.done} of ${p.hodProgress.total} heads approved` : 'Reviewing now') : 'Next',
-    },
-    {
-      key: 'pc',
-      label: 'PC, final',
-      icon: ShieldCheck,
-      state: p.closed ? 'done' : p.pending && p.stage === 'PC' ? 'current' : 'waiting',
+      key: 'approval',
+      label: p.closed ? 'Approved' : withHead ? 'Department head' : 'PC',
+      icon: withHead ? UserCheck : ShieldCheck,
+      state: p.closed ? 'done' : 'current',
       detail: p.closed
-        ? [p.finalName, shortWhen(p.finalAt)].filter(Boolean).join(', ') || 'Approved'
-        : p.pending && p.stage === 'PC' ? 'Reviewing now' : p.hideHead ? 'Next' : 'After the head',
+        ? [p.finalName, shortWhen(p.finalAt)].filter(Boolean).join(', ') || 'Done'
+        : heads ? `${heads.done} of ${heads.total} heads approved` : 'Reviewing now',
     },
   ];
 };
@@ -62,8 +51,6 @@ const buildAllSteps = (p: ApprovalTrailProps): Step[] => {
 const TILE: Record<StepState, string> = {
   done: 'bg-success text-white',
   current: 'bg-primary-800 text-white ring-4 ring-primary-500/20',
-  waiting: 'bg-surface-hover text-text-light border border-border',
-  skipped: 'bg-surface-hover text-text-muted border border-border-hover',
 };
 
 export const ApprovalTrail = (props: ApprovalTrailProps) => {
@@ -73,13 +60,13 @@ export const ApprovalTrail = (props: ApprovalTrailProps) => {
   return (
     <ol aria-label="Approval progress" className={cn('grid gap-2 rounded-xl border border-border/60 bg-surface p-2.5 sm:p-3', steps.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
       {steps.map((step, index) => {
-        const Icon = step.state === 'done' ? Check : step.state === 'skipped' ? Minus : step.state === 'waiting' ? Clock : step.icon;
+        const Icon = step.state === 'done' ? Check : step.icon;
         return (
           <li key={step.key} className="relative flex min-w-0 flex-col items-center gap-1.5 text-center" aria-current={step.state === 'current' ? 'step' : undefined}>
             {index > 0 && (
               <span
                 aria-hidden="true"
-                className={cn('absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2', step.state !== 'waiting' ? 'bg-success' : 'bg-border')}
+                className="absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 bg-success"
               />
             )}
             <span className={cn('relative z-10 flex size-8 items-center justify-center rounded-full transition-colors duration-200', TILE[step.state])} aria-hidden="true">

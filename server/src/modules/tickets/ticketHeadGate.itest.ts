@@ -6,6 +6,7 @@ import { eq, inArray } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { auditLogs, categories, categoryAssignees, departments, notifications, refreshTokens, users, type Role } from "../../db/schema/core.js"
 import { tickets, ticketStatusUpdates } from "../../db/schema/ticket.js"
+import { pendingApproval } from "./ticketReports.js"
 import { hashPassword } from "../../utils/password.js"
 import { bootApp, PASSWORD } from "../../test/integrationHarness.js"
 
@@ -204,6 +205,41 @@ describe("ticket raised to a department user", () => {
         const approved = await as("pc", request(app).post(`/tickets/${res.body.data.id as string}/approve-assignment`))
         expect(approved.status).toBe(200)
         expect(approved.body.data.awaitingHeadApproval).toBe(false)
+    })
+
+    const handIn = async (worker: string, id: string) => {
+        expect((await start(worker, id)).status).toBe(200)
+        const res = await as(worker, request(app).post(`/tickets/${id}/status-updates`)).send({ status: "PENDING_APPROVAL", remark: "done" })
+        expect(res.status).toBe(200)
+        return res.body.data as { approvalStage: string | null }
+    }
+    const approve = (key: string, id: string) => as(key, request(app).patch(`/tickets/${id}/verify`)).send({ action: "APPROVE" })
+    const waitingFor = async (key: string, department: "b" | "c") =>
+        (await pendingApproval({ sub: people[key]!.id, role: SPEC.find((spec) => spec.key === key)!.role, departmentId: departmentIds[department] }, 200)).data.map((row) => row.id)
+
+    it("closes finished work once the head of its department approves, with nothing left for the PC", async () => {
+        const res = await raise("headB", { assigneeId: people.workerB!.id })
+        const id = res.body.data.id as string
+        expect((await handIn("workerB", id)).approvalStage).toBe("HOD")
+        expect(await waitingFor("headB", "b")).toContain(id)
+        expect(await waitingFor("headC", "c")).not.toContain(id)
+        expect((await approve("headC", id)).status).toBe(403)
+        expect((await approve("workerB", id)).status).toBe(403)
+        expect((await approve("headB", id)).body.data).toMatchObject({ status: "CLOSED", approvalStage: null, verifiedBy: people.headB!.id })
+        expect((await approve("pc", id)).status).toBe(400)
+    })
+
+    it("lets the PC do, approve, reopen and delete a ticket of their own, like an admin", async () => {
+        const res = await raise("headB", { assigneeId: people.workerB!.id })
+        const id = res.body.data.id as string
+        const move = (status: string) => as("pc", request(app).post(`/tickets/${id}/status-updates`)).send({ status, remark: "moving on" })
+        expect((await as("pc", request(app).patch(`/tickets/${id}`)).send({ title: "Fix the lock", additionalAssigneeIds: [people.pc!.id] })).status).toBe(200)
+        expect((await move("IN_PROGRESS")).status).toBe(200)
+        expect((await move("PENDING_APPROVAL")).status).toBe(200)
+        const approved = await as("pc", request(app).patch(`/tickets/${id}/verify`)).send({ action: "APPROVE" })
+        expect(approved.body.data.status).toBe("CLOSED")
+        expect((await move("IN_PROGRESS")).status).toBe(200)
+        expect((await as("pc", request(app).delete(`/tickets/${id}`))).status).toBe(200)
     })
 
     it("refuses a mismatched department even from the PC", async () => {

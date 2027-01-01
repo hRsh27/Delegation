@@ -70,8 +70,8 @@ export const taskAttachmentService = {
 
         const [task] = await db.select().from(tasks).where(and(eq(tasks.id, attachment.taskId), isNull(tasks.deletedAt))).limit(1);
         if (task) await assertCanAttach(user, task);
-        if (task && (task.status === "done" || task.status === "pending_approval") && user.role !== "ADMIN") {
-            throw AppError.forbidden("This delegation is approved and closed. Only an admin can remove its files.");
+        if (task && (task.status === "done" || task.status === "pending_approval") && !isAdminOrPc(user.role)) {
+            throw AppError.forbidden("This delegation is approved and closed. Only an admin or PC can remove its files.");
         }
         if (!task && !isAdminOrPc(user.role) && attachment.uploadedBy !== user.sub) {
             throw AppError.forbidden("You don't have access to this delegation's attachments");

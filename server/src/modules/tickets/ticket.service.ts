@@ -21,7 +21,7 @@ import { emitTicketEvent } from "../../sockets/ticketEvent.js"
 import { resolveReportScope } from "../../utils/reportScope.js"
 import { notificationService, notifySafely } from "../notifications/notification.service.js"
 import { settingsService } from "../settings/settings.service.js"
-import { canApproveAssignment, isDepartmentHead, resolveGateDepartment, ticketNeedsHeadApproval } from "./ticketApproval.js"
+import { canApproveAssignment, finishedTicketStage, isDepartmentHead, resolveGateDepartment, ticketNeedsHeadApproval } from "./ticketApproval.js"
 import { isAdminOrPc, isOwnScopeRole } from "../../utils/roles.js"
 import { inTeamOf } from "../departments/departmentTeams.js"
 import { type TicketRow, NOT_DELETED, CLAIM_POOL, AWAITING_CLAIM, assertAssignableUser, awaitingAssigneeClaim, awaitingClaim, claimHandOff, deriveTatDueAt, headClaimBlock, inClaimPool, overdueAtHandOver } from "./ticketShared.js"
@@ -392,7 +392,7 @@ export const ticketService = {
       const effectiveTatDueAt = patch.tatDueAt !== undefined ? patch.tatDueAt : before.tatDueAt
       patch.isOverdue = overdueAtHandOver(patch.isOverdue ?? before.isOverdue, effectiveTatDueAt, new Date())
       patch.submittedAt = new Date()
-      patch.approvalStage = "PC"
+      patch.approvalStage = await finishedTicketStage({ departmentId: nextDepartmentId, assigneeId: nextAssigneeId })
       patch.hodApprovedBy = null
       patch.hodApprovedAt = null
       patch.approvalReminderSentAt = null
@@ -533,7 +533,7 @@ export const ticketService = {
     if (input.status === "PENDING_APPROVAL" && before.status !== "PENDING_APPROVAL") {
       patch.isOverdue = overdueAtHandOver(before.isOverdue, before.tatDueAt, new Date())
       patch.submittedAt = new Date()
-      patch.approvalStage = "PC"
+      patch.approvalStage = await finishedTicketStage(before)
       patch.hodApprovedBy = null
       patch.hodApprovedAt = null
       patch.approvalReminderSentAt = null
@@ -875,7 +875,7 @@ export const ticketService = {
     const [ticket] = await db.select().from(tickets).where(and(eq(tickets.id, id), NOT_DELETED)).limit(1)
     if (!ticket) throw AppError.notFound("Ticket not found")
 
-    const withdrawn = user.role !== "ADMIN"
+    const withdrawn = !isAdminOrPc(user.role)
     if (withdrawn) {
       if (ticket.userId !== user.sub) {
         throw AppError.forbidden("Only the person who raised this ticket can withdraw it.")
@@ -885,7 +885,7 @@ export const ticketService = {
         .where(eq(ticketStatusUpdates.ticketId, id))
         .limit(1)
       if (ticket.status !== "OPEN" || started) {
-        throw AppError.badRequest("Work on this ticket has already started, so it can't be withdrawn. Ask an admin if it needs to go.")
+        throw AppError.badRequest("Work on this ticket has already started, so it can't be withdrawn. Ask an admin or PC if it needs to go.")
       }
     }
 

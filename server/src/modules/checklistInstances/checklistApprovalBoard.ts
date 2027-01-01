@@ -11,9 +11,11 @@ import { addDays, orgLocalDate } from "./checklistReportRange.js"
 
 export type ApprovalResponseStatus = "pending" | "approved" | "sent_back" | "missed"
 
+/** `pending` waits for the person asking, `withOthers` for someone else, such as the department head. */
 export interface ApprovalCounts {
     total: number
     pending: number
+    withOthers: number
     approved: number
     sentBack: number
 }
@@ -43,28 +45,30 @@ const viewScope = async (user: AccessTokenPayload): Promise<SQL | undefined> => 
 const scopeOf = async (user: AccessTokenPayload, days: number) => {
     const [mine, visible] = await Promise.all([pendingApprovalScope(user), viewScope(user)])
     const from = dayStartUtc(addDays(orgLocalDate(Date.now()), 1 - days))
-    const waiting = and(eq(checklistInstances.verificationStatus, "PENDING_APPROVAL"), mine)!
+    const undecided = eq(checklistInstances.verificationStatus, "PENDING_APPROVAL")
+    const waiting = and(undecided, mine)!
     const responded = and(
         // An audit that finished on its marks was never up for approval.
         or(notAuditExpr, ne(checklistInstances.verificationStatus, "APPROVED"), isNotNull(checklistInstances.verifiedAt)),
         inArray(checklistInstances.verificationStatus, [...RESPONDED]),
         parentNotDeletedExpr,
-        or(gte(checklistInstances.periodStart, from), gte(checklistInstances.submittedAt, from), waiting),
+        or(gte(checklistInstances.periodStart, from), gte(checklistInstances.submittedAt, from), undecided),
         visible && or(visible, waiting),
     )
-    return { from, waiting, responded }
+    return { from, undecided, waiting, responded }
 }
 
-const countsOf = (waiting: SQL) => ({
+const countsOf = ({ undecided, waiting }: Pick<Awaited<ReturnType<typeof scopeOf>>, "undecided" | "waiting">) => ({
     total: sql`COUNT(*)`.mapWith(Number),
     pending: sql`COALESCE(SUM(CASE WHEN ${waiting} THEN 1 ELSE 0 END), 0)`.mapWith(Number),
+    withOthers: sql`COALESCE(SUM(CASE WHEN ${waiting} THEN 0 WHEN ${undecided} THEN 1 ELSE 0 END), 0)`.mapWith(Number),
     approved: sql`COALESCE(SUM(CASE WHEN ${checklistInstances.verificationStatus} = 'APPROVED' THEN 1 ELSE 0 END), 0)`.mapWith(Number),
     sentBack: sql`COALESCE(SUM(CASE WHEN ${checklistInstances.verificationStatus} = 'REJECTED' THEN 1 ELSE 0 END), 0)`.mapWith(Number),
 })
 
 /** One entry per checklist and store, with how many responses came in and how many still wait for this person. */
 export const approvalBoard = async (user: AccessTokenPayload, { days }: { days: number }) => {
-    const { waiting, responded } = await scopeOf(user, days)
+    const { responded, ...waits } = await scopeOf(user, days)
     return db.select({
         definitionId: checklistInstances.definitionId,
         storeId: checklistInstances.storeId,
@@ -72,7 +76,7 @@ export const approvalBoard = async (user: AccessTokenPayload, { days }: { days: 
         storeName: stores.name,
         latestDay: sql`MAX(${checklistInstances.periodStart})`.mapWith(checklistInstances.periodStart),
         lastSentAt: sql`MAX(${checklistInstances.submittedAt})`.mapWith(checklistInstances.submittedAt),
-        ...countsOf(waiting),
+        ...countsOf(waits),
     })
         .from(checklistInstances)
         .innerJoin(checklistDefinitions, eq(checklistDefinitions.id, checklistInstances.definitionId))
@@ -92,20 +96,20 @@ interface ResponsesQuery {
 /** One checklist's responses at one store, latest date first. The counts always cover every status. */
 export const approvalResponses = async (user: AccessTokenPayload, definitionId: string, { storeId, days, status, page, limit }: ResponsesQuery) => {
     const paging = paginate(page, limit)
-    const { from, waiting, responded } = await scopeOf(user, days)
+    const { from, responded, ...waits } = await scopeOf(user, days)
     const here = and(eq(checklistInstances.definitionId, definitionId), eq(checklistInstances.storeId, storeId))
     const all = and(responded, here)
     // Only those who look after every store are told what was never sent in.
     const missed = isAdminOrPc(user.role) ? and(missedRunSql, here, gte(checklistInstances.periodStart, from)) : undefined
     const byStatus: Record<Exclude<ApprovalResponseStatus, "missed">, SQL> = {
-        pending: waiting,
+        pending: waits.undecided,
         approved: eq(checklistInstances.verificationStatus, "APPROVED"),
         sent_back: eq(checklistInstances.verificationStatus, "REJECTED"),
     }
     const where = status === "missed" ? (missed ?? sql`FALSE`) : status ? and(all, byStatus[status]) : all
 
     const [[counts], missedCount, [checklist], total, rows] = await Promise.all([
-        db.select(countsOf(waiting)).from(checklistInstances).where(all),
+        db.select(countsOf(waits)).from(checklistInstances).where(all),
         missed ? countInstances(missed) : 0,
         db.select({ name: checklistDefinitions.name, storeName: stores.name })
             .from(checklistDefinitions)
@@ -121,7 +125,7 @@ export const approvalResponses = async (user: AccessTokenPayload, definitionId: 
     const ids = rows.map((row) => row.id)
     const [runs, mine] = await Promise.all([
         hydrateInstances(rows),
-        ids.length ? db.select({ id: checklistInstances.id }).from(checklistInstances).where(and(inArray(checklistInstances.id, ids), waiting)) : [],
+        ids.length ? db.select({ id: checklistInstances.id }).from(checklistInstances).where(and(inArray(checklistInstances.id, ids), waits.waiting)) : [],
     ])
     const mineIds = new Set(mine.map((row) => row.id))
     return {

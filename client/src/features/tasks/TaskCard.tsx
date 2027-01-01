@@ -1,4 +1,5 @@
 import { ExternalLink, MoreHorizontal, Trash2 } from "lucide-react";
+import { runsDelegations } from './taskPermissions';
 import { useDeleteTaskMutation, usePrefetchTask } from "./hook";
 import { useAuth } from "../../context/AuthContext";
 import { OWN_SCOPE_ROLES } from "../../api/auth";
@@ -41,7 +42,7 @@ interface TaskCardProps {
 export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentName, isVerifier, onOpen, fields, isNewlyAssigned, onMove, showStatus = false }: TaskCardProps) => {
   const deleteMutation = useDeleteTaskMutation();
   const authUser = useAuth().user;
-  const canDelete = authUser?.role === 'ADMIN';
+  const canDelete = runsDelegations(authUser);
   const frontLine = !!authUser && OWN_SCOPE_ROLES.includes(authUser.role);
   const confirm = useConfirm();
   const approvers = useApprovers();
@@ -131,7 +132,7 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
         >
-          <TaskVerifyActions task={task} compact finalApproval={isFinalApproval(approvers, task)} />
+          <TaskVerifyActions task={task} compact finalApproval={isFinalApproval(approvers, taskApprovalSubject(task))} />
         </div>
       )}
     </div>

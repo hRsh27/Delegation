@@ -13,6 +13,7 @@ import {
   RollingCount,
   Collapse,
 } from '../../components';
+import { isAdminOrPc } from '../../lib/adminOrPc';
 import { SmoothItem } from '../../components/smoothItem';
 import {
   useDeleteChecklistMutation,
@@ -50,7 +51,7 @@ const ItemRow = ({
   const updateRemarks = useUpdateChecklistItemRemarksMutation(ticketId);
   const completeItem = useCompleteChecklistItemMutation(ticketId);
   const deleteItem = useDeleteChecklistItemMutation(ticketId);
-  const canDelete = useAuth().user?.role === 'ADMIN';
+  const canDelete = isAdminOrPc(useAuth().user?.role);
   const uploadImages = useUploadChecklistImagesMutation(ticketId);
   const deleteImage = useDeleteChecklistImageMutation(ticketId);
 
@@ -255,7 +256,7 @@ const ChecklistBlock = ({
   const [showDone, setShowDone] = useState(true);
   const doneItems = checklist.items.filter(isItemDone);
   const deleteChecklist = useDeleteChecklistMutation(ticketId);
-  const canDelete = useAuth().user?.role === 'ADMIN';
+  const canDelete = isAdminOrPc(useAuth().user?.role);
   const doneCount = checklist.items.filter(i => i.isDone).length;
   const progress = checklist.items.length ? (doneCount / checklist.items.length) * 100 : 0;
   const isComplete = progress === 100;

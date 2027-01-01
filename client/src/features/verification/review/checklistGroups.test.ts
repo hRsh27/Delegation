@@ -15,6 +15,11 @@ describe('checklistGroups', () => {
     expect(others.map((g) => g.name)).toEqual(['Check c']);
   });
 
+  it('says how many wait for someone else', () => {
+    const { others } = checklistGroups([], [{ ...entry('a', 4, 6), withOthers: 2 }]);
+    expect(others.map(groupLine)).toEqual(['2 with someone else · 4 of 6 approved']);
+  });
+
   it('names the store only when there are several', () => {
     const { allApproved } = checklistGroups([], [entry('a', 1, 1), entry('a', 2, 2, 's2')]);
     expect(allApproved.map(groupLine)).toEqual(['Solan · 1 of 1 approved', 'Karol Bagh · 2 of 2 approved']);

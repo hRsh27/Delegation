@@ -37,7 +37,8 @@ const StatusPill = ({ status }: { status: Task['status'] }) => (
 );
 
 const MOVE_COPY: Record<MoveKind, { title?: string; line: string }> = {
-  review: { title: 'What was done?', line: 'Your head checks it next, then PC.' },
+  review: { title: 'What was done?', line: 'It goes for approval next.' },
+  finish: { title: 'What was done?', line: 'It closes now, and whoever gave it is told.' },
   hold: { title: 'Why is it on hold?', line: 'The due date keeps running.' },
   reopen: { title: 'Why reopen it?', line: 'It needs approval again.' },
   back: { title: 'Why move it back?', line: 'Everyone on it sees the note.' },
@@ -49,7 +50,7 @@ const REMARK_SUGGESTIONS: Record<Task['status'], string[]> = {
   todo: ['Moving back, needs more detail', 'Not started yet'],
   in_progress: ['Started working on it', 'Picked this up today', 'Back on it'],
   pending_approval: ['Finished, ready for review', 'Completed as requested'],
-  done: ['Reviewed and approved', 'All good, closing this'],
+  done: ['Completed as requested', 'Finished'],
   on_hold: ['Waiting for parts', 'Waiting for someone else', 'Need manager approval'],
 };
 
@@ -82,7 +83,7 @@ export const TaskStatusRemarkDialog = ({
         title={task.status === 'pending_approval' ? 'Why take it back?' : copy.title ?? confirmLabel}
         description={copy.line}
         reasons={suggestions}
-        ownLabel={kind === 'review' ? 'Write your own' : undefined}
+        ownLabel={kind === 'review' || kind === 'finish' ? 'Write your own' : undefined}
         confirmLabel={confirmLabel}
         optional={!!quickRemark}
         isSubmitting={isSubmitting}

@@ -14,7 +14,7 @@ import {
     auditLogs,
 
 } from "../../db/schema/index.js"
-import { eq, and, or, inArray, desc, asc, sql, gte, lt, ne, not, type SQL } from "drizzle-orm"
+import { eq, and, or, inArray, desc, asc, sql, gte, lt, ne, type SQL } from "drizzle-orm"
 import { AppError } from "../../utils/AppError.js"
 import { cached, cacheKey, versionTag } from "../../config/queryCache.js"
 import { orgDayStartUtc } from "../../utils/orgDay.js"
@@ -25,7 +25,7 @@ import { runSelect, runGroupBy, runFlagsOf, loadExtraDayAssignees } from "../che
 import { orgLocalDate, utcSql, asOrgDay } from "./checklistReportRange.js"
 import { loadOffDayRules } from "../scores/offDayRules.js"
 import { runCompletionPct } from "../scores/scoreFormulas.js"
-import { mayCompleteAsHead, waitsForHeadSql } from "./checklistHeadAccess.js"
+import { mayCompleteAsHead } from "./checklistHeadAccess.js"
 import { instanceSearchCondition } from "./checklistInstanceSearch.js"
 import type { ChecklistCadence } from "./checklistCadence.js"
 import type { RunSort } from "./checklistInstance.validation.js"
@@ -306,25 +306,6 @@ export const getById = async (id: string, user: AccessTokenPayload) => {
 const mayDecide = async (instance: { id: string; verificationStatus: InstanceVerificationStatus }, user: AccessTokenPayload): Promise<boolean> => {
     if (instance.verificationStatus !== "PENDING_APPROVAL") return false
     return await countInstances(and(eq(checklistInstances.id, instance.id), await pendingApprovalScope(user))) > 0
-}
-
-const HEAD_LATE_DAYS = 8
-const HEAD_LATE_LIMIT = 200
-
-/** For a PC: the runs department heads have left waiting too long. The PC watches these and can't decide them. */
-export const lateWithHead = async (user: AccessTokenPayload) => {
-    if (user.role !== "PC") return []
-    const decides = await pendingApprovalScope(user)
-    const waitingSince = sql`COALESCE(${checklistInstances.submittedAt}, ${checklistInstances.periodStart})`
-    const rows = await db.select().from(checklistInstances)
-        .where(and(
-            eq(checklistInstances.verificationStatus, "PENDING_APPROVAL"), parentNotDeletedExpr, waitsForHeadSql,
-            sql`${waitingSince} < ${utcSql(new Date(Date.now() - HEAD_LATE_DAYS * 86_400_000))}`,
-            decides && not(decides),
-        ))
-        .orderBy(asc(waitingSince), asc(checklistInstances.id))
-        .limit(HEAD_LATE_LIMIT)
-    return (await hydrateInstances(rows)).map((run) => ({ ...run, canDecide: false }))
 }
 
 export const listPendingVerification = async (user: AccessTokenPayload, page?: number, limit?: number) => {

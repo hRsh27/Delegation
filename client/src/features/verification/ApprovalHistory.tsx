@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Button, useConfirm } from '../../components';
 import { useAuth } from '../../context/AuthContext';
-import { useCanReopen } from '../checklist/instance/useCanReopen';
+import { useCanReopenApproval } from '../checklist/instance/useCanReopen';
 import { useReopenApprovalMutation } from '../checklist/hook';
 import { useOrgToday } from '../checklist/useOrgToday';
 import { monthsBack } from './decisionMonths';
@@ -39,7 +39,7 @@ export const ApprovalHistory = ({ waitingIds }: ApprovalHistoryProps) => {
   const seesMissed = seesMissedRuns(useAuth().user?.role);
   const [pill, setPill] = useState<ResultPill>('all');
   const [monthCount, setMonthCount] = useState(MONTHS_STEP);
-  const canReopen = useCanReopen();
+  const canReopen = useCanReopenApproval();
   const confirm = useConfirm();
   const { mutate, isPending: isReopening, variables: reopeningId } = useReopenApprovalMutation();
   const pendingId = isReopening ? (reopeningId ?? null) : null;

@@ -19,6 +19,12 @@ describe('department head buttons on a team checklist', () => {
     expect(canCompleteAllRun(head('other-head'), run, true)).toBe(false);
   });
 
+  it('lets a PC review what another PC filled in, but not fill it in for them', () => {
+    const filledByPc = { ...run, coordinatorRun: true };
+    expect(canWaiveRun({ id: 'p', role: 'PC' }, filledByPc)).toBe(true);
+    expect(canCompleteAllRun({ id: 'p', role: 'PC' }, filledByPc, false)).toBe(false);
+  });
+
   it('keeps Admin and PC as they were', () => {
     expect(canWaiveRun({ id: 'a', role: 'ADMIN' }, run)).toBe(true);
     expect(canCompleteAllRun({ id: 'p', role: 'PC' }, run, false)).toBe(true);

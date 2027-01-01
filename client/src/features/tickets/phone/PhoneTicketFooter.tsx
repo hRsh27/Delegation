@@ -18,7 +18,6 @@ export interface PhoneTicketFooterProps {
   isVerifier: boolean;
   needsMyDecision: boolean;
   canApprove: boolean;
-  finalApproval: boolean;
   isVerifying: boolean;
   onVerify: (payload: VerifyTicketPayload) => void;
   onMove: (to: TicketStatus) => void;
@@ -45,7 +44,7 @@ const claimNote = (ticket: Ticket) => {
 
 /** At most two buttons, for this person's next step. Every other move is in the status at the top. */
 export const PhoneTicketFooter = ({
-  ticket, canMove, isVerifier, needsMyDecision, canApprove, finalApproval, isVerifying, onVerify, onMove, onApproveNew, onDecline, onSendAgain, onReopen, onWithdraw, isBusy,
+  ticket, canMove, isVerifier, needsMyDecision, canApprove, isVerifying, onVerify, onMove, onApproveNew, onDecline, onSendAgain, onReopen, onWithdraw, isBusy,
 }: PhoneTicketFooterProps) => {
   const { user } = useAuth();
   const claim = useClaimTicketMutation('Claimed, the time has started');
@@ -59,7 +58,6 @@ export const PhoneTicketFooter = ({
         <TicketVerificationActions
           ticketTitle={ticket.title}
           isPending={isVerifying}
-          finalApproval={finalApproval}
           onApprove={() => onVerify({ action: 'APPROVE' })}
           onSendBack={(note) => onVerify({ action: 'REJECT', note })}
         />

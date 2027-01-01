@@ -17,7 +17,6 @@ checklistInstanceRouter.get("/audits", checklistInstanceController.auditRuns)
 checklistInstanceRouter.get("/audits/board", checklistInstanceController.auditBoard)
 checklistInstanceRouter.get("/audit-history", requireRole("ADMIN", "PC", "MANAGER", "SENIOR"), checklistInstanceController.auditHistory)
 checklistInstanceRouter.get("/pending-verification", checklistInstanceController.listPendingVerification)
-checklistInstanceRouter.get("/late-with-head", checklistInstanceController.lateWithHead)
 // Open to everyone who signs in, like the waiting list: each person sees only the runs they approve or look after.
 checklistInstanceRouter.get("/approvals/checklists", checklistInstanceController.approvalBoard)
 checklistInstanceRouter.get("/approvals/checklists/:definitionId", checklistInstanceController.approvalResponses)
@@ -59,7 +58,7 @@ checklistInstanceRouter.post("/:id/items/:itemId/raise-ticket", checklistInstanc
 checklistInstanceRouter.delete("/:id/items/:itemId/waive", checklistInstanceController.unwaiveItem)
 checklistInstanceRouter.post("/:id/complete-all", checklistInstanceController.completeAll)
 checklistInstanceRouter.post("/:id/alarm/snooze", checklistInstanceController.snoozeAlarm)
-checklistInstanceRouter.patch("/:id/reopen-approval", requireRole("ADMIN"), checklistInstanceController.reopenApproval)
+checklistInstanceRouter.patch("/:id/reopen-approval", requireRole("ADMIN", "PC"), checklistInstanceController.reopenApproval)
 
 export const checklistInstanceItemRouter = Router()
 checklistInstanceItemRouter.use(authenticate)

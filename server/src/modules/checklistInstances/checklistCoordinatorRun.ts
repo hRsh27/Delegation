@@ -1,15 +1,7 @@
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 import { db } from "../../config/db.js"
-import { checklistInstanceAssignees, checklistInstances, departments, users } from "../../db/schema/index.js"
+import { checklistInstanceAssignees, departments, users } from "../../db/schema/index.js"
 import { AppError } from "../../utils/AppError.js"
-
-export const COORDINATOR_REVIEW_MESSAGE = "A Process Coordinator's checklist is approved by an Admin or their department head, not by another Process Coordinator."
-
-export const coordinatorRunSql = sql`EXISTS (
-    SELECT 1 FROM ${checklistInstanceAssignees} ca
-    JOIN ${users} cu ON cu.id = ca.userId
-    WHERE ca.instanceId = ${checklistInstances.id} AND cu.role = 'PC'
-)`
 
 export const coordinatorAssigneeIds = async (userIds: string[]): Promise<Set<string>> => {
     if (!userIds.length) return new Set()
@@ -27,9 +19,10 @@ export const isCoordinatorRun = async (instanceId: string): Promise<boolean> => 
     return !!row
 }
 
-export const assertCoordinatorRunReviewer = async (instanceId: string, user: { role: string }) => {
+/** A PC approves any run, but does not fill in another PC's for them. */
+export const assertMayFillCoordinatorRun = async (instanceId: string, user: { role: string }) => {
     if (user.role !== "PC") return
-    if (await isCoordinatorRun(instanceId)) throw AppError.forbidden(COORDINATOR_REVIEW_MESSAGE)
+    if (await isCoordinatorRun(instanceId)) throw AppError.forbidden("Only the PC it belongs to or an admin can fill this in.")
 }
 
 export const coordinatorReviewerIds = async (assigneeIds: string[]): Promise<string[]> => {

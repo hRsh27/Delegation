@@ -7,8 +7,12 @@ import { PhoneSteps } from './PhoneSteps';
 import { PhoneStatusButton } from './PhoneStatusButton';
 import { phoneDue, phonePeople, phoneStatusOf } from './phoneTaskDisplay';
 
-const STEPS = ['To do', 'In progress', 'Approval', 'Done'];
-const STEP_AT: Record<Task['status'], number> = { draft: -1, todo: 0, in_progress: 1, on_hold: 1, pending_approval: 2, done: 3 };
+const STEPS: { status: Task['status']; label: string }[] = [
+  { status: 'todo', label: 'To do' },
+  { status: 'in_progress', label: 'In progress' },
+  { status: 'pending_approval', label: 'Approval' },
+  { status: 'done', label: 'Done' },
+];
 const MAX_FACES = 3;
 
 interface PhoneTaskSummaryProps {
@@ -24,7 +28,8 @@ interface PhoneTaskSummaryProps {
 export const PhoneTaskSummary = ({ task, currentUserId, needsMyDecision, frontLine, nameOf, onMove }: PhoneTaskSummaryProps) => {
   const due = phoneDue(task, useNow());
   const people = phonePeople(task, currentUserId, nameOf);
-  const at = STEP_AT[task.status];
+  const steps = STEPS.filter(({ status }) => !task.withinTeam || status !== 'pending_approval');
+  const at = steps.findIndex(({ status }) => status === (task.status === 'on_hold' ? 'in_progress' : task.status));
   return (
     <section aria-label="Summary" className="flex flex-col gap-3 bg-surface px-4 pt-1 pb-4">
       <div className="flex flex-col gap-1.5">
@@ -44,7 +49,7 @@ export const PhoneTaskSummary = ({ task, currentUserId, needsMyDecision, frontLi
       </div>
 
       {at >= 0 && !task.declinedAt && (
-        <PhoneSteps steps={STEPS} at={at} />
+        <PhoneSteps steps={steps.map(({ label }) => label)} at={at} />
       )}
     </section>
   );
