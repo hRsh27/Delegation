@@ -759,23 +759,16 @@ export const taskService = {
         const stage: ApprovalStage = task.approvalStage ?? "PC";
         const completionPending = completionPendingDepartments(await approvalRowsOf(id));
         const led = ledDepartmentIds(user);
-        const headStep = input.action === "APPROVE" && stage === "HOD" && !isAdminOrPc(user.role);
-        const perDepartment = headStep && completionPending.length > 0 && led.length > 0;
-        const outcome = { stageHandOff: false, stillWaiting: 0 };
+        // Each head answers for their own department. The last one to approve closes it.
+        const perDepartment = input.action === "APPROVE" && stage === "HOD" && !isAdminOrPc(user.role) && completionPending.some((departmentId) => led.includes(departmentId));
+        let stillWaiting = 0;
         await db.transaction(async (tx) => {
-            if (perDepartment && await approveCompletion(tx, id, led, user.sub) === 0) {
-                throw AppError.conflict("Someone approved this a moment ago. Open it again.")
+            if (perDepartment) {
+                if (await approveCompletion(tx, id, led, user.sub) === 0) throw AppError.conflict("Someone approved this a moment ago. Open it again.")
+                stillWaiting = await countCompletionPending(tx, id);
             }
-            outcome.stillWaiting = perDepartment ? await countCompletionPending(tx, id) : 0;
-            outcome.stageHandOff = headStep && outcome.stillWaiting === 0;
             const update: Record<string, unknown> = { updatedAt: new Date(), verificationNote: input.note ?? null };
-            if (outcome.stageHandOff) {
-                update.approvalStage = "PC";
-                update.hodApprovedBy = user.sub;
-                update.hodApprovedAt = new Date();
-                update.approvalReminderSentAt = null;
-                update.approvalEscalatedAt = null;
-            } else if (headStep) {
+            if (stillWaiting > 0) {
                 update.approvalReminderSentAt = null;
             } else if (input.action === "APPROVE") {
                 update.status = "done";
@@ -797,17 +790,15 @@ export const taskService = {
                 throw AppError.badRequest("This delegation isn't pending approval.")
             }
 
-            const handOffRemark = completionPending.length > 1 ? "Approved by the last department head, sent to PC." : "Approved by the department head, sent to PC.";
-            const waitingRemark = `Approved by the department head. Waiting for ${outcome.stillWaiting} more department head${outcome.stillWaiting === 1 ? "" : "s"}.`;
+            const waitingRemark = `Approved by the department head. Waiting for ${stillWaiting} more department head${stillWaiting === 1 ? "" : "s"}.`;
             await tx.insert(taskStatusUpdates).values({
                 taskId: id,
                 changedBy: user.sub,
                 fromStatus,
                 toStatus: (update.status ?? fromStatus) as typeof TASK_STATUSES[number],
-                remark: input.note?.trim() || (outcome.stageHandOff ? handOffRemark : headStep ? waitingRemark : input.action === "APPROVE" ? "Approved." : "Sent back for rework."),
+                remark: input.note?.trim() || (stillWaiting > 0 ? waitingRemark : input.action === "APPROVE" ? "Approved." : "Sent back for rework."),
             });
         });
-        const { stageHandOff, stillWaiting } = outcome;
 
         const [updated] = await db.select().from(tasks).where(eq(tasks.id, id)).limit(1);
         const additionalAssigneeIds = (await db.select({ userId: taskAdditionalAssignees.userId })
@@ -822,25 +813,6 @@ export const taskService = {
                 assigneeId: updated!.assigneeId ?? undefined,
                 additionalAssigneeIds,
             }, stillWaiting, user.sub));
-        } else if (stageHandOff) {
-            await notifySafely(() => notificationService.notifyStageHandOff({
-                _id: updated!.id,
-                title: updated!.title,
-                userId: updated!.userId,
-                assigneeId: updated!.assigneeId ?? undefined,
-                additionalAssigneeIds,
-            }, 'TASK', user.sub));
-            const reviewerIds = ((await reviewersByTask([id])).get(id) ?? []).map((r) => r.id);
-            await notifySafely(() => notificationService.notifyPendingVerification({
-                _id: updated!.id,
-                title: updated!.title,
-                departmentId: updated!.departmentId ?? undefined,
-                storeId: undefined,
-                userId: updated!.userId,
-                assigneeId: updated!.assigneeId ?? undefined,
-                additionalAssigneeIds,
-                reviewerIds,
-            }, 'TASK', 'PC'));
         } else {
             const informHod = input.action === "REJECT" && stage === "PC" && task.hodApprovedBy && task.hodApprovedBy !== user.sub ? [task.hodApprovedBy] : [];
             await notifySafely(() => notificationService.notifyVerificationResult({

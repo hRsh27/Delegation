@@ -422,7 +422,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
     canMove,
     isWorker,
     canApprove: canApproveTicket(approvers, taskApprovalSubject(task)),
-    finalApproval: isFinalApproval(approvers, task),
+    finalApproval: isFinalApproval(approvers, taskApprovalSubject(task)),
     nextStatus,
     onAdvance: () => {
       if (task.status === 'draft') publish();

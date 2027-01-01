@@ -252,7 +252,6 @@ export const pendingApproval = async (user: AccessTokenPayload, limit = 8): Prom
                         sql`EXISTS (SELECT 1 FROM TaskDepartmentApproval a WHERE a.taskId = ${tasks.id} AND a.departmentId IN ${led} AND a.completionStatus = 'pending')`,
                         and(
                             inArray(tasks.departmentId, led),
-                            ne(tasks.userId, user.sub),
                             sql`NOT EXISTS (SELECT 1 FROM TaskDepartmentApproval a WHERE a.taskId = ${tasks.id} AND a.completionStatus <> 'none')`,
                         ),
                     )

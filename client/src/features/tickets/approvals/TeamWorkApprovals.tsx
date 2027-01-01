@@ -6,14 +6,14 @@ import { WORK_GRID_CLASS } from '../../../components/workCard';
 import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
 import { canApproveTicket, isDepartmentHeadOf, stageOf, taskApprovalSubject } from '../../../lib/ticketApproval';
 import { useApprovers } from '../../checklist/useApprovalCover';
-import { approveTaskRun, rejectTaskRun, type ChecklistCorrection } from '../../verification/decisionRequests';
-import { TaskRow } from '../../verification/TicketTaskRows';
+import { approveTaskRun, approveTicketRun, rejectTaskRun, rejectTicketRun, type ChecklistCorrection } from '../../verification/decisionRequests';
+import { TaskRow, TicketRow } from '../../verification/TicketTaskRows';
 import { usePendingTasksQuery } from '../../verification/usePendingTasksQuery';
 import { useDeferredDecisions } from '../../verification/useDeferredDecisions';
 import { useNow } from '../../verification/useChecklistQueue';
 import { useRefreshAfterDecision } from '../../verification/useRefreshAfterDecision';
 import { formatWaiting } from '../../verification/verificationModel';
-import { useDepartmentsQuery, useTicketsAwaitingClaimQuery, useTicketsAwaitingHeadQuery } from '../hook';
+import { useDepartmentsQuery, useTicketsAwaitingClaimQuery, useTicketsAwaitingHeadQuery, useTicketsByStatusQuery } from '../hook';
 import { UnclaimedTicketRow } from './UnclaimedTicketRow';
 import { HeadRequestRow } from './HeadRequestRow';
 import { useAssignableUsersQuery, useTasksAwaitingHeadQuery } from '../../tasks/hook';
@@ -36,7 +36,7 @@ const STATUS_ITEMS: readonly StatusFigureItem<WorkStatus>[] = [
   { key: 'all', kind: 'pending', label: 'Waiting for you', short: 'Waiting', help: 'Everything waiting for your decision' },
   { key: 'requests', kind: 'due', label: 'Ticket requests', short: 'Tickets', help: 'New ticket requests for your department' },
   { key: 'delegationRequests', kind: 'total', label: 'Delegation requests', short: 'Delegations', help: 'New delegation requests for your department' },
-  { key: 'finished', kind: 'completed', label: 'Finished work', short: 'Finished', help: 'Delegations your team finished, waiting for your approval' },
+  { key: 'finished', kind: 'completed', label: 'Finished work', short: 'Finished', help: 'Tickets and delegations your team finished, waiting for your approval' },
 ];
 
 const PHONE_PILLS: readonly { key: WorkStatus; label: string }[] = [
@@ -54,6 +54,8 @@ const SHOWN_IN: Record<WorkStatus, readonly WorkStatus[]> = {
   delegationRequests: ['delegationRequests'],
   finished: ['finished'],
 };
+
+type FinishedWork = { id: string; title: string; since: number } & ({ kind: 'ticket'; ticket: Ticket } | { kind: 'task'; task: Task });
 
 const idOf = (item: { id: string }) => item.id;
 
@@ -92,6 +94,7 @@ export const TeamWorkApprovals = () => {
   const approvers = useApprovers();
   const now = useNow();
   const tasksQuery = usePendingTasksQuery('pending_approval');
+  const finishedTicketsQuery = useTicketsByStatusQuery('PENDING_APPROVAL');
   const boardQuery = useTicketsAwaitingHeadQuery();
   const claimQuery = useTicketsAwaitingClaimQuery();
   const { data: departments } = useDepartmentsQuery();
@@ -116,43 +119,51 @@ export const TeamWorkApprovals = () => {
     return person ? `${person.firstName}${person.lastName ? ` ${person.lastName}` : ''}` : undefined;
   };
   const personName = (p: { firstName: string; lastName?: string | null } | null | undefined) => (p ? `${p.firstName}${p.lastName ? ` ${p.lastName}` : ''}` : undefined);
-  const allTasks = tasksQuery.data?.data ?? NO_TASKS;
-  const myTasks = useMemo(
-    () => allTasks
-      .filter((t) => stageOf(t) === 'HOD' && canApproveTicket(approvers, taskApprovalSubject(t)) && !heldIds.has(t.id))
-      .sort((a, b) => new Date(a.submittedAt ?? a.updatedAt).getTime() - new Date(b.submittedAt ?? b.updatedAt).getTime()),
-    [allTasks, approvers, heldIds],
-  );
-  const withPc = useMemo(
-    () => allTasks.filter((t) => stageOf(t) === 'PC' && !!t.hodApprovedAt).length,
-    [allTasks],
-  );
-  const waitingTotal = myTasks.length + requests.length + delegationRequests.length;
+  const finishedTasks = tasksQuery.data?.data ?? NO_TASKS;
+  const finishedTickets = finishedTicketsQuery.data?.data ?? NO_TICKETS;
+  const finished = useMemo<FinishedWork[]>(() => {
+    const sinceOf = (work: { submittedAt?: string | null; updatedAt: string }) => new Date(work.submittedAt ?? work.updatedAt).getTime();
+    return [
+      ...finishedTickets
+        .filter((ticket) => stageOf(ticket) === 'HOD' && canApproveTicket(approvers, ticket))
+        .map((ticket) => ({ kind: 'ticket' as const, id: ticket.id, title: ticket.title, since: sinceOf(ticket), ticket })),
+      ...finishedTasks
+        .filter((task) => stageOf(task) === 'HOD' && canApproveTicket(approvers, taskApprovalSubject(task)))
+        .map((task) => ({ kind: 'task' as const, id: task.id, title: task.title, since: sinceOf(task), task })),
+    ].filter((work) => !heldIds.has(work.id)).sort((a, b) => a.since - b.since);
+  }, [finishedTickets, finishedTasks, approvers, heldIds]);
+  const waitingTotal = finished.length + requests.length + delegationRequests.length;
   const oldestTimes = [
-    ...myTasks.map((t) => new Date(t.submittedAt ?? t.updatedAt).getTime()),
+    ...finished.map((work) => work.since),
     ...requests.map((t) => new Date(t.createdAt).getTime()),
     ...delegationRequests.map((t) => new Date(t.createdAt).getTime()),
   ];
   const oldest = oldestTimes.length ? Math.min(...oldestTimes) : null;
-  const loading = tasksQuery.isPending || boardQuery.isPending || allTasksQuery.isPending;
-  const failed = tasksQuery.isError || boardQuery.isError || allTasksQuery.isError;
-  const counts: Record<WorkStatus, number> = { all: waitingTotal, requests: requests.length, delegationRequests: delegationRequests.length, finished: myTasks.length };
+  const loading = tasksQuery.isPending || finishedTicketsQuery.isPending || boardQuery.isPending || allTasksQuery.isPending;
+  const failed = tasksQuery.isError || finishedTicketsQuery.isError || boardQuery.isError || allTasksQuery.isError;
+  const counts: Record<WorkStatus, number> = { all: waitingTotal, requests: requests.length, delegationRequests: delegationRequests.length, finished: finished.length };
   const shown = SHOWN_IN[status];
   const visibleRequests = shown.includes('requests') ? requests.filter((t) => matches(t.title, needle)) : [];
   const visibleDelegationRequests = shown.includes('delegationRequests') ? delegationRequests.filter((t) => matches(t.title, needle)) : [];
   const visibleUnclaimed = status === 'all' ? unclaimed.filter((t) => matches(t.title, needle)) : [];
-  const visibleTasks = shown.includes('finished') ? myTasks.filter((t) => matches(t.title, needle)) : [];
-  const visibleTotal = visibleRequests.length + visibleDelegationRequests.length + visibleTasks.length;
+  const visibleFinished = shown.includes('finished') ? finished.filter((work) => matches(work.title, needle)) : [];
+  const visibleTotal = visibleRequests.length + visibleDelegationRequests.length + visibleFinished.length;
   const listKey = `${status}|${needle}`;
   const filtering = status !== 'all' || !!needle;
 
-  const refetchAll = () => { void tasksQuery.refetch(); void boardQuery.refetch(); void allTasksQuery.refetch(); void claimQuery.refetch(); };
+  const refetchAll = () => { void tasksQuery.refetch(); void finishedTicketsQuery.refetch(); void boardQuery.refetch(); void allTasksQuery.refetch(); void claimQuery.refetch(); };
 
   const approveTask = useCallback((id: string, title: string) => {
-    schedule({ id, kind: 'task', verb: 'Approved, now with the final approver (PC)', label: title, run: approveTaskRun(id) });
+    schedule({ id, kind: 'task', verb: 'Approved', label: title, run: approveTaskRun(id) });
   }, [schedule]);
   const sendBackTask = useCallback((id: string, title: string, note: string, correction?: ChecklistCorrection) => {
     schedule({ id, kind: 'task', verb: 'Sent back', label: title, run: rejectTaskRun(id, note, correction) });
+  }, [schedule]);
+  const approveTicket = useCallback((id: string, title: string) => {
+    schedule({ id, kind: 'ticket', verb: 'Approved', label: title, run: approveTicketRun(id) });
+  }, [schedule]);
+  const sendBackTicket = useCallback((id: string, title: string, note: string, correction?: ChecklistCorrection) => {
+    schedule({ id, kind: 'ticket', verb: 'Sent back', label: title, run: rejectTicketRun(id, note, correction) });
   }, [schedule]);
 
   const delegationRow = (task: Task) => (
@@ -165,19 +176,17 @@ export const TeamWorkApprovals = () => {
       departmentName={departments?.find((d) => d.id === task.departmentId)?.name}
     />
   );
-  const finishedRow = (task: Task) => (
-    <TaskRow
-      key={task.id}
-      task={task}
-      asCard
-      showHeadStage={false}
-      now={now}
-      departmentName={departments?.find((d) => d.id === task.departmentId)?.name ?? null}
-      raisedByName={null}
-      onApprove={approveTask}
-      onSendBack={sendBackTask}
-    />
-  );
+  const finishedRow = (work: FinishedWork) => {
+    const shared = {
+      asCard: true,
+      showHeadStage: false,
+      now,
+      departmentName: departments?.find((d) => d.id === (work.kind === 'ticket' ? work.ticket : work.task).departmentId)?.name ?? null,
+    };
+    return work.kind === 'ticket'
+      ? <TicketRow key={work.id} ticket={work.ticket} {...shared} raisedByName={personName(work.ticket.raisedBy) ?? null} onApprove={approveTicket} onSendBack={sendBackTicket} />
+      : <TaskRow key={work.id} task={work.task} {...shared} raisedByName={null} onApprove={approveTask} onSendBack={sendBackTask} />;
+  };
 
   if (isPhone) {
     const ticketRow = (ticket: Ticket) => ({ ticket, now, departmentName: departments?.find((d) => d.id === ticket.departmentId)?.name });
@@ -207,9 +216,9 @@ export const TeamWorkApprovals = () => {
             {visibleUnclaimed.map((ticket) => <UnclaimedTicketRow key={ticket.id} {...ticketRow(ticket)} />)}
           </PhoneListSection>
         )}
-        {!loading && visibleTasks.length > 0 && (
-          <PhoneListSection title="Finished work" count={visibleTasks.length}>
-            {visibleTasks.map(finishedRow)}
+        {!loading && visibleFinished.length > 0 && (
+          <PhoneListSection title="Finished work" count={visibleFinished.length}>
+            {visibleFinished.map(finishedRow)}
           </PhoneListSection>
         )}
       </div>
@@ -231,10 +240,9 @@ export const TeamWorkApprovals = () => {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchField value={q} onChange={(value) => setParam('q', value || null)} label="Search approvals by title" placeholder="Search by title" className="sm:max-w-sm" />
-        {!loading && !failed && (oldest !== null || withPc > 0) && (
+        {!loading && !failed && oldest !== null && (
           <ul className="flex flex-wrap gap-2" aria-label="Summary">
-            {oldest !== null && <li><IconChip icon={Clock} tone="bg-solid-muted" label={`Oldest ${formatWaiting(oldest, now)}`} /></li>}
-            {withPc > 0 && <li><IconChip icon={CheckCircle2} tone="bg-success-strong" label={`${withPc} with the final approver (PC)`} /></li>}
+            <li><IconChip icon={Clock} tone="bg-solid-muted" label={`Oldest ${formatWaiting(oldest, now)}`} /></li>
           </ul>
         )}
       </div>
@@ -305,11 +313,11 @@ export const TeamWorkApprovals = () => {
             </section>
           )}
 
-          {visibleTasks.length > 0 && (
+          {visibleFinished.length > 0 && (
             <section aria-label="Finished work" className="flex flex-col gap-3">
-              <SectionTitle icon={CheckSquare} title="Finished work" count={visibleTasks.length} hint="Done by your team. Check it, then approve or send it back." />
+              <SectionTitle icon={CheckSquare} title="Finished work" count={visibleFinished.length} hint="Done by your team. Check it, then approve or send it back." />
               <div className={WORK_GRID_CLASS}>
-                <SmoothCards key={listKey} items={visibleTasks} cardKey={idOf}>
+                <SmoothCards key={listKey} items={visibleFinished} cardKey={idOf}>
                   {finishedRow}
                 </SmoothCards>
               </div>

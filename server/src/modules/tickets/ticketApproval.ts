@@ -12,7 +12,6 @@ type Actor = DepartmentLead & { sub: string }
 type StageTicket = {
   departmentId: string | null
   assigneeId: string | null
-  userId: string
 }
 
 export const isDepartmentHead = (user: Actor, ticket: Pick<StageTicket, "departmentId">): boolean =>
@@ -24,9 +23,15 @@ export const approvesOwnWork = (user: { role: Actor["role"]; isCover?: boolean }
 export const canApproveAtStage = (stage: ApprovalStage, ticket: StageTicket, user: Actor & { isCover?: boolean }, isNamedReviewer: boolean): boolean => {
   if (approvesOwnWork(user)) return true
   if (ticket.assigneeId === user.sub) return false
-  if (isAdminOrPc(user.role)) return true
-  if (stage === "HOD") return isDepartmentHead(user, ticket) && ticket.userId !== user.sub
-  return isNamedReviewer
+  if (isAdminOrPc(user.role) || isNamedReviewer) return true
+  return stage === "HOD" && isDepartmentHead(user, ticket)
+}
+
+/** Finished work is approved by the head of the department that did it. With no head free to decide, the PC does. */
+export const finishedTicketStage = async (ticket: Pick<StageTicket, "departmentId" | "assigneeId">): Promise<ApprovalStage> => {
+  if (!ticket.departmentId) return "PC"
+  const heads = await departmentHeadIds([ticket.departmentId], [ticket.assigneeId])
+  return heads.length ? "HOD" : "PC"
 }
 
 export const resolveGateDepartment = async (

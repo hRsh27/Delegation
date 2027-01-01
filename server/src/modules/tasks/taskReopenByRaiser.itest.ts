@@ -86,14 +86,13 @@ describe("a delegation the raiser is not happy with", () => {
         }
     })
 
-    it("goes through the head and PC again after it is redone", async () => {
+    it("goes through the head again after it is redone", async () => {
         const id = await handedIn(1, { autoCloseFrom: new Date(Date.now() + 10 * HOUR) })
         await reopen("raiser", id)
         const again = await as("worker", request(app).patch(`/tasks/${id}`)).send({ status: "pending_approval", statusRemark: "Printed again" })
         expect(again.status).toBe(200)
         expect(await row(id)).toMatchObject({ approvalStage: "HOD", autoCloseFrom: null, raiserComplaint: "Wrong size, please do it again" })
         expect((await as("head", request(app).patch(`/tasks/${id}/verify`)).send({ action: "APPROVE" })).status).toBe(200)
-        expect((await as("pc", request(app).patch(`/tasks/${id}/verify`)).send({ action: "APPROVE" })).status).toBe(200)
         expect((await row(id)).status).toBe("done")
     })
 

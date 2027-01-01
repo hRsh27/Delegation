@@ -106,21 +106,24 @@ export const Dashboard = () => {
           <div className={`px-3 pt-3.5 sm:px-4 lg:px-6 ${isHome ? 'pb-[calc(10rem+var(--safe-bottom))]' : 'pb-[calc(13rem+var(--safe-bottom))]'} md:pb-8 max-w-(--container-width) mx-auto w-full flex-1 flex flex-col`}>
             <MaintenanceNotice settingsPath="/admin/settings" />
             <div className="flex-1 flex flex-col gap-4">
-              {maintenanceMatch && isAdmin && (
-                <div
-                  role="status"
-                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-warning/30 bg-warning/10 t-meta font-display font-medium text-text-secondary"
-                >
-                  <Construction size={16} className="text-warning shrink-0" />
-                  <span>
-                    This page is under maintenance for everyone else. You can see it because you&rsquo;re an admin.
-                  </span>
-                </div>
-              )}
-              <Suspense fallback={null}>
-                <ChecklistAlarmBanner />
-                <AlertsPermissionPrompt />
-              </Suspense>
+              {/* Raised, so the phone pages that colour the whole screen do not paint over a notice. */}
+              <div className="relative z-10 flex flex-col gap-4 empty:hidden max-sm:pb-2">
+                {maintenanceMatch && isAdmin && (
+                  <div
+                    role="status"
+                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-warning/30 bg-warning/10 t-meta font-display font-medium text-text-secondary"
+                  >
+                    <Construction size={16} className="text-warning shrink-0" />
+                    <span>
+                      This page is under maintenance for everyone else. You can see it because you&rsquo;re an admin.
+                    </span>
+                  </div>
+                )}
+                <Suspense fallback={null}>
+                  <ChecklistAlarmBanner />
+                  <AlertsPermissionPrompt />
+                </Suspense>
+              </div>
               <PageFrame key={pathname} className="flex-1 flex flex-col h-full">
                 <Suspense fallback={<RouteFallback />}>
                   {pageUnderMaintenance ? <PageMaintenance pageName={maintenancePageLabel(pathname)} /> : <Outlet />}

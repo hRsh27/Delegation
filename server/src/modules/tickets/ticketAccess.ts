@@ -57,13 +57,13 @@ export const assertCanVerify = async (
   if (!approvesOwnWork(user) && ticket.assigneeId === user.sub) {
     throw AppError.forbidden("You can't approve a ticket assigned to you. Someone else has to review it.")
   }
-  const stage: ApprovalStage = "PC"
+  const stage: ApprovalStage = ticket.approvalStage ?? "PC"
   const [reviewer] = await db.select({ id: ticketReviewers.id })
     .from(ticketReviewers)
     .where(and(eq(ticketReviewers.ticketId, ticket.id), eq(ticketReviewers.userId, user.sub)))
     .limit(1)
   if (canApproveAtStage(stage, ticket, user, !!reviewer)) return
-  throw AppError.forbidden("Only PC or an admin can approve this ticket.")
+  throw AppError.forbidden(stage === "HOD" ? "The department head, PC or an admin approves this ticket." : "Only PC or an admin can approve this ticket.")
 }
 
 export const assertCanMutate = (user: AccessTokenPayload, ticket: Pick<TicketRow, "userId" | "assigneeId" | "departmentId" | "storeId">) => {
