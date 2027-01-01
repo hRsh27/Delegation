@@ -18,6 +18,7 @@ import type { TicketImport } from '../bulkImport/useTicketImport';
 import { PRIORITY_CONFIG } from '../ticketDisplay';
 import { RowGroup } from '../../../components/form';
 import { ROW_GROUP_CLASS } from '../../../components/form';
+import { CARD_CLASS } from '@/components/card';
 
 const STEPS = ['Choose file', 'Check'];
 const HOUR_MS = 3_600_000;
@@ -238,7 +239,7 @@ export const PhoneTicketImport = ({ work, onClose }: { work: TicketImport; onClo
         <div className="px-1">
           <ImportPickBar picked={includedRows.length} total={rows.length} issue={unresolvedCount > 0 ? { tone: 'fix', text: `${unresolvedCount} to fix` } : null} onPickAll={work.pickAll} />
         </div>
-        <ul aria-label="Tickets in your file" className="flex flex-col divide-y divide-border/50 overflow-clip rounded-2xl bg-surface pl-4 empty:hidden">
+        <ul aria-label="Tickets in your file" className={cn(CARD_CLASS, 'flex flex-col divide-y divide-border/50 overflow-clip pl-4 empty:hidden')}>
           {rows.map((row) => <ImportRow key={row.rowIndex} row={row} work={work} now={now} onOpen={() => setOpenIndex(row.rowIndex)} />)}
         </ul>
         {openRow && <FixRowSheet row={openRow} work={work} now={now} onClose={() => setOpenIndex(null)} />}
@@ -257,9 +258,9 @@ export const PhoneTicketImport = ({ work, onClose }: { work: TicketImport; onClo
       )}
     >
       <div className="px-1 pt-1"><ImportSteps steps={STEPS} current={0} allNames /></div>
-      <ImportDropzone onFile={work.readFile} reading={work.isReading} className="rounded-2xl bg-surface py-9" />
+      <ImportDropzone onFile={work.readFile} reading={work.isReading} className={cn(CARD_CLASS, 'py-9')} />
       {pasting ? (
-        <div className="flex flex-col gap-2 rounded-2xl bg-surface p-4">
+        <div className={cn(CARD_CLASS, 'flex flex-col gap-2 p-4')}>
           <textarea
             autoFocus
             value={pasted}

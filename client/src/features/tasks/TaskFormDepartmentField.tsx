@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { DepartmentField } from '../departments/DepartmentField';
-import { FIELD_LABEL_CLASS, FIELD_CARD_CLASS } from './taskFormFieldStyles';
+import { FIELD_LABEL_CLASS } from './taskFormFieldStyles';
 import type { Department } from '../../api/departments';
 
 interface TaskFormDepartmentFieldProps {
@@ -20,7 +20,7 @@ interface TaskFormDepartmentFieldProps {
 }
 
 export const TaskFormDepartmentField = ({ value, onChange, multiple, selectedIds, onChangeMany, departments, isLoading, disabled = false, hideLabel = false, triggerClassName, onCreateNew, peopleCount, trigger }: TaskFormDepartmentFieldProps) => (
-  <div className={`group/field flex flex-col justify-end gap-1.5 ${FIELD_CARD_CLASS}`}>
+  <div className="group/field flex flex-col justify-end gap-1.5">
     {!hideLabel && (
       <label className={FIELD_LABEL_CLASS}>
         Department

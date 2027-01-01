@@ -435,7 +435,7 @@ export const ChecklistInstanceItemBooleanCard = memo(function ChecklistInstanceI
               onClick={() => { haptic('tap'); if (na.needsReason) setNaOpen(true); else na.markNow(); }}
               aria-label={`Mark not applicable: ${item.label}`}
               title="Not applicable"
-              className="group flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-surface-hover/50 px-3 font-display text-sm font-semibold text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out hover:border-border-hover hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] sm:t-card pointer-coarse:min-h-11 [-webkit-tap-highlight-color:transparent]"
+              className="group flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border/60 bg-surface-hover/50 px-3 font-display text-sm font-semibold text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out hover:border-border-hover hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] sm:t-card pointer-coarse:min-h-11 [-webkit-tap-highlight-color:transparent]"
             >
               <CircleSlash size={14} aria-hidden className="shrink-0 text-text-light transition-colors duration-150 group-hover:text-text" />
               N/A

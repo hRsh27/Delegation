@@ -11,6 +11,7 @@ import { CountsLine, ScorePct } from '../../scores/ScorePct';
 import { explorerParamsFor } from '../../scores/useExplorerScores';
 import { useScoreExplorer } from '../../scores/useScoreExplorer';
 import { useOrgToday } from '../useOrgToday';
+import { CARD_CLASS } from '@/components/card';
 
 type PeriodKey = 'day' | 'week' | 'month' | 'prev';
 
@@ -93,7 +94,7 @@ export const ChecklistScoreBreakdown = ({ definitionId, title }: ChecklistScoreB
         ) : !figures || figures.due === 0 ? (
           <p className="t-meta text-text-muted">Nothing due in this period</p>
         ) : (
-          <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
+          <div className={cn(CARD_CLASS, 'flex flex-col gap-3 p-4')}>
             <ModuleFigures completion={figures.completion} compliance={figures.compliance} onTime={figures.onTimeOfFinishedPct} />
             <CountsLine due={figures.due} done={figures.done} late={figures.late} notDone={figures.notDone} open={figures.open} />
           </div>

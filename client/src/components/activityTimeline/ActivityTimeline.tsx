@@ -170,7 +170,7 @@ export const ActivityTimeline = ({ entityType, entityId, limit: initialLimit = P
       {isError && <p className="t-meta font-medium text-danger">Couldn't load activity. Refresh to try again.</p>}
 
       {ready && rows.length === 0 && (
-        <div className="flex items-center gap-3 px-4 py-3.5 rounded-lg border border-border">
+        <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-surface">
           <span className="flex items-center justify-center size-9 rounded-xl bg-surface-hover text-text-light shrink-0">
             <History size={16} strokeWidth={2.25} />
           </span>
@@ -191,7 +191,7 @@ export const ActivityTimeline = ({ entityType, entityId, limit: initialLimit = P
         const label = dayLabel(group.date);
         return (
           <div key={group.key} className="flex flex-col gap-3" role="group" aria-label={label.full}>
-            <div className="sticky top-0 z-10 -mx-1 flex items-center gap-2 bg-surface px-1 py-1">
+            <div className="sticky top-0 z-10 -mx-1 flex items-center gap-2 bg-background px-1 py-1">
               <span className="inline-flex items-center gap-1.5 t-meta font-display font-semibold text-text-secondary">
                 {label.lead && <span className="text-text font-bold">{label.lead}</span>}
                 {label.lead && <span className="text-text-light" aria-hidden>·</span>}

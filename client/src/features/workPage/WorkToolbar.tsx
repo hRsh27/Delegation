@@ -63,7 +63,7 @@ export const ToolbarButton = ({ label, icon: Icon, text, count = 0, onClick }: T
     onClick={onClick}
     className={cn(
       PHONE_ICON_BUTTON_CLASS,
-      'relative sm:size-9 sm:rounded-lg sm:border sm:border-border sm:hover:border-border-hover sm:hover:bg-surface-hover sm:pointer-coarse:size-11',
+      'relative sm:size-9 sm:rounded-full sm:border sm:border-border sm:hover:border-border-hover sm:hover:bg-surface-hover sm:pointer-coarse:size-11',
       text && 'sm:w-auto sm:gap-1.5 sm:px-3 sm:text-sm sm:font-display sm:font-semibold sm:pointer-coarse:w-auto',
     )}
   >

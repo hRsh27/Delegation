@@ -123,7 +123,7 @@ export const TaskOptionsDialog = ({
       </div>
 
       {view !== 'timeline' && (
-        <div className="grid grid-cols-1 gap-x-3 gap-y-4 border-t border-border/60 pt-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-2">
           <OptionSection label="Sort by">
             <SelectDropdown aria-label="Sort by" value={sort} options={SORT_OPTIONS} onChange={onSortChange} />
           </OptionSection>
@@ -136,7 +136,7 @@ export const TaskOptionsDialog = ({
       )}
 
       {/* A phone lists rows, not cards, so there is nothing to choose there. */}
-      <div className="flex flex-col border-t border-border/60 pt-1 max-sm:hidden">
+      <div className="flex flex-col max-sm:hidden">
         <button
           type="button"
           aria-expanded={fieldsOpen}

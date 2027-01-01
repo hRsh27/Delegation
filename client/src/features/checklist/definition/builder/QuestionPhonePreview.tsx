@@ -13,7 +13,7 @@ import { CARD_CLASS } from '@/components/card';
 
 const FIELD = 'flex min-h-11 items-center rounded-xl border border-border bg-surface px-3 t-meta font-display text-text-muted';
 // Same look as the staff fill screen before anyone answers: outlined buttons, 14px semibold text.
-const ANSWER = 'flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-surface px-2 text-sm font-display font-semibold tracking-tight text-text';
+const ANSWER = 'flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border border-border/70 bg-surface px-2 text-sm font-display font-semibold tracking-tight text-text';
 const STAFF_CHIP = 'inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border/70 bg-surface-hover/60 px-2.5 t-meta font-display font-semibold text-text-muted';
 
 const followUpLine = (answer: string, actions: ChecklistConditionalAction[]) =>

@@ -7,6 +7,8 @@ import { useNow, useRemindMutation } from './useAttention';
 import { AttentionPersonRow } from './AttentionParts';
 import { remindedRecently } from './attentionDisplay';
 import { useIsReadOnlyViewer } from '../owner/useReadOnlyViewer';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 type Filter = 'all' | 'red' | 'orange' | 'repeat';
 
@@ -115,7 +117,7 @@ export const AttentionAllSheet = ({ open, onClose, people, onOpenPerson }: Atten
               <EmptyState size="compact" tone={people.length ? 'neutral' : 'success'} icon={CheckCheck} title={people.length ? 'Nobody matches' : 'Everyone is on track'} description={people.length ? 'Try another name or filter.' : 'Nobody to chase right now.'} />
             </div>
           ) : (
-            <div className="flex flex-col divide-y divide-border/50 overflow-clip rounded-2xl bg-surface">
+            <div className={cn(CARD_CLASS, 'flex flex-col divide-y divide-border/50 overflow-clip')}>
               {shown.map((p) => (
                 <AttentionPersonRow key={p.userId} person={p} onOpen={onOpenPerson} selectable={selecting && !readOnly} selected={selected.has(p.userId)} onToggle={toggle} />
               ))}

@@ -6,6 +6,7 @@ import { RoundIcon } from '../../workPage/RecordDetail';
 import { formatWaiting } from '../verificationModel';
 import { boxText, isOverDay, type TeamBox } from './pcQueue';
 import { SectionTitle } from './SectionTitle';
+import { CARD_CLASS } from '@/components/card';
 
 interface TeamBoxesProps {
   title: string;
@@ -38,7 +39,7 @@ export const TeamBoxes = ({ title, count, boxes, now, onOpen }: TeamBoxesProps) 
             <button
               type="button"
               onClick={() => onOpen(box)}
-              className="flex min-w-0 cursor-pointer items-center gap-3 rounded-2xl bg-surface p-3 text-left outline-none transition-colors duration-150 ease-out pointer-fine:hover:bg-surface-hover/60 focus-visible:ring-2 focus-visible:ring-primary-500/40"
+              className={cn(CARD_CLASS, 'flex min-w-0 cursor-pointer items-center gap-3 p-3 text-left outline-none transition-colors duration-150 ease-out pointer-fine:hover:bg-surface-hover/60 focus-visible:ring-2 focus-visible:ring-primary-500/40')}
             >
               {icon}
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">

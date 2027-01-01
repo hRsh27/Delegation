@@ -50,7 +50,7 @@ export const AuditLogListRow = memo(({ log, resolvers }: { log: AuditLog; resolv
             aria-expanded={expanded}
             aria-controls={detailsId}
             aria-label={expanded ? 'Hide details' : 'Show details'}
-            className="-my-1 -mr-1 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted outline-none transition-[color,background-color,border-color,scale] duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] pointer-coarse:size-11"
+            className="-my-1 -mr-1 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-[color,background-color,border-color,scale] duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] pointer-coarse:size-11"
           >
             <ChevronDown size={16} strokeWidth={2.5} aria-hidden className={cn('transition-transform duration-200 motion-reduce:transition-none', expanded && 'rotate-180')} />
           </button>

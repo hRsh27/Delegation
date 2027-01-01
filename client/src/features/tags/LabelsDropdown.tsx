@@ -37,7 +37,7 @@ interface LabelsDropdownProps {
 type View = 'pick' | 'create' | 'manage';
 
 const STARTER_CLASS =
-  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border/60 bg-surface pl-1.5 pr-2.5 text-sm font-medium text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover active:scale-[0.985] disabled:opacity-60 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]';
+  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border/60 bg-surface pl-1.5 pr-2.5 text-sm font-medium text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover active:scale-[0.985] disabled:opacity-60 pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]';
 
 /** Beside its field only: a phone sheet has the title and Back in its own header. */
 const BackBar = ({ title, onBack }: { title: string; onBack: () => void }) => (

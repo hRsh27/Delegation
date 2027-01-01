@@ -19,7 +19,7 @@ interface CaptureButtonProps {
 }
 
 const BUTTON_BASE = cn(
-  'inline-flex items-center justify-center gap-2 h-10 pointer-coarse:h-12 px-4 rounded-lg border t-card font-display font-semibold whitespace-nowrap',
+  'inline-flex items-center justify-center gap-2 h-10 pointer-coarse:h-12 px-4 rounded-full border t-card font-display font-semibold whitespace-nowrap',
   'cursor-pointer select-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] [-webkit-tap-highlight-color:transparent]',
   'outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-500/50',
   'disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50',

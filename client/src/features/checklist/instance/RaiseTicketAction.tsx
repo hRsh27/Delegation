@@ -11,6 +11,7 @@ import { TicketPriorityChipPicker } from '../../tickets/form/TicketPriorityChipP
 import type { TicketPriority } from '../../tickets/form/formConstants';
 import { useRaiseChecklistTicketMutation } from '../hook';
 import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
+import { CARD_CLASS } from '@/components/card';
 
 const MIN_NOTE = 5;
 
@@ -107,7 +108,7 @@ export const RaiseTicketAction = ({ item, canRaise }: { item: Item; canRaise: bo
             options={TAT_OPTIONS.map((o) => ({ value: String(o.hours), label: o.label }))}
             selected={[String(tatHours)]}
             onChange={([hours]) => { if (hours) setTatHours(Number(hours)); }}
-            rowClassName="rounded-2xl bg-surface px-4"
+            rowClassName={`${CARD_CLASS} px-4`}
           />
           <div className="flex flex-col gap-2">
             <span className="text-sm text-text-muted">Priority</span>

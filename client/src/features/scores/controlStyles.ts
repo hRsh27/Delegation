@@ -5,7 +5,7 @@ export const FIELD_LABEL_CLASS = 'px-0.5 t-meta font-display font-semibold text-
 export const CARD_PAD = 'p-4';
 
 export const DRILL_LINK_CLASS =
-  'inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5 rounded-lg border border-border px-3 t-meta font-display font-semibold text-text-secondary transition-[border-color,color] duration-150 ease-out hover:border-border-hover hover:text-text outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40';
+  'inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5 rounded-full border border-border px-3 t-meta font-display font-semibold text-text-secondary transition-[border-color,color] duration-150 ease-out hover:border-border-hover hover:text-text outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40';
 
 export const TABLE_FRAME_CLASS = 'max-h-[70vh] overflow-auto rounded-lg border border-border';
 
@@ -13,4 +13,4 @@ export const SEARCH_INPUT_CLASS =
   'min-h-11 w-full rounded-lg border border-border bg-surface pl-8 pr-3 text-base text-text outline-none transition-colors placeholder:text-text-light focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/30 sm:min-h-9 sm:text-sm';
 
 export const TOOLBAR_ICON_BUTTON =
-  'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border/60 bg-surface text-text-muted outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40';
+  'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border/60 bg-surface text-text-muted outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40';

@@ -1,5 +1,5 @@
 /** The one card: a white surface on the tinted page, with a soft shadow and no line around it. Everything that looks like a card starts here. */
-export const CARD_CLASS = 'rounded-2xl bg-surface shadow-card';
+export const CARD_CLASS = 'card-surface rounded-2xl bg-surface shadow-card';
 
 /** A card that opens something: a line shows under the pointer, and it gives a little when pressed. */
 export const CARD_ACTION_CLASS =

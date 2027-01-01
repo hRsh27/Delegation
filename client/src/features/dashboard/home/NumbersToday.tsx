@@ -8,6 +8,7 @@ import { WORK_KIND, type WorkKind } from '../../workPage/workKinds';
 import type { DashboardSummaries } from '../useDashboardSummaries';
 import { buildModuleRoute } from '../work/statTargets';
 import { COUNT_FIELD, type ModuleKey, type StatusKey } from '../work/statsRegistry';
+import { CARD_CLASS } from '@/components/card';
 
 export type HomeScope = 'overall' | 'mine';
 
@@ -48,7 +49,7 @@ export const NumbersToday = ({ kpi, scope }: NumbersTodayProps) => {
   return (
     <section aria-labelledby="numbers-heading" className="flex flex-col gap-1.5">
       <h2 id="numbers-heading" className="px-1 t-meta font-display font-semibold text-text-secondary xl:sr-only">Numbers today</h2>
-      <table className="w-full rounded-2xl bg-surface xl:flex-1">
+      <table className={cn(CARD_CLASS, 'w-full xl:flex-1')}>
         <thead>
           <tr className="h-9 t-meta font-display text-text-muted">
             <th scope="col"><span className="sr-only">Kind of work</span></th>

@@ -24,6 +24,7 @@ import { HolidayForm } from './HolidayForm';
 import { previewHolidayClears, useCreateHolidaysMutation, useDeleteExtraWorkingDayMutation, useDeleteHolidayMutation, useExtraWorkingDaysQuery, useHolidaysQuery } from './hook';
 import { countdownText, daysUntil, holidayClearsText } from './holidayDates';
 import { useExtraDayPeople } from './useExtraDayPeople';
+import { CARD_CLASS } from '@/components/card';
 
 const FIXED_NATIONAL = [
   { month: '01', day: '26', name: 'Republic Day' },
@@ -45,7 +46,7 @@ interface YearStepperProps {
 }
 
 const YearStepper = ({ year, summary, onChange }: YearStepperProps) => (
-  <div className="flex items-center justify-between rounded-2xl bg-surface px-1 sm:h-9 sm:rounded-lg sm:border sm:border-border sm:px-0 sm:pointer-coarse:h-11">
+  <div className={cn(CARD_CLASS, 'flex items-center justify-between px-1 sm:h-9 sm:rounded-lg sm:border sm:border-border sm:px-0 sm:pointer-coarse:h-11')}>
     <button type="button" aria-label="Previous year" disabled={year <= FIRST_YEAR} onClick={() => onChange(year - 1)} className={cn(PHONE_ICON_BUTTON_CLASS, 'sm:size-9')}><ChevronLeft size={18} aria-hidden="true" /></button>
     <span aria-live="polite" className="text-sm text-text-muted">
       <b className="font-display font-semibold tabular-nums text-text">{year}</b>{summary && ` · ${summary}`}

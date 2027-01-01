@@ -1,4 +1,4 @@
-import { FIELD_LABEL_CLASS, FIELD_CARD_CLASS } from './taskFormFieldStyles';
+import { FIELD_LABEL_CLASS } from './taskFormFieldStyles';
 import { TaskPriorityChipPicker } from './TaskPriorityChipPicker';
 import type { Task } from '../../api/task';
 
@@ -10,7 +10,7 @@ interface TaskFormPrioritySelectorProps {
 }
 
 export const TaskFormPrioritySelector = ({ value, onChange, disabled = false, hideLabel = false }: TaskFormPrioritySelectorProps) => (
-  <div className={`group/field flex flex-col gap-1.5 ${FIELD_CARD_CLASS}`}>
+  <div className="group/field flex flex-col gap-1.5">
     {!hideLabel && <span className={FIELD_LABEL_CLASS}>Priority</span>}
     <div className="flex w-full">
       <TaskPriorityChipPicker value={value} onChange={onChange} disabled={disabled} fullWidth />

@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { keyFromDay, longDayText } from '../../lib/dayText';
 import { useIsPhone } from '../../lib/useMediaQuery';
 import { CALENDAR_KIND, WEEKDAY_LABELS, type CalendarItem } from './calendarDisplay';
+import { CARD_CLASS } from '@/components/card';
 
 const MAX_DOTS = 4;
 /** One more than this still fits, so "1 more" is never said. */
@@ -58,7 +59,7 @@ export const CalendarGrid = ({ days, month, today, selected, itemsByDay, onSelec
   };
 
   return (
-    <div className="overflow-clip rounded-2xl bg-surface max-sm:px-2 max-sm:py-3">
+    <div className={cn(CARD_CLASS, 'overflow-clip max-sm:px-2 max-sm:py-3')}>
       <div aria-hidden="true" className="grid grid-cols-7 text-center t-meta font-display font-medium text-text-muted">
         {WEEKDAY_LABELS.map((label) => <span key={label} className="py-1 sm:py-2.5">{label}</span>)}
       </div>

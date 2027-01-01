@@ -647,6 +647,9 @@ body {
     color: var(--color-text-light);
     cursor: not-allowed;
   }
+  .form-group > div {
+    padding: 0.75rem 1rem;
+  }
   .t-label {
     color: var(--color-text-secondary);
     font-size: var(--text-sm);
@@ -711,6 +714,18 @@ body {
 }
 .form-group > .form-row .field-box[aria-invalid='true'] {
   color: var(--color-danger);
+}
+
+/* Fields in a popup or a settings card have no line around them: white straight on its tinted background, tinted inside a white card. */
+.soft-fields :is(.field-box, .field-frame) {
+  border-radius: var(--radius-2xl);
+}
+.soft-fields :is(.field-box, .field-frame):not(:focus-visible, :focus-within, [aria-invalid='true']) {
+  border-color: transparent;
+}
+.soft-fields.card-surface :is(.field-box, .field-frame),
+.soft-fields :is(.card-surface, .form-group > :not(.form-row)) :is(.field-box, .field-frame) {
+  background-color: var(--color-background);
 }
 
 /* Menus, lists and pickers unfold from the edge that touches their button, then fold back into it.

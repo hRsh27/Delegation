@@ -5,6 +5,8 @@ import { Skeleton } from '../../skeleton';
 import { ROW_GROUP_CLASS } from '../../form';
 import { InlineError } from '../../inlineError';
 import { QUICK_MAX } from './quickShared';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface QuickRowProps {
   title: string;
@@ -90,7 +92,7 @@ export const QuickList = ({ pending, error, onRetry, total, emptyTitle, emptyHin
   if (error) return <InlineError message="This list didn't load." onRetry={onRetry} />;
   if (total === 0) {
     return (
-      <div className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5">
+      <div className={cn(CARD_CLASS, 'flex items-center gap-3 px-4 py-3.5')}>
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success" aria-hidden="true">
           <CheckCheck className="size-5" strokeWidth={2.5} />
         </span>

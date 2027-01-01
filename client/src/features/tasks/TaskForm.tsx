@@ -32,8 +32,8 @@ import { TaskQuickDue } from './form/TaskQuickDue';
 import { TaskFormProgress } from './form/TaskFormProgress';
 import { FormField } from '../../components/form';
 import { StepHeading } from '../tickets/form/StepHeading';
-import { FORM_GRID_CLASS, FORM_PANEL_CLASS } from '../tickets/form/formConstants';
-import { FIELD_CARD_CLASS } from './taskFormFieldStyles';
+import { FORM_CARD_CLASS } from '../../components/form';
+import { FORM_GRID_CLASS } from '../tickets/form/formConstants';
 import { errorMessage } from '../../lib/queryHelpers';
 import { PhoneNewTask } from './phone/form/PhoneNewTask';
 import { useIsPhone } from '../../lib/useMediaQuery';
@@ -364,7 +364,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
       dirty={hasInput}
       size="2xl"
       title="New delegation"
-      bodyClassName="p-0 sm:p-0 overflow-y-auto"
+      bodyClassName="p-0"
       submit={{ label: 'Create', spokenLabel: 'Create delegation', form: 'task-form', onClick: () => setSaveAsDraft(false), disabled: isBusy, isLoading: isCreateBusy }}
       footerNote={statusLine}
       footer={(
@@ -381,7 +381,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
         noValidate
         aria-busy={isBusy}
       >
-        <div className="flex flex-col gap-5 min-w-0">
+        <div className={FORM_CARD_CLASS}>
           <StepHeading step={1} title="What needs to be done" />
 
           <FormField
@@ -393,7 +393,6 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
             <Input
               id="title"
               placeholder="e.g. Complete the hallmarking audit"
-              containerClassName={FIELD_CARD_CLASS}
               {...register('title')}
               autoFocus={autoFocusTitle}
             />
@@ -423,7 +422,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
           </FormField>
         </div>
 
-        <div className={FORM_PANEL_CLASS}>
+        <div className={FORM_CARD_CLASS}>
           <StepHeading step={2} title="Who and when" />
 
           <div id={DEPARTMENT_FIELD_ID}>

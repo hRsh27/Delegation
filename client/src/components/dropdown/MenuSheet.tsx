@@ -19,7 +19,7 @@ interface MenuSheetProps {
   subtitle?: string;
 }
 
-const BLOCK = 'overflow-clip rounded-2xl bg-surface';
+const BLOCK = 'shrink-0 overflow-clip rounded-2xl bg-surface';
 
 /** Rows that belong together share a block. A heading, a separator or a red action starts the next one. */
 const toBlocks = (items: DropdownAction[]) => items.reduce<DropdownAction[][]>((blocks, item, i) => {
@@ -41,7 +41,7 @@ const Row = ({ item, onDone }: { item: DropdownAction; onDone: () => void }) => 
     : <button type="button" onClick={run} disabled={item.disabled} className={SHEET_ROW}>{content}</button>;
 };
 
-/** A menu on a phone: white blocks that float over the page, what it is about on top and Cancel at the bottom. */
+/** A menu on a phone: one panel like every other popup, with its name on top, the rows in white blocks and Cancel always in reach. */
 export const MenuSheet = ({ open, onOpenChange, trigger, items, title, subtitle }: MenuSheetProps) => {
   const sheetRef = useRef<HTMLDivElement>(null);
   const close = () => onOpenChange(false);
@@ -55,22 +55,26 @@ export const MenuSheet = ({ open, onOpenChange, trigger, items, title, subtitle 
         overlayClassName={SHEET_MOTION}
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
         onCloseAutoFocus={(e) => { if (window.matchMedia('(pointer: coarse)').matches) e.preventDefault(); }}
-        className={cn('flex max-h-[90dvh] flex-col gap-2 overflow-y-auto rounded-none bg-transparent p-0 shadow-none sm:max-w-sm sm:p-0', SHEET_MOTION)}
+        className={cn('flex max-h-[90dvh] flex-col gap-0 overflow-clip p-0 sm:max-w-sm sm:p-0', SHEET_MOTION)}
       >
         <SheetGrabHandle targetRef={sheetRef} onClose={close} />
-        <div className={cn(BLOCK, 'shrink-0 px-4 py-3 text-center')}>
+        <div className="shrink-0 px-5 pt-4 pb-3 text-center">
           <DialogTitle className="line-clamp-2 break-words text-base">{title}</DialogTitle>
           <DialogDescription className={subtitle ? 'line-clamp-2' : 'sr-only'}>{subtitle ?? 'Choose what to do.'}</DialogDescription>
         </div>
-        {toBlocks(items).map((block) => (
-          <div key={block[0].label} className={cn(BLOCK, 'shrink-0')}>
-            {block[0].heading && <p className="px-4 pt-3 pb-1 text-sm font-medium text-text-muted">{block[0].heading}</p>}
-            <ul className="flex flex-col divide-y divide-border/50">
-              {block.map((item) => <li key={item.label}><Row item={item} onDone={close} /></li>)}
-            </ul>
-          </div>
-        ))}
-        <DialogClose className={cn(BLOCK, SHEET_ROW, 'shrink-0 justify-center font-semibold text-text')}>Cancel</DialogClose>
+        <div className="no-scrollbar flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-3">
+          {toBlocks(items).map((block) => (
+            <div key={block[0].label} className={BLOCK}>
+              {block[0].heading && <p className="px-4 pt-3 pb-1 text-sm font-medium text-text-muted">{block[0].heading}</p>}
+              <ul className="flex flex-col divide-y divide-border/50">
+                {block.map((item) => <li key={item.label}><Row item={item} onDone={close} /></li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="shrink-0 p-3 pt-2">
+          <DialogClose className={cn(SHEET_ROW, 'justify-center rounded-2xl bg-surface font-semibold text-text')}>Cancel</DialogClose>
+        </div>
       </DialogContent>
     </Dialog>
   );

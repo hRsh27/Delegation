@@ -4,7 +4,7 @@ import { PickerShell } from '../../components/dateTime/PickerShell';
 import { OptionList, type ListOption } from '../../components/dropdown/OptionList';
 import { avatarColorClass } from '../../lib/avatarColors';
 import { getInitials } from '../../lib/getInitials';
-import { FIELD_LABEL_CLASS, FIELD_CARD_CLASS } from '../tasks/taskFormFieldStyles';
+import { FIELD_LABEL_CLASS } from '../tasks/taskFormFieldStyles';
 import { useAuth } from '../../context/AuthContext';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
 import { UserForm } from '../admin/users/UserForm';
@@ -118,7 +118,7 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
       type="button"
       aria-label={pickerLabel}
       title="Change assignee"
-      className="group/assign flex w-full min-w-0 items-center gap-2 h-10 pointer-coarse:h-11 pl-1.5 pr-3 rounded-lg border border-border bg-surface text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 [-webkit-tap-highlight-color:transparent]"
+      className="field-frame group/assign flex w-full min-w-0 items-center gap-2 h-10 pointer-coarse:h-11 pl-1.5 pr-3 rounded-lg border border-border bg-surface text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 [-webkit-tap-highlight-color:transparent]"
     >
       {picked ? (
         <span className={`flex items-center justify-center size-7 rounded-full t-meta font-bold text-white shrink-0 ${avatarColorClass(nameOf(picked))}`} aria-hidden="true">
@@ -145,7 +145,7 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
       type="button"
       aria-label={pickerLabel}
       title={single ? 'Change assignee' : 'Add or remove people'}
-      className="group/assign flex w-full flex-wrap items-center gap-1.5 min-h-10 pointer-coarse:min-h-11 max-w-full min-w-0 rounded-lg border border-border bg-surface p-1 pr-3 text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 [-webkit-tap-highlight-color:transparent]"
+      className="field-frame group/assign flex w-full flex-wrap items-center gap-1.5 min-h-10 pointer-coarse:min-h-11 max-w-full min-w-0 rounded-lg border border-border bg-surface p-1 pr-3 text-left cursor-pointer outline-none transition-colors duration-150 ease-out hover:border-border-hover focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/20 [-webkit-tap-highlight-color:transparent]"
     >
       {chips}
       {selectedUsers.length === 0 ? (
@@ -234,7 +234,7 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
   if (trigger) return <>{picker}{createUser}</>;
 
   return (
-    <div className={`group/field flex w-full min-w-0 flex-col gap-1.5 ${FIELD_CARD_CLASS}`}>
+    <div className="group/field flex w-full min-w-0 flex-col gap-1.5">
       {!hideLabel && (
         <label className={FIELD_LABEL_CLASS}>
           {single ? 'Assignee' : 'Assignees'}

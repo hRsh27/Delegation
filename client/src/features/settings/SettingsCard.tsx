@@ -13,7 +13,7 @@ interface SettingsCardProps {
 }
 
 export const SettingsCard = ({ icon: Icon, title, aside, hint, tone = 'primary', children }: SettingsCardProps) => (
-  <section aria-label={title} className={cn(CARD_CLASS, 'flex flex-col gap-4 p-4 sm:p-5')}>
+  <section aria-label={title} className={cn(CARD_CLASS, 'soft-fields flex flex-col gap-4 p-4 sm:p-5')}>
     <div className="flex items-center gap-3">
       <span className={`flex items-center justify-center size-9 rounded-full shrink-0 text-white ${tone === 'warning' ? 'bg-alert' : 'bg-primary-600'}`}>
         <Icon className="size-4" aria-hidden />

@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { IconChip } from '../../../components';
 import { groupStatus, type ChecklistGroup } from './checklistGroups';
 import { groupSentText } from './groupSentText';
+import { CARD_CLASS } from '@/components/card';
 
 interface ChecklistTableProps {
   groups: readonly ChecklistGroup[];
@@ -15,7 +16,7 @@ const FIGURE = 'px-4 py-2.5 text-right text-base font-display font-bold tabular-
 
 /** One line per checklist with its counts side by side, for wide screens. */
 export const ChecklistTable = ({ groups, now, onOpen }: ChecklistTableProps) => (
-  <div className="overflow-x-auto rounded-2xl bg-surface">
+  <div className={cn(CARD_CLASS, 'overflow-x-auto')}>
     <table className="w-full text-text">
       <caption className="sr-only">Checklists sent in for approval</caption>
       <thead>

@@ -8,6 +8,7 @@ import { dueLabel } from '../todoDate';
 import { TODO_IMPORT_COLUMNS, downloadTemplate, importNoteOf, warningsOf, type ImportDraft, type TodoImport } from '../useTodoImport';
 import { PhonePage } from '../../tasks/phone/PhonePage';
 import { RowGroup } from '../../../components/form';
+import { CARD_CLASS } from '@/components/card';
 
 const STEPS = ['Choose file', 'Check'];
 
@@ -77,13 +78,13 @@ export const PhoneTodoImport = ({ work, onClose }: { work: TodoImport; onClose: 
             <ImportPickBar picked={chosen.length} total={rows.length} issue={warned > 0 ? { tone: 'check', text: `${warned} ${warned === 1 ? 'needs' : 'need'} a look` } : null} onPickAll={setAll} />
           </div>
           {note && <ImportNote>{note}</ImportNote>}
-          <ul aria-label="Rows in your file" className="flex flex-col divide-y divide-border/50 overflow-clip rounded-2xl bg-surface pl-4">
+          <ul aria-label="Rows in your file" className={cn(CARD_CLASS, 'flex flex-col divide-y divide-border/50 overflow-clip pl-4')}>
             {rows.map((row) => <ImportRow key={row.rowIndex} row={row} onPick={() => toggle(row.rowIndex)} />)}
           </ul>
         </>
       ) : (
         <>
-          <ImportDropzone onFile={readFile} reading={isReading} limit="up to 500 rows" className="rounded-2xl bg-surface py-9" />
+          <ImportDropzone onFile={readFile} reading={isReading} limit="up to 500 rows" className={cn(CARD_CLASS, 'py-9')} />
           <section aria-label="What goes in the sheet" className="flex flex-col gap-1.5">
             <h2 className="px-1 t-meta font-display font-semibold text-text-secondary">What goes in the sheet</h2>
             <RowGroup>

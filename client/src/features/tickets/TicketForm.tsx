@@ -38,7 +38,8 @@ import { ticketRoute } from './phone/phoneTicketDisplay';
 import { FormProgress } from './form/FormProgress';
 import { TicketPriorityChipPicker } from './form/TicketPriorityChipPicker';
 import { autoTitleFor } from './form/autoTitle';
-import { FORM_GRID_CLASS, FORM_PANEL_CLASS } from './form/formConstants';
+import { FORM_CARD_CLASS } from '../../components/form';
+import { FORM_GRID_CLASS } from './form/formConstants';
 import { formatClock12, formatDayMonthYear } from '../../lib/dateFormat';
 import { categoryIconOf } from '../../lib/labelIcons';
 import { hoursUntil, PRIORITY_CONFIG } from './ticketDisplay';
@@ -798,7 +799,7 @@ Who is affected: `;
       onClose={discard}
       dirty={dirty}
       size="2xl"
-      header={<div className="w-full sm:max-w-xs">{modeToggle}</div>}
+      header={<div className="w-64 max-w-full">{modeToggle}</div>}
       title={draft ? 'Finish draft ticket' : 'New ticket'}
       description="Pick how it is routed, then describe the problem."
       submit={{ label: 'Create', spokenLabel: 'Create ticket', form: 'ticket-form', isLoading: submitting, disabled: saveDraft.isPending || !modeChosen }}
@@ -817,21 +818,19 @@ Who is affected: `;
         </Button>
       )}
       contentClassName="h-[90dvh] sm:h-[min(90dvh,46rem)]"
-      bodyClassName="p-0 sm:p-0 overflow-y-auto"
+      bodyClassName="p-0"
     >
       <form
         ref={formRef}
         id="ticket-form"
         onSubmit={(e) => handleSubmit(onSubmit, onInvalid)(e)}
-        className={cn(FORM_GRID_CLASS, 'max-sm:pt-4 sm:pb-3 md:grid-cols-2 lg:grid-cols-2 lg:gap-6')}
+        className={cn(FORM_GRID_CLASS, 'md:grid-cols-2 lg:grid-cols-2')}
         noValidate
       >
-        <div className="flex min-w-0 flex-col gap-6">
-          {modeChosen && whereSection}
-        </div>
+        {modeChosen && <div className={FORM_CARD_CLASS}>{whereSection}</div>}
 
         {modeChosen && (
-          <div className={cn(FORM_PANEL_CLASS, 'gap-4')}>
+          <div className={FORM_CARD_CLASS}>
             <section className="flex min-w-0 flex-col gap-4" aria-label="What happened">
               <StepHeading step={2} title="What happened" />
 
