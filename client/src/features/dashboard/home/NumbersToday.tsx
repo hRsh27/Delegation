@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
 import { InlineError, Skeleton } from '../../../components';
+import { RollingCount } from '../../../components/rollingCount';
 import { useAuth } from '../../../context/AuthContext';
 import { RoundIcon } from '../../workPage/RecordDetail';
 import { WORK_KIND, type WorkKind } from '../../workPage/workKinds';
@@ -13,7 +14,7 @@ export type HomeScope = 'overall' | 'mine';
 const COLUMNS: { key: Extract<StatusKey, 'pending' | 'delayed' | 'due' | 'completed'>; label: string }[] = [
   { key: 'pending', label: 'Pending' },
   { key: 'delayed', label: 'Late' },
-  { key: 'due', label: 'Due today' },
+  { key: 'due', label: 'On time' },
   { key: 'completed', label: 'Done' },
 ];
 
@@ -38,13 +39,16 @@ export const NumbersToday = ({ kpi, scope }: NumbersTodayProps) => {
   const sources = { tickets: kpi.tickets, delegation: kpi.tasks, checklist: isTeam ? kpi.scopeChecklistToday : kpi.checklistToday, todo: kpi.todos, approvals: undefined };
   // To-dos are private, so a team has none to count.
   const rows = ROWS.filter(({ kind }) => kind !== 'todo' || !isTeam);
+  const countOf = (module: ModuleKey, key: StatusKey) => sources[module]?.data?.[COUNT_FIELD[key] as 'pending'] ?? 0;
   const failed = rows.filter(({ module }) => sources[module]?.isError);
+  const loading = rows.some(({ module }) => sources[module]?.isPending);
+  const totalOf = (key: (typeof COLUMNS)[number]['key']) => rows.reduce((sum, { module }) => sum + countOf(module, key), 0);
   const ctx = { scope: isTeam ? ('visible' as const) : ('mine' as const), team: isTeam, userId: user?.id };
 
   return (
     <section aria-labelledby="numbers-heading" className="flex flex-col gap-1.5">
-      <h2 id="numbers-heading" className="px-1 t-meta font-display font-semibold text-text-secondary">Numbers today</h2>
-      <table className="w-full rounded-2xl bg-surface">
+      <h2 id="numbers-heading" className="px-1 t-meta font-display font-semibold text-text-secondary xl:sr-only">Numbers today</h2>
+      <table className="w-full rounded-2xl bg-surface xl:flex-1">
         <thead>
           <tr className="h-9 t-meta font-display text-text-muted">
             <th scope="col"><span className="sr-only">Kind of work</span></th>
@@ -52,6 +56,17 @@ export const NumbersToday = ({ kpi, scope }: NumbersTodayProps) => {
           </tr>
         </thead>
         <tbody>
+          <tr className="border-t border-border/50 max-sm:hidden">
+            <th scope="row" className="py-3 pl-3 text-left t-card font-display font-semibold text-text">All work</th>
+            {COLUMNS.map(({ key }) => {
+              const total = totalOf(key);
+              return (
+                <td key={key} className={cn(CELL, 't-figure font-display font-bold', total ? (key === 'delayed' ? 'text-alert dark:text-danger' : 'text-text') : 'text-text-light')}>
+                  {loading ? <Skeleton className="mx-auto h-8 w-10" /> : <RollingCount value={total} />}
+                </td>
+              );
+            })}
+          </tr>
           {rows.map(({ kind, module }) => {
             const { label, icon, tone } = WORK_KIND[kind];
             const source = sources[module];
@@ -64,7 +79,7 @@ export const NumbersToday = ({ kpi, scope }: NumbersTodayProps) => {
                   </span>
                 </th>
                 {COLUMNS.map(({ key, label: column }) => {
-                  const value = source?.data?.[COUNT_FIELD[key] as 'pending'] ?? 0;
+                  const value = countOf(module, key);
                   return (
                     <td key={key} className={CELL}>
                       {source?.isPending ? <Skeleton className="mx-auto h-5 w-6" /> : (
