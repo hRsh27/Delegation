@@ -32,7 +32,6 @@ const schema = z.object({
 type Fields = z.infer<typeof schema>;
 
 const PRIORITY_OPTIONS = [{ value: '' as const, label: 'Not set' }, ...PRIORITY_CHOICES];
-const optional = (text: string) => <>{text} <span className="font-normal">(optional)</span></>;
 
 interface CategoryFormProps {
   onClose: () => void;
@@ -121,6 +120,7 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
       title={isEditing ? 'Edit category' : copyOf ? 'Copy category' : 'New category'}
       description="Picking it on a ticket fills in the team, the people and the due time."
       dirty={(isDirty || (!isEditing && subcategories.items.length > (copyOf?.subcategories.length ?? 0))) && !mutation.isPending}
+      size="lg"
       draggable
       submit={{ label: isEditing ? 'Save' : 'Create', spokenLabel: isEditing ? 'Save changes' : 'Create category', form: 'category-form', isLoading: mutation.isPending }}
     >
@@ -131,26 +131,21 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
         noValidate
       >
 
-        <FormGroup title="Basics">
-          <div className="flex flex-col gap-2">
-            <Input id="category-name" label="Name" placeholder="e.g. Fan not working" autoComplete="off" autoFocus={!isEditing} error={errors.name?.message} {...register('name')} />
-            <button
-              type="button"
-              aria-expanded={showIcons}
-              onClick={() => setShowIcons((open) => !open)}
-              className="flex min-h-9 w-fit cursor-pointer items-center gap-1.5 rounded-md t-meta font-display font-semibold text-primary-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:min-h-11 dark:text-primary-300"
-            >
-              <ColorIconTile icon={categoryIconOf({ name, icon: values.icon })} name={name} size="sm" className="sm:hidden" />
-              {values.icon ? 'Change the icon' : 'Pick an icon'}
-              <ChevronDown className={cn('size-4 transition-transform duration-150 ease-out', showIcons && 'rotate-180')} aria-hidden />
+        <FormGroup title="Category">
+          <Input id="category-name" label="Name" placeholder="e.g. Fan not working" autoComplete="off" autoFocus={!isEditing} error={errors.name?.message} {...register('name')} />
+          <FormField htmlFor="category-icon" label="Icon">
+            <button id="category-icon" type="button" aria-expanded={showIcons} onClick={() => setShowIcons((open) => !open)} className="field-box flex cursor-pointer items-center gap-2 text-left">
+              <ColorIconTile icon={categoryIconOf({ name, icon: values.icon })} name={name} size="xs" />
+              <span className="min-w-0 flex-1 truncate">{values.icon ? 'Your pick' : 'Matches the name'}</span>
+              <ChevronDown size={16} className={cn('shrink-0 text-text-muted transition-transform duration-150 ease-out', showIcons && 'rotate-180')} aria-hidden />
             </button>
-            <Collapse open={showIcons}>
-              <div className="flex flex-col gap-2">
-                <IconGrid label="Category icon" icon={values.icon ?? ''} solid="bg-primary-600" onIcon={(key) => setValue('icon', key === values.icon ? null : key, change)} />
-                <p className="t-meta text-text-muted">{values.icon ? 'Tap it again to go back to the icon that matches the name.' : 'Until you pick one, the icon follows the name.'}</p>
-              </div>
-            </Collapse>
-          </div>
+          </FormField>
+          <Collapse open={showIcons}>
+            <div className="flex flex-col gap-2 p-4">
+              <IconGrid label="Category icon" icon={values.icon ?? ''} solid="bg-primary-600" onIcon={(key) => setValue('icon', key === values.icon ? null : key, change)} />
+              {values.icon && <p className="t-meta text-text-muted">Tap it again to go back to the icon that matches the name.</p>}
+            </div>
+          </Collapse>
           {isEditing && (
             <Controller
               control={control}
@@ -161,7 +156,7 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
           )}
         </FormGroup>
 
-        <FormGroup title="Goes to">
+        <FormGroup title="Goes to" note="The first person gets the ticket. With nobody here, the team head picks.">
           <FormField htmlFor="category-department" label="Team" error={errors.departmentId?.message}>
             <Controller
               control={control}
@@ -182,7 +177,7 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
               )}
             />
           </FormField>
-          <FormField stack label={optional('People')} hint="The first one gets the ticket. Leave empty and the team head picks.">
+          <FormField label="People">
             <Controller
               control={control}
               name="assigneeIds"
@@ -203,7 +198,7 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
         </FormGroup>
 
         <FormGroup title="Priority and due time">
-          <FormField stack label={optional('Priority')}>
+          <FormField stack label="Priority">
             <ChoicePills label="Priority" value={values.priority} options={PRIORITY_OPTIONS} onChange={(p) => setValue('priority', p, change)} />
           </FormField>
           <FormField stack label="Due within">
@@ -212,7 +207,9 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
         </FormGroup>
 
         <FormGroup title="Subcategories">
-          <SubcategoriesEditor store={subcategories} categoryDepartmentId={values.departmentId || undefined} />
+          <div className="form-stack">
+            <SubcategoriesEditor store={subcategories} categoryDepartmentId={values.departmentId || undefined} />
+          </div>
         </FormGroup>
       </form>
     </Modal>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Combobox, Modal } from '../../../components';
 import { useIsPhone } from '../../../lib/useMediaQuery';
 import { PhoneChooseSheet } from '../../tasks/phone/form/PhoneChooseSheet';
-import { FormField } from '../../../components/form';
+import { FormField, FormGroup } from '../../../components/form';
 
 interface RedirectTicketDialogProps {
   open: boolean;
@@ -50,7 +50,7 @@ export const RedirectTicketDialog = ({ open, ticketTitle, currentDepartmentId, d
     <Modal
       open={open}
       onClose={close}
-      size="md"
+      size="lg"
       title={title}
       description={description}
       footer={
@@ -60,19 +60,18 @@ export const RedirectTicketDialog = ({ open, ticketTitle, currentDepartmentId, d
 </>
       }
     >
-      <div className="flex flex-col gap-3">
-        <p className="rounded-lg border border-border/60 bg-surface-hover/50 px-3 py-2 t-card font-display font-semibold text-text line-clamp-2 break-words">{ticketTitle}</p>
-        <FormField label="Which team should handle it?">
+      <FormGroup title={ticketTitle}>
+        <FormField label="Send to">
           <Combobox
+            label="Which team should handle it?"
             value={departmentId}
             onChange={setDepartmentId}
             options={options}
             placeholder="Search teams..."
             emptyOptionLabel="Choose a team"
-            className="w-full"
           />
         </FormField>
-      </div>
+      </FormGroup>
     </Modal>
   );
 };

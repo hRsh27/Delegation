@@ -13,12 +13,14 @@ interface FormFieldProps {
   /** For a wide control, such as day buttons: the label stays above it inside a `FormGroup` too. */
   stack?: boolean;
   children: ReactNode;
+  /** Names the row in the page (`data-field`), so a form can scroll to the one that needs attention. */
+  name?: string;
   className?: string;
 }
 
 /** One question of a form. Inside a `FormGroup` it is a row, its name on the left; anywhere else the name sits above the field. */
-export const FormField = ({ htmlFor, label, required, optional, hint, warning, error, stack = false, children, className }: FormFieldProps) => (
-  <div className={cn('flex w-full min-w-0 flex-col gap-1.5', stack ? 'form-stack' : 'form-row', className)}>
+export const FormField = ({ htmlFor, label, required, optional, hint, warning, error, stack = false, name, children, className }: FormFieldProps) => (
+  <div data-field={name} className={cn('flex w-full min-w-0 flex-col gap-1.5', stack ? 'form-stack' : 'form-row', className)}>
     <label htmlFor={htmlFor} className="t-label">
       {label}
       {required && <span className="text-danger" aria-hidden> *</span>}

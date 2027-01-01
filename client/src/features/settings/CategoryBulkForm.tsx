@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Modal } from '../../components';
 import { Collapse } from '../../components/collapse';
 import type { BulkCategoryChange, Category, CategoryPriority } from '../../api/categories';
-import { FormField } from '../../components/form';
+import { FormField, FormGroup } from '../../components/form';
 import { AssigneeField } from '../assignees/AssigneeField';
 import { DepartmentField } from '../departments/DepartmentField';
 import { useAssignableUsersQuery } from '../tickets/hook';
@@ -63,6 +63,7 @@ export const CategoryBulkForm = ({ categories, onClose, onDone }: CategoryBulkFo
       title={`Edit ${count}`}
       description="Only what you change here is changed. The rest stays as it is on each one."
       dirty={(changes > 0 || peopleMissing) && !update.isPending}
+      size="lg"
       draggable
       footer={
         <>
@@ -72,37 +73,37 @@ export const CategoryBulkForm = ({ categories, onClose, onDone }: CategoryBulkFo
       }
     >
       <div className="load-in flex flex-col gap-5">
-        <FormField htmlFor="bulk-team" label="Team" hint={departmentId ? "People from another team are taken off, because a category's people come from its own team." : undefined}>
-          <DepartmentField
-            id="bulk-team"
-            value={departmentId}
-            onChange={(id) => { setDepartmentId(id); setPeople([]); }}
-            departments={departments}
-            isLoading={isPending}
-            noneLabel="Keep as is"
-          />
-        </FormField>
-        <FormField label="People" hint={peopleMissing && teamId ? 'Pick at least one person, or go back to "Keep as is".' : undefined}>
-          <ChoicePills label="People" value={peopleMode} options={PEOPLE_OPTIONS} onChange={setPeopleMode} />
-          <Collapse open={peopleMode === 'pick'}>
-            <div className="pt-1.5">
-              {teamId ? (
+        <FormGroup title="Goes to" note={departmentId && "People from another team are taken off, because a category's people come from its own team."}>
+          <FormField htmlFor="bulk-team" label="Team">
+            <DepartmentField
+              id="bulk-team"
+              value={departmentId}
+              onChange={(id) => { setDepartmentId(id); setPeople([]); }}
+              departments={departments}
+              isLoading={isPending}
+              noneLabel="Keep as is"
+            />
+          </FormField>
+          <FormField stack label="People" hint={peopleMode === 'pick' && !teamId ? 'These belong to different teams. Pick one team above to choose its people.' : peopleMissing ? 'Pick at least one person, or go back to "Keep as is".' : undefined}>
+            <ChoicePills label="People" value={peopleMode} options={PEOPLE_OPTIONS} onChange={setPeopleMode} />
+            <Collapse open={peopleMode === 'pick' && !!teamId}>
+              <div className="pt-1.5">
                 <AssigneeField hideLabel allowCreate={false} pickerTitle="People" selectedIds={people} onChange={setPeople} users={teamPeople} isLoading={peopleLoading} emptyText="Nobody is in this team yet." />
-              ) : (
-                <p className="rounded-lg border border-border bg-surface-hover/40 p-3 t-meta text-text-muted">These belong to different teams. Pick one team above to choose its people.</p>
-              )}
-            </div>
-          </Collapse>
-        </FormField>
-        <FormField label="Priority">
-          <ChoicePills label="Priority" value={priority} options={PRIORITY_OPTIONS} onChange={setPriority} />
-        </FormField>
-        <FormField label="Due within">
-          <DueWithin id="bulk-hours" value={hours} onChange={setHours} before={[KEEP_CHOICE]} emptyLabel={standardHours ? `Default, ${hoursText(standardHours)}` : 'Default'} error={hoursError} />
-        </FormField>
-        <FormField label="On for new tickets">
-          <ChoicePills label="On for new tickets" value={status} options={STATUS_OPTIONS} onChange={setStatus} />
-        </FormField>
+              </div>
+            </Collapse>
+          </FormField>
+        </FormGroup>
+        <FormGroup title="Starts with">
+          <FormField stack label="Priority">
+            <ChoicePills label="Priority" value={priority} options={PRIORITY_OPTIONS} onChange={setPriority} />
+          </FormField>
+          <FormField stack label="Due within">
+            <DueWithin id="bulk-hours" value={hours} onChange={setHours} before={[KEEP_CHOICE]} emptyLabel={standardHours ? `Default, ${hoursText(standardHours)}` : 'Default'} error={hoursError} />
+          </FormField>
+          <FormField stack label="On for new tickets">
+            <ChoicePills label="On for new tickets" value={status} options={STATUS_OPTIONS} onChange={setStatus} />
+          </FormField>
+        </FormGroup>
       </div>
     </Modal>
   );

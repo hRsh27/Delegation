@@ -23,9 +23,11 @@ interface SegmentedProps<T extends string> {
   iconOnlyOnMobile?: boolean;
   /** Fills the chosen option with the brand colour, for filters that must stand out. */
   solid?: boolean;
+  /** Fills the row, each choice the same width. */
+  fill?: boolean;
 }
 
-export const Segmented = <T extends string>({ label, options, value, onChange, className, iconOnlyOnMobile = false, solid = false }: SegmentedProps<T>) => {
+export const Segmented = <T extends string>({ label, options, value, onChange, className, iconOnlyOnMobile = false, solid = false, fill = false }: SegmentedProps<T>) => {
   const hintId = useId();
   const [shownHint, setShownHint] = useState<T | null>(null);
   const [shown, choose] = useInstantChoice(value, onChange);
@@ -37,7 +39,7 @@ export const Segmented = <T extends string>({ label, options, value, onChange, c
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn(TOGGLE_TRACK, !hinted && className)}
+      className={cn(TOGGLE_TRACK, fill && 'flex w-full', !hinted && className)}
     >
       {options.map((o) => {
         const softDisabled = !!o.disabled && !!o.hint;
@@ -62,6 +64,7 @@ export const Segmented = <T extends string>({ label, options, value, onChange, c
             className={cn(
               TOGGLE_ITEM,
               TOGGLE_SIZE_SM,
+              fill && 'min-w-0 flex-1',
               softDisabled && 'cursor-not-allowed opacity-40',
               shown === o.value ? onClass : TOGGLE_OFF,
             )}

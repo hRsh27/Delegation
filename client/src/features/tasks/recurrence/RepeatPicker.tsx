@@ -1,5 +1,5 @@
-import { Repeat } from 'lucide-react';
-import { DatePicker, MonthDayPicker, Segmented, Switch, ToggleChip, WeekdayPicker } from '../../../components';
+import { DatePicker, MonthDayPicker, Segmented, ToggleChip, WeekdayPicker } from '../../../components';
+import { FormField, FormGroup, ToggleField } from '../../../components/form';
 import { RepeatDates } from './RepeatDates';
 import { RepeatPreview } from './RepeatPreview';
 import { RepeatScope } from './RepeatScope';
@@ -38,19 +38,16 @@ const fromPickerDay = (day: number): number => (day === 0 ? 7 : day);
 
 const CALENDAR_PATTERNS: readonly RepeatPattern[] = ['WEEKLY', 'MONTHLY_DAYS', 'MONTHLY_WEEKDAY'];
 
-type DateFieldProps = { label: string; value: string; onChange: (key: string) => void; minDate?: Date };
+type DateFieldProps = { value: string; onChange: (key: string) => void; minDate?: Date };
 
-const DateField = ({ label, value, onChange, minDate }: DateFieldProps) => (
-  <div className="flex min-w-0 flex-col gap-1.5">
-    <span className="t-label">{label}</span>
-    <DatePicker
-      value={value ? dateOfKey(value) : null}
-      onChange={(date) => onChange(date ? dateKeyOf(date) : '')}
-      minDate={minDate}
-      hideQuickPicks
-      placeholder="Choose a day"
-    />
-  </div>
+const DateField = ({ value, onChange, minDate }: DateFieldProps) => (
+  <DatePicker
+    value={value ? dateOfKey(value) : null}
+    onChange={(date) => onChange(date ? dateKeyOf(date) : '')}
+    minDate={minDate}
+    hideQuickPicks
+    placeholder="Choose a day"
+  />
 );
 
 type RepeatPickerProps = {
@@ -73,18 +70,13 @@ export const RepeatPicker = ({ enabled, onEnabledChange, draft, onDraftChange, r
   const isCalendar = CALENDAR_PATTERNS.includes(draft.pattern);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex min-h-11 items-center justify-between gap-3 sm:min-h-9">
-        <label htmlFor="task-repeat-switch" className="flex items-center gap-1.5 t-label">
-          <Repeat className="size-4 text-text-light max-sm:hidden" aria-hidden />
-          Repeat this delegation
-        </label>
-        <Switch id="task-repeat-switch" checked={enabled} onChange={onEnabledChange} disabled={disabled} />
-      </div>
+    <FormGroup>
+      <ToggleField id="task-repeat-switch" label="Repeat this delegation" checked={enabled} onChange={onEnabledChange} disabled={disabled} />
 
       {enabled && (
-        <div className="flex flex-col gap-4 border-t border-border/60 pt-4">
+        <div className="form-stack flex flex-col gap-4">
           <Segmented<Cadence>
+            fill
             label="How often"
             value={cadenceOf(draft.pattern)}
             onChange={(cadence) =>
@@ -95,6 +87,7 @@ export const RepeatPicker = ({ enabled, onEnabledChange, draft, onDraftChange, r
 
           {cadenceOf(draft.pattern) === 'MONTHLY' && (
             <Segmented<RepeatPattern>
+              fill
               label="Monthly on"
               value={draft.pattern}
               onChange={(pattern) => update({ pattern })}
@@ -130,6 +123,7 @@ export const RepeatPicker = ({ enabled, onEnabledChange, draft, onDraftChange, r
           {draft.pattern === 'MONTHLY_WEEKDAY' && (
             <div className="flex flex-col gap-3">
               <Segmented<string>
+                fill
                 label="Which one in the month"
                 value={String(draft.ordinal)}
                 onChange={(value) => update({ ordinal: Number(value) as OrdinalChoice })}
@@ -155,21 +149,21 @@ export const RepeatPicker = ({ enabled, onEnabledChange, draft, onDraftChange, r
             <RepeatDates dates={draft.dates} onChange={(dates) => update({ dates })} minDate={dateOfKey(todayKey)} disabled={disabled} />
           )}
 
-          {isCalendar && (
-            <>
-              <RepeatScope draft={draft} onChange={update} disabled={disabled} />
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <DateField label="First day" value={draft.startDate} onChange={(startDate) => update({ startDate })} minDate={dateOfKey(todayKey)} />
-                <DateField
-                  label="Last day"
-                  value={draft.endDate}
-                  onChange={(endDate) => update({ endDate })}
-                  minDate={draft.startDate ? dateOfKey(draft.startDate) : undefined}
-                />
-              </div>
-            </>
-          )}
-
+          {isCalendar && <RepeatScope draft={draft} onChange={update} disabled={disabled} />}
+        </div>
+      )}
+      {enabled && isCalendar && (
+        <FormField label="First day">
+          <DateField value={draft.startDate} onChange={(startDate) => update({ startDate })} minDate={dateOfKey(todayKey)} />
+        </FormField>
+      )}
+      {enabled && isCalendar && (
+        <FormField label="Last day">
+          <DateField value={draft.endDate} onChange={(endDate) => update({ endDate })} minDate={draft.startDate ? dateOfKey(draft.startDate) : undefined} />
+        </FormField>
+      )}
+      {enabled && (error || rule) && (
+        <div className="form-stack">
           {error && (
             <p role="alert" className="t-meta font-display text-danger">
               {error}
@@ -178,6 +172,6 @@ export const RepeatPicker = ({ enabled, onEnabledChange, draft, onDraftChange, r
           {rule && <RepeatPreview rule={rule} dueDate={dueDate} />}
         </div>
       )}
-    </div>
+    </FormGroup>
   );
 };

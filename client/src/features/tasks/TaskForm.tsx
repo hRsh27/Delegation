@@ -8,7 +8,7 @@ import { endOfDay } from './taskDisplay';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { FileEdit, AlertCircle, ShieldQuestion } from 'lucide-react';
+import { FileEdit, AlertCircle } from 'lucide-react';
 import { Input, Modal, DatePicker, Button, useConfirm } from '../../components';
 import type { DateRangeValue } from '../../components';
 import { useCreateTaskWithAttachmentsMutation, useAssignableUsersQuery } from './hook';
@@ -24,16 +24,12 @@ import { useDepartmentsQuery, useDepartmentsWithHeadQuery } from '../tickets/hoo
 import { useAuth } from '../../context/AuthContext';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
 import type { Task } from '../../api/task';
-import { TaskFormDepartmentField } from './TaskFormDepartmentField';
+import { DepartmentField } from '../departments/DepartmentField';
 import { DepartmentForm } from '../admin/department/DepartmentForm';
 import { AssigneeField } from '../assignees/AssigneeField';
 import { TaskPriorityChipPicker } from './TaskPriorityChipPicker';
-import { TaskQuickDue } from './form/TaskQuickDue';
 import { TaskFormProgress } from './form/TaskFormProgress';
-import { FormField } from '../../components/form';
-import { StepHeading } from '../tickets/form/StepHeading';
-import { FORM_CARD_CLASS } from '../../components/form';
-import { FORM_GRID_CLASS } from '../tickets/form/formConstants';
+import { FormField, FormGroup } from '../../components/form';
 import { errorMessage } from '../../lib/queryHelpers';
 import { PhoneNewTask } from './phone/form/PhoneNewTask';
 import { useIsPhone } from '../../lib/useMediaQuery';
@@ -50,10 +46,12 @@ const baseSchema = z.object({
 export type TaskFields = z.infer<typeof baseSchema>;
 
 const ERROR_ID = 'task-form-error';
+/** The same row on a phone (its id) and on a wide screen (its name). */
 const DEPARTMENT_FIELD_ID = 'task-form-department';
+const DEPARTMENT_ROW = 'departmentId';
 
 const focusDepartmentField = () => {
-  const field = document.getElementById(DEPARTMENT_FIELD_ID);
+  const field = document.querySelector<HTMLElement>(`#${DEPARTMENT_FIELD_ID}, #task-form [data-field="${DEPARTMENT_ROW}"]`);
   field?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   field?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true });
 };
@@ -212,6 +210,10 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
     ? `The ${approvalNamesLabel} heads each approve this first.`
     : approvalNamesLabel ? `The ${approvalNamesLabel} head approves this first.` : 'The department head approves this first.';
 
+  const whoNote = needsHeadOk ? `${approvalNote} Work starts after that.`
+    : ownScopeOnly && !canName ? 'For another team, its manager picks the person.'
+    : namedPeople.length > 1 ? 'The first person is the main owner.' : undefined;
+
   const isBusy = mutation.isPending || isSubmitting;
   const isCreateBusy = isBusy && !saveAsDraft;
   const isDraftBusy = isBusy && saveAsDraft;
@@ -362,9 +364,9 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
       open
       onClose={onClose}
       dirty={hasInput}
-      size="2xl"
+      size="lg"
       title="New delegation"
-      bodyClassName="p-0"
+      draggable
       submit={{ label: 'Create', spokenLabel: 'Create delegation', form: 'task-form', onClick: () => setSaveAsDraft(false), disabled: isBusy, isLoading: isCreateBusy }}
       footerNote={statusLine}
       footer={(
@@ -377,31 +379,13 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
       <form
         id="task-form"
         onSubmit={submit}
-        className={FORM_GRID_CLASS}
+        className="flex flex-col gap-5"
         noValidate
         aria-busy={isBusy}
       >
-        <div className={FORM_CARD_CLASS}>
-          <StepHeading step={1} title="What needs to be done" />
-
-          <FormField
-            label="Title"
-            htmlFor="title"
-            required
-            error={errors.title?.message}
-          >
-            <Input
-              id="title"
-              placeholder="e.g. Complete the hallmarking audit"
-              {...register('title')}
-              autoFocus={autoFocusTitle}
-            />
-          </FormField>
-
-          <FormField
-            label="Description"
-            optional
-          >
+        <FormGroup title="What needs to be done">
+          <Input id="title" label="Title" placeholder="e.g. Complete the hallmarking audit" autoComplete="off" error={errors.title?.message} {...register('title')} autoFocus={autoFocusTitle} />
+          <FormField stack htmlFor="description" label="Details">
             <Controller
               control={control}
               name="description"
@@ -409,129 +393,73 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
                 <TaskDescriptionField
                   value={field.value ?? ''}
                   onChange={field.onChange}
-                  rows={5}
-                  placeholder="e.g. Check the hallmark records against the register and note any gaps."
+                  rows={3}
+                  placeholder="Optional. What should they know before they start?"
                   toolbar={<AttachFilesToolbar onFiles={addFiles} disabled={isBusy} />}
                 >
-                  {files.length > 0 && (
-                    <StagedFileChips files={files} onRemove={removeFile} />
-                  )}
+                  {files.length > 0 && <StagedFileChips files={files} onRemove={removeFile} />}
                 </TaskDescriptionField>
               )}
             />
           </FormField>
-        </div>
+        </FormGroup>
 
-        <div className={FORM_CARD_CLASS}>
-          <StepHeading step={2} title="Who and when" />
-
-          <div id={DEPARTMENT_FIELD_ID}>
-            <FormField
-              label="Department"
-              required={ownScopeOnly}
-              optional={!ownScopeOnly}
-              hint={ownScopeOnly ? 'For another team, its manager picks the person.' : undefined}
-              error={errors.departmentId?.message}
-            >
-              <Controller
-                control={control}
-                name="departmentId"
-                render={({ field }) => (
-                  <TaskFormDepartmentField
-                    hideLabel
-                    value={field.value ?? ''}
-                    onChange={(next) => changePrimaryDepartment(next, field.onChange)}
-                    multiple={!ownScopeOnly}
-                    selectedIds={[field.value, ...extraDepartmentIds].filter((d): d is string => !!d)}
-                    onChangeMany={(ids) => changeDepartments(ids, field.onChange)}
-                    peopleCount={peopleCount}
-                    departments={departments}
-                    isLoading={isLoadingDepts}
-                    triggerClassName="w-full"
-                    onCreateNew={isVerifier ? () => setCreatingDepartment(true) : undefined}
-                  />
-                )}
-              />
-            </FormField>
-          </div>
-
-          {needsHeadOk && (
-            <p role="status" className="flex items-start gap-1.5 t-meta font-display text-text-secondary">
-              <ShieldQuestion className="mt-0.5 size-4 shrink-0 text-text-muted" aria-hidden />
-              <span className="min-w-0">
-                <span className="font-semibold text-text">
-                  {approvalNote}
-                </span>{' '}
-                Work starts after that.
-              </span>
-            </p>
-          )}
-
-          {canName && (
-            <FormField
-              label="Assign to"
-              optional
-              hint="The first person is the main owner."
-            >
-              <AssigneeField
-                hideLabel
-                selectedIds={assigneeIds}
-                onChange={setAssigneeIds}
-                users={assignableUsers}
-                isLoading={isLoadingUsers}
-              />
-            </FormField>
-          )}
-
-          <FormField
-            label="Due"
-            optional
-            hint="No due date, no score."
-          >
-            <TaskQuickDue
-              value={dateRange}
-              onChange={setDateRange}
-            />
-            <DatePicker
-              due
-              hideQuickPicks
-              value={dateRange.to}
-              onChange={changeDue}
-              placeholder="Choose a due day"
-              minDate={new Date()}
-            />
-          </FormField>
-
-          <RepeatPicker
-            enabled={repeatOn}
-            onEnabledChange={setRepeatOn}
-            draft={repeat}
-            onDraftChange={setRepeat}
-            result={repeatResult}
-            dueDate={dueIso}
-            disabled={isBusy}
-          />
-
-          <FormField
-            label="Priority"
-          >
+        <FormGroup title="Who and when" note={whoNote}>
+          <FormField name={DEPARTMENT_ROW} label="Department" error={errors.departmentId?.message}>
             <Controller
               control={control}
-              name="priority"
+              name="departmentId"
               render={({ field }) => (
-                <TaskPriorityChipPicker value={field.value} onChange={field.onChange} disabled={isBusy} fullWidth />
+                <DepartmentField
+                  value={field.value ?? ''}
+                  onChange={(next) => changePrimaryDepartment(next, field.onChange)}
+                  multiple={!ownScopeOnly}
+                  selectedIds={[field.value, ...extraDepartmentIds].filter((d): d is string => !!d)}
+                  onChangeMany={(ids) => changeDepartments(ids, field.onChange)}
+                  peopleCount={peopleCount}
+                  departments={departments}
+                  isLoading={isLoadingDepts}
+                  noneLabel={ownScopeOnly ? undefined : 'No department'}
+                  onCreateNew={isVerifier ? () => setCreatingDepartment(true) : undefined}
+                />
               )}
             />
           </FormField>
 
-          <LabelsField
-            tags={tags ?? []}
-            selectedIds={tagIds}
-            onChange={setTagIds}
-            canCreate={isVerifier}
-            disabled={isBusy}
-          />
-        </div>
+          {canName && (
+            <FormField label="Assign to">
+              <AssigneeField hideLabel selectedIds={assigneeIds} onChange={setAssigneeIds} users={assignableUsers} isLoading={isLoadingUsers} />
+            </FormField>
+          )}
+
+          <FormField label="Due">
+            <DatePicker due value={dateRange.to} onChange={changeDue} placeholder="No due date, no score" minDate={new Date()} />
+          </FormField>
+
+          <FormField stack label="Priority">
+            <Controller
+              control={control}
+              name="priority"
+              render={({ field }) => <TaskPriorityChipPicker value={field.value} onChange={field.onChange} disabled={isBusy} fullWidth />}
+            />
+          </FormField>
+
+          {(isVerifier || !!tags?.length) && (
+            <FormField label="Labels">
+              <LabelsField hideHeading tags={tags ?? []} selectedIds={tagIds} onChange={setTagIds} canCreate={isVerifier} disabled={isBusy} />
+            </FormField>
+          )}
+        </FormGroup>
+
+        <RepeatPicker
+          enabled={repeatOn}
+          onEnabledChange={setRepeatOn}
+          draft={repeat}
+          onDraftChange={setRepeat}
+          result={repeatResult}
+          dueDate={dueIso}
+          disabled={isBusy}
+        />
       </form>
 
       {departmentForm}

@@ -668,7 +668,10 @@ body {
   }
 }
 
-/* Rows of a form, one white block with hairlines (components/form). Outside the layers, so it wins over the utilities a field carries for when it stands alone. A name on the left, its borderless field on the right. */
+/* Rows of a form, one white block with hairlines (components/form). Outside the layers, so it wins over the utilities a field carries for when it stands alone. A name on the left, its borderless field on the right. Parts marked `data-solo` belong to a field that stands alone, and `data-row` ones to a field in a row, so every value starts at the same line. */
+[data-row] {
+  display: none;
+}
 .form-group {
   display: flex;
   flex-direction: column;
@@ -683,6 +686,12 @@ body {
 .form-group > .form-stack {
   padding: 0.75rem 1rem;
 }
+.form-group > .fold {
+  padding: 0;
+}
+.form-group > .fold[data-open='false'] {
+  border-top-width: 0;
+}
 .form-group > .form-row {
   display: grid;
   grid-template-columns: 7rem minmax(0, 1fr);
@@ -693,6 +702,13 @@ body {
   padding: 0.25rem 1rem;
   transition: background-color 150ms ease-out;
 }
+@media (max-width: 359px) {
+  .form-group > .form-row {
+    grid-template-columns: 6.25rem minmax(0, 1fr);
+    column-gap: 0.5rem;
+    padding-inline: 0.875rem;
+  }
+}
 .form-group > .form-row > :not(:first-child) {
   grid-column: 2;
 }
@@ -700,10 +716,21 @@ body {
   padding-bottom: 0.5rem;
 }
 .form-group > .form-row:has(.field-box:focus-visible) {
-  background-color: color-mix(in srgb, var(--color-primary-500) 6%, transparent);
+  background-color: color-mix(in srgb, var(--color-primary-500) 5%, var(--color-surface));
 }
-.form-group > .form-row .t-label {
+.form-group > .form-row .t-label,
+.form-group > .form-stack > .t-label {
   color: var(--color-text-muted);
+  font-weight: 400;
+}
+.form-group > .form-row [data-solo] {
+  display: none;
+}
+.form-group > .form-row [data-row] {
+  display: block;
+}
+.form-group > .form-row [data-empty] {
+  color: var(--color-text-light);
   font-weight: 400;
 }
 .form-group > .form-row .field-box {
@@ -712,11 +739,30 @@ body {
   background-color: transparent;
   box-shadow: none;
 }
+.form-group > .form-row .field-box[data-suffix] {
+  padding-right: 2.25rem;
+}
 .form-group > .form-row .field-box[aria-invalid='true'] {
   color: var(--color-danger);
 }
+.form-group > .form-stack > textarea.field-box,
+.form-group > .form-stack .field-frame {
+  border-width: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+.form-group > .form-stack > textarea.field-box,
+.form-group > .form-stack .field-frame > * {
+  padding-inline: 0;
+  background-color: transparent;
+}
+.form-group > .form-stack > textarea.field-box,
+.form-group > .form-stack .field-frame > textarea {
+  padding-block: 0;
+}
 
-/* Fields in a popup or a settings card have no line around them: white straight on its tinted background, tinted inside a white card. */
+/* Fields in a popup or a settings card have no line around them: white straight on its tinted background, tinted inside a white card. Low weight on purpose, so the frameless rows of a `.form-group` win. */
 .soft-fields :is(.field-box, .field-frame) {
   border-radius: var(--radius-2xl);
 }
@@ -724,7 +770,7 @@ body {
   border-color: transparent;
 }
 .soft-fields.card-surface :is(.field-box, .field-frame),
-.soft-fields :is(.card-surface, .form-group > :not(.form-row)) :is(.field-box, .field-frame) {
+.soft-fields :where(.card-surface, .form-group > :not(.form-row)) :is(.field-box, .field-frame) {
   background-color: var(--color-background);
 }
 

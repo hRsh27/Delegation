@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from 'react';
-import { Calendar as CalendarIcon, ChevronRight, X } from 'lucide-react';
+import { Calendar as CalendarIcon, ChevronDown, ChevronRight, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '../button';
 import { CalendarGrid, type DayState } from '../dateTime/CalendarGrid';
@@ -206,8 +206,9 @@ export function DatePicker({
             triggerClassName,
           )}
         >
-          <CalendarIcon size={16} className="shrink-0 text-text-muted" aria-hidden />
+          <CalendarIcon data-solo size={16} className="shrink-0 text-text-muted" aria-hidden />
           <span className={cn('min-w-0 line-clamp-2 leading-snug', value ? 'text-text' : 'text-text-light font-normal')}>{valueText ?? placeholder}</span>
+          {!value && <ChevronDown data-row size={16} className="ml-auto shrink-0 text-text-muted" aria-hidden />}
         </button>
       )}
       triggerAside={value && !disabled && (

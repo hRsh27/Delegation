@@ -4,9 +4,9 @@ import { Loader } from '../loaders/Loader';
 import { DialogClose, DialogDescription, DialogTitle } from '../ui/dialog';
 import { cn } from '@/lib/utils';
 
-/** A word at the top of a popup that does something, such as Save or Reset. */
+/** What a popup does, such as Save or Create: at the bottom of a form, at the top of a picker. */
 export interface PopupAction {
-  /** One short word. It has to fit beside the title on a small phone. */
+  /** One short word. */
   label: string;
   /** What a screen reader says, when one word is not enough: "Create store" for "Create". */
   spokenLabel?: string;
@@ -49,18 +49,17 @@ interface PopupHeaderProps {
   submit?: PopupAction;
   /** On the left: the way out, or a second action. */
   start?: PopupAction | 'cancel';
-  cancelLabel?: string;
   /** The round close button, when nothing else is on the right. */
   showClose?: boolean;
   className?: string;
 }
 
-/** The top of every popup, sheet and side panel: the way out on the left, the title in the middle, the one action on the right. */
-export const PopupHeader = ({ title, description, quietDescription = false, header, submit, start, cancelLabel = 'Cancel', showClose = true, className }: PopupHeaderProps) => (
+/** The top of every popup, sheet and side panel: the title in the middle, with a round close button on the right. A picker has its way out on the left and its one action on the right instead. */
+export const PopupHeader = ({ title, description, quietDescription = false, header, submit, start, showClose = true, className }: PopupHeaderProps) => (
   <div className={cn('grid shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-1 px-2.5 pt-3 pb-2', className)}>
     <div className="flex min-w-11 justify-start">
       {start === 'cancel' ? (
-        <DialogClose className={cn(TEXT_BUTTON, QUIET)}>{cancelLabel}</DialogClose>
+        <DialogClose className={cn(TEXT_BUTTON, QUIET)}>Cancel</DialogClose>
       ) : start && <ActionButton action={start} className={QUIET} />}
     </div>
     <div className="flex min-w-0 flex-col py-1 text-center">

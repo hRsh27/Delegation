@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { Shirt } from 'lucide-react';
-import { Input, Modal, InlineError, Segmented } from '../../../components';
+import { Input, Modal, InlineError, SelectDropdown } from '../../../components';
 import { useCreateDressTypeMutation, useDressTypesQuery, useUpdateDressTypeMutation } from './hook';
 import { isDuplicateName } from '../orgCounts';
 import { useDiscardGuard } from '../useDiscardGuard';
-import { FormField } from '../../../components/form';
+import { FormField, FormGroup } from '../../../components/form';
 import type { DressType, DressTypeGender } from '../../../api/dressTypes';
 
 const GENDER_OPTIONS: { value: DressTypeGender | ''; label: string }[] = [
@@ -86,33 +85,27 @@ export const DressTypeFormDialog = ({ onClose, dressType, onCreated, prefillName
       onClose={requestClose}
       title={isEditing ? 'Edit dress type' : 'New dress type'}
       description="A dress type has its own list of things to look at in a team check."
-      size="sm"
+      size="lg"
       submit={{ label: isEditing ? 'Save' : 'Add', spokenLabel: isEditing ? 'Save changes' : 'Add type', form: formId, isLoading: isPending }}
     >
       <form id={formId} onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <fieldset disabled={isPending} className="flex flex-col gap-4 disabled:opacity-60">
-          <Input
-            id="dress-type-name"
-            label="Type name"
-            icon={Shirt}
-            placeholder="e.g. Saree"
-            autoFocus
-            autoComplete="off"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onBlur={() => setTouched(true)}
-            error={nameError}
-          />
-
-          <FormField label="Who wears it" hint="Women and Men types only show for people of that gender." warning={genderWarning}>
-            <Segmented
-              label="Who wears it"
-              options={GENDER_OPTIONS}
-              className="w-full [&>button]:flex-1"
-              value={gender ?? ''}
-              onChange={(value) => setGender(value || null)}
+        <fieldset disabled={isPending} className="disabled:opacity-60">
+          <FormGroup note="Women and Men types only show for people of that gender.">
+            <Input
+              id="dress-type-name"
+              label="Name"
+              placeholder="e.g. Saree"
+              autoFocus
+              autoComplete="off"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={() => setTouched(true)}
+              error={nameError}
             />
-          </FormField>
+            <FormField label="Who wears it" warning={genderWarning}>
+              <SelectDropdown label="Who wears it" aria-label="Who wears it" options={GENDER_OPTIONS} value={gender ?? ''} onChange={(value) => setGender(value || null)} />
+            </FormField>
+          </FormGroup>
         </fieldset>
 
         {mutation.isError && (
