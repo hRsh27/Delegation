@@ -60,8 +60,8 @@ export const leaveApi = {
     apiFetch<{ success: boolean; data: LeavePreview }>(`/leave/preview?${new URLSearchParams(params).toString()}`).then((r) => r.data),
   create: (payload: NewLeave) =>
     apiFetch<{ success: boolean; status: LeaveStatus; removedRuns: number; openTickets: number; openDelegations: number }>('/leave', { method: 'POST', body: JSON.stringify(payload) }),
-  approve: (id: string) =>
-    apiFetch<{ success: boolean; data: { status: LeaveStatus; removedRuns: number } }>(`/leave/${id}/approve`, { method: 'POST' }).then((r) => r.data),
+  approve: (id: string, options: { keepalive?: boolean } = {}) =>
+    apiFetch<{ success: boolean; data: { status: LeaveStatus; removedRuns: number } }>(`/leave/${id}/approve`, { method: 'POST', ...options }).then((r) => r.data),
   decline: (id: string, note?: string) =>
     apiFetch<{ success: boolean; data: { status: LeaveStatus; removedRuns: number } }>(`/leave/${id}/decline`, { method: 'POST', body: JSON.stringify({ note }) }).then((r) => r.data),
   remove: (id: string) => apiFetch<{ success: boolean }>(`/leave/${id}`, { method: 'DELETE' }),

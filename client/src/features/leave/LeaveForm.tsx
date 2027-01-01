@@ -1,197 +1,124 @@
 import { useMemo, useState } from 'react';
-import { CalendarOff, ClipboardList, Info } from 'lucide-react';
-import { Button, DateRangePicker, Modal, Skeleton, Textarea, ToggleChip, type DateRangeValue } from '../../components';
-import { useAssignableUsersQuery } from '../tickets/hook';
-import { AssigneeField } from '../assignees/AssigneeField';
-import type { AssignableUser } from '../../api/users';
-import { useAuth } from '../../context/AuthContext';
+import { Check, ClipboardCheck, Info, TriangleAlert } from 'lucide-react';
 import { LEAVE_RECORDER_ROLES } from '../../api/auth';
+import type { AssignableUser } from '../../api/users';
+import { Skeleton, type DateRangeValue } from '../../components';
+import { useAuth } from '../../context/AuthContext';
+import { dayFromKey, keyFromDay } from '../../lib/dayText';
 import { leadsDepartment } from '../../lib/departmentHead';
+import { useIsPhone } from '../../lib/useMediaQuery';
+import { AssigneeField } from '../assignees/AssigneeField';
+import { PhoneFormRow } from '../tasks/phone/form/PhoneFormRow';
+import { PhonePickRow } from '../tasks/phone/form/PhonePickRow';
+import { useAssignableUsersQuery } from '../tickets/hook';
+import { FormBlock, FormChoices, FormDays, FormInfo, FormRows, FormText } from '../workPage/form/FormFields';
+import { FormWindow } from '../workPage/form/FormWindow';
 import { useCreateLeaveMutation, useLeavePreviewQuery, useLeaveRulesQuery } from './hook';
+import { LEAVE_REASONS, REASON_MAX, addDays, joinReason, leaveDays, openWorkText, plural, type LeaveReason } from './leaveDisplay';
 
-const REASONS = ['Sick', 'Personal', 'Family', 'Travel'] as const;
 // Everyone can go back 7 days; the server's /leave/rules is the source of truth.
 const SAFE_BACKDATE_DAYS = 7;
-const REASON_MAX = 191;
 
-const QUICK_RANGES = [
-  { label: 'Today', start: 0, length: 1 },
-  { label: 'Tomorrow', start: 1, length: 1 },
-  { label: 'Next 3 days', start: 0, length: 3 },
-  { label: 'Next 7 days', start: 0, length: 7 },
-  { label: 'One month', start: 0, months: 1 },
+const QUICK = [
+  { value: 'today', label: 'Today', start: 0, length: 1 },
+  { value: 'tomorrow', label: 'Tomorrow', start: 1, length: 1 },
+  { value: 'three', label: 'Next 3 days', start: 0, length: 3 },
 ] as const;
-const DAY_MS = 86_400_000;
+type QuickKey = (typeof QUICK)[number]['value'];
 
-const pad = (n: number) => String(n).padStart(2, '0');
-const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const REASON_CHOICES = LEAVE_REASONS.map((value) => ({ value, label: value }));
+const NO_DAYS: DateRangeValue = { from: null, to: null };
 
+const quickDays = (key: QuickKey, today: string): DateRangeValue => {
+  const { start, length } = QUICK.find((q) => q.value === key)!;
+  return { from: dayFromKey(addDays(today, start)), to: dayFromKey(addDays(today, start + length - 1)) };
+};
 
-const label = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const nameOf = (u: AssignableUser) => `${u.firstName} ${u.lastName ?? ''}`.trim();
 
-/** The stored reason: the picked chip and the remark, e.g. "Sick · Fever, back on Monday". */
-const reasonText = (kind: string, remark: string) => [kind, remark.trim()].filter(Boolean).join(' · ').slice(0, REASON_MAX);
-
-interface LeaveFormProps {
-  onClose: () => void;
-  defaultUserId?: string;
-}
-
-export const LeaveForm = ({ onClose, defaultUserId }: LeaveFormProps) => {
+export const LeaveForm = ({ today, onClose }: { today: string; onClose: () => void }) => {
+  const isPhone = useIsPhone();
   const { user } = useAuth();
   const myId = user?.id ?? '';
   const canRecordOthers = !!user && LEAVE_RECORDER_ROLES.includes(user.role);
-  const [userId, setUserId] = useState(defaultUserId ?? (canRecordOthers ? '' : myId));
-  const [range, setRange] = useState<DateRangeValue>({ from: null, to: null });
-  const [kind, setKind] = useState('');
-  const [remark, setRemark] = useState('');
-  const remarkRoom = REASON_MAX - (kind ? kind.length + 3 : 0);
-  const { data: rules } = useLeaveRulesQuery();
-  const create = useCreateLeaveMutation();
-  const { data: people, isPending: peoplePending } = useAssignableUsersQuery(undefined, undefined, undefined, canRecordOthers);
   const isHead = user?.role === 'MANAGER' || user?.role === 'SENIOR';
   const isOrgWide = user?.role === 'ADMIN' || user?.role === 'PC';
+
+  const [userId, setUserId] = useState(canRecordOthers ? '' : myId);
+  const [days, setDays] = useState<DateRangeValue>(NO_DAYS);
+  const [kind, setKind] = useState<LeaveReason | null>(null);
+  const [remark, setRemark] = useState('');
+
+  const { data: rules } = useLeaveRulesQuery();
+  const { data: people, isPending: peoplePending } = useAssignableUsersQuery(undefined, undefined, undefined, canRecordOthers);
+  const create = useCreateLeaveMutation();
+
   const forSelf = userId === myId;
   const isRequest = forSelf && !isOrgWide;
 
   const pickable = useMemo<AssignableUser[]>(() => {
-    const others = (people ?? [])
+    const all = people ?? [];
+    const others = all
       .filter((p) => p.id !== myId && p.role !== 'OWNER' && (!isHead || (p.role !== 'ADMIN' && p.role !== 'PC' && leadsDepartment(user, p.departmentId))))
-      .sort((a, b) => `${a.firstName} ${a.lastName ?? ''}`.localeCompare(`${b.firstName} ${b.lastName ?? ''}`));
+      .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
     if (!user) return others;
-    const me = (people ?? []).find((p) => p.id === myId);
-    const self: AssignableUser = { id: myId, firstName: `${me?.firstName ?? user.name ?? 'Me'} (me)`, lastName: me?.lastName ?? null, email: user.email, role: user.role, departmentId: user.departmentId, occupation: me?.occupation };
-    return [self, ...others];
+    const me = all.find((p) => p.id === myId);
+    return [{ id: myId, firstName: `${me?.firstName ?? user.name ?? 'Me'} (me)`, lastName: me?.lastName ?? null, email: user.email, role: user.role, departmentId: user.departmentId, occupation: me?.occupation }, ...others];
   }, [people, isHead, myId, user]);
 
-  const startDate = range.from ? dayKey(range.from) : '';
-  const endDate = range.to ? dayKey(range.to) : startDate;
-  const ready = !!userId && !!startDate && !!endDate;
+  const startDate = days.from ? keyFromDay(days.from) : '';
+  const endDate = days.to ? keyFromDay(days.to) : startDate;
+  const ready = !!userId && !!startDate;
   const preview = useLeavePreviewQuery(ready ? { userId, startDate, endDate } : null);
-  const days = ready ? Math.round((Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / DAY_MS) + 1 : 0;
-  const [openedAt] = useState(() => Date.now());
-  const backdateDays = rules?.backdateDays ?? SAFE_BACKDATE_DAYS;
-  const minDate = useMemo(() => new Date(openedAt - backdateDays * DAY_MS), [openedAt, backdateDays]);
+  const quick = QUICK.find(({ start, length }) => startDate === addDays(today, start) && endDate === addDays(today, start + length - 1))?.value ?? null;
+  const approver = isHead ? 'Admin or PC' : 'your team head, Admin or PC';
+  const openWork = preview.data && openWorkText(preview.data);
 
-  const pickQuick = (quick: (typeof QUICK_RANGES)[number]) => {
-    const first = new Date();
-    first.setHours(0, 0, 0, 0);
-    first.setDate(first.getDate() + quick.start);
-    const last = new Date(first);
-    // One month runs to the day before the same date next month (12 Dec to 11 Jan).
-    if ('months' in quick) {
-      last.setMonth(last.getMonth() + quick.months);
-      last.setDate(last.getDate() - 1);
-    } else {
-      last.setDate(last.getDate() + quick.length - 1);
-    }
-    setRange({ from: first, to: last });
-  };
+  const submit = () => create.mutate({ userId, startDate, endDate, reason: joinReason(kind, remark) || undefined }, { onSuccess: onClose });
 
-  const submit = () => {
-    if (!ready) return;
-    create.mutate({ userId, startDate, endDate, reason: reasonText(kind, remark) || undefined }, { onSuccess: () => onClose() });
-  };
-
-  const footer = (
-    <>
-      <Button type="button" variant="outline" size="sm" onClick={onClose} className="max-sm:h-11">Cancel</Button>
-      <Button type="button" variant="primary" size="sm" disabled={!ready || preview.isError} isLoading={create.isPending} onClick={submit} className="max-sm:h-11">
-        {isRequest ? 'Send request' : 'Save leave'}
-      </Button>
-    </>
+  const personField = (
+    <AssigneeField
+      single
+      hideLabel
+      selectedIds={userId ? [userId] : []}
+      onChange={(ids) => setUserId(ids[0] ?? '')}
+      users={pickable}
+      isLoading={peoplePending}
+      emptyText="Nobody you can add leave for."
+      pickerTitle="Who is away?"
+      allowCreate={false}
+      trigger={isPhone ? <PhoneFormRow label="Person" value={pickable.find((p) => p.id === userId) && nameOf(pickable.find((p) => p.id === userId)!)} /> : undefined}
+    />
   );
 
   return (
-    <Modal
-      open
+    <FormWindow
+      title={canRecordOthers ? 'Add leave' : 'Ask for leave'}
+      description="Approved leave skips the checklists of those days, so the score does not drop."
+      submitLabel={isRequest ? 'Send request' : 'Save leave'}
+      ready={ready && !preview.isError}
+      saving={create.isPending}
+      dirty={!!startDate || !!kind || !!remark.trim()}
+      summary={ready && `${leaveDays({ startDate, endDate })} off. ${isRequest ? `Goes to ${approver}.` : 'Approved straight away.'}`}
       onClose={onClose}
-      icon={<CalendarOff className="size-5" />}
-      title={canRecordOthers ? 'Record leave' : 'Ask for leave'}
-      description={isRequest
-        ? 'Approved leave skips your checklists, so your score does not drop. It is approved on its own after a day.'
-        : 'Their checklists are skipped on these days, so their score does not drop.'}
-      footer={footer}
-      showCloseButton={false}
-      draggable
+      onSubmit={submit}
     >
-      <div className="flex flex-col gap-4">
-        {canRecordOthers && (
-          <div className="flex flex-col gap-1.5">
-            <span className="t-label">Person</span>
-            <AssigneeField
-              single
-              hideLabel
-              selectedIds={userId ? [userId] : []}
-              onChange={(ids) => setUserId(ids[0] ?? '')}
-              users={pickable}
-              isLoading={peoplePending}
-              emptyText="Nobody you can record leave for."
-              pickerTitle="Leave for"
-              allowCreate={false}
-            />
-            {isRequest && <span className="t-meta text-text-muted">{isHead ? 'Admin or PC' : 'Your HOD, Admin or PC'} approves your own leave.</span>}
-          </div>
-        )}
+      {canRecordOthers && (isPhone ? <FormRows>{personField}</FormRows> : <FormBlock label="Person">{personField}</FormBlock>)}
+      <FormChoices label="Quick choice" options={QUICK} value={quick} onPick={(key) => setDays(quickDays(key, today))} />
+      <FormRows>
+        <FormDays value={days} onChange={setDays} minDate={dayFromKey(addDays(today, -(rules?.backdateDays ?? SAFE_BACKDATE_DAYS)))} />
+        {isPhone && <PhonePickRow label="Reason" title="Reason" subtitle="You can leave this out." placeholder="Optional" noneLabel="No reason" options={REASON_CHOICES} selected={kind ? [kind] : []} onChange={([next]) => setKind((next as LeaveReason | undefined) ?? null)} />}
+      </FormRows>
+      {!isPhone && <FormChoices label="Reason" optional options={REASON_CHOICES} value={kind} onPick={(next) => setKind(kind === next ? null : next)} />}
+      <FormText label="Remark" optional multiline value={remark} onChange={setRemark} maxLength={REASON_MAX - (kind ? kind.length + 3 : 0)} placeholder={isRequest ? 'Anything your team head should know' : 'Anything to note'} />
 
-        <div className="flex flex-col gap-1.5">
-          <span className="t-label">Days off</span>
-          <div role="group" aria-label="Quick choices" className="flex flex-wrap gap-1.5">
-            {QUICK_RANGES.map((q) => (
-              <ToggleChip key={q.label} on={false} onClick={() => pickQuick(q)}>{q.label}</ToggleChip>
-            ))}
-          </div>
-          <DateRangePicker value={range} onChange={setRange} hidePresets minDate={minDate} placeholder="Pick the first and last day" className="w-full" triggerClassName="w-full" />
-          {ready && <span className="t-meta tabular-nums text-text-muted">{label(days, 'day', 'days')}</span>}
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <span className="t-label">Reason <span className="font-medium text-text-light">(optional)</span></span>
-          <div role="group" aria-label="Reason" className="flex flex-wrap gap-1.5">
-            {REASONS.map((r) => <ToggleChip key={r} on={kind === r} onClick={() => setKind(kind === r ? '' : r)}>{r}</ToggleChip>)}
-          </div>
-        </div>
-
-        <Textarea
-          id="leave-remark"
-          label={<>Remark <span className="font-medium text-text-light">(optional)</span></>}
-          placeholder="Anything your approver should know, e.g. back on Monday, reachable on phone"
-          rows={2}
-          value={remark}
-          maxLength={remarkRoom}
-          onChange={(e) => setRemark(e.target.value.slice(0, remarkRoom))}
-        />
-
-        {ready && (
-          <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-surface-hover/40 p-3" aria-live="polite">
-            {preview.isPending ? (
-              <>
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-4 w-1/2" />
-              </>
-            ) : preview.isError ? (
-              <p role="alert" className="t-meta font-display font-medium text-danger">
-                {preview.error instanceof Error ? preview.error.message : "Couldn't check these days."}
-              </p>
-            ) : (
-              <>
-                <p className="flex items-start gap-2 t-meta font-display font-semibold text-text">
-                  <ClipboardList className="mt-px size-3.5 shrink-0 text-text-light" aria-hidden />
-                  {preview.data.runs > 0
-                    ? `${label(preview.data.runs, 'checklist', 'checklists')} nobody has started will be removed for these days${isRequest ? ' once approved' : ''}.`
-                    : isRequest ? 'Once approved, new checklists are skipped on these days.' : 'No checklists to remove now. New ones are skipped on these days.'}
-                </p>
-                {(preview.data.openTickets > 0 || preview.data.openDelegations > 0) && (
-                  <p className="flex items-start gap-2 t-meta font-display text-text-secondary">
-                    <Info className="mt-px size-3.5 shrink-0 text-primary-600" aria-hidden />
-                    Still open for {forSelf ? 'you' : 'them'}: {[preview.data.openTickets > 0 && label(preview.data.openTickets, 'ticket', 'tickets'), preview.data.openDelegations > 0 && label(preview.data.openDelegations, 'delegation', 'delegations')].filter(Boolean).join(' and ')}. These are not moved, so hand them over if they cannot wait.
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-        )}
-      </div>
-    </Modal>
+      {ready && preview.isPending && <Skeleton className="h-5 w-3/4" />}
+      {preview.isError && <p role="alert" className="text-sm font-medium text-danger max-sm:px-1">{preview.error instanceof Error ? preview.error.message : "Couldn't check these days."}</p>}
+      {!!preview.data?.runs && <FormInfo icon={ClipboardCheck}><b>{plural(preview.data.runs, 'checklist')}</b> on these days will be removed{isRequest && ' when it is approved'}.</FormInfo>}
+      {openWork && <FormInfo icon={TriangleAlert}><b>Still open for {forSelf ? 'you' : 'them'}:</b> {openWork}. Hand them over first.</FormInfo>}
+      {userId && (isRequest
+        ? !ready && <FormInfo icon={Info}>{approver.replace(/^./, (c) => c.toUpperCase())} will approve or decline it within a day.</FormInfo>
+        : <FormInfo icon={Check}>Approved straight away, because you are adding it.</FormInfo>)}
+    </FormWindow>
   );
 };
