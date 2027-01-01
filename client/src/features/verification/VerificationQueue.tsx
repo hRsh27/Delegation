@@ -15,6 +15,7 @@ import { WORK_KIND } from '../workPage/workKinds';
 import { SplitView, WorkPage } from '../workPage/WorkPage';
 import { WorkToolbar } from '../workPage/WorkToolbar';
 import { ApprovalHistory } from './ApprovalHistory';
+import { PcQueue } from './pc/PcQueue';
 import { HandInDetail } from './queue/HandInDetail';
 import { Lately } from './queue/Lately';
 import { approveAllAsk, filterWork, groupByTeam, waitingWithHeads, type QueueWork, type QueueWorkKind } from './queue/queueWork';
@@ -65,8 +66,10 @@ const DecidedPage = ({ waitingIds, onLeave }: { waitingIds: ReadonlySet<string>;
   );
 };
 
-/** Everything finished that waits for the last check: checklists, tickets and delegations. */
-export const VerificationQueue = () => {
+/** Everything finished that waits for the last check. A PC has a layout of their own. */
+export const VerificationQueue = () => (useAuth().user?.role === 'PC' ? <PcQueue /> : <WorkQueue />);
+
+const WorkQueue = () => {
   const { user } = useAuth();
   const { params, patch } = useQueueParams();
   const isPhone = useIsPhone();
@@ -113,8 +116,8 @@ export const VerificationQueue = () => {
   const showWaiting = useCallback(() => patch({ view: 'waiting' }), [patch]);
   if (params.view === 'decided') return <DecidedPage waitingIds={new Set(waiting.map((w) => w.id))} onLeave={showWaiting} />;
 
-  // An Approval Manager only has the full scores in one go. An admin and a PC may take everything.
-  const takesAll = user?.role === 'ADMIN' || user?.role === 'PC';
+  // An Approval Manager only has the full scores in one go. An admin may take everything.
+  const takesAll = user?.role === 'ADMIN';
   const atOnce = withHead ? [] : takesAll ? shown : shown.filter(isFullScore);
   const approveLabel = progressText ?? (takesAll ? `Approve all ${atOnce.length}` : `Approve ${atOnce.length} full ${atOnce.length === 1 ? 'score' : 'scores'}`);
   const approveShown = () => void approveAll(atOnce, approveAllAsk(atOnce, kindTab?.noun));
