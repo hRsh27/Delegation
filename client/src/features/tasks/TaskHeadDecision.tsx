@@ -5,6 +5,7 @@ import { useConfirm } from '../../components/confirmDialog/ConfirmDialog';
 import { useAuth } from '../../context/AuthContext';
 import { HeadApprovedBanner } from '../tickets/detail/HeadApprovedBanner';
 import { HeadDecisionPanel } from '../tickets/detail/HeadDecisionPanel';
+import { runsDelegations } from './taskPermissions';
 import { DeclineTaskDialog } from './DeclineTaskDialog';
 import { useApproveTaskAssignmentMutation, useRemoveTaskTeamMutation, useReopenDeclinedTaskMutation } from './hook';
 import { canApproveTaskNow, canDecideOnTask, taskFlowState } from './taskFlow';
@@ -40,18 +41,18 @@ export const TaskHeadDecision = ({ task, departmentName, departments, nameOf, bu
     approverName: a.approver ? a.approver.firstName : undefined,
     mine: leadsDepartment(user, a.departmentId),
   }));
-  const isLeadership = user?.role === 'ADMIN' || user?.role === 'PC';
+  const isLeadership = runsDelegations(user);
   const canDeclineLive = canDecide && headApproved && LIVE_STATUSES.includes(task.status) && (isLeadership || task.userId !== user?.id);
 
   const removableTeams = !declined && LIVE_STATUSES.includes(task.status)
     ? (task.departmentApprovals ?? [])
       .filter((a) => a.departmentId !== task.departmentId)
-      .filter((a) => user?.role === 'ADMIN' || leadsDepartment(user, a.departmentId))
+      .filter((a) => isLeadership || leadsDepartment(user, a.departmentId))
       .map((a) => ({ id: a.departmentId, name: departments?.find((d) => d.id === a.departmentId)?.name ?? 'that team' }))
     : [];
   const removeTeam = async (team: { id: string; name: string }) => {
     const ok = await confirm({
-      title: user?.role === 'ADMIN' ? `Take the ${team.name} team off?` : 'Take your team off this delegation?',
+      title: isLeadership ? `Take the ${team.name} team off?` : 'Take your team off this delegation?',
       description: `Everyone from ${team.name} leaves "${task.title}". The other people carry on and the person who gave it is told.`,
       confirmLabel: 'Take team off',
       variant: 'danger',
@@ -134,7 +135,7 @@ export const TaskHeadDecision = ({ task, departmentName, departments, nameOf, bu
               className="gap-1.5 font-display font-semibold text-danger hover:bg-danger/10 hover:text-danger"
             >
               <UserMinus size={14} aria-hidden="true" />
-              {user?.role === 'ADMIN' ? `Take ${team.name} team off` : 'Take our team off'}
+              {isLeadership ? `Take ${team.name} team off` : 'Take our team off'}
             </Button>
           ))}
         </div>

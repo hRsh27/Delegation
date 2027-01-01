@@ -60,12 +60,12 @@ export const ticketAttachmentService = {
             throw AppError.forbidden("You don't have access to this ticket's attachments");
         }
 
-        if (user.role !== "ADMIN") {
+        if (!isAdminOrPc(user.role)) {
             if (attachment.statusUpdateId) {
                 throw AppError.forbidden("This photo was sent with a status change, so it stays on the ticket's history.");
             }
             if (ticket?.status === "CLOSED") {
-                throw AppError.forbidden("This ticket is closed, so its photos can't be removed. Ask an admin if one has to go.");
+                throw AppError.forbidden("This ticket is closed, so its photos can't be removed. Ask an admin or PC if one has to go.");
             }
         }
 

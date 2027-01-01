@@ -97,7 +97,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
   const canRoute = canEdit && !!role && ROUTING_ROLES.includes(role);
   const canWithdraw = !!fresh && canWithdrawTicket(currentUser, ticket);
   const canRemovePhoto = (a: TicketAttachment) =>
-    role === 'ADMIN' || (canEdit && !a.statusUpdateId);
+    isAdmin || (canEdit && !a.statusUpdateId);
 
   const updateMut = useUpdateTicketMutation();
   const editMut = useUpdateTicketMutation({ inlineError: true });
@@ -317,7 +317,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
           onAddChecklist={canAddChecklist ? () => setAddingChecklist(true) : undefined}
           onMoveDepartment={canMoveDepartment ? () => setMovingDepartment(true) : undefined}
           onDecline={canDecline ? () => setDeclining(true) : undefined}
-          onDelete={role === 'ADMIN' ? () => void handleDelete() : undefined}
+          onDelete={isAdmin ? () => void handleDelete() : undefined}
           isBusy={deleteMut.isPending}
         />
         )}

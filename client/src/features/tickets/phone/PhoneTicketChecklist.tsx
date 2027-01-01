@@ -13,7 +13,7 @@ export const PhoneTicketChecklist = ({ checklist, ticketId, assigneeId }: { chec
       title={checklist.title}
       items={checklist.items}
       canWork={(item) => isAdmin || (!!user && (item.assigneeId ?? assigneeId) === user.id)}
-      onDelete={user?.role === 'ADMIN' ? () => remove.mutate(checklist.id) : undefined}
+      onDelete={isAdmin ? () => remove.mutate(checklist.id) : undefined}
       isDeleting={remove.isPending}
       renderItem={(item, canWork) => <TicketChecklistItemRow key={item.id} asRow item={item} ticketId={ticketId} isAdmin={isAdmin} canWork={canWork} />}
     />

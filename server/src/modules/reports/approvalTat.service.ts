@@ -91,7 +91,7 @@ export const approvalTatService = {
             db
                 .select({ submittedAt: tasks.submittedAt, verifiedAt: tasks.verifiedAt })
                 .from(tasks)
-                .where(and(isNull(tasks.deletedAt), isNotNull(tasks.submittedAt), gte(tasks.submittedAt, from), lt(tasks.submittedAt, to), taskDept)),
+                .where(and(isNull(tasks.deletedAt), isNotNull(tasks.submittedAt), eq(tasks.withinTeam, false), gte(tasks.submittedAt, from), lt(tasks.submittedAt, to), taskDept)),
             db
                 .select({ ticketId: ticketStatusUpdates.ticketId, submittedAt: ticketStatusUpdates.createdAt, verifiedAt: tickets.verifiedAt })
                 .from(ticketStatusUpdates)
@@ -158,7 +158,7 @@ export const approvalTatService = {
             db
                 .select({ submittedAt: tasks.submittedAt, verifiedAt: tasks.verifiedAt })
                 .from(tasks)
-                .where(and(isNull(tasks.deletedAt), isNotNull(tasks.submittedAt), gte(tasks.submittedAt, from), lt(tasks.submittedAt, to), taskDept)),
+                .where(and(isNull(tasks.deletedAt), isNotNull(tasks.submittedAt), eq(tasks.withinTeam, false), gte(tasks.submittedAt, from), lt(tasks.submittedAt, to), taskDept)),
             db
                 .select({ ticketId: ticketStatusUpdates.ticketId, submittedAt: ticketStatusUpdates.createdAt, verifiedAt: tickets.verifiedAt })
                 .from(ticketStatusUpdates)

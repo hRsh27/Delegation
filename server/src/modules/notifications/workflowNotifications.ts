@@ -116,6 +116,15 @@ export const notifyTaskReopenedByRaiser = async (task: { _id: string; title: str
     taskId: task._id,
   });
 
+/** Work between teammates closes as soon as it is done, so the one who gave it is told they can still send it back. */
+export const notifyTeamWorkDone = async (task: { _id: string; title: string; userId: string }, remark: string, actorId: string) =>
+  notifyMany(task.userId === actorId ? [] : [task.userId], {
+    type: 'TASK_APPROVED',
+    title: 'Work you gave is done',
+    message: `"${task.title}" is done: ${remark} Reopen it if something is not right.`,
+    taskId: task._id,
+  });
+
 export const notifyApprovalEscalation = async (entity: { _id: string; title: string }, kind: 'TICKET' | 'TASK', hoursWaiting: number) => {
   const recipientIds = await activeEscalationIds();
   const idField = kind === 'TICKET' ? { ticketId: entity._id } : { taskId: entity._id };

@@ -75,7 +75,6 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
   const navigate = useNavigate();
   const confirm = useConfirm();
   const isVerifier = user?.role === 'PC' || user?.role === 'ADMIN';
-  const canSaveDraft = user?.role !== 'PC';
   const ownScopeOnly = !!user && OWN_SCOPE_ROLES.includes(user.role);
   const startsOnOwnDepartment = ownScopeOnly || (user?.role === 'MANAGER' || user?.role === 'SENIOR');
   const mutation = useCreateTaskWithAttachmentsMutation();
@@ -200,7 +199,9 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
 
   const involvedDepartmentIds = [...new Set([departmentId, ...assigneeIds.map(userDepartmentOf)].filter((id): id is string => !!id))];
   const approvalDepartmentIds = involvedDepartmentIds.filter((id) => !leadsDepartment(user, id) && (!headDepartmentIds || headDepartmentIds.has(id)));
-  const needsHeadOk = approvalDepartmentIds.length > 0 && !saveAsDraft;
+  // Teammates hand work to each other without approval.
+  const betweenTeammates = ownScopeOnly && namedPeople.some((id) => id !== user?.id);
+  const needsHeadOk = approvalDepartmentIds.length > 0 && !saveAsDraft && !betweenTeammates;
   const approvalDepartmentNames = approvalDepartmentIds.map((id) => departments?.find((d) => d.id === id)?.name).filter((n): n is string => !!n);
   const approvalNamesLabel = approvalDepartmentNames.length > 1
     ? `${approvalDepartmentNames.slice(0, -1).join(', ')} and ${approvalDepartmentNames[approvalDepartmentNames.length - 1]}`
@@ -347,7 +348,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
         labels={{ tags: tags ?? [], ids: tagIds, onChange: setTagIds, canCreate: isVerifier }}
         status={mutation.isError || submitCount > 0 ? statusLine : null}
         busy={isCreateBusy ? 'create' : isDraftBusy ? 'draft' : null}
-        onSaveDraft={canSaveDraft ? () => setSaveAsDraft(true) : null}
+        onSaveDraft={() => setSaveAsDraft(true)}
         onCreate={() => setSaveAsDraft(false)}
       >
         {departmentForm}
@@ -371,25 +372,23 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full gap-3">
           <div className="min-w-0 sm:flex-1">{statusLine}</div>
 
-          <div className={`grid ${canSaveDraft ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-1'} sm:flex sm:items-center sm:justify-end gap-2 sm:gap-3 shrink-0`}>
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] sm:flex sm:items-center sm:justify-end gap-2 sm:gap-3 shrink-0">
             <Button type="button" variant="outline" size="sm" onClick={() => void cancel()} disabled={isBusy} className="hidden sm:inline-flex font-display">
               Cancel
             </Button>
-            {canSaveDraft && (
-              <Button
-                type="submit"
-                form="task-form"
-                variant="outline"
-                size="sm"
-                onClick={() => setSaveAsDraft(true)}
-                disabled={isBusy}
-                isLoading={isDraftBusy}
-                className="font-display"
-              >
-                {!isDraftBusy && <FileEdit size={14} strokeWidth={2.5} />}
-                {isDraftBusy ? 'Saving…' : 'Save draft'}
-              </Button>
-            )}
+            <Button
+              type="submit"
+              form="task-form"
+              variant="outline"
+              size="sm"
+              onClick={() => setSaveAsDraft(true)}
+              disabled={isBusy}
+              isLoading={isDraftBusy}
+              className="font-display"
+            >
+              {!isDraftBusy && <FileEdit size={14} strokeWidth={2.5} />}
+              {isDraftBusy ? 'Saving…' : 'Save draft'}
+            </Button>
             <Button
               type="submit"
               form="task-form"

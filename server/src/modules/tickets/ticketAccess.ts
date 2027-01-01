@@ -7,7 +7,7 @@ import {
 import { eq, and, or, inArray } from "drizzle-orm"
 import { AppError } from "../../utils/AppError.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
-import { canApproveAtStage, type ApprovalStage } from "./ticketApproval.js"
+import { approvesOwnWork, canApproveAtStage, type ApprovalStage } from "./ticketApproval.js"
 import { isAdminOrPc, isDepartmentHeadRole, isOwnScopeRole, leadsDepartment, ledDepartmentIds } from "../../utils/roles.js"
 import { CLAIM_POOL, type TicketRow } from "./ticketShared.js"
 import { reviewerTicketIds } from "./ticketRelations.js"
@@ -54,7 +54,7 @@ export const assertCanVerify = async (
   ticket: { id: string; departmentId: string | null; assigneeId: string | null; userId: string; approvalStage: ApprovalStage | null },
   user: AccessTokenPayload,
 ) => {
-  if (user.role !== "ADMIN" && ticket.assigneeId === user.sub) {
+  if (!approvesOwnWork(user) && ticket.assigneeId === user.sub) {
     throw AppError.forbidden("You can't approve a ticket assigned to you. Someone else has to review it.")
   }
   const stage: ApprovalStage = "PC"

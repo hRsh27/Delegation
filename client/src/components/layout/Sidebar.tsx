@@ -278,9 +278,8 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
         children: [
           ...(seesSmartDelegations ? [SMART_DELEGATIONS_CHILD] : []),
           ...(isPC ? [PENDING_APPROVALS_CHILD] : []),
-          ...(isPC ? [] : TASK_CHILDREN),
-          ...(isPC || isAdmin ? [TEAM_DELEGATIONS_CHILD] : []),
-          ...(isAdmin ? [ARCHIVED_DELEGATIONS_CHILD] : []),
+          ...TASK_CHILDREN,
+          ...(isPC || isAdmin ? [TEAM_DELEGATIONS_CHILD, ARCHIVED_DELEGATIONS_CHILD] : []),
         ],
       };
     }

@@ -1,10 +1,11 @@
 import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
 import { scheduleJob } from '../utils/jobTracker.js';
 import { db } from '../config/db.js';
-import { tasks, taskAdditionalAssignees, taskDepartmentApprovals } from '../db/schema/index.js';
+import { tasks, taskAdditionalAssignees } from '../db/schema/index.js';
 import { auditService } from '../modules/audit/audit.service.js';
 import { emitTaskEvent } from '../sockets/taskEvent.js';
 import { notificationService, notifySafely } from '../modules/notifications/notification.service.js';
+import { dropPendingCompletion } from '../modules/tasks/taskDepartmentApprovals.js';
 import { dropTaskSummaries } from '../modules/tasks/taskReports.js';
 import { settingsService } from '../modules/settings/settings.service.js';
 import { autoApproveCutoff, autoApproveHoursFrom, autoApproveNote, hourCount } from './autoCloseRules.js';
@@ -47,9 +48,7 @@ export const closeStaleTaskApprovals = async (now: Date = new Date(), hours: num
         isNull(tasks.deletedAt),
       ));
       if (result.affectedRows === 0) return false;
-      await tx.update(taskDepartmentApprovals)
-        .set({ completionStatus: 'none' })
-        .where(and(eq(taskDepartmentApprovals.taskId, task.id), eq(taskDepartmentApprovals.completionStatus, 'pending')));
+      await dropPendingCompletion(tx, task.id);
       return true;
     });
     if (!done) continue;

@@ -10,6 +10,7 @@ export interface TaskMove { task: Task; toStatus: Task['status'] }
 
 const movedText = ({ task, toStatus }: TaskMove) => {
   if (task.status === 'done') return 'Delegation reopened';
+  if (toStatus === 'done') return 'Marked completed';
   return toStatus === 'pending_approval' ? 'Marked completed, waiting for approval' : `Moved to ${STATUS_LABEL[toStatus]}`;
 };
 

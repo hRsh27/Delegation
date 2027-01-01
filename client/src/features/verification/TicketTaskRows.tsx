@@ -5,6 +5,7 @@ import { Check, CornerUpLeft, TicketPlus, ShieldCheck, Ticket as TicketIcon, Che
 import { Collapse, DepartmentChip, IconChip, PriorityChip, SmoothShow, RollingCount } from '../../components';
 import { DecisionButtons, MoreButton } from '../../components/detailActions';
 import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WorkPill, type WorkPillTone } from '../../components/workCard';
+import { runsDelegations } from '../tasks/taskPermissions';
 import { taskCode } from '../tasks/taskDisplay';
 import { ROW_LINK, ROW_META, ROW_SURFACE, ROW_TITLE, WaitingTag } from './rowParts';
 import { CorrectionDialog } from './CorrectionDialog';
@@ -417,7 +418,7 @@ const asEvidence = (list: { id: string; url: string; mimeType: string; originalF
   list.map((a) => ({ id: a.id, url: a.url, mimeType: a.mimeType, name: a.originalFilename }));
 
 export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false, asCard = false, showHeadStage = true }: { ticket: Ticket } & DecisionProps & SelectableProps & CardProps) {
-  const { user: signedIn } = useAuth();
+  const runsEverything = runsDelegations(useAuth().user);
   const [expanded, setExpanded] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
   const ticketCorrections = useMemo(() => previewCorrectionItems(flatItems(ticket.checklists)), [ticket.checklists]);
@@ -471,7 +472,7 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
         )}
         onOpen={() => setShowDetail(true)}
         onApprove={() => onApprove(ticket.id, ticket.title)}
-        approveLabel={ticket.approvalStage === 'HOD' && ticket.departmentId ? (signedIn?.role === 'ADMIN' ? 'Approve now' : 'Approve, send to PC') : 'Approve'}
+        approveLabel={ticket.approvalStage === 'HOD' && ticket.departmentId ? (runsEverything ? 'Approve now' : 'Approve, send to PC') : 'Approve'}
         onSendBack={(text, correction) => onSendBack(ticket.id, ticket.title, text, correction)}
         rowId={ticket.id}
         correctionItems={ticketCorrections}
@@ -486,7 +487,7 @@ export const TicketRow = memo(function TicketRow({ ticket, now, departmentName, 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 export const TaskRow = memo(function TaskRow({ task, now, departmentName, raisedByName, onApprove, onSendBack, selected = false, onToggleSelect, compact = false, asCard = false, showHeadStage = true }: { task: Task } & DecisionProps & SelectableProps & CardProps) {
-  const { user: signedIn } = useAuth();
+  const runsEverything = runsDelegations(useAuth().user);
   const [expanded, setExpanded] = useState(false);
   const [warmed, setWarmed] = useState(false);
   const { data: fullTask, isPending: isDetailPending } = useTaskQuery(task.id, expanded || warmed);
@@ -547,7 +548,7 @@ export const TaskRow = memo(function TaskRow({ task, now, departmentName, raised
         )}
         onOpen={() => setShowDetail(true)}
         onApprove={() => onApprove(task.id, task.title)}
-        approveLabel={task.approvalStage === 'HOD' && task.departmentId ? (signedIn?.role === 'ADMIN' ? 'Approve now (skips the head)' : headsStillWaiting(task) > 1 ? 'Approve for my department' : 'Approve, send to PC') : 'Approve'}
+        approveLabel={task.approvalStage === 'HOD' && task.departmentId ? (runsEverything ? 'Approve now (skips the head)' : headsStillWaiting(task) > 1 ? 'Approve for my department' : 'Approve, send to PC') : 'Approve'}
         onSendBack={(text, correction) => onSendBack(task.id, task.title, text, correction)}
         rowId={task.id}
         correctionItems={taskCorrections}

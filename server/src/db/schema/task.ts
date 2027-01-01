@@ -133,6 +133,8 @@ export const tasks = mysqlTable(
     headReminderSentAt: datetime('headReminderSentAt', { mode: 'date' }),
     headEscalatedAt: datetime('headEscalatedAt', { mode: 'date' }),
     awaitingHeadApproval: boolean('awaitingHeadApproval').notNull().default(false),
+    /** Given by someone to a teammate: it starts and closes without anyone's approval. */
+    withinTeam: boolean('withinTeam').notNull().default(false),
     assignmentApprovedBy: varchar('assignmentApprovedBy', { length: 191 }).references(() => users.id),
     assignmentApprovedAt: datetime('assignmentApprovedAt', { mode: 'date' }),
     declinedAt: datetime('declinedAt', { mode: 'date' }),

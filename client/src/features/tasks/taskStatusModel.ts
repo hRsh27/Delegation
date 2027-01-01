@@ -34,19 +34,22 @@ export const isBackwardMove = (from: Status, to: Status): boolean => {
 
 export const FRONT_LINE_BACK_MESSAGE = 'Moving a delegation back is done by the person who reviews it. Ask your department head, or use Put on hold if the work has stopped.';
 
-export const isMoveBlocked = (from: Status, to: Status, frontLine = false): boolean =>
+/** Where finished work goes: to whoever approves it, or straight to done between teammates. */
+export const handInStatus = (task: Pick<Task, 'withinTeam'>): Status => (task.withinTeam ? 'done' : 'pending_approval');
+
+export const isMoveBlocked = ({ status: from, withinTeam }: Pick<Task, 'status' | 'withinTeam'>, to: Status, frontLine = false): boolean =>
   (frontLine && isBackwardMove(from, to))
   || to === from
-  || to === 'done'
-  || (to === 'pending_approval' && from !== 'in_progress')
+  || ((to === 'done' || to === 'pending_approval') && (from !== 'in_progress' || to !== handInStatus({ withinTeam })))
   || (to === 'on_hold' && !CAN_HOLD.includes(from))
   || (from === 'on_hold' && to !== 'in_progress');
 
-export type MoveKind = 'review' | 'hold' | 'reopen' | 'back' | 'quick';
+export type MoveKind = 'review' | 'finish' | 'hold' | 'reopen' | 'back' | 'quick';
 
 export const moveKindOf = (from: Status, to: Status): MoveKind =>
   (from === 'done' && 'reopen')
   || (to === 'pending_approval' && 'review')
+  || (to === 'done' && 'finish')
   || (to === 'on_hold' && 'hold')
   || (BACK_STATUS[from] === to && 'back')
   || 'quick';
@@ -79,9 +82,9 @@ export interface WaitingLine {
   due: { text: string; overdue: boolean } | null;
 }
 
-/** The update that handed the work in. A head's approval also lands on "pending_approval", but it is not the team's own note. */
+/** The update that handed the work in. A head's approval also lands on "pending_approval", but it is not the team's own note. Between teammates it goes straight to done. */
 export const handInOf = (task: Pick<Task, 'statusUpdates'>) =>
-  (task.statusUpdates ?? []).find((u) => u.toStatus === 'pending_approval' && u.fromStatus !== 'pending_approval') ?? null;
+  (task.statusUpdates ?? []).find((u) => u.toStatus === 'pending_approval' ? u.fromStatus !== 'pending_approval' : u.toStatus === 'done' && u.fromStatus === 'in_progress') ?? null;
 
 /** The move that put it on hold, while it still is. */
 export const holdOf = (task: Pick<Task, 'status' | 'statusUpdates'>) =>
@@ -130,7 +133,7 @@ export const waitingLine = (
     }
     default: {
       const by = nameOf(task.verifiedBy);
-      who = by ? `Approved by ${by}` : 'Approved and closed';
+      who = by ? `Approved by ${by}` : task.withinTeam ? 'Done' : 'Approved and closed';
     }
   }
 
