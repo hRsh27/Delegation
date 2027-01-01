@@ -14,6 +14,8 @@ export const keyFromDay = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export const monthText = (d: Date) => MONTH.format(d);
+/** "January 2027" */
+export const monthYearText = (d: Date) => `${LONG_MONTH.format(d)} ${d.getFullYear()}`;
 export const weekdayText = (d: Date) => WEEKDAY.format(d);
 
 /** "Mon 4 Jan" */

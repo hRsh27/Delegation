@@ -1,6 +1,5 @@
 const DAY_MS = 86_400_000;
 
-
 export const asUtc = (date: string) => new Date(`${date}T00:00:00Z`);
 const utcKey = (d: Date) => d.toISOString().slice(0, 10);
 const dayNumber = (date: string) => asUtc(date).getTime() / DAY_MS;

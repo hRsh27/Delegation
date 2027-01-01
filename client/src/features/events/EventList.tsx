@@ -1,223 +1,131 @@
-import { useCallback, useEffect, useMemo, useState, lazy, Suspense, type ComponentType } from 'react';
+import { useMemo, useState } from 'react';
+import { Check, Plus, Search } from 'lucide-react';
 import { useSearchParams } from 'react-router';
-import { preloadWhenIdle } from '../../lib/preloadWhenIdle';
-import { CalendarClock, Plus } from 'lucide-react';
-import { COMPACT_GRID, CompactCardSkeleton, InlineError, EmptyState, Fab, SearchField, SelectDropdown, ViewToggle, useConfirm } from '../../components';
-import { CreateButton } from '../../components/createButton';
-import { useAuth } from '@/context/AuthContext';
-import { useEventsQuery, useDeleteEventMutation } from './hook';
-import {
-  EVENT_STATUS_EMPTY,
-  EVENT_STATUS_ITEMS,
-  EVENT_STATUS_KEYS,
-  EVENT_STATUS_MATCH,
-  EVENT_TYPE_FILTER_KEYS,
-  EVENT_TYPE_FILTER_OPTIONS,
-  EVENT_TYPE_LABELS,
-  EVENT_VIEW_KEYS,
-  EVENT_VIEW_TABS,
-  buildEventClock,
-  type EventStatus,
-  type EventView,
-} from './eventDisplay';
-import { readOneOf } from '../../lib/useUrlSync';
-import { EventCards, EventRows, EventTable, type EventViewProps } from './EventViews';
-import { StatusFigureStats } from '../dashboard/StatusFigureStats';
-import type { Event } from '@/api/events';
-import { useViewSwap } from '@/lib/useViewSwap';
-import { RollingCount } from '../../components/rollingCount';
+import type { Event } from '../../api/events';
+import { Button, Fab, InlineError, TabSlide, useConfirm } from '../../components';
+import { useAuth } from '../../context/AuthContext';
+import { useSharedNow } from '../../lib/useSharedNow';
+import { PhoneCountPills } from '../tasks/phone/PhoneCountPills';
+import { PhoneEmpty } from '../tasks/phone/PhoneEmpty';
+import { PhoneListSection, PhoneListSkeleton } from '../tasks/phone/PhoneListRow';
+import { useOpenRecord } from '../workPage/useOpenRecord';
+import { SplitView, WorkPage } from '../workPage/WorkPage';
+import { WorkToolbar } from '../workPage/WorkToolbar';
+import { EventDetail } from './EventDetail';
+import { EventForm } from './EventForm';
+import { EventRow } from './EventRow';
+import { EVENT_TABS, EVENT_TYPE_PILLS, groupComing, groupPast, type EventTab, type EventTypeFilter } from './eventDisplay';
+import { useDeleteEventMutation, useEventsQuery } from './hook';
 
-const loadEventForm = () => import('./EventForm');
-const EventForm = lazy(() =>
-  loadEventForm().then(module => ({ default: module.EventForm }))
-);
-
-const VIEW_COMPONENT: Record<EventView, ComponentType<EventViewProps>> = {
-  cards: EventCards,
-  list: EventRows,
-  table: EventTable,
-};
+const NO_EVENTS: Event[] = [];
 
 export const EventList = () => {
-  useEffect(() => preloadWhenIdle(loadEventForm), []);
   const { user } = useAuth();
   const canManage = user?.role === 'ADMIN' || user?.role === 'PC';
   const confirm = useConfirm();
+  const now = useSharedNow();
 
-  const [searchParams, setSearchParams] = useSearchParams();
-  const status = readOneOf(searchParams, 'status', EVENT_STATUS_KEYS);
-  const view = readOneOf(searchParams, 'view', EVENT_VIEW_KEYS) ?? 'cards';
-  const typeFilter = readOneOf(searchParams, 'type', EVENT_TYPE_FILTER_KEYS) ?? 'ALL';
-  const search = searchParams.get('q') ?? '';
+  const [params, setParams] = useSearchParams();
+  const tab: EventTab = params.get('tab') === 'past' ? 'past' : 'coming';
+  const [type, setType] = useState<EventTypeFilter>('ALL');
+  const [search, setSearch] = useState('');
+  const [form, setForm] = useState<Event | 'new' | null>(null);
 
-  const setParam = useCallback((key: string, value: string | null) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (value) next.set(key, value);
-      else next.delete(key);
-      return next;
-    }, { replace: true });
-  }, [setSearchParams]);
+  const { data = NO_EVENTS, isPending, isError, refetch } = useEventsQuery();
+  const { mutate: deleteEvent } = useDeleteEventMutation();
 
-  const [showForm, setShowForm] = useState(false);
-  const [editingEvent, setEditingEvent] = useState<Event | null>(null);
-
-  const { data: events = [], isPending, isError, refetch } = useEventsQuery();
-  const { mutate: deleteEvent, isPending: deleting, variables: deletingVars } = useDeleteEventMutation();
-
-  const [now] = useState(() => Date.now());
-  const { stageRef, swapView } = useViewSwap(view, (next) => setParam('view', next === 'cards' ? null : next));
-
-  const { counts, upcoming, past } = useMemo(() => {
-    const clock = buildEventClock(now);
+  const { groups, counts, hasAny } = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    const tally: Record<EventStatus, number> = { upcoming: 0, today: 0, week: 0, past: 0 };
-    const timed = events.map((e) => ({ e, at: new Date(e.eventDate).getTime() }));
-    for (const { at } of timed) {
-      for (const key of EVENT_STATUS_KEYS) if (EVENT_STATUS_MATCH[key](at, clock)) tally[key]++;
+    const group = tab === 'past' ? groupPast : groupComing;
+    const found = needle ? data.filter((e) => `${e.title} ${e.description ?? ''}`.toLowerCase().includes(needle)) : data;
+    const shown = group(found, now);
+    const tally: Record<EventTypeFilter, number> = { ALL: 0, DEADLINE: 0, ANNOUNCEMENT: 0, BROADCAST: 0 };
+    for (const event of shown.flatMap((g) => g.events)) {
+      tally.ALL += 1;
+      tally[event.type] += 1;
     }
-    const shown = timed.filter(({ e, at }) =>
-      (typeFilter === 'ALL' || e.type === typeFilter) &&
-      (!status || EVENT_STATUS_MATCH[status](at, clock)) &&
-      (!needle || e.title.toLowerCase().includes(needle) || (e.description ?? '').toLowerCase().includes(needle)),
-    );
     return {
+      groups: type === 'ALL' ? shown : shown.map((g) => ({ ...g, events: g.events.filter((e) => e.type === type) })).filter((g) => g.events.length > 0),
       counts: tally,
-      upcoming: shown.filter((x) => x.at >= now).sort((a, b) => a.at - b.at).map((x) => x.e),
-      past: shown.filter((x) => x.at < now).sort((a, b) => b.at - a.at).map((x) => x.e),
+      hasAny: group(data, now).length > 0,
     };
-  }, [events, status, typeFilter, search, now]);
+  }, [data, now, search, tab, type]);
+
+  const { record, selectedId, open, close } = useOpenRecord(groups.flatMap((g) => g.events), params.get('open'));
+
+  const switchTab = (next: EventTab) => {
+    close();
+    setType('ALL');
+    setParams(next === 'past' ? { tab: next } : {}, { replace: true });
+  };
 
   const clearFilters = () => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.delete('status');
-      next.delete('type');
-      next.delete('q');
-      return next;
-    }, { replace: true });
+    setType('ALL');
+    setSearch('');
   };
 
-  const openForm = () => setShowForm(true);
-  const closeForm = () => {
-    setShowForm(false);
-    setEditingEvent(null);
-  };
-
-  const askDelete = useCallback(async (event: Event) => {
+  const askDelete = async (event: Event) => {
     const ok = await confirm({
-      title: `Delete "${event.title}"?`,
-      description: 'It disappears from the calendar for everyone. This cannot be undone.',
+      title: 'Delete this event?',
+      description: `${event.title} goes away from the calendar for everyone. This cannot be undone.`,
       confirmLabel: 'Delete',
+      cancelLabel: 'Keep it',
       variant: 'danger',
+      plain: true,
     });
-    if (ok) deleteEvent(event.id);
-  }, [confirm, deleteEvent]);
-
-  const ViewComponent = VIEW_COMPONENT[view];
-  const deletingId = deleting ? deletingVars : undefined;
-
-  const renderGroup = (title: string, list: Event[], isPast: boolean) =>
-    list.length > 0 && (
-      <section aria-label={title} className="flex flex-col gap-3">
-        <h2 className="flex items-center gap-2 t-card font-display font-bold text-text">
-          {title}
-          <span className="t-meta font-semibold tabular-nums text-text-muted"><RollingCount value={list.length} /></span>
-        </h2>
-        <ViewComponent items={list} isPast={isPast} canManage={canManage} deletingId={deletingId} onEdit={setEditingEvent} onDelete={askDelete} />
-      </section>
-    );
-
-  const renderContent = () => {
-    if (isPending) return <EventListSkeleton />;
-
-    if (isError) return <InlineError message="Couldn't load events. Check your connection and try again." onRetry={() => void refetch()} />;
-
-    if (events.length === 0) {
-      return (
-        <EmptyState
-          icon={CalendarClock}
-          title="No events yet"
-          description={canManage ? 'Add a deadline, announcement or broadcast and it shows up here and on the calendar.' : 'Deadlines, announcements and broadcasts show up here once someone adds one.'}
-          action={canManage ? { label: 'New event', onClick: openForm, desktopOnly: true } : undefined}
-        />
-      );
-    }
-
-    if (upcoming.length === 0 && past.length === 0) {
-      const title = (status && EVENT_STATUS_EMPTY[status]) || (typeFilter !== 'ALL' && `No ${EVENT_TYPE_LABELS[typeFilter].toLowerCase()}s`) || 'No matching events';
-      return (
-        <EmptyState
-          icon={CalendarClock}
-          title={title}
-          description="Clear the filters to see every event."
-          action={{ label: 'Clear filters', onClick: clearFilters }}
-        />
-      );
-    }
-
-    return (
-      <div className="flex flex-col gap-6">
-        {renderGroup('Coming up', upcoming, false)}
-        {renderGroup('Past', past, true)}
-      </div>
-    );
+    if (ok) deleteEvent(event.id, { onSuccess: close });
   };
 
-  const activeModal = showForm || editingEvent;
+  const isReady = !isPending && !isError;
+  const addNew = () => setForm('new');
 
   return (
-    <div className="mx-auto flex w-full max-w-(--container-width) flex-col gap-3 pt-2.5 sm:gap-4">
-      <h1 className="sr-only">Events</h1>
-
-      <StatusFigureStats
-        label="Events summary"
-        items={EVENT_STATUS_ITEMS}
-        counts={counts}
-        active={status}
-        onToggle={(key) => setParam('status', status === key ? null : key)}
-        isLoading={isPending}
-        error={isError}
-        onRetry={() => void refetch()}
+    <WorkPage title="Events">
+      <WorkToolbar
+        scope={{ value: tab, onChange: switchTab, tabs: EVENT_TABS }}
+        search={{ value: search, onChange: setSearch, label: 'Search events by title or details', placeholder: 'Search events' }}
+        primary={canManage ? { label: 'New event', onClick: addNew } : undefined}
       />
 
-      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-x-3">
-        <SearchField
-          value={search}
-          onChange={(v) => setParam('q', v)}
-          label="Search events by title or description"
-          placeholder="Search events"
-          className="min-w-0 flex-1 sm:basis-44 lg:max-w-xs"
-        />
-        <div className="w-36 shrink-0 sm:w-40">
-          <SelectDropdown
-            value={typeFilter}
-            onChange={(v) => setParam('type', v === 'ALL' ? null : v)}
-            options={EVENT_TYPE_FILTER_OPTIONS}
-            aria-label="Filter events by type"
+      <SplitView
+        side={record && (
+          <EventDetail
+            key={record.id}
+            event={record}
+            now={now}
+            onEdit={canManage ? () => setForm(record) : undefined}
+            onDelete={canManage ? () => void askDelete(record) : undefined}
+            onLeave={close}
           />
-        </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:hidden">
-          <ViewToggle iconOnly tabs={EVENT_VIEW_TABS} value={view} onChange={swapView} storageKey={`view:events:${user?.id ?? 'anon'}`} />
-          {canManage && <CreateButton label="New event" onClick={openForm} className="hidden md:inline-flex" />}
-        </div>
-      </div>
+        )}
+      >
+        {isReady && hasAny && <PhoneCountPills fit label="Show events" items={EVENT_TYPE_PILLS} counts={counts} countsReady active={type} onPick={setType} />}
+        {isPending && <PhoneListSkeleton label="Loading events" />}
+        {isError && <InlineError message="We couldn't load the events. Check your connection and try again." onRetry={() => void refetch()} />}
+        {isReady && !hasAny && (
+          tab === 'past'
+            ? <PhoneEmpty icon={Check} title="Nothing here yet" text="Events move here once their time has passed." />
+            : <PhoneEmpty icon={Check} tone="done" title="Nothing coming up" text="Notices and deadlines for everyone will show here." />
+        )}
+        {isReady && hasAny && groups.length === 0 && (
+          <PhoneEmpty icon={Search} title="No event matches" text="Try another word or type.">
+            <Button variant="outline" onClick={clearFilters} className="mt-3 font-display">Clear search and filters</Button>
+          </PhoneEmpty>
+        )}
 
-      <div ref={stageRef} className="relative flex flex-col gap-3">{renderContent()}</div>
+        <TabSlide at={EVENT_TABS.findIndex((t) => t.value === tab)} className="flex flex-col gap-4">
+          {groups.map(({ title, events }) => (
+            <PhoneListSection key={title} title={title} count={events.length}>
+              {events.map((event) => (
+                <EventRow key={event.id} event={event} timeOnly={title === 'Today'} selected={event.id === selectedId} onOpen={open} />
+              ))}
+            </PhoneListSection>
+          ))}
+        </TabSlide>
+      </SplitView>
 
-      {canManage && <Fab actions={[{ key: 'new', label: 'New event', icon: Plus, onClick: openForm }]} />}
-
-      {activeModal && (
-        <Suspense fallback={null}>
-          <EventForm onClose={closeForm} event={editingEvent ?? undefined} />
-        </Suspense>
-      )}
-    </div>
+      {canManage && <Fab actions={[{ key: 'new', label: 'New event', icon: Plus, onClick: addNew }]} />}
+      {form && <EventForm event={form === 'new' ? undefined : form} onClose={() => setForm(null)} />}
+    </WorkPage>
   );
 };
-
-const EventListSkeleton = () => (
-  <div className={COMPACT_GRID} role="status" aria-label="Loading events">
-    {Array.from({ length: 3 }, (_, i) => <CompactCardSkeleton key={i} square facts={2} score={false} footer={false} />)}
-  </div>
-);

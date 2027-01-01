@@ -12,9 +12,15 @@ export const WorkPage = ({ title, children }: { title: string; children: ReactNo
   </div>
 );
 
+const SIDE_WIDTH = {
+  narrow: 'xl:grid-cols-[minmax(0,1fr)_21.25rem]',
+  normal: 'xl:grid-cols-[minmax(0,1fr)_25rem]',
+  wide: 'xl:grid-cols-[minmax(0,1fr)_27rem]',
+};
+
 /** The list, with the open record and its neighbours beside it where there is room. */
-export const SplitView = ({ side, wideSide = false, children }: { side: ReactNode; wideSide?: boolean; children: ReactNode }) => (
-  <div className={cn('flex flex-col gap-4 xl:grid xl:items-start xl:gap-6', wideSide ? 'xl:grid-cols-[minmax(0,1fr)_27rem]' : 'xl:grid-cols-[minmax(0,1fr)_25rem]')}>
+export const SplitView = ({ side, sideWidth = 'normal', children }: { side: ReactNode; sideWidth?: keyof typeof SIDE_WIDTH; children: ReactNode }) => (
+  <div className={cn('flex flex-col gap-4 xl:grid xl:items-start xl:gap-6', SIDE_WIDTH[sideWidth])}>
     <div className="flex min-w-0 flex-col gap-4">{children}</div>
     <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4">{side}</div>
   </div>

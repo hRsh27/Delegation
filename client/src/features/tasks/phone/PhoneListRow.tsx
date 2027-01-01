@@ -22,12 +22,14 @@ interface PhoneListRowProps {
   selected?: boolean;
   /** Short words in a column of their own on a wide screen. A phone says them under the line. */
   note?: ReactNode;
+  /** A date and time in a column of its own on a wide screen. On a phone the row's line says it. */
+  when?: ReactNode;
   /** Who has it and when it is due. */
   children: ReactNode;
 }
 
 /** One piece of work in a phone list: whose it is, what it is, and the next step. */
-export const PhoneListRow = ({ id, title, avatar, onOpen, action, buttons, extra, selected = false, note, children }: PhoneListRowProps) => (
+export const PhoneListRow = ({ id, title, avatar, onOpen, action, buttons, extra, selected = false, note, when, children }: PhoneListRowProps) => (
   <li className={cn(PHONE_ROW_CLASS, 'transition-colors duration-150 ease-out', selected && 'bg-primary-500/10 dark:bg-primary-500/20', buttons && 'max-sm:flex-col max-sm:items-stretch')}>
     <button
       type="button"
@@ -43,6 +45,7 @@ export const PhoneListRow = ({ id, title, avatar, onOpen, action, buttons, extra
         {extra}
       </span>
       {note && <span className="w-24 shrink-0 truncate text-sm text-text-muted max-sm:hidden">{note}</span>}
+      {when && <span className="w-44 shrink-0 text-sm font-medium tabular-nums text-text max-sm:hidden">{when}</span>}
       {!action && <ChevronRight size={16} className={cn('mr-3 shrink-0 text-text-light', buttons && 'sm:hidden')} aria-hidden="true" />}
     </button>
     {action && (

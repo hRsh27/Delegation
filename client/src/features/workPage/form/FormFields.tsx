@@ -1,7 +1,7 @@
 import { Children, useId, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Combobox, DatePicker, DateRangePicker, Input, Textarea, type ComboboxOption, type DateRangeValue } from '../../../components';
+import { Combobox, DatePicker, DateRangePicker, Input, Textarea, TimePicker, type ComboboxOption, type DateRangeValue } from '../../../components';
 import { clockText, dayText } from '../../../lib/dayText';
 import { haptic } from '../../../lib/haptics';
 import { useIsPhone } from '../../../lib/useMediaQuery';
@@ -144,6 +144,36 @@ export const FormDate = ({ label, value, onChange, optional, placeholder, minDat
   return (
     <FormBlock label={label} optional={optional}>
       <DatePicker value={value} onChange={onChange} minDate={minDate} disabled={disabled} showTime={showTime} placeholder={placeholder ?? 'Choose'} />
+    </FormBlock>
+  );
+};
+
+const USUAL_TIMES = ['09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
+
+interface FormTimeProps {
+  label: string;
+  /** A 24-hour time such as "18:30", or an empty string. */
+  value: string;
+  onChange: (value: string) => void;
+}
+
+export const FormTime = ({ label, value, onChange }: FormTimeProps) => {
+  const isPhone = useIsPhone();
+  const [hour, minute] = value.split(':').map(Number);
+  if (isPhone) {
+    return (
+      <TimePicker
+        label={label}
+        value={value}
+        onChange={onChange}
+        quickTimes={USUAL_TIMES}
+        trigger={<PhoneFormRow label={label} value={value && clockText(new Date(2000, 0, 1, hour, minute))} />}
+      />
+    );
+  }
+  return (
+    <FormBlock label={label}>
+      <TimePicker value={value} onChange={onChange} placeholder="Choose" />
     </FormBlock>
   );
 };

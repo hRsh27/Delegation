@@ -9,7 +9,8 @@ interface FilterButtonProps {
   count: number;
   /** Says what closing shows, such as "Show 4 requests". */
   doneLabel: string;
-  onReset: () => void;
+  /** Left out where there is nothing to clear. */
+  onReset?: () => void;
   /** The button's words on a wide screen. */
   text?: string;
   children: ReactNode;
@@ -32,7 +33,7 @@ export const FilterButton = ({ title = 'Filter', count, doneLabel, onReset, text
         footerClassName="border-t-0"
         footer={(
           <div className="flex w-full gap-2 sm:justify-end">
-            <Button variant="outline" disabled={count === 0} onClick={onReset} className="shrink-0 px-5 font-display">Clear</Button>
+            {onReset && <Button variant="outline" disabled={count === 0} onClick={onReset} className="shrink-0 px-5 font-display">Clear</Button>}
             <Button onClick={close} className="min-w-0 max-sm:flex-1 font-display">{doneLabel}</Button>
           </div>
         )}
