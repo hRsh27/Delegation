@@ -35,7 +35,7 @@ const NO_RESPONSES: ApprovalResponse[] = [];
 
 const NOTHING: Record<StatusPill, string> = {
   all: 'No responses came in for this checklist.',
-  pending: 'Nothing here is waiting for you.',
+  pending: 'Nothing here is waiting for approval.',
   approved: 'Nothing has been approved here.',
   sent_back: 'Nothing has been sent back here.',
   missed: 'Nothing was missed here.',
@@ -53,13 +53,15 @@ interface StatusSection {
   title: string;
   statuses: readonly RunStatus[];
   /** The count of all of them, where the server gives one. */
-  count?: Exclude<StatusPill, 'all'>;
+  count?: Exclude<StatusPill, 'all'> | 'mine' | 'with_others';
+  /** The pill that lists it, where that is not the one its count is under. */
+  pill?: StatusPill;
 }
 
 const SECTIONS: readonly StatusSection[] = [
-  { title: 'Needs your decision', statuses: ['waiting'], count: 'pending' },
+  { title: 'Needs your decision', statuses: ['waiting'], count: 'mine', pill: 'pending' },
   { title: 'Sent back', statuses: ['sent_back'], count: 'sent_back' },
-  { title: 'With someone else', statuses: ['with_head', 'with_pc'] },
+  { title: 'With someone else', statuses: ['with_head', 'with_pc'], count: 'with_others', pill: 'pending' },
   { title: 'Approved', statuses: ['approved', 'submitted'], count: 'approved' },
   { title: 'Missed', statuses: ['missed'], count: 'missed' },
 ];
@@ -119,7 +121,7 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
     const needle = search.trim().toLowerCase();
     const found = needle ? rows.filter((row) => row.haystack.includes(needle)) : rows;
     return SECTIONS
-      .filter(({ count }) => pill === 'all' || count === pill)
+      .filter((section) => pill === 'all' || (section.pill ?? section.count) === pill)
       .map((section) => ({ ...section, rows: found.filter((row) => section.statuses.includes(statusOf(row))) }))
       .filter((section) => section.rows.length > 0);
   }, [rows, search, pill, statusOf]);
@@ -130,8 +132,8 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
   const counts = useMemo(() => {
     const saved = meta?.counts ?? known;
     const decided = rows.filter((row) => row.instance.canDecide && heldIds.has(row.id)).map(statusOf);
-    const after = countsAfter({ total: saved?.total ?? 0, pending: saved?.pending ?? 0, approved: saved?.approved ?? 0, sentBack: saved?.sentBack ?? 0 }, decided);
-    return { all: after.total, pending: after.pending, approved: after.approved, sent_back: after.sentBack, missed: meta?.counts.missed ?? 0 };
+    const after = countsAfter({ total: saved?.total ?? 0, pending: saved?.pending ?? 0, withOthers: saved?.withOthers ?? 0, approved: saved?.approved ?? 0, sentBack: saved?.sentBack ?? 0 }, decided);
+    return { all: after.total, pending: after.pending + after.withOthers, mine: after.pending, with_others: after.withOthers, approved: after.approved, sent_back: after.sentBack, missed: meta?.counts.missed ?? 0 };
   }, [meta, known, rows, heldIds, statusOf]);
 
   const decide = (row: ChecklistRow, back: boolean) => {

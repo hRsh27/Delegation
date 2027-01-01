@@ -14,13 +14,17 @@ describe("canApproveAtStage", () => {
     expect(canApproveAtStage("HOD", ticket, user("MANAGER", "m2", "d2"), false)).toBe(false)
   })
 
-  it("keeps PC out of the HOD stage", () => {
-    expect(canApproveAtStage("HOD", ticket, user("PC", "pc1"), false)).toBe(false)
+  it("lets a PC step in before the head, like an admin", () => {
+    expect(canApproveAtStage("HOD", ticket, user("PC", "pc1"), false)).toBe(true)
   })
 
-  it("stops a head approving a ticket they raised or work on", () => {
-    expect(canApproveAtStage("HOD", ticket, user("MANAGER", "raiser"), false)).toBe(false)
+  it("stops a head approving a ticket they work on, though not one they only raised", () => {
+    expect(canApproveAtStage("HOD", ticket, user("MANAGER", "raiser"), false)).toBe(true)
     expect(canApproveAtStage("HOD", ticket, user("MANAGER", "worker"), false)).toBe(false)
+  })
+
+  it("lets a named reviewer approve without waiting for the head", () => {
+    expect(canApproveAtStage("HOD", ticket, user("USER", "u1"), true)).toBe(true)
   })
 
   it("lets PC and named reviewers approve at the PC stage, but not heads", () => {
@@ -34,8 +38,10 @@ describe("canApproveAtStage", () => {
     expect(canApproveAtStage("PC", ticket, user("ADMIN", "a1", null), false)).toBe(true)
   })
 
-  it("never lets the assignee approve unless admin", () => {
-    expect(canApproveAtStage("PC", ticket, user("PC", "worker"), false)).toBe(false)
+  it("lets only an admin or PC approve their own work, and not someone standing in for them", () => {
+    expect(canApproveAtStage("PC", ticket, user("PC", "worker"), false)).toBe(true)
+    expect(canApproveAtStage("PC", ticket, { ...user("PC", "worker"), isCover: true }, false)).toBe(false)
+    expect(canApproveAtStage("PC", ticket, user("USER", "worker"), true)).toBe(false)
   })
 })
 

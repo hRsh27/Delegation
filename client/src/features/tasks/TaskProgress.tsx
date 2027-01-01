@@ -37,7 +37,8 @@ const stepsOf = (task: Task, nameOf: NameOf): Step[] => {
   const hold = task.status === 'on_hold' ? latest('on_hold') : null;
   const last: Task['status'] = task.status === 'on_hold' ? (hold?.fromStatus === 'in_progress' ? 'in_progress' : 'todo') : task.status;
 
-  const steps = STATUS_ORDER.slice(0, STATUS_ORDER.indexOf(last) + 1).map((status): Step => {
+  const order = task.withinTeam ? STATUS_ORDER.filter((status) => status !== 'pending_approval') : STATUS_ORDER;
+  const steps = order.slice(0, order.indexOf(last) + 1).map((status): Step => {
     const base = { key: status, label: STATUS_LABEL[status], icon: STEP_ICON[status], current: status === task.status && status !== 'done' };
     if (status === 'pending_approval') {
       const handIn = handInOf(task);

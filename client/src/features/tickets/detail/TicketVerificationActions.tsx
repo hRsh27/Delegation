@@ -10,19 +10,17 @@ import { TICKET_STATUS_LABEL } from '../../../lib/ticketStatusLabel';
 interface TicketVerificationActionsProps {
   ticketTitle: string;
   isPending: boolean;
-  finalApproval: boolean;
   onApprove: () => void;
   onSendBack: (note: string) => void;
 }
 
-export const TicketVerificationActions = ({ ticketTitle, isPending, finalApproval, onApprove, onSendBack }: TicketVerificationActionsProps) => {
+export const TicketVerificationActions = ({ ticketTitle, isPending, onApprove, onSendBack }: TicketVerificationActionsProps) => {
   const isPhone = useIsPhone();
   const [sendingBack, setSendingBack] = useState(false);
 
   return (
     <>
       <ApprovalButtons
-        finalApproval={finalApproval}
         isApproving={isPending && !sendingBack}
         disabled={isPending}
         onApprove={onApprove}

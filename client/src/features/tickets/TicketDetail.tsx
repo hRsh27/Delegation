@@ -15,7 +15,7 @@ import { isViewableKind, mediaKindFromMime, type LightboxItem } from '../../comp
 import { useAuth } from '../../context/AuthContext';
 import { leadsDepartment } from '../../lib/departmentHead';
 import { errorMessage } from '../../lib/queryHelpers';
-import { canApproveTicket, isFinalApproval } from '../../lib/ticketApproval';
+import { canApproveTicket } from '../../lib/ticketApproval';
 import { useIsPhone } from '../../lib/useMediaQuery';
 import { useSharedNow } from '../../lib/useSharedNow';
 import { useApprovers } from '../checklist/useApprovalCover';
@@ -97,7 +97,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
   const canRoute = canEdit && !!role && ROUTING_ROLES.includes(role);
   const canWithdraw = !!fresh && canWithdrawTicket(currentUser, ticket);
   const canRemovePhoto = (a: TicketAttachment) =>
-    role === 'ADMIN' || (canEdit && !a.statusUpdateId);
+    isAdmin || (canEdit && !a.statusUpdateId);
 
   const updateMut = useUpdateTicketMutation();
   const editMut = useUpdateTicketMutation({ inlineError: true });
@@ -317,7 +317,7 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
           onAddChecklist={canAddChecklist ? () => setAddingChecklist(true) : undefined}
           onMoveDepartment={canMoveDepartment ? () => setMovingDepartment(true) : undefined}
           onDecline={canDecline ? () => setDeclining(true) : undefined}
-          onDelete={role === 'ADMIN' ? () => void handleDelete() : undefined}
+          onDelete={isAdmin ? () => void handleDelete() : undefined}
           isBusy={deleteMut.isPending}
         />
         )}
@@ -460,7 +460,6 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
             isVerifier={isVerifier}
             needsMyDecision={needsMyDecision}
             canApprove={showVerify}
-            finalApproval={isFinalApproval(currentUser, ticket)}
             isVerifying={verifyMut.isPending}
             onVerify={(payload) => verifyMut.mutate({ id: ticket.id, payload }, { onSuccess: onClose })}
             onMove={handlePickStatus}
@@ -491,7 +490,6 @@ export const TicketDetail = ({ ticket: initialTicket, onClose }: TicketDetailPro
             canMove={canMove}
             isVerifier={isVerifier}
             canApprove={showVerify}
-            finalApproval={isFinalApproval(currentUser, ticket)}
             isVerifying={verifyMut.isPending}
             onVerify={(payload) => verifyMut.mutate({ id: ticket.id, payload }, { onSuccess: onClose })}
             onMove={handlePickStatus}

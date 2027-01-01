@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DAY_MS, UNASSIGNED } from '../verificationModel';
-import { approveAllAsk, filterWork, groupByTeam, headWaitText, waitingWithHeads, type QueueWork, type WorkFilters } from './queueWork';
+import { DAY_MS, UNASSIGNED, type ChecklistRow } from '../verificationModel';
+import { approveAllAsk, filterWork, groupByTeam, headWaitText, runWork, waitingWithHeads, type QueueWork, type WorkFilters } from './queueWork';
 
 const work = (id: string, over: Partial<Omit<QueueWork, 'kind'>> & { kind?: QueueWork['kind'] } = {}) => ({
   id, kind: 'checklist', title: `Round ${id}`, person: 'Ravi Nair', personIds: ['p1'], teamIds: ['t1'], team: 'Repairs', storeId: 's1',
@@ -47,6 +47,15 @@ describe('waitingWithHeads', () => {
   it('says items when a head holds more than one kind', () => {
     const [head] = waitingWithHeads([work('a', { withHead: true }), work('b', { withHead: true, kind: 'ticket' })], 0);
     expect(head.noun).toBe('item');
+  });
+});
+
+describe('runWork', () => {
+  const row = { id: 'a', assigneeNames: [], deptIds: [], risk: {}, instance: { assigneeIds: [], approvalStage: 'HOD' } } as unknown as ChecklistRow;
+
+  it('keeps what waits for a team head apart for an admin and a PC, and not for the head', () => {
+    expect(runWork(row, true).withHead).toBe(true);
+    expect(runWork(row, false).withHead).toBe(false);
   });
 });
 

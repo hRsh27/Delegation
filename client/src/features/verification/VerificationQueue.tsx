@@ -29,7 +29,7 @@ import { useNow, useQueueLookups } from './useChecklistQueue';
 import { useQueueParams } from './useQueueParams';
 import { useQueueShortcuts } from './useQueueShortcuts';
 import { useWorkDecisions } from './useWorkDecisions';
-import { DAY_MS, formatWaiting, isDecidable, type QueueTab } from './verificationModel';
+import { DAY_MS, formatWaiting, type QueueTab } from './verificationModel';
 
 interface KindTab {
   tab: Exclude<QueueTab, 'all'>;
@@ -102,7 +102,7 @@ export const VerificationQueue = () => {
     sheetOpen: false,
     onNext: () => step(1),
     onPrevious: () => step(-1),
-    onApprove: () => { if (record && (record.kind !== 'checklist' || isDecidable(record.row))) decideApprove(record); },
+    onApprove: () => { if (record) decideApprove(record); },
     onSendBack: () => setSendBackRequest((n) => n + 1),
     onOpen: () => {},
     onClose: close,
@@ -155,12 +155,11 @@ export const VerificationQueue = () => {
       key={record.id}
       row={record.row}
       now={now}
-      status={isDecidable(record.row) ? 'waiting' : 'with_head'}
       sendBackRequest={sendBackRequest}
-      decision={isDecidable(record.row) ? {
+      decision={{
         onApprove: (_, remarks) => decideApprove(record, remarks),
         onSendBack: (_, payload) => decideSendBack(record, payload),
-      } : undefined}
+      }}
       onLeave={close}
     />
   ) : (

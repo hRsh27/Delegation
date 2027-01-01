@@ -110,7 +110,6 @@ export const PhotoAttachments = ({
 interface MoveCopy {
   title: string;
   description: string;
-  phoneDescription?: string;
   /** The phone's row for typing it yourself. */
   ownLabel?: string;
   confirmLabel: string;
@@ -129,8 +128,7 @@ const moveCopy = (from: Ticket['status'], to: Ticket['status']): MoveCopy => {
   };
   if (to === 'PENDING_APPROVAL') return {
     title: 'What was done?',
-    description: 'It goes to PC for approval.',
-    phoneDescription: 'PC checks it next.',
+    description: 'It goes for approval next.',
     ownLabel: 'Write your own',
     confirmLabel: HAND_IN_LABEL,
     suggestions: ['Fixed and checked', 'Part replaced', 'Work finished'],
@@ -159,7 +157,7 @@ export const TicketStatusRemarkDialog = ({
   photos, onAddPhotos, onRemovePhoto,
 }: TicketStatusRemarkDialogProps) => {
   const isPhone = useIsPhone();
-  const { phoneDescription, ownLabel, ...copy } = moveCopy(ticket.status, toStatus);
+  const { ownLabel, ...copy } = moveCopy(ticket.status, toStatus);
   const attachments = photos && onAddPhotos && onRemovePhoto && (
     <PhotoAttachments plain={isPhone} photos={photos} onAddPhotos={onAddPhotos} onRemovePhoto={onRemovePhoto} />
   );
@@ -168,7 +166,7 @@ export const TicketStatusRemarkDialog = ({
     return (
       <ReasonSheet
         title={copy.title}
-        description={phoneDescription ?? copy.description}
+        description={copy.description}
         reasons={copy.suggestions}
         ownLabel={ownLabel}
         placeholder={copy.placeholder}

@@ -2,18 +2,17 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { TaskStatusRemarkDialog } from './TaskStatusRemarkDialog';
 import { ReopenTaskDialog } from './ReopenTaskDialog';
-import { canReopenAsRaiser } from './taskPermissions';
+import { canReopenAsRaiser, runsDelegations } from './taskPermissions';
 import { flushMove } from './heldMoves';
 import { useTaskMove, type TaskMove } from './useTaskMove';
 import { STATUS_LABEL } from './taskDisplay';
 import { useAuth } from '../../context/AuthContext';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
-import { FRONT_LINE_BACK_MESSAGE, isBackwardMove } from './taskStatusModel';
+import { FRONT_LINE_BACK_MESSAGE, handInStatus, isBackwardMove } from './taskStatusModel';
 import type { Task } from '../../api/task';
 
 export const useTaskStatusMove = () => {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'ADMIN';
   const frontLine = !!user && OWN_SCOPE_ROLES.includes(user.role);
   const [pendingMove, setPendingMove] = useState<TaskMove | null>(null);
   const [reopening, setReopening] = useState<Task | null>(null);
@@ -32,17 +31,17 @@ export const useTaskStatusMove = () => {
       return;
     }
 
-    if (task.status === 'done' && !isAdmin) {
-      toast.error('This delegation is approved and closed. Only an admin can reopen it.');
+    if (task.status === 'done' && !runsDelegations(user)) {
+      toast.error('This delegation is closed. Only an admin or PC can reopen it.');
       return;
     }
 
-    if (toStatus === 'done') {
+    if (toStatus === 'done' && !task.withinTeam) {
       toast.error('A delegation is marked done when a reviewer approves it.');
       return;
     }
 
-    if (toStatus === 'pending_approval' && task.status !== 'in_progress') {
+    if (toStatus === handInStatus(task) && task.status !== 'in_progress') {
       toast.error(`Move this delegation to ${STATUS_LABEL.in_progress} before marking it completed.`);
       return;
     }
@@ -59,7 +58,7 @@ export const useTaskStatusMove = () => {
     // The next step settles the last one, so its Undo does not stay over the popup.
     void flushMove(task.id);
     setPendingMove({ task, toStatus });
-  }, [isAdmin, frontLine, user]);
+  }, [frontLine, user]);
 
   const statusRemarkDialog: ReactNode = reopening ? <ReopenTaskDialog task={reopening} onClose={() => setReopening(null)} /> : pendingMove && (
     <TaskStatusRemarkDialog

@@ -16,17 +16,17 @@ import { ticketNeedsHeadApproval, type ApprovalStage } from "../tickets/ticketAp
 import {
     additionalAssigneeIdsByTask, additionalAssigneeIdsOf, applyApprovalPlan, approvalBlockers, approvalRowsOf, approvalsByTask, approvalsOf, approveCompletion, canApproveNow, canDecideOnAssignment,
     clearCompletion, completionPendingDepartments, countCompletionPending, countPending, departmentsNeedingApproval, departmentsNeedingCompletion,
-    involvedDepartmentIds, markApproved, pendingDepartmentsFor, planApprovalRows, startCompletion, type ApprovalPlan,
+    involvedDepartmentIds, markApproved, pendingDepartmentsFor, planApprovalRows, startCompletion, dropPendingCompletion, type ApprovalPlan,
 } from "./taskDepartmentApprovals.js"
 import { notificationService, notifySafely } from "../notifications/notification.service.js"
 import { auditService } from "../audit/audit.service.js"
 import { emitTaskEvent } from "../../sockets/taskEvent.js"
 import { isAdminOrPc, isOwnScopeRole, leadsDepartment, ledDepartmentIds } from "../../utils/roles.js"
-import { NOT_DELETED, additionalAssigneeTaskIds, buildVisibilityCondition, assertCanVerify, buildMutationCondition, assertCanSetReviewers, assertFrontLineCanEdit, assertReviewerMayUpdate } from "./taskAccess.js"
+import { NOT_DELETED, additionalAssigneeTaskIds, buildVisibilityCondition, assertCanVerify, buildMutationCondition, assertCanSetReviewers, assertFrontLineCanEdit, assertNotApprovalManager } from "./taskAccess.js"
 import { peopleByIds, approverNames, tagsByTask, syncTaskTags, taskTagIds, syncTaskReviewers, reviewersByTask, replaceAdditionalAssignees, loadStatusUpdates, loadRemarks, holdReasonsByTask } from "./taskRelations.js"
 import { dropTaskSummaries, complianceReport, ownerStats, summary, pendingApproval } from "./taskReports.js"
 import { FRONT_LINE_BACK_MESSAGE, isBackwardMove } from "./taskStatusRules.js"
-import { resolvePeerReviewers } from "./peerDelegation.js"
+import { checkTeamWork, staysWithinTeam } from "./peerDelegation.js"
 export type { TaskOwnerStatsRow, TaskPendingApprovalRow, TaskSummaryRow, TaskSummaryScope } from "./taskReports.js"
 
 const DAY_MS = 86_400_000;
@@ -317,12 +317,11 @@ export const taskService = {
         const { additionalAssigneeIds, tagIds, reviewerIds, startDate, dueDate, ...rest } = input;
         assertCanSetReviewers(reviewerIds, user);
         assertDatesInOrder(startDate, dueDate);
-        const peerReviewerIds = await resolvePeerReviewers(user, [rest.assigneeId, ...(additionalAssigneeIds ?? [])], rest.departmentId);
-        const allReviewerIds = [...new Set([...(reviewerIds ?? []), ...peerReviewerIds])];
+        const withinTeam = await checkTeamWork(user, { people: [rest.assigneeId, ...(additionalAssigneeIds ?? [])], departmentId: rest.departmentId });
         const id = createId();
         const departmentId = rest.departmentId ?? (await departmentOfUser(rest.assigneeId)) ?? undefined;
         const involvedDepartments = await involvedDepartmentIds({ departmentId: departmentId ?? null, assigneeId: rest.assigneeId ?? null }, additionalAssigneeIds ?? []);
-        const requiredDepartments = rest.status === "draft" ? [] : await departmentsNeedingApproval(involvedDepartments, user);
+        const requiredDepartments = rest.status === "draft" || withinTeam ? [] : await departmentsNeedingApproval(involvedDepartments, user);
         const needsHead = requiredDepartments.length > 0;
 
         const task = await db.transaction(async (tx) => {
@@ -331,6 +330,7 @@ export const taskService = {
                 ...rest,
                 departmentId,
                 awaitingHeadApproval: needsHead,
+                withinTeam,
                 startDate: startDate ? new Date(startDate) : undefined,
                 dueDate: dueDate ? new Date(dueDate) : undefined,
                 userId: user.sub,
@@ -345,7 +345,7 @@ export const taskService = {
 
             if (needsHead) await applyApprovalPlan(tx, id, planApprovalRows([], involvedDepartments, requiredDepartments, true));
             if (tagIds) await syncTaskTags(tx, id, tagIds);
-            if (allReviewerIds.length) await syncTaskReviewers(tx, id, allReviewerIds);
+            if (reviewerIds?.length) await syncTaskReviewers(tx, id, reviewerIds);
 
             const [created] = await tx.select().from(tasks).where(eq(tasks.id, id)).limit(1);
             return created!;
@@ -376,7 +376,7 @@ export const taskService = {
     },
 
     async update(id: string, input: UpdateTaskInput, user: AccessTokenPayload) {
-        await assertReviewerMayUpdate(id, input, user);
+        assertNotApprovalManager(user);
 
         let mutationCondition = await buildMutationCondition(user);
         const where = mutationCondition ? and(eq(tasks.id, id), mutationCondition, NOT_DELETED) : and(eq(tasks.id, id), NOT_DELETED);
@@ -409,7 +409,7 @@ export const taskService = {
             throw AppError.badRequest("This delegation was declined. Use Reopen to bring it back.")
         }
         const existingApprovalRows = await approvalRowsOf(id);
-        if (existing.awaitingHeadApproval && statusMoves && user.role !== "ADMIN") {
+        if (existing.awaitingHeadApproval && statusMoves) {
             const blockers = approvalBlockers(existing, existingApprovalRows, user);
             if (blockers.length) {
                 throw AppError.forbidden(blockers[0] === "*"
@@ -425,18 +425,32 @@ export const taskService = {
         if (input.status === "draft" && beforeStatus !== "draft") {
             throw AppError.badRequest("A delegation that has gone out can't be turned back into a draft.")
         }
-        if (beforeStatus === "done" && input.status !== undefined && input.status !== "done" && user.role !== "ADMIN") {
-            throw AppError.forbidden("Only a verifier can reopen a delegation that's already been verified.")
+        if (beforeStatus === "done" && input.status !== undefined && input.status !== "done" && !isAdminOrPc(user.role)) {
+            throw AppError.forbidden("Only an admin or PC can reopen a delegation that's already been verified.")
         }
-        if (beforeStatus === "done" && user.role !== "ADMIN") {
+        if (beforeStatus === "done" && !isAdminOrPc(user.role)) {
             const changesSomething = Object.entries(input).some(([field, value]) =>
                 value !== undefined && field !== "statusRemark" && !(field === "status" && value === "done"));
             if (changesSomething) {
-                throw AppError.forbidden("This delegation is approved and closed. Only an admin can change it.")
+                throw AppError.forbidden("This delegation is closed. Only an admin or PC can change it.")
             }
         }
 
-        if (input.status === "done" && beforeStatus !== "done") {
+        const currentAdditionalBefore = await additionalAssigneeIdsOf(id);
+        const nextAdditionalIds = input.additionalAssigneeIds ?? currentAdditionalBefore;
+        const teamChanged = input.assigneeId !== undefined || input.departmentId !== undefined || input.additionalAssigneeIds !== undefined || (beforeStatus === "draft" && statusMoves);
+        const withinTeam = teamChanged
+            ? await staysWithinTeam(existing.userId, {
+                people: [input.assigneeId !== undefined ? input.assigneeId : existing.assigneeId, ...nextAdditionalIds],
+                departmentId: input.departmentId !== undefined ? input.departmentId : existing.departmentId,
+            })
+            : existing.withinTeam;
+        const handsIn = statusMoves && (input.status === "pending_approval" || (input.status === "done" && withinTeam));
+        /** Between teammates nobody approves, so work handed in is done. */
+        const closesNow = handsIn && withinTeam;
+        const toStatus = closesNow ? "done" : input.status;
+
+        if (input.status === "done" && beforeStatus !== "done" && !withinTeam) {
             throw AppError.badRequest("A delegation can only be marked done by approving it — send it for review first, then approve it from there.")
         } else if (input.status === "on_hold" && beforeStatus !== "on_hold") {
             if (beforeStatus !== "todo" && beforeStatus !== "in_progress") {
@@ -445,9 +459,9 @@ export const taskService = {
             if (!input.statusRemark?.trim()) throw AppError.badRequest("Say why this delegation is going on hold.")
         } else if (beforeStatus === "on_hold" && input.status !== undefined && input.status !== "on_hold" && input.status !== "in_progress") {
             throw AppError.badRequest("Resume this delegation to In Progress first.")
-        } else if (input.status === "pending_approval" && beforeStatus !== "pending_approval") {
+        } else if (handsIn) {
             if (beforeStatus !== "in_progress") {
-                throw AppError.badRequest("Move this delegation to In Progress before sending it for review.")
+                throw AppError.badRequest("Move this delegation to In Progress before marking it completed.")
             }
             const checklistRows = await db.select().from(taskChecklists).where(eq(taskChecklists.taskId, existing.id));
             const checklistIds = checklistRows.map((c) => c.id);
@@ -461,7 +475,7 @@ export const taskService = {
                 itemsByChecklist.set(item.taskChecklistId, list);
             }
             const checklistsWithItems = checklistRows.map((c) => ({ ...c, items: itemsByChecklist.get(c.id) ?? [] }));
-            assertChecklistsResolved(checklistsWithItems, "sending this delegation for review")
+            assertChecklistsResolved(checklistsWithItems, closesNow ? "marking this delegation completed" : "sending this delegation for review")
         }
 
         const { additionalAssigneeIds, tagIds, reviewerIds, startDate, dueDate, statusRemark, ...rest } = input;
@@ -480,12 +494,14 @@ export const taskService = {
         const isStatusChange = input.status !== undefined && input.status !== beforeStatus;
         const remark = statusRemark?.trim();
         if (isStatusChange && !remark) {
-            throw AppError.badRequest(input.status === "pending_approval"
-                ? "Write what was done before sending this delegation for review."
+            throw AppError.badRequest(handsIn
+                ? "Write what was done before marking this delegation completed."
                 : "A remark is required to change a delegation's status.")
         }
 
         const update: Record<string, unknown> = { ...rest, updatedAt: new Date() };
+        if (toStatus !== undefined) update.status = toStatus;
+        if (withinTeam !== existing.withinTeam) update.withinTeam = withinTeam;
         if (startDate !== undefined) update.startDate = startDate ? new Date(startDate) : null;
         if (dueDate !== undefined) update.dueDate = dueDate ? new Date(dueDate) : null;
         if ("dueDate" in input || "reminderMinutesBefore" in input) {
@@ -495,11 +511,18 @@ export const taskService = {
         }
         let completionDepartments: string[] | null = null;
         let clearCompletionRows = false;
-        if (input.status === "pending_approval" && beforeStatus !== "pending_approval") {
+        if (closesNow) {
+            const now = new Date();
+            update.submittedAt = now;
+            update.verifiedAt = now;
+            update.verifiedBy = null;
+            update.verificationNote = null;
+            update.approvalStage = null;
+            update.hodApprovedBy = null;
+            update.hodApprovedAt = null;
+        } else if (handsIn) {
             update.submittedAt = new Date();
-            const workers = additionalAssigneeIds !== undefined
-                ? additionalAssigneeIds
-                : (await db.select({ userId: taskAdditionalAssignees.userId }).from(taskAdditionalAssignees).where(eq(taskAdditionalAssignees.taskId, id))).map((r) => r.userId);
+            const workers = nextAdditionalIds;
             const submitAssigneeId = (rest.assigneeId !== undefined ? rest.assigneeId : existing.assigneeId) ?? null;
             const involvedForCompletion = await involvedDepartmentIds(
                 { departmentId: (rest.departmentId !== undefined ? rest.departmentId : existing.departmentId) ?? null, assigneeId: submitAssigneeId },
@@ -529,8 +552,6 @@ export const taskService = {
 
         const nextDepartmentId = rest.departmentId !== undefined ? rest.departmentId : existing.departmentId;
         const nextAssigneeId = rest.assigneeId !== undefined ? rest.assigneeId : existing.assigneeId;
-        const currentAdditionalBefore = await additionalAssigneeIdsOf(id);
-        const nextAdditionalIds = additionalAssigneeIds !== undefined ? additionalAssigneeIds : currentAdditionalBefore;
         const peopleChanged = (rest.assigneeId !== undefined && rest.assigneeId !== existing.assigneeId) || additionalAssigneeIds !== undefined;
         const reassigned = beforeStatus === "todo"
             && ((rest.assigneeId !== undefined && rest.assigneeId !== existing.assigneeId) || (rest.departmentId !== undefined && rest.departmentId !== existing.departmentId));
@@ -541,7 +562,7 @@ export const taskService = {
         let departmentsToNotify: string[] = [];
         if ((reassigned || publishing) && existing.category === "delegation") {
             const involved = await involvedDepartmentIds({ departmentId: nextDepartmentId ?? null, assigneeId: nextAssigneeId ?? null }, nextAdditionalIds);
-            const required = await departmentsNeedingApproval(involved, user);
+            const required = withinTeam ? [] : await departmentsNeedingApproval(involved, user);
             approvalPlan = planApprovalRows(existingApprovalRows, involved, required, true);
             headNeedsToDecide = required.length > 0;
             departmentsToNotify = required;
@@ -565,8 +586,8 @@ export const taskService = {
             const involved = await involvedDepartmentIds({ departmentId: nextDepartmentId ?? null, assigneeId: nextAssigneeId ?? null }, nextAdditionalIds);
             const previouslyInvolved = await involvedDepartmentIds(existing, currentAdditionalBefore);
             const fresh = involved.filter((d) => !previouslyInvolved.includes(d));
-            const required = await departmentsNeedingApproval(fresh, user);
-            approvalPlan = planApprovalRows(existingApprovalRows, involved, required, false);
+            const required = withinTeam ? [] : await departmentsNeedingApproval(fresh, user);
+            approvalPlan = planApprovalRows(existingApprovalRows, involved, required, withinTeam);
             const stillPending = approvalPlan.pendingDepartmentIds.length > 0;
             if (stillPending !== existing.awaitingHeadApproval) {
                 update.awaitingHeadApproval = stillPending;
@@ -596,7 +617,7 @@ export const taskService = {
                     taskId: id,
                     changedBy: user.sub,
                     fromStatus: beforeStatus,
-                    toStatus: input.status!,
+                    toStatus: toStatus!,
                     remark: remark ?? "",
                 });
             }
@@ -633,7 +654,9 @@ export const taskService = {
             await notifySafely(() => notificationService.notifyStatusMoved({ _id: task.id, title: task.title, raiserId: task.userId }, 'TASK', input.status === "todo" ? 'to do again' : 'in progress', user.sub));
         }
 
-        if (input.status === "pending_approval" && beforeStatus !== "pending_approval") {
+        if (closesNow) {
+            await notifySafely(() => notificationService.notifyTeamWorkDone({ _id: task.id, title: task.title, userId: task.userId }, remark ?? "", user.sub));
+        } else if (handsIn) {
             const reviewerIds = ((await reviewersByTask([id])).get(id) ?? []).map((r) => r.id);
             await notifySafely(() => notificationService.notifyPendingVerification({
                 _id: task.id,
@@ -736,29 +759,23 @@ export const taskService = {
         const stage: ApprovalStage = task.approvalStage ?? "PC";
         const completionPending = completionPendingDepartments(await approvalRowsOf(id));
         const led = ledDepartmentIds(user);
-        const headStep = input.action === "APPROVE" && stage === "HOD" && user.role !== "ADMIN";
-        const perDepartment = headStep && completionPending.length > 0 && led.length > 0;
-        const outcome = { stageHandOff: false, stillWaiting: 0 };
+        // Each head answers for their own department. The last one to approve closes it.
+        const perDepartment = input.action === "APPROVE" && stage === "HOD" && !isAdminOrPc(user.role) && completionPending.some((departmentId) => led.includes(departmentId));
+        let stillWaiting = 0;
         await db.transaction(async (tx) => {
-            if (perDepartment && await approveCompletion(tx, id, led, user.sub) === 0) {
-                throw AppError.conflict("Someone approved this a moment ago. Open it again.")
+            if (perDepartment) {
+                if (await approveCompletion(tx, id, led, user.sub) === 0) throw AppError.conflict("Someone approved this a moment ago. Open it again.")
+                stillWaiting = await countCompletionPending(tx, id);
             }
-            outcome.stillWaiting = perDepartment ? await countCompletionPending(tx, id) : 0;
-            outcome.stageHandOff = headStep && outcome.stillWaiting === 0;
             const update: Record<string, unknown> = { updatedAt: new Date(), verificationNote: input.note ?? null };
-            if (outcome.stageHandOff) {
-                update.approvalStage = "PC";
-                update.hodApprovedBy = user.sub;
-                update.hodApprovedAt = new Date();
-                update.approvalReminderSentAt = null;
-                update.approvalEscalatedAt = null;
-            } else if (headStep) {
+            if (stillWaiting > 0) {
                 update.approvalReminderSentAt = null;
             } else if (input.action === "APPROVE") {
                 update.status = "done";
                 update.verifiedBy = user.sub;
                 update.verifiedAt = new Date();
                 update.approvalStage = null;
+                await dropPendingCompletion(tx, id);
             } else {
                 update.status = "in_progress";
                 update.approvalStage = null;
@@ -773,17 +790,15 @@ export const taskService = {
                 throw AppError.badRequest("This delegation isn't pending approval.")
             }
 
-            const handOffRemark = completionPending.length > 1 ? "Approved by the last department head, sent to PC." : "Approved by the department head, sent to PC.";
-            const waitingRemark = `Approved by the department head. Waiting for ${outcome.stillWaiting} more department head${outcome.stillWaiting === 1 ? "" : "s"}.`;
+            const waitingRemark = `Approved by the department head. Waiting for ${stillWaiting} more department head${stillWaiting === 1 ? "" : "s"}.`;
             await tx.insert(taskStatusUpdates).values({
                 taskId: id,
                 changedBy: user.sub,
                 fromStatus,
                 toStatus: (update.status ?? fromStatus) as typeof TASK_STATUSES[number],
-                remark: input.note?.trim() || (outcome.stageHandOff ? handOffRemark : headStep ? waitingRemark : input.action === "APPROVE" ? "Approved." : "Sent back for rework."),
+                remark: input.note?.trim() || (stillWaiting > 0 ? waitingRemark : input.action === "APPROVE" ? "Approved." : "Sent back for rework."),
             });
         });
-        const { stageHandOff, stillWaiting } = outcome;
 
         const [updated] = await db.select().from(tasks).where(eq(tasks.id, id)).limit(1);
         const additionalAssigneeIds = (await db.select({ userId: taskAdditionalAssignees.userId })
@@ -798,25 +813,6 @@ export const taskService = {
                 assigneeId: updated!.assigneeId ?? undefined,
                 additionalAssigneeIds,
             }, stillWaiting, user.sub));
-        } else if (stageHandOff) {
-            await notifySafely(() => notificationService.notifyStageHandOff({
-                _id: updated!.id,
-                title: updated!.title,
-                userId: updated!.userId,
-                assigneeId: updated!.assigneeId ?? undefined,
-                additionalAssigneeIds,
-            }, 'TASK', user.sub));
-            const reviewerIds = ((await reviewersByTask([id])).get(id) ?? []).map((r) => r.id);
-            await notifySafely(() => notificationService.notifyPendingVerification({
-                _id: updated!.id,
-                title: updated!.title,
-                departmentId: updated!.departmentId ?? undefined,
-                storeId: undefined,
-                userId: updated!.userId,
-                assigneeId: updated!.assigneeId ?? undefined,
-                additionalAssigneeIds,
-                reviewerIds,
-            }, 'TASK', 'PC'));
         } else {
             const informHod = input.action === "REJECT" && stage === "PC" && task.hodApprovedBy && task.hodApprovedBy !== user.sub ? [task.hodApprovedBy] : [];
             await notifySafely(() => notificationService.notifyVerificationResult({
@@ -919,9 +915,8 @@ export const taskService = {
     async removeTeam(id: string, departmentId: string, user: AccessTokenPayload) {
         const [task] = await db.select().from(tasks).where(and(eq(tasks.id, id), NOT_DELETED)).limit(1);
         if (!task) throw AppError.notFound("Delegation not found");
-        const isAdmin = user.role === "ADMIN";
-        if (!isAdmin && !leadsDepartment(user, departmentId)) {
-            throw AppError.forbidden("Only the head of that team or an admin can take the team off this delegation.");
+        if (!isAdminOrPc(user.role) && !leadsDepartment(user, departmentId)) {
+            throw AppError.forbidden("Only the head of that team, the PC or an admin can take the team off this delegation.");
         }
         if (task.category !== "delegation") throw AppError.badRequest("Only a delegation can have a team taken off.");
         if (task.declinedAt) throw AppError.badRequest("This delegation was declined.");
@@ -1100,8 +1095,7 @@ export const taskService = {
         const [task] = await db.select().from(tasks).where(where).limit(1);
         if (!task) throw AppError.notFound("Delegation not found");
 
-        const isAdmin = user.role === "ADMIN";
-        if (!isAdmin && !(task.userId === user.sub && task.status === "draft")) {
+        if (!isAdminOrPc(user.role) && !(task.userId === user.sub && task.status === "draft")) {
             throw AppError.forbidden("You can only discard your own drafts.");
         }
 

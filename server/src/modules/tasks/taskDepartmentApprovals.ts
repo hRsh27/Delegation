@@ -89,7 +89,7 @@ export const approvalBlockers = (
     rows: ApprovalRow[],
     user: Actor,
 ): string[] => {
-    if (user.role === "ADMIN" || isAdminOrPc(user.role)) return []
+    if (isAdminOrPc(user.role)) return []
     const pending = pendingDepartmentsFor(rows)
     if (!pending.length) return leadsDepartment(user, task.departmentId) ? [] : ["*"]
     return pending.filter((d) => !leadsDepartment(user, d))
@@ -167,6 +167,13 @@ export const clearCompletion = async (tx: Tx, taskId: string) => {
     await tx.update(taskDepartmentApprovals)
         .set({ completionStatus: "none", completionBy: null, completionAt: null })
         .where(and(eq(taskDepartmentApprovals.taskId, taskId), ne(taskDepartmentApprovals.completionStatus, "none")))
+}
+
+/** The heads still to answer are no longer waited for. */
+export const dropPendingCompletion = async (tx: Tx, taskId: string) => {
+    await tx.update(taskDepartmentApprovals)
+        .set({ completionStatus: "none" })
+        .where(and(eq(taskDepartmentApprovals.taskId, taskId), eq(taskDepartmentApprovals.completionStatus, "pending")))
 }
 
 export const approveCompletion = async (tx: Tx, taskId: string, departmentIds: string[], userId: string): Promise<number> => {

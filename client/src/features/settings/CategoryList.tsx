@@ -84,7 +84,7 @@ export const CategoryList = () => {
           <CategoryTatPanel tabs={tabs} />
         </Suspense>
       ) : (
-        <Categories tabs={tabs} canSeeReport={canSeeReport} isAdmin={user?.role === 'ADMIN'} setParam={setParam} />
+        <Categories tabs={tabs} canSeeReport={canSeeReport} isAdmin={canSeeReport} setParam={setParam} />
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from 'react-router';
 import { Archive, ArrowUpRight, FileEdit, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useConfirm } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { runsDelegations } from './taskPermissions';
 import { useArchivedTasksQuery, useDiscardDraftMutation, useDraftTasksQuery, usePublishDraftTaskMutation, useRestoreTaskMutation } from './hook';
 import { draftPublishProblem } from './taskStatusModel';
 import { TaskDetail } from './TaskDetail';
@@ -72,7 +73,7 @@ export const DraftDelegationsPage = () => {
 export const ArchivedDelegationsPage = () => {
   const { user } = useAuth();
   if (!user) return null;
-  if (user.role !== 'ADMIN') return <Navigate to="/tasks" replace />;
+  if (!runsDelegations(user)) return <Navigate to="/tasks" replace />;
   return <ArchivedDelegationsList />;
 };
 

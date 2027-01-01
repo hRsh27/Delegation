@@ -3,7 +3,7 @@ import type { Ticket } from '../../../api/ticket';
 import { hodWaitOf } from '../../../lib/hodLate';
 import { filledByText } from '../../checklist/standIn';
 import { summarizeChecklists } from '../checklistSummary';
-import { UNASSIGNED, isDecidable, type ChecklistRow, type SortKey } from '../verificationModel';
+import { UNASSIGNED, type ChecklistRow, type SortKey } from '../verificationModel';
 import { taskWaitingSince, ticketWaitingSince } from '../waitingSince';
 
 interface WorkBase {
@@ -42,7 +42,7 @@ export interface WorkNames {
 
 interface WorkOptions {
   names: WorkNames;
-  /** An admin may also decide what still waits for a team head. */
+  /** An admin and a PC may also decide what still waits for a team head. */
   overHeads: boolean;
 }
 
@@ -65,7 +65,7 @@ export const runWork = (row: ChecklistRow, overHeads: boolean): WorkOf<'checklis
     since: row.waitingSince,
     problems: row.risk.needsLookCount,
     score: row.risk.compliance,
-    withHead: !isDecidable(row) || (overHeads && instance.approvalStage === 'HOD'),
+    withHead: overHeads && instance.approvalStage === 'HOD',
     haystack: row.haystack,
   };
 };

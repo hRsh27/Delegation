@@ -91,7 +91,7 @@ export const BuilderReviewersPanel = ({ storeIds, assigneeIds, responseMode, isC
       aside={
         <BuilderSection title="Good to know" icon={Info} tone={TONE}>
           <ul className="flex flex-col gap-3">
-            <SummaryLine icon={CheckCheck}>Only the head or an Admin can approve a checklist that has a head, not a PC.</SummaryLine>
+            <SummaryLine icon={CheckCheck}>It waits for the head first. An Admin or PC can also approve it at any time.</SummaryLine>
             <SummaryLine icon={Undo2}>Sending it back reopens only the questions that need fixing.</SummaryLine>
             <SummaryLine icon={BellRing}>If it waits too long, the people you add here get the reminder.</SummaryLine>
           </ul>
@@ -118,7 +118,7 @@ export const BuilderReviewersPanel = ({ storeIds, assigneeIds, responseMode, isC
           <Stage
             number={3}
             title="Who else can approve"
-            text="An Admin always can, and a PC only when there is no head. Add anyone else who should."
+            text="An Admin or PC always can. Add anyone else who should."
             aside={reviewerIds.length > 0 && <Button variant="ghost" size="sm" onClick={() => onReviewerIdsChange([])} className="shrink-0 pointer-coarse:min-h-11">Clear all</Button>}
           >
             <ChecklistReviewersField storeIds={storeIds} selected={reviewerIds} onChange={onReviewerIdsChange} />
@@ -128,7 +128,6 @@ export const BuilderReviewersPanel = ({ storeIds, assigneeIds, responseMode, isC
                 {joinNames(ownNames)} also {ownNames.length === 1 ? 'fills' : 'fill'} it in, and can’t approve their own.
               </p>
             )}
-            {path.pcFillsIn && <ScheduleNote>When a PC fills it in, another PC can’t approve it. An Admin or someone you add can.</ScheduleNote>}
           </Stage>
         </ol>
       </BuilderSection>

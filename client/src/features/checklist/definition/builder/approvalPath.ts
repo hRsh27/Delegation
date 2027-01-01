@@ -9,9 +9,9 @@ export interface ApprovalPath {
   skipsHead: 'never' | 'sometimes' | 'always';
   /** Departments that have no head at all, for the checklists that skip this. */
   headlessDepartmentIds: string[];
-  /** A PC fills one in, and another PC may not approve it. */
+  /** A PC fills one in, so it skips the head. */
   pcFillsIn: boolean;
-  /** Picked to approve, but they fill it in themselves. An Admin may still approve their own. */
+  /** Picked to approve, but they fill it in themselves. An Admin or PC may still approve their own. */
   ownReviewerIds: string[];
 }
 
@@ -73,13 +73,13 @@ export const approvalPathOf = (
     return { departments, headIds, hasPc };
   });
   const headless = copies.filter((copy) => copy.headIds.length === 0);
-  const admins = new Set(users.filter((user) => user.role === 'ADMIN').map((user) => user.id));
+  const approveAnything = new Set(users.filter((user) => user.role === 'ADMIN' || user.role === 'PC').map((user) => user.id));
 
   return {
     headIds: [...new Set(copies.flatMap((copy) => copy.headIds))],
     skipsHead: headless.length === 0 ? 'never' : headless.length === copies.length ? 'always' : 'sometimes',
     headlessDepartmentIds: [...new Set(headless.filter((copy) => !copy.hasPc).flatMap((copy) => [...copy.departments]))].filter((id) => !heads.some((head) => isHeadOf(head, id))),
     pcFillsIn: copies.some((copy) => copy.hasPc),
-    ownReviewerIds: reviewerIds.filter((id) => picked.has(id) && !admins.has(id)),
+    ownReviewerIds: reviewerIds.filter((id) => picked.has(id) && !approveAnything.has(id)),
   };
 };

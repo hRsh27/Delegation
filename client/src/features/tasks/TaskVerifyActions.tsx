@@ -69,8 +69,8 @@ export const TaskVerifyActions = ({ task, compact = false, onDecided, nested = f
       <div className="flex items-center gap-2" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
         <button
           type="button"
-          aria-label={finalApproval ? 'Approve' : 'Approve, send to PC'}
-          title={finalApproval ? 'Approve' : 'Approve, send to PC'}
+          aria-label={finalApproval ? 'Approve' : 'Approve for my department'}
+          title={finalApproval ? 'Approve' : 'Approve for my department'}
           disabled={verifyMut.isPending}
           onClick={approve}
           className={iconButtonClass('success')}

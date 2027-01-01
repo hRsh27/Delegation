@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, ne, or, sql, type SQLWrapper } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
-import { checklistInstanceAssignees, checklistInstanceItems, checklistInstances, users } from "../../db/schema/index.js"
+import { checklistInstanceItems, checklistInstances, users } from "../../db/schema/index.js"
 import { AppError } from "../../utils/AppError.js"
 import { DEPARTMENT_HEAD_ROLES, isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { headLooksAfterRunSql } from "./checklistHeadDepartments.js"
@@ -55,12 +55,3 @@ export const runFillerIds = async (run: { id: string; isCritical: boolean; submi
 /** Critical runs this head completed themselves, for keeping them out of their own approval queue. */
 export const completedAsHeadSql = (userId: SQLWrapper | string) =>
     sql`(${checklistInstances.isCritical} = 1 AND (${checklistInstances.submittedBy} <=> ${userId} OR ${answeredByPerson(checklistInstances.id, userId)}))`
-
-/** The run in the outer query waits for a department head, and one who did not fill it is there to decide. */
-export const waitsForHeadSql = sql`(${checklistInstances.approvalStage} <=> 'HOD' AND EXISTS (
-    SELECT 1 FROM ${users} wh
-    WHERE wh.role IN ('MANAGER', 'SENIOR') AND wh.isActive = 1 AND wh.departmentId IS NOT NULL
-        AND ${headLooksAfterRunSql(sql`wh.departmentId`)}
-        AND NOT EXISTS (SELECT 1 FROM ${checklistInstanceAssignees} wa WHERE wa.instanceId = ${checklistInstances.id} AND wa.userId = wh.id)
-        AND NOT ${completedAsHeadSql(sql`wh.id`)}
-))`

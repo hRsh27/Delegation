@@ -28,7 +28,7 @@ import { useHeldWhile } from '../../lib/useHeldWhile';
 import { STATUS_CONFIG } from './ticketDisplay';
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '@/components/confirmDialog';
-import { canApproveTicket, isFinalApproval } from '../../lib/ticketApproval';
+import { canApproveTicket } from '../../lib/ticketApproval';
 import { useApprovers } from '../checklist/useApprovalCover';
 
 const collisionDetection: CollisionDetection = (args) => {
@@ -105,17 +105,15 @@ export const TicketBoard = ({ tickets: latestTickets, departmentNames, onOpen }:
           description: ticket.assigneeId === user?.id
             ? 'It is assigned to you, so someone else has to review it.'
             : ticket.approvalStage === 'HOD'
-              ? 'The department head approves it first, then PC gives the final approval.'
+              ? 'The department head or the PC approves it.'
               : 'The reviewer approves it from the ticket or the Verification page.',
         });
         return;
       }
       void confirm({
-        title: isFinalApproval(approvers, ticket) ? 'Approve and close this ticket?' : 'Approve and send to PC?',
-        description: isFinalApproval(approvers, ticket)
-          ? `"${ticket.title}" will be closed as approved. Open the ticket first if you want to check the work or add a note.`
-          : `"${ticket.title}" goes to PC for the final approval. It stays open until PC approves it.`,
-        confirmLabel: isFinalApproval(approvers, ticket) ? 'Approve and close' : 'Approve, send to PC',
+        title: 'Approve and close this ticket?',
+        description: `"${ticket.title}" will be closed as approved. Open the ticket first if you want to check the work or add a note.`,
+        confirmLabel: 'Approve and close',
         cancelLabel: 'Not yet',
       }).then((ok) => {
         if (ok) verifyMutation.mutate({ id: ticket.id, payload: { action: 'APPROVE' } });

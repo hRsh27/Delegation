@@ -1,10 +1,10 @@
 import { db } from "../../config/db.js"
 import { tasks, taskAdditionalAssignees, taskReviewers } from "../../db/schema/index.js"
-import { eq, and, ne, or, inArray, isNull, sql } from "drizzle-orm"
+import { eq, and, or, inArray, isNull, sql } from "drizzle-orm"
 import { AppError } from "../../utils/AppError.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import type { UpdateTaskInput } from "./task.validation.js"
-import { canApproveAtStage, type ApprovalStage } from "../tickets/ticketApproval.js"
+import { approvesOwnWork, canApproveAtStage, type ApprovalStage } from "../tickets/ticketApproval.js"
 import { approvalRowsOf, canApproveCompletion, completionPendingDepartments } from "./taskDepartmentApprovals.js"
 import { approvalCoverService } from "../approvalCover/approvalCover.service.js"
 import { borrowAuthority } from "../approvalCover/coverAuthority.js"
@@ -65,38 +65,32 @@ const buildOwnVisibilityCondition = async (user: AccessTokenPayload) => {
     return withReviewer;
 };
 
-/** The PC gives the final word on every delegation, their own work included. Someone covering for the PC does not get that on work of their own. */
-export const approvesOwnDelegation = (user: AccessTokenPayload): boolean => user.role === "ADMIN" || (user.role === "PC" && !user.isCover);
-
 export const assertCanVerify = async (
     task: { id: string; departmentId: string | null; assigneeId: string | null; userId: string; approvalStage: ApprovalStage | null },
     user: AccessTokenPayload,
 ) => {
-    if (!approvesOwnDelegation(user)) {
-        const additional = (await db.select({ userId: taskAdditionalAssignees.userId })
-            .from(taskAdditionalAssignees)
-            .where(eq(taskAdditionalAssignees.taskId, task.id))).map((r) => r.userId);
-        if (task.assigneeId === user.sub || additional.includes(user.sub)) {
-            throw AppError.forbidden("You can't approve a delegation assigned to you. Someone else has to review it.");
-        }
+    if (approvesOwnWork(user)) return;
+    const additional = (await db.select({ userId: taskAdditionalAssignees.userId })
+        .from(taskAdditionalAssignees)
+        .where(eq(taskAdditionalAssignees.taskId, task.id))).map((r) => r.userId);
+    if (task.assigneeId === user.sub || additional.includes(user.sub)) {
+        throw AppError.forbidden("You can't approve a delegation assigned to you. Someone else has to review it.");
     }
     const stage: ApprovalStage = task.approvalStage ?? "PC";
-    if (stage === "HOD" && user.role !== "ADMIN") {
+    const [reviewer] = await db.select({ id: taskReviewers.id })
+        .from(taskReviewers)
+        .where(and(eq(taskReviewers.taskId, task.id), eq(taskReviewers.userId, user.sub)))
+        .limit(1);
+    if (canApproveAtStage("PC", task, user, !!reviewer)) return;
+    if (stage === "HOD") {
         const rows = await approvalRowsOf(task.id);
         if (completionPendingDepartments(rows).length > 0) {
             if (canApproveCompletion(rows, user)) return;
             throw AppError.forbidden("This delegation is waiting for the heads of the departments involved. Your department has already approved it, or it is not yours to approve.");
         }
     }
-    if (stage === "PC" && approvesOwnDelegation(user)) return;
-    const [reviewer] = stage === "PC"
-        ? await db.select({ id: taskReviewers.id })
-            .from(taskReviewers)
-            .where(and(eq(taskReviewers.taskId, task.id), eq(taskReviewers.userId, user.sub)))
-            .limit(1)
-        : [];
-    if (canApproveAtStage(stage, task, user, !!reviewer)) return;
-    throw AppError.forbidden(stage === "HOD" ? "This delegation is waiting for the department head to approve first." : "This delegation is waiting for the PC to give the final approval.");
+    if (canApproveAtStage(stage, task, user, false)) return;
+    throw AppError.forbidden(stage === "HOD" ? "This delegation is waiting for the department head to approve it." : "This delegation is waiting for the PC to approve it.");
 };
 
 export const buildMutationCondition = async (user: AccessTokenPayload) => {
@@ -108,19 +102,8 @@ export const buildMutationCondition = async (user: AccessTokenPayload) => {
         : selfAndDepartmentCondition(user);
 };
 
-const PEOPLE_FIELDS = ["assigneeId", "additionalAssigneeIds", "departmentId", "reviewerIds"] as const;
-
-/** Those who approve delegations leave them alone, except that a PC does the work given to them. Who does it stays with whoever gave it, so a PC never hands work on and then approves it. */
-export const assertReviewerMayUpdate = async (taskId: string, input: UpdateTaskInput, user: AccessTokenPayload) => {
+export const assertNotApprovalManager = (user: AccessTokenPayload) => {
     if (user.role === "APPROVAL_MANAGER") throw AppError.forbidden("An approval manager can only act on a delegation through the verification queue.");
-    if (user.role !== "PC") return;
-    const [mine] = await db.select({ id: tasks.id }).from(tasks)
-        .where(and(eq(tasks.id, taskId), ne(tasks.status, "draft"), or(eq(tasks.assigneeId, user.sub), inArray(tasks.id, await additionalAssigneeTaskIds(user.sub)))))
-        .limit(1);
-    if (!mine) throw AppError.forbidden("A PC can only change a delegation that is given to them. The rest are approved from the verification queue.");
-    if (PEOPLE_FIELDS.some((field) => input[field] !== undefined)) {
-        throw AppError.forbidden("Only the person who gave you this delegation, or an admin, can change who does it.");
-    }
 };
 
 export const assertCanSetReviewers = (reviewerIds: string[] | undefined, user: AccessTokenPayload) => {

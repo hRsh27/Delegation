@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handInOf, moveKindOf, quickMoveRemark } from './taskStatusModel';
+import { handInOf, handInStatus, isMoveBlocked, moveKindOf, quickMoveRemark } from './taskStatusModel';
 import type { TaskStatusUpdate } from '../../api/task';
 
 describe('quickMoveRemark', () => {
@@ -41,5 +41,24 @@ describe('handInOf', () => {
   it('is empty until the work is handed in', () => {
     expect(handInOf({ statusUpdates: [update('todo', 'in_progress', 'Started')] })).toBeNull();
     expect(handInOf({})).toBeNull();
+  });
+});
+
+describe('work between teammates', () => {
+  const team = { status: 'in_progress', withinTeam: true } as const;
+
+  it('goes straight to done, never to approval', () => {
+    expect(handInStatus(team)).toBe('done');
+    expect(isMoveBlocked(team, 'done')).toBe(false);
+    expect(isMoveBlocked(team, 'pending_approval')).toBe(true);
+    expect(isMoveBlocked({ ...team, status: 'todo' }, 'done')).toBe(true);
+    expect(moveKindOf('in_progress', 'done')).toBe('finish');
+  });
+
+  it('is unlike other work, which waits for approval', () => {
+    const other = { status: 'in_progress', withinTeam: false } as const;
+    expect(handInStatus(other)).toBe('pending_approval');
+    expect(isMoveBlocked(other, 'done')).toBe(true);
+    expect(isMoveBlocked(other, 'pending_approval')).toBe(false);
   });
 });

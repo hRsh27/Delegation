@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { isInsideTeam, peerReviewersFor } from "./peerDelegation.js"
+import { isBetweenTeammates, isInsideTeam } from "./peerDelegation.js"
 
 const giver = { sub: "u1", role: "USER" as const, departmentId: "d1" }
 
@@ -18,13 +18,22 @@ describe("isInsideTeam", () => {
     })
 })
 
-describe("peerReviewersFor", () => {
-    it("makes the giver the reviewer of a colleague's work", () => {
-        expect(peerReviewersFor(giver, ["u2"])).toEqual(["u1"])
-        expect(peerReviewersFor(giver, ["u1", "u2"])).toEqual(["u1"])
+describe("isBetweenTeammates", () => {
+    it("is work given to someone else in the same department", () => {
+        expect(isBetweenTeammates(giver, ["u2"], ["d1"])).toBe(true)
+        expect(isBetweenTeammates(giver, ["u1", "u2"], ["d1", "d1"])).toBe(true)
     })
 
-    it("names no reviewer when the giver only assigns themselves", () => {
-        expect(peerReviewersFor(giver, ["u1"])).toEqual([])
+    it("is not work someone gave only themselves, or nobody yet", () => {
+        expect(isBetweenTeammates(giver, ["u1"], ["d1"])).toBe(false)
+        expect(isBetweenTeammates(giver, [], ["d1"])).toBe(false)
+    })
+
+    it("is not work that touches another department", () => {
+        expect(isBetweenTeammates(giver, ["u2"], ["d1", "d2"])).toBe(false)
+    })
+
+    it("is not work from a head, PC or admin, which keeps its approval", () => {
+        for (const role of ["MANAGER", "SENIOR", "PC", "ADMIN"] as const) expect(isBetweenTeammates({ ...giver, role }, ["u2"], ["d1"])).toBe(false)
     })
 })

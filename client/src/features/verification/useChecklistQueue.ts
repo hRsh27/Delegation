@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import type { Role } from '../../api/auth';
 import { checklistInstanceApi, type ChecklistInstance } from '../../api/checklistInstances';
@@ -36,19 +36,6 @@ export const useChecklistQueueQuery = () => {
     staleTime: STALE_MS,
     refetchOnWindowFocus: false,
     placeholderData: keepPreviousData,
-  });
-};
-
-/** What department heads have left waiting too long. Only a PC, who can't decide these, asks for them. */
-export const useLateWithHeadQuery = () => {
-  const { token, user } = useAuth();
-  return useQuery({
-    queryKey: ['checklist-instances', 'late-with-head'],
-    queryFn: checklistInstanceApi.getLateWithHead,
-    enabled: !!token && user?.role === 'PC',
-    retry: handleQueryRetry,
-    staleTime: STALE_MS,
-    refetchOnWindowFocus: false,
   });
 };
 

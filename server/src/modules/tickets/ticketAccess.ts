@@ -7,7 +7,7 @@ import {
 import { eq, and, or, inArray } from "drizzle-orm"
 import { AppError } from "../../utils/AppError.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
-import { canApproveAtStage, type ApprovalStage } from "./ticketApproval.js"
+import { approvesOwnWork, canApproveAtStage, type ApprovalStage } from "./ticketApproval.js"
 import { isAdminOrPc, isDepartmentHeadRole, isOwnScopeRole, leadsDepartment, ledDepartmentIds } from "../../utils/roles.js"
 import { CLAIM_POOL, type TicketRow } from "./ticketShared.js"
 import { reviewerTicketIds } from "./ticketRelations.js"
@@ -54,16 +54,16 @@ export const assertCanVerify = async (
   ticket: { id: string; departmentId: string | null; assigneeId: string | null; userId: string; approvalStage: ApprovalStage | null },
   user: AccessTokenPayload,
 ) => {
-  if (user.role !== "ADMIN" && ticket.assigneeId === user.sub) {
+  if (!approvesOwnWork(user) && ticket.assigneeId === user.sub) {
     throw AppError.forbidden("You can't approve a ticket assigned to you. Someone else has to review it.")
   }
-  const stage: ApprovalStage = "PC"
+  const stage: ApprovalStage = ticket.approvalStage ?? "PC"
   const [reviewer] = await db.select({ id: ticketReviewers.id })
     .from(ticketReviewers)
     .where(and(eq(ticketReviewers.ticketId, ticket.id), eq(ticketReviewers.userId, user.sub)))
     .limit(1)
   if (canApproveAtStage(stage, ticket, user, !!reviewer)) return
-  throw AppError.forbidden("Only PC or an admin can approve this ticket.")
+  throw AppError.forbidden(stage === "HOD" ? "The department head, PC or an admin approves this ticket." : "Only PC or an admin can approve this ticket.")
 }
 
 export const assertCanMutate = (user: AccessTokenPayload, ticket: Pick<TicketRow, "userId" | "assigneeId" | "departmentId" | "storeId">) => {

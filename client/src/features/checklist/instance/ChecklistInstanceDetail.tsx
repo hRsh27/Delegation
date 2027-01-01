@@ -217,8 +217,7 @@ export const ChecklistInstanceDetail = () => {
     instance.verificationStatus === 'PENDING_APPROVAL' &&
     instance.canDecide !== false &&
     !filledItAsHead &&
-    !(user?.role === 'PC' && instance.coordinatorRun) &&
-    !!user && (user.role === 'ADMIN' || !instance.assigneeIds.includes(user.id)) && (isAdminOrPC || reviewsThis || decidesAsHead);
+    !!user && (isAdminOrPC || (!instance.assigneeIds.includes(user.id) && (reviewsThis || decidesAsHead)));
   const rights = answerRightsOf(user?.role);
   const canWork = canWorkRaw;
   const finishedOnMarks = isFinishedOnMarks(instance);

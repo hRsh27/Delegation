@@ -3,9 +3,10 @@ import type { ChecklistInstance } from '../../../api/checklistInstances';
 import type { Task } from '../../../api/task';
 import type { Ticket } from '../../../api/ticket';
 import { useAuth } from '../../../context/AuthContext';
+import { isAdminOrPc } from '../../../lib/adminOrPc';
 import { canApproveTicket, taskApprovalSubject } from '../../../lib/ticketApproval';
 import { useTicketsByStatusQuery } from '../../tickets/hook';
-import { useAutoLoadPages, useChecklistQueueQuery, useChecklistRows, useLateWithHeadQuery, type QueueLookups } from '../useChecklistQueue';
+import { useAutoLoadPages, useChecklistQueueQuery, useChecklistRows, type QueueLookups } from '../useChecklistQueue';
 import { usePendingTasksQuery } from '../usePendingTasksQuery';
 import { runWork, taskWork, ticketWork, type QueueWork, type WorkNames, type WorkOf } from './queueWork';
 
@@ -14,13 +15,13 @@ const NO_TICKETS: Ticket[] = [];
 const NO_TASKS: Task[] = [];
 
 /** The sent-in checklists this person decides, loading every page. */
-export const useRunsToApprove = (lookups: QueueLookups, watched: ChecklistInstance[] = NO_RUNS) => {
+export const useRunsToApprove = (lookups: QueueLookups) => {
   const { user } = useAuth();
-  const overHeads = user?.role === 'ADMIN';
+  const overHeads = isAdminOrPc(user?.role);
   const query = useChecklistQueueQuery();
   useAutoLoadPages(query);
   const { data } = query;
-  const runs = useMemo(() => [...(data?.pages.flatMap((p) => p.data) ?? NO_RUNS), ...watched], [data, watched]);
+  const runs = useMemo(() => data?.pages.flatMap((p) => p.data) ?? NO_RUNS, [data]);
   const rows = useChecklistRows(runs, lookups);
   const work = useMemo(() => rows.map((row): WorkOf<'checklist'> => runWork(row, overHeads)), [rows, overHeads]);
   return {
@@ -37,9 +38,8 @@ export const useRunsToApprove = (lookups: QueueLookups, watched: ChecklistInstan
 /** Everything finished that waits for a decision: checklists, tickets and delegations as one list. */
 export const useQueueWork = (lookups: QueueLookups) => {
   const { user } = useAuth();
-  const overHeads = user?.role === 'ADMIN';
-  const { data: lateWithHead } = useLateWithHeadQuery();
-  const runs = useRunsToApprove(lookups, lateWithHead);
+  const overHeads = isAdminOrPc(user?.role);
+  const runs = useRunsToApprove(lookups);
   const ticketsQuery = useTicketsByStatusQuery('PENDING_APPROVAL');
   const tasksQuery = usePendingTasksQuery('pending_approval');
   const tickets = ticketsQuery.data?.data ?? NO_TICKETS;

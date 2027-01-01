@@ -12,3 +12,5 @@ export const responseStateOf = (run: Pick<ChecklistInstance, 'verificationStatus
   if (run.isMissed && verificationStatus === 'NOT_SUBMITTED') return 'missed';
   return approvalStage === 'HOD' ? 'with_head' : 'with_pc';
 };
+
+export const isUndecided = (state: ResponseState): boolean => state === 'with_head' || state === 'with_pc';
