@@ -14,12 +14,12 @@ import { useNow } from '../../verification/useChecklistQueue';
 import { useRefreshAfterDecision } from '../../verification/useRefreshAfterDecision';
 import { formatWaiting } from '../../verification/verificationModel';
 import { taskWaitingSince, ticketWaitingSince } from '../../verification/waitingSince';
-import { useDepartmentsQuery, useTicketsAwaitingClaimQuery, useTicketsAwaitingHeadQuery, useTicketsByStatusQuery } from '../hook';
+import { useDepartmentsQuery, useTicketsAwaitingClaimQuery, useTicketsByStatusQuery } from '../hook';
 import { UnclaimedTicketRow } from './UnclaimedTicketRow';
 import { HeadRequestRow } from './HeadRequestRow';
-import { useAssignableUsersQuery, useTasksAwaitingHeadQuery } from '../../tasks/hook';
+import { useHeadRequests } from './useHeadRequests';
+import { useAssignableUsersQuery } from '../../tasks/hook';
 import { HeadTaskRequestRow } from '../../tasks/HeadTaskRequestRow';
-import { awaitingRequests } from '../../tasks/taskFlow';
 import { useIsPhone } from '../../../lib/useMediaQuery';
 import { PhoneCountPills } from '../../tasks/phone/PhoneCountPills';
 import { PhoneEmpty } from '../../tasks/phone/PhoneEmpty';
@@ -94,25 +94,17 @@ export const TeamWorkApprovals = () => {
   const now = useNow();
   const tasksQuery = usePendingTasksQuery('pending_approval');
   const finishedTicketsQuery = useTicketsByStatusQuery('PENDING_APPROVAL');
-  const boardQuery = useTicketsAwaitingHeadQuery();
+  const { tickets: requests, delegations: delegationRequests, ...requestsQuery } = useHeadRequests();
   const claimQuery = useTicketsAwaitingClaimQuery();
   const { data: departments } = useDepartmentsQuery();
-  const allTasksQuery = useTasksAwaitingHeadQuery();
   const { data: people } = useAssignableUsersQuery();
   const refresh = useRefreshAfterDecision();
   const { heldIds, schedule } = useDeferredDecisions({ afterSaved: refresh });
 
-  const requests = useMemo(
-    () => (boardQuery.data ?? NO_TICKETS)
-      .filter((t) => !!t.awaitingHeadApproval && !t.declinedAt && isDepartmentHeadOf(approvers, t))
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
-    [boardQuery.data, approvers],
-  );
   const unclaimed = useMemo(
     () => (claimQuery.data ?? NO_TICKETS).filter((t) => isDepartmentHeadOf(approvers, t)),
     [claimQuery.data, approvers],
   );
-  const delegationRequests = useMemo(() => awaitingRequests(allTasksQuery.data ?? NO_TASKS, approvers), [allTasksQuery.data, approvers]);
   const nameOf = (id: string | null | undefined) => {
     const person = id ? people?.find((p) => p.id === id) : undefined;
     return person ? `${person.firstName}${person.lastName ? ` ${person.lastName}` : ''}` : undefined;
@@ -137,8 +129,8 @@ export const TeamWorkApprovals = () => {
     ...delegationRequests.map((t) => new Date(t.createdAt).getTime()),
   ];
   const oldest = oldestTimes.length ? Math.min(...oldestTimes) : null;
-  const loading = tasksQuery.isPending || finishedTicketsQuery.isPending || boardQuery.isPending || allTasksQuery.isPending;
-  const failed = tasksQuery.isError || finishedTicketsQuery.isError || boardQuery.isError || allTasksQuery.isError;
+  const loading = tasksQuery.isPending || finishedTicketsQuery.isPending || requestsQuery.isPending;
+  const failed = tasksQuery.isError || finishedTicketsQuery.isError || requestsQuery.isError;
   const counts: Record<WorkStatus, number> = { all: waitingTotal, requests: requests.length, delegationRequests: delegationRequests.length, finished: finished.length };
   const shown = SHOWN_IN[status];
   const visibleRequests = shown.includes('requests') ? requests.filter((t) => matches(t.title, needle)) : [];
@@ -149,7 +141,7 @@ export const TeamWorkApprovals = () => {
   const listKey = `${status}|${needle}`;
   const filtering = status !== 'all' || !!needle;
 
-  const refetchAll = () => { void tasksQuery.refetch(); void finishedTicketsQuery.refetch(); void boardQuery.refetch(); void allTasksQuery.refetch(); void claimQuery.refetch(); };
+  const refetchAll = () => { void tasksQuery.refetch(); void finishedTicketsQuery.refetch(); requestsQuery.refetch(); void claimQuery.refetch(); };
 
   const approveTask = useCallback((id: string, title: string) => {
     schedule({ id, kind: 'task', verb: 'Approved', label: title, run: approveTaskRun(id) });

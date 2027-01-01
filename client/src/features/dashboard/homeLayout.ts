@@ -1,12 +1,14 @@
 import { useState } from 'react';
 
-export type HomeSectionId = 'critical' | 'stats' | 'myTeam' | 'teamWeek' | 'streak';
+export type HomeSectionId = 'critical' | 'stats' | 'first' | 'myTeam' | 'teamWeek' | 'soon' | 'streak';
 
 export const HOME_SECTION_LABEL: Record<HomeSectionId, string> = {
   critical: 'Critical checklists',
   stats: 'Numbers today',
+  first: 'Most urgent work',
   myTeam: 'My team',
   teamWeek: 'Last 7 days',
+  soon: 'Coming up',
   streak: 'Your streak',
 };
 
