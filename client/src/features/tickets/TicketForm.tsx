@@ -7,11 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlertCircle, FileClock, Camera, Image as ImageIcon, Route, Clock, UserCheck, ShieldQuestion, Lightbulb, X } from 'lucide-react';
+import { AlertCircle, FileClock, Camera, Image as ImageIcon, UserCheck, Lightbulb, X } from 'lucide-react';
 
-import { Button, Modal, Input, Combobox, ColorIconTile, DepartmentChip, IconChip, PriorityChip } from '../../components';
+import { Button, Modal, Input, Combobox, ColorIconTile, DatePicker, DepartmentChip, IconChip, PriorityChip } from '../../components';
 import { useIsPhone } from '../../lib/useMediaQuery';
-import { cn } from '@/lib/utils';
 import { leadsDepartment } from '../../lib/departmentHead';
 import { useCreateTicketMutation, useAssignableUsersQuery, useDepartmentsQuery, useDepartmentsWithHeadQuery } from './hook';
 import { hoursText } from '../settings/categoryChoices';
@@ -29,17 +28,13 @@ import { buildTicketSchema, type TicketFields } from './form/ticketFormSchema';
 import { CategoryForm } from '../settings/CategoryForm';
 import { DepartmentForm } from '../admin/department/DepartmentForm';
 import { AssignmentModeToggle } from './form/AssignmentModeToggle';
-import { DueDateField } from './form/DueDateField';
-import { FormField } from '../../components/form';
-import { StepHeading } from './form/StepHeading';
+import { FormField, FormGroup } from '../../components/form';
 import { missingTicketFields } from './form/missingTicketFields';
 import { PhoneNewTicket } from './phone/form/PhoneNewTicket';
 import { ticketRoute } from './phone/phoneTicketDisplay';
 import { FormProgress } from './form/FormProgress';
 import { TicketPriorityChipPicker } from './form/TicketPriorityChipPicker';
 import { autoTitleFor } from './form/autoTitle';
-import { FORM_GRID_CLASS, FORM_PANEL_CLASS } from './form/formConstants';
-import { formatClock12, formatDayMonthYear } from '../../lib/dateFormat';
 import { categoryIconOf } from '../../lib/labelIcons';
 import { hoursUntil, PRIORITY_CONFIG } from './ticketDisplay';
 import { TaskDescriptionField } from '../tasks/TaskDescriptionField';
@@ -50,8 +45,6 @@ import { OWN_SCOPE_ROLES } from '../../api/auth';
 import { errorMessage, invalidateScoreCaches } from '../../lib/queryHelpers';
 import type { Draft } from '../../api/drafts';
 import { useDeleteDraftMutation, useSaveDraftMutation } from '../drafts/hook';
-
-const INFO_BOX_CLASS = 'flex flex-col gap-2 p-3 rounded-xl border border-border/60 bg-surface-hover/40';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const toDateInput = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
@@ -407,7 +400,7 @@ Who is affected: `;
     const anchor = formRef.current?.querySelector<HTMLElement>(`[data-field="${anchorFor(first)}"]`);
     if (!anchor) return;
     anchor.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    anchor.querySelector<HTMLElement>('input:not([type="file"]):not([type="hidden"]), textarea, button')?.focus({ preventScroll: true });
+    (anchor.matches('input') ? anchor : anchor.querySelector<HTMLElement>('input:not([type="file"]):not([type="hidden"]), textarea, button'))?.focus({ preventScroll: true });
   };
 
   const handleSaveDraft = async () => {
@@ -448,62 +441,24 @@ Who is affected: `;
   const targetDepartmentName = departments?.find((d) => d.id === targetDepartmentId)?.name;
 
   const headNote = needsHeadOk && (
-    <p role="status" className="flex items-start gap-1.5 t-meta font-display text-text-secondary">
-      <ShieldQuestion className="mt-0.5 size-4 shrink-0 text-text-muted" aria-hidden />
-      <span className="min-w-0">
-        <span className="font-semibold text-text">{targetDepartmentName ? `The ${targetDepartmentName} head checks this first` : 'The department head checks this first'}</span>
-        {assigneeId ? ' and confirms the person and time.' : ', sets the time, then gives it to someone or lets the team claim it.'}
-      </span>
-    </p>
-  );
-
-  const categorySummary = selectedCategory && (
-    <div className={INFO_BOX_CLASS}>
-      <p className="flex items-center gap-1.5 t-meta font-display font-semibold text-text">
-        <Route size={14} className="text-text-light" aria-hidden />
-        Goes to
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        {summaryDepartmentName ? <DepartmentChip name={summaryDepartmentName} /> : null}
-        {!ownScopeOnly && (summaryPersonId ? (
-          <IconChip icon={UserCheck} tone="bg-success-strong" label={summaryPersonName} title="Person this ticket goes to" />
-        ) : (
-          <IconChip icon={UserCheck} tone="bg-solid-muted" label="Nobody set yet" />
-        ))}
-        <IconChip icon={Clock} tone="bg-solid-muted" label={due ? `Due ${formatDayMonthYear(due)}, ${formatClock12(due)}` : dueHint(summaryTatHours) ?? 'Due in the standard time'} />
-        <PriorityChip meta={PRIORITY_CONFIG[priority]} />
-      </div>
-      {!summaryPersonId && !needsHeadOk && (
-        <p className="t-meta font-display text-text-muted">
-          {ownScopeOnly ? 'Anyone in the team can claim it.' : 'Anyone in the team can claim it. Switch to Manual to pick a person now.'}
-        </p>
-      )}
-      {headNote}
-    </div>
+    <>
+      <span className="font-semibold text-text">{targetDepartmentName ? `The ${targetDepartmentName} head checks this first` : 'The department head checks this first'}</span>
+      {assigneeId ? ' and confirms the person and time.' : ', sets the time, then gives it to someone or lets the team claim it.'}
+    </>
   );
 
   const dueError = errors.dueDate?.message ?? errors.dueTime?.message ?? errors.startDate?.message;
   const dueField = (
-    <div data-field="dueDate">
-      <FormField
-        label="Due"
-        required={assignmentMode === 'MANUAL'}
-        optional={assignmentMode === 'AUTO'}
-        hint={assignmentMode === 'AUTO'
-          ? undefined
-          : !assigneeId && departmentId
-          ? 'The time starts when someone claims it.'
-          : 'Quick options are due at 6 PM.'}
-        error={dueError}
-      >
-        <DueDateField
-          due={due}
-          onDueChange={setDue}
-          placeholder={assignmentMode === 'AUTO' ? (summaryTatHours ? `Standard time, ${hoursText(summaryTatHours)}` : 'Standard time') : undefined}
-          invalid={!!dueError}
-        />
-      </FormField>
-    </div>
+    <FormField name="dueDate" label="Due" error={dueError}>
+      <DatePicker
+        due
+        value={due}
+        onChange={setDue}
+        minDate={new Date()}
+        invalid={!!dueError}
+        placeholder={assignmentMode === 'AUTO' ? (summaryTatHours ? `Standard time, ${hoursText(summaryTatHours)}` : 'Standard time') : 'Choose a due day'}
+      />
+    </FormField>
   );
 
   const categoryOptions = useMemo(
@@ -528,187 +483,113 @@ Who is affected: `;
     lead: isPhone ? undefined : <ColorIconTile icon={categoryIconOf({ name: s.name })} name={s.name} size="xs" />,
   }));
 
-  const categoryField = (label: string, hint: string | undefined, required: boolean) => (
-    <div data-field="categoryId">
-      <FormField
-        label={label}
-        required={required}
-        optional={!required}
-        hint={hint}
-        error={errors.categoryId?.message}
+  const suggested = suggestion && assignmentMode === 'AUTO' && !categoryId && suggestion.entry.subcategory.id !== dismissedProblemId && (
+    <div role="status" className="flex items-center gap-2 rounded-2xl bg-primary-500/10 py-1.5 pr-1.5 pl-4">
+      <Lightbulb className="size-4 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden />
+      <p className="min-w-0 flex-1 t-meta text-text-secondary">
+        Looks like <span className="font-semibold text-text">{suggestion.entry.subcategory.name}</span> in {suggestion.entry.category.name}.
+      </p>
+      <Button type="button" variant="outline" size="sm" onClick={() => pickProblem(suggestion.entry.subcategory.id)}>Use it</Button>
+      <button
+        type="button"
+        aria-label="Dismiss suggestion"
+        onClick={() => setDismissedProblemId(suggestion.entry.subcategory.id)}
+        className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-fine:size-9"
       >
-        {suggestion && assignmentMode === 'AUTO' && !categoryId && suggestion.entry.subcategory.id !== dismissedProblemId && (
-          <div role="status" className="flex items-center gap-2 rounded-xl border border-primary-500/30 bg-primary-500/5 p-2.5">
-            <Lightbulb className="size-4 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden />
-            <p className="min-w-0 flex-1 t-meta font-display text-text-secondary">
-              Looks like <span className="font-semibold text-text">{suggestion.entry.subcategory.name}</span> in {suggestion.entry.category.name}.
-            </p>
-            <button
-              type="button"
-              onClick={() => pickProblem(suggestion.entry.subcategory.id)}
-              className="min-h-11 shrink-0 cursor-pointer rounded-lg bg-primary-800 px-3 t-meta font-display font-semibold text-white outline-none transition-colors duration-150 hover:bg-primary-700 focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-fine:min-h-9"
-            >
-              Use it
-            </button>
-            <button
-              type="button"
-              aria-label="Dismiss suggestion"
-              onClick={() => setDismissedProblemId(suggestion.entry.subcategory.id)}
-              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-fine:size-9"
-            >
-              <X className="size-4" aria-hidden />
-            </button>
-          </div>
-        )}
-        <Combobox
-          value={categoryId ?? ''}
-          onChange={selectCategory}
-          label="Category"
-          placeholder="Choose a category"
-          searchPlaceholder="Search, like printer or Wi-Fi"
-          emptyOptionLabel={required ? undefined : 'No category'}
-          options={categoryOptions}
-          onCreateNew={isVerifier ? () => setCreating('category') : undefined}
-          createNewLabel="New category"
-          className={`w-full ${errors.categoryId ? 'border-danger/60' : ''}`}
-        />
-      </FormField>
+        <X className="size-4" aria-hidden />
+      </button>
     </div>
   );
 
-  const subcategoryField = activeSubcategories.length > 0 ? (
-    <div data-field="subcategoryId">
-      <FormField
+  const categoryField = (
+    <FormField name="categoryId" label="Category" error={errors.categoryId?.message}>
+      <Combobox
+        value={categoryId ?? ''}
+        onChange={selectCategory}
+        label="Category"
+        placeholder="Choose a category"
+        searchPlaceholder="Search, like printer or Wi-Fi"
+        emptyOptionLabel={assignmentMode === 'AUTO' ? undefined : 'No category'}
+        options={categoryOptions}
+        onCreateNew={isVerifier ? () => setCreating('category') : undefined}
+        createNewLabel="New category"
+      />
+    </FormField>
+  );
+
+  const subcategoryField = activeSubcategories.length > 0 && (
+    <FormField name="subcategoryId" label="Subcategory" error={errors.subcategoryId?.message}>
+      <Combobox
+        value={subcategoryId ?? ''}
+        onChange={selectSubcategory}
         label="Subcategory"
-        required
-        error={errors.subcategoryId?.message}
-      >
-        <Combobox
-          value={subcategoryId ?? ''}
-          onChange={selectSubcategory}
-          label="Subcategory"
-          placeholder="Choose the problem"
-          searchPlaceholder="Search the problem"
-          options={subcategoryOptions}
-          className={`w-full ${errors.subcategoryId ? 'border-danger/60' : ''}`}
-        />
-      </FormField>
-    </div>
-  ) : null;
-
-  const manualCategory = (
-    <>
-      {categoryField('Category', undefined, false)}
-      {subcategoryField}
-    </>
+        placeholder="Choose the problem"
+        searchPlaceholder="Search the problem"
+        options={subcategoryOptions}
+      />
+    </FormField>
   );
 
-  const departmentField = (
-    <div data-field="departmentId">
-      <FormField
-        label="Department"
-        required
-        error={errors.departmentId?.message}
-      >
+  const autoNote = !selectedCategory
+    ? isVerifier ? undefined : ownScopeOnly ? 'Pick the closest match. Not listed? Switch to Manual.' : "Can't find yours? Ask an admin to add it."
+    : headNote || (!summaryPersonId && `Anyone in the team can claim it.${ownScopeOnly ? '' : ' Switch to Manual to pick a person now.'}`);
+  const manualNote = headNote || (ownScopeOnly || !departmentId || assigneeId ? undefined
+    : emptyTeamId === departmentId ? 'Nobody is in this team yet. The ticket waits until someone is added.'
+    : `With no person, anyone in ${targetDepartmentName ?? 'the team'} can claim it, and the time starts then.`);
+
+  const whereSection = assignmentMode === 'AUTO' ? (
+    <FormGroup title="Where it goes" note={autoNote}>
+      {categoryField}
+      {subcategoryField}
+      {selectedCategory && dueField}
+      {selectedCategory && (
+        <FormField label="Goes to">
+          <div className="flex flex-wrap items-center gap-1.5 py-2">
+            {summaryDepartmentName ? <DepartmentChip name={summaryDepartmentName} /> : null}
+            {!ownScopeOnly && (summaryPersonId
+              ? <IconChip icon={UserCheck} tone="bg-success-strong" label={summaryPersonName} title="Person this ticket goes to" />
+              : <IconChip icon={UserCheck} tone="bg-solid-muted" label="Nobody set yet" />
+            )}
+            <PriorityChip meta={PRIORITY_CONFIG[priority]} />
+          </div>
+        </FormField>
+      )}
+    </FormGroup>
+  ) : (
+    <FormGroup title="Where it goes" note={manualNote}>
+      {categoryField}
+      {subcategoryField}
+      <FormField name="departmentId" label="Department" error={errors.departmentId?.message}>
         <DepartmentField
           value={departmentId ?? ''}
           onChange={v => setValue('departmentId', v, { shouldValidate: validateOnChange, shouldDirty: true })}
           departments={departments}
           onCreateNew={isVerifier ? () => setCreating('department') : undefined}
-          className={errors.departmentId ? 'border-danger/60' : ''}
         />
       </FormField>
-    </div>
-  );
-
-  const whereSection = (
-            <section key={`where-${assignmentMode}`} className="view-enter flex flex-col gap-4" aria-label="Where it goes">
-              <StepHeading step={1} title="Where it goes" />
-
-            {ownScopeOnly ? (
-              assignmentMode === 'AUTO' ? (
-                <>
-                  {categoryField('What is it about?', 'Pick the closest match. Not listed? Switch to Manual.', true)}
-                  {subcategoryField}
-                  {selectedCategory && dueField}
-                  {categorySummary}
-                </>
-              ) : (
-                <>
-                  {manualCategory}
-                  {departmentField}
-                  {dueField}
-                </>
-              )
-            ) : (
-              <>
-                {assignmentMode === 'AUTO' && categoryField(
-                  'Category',
-                  isVerifier
-                    ? undefined
-                    : "Can't find yours? Ask an admin to add it.",
-                  true,
-                )}
-
-                {assignmentMode === 'AUTO' && subcategoryField}
-
-                {assignmentMode === 'AUTO' && selectedCategory && dueField}
-
-                {assignmentMode === 'AUTO' && categorySummary}
-
-                {assignmentMode === 'MANUAL' && (
-                  <>
-                    {manualCategory}
-                    {departmentField}
-
-                    <div data-field="assigneeId">
-                      <FormField
-                        label="Person"
-                        optional
-                        hint={emptyTeamId && emptyTeamId === departmentId
-                          ? 'Nobody is in this team yet, so this is optional. The ticket waits until someone is added.'
-                          : !departmentId
-                          ? 'Pick a team first to see its people.'
-                          : needsHeadOk
-                          ? undefined
-                          : `Leave it empty and anyone in ${targetDepartmentName ?? 'the team'} can claim it. Their time starts when they claim.`}
-                        error={errors.assigneeId?.message}
-                      >
-                        <AssigneeField
-                          single
-                          hideLabel
-                          selectedIds={assigneeId ? [assigneeId] : []}
-                          onChange={pickPerson}
-                          users={assignableUsers}
-                          isLoading={isLoadingAssignableUsers}
-                          emptyText={departmentId ? 'Nobody is in this team yet. Pick another team.' : 'No assignable users'}
-                        />
-                      </FormField>
-                    </div>
-
-                    {dueField}
-                  </>
-                )}
-              </>
-            )}
-
-              {assignmentMode === 'MANUAL' && (
-                <FormField label="Priority">
-                  <TicketPriorityChipPicker fullWidth value={priority} onChange={v => setValue('priority', v, { shouldDirty: true })} />
-                </FormField>
-              )}
-              {assignmentMode === 'MANUAL' && headNote && <div className={INFO_BOX_CLASS}>{headNote}</div>}
-            </section>
-  );
-
-  const modeToggle = (
-    <AssignmentModeToggle
-      frontLine={ownScopeOnly}
-      hideLabel
-      hideHelp
-      mode={assignmentMode}
-      onChange={switchMode}
-    />
+      {!ownScopeOnly && !!departmentId && (
+        <FormField name="assigneeId" label="Person" error={errors.assigneeId?.message}>
+          <AssigneeField
+            single
+            hideLabel
+            selectedIds={assigneeId ? [assigneeId] : []}
+            onChange={pickPerson}
+            users={assignableUsers}
+            isLoading={isLoadingAssignableUsers}
+            emptyText="Nobody is in this team yet. Pick another team."
+          />
+        </FormField>
+      )}
+      {dueField}
+      <FormField stack label="Priority">
+        <TicketPriorityChipPicker fullWidth value={priority} onChange={v => setValue('priority', v, { shouldDirty: true })} />
+      </FormField>
+      {!ownScopeOnly && (isVerifier || !!tags?.length) && (
+        <FormField label="Labels">
+          <LabelsField hideHeading tags={tags ?? []} selectedIds={tagIds ?? []} onChange={v => setValue('tagIds', v, { shouldDirty: true })} canCreate={isVerifier} />
+        </FormField>
+      )}
+    </FormGroup>
   );
 
   const creators = (
@@ -797,8 +678,8 @@ Who is affected: `;
       open
       onClose={discard}
       dirty={dirty}
-      size="2xl"
-      header={<div className="w-full sm:max-w-xs">{modeToggle}</div>}
+      size="lg"
+      draggable
       title={draft ? 'Finish draft ticket' : 'New ticket'}
       description="Pick how it is routed, then describe the problem."
       submit={{ label: 'Create', spokenLabel: 'Create ticket', form: 'ticket-form', isLoading: submitting, disabled: saveDraft.isPending || !modeChosen }}
@@ -816,82 +697,41 @@ Who is affected: `;
           {draft ? 'Update draft' : 'Save draft'}
         </Button>
       )}
-      contentClassName="h-[90dvh] sm:h-[min(90dvh,46rem)]"
-      bodyClassName="p-0 sm:p-0 overflow-y-auto"
+      contentClassName="sm:h-[min(90dvh,44rem)]"
     >
       <form
         ref={formRef}
         id="ticket-form"
         onSubmit={(e) => handleSubmit(onSubmit, onInvalid)(e)}
-        className={cn(FORM_GRID_CLASS, 'max-sm:pt-4 sm:pb-3 md:grid-cols-2 lg:grid-cols-2 lg:gap-6')}
+        className="flex flex-col gap-5"
         noValidate
       >
-        <div className="flex min-w-0 flex-col gap-6">
-          {modeChosen && whereSection}
-        </div>
-
+        <AssignmentModeToggle frontLine={ownScopeOnly} mode={assignmentMode} onChange={switchMode} />
+        {suggested}
+        {modeChosen && whereSection}
         {modeChosen && (
-          <div className={cn(FORM_PANEL_CLASS, 'gap-4')}>
-            <section className="flex min-w-0 flex-col gap-4" aria-label="What happened">
-              <StepHeading step={2} title="What happened" />
-
-            <div data-field="title">
-              <FormField
-                label="Title"
-                htmlFor="title"
-                required
-                hint={assignmentMode === 'AUTO' && !categoryId ? 'Filled in when you pick a category. You can change it.' : undefined}
-                error={errors.title?.message}
-              >
-                <Input
-                  id="title"
-                  placeholder="e.g. Card machine at counter 2 not printing"
-                  {...register('title')}
-                />
-              </FormField>
-            </div>
-
-            <div data-field="description">
-              <FormField
-                label="Description"
-                htmlFor="description"
-                required={assignmentMode === 'MANUAL'}
-                optional={assignmentMode !== 'MANUAL'}
-                error={errors.description?.message}
-              >
-                <Controller
-                  control={control}
-                  name="description"
-                  render={({ field }) => (
-                    <TaskDescriptionField
-                      id="description"
-                      value={field.value ?? ''}
-                      onChange={field.onChange}
-                      onBlur={field.onBlur}
-                      rows={assignmentMode === 'MANUAL' ? 4 : 5}
-                      placeholder="e.g. Since this morning the printer shows an error light and no bills come out. Customers are waiting at the counter."
-                      toolbar={<PhotoToolbar onAdd={addPhotos} />}
-                      containerClassName={errors.description ? 'border-danger' : undefined}
-                    >
-                      {photos.length > 0 && <StagedFileChips files={photos} onRemove={removePhoto} />}
-                    </TaskDescriptionField>
-                  )}
-                />
-              </FormField>
-            </div>
-            </section>
-
-            {assignmentMode === 'MANUAL' && !ownScopeOnly && (
-              <section className="view-enter" aria-label="Labels">
-                <LabelsField
-                  tags={tags ?? []}
-                  selectedIds={tagIds ?? []}
-                  onChange={v => setValue('tagIds', v, { shouldDirty: true })}
-                  canCreate={isVerifier}
-                />
-              </section>
-            )}
-          </div>
+          <FormGroup title="What happened" note={assignmentMode === 'AUTO' && !categoryId && 'The title fills in when you pick a category. You can change it.'}>
+            <Input id="title" data-field="title" label="Title" placeholder="e.g. Card machine at counter 2 not printing" autoComplete="off" error={errors.title?.message} {...register('title')} />
+            <FormField stack name="description" htmlFor="description" label="Details" error={errors.description?.message}>
+              <Controller
+                control={control}
+                name="description"
+                render={({ field }) => (
+                  <TaskDescriptionField
+                    id="description"
+                    value={field.value ?? ''}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    rows={3}
+                    placeholder={`${assignmentMode === 'MANUAL' ? '' : 'Optional. '}What is wrong, since when, and who is waiting?`}
+                    toolbar={<PhotoToolbar onAdd={addPhotos} />}
+                  >
+                    {photos.length > 0 && <StagedFileChips files={photos} onRemove={removePhoto} />}
+                  </TaskDescriptionField>
+                )}
+              />
+            </FormField>
+          </FormGroup>
         )}
       </form>
 

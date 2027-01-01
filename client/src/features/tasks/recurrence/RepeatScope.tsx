@@ -17,6 +17,7 @@ type ScopeSwitchProps = {
 
 const ScopeSwitch = ({ label, all, onAllChange, allLabel, pickLabel }: ScopeSwitchProps) => (
   <Segmented<'all' | 'some'>
+    fill
     label={label}
     value={all ? 'all' : 'some'}
     onChange={(next) => onAllChange(next === 'all')}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, Plus, type LucideIcon } from 'lucide-react';
+import { ChevronDown, Pencil, Plus, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Loader } from '../loaders/Loader';
 import { PickerShell } from '../dateTime/PickerShell';
@@ -24,6 +24,8 @@ interface ComboboxProps {
   createNewLabel?: string;
   /** Offers to create only once something is typed, for lists that add the typed name straight away. */
   createFromTyped?: boolean;
+  /** Offers to open the picked one from its own list, so the field needs no second button. */
+  onEditPicked?: () => void;
   label?: string;
   searchPlaceholder?: string;
   /** Shows the search box however short the list is, for lists where typing a new one is the usual way in. */
@@ -34,7 +36,7 @@ interface ComboboxProps {
 
 /** Pick one from a list that comes from the data. Long lists get a search box. */
 export const Combobox = ({
-  id, value, onChange, options, placeholder = 'Search...', emptyOptionLabel, isLoading, disabled, className, onCreateNew, createNewLabel = 'Create new', createFromTyped = false, label, searchPlaceholder, searchable, icon: Icon,
+  id, value, onChange, options, placeholder = 'Search...', emptyOptionLabel, isLoading, disabled, className, onCreateNew, createNewLabel = 'Create new', createFromTyped = false, onEditPicked, label, searchPlaceholder, searchable, icon: Icon,
 }: ComboboxProps) => {
   const [open, setOpen] = useState(false);
   const allOptions = useMemo<ComboboxOption[]>(
@@ -55,10 +57,10 @@ export const Combobox = ({
       title={fieldName}
       trigger={(
         <button type="button" id={id} disabled={disabled || isLoading} className={cn('group/combo field-box flex items-center gap-2 cursor-pointer', className)}>
-          {!isLoading && selected?.value && selected.lead ? selected.lead : Icon && (
-            <Icon className="size-4 shrink-0 text-text-light transition-colors duration-150 group-aria-expanded/combo:text-primary-600 dark:group-aria-expanded/combo:text-primary-300" aria-hidden />
+          {!isLoading && selected?.value && selected.lead ? <span data-solo className="contents">{selected.lead}</span> : Icon && (
+            <Icon data-solo className="size-4 shrink-0 text-text-light transition-colors duration-150 group-aria-expanded/combo:text-primary-600 dark:group-aria-expanded/combo:text-primary-300" aria-hidden />
           )}
-          <span className={cn('min-w-0 flex-1 line-clamp-2 break-words text-left leading-snug', selected?.label ? 'text-text' : 'font-normal text-text-light')}>{text}</span>
+          <span data-empty={selected?.value ? undefined : ''} className={cn('min-w-0 flex-1 line-clamp-2 break-words text-left leading-snug', selected?.label ? 'text-text' : 'font-normal text-text-light')}>{text}</span>
           {isLoading
             ? <Loader size="sm" variant="slate" className="h-3.5 w-3.5 shrink-0" />
             : <ChevronDown className="size-4 shrink-0 text-text-muted transition-transform duration-150 group-aria-expanded/combo:rotate-180" aria-hidden />}
@@ -76,6 +78,12 @@ export const Combobox = ({
           setOpen(false);
           onChange(v);
         }}
+        topActions={onEditPicked && selected?.value ? [{
+          key: 'edit',
+          icon: Pencil,
+          label: `Edit ${selected.label}`,
+          onSelect: () => { setOpen(false); onEditPicked(); },
+        }] : undefined}
         actions={onCreateNew ? [{
           key: 'create',
           icon: Plus,

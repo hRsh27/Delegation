@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactElement } from 'react';
-import { Building2, ChevronDown, Plus, X } from 'lucide-react';
+import { Building2, ChevronDown, Pencil, Plus, X } from 'lucide-react';
 import { PickerShell } from '../../components/dateTime/PickerShell';
 import { OptionList, type ListOption } from '../../components/dropdown/OptionList';
 import { avatarColorClass } from '../../lib/avatarColors';
@@ -20,6 +20,10 @@ interface DepartmentFieldProps {
   disabled?: boolean;
   noneLabel?: string;
   onCreateNew?: () => void;
+  /** Offers to open the picked one from its own list. */
+  onEditPicked?: () => void;
+  /** The form already names the store, so the field does not repeat it. */
+  hideStore?: boolean;
   peopleCount?: (departmentId: string) => number;
   className?: string;
   /** What it is for, when a screen has several: "Department for Cashier". */
@@ -42,7 +46,7 @@ export const DepartmentTile = ({ name, size }: { name: string | null; size: 'sm'
 );
 
 export const DepartmentField = ({
-  id, value = '', onChange, selectedIds = [], onChangeMany, multiple = false, departments, isLoading = false, disabled = false, noneLabel, onCreateNew, peopleCount, className, label, trigger: rowTrigger,
+  id, value = '', onChange, selectedIds = [], onChangeMany, multiple = false, departments, isLoading = false, disabled = false, noneLabel, onCreateNew, onEditPicked, hideStore = false, peopleCount, className, label, trigger: rowTrigger,
 }: DepartmentFieldProps) => {
   // Opened from a row of a form: ticks are kept until the list closes.
   const fromRow = !!rowTrigger;
@@ -99,16 +103,16 @@ export const DepartmentField = ({
   };
   const subLine = multiple && extraCount > 0
     ? `${pickedList.length} departments. The first is the main team.`
-    : picked ? (multiple && peopleWord(picked.id)) || hintOf(picked) : undefined;
+    : picked ? (multiple && peopleWord(picked.id)) || (hideStore ? undefined : hintOf(picked)) : undefined;
 
   const makeMain = (pid: string) => onChangeMany?.([pid, ...activeIds.filter((x) => x !== pid)]);
   const removeOne = (pid: string) => onChangeMany?.(activeIds.filter((x) => x !== pid));
 
   const body = (
     <>
-      <DepartmentTile name={picked ? departmentPath(picked) : null} size="sm" />
+      <span data-solo className="contents"><DepartmentTile name={picked ? departmentPath(picked) : null} size="sm" /></span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={cn('truncate text-sm font-medium leading-tight', picked ? 'text-text' : 'text-text-muted')}>
+        <span className={cn('truncate leading-tight', picked ? 'text-text' : 'font-normal text-text-light')}>
           {isLoading ? 'Loading…' : picked ? (multiple ? pickedList.map((d) => d.name).join(', ') : hintOf(picked) ? departmentPath(picked) : picked.name) : noneLabel ?? 'Choose a department'}
         </span>
         {picked && subLine && <span className="truncate t-meta leading-tight text-text-muted">{subLine}</span>}
@@ -213,13 +217,10 @@ export const DepartmentField = ({
       searchable
       searchPlaceholder={fromRow ? 'Search teams…' : 'Search departments…'}
       onToggle={toggle}
-      topActions={onCreateNew ? [{
-        key: 'create',
-        label: 'New department',
-        icon: Plus,
-        tone: 'primary' as const,
-        onSelect: () => { changeOpen(false); onCreateNew(); },
-      }] : undefined}
+      topActions={[
+        ...(onCreateNew ? [{ key: 'create', label: 'New department', icon: Plus, tone: 'primary' as const, onSelect: () => { changeOpen(false); onCreateNew(); } }] : []),
+        ...(onEditPicked && picked ? [{ key: 'edit', label: `Edit ${picked.shortName}`, icon: Pencil, onSelect: () => { changeOpen(false); onEditPicked(); } }] : []),
+      ]}
     />
   );
 

@@ -38,8 +38,8 @@ export function SelectDropdown<Value extends string>({ value, onChange, options,
       trigger={(
         <button type="button" disabled={disabled} aria-label={ariaLabel} className={cn('field-box group flex items-center justify-between gap-2 cursor-pointer', triggerClassName)}>
           <span className="flex min-w-0 items-center gap-2.5">
-            {selected?.lead}
-            <span className="truncate">{selected?.label ?? '-'}</span>
+            {selected?.lead && <span data-solo className="contents">{selected.lead}</span>}
+            <span data-empty={selected?.value ? undefined : ''} className="truncate">{selected?.label ?? '-'}</span>
           </span>
           <ChevronDown className="size-4 shrink-0 text-text-muted transition-transform duration-150 group-aria-expanded:rotate-180" aria-hidden />
         </button>

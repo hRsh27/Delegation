@@ -5,8 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { KeyRound, Copy, RefreshCw, Pencil, Shirt } from 'lucide-react';
-import { Input, Button, Modal, Combobox, Avatar, AvatarUpload, WeekdayPicker, InlineError, useConfirm, ROLE_LOOK, RadioCards, Segmented, formatWeekdays, type RadioCardOption } from '../../../components';
+import { KeyRound } from 'lucide-react';
+import { Input, Modal, Combobox, AvatarUpload, SelectDropdown, WeekdayPicker, InlineError, useConfirm, formatWeekdays, type SelectDropdownOption } from '../../../components';
 import { useOccupationOf } from '../department/useOccupationNames';
 import {
 useAddOccupationMutation,
@@ -30,10 +30,12 @@ import { useCustomRolesQuery } from '../hook';
 import type { Department } from '../../../api/departments';
 import type { CustomRole } from '../../../api/customRoles';
 import { useAuth } from '../../../context/AuthContext';
-import { FormField, FormGroup, ToggleField } from '../../../components/form';
-import { roleRadioOption } from '../customRoles/roleLookTone';
-import { PasswordSharedPanel, PasswordVisibilityToggle, ResetPasswordSection } from './PasswordPanels';
-import { MIN_PASSWORD_LENGTH, copyText, generatePassword, passwordProblem } from './passwordTools';
+import { FormActions, FormField, FormGroup, ToggleField } from '../../../components/form';
+import { RoleTile } from '../customRoles/RoleTile';
+import { roleOption } from '../customRoles/roleLookTone';
+import { PasswordActions, PasswordRow, PasswordSharedPanel } from './PasswordPanels';
+import { ResetPasswordDialog } from './ResetPasswordDialog';
+import { generatePassword, passwordProblem } from './passwordTools';
 import { fullName } from './userDisplay';
 
 const buildUserSchema = (isEditing: boolean) =>
@@ -79,21 +81,9 @@ interface UserFormProps {
 const isDuplicateEmail = (err: unknown) =>
   err instanceof ApiError ? err.status === 409 : err instanceof Error && /already/i.test(err.message);
 
-const EditPickedButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    title={label}
-    aria-label={label}
-    className="flex items-center justify-center size-11 sm:size-10 shrink-0 rounded-lg border border-border bg-surface text-text-muted hover:text-text hover:border-border-hover transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
-  >
-    <Pencil size={16} aria-hidden />
-  </button>
-);
-
 const CUSTOM_PREFIX = 'custom:';
 
-/** Built-in roles and the custom ones in one radio group; a custom role's value carries its id. */
+/** Built-in roles and the custom ones in one list; a custom role's value carries its id. */
 const RolePicker = ({
   role,
   customRoleId,
@@ -110,23 +100,23 @@ const RolePicker = ({
   onPickCustomRole: (customRole: CustomRole) => void;
 }) => {
   const custom = customRoles.filter((r) => r.isActive || r.id === customRoleId);
-  const options: RadioCardOption<string>[] = [
-    ...roleChoices.map(roleRadioOption),
-    ...custom.map((r) => ({ value: `${CUSTOM_PREFIX}${r.id}`, label: r.name, description: `Acts as ${ROLE_META[r.baseRole].label}`, icon: ROLE_LOOK[r.baseRole].icon, tone: ROLE_LOOK[r.baseRole].tone })),
+  const options = [
+    ...roleChoices.map(roleOption),
+    ...custom.map((r) => ({ value: `${CUSTOM_PREFIX}${r.id}`, label: r.name, hint: `Acts as ${ROLE_META[r.baseRole].label}`, lead: <RoleTile role={r.baseRole} /> })),
   ];
   const pick = (value: string) => {
     const picked = custom.find((r) => `${CUSTOM_PREFIX}${r.id}` === value);
     if (picked) onPickCustomRole(picked);
     else onRoleChange(value as Role);
   };
-  return <RadioCards label="Role" options={options} value={customRoleId ? `${CUSTOM_PREFIX}${customRoleId}` : role} onChange={pick} />;
+  return <SelectDropdown<string> label="Role" aria-label="Role" options={options} value={customRoleId ? `${CUSTOM_PREFIX}${customRoleId}` : role} onChange={pick} />;
 };
 
-const GENDER_CHOICES = [
+const GENDER_CHOICES: SelectDropdownOption<UserFields['gender']>[] = [
   { value: '', label: 'Not set' },
   { value: 'FEMALE', label: 'Female' },
   { value: 'MALE', label: 'Male' },
-] as const satisfies readonly { value: UserFields['gender']; label: string }[];
+];
 
 export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) => {
   const isEditing = Boolean(user);
@@ -136,7 +126,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
   const canSetQuestionView = isEditing && (me?.role === 'ADMIN' || me?.role === 'PC');
   const roleChoices = ROLE_ORDER.filter((r) => !(me?.role === 'PC' && (r === 'ADMIN' || r === 'OWNER')));
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatarUrl ?? null);
-  const [showPassword, setShowPassword] = useState(true);
+  const [resettingPassword, setResettingPassword] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ user: AdminUser; password: string; codeSent: boolean } | null>(null);
   const [emailCode, setEmailCode] = useState(true);
@@ -191,9 +181,9 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
     },
   });
 
-  const [role, customRoleId, departmentId, storeId, passwordValue, genderValue, dressTypeValue, weekOffValue] = useWatch({
+  const [role, customRoleId, departmentId, storeId, passwordValue, genderValue, dressTypeValue] = useWatch({
     control,
-    name: ['role', 'customRoleId', 'departmentId', 'storeId', 'password', 'gender', 'dressTypeId', 'weekOffDays'],
+    name: ['role', 'customRoleId', 'departmentId', 'storeId', 'password', 'gender', 'dressTypeId'],
   });
   const pickedCustomRole = customRoleId ? customRoles?.find((r) => r.id === customRoleId) : undefined;
   const isPending = mutation.isPending || isSubmitting;
@@ -237,9 +227,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
   const headDepartmentName = departments?.find((d) => d.id === departmentHead?.departmentId)?.name;
   const reportsToId = useWatch({ control, name: 'reportsToId' });
   const reportsToPerson = (allUsers ?? []).find((u) => u.id === reportsToId) ?? null;
-  const [overrideReportsTo, setOverrideReportsTo] = useState(false);
   const autoPicked = !!reportsToPerson && !!departmentHead && reportsToPerson.id === departmentHead.id;
-  const showHeadSummary = !overrideReportsTo && !!reportsToPerson;
 
   const requestClose = async () => {
     if (isPending) return;
@@ -442,6 +430,12 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
       ? `${departmentName ?? 'This department'} belongs to ${departmentStoreName ?? 'another store'}, so this is a different store.`
       : null;
 
+  const placementNote = autoPicked
+    ? `Reports to was set from ${headDepartmentName}. A late approval in their area is also flagged to this person.`
+    : departmentId && !departmentHead && !reportsToPerson
+      ? `${departmentName} has no head yet, so pick who they report to or leave it empty.`
+      : 'A late approval in their area is also flagged to the person they report to.';
+
   const modalTitle = created ? 'User created' : isEditing ? 'Edit user' : 'New user';
   const modalDescription = created
     ? `${fullName(created.user)} can now sign in.`
@@ -481,48 +475,41 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
               )}
 
               <FormGroup title="Basics">
-                  <Input id="firstName" label="First name" autoComplete="off" error={errors.firstName?.message} {...register('firstName')} />
-                  <Input id="lastName" label="Last name (optional)" autoComplete="off" error={errors.lastName?.message} {...register('lastName')} />
-                <Input id="email" label="Email address" type="email" autoComplete="off" error={errors.email?.message} {...register('email')} />
-                  <Input id="phone" label="Phone (optional)" type="tel" inputMode="tel" autoComplete="off" error={errors.phone?.message} {...register('phone')} />
-                  <Input
-                    id="employeeId"
-                    label={isEditing ? 'Employee ID' : 'Employee ID (optional)'}
-                   
-                    autoComplete="off"
-                    autoCapitalize="characters"
-                    readOnly={me?.role !== 'ADMIN'}
-                    placeholder={user?.employeeId ? undefined : 'Given automatically'}
-                    error={errors.employeeId?.message}
-                    {...register('employeeId')}
-                  />
+                <Input id="firstName" label="First name" placeholder="e.g. Asha" autoComplete="off" error={errors.firstName?.message} {...register('firstName')} />
+                <Input id="lastName" label="Last name" placeholder="Optional" autoComplete="off" error={errors.lastName?.message} {...register('lastName')} />
+                <Input id="email" label="Email" type="email" placeholder="name@company.com" autoComplete="off" error={errors.email?.message} {...register('email')} />
+                <Input id="phone" label="Phone" type="tel" inputMode="tel" placeholder="Optional" autoComplete="off" error={errors.phone?.message} {...register('phone')} />
+                <Input
+                  id="employeeId"
+                  label="Employee ID"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  readOnly={me?.role !== 'ADMIN'}
+                  placeholder={user?.employeeId ? undefined : 'Given automatically'}
+                  error={errors.employeeId?.message}
+                  {...register('employeeId')}
+                />
               </FormGroup>
 
-              <FormGroup title="Placement">
+              <FormGroup title="Where they work" note={placementNote}>
                 <FormField htmlFor="storeId" label="Store" warning={storeWarning}>
                   <Controller
                     control={control}
                     name="storeId"
                     render={({ field }) => (
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 min-w-0">
-                          <Combobox
-                            label="Store"
-                            id="storeId"
-                            value={field.value ?? ''}
-                            onChange={(id) => handleStoreChange(id, field.onChange)}
-                            isLoading={isStoresLoading}
-                            placeholder="Search stores..."
-                            emptyOptionLabel="No store"
-                            options={(stores ?? []).map((s) => ({ value: s.id, label: s.name }))}
-                            onCreateNew={(query) => setCreatingStore(query)}
-                            createNewLabel="Create new store"
-                          />
-                        </div>
-                        {field.value && (
-                          <EditPickedButton label={`Edit ${stores?.find((s) => s.id === field.value)?.name ?? 'store'}`} onClick={() => setEditingStoreId(field.value ?? null)} />
-                        )}
-                      </div>
+                      <Combobox
+                        label="Store"
+                        id="storeId"
+                        value={field.value ?? ''}
+                        onChange={(id) => handleStoreChange(id, field.onChange)}
+                        isLoading={isStoresLoading}
+                        placeholder="Search stores..."
+                        emptyOptionLabel="No store"
+                        options={(stores ?? []).map((s) => ({ value: s.id, label: s.name }))}
+                        onCreateNew={(query) => setCreatingStore(query)}
+                        createNewLabel="Create new store"
+                        onEditPicked={() => setEditingStoreId(field.value ?? null)}
+                      />
                     )}
                   />
                 </FormField>
@@ -532,246 +519,161 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                     control={control}
                     name="departmentId"
                     render={({ field }) => (
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 min-w-0">
-                          <DepartmentField
-                            id="departmentId"
-                            value={mainId || (field.value ?? '')}
-                            onChange={(id) => handleDepartmentChange(id, field.onChange)}
-                            departments={departmentsHere}
-                            isLoading={isDepartmentsLoading}
-                            noneLabel="No department"
-                            onCreateNew={() => setCreatingDepartment({ name: '' })}
-                          />
-                        </div>
-                        {mainDepartment && (
-                          <EditPickedButton label={`Edit ${mainDepartment.name}`} onClick={() => setEditingDepartmentId(mainId)} />
-                        )}
-                      </div>
+                      <DepartmentField
+                        id="departmentId"
+                        value={mainId || (field.value ?? '')}
+                        onChange={(id) => handleDepartmentChange(id, field.onChange)}
+                        departments={departmentsHere}
+                        isLoading={isDepartmentsLoading}
+                        noneLabel="No department"
+                        hideStore={!!storeId && !storeWarning}
+                        onCreateNew={() => setCreatingDepartment({ name: '' })}
+                        onEditPicked={() => setEditingDepartmentId(mainId)}
+                      />
                     )}
                   />
                 </FormField>
 
                 {mainDepartment && (
-                  <>
-                    <FormField htmlFor="subDepartmentId" label="Sub-department (optional)">
-                      <Controller
-                        control={control}
-                        name="departmentId"
-                        render={({ field }) => (
-                          <Combobox
-                            id="subDepartmentId"
-                            label="Sub-department"
-                            value={picked?.parentId ? picked.id : ''}
-                            onChange={(id) => handleDepartmentChange(id || mainId, field.onChange)}
-                            placeholder="Search sub-departments..."
-                            emptyOptionLabel="No sub-department"
-                            options={subDepartmentOptions}
-                            onCreateNew={(name) => setCreatingDepartment({ name, parent: mainDepartment })}
-                            createNewLabel="Create new sub-department"
-                          />
-                        )}
-                      />
-                    </FormField>
-                    <FormField htmlFor="occupationId" label="Occupation (optional)">
-                      <Controller
-                        control={control}
-                        name="occupationId"
-                        render={({ field }) => (
-                          <Combobox
-                            id="occupationId"
-                            label="Occupation"
-                            value={field.value}
-                            onChange={field.onChange}
-                            isLoading={addOccupation.isPending}
-                            placeholder="Search occupations..."
-                            emptyOptionLabel="No occupation"
-                            options={occupationChoices}
-                            onCreateNew={createOccupation}
-                            createNewLabel="Create new occupation"
-                            searchable
-                            searchPlaceholder="Search, or type a new one…"
-                          />
-                        )}
-                      />
-                    </FormField>
-                  </>
-                )}
-
-                <FormField
-                  htmlFor="reportsToId"
-                  label="Reports to"
-                  hint={
-                    autoPicked
-                      ? `Set from ${headDepartmentName}. A late approval in their area is flagged to this person as well.`
-                      : departmentId && !departmentHead && !reportsToPerson
-                        ? `${departmentName} has no head yet, so pick someone or leave it empty.`
-                        : 'Their own head. A late approval in their area is flagged to this person as well.'
-                  }
-                >
-                  {showHeadSummary ? (
-                    <div className="flex items-center gap-2 py-1.5">
-                      <Avatar name={fullName(reportsToPerson!)} src={resolveAvatarUrl(reportsToPerson!.avatarUrl)} size="sm" />
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate t-card font-display font-semibold text-text">{fullName(reportsToPerson!)}</span>
-                        <span className="truncate t-meta text-text-muted">{ROLE_META[reportsToPerson!.role].label}{autoPicked ? ` · ${headDepartmentName} head` : ''}</span>
-                      </span>
-                      <Button type="button" variant="outline" size="sm" onClick={() => setOverrideReportsTo(true)}>
-                        Change
-                      </Button>
-                    </div>
-                  ) : (
+                  <FormField htmlFor="subDepartmentId" label="Sub-department">
                     <Controller
                       control={control}
-                      name="reportsToId"
+                      name="departmentId"
                       render={({ field }) => (
                         <Combobox
-                          id="reportsToId"
-                          value={field.value}
-                          onChange={(value) => {
-                            field.onChange(value);
-                            autoFilledHead.current = null;
-                          }}
-                          label="Reports to"
-                          isLoading={isUsersLoading}
-                          placeholder="Nobody"
-                          emptyOptionLabel="Nobody"
-                          options={reportsToOptions}
+                          id="subDepartmentId"
+                          label="Sub-department"
+                          value={picked?.parentId ? picked.id : ''}
+                          onChange={(id) => handleDepartmentChange(id || mainId, field.onChange)}
+                          placeholder="Search sub-departments..."
+                          emptyOptionLabel="No sub-department"
+                          options={subDepartmentOptions}
+                          onCreateNew={(name) => setCreatingDepartment({ name, parent: mainDepartment })}
+                          createNewLabel="Create new sub-department"
                         />
                       )}
                     />
-                  )}
-                </FormField>
-              </FormGroup>
-
-              {!isPcEditing && (
-              <FormGroup title="Access">
-                {!isEditing && (
-                  <div className="flex flex-col gap-2">
+                  </FormField>
+                )}
+                {mainDepartment && (
+                  <FormField htmlFor="occupationId" label="Occupation">
                     <Controller
                       control={control}
-                      name="password"
+                      name="occupationId"
                       render={({ field }) => (
-                        <Input
-                          id="password"
-                          label="Temporary password"
-                          type={showPassword ? 'text' : 'password'}
-                          placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-                          icon={KeyRound}
-                          autoComplete="new-password"
-                          error={errors.password?.message}
-                          suffix={<PasswordVisibilityToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
-                          value={field.value ?? ''}
+                        <Combobox
+                          id="occupationId"
+                          label="Occupation"
+                          value={field.value}
                           onChange={field.onChange}
-                          onBlur={field.onBlur}
-                          ref={field.ref}
+                          isLoading={addOccupation.isPending}
+                          placeholder="Search occupations..."
+                          emptyOptionLabel="No occupation"
+                          options={occupationChoices}
+                          onCreateNew={createOccupation}
+                          createNewLabel="Create new occupation"
+                          searchable
+                          searchPlaceholder="Search, or type a new one…"
                         />
                       )}
                     />
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setValue('password', generatePassword(), { shouldDirty: true, shouldValidate: true });
-                          setShowPassword(true);
-                        }}
-                      >
-                        <RefreshCw aria-hidden />
-                        Generate
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => copyText(passwordValue ?? '')}
-                        disabled={!passwordValue}
-                      >
-                        <Copy aria-hidden />
-                        Copy
-                      </Button>
-                    </div>
-                    <p className="t-meta text-text-muted">They sign in with this once, then must choose their own.</p>
-                      <ToggleField
-                        id="send-setup-code"
-                       
-                        label="Email them a code to set their own password"
-                        description="A 6-digit code, good for 24 hours. The password above works too."
-                        checked={emailCode}
-                        onChange={setEmailCode}
-                      />
-                  </div>
+                  </FormField>
                 )}
 
-                <FormField label="Role" hint={pickedCustomRole ? pickedCustomRole.description ?? undefined : ROLE_META[role].description}>
+                <FormField htmlFor="reportsToId" label="Reports to">
                   <Controller
                     control={control}
-                    name="role"
+                    name="reportsToId"
                     render={({ field }) => (
-                      <RolePicker
-                        role={field.value}
-                        customRoleId={customRoleId}
-                        customRoles={customRoles ?? []}
-                        roleChoices={roleChoices}
-                        onRoleChange={(next) => {
-                          field.onChange(next);
-                          if (customRoleId) setValue('customRoleId', '', { shouldDirty: true });
+                      <Combobox
+                        id="reportsToId"
+                        value={field.value}
+                        onChange={(value) => {
+                          field.onChange(value);
+                          autoFilledHead.current = null;
                         }}
-                        onPickCustomRole={(cr) => {
-                          field.onChange(cr.baseRole);
-                          setValue('customRoleId', cr.id, { shouldDirty: true });
-                        }}
+                        label="Reports to"
+                        isLoading={isUsersLoading}
+                        placeholder="Nobody"
+                        emptyOptionLabel="Nobody"
+                        options={reportsToOptions}
                       />
                     )}
                   />
                 </FormField>
+              </FormGroup>
 
-                {isEditing && me?.role === 'ADMIN' && (
-                  <Controller
-                    control={control}
-                    name="canCompleteAll"
-                    render={({ field }) => (
+              {!isPcEditing && (
+                <FormGroup title="Access">
+                  <FormField label="Role" hint={pickedCustomRole ? pickedCustomRole.description ?? undefined : ROLE_META[role].description}>
+                    <Controller
+                      control={control}
+                      name="role"
+                      render={({ field }) => (
+                        <RolePicker
+                          role={field.value}
+                          customRoleId={customRoleId}
+                          customRoles={customRoles ?? []}
+                          roleChoices={roleChoices}
+                          onRoleChange={(next) => {
+                            field.onChange(next);
+                            if (customRoleId) setValue('customRoleId', '', { shouldDirty: true });
+                          }}
+                          onPickCustomRole={(cr) => {
+                            field.onChange(cr.baseRole);
+                            setValue('customRoleId', cr.id, { shouldDirty: true });
+                          }}
+                        />
+                      )}
+                    />
+                  </FormField>
+
+                  {isEditing && me?.role === 'ADMIN' && (
+                    <Controller
+                      control={control}
+                      name="canCompleteAll"
+                      render={({ field }) => (
                         <ToggleField
                           id="can-complete-all"
-                         
                           label="Can use Complete all"
                           description="Close every open question on checklists they review, with a reason."
                           checked={field.value}
                           onChange={field.onChange}
                         />
-                    )}
-                  />
-                )}
-              </FormGroup>
+                      )}
+                    />
+                  )}
+                </FormGroup>
               )}
 
-              <FormGroup title="Checklist settings">
-                {canSetQuestionView && (
+              {!isEditing && (
+                <FormGroup title="First sign in" note="They sign in with this password once, then choose their own.">
                   <Controller
                     control={control}
-                    name="checklistQuestionView"
-                    render={({ field }) => (
-                        <ToggleField
-                          id="checklist-question-view"
-                         
-                          label="Show questions, not checklist names"
-                          description="Suits people who fill many checklists."
-                          checked={field.value}
-                          onChange={field.onChange}
-                        />
-                    )}
+                    name="password"
+                    render={({ field }) => <PasswordRow id="password" value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} error={errors.password?.message} ref={field.ref} />}
                   />
-                )}
-                <FormField label="Gender (optional)" hint="Used to pick the right uniform checklist in audits.">
+                  <PasswordActions password={passwordValue ?? ''} onMake={(next) => setValue('password', next, { shouldDirty: true, shouldValidate: true })} />
+                  <ToggleField
+                    id="send-setup-code"
+                    label="Also email them a code"
+                    description="6 digits, good for 24 hours. They can set a password with it instead."
+                    checked={emailCode}
+                    onChange={setEmailCode}
+                  />
+                </FormGroup>
+              )}
+
+              <FormGroup title="Checklists" note="Gender and dress type pick the right uniform list in audits.">
+                <FormField label="Gender">
                   <Controller
                     control={control}
                     name="gender"
                     render={({ field }) => (
-                      <Segmented
+                      <SelectDropdown
                         label="Gender"
+                        aria-label="Gender"
                         options={GENDER_CHOICES}
-                        className="w-full [&>button]:flex-1"
                         value={field.value}
                         onChange={(value) => {
                           field.onChange(value);
@@ -785,11 +687,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                   />
                 </FormField>
 
-                <FormField
-                  htmlFor="dressTypeId"
-                  label="Dress type (optional)"
-                  hint="A team check looks at them against this type's list. No type uses their gender's list."
-                >
+                <FormField htmlFor="dressTypeId" label="Dress type">
                   <Controller
                     control={control}
                     name="dressTypeId"
@@ -797,12 +695,11 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                       <Combobox
                         label="Dress type"
                         id="dressTypeId"
-                        icon={Shirt}
                         value={field.value}
                         onChange={field.onChange}
                         isLoading={isDressTypesLoading}
-                        placeholder="No type"
-                        emptyOptionLabel="No type"
+                        placeholder="Not set"
+                        emptyOptionLabel="Not set"
                         options={dressTypeOptions}
                         onCreateNew={(query) => setCreatingDressType(query)}
                         createNewLabel="Create new type"
@@ -811,28 +708,51 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                   />
                 </FormField>
 
+                {canSetQuestionView && (
+                  <Controller
+                    control={control}
+                    name="checklistQuestionView"
+                    render={({ field }) => (
+                      <ToggleField
+                        id="checklist-question-view"
+                        label="Show questions, not checklist names"
+                        description="Suits people who fill many checklists."
+                        checked={field.value}
+                        onChange={field.onChange}
+                      />
+                    )}
+                  />
+                )}
+
                 <FormField
+                  stack
                   label="Week off"
-                  hint={inheritedOff && weekOffValue.length === 0 ? `No week off set here, so they follow ${inheritedOff.from}: off ${formatWeekdays(inheritedOff.days)}. Pick days to override it.` : 'No daily checklists for them on these days.'}
                   error={errors.weekOffDays?.message}
                 >
                   <Controller
                     control={control}
                     name="weekOffDays"
                     render={({ field }) => (
-                      <WeekdayPicker value={field.value} onChange={field.onChange} tone="off" maxSelected={6} aria-label="Weekly days off" />
+                      <WeekdayPicker value={field.value} onChange={field.onChange} tone="off" maxSelected={6} noneText={inheritedOff ? `Follows ${inheritedOff.from}: off ${formatWeekdays(inheritedOff.days)}. Tap a day to set their own.` : undefined} aria-label="Weekly days off" />
                     )}
                   />
                 </FormField>
               </FormGroup>
+
+              {isEditing && (
+                <FormGroup>
+                  <FormActions actions={[{ label: 'Reset password', icon: KeyRound, onClick: () => setResettingPassword(true) }]} />
+                </FormGroup>
+              )}
             </fieldset>
 
             {submitError && <InlineError message={submitError} />}
           </form>
 
-          {isEditing && user && <ResetPasswordSection userId={user.id} email={user.email} />}
         </>
       )}
+
+      {resettingPassword && user && <ResetPasswordDialog user={user} onClose={() => setResettingPassword(false)} />}
 
       {creatingDepartment !== null && (
         <DepartmentForm

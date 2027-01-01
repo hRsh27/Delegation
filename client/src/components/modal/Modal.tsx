@@ -29,9 +29,8 @@ interface ModalProps {
   /** A question: this sits large above a centred title and sentence, and there is no close button. */
   lead?: ReactNode;
   size?: keyof typeof SIZE_CLASS;
-  /** What a form does, as one word at the top right, with Cancel across from it. */
+  /** What a form does: the solid button at the bottom, beside any `footer` action. */
   submit?: PopupAction;
-  cancelLabel?: string;
   /** Buttons under the body, for a choice between actions or a second action of a form. */
   footer?: ReactNode;
   /** A line above those buttons: what is still missing, or what will happen. */
@@ -56,7 +55,6 @@ export const Modal = ({
   lead,
   size = 'md',
   submit,
-  cancelLabel,
   footer,
   footerNote,
   contentClassName,
@@ -145,6 +143,7 @@ export const Modal = ({
     if (shouldClose) void requestClose();
   };
 
+  const hasFooter = !!(footer || footerNote || submit);
   const blockOutside = !modal || !!guard || !dismissOnOutsideClick;
 
   return (
@@ -187,15 +186,15 @@ export const Modal = ({
               <DialogDescription>{description}</DialogDescription>
             </div>
           ) : (
-            <PopupHeader title={title} description={description} quietDescription={!!submit} header={header} submit={submit} start={submit && 'cancel'} cancelLabel={cancelLabel} />
+            <PopupHeader title={title} description={description} quietDescription={!!submit} header={header} />
           )}
         </div>
 
-        <div className={cn('custom-scrollbar relative flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-4 pt-1 empty:hidden', footer || footerNote ? 'pb-2' : 'pb-4', bodyClassName)}>
+        <div className={cn('custom-scrollbar relative flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-4 pt-1 empty:hidden', hasFooter ? 'pb-2' : 'pb-4', bodyClassName)}>
           {children}
         </div>
 
-        {(footer || footerNote) && <PopupFooter even={size === 'sm' || size === 'md'} note={footerNote}>{footer}</PopupFooter>}
+        {hasFooter && <PopupFooter even={!submit && (size === 'sm' || size === 'md')} note={footerNote} submit={submit}>{footer}</PopupFooter>}
       </DialogContent>
     </Dialog>
   );

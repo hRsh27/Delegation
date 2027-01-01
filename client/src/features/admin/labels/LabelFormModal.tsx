@@ -7,7 +7,7 @@ import { suggestedLabelIcon } from '../../../lib/labelIcons';
 import { findLabelClash } from '../../../lib/labelKey';
 import { LabelStylePicker } from '../../tags/LabelStylePicker';
 import { useCreateTagMutation, useUpdateTagMutation } from '../../tags/hook';
-import { FormField } from '../../../components/form';
+import { FormGroup } from '../../../components/form';
 import type { TagUsage } from '../../../api/tags';
 import { usageText } from './labelUsage';
 
@@ -65,28 +65,28 @@ export const LabelFormModal = ({ tag, tags, onDelete, onClose }: LabelFormModalP
     <Modal
       open
       onClose={onClose}
-      size="md"
+      size="lg"
       title={tag ? 'Edit label' : 'New label'}
       dirty={dirty && !busy}
       submit={{ label: tag ? 'Save' : 'Add', spokenLabel: tag ? 'Save' : 'Add label', form: 'label-form', isLoading: busy }}
       footer={<>{onDelete && (
-            <Button type="button" variant="ghost" size="sm" onClick={onDelete} disabled={busy} className="mr-auto font-display text-danger hover:bg-danger/10 max-sm:h-11">
+            <Button type="button" variant="ghost" size="sm" onClick={onDelete} disabled={busy} className="font-display text-danger hover:bg-danger/10 max-sm:h-11">
               <Trash2 aria-hidden />
               Delete
             </Button>
           )}</>}
     >
       <form id="label-form" onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <div aria-hidden className="flex items-center gap-3 rounded-2xl bg-surface-hover/60 p-3">
+        <div aria-hidden className="flex items-center gap-3 rounded-2xl bg-surface p-3">
           <LabelDisc tag={look} className="size-11" />
           <span className="flex min-w-0 flex-col">
             <span className="line-clamp-2 break-words t-section font-display font-bold leading-tight text-text">{look.name}</span>
             <span className="t-meta text-text-muted">{tag ? usageText(tag) : 'For tickets, delegations and to-dos'}</span>
           </span>
         </div>
-        <FormField htmlFor="label-name" label="Name" error={error}>
-          <Input id="label-name" value={name} maxLength={NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder="e.g. Electrical" autoFocus={!tag} aria-invalid={!!error} />
-        </FormField>
+        <FormGroup>
+          <Input id="label-name" label="Name" value={name} maxLength={NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder="e.g. Electrical" autoFocus={!tag} error={error} />
+        </FormGroup>
         <LabelStylePicker color={look.color} icon={look.icon} onColor={setColor} onIcon={setIcon} />
       </form>
     </Modal>

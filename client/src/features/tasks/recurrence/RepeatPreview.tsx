@@ -29,7 +29,7 @@ export const RepeatPreview = ({ rule, dueDate }: RepeatPreviewProps) => {
   const hidden = total - Math.min(occurrences.length, SHOWN);
 
   return (
-    <div aria-live="polite" className="flex flex-col gap-2 rounded-lg border border-primary-500/20 bg-primary-500/10 p-3 dark:bg-primary-500/15">
+    <div aria-live="polite" className="flex flex-col gap-2">
       <p className="t-card font-display font-semibold text-text">{summary}</p>
       <p className="t-meta font-display text-text-secondary">
         {total === 0
@@ -39,7 +39,7 @@ export const RepeatPreview = ({ rule, dueDate }: RepeatPreviewProps) => {
       {occurrences.length > 0 && (
         <ul aria-label="Upcoming dates" className="flex flex-wrap gap-1.5">
           {occurrences.slice(0, SHOWN).map((occurrence) => (
-            <li key={occurrence.date} className="t-meta font-display tabular-nums rounded-md border border-border bg-surface px-2 py-0.5 text-text">
+            <li key={occurrence.date} className="t-meta font-display tabular-nums rounded-md bg-background px-2 py-0.5 text-text">
               {formatDayKey(occurrence.date)}
             </li>
           ))}

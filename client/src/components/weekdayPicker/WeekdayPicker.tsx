@@ -35,6 +35,8 @@ interface WeekdayPickerProps {
   value: number[];
   onChange: (days: number[]) => void;
   tone?: 'on' | 'off';
+  /** For days off, what it means while none are picked. */
+  noneText?: string;
   minSelected?: number;
   maxSelected?: number;
   disabled?: boolean;
@@ -46,6 +48,7 @@ export const WeekdayPicker = ({
   value,
   onChange,
   tone = 'on',
+  noneText = 'Tap each day off. You can pick more than one.',
   minSelected = 0,
   maxSelected = 7,
   disabled,
@@ -92,7 +95,7 @@ export const WeekdayPicker = ({
     <div className="flex w-full max-w-md flex-col gap-1.5">
       {picker}
       <p className="t-meta font-display text-text-muted" aria-live="polite">
-        {value.length ? <>Off on <span className="font-semibold text-text">{formatWeekdays(value)}</span>. Tap a day to add or remove it.</> : 'Tap each day off. You can pick more than one.'}
+        {value.length ? <>Off on <span className="font-semibold text-text">{formatWeekdays(value)}</span>. Tap a day to add or remove it.</> : noneText}
       </p>
     </div>
   );
