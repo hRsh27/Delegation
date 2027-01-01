@@ -1,12 +1,14 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { CalendarClock, CalendarOff, Info, Plus, UserCheck, UserMinus, X } from 'lucide-react';
-import { Button, Collapse, Combobox, DateRangePicker, InlineError, Input, NoticeBanner, SmoothShow, StatePill, type ComboboxOption, type DateRangeValue, type StatePillTone } from '../../components';
+import { Button, Collapse, Combobox, DateRangePicker, InlineError, Input, NoticeBanner, SmoothShow, StatePill, type ComboboxOption, type DateRangeValue } from '../../components';
 import { underName } from '../../components/userMultiSelect/people';
 import { ROLE_LABEL } from '../admin/roleBadge';
 import { endOfDay } from '../../lib/dateRange';
 import { useAuth } from '../../context/AuthContext';
 import { BuilderField } from './definition/builder/BuilderSection';
 import { formatDate } from './checklistDisplay';
+import { cn } from '@/lib/utils';
+import { coverState } from './coverState';
 import { awayWarning, clashingAway } from './coverAway';
 import { useApprovalCoverQuery, useCoverPeopleQuery, useStartApprovalCoverMutation, useStopApprovalCoverMutation } from './useApprovalCover';
 import type { ApprovalCoverRow, CoverPerson } from '../../api/approvalCover';
@@ -56,14 +58,8 @@ const personOptions = (people: CoverPerson[], ownDepartmentId: string | null): C
     }))
     .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || a.label.localeCompare(b.label));
 
-const coverState = (rows: ApprovalCoverRow[]): { tone: StatePillTone; label: string } => {
-  if (rows.some((row) => row.active)) return { tone: 'live', label: 'On' };
-  if (rows.length > 0) return { tone: 'draft', label: 'Scheduled' };
-  return { tone: 'off', label: 'Off' };
-};
-
-/** `openRequest`: bump it to open the form and bring the card into view (the page's quick-action button does). */
-export const ApprovalCoverCard = ({ openRequest = 0 }: { openRequest?: number }) => {
+/** The covers this person gave and got, and the form for a new one. `bare` leaves out the frame, where a popup already is one. */
+export const ApprovalCoverCard = ({ bare = false }: { bare?: boolean }) => {
   const { user } = useAuth();
   const allowed = !!user && COVER_ROLES.has(user.role);
   const cover = useApprovalCoverQuery();
@@ -76,16 +72,6 @@ export const ApprovalCoverCard = ({ openRequest = 0 }: { openRequest?: number })
   const [toUserId, setToUserId] = useState('');
   const [range, setRange] = useState<DateRangeValue>({ from: null, to: null });
   const [note, setNote] = useState('');
-  const sectionRef = useRef<HTMLElement>(null);
-
-  const [seenRequest, setSeenRequest] = useState(openRequest);
-  if (seenRequest !== openRequest) {
-    setSeenRequest(openRequest);
-    setOpen(true);
-  }
-  useEffect(() => {
-    if (openRequest > 0) sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [openRequest]);
 
   const ownDepartmentId = user?.departmentId ?? null;
   const options = useMemo(() => personOptions(people.data ?? [], ownDepartmentId), [people.data, ownDepartmentId]);
@@ -110,7 +96,7 @@ export const ApprovalCoverCard = ({ openRequest = 0 }: { openRequest?: number })
   const warning = picked ? awayWarning(picked.name, clashingAway(picked.away, range.from, range.to), !!range.to) : null;
 
   return (
-    <section ref={sectionRef} aria-labelledby={titleId} className="flex scroll-mt-20 flex-col rounded-2xl border border-border/60 bg-surface p-4 sm:p-5">
+    <section aria-labelledby={titleId} className={cn('flex flex-col', !bare && 'rounded-2xl border border-border/60 bg-surface p-4 sm:p-5')}>
       <div className="flex flex-col gap-4">
         <header className="flex items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300" aria-hidden="true">
@@ -121,7 +107,7 @@ export const ApprovalCoverCard = ({ openRequest = 0 }: { openRequest?: number })
               <h2 id={titleId} className="t-card font-display font-bold text-text">Approval cover</h2>
               {state && <StatePill tone={state.tone} label={state.label} />}
             </span>
-            <span className="hidden t-meta text-text-muted sm:block">Going on leave? Let someone else approve for you.</span>
+            {!bare && <span className="hidden t-meta text-text-muted sm:block">Going on leave? Let someone else approve for you.</span>}
           </span>
           {(canAdd || open) && (
             <Button

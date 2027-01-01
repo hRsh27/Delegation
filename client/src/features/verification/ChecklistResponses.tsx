@@ -1,44 +1,35 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft, Inbox } from 'lucide-react';
-import { Button, EmptyState, InlineError, Skeleton, SmoothCards, SmoothShow, ViewToggle, RollingCount } from '../../components';
-import { TableSkeleton } from '../../components/dataTable';
+import { Button, InlineError } from '../../components';
+import { setHeaderBack } from '../../components/layout/headerBack';
 import type { ApprovalBoardEntry, ApprovalResponse, ApprovalResponseStatus } from '../../api/checklistInstances';
 import { useAuth } from '../../context/AuthContext';
+import { clockText, dayFromKey, dayText } from '../../lib/dayText';
 import { useGoBack } from '../../lib/historyBack';
-import { cn } from '@/lib/utils';
-import { useOrgToday } from '../checklist/useOrgToday';
+import { useIsPhone } from '../../lib/useMediaQuery';
 import { entryKey } from '../checklist/storeBoard/groupStores';
 import { StoreSwitch } from '../checklist/storeBoard/StoreSwitch';
+import { PhoneCountPills } from '../tasks/phone/PhoneCountPills';
+import { PhoneEmpty } from '../tasks/phone/PhoneEmpty';
+import { PhoneListSection, PhoneListSkeleton } from '../tasks/phone/PhoneListRow';
+import { useOpenRecord } from '../workPage/useOpenRecord';
+import { SplitView, WorkPage } from '../workPage/WorkPage';
+import { WorkToolbar } from '../workPage/WorkToolbar';
 import { countsAfter, responsesPath } from './approvalBoard';
-import { LAYOUT_KEY, RESPONSE_LAYOUTS, useApprovalLayout } from './approvalLayout';
-import { ApprovalCard } from './ApprovalCard';
-import { ApprovalListSkeleton } from './ApprovalList';
-import { CARD_GRID, SECTION_BOX } from './cardGrid';
-import { dayHeading } from './checklistSections';
-import { approveRun, sendBackRun, type ItemRemark } from './decisionRequests';
-import { FilterPills } from '../../components/filterPills';
-import { RangeFooter } from './RangeFooter';
-import { ResponseCard } from './ResponseCard';
-import { ResponseSheet } from './ResponseSheet';
-import { ResponsesTable } from './ResponsesTable';
 import { seesMissedRuns } from './missedRuns';
-import { responseStateOf, type ResponseState } from './responseState';
-import { ReviewSheet, type SendBackPayload } from './ReviewPane';
-import { BACK_BUTTON } from './rowParts';
-import { ALL_LOOK, APPROVED_LOOK, MISSED_LOOK, PENDING_LOOK, SENT_BACK_LOOK } from './statusPills';
+import { runWork } from './queue/queueWork';
+import { RangeFooter } from './RangeFooter';
+import { responseStateOf } from './responseState';
+import { RunDetail } from './review/RunDetail';
+import { RunRow, sentText } from './review/RunRow';
+import type { RunStatus } from './review/runStatus';
 import { useApprovalRange, useApprovalResponsesQuery, useBoardGroup } from './useApprovalBoard';
-import { useBulkApprove } from './useBulkApprove';
-import { useChecklistRows, useQueueLookups } from './useChecklistQueue';
-import { useDeferredDecisions } from './useDeferredDecisions';
-import { useRefreshAfterDecision } from './useRefreshAfterDecision';
-import { useReviewDraft } from './useReviewDraft';
+import { useChecklistRows, useNow, useQueueLookups } from './useChecklistQueue';
+import { useWorkDecisions } from './useWorkDecisions';
 import type { ChecklistRow } from './verificationModel';
-import { useViewSwap } from '@/lib/useViewSwap';
 
 type StatusPill = 'all' | ApprovalResponseStatus;
-
-const rowKey = (row: ChecklistRow) => row.id;
 
 const NO_RESPONSES: ApprovalResponse[] = [];
 
@@ -50,7 +41,43 @@ const NOTHING: Record<StatusPill, string> = {
   missed: 'Nothing was missed here.',
 };
 
+const PILLS: readonly { key: StatusPill; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'pending', label: 'Pending' },
+  { key: 'approved', label: 'Approved' },
+  { key: 'sent_back', label: 'Sent back' },
+];
+const MISSED_PILL = { key: 'missed' as const, label: 'Missed' };
+
+interface StatusSection {
+  title: string;
+  statuses: readonly RunStatus[];
+  /** The count of all of them, where the server gives one. */
+  count?: Exclude<StatusPill, 'all'>;
+}
+
+const SECTIONS: readonly StatusSection[] = [
+  { title: 'Needs your decision', statuses: ['waiting'], count: 'pending' },
+  { title: 'Sent back', statuses: ['sent_back'], count: 'sent_back' },
+  { title: 'With someone else', statuses: ['with_head', 'with_pc'] },
+  { title: 'Approved', statuses: ['approved', 'submitted'], count: 'approved' },
+  { title: 'Missed', statuses: ['missed'], count: 'missed' },
+];
+
 const isStatus = (value: string | null): value is ApprovalResponseStatus => value === 'pending' || value === 'approved' || value === 'sent_back' || value === 'missed';
+
+/** "6:00 pm today" or "2:00 pm on Sat 2 Jan" */
+const fixByText = (at: string, now: number): string => {
+  const day = new Date(at);
+  return `${clockText(day)} ${day.toDateString() === new Date(now).toDateString() ? 'today' : `on ${dayText(day)}`}`;
+};
+
+const lineOf = (row: ChecklistRow, status: RunStatus, now: number): string => {
+  if (status === 'waiting') return sentText(row, now);
+  const day = row.multiDay ? row.periodText : dayText(dayFromKey(row.dayKey));
+  const { sentBackFixBy } = row.instance;
+  return status === 'sent_back' && sentBackFixBy ? `${day} · fix by ${fixByText(sentBackFixBy, now)}` : day;
+};
 
 interface StoreResponsesProps {
   definitionId: string;
@@ -59,200 +86,136 @@ interface StoreResponsesProps {
 
 const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
   const navigate = useNavigate();
+  const isPhone = useIsPhone();
+  const now = useNow();
   const [params, setParams] = useSearchParams();
   const wanted = params.get('status');
   const pill: StatusPill = isStatus(wanted) ? wanted : 'all';
   const [days, setDays] = useApprovalRange();
-  const [layout, setLayout] = useApprovalLayout('responses');
-  const { stageRef, swapView } = useViewSwap(layout, setLayout);
-  const today = useOrgToday();
   const seesMissed = seesMissedRuns(useAuth().user?.role);
   const goBack = useGoBack('/checklists/approvals');
+  const [search, setSearch] = useState('');
+  const [searching, setSearching] = useState(false);
 
-  const query = useApprovalResponsesQuery(definitionId, storeId, days, pill === 'all' ? undefined : pill);
-  const { data, isPending, isPlaceholderData, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } = query;
+  const { data, isPending, isError, isPlaceholderData, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } = useApprovalResponsesQuery(definitionId, storeId, days, pill === 'all' ? undefined : pill);
   const { entry: known, stores } = useBoardGroup(definitionId, storeId, days);
   const responses = useMemo(() => data?.pages.flatMap((page) => page.data) ?? NO_RESPONSES, [data]);
-  const responseById = useMemo(() => new Map(responses.map((response) => [response.id, response])), [responses]);
   const meta = data?.pages[0]?.meta;
   const checklist = meta?.checklist ?? known;
+  const name = checklist?.name ?? 'Responses';
   const rows = useChecklistRows(responses, useQueueLookups());
 
-  const refresh = useRefreshAfterDecision();
-  const { heldIds, schedule, hold, release } = useDeferredDecisions({ afterSaved: refresh });
-  const { bulk, atOnce, approveClean } = useBulkApprove({ hold, release, refresh });
+  const { heldIds, approve, sendBack } = useWorkDecisions();
   const [sentBackIds, setSentBackIds] = useState<ReadonlySet<string>>(() => new Set());
 
-  const waitsForMe = useCallback((id: string) => !!responseById.get(id)?.canDecide, [responseById]);
-  /** What became of a response, counting a decision made here that is still being saved. */
-  const stateNow = useCallback((id: string): ResponseState => {
-    const response = responseById.get(id);
-    if (!response) return 'approved';
-    if (!heldIds.has(id) || !response.canDecide) return responseStateOf(response);
-    if (sentBackIds.has(id)) return 'sent_back';
-    return 'approved';
-  }, [responseById, heldIds, sentBackIds]);
+  /** Where a response stands, counting a decision made here that is still being saved. */
+  const statusOf = useCallback((row: ChecklistRow): RunStatus => {
+    if (!row.instance.canDecide) return responseStateOf(row.instance);
+    if (!heldIds.has(row.id)) return 'waiting';
+    return sentBackIds.has(row.id) ? 'sent_back' : 'approved';
+  }, [heldIds, sentBackIds]);
 
-  const shown = useMemo(() => rows.filter(({ id }) => {
-    if (pill === 'all' || pill === 'missed') return true;
-    if (pill === 'pending') return waitsForMe(id) && !heldIds.has(id);
-    return (!waitsForMe(id) || heldIds.has(id)) && stateNow(id) === pill;
-  }), [rows, pill, waitsForMe, heldIds, stateNow]);
-  const cleanIds = useMemo(() => shown.filter((row) => row.risk.clean && waitsForMe(row.id) && !heldIds.has(row.id)).map((row) => row.id), [shown, waitsForMe, heldIds]);
+  const sections = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    const found = needle ? rows.filter((row) => row.haystack.includes(needle)) : rows;
+    return SECTIONS
+      .filter(({ count }) => pill === 'all' || count === pill)
+      .map((section) => ({ ...section, rows: found.filter((row) => section.statuses.includes(statusOf(row))) }))
+      .filter((section) => section.rows.length > 0);
+  }, [rows, search, pill, statusOf]);
+  const shown = useMemo(() => sections.flatMap((section) => section.rows), [sections]);
+  const { record, selectedId, open, close, leave } = useOpenRecord(shown);
+  const status = record && statusOf(record);
 
   const counts = useMemo(() => {
     const saved = meta?.counts ?? known;
-    if (!saved) return null;
-    const decided = responses.filter((response) => response.canDecide && heldIds.has(response.id));
-    return countsAfter(saved, decided.map((response) => stateNow(response.id)));
-  }, [meta, known, responses, heldIds, stateNow]);
+    const decided = rows.filter((row) => row.instance.canDecide && heldIds.has(row.id)).map(statusOf);
+    const after = countsAfter({ total: saved?.total ?? 0, pending: saved?.pending ?? 0, approved: saved?.approved ?? 0, sentBack: saved?.sentBack ?? 0 }, decided);
+    return { all: after.total, pending: after.pending, approved: after.approved, sent_back: after.sentBack, missed: meta?.counts.missed ?? 0 };
+  }, [meta, known, rows, heldIds, statusOf]);
 
-  const [openId, setOpenId] = useState<string | null>(null);
-  const opened = useMemo(() => rows.find((row) => row.id === openId) ?? null, [rows, openId]);
-  const openRow = opened && waitsForMe(opened.id) && !heldIds.has(opened.id) ? opened : null;
-  const decidedRow = opened && !waitsForMe(opened.id) ? opened : null;
-  const draft = useReviewDraft(openRow?.id ?? null);
-  const { startSendBackFor } = draft;
-  const closeSheet = useCallback(() => setOpenId(null), []);
-  const startSendBack = useCallback((id: string) => { startSendBackFor(id); setOpenId(id); }, [startSendBackFor]);
-
-  const headingOf = (row: ChecklistRow) => {
-    if (row.multiDay) return row.periodText;
-    const { label, detail } = dayHeading(row.dayKey, today);
-    return `${label}, ${detail}`;
-  };
-  const name = checklist?.name ?? 'this checklist';
-  const severalStores = !!stores && stores.length > 1;
-
-  const markSentBack = useCallback((id: string, back: boolean) => setSentBackIds((prev) => {
-    if (prev.has(id) === back) return prev;
-    const next = new Set(prev);
-    if (back) next.add(id);
-    else next.delete(id);
-    return next;
-  }), []);
-  const approve = useCallback((id: string, itemRemarks?: ItemRemark[]) => {
-    setOpenId(null);
-    markSentBack(id, false);
-    schedule({ id, kind: 'checklist', verb: 'Approved', label: name, run: approveRun(id, itemRemarks) });
-  }, [schedule, markSentBack, name]);
-  const approveFromSheet = useCallback((row: ChecklistRow, itemRemarks?: ItemRemark[]) => approve(row.id, itemRemarks), [approve]);
-  const sendBack = useCallback(({ id }: ChecklistRow, payload: SendBackPayload) => {
-    setOpenId(null);
-    markSentBack(id, true);
-    schedule({
-      id,
-      kind: 'checklist',
-      verb: 'Sent back',
-      label: name,
-      run: sendBackRun(id, payload),
+  const decide = (row: ChecklistRow, back: boolean) => {
+    leave();
+    setSentBackIds((prev) => {
+      const next = new Set(prev);
+      if (back) next.add(row.id);
+      else next.delete(row.id);
+      return next;
     });
-  }, [schedule, markSentBack, name]);
+  };
 
-  const pickPill = useCallback((next: StatusPill) => setParams((prev) => {
+  const pickPill = (next: StatusPill) => setParams((prev) => {
     const nextParams = new URLSearchParams(prev);
     if (next === 'all') nextParams.delete('status');
     else nextParams.set('status', next);
     return nextParams;
-  }, { replace: true }), [setParams]);
+  }, { replace: true });
 
   const openStore = (store: ApprovalBoardEntry) => {
-    const status = pill === 'all' ? '' : `&status=${pill}`;
-    void navigate(`${responsesPath(store, days)}${status}`, { replace: true });
+    void navigate(`${responsesPath(store, days)}${pill === 'all' ? '' : `&status=${pill}`}`, { replace: true });
   };
 
-  const pills = [
-    { ...ALL_LOOK, key: 'all' as const, label: 'All', count: counts?.total ?? null },
-    { ...PENDING_LOOK, key: 'pending' as const, label: 'Pending', count: counts?.pending ?? null },
-    { ...APPROVED_LOOK, key: 'approved' as const, label: 'Approved', count: counts?.approved ?? null },
-    { ...SENT_BACK_LOOK, key: 'sent_back' as const, label: 'Sent back', count: counts?.sentBack ?? null },
-    ...(seesMissed ? [{ ...MISSED_LOOK, key: 'missed' as const, label: 'Missed', help: 'Never sent in, and too late now', count: meta?.counts.missed ?? null }] : []),
-  ];
+  useEffect(() => {
+    setHeaderBack({ label: 'Back', onBack: goBack, title: name, onSearch: () => setSearching((was) => !was) });
+    return () => setHeaderBack(null);
+  }, [goBack, name]);
+
+  const searchBox = { value: search, onChange: setSearch, label: 'Search by person', placeholder: 'Search people' };
+  const pills = <PhoneCountPills fit={isPhone} label="Show responses" items={seesMissed ? [...PILLS, MISSED_PILL] : PILLS} counts={counts} countsReady={!!meta || !!known} active={pill} onPick={pickPill} />;
 
   return (
-    <div className="mx-auto flex w-full max-w-(--container-width) flex-col gap-3 pt-2.5">
-      <button type="button" onClick={goBack} className={cn(BACK_BUTTON, 'w-fit max-md:hidden')}>
-        <ArrowLeft size={16} aria-hidden />
-        Back
-      </button>
-      {checklist ? (
-        <header className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col">
-            <h1 className="t-title font-display font-bold tracking-tight text-text">{checklist.name}</h1>
-            {!severalStores && <p className="t-meta font-display text-text-muted">{checklist.storeName}</p>}
-          </div>
-          <div className="shrink-0"><ViewToggle iconOnly shortcuts={false} tabs={RESPONSE_LAYOUTS} value={layout} onChange={swapView} storageKey={LAYOUT_KEY.responses} /></div>
-        </header>
-      ) : isPending ? (
-        <div className="flex flex-col gap-2" aria-hidden><Skeleton className="h-7 w-56" /><Skeleton className="h-4 w-24" /></div>
-      ) : <h1 className="t-title font-display font-bold tracking-tight text-text">Responses</h1>}
-
-      <SmoothShow show={severalStores} className="-mb-3">
-        {stores && <div className="pb-3"><StoreSwitch stores={stores} value={entryKey({ definitionId, storeId })} onPick={openStore} /></div>}
-      </SmoothShow>
-
-      <div className="sticky top-0 z-20 -my-1 flex flex-col bg-background py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-        <FilterPills label="Show responses" pills={pills} active={pill} onPick={pickPill} />
-        <SmoothShow show={cleanIds.length > 0} className="shrink-0">
-          <Button
-            size="sm"
-            variant="success"
-            className="max-sm:mt-2 max-sm:w-full"
-            isLoading={!!bulk}
-            disabled={!!bulk}
-            onClick={() => { cleanIds.forEach((id) => markSentBack(id, false)); void approveClean(cleanIds, pill !== 'all'); }}
-          >
-            {bulk ? `Approving ${Math.min(bulk.done + 1, bulk.total)} of ${bulk.total}` : <>Approve <RollingCount value={cleanIds.length} /> ready</>}
-          </Button>
-        </SmoothShow>
-      </div>
-
-      <div ref={stageRef} className="relative empty:hidden">
-        {isPending && storeId ? (layout === 'table' ? <TableSkeleton label="Loading responses" /> : <ApprovalListSkeleton />) : query.isError && !data ? (
-          <InlineError message="We couldn't load the responses. Check your connection and try again." onRetry={() => void refetch()} />
-        ) : shown.length > 0 && layout === 'table' ? (
-          <ResponsesTable
-            name={name}
-            storeName={checklist?.storeName ?? ''}
-            lines={shown.map((row) => ({ row, heading: headingOf(row), state: waitsForMe(row.id) && !heldIds.has(row.id) ? 'pending' : stateNow(row.id) }))}
-            onOpen={setOpenId}
-            onApprove={approve}
-            onSendBack={startSendBack}
-          />
-        ) : shown.length > 0 ? (
-          <div className={SECTION_BOX} aria-busy={isPlaceholderData}>
-            <ul className={CARD_GRID}>
-              <SmoothCards key={`${pill}|${days}|${atOnce}`} as="li" items={shown} cardKey={rowKey}>
-                {(row) => (waitsForMe(row.id) && !heldIds.has(row.id) ? (
-                  <ApprovalCard
-                    row={row}
-                    heading={headingOf(row)}
-                    active={false}
-                    showDepartment={false}
-                    showStore={false}
-                    showPeriod={false}
-                    showStage
-                    onOpen={setOpenId}
-                    onApprove={approve}
-                    onSendBack={startSendBack}
-                  />
-                ) : <ResponseCard row={row} heading={headingOf(row)} state={stateNow(row.id)} onOpen={setOpenId} />)}
-              </SmoothCards>
-            </ul>
-          </div>
-        ) : !isPlaceholderData && <EmptyState icon={Inbox} title="Nothing here" description={NOTHING[pill]} />}
-      </div>
-
-      {hasNextPage && (
-        <Button variant="outline" size="sm" className="self-center pointer-coarse:h-11" isLoading={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-          Load more
-        </Button>
+    <WorkPage title={name}>
+      {isPhone ? searching && <WorkToolbar search={searchBox} /> : (
+        <WorkToolbar
+          lead={(
+            <div className="flex min-w-0 items-center gap-2">
+              <Button variant="ghost" size="sm" className="-ml-2 shrink-0" onClick={goBack}>
+                <ArrowLeft aria-hidden="true" />
+                Back
+              </Button>
+              <h2 className="truncate text-base font-display font-semibold text-text">{name}</h2>
+            </div>
+          )}
+          search={searchBox}
+        />
       )}
-      {!isPending && <RangeFooter days={days} loading={isPlaceholderData} onChange={setDays} />}
 
-      <ReviewSheet row={openRow} draft={draft} onApprove={approveFromSheet} onSendBack={sendBack} onClose={closeSheet} />
-      <ResponseSheet row={decidedRow} onClose={closeSheet} />
-    </div>
+      <SplitView
+        sideWidth="wide"
+        side={record && status && (
+          <RunDetail
+            key={record.id}
+            row={record}
+            status={status}
+            now={now}
+            decision={status === 'waiting' ? {
+              onApprove: (row, remarks) => { decide(row, false); approve(runWork(row, false), remarks); },
+              onSendBack: (row, payload) => { decide(row, true); sendBack(runWork(row, false), payload); },
+            } : undefined}
+            onLeave={close}
+          />
+        )}
+      >
+        {stores && stores.length > 1 && <StoreSwitch stores={stores} value={entryKey({ definitionId, storeId })} onPick={openStore} />}
+        {pills}
+        {isPending && storeId ? <PhoneListSkeleton label="Loading responses" /> : isError && !data ? (
+          <InlineError message="We couldn't load the responses. Check your connection and try again." onRetry={() => void refetch()} />
+        ) : shown.length === 0 && !isPlaceholderData ? (
+          <PhoneEmpty icon={Inbox} title={search ? 'Nobody matches' : 'Nothing here'} text={search ? 'Try another name.' : NOTHING[pill]} />
+        ) : sections.map(({ title, rows: inSection, count }) => (
+          <PhoneListSection key={title} title={title} count={search || !count ? inSection.length : counts[count]}>
+            {inSection.map((row) => {
+              const rowStatus = statusOf(row);
+              return <RunRow key={row.id} row={row} title="person" line={lineOf(row, rowStatus, now)} status={rowStatus} selected={row.id === selectedId} onOpen={open} />;
+            })}
+          </PhoneListSection>
+        ))}
+        {hasNextPage && (
+          <Button variant="outline" size="sm" className="self-center pointer-coarse:h-11" isLoading={isFetchingNextPage} onClick={() => void fetchNextPage()}>Load more</Button>
+        )}
+        {!isPending && <RangeFooter days={days} loading={isPlaceholderData} onChange={setDays} />}
+      </SplitView>
+    </WorkPage>
   );
 };
 

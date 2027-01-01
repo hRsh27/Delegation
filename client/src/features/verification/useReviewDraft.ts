@@ -79,7 +79,15 @@ export const useReviewDraft = (runId: string | null) => {
     });
     setSendingFor((current) => (current === runId ? null : current));
   }, [runId]);
-  const startSendBackFor = useCallback((id: string) => setSendingFor(id), []);
+  /** Opens the send-back with these ticked, unless the reviewer has ticked some already. */
+  const startWith = useCallback((items: readonly (readonly [string, PickDefaults])[]) => {
+    update((prev) => (Object.keys(prev.picked).length > 0 || items.length === 0 ? prev : {
+      ...prev,
+      picked: Object.fromEntries(items.map(([id, { note }]) => [id, note])),
+      photoOnly: items.filter(([, { photoOnly }]) => photoOnly).map(([id]) => id),
+    }));
+    setSending(true);
+  }, [update, setSending]);
   const startPickFor = useCallback((id: string, itemId: string) => {
     updateRun(id, (prev) => (itemId in prev.picked ? prev : { ...prev, picked: { ...prev.picked, [itemId]: '' }, looksRight: prev.looksRight.filter((x) => x !== itemId) }));
     setSendingFor(id);
@@ -92,8 +100,8 @@ export const useReviewDraft = (runId: string | null) => {
   const photoOnlySet = useMemo<ReadonlySet<string>>(() => new Set(photoOnly), [photoOnly]);
   const looksRightSet = useMemo<ReadonlySet<string>>(() => new Set(looksRight), [looksRight]);
   return useMemo(
-    () => ({ picked, pickedIds, pickedSet, photoOnlyIds: photoOnly, photoOnlySet, people, looksRightSet, note, fixByHours, sending, togglePicked, pickWith, toggleLooksRight, togglePhotoOnly, setItemNote, setPeople, setNote, setFixBy, setSending, reset, startSendBackFor, startPickFor }),
-    [picked, pickedIds, pickedSet, photoOnly, photoOnlySet, people, looksRightSet, note, fixByHours, sending, togglePicked, pickWith, toggleLooksRight, togglePhotoOnly, setItemNote, setPeople, setNote, setFixBy, setSending, reset, startSendBackFor, startPickFor],
+    () => ({ picked, pickedIds, pickedSet, photoOnlyIds: photoOnly, photoOnlySet, people, looksRightSet, note, fixByHours, sending, togglePicked, pickWith, toggleLooksRight, togglePhotoOnly, setItemNote, setPeople, setNote, setFixBy, setSending, startWith, reset, startPickFor }),
+    [picked, pickedIds, pickedSet, photoOnly, photoOnlySet, people, looksRightSet, note, fixByHours, sending, togglePicked, pickWith, toggleLooksRight, togglePhotoOnly, setItemNote, setPeople, setNote, setFixBy, setSending, startWith, reset, startPickFor],
   );
 };
 

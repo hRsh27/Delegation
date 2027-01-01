@@ -1,22 +1,22 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { AlarmClock, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Button, Modal } from '../../components';
 import { cn } from '@/lib/utils';
-import { useIsPhone } from '../../lib/useMediaQuery';
 import { useSharedNow } from '../../lib/useSharedNow';
 import { ticketDueText } from '../tickets/phone/phoneTicketDisplay';
-import { formatDueLabel } from '../tickets/ticketDisplay';
 import type { Ticket } from '../../api/ticket';
 
 interface OverdueTicketsPopupProps {
   tickets: readonly Ticket[];
   total?: number;
   userId: string | undefined;
+  /** So another popup can wait for this one. */
+  onOpenChange: (open: boolean) => void;
 }
 
-const PHONE_ROW_CLASS =
+const ROW_CLASS =
   'flex min-h-14 w-full cursor-pointer items-center gap-3 py-2 pr-5 text-left outline-none transition-colors duration-150 ease-out active:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]';
 const LIST_LIMIT = 5;
 const SNOOZE_MS = 2 * 60 * 60 * 1000;
@@ -47,9 +47,8 @@ const writeNextAt = (key: string, at: number) => {
   }
 };
 
-export const OverdueTicketsPopup = memo(({ tickets, total, userId }: OverdueTicketsPopupProps) => {
+export const OverdueTicketsPopup = memo(({ tickets, total, userId, onOpenChange }: OverdueTicketsPopupProps) => {
   const navigate = useNavigate();
-  const isPhone = useIsPhone();
   const now = useSharedNow();
   const [open, setOpen] = useState(false);
   const seen = useRef<Set<string> | null>(null);
@@ -72,11 +71,13 @@ export const OverdueTicketsPopup = memo(({ tickets, total, userId }: OverdueTick
     const fresh = late.filter((t) => !seen.current?.has(t.id));
     seen.current = ids;
     if (fresh.length > 0 && !open) {
-      toast.error(fresh.length === 1 ? `Ticket overdue: ${fresh[0]?.title ?? ''}` : `${fresh.length} tickets just became overdue`, {
+      toast.error(fresh.length === 1 ? `Ticket late: ${fresh[0]?.title ?? ''}` : `${fresh.length} tickets just became late`, {
         action: { label: 'View', onClick: () => navigate(`/tickets?open=${fresh[0]?.id ?? ''}`) },
       });
     }
   }, [late, tickets.length, open, navigate]);
+
+  useEffect(() => onOpenChange(open && hasLate), [open, hasLate, onOpenChange]);
 
   const later = () => {
     writeNextAt(key, Date.now() + SNOOZE_MS);
@@ -105,97 +106,44 @@ export const OverdueTicketsPopup = memo(({ tickets, total, userId }: OverdueTick
     navigate(userId ? `/tickets?quickFilter=delayed&assigneeIds=${encodeURIComponent(userId)}` : '/tickets?quickFilter=delayed');
   };
 
-  if (isPhone) {
-    return (
-      <Modal
-        open={open}
-        onClose={later}
-        title={lateCount === 1 ? 'You have a late ticket' : `You have ${lateCount} late tickets`}
-        description={lateCount === 1 ? 'Open it and post an update, so everyone knows where it stands.' : 'Open each one and post an update, so everyone knows where it stands.'}
-        closeButtonClassName="sr-only focus-visible:not-sr-only"
-        headerClassName="border-b-0 pb-2"
-        bodyClassName="gap-0 px-0 py-0"
-        footerClassName="border-t-0"
-        footer={(
-          <div className="flex w-full gap-2">
-            <Button size="lg" variant="outline" onClick={later} className="min-w-0 flex-1 font-display">Remind me later</Button>
-            <Button size="lg" onClick={gotIt} className="min-w-0 flex-1 font-display">Got it</Button>
-          </div>
-        )}
-      >
-        <ul className="flex flex-col divide-y divide-border/50 pl-5">
-          {shown.map((t) => (
-            <li key={t.id}>
-              <button type="button" onClick={() => openTicket(t.id)} className={PHONE_ROW_CLASS}>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="line-clamp-2 break-words t-card font-display font-semibold text-text">{t.title}</span>
-                  <span className="t-meta font-semibold tabular-nums text-alert dark:text-danger">{ticketDueText(t, now).text}</span>
-                </span>
-                <ChevronRight size={16} className="shrink-0 text-text-light" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-          {more > 0 && (
-            <li>
-              <button type="button" onClick={seeAll} className={cn(PHONE_ROW_CLASS, 't-card font-display font-semibold text-primary-700 dark:text-primary-300')}>
-                <span className="flex-1">See all {lateCount} late tickets</span>
-                <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
-              </button>
-            </li>
-          )}
-        </ul>
-      </Modal>
-    );
-  }
-
   return (
     <Modal
       open={open}
       onClose={later}
-      size="md"
-      icon={<AlarmClock size={20} strokeWidth={2.25} aria-hidden="true" />}
-      iconTone="danger"
-      title={lateCount === 1 ? 'You have an overdue ticket' : `You have ${lateCount} overdue tickets`}
-      description="Open each one and post an update, so everyone knows where it stands."
-      footer={
-        <div className="flex w-full flex-wrap items-center justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={later} className="h-11 font-display font-semibold sm:h-10">Remind me later</Button>
-          <Button type="button" variant="primary" onClick={gotIt} className="h-11 font-display font-semibold sm:h-10">Got it</Button>
+      title={lateCount === 1 ? 'You have a late ticket' : `You have ${lateCount} late tickets`}
+      description={lateCount === 1 ? 'Open it and post an update, so everyone knows where it stands.' : 'Open each one and post an update, so everyone knows where it stands.'}
+      closeButtonClassName="max-sm:sr-only max-sm:focus-visible:not-sr-only"
+      headerClassName="border-b-0 pb-2"
+      bodyClassName="gap-0 px-0 py-0"
+      footerClassName="border-t-0"
+      footer={(
+        <div className="flex w-full gap-2 sm:justify-end">
+          <Button size="lg" variant="outline" onClick={later} className="min-w-0 font-display max-sm:flex-1">Remind me later</Button>
+          <Button size="lg" onClick={gotIt} className="min-w-0 font-display max-sm:flex-1">Got it</Button>
         </div>
-      }
-    >
-      <div className="flex flex-col gap-3">
-      <ul className="flex flex-col gap-2">
-        {shown.map((t) => {
-          const due = formatDueLabel(t);
-          return (
-            <li key={t.id}>
-              <button
-                type="button"
-                onClick={() => openTicket(t.id)}
-                className="group flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2.5 text-left outline-none transition-colors duration-150 hover:border-danger/60 focus-visible:ring-2 focus-visible:ring-danger/30"
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="line-clamp-2 t-card font-display font-semibold leading-snug text-text">{t.title}</span>
-                  {due && <span className="t-meta font-medium text-danger">{due.text}</span>}
-                </span>
-                <ChevronRight size={16} strokeWidth={2} className="shrink-0 text-text-muted transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {more > 0 && (
-        <button
-          type="button"
-          onClick={seeAll}
-          className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-1 rounded-lg px-2 t-meta font-display font-semibold text-primary-700 outline-none transition-colors duration-150 hover:bg-primary-500/10 focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300"
-        >
-          See all {lateCount} overdue tickets
-          <ChevronRight size={16} aria-hidden="true" />
-        </button>
       )}
-      </div>
+    >
+      <ul className="flex flex-col divide-y divide-border/50 pl-5">
+        {shown.map((t) => (
+          <li key={t.id}>
+            <button type="button" onClick={() => openTicket(t.id)} className={ROW_CLASS}>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="line-clamp-2 break-words t-card font-display font-semibold text-text">{t.title}</span>
+                <span className="t-meta font-semibold tabular-nums text-alert dark:text-danger">{ticketDueText(t, now).text}</span>
+              </span>
+              <ChevronRight size={16} className="shrink-0 text-text-light" aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+        {more > 0 && (
+          <li>
+            <button type="button" onClick={seeAll} className={cn(ROW_CLASS, 't-card font-display font-semibold text-primary-700 dark:text-primary-300')}>
+              <span className="flex-1">See all {lateCount} late tickets</span>
+              <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
+            </button>
+          </li>
+        )}
+      </ul>
     </Modal>
   );
 });

@@ -13,11 +13,14 @@ interface ReasonSheetProps {
   description: string;
   reasons: readonly string[];
   confirmLabel: string;
+  /** The way out on a wide screen, where both buttons sit at the end. */
+  cancelLabel?: string;
   /** The row that opens the text field. */
   ownLabel?: string;
   placeholder?: string;
   tone?: 'primary' | 'danger';
   minLength?: number;
+  maxLength?: number;
   /** Lets the person confirm without picking anything. */
   optional?: boolean;
   isSubmitting?: boolean;
@@ -34,8 +37,8 @@ const ROW_CLASS =
 
 /** The phone popup for a change that needs a reason: tap one, or write it, then press the one button. */
 export const ReasonSheet = ({
-  title, description, reasons, confirmLabel, ownLabel = 'Something else', placeholder = 'Say it in a few words',
-  tone = 'primary', minLength = 1, optional = false, isSubmitting = false, attachments, dirty = false, onCancel, onConfirm,
+  title, description, reasons, confirmLabel, cancelLabel = 'Cancel', ownLabel = 'Something else', placeholder = 'Say it in a few words',
+  tone = 'primary', minLength = 1, maxLength = MAX_REASON, optional = false, isSubmitting = false, attachments, dirty = false, onCancel, onConfirm,
 }: ReasonSheetProps) => {
   const [picked, setPicked] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
@@ -57,21 +60,23 @@ export const ReasonSheet = ({
       dirty={dirty || (writing && !!own.trim())}
       title={title}
       description={description}
-      closeButtonClassName="sr-only focus-visible:not-sr-only"
+      closeButtonClassName="max-sm:sr-only max-sm:focus-visible:not-sr-only"
       headerClassName="border-b-0 pb-2"
       bodyClassName="gap-0 px-0 py-0"
       footerClassName="border-t-0"
       footer={(
-        <Button
-          size="lg"
-          variant={tone}
-          className="w-full font-display"
-          disabled={!ready}
-          isLoading={isSubmitting}
-          onClick={() => { if (tone === 'danger') haptic('warning'); onConfirm(reason); }}
-        >
-          {confirmLabel}
-        </Button>
+        <>
+          <Button variant="outline" className="font-display max-sm:hidden" disabled={isSubmitting} onClick={onCancel}>{cancelLabel}</Button>
+          <Button
+            variant={tone}
+            className="font-display max-sm:h-11 max-sm:w-full max-sm:text-base"
+            disabled={!ready}
+            isLoading={isSubmitting}
+            onClick={() => { if (tone === 'danger') haptic('warning'); onConfirm(reason); }}
+          >
+            {confirmLabel}
+          </Button>
+        </>
       )}
     >
       <div role="radiogroup" aria-label={title} className="flex flex-col pl-5">
@@ -96,7 +101,7 @@ export const ReasonSheet = ({
               value={own}
               onChange={(e) => setOwn(e.target.value)}
               rows={2}
-              maxLength={MAX_REASON}
+              maxLength={maxLength}
               aria-label={ownLabel}
               placeholder={placeholder}
               className={cn(NOTE_FIELD_CLASS, 'max-h-40 field-sizing-content')}

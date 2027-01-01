@@ -10,6 +10,7 @@ export const TAB_PATHS: readonly string[] = [
   // My own and My team are one page with a toggle, so the team view is a tab too, not a run detail.
   '/checklists/team',
   '/verify',
+  '/tickets/approvals',
   '/admin/owner',
   '/admin',
   '/admin/scores',

@@ -38,7 +38,8 @@ export const useLeavePreviewQuery = (params: { userId: string; startDate: string
     retry: false,
   });
 
-const useRefreshAfterChange = () => {
+/** Leave changes who is expected at work, so the checklists and scores are read again. */
+export const useRefreshAfterLeave = () => {
   const queryClient = useQueryClient();
   return useCallback(() => {
     queryClient.invalidateQueries({ queryKey: KEY });
@@ -51,7 +52,7 @@ const useRefreshAfterChange = () => {
 };
 
 export const useCreateLeaveMutation = () => {
-  const refresh = useRefreshAfterChange();
+  const refresh = useRefreshAfterLeave();
   return useMutation({
     mutationFn: (payload: NewLeave) => leaveApi.create(payload),
     onSuccess: (res) => {
@@ -68,14 +69,13 @@ export const useCreateLeaveMutation = () => {
 
 const removedText = (n: number) => `${n} checklist${n === 1 ? '' : 's'} nobody had started ${n === 1 ? 'was' : 'were'} removed.`;
 
-export const useDecideLeaveMutation = () => {
-  const refresh = useRefreshAfterChange();
+export const useDeclineLeaveMutation = () => {
+  const refresh = useRefreshAfterLeave();
   return useMutation({
-    mutationFn: ({ id, approve, note }: { id: string; approve: boolean; note?: string }) => (approve ? leaveApi.approve(id) : leaveApi.decline(id, note)),
-    onSuccess: (res) => {
+    mutationFn: ({ id, note }: { id: string; note?: string }) => leaveApi.decline(id, note),
+    onSuccess: () => {
       refresh();
-      if (res.status === 'DECLINED') toast.success('Request declined. They have been told.');
-      else toast.success(res.removedRuns > 0 ? `Leave approved. ${removedText(res.removedRuns)}` : 'Leave approved.');
+      toast.success('Request declined. They have been told.');
     },
     onError: (err) => {
       refresh();
@@ -85,7 +85,7 @@ export const useDecideLeaveMutation = () => {
 };
 
 export const useRemoveLeaveMutation = () => {
-  const refresh = useRefreshAfterChange();
+  const refresh = useRefreshAfterLeave();
   return useMutation({
     mutationFn: ({ id }: { id: string; message: string }) => leaveApi.remove(id),
     onSuccess: (_res, { message }) => {

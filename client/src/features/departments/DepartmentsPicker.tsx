@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '../../components/button';
@@ -13,10 +13,12 @@ interface DepartmentsPickerProps {
   title: string;
   selected: readonly string[];
   onChange: (ids: string[]) => void;
+  /** Makes what opens the list from the chosen names, such as a row of a phone form. */
+  trigger?: (names: string[]) => ReactElement;
 }
 
 /** Picks whole departments, one store's or the same one in every store. */
-export const DepartmentsPicker = ({ id, title, selected, onChange }: DepartmentsPickerProps) => {
+export const DepartmentsPicker = ({ id, title, selected, onChange, trigger }: DepartmentsPickerProps) => {
   const [open, setOpen] = useState(false);
   const { data: departments = [], isPending } = useDepartmentsQuery();
   const { data: stores = [] } = useStoresQuery();
@@ -30,9 +32,9 @@ export const DepartmentsPicker = ({ id, title, selected, onChange }: Departments
       open={open}
       onOpenChange={setOpen}
       title={title}
-      trigger={(
+      trigger={trigger?.(names) ?? (
         <button type="button" id={id} className="group field-box flex cursor-pointer items-center gap-2 text-left">
-          <span className={cn('line-clamp-2 min-w-0 flex-1 leading-snug', !names.length && 'font-normal text-text-light')}>{names.join(', ') || 'Pick departments'}</span>
+          <span className={cn('line-clamp-2 min-w-0 flex-1 leading-snug', !names.length && 'font-normal text-text-light')}>{names.join(', ') || 'Choose teams'}</span>
           <ChevronDown className="size-4 shrink-0 text-text-muted transition-transform duration-150 group-aria-expanded:rotate-180" aria-hidden />
         </button>
       )}
@@ -41,8 +43,8 @@ export const DepartmentsPicker = ({ id, title, selected, onChange }: Departments
       <OptionList
         multiple
         searchable
-        searchPlaceholder="Search departments"
-        emptyText="No departments yet"
+        searchPlaceholder="Search teams"
+        emptyText="No teams yet"
         isLoading={isPending}
         options={rows.options}
         selected={rows.selected}

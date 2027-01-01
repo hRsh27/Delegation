@@ -1,89 +1,89 @@
+import { CalendarOff, Check, Hourglass, X } from 'lucide-react';
 import type { LeaveEntry, LeaveStatus } from '../../api/leave';
+import { dayRangeText } from '../../lib/dayText';
 import { hodWaitOf, type HodWait } from '../../lib/hodLate';
+import type { PhoneStatus } from '../tasks/phone/phoneTaskDisplay';
 
-export const DAY = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const DAY_MS = 86_400_000;
 
-export const asUtc = (date: string) => new Date(`${date}T00:00:00Z`);
+const asUtc = (date: string) => new Date(`${date}T00:00:00Z`);
 export const addDays = (date: string, n: number) => new Date(asUtc(date).getTime() + n * DAY_MS).toISOString().slice(0, 10);
 export const daysBetween = (from: string, to: string) => Math.round((asUtc(to).getTime() - asUtc(from).getTime()) / DAY_MS);
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-type Span = Pick<LeaveEntry, 'startDate' | 'endDate'>;
+export type LeaveSpan = Pick<LeaveEntry, 'startDate' | 'endDate'>;
 
-export const leaveRange = (entry: Span) =>
-  entry.startDate === entry.endDate ? DAY.format(asUtc(entry.startDate)) : `${DAY.format(asUtc(entry.startDate))} to ${DAY.format(asUtc(entry.endDate))}`;
+export const leaveRange = (entry: LeaveSpan) => dayRangeText(entry.startDate, entry.endDate);
+export const leaveDays = (entry: LeaveSpan) => plural(daysBetween(entry.startDate, entry.endDate) + 1, 'day');
+export const overlaps = (a: LeaveSpan, b: LeaveSpan) => a.startDate <= b.endDate && b.startDate <= a.endDate;
 
-export const leaveDays = (entry: Span) => plural(daysBetween(entry.startDate, entry.endDate) + 1, 'day', 'days');
-
-export const openWorkText = (entry: Pick<LeaveEntry, 'openTickets' | 'openDelegations'>) =>
-  [entry.openTickets > 0 && plural(entry.openTickets, 'ticket', 'tickets'), entry.openDelegations > 0 && plural(entry.openDelegations, 'delegation', 'delegations')]
+/** "1 ticket and 2 delegations", or nothing when all is handed over. */
+export const openWorkText = (work: Pick<LeaveEntry, 'openTickets' | 'openDelegations'>) =>
+  [work.openTickets > 0 && plural(work.openTickets, 'ticket'), work.openDelegations > 0 && plural(work.openDelegations, 'delegation')]
     .filter(Boolean)
     .join(' and ');
 
-export type Phase = 'now' | 'coming' | 'recent';
-export type StatusKey = Phase | 'pending' | 'final' | 'declined';
-export type GroupKey = 'decide' | 'mine' | 'waiting' | Phase;
-export type Show = 'all' | Phase;
-export type StatusFilter = 'all' | 'pending' | 'approved' | 'declined';
-export type LeaveView = 'cards' | 'list' | 'table';
+export const LEAVE_REASONS = ['Sick', 'Personal', 'Family', 'Travel'] as const;
+export type LeaveReason = (typeof LEAVE_REASONS)[number];
+export const REASON_MAX = 191;
+const REASON_JOIN = ' · ';
 
-export interface LeaveGroup {
-  key: GroupKey;
-  entries: LeaveEntry[];
-}
+/** One field holds both the picked reason and the remark, e.g. "Sick · Fever, back on Monday". */
+export const joinReason = (kind: string | null, remark: string) => [kind, remark.trim()].filter(Boolean).join(REASON_JOIN).slice(0, REASON_MAX);
 
-export interface LeaveActions {
-  onApprove?: (entry: LeaveEntry) => void;
-  onDecline?: (entry: LeaveEntry) => void;
-  onRemove?: (entry: LeaveEntry) => void;
-}
-
-export const WEEK = 7;
-
-export const STATUS_FILTERS: readonly StatusFilter[] = ['all', 'pending', 'approved', 'declined'];
-export const STATUS_FILTER_LABEL: Record<StatusFilter, string> = { all: 'All', pending: 'Pending', approved: 'Approved', declined: 'Declined' };
-export const STATUS_FILTER_OF: Record<LeaveStatus, Exclude<StatusFilter, 'all'>> = { PENDING: 'pending', PENDING_FINAL: 'pending', APPROVED: 'approved', DECLINED: 'declined' };
-
-export const VIEW_KEYS: readonly LeaveView[] = ['cards', 'list', 'table'];
-
-export const GROUP_ORDER: readonly GroupKey[] = ['decide', 'mine', 'waiting', 'now', 'coming', 'recent'];
-export const GROUP_META: Record<GroupKey, { title: string; hint?: string }> = {
-  decide: { title: 'Waiting for your decision', hint: 'Please decide within a day. After that it stays in red until someone decides.' },
-  mine: { title: 'Your requests' },
-  waiting: { title: 'Waiting for approval', hint: 'Should be decided within a day. After that it stays in red until someone decides.' },
-  now: { title: 'On leave now' },
-  coming: { title: 'Coming up' },
-  recent: { title: 'Last 30 days' },
-};
-
-const PHASE_RULES: [Phase, (entry: Span, today: string) => boolean][] = [
-  ['coming', (entry, today) => entry.startDate > today],
-  ['recent', (entry, today) => entry.endDate < today],
-];
-
-export const phaseOf = (entry: Span, today: string): Phase =>
-  PHASE_RULES.find(([, applies]) => applies(entry, today))?.[0] ?? 'now';
-
-const REQUEST_KEY: Record<Exclude<LeaveStatus, 'APPROVED'>, StatusKey> = { PENDING: 'pending', PENDING_FINAL: 'final', DECLINED: 'declined' };
-
-export const statusKeyOf = (entry: LeaveEntry, today: string): StatusKey =>
-  entry.status === 'APPROVED' ? phaseOf(entry, today) : REQUEST_KEY[entry.status];
-
-export const groupOf = (entry: LeaveEntry, today: string): GroupKey | null => {
-  if (entry.status === 'APPROVED') return phaseOf(entry, today);
-  if (entry.mine) return 'mine';
-  if (entry.status === 'DECLINED') return null;
-  return entry.canDecide ? 'decide' : 'waiting';
+export const splitReason = (stored: string | null): { kind: LeaveReason | null; remark: string } => {
+  const text = stored?.trim() ?? '';
+  const kind = LEAVE_REASONS.find((r) => text === r || text.startsWith(r + REASON_JOIN)) ?? null;
+  return { kind, remark: kind ? text.slice(kind.length + REASON_JOIN.length) : text };
 };
 
 export const isAwaitingDecision = (entry: Pick<LeaveEntry, 'status'>) => entry.status === 'PENDING' || entry.status === 'PENDING_FINAL';
 
+export type StatusFilter = 'all' | 'pending' | 'approved' | 'declined';
+export const STATUS_FILTERS: readonly { key: StatusFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'pending', label: 'Pending' },
+  { key: 'approved', label: 'Approved' },
+  { key: 'declined', label: 'Declined' },
+];
+export const STATUS_FILTER_OF: Record<LeaveStatus, Exclude<StatusFilter, 'all'>> = { PENDING: 'pending', PENDING_FINAL: 'pending', APPROVED: 'approved', DECLINED: 'declined' };
+
+export type LeavePhase = 'now' | 'coming' | 'recent';
+export const PHASE_LABEL: Record<LeavePhase, string> = { now: 'Away now', coming: 'Coming up', recent: 'Last 30 days' };
+
+export const phaseOf = (entry: LeaveSpan, today: string): LeavePhase => {
+  if (entry.startDate > today) return 'coming';
+  return entry.endDate < today ? 'recent' : 'now';
+};
+
+export type LeaveGroupKey = 'decide' | 'mine' | 'waiting' | LeavePhase;
+export const LEAVE_GROUPS: readonly LeaveGroupKey[] = ['decide', 'mine', 'waiting', 'now', 'coming', 'recent'];
+
+/** Which part of the list a leave belongs to. Someone who only sees their own leave keeps all of it together. */
+export const leaveGroupOf = (entry: LeaveEntry, today: string, ownTogether: boolean): LeaveGroupKey => {
+  if (entry.mine && (ownTogether || entry.status !== 'APPROVED')) return 'mine';
+  if (isAwaitingDecision(entry)) return entry.canDecide ? 'decide' : 'waiting';
+  return entry.status === 'DECLINED' ? 'recent' : phaseOf(entry, today);
+};
+
+const waitingFor = (entry: LeaveEntry) => {
+  if (entry.canDecide) return 'you';
+  return entry.awaitsHod ? 'the team head' : 'Admin or PC';
+};
+
+export const leaveStatusOf = (entry: LeaveEntry, today: string): PhoneStatus => {
+  if (isAwaitingDecision(entry)) return { label: `Waiting for ${waitingFor(entry)}`, icon: Hourglass, tone: 'bg-status-verify' };
+  if (entry.status === 'DECLINED') return { label: 'Declined', icon: X, tone: 'bg-alert' };
+  if (phaseOf(entry, today) === 'now') return { label: 'Away now', icon: CalendarOff, tone: 'bg-solid-muted' };
+  return { label: 'Approved', icon: Check, tone: 'bg-success-strong' };
+};
+
+/** The name a leave goes by in the list and on its page. */
+export const leaveTitle = (entry: LeaveEntry) => (entry.mine ? 'Your leave' : entry.userName);
+
 /** How late the HOD is with a colleague's request, or null when it isn't the HOD's to decide or is still within the days allowed. */
 export const hodWaitOfLeave = (entry: Pick<LeaveEntry, 'status' | 'mine' | 'awaitsHod' | 'createdAt'>, now: number): HodWait | null =>
   isAwaitingDecision(entry) && entry.awaitsHod && !entry.mine ? hodWaitOf(Date.parse(entry.createdAt), now) : null;
-
-export const HOD_LEAVE_ASK = 'please approve or decline';
 
 const HOUR_MS = 3_600_000;
 
@@ -93,7 +93,7 @@ const spanText = (ms: number): string => {
   if (hours < 1) return `${Math.max(1, Math.floor(ms / 60_000))} min`;
   const days = Math.floor(hours / 24);
   const rest = hours % 24;
-  return [days > 0 && plural(days, 'day', 'days'), rest > 0 && `${rest} h`].filter(Boolean).join(' ');
+  return [days > 0 && plural(days, 'day'), rest > 0 && `${rest} h`].filter(Boolean).join(' ');
 };
 
 export interface DecisionTime {
@@ -107,64 +107,37 @@ export const decisionTime = (entry: Pick<LeaveEntry, 'status' | 'decideBy' | 'de
   const waiting = isAwaitingDecision(entry);
   if (!waiting && !entry.decidedAt) return null;
   const over = (waiting ? now : Date.parse(entry.decidedAt!)) - Date.parse(entry.decideBy);
-  if (over > 0) return { late: true, text: waiting ? `Late by ${spanText(over)}` : `Decided ${spanText(over)} late` };
+  if (over > 0) return { late: true, text: waiting ? `${spanText(over)} late` : `decided ${spanText(over)} late` };
   return waiting ? { late: false, text: `${spanText(-over)} left` } : null;
 };
 
-const QUIET_KEYS: ReadonlySet<StatusKey> = new Set<StatusKey>(['recent', 'declined']);
-
-export const stillOpenText = (entry: LeaveEntry, today: string) => (QUIET_KEYS.has(statusKeyOf(entry, today)) ? '' : openWorkText(entry));
-
-const MINE_REMOVE_LABEL: Record<LeaveStatus, string> = {
-  PENDING: 'Withdraw your request',
-  PENDING_FINAL: 'Withdraw your request',
-  DECLINED: 'Dismiss this request',
-  APPROVED: 'Cancel your leave',
-};
-
-export const removeLabel = (entry: LeaveEntry) => (entry.mine ? MINE_REMOVE_LABEL[entry.status] : `Remove leave for ${entry.userName}`);
-
 interface RemoveCopy {
+  /** The button that asks for it. */
+  action: string;
   title: string;
   description: string;
   confirmLabel: string;
+  cancelLabel: string;
   toast: string;
 }
 
-const MINE_COPY: Record<LeaveStatus, (entry: LeaveEntry) => RemoveCopy> = {
-  PENDING: (entry) => ({ title: 'Withdraw this request?', description: `${leaveRange(entry)}. Your manager will no longer see it.`, confirmLabel: 'Withdraw', toast: 'Request withdrawn.' }),
-  PENDING_FINAL: (entry) => ({ title: 'Withdraw this request?', description: `${leaveRange(entry)}. Your manager will no longer see it.`, confirmLabel: 'Withdraw', toast: 'Request withdrawn.' }),
-  DECLINED: () => ({ title: 'Dismiss this request?', description: 'It is removed from your list.', confirmLabel: 'Dismiss', toast: 'Request dismissed.' }),
-  APPROVED: () => ({ title: 'Cancel your leave?', description: 'Your checklists run on these days again.', confirmLabel: 'Cancel leave', toast: 'Leave cancelled. Your checklists come back.' }),
+/** What the withdraw, cancel and remove buttons say, which depends on whose leave it is and how far it got. */
+export const removeCopy = (entry: LeaveEntry, today: string): RemoveCopy => {
+  const range = leaveRange(entry);
+  const started = entry.startDate <= today;
+  if (entry.mine) {
+    if (entry.status === 'DECLINED') return { action: 'Remove from my list', title: 'Remove this from your list?', description: `${range}. It was declined, so nothing else changes.`, confirmLabel: 'Remove', cancelLabel: 'Keep it', toast: 'Removed from your list.' };
+    if (entry.status === 'APPROVED') return { action: 'Cancel leave', title: 'Cancel your leave?', description: `${range}. You will be expected at work, and your checklists will come back.`, confirmLabel: 'Cancel leave', cancelLabel: 'Keep my leave', toast: 'Leave cancelled. Your checklists come back.' };
+    return { action: 'Withdraw request', title: 'Withdraw your request?', description: `${range}. ${entry.awaitsHod ? 'Your team head' : 'Admin or PC'} will no longer see it.`, confirmLabel: 'Withdraw', cancelLabel: 'Keep it', toast: 'Request withdrawn.' };
+  }
+  const first = entry.userName.split(' ')[0];
+  if (isAwaitingDecision(entry)) return { action: 'Remove request', title: 'Remove this request?', description: `${entry.userName}, ${range}. It is deleted without an answer. Decline it instead if ${first} should be told why.`, confirmLabel: 'Remove', cancelLabel: 'Keep it', toast: 'Request removed.' };
+  return {
+    action: 'Remove leave',
+    title: 'Remove this leave?',
+    description: `${entry.userName}, ${range}. ${first} will be expected at work, and the checklists will come back${started ? ' for the days still ahead' : ''}.`,
+    confirmLabel: 'Remove leave',
+    cancelLabel: 'Keep it',
+    toast: 'Leave removed. The checklists come back.',
+  };
 };
-
-const approvedRemoveCopy = (entry: LeaveEntry, today: string): RemoveCopy => ({
-  title: `Remove leave for ${entry.userName}?`,
-  description: entry.startDate <= today ? 'Their checklists come back for the days still ahead. Days already passed stay as they are.' : 'Their checklists will run on these days again.',
-  confirmLabel: 'Remove leave',
-  toast: 'Leave removed. Their checklists come back.',
-});
-
-const pendingRemoveCopy = (entry: LeaveEntry): RemoveCopy => ({
-  title: `Remove the request from ${entry.userName}?`,
-  description: 'It is deleted without a decision. Decline it instead if they should be told why.',
-  confirmLabel: 'Remove',
-  toast: 'Request removed.',
-});
-
-const OTHER_COPY: Record<LeaveStatus, (entry: LeaveEntry, today: string) => RemoveCopy> = {
-  PENDING: pendingRemoveCopy,
-  PENDING_FINAL: pendingRemoveCopy,
-  DECLINED: approvedRemoveCopy,
-  APPROVED: approvedRemoveCopy,
-};
-
-export const removeCopy = (entry: LeaveEntry, today: string): RemoveCopy =>
-  (entry.mine ? MINE_COPY[entry.status](entry) : OTHER_COPY[entry.status](entry, today));
-
-export interface LeaveViewProps {
-  groups: LeaveGroup[];
-  today: string;
-  isBusy: (id: string) => boolean;
-  actionsFor: (entry: LeaveEntry) => LeaveActions;
-}

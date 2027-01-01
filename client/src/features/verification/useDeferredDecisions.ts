@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type Key } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { UNDO_TOAST } from '../../components/ui/undoToast';
 import { notifyError } from '../../lib/queryHelpers';
 import { ApiError } from '../../api/http';
-import type { Side } from '../../components';
 import type { DecisionKind } from './decisionCache';
 
 const UNDO_WINDOW_MS = 5_000;
@@ -19,6 +19,8 @@ export interface DecisionRequest {
   kind?: DecisionKind;
   verb: string;
   label: string;
+  /** The whole toast, where the verb and label do not read well together: "Sent back to Arjun Mehta". */
+  done?: string;
   run: (options: { keepalive: boolean }) => Promise<unknown>;
 }
 
@@ -36,7 +38,6 @@ interface Options {
 export const useDeferredDecisions = ({ afterSaved, delayMs = UNDO_WINDOW_MS }: Options = {}) => {
   const [heldIds, setHeldIds] = useState<ReadonlySet<string>>(NONE);
   const queued = useRef(new Map<string, Queued>());
-  const sentBack = useRef(new Set<string>());
   const afterSavedRef = useRef(afterSaved);
   useEffect(() => { afterSavedRef.current = afterSaved; });
 
@@ -77,19 +78,15 @@ export const useDeferredDecisions = ({ afterSaved, delayMs = UNDO_WINDOW_MS }: O
 
   const schedule = useCallback((request: DecisionRequest) => {
     if (queued.current.has(request.id)) return;
-    if (request.verb === 'Approved') sentBack.current.delete(request.id);
-    else sentBack.current.add(request.id);
     hold([request.id]);
-    const toastId = toast(`${request.verb} "${request.label}"`, {
+    const toastId = toast(request.done ?? `${request.verb} "${request.label}"`, {
       duration: delayMs,
+      ...UNDO_TOAST,
       action: { label: 'Undo', onClick: () => undo(request.id) },
     });
     const timer = window.setTimeout(() => { void fire(request.id, false); }, delayMs);
     queued.current.set(request.id, { request, timer, toastId });
   }, [delayMs, fire, hold, undo]);
-
-  /** The way a decided card leaves its list: on to the next step when approved, back when sent back. */
-  const leaveTo = useCallback((id: Key): Side => (sentBack.current.has(String(id)) ? 'left' : 'right'), []);
 
   const flushAll = useCallback((keepalive: boolean) => {
     for (const id of [...queued.current.keys()]) void fire(id, keepalive);
@@ -107,5 +104,5 @@ export const useDeferredDecisions = ({ afterSaved, delayMs = UNDO_WINDOW_MS }: O
     };
   }, [flushAll]);
 
-  return { heldIds, schedule, undo, hold, release, flushAll, leaveTo };
+  return { heldIds, schedule, undo, hold, release, flushAll };
 };
