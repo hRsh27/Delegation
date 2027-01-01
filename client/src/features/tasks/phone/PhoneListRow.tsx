@@ -13,7 +13,7 @@ interface PhoneListRowProps {
   avatar: ReactNode;
   onOpen: () => void;
   /** This person's next step, as the row's one button. Without it the row ends in an arrow. */
-  action?: { label: string; onClick: () => void };
+  action?: { label: string; onClick: () => void; /** An outline, where the page already has its one solid button. */ quiet?: boolean };
   /** A line of buttons under the row, for work that waits for a decision. */
   buttons?: ReactNode;
   /** Sits under the line about who and when. */
@@ -24,12 +24,14 @@ interface PhoneListRowProps {
   note?: ReactNode;
   /** A date and time in a column of its own on a wide screen. On a phone the row's line says it. */
   when?: ReactNode;
+  /** Sits before the arrow, such as a score. */
+  end?: ReactNode;
   /** Who has it and when it is due. */
   children: ReactNode;
 }
 
 /** One piece of work in a phone list: whose it is, what it is, and the next step. */
-export const PhoneListRow = ({ id, title, avatar, onOpen, action, buttons, extra, selected = false, note, when, children }: PhoneListRowProps) => (
+export const PhoneListRow = ({ id, title, avatar, onOpen, action, buttons, extra, selected = false, note, when, end, children }: PhoneListRowProps) => (
   <li className={cn(PHONE_ROW_CLASS, 'transition-colors duration-150 ease-out', selected && 'bg-primary-500/10 dark:bg-primary-500/20', buttons && 'max-sm:flex-col max-sm:items-stretch')}>
     <button
       type="button"
@@ -46,6 +48,7 @@ export const PhoneListRow = ({ id, title, avatar, onOpen, action, buttons, extra
       </span>
       {note && <span className="w-24 shrink-0 truncate text-sm text-text-muted max-sm:hidden">{note}</span>}
       {when && <span className="w-44 shrink-0 text-sm font-medium tabular-nums text-text max-sm:hidden">{when}</span>}
+      {end}
       {!action && <ChevronRight size={16} className={cn('mr-3 shrink-0 text-text-light', buttons && 'sm:hidden')} aria-hidden="true" />}
     </button>
     {action && (
@@ -55,7 +58,7 @@ export const PhoneListRow = ({ id, title, avatar, onOpen, action, buttons, extra
         aria-label={`${action.label}: ${title}`}
         className="group flex min-h-11 shrink-0 cursor-pointer items-center pr-3 pl-2 outline-none [-webkit-tap-highlight-color:transparent]"
       >
-        <span className="flex h-8 items-center rounded-full bg-primary-600 px-3.5 t-meta font-display font-semibold text-white transition-[background-color,scale] duration-150 ease-out group-active:scale-[0.985] group-focus-visible:ring-2 group-focus-visible:ring-primary-500/40">
+        <span className={cn('flex h-8 items-center rounded-full px-3.5 t-meta font-display font-semibold transition-[background-color,scale] duration-150 ease-out group-active:scale-[0.985] group-focus-visible:ring-2 group-focus-visible:ring-primary-500/40', action.quiet ? 'border border-border bg-surface text-text' : 'bg-primary-600 text-white')}>
           {action.label}
         </span>
       </button>

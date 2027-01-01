@@ -1,7 +1,8 @@
-import { CalendarClock, ClipboardCheck, ClipboardList, ListTodo, TicketCheck } from 'lucide-react';
+import { CalendarClock } from 'lucide-react';
 import type { PhoneStatus } from '../tasks/phone/phoneTaskDisplay';
+import { WORK_KIND, type WorkKind } from '../workPage/workKinds';
 
-export type CalendarKind = 'ticket' | 'delegation' | 'checklist' | 'todo' | 'event';
+export type CalendarKind = WorkKind | 'event';
 
 export interface CalendarItem {
   id: string;
@@ -20,10 +21,7 @@ export interface CalendarItem {
 
 /** `label` names the kind as a group, in the order the filter shows them. */
 export const CALENDAR_KIND: Record<CalendarKind, PhoneStatus> = {
-  ticket: { label: 'Tickets', icon: TicketCheck, tone: 'bg-solid-ticket' },
-  delegation: { label: 'Delegations', icon: ClipboardList, tone: 'bg-solid-delegation' },
-  checklist: { label: 'Checklists', icon: ClipboardCheck, tone: 'bg-solid-checklist' },
-  todo: { label: 'To-do', icon: ListTodo, tone: 'bg-solid-todo' },
+  ...WORK_KIND,
   event: { label: 'Events', icon: CalendarClock, tone: 'bg-solid-muted' },
 };
 

@@ -1,87 +1,61 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
-import { ChevronRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Button, IconChip, InlineError } from '../../../components';
-import { PANEL_CLASS } from '../../../components/entityCard';
+import { Clock3, TriangleAlert } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { InlineError } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
-import { useSmoothHeight } from '../../../lib/useSmoothHeight';
 import { useSharedNow } from '../../../lib/useSharedNow';
-import type { HeadCriticalRun } from '../../../api/checklistInstances';
-import { DashCardHeader } from '../../dashboard/DashCardHeader';
+import { PhoneAvatar } from '../../tasks/phone/PhoneAvatar';
+import { PhoneListRow, PhoneListSection } from '../../tasks/phone/PhoneListRow';
 import { displayTitle } from '../checklistDisplay';
 import { useHeadCriticalRunsQuery } from '../hook';
-import { RECURRENCE_LABEL } from '../recurrenceRegistry';
+import { shortName } from '../shortName';
 import { byHeadUrgency, criticalStatus } from './criticalRuns';
-import { RunName } from './RunName';
 import { isDepartmentHead } from './headCompletion';
 
 const PREVIEW = 4;
 
-const CriticalRow = ({ run, now }: { run: HeadCriticalRun; now: number }) => {
-  const status = criticalStatus(run, now);
-  return (
-    <li>
-      <Link
-        to={`/checklists/${run.id}`}
-        viewTransition
-        className="flex min-h-16 items-center gap-3 px-4 py-3 outline-none transition-colors duration-150 ease-out hover:bg-surface-hover/50 focus-visible:bg-surface-hover active:bg-surface-hover sm:px-5"
-      >
-        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="line-clamp-2 t-card font-display font-semibold leading-snug text-text"><RunName name={displayTitle(run.title)} /></span>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <IconChip label={status.label} tone={status.urgent ? 'bg-alert' : 'bg-coral-500'} />
-            <span className="min-w-0 truncate t-meta font-medium text-text-muted">
-              {[RECURRENCE_LABEL[run.recurrence], `${run.doneItems}/${run.totalItems} done`, run.assigneeNames.join(', ')].filter(Boolean).join(' · ')}
-            </span>
-          </span>
-        </span>
-        {run.canComplete ? (
-          <span className="inline-flex h-9 shrink-0 items-center rounded-full bg-primary-600 px-3.5 t-meta font-display font-semibold text-white">Complete</span>
-        ) : (
-          <ChevronRight className="size-4 shrink-0 text-text-light" aria-hidden="true" />
-        )}
-      </Link>
-    </li>
-  );
-};
-
-/** A department head's critical checklists: missed ones to complete now, then the ones still with the team. Nothing shows when there are none. */
+/** A team head's critical checklists: missed ones to complete now, then the ones still with the team. Nothing shows when there are none. */
 export const CriticalRunsPanel = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const now = useSharedNow();
   const isHead = isDepartmentHead(user);
   const { data, isError, refetch } = useHeadCriticalRunsQuery(isHead);
   const [showAll, setShowAll] = useState(false);
-  const list = useSmoothHeight<HTMLUListElement>(String(showAll));
   const runs = useMemo(() => [...(data ?? [])].sort(byHeadUrgency), [data]);
 
   if (!isHead) return null;
   if (isError && !data) return <InlineError message="Couldn't load your critical checklists." onRetry={() => void refetch()} />;
   if (!runs.length) return null;
 
-  const missed = runs.filter((run) => run.canComplete).length;
-  const shown = showAll ? runs : runs.slice(0, PREVIEW);
-
   return (
-    <section aria-labelledby="critical-runs-heading" className={cn(PANEL_CLASS, 'flex flex-col overflow-hidden')}>
-      <DashCardHeader
-        id="critical-runs-heading"
-        title="Critical checklists"
-        count={missed}
-        countLabel={`${missed} missed`}
-        alert
-        subtitle={missed ? 'Your team missed some. You can complete them.' : 'Still with your team. If one is missed, you can complete it.'}
-        subtitleAlwaysVisible
-      />
-      <ul ref={list} className="flex flex-col divide-y divide-border/60">
-        {shown.map((run) => <CriticalRow key={run.id} run={run} now={now} />)}
-      </ul>
-      {runs.length > PREVIEW && (
-        <Button variant="ghost" className="m-2 self-center" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
-          {showAll ? 'Show fewer' : `Show all ${runs.length}`}
-        </Button>
+    <PhoneListSection
+      title="Critical checklists"
+      count={runs.length}
+      aside={!showAll && runs.length > PREVIEW && (
+        <button type="button" onClick={() => setShowAll(true)} className="-my-3 flex min-h-11 cursor-pointer items-center rounded-lg px-1 font-semibold text-primary-600 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 dark:text-primary-300">See all</button>
       )}
-    </section>
+    >
+      {(showAll ? runs : runs.slice(0, PREVIEW)).map((run) => {
+        const status = criticalStatus(run, now);
+        const open = () => void navigate(`/checklists/${run.id}`, { viewTransition: true });
+        const people = run.assigneeNames.join(', ');
+        return (
+          <PhoneListRow
+            key={run.id}
+            id={run.id}
+            title={shortName(displayTitle(run.title))}
+            avatar={<PhoneAvatar name={run.assigneeNames[0]} status={status.urgent ? { label: status.label, icon: TriangleAlert, tone: 'bg-alert' } : { label: status.label, icon: Clock3, tone: 'bg-gold-deep' }} />}
+            onOpen={open}
+            action={run.canComplete ? { label: 'Complete', onClick: open, quiet: true } : undefined}
+          >
+            <span>
+              {people && `${people} · `}
+              <span className={status.urgent ? 'font-semibold text-alert dark:text-danger' : undefined}>{people ? status.label.charAt(0).toLowerCase() + status.label.slice(1) : status.label}</span>
+            </span>
+          </PhoneListRow>
+        );
+      })}
+    </PhoneListSection>
   );
 };

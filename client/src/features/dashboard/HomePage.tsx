@@ -1,78 +1,93 @@
-import { Suspense, lazy, startTransition, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { startTransition, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
-import { Globe2, SlidersHorizontal, User, Users } from 'lucide-react';
-import { MoveCards } from '../../components/moveCards';
-import { CustomizeHomeSheet } from './CustomizeHomeSheet';
-import { useHomeLayout, type HomeSectionId } from './homeLayout';
-import { haptic } from '../../lib/haptics';
-import { useAuth } from '../../context/AuthContext';
-import { useNow } from '../../lib/useNow';
-import { useSavedOrder } from '../../lib/savedOrder';
-import { Skeleton, type SlidingTabOption } from '../../components';
-import { useTicketsPagedQuery } from '../tickets/hook';
-import { NumbersTodaySection } from './NumbersTodaySection';
-import type { StatScope } from './HomeStats';
-import { clearDashboardOrigin } from '../../lib/dashboardOrigin';
-import { teamApprovalFigure } from './approvalFigures';
-import { OvertimeNotice } from './OvertimeNotice';
-import { OverdueTicketsPopup } from './OverdueTicketsPopup';
-import { EnableAlertsBanner } from '../notifications/EnableAlertsBanner';
-import { useOrgToday } from '../checklist/useOrgToday';
-import { StreakGoalCard } from './StreakGoalCard';
-import { CoverBanner } from './CoverBanner';
-import { dashboardViewFor } from './dashboardView';
-import { canUseScoreExplorer } from '../scores/teamScoreView';
-import { useDashboardSummaries } from './useDashboardSummaries';
-import { useApprovalSources } from './useApprovalSources';
-import { usePcApprovalBuckets } from '../pc/usePcApprovalBuckets';
+import { SlidersHorizontal } from 'lucide-react';
 import type { Ticket } from '../../api/ticket';
-
-const TeamWeekHeat = lazy(() => import('./TeamWeekHeat').then((m) => ({ default: m.TeamWeekHeat })));
-const CriticalRunsPanel = lazy(() => import('../checklist/instance/CriticalRunsPanel').then((m) => ({ default: m.CriticalRunsPanel })));
-const MyTeamCard = lazy(() => import('../attention/MyTeamCard').then((m) => ({ default: m.MyTeamCard })));
+import { useAuth } from '../../context/AuthContext';
+import { clearDashboardOrigin } from '../../lib/dashboardOrigin';
+import { useSavedOrder } from '../../lib/savedOrder';
+import { useIsPhone } from '../../lib/useMediaQuery';
+import { CriticalRunsPanel } from '../checklist/instance/CriticalRunsPanel';
+import { useOrgToday } from '../checklist/useOrgToday';
+import { EnableAlertsBanner } from '../notifications/EnableAlertsBanner';
+import { canUseScoreExplorer } from '../scores/teamScoreView';
+import { useTicketsPagedQuery } from '../tickets/hook';
+import { useDetailBeside } from '../workPage/RecordDetail';
+import { SplitView, WorkPage } from '../workPage/WorkPage';
+import { ToolbarButton, WorkToolbar } from '../workPage/WorkToolbar';
+import { dashboardViewFor } from './dashboardView';
+import { CustomizeHome } from './home/CustomizeHome';
+import { ApprovalsHero, MyChecklistsHero } from './home/HomeHero';
+import { CoverNotice, WorkingDayNotice } from './home/HomeNotices';
+import { NewWorkPopup } from './home/NewWorkPopup';
+import { NumbersToday, type HomeScope } from './home/NumbersToday';
+import { StreakSection } from './home/Streak';
+import { TeamToday } from './home/TeamToday';
+import { TeamWeek } from './home/TeamWeek';
+import { useHomeLayout, type HomeSectionId } from './homeLayout';
+import { OverdueTicketsPopup } from './OverdueTicketsPopup';
+import { useApprovalSources } from './useApprovalSources';
+import { useDashboardSummaries } from './useDashboardSummaries';
 
 const NO_TICKETS: Ticket[] = [];
+const SCOPE_KEY = 'tm-home-stat-scope';
+const CHANGE_LABEL = 'Change what shows here';
 
-const STAT_SCOPE_KEY = 'tm-home-stat-scope';
+const SCOPE_TABS: readonly { value: HomeScope; label: string }[] = [
+  { value: 'overall', label: 'My team' },
+  { value: 'mine', label: 'My own' },
+];
+const ORG_SCOPE_TABS: typeof SCOPE_TABS = [{ value: 'overall', label: 'Everyone' }, SCOPE_TABS[1]];
 
-const readStatScope = (): StatScope => {
+/** Sits beside the main column where there is room. */
+const SIDE_SECTIONS: ReadonlySet<HomeSectionId> = new Set(['critical', 'streak']);
+
+const readScope = (): HomeScope => {
   try {
-    return window.localStorage.getItem(STAT_SCOPE_KEY) === 'mine' ? 'mine' : 'overall';
+    return window.localStorage.getItem(SCOPE_KEY) === 'mine' ? 'mine' : 'overall';
   } catch {
     return 'overall';
   }
 };
 
-const PANEL_FALLBACK = <Skeleton className="h-64 rounded-2xl" />;
+const saveScope = (scope: HomeScope) => {
+  try {
+    window.localStorage.setItem(SCOPE_KEY, scope);
+  } catch {
+    return;
+  }
+};
 
-const HomeHeading = () => {
-  const now = useNow();
-  return <h1 className="sr-only">Today, {new Date(now).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</h1>;
+/** Late tickets first, then what is new, one popup at a time. */
+const HomePopups = ({ userId }: { userId: string }) => {
+  const { data, isPending } = useTicketsPagedQuery({ page: 1, bucket: 'delayed', assigneeIds: [userId] }, true);
+  const [lateOpen, setLateOpen] = useState(false);
+  return (
+    <>
+      <OverdueTicketsPopup tickets={data?.data ?? NO_TICKETS} total={data?.meta?.total} userId={userId} onOpenChange={setLateOpen} />
+      <NewWorkPopup userId={userId} hold={isPending || lateOpen} />
+    </>
+  );
 };
 
 export const HomePage = () => {
   const { user } = useAuth();
-  const userId = user?.id;
-  const dashboardView = useMemo(() => dashboardViewFor(user?.role), [user?.role]);
-  const hasTabs = dashboardView.hasTeamTabs;
-  const orgToday = useOrgToday();
+  const isPhone = useIsPhone();
+  const beside = useDetailBeside();
+  const today = useOrgToday();
+  const view = useMemo(() => dashboardViewFor(user?.role), [user?.role]);
+  const { queueHref } = useApprovalSources();
   const [params, setParams] = useSearchParams();
-  const requested = params.get('tab');
-
-  const approvalSources = useApprovalSources();
-  const queueHref = approvalSources.queueHref ?? '/verify';
+  const [customizing, setCustomizing] = useState(false);
 
   useEffect(() => clearDashboardOrigin(), []);
 
-  const layout = useHomeLayout(userId);
-  const [customizing, setCustomizing] = useState<HomeSectionId | 'menu' | null>(null);
-
-  const rawScope = params.get('scope');
-  const statScope: StatScope = rawScope === 'mine' || rawScope === 'overall' ? rawScope : readStatScope();
-  const ownStats = hasTabs && statScope === 'mine';
-  const changeStatScope = (next: StatScope) => {
-    if (next === statScope) return;
-    haptic('tap');
+  const asked = params.get('scope');
+  const picked = asked === 'mine' || asked === 'overall' ? asked : readScope();
+  const scope: HomeScope = view.hasTeamTabs ? picked : 'mine';
+  const isTeam = scope === 'overall';
+  const changeScope = (next: HomeScope) => {
+    if (next === scope) return;
+    saveScope(next);
     startTransition(() => {
       setParams((prev) => {
         const out = new URLSearchParams(prev);
@@ -80,116 +95,81 @@ export const HomePage = () => {
         return out;
       }, { replace: true });
     });
-    try {
-      window.localStorage.setItem(STAT_SCOPE_KEY, next);
-    } catch {
-      return;
-    }
   };
 
-  const summaries = useDashboardSummaries(!hasTabs || ownStats ? 'mine' : undefined);
-  const lateTicketsQuery = useTicketsPagedQuery({ page: 1, bucket: 'delayed', assigneeIds: userId ? [userId] : [] }, !!userId);
-  const approvalBuckets = usePcApprovalBuckets();
-  const myLateTickets = lateTicketsQuery.data?.data ?? NO_TICKETS;
-  const myLateTotal = lateTicketsQuery.data?.meta?.total;
-
-  const scopeOptions: readonly SlidingTabOption<StatScope>[] = [
-    { value: 'overall', label: dashboardView.orgWide ? 'Overall' : 'My team', icon: dashboardView.orgWide ? Globe2 : Users },
-    { value: 'mine', label: 'My own', icon: User },
+  const { kpi } = useDashboardSummaries(isTeam ? undefined : 'mine');
+  const layout = useHomeLayout(user?.id);
+  const canSeeScores = canUseScoreExplorer(user?.role);
+  const available: HomeSectionId[] = [
+    ...(isTeam && view.isHod ? (['critical'] as const) : []),
+    'stats',
+    ...(isTeam && canSeeScores ? (['myTeam'] as const) : []),
+    // Wider screens show these days beside each name instead.
+    ...(isTeam && canSeeScores && isPhone ? (['teamWeek'] as const) : []),
+    'streak',
   ];
+  const [order, move] = useSavedOrder(`tm-home-order:${user?.id ?? 'anon'}`, available);
+  const teamView = view.orgWide ? 'department' : 'person';
 
-  const approvalSourcesLoading = approvalSources.isPending;
-  const approvalTotal = approvalBuckets.total;
-  const approvalFailed = approvalSources.hasError;
-  const teamApproval = useMemo(
-    () => teamApprovalFigure(
-      approvalTotal,
-      queueHref,
-      approvalSourcesLoading && approvalTotal.pending === 0,
-      approvalFailed && approvalTotal.pending === 0,
-      { delegation: approvalBuckets.delegation, tickets: approvalBuckets.ticket, checklist: approvalBuckets.checklist },
-    ),
-    [approvalTotal, approvalBuckets.delegation, approvalBuckets.ticket, approvalBuckets.checklist, queueHref, approvalSourcesLoading, approvalFailed],
-  );
-  const currentScope: StatScope = hasTabs ? statScope : 'mine';
-  const teamLabel = dashboardView.orgWide ? 'Overall' : 'My team';
-  const statSection = () => (
-    <NumbersTodaySection
-      view="work"
-      scope={currentScope}
-      teamLabel={teamLabel}
-      kpi={summaries.kpi}
-      approval={teamApproval}
-      scopeOptions={hasTabs ? scopeOptions : undefined}
-      onScopeChange={hasTabs ? changeStatScope : undefined}
-    />
-  );
-
-  const sectionIds: readonly HomeSectionId[] = hasTabs
-    ? ['stats', 'streak', ...(dashboardView.isHod ? (['myTeam'] as const) : []), ...(canUseScoreExplorer(user?.role) ? (['teamWeek'] as const) : [])]
-    : ['stats', 'streak'];
-  const [order, moveSection] = useSavedOrder(`tm-home-order:${userId ?? 'anon'}`, sectionIds);
-  const shown = (id: HomeSectionId) => !layout.isHidden(id);
-  const hiddenCount = layout.hiddenCount(sectionIds);
-  const criticalRuns = dashboardView.isHod && <Suspense fallback={null}><CriticalRunsPanel /></Suspense>;
-  const sectionNodes: Record<HomeSectionId, () => ReactNode> = {
-    // The critical runs stay with the numbers, so they travel as one.
-    stats: () => (criticalRuns ? <div className="flex flex-col gap-6">{statSection()}{criticalRuns}</div> : statSection()),
-    streak: () => <StreakGoalCard />,
-    myTeam: () => <Suspense fallback={PANEL_FALLBACK}><MyTeamCard /></Suspense>,
-    teamWeek: () => <Suspense fallback={PANEL_FALLBACK}><TeamWeekHeat /></Suspense>,
+  const section: Record<HomeSectionId, () => ReactNode> = {
+    critical: () => <CriticalRunsPanel key="critical" />,
+    stats: () => <NumbersToday key="stats" kpi={kpi} scope={scope} />,
+    myTeam: () => <TeamToday key="myTeam" view={teamView} />,
+    teamWeek: () => <TeamWeek key="teamWeek" view={teamView} />,
+    streak: () => <StreakSection key="streak" full={beside && !isTeam} />,
   };
-
-  const customizeFooter = (
-    <div className="flex flex-col items-center gap-2 pt-2">
-      {hiddenCount === sectionIds.length && (
-        <p className="t-card font-display font-semibold text-text-secondary">Everything on Home is hidden.</p>
-      )}
-      <button
-        type="button"
-        onClick={() => setCustomizing('menu')}
-        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border/60 bg-surface px-4 t-meta font-display font-semibold text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out cursor-pointer hover:border-primary-500/40 hover:text-text active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
-      >
-        <SlidersHorizontal size={14} aria-hidden="true" />
-        Customize home
-        {hiddenCount > 0 && (
-          <span className="tabular-nums text-text-muted">{hiddenCount} hidden</span>
-        )}
-      </button>
-      <p className="t-meta text-text-muted">Hold a card to move it.</p>
-    </div>
+  const shown = order.filter((id) => !layout.isHidden(id));
+  const render = (ids: readonly HomeSectionId[]) => ids.map((id) => section[id]());
+  const notice = <WorkingDayNotice key="notice" today={today} />;
+  const hero = (
+    <>
+      <CoverNotice />
+      <EnableAlertsBanner />
+      {isTeam ? <ApprovalsHero /> : <MyChecklistsHero />}
+    </>
   );
 
-  if (hasTabs && requested === 'approvals') return <Navigate to={queueHref} replace />;
+  if (view.hasTeamTabs && params.get('tab') === 'approvals') return <Navigate to={queueHref ?? '/verify'} replace />;
+
+  const sideIds = shown.filter((id) => SIDE_SECTIONS.has(id));
+  const mainIds = shown.filter((id) => !SIDE_SECTIONS.has(id));
+  /** The notice comes after the numbers, or first when they are hidden. */
+  const afterNumbers = shown.indexOf('stats') + 1;
 
   return (
-    <div className="flex w-full flex-col gap-6 pt-2.5">
-      <HomeHeading />
-
-      <OverdueTicketsPopup tickets={myLateTickets} total={myLateTotal} userId={userId} />
-      <CoverBanner />
-      <OvertimeNotice today={orgToday} />
-      <EnableAlertsBanner />
-
-      {!shown('stats') && criticalRuns}
-      <MoveCards
-        cards={order.filter(shown).map((id) => ({ id, node: sectionNodes[id]() }))}
-        onMove={moveSection}
-        onHold={setCustomizing}
-        className="gap-6"
-      />
-      {customizeFooter}
-
-      {customizing && (
-        <CustomizeHomeSheet
-          sections={sectionIds}
-          focusId={customizing === 'menu' ? null : customizing}
-          isHidden={layout.isHidden}
-          onChange={layout.setVisible}
-          onShowAll={layout.showAll}
-          onClose={() => setCustomizing(null)}
+    <WorkPage title="Home">
+      {(view.hasTeamTabs || !isPhone) && (
+        <WorkToolbar
+          scope={view.hasTeamTabs ? { value: scope, onChange: changeScope, tabs: view.orgWide ? ORG_SCOPE_TABS : SCOPE_TABS } : undefined}
+          actions={!isPhone && <ToolbarButton label={CHANGE_LABEL} text={CHANGE_LABEL} icon={SlidersHorizontal} onClick={() => setCustomizing(true)} />}
         />
       )}
-    </div>
+      {beside ? (
+        <SplitView side={<>{isTeam ? [...render(sideIds.filter((id) => id === 'critical')), notice, ...render(sideIds.filter((id) => id !== 'critical'))] : render(sideIds)}</>}>
+          {hero}
+          {render(mainIds)}
+          {!isTeam && notice}
+        </SplitView>
+      ) : (
+        <>
+          {hero}
+          {render(shown.slice(0, afterNumbers))}
+          {notice}
+          {render(shown.slice(afterNumbers))}
+        </>
+      )}
+      {isPhone && (
+        <button
+          type="button"
+          onClick={() => setCustomizing(true)}
+          className="flex min-h-11 cursor-pointer items-center justify-center gap-2 self-center rounded-lg px-4 text-sm font-display font-medium text-text-muted outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+        >
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          {CHANGE_LABEL}
+        </button>
+      )}
+      {user && <HomePopups userId={user.id} />}
+      <CustomizeHome open={customizing} sections={order} isHidden={layout.isHidden} onChange={layout.setVisible} onMove={move} onClose={() => setCustomizing(false)} />
+    </WorkPage>
   );
 };

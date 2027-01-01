@@ -9,7 +9,6 @@ import { moduleDayStats } from './streakDay';
 
 const WEEKS = 4;
 const WEEK_DAYS = 7;
-export const STREAK_BLOCK_DAYS = WEEKS * WEEK_DAYS;
 
 export const GOAL_MIN = 50;
 export const GOAL_MAX = 100;
@@ -18,20 +17,13 @@ const GOAL_DEFAULT = 90;
 
 export type StreakKind = 'checklist' | 'ticket' | 'delegation' | 'all';
 
-export const STREAK_KINDS: readonly StreakKind[] = ['checklist', 'ticket', 'delegation', 'all'];
+export const STREAK_KINDS: readonly StreakKind[] = ['all', 'checklist', 'ticket', 'delegation'];
 
 export const STREAK_LABEL: Record<StreakKind, string> = {
   checklist: 'Checklists',
   ticket: 'Tickets',
   delegation: 'Delegations',
   all: 'All',
-};
-
-export const STREAK_TITLE: Record<StreakKind, string> = {
-  checklist: 'Your checklist streak',
-  ticket: 'Your ticket streak',
-  delegation: 'Your delegation streak',
-  all: 'Your streak',
 };
 
 export interface StreakDay {
@@ -58,9 +50,9 @@ export const useStreakKind = () => {
   const [kind, setKindState] = useState<StreakKind>(() => {
     try {
       const stored = localStorage.getItem(key);
-      return isKind(stored) ? stored : 'checklist';
+      return isKind(stored) ? stored : 'all';
     } catch {
-      return 'checklist';
+      return 'all';
     }
   });
   const setKind = useCallback((next: StreakKind) => {
@@ -130,13 +122,13 @@ export const summariseStreak = (days: readonly StreakDay[], goal: number): Strea
   return { current, best };
 };
 
-/** Four weeks of daily scores; `blocksBack` steps to the four weeks before those, and so on. */
-export const useStreakDays = (blocksBack = 0) => {
+/** The last four weeks of daily scores. */
+export const useStreakDays = () => {
   const { token } = useAuth();
   const today = useOrgToday();
   const ends = useMemo(
-    () => Array.from({ length: WEEKS }, (_, i) => shiftDay(today, -(blocksBack * STREAK_BLOCK_DAYS) - (WEEKS - 1 - i) * WEEK_DAYS)),
-    [today, blocksBack],
+    () => Array.from({ length: WEEKS }, (_, i) => shiftDay(today, -(WEEKS - 1 - i) * WEEK_DAYS)),
+    [today],
   );
 
   const results = useQueries({
