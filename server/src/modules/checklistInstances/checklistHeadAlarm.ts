@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, sql } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
 import { checklistInstanceAssignees, checklistInstanceHeadAlarms, checklistInstances, users } from "../../db/schema/index.js"
@@ -7,8 +7,7 @@ import { DEPARTMENT_HEAD_ROLES } from "../../utils/roles.js"
 import { notifyMany } from "../notifications/notificationCore.js"
 import { ALARM_TYPE } from "../notifications/urgentEmail.js"
 import { groupBy } from "../../utils/groupBy.js"
-import { latestAlarmSlot } from "./alarmSnooze.js"
-import { ALARM_BATCH_SIZE, ALARM_RUN_COLUMNS, alarmClock, dueDayText, notSnoozed, openItemsExpr, openQuestionsByRun, questionsOpen, ringIsDue } from "./checklistAlarmParts.js"
+import { ALARM_BATCH_SIZE, ALARM_RUN_COLUMNS, dueDayText, notSnoozed, onMyList, openItemsExpr, openQuestionsByRun, questionsOpen, ringIsDue } from "./checklistAlarmParts.js"
 import { parentNotDeletedExpr } from "./checklistInstanceShared.js"
 import { headLooksAfterRunSql } from "./checklistHeadDepartments.js"
 import { headClosingSql, localNowSql, runClosingSql, runDeadlineSql } from "./checklistMissedRun.js"
@@ -73,11 +72,11 @@ export const ringDueHeadAlarms = async (now: Date) => {
     return rung
 }
 
-/** Runs ringing for this head: rung at the latest set time and still theirs to complete. */
+/** Runs ringing for this head: rung at the latest set time, or snoozed, and still theirs to complete. */
 export const myHeadAlarms = async (user: AccessTokenPayload, now: Date) => {
     const rows = await headAlarmRows(and(
         eq(users.id, user.sub),
-        gte(RING.rungAt, new Date(latestAlarmSlot(now.getTime(), alarmClock()))),
+        onMyList(RING, now),
     ))
     const questions = await openQuestionsByRun(rows.map((row) => row.instanceId))
     return rows.map((row) => ({ ...row, closesAtMs: closesForHeadMs(row), openQuestions: questions.get(row.instanceId) ?? [] }))

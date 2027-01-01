@@ -55,6 +55,10 @@
   --color-alert: #dc2626;
   /* Amber for "done, but late": sits apart from warning and danger, which are both red. */
   --color-late: #b45309;
+  /* The fill of an alarm, under white words in both themes: closing soon, late, or due today. */
+  --color-alarm-soon: #b45309;
+  --color-alarm-late: #c81e1e;
+  --color-alarm-due: #003860;
   --color-info: #1c4972;
   /* Priority has its own scale because warning and danger are both red. Solid colours sit behind white; -ink is for text on a tint. */
   --color-priority-low: #15803d;
