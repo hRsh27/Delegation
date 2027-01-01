@@ -5,7 +5,7 @@ import type { Department } from '../../../../api/departments';
 import type { Tag } from '../../../../api/tags';
 import type { CaptureMethod } from '../../../../api/ticket';
 import type { AssignableUser } from '../../../../api/users';
-import { Button, Modal } from '../../../../components';
+import { Button, Modal, PriorityChip } from '../../../../components';
 import type { ListOption } from '../../../../components/dropdown/OptionList';
 import { AssigneeField } from '../../../assignees/AssigneeField';
 import { LabelsDropdown } from '../../../tags/LabelsDropdown';
@@ -19,7 +19,10 @@ import { PhonePage } from '../../../tasks/phone/PhonePage';
 import { TicketPriorityChipPicker } from '../../form/TicketPriorityChipPicker';
 import type { TicketFields } from '../../form/ticketFormSchema';
 import { PhotoAttachments } from '../../TicketStatusRemarkDialog';
-import { personName } from '../phoneTicketDisplay';
+import { UnderlineTabs } from '../../../workPage/UnderlineTabs';
+import { ASSIGNMENT_OPTIONS } from '../../form/assignmentOptions';
+import { PRIORITY_CONFIG } from '../../ticketDisplay';
+import { personName, type TicketRoute } from '../phoneTicketDisplay';
 
 type ErrorField = 'title' | 'description' | 'categoryId' | 'subcategoryId' | 'departmentId' | 'dueDate';
 
@@ -28,9 +31,9 @@ interface PhoneNewTicketProps {
   control: Control<TicketFields>;
   onSubmit: FormEventHandler<HTMLFormElement>;
   isDraft: boolean;
-  /** Auto: the category decides where it goes. Otherwise a team or a person is picked. */
-  auto: boolean;
-  onSwitch: () => void;
+  /** Auto: the category decides where it goes. Manual: the team, the person and the time are picked. */
+  mode: TicketFields['assignmentMode'];
+  onMode: (mode: TicketFields['assignmentMode']) => void;
   errors: Partial<Record<ErrorField, string>>;
   photos: { list: File[]; onAdd: (files: FileList | null, method: CaptureMethod) => void; onRemove: (index: number) => void };
   suggestion: { text: string; onUse: () => void } | null;
@@ -39,11 +42,13 @@ interface PhoneNewTicketProps {
   team: { value: string; departments?: Department[]; onChange: (id: string) => void; onCreateNew?: () => void };
   /** Left out for people who may only name a team. */
   person: { value: string; users?: AssignableUser[]; isLoading: boolean; onChange: (ids: string[]) => void } | null;
-  due: { value: Date | null; onChange: (due: Date | null) => void; placeholder?: string };
+  due: { value: Date | null; onChange: (due: Date | null) => void; /** What Auto allows while no time is picked. */ usual?: string };
   priority: { value: TicketFields['priority']; onChange: (priority: TicketFields['priority']) => void };
   labels: { tags: Tag[]; ids: string[]; onChange: (ids: string[]) => void; canCreate: boolean } | null;
-  /** Where it goes, then who acts on it first. */
-  route: { to: string; then: string } | null;
+  /** What Auto chose, once it knows. The person is null for anyone, and left out for people who may not see it. */
+  picked: { team?: string; person?: string | null } | null;
+  /** Who acts on it first, then who does it. */
+  route: TicketRoute | null;
   missing: string[];
   /** Create was pressed, so what is missing is worth saying. */
   tried: boolean;
@@ -62,8 +67,15 @@ const RowError = ({ text }: { text?: string }) => (text ? (
   </p>
 ) : null);
 
-const LINK_CLASS =
-  'flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-4 text-sm font-display font-semibold text-primary-700 outline-none transition-colors duration-150 ease-out active:bg-primary-500/10 focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:opacity-50 dark:text-primary-300';
+const ANYONE = 'Anyone in the team';
+
+/** Decided by the category, so it is only read. */
+const PickedRow = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="flex min-h-13 items-center gap-3 py-2 pr-4 text-sm">
+    <span className="shrink-0 text-text-muted">{label}</span>
+    <span className="flex min-w-0 flex-1 items-center justify-end gap-2 text-right font-medium text-text">{children}</span>
+  </div>
+);
 
 const FootStatus = ({ missing, tried, failure }: Pick<PhoneNewTicketProps, 'missing' | 'tried' | 'failure'>) => {
   if (failure) return <p role="alert" className="t-meta font-medium break-words text-danger">{failure}</p>;
@@ -71,11 +83,15 @@ const FootStatus = ({ missing, tried, failure }: Pick<PhoneNewTicketProps, 'miss
   return tried ? <p role="status" className="t-meta text-text-muted">Still needed: {missing.join(', ')}</p> : null;
 };
 
-/** A new ticket on a phone: say what is wrong, pick what it is about, and send. */
+/** A new ticket on a phone. Auto and Manual only differ in who decides where it goes, so what is typed stays when they switch. */
 export const PhoneNewTicket = ({
-  formRef, control, onSubmit, isDraft, auto, onSwitch, errors, photos, suggestion, category, problem, team, person, due, priority, labels, route,
+  formRef, control, onSubmit, isDraft, mode, onMode, errors, photos, suggestion, category, problem, team, person, due, priority, labels, picked, route,
   missing, tried, failure, busy, dirty, onSaveDraft, onDiscard, children,
 }: PhoneNewTicketProps) => {
+  const auto = mode === 'AUTO';
+  const help = auto
+    ? `Pick what it is about. The app picks the team${person ? ', the person' : ''} and the time.`
+    : `You pick the team${person ? ', the person' : ''} and the time.`;
   const [typing, setTyping] = useState(false);
   const [choosing, setChoosing] = useState<'category' | 'problem' | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -90,7 +106,7 @@ export const PhoneNewTicket = ({
   const categoryOptions = auto ? category.options : [{ value: '', label: 'None' }, ...category.options];
 
   const categoryRows = (
-    <>
+    <PhoneFormGroup>
       <div data-field="categoryId">
         <PhoneFormRow label="Category" disabled={isBusy} placeholder={auto ? 'Choose' : 'None'} value={labelOf(category.options, category.value)} onClick={() => setChoosing('category')} />
         <RowError text={errors.categoryId} />
@@ -101,23 +117,113 @@ export const PhoneNewTicket = ({
           <RowError text={errors.subcategoryId} />
         </div>
       )}
-    </>
+      {!auto && labels && (labels.canCreate || labels.tags.length > 0) && (
+        <LabelsDropdown
+          plain
+          tags={labels.tags}
+          selectedIds={labels.ids}
+          onChange={labels.onChange}
+          canCreate={labels.canCreate}
+          trigger={<PhoneFormRow label="Labels" placeholder="None" disabled={isBusy} value={labels.ids.length > 0 && <LabelsValue tags={labels.ids.flatMap((id) => labels.tags.find((t) => t.id === id) ?? [])} />} />}
+        />
+      )}
+    </PhoneFormGroup>
   );
   const dueRow = (
     <div data-field="dueDate">
-      <PhoneDueRow value={due.value} onChange={due.onChange} minDate={new Date()} disabled={isBusy} placeholder={due.placeholder} />
+      <PhoneDueRow value={due.value} onChange={due.onChange} minDate={new Date()} disabled={isBusy} text={due.value ? undefined : due.usual} />
       <RowError text={errors.dueDate} />
     </div>
+  );
+  const nextLine = route && (
+    <p role="status" className="flex items-start gap-2 px-1 text-sm text-text-secondary">
+      <Route className="mt-0.5 size-4 shrink-0 text-text-muted" aria-hidden="true" />
+      <span><span className="font-semibold text-text">{route.first}</span>{route.then && ` ${route.then}`}</span>
+    </p>
+  );
+
+  const autoRoute = (
+    <>
+      {categoryRows}
+      {suggestion && (
+        <PhoneFormGroup>
+          <div role="status" className="flex items-center gap-3 py-3 pr-4">
+            <Lightbulb className="size-5 shrink-0 text-text-secondary" aria-hidden="true" />
+            <p className="flex min-w-0 flex-1 flex-col text-sm">
+              <span className="text-text-muted">Looks like</span>
+              <span className="font-semibold break-words text-text">{suggestion.text}</span>
+            </p>
+            <button
+              type="button"
+              onClick={suggestion.onUse}
+              className="relative flex h-9 shrink-0 cursor-pointer items-center rounded-full bg-primary-600 px-4 text-sm font-display font-semibold text-white outline-none transition-[background-color,scale] duration-150 ease-out after:absolute after:-inset-1.5 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
+            >
+              Use it
+            </button>
+          </div>
+        </PhoneFormGroup>
+      )}
+      {picked && (
+        <section aria-label="Picked for you" className="view-enter flex flex-col gap-2">
+          <h3 className="px-1 text-sm font-display font-semibold text-text-secondary">Picked for you</h3>
+          <PhoneFormGroup>
+            <PickedRow label="Team">{picked.team}</PickedRow>
+            {picked.person !== undefined && (
+              <PickedRow label="Person">{picked.person ? <PeopleValue names={[picked.person]} /> : ANYONE}</PickedRow>
+            )}
+            {dueRow}
+            <PickedRow label="Priority"><PriorityChip meta={PRIORITY_CONFIG[priority.value]} /></PickedRow>
+          </PhoneFormGroup>
+        </section>
+      )}
+      {nextLine}
+    </>
+  );
+  const manualRoute = (
+    <>
+      <PhoneFormGroup>
+        <div data-field="departmentId">
+          <PhonePickRow
+            label="Team"
+            title="Which team?"
+            searchPlaceholder="Search teams"
+            disabled={isBusy}
+            isLoading={!team.departments}
+            options={(team.departments ?? []).map((d) => ({ value: d.id, label: d.name }))}
+            selected={team.value ? [team.value] : []}
+            onChange={([id]) => team.onChange(id ?? '')}
+            actions={team.onCreateNew ? [{ key: 'new', label: 'New team', icon: Plus, tone: 'primary', onSelect: team.onCreateNew }] : undefined}
+          />
+          <RowError text={errors.departmentId} />
+        </div>
+        {person && (
+          <AssigneeField
+            single
+            selectedIds={person.value ? [person.value] : []}
+            onChange={person.onChange}
+            users={person.users}
+            isLoading={person.isLoading}
+            pickerTitle="Who does it?"
+            nobody={{ label: ANYONE, hint: 'The first to claim it does it' }}
+            emptyText="Nobody is in this team yet"
+            trigger={<PhoneFormRow label="Person" disabled={isBusy} placeholder={ANYONE} value={given && <PeopleValue names={[given]} />} />}
+          />
+        )}
+        {dueRow}
+      </PhoneFormGroup>
+      {nextLine}
+    </>
   );
 
   return (
     <PhonePage
       title={isDraft ? 'Finish draft' : 'New ticket'}
-      description="Say what is wrong and what it is about"
+      description="Say what is wrong and who should get it"
       leave="close"
       onLeave={leave}
       typing={typing}
       onTyping={setTyping}
+      tabs={<UnderlineTabs fill label="How to send it" value={mode} onChange={(next) => { if (!isBusy) onMode(next); }} tabs={ASSIGNMENT_OPTIONS} />}
       footer={(
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <FootStatus missing={missing} tried={tried} failure={failure} />
@@ -129,6 +235,9 @@ export const PhoneNewTicket = ({
       )}
     >
       <form ref={formRef} id="ticket-form" noValidate aria-busy={isBusy} onSubmit={onSubmit} className="flex flex-col gap-3">
+        {!route && <p className="px-1 text-sm text-text-muted">{help}</p>}
+        {auto ? autoRoute : manualRoute}
+
         <PhoneFormGroup>
           <div data-field="title">
             <Controller
@@ -151,88 +260,17 @@ export const PhoneNewTicket = ({
           <div className="py-1 pr-4 has-[img]:pb-3"><PhotoAttachments plain photos={photos.list} onAddPhotos={photos.onAdd} onRemovePhoto={photos.onRemove} /></div>
         </PhoneFormGroup>
 
-        {suggestion && (
-          <PhoneFormGroup>
-            <div role="status" className="flex items-center gap-3 py-3 pr-4">
-              <Lightbulb className="size-5 shrink-0 text-text-secondary" aria-hidden="true" />
-              <p className="flex min-w-0 flex-1 flex-col text-sm">
-                <span className="text-text-muted">Looks like</span>
-                <span className="font-semibold break-words text-text">{suggestion.text}</span>
-              </p>
-              <button
-                type="button"
-                onClick={suggestion.onUse}
-                className="relative flex h-9 shrink-0 cursor-pointer items-center rounded-full bg-primary-600 px-4 text-sm font-display font-semibold text-white outline-none transition-[background-color,scale] duration-150 ease-out after:absolute after:-inset-1.5 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
-              >
-                Use it
-              </button>
-            </div>
-          </PhoneFormGroup>
-        )}
-
-        <PhoneFormGroup>
-          {auto && categoryRows}
-          {!auto && (
-            <div data-field="departmentId">
-              <PhonePickRow
-                label="Team"
-                title="Which team?"
-                searchPlaceholder="Search teams"
-                disabled={isBusy}
-                isLoading={!team.departments}
-                options={(team.departments ?? []).map((d) => ({ value: d.id, label: d.name }))}
-                selected={team.value ? [team.value] : []}
-                onChange={([id]) => team.onChange(id ?? '')}
-                actions={team.onCreateNew ? [{ key: 'new', label: 'New team', icon: Plus, tone: 'primary', onSelect: team.onCreateNew }] : undefined}
-              />
-              <RowError text={errors.departmentId} />
-            </div>
-          )}
-          {!auto && person && (
-            <AssigneeField
-              single
-              selectedIds={person.value ? [person.value] : []}
-              onChange={person.onChange}
-              users={person.users}
-              isLoading={person.isLoading}
-              pickerTitle="Who does it?"
-              emptyText="Nobody is in this team yet"
-              trigger={<PhoneFormRow label="Person" disabled={isBusy} placeholder="Anyone in the team" value={given && <PeopleValue names={[given]} />} />}
-            />
-          )}
-          {dueRow}
-          {!auto && categoryRows}
-          {!auto && labels && (labels.canCreate || labels.tags.length > 0) && (
-            <LabelsDropdown
-              plain
-              tags={labels.tags}
-              selectedIds={labels.ids}
-              onChange={labels.onChange}
-              canCreate={labels.canCreate}
-              trigger={<PhoneFormRow label="Labels" placeholder="None" disabled={isBusy} value={labels.ids.length > 0 && <LabelsValue tags={labels.ids.flatMap((id) => labels.tags.find((t) => t.id === id) ?? [])} />} />}
-            />
-          )}
-        </PhoneFormGroup>
-
         {!auto && (
-          <PhoneFormGroup>
-            <div className="flex flex-col gap-2 pt-3 pr-4 pb-4">
-              <span className="text-sm text-text-muted">Priority</span>
-              <TicketPriorityChipPicker oneLine value={priority.value} onChange={priority.onChange} />
-            </div>
-          </PhoneFormGroup>
+          <>
+            <PhoneFormGroup>
+              <div className="flex flex-col gap-2 pt-3 pr-4 pb-4">
+                <span className="text-sm text-text-muted">Priority</span>
+                <TicketPriorityChipPicker oneLine value={priority.value} onChange={priority.onChange} />
+              </div>
+            </PhoneFormGroup>
+            {categoryRows}
+          </>
         )}
-
-        {route && (
-          <p role="status" className="flex items-start gap-2 px-1 text-sm text-text-secondary">
-            <Route className="mt-0.5 size-4 shrink-0 text-text-muted" aria-hidden="true" />
-            <span><span className="font-semibold text-text">Goes to {route.to}.</span> {route.then}</span>
-          </p>
-        )}
-
-        <button type="button" onClick={onSwitch} disabled={isBusy} className={LINK_CLASS}>
-          {auto ? 'Send to a team or person instead' : 'Pick a category instead'}
-        </button>
       </form>
 
       {choosing === 'category' && (

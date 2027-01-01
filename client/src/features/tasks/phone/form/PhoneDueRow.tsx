@@ -12,7 +12,7 @@ interface PhoneDueRowProps {
   disabled?: boolean;
   /** Its time has passed: shown in red. */
   late?: boolean;
-  /** Said instead of the date, such as "Yesterday, 6:00 PM". */
+  /** Said instead of the date, such as "Yesterday, 6:00 PM", or for a time that is already set without one. */
   text?: string;
   placeholder?: string;
 }
@@ -32,7 +32,7 @@ export const PhoneDueRow = ({ value, onChange, minDate, disabled, late = false, 
         label="Due"
         disabled={disabled}
         placeholder={placeholder}
-        value={value && <span className={cn('tabular-nums', late && 'font-semibold text-alert dark:text-danger')}>{text ?? `${WEEKDAY.format(value)} ${formatDay(value)}, ${dueClock(value)}`}</span>}
+        value={(value || text) && <span className={cn('tabular-nums', late && 'font-semibold text-alert dark:text-danger')}>{text ?? (value && `${WEEKDAY.format(value)} ${formatDay(value)}, ${dueClock(value)}`)}</span>}
       />
     )}
   />

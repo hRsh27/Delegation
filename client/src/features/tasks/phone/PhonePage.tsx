@@ -15,6 +15,8 @@ interface PhonePageProps {
   onTyping?: (typing: boolean) => void;
   /** Sits at the end of the top bar. */
   action?: ReactNode;
+  /** A line of tabs that stays under the top bar. */
+  tabs?: ReactNode;
   footer?: ReactNode;
   /** The sections run to the edges, for reading instead of filling in. */
   flush?: boolean;
@@ -22,7 +24,7 @@ interface PhonePageProps {
 }
 
 /** A full page over the list: a top bar, white groups on the tinted page, and one line of buttons. */
-export const PhonePage = ({ title, description, leave, onLeave, typing, onTyping, action, footer, flush = false, children }: PhonePageProps) => {
+export const PhonePage = ({ title, description, leave, onLeave, typing, onTyping, action, tabs, footer, flush = false, children }: PhonePageProps) => {
   const sheetRef = useRef<HTMLDivElement>(null);
   return (
     <Sheet open onOpenChange={(open) => { if (!open) onLeave(); }}>
@@ -34,6 +36,7 @@ export const PhonePage = ({ title, description, leave, onLeave, typing, onTyping
         className={cn(DETAIL_SHEET_CLASS, 'max-sm:border-l-0')}
       >
         <PhoneFormHeader title={title} description={description} leave={leave} onLeave={onLeave} typing={typing}>{action}</PhoneFormHeader>
+        {tabs && <div className="flex min-h-12 shrink-0 border-b border-border/60 bg-surface">{tabs}</div>}
         <div
           onFocus={(e) => onTyping?.(e.target instanceof HTMLTextAreaElement)}
           onBlur={() => onTyping?.(false)}

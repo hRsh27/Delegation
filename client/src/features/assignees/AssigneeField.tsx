@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
-import { ChevronDown, Plus, UserPlus } from 'lucide-react';
+import { ChevronDown, Hand, Plus, UserPlus } from 'lucide-react';
 import { PickerShell } from '../../components/dateTime/PickerShell';
 import { OptionList, type ListOption } from '../../components/dropdown/OptionList';
 import { Button } from '../../components/button';
@@ -27,6 +27,8 @@ interface AssigneeFieldProps {
   emptyText?: string;
   pickerTitle?: string;
   allowCreate?: boolean;
+  /** Offers to choose nobody as the first person, where that means something, such as anyone in the team. */
+  nobody?: { label: string; hint: string };
   /** The phone forms open the list from a row of their own, as a plain sheet. */
   trigger?: ReactElement;
 }
@@ -51,7 +53,7 @@ const PersonChip = ({ user, main }: { user: AssignableUser; main: boolean }) => 
   );
 };
 
-export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false, disabled = false, hideLabel = false, single = false, hintFor, emptyText = 'No assignable users', pickerTitle, allowCreate = true, trigger }: AssigneeFieldProps) => {
+export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false, disabled = false, hideLabel = false, single = false, hintFor, emptyText = 'No assignable users', pickerTitle, allowCreate = true, nobody, trigger }: AssigneeFieldProps) => {
   const { user: currentUser } = useAuth();
   const isAdmin = currentUser?.role === 'ADMIN';
   const showRoles = !!currentUser && !OWN_SCOPE_ROLES.includes(currentUser.role);
@@ -186,6 +188,15 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
     };
   });
 
+  if (nobody && single) {
+    sheetOptions.unshift({
+      value: '',
+      label: nobody.label,
+      hint: nobody.hint,
+      lead: <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-800 text-white"><Hand className="size-5" aria-hidden="true" /></span>,
+    });
+  }
+
   const picker = (
     <PickerShell
       bare
@@ -206,16 +217,16 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
         lined={plain}
         multiple={!single}
         options={sheetOptions}
-        selected={activeIds}
+        selected={nobody && !activeIds.length ? [''] : activeIds}
         isLoading={isLoading}
         emptyText={emptyText}
         searchable
         searchPlaceholder="Search people…"
         onToggle={(id) => {
-          if (single) { onChange([id]); setSheetOpen(false); } else toggle(id);
+          if (single) { onChange(id ? [id] : []); setSheetOpen(false); } else toggle(id);
         }}
         topActions={[
-          ...(single ? [{ key: 'none', label: 'Unassigned', onSelect: () => { onChange([]); setSheetOpen(false); } }] : []),
+          ...(single && !nobody ? [{ key: 'none', label: 'Unassigned', onSelect: () => { onChange([]); setSheetOpen(false); } }] : []),
           ...(isAdmin && allowCreate ? [{ key: 'create', label: 'Create new user', icon: UserPlus, tone: 'primary' as const, onSelect: () => { setSheetOpen(false); setIsCreatingUser(true); } }] : []),
         ]}
       />
