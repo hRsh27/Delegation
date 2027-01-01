@@ -12,7 +12,7 @@ import { todayPeriodBoundIso } from '../../checklist/checklistDisplay';
 import { PhoneListRow, PhoneListSection, PhoneListSkeleton } from '../../tasks/phone/PhoneListRow';
 import { RoundIcon } from '../../workPage/RecordDetail';
 import { WORK_KIND, type WorkKind } from '../../workPage/workKinds';
-import { workInOrder, workWhen } from './doFirst';
+import { workInOrder, workWhen } from './urgentWork';
 import type { HomeScope } from './NumbersToday';
 
 const SHOWN = 6;

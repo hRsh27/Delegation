@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkRow } from '../../../api/dashboard';
-import { workInOrder, workWhen } from './doFirst';
+import { workInOrder, workWhen } from './urgentWork';
 
 const now = new Date(2027, 0, 10, 12).getTime();
 const at = (day: number, hour = 18) => new Date(2027, 0, day, hour).toISOString();

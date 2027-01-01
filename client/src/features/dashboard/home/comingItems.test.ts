@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comingUp } from './comingUp';
+import { comingUp } from './comingItems';
 
 const today = '2027-01-10';
 const now = new Date(2027, 0, 10, 12).getTime();

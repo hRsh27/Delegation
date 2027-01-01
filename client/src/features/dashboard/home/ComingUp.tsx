@@ -5,7 +5,7 @@ import { useEventsQuery } from '../../events/hook';
 import { useLeaveQuery } from '../../leave/hook';
 import { PhoneListRow, PhoneListSection } from '../../tasks/phone/PhoneListRow';
 import { DateTile } from '../../workPage/RecordDetail';
-import { comingUp } from './comingUp';
+import { comingUp } from './comingItems';
 
 const SHOWN = 5;
 
