@@ -190,7 +190,7 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
             <div className="flex justify-center">
               <Link
                 to={`/admin/directory?tab=users&q=${encodeURIComponent(user.email)}`}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border/60 bg-surface px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border/60 bg-surface px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40"
               >
                 <UserRound className="size-4" aria-hidden />
                 Open in Users

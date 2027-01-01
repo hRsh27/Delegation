@@ -293,7 +293,7 @@ export const ChecklistWeeklyReport = () => {
                     { label: 'Fill matrix in Scores', icon: Grid3x3, to: scoresMatrixHref },
                   ]}
                   trigger={
-                    <button type="button" aria-label="More options" className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border/60 bg-surface text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40">
+                    <button type="button" aria-label="More options" className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border/60 bg-surface text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40">
                       <MoreHorizontal className="size-5" aria-hidden="true" />
                     </button>
                   }

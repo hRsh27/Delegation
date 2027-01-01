@@ -4,7 +4,7 @@ import { Button } from '../button';
 import type { PopupAction } from './PopupHeader';
 
 interface PopupFooterProps {
-  /** Gives the buttons the same width on a big screen too. Phones always do. */
+  /** Gives the buttons the same width. Without it they fill the row on a phone, each as wide as its words need. */
   even?: boolean;
   /** A line above the buttons: what is still missing, or what will happen. */
   note?: ReactNode;
@@ -33,7 +33,7 @@ export const PopupFooter = ({ even = false, note, submit, children }: PopupFoote
         </Button>
       </div>
     ) : children && (
-      <div className={cn('flex flex-wrap items-center justify-end gap-2 [&>button]:h-11 [&>button]:min-w-0', even ? '[&>button]:flex-1' : 'max-sm:[&>button]:flex-1')}>
+      <div className={cn('flex flex-wrap items-center justify-end gap-2 [&>button]:h-11 [&>button]:min-w-0', even ? '[&>button]:flex-1' : 'max-sm:[&>button]:flex-auto')}>
         {children}
       </div>
     )}

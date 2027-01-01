@@ -150,7 +150,7 @@ export const DayRunCard = ({ run, title, now, collapsible, defaultOpen, ownerId 
             <Link
               to={href}
               viewTransition
-              className="flex h-11 items-center justify-center gap-1 rounded-lg border border-border bg-surface text-sm font-display font-semibold text-text outline-none transition-colors duration-150 hover:border-border-hover hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:h-9"
+              className="flex h-11 items-center justify-center gap-1 rounded-full border border-border bg-surface text-sm font-display font-semibold text-text outline-none transition-colors duration-150 hover:border-border-hover hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:h-9"
             >
               Open checklist
               <ChevronRight size={16} aria-hidden="true" />

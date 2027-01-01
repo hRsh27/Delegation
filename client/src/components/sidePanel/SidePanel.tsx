@@ -35,7 +35,7 @@ export const SidePanel = ({ open, onClose, title, description, lead, toolbar, fo
         {isPhone && <SheetGrabHandle targetRef={panelRef} onClose={onClose} />}
         <PopupHeader title={title} description={description} />
         {(lead || toolbar) && <div className="flex shrink-0 flex-col gap-3 px-4 pb-2">{lead}{toolbar}</div>}
-        <div className={cn('custom-scrollbar flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pt-1', footer ? 'pb-2' : 'pb-4', bodyClassName)}>{children}</div>
+        <div className={cn('soft-fields custom-scrollbar flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pt-1', footer ? 'pb-2' : 'pb-4', bodyClassName)}>{children}</div>
         {footer && <PopupFooter>{footer}</PopupFooter>}
       </SheetContent>
     </Sheet>

@@ -5,6 +5,7 @@ import { PhoneAvatar } from '../../tasks/phone/PhoneAvatar';
 import { PhoneListRow } from '../../tasks/phone/PhoneListRow';
 import { LATE_HEAD, RUN_STATUS } from '../review/runStatus';
 import type { HeadNotice } from './pcQueue';
+import { CARD_CLASS } from '@/components/card';
 
 interface HeadNoticeRowProps {
   notice: HeadNotice;
@@ -23,10 +24,10 @@ export const HeadNoticeRow = ({ notice, headName, showing, onToggle }: HeadNotic
   const line = <span className={cn(late && isPhone && 'font-semibold text-alert dark:text-danger')}>{who} · waiting {waited}</span>;
   const label = showing ? 'Show all' : 'Show them';
   if (isPhone) {
-    return <ul className="overflow-clip rounded-2xl bg-surface"><PhoneListRow id="with-head" title={title} avatar={avatar} onOpen={onToggle} action={showing ? { label, onClick: onToggle, quiet: true } : undefined}>{line}</PhoneListRow></ul>;
+    return <ul className={cn(CARD_CLASS, 'overflow-clip')}><PhoneListRow id="with-head" title={title} avatar={avatar} onOpen={onToggle} action={showing ? { label, onClick: onToggle, quiet: true } : undefined}>{line}</PhoneListRow></ul>;
   }
   return (
-    <section aria-label={title} className="flex items-center gap-3 rounded-2xl bg-surface p-3 sm:px-4">
+    <section aria-label={title} className={cn(CARD_CLASS, 'flex items-center gap-3 p-3 sm:px-4')}>
       {avatar}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="t-card font-display font-semibold text-text">{title}</p>

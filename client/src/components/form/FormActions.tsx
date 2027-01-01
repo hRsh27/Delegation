@@ -10,7 +10,7 @@ interface FormAction {
 
 /** The last row of a `FormGroup`: one or two things to do with the rows above it, sharing the width. */
 export const FormActions = ({ actions }: { actions: readonly FormAction[] }) => (
-  <div className={cn('grid divide-x divide-border/60', actions.length > 1 && 'grid-cols-2')}>
+  <div className={cn('grid p-0 divide-x divide-border/60', actions.length > 1 && 'grid-cols-2')}>
     {actions.map(({ label, icon: Icon, onClick, disabled }) => (
       <button
         key={label}

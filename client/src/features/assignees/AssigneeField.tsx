@@ -4,7 +4,7 @@ import { PickerShell } from '../../components/dateTime/PickerShell';
 import { OptionList, type ListOption } from '../../components/dropdown/OptionList';
 import { avatarColorClass } from '../../lib/avatarColors';
 import { getInitials } from '../../lib/getInitials';
-import { FIELD_LABEL_CLASS, FIELD_CARD_CLASS } from '../tasks/taskFormFieldStyles';
+import { FIELD_LABEL_CLASS } from '../tasks/taskFormFieldStyles';
 import { useAuth } from '../../context/AuthContext';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
 import { UserForm } from '../admin/users/UserForm';
@@ -219,7 +219,7 @@ export const AssigneeField = ({ selectedIds, onChange, users, isLoading = false,
   if (trigger) return <>{picker}{createUser}</>;
 
   return (
-    <div className={`group/field flex w-full min-w-0 flex-col gap-1.5 ${FIELD_CARD_CLASS}`}>
+    <div className="group/field flex w-full min-w-0 flex-col gap-1.5">
       {!hideLabel && (
         <label className={FIELD_LABEL_CLASS}>
           {single ? 'Assignee' : 'Assignees'}

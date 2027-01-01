@@ -190,7 +190,7 @@ export const Modal = ({
           )}
         </div>
 
-        <div className={cn('custom-scrollbar relative flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-4 pt-1 empty:hidden', hasFooter ? 'pb-2' : 'pb-4', bodyClassName)}>
+        <div className={cn('soft-fields custom-scrollbar relative flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-4 pt-1 empty:hidden', hasFooter ? 'pb-2' : 'pb-4', bodyClassName)}>
           {children}
         </div>
 

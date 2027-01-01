@@ -57,7 +57,7 @@ export const ChoiceButtons = <T extends string>({ options, value, onPick, disabl
           disabled={disabled}
           onClick={() => { haptic('tap'); onPick(key); }}
           className={cn(
-            'flex h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-1.5 t-meta font-display font-semibold outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-50 sm:pointer-fine:h-10 sm:text-sm [-webkit-tap-highlight-color:transparent]',
+            'flex h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-1.5 t-meta font-display font-semibold outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-50 sm:pointer-fine:h-10 sm:text-sm [-webkit-tap-highlight-color:transparent]',
             on ? 'border-transparent bg-primary-600 text-white' : 'border-border bg-surface text-text hover:border-border-hover',
           )}
         >

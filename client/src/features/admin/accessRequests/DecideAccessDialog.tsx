@@ -10,7 +10,7 @@ import { requesterName } from './accessRequestDisplay';
 
 const GRANTABLE: GrantableRole[] = ROLE_ORDER.filter((r): r is GrantableRole => r !== 'ADMIN' && r !== 'OWNER');
 
-const PILL = 'flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-3 t-meta font-display font-semibold outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-fine:min-h-9';
+const PILL = 'flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-3 t-meta font-display font-semibold outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-fine:min-h-9';
 const PILL_STATE = {
   on: 'border-primary-500 bg-primary-500/10 text-primary-700 dark:text-primary-300',
   off: 'border-border text-text-secondary hover:border-border-hover',

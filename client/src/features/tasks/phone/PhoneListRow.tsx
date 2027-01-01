@@ -4,8 +4,9 @@ import { cn } from '@/lib/utils';
 import { Button, Skeleton } from '../../../components';
 import { haptic } from '../../../lib/haptics';
 import { PHONE_ROW_CLASS } from './phoneClasses';
+import { CARD_CLASS } from '@/components/card';
 
-const GROUP_CLASS = 'overflow-clip rounded-2xl bg-surface';
+const GROUP_CLASS = `${CARD_CLASS} overflow-clip`;
 
 interface PhoneListRowProps {
   id: string;

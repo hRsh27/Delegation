@@ -16,6 +16,7 @@ GOAL_MAX,GOAL_MIN,GOAL_STEP,STREAK_KINDS,STREAK_LABEL,
 daysFor,summariseStreak,useStreakDays,useStreakGoal,useStreakKind,type StreakKind,
 } from '../useStreak';
 import { streakWeeks, type StreakCell } from './streakWeeks';
+import { CARD_CLASS } from '@/components/card';
 
 const HISTORY_ROLES = new Set(['ADMIN', 'PC', 'MANAGER', 'SENIOR']);
 const WEEK_DAYS = 7;
@@ -171,7 +172,7 @@ export const StreakSection = ({ full }: StreakSectionProps) => {
       {pending && <Skeleton className={cn('rounded-2xl', full ? 'h-96' : 'h-32')} />}
       {failed && <InlineError message="Couldn't load your streak." onRetry={streak.retry} />}
       {!pending && !failed && (
-        <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
+        <div className={cn(CARD_CLASS, 'flex flex-col gap-3 p-4')}>
           {!hasData && <p className="text-sm text-text-muted">Your streak starts with your first finished work.</p>}
           {hasData && <StreakFigure streak={streak} withBest={full} />}
           {hasData && (full ? <StreakWeeks streak={streak} onOpen={setDayIndex} /> : <WeekCircles cells={cells.slice(end - WEEK_DAYS, end)} />)}

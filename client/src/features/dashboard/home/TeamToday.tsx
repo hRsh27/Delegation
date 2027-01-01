@@ -13,6 +13,7 @@ import { serializeTrail } from '../../scores/scoresDisplay';
 import { PersonSheet } from './PersonSheet';
 import { ScoreCell } from './ScoreCell';
 import { useTeamScores, useTeamWeek, type TeamPeriod, type TeamRow, type TeamView } from './teamScores';
+import { CARD_CLASS } from '@/components/card';
 
 const PERIODS: { key: TeamPeriod; label: string }[] = [
   { key: 'day', label: 'Today' },
@@ -76,7 +77,7 @@ export const TeamToday = ({ view }: TeamTodayProps) => {
       {isError && <InlineError message="Couldn't load your team's scores." onRetry={() => void refetch()} />}
       {isPending && <PhoneListSkeleton label="Loading the team" rows={4} />}
       {!isPending && !isError && (
-        <div aria-busy={updating} className={cn('overflow-clip rounded-2xl bg-surface transition-opacity duration-200 ease-out', updating && 'opacity-60')}>
+        <div aria-busy={updating} className={cn(CARD_CLASS, 'overflow-clip transition-opacity duration-200 ease-out', updating && 'opacity-60')}>
           <dl className="grid grid-cols-3 divide-x divide-border/50 border-b border-border/50">
             <Figure label={view === 'person' ? 'Team score' : 'Score'} value={pctText(score)} />
             <Figure label="Checklists done" value={due ? `${done} of ${due}` : '–'} />

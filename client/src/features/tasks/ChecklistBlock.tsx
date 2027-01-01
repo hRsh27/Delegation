@@ -45,11 +45,9 @@ export const ChecklistBlock = ({
   };
 
   return (
-    <div data-tally-scope="" className={`rounded-xl border transition-colors duration-200 overflow-hidden ${
-      isComplete ? 'bg-surface-hover/40 border-border/60' : 'bg-surface border-border'
-    }`}>
+    <div data-tally-scope="" className={cn(CARD_INSET_CLASS, 'overflow-hidden rounded-2xl')}>
       <div
-        className={`group flex items-center justify-between gap-3 px-3 sm:px-3.5 py-2.5 cursor-pointer transition-colors hover:bg-surface-hover/60 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-inset ${open ? 'border-b border-border/60' : ''}`}
+        className="group flex items-center justify-between gap-3 px-3 sm:px-3.5 py-2.5 cursor-pointer transition-colors hover:bg-surface-hover/60 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-inset"
         onClick={toggle}
         onKeyDown={onToggleKeyDown}
         role="button"
@@ -94,7 +92,7 @@ export const ChecklistBlock = ({
       </div>
 
       <Collapse open={open}>
-        <div className="flex flex-col gap-3 sm:gap-4 p-3 sm:p-4 bg-surface-hover/30">
+        <div className="flex flex-col gap-2 px-3 pt-1 pb-3">
           {checklist.items.length === 0 && (
             <div className={cn(CARD_INSET_CLASS, 'p-6 sm:p-8 t-meta text-center font-display font-medium text-text-muted')}>
               No items in this checklist yet.

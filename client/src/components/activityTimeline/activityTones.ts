@@ -1,3 +1,5 @@
+import { CARD_CLASS } from '@/components/card';
+
 export const TONE = {
   primary: 'bg-primary-600',
   success: 'bg-success-strong',
@@ -10,8 +12,8 @@ export const TONE = {
 
 export type ActivityTone = keyof typeof TONE;
 
-export const NODE_CLASS = 'absolute -left-11 top-2 z-10 flex size-8 items-center justify-center rounded-full text-white ring-4 ring-surface';
+export const NODE_CLASS = 'absolute -left-11 top-2 z-10 flex size-8 items-center justify-center rounded-full text-white ring-4 ring-background';
 
-export const ENTRY_CLASS = 'flex flex-col gap-2 rounded-xl border border-border/60 bg-surface-hover/30 px-3.5 py-2.5 transition-colors duration-200 hover:border-border-hover';
+export const ENTRY_CLASS = `${CARD_CLASS} flex flex-col gap-2 px-3.5 py-2.5`;
 
 export const HEADING_TILE_CLASS = 'flex size-8 items-center justify-center rounded-lg text-white ' + TONE.primary;

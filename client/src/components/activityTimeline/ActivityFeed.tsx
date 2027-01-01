@@ -1,3 +1,4 @@
+import { CARD_CLASS } from '@/components/card';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, ArrowRight, ArrowRightLeft, Ban, CalendarClock, Check, ChevronDown, Flag, Hand, Pencil, Plus, RotateCcw, ShieldCheck, Undo2, UserRound, type LucideIcon } from 'lucide-react';
@@ -185,7 +186,7 @@ const Summary = ({ summary }: { summary: ActivitySummary }) => {
     { label: 'Sent', value: shortDate(summary.createdAt), note: summary.createdBy ? `by ${summary.createdBy}` : undefined },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border/60 bg-surface-hover/40 p-3.5 sm:grid-cols-[auto_repeat(3,minmax(0,1fr))]">
+    <dl className={cn(CARD_CLASS, 'grid grid-cols-2 gap-x-4 gap-y-3 p-3.5 sm:grid-cols-[auto_repeat(3,minmax(0,1fr))]')}>
       {facts.map(({ label, value, note }) => (
         <div key={label} className="flex min-w-0 flex-col gap-1">
           <dt className="t-meta font-display font-medium text-text-muted">{label}</dt>
@@ -241,7 +242,7 @@ export const ActivityFeed = ({ entityType, entityId }: { entityType: ActivityEnt
             const label = dayLabel(group.date);
             return (
               <div key={group.key} className="flex flex-col gap-2" role="group" aria-label={label.full}>
-                <div className="sticky top-0 z-10 -mx-1 flex items-center gap-2 bg-surface px-1 py-1">
+                <div className="sticky top-0 z-10 -mx-1 flex items-center gap-2 bg-background px-1 py-1">
                   <span className="inline-flex items-center gap-1.5 t-meta font-display font-semibold text-text-secondary">
                     {label.lead && <span className="font-bold text-text">{label.lead}</span>}
                     {label.lead && <span className="text-text-light" aria-hidden>·</span>}

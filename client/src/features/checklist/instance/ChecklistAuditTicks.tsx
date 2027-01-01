@@ -37,7 +37,7 @@ export const AuditDressTypePicker = ({ options, currentId, pendingId, pending, d
               disabled={disabled || (pending && !saving)}
               onClick={() => { if (!active && !pending) onPick(chip.id); }}
               className={cn(
-                'inline-flex items-center justify-center gap-1.5 h-11 sm:h-9 pointer-coarse:h-11 px-3.5 sm:px-3 rounded-lg border t-card font-medium select-none',
+                'inline-flex items-center justify-center gap-1.5 h-11 sm:h-9 pointer-coarse:h-11 px-3.5 sm:px-3 rounded-full border t-card font-medium select-none',
                 'cursor-pointer outline-none transition-[background-color,border-color,color,opacity] duration-150 ease-out [-webkit-tap-highlight-color:transparent]',
                 'focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-50',
                 active || saving

@@ -17,6 +17,7 @@ import { errorMessage } from '../../lib/queryHelpers';
 import { useDoneTick } from '../../lib/useTick';
 import { IconChip } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { CARD_CLASS } from '@/components/card';
 
 export const ChecklistItemRow = ({
   item, actions, isAdmin, canWork, asRow = false,
@@ -153,13 +154,13 @@ export const ChecklistItemRow = ({
 
             <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-2 flex-wrap">
               <div className="flex items-center gap-2 flex-wrap">
-                <LivePhotoTrigger className="flex items-center gap-1.5 t-meta font-display font-semibold px-3 h-9 pointer-coarse:h-11 rounded-lg border border-dashed border-border-hover text-text-secondary bg-surface-hover/30 hover:border-primary-400 hover:text-primary-600 cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary-500/40" burst limit={photoRoom} onFiles={files => handleFiles(files, 'LIVE')}>
+                <LivePhotoTrigger className="flex items-center gap-1.5 t-meta font-display font-semibold px-3 h-9 pointer-coarse:h-11 rounded-full border border-dashed border-border-hover text-text-secondary bg-surface-hover/30 hover:border-primary-400 hover:text-primary-600 cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary-500/40" burst limit={photoRoom} onFiles={files => handleFiles(files, 'LIVE')}>
                   <Camera size={14} />
                   Take photo
                 </LivePhotoTrigger>
 
                 {!item.requiresLivePhoto && (
-                  <label className="flex items-center gap-1.5 t-meta font-display font-semibold px-3 h-9 pointer-coarse:h-11 rounded-lg border border-dashed border-border-hover text-text-secondary bg-surface-hover/30 hover:border-primary-400 hover:text-primary-600 cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary-500/40">
+                  <label className="flex items-center gap-1.5 t-meta font-display font-semibold px-3 h-9 pointer-coarse:h-11 rounded-full border border-dashed border-border-hover text-text-secondary bg-surface-hover/30 hover:border-primary-400 hover:text-primary-600 cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary-500/40">
                     <ImageIcon size={14} />
                     Gallery
                     <input
@@ -177,7 +178,7 @@ export const ChecklistItemRow = ({
                   type="button"
                   onClick={() => updateRemarks.mutate({ id: item.id, remarks })}
                   disabled={updateRemarks.isPending || remarks === (item.remarks ?? '')}
-                  className="flex items-center gap-1.5 t-meta font-display font-semibold px-3 h-9 pointer-coarse:h-11 rounded-lg text-text-secondary hover:text-text hover:bg-surface-hover cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-border-hover"
+                  className="flex items-center gap-1.5 t-meta font-display font-semibold px-3 h-9 pointer-coarse:h-11 rounded-full text-text-secondary hover:text-text hover:bg-surface-hover cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-border-hover"
                 >
                   {updateRemarks.isPending && <Loader2 size={16} className="animate-spin" />}
                   Save remark
@@ -201,7 +202,7 @@ export const ChecklistItemRow = ({
                 type="button"
                 onClick={finish}
                 disabled={finishing}
-                className="ml-auto inline-flex items-center justify-center gap-1.5 h-8 pointer-coarse:h-11 px-3 rounded-lg bg-primary-600 text-white t-meta font-display font-semibold hover:bg-primary-700 active:scale-[0.985] cursor-pointer transition-[background-color,transform,scale] duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+                className="ml-auto inline-flex items-center justify-center gap-1.5 h-8 pointer-coarse:h-11 px-3.5 rounded-full bg-primary-600 text-white t-meta font-display font-semibold hover:bg-primary-700 active:scale-[0.985] cursor-pointer transition-[background-color,transform,scale] duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
               >
                 {completeItem.isPending ? <Loader2 size={14} className="animate-spin" /> : <CheckSquare size={14} />}
                 Mark done
@@ -262,11 +263,7 @@ export const ChecklistItemRow = ({
 
   return (
     <div
-      className={`group/card flex flex-col gap-2 px-3 py-2.5 rounded-lg border transition-colors duration-200 ${
-        item.isDone
-          ? 'bg-surface-hover/40 border-border/60 opacity-80'
-          : 'bg-surface border-border hover:border-border-hover'
-      }`}
+      className={cn(CARD_CLASS, 'group/card flex flex-col gap-2 px-3 py-2.5 transition-opacity duration-200', item.isDone && 'opacity-80')}
     >
       <div className="flex items-start gap-2">
         <span

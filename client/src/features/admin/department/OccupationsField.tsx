@@ -34,13 +34,13 @@ export const OccupationsField = ({ peopleWith }: { peopleWith: ReadonlyMap<strin
   return (
     <>
       {fields.map((field, index) => (
-        <div key={field.key} className="flex items-center pr-1.5">
+        <div key={field.key} className="flex items-center p-0 pr-1.5">
           <div className="min-w-0 flex-1 px-4 py-1">
             <Input
               aria-label={`Occupation ${index + 1}`}
               placeholder="e.g. Cashier"
               autoComplete="off"
-              className="border-transparent px-0 focus-visible:shadow-none"
+              className="border-transparent bg-transparent! px-0 focus-visible:shadow-none"
               error={errors.occupations?.[index]?.name?.message}
               {...register(`occupations.${index}.name`)}
               onKeyDown={(e) => {
