@@ -28,7 +28,7 @@ taskRouter.post("/:id/remove-team", taskController.removeTeam)
 taskRouter.post("/:id/reopen", taskController.reopenByRaiser)
 taskRouter.post("/:id/reopen-declined", taskController.reopenDeclined)
 taskRouter.delete("/:id" , taskController.remove)
-taskRouter.patch("/:id/restore", requireRole("ADMIN"), taskController.restore)
+taskRouter.patch("/:id/restore", requireRole("ADMIN", "PC"), taskController.restore)
 
 taskRouter.post("/", taskController.create)
 taskRouter.post("/recurrence/preview", taskSeriesController.preview)

@@ -18,11 +18,14 @@ type StageTicket = {
 export const isDepartmentHead = (user: Actor, ticket: Pick<StageTicket, "departmentId">): boolean =>
   leadsDepartment(user, ticket.departmentId)
 
-export const canApproveAtStage = (stage: ApprovalStage, ticket: StageTicket, user: Actor, isNamedReviewer: boolean): boolean => {
-  if (user.role === "ADMIN") return true
+/** Admin and PC have the final word on everything, their own work included. Someone standing in for them does not get that on work of their own. */
+export const approvesOwnWork = (user: { role: Actor["role"]; isCover?: boolean }): boolean => isAdminOrPc(user.role) && !user.isCover
+
+export const canApproveAtStage = (stage: ApprovalStage, ticket: StageTicket, user: Actor & { isCover?: boolean }, isNamedReviewer: boolean): boolean => {
+  if (approvesOwnWork(user)) return true
   if (ticket.assigneeId === user.sub) return false
+  if (isAdminOrPc(user.role)) return true
   if (stage === "HOD") return isDepartmentHead(user, ticket) && ticket.userId !== user.sub
-  if (user.role === "PC") return true
   return isNamedReviewer
 }
 

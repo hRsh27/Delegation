@@ -9,8 +9,9 @@ import { orgDayStartUtc } from "../../utils/orgDay.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { resolveReportRange, bucketSql, utcSql, type ReportGroupBy } from "../checklistInstances/checklistReportRange.js"
 import { inTeamOf } from "../departments/departmentTeams.js"
-import { ledDepartmentIds } from "../../utils/roles.js"
-import { approvesOwnDelegation, selfAndDepartmentCondition, NOT_DELETED, additionalAssigneeTaskIds, buildVisibilityCondition, NOT_GATED } from "./taskAccess.js"
+import { isAdminOrPc, ledDepartmentIds } from "../../utils/roles.js"
+import { approvesOwnWork } from "../tickets/ticketApproval.js"
+import { selfAndDepartmentCondition, NOT_DELETED, additionalAssigneeTaskIds, buildVisibilityCondition, NOT_GATED } from "./taskAccess.js"
 
 export type TaskOwnerStatsRow = {
     ownerId: string | null;
@@ -240,13 +241,10 @@ export const summary = async (user: AccessTokenPayload, scope?: TaskSummaryScope
 export const pendingApproval = async (user: AccessTokenPayload, limit = 8): Promise<{ data: TaskPendingApprovalRow[]; meta: { total: number; over24h: number } }> => {
     const POOL = 200;
     const led = ledDepartmentIds(user);
-    const stageScope = user.role === "ADMIN"
+    const stageScope = approvesOwnWork(user)
         ? undefined
-        : user.role === "PC"
-            ? and(
-                or(isNull(tasks.approvalStage), eq(tasks.approvalStage, "PC")),
-                approvesOwnDelegation(user) ? undefined : or(isNull(tasks.assigneeId), ne(tasks.assigneeId, user.sub)),
-            )
+        : isAdminOrPc(user.role)
+            ? or(isNull(tasks.assigneeId), ne(tasks.assigneeId, user.sub))
             : and(
                 eq(tasks.approvalStage, "HOD"),
                 led.length

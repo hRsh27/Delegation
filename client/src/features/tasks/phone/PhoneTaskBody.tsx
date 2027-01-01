@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { runsDelegations } from '../taskPermissions';
 import { CodeChip } from '../../../components/codeChip';
 import { ItemScoreCard } from '../../../components/itemScoreCard/ItemScoreCard';
 import { useAuth } from '../../../context/AuthContext';
@@ -35,7 +36,7 @@ interface PhoneTaskBodyProps {
 export const PhoneTaskBody = ({
   task, departmentName, currentUserId, needsMyDecision, frontLine, isVerifier, nameOf, onMove, notes, remarks, files, hasFiles, filesFirst,
 }: PhoneTaskBodyProps) => {
-  const canDelete = useAuth().user?.role === 'ADMIN';
+  const canDelete = runsDelegations(useAuth().user);
   const scored = !task.declinedAt && !task.awaitingHeadApproval && task.status !== 'draft';
   return (
     <div className="flex flex-col gap-3 pb-3">

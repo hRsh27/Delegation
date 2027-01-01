@@ -19,4 +19,4 @@ categoryRouter.patch("/:id", requireRole("ADMIN", "PC"), categoryController.upda
 categoryRouter.post("/:id/subcategories", requireRole("ADMIN", "PC"), categoryController.createSubcategory)
 categoryRouter.patch("/:id/subcategories/:subId", requireRole("ADMIN", "PC"), categoryController.updateSubcategory)
 categoryRouter.delete("/:id/subcategories/:subId", requireRole("ADMIN", "PC"), categoryController.removeSubcategory)
-categoryRouter.delete("/:id", requireRole("ADMIN"), categoryController.remove)
+categoryRouter.delete("/:id", requireRole("ADMIN", "PC"), categoryController.remove)

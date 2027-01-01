@@ -2,7 +2,7 @@ import { notifyMany, notifySafely } from './notificationCore.js';
 import { notifyAssigneeMovedTeam, notifyTicketRedirected, notifyTicketAssigned, notifyTicketAwaitingHead, notifyHeadDecisionReminder, notifyHeadDecisionEscalation, notifyStaleWork, notifyTicketHeadApproved, notifyTicketProgress, notifyTicketDeclined, notifyTicketUnassigned, notifyTicketClaimable, notifyTicketClaimed, notifyTicketHeadClaimed, notifyTicketGivenToClaim, notifyTicketClaimReminder, notifyTicketOnHold, notifyTicketDueSoon, notifyTicketOverdue } from './ticketNotifications.js';
 import { notifyTaskAwaitingHead, notifyTaskHeadDecisionReminder, notifyTaskHeadDecisionEscalation, notifyTaskHeadApproved, notifyTaskPartlyApproved, notifyTaskTeamRemoved, notifyTaskDeclined, notifyTaskAssigned, notifyTaskUnassigned, notifyTaskOverdue, notifyTaskDueSoon } from './taskNotifications.js';
 import { notifyTodoDueSoon, notifyTodoOverdue } from './todoNotifications.js';
-import { notifyAdminsOfRisk, notifyBackupFailed, notifyPendingVerification, notifyVerificationResult, notifyTicketAutoClosed, notifyTaskAutoClosed, notifyTaskReopenedByRaiser, notifyApprovalEscalation, notifyOverdueEscalation, notifyOverdueHeadChase, notifyUnassignedReminder, notifyStageHandOff, notifyCompletionPartlyApproved, notifyCommentAdded, notifyReviewerAdded, notifyStatusMoved } from './workflowNotifications.js';
+import { notifyAdminsOfRisk, notifyBackupFailed, notifyPendingVerification, notifyVerificationResult, notifyTicketAutoClosed, notifyTaskAutoClosed, notifyTaskReopenedByRaiser, notifyTeamWorkDone, notifyApprovalEscalation, notifyOverdueEscalation, notifyOverdueHeadChase, notifyUnassignedReminder, notifyStageHandOff, notifyCompletionPartlyApproved, notifyCommentAdded, notifyReviewerAdded, notifyStatusMoved } from './workflowNotifications.js';
 import { notifyChecklistPendingVerification, notifyChecklistAwaitingHead, notifyChecklistApprovalReminder, notifyChecklistApprovalEscalation, notifyChecklistVerificationResult, notifyAreaManagersOfChecklistFlag, notifyChecklistOverdue, notifyChecklistLateWindowClosing, notifyChecklistOpened, notifyChecklistDueSoon, notifyChecklistExhibitionClosing, notifyChecklistExhibitionTomorrow, notifyChecklistDraftReminder, notifyChecklistSubmitReminder } from './checklistNotifications.js';
 import { listForUser, markRead, markUnread, markAllRead, unreadCountForUser } from './notificationInbox.js';
 
@@ -49,6 +49,7 @@ export const notificationService = {
   notifyTicketAutoClosed,
   notifyTaskAutoClosed,
   notifyTaskReopenedByRaiser,
+  notifyTeamWorkDone,
   notifyApprovalEscalation,
   notifyOverdueEscalation,
   notifyOverdueHeadChase,

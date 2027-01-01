@@ -31,7 +31,7 @@ import { PhoneFormGroup } from './phone/form/PhoneFormRow';
 import { PHONE_PAGE_TINT } from './phone/phoneTaskDisplay';
 import { useIsPhone } from '../../lib/useMediaQuery';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
-import { BACK_STATUS, CAN_HOLD, PUBLISH_REMARK, draftPublishProblem, isBackwardMove } from './taskStatusModel';
+import { BACK_STATUS, CAN_HOLD, PUBLISH_REMARK, draftPublishProblem, isBackwardMove, handInStatus } from './taskStatusModel';
 import { useTaskMove } from './useTaskMove';
 import { TaskStatusRemarkDialog } from './TaskStatusRemarkDialog';
 import { TaskAttachments } from './TaskAttachments';
@@ -45,7 +45,7 @@ import { useApprovers } from '../checklist/useApprovalCover';
 import { TaskApprovalTrail } from './TaskApprovalTrail';
 import { TaskHeadDecision } from './TaskHeadDecision';
 import { ReopenTaskDialog } from './ReopenTaskDialog';
-import { canAssignTask, canEditTaskContent, canMoveTask, canReopenAsRaiser, viewOnlyReason } from './taskPermissions';
+import { canAssignTask, canEditTaskContent, canMoveTask, canReopenAsRaiser, viewOnlyReason, runsDelegations } from './taskPermissions';
 import { DETAIL_SHEET_CLASS, DETAIL_BODY_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_FOOTER_CLASS } from '../../components/detailLayout';
 import { cn } from '@/lib/utils';
 
@@ -160,7 +160,7 @@ const TaskDetailBody = ({
               {sentBackBanner}
               {finished && !task.declinedAt && <TaskHandIn task={task} nameOf={nameOf} />}
               {filesFirst && files}
-              {finished && !task.declinedAt && <TaskApprovalTrail task={task} />}
+              {finished && !task.declinedAt && !task.withinTeam && <TaskApprovalTrail task={task} />}
               {closingBanner}
             </>
           )}
@@ -228,7 +228,7 @@ const TaskDetailBody = ({
 
             {finished && !task.declinedAt && <TaskHandIn task={task} nameOf={nameOf} />}
             {filesFirst && files}
-            {finished && !task.declinedAt && <TaskApprovalTrail task={task} />}
+            {finished && !task.declinedAt && !task.withinTeam && <TaskApprovalTrail task={task} />}
 
             {closingBanner}
           </div>
@@ -288,22 +288,20 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
     setDirtyFields((prev) => (prev[field] === dirty ? prev : { ...prev, [field]: dirty }));
   }, []);
 
-  const isPC = user?.role === 'PC';
-
   const canMove = canMoveTask(task, user);
   const raiserCanReopen = canReopenAsRaiser(task, user);
   const isViewOnly = !canEditTaskContent(task, user);
-  const isVerifier = isPC || user?.role === 'ADMIN';
-  const canReassign = !frontLine && !isPC;
+  const isVerifier = runsDelegations(user);
+  const canReassign = !frontLine;
   const canAssign = canReassign && canAssignTask(task, user);
   const canEditText = !isViewOnly;
   const canEdit = canEditText || canAssign;
   const isWorker = !!user && taskAssigneeIds(task).includes(user.id);
   const canAttach = user?.role !== 'APPROVAL_MANAGER' && (
-    user?.role === 'ADMIN' || user?.role === 'PC' || task.userId === user?.id || isWorker
+    isVerifier || task.userId === user?.id || isWorker
   );
-  const canRemoveFiles = canAttach && ((task.status !== 'done' && task.status !== 'pending_approval') || user?.role === 'ADMIN');
-  const nextStatus = NEXT_STATUS[task.status as keyof typeof NEXT_STATUS];
+  const canRemoveFiles = canAttach && ((task.status !== 'done' && task.status !== 'pending_approval') || isVerifier);
+  const nextStatus = task.status === 'in_progress' ? handInStatus(task) : NEXT_STATUS[task.status];
 
   const fieldMutation = useUpdateTaskMutation({ silent: true });
   const textMutation = useUpdateTaskMutation({ silent: true, quietErrors: true });
@@ -402,7 +400,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
     });
     if (ok) deleteMutation.mutate(task.id, { onSuccess: onClose });
   };
-  const canStopRepeat = !!task.seriesId && (task.userId === user?.id || user?.role === 'ADMIN' || user?.role === 'PC');
+  const canStopRepeat = !!task.seriesId && (task.userId === user?.id || isVerifier);
   const askStopRepeat = async () => {
     if (!task.seriesId) return;
     const ok = await confirm({
@@ -433,7 +431,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
     onHold: CAN_HOLD.includes(task.status) ? () => requestMove('on_hold') : null,
     onBack: BACK_STATUS[task.status] && !frontLine && !raiserCanReopen ? () => requestMove(BACK_STATUS[task.status] as Task['status']) : null,
     onReopen: raiserCanReopen ? () => setReopening(true)
-      : task.status === 'done' && user?.role === 'ADMIN' ? () => requestMove('in_progress') : null,
+      : task.status === 'done' && isVerifier ? () => requestMove('in_progress') : null,
     onSendAgain: task.declinedAt && task.userId === user?.id ? () => setSendingAgain(true) : null,
     isAdvancing: statusMutation.isPending || move.isMoving,
     onClose,
@@ -459,7 +457,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
           typing={typing}
           saveLabel={anyFieldSaving ? 'Saving…' : anySaved && !fieldMutation.isError ? 'Saved' : null}
           onLeave={leavePage}
-          onDelete={user?.role === 'ADMIN' ? () => void askDelete() : undefined}
+          onDelete={isVerifier ? () => void askDelete() : undefined}
           isDeleting={deleteMutation.isPending}
           onStopRepeat={canStopRepeat ? () => void askStopRepeat() : undefined}
         />

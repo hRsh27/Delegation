@@ -8,7 +8,8 @@ import { auditLogs, departments, notifications, refreshTokens, users, type Role 
 import { tasks, taskDepartmentApprovals, taskStatusUpdates, taskComments } from "../../db/schema/task.js"
 import { hashPassword } from "../../utils/password.js"
 import { borrowAuthority } from "../approvalCover/borrowAuthority.js"
-import { approvesOwnDelegation } from "./taskAccess.js"
+import { pendingApproval } from "./taskReports.js"
+import { approvesOwnWork } from "../tickets/ticketApproval.js"
 import { bootApp, PASSWORD } from "../../test/integrationHarness.js"
 
 type Person = { id: string; email: string }
@@ -24,6 +25,7 @@ const SPEC: { key: string; role: Role; department: "a" | "b" | "c" | null }[] = 
     { key: "headB", role: "MANAGER", department: "b" },
     { key: "headC", role: "MANAGER", department: "c" },
     { key: "workerA", role: "USER", department: "a" },
+    { key: "mateA", role: "USER", department: "a" },
     { key: "workerB", role: "USER", department: "b" },
     { key: "workerC", role: "USER", department: "c" },
     { key: "pc", role: "PC", department: "a" },
@@ -38,9 +40,14 @@ const createTask = async (key: string, body: Record<string, unknown>) => {
     const res = await as(key, request(app).post("/tasks")).send({ title: `Multi ${createId().slice(0, 6)}`, dueDate: dueIn(3), ...body })
     expect(res.status).toBe(201)
     createdTaskIds.push(res.body.data.id)
-    return res.body.data as { id: string; awaitingHeadApproval: boolean; departmentApprovals: { departmentId: string; status: string }[] }
+    return res.body.data as { id: string; awaitingHeadApproval: boolean; withinTeam: boolean; departmentApprovals: { departmentId: string; status: string }[] }
 }
 
+const pendingIds = async (key: string) => {
+    const { role, department } = SPEC.find((spec) => spec.key === key)!
+    const { data } = await pendingApproval({ sub: people[key]!.id, role, departmentId: department ? departmentIds[department] : undefined }, 200)
+    return data.map((row) => row.id)
+}
 const rowsFor = (taskId: string) => db.select().from(taskDepartmentApprovals).where(eq(taskDepartmentApprovals.taskId, taskId))
 const taskRow = async (taskId: string) => (await db.select().from(tasks).where(eq(tasks.id, taskId)))[0]!
 
@@ -222,7 +229,6 @@ describe("completion across departments", () => {
         return { id: task.id, submitted: submitted.body.data }
     }
     const verify = (key: string, id: string, body: Record<string, unknown>) => as(key, request(app).patch(`/tasks/${id}/verify`)).send(body)
-    const pendingIds = async (key: string) => ((await as(key, request(app).get("/tasks/pending-approval"))).body.data as { id: string }[]).map((r) => r.id)
 
     it("asks the head of every involved department before the PC", async () => {
         const { id, submitted } = await liveAndSubmitted()
@@ -279,7 +285,6 @@ describe("completion across departments", () => {
         expect(await pendingIds("headB")).not.toContain(id)
         expect(await pendingIds("headC")).toContain(id)
         expect((await verify("headB", id, { action: "APPROVE" })).status).toBe(403)
-        expect((await verify("pc", id, { action: "APPROVE" })).status).toBe(403)
 
         const last = await verify("headC", id, { action: "APPROVE" })
         expect(last.status).toBe(200)
@@ -305,9 +310,13 @@ describe("completion across departments", () => {
         expect(again.body.data.departmentApprovals.filter((r: { completion: string }) => r.completion === "pending")).toHaveLength(3)
     })
 
-    it("keeps the PC out until the heads are done", async () => {
+    it("lets the PC approve before the heads, who are then no longer waited for", async () => {
         const { id } = await liveAndSubmitted()
-        expect((await verify("pc", id, { action: "APPROVE" })).status).toBe(403)
+        expect(await pendingIds("pc")).toContain(id)
+        const done = await verify("pc", id, { action: "APPROVE" })
+        expect(done.body.data).toMatchObject({ status: "done", approvalStage: null })
+        expect((await rowsFor(id)).every((r) => r.completionStatus === "none")).toBe(true)
+        expect(await pendingIds("headB")).not.toContain(id)
     })
 })
 
@@ -360,7 +369,7 @@ describe("a delegation given to the PC", () => {
     const patch = (key: string, id: string, body: Record<string, unknown>) => as(key, request(app).patch(`/tasks/${id}`)).send(body)
     const givenToPc = (body: Record<string, unknown> = {}) => createTask("admin", { departmentId: departmentIds.a, assigneeId: people.pc!.id, ...body })
 
-    it("lets the PC change it, do it, hand it in and give the final approval once the head has", async () => {
+    it("lets the PC change it, do it, hand it in and approve it without waiting for the head", async () => {
         const { id } = await givenToPc()
         const edited = await patch("pc", id, { title: "Match the cash book", dueDate: dueIn(5), priority: "high" })
         expect(edited.status).toBe(200)
@@ -369,12 +378,8 @@ describe("a delegation given to the PC", () => {
         expect((await patch("pc", id, { status: "in_progress", statusRemark: "started" })).status).toBe(200)
         expect((await patch("pc", id, { status: "pending_approval", statusRemark: "done" })).status).toBe(200)
 
-        const decide = (key: string) => as(key, request(app).patch(`/tasks/${id}/verify`)).send({ action: "APPROVE" })
-        expect((await decide("pc")).status).toBe(403)
-        expect((await decide("headA")).body.data.approvalStage).toBe("PC")
-        const queue = await as("pc", request(app).get("/tasks/pending-approval?limit=20"))
-        expect(queue.body.data.map((row: { id: string }) => row.id)).toContain(id)
-        expect((await decide("pc")).status).toBe(200)
+        expect(await pendingIds("pc")).toContain(id)
+        expect((await as("pc", request(app).patch(`/tasks/${id}/verify`)).send({ action: "APPROVE" })).status).toBe(200)
         expect((await taskRow(id)).status).toBe("done")
     })
 
@@ -395,21 +400,61 @@ describe("a delegation given to the PC", () => {
 
     it("does not let someone covering for the PC approve work of their own", () => {
         const pc = { sub: "p1", role: "PC" as const }
-        expect(approvesOwnDelegation(pc)).toBe(true)
-        expect(approvesOwnDelegation(borrowAuthority({ sub: "h1", role: "MANAGER" }, { id: "p1", role: "PC", departmentId: null, storeId: null }))).toBe(false)
+        expect(approvesOwnWork(pc)).toBe(true)
+        expect(approvesOwnWork(borrowAuthority({ sub: "h1", role: "MANAGER" }, { id: "p1", role: "PC", departmentId: null, storeId: null }))).toBe(false)
     })
 
-    it("lets the PC work as an extra person too, but not choose who does it", async () => {
-        const { id } = await createTask("admin", { departmentId: departmentIds.a, assigneeId: people.workerA!.id, additionalAssigneeIds: [people.pc!.id] })
-        expect((await patch("pc", id, { status: "in_progress", statusRemark: "started" })).status).toBe(200)
-        for (const change of [{ assigneeId: people.workerB!.id }, { additionalAssigneeIds: [] }, { departmentId: departmentIds.b }, { reviewerIds: [people.pc!.id] }]) {
-            expect((await patch("pc", id, change)).status).toBe(403)
-        }
+    it("lets the PC change, hand on, reopen, delete and restore anyone's delegation, like an admin", async () => {
+        const { id } = await createTask("headA", { departmentId: departmentIds.a, assigneeId: people.headA!.id })
+        expect((await patch("pc", id, { title: "Count the trays", assigneeId: people.workerA!.id })).body.data).toMatchObject({ title: "Count the trays", assigneeId: people.workerA!.id })
+        for (const status of ["in_progress", "pending_approval"]) expect((await patch("pc", id, { status, statusRemark: "x" })).status).toBe(200)
+        expect((await as("pc", request(app).patch(`/tasks/${id}/verify`)).send({ action: "APPROVE" })).body.data.status).toBe("done")
+        expect((await patch("pc", id, { status: "in_progress", statusRemark: "one tray missing" })).body.data).toMatchObject({ status: "in_progress", verifiedAt: null })
+        expect((await as("pc", request(app).delete(`/tasks/${id}`))).status).toBe(200)
+        expect((await as("pc", request(app).patch(`/tasks/${id}/restore`))).status).toBe(200)
+        expect((await taskRow(id)).deletedAt).toBeNull()
+    })
+})
+
+describe("a delegation between teammates", () => {
+    const patch = (key: string, id: string, body: Record<string, unknown>) => as(key, request(app).patch(`/tasks/${id}`)).send(body)
+    const toPeer = (body: Record<string, unknown> = {}) => createTask("workerA", { departmentId: departmentIds.a, assigneeId: people.mateA!.id, ...body })
+
+    it("starts and closes without anyone's approval, and tells the one who gave it", async () => {
+        const task = await toPeer()
+        expect(task).toMatchObject({ awaitingHeadApproval: false, withinTeam: true, departmentApprovals: [] })
+        expect((await patch("mateA", task.id, { status: "in_progress", statusRemark: "started" })).status).toBe(200)
+        expect((await patch("mateA", task.id, { status: "pending_approval", statusRemark: "all counted" })).body.data).toMatchObject({ status: "done", approvalStage: null, verifiedBy: null })
+        expect((await taskRow(task.id)).submittedAt).not.toBeNull()
+        const told = await db.select({ to: notifications.recipientId, title: notifications.title }).from(notifications).where(eq(notifications.taskId, task.id))
+        expect(told.filter((n) => n.title === "Work you gave is done").map((n) => n.to)).toEqual([people.workerA!.id])
+        expect(told.map((n) => n.to)).not.toContain(people.headA!.id)
     })
 
-    it("keeps everyone else's delegations closed to the PC", async () => {
-        const { id } = await createTask("admin", { departmentId: departmentIds.a, assigneeId: people.workerA!.id })
-        expect((await patch("pc", id, { title: "Mine now" })).status).toBe(403)
-        expect((await patch("pc", id, { status: "in_progress", statusRemark: "x" })).status).toBe(403)
+    it("can be sent back by the one who gave it, and closes again once redone", async () => {
+        const { id } = await toPeer()
+        await patch("mateA", id, { status: "in_progress", statusRemark: "started" })
+        await patch("mateA", id, { status: "done", statusRemark: "done" })
+        expect((await as("workerA", request(app).post(`/tasks/${id}/reopen`)).send({ complaint: "Two are missing" })).body.data.status).toBe("in_progress")
+        expect((await patch("mateA", id, { status: "done", statusRemark: "found them" })).body.data.status).toBe("done")
+    })
+
+    it("needs no approval once published from a draft either", async () => {
+        const { id } = await toPeer({ status: "draft" })
+        expect((await patch("workerA", id, { status: "todo", statusRemark: "Published from draft." })).body.data).toMatchObject({ status: "todo", awaitingHeadApproval: false, withinTeam: true })
+    })
+
+    it("needs approval when another team gives it, or someone gives it to themselves", async () => {
+        const fromOutside = await createTask("workerB", { departmentId: departmentIds.a })
+        expect(fromOutside).toMatchObject({ awaitingHeadApproval: true, withinTeam: false })
+        const own = await createTask("workerA", { departmentId: departmentIds.a, assigneeId: people.workerA!.id })
+        expect(own).toMatchObject({ awaitingHeadApproval: true, withinTeam: false })
+        expect((await patch("workerA", own.id, { status: "done", statusRemark: "x" })).status).toBe(403)
+    })
+
+    it("needs approval again once someone from another team is put on it", async () => {
+        const { id } = await toPeer()
+        await patch("mateA", id, { status: "in_progress", statusRemark: "started" })
+        expect((await patch("pc", id, { additionalAssigneeIds: [people.workerB!.id] })).body.data).toMatchObject({ withinTeam: false, awaitingHeadApproval: true })
     })
 })

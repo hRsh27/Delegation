@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Trash2, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
+import { runsDelegations } from './taskPermissions';
 import { useDeleteTaskChecklistMutation } from './hook';
 import type { TaskChecklist } from '../../api/taskChecklist';
 import { TaskChecklistItemRow } from './TaskChecklistItemRow';
@@ -17,7 +18,7 @@ export const ChecklistBlock = ({
 }) => {
   const [open, setOpen] = useState(true);
   const deleteChecklist = useDeleteTaskChecklistMutation(taskId);
-  const canDelete = useAuth().user?.role === 'ADMIN';
+  const canDelete = runsDelegations(useAuth().user);
   const confirm = useConfirm();
   const askDelete = async () => {
     const ok = await confirm({

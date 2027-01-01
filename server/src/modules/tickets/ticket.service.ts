@@ -875,7 +875,7 @@ export const ticketService = {
     const [ticket] = await db.select().from(tickets).where(and(eq(tickets.id, id), NOT_DELETED)).limit(1)
     if (!ticket) throw AppError.notFound("Ticket not found")
 
-    const withdrawn = user.role !== "ADMIN"
+    const withdrawn = !isAdminOrPc(user.role)
     if (withdrawn) {
       if (ticket.userId !== user.sub) {
         throw AppError.forbidden("Only the person who raised this ticket can withdraw it.")
@@ -885,7 +885,7 @@ export const ticketService = {
         .where(eq(ticketStatusUpdates.ticketId, id))
         .limit(1)
       if (ticket.status !== "OPEN" || started) {
-        throw AppError.badRequest("Work on this ticket has already started, so it can't be withdrawn. Ask an admin if it needs to go.")
+        throw AppError.badRequest("Work on this ticket has already started, so it can't be withdrawn. Ask an admin or PC if it needs to go.")
       }
     }
 

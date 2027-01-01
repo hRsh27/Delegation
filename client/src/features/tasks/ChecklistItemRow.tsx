@@ -9,6 +9,7 @@ import { Collapse, useConfirm } from '../../components';
 import {
   Trash2, Loader2, Check, CheckSquare, ChevronDown, Camera, RotateCcw, Image as ImageIcon, AlertCircle, MessageSquarePlus, CalendarDays, CircleCheck
 } from 'lucide-react';
+import { runsDelegations } from './taskPermissions';
 import { formatShortDate } from './cardFields';
 import type { CaptureMethod } from '../../api/taskChecklist';
 import type { ChecklistItemActions, WorkChecklistItem } from './checklistItemActions';
@@ -35,7 +36,7 @@ export const ChecklistItemRow = ({
   const showTools = expanded || asRow;
 
   const { updateItem, updateRemarks, completeItem, deleteItem, uploadImages, deleteImage } = actions;
-  const canDelete     = useAuth().user?.role === 'ADMIN';
+  const canDelete     = runsDelegations(useAuth().user);
   const confirm = useConfirm();
   const askDelete = async () => {
     const ok = await confirm({

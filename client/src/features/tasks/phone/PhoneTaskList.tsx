@@ -7,6 +7,7 @@ import { useSharedNow } from '../../../lib/useSharedNow';
 import { useApprovers } from '../../checklist/useApprovalCover';
 import type { Task } from '../../../api/task';
 import { useHeldStatuses, withHeldStatus } from '../heldMoves';
+import { handInStatus } from '../taskStatusModel';
 import { TURN_LABEL, groupByTurn, type TurnAction } from '../taskTurn';
 import { useQuickMove } from '../useQuickMove';
 import { TaskNewsChip } from '../TaskNewsChip';
@@ -80,7 +81,7 @@ export const PhoneTaskList = ({ tasks, assigneeNames, newlyAssignedTaskIds, comp
   const act = (task: Task, action: TurnAction) => {
     if (action === 'start' || action === 'resume') { quickMove(task, 'in_progress'); return; }
     const { totalItems, doneItems } = getTaskChecklistProgress(task);
-    if (action === 'finish' && doneItems === totalItems) requestMove(task, 'pending_approval');
+    if (action === 'finish' && doneItems === totalItems) requestMove(task, handInStatus(task));
     else onOpen(task);
   };
 

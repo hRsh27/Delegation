@@ -80,6 +80,8 @@ export type Task = {
     hodApprovedAt?:   string | null;
     hodApprover?:     { id: string; firstName: string; lastName: string | null } | null;
     awaitingHeadApproval?: boolean;
+    /** Given by someone to a teammate: it starts and closes without anyone's approval. */
+    withinTeam?: boolean;
     departmentApprovals?: TaskDepartmentApproval[];
     assignmentApprovedBy?: string | null;
     assignmentApprovedAt?: string | null;

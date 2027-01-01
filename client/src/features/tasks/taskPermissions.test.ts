@@ -6,25 +6,22 @@ const pc = { id: 'pc', role: 'PC' as const };
 const task = (over: Partial<Task>) => ({ id: 't', userId: 'admin', assigneeId: 'pc', status: 'todo', ...over }) as Task;
 
 describe('what a PC can do on a delegation', () => {
-  it('lets them edit and move one that is given to them, but not choose who does it', () => {
-    for (const mine of [task({}), task({ assigneeId: 'x', additionalAssigneeIds: ['pc'] })]) {
-      expect(canEditTaskContent(mine, pc)).toBe(true);
-      expect(canMoveTask(mine, pc)).toBe(true);
-      expect(canAssignTask(mine, pc)).toBe(false);
-      expect(viewOnlyReason(mine, pc)).toBeNull();
+  it('is what an admin can do, on anyone\'s and at any stage', () => {
+    for (const status of ['draft', 'todo', 'done'] as const) {
+      const other = task({ assigneeId: 'x', status });
+      expect(canEditTaskContent(other, pc)).toBe(true);
+      expect(canMoveTask(other, pc)).toBe(true);
+      expect(canAssignTask(other, pc)).toBe(true);
+      expect(viewOnlyReason(other, pc)).toBeNull();
     }
+    expect(canMoveTask(task({ awaitingHeadApproval: true }), pc)).toBe(true);
   });
+});
 
-  it('leaves the rest for them to approve only', () => {
-    const other = task({ assigneeId: 'x' });
-    expect(canEditTaskContent(other, pc)).toBe(false);
-    expect(canMoveTask(other, pc)).toBe(false);
-    expect(viewOnlyReason(other, pc)).toContain('You approve this delegation');
-  });
-
-  it('closes it once it is approved, and keeps a draft shut until it is sent', () => {
-    expect(canEditTaskContent(task({ status: 'done' }), pc)).toBe(false);
-    expect(viewOnlyReason(task({ status: 'done' }), pc)).toContain('approved and closed');
-    expect(canEditTaskContent(task({ status: 'draft' }), pc)).toBe(false);
+describe('what the staff doing it can do once it is closed', () => {
+  it('is only read it', () => {
+    const worker = { id: 'x', role: 'USER' as const };
+    expect(canMoveTask(task({ assigneeId: 'x', status: 'done' }), worker)).toBe(false);
+    expect(viewOnlyReason(task({ assigneeId: 'x', status: 'done' }), worker)).toContain('closed');
   });
 });

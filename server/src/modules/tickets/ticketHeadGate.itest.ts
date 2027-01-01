@@ -206,6 +206,19 @@ describe("ticket raised to a department user", () => {
         expect(approved.body.data.awaitingHeadApproval).toBe(false)
     })
 
+    it("lets the PC do, approve, reopen and delete a ticket of their own, like an admin", async () => {
+        const res = await raise("headB", { assigneeId: people.workerB!.id })
+        const id = res.body.data.id as string
+        const move = (status: string) => as("pc", request(app).post(`/tickets/${id}/status-updates`)).send({ status, remark: "moving on" })
+        expect((await as("pc", request(app).patch(`/tickets/${id}`)).send({ title: "Fix the lock", additionalAssigneeIds: [people.pc!.id] })).status).toBe(200)
+        expect((await move("IN_PROGRESS")).status).toBe(200)
+        expect((await move("PENDING_APPROVAL")).status).toBe(200)
+        const approved = await as("pc", request(app).patch(`/tickets/${id}/verify`)).send({ action: "APPROVE" })
+        expect(approved.body.data.status).toBe("CLOSED")
+        expect((await move("IN_PROGRESS")).status).toBe(200)
+        expect((await as("pc", request(app).delete(`/tickets/${id}`))).status).toBe(200)
+    })
+
     it("refuses a mismatched department even from the PC", async () => {
         await raise("pc", { assigneeId: people.workerB!.id, departmentId: departmentIds.c }, 400)
     })

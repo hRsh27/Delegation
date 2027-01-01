@@ -1,3 +1,4 @@
+import { isAdminOrPc } from './adminOrPc';
 import { leadsDepartment, type DepartmentLead } from './departmentHead';
 
 export type ApprovalStage = 'HOD' | 'PC';
@@ -16,8 +17,6 @@ interface ApprovalTicket {
   approvalStage?: ApprovalStage | null;
   reviewers?: { id: string }[];
   completionPendingDepartmentIds?: string[];
-  /** The PC has the final word on every delegation, their own work included. Not so on a ticket. */
-  pcApprovesOwn?: boolean;
 }
 
 export const stageOf = (ticket: Pick<ApprovalTicket, 'approvalStage'>): ApprovalStage => ticket.approvalStage ?? 'PC';
@@ -37,21 +36,21 @@ export const canApproveTicket = (users: Approvers, ticket: ApprovalTicket): bool
 
 const canApproveAs = (user: Approver | null | undefined, ticket: ApprovalTicket): boolean => {
   if (!user) return false;
-  if (user.role === 'ADMIN') return true;
-  if (user.role === 'PC' && ticket.pcApprovesOwn && !user.isCover) return stageOf(ticket) === 'PC';
+  const runsEverything = isAdminOrPc(user.role);
+  if (runsEverything && !user.isCover) return true;
   if (ticket.assigneeId === user.id || ticket.assigneeIds?.includes(user.id)) return false;
+  if (runsEverything) return true;
   if (stageOf(ticket) === 'HOD') {
     if (ticket.completionPendingDepartmentIds?.length) {
       return ticket.completionPendingDepartmentIds.some((id) => leadsDepartment(user, id));
     }
     return isDepartmentHead(user, ticket) && ticket.userId !== user.id;
   }
-  if (user.role === 'PC') return true;
   return !!ticket.reviewers?.some((r) => r.id === user.id);
 };
 
 export const isFinalApproval = (users: Approvers, ticket: Pick<ApprovalTicket, 'approvalStage'>): boolean =>
-  stageOf(ticket) === 'PC' || approversOf(users).some((user) => user.role === 'ADMIN');
+  stageOf(ticket) === 'PC' || approversOf(users).some((user) => isAdminOrPc(user.role));
 
 export const STAGE_LABEL: Record<ApprovalStage, string> = {
   HOD: 'With the department head',
@@ -72,7 +71,6 @@ export const taskApprovalSubject = (task: {
   assigneeId: task.assigneeId,
   assigneeIds: [...(task.assigneeId ? [task.assigneeId] : []), ...(task.additionalAssigneeIds ?? [])],
   approvalStage: task.approvalStage ?? null,
-  pcApprovesOwn: true,
   reviewers: task.reviewers,
   completionPendingDepartmentIds: (task.departmentApprovals ?? []).filter((a) => a.completion === 'pending').map((a) => a.departmentId),
 });

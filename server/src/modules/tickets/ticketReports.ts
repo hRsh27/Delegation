@@ -10,6 +10,7 @@ import { orgDayStartUtc } from "../../utils/orgDay.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { resolveReportRange, bucketSql, utcSql, type ReportGroupBy } from "../checklistInstances/checklistReportRange.js"
 import { isAdminOrPc } from "../../utils/roles.js"
+import { approvesOwnWork } from "./ticketApproval.js"
 import { dropScoreCache } from "../scores/scoreCache.js"
 import { inTeamOf } from "../departments/departmentTeams.js"
 import { NOT_DELETED, NOT_GATED, round1 } from "./ticketShared.js"
@@ -270,11 +271,9 @@ export const summary = async (user: AccessTokenPayload, scope: TicketSummaryScop
 
 export const pendingApproval = async (user: AccessTokenPayload, limit = 8): Promise<{ data: TicketPendingApprovalRow[]; meta: { total: number; over24h: number } }> => {
   const POOL = 40
-  const stageScope = user.role === "PC"
-    ? or(isNull(tickets.assigneeId), ne(tickets.assigneeId, user.sub))
-    : isAdminOrPc(user.role)
-      ? undefined
-      : sql`1 = 0`
+  const stageScope = !isAdminOrPc(user.role)
+    ? sql`1 = 0`
+    : approvesOwnWork(user) ? undefined : or(isNull(tickets.assigneeId), ne(tickets.assigneeId, user.sub))
   const pendingWhere = and(eq(tickets.status, "PENDING_APPROVAL"), NOT_DELETED, stageScope)
   const [countRow] = await db.select({
     total: sql<number>`COUNT(*)`,
