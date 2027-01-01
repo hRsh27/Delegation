@@ -1,18 +1,18 @@
 import { useMemo } from 'react';
+import { cn } from '@/lib/utils';
 import { useAuth } from '../../../context/AuthContext';
 import { useTicketsQuery } from '../../../features/tickets/hook';
 import { useTicketStatusMove } from '../../../features/tickets/useTicketStatusMove';
-import { isTicketLate } from '../../../features/dashboard/dashboardDisplay';
+import { ticketDueText } from '../../../features/tickets/phone/phoneTicketDisplay';
 import { DASHBOARD_QUERY_OPTIONS } from '../../../lib/dashboardQuery';
 import { haptic } from '../../../lib/haptics';
 import type { RestrictedStatus, Ticket } from '../../../api/ticket';
-import { DueChip } from '../../dueChip';
 import { QuickAction, QuickList, QuickRow } from './QuickRow';
 import { QUICK_MAX, byDueThenNewest, type PanelProps } from './quickShared';
 
 const NEXT: Partial<Record<Ticket['status'], { label: string; to: RestrictedStatus }>> = {
   OPEN: { label: 'Start', to: 'IN_PROGRESS' },
-  IN_PROGRESS: { label: 'Complete', to: 'PENDING_APPROVAL' },
+  IN_PROGRESS: { label: 'Finish', to: 'PENDING_APPROVAL' },
   ON_HOLD: { label: 'Resume', to: 'IN_PROGRESS' },
 };
 
@@ -36,20 +36,22 @@ export const QuickTickets = ({ now, onClose }: PanelProps) => {
         error={query.isError}
         onRetry={() => void query.refetch()}
         total={mine.length}
+        flat
         emptyTitle="No tickets waiting on you"
         emptyHint="New ones will show up here."
       >
-        {mine.slice(0, QUICK_MAX).map(({ ticket, due }) => {
+        {mine.slice(0, QUICK_MAX).map(({ ticket }) => {
           const next = NEXT[ticket.status];
+          const due = ticketDueText(ticket, now);
           return (
             <QuickRow
               key={ticket.id}
               title={ticket.title}
               to={`/tickets?open=${ticket.id}`}
               onOpen={onClose}
-              hot={isTicketLate(ticket)}
-              meta={due !== null ? <DueChip at={due} now={now} /> : <span className="t-meta text-text-muted">No time limit</span>}
-              action={next && <QuickAction label={next.label} onClick={() => { haptic('tap'); requestMove(ticket, next.to); }} />}
+              flat
+              meta={<span className={cn('t-meta tabular-nums', due.late ? 'font-semibold text-alert dark:text-danger' : 'text-text-muted')}>{due.text}</span>}
+              action={next && <QuickAction pill label={next.label} onClick={() => { haptic('tap'); requestMove(ticket, next.to); }} />}
             />
           );
         })}

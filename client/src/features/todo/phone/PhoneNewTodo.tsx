@@ -4,7 +4,7 @@ import { useConfirm } from '../../../components/confirmDialog/ConfirmDialog';
 import { PhoneFormGroup } from '../../tasks/phone/form/PhoneFormRow';
 import type { TodoForm } from '../useTodoForm';
 import { PhoneTodoFields, PhoneTodoText } from './PhoneTodoFields';
-import { PhoneTodoFrame } from './PhoneTodoFrame';
+import { PhonePage } from '../../tasks/phone/PhonePage';
 
 export const PhoneNewTodo = ({ form }: { form: TodoForm }) => {
   const [typing, setTyping] = useState(false);
@@ -25,7 +25,7 @@ export const PhoneNewTodo = ({ form }: { form: TodoForm }) => {
   };
 
   return (
-    <PhoneTodoFrame
+    <PhonePage
       title="New to-do"
       description="Only you see your to-dos."
       leave="close"
@@ -52,6 +52,6 @@ export const PhoneNewTodo = ({ form }: { form: TodoForm }) => {
         />
         <p className="px-1 t-meta text-text-muted">Only you see your to-dos.</p>
       </form>
-    </PhoneTodoFrame>
+    </PhonePage>
   );
 };

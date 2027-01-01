@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useNavigate } from 'react-router';
+import { cn } from '@/lib/utils';
 import { SheetGrabHandle } from '@/components/sheetGrabHandle';
 import { ClipboardCheck, ClipboardList, ListTodo, Plus, TicketCheck, X, type LucideIcon } from 'lucide-react';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '../../ui/sheet';
@@ -17,10 +18,12 @@ interface ModuleLook {
   icon: LucideIcon;
   openLabel: string;
   create: { to: string; label: string } | null;
+  /** Drawn without boxes: rows split by lines, and no icon or cross at the top. */
+  flat?: boolean;
 }
 
 const MODULES: Record<QuickModule, ModuleLook> = {
-  '/tickets': { title: 'Tickets', icon: TicketCheck, openLabel: 'Open all tickets', create: { to: '/tickets?create=1', label: 'New ticket' } },
+  '/tickets': { title: 'Tickets', icon: TicketCheck, openLabel: 'Open all tickets', create: { to: '/tickets?create=1', label: 'New ticket' }, flat: true },
   '/tasks': { title: 'Delegations', icon: ClipboardList, openLabel: 'Open all delegations', create: { to: '/tasks?create=1', label: 'New delegation' } },
   '/todo': { title: 'To-do', icon: ListTodo, openLabel: 'Open all to-dos', create: null },
   '/checklists': { title: 'Checklists', icon: ClipboardCheck, openLabel: 'Open all checklists', create: null },
@@ -54,8 +57,8 @@ const QuickSheet = ({ open, module, summary, onClose }: QuickSheetProps) => {
         className="max-h-[88dvh] gap-0 rounded-t-2xl p-0 pb-[calc(0.75rem+var(--safe-bottom))] shadow-none"
       >
         <SheetGrabHandle targetRef={contentRef} onClose={onClose} />
-        <div className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-3">
-          {module !== '/todo' && (
+        <div className={cn('flex shrink-0 items-center gap-3 pt-3', look.flat ? 'px-5 pb-1' : 'px-4 pb-3')}>
+          {module !== '/todo' && !look.flat && (
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-800 text-white" aria-hidden="true">
               <Icon className="size-5" strokeWidth={2.25} />
             </span>
@@ -66,23 +69,23 @@ const QuickSheet = ({ open, module, summary, onClose }: QuickSheetProps) => {
           </div>
           <SheetClose
             aria-label="Close"
-            className="flex size-10 pointer-coarse:size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40"
+            className={cn(look.flat ? 'sr-only focus-visible:not-sr-only' : 'flex size-10 pointer-coarse:size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40')}
           >
             <X size={18} strokeWidth={2.5} aria-hidden="true" />
           </SheetClose>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', look.flat ? 'pl-5' : 'px-3')}>
           {module === '/todo' && <QuickTodos {...panel} />}
           {module === '/tasks' && <QuickTasks {...panel} />}
           {module === '/tickets' && <QuickTickets {...panel} />}
           {module === '/checklists' && <QuickChecklists {...panel} />}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 border-t border-border/60 px-3 pt-3">
+        <div className={cn('flex shrink-0 items-center gap-2', look.flat ? 'px-5 pt-1' : 'border-t border-border/60 px-3 pt-3')}>
           {look.create && (
             <Button type="button" variant="outline" size="lg" className="flex-1" onClick={() => go(look.create!.to)}>
-              <Plus className="size-4" strokeWidth={2.5} aria-hidden="true" />
+              {!look.flat && <Plus className="size-4" strokeWidth={2.5} aria-hidden="true" />}
               {look.create.label}
             </Button>
           )}

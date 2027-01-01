@@ -3,6 +3,9 @@ import { Link } from 'react-router';
 import { TicketCheck, TicketPlus } from 'lucide-react';
 import { ActionLabel, Button, Modal } from '../../../components';
 import { cn } from '@/lib/utils';
+import { NOTE_FIELD_CLASS } from '../../../components/textarea';
+import { useIsPhone } from '../../../lib/useMediaQuery';
+import { PhonePickRow } from '../../tasks/phone/form/PhonePickRow';
 import { ROW_PILL } from './rowPill';
 import { TicketPriorityChipPicker } from '../../tickets/form/TicketPriorityChipPicker';
 import type { TicketPriority } from '../../tickets/form/formConstants';
@@ -26,6 +29,7 @@ const LABEL_CLASS = 'flex items-center gap-1.5 t-label';
 type Item = Pick<ChecklistInstanceItem, 'id' | 'instanceId' | 'label' | 'isDone' | 'isNotApplicable' | 'completedByName' | 'reviewTicketId'>;
 
 export const RaiseTicketAction = ({ item, canRaise }: { item: Item; canRaise: boolean }) => {
+  const isPhone = useIsPhone();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
   const [tatHours, setTatHours] = useState<number>(24);
@@ -62,6 +66,8 @@ export const RaiseTicketAction = ({ item, canRaise }: { item: Item; canRaise: bo
     );
   };
 
+  const person = item.completedByName ?? 'the person who answered it';
+
   return (
     <>
       <button
@@ -74,76 +80,116 @@ export const RaiseTicketAction = ({ item, canRaise }: { item: Item; canRaise: bo
         <TicketPlus size={14} aria-hidden />
         <ActionLabel>Raise ticket</ActionLabel>
       </button>
-      <Modal
-        open={open}
-        onClose={close}
-        size="md"
-        title="Raise a ticket"
-        description="This question counts as a failed check."
-        footer={
-          <div className="flex w-full flex-col gap-2">
-            <p className="t-meta font-display text-text-secondary">
-              {`${PRIORITY_WORD[priority]} priority ticket for ${item.completedByName ?? 'the person who answered it'}, to fix within ${TAT_OPTIONS.find((o) => o.hours === tatHours)?.label ?? `${tatHours} hours`}.`}
-            </p>
-            <div className="flex w-full items-center justify-end gap-2">
-              <Button variant="ghost" onClick={close} disabled={raise.isPending}>Cancel</Button>
-              <Button onClick={submit} isLoading={raise.isPending} disabled={trimmed.length < MIN_NOTE}>
-                Raise ticket
-              </Button>
-            </div>
-          </div>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-0.5 rounded-lg border border-border/60 bg-surface-hover/50 px-3 py-2">
-            <p className="t-card font-display font-semibold text-text">{item.label}</p>
-            <p className="t-meta font-display text-text-muted">To {item.completedByName ?? 'the person who answered it'}</p>
-          </div>
-
+      {isPhone ? (
+        <Modal
+          open={open}
+          onClose={close}
+          dirty={!!trimmed}
+          title="What needs fixing?"
+          description={`${item.label.replace(/[.\s]+$/, '')}. It goes to ${person} and counts as a failed check.`}
+          closeButtonClassName="sr-only focus-visible:not-sr-only"
+          headerClassName="border-b-0 pb-2"
+          bodyClassName="gap-3 pt-1 pb-0"
+          footerClassName="border-t-0"
+          footer={<Button size="lg" className="w-full font-display" onClick={submit} isLoading={raise.isPending} disabled={trimmed.length < MIN_NOTE}>Raise ticket</Button>}
+        >
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={`raise-note-${item.id}`} className={LABEL_CLASS}>What to fix</label>
             <textarea
-              id={`raise-note-${item.id}`}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               rows={2}
               maxLength={2000}
-              placeholder="For example: the counter was not cleaned. Clean it and add a new photo."
-              className="field-box resize-none"
+              aria-label="What needs fixing?"
+              placeholder="For example: clean the counter and add a new photo."
+              className={cn(NOTE_FIELD_CLASS, 'max-h-40 field-sizing-content')}
             />
-            <p className="t-meta text-text-muted">{trimmed.length < MIN_NOTE ? `At least ${MIN_NOTE} characters.` : `${trimmed.length} of 2000`}</p>
+            {trimmed.length > 0 && trimmed.length < MIN_NOTE && <p className="t-meta text-text-muted">At least {MIN_NOTE} characters.</p>}
           </div>
+          <PhonePickRow
+            label="Fix within"
+            title="Fix within"
+            options={TAT_OPTIONS.map((o) => ({ value: String(o.hours), label: o.label }))}
+            selected={[String(tatHours)]}
+            onChange={([hours]) => { if (hours) setTatHours(Number(hours)); }}
+            rowClassName="-mr-5 w-auto border-b border-border/50 pr-5"
+          />
+          <div className="flex flex-col gap-2">
+            <span className="text-sm text-text-muted">Priority</span>
+            <TicketPriorityChipPicker value={priority} onChange={setPriority} fullWidth oneLine />
+          </div>
+        </Modal>
+      ) : (
+        <Modal
+          open={open}
+          onClose={close}
+          size="md"
+          title="Raise a ticket"
+          description="This question counts as a failed check."
+          footer={
+            <div className="flex w-full flex-col gap-2">
+              <p className="t-meta font-display text-text-secondary">
+                {`${PRIORITY_WORD[priority]} priority ticket for ${person}, to fix within ${TAT_OPTIONS.find((o) => o.hours === tatHours)?.label ?? `${tatHours} hours`}.`}
+              </p>
+              <div className="flex w-full items-center justify-end gap-2">
+                <Button variant="ghost" onClick={close} disabled={raise.isPending}>Cancel</Button>
+                <Button onClick={submit} isLoading={raise.isPending} disabled={trimmed.length < MIN_NOTE}>
+                  Raise ticket
+                </Button>
+              </div>
+            </div>
+          }
+        >
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-0.5 rounded-lg border border-border/60 bg-surface-hover/50 px-3 py-2">
+              <p className="t-card font-display font-semibold text-text">{item.label}</p>
+              <p className="t-meta font-display text-text-muted">To {person}</p>
+            </div>
 
-          <div className="flex flex-col gap-1.5">
-            <span className={LABEL_CLASS}>Fix within</span>
-            <div role="radiogroup" aria-label="Fix within" className="flex flex-wrap gap-1.5">
-              {TAT_OPTIONS.map((o) => {
-                const on = o.hours === tatHours;
-                return (
-                  <button
-                    key={o.hours}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => setTatHours(o.hours)}
-                    className={cn(
-                      'h-9 pointer-coarse:h-11 px-3 rounded-lg border t-meta font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]',
-                      on ? 'border-primary-500/50 bg-primary-500/10 text-primary-700 dark:text-primary-300' : 'border-border/60 bg-surface text-text-secondary hover:border-border-hover',
-                    )}
-                  >
-                    {o.label}
-                  </button>
-                );
-              })}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={`raise-note-${item.id}`} className={LABEL_CLASS}>What to fix</label>
+              <textarea
+                id={`raise-note-${item.id}`}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                rows={2}
+                maxLength={2000}
+                placeholder="For example: the counter was not cleaned. Clean it and add a new photo."
+                className="field-box resize-none"
+              />
+              <p className="t-meta text-text-muted">{trimmed.length < MIN_NOTE ? `At least ${MIN_NOTE} characters.` : `${trimmed.length} of 2000`}</p>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className={LABEL_CLASS}>Fix within</span>
+              <div role="radiogroup" aria-label="Fix within" className="flex flex-wrap gap-1.5">
+                {TAT_OPTIONS.map((o) => {
+                  const on = o.hours === tatHours;
+                  return (
+                    <button
+                      key={o.hours}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setTatHours(o.hours)}
+                      className={cn(
+                        'h-9 pointer-coarse:h-11 px-3 rounded-lg border t-meta font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]',
+                        on ? 'border-primary-500/50 bg-primary-500/10 text-primary-700 dark:text-primary-300' : 'border-border/60 bg-surface text-text-secondary hover:border-border-hover',
+                      )}
+                    >
+                      {o.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className={LABEL_CLASS}>Priority</span>
+              <TicketPriorityChipPicker value={priority} onChange={setPriority} />
             </div>
           </div>
-
-          <div className="flex flex-col gap-1.5">
-            <span className={LABEL_CLASS}>Priority</span>
-            <TicketPriorityChipPicker value={priority} onChange={setPriority} />
-          </div>
-        </div>
-      </Modal>
+        </Modal>
+      )}
     </>
   );
 };

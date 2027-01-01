@@ -1,4 +1,3 @@
-import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { Button, Combobox } from '../../../components';
 import {
@@ -21,14 +20,12 @@ import {
   type ImportColumn,
   type SheetColumn,
 } from '../../../components/importDialog';
-import { importPersonOptions } from '../../../components/userMultiSelect/people';
 import { cn } from '@/lib/utils';
-import { notifyError } from '../../../lib/queryHelpers';
-import { ticketBulkImportApi, type TicketBulkImportPreviewResponse, type TicketBulkImportSummary } from '../../../api/ticketBulkImport';
+import { useIsPhone } from '../../../lib/useMediaQuery';
 import type { Priority } from '../../../api/ticket';
-import { pastedRowsToCsvFile } from './pasteRows';
-import { isRowResolved, isTatBad, routeOf, toApplyRow, toReviewRow, type TicketReviewRow } from './ticketImportRows';
-import { useTicketBulkImportPreviewMutation, useTicketBulkImportPublishMutation } from '../hook';
+import { PhoneTicketImport } from '../phone/PhoneTicketImport';
+import { isTatBad, routeOf, type TicketReviewRow } from './ticketImportRows';
+import { useTicketImport, type TicketImport } from './useTicketImport';
 
 interface TicketBulkImportModalProps {
   onClose: () => void;
@@ -65,53 +62,15 @@ const pasteStatus = (text: string, file: File | null) => {
 };
 
 export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) => {
-  const [lists, setLists] = useState<Omit<TicketBulkImportPreviewResponse, 'rows'> | null>(null);
-  const [rows, setRows] = useState<TicketReviewRow[]>([]);
-  const [summary, setSummary] = useState<TicketBulkImportSummary | null>(null);
-  const [pasted, setPasted] = useState('');
-  const [downloading, setDownloading] = useState(false);
-  const previewMutation = useTicketBulkImportPreviewMutation();
-  const publishMutation = useTicketBulkImportPublishMutation();
+  const work = useTicketImport();
+  const isPhone = useIsPhone();
+  if (isPhone) return <PhoneTicketImport work={work} onClose={onClose} />;
+  return <TicketImportDialog work={work} onClose={onClose} />;
+};
 
-  const pastedFile = useMemo(() => pastedRowsToCsvFile(pasted), [pasted]);
-  const assigneeOptions = useMemo(() => importPersonOptions(lists?.assignableUsers ?? []), [lists]);
-  const departmentOptions = useMemo(() => (lists?.departments ?? []).map((d) => ({ value: d.id, label: d.name })), [lists]);
-  const storeOptions = useMemo(() => (lists?.stores ?? []).map((s) => ({ value: s.id, label: s.name })), [lists]);
-  const categoryOptions = useMemo(() => (lists?.categories ?? []).map((c) => ({ value: c.id, label: c.name })), [lists]);
-  const subcategoryOptions = useMemo(
-    () => new Map((lists?.categories ?? []).filter((c) => c.subcategories.length).map((c) => [c.id, c.subcategories.map((s) => ({ value: s.id, label: s.name }))])),
-    [lists],
-  );
-  const tagNameById = useMemo(() => new Map((lists?.tags ?? []).map((t) => [t.id, t.name])), [lists]);
-
-  const handleFile = (file: File) => {
-    previewMutation.mutate(file, {
-      onSuccess: ({ rows: read, ...rest }) => {
-        setLists(rest);
-        setRows(read.map(toReviewRow));
-      },
-    });
-  };
-
-  const handleTemplate = async () => {
-    setDownloading(true);
-    try {
-      await ticketBulkImportApi.downloadTemplate();
-    } catch (err) {
-      notifyError(err, "Couldn't download the template. Try again.");
-    } finally {
-      setDownloading(false);
-    }
-  };
-
-  const includedRows = rows.filter((r) => !r.excluded);
-  const unresolvedCount = includedRows.filter((r) => !isRowResolved(r, (id) => subcategoryOptions.has(id))).length;
-  const canPublish = includedRows.length > 0 && unresolvedCount === 0;
-
-  const updateRow = (rowIndex: number, patch: Partial<TicketReviewRow>) =>
-    setRows((prev) => prev.map((r) => (r.rowIndex === rowIndex ? { ...r, ...patch } : r)));
-
-  const handlePublish = () => publishMutation.mutate({ rows: includedRows.map(toApplyRow) }, { onSuccess: setSummary });
+const TicketImportDialog = ({ work, onClose }: { work: TicketImport; onClose: () => void }) => {
+  const { lists, rows, summary, pasted, setPasted, pastedFile, options, tagNameById, includedRows, unresolvedCount, canPublish, updateRow } = work;
+  const { assignee: assigneeOptions, department: departmentOptions, store: storeOptions, category: categoryOptions, subcategory: subcategoryOptions } = options;
 
   const ROUTE: Record<ReturnType<typeof routeOf>, (row: TicketReviewRow) => { title: string; by: string } | null> = {
     auto: (row) => ({ title: 'Auto', by: categoryOptions.find((c) => c.value === row.categoryId)?.label ?? 'category' }),
@@ -286,11 +245,11 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
 
   const reviewFooter = lists ? (
     <ImportFooter
-      onBack={() => setLists(null)}
-      label={`Create ${includedRows.length || ''} ${includedRows.length === 1 ? 'ticket' : 'tickets'}`}
-      onSubmit={handlePublish}
+      onBack={work.changeFile}
+      label={work.createLabel}
+      onSubmit={work.publish}
       disabled={!canPublish}
-      isPending={publishMutation.isPending}
+      isPending={work.isPublishing}
       blocker={canPublish ? null : blocker}
     />
   ) : undefined;
@@ -306,13 +265,13 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
     >
       {!lists && (
         <ImportUpload
-          onFile={handleFile}
-          reading={previewMutation.isPending}
+          onFile={work.readFile}
+          reading={work.isReading}
           columns={COLUMNS}
           note="The template has dropdown lists for category, team, person and priority."
           actions={(
-            <Button variant="outline" size="sm" onClick={() => void handleTemplate()} isLoading={downloading}>
-              {!downloading && <Download size={16} aria-hidden="true" />}
+            <Button variant="outline" size="sm" onClick={work.downloadTemplate} isLoading={work.downloading}>
+              {!work.downloading && <Download size={16} aria-hidden="true" />}
               Download template
             </Button>
           )}
@@ -325,8 +284,8 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
             onChange={setPasted}
             status={pasteStatus(pasted, pastedFile)}
             canRead={!!pastedFile}
-            reading={previewMutation.isPending}
-            onRead={() => pastedFile && handleFile(pastedFile)}
+            reading={work.isReading}
+            onRead={() => pastedFile && work.readFile(pastedFile)}
           />
         </ImportUpload>
       )}
@@ -337,7 +296,7 @@ export const TicketBulkImportModal = ({ onClose }: TicketBulkImportModalProps) =
             picked={includedRows.length}
             total={rows.length}
             issue={unresolvedCount > 0 ? { tone: 'fix', text: `${unresolvedCount} to fix` } : null}
-            onPickAll={(picked) => setRows((prev) => prev.map((r) => ({ ...r, excluded: !picked })))}
+            onPickAll={work.pickAll}
           />
           <ImportLegend />
           <ImportCards

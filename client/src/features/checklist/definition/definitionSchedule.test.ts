@@ -1,8 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
 import { noRunReason, scheduleFacts } from './definitionSchedule';
 
 const NOW = Date.parse('2026-12-23T06:00:00Z');
+
+// Dates show their year only when it is not the current one, so the clock must match NOW.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 const definition = (patch: Partial<ChecklistDefinition>): ChecklistDefinition => ({
   id: 'd1', name: 'Opening', description: null, storeIds: ['s1'], recurrence: 'DAILY', startDate: '2026-12-01T00:00:00.000Z',

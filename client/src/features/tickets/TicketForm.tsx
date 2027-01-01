@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { AlertCircle, Check, FileClock, Type, AlignLeft, Building2, Flag, Camera, Image as ImageIcon, Route, Clock, UserCheck, ShieldQuestion, ListTree, Lightbulb, X } from 'lucide-react';
 
 import { Button, Modal, Input, Combobox, ColorIconTile, DepartmentChip, IconChip, PriorityChip } from '../../components';
+import { useIsPhone } from '../../lib/useMediaQuery';
 import { cn } from '@/lib/utils';
 import { useConfirm } from '@/components/confirmDialog';
 import { leadsDepartment } from '../../lib/departmentHead';
@@ -31,6 +32,8 @@ import { DepartmentForm } from '../admin/department/DepartmentForm';
 import { AssignmentModeToggle } from './form/AssignmentModeToggle';
 import { DueDateField } from './form/DueDateField';
 import { FormField, StepHeading } from './form/FormField';
+import { missingTicketFields } from './form/missingTicketFields';
+import { PhoneNewTicket } from './phone/form/PhoneNewTicket';
 import { FormProgress } from './form/FormProgress';
 import { TicketPriorityChipPicker } from './form/TicketPriorityChipPicker';
 import { autoTitleFor } from './form/autoTitle';
@@ -55,8 +58,8 @@ const toTimeInput = (d: Date) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
 
 const SUGGEST_DELAY_MS = 400;
 
-const dueHint = (hours: number | null | undefined): string | undefined =>
-  hours ? `Due in ${hoursText(hours)}` : undefined;
+const dueHint = (hours: number | null | undefined, lead = 'Due in'): string | undefined =>
+  hours ? `${lead} ${hoursText(hours)}` : undefined;
 
 const FIELD_ORDER = ['categoryId', 'subcategoryId', 'departmentId', 'assigneeId', 'dueDate', 'dueTime', 'startDate', 'title', 'description'] as const;
 const anchorFor = (field: (typeof FIELD_ORDER)[number]) => (field === 'dueTime' || field === 'startDate' ? 'dueDate' : field);
@@ -70,6 +73,7 @@ interface TicketFormProps {
 
 export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFormProps) => {
   const { user } = useAuth();
+  const isPhone = useIsPhone();
   const navigate = useNavigate();
   const confirm = useConfirm();
   const isVerifier = user?.role === 'PC' || user?.role === 'ADMIN';
@@ -237,13 +241,14 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
       setValue('title', autoTitle.current, opts);
     }
     const currentDescription = getValues('description') ?? '';
-    if (!currentDescription.trim() || currentDescription === autoDescription.current) {
+    // On a phone the field asks "Where, and since when?" itself, so there is no template to clear.
+    if (!isPhone && (!currentDescription.trim() || currentDescription === autoDescription.current)) {
       autoDescription.current = `Problem: ${category.name}\nWhere: \nSince when: \nWho is affected: `;
       setValue('description', autoDescription.current, opts);
     }
     setValue('categoryId', category.id, opts);
     applyOverrides(category, keptSubcategory);
-  }, [getValues, setValue, applyOverrides]);
+  }, [getValues, setValue, applyOverrides, isPhone]);
 
   useEffect(() => {
     if (getValues('assignmentMode') !== 'AUTO' || getValues('categoryId')) return;
@@ -538,19 +543,19 @@ Who is affected: `;
         value: c.id,
         label: c.name,
         group: c.departmentId?.name || 'No department',
-        hint: dueHint(c.tatHours),
+        hint: dueHint(c.tatHours, isPhone ? 'Usually' : undefined),
         keywords: c.subcategories.filter((s) => s.isActive).map((s) => s.name),
-        lead: <ColorIconTile icon={categoryIconOf(c)} name={c.name} size="xs" />,
+        lead: <ColorIconTile icon={categoryIconOf(c)} name={c.name} size={isPhone ? 'md' : 'xs'} className={isPhone ? 'rounded-full' : undefined} />,
       }))
       .sort((a, b) => (a.group === 'No department' ? 1 : b.group === 'No department' ? -1 : a.group.localeCompare(b.group)) || a.label.localeCompare(b.label)),
-    [categories, categoryId],
+    [categories, categoryId, isPhone],
   );
 
   const subcategoryOptions = activeSubcategories.map((s) => ({
     value: s.id,
     label: s.name,
-    hint: dueHint(s.tatHours ?? selectedCategory?.tatHours ?? null),
-    lead: <ColorIconTile icon={categoryIconOf({ name: s.name })} name={s.name} size="xs" />,
+    hint: dueHint(s.tatHours ?? selectedCategory?.tatHours ?? null, isPhone ? 'Usually' : undefined),
+    lead: isPhone ? undefined : <ColorIconTile icon={categoryIconOf({ name: s.name })} name={s.name} size="xs" />,
   }));
 
   const categoryField = (label: string, hint: string | undefined, required: boolean) => (
@@ -740,6 +745,85 @@ Who is affected: `;
     />
   );
 
+  const creators = (
+    <>
+      {creating === 'category' && (
+        <CategoryForm
+          onClose={() => setCreating(null)}
+          onCreated={(created) => { setJustCreated(created); applyCategory(created); }}
+        />
+      )}
+      {creating === 'department' && (
+        <DepartmentForm
+          nested
+          onClose={() => setCreating(null)}
+          onCreated={(created) => setValue('departmentId', created.id, { shouldValidate: true, shouldDirty: true })}
+        />
+      )}
+    </>
+  );
+
+  if (isPhone) {
+    const auto = assignmentMode !== 'MANUAL';
+    const phoneWords = (text: string) => text.replace('subcategory', 'problem').replace('department', 'team');
+    const errorOf = (message: string | undefined) => message && phoneWords(message);
+    const personId = auto ? summaryPersonId : assigneeId;
+    const taker = ownScopeOnly || !personId ? null
+      : auto ? summaryPersonName.split(' ')[0] : assignableUsers?.find((u) => u.id === personId)?.firstName ?? null;
+    const next = taker ? `${taker} gets it` : 'anyone in the team can claim it';
+    const goesTo = targetDepartmentName ?? (auto ? summaryDepartmentName : undefined);
+    return (
+      <PhoneNewTicket
+        formRef={formRef}
+        control={control}
+        onSubmit={(e) => void handleSubmit(onSubmit, onInvalid)(e)}
+        isDraft={!!draft}
+        auto={auto}
+        onSwitch={() => switchMode(auto ? 'MANUAL' : 'AUTO')}
+        errors={{
+          title: errors.title?.message,
+          description: errors.description?.message,
+          categoryId: errorOf(errors.categoryId?.message),
+          subcategoryId: errorOf(errors.subcategoryId?.message),
+          departmentId: errorOf(errors.departmentId?.message),
+          dueDate: dueError,
+        }}
+        photos={{ list: photos, onAdd: addPhotos, onRemove: removePhoto }}
+        suggestion={suggestion && auto && !categoryId
+          ? { text: `${suggestion.entry.category.name}, ${suggestion.entry.subcategory.name}`, onUse: () => pickProblem(suggestion.entry.subcategory.id) }
+          : null}
+        category={{
+          value: categoryId ?? '',
+          options: categoryOptions,
+          hasProblems: (id) => hasActiveSubcategory(categoryIndex.byId.get(id)),
+          onChange: selectCategory,
+          onCreateNew: isVerifier ? () => setCreating('category') : undefined,
+        }}
+        problem={{ value: subcategoryId ?? '', options: subcategoryOptions, onChange: selectSubcategory }}
+        team={{
+          value: departmentId ?? '',
+          departments,
+          onChange: (id) => setValue('departmentId', id, { shouldValidate: validateOnChange, shouldDirty: true }),
+          onCreateNew: isVerifier ? () => setCreating('department') : undefined,
+        }}
+        person={ownScopeOnly ? null : { value: assigneeId ?? '', users: assignableUsers, isLoading: isLoadingAssignableUsers, onChange: pickPerson }}
+        due={{ value: due, onChange: setDue, placeholder: auto ? (summaryTatHours ? `Usual time, ${hoursText(summaryTatHours)}` : 'Usual time') : undefined }}
+        priority={{ value: priority, onChange: (v) => setValue('priority', v, { shouldDirty: true }) }}
+        labels={ownScopeOnly ? null : { tags: tags ?? [], ids: tagIds ?? [], onChange: (v) => setValue('tagIds', v, { shouldDirty: true }), canCreate: isVerifier }}
+        route={goesTo ? { to: goesTo, then: needsHeadOk ? `The head checks it first, then ${next}.` : `${next.charAt(0).toUpperCase()}${next.slice(1)}.` } : null}
+        missing={missingTicketFields({ title: titleText, description: descriptionText, assignmentMode, categoryId, subcategoryId, departmentId, dueDate, dueTime }, subcategoryRequired).map(phoneWords)}
+        tried={submitCount > 0}
+        failure={mutation.isError ? errorMessage(mutation.error, "Couldn't create the ticket. Try again.") : undefined}
+        busy={submitting ? 'create' : saveDraft.isPending ? 'draft' : null}
+        dirty={dirty}
+        onSaveDraft={() => void handleSaveDraft()}
+        onDiscard={discard}
+      >
+        {creators}
+      </PhoneNewTicket>
+    );
+  }
+
   return (
     <Modal
       open
@@ -831,19 +915,7 @@ Who is affected: `;
         )}
       </form>
 
-      {creating === 'category' && (
-        <CategoryForm
-          onClose={() => setCreating(null)}
-          onCreated={(created) => { setJustCreated(created); applyCategory(created); }}
-        />
-      )}
-      {creating === 'department' && (
-        <DepartmentForm
-          nested
-          onClose={() => setCreating(null)}
-          onCreated={(created) => setValue('departmentId', created.id, { shouldValidate: true, shouldDirty: true })}
-        />
-      )}
+      {creators}
     </Modal>
   );
 };

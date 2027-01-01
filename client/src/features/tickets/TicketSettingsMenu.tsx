@@ -34,7 +34,7 @@ const SCOPE_ICON: Record<ScopeFilter, LucideIcon> = {
 const STATUS_ORDER: Ticket['status'][] = ['OPEN', 'IN_PROGRESS', 'ON_HOLD', 'PENDING_APPROVAL', 'CLOSED'];
 const PRIORITY_ORDER: Ticket['priority'][] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 
-interface TicketSettingsMenuProps {
+export interface TicketSettingsMenuProps {
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
   organizer: ReturnType<typeof useTicketOrganizer>;

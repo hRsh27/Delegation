@@ -47,13 +47,16 @@ interface EditorProps {
   value: string;
   onSave: (val: string) => Promise<unknown>;
   onDirtyChange: (dirty: boolean) => void;
+  /** Shorter text is not saved, and the field says so. */
+  minLength?: number;
 }
 
-export const TitleEditor = ({ value, onSave, onDirtyChange, isViewMode, phone = false }: EditorProps & { isViewMode: boolean; phone?: boolean }) => {
+export const TitleEditor = ({ value, onSave, onDirtyChange, isViewMode, phone = false, minLength = 1 }: EditorProps & { isViewMode: boolean; phone?: boolean }) => {
   const { text, setText, state, commit, dirty } = useAutoSavedText(value, onSave);
   const [emptyError, setEmptyError] = useState(false);
+  const [tooShort, setTooShort] = useState(false);
   const ref = useAutoGrow(text);
-  const onChange = (e: ChangeEvent<HTMLTextAreaElement>) => { setText(e.target.value); if (emptyError) setEmptyError(false); };
+  const onChange = (e: ChangeEvent<HTMLTextAreaElement>) => { setText(e.target.value); if (emptyError) setEmptyError(false); if (tooShort) setTooShort(false); };
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
   if (isViewMode) {
@@ -68,6 +71,7 @@ export const TitleEditor = ({ value, onSave, onDirtyChange, isViewMode, phone = 
       return;
     }
     setEmptyError(false);
+    if (trimmed !== value && trimmed.length < minLength) { setTooShort(true); return; }
     if (trimmed !== value || state === 'error') commit(trimmed);
     else if (text !== value) setText(value);
   };
@@ -81,7 +85,7 @@ export const TitleEditor = ({ value, onSave, onDirtyChange, isViewMode, phone = 
         onChange={onChange}
         onBlur={handleBlur}
         placeholder="What needs to be done?"
-        error={emptyError ? "Title can't be empty" : state === 'error' && <NotSaved onRetry={() => commit(text.trim())} />}
+        error={emptyError ? "Title can't be empty" : tooShort ? `Use at least ${minLength} characters` : state === 'error' && <NotSaved onRetry={() => commit(text.trim())} />}
       />
     );
   }
@@ -106,21 +110,26 @@ export const TitleEditor = ({ value, onSave, onDirtyChange, isViewMode, phone = 
   );
 };
 
-export const DescriptionEditor = ({ value, onSave, onDirtyChange, phone = false }: EditorProps & { phone?: boolean }) => {
+export const DescriptionEditor = ({ value, onSave, onDirtyChange, phone = false, minLength = 0 }: EditorProps & { phone?: boolean }) => {
   const { text, setText, state, commit, dirty } = useAutoSavedText(value, onSave);
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
-  const onBlur = () => { if (text !== value || state === 'error') commit(text); };
+  const [tooShort, setTooShort] = useState(false);
+  const onBlur = () => {
+    if (text === value && state !== 'error') return;
+    if (text.trim().length < minLength) setTooShort(true);
+    else commit(text);
+  };
 
   if (phone) {
     return (
       <PhoneTextField
         label="Details"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => { setText(e.target.value); setTooShort(false); }}
         onBlur={onBlur}
         placeholder="Add more detail"
-        error={state === 'error' && <NotSaved onRetry={() => commit(text)} />}
+        error={tooShort ? `Use at least ${minLength} characters` : state === 'error' && <NotSaved onRetry={() => commit(text)} />}
       />
     );
   }

@@ -1,16 +1,7 @@
 import { useState } from 'react';
 import { Clock } from 'lucide-react';
 import { Input, ToggleChip } from '../../../components';
-
-const PRESETS = [
-  { hours: 4, label: '4 hours' },
-  { hours: 8, label: '8 hours' },
-  { hours: 24, label: '1 day' },
-  { hours: 48, label: '2 days' },
-  { hours: 72, label: '3 days' },
-] as const;
-
-const MAX_HOURS = 24 * 90;
+import { MAX_TAT_HOURS, TAT_PRESETS } from './tatPresets';
 
 interface TatHoursPickerProps {
   value: number | null;
@@ -20,10 +11,10 @@ interface TatHoursPickerProps {
 }
 
 export const TatHoursPicker = ({ value, onChange, disabled, hint }: TatHoursPickerProps) => {
-  const isPreset = value !== null && PRESETS.some((p) => p.hours === value);
+  const isPreset = value !== null && TAT_PRESETS.some((p) => p.hours === value);
   const [typed, setTyped] = useState(value !== null && !isPreset ? String(value) : '');
   const typedNumber = Number(typed);
-  const typedInvalid = typed !== '' && (!/^[0-9]+$/.test(typed) || typedNumber < 1 || typedNumber > MAX_HOURS);
+  const typedInvalid = typed !== '' && (!/^[0-9]+$/.test(typed) || typedNumber < 1 || typedNumber > MAX_TAT_HOURS);
 
   return (
     <div className="flex flex-col gap-2">
@@ -32,7 +23,7 @@ export const TatHoursPicker = ({ value, onChange, disabled, hint }: TatHoursPick
         Time to finish
       </span>
       <div role="radiogroup" aria-label="Time to finish" className="flex flex-wrap gap-1.5">
-        {PRESETS.map((p) => (
+        {TAT_PRESETS.map((p) => (
           <ToggleChip
             key={p.hours}
             on={value === p.hours}
@@ -50,12 +41,12 @@ export const TatHoursPicker = ({ value, onChange, disabled, hint }: TatHoursPick
         value={typed}
         disabled={disabled}
         suffix={<span className="t-meta text-text-light">hours</span>}
-        error={typedInvalid ? `Enter whole hours, 1 to ${MAX_HOURS}` : undefined}
+        error={typedInvalid ? `Enter whole hours, 1 to ${MAX_TAT_HOURS}` : undefined}
         onChange={(e) => {
           const next = e.target.value.trim();
           setTyped(next);
           const n = Number(next);
-          onChange(/^[0-9]+$/.test(next) && n >= 1 && n <= MAX_HOURS ? n : null);
+          onChange(/^[0-9]+$/.test(next) && n >= 1 && n <= MAX_TAT_HOURS ? n : null);
         }}
       />
       {hint && <span className="t-meta text-text-muted">{hint}</span>}
