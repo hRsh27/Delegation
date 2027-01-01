@@ -1,4 +1,3 @@
-import { BriefcaseBusiness } from 'lucide-react';
 import { Modal, ToggleChip } from '../../../components';
 import type { AdminUser } from '../../../api/admin';
 import { useOccupationNames } from '../department/useOccupationNames';
@@ -23,7 +22,6 @@ export const OccupationDialog = ({ user, choices, onPick, onClose }: OccupationD
       open
       onClose={onClose}
       size="md"
-      icon={<BriefcaseBusiness className="size-5" />}
       title={`What does ${fullName(user)} do?`}
       description="Tap one to save it."
     >

@@ -11,6 +11,7 @@ import { MAX_TAT_HOURS, TAT_PRESETS } from '../claim/tatPresets';
 import { tatText, wholeHours } from '../claim/ticketClaim';
 import { useAssignableUsersQuery } from '../hook';
 import { usePeopleOptions } from './usePeopleOptions';
+import { ROW_GROUP_CLASS } from '../../../components/form';
 
 interface PhoneApproveTicketProps {
   ticket: Ticket;
@@ -48,15 +49,8 @@ export const PhoneApproveTicket = ({ ticket, assignedToMe, isPending, onCancel, 
       onClose={() => { if (!isPending) onCancel(); }}
       title="How long may it take?"
       description={`${asked ? `${raiser} asked for ${tatText(asked)}. ` : ''}The time starts when it is claimed.`}
-      closeButtonClassName="sr-only focus-visible:not-sr-only"
-      headerClassName="border-b-0 pb-2"
-      bodyClassName="gap-3 px-0 py-0"
-      footerClassName="border-t-0"
       footer={(
-        <Button
-          size="lg"
-          variant="success"
-          className="w-full font-display"
+        <Button variant="success"
           disabled={!tatHours}
           isLoading={isPending}
           onClick={() => { if (tatHours) { haptic('tap'); onConfirm({ tatHours, assigneeId: pickedId || undefined }); } }}
@@ -65,7 +59,7 @@ export const PhoneApproveTicket = ({ ticket, assignedToMe, isPending, onCancel, 
         </Button>
       )}
     >
-      <div className="flex flex-col gap-2 px-5">
+      <div className="flex flex-col gap-2">
         <div role="radiogroup" aria-label="Time to finish" className="grid grid-cols-3 gap-2">
           {[...TAT_PRESETS, { hours: null, label: 'Other' }].map(({ hours, label }) => {
             const on = hours === null ? other : !other && preset === hours;
@@ -101,10 +95,10 @@ export const PhoneApproveTicket = ({ ticket, assignedToMe, isPending, onCancel, 
         )}
         {assignedToMe && <p className="t-meta font-medium text-warning">This ticket is assigned to you. If you approve it, PC can see that you approved your own work.</p>}
       </div>
-      <div className="flex flex-col pl-5">
+      <div className={ROW_GROUP_CLASS}>
         <PhoneFormRow
           label="Who does it"
-          className="border-b border-border/50 pr-5 text-base [&>span:first-child]:text-text"
+          className="text-base [&>span:first-child]:text-text"
           disabled={isPending}
           placeholder="Anyone in the team"
           value={picked?.label ?? given}

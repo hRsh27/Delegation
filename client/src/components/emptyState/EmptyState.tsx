@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '../button';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface EmptyStateAction {
   label: string;
@@ -43,7 +45,7 @@ export const EmptyState = ({ icon: Icon, title, description, tone = 'neutral', a
   }
 
   return (
-    <div className={`flex flex-col items-center justify-center py-10 px-5 text-center bg-surface rounded-2xl border border-border sm:py-14 sm:px-6 ${className}`}>
+    <div className={cn(CARD_CLASS, 'flex flex-col items-center justify-center py-10 px-5 text-center sm:py-14 sm:px-6', className)}>
       <Icon size={24} strokeWidth={1.5} className={`mb-3 ${TONE_ICON_CLASS[tone]}`} aria-hidden="true" />
       <h3 className="t-card font-display font-semibold text-text">{title}</h3>
       {description && (

@@ -1,21 +1,18 @@
 import { useState, type ReactNode } from 'react';
 import { CreateButton } from '../../../components/createButton';
 import { AppliedFilters, Fab, SlidingTabs, type FabAction } from '../../../components';
+import { BriefcaseBusiness, Building2, Crown, FileSpreadsheet, LayoutGrid, List as ListIcon, MailCheck, MapPinOff, Plus, ShieldCheck, Store, Table2, Upload, UserCheck, type LucideIcon } from 'lucide-react';
 import {
-  ArrowDownAZ, ArrowUpDown, BriefcaseBusiness, Building2, Clock, Crown, LayoutGrid, MapPinOff, ShieldCheck, Store, Table2,
-  UserCheck, Activity, Upload, FileSpreadsheet, Layers, MailCheck, List as ListIcon, Plus, Eye, Download, type LucideIcon,
-} from 'lucide-react';
-import {
-  Button,
-  Combobox,
-  SearchField,
-  ViewToggle,
-  type ComboboxOption,
-  type EntityStatusFilterValue,
-  type ViewTab,
+Button,
+Combobox,
+SearchField,
+ViewToggle,
+type ComboboxOption,
+type EntityStatusFilterValue,
+type ViewTab,
 } from '../../../components';
 import {
-  OptionsSheet, OptionSection, OptionSelect, ChoiceChip, ChoiceIcon, ChoiceWrap, ChoiceClear,
+OptionsSheet,OptionSection,OptionSelect,ChoiceChip,ChoiceWrap,ChoiceClear
 } from '../../../components/optionsSheet';
 import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { OrgStatusSection } from '../directory/OrgToolbar';
@@ -56,8 +53,6 @@ const VIEW_TABS: ViewTab<UserView>[] = [
 
 type PhoneView = Extract<UserView, 'cards' | 'group'>;
 const PHONE_VIEW_LABEL: Record<PhoneView, string> = { group: 'By store', cards: 'Everyone' };
-const PHONE_VIEW_ICON: Record<PhoneView, LucideIcon> = { group: Store, cards: ListIcon };
-
 const SORT_LABEL: Record<UserSortKey, string> = {
   name: 'Name',
   role: 'Role',
@@ -68,23 +63,13 @@ const SORT_LABEL: Record<UserSortKey, string> = {
   lastActive: 'Last active',
 };
 
-const SORT_ICON: Record<UserSortKey, LucideIcon> = {
-  name: ArrowDownAZ,
-  role: ShieldCheck,
-  department: Building2,
-  store: Store,
-  status: UserCheck,
-  newest: Clock,
-  lastActive: Activity,
-};
-
 type FlagKey = 'heads' | 'noDepartment' | 'noStore' | 'invited';
 
-const QUICK_FILTERS: { key: FlagKey; label: string; icon: LucideIcon; tone: string; clears?: 'department' | 'store' }[] = [
-  { key: 'heads', label: 'Department heads', icon: Crown, tone: 'bg-primary-700' },
-  { key: 'noDepartment', label: 'No department', icon: MapPinOff, tone: 'bg-primary-600', clears: 'department' },
-  { key: 'noStore', label: 'No store', icon: MapPinOff, tone: 'bg-primary-600', clears: 'store' },
-  { key: 'invited', label: 'Not signed in yet', icon: MailCheck, tone: 'bg-primary-600' },
+const QUICK_FILTERS: { key: FlagKey; label: string; icon: LucideIcon; clears?: 'department' | 'store' }[] = [
+  { key: 'heads', label: 'Department heads', icon: Crown },
+  { key: 'noDepartment', label: 'No department', icon: MapPinOff, clears: 'department' },
+  { key: 'noStore', label: 'No store', icon: MapPinOff, clears: 'store' },
+  { key: 'invited', label: 'Not signed in yet', icon: MailCheck },
 ];
 
 const STATUS_TABS: { value: EntityStatusFilterValue; label: string; shortLabel?: string; count: keyof UserToolbarProps['counts'] }[] = [
@@ -167,18 +152,18 @@ export const UserToolbar = ({
         >
           {phone && (
             <>
-              <OptionSection icon={Eye} label="View">
-                <OptionSelect labels={PHONE_VIEW_LABEL} icons={PHONE_VIEW_ICON} value={view === 'group' ? 'group' : 'cards'} onChange={onView} />
+              <OptionSection label="View">
+                <OptionSelect labels={PHONE_VIEW_LABEL} value={view === 'group' ? 'group' : 'cards'} onChange={onView} />
               </OptionSection>
               <OrgStatusSection value={filters.status} onChange={(status) => onFilters({ status })} counts={counts} />
             </>
           )}
 
-          <OptionSection icon={ArrowUpDown} label="Sort by">
-            <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={sort} onChange={onSort} />
+          <OptionSection label="Sort by">
+            <OptionSelect labels={SORT_LABEL} value={sort} onChange={onSort} />
           </OptionSection>
 
-          <OptionSection icon={ShieldCheck} label="Role" aside={!!filters.role && <ChoiceClear onClick={() => onFilters({ role: '' })} />}>
+          <OptionSection label="Role" aside={!!filters.role && <ChoiceClear onClick={() => onFilters({ role: '' })} />}>
             <ChoiceWrap>
               {ROLE_ORDER.map((r) => (
                 <ChoiceChip
@@ -192,8 +177,8 @@ export const UserToolbar = ({
             </ChoiceWrap>
           </OptionSection>
 
-          {places.map(({ key, flag, label, icon, options }) => options.length > 0 && (
-            <OptionSection key={key} icon={icon} label={label}>
+          {places.map(({ key, flag, label, options }) => options.length > 0 && (
+            <OptionSection key={key} label={label}>
               <Combobox
                 id={`user-filter-${key}`}
                 label={label}
@@ -206,9 +191,9 @@ export const UserToolbar = ({
             </OptionSection>
           ))}
 
-          <OptionSection icon={Layers} label="Quick filters">
+          <OptionSection label="Quick filters">
             <ChoiceWrap>
-              {QUICK_FILTERS.map(({ key, label, icon, tone, clears }) => (
+              {QUICK_FILTERS.map(({ key, label, clears }) => (
                 <ChoiceChip
                   key={key}
                   active={filters[key]}
@@ -220,7 +205,7 @@ export const UserToolbar = ({
             </ChoiceWrap>
           </OptionSection>
           {phone && exportMenu && (
-            <OptionSection icon={Download} label="Export">
+            <OptionSection label="Export">
               {exportMenu}
             </OptionSection>
           )}

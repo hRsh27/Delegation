@@ -7,12 +7,13 @@ import { AssigneeField } from '../../../assignees/AssigneeField';
 import { LabelsDropdown } from '../../../tags/LabelsDropdown';
 import { useTagsQuery } from '../../../tags/hook';
 import { PhoneDueRow } from '../../../tasks/phone/form/PhoneDueRow';
-import { PhoneFormGroup, PhoneFormRow } from '../../../tasks/phone/form/PhoneFormRow';
+import { PhoneFormRow } from '../../../tasks/phone/form/PhoneFormRow';
 import { LabelsValue, PeopleValue } from '../../../tasks/phone/form/PhoneFormValues';
 import { DescriptionEditor, TitleEditor } from '../../../tasks/TaskTextEditors';
 import { TicketPriorityChipPicker } from '../../form/TicketPriorityChipPicker';
 import { hoursUntil, ticketTat } from '../../ticketDisplay';
 import { assigneeNameOf, type NameOf } from '../phoneTicketDisplay';
+import { RowGroup } from '../../../../components/form';
 
 interface PhoneTicketEditProps {
   ticket: Ticket;
@@ -48,12 +49,12 @@ export const PhoneTicketEdit = ({ ticket, canChangeDue, canChangePriority, canAs
 
   return (
     <div className="flex flex-col gap-3 p-3">
-      <PhoneFormGroup>
+      <RowGroup>
         <TitleEditor phone minLength={5} value={ticket.title} isViewMode={false} onSave={(title) => onSave({ title })} onDirtyChange={onTitleDirty} />
         <DescriptionEditor phone minLength={10} value={ticket.description ?? ''} onSave={(description) => onSave({ description: description.trim() })} onDirtyChange={onDescriptionDirty} />
-      </PhoneFormGroup>
+      </RowGroup>
 
-      <PhoneFormGroup>
+      <RowGroup>
         {canAssign && (
           <AssigneeField
             single
@@ -77,7 +78,6 @@ export const PhoneTicketEdit = ({ ticket, canChangeDue, canChangePriority, canAs
           />
         )}
         <LabelsDropdown
-          plain
           tags={known}
           selectedIds={current.map((t) => t.id)}
           lockedIds={lockedIds}
@@ -85,15 +85,15 @@ export const PhoneTicketEdit = ({ ticket, canChangeDue, canChangePriority, canAs
           canCreate={canCreateLabels}
           trigger={<PhoneFormRow label="Labels" placeholder="None" value={current.length > 0 && <LabelsValue tags={current} />} />}
         />
-      </PhoneFormGroup>
+      </RowGroup>
 
       {canChangePriority && (
-        <PhoneFormGroup>
+        <RowGroup>
           <div className="flex flex-col gap-2 pt-3 pr-4 pb-4">
             <span className="text-sm text-text-muted">Priority</span>
             <TicketPriorityChipPicker oneLine value={ticket.priority} onChange={(priority) => save({ priority })} />
           </div>
-        </PhoneFormGroup>
+        </RowGroup>
       )}
       {canChangeDue && <p className="px-1 text-sm text-text-muted">Changing the due time restarts the clock and clears the late mark.</p>}
     </div>

@@ -8,6 +8,7 @@ import { OccupationTag } from './UserBits';
 import { UserActionsMenu, type UserActionHandlers } from './UserActionsMenu';
 import { deactivatedLabel, fullName, type DepartmentNameOf } from './userDisplay';
 import { useCustomRoleNames } from '../customRoles/useCustomRoleNames';
+import { CARD_CLASS } from '@/components/card';
 
 interface UserRowsProps extends UserActionHandlers {
   users: readonly AdminUser[];
@@ -32,7 +33,7 @@ export const UserRows = memo(({ users, departmentNameOf, storeNames, presenceByI
       return (
         <li
           key={user.id}
-          className={cn('flex items-center gap-3 rounded-lg border border-border/60 bg-surface p-2.5 sm:px-3', !user.isActive && 'bg-surface-hover/30', busyId === user.id && 'pointer-events-none opacity-50')}
+          className={cn(CARD_CLASS, 'flex items-center gap-3 p-2.5 sm:px-3', !user.isActive && 'bg-surface-hover/30', busyId === user.id && 'pointer-events-none opacity-50')}
         >
           <Avatar name={name} src={resolveAvatarUrl(user.avatarUrl)} size="md" online={presence?.online} />
           <div className="flex min-w-0 flex-1 flex-col gap-1">

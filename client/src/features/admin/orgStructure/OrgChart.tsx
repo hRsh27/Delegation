@@ -10,6 +10,7 @@ import { ReportsTo } from '../../departments/ReportsTo';
 import { fullName, isDepartmentHead } from './orgStructureDisplay';
 import type { DepartmentBranch, PersonNode, StoreBranch } from './peopleTree';
 import './orgChart.css';
+import { CARD_CLASS } from '@/components/card';
 
 export type ChartEntry =
   | { kind: 'org'; key: string; name: string; storeCount: number; people: number; children: ChartEntry[] }
@@ -30,7 +31,7 @@ export interface ChartContext {
 }
 
 /** Every node is the same width so stacked teams line up in clean columns. */
-const NODE = 'oc-node relative flex w-52 flex-col gap-2 rounded-xl border bg-surface p-3 text-left';
+const NODE = `${CARD_CLASS} oc-node relative flex w-52 flex-col gap-2 border border-transparent p-3 text-left`;
 const NODE_BUTTON = 'cursor-pointer outline-none transition-[border-color,transform,scale] duration-150 ease-out hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]';
 
 const Meta = ({ children }: { children: ReactNode }) => (

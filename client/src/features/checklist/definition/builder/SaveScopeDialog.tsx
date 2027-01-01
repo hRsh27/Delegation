@@ -147,12 +147,12 @@ export const SaveScopeDialog = ({ open, onClose, changes, recurrence, siblings, 
       size="lg"
       title="Where should this change apply?"
       footer={
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:justify-end">
-          <Button variant="outline" onClick={onClose}>Keep editing</Button>
-          <Button onClick={() => onSave(chosen)} disabled={nothingPicked} className="tabular-nums">
+        <>
+<Button variant="outline" onClick={onClose}>Keep editing</Button>
+<Button onClick={() => onSave(chosen)} disabled={nothingPicked}>
             {chosen.length ? `Save on ${plural(chosen.length + 1, 'checklist')}` : 'Save'}
           </Button>
-        </div>
+</>
       }
     >
       <div className="flex flex-col gap-4">

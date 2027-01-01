@@ -18,10 +18,11 @@ import { PHONE_PAGE_TINT } from '../phoneTaskDisplay';
 import { PhoneDueRow } from './PhoneDueRow';
 import { PhoneFormHeader } from './PhoneFormHeader';
 import { PhoneFormPriority } from './PhoneFormPriority';
-import { PhoneFormGroup, PhoneFormRow } from './PhoneFormRow';
+import { PhoneFormRow } from './PhoneFormRow';
 import { LabelsValue, PeopleValue, TeamsValue } from './PhoneFormValues';
 import { PhoneRepeatRow } from './PhoneRepeatRow';
 import { PhoneTextField } from './PhoneTextField';
+import { RowGroup } from '../../../../components/form';
 
 interface PhoneNewTaskProps {
   control: Control<TaskFields>;
@@ -73,7 +74,7 @@ export const PhoneNewTask = ({
         showCloseButton={false}
         data-full-page
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
-        className={cn(DETAIL_SHEET_CLASS, 'max-sm:border-l-0')}
+        className={DETAIL_SHEET_CLASS}
       >
         <PhoneFormHeader title="New delegation" description="Give someone a piece of work" leave="close" onLeave={() => { if (!isBusy) onLeave(); }} />
 
@@ -84,7 +85,7 @@ export const PhoneNewTask = ({
           onSubmit={onSubmit}
           className={cn('flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3', PHONE_PAGE_TINT)}
         >
-          <PhoneFormGroup className="shrink-0">
+          <RowGroup className="shrink-0">
             <Controller
               control={control}
               name="title"
@@ -103,9 +104,9 @@ export const PhoneNewTask = ({
               <div className="-ml-3.5 [&>div]:flex-row-reverse [&>div]:justify-end"><AttachFilesToolbar onFiles={files.onAdd} disabled={isBusy} /></div>
               {files.list.length > 0 && <div className="pb-2"><StagedFileChips files={files.list} onRemove={files.onRemove} /></div>}
             </div>
-          </PhoneFormGroup>
+          </RowGroup>
 
-          <PhoneFormGroup className="shrink-0">
+          <RowGroup className="shrink-0">
             <div id={team.fieldId}>
               <Controller
                 control={control}
@@ -142,7 +143,7 @@ export const PhoneNewTask = ({
             )}
             <PhoneDueRow value={due.value} onChange={due.onChange} minDate={new Date()} disabled={isBusy} />
             <PhoneRepeatRow {...repeat} />
-          </PhoneFormGroup>
+          </RowGroup>
 
           {approvalNote && (
             <p role="status" className="flex items-start gap-1.5 px-1 text-sm text-text-secondary">
@@ -156,16 +157,15 @@ export const PhoneNewTask = ({
           </div>
 
           {canPickLabels && (
-            <PhoneFormGroup className="shrink-0">
+            <RowGroup className="shrink-0">
               <LabelsDropdown
-                plain
                 tags={labels.tags}
                 selectedIds={labels.ids}
                 onChange={labels.onChange}
                 canCreate={labels.canCreate}
                 trigger={<PhoneFormRow label="Labels" placeholder="None" disabled={isBusy} value={labels.ids.length > 0 && <LabelsValue tags={labels.ids.flatMap((id) => labels.tags.find((t) => t.id === id) ?? [])} />} />}
               />
-            </PhoneFormGroup>
+            </RowGroup>
           )}
         </form>
 

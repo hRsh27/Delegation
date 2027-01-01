@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Check, ChevronRight, ClipboardCheck, ListChecks, Shirt, UserRoundPen, Users, type LucideIcon } from 'lucide-react';
+import { Check, ChevronRight, ClipboardCheck, ListChecks, UserRoundPen, Users, type LucideIcon } from 'lucide-react';
 import { Avatar, Button, IconChip, Modal, PersonFacts } from '../../../components';
 import { avatarColorClass } from '../../../lib/avatarColors';
 import type { DressTypeOverview } from '../../../api/dressTypes';
@@ -28,11 +28,9 @@ export const DressTypeDetailsDialog = ({ type, onEditPeople, onClose }: { type: 
     <Modal
       open
       onClose={onClose}
-      icon={<Shirt size={20} aria-hidden />}
       title={name}
       description={[wearerText(type), source === 'AUDIT' ? 'From your uniform audit' : 'Added by hand', offText(type)].filter(Boolean).join(' · ')}
       size="lg"
-      bodyClassName="gap-5"
     >
       <Section icon={ListChecks} title="What to check" subtitle={items.length > 0 ? `${items.length} ${items.length === 1 ? 'item' : 'items'}, ticked for each person` : 'No list yet. Add one on a question of an audit.'}>
         {items.length > 0 && (

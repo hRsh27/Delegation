@@ -66,7 +66,7 @@ export const HolidayForm = ({ holiday, taken, today, usualDepartmentIds, onClose
     setChecking(true);
     try {
       const description = holidayClearsText(await previewHolidayClears(started, openDepartmentIds));
-      return !description || await confirm({ title: `Save ${title}?`, description, confirmLabel: 'Save holiday', cancelLabel: 'Go back', variant: 'danger', plain: true });
+      return !description || await confirm({ title: `Save ${title}?`, description, confirmLabel: 'Save holiday', cancelLabel: 'Go back', variant: 'danger' });
     } catch {
       toast.error("Couldn't check that date. Try again.");
       return false;

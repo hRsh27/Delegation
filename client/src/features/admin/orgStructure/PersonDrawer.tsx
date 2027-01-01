@@ -1,12 +1,10 @@
-import { useRef, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowUpRight, ClipboardList, Network, Repeat, Store, Ticket, UserRound, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { SheetGrabHandle } from '@/components/sheetGrabHandle';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../../../components/ui/sheet';
+import { SidePanel } from '../../../components/sidePanel';
 import { Avatar, Combobox, DepartmentChip, IconChip, InlineError, PresenceChip, RoleChip, SelectDropdown, Skeleton, StoreChip } from '../../../components';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
-import { useIsMobile } from '../../../lib/useMediaQuery';
 import { departmentOptions } from '../../departments/departmentOptions';
 import { occupationOptions } from '../../departments/occupations';
 import { OccupationTag } from '../users/UserBits';
@@ -18,6 +16,7 @@ import { useIsReadOnlyViewer } from '../../owner/useReadOnlyViewer';
 import { fullName } from './orgStructureDisplay';
 import type { PeopleTree, PersonNode } from './peopleTree';
 import { useCustomRoleNames } from '../customRoles/useCustomRoleNames';
+import { CARD_CLASS, CARD_PAD_CLASS } from '@/components/card';
 
 const NONE = '';
 const MAX_ROWS = 5;
@@ -34,7 +33,7 @@ interface PersonDrawerProps {
 }
 
 const Section = ({ icon: Icon, title, aside, children }: { icon: LucideIcon; title: string; aside?: ReactNode; children: ReactNode }) => (
-  <section aria-label={title} className="flex flex-col gap-3 border-b border-border/60 px-4 py-4 last:border-b-0 sm:px-6">
+  <section aria-label={title} className={cn(CARD_CLASS, CARD_PAD_CLASS, 'flex flex-col gap-3')}>
     <h3 className="flex items-center gap-2 t-card font-display font-bold text-text">
       <Icon className="size-4 text-text-muted" aria-hidden />
       <span className="min-w-0 flex-1">{title}</span>
@@ -48,7 +47,7 @@ const PersonButton = ({ node, onOpen, hint }: { node: PersonNode; onOpen: (id: s
   <button
     type="button"
     onClick={() => onOpen(node.id)}
-    className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border/60 bg-surface px-3 py-2 text-left outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]"
+    className={cn(CARD_CLASS, 'flex min-h-11 w-full cursor-pointer items-center gap-3 border border-transparent px-3 py-2 text-left outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]')}
   >
     <Avatar name={fullName(node.user)} src={resolveAvatarUrl(node.user.avatarUrl)} size="sm" />
     <span className="min-w-0 flex-1 truncate t-card font-display font-semibold text-text">{fullName(node.user)}</span>
@@ -59,7 +58,7 @@ const PersonButton = ({ node, onOpen, hint }: { node: PersonNode; onOpen: (id: s
 const WorkRow = ({ to, title, meta, tone }: { to: string; title: string; meta: string; tone?: 'danger' }) => (
   <Link
     to={to}
-    className="flex min-h-11 items-center gap-2 rounded-xl border border-border/60 bg-surface px-3 py-2 outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]"
+    className={cn(CARD_CLASS, 'flex min-h-11 items-center gap-2 border border-transparent px-3 py-2 outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985]')}
   >
     <span className="min-w-0 flex-1 truncate t-card font-display font-semibold text-text">{title}</span>
     <span className={cn('shrink-0 t-meta font-display font-semibold', tone === 'danger' ? 'text-danger' : 'text-text-muted')}>{meta}</span>
@@ -68,8 +67,6 @@ const WorkRow = ({ to, title, meta, tone }: { to: string; title: string; meta: s
 );
 
 export const PersonDrawer = ({ userId, tree, stores, departments, online, onClose, onOpenUser }: PersonDrawerProps) => {
-  const isMobile = useIsMobile();
-  const contentRef = useRef<HTMLDivElement>(null);
   const readOnly = useIsReadOnlyViewer();
   const node = userId ? tree.userNodes.get(userId) : undefined;
   const user = node?.user;
@@ -104,34 +101,26 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
   const department = departments.find((x) => x.id === user?.departmentId)?.name;
 
   return (
-    <Sheet open={!!userId} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <SheetContent
-        ref={contentRef}
-        side={isMobile ? 'bottom' : 'right'}
-        showCloseButton={!isMobile}
-        className={cn('flex gap-0 overflow-clip p-0 font-sans shadow-none', isMobile ? 'max-h-[92dvh] rounded-t-2xl' : 'h-full w-full sm:max-w-[480px]')}
-      >
-        <SheetTitle className="sr-only">{name}</SheetTitle>
-        <SheetDescription className="sr-only">Reporting line, store and department, and open work for this person.</SheetDescription>
-        {isMobile && <SheetGrabHandle targetRef={contentRef} onClose={onClose} />}
-
-        {user ? (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-            <header className="flex items-start gap-3 border-b border-border/60 px-4 pb-4 pt-4 sm:px-6 sm:pr-16 sm:pt-6">
-              <Avatar name={name} src={resolveAvatarUrl(user.avatarUrl)} size="lg" online={online.has(user.id)} />
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <p className="line-clamp-2 break-words t-section font-display font-bold leading-tight text-text">{name}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  <RoleChip role={user.role} label={user.customRoleId ? customRoleNames.get(user.customRoleId) : undefined} />
-                  {store && <StoreChip name={store} />}
-                  {department && <DepartmentChip name={department} />}
-                  <OccupationTag id={user.occupationId} />
-                  <PresenceChip online={online.has(user.id)} text="" deactivated={!user.isActive} />
-                </div>
-                <p className="truncate t-meta text-text-muted">{user.email}</p>
-              </div>
-            </header>
-
+    <SidePanel
+      open={!!userId}
+      onClose={onClose}
+      title={name}
+      description={user?.email}
+      lead={user && (
+        <div className="flex flex-col items-center gap-2">
+          <Avatar name={name} src={resolveAvatarUrl(user.avatarUrl)} size="lg" online={online.has(user.id)} />
+          <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
+            <RoleChip role={user.role} label={user.customRoleId ? customRoleNames.get(user.customRoleId) : undefined} />
+            {store && <StoreChip name={store} />}
+            {department && <DepartmentChip name={department} />}
+            <OccupationTag id={user.occupationId} />
+            <PresenceChip online={online.has(user.id)} text="" deactivated={!user.isActive} />
+          </div>
+        </div>
+      )}
+    >
+      {user && (
+        <>
             <Section icon={Network} title="Reporting line" aside={node && node.reports.length > 0 ? <IconChip icon={false} label={`${node.reports.length} direct`} /> : undefined}>
               {chain.length === 0 && (!node || node.reports.length === 0) && <p className="t-meta font-display text-text-muted">Reports to nobody in this department and has no direct reports.</p>}
               {chain.length > 0 && (
@@ -198,7 +187,7 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
               ) : <p className="t-meta font-display text-text-muted">{detail.isPending ? 'Loading' : 'No open delegations.'}</p>}
             </Section>
 
-            <div className="flex px-4 py-4 sm:px-6">
+            <div className="flex justify-center">
               <Link
                 to={`/admin/directory?tab=users&q=${encodeURIComponent(user.email)}`}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border/60 bg-surface px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40"
@@ -207,9 +196,8 @@ export const PersonDrawer = ({ userId, tree, stores, departments, online, onClos
                 Open in Users
               </Link>
             </div>
-          </div>
-        ) : null}
-      </SheetContent>
-    </Sheet>
+        </>
+      )}
+    </SidePanel>
   );
 };

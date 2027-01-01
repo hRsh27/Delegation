@@ -17,7 +17,6 @@ interface PhoneTaskHeaderProps {
 
 export const PhoneTaskMenu = ({ noun = 'Delegation', code, menu, isBusy = false }: Pick<PhoneTaskHeaderProps, 'noun' | 'code' | 'menu' | 'isBusy'>) => (
   <Dropdown
-    plain={!!code}
     title={noun}
     subtitle={code}
     items={menu}

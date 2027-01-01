@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleDashed, Clock3, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, CircleDashed, Clock3, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Modal, BarFill } from '../../components';
 import { formatPct } from '../../lib/percent';
@@ -60,19 +60,18 @@ export const StreakDaySheet = ({ days, index, goal, kind, userId, today, canSeeH
       onClose={onClose}
       title={longDay(day.date)}
       description={`${STREAK_LABEL[kind] === 'All' ? 'All your work' : STREAK_LABEL[kind]}${isToday ? ', today so far' : ''}`}
-      icon={<CalendarDays size={18} aria-hidden="true" />}
       size="sm"
       footer={
-        <div className="flex w-full items-center justify-between gap-2">
-          <Button variant="outline" onClick={() => onIndexChange(index - 1)} disabled={!hasPrev} className="gap-1 max-sm:h-11" aria-label="Previous day">
+        <>
+<Button variant="outline" onClick={() => onIndexChange(index - 1)} disabled={!hasPrev} aria-label="Previous day">
             <ChevronLeft size={16} aria-hidden="true" />
             Earlier
           </Button>
-          <Button variant="outline" onClick={() => onIndexChange(index + 1)} disabled={!hasNext} className="gap-1 max-sm:h-11" aria-label="Next day">
+<Button variant="outline" onClick={() => onIndexChange(index + 1)} disabled={!hasNext} aria-label="Next day">
             Later
             <ChevronRight size={16} aria-hidden="true" />
           </Button>
-        </div>
+</>
       }
     >
       <div key={day.date} className="flex flex-col gap-4 animate-in fade-in duration-200 motion-reduce:animate-none">

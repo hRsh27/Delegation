@@ -27,18 +27,15 @@ export const DeleteReasonDialog = ({ title, description, confirmLabel, placehold
       onClose={() => { if (!isDeleting) onClose(); }}
       title={title}
       description={description}
-      icon={<Trash2 aria-hidden />}
-      iconTone="danger"
       dirty={reason.length > 0}
-      bodyClassName="flex flex-col gap-4"
       footer={(
         <>
-          <Button type="button" variant="outline" size="sm" disabled={isDeleting} onClick={onClose}>Keep</Button>
-          <Button type="button" variant="danger" size="sm" disabled={reason.length < REASON_MIN} isLoading={isDeleting} onClick={() => onDelete(reason)}>
+<Button type="button" variant="outline" disabled={isDeleting} onClick={onClose}>Keep</Button>
+<Button type="button" variant="danger" disabled={reason.length < REASON_MIN} isLoading={isDeleting} onClick={() => onDelete(reason)}>
             {!isDeleting && <Trash2 aria-hidden />}
             {confirmLabel}
           </Button>
-        </>
+</>
       )}
     >
       <Textarea

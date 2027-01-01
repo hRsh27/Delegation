@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../../components/ui/dialog';
+import { Modal } from '../../../components/modal';
 import { useAuth } from '../../../context/AuthContext';
 import { SCORE_LABEL } from '../../../lib/scoreLabels';
 import { windowFor, type ScorePeriod } from '../../dashboard/scorePeriods';
@@ -63,50 +63,42 @@ export const ChecklistScoreBreakdown = ({ definitionId, title }: ChecklistScoreB
         <ChevronRight className="size-4 text-text-muted" aria-hidden="true" />
       </button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="gap-4 p-5 sm:max-w-lg sm:p-6">
-          <div className="flex items-start justify-between gap-3 pr-10">
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <DialogTitle className="t-section font-display font-bold text-text break-words">{title}</DialogTitle>
-              <DialogDescription className="t-meta text-text-muted">Score breakdown, {selected.label}</DialogDescription>
-            </div>
-            <div className="flex shrink-0 flex-col items-end">
-              <span className="t-stat font-display"><ScorePct value={row?.overall ?? null} strong /></span>
-              <span className="flex items-center gap-0.5 t-meta text-text-muted">{SCORE_LABEL.overall}<HowCalculated figure="overall" /></span>
-            </div>
-          </div>
+      <Modal open={open} onClose={() => setOpen(false)} size="lg" title={title} description={`Score breakdown, ${selected.label}`}>
+        <div className="flex flex-col items-center">
+          <span className="t-figure font-display"><ScorePct value={row?.overall ?? null} strong /></span>
+          <span className="flex items-center gap-0.5 t-meta text-text-muted">{SCORE_LABEL.overall}<HowCalculated figure="overall" /></span>
+        </div>
 
-          <div role="group" aria-label="Period" className="flex flex-wrap gap-1.5">
-            {PERIOD_TABS.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                aria-pressed={t.key === key}
-                onClick={() => setKey(t.key)}
-                className={cn(
-                  'min-h-11 cursor-pointer rounded-full border px-3 t-meta font-display font-semibold transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:min-h-8 pointer-coarse:min-h-11',
-                  t.key === key ? 'border-primary-500/40 bg-primary-500/10 text-primary-800 dark:text-primary-200' : 'border-border-hover text-text-muted hover:text-text',
-                )}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+        <div role="group" aria-label="Period" className="flex flex-wrap gap-1.5">
+          {PERIOD_TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              aria-pressed={t.key === key}
+              onClick={() => setKey(t.key)}
+              className={cn(
+                'min-h-11 cursor-pointer rounded-full border px-3 t-meta font-display font-semibold transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:min-h-8 pointer-coarse:min-h-11',
+                t.key === key ? 'border-primary-500/40 bg-primary-500/10 text-primary-800 dark:text-primary-200' : 'border-border-hover text-text-muted hover:text-text',
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
 
-          {detail.loading && !row ? (
-            <p className="t-meta text-text-muted">Loading this period…</p>
-          ) : detail.error ? (
-            <p className="t-meta text-danger">Could not load this score. Close and try again.</p>
-          ) : !figures || figures.due === 0 ? (
-            <p className="t-meta text-text-muted">Nothing due in this period</p>
-          ) : (
-            <div className="flex flex-col gap-3 rounded-lg border border-border/60 p-3">
-              <ModuleFigures completion={figures.completion} compliance={figures.compliance} onTime={figures.onTimeOfFinishedPct} />
-              <CountsLine due={figures.due} done={figures.done} late={figures.late} notDone={figures.notDone} open={figures.open} />
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+        {detail.loading && !row ? (
+          <p className="t-meta text-text-muted">Loading this period…</p>
+        ) : detail.error ? (
+          <p className="t-meta text-danger">Could not load this score. Close and try again.</p>
+        ) : !figures || figures.due === 0 ? (
+          <p className="t-meta text-text-muted">Nothing due in this period</p>
+        ) : (
+          <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
+            <ModuleFigures completion={figures.completion} compliance={figures.compliance} onTime={figures.onTimeOfFinishedPct} />
+            <CountsLine due={figures.due} done={figures.done} late={figures.late} notDone={figures.notDone} open={figures.open} />
+          </div>
+        )}
+      </Modal>
     </>
   );
 };

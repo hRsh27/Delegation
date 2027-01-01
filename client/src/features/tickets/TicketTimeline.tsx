@@ -3,6 +3,8 @@ import { memo, useMemo } from 'react';
 import { PRIORITY_CONFIG, formatDueLabel } from './ticketDisplay';
 import type { Ticket } from '../../api/ticket';
 import { RollingCount } from '../../components/rollingCount';
+import { CARD_INSET_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface TicketTimelineProps {
   tickets: Ticket[];
@@ -94,7 +96,7 @@ const TicketTimelineComponent = ({ tickets, onOpen }: TicketTimelineProps) => {
       )}
 
       {days.length > 0 && (
-        <div className="rounded-lg border border-border/60 bg-surface overflow-hidden">
+        <div className={cn(CARD_INSET_CLASS, 'overflow-hidden')}>
           <div className="overflow-x-auto">
             <div className="min-w-fit">
               <div className="flex sticky top-0 z-20 bg-primary-800">

@@ -1,7 +1,6 @@
 import { useState, type ReactElement } from 'react';
 import { Clock, Pencil, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from '../button';
 import { ClockPicker } from '../dateTime/ClockPicker';
 import { PickerShell } from '../dateTime/PickerShell';
 import { PICKER_SHEET_QUERY, formatClock, withClock } from '../dateTime/calendarCore';
@@ -52,15 +51,11 @@ export function TimePicker({ value, onChange, placeholder = 'Select a time', cla
       open={open}
       onOpenChange={changeOpen}
       bare={!!trigger}
-      plain={!!trigger}
       wrapperClassName={className}
       title={label ?? prefix ?? 'Choose a time'}
       popoverClassName="w-44"
-      sheetFooter={
-        <Button variant="primary" onClick={() => setOpen(false)} disabled={!text} className="h-11 w-full font-display">
-          {text ? `Set ${text}` : 'Pick a time'}
-        </Button>
-      }
+      subtitle={text || undefined}
+      done={{ label: 'Done', spokenLabel: text ? `Done, ${text}` : 'Done', onClick: () => setOpen(false), disabled: !text }}
       trigger={trigger ?? (
         <button
           type="button"

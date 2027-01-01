@@ -6,6 +6,7 @@ import { useSmoothHeight } from '../../../../lib/useSmoothHeight';
 import type { ChecklistRevision, ChecklistRevisionChange } from '../../../../api/checklistDefinitions';
 import { formatDateTime } from '../../checklistDisplay';
 import { changeCaption, namesText, revisionNumber } from './revisionText';
+import { CARD_CLASS } from '@/components/card';
 
 const CHANGES_SHOWN = 4;
 
@@ -80,7 +81,7 @@ export const RevisionCard = ({ entry }: { entry: ChecklistRevision }) => {
   const number = revisionNumber(entry);
 
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3 sm:p-4">
+    <li className={cn(CARD_CLASS, 'flex flex-col gap-3 p-3 sm:p-4')}>
       <div className="flex min-w-0 items-center gap-3">
         <Avatar name={entry.actor.name} src={entry.actor.avatarUrl} size="sm" />
         <div className="flex min-w-0 flex-1 flex-col">

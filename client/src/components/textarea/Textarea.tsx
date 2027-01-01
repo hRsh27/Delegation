@@ -39,7 +39,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     const isSuccess = !error && !!success;
 
     return (
-      <div className={cn("group/field flex flex-col gap-1.5 w-full", containerClassName)}>
+      <div className={cn("group/field form-stack flex flex-col gap-1.5 w-full", containerClassName)}>
         <label
           htmlFor={id}
           className={cn(

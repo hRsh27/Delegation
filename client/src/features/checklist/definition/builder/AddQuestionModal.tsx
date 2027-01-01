@@ -79,13 +79,13 @@ export const AddQuestionModal = ({
       size="2xl"
       draggable
       footer={
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
-          <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
-          <Button type="button" onClick={() => handleSubmit()} disabled={!canConfirm}>
+        <>
+<Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
+<Button type="button" onClick={() => handleSubmit()} disabled={!canConfirm}>
             <Plus size={16} aria-hidden />
             Add question
           </Button>
-        </div>
+</>
       }
     >
       <form onSubmit={handleSubmit} className="@container">

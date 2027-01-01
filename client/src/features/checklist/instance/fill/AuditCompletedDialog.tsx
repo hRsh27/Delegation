@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Check, CheckCheck } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, CountUp, Modal, ResultHero } from '../../../../components';
 import { RadialGauge } from '../../../../components/radialGauge/RadialGauge';
@@ -31,15 +31,14 @@ export const AuditCompletedDialog = ({ run, open, onDone, onSeeAnswers }: AuditC
       // The phone's back button leaves the audit, the same as Done.
       closeOnBack={false}
       size="sm"
-      icon={<CheckCheck className="size-5" />}
       title="Audit completed"
       description={`${displayTitle(run.title)}, ${run.submittedAt ? formatDateLocal(run.submittedAt) : formatDate(run.periodStart)}`}
       bodyClassName="items-center gap-4"
       footer={(
         <>
-          <Button variant="outline" size="md" className="h-11 sm:h-10" onClick={onSeeAnswers}>See answers</Button>
-          <Button variant="primary" size="md" className="h-11 sm:h-10" onClick={onDone}>Done</Button>
-        </>
+<Button variant="outline" onClick={onSeeAnswers}>See answers</Button>
+<Button variant="primary" onClick={onDone}>Done</Button>
+</>
       )}
     >
       {pct === null ? (

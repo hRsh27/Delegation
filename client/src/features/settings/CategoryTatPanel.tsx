@@ -8,6 +8,7 @@ import type { CategoryTatRow, TatSummary, TatWindowDays } from '../../api/catego
 import { hoursText } from './categoryChoices';
 import { useCategoryTatQuery, useUpdateCategoryMutation } from './hook';
 import { SLA_BAR, SLA_TEXT, TAT_EXPORT_HEADER, formatMinutes, slaTone, tatExportRow } from './tatFormat';
+import { CARD_INSET_CLASS } from '@/components/card';
 
 const WINDOW_OPTIONS = ['30', '90', '180', '365', '0'] as const;
 type WindowKey = (typeof WINDOW_OPTIONS)[number];
@@ -49,7 +50,7 @@ const TatRowCard = ({ row, applying, onApply }: TatRowCardProps) => {
   const differs = suggested !== row.configuredTatHours;
 
   return (
-    <article className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-3 sm:p-4">
+    <article className={cn(CARD_INSET_CLASS, 'flex min-w-0 flex-col gap-3 p-3 sm:p-4')}>
       <header className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h3 className="line-clamp-2 break-words t-card font-display font-bold leading-snug text-text" title={row.name}>{row.name}</h3>

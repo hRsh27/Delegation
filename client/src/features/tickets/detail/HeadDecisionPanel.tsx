@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { Ban, Check, CircleCheck, Hand, Hourglass, ShieldQuestion } from 'lucide-react';
 import { Button } from '../../../components';
 import { haptic } from '../../../lib/haptics';
+import { CARD_INSET_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface Person {
   firstName: string;
@@ -104,7 +106,7 @@ export const HeadDecisionPanel = ({
       {several && (
         <ul className="flex flex-col gap-1.5" aria-label="Department approvals">
           {departments!.map((d) => (
-            <li key={d.name} className="flex items-center gap-2 rounded-lg border border-border/60 bg-surface px-2.5 py-1.5">
+            <li key={d.name} className={cn(CARD_INSET_CLASS, 'flex items-center gap-2 px-2.5 py-1.5')}>
               <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-white ${d.approved ? 'bg-success' : 'bg-primary-600'}`} aria-hidden="true">
                 {d.approved ? <Check size={12} strokeWidth={3} /> : <Hourglass size={12} strokeWidth={2.6} />}
               </span>

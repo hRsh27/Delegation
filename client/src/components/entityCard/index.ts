@@ -1,6 +1,5 @@
+export { ENTITY_CARD_CLASS, PANEL_CLASS } from './entityCardClass';
 export {
-  ENTITY_CARD_CLASS,
-  PANEL_CLASS,
   EntityIconTile,
   StatusPill,
   CardMenu,

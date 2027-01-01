@@ -57,7 +57,7 @@ export const DayPopupShell = ({ place, title, subtitle, lead, footer, onPrev, on
         {/* On a phone always a hair taller than its box, so a drag scrolls this list and never the page behind it. */}
         <div className="flex flex-col gap-3 p-4 max-sm:min-h-[calc(100%+1px)]">{children}</div>
       </div>
-      {footer && <footer className={cn('flex shrink-0 items-center gap-2 border-t border-border/60 p-3', phone && 'touch-none pb-[max(0.75rem,var(--safe-bottom))]')}>{footer}</footer>}
+      {footer && <footer className={cn('flex shrink-0 items-center gap-2 border-t border-border/60 p-3', phone && 'touch-none pb-3')}>{footer}</footer>}
     </>
   );
 
@@ -80,7 +80,7 @@ export const DayPopupShell = ({ place, title, subtitle, lead, footer, onPrev, on
           aria-modal="true"
           onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
           onCloseAutoFocus={(e) => e.preventDefault()}
-          className="flex h-[78dvh] flex-col gap-0 overflow-clip rounded-t-2xl p-0 pb-0 shadow-none"
+          className="flex h-[78dvh] flex-col gap-0 overflow-clip p-0"
         >
           <SheetTitle className="sr-only">{title}</SheetTitle>
           <SheetDescription className="sr-only">What was filled on this day.</SheetDescription>

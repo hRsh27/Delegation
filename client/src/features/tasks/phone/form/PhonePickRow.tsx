@@ -48,15 +48,14 @@ export const PhonePickRow = ({
     <PickerShell
       bare
       list
-      plain
       open={open}
       onOpenChange={(next) => setOpen(next && !disabled)}
       title={title}
       subtitle={subtitle}
+      done={multiple}
       trigger={trigger ?? <PhoneFormRow label={label} disabled={disabled} placeholder={placeholder} className={rowClassName} value={value ?? (text && <span className="line-clamp-2 min-w-0 leading-snug">{text}</span>)} />}
     >
       <OptionList
-        lined
         label={title}
         options={all}
         selected={multiple || selected.length ? selected : ['']}

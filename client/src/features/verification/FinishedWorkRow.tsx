@@ -34,6 +34,7 @@ import { ROW_LINK } from './rowParts';
 import { SendBackWork } from './SendBackWork';
 import { useReviewDraft } from './useReviewDraft';
 import { formatWaiting } from './verificationModel';
+import { CARD_CLASS } from '@/components/card';
 
 const HOUR_MS = 3_600_000;
 const MAX_THUMBS = 4;
@@ -171,7 +172,7 @@ export const FinishedWorkRow = memo(function FinishedWorkRow({ work, now, depart
     <article
       onPointerEnter={warm}
       onFocus={warm}
-      className={cn('relative flex flex-col gap-3 rounded-2xl border bg-surface p-4 transition-colors duration-200 ease-out', select ? 'border-transparent' : 'border-border/60 pointer-fine:hover:border-primary-500/40', select?.on && 'border-primary-600 dark:border-primary-300')}
+      className={cn(CARD_CLASS, 'relative flex flex-col gap-3 border p-4 transition-colors duration-200 ease-out', select ? 'border-transparent' : 'border-transparent pointer-fine:hover:border-primary-500/40', select?.on && 'border-primary-600 dark:border-primary-300')}
     >
       {select && (
         <button type="button" role="checkbox" aria-checked={select.on} aria-label={`Pick ${title}`} onClick={() => select.onToggle(id)} className="absolute top-1 left-1 z-10 flex size-11 cursor-pointer items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40">

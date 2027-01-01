@@ -9,6 +9,7 @@ import type { ChecklistRecurrence } from '../../../api/checklistDefinitions';
 import { RECURRENCE_LABEL } from '../../checklist/recurrenceRegistry';
 import { ComplianceBar, ReportBadge } from './ReportBadge';
 import { formatDay, formatRunPeriod, formatTime, shortSubmissionId, submissionResult, submissionStatusOf, type SubmissionStatusFields } from './submissionFormat';
+import { CARD_CLASS } from '@/components/card';
 
 interface SubmissionsTableProps {
   rows: ChecklistSubmissionRow[];
@@ -60,7 +61,7 @@ const SubmissionCard = ({ row: r, onOpen }: { row: ChecklistSubmissionRow; onOpe
       type="button"
       onClick={() => onOpen(r)}
       aria-label={openLabel(r)}
-      className="flex w-full min-w-0 cursor-pointer flex-col gap-2 rounded-xl border border-border/60 bg-surface p-3 text-left outline-none transition-all duration-200 ease-out hover:border-primary-400/60 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
+      className={cn(CARD_CLASS, 'flex w-full min-w-0 cursor-pointer flex-col gap-2 border border-transparent p-3 text-left outline-none transition-all duration-200 ease-out hover:border-primary-400/60 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40')}
     >
       <span className="flex items-start justify-between gap-2">
         <span className="line-clamp-2 min-w-0 t-card font-display font-semibold leading-snug text-text">{r.title}</span>
@@ -200,7 +201,7 @@ export const SubmissionsSkeleton = () => (
   <>
     <div role="status" aria-label="Loading submissions" className="flex flex-col gap-2 sm:hidden">
       {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="flex flex-col gap-2 rounded-xl border border-border/60 bg-surface p-3">
+        <div key={i} className={cn(CARD_CLASS, 'flex flex-col gap-2 p-3')}>
           <span className="flex items-start justify-between gap-2">
             <Skeleton className="h-4 w-3/5" />
             <Skeleton className="h-6 w-20 rounded-full" />

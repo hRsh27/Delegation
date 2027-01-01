@@ -3,11 +3,11 @@ import { cn } from '@/lib/utils';
 import { Button, PriorityChip, StatusChip } from '../../../components';
 import { useConfirm } from '../../../components/confirmDialog';
 import { ImportCheck, ImportDropzone, ImportIssue, ImportNote, ImportPickBar, ImportSteps } from '../../../components/importDialog';
-import { PhoneFormGroup } from '../../tasks/phone/form/PhoneFormRow';
 import { PRIORITY_MAP } from '../../tasks/taskDisplay';
 import { dueLabel } from '../todoDate';
 import { TODO_IMPORT_COLUMNS, downloadTemplate, importNoteOf, warningsOf, type ImportDraft, type TodoImport } from '../useTodoImport';
 import { PhonePage } from '../../tasks/phone/PhonePage';
+import { RowGroup } from '../../../components/form';
 
 const STEPS = ['Choose file', 'Check'];
 
@@ -48,7 +48,6 @@ export const PhoneTodoImport = ({ work, onClose }: { work: TodoImport; onClose: 
       confirmLabel: 'Discard',
       cancelLabel: 'Keep checking',
       variant: 'danger',
-      plain: true,
     });
     if (ok) onClose();
   };
@@ -87,14 +86,14 @@ export const PhoneTodoImport = ({ work, onClose }: { work: TodoImport; onClose: 
           <ImportDropzone onFile={readFile} reading={isReading} limit="up to 500 rows" className="rounded-2xl bg-surface py-9" />
           <section aria-label="What goes in the sheet" className="flex flex-col gap-1.5">
             <h2 className="px-1 t-meta font-display font-semibold text-text-secondary">What goes in the sheet</h2>
-            <PhoneFormGroup>
+            <RowGroup>
               {TODO_IMPORT_COLUMNS.map(({ name, required, help }) => (
                 <div key={name} className="flex min-h-13 items-center justify-between gap-4 py-2 pr-4">
                   <span className="shrink-0 text-sm font-semibold text-text">{name}</span>
                   <span className="text-right t-meta text-text-muted">{required ? `Needed. ${help}` : help}</span>
                 </div>
               ))}
-            </PhoneFormGroup>
+            </RowGroup>
           </section>
         </>
       )}

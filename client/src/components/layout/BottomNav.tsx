@@ -1,4 +1,3 @@
-import { SheetGrabHandle } from '@/components/sheetGrabHandle';
 import { Suspense, lazy, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import type { LucideIcon } from 'lucide-react';
@@ -6,22 +5,21 @@ import { NavCountBadge } from './NavCountBadge';
 import { VerifyQueueBadge } from './VerifyQueueBadge';
 import { preloadPages, usePrefetchRoute } from '../../lib/routePrefetch';
 import { badgeSummary, pendingSummary, useNavBadges, type NavBadgeMap } from './useNavBadges';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../ui/sheet';
+import { MenuSheet } from '../dropdown';
 import type { QuickModule } from './quickSheet/QuickSheet';
 import { haptic } from '../../lib/haptics';
 import { useAuth } from '../../context/AuthContext';
 import { SCROLL_TOP_EVENT, isRunDetailPath } from '../../lib/appNav';
 import {
-  Plus,
-  LayoutGrid,
-  ClipboardList,
-  TicketCheck,
-  ClipboardCheck,
-  Crown,
-  Grid3x3,
-  LayoutDashboard,
-  ListOrdered,
-  ListTodo,
+LayoutGrid,
+ClipboardList,
+TicketCheck,
+ClipboardCheck,
+Crown,
+Grid3x3,
+LayoutDashboard,
+ListOrdered,
+ListTodo
 } from 'lucide-react';
 
 /** Pages that sit under a different tab than their path: Team approvals is reached from Home, which carries the approval badge. */
@@ -82,7 +80,6 @@ export const BottomNav = () => {
   const items = role === 'OWNER' ? OWNER_NAV_ITEMS : NAV_ITEMS;
   const reviewsAll = role === 'PC' || role === 'ADMIN';
   const [quickOpen, setQuickOpen] = useState(false);
-  const createSheetRef = useRef<HTMLDivElement>(null);
   const [quick, setQuick] = useState<{ module: QuickModule; summary: string; open: boolean } | null>(null);
   const pressTimer = useRef<number | null>(null);
   const longPressed = useRef(false);
@@ -191,33 +188,12 @@ export const BottomNav = () => {
         />
       </Suspense>
     )}
-    <Sheet open={quickOpen} onOpenChange={setQuickOpen}>
-      <SheetContent ref={createSheetRef} side="bottom" showCloseButton={false} className="gap-0 rounded-t-2xl p-0 pb-[calc(0.75rem+var(--safe-bottom))] shadow-none">
-        <SheetGrabHandle targetRef={createSheetRef} onClose={() => setQuickOpen(false)} />
-        <SheetTitle className="px-4 pt-3 pb-1 t-section font-display font-bold text-text">Create</SheetTitle>
-        <SheetDescription className="sr-only">Start something new</SheetDescription>
-        <ul className="flex flex-col gap-1 px-2 pt-1">
-          {QUICK_CREATE.map(({ label, hint, to, icon: Icon }) => (
-            <li key={to}>
-              <button
-                type="button"
-                onClick={() => { haptic('tap'); setQuickOpen(false); void navigate(to); }}
-                className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2 text-left outline-none transition-colors duration-150 active:bg-surface-hover hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer"
-              >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-800 text-white" aria-hidden="true">
-                  <Icon className="size-5" strokeWidth={2.25} />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="t-card font-display font-bold text-text">{label}</span>
-                  <span className="t-meta text-text-muted">{hint}</span>
-                </span>
-                <Plus className="size-4 shrink-0 text-text-light" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </SheetContent>
-    </Sheet>
+    <MenuSheet
+      open={quickOpen}
+      onOpenChange={setQuickOpen}
+      title="Create"
+      items={QUICK_CREATE.map(({ to, ...item }) => ({ ...item, onClick: () => void navigate(to) }))}
+    />
     </>
   );
 };

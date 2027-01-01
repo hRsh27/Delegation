@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface SettingsCardProps {
   icon: LucideIcon;
@@ -11,7 +13,7 @@ interface SettingsCardProps {
 }
 
 export const SettingsCard = ({ icon: Icon, title, aside, hint, tone = 'primary', children }: SettingsCardProps) => (
-  <section aria-label={title} className="flex flex-col gap-4 p-4 sm:p-5 rounded-2xl border border-border/60 bg-surface">
+  <section aria-label={title} className={cn(CARD_CLASS, 'flex flex-col gap-4 p-4 sm:p-5')}>
     <div className="flex items-center gap-3">
       <span className={`flex items-center justify-center size-9 rounded-full shrink-0 text-white ${tone === 'warning' ? 'bg-alert' : 'bg-primary-600'}`}>
         <Icon className="size-4" aria-hidden />

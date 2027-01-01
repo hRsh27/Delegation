@@ -13,7 +13,6 @@ export const useAskDeleteDraft = (kind: DraftKind) => {
       title: isPhone ? 'Delete this draft?' : `Delete "${draft.title}"?`,
       description: 'This draft will be gone for good.',
       cancelLabel: isPhone ? 'Keep it' : undefined,
-      plain: isPhone,
       confirmLabel: 'Delete',
       variant: 'danger',
     });

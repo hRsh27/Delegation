@@ -126,8 +126,8 @@ const DepartmentTableComponent = ({
                       onEdit={() => onEdit(d)}
                       onDelete={onDelete ? () => onDelete(d) : undefined}
                       isDeleting={isDeleting}
-                      editLabel={`Edit ${d.name} department`}
-                      deleteLabel={`Delete ${d.name} department`}
+                      name={d.name}
+        noun="department"
                     />
                   </div>
                 </td>

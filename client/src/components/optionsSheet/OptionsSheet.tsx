@@ -6,7 +6,7 @@ import { Button } from '../button';
 import { Modal } from '../modal';
 
 /** One question of a filter popup, with its answers under it. */
-export const OptionSection = ({ label, children, aside }: { icon?: LucideIcon; label: string; children: ReactNode; aside?: ReactNode }) => (
+export const OptionSection = ({ label, children, aside }: { label: string; children: ReactNode; aside?: ReactNode }) => (
   <section className="flex flex-col gap-2 min-w-0">
     <div className="flex items-center justify-between gap-2">
       <h3 className="text-sm font-display font-semibold text-text">{label}</h3>
@@ -40,7 +40,7 @@ export const OptionSegmented = <T extends string>({ options, value, onChange }: 
           type="button"
           aria-pressed={active}
           onClick={() => onChange(v)}
-          className={`relative flex items-center justify-center gap-2 h-10 pointer-coarse:h-11 min-w-0 px-2 rounded-lg border t-meta sm:text-xs font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent] ${
+          className={`relative flex items-center justify-center gap-2 h-10 pointer-coarse:h-11 min-w-0 px-2 rounded-full border t-meta sm:text-xs font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent] ${
             active
               ? 'border-transparent bg-primary-700 text-white dark:bg-primary-600'
               : 'border-border/60 bg-surface text-text hover:border-border-hover'
@@ -56,7 +56,6 @@ export const OptionSegmented = <T extends string>({ options, value, onChange }: 
 
 export const OptionSelect = <K extends string>({ labels, value, onChange }: {
   labels: Record<K, string>;
-  icons: Record<K, LucideIcon>;
   value: K;
   onChange: (key: K) => void;
 }) => (
@@ -78,7 +77,7 @@ export const ChoiceChip = ({ active, onClick, lead, children }: { active: boolea
     type="button"
     aria-pressed={active}
     onClick={onClick}
-    className={`inline-flex items-center gap-1.5 h-8 pointer-coarse:h-11 ${lead ? 'pl-1' : 'pl-3'} pr-3 rounded-lg border t-meta font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent] ${
+    className={`inline-flex items-center gap-1.5 h-8 pointer-coarse:h-11 ${lead ? 'pl-1' : 'pl-3'} pr-3 rounded-full border t-meta font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent] ${
       active
         ? 'border-transparent bg-primary-700 text-white dark:bg-primary-600'
         : 'border-border/60 bg-surface text-text hover:border-border-hover'
@@ -143,7 +142,7 @@ export const OptionsSheet = ({
           aria-expanded={isOpen}
           title={triggerLabel ?? 'Options'}
           aria-label={activeCount > 0 ? `${triggerLabel ?? 'Options'}, ${activeCount} active` : (triggerLabel ?? 'Options')}
-          className={`group shrink-0 rounded-xl border transition-colors duration-150 ${shownLabel ? `h-9 pointer-coarse:h-11 gap-1.5 px-3 font-display font-semibold ${iconOnly === 'phone' ? 'max-sm:h-11 max-sm:min-w-11' : ''}` : 'size-11 sm:size-9 pointer-coarse:size-11 p-0'} ${activeCount > 0 ? 'border-primary-500/40 bg-primary-500/10 text-primary-700 hover:bg-primary-500/15 dark:text-primary-300' : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:bg-surface hover:text-text'} ${plainOnPhone ? 'max-sm:border-transparent' : ''}`}
+          className={`group shrink-0 border transition-colors duration-150 ${shownLabel ? `h-9 pointer-coarse:h-11 gap-1.5 px-3 font-display font-semibold ${iconOnly === 'phone' ? 'max-sm:h-11 max-sm:min-w-11' : ''}` : 'size-11 sm:size-9 pointer-coarse:size-11 p-0'} ${activeCount > 0 ? 'border-primary-500/40 bg-primary-500/10 text-primary-700 hover:bg-primary-500/15 dark:text-primary-300' : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:bg-surface hover:text-text'} ${plainOnPhone ? 'max-sm:border-transparent' : ''}`}
         >
           <ListFilter size={shownLabel ? 16 : 18} strokeWidth={2.25} aria-hidden="true" />
           {shownLabel && <span className={iconOnly === 'phone' ? 'max-sm:hidden' : undefined}>{shownLabel}</span>}
@@ -167,13 +166,12 @@ export const OptionsSheet = ({
         description={subtitle}
         size="lg"
         draggable
-        bodyClassName="gap-5"
         footer={(
           <>
-            <Button variant="outline" disabled={!canReset} onClick={onReset}>Clear</Button>
-            {onExport && <Button variant="outline" onClick={() => { close(); onExport(); }}><FileDown aria-hidden="true" /> Export</Button>}
-            <Button onClick={close}>{showLabel}</Button>
-          </>
+<Button variant="outline" disabled={!canReset} onClick={onReset}>Clear</Button>
+{onExport && <Button variant="outline" onClick={() => { close(); onExport(); }}><FileDown aria-hidden="true" /> Export</Button>}
+<Button onClick={close}>{showLabel}</Button>
+</>
         )}
       >
         {children}

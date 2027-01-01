@@ -6,6 +6,7 @@ import { FAIR_FROM, GOOD_FROM } from '../../../lib/scoreBands';
 import { EmptyState } from '../../../components';
 import { useIsMobile } from '../../../lib/useMediaQuery';
 import { formatPercent, signOf, TREND_ICON, trendAxisLabel, trendBucketLabel, trendTrimNote, VERDICT_TEXT, verdictOf, visibleTrendPoints } from './analyticsDisplay';
+import { FLOATING_SURFACE } from '@/components/ui/floating';
 
 export interface TrendSeries {
   key: string;
@@ -59,7 +60,7 @@ const ChartTooltip = ({ active, payload, label, valueSuffix = '', formatLabel, p
   if (!active || !payload?.length) return null;
   const index = points.findIndex((row) => String(row.bucket) === label);
   return (
-    <div className="flex min-w-48 flex-col gap-2 rounded-xl border border-border bg-surface p-3">
+    <div className={cn(FLOATING_SURFACE, 'flex min-w-48 flex-col gap-2 p-3')}>
       <p className="t-meta font-display font-bold text-text-secondary">{label ? formatLabel(label) : ''}</p>
       {payload.map((p) => {
         const key = series.find((s) => s.label === p.name)?.key ?? p.dataKey ?? '';

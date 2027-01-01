@@ -110,7 +110,7 @@ export const OrgStatusSection = ({ value, onChange, counts }: {
   onChange: (value: EntityStatusFilterValue) => void;
   counts: { all: number; active: number; inactive: number };
 }) => (
-  <OptionSection icon={ListFilter} label="Status">
+  <OptionSection label="Status">
     <OptionSegmented
       options={[
         { value: 'all', label: `All ${counts.all}`, icon: ListFilter, tone: 'bg-primary-600' },

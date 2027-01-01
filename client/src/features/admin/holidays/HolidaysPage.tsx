@@ -123,7 +123,6 @@ export const HolidaysPage = ({ scope, canManage }: HolidaysPageProps) => {
         description: ['26 January, 15 August and 2 October.', clears].filter(Boolean).join(' '),
         confirmLabel: 'Add holidays',
         variant: clears ? 'danger' : 'default',
-        plain: true,
       });
       if (ok) createMany(batch);
     } catch {
@@ -136,7 +135,7 @@ export const HolidaysPage = ({ scope, canManage }: HolidaysPageProps) => {
     const description = h.date < today
       ? `${day} is in the past, so it only comes off the list. Past days are not filled in again.`
       : `${day} becomes a normal working day, and checklists will be made for everyone.`;
-    if (await confirm({ title: `Remove ${h.name}?`, description, confirmLabel: 'Remove', cancelLabel: 'Keep it', variant: 'danger', plain: true })) removeHoliday(h.id, { onSuccess: close });
+    if (await confirm({ title: `Remove ${h.name}?`, description, confirmLabel: 'Remove', cancelLabel: 'Keep it', variant: 'danger' })) removeHoliday(h.id, { onSuccess: close });
   };
 
   const askRemoveExtra = async (d: ExtraWorkingDay) => {
@@ -144,7 +143,7 @@ export const HolidaysPage = ({ scope, canManage }: HolidaysPageProps) => {
     const description = d.date >= today
       ? `${day} becomes a normal day off again. Checklists nobody started are taken off people's lists.`
       : `${day} is in the past, so it only comes off the list.`;
-    if (await confirm({ title: 'Remove this extra working day?', description, confirmLabel: 'Remove', cancelLabel: 'Keep it', variant: 'danger', plain: true })) removeExtra(d.id, { onSuccess: close });
+    if (await confirm({ title: 'Remove this extra working day?', description, confirmLabel: 'Remove', cancelLabel: 'Keep it', variant: 'danger' })) removeExtra(d.id, { onSuccess: close });
   };
 
   const addActions = [

@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const BASE =
-  'inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 sm:pointer-coarse:min-h-11 px-3 rounded-lg border text-sm font-medium cursor-pointer ' +
+  'inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 sm:pointer-coarse:min-h-11 px-3.5 rounded-full border text-sm font-medium cursor-pointer ' +
   'transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-[0.985] outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:opacity-50 disabled:cursor-not-allowed';
 
 const ON: Record<NonNullable<ToggleChipProps['tone']>, string> = {

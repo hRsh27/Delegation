@@ -49,6 +49,7 @@ import { WORK_GRID_CLASS } from '../../components/workCard';
 import { useViewSwap } from '@/lib/useViewSwap';
 import { useTabSlide } from '@/lib/useTabSlide';
 import { cn } from '@/lib/utils';
+import { CARD_CLASS } from '@/components/card';
 
 const TASK_SCOPES: readonly TaskScopeKey[] = ['all', 'mine', 'byMe'];
 
@@ -733,7 +734,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
         {isPending && !isPhone && view === 'list' && (
           <ul className={WORK_GRID_CLASS} role="status" aria-label="Loading delegations">
             {Array.from({ length: 6 }).map((_, i) => (
-              <li key={i} className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3">
+              <li key={i} className={cn(CARD_CLASS, 'flex flex-col gap-3 p-3')}>
                 <div className="flex flex-col gap-2">
                   <Skeleton className="h-4 w-3/4 rounded-md" />
                   <Skeleton className="h-3 w-1/2 rounded-md" />
@@ -754,7 +755,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
                   <Skeleton className="h-6 w-32 rounded-md" />
                 </div>
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3">
+                  <div key={i} className={cn(CARD_CLASS, 'flex flex-col gap-3 p-3')}>
                     <Skeleton className="h-4 w-3/4 rounded-md" />
                     <Skeleton className="h-3 w-1/2 rounded-md" />
                     <Skeleton className="h-5 w-20 rounded-full" />

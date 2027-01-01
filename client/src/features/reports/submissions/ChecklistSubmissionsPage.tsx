@@ -17,6 +17,8 @@ import { SubmissionsSkeleton, SubmissionsTable } from './SubmissionsTable';
 import { ALL_CHECKLISTS, PERSON_PARAMS, fetchAllSubmissions, personSearch, readSubmissionFilters } from './submissionFilters';
 import type { PersonSummary } from './checklistSearch';
 import { STATUS_FILTER_OPTIONS, STATUS_PILLS, dayKey, formatDateTime, formatPeriod, formatRunPeriod, keyToDate, shortSubmissionId, submissionStatusOf } from './submissionFormat';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 50;
 
@@ -176,7 +178,7 @@ export const ChecklistSubmissionsPage = () => {
     <div className="flex w-full flex-col gap-4 pt-2.5">
       <PageHeader icon={ClipboardList} title="Checklist submissions" />
 
-      <section aria-label="Checklist" className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3 sm:p-4">
+      <section aria-label="Checklist" className={cn(CARD_CLASS, 'flex flex-col gap-3 p-3 sm:p-4')}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1.5">
             <h2 className="t-section font-display font-bold leading-snug text-text">{checklistName}</h2>

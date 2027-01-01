@@ -36,7 +36,6 @@ export const QuickTickets = ({ now, onClose }: PanelProps) => {
         error={query.isError}
         onRetry={() => void query.refetch()}
         total={mine.length}
-        flat
         emptyTitle="No tickets waiting on you"
         emptyHint="New ones will show up here."
       >
@@ -49,9 +48,8 @@ export const QuickTickets = ({ now, onClose }: PanelProps) => {
               title={ticket.title}
               to={`/tickets?open=${ticket.id}`}
               onOpen={onClose}
-              flat
               meta={<span className={cn('t-meta tabular-nums', due.late ? 'font-semibold text-alert dark:text-danger' : 'text-text-muted')}>{due.text}</span>}
-              action={next && <QuickAction pill label={next.label} onClick={() => { haptic('tap'); requestMove(ticket, next.to); }} />}
+              action={next && <QuickAction label={next.label} onClick={() => { haptic('tap'); requestMove(ticket, next.to); }} />}
             />
           );
         })}

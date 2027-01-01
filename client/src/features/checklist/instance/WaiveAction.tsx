@@ -53,14 +53,13 @@ export const WaiveAction = ({ instanceId, item }: WaiveActionProps) => {
         open={open}
         onClose={close}
         size="md"
-        icon={<ShieldCheck className="size-5" />}
         title="Waive this question"
         description="It will no longer count against compliance. The person sees your reason."
         footer={
-          <div className="flex w-full items-center justify-end gap-2">
-            <Button variant="ghost" onClick={close} disabled={waive.isPending}>Cancel</Button>
-            <Button onClick={submit} disabled={waive.isPending || trimmed.length < MIN_REASON}>{waive.isPending ? 'Waiving' : 'Waive it'}</Button>
-          </div>
+          <>
+<Button variant="ghost" onClick={close} disabled={waive.isPending}>Cancel</Button>
+<Button onClick={submit} disabled={waive.isPending || trimmed.length < MIN_REASON}>{waive.isPending ? 'Waiving' : 'Waive it'}</Button>
+</>
         }
       >
         <div className="flex flex-col gap-3">

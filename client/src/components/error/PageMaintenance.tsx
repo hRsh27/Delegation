@@ -1,6 +1,8 @@
 import { Construction, RefreshCcw, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Button } from '../button';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface PageMaintenanceProps {
   pageName?: string;
@@ -19,7 +21,7 @@ export const PageMaintenance = ({
   <div className="flex flex-1 items-center justify-center py-12 sm:py-20">
     <div
       role="status"
-      className="w-full max-w-md text-center flex flex-col items-center gap-5 p-8 sm:p-10 rounded-2xl border border-border/60 dark:border-white/[0.06] bg-surface animate-in fade-in zoom-in-95 duration-300"
+      className={cn(CARD_CLASS, 'w-full max-w-md text-center flex flex-col items-center gap-5 p-8 sm:p-10 animate-in fade-in zoom-in-95 duration-300')}
     >
       <div className="relative flex size-16 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-400">
         <Construction size={28} strokeWidth={1.75} />

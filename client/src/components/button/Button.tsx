@@ -38,9 +38,9 @@ const hasOwnBackground = (className: unknown) =>
   typeof className === 'string' && /(^|\s)(bg-|from-)/.test(className);
 
 const sizeMap: Record<NonNullable<ButtonProps['size']>, string> = {
-  sm: 'h-9 pointer-coarse:h-11 px-3 text-sm gap-1.5 rounded-lg',
-  md: 'h-10 pointer-coarse:h-11 px-4 text-sm gap-2 rounded-lg',
-  lg: 'h-11 px-6 text-base gap-2 rounded-lg',
+  sm: 'h-9 pointer-coarse:h-11 px-4 text-sm gap-1.5 rounded-full',
+  md: 'h-10 pointer-coarse:h-11 px-5 text-sm gap-2 rounded-full',
+  lg: 'h-11 px-6 text-base gap-2 rounded-full',
 };
 
 export function Button({

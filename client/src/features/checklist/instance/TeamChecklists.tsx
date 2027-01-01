@@ -31,6 +31,7 @@ import { useChecklistInstanceSummaryQuery } from '../hook';
 import { runCadenceLabel, formatDateTime, formatPeriodSpan, getInstanceView, isUnderReview, todayPeriodBoundIso, displayTitle } from '../checklistDisplay';
 import { useViewSwap } from '@/lib/useViewSwap';
 import { useTabSlide } from '@/lib/useTabSlide';
+import { CARD_INSET_CLASS } from '@/components/card';
 
 type Tab = 'pending' | 'due' | 'overdue' | 'completed' | 'all';
 type Window = 'current' | 'longer';
@@ -394,7 +395,7 @@ export const TeamChecklists = () => {
             </ul>
           )}
           {totalPages > 1 && (
-            <div className={cn('flex items-center justify-between gap-3 py-2', framed ? 'border-t border-border/60 px-4 sm:px-5' : 'rounded-xl border border-border bg-surface px-3')}>
+            <div className={cn('flex items-center justify-between gap-3 py-2', framed ? 'border-t border-border/60 px-4 sm:px-5' : `${CARD_INSET_CLASS} px-3`)}>
               <button
                 type="button"
                 disabled={page <= 1}

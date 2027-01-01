@@ -9,6 +9,7 @@ import { useIsPhone } from '../../../lib/useMediaQuery';
 import { PhoneAvatar } from '../../tasks/phone/PhoneAvatar';
 import { PhoneDecision, PhoneListRow } from '../../tasks/phone/PhoneListRow';
 import { formatWaiting } from '../../verification/verificationModel';
+import { CARD_CLASS } from '@/components/card';
 
 const HOUR_MS = 3_600_000;
 
@@ -77,7 +78,7 @@ export const RequestCard = ({
   ];
 
   return (
-    <article className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-4 transition-colors duration-200 ease-out pointer-fine:hover:border-primary-500/40">
+    <article className={cn(CARD_CLASS, 'flex flex-col gap-3 border border-transparent p-4 transition-colors duration-200 ease-out pointer-fine:hover:border-primary-500/40')}>
       <button
         type="button"
         onClick={onOpen}

@@ -10,6 +10,7 @@ import { RevisionLog } from './revisions/RevisionLog';
 import { longScheduleLabel } from './scheduleLabel';
 import type { AuditScores } from './auditScores';
 import type { ChecklistDefinition } from '../../../api/checklistDefinitions';
+import { CARD_CLASS } from '@/components/card';
 
 type QuickTab = 'scores' | 'edit' | 'activity';
 
@@ -28,7 +29,7 @@ interface ChecklistQuickViewProps {
 }
 
 const StatTile = ({ label, tip, value, tone }: { label: string; tip: string; value: number | null; tone?: string }) => (
-  <div title={tip} className="flex min-w-0 flex-col gap-1 rounded-xl border border-border/60 bg-surface px-3 py-3 text-center">
+  <div title={tip} className={cn(CARD_CLASS, 'flex min-w-0 flex-col gap-1 px-3 py-3 text-center')}>
     <dd className={cn('order-1 t-stat font-display tabular-nums', value === null ? 'text-text-muted' : tone ?? 'text-text')}>
       {value === null ? 'None' : `${value}%`}
     </dd>

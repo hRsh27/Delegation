@@ -1,10 +1,10 @@
 import { useCallback, useRef, type KeyboardEvent, type ReactNode } from 'react';
-import { X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../ui/dialog';
+import { Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useCloseOnBack } from '../../lib/useCloseOnBack';
 import { cn } from '@/lib/utils';
+import { PopupHeader, type PopupAction } from '../popup';
 import { SheetGrabHandle } from '../sheetGrabHandle';
 import { SHEET_MOTION } from '../ui/floating';
 import { usePopupPlace, type PopupAlign } from './usePopupPlace';
@@ -38,7 +38,10 @@ interface PickerShellProps {
   title: string;
   /** Shown under the title of the phone sheet. */
   subtitle?: string;
-  sheetFooter?: ReactNode;
+  /** Top right of the phone sheet. Left out, a pick closes the sheet by itself and the way out is Cancel. */
+  done?: PopupAction | boolean;
+  /** Top left of the phone sheet, across from `done`, such as Clear. */
+  start?: PopupAction | false;
   popoverClassName?: string;
   align?: PopupAlign;
   /** For a list of options: it opens under its field at the field's width, keeps to one height, and scrolls inside itself. */
@@ -49,7 +52,7 @@ interface PickerShellProps {
 }
 
 export const PickerShell = ({
-  open, onOpenChange, trigger, triggerAside, wrapperClassName, bare = false, title, subtitle, sheetFooter, popoverClassName, align = 'start', list = false, listHeight, children,
+  open, onOpenChange, trigger, triggerAside, wrapperClassName, bare = false, title, subtitle, done, start, popoverClassName, align = 'start', list = false, listHeight, children,
 }: PickerShellProps) => {
   const sheet = useMediaQuery(PICKER_SHEET_QUERY);
   useCloseOnBack(open && sheet, () => onOpenChange(false));
@@ -89,34 +92,19 @@ export const PickerShell = ({
           onCloseAutoFocus={(e) => { if (isCoarsePointer()) e.preventDefault(); }}
           overlayClassName={SHEET_MOTION}
           className={cn(
-            'p-0 sm:p-0 pb-0 sm:pb-0 gap-0 flex flex-col rounded-t-2xl max-h-[92dvh] overflow-clip sm:w-fit sm:min-w-96 sm:max-w-[calc(100vw-1.5rem)]',
+            'flex max-h-[92dvh] flex-col gap-0 overflow-clip p-0 sm:w-fit sm:min-w-96 sm:max-w-[calc(100vw-1.5rem)] sm:p-0',
             SHEET_MOTION,
             list && 'max-sm:max-h-[62dvh]',
           )}
         >
-          {/* Held sideways the sheet is centred, so there is nothing to drag down. */}
-          <div className="contents sm:hidden">
-            <SheetGrabHandle targetRef={sheetRef} onClose={() => onOpenChange(false)} />
-          </div>
-          <div className="flex shrink-0 items-center justify-between gap-3 pt-1 pr-2 pb-2 pl-5 sm:pt-3">
-            <div className="min-w-0">
-              <DialogTitle className="t-section font-display font-semibold text-text">{title}</DialogTitle>
-              {subtitle && <p className="text-sm text-text-muted" aria-hidden="true">{subtitle}</p>}
-            </div>
-            {/* Sideways there is no room for a footer, so the confirm button sits here, in view without scrolling. */}
-            {sheetFooter && <div className="ml-auto hidden w-56 sm:block">{sheetFooter}</div>}
-            <DialogClose
-              aria-label="Close"
-              className="sr-only flex size-11 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 ease-out active:bg-surface-hover focus-visible:not-sr-only focus-visible:ring-2 focus-visible:ring-primary-500/40"
-            >
-              <X size={18} />
-            </DialogClose>
-          </div>
-          <DialogDescription className="sr-only">{subtitle ?? 'Make your choice below.'}</DialogDescription>
-          <div ref={bodyRef} className={cn('flex-1 min-h-0 px-5 flex flex-col gap-3', !list && 'overflow-y-auto overscroll-contain', sheetFooter ? 'pb-4' : 'pb-[max(1rem,var(--safe-bottom))]')}>{children}</div>
-          {sheetFooter && (
-            <div className="shrink-0 px-5 pt-2 pb-[max(1rem,var(--safe-bottom))] sm:hidden">{sheetFooter}</div>
-          )}
+          <SheetGrabHandle targetRef={sheetRef} onClose={() => onOpenChange(false)} />
+          <PopupHeader
+            title={title}
+            description={subtitle}
+            submit={done === true ? { label: 'Done', onClick: () => onOpenChange(false) } : done || undefined}
+            start={done ? start || undefined : 'cancel'}
+          />
+          <div ref={bodyRef} className={cn('flex min-h-0 flex-1 flex-col gap-3 px-3.5 pt-1 pb-3.5', !list && 'overflow-y-auto overscroll-contain')}>{children}</div>
         </DialogContent>
       </Dialog>
     );

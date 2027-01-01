@@ -31,7 +31,6 @@ export const QuickTodos = ({ now, onClose }: PanelProps) => {
         onRetry={() => void query.refetch()}
         total={open.length}
         emptyTitle="Nothing left to do"
-        flat
         emptyHint="Add something above when it comes up."
       >
         {shown.map((todo, i) => (

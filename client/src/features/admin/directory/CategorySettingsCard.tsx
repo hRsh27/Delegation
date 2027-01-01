@@ -2,14 +2,14 @@ import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Crown, Tag } from 'lucide-react';
+import { Tag } from 'lucide-react';
 import type { Settings } from '../../../api/settings';
 import { DepartmentField } from '../../departments/DepartmentField';
 import { SettingsCard } from '../../settings/SettingsCard';
 import { ChoicePills, DueWithin } from '../../settings/ChoicePills';
 import { PRIORITIES, PRIORITY_CHOICES, hoursField, hoursText } from '../../settings/categoryChoices';
 import { useDepartmentsQuery, useUpdateSettingsMutation } from '../hook';
-import { FormField, ToggleField, ToggleList } from '../users/FormField';
+import { FormField, FormGroup, ToggleField } from '../../../components/form';
 import { SettingsSave } from './SettingsSave';
 
 const schema = z.object({
@@ -72,15 +72,15 @@ export const CategorySettingsCard = ({ settings, className }: { settings: Settin
             />
           </FormField>
         </div>
-        <ToggleList>
+        <FormGroup>
           <Controller
             control={control}
             name="headWhenBlank"
             render={({ field }) => (
-              <ToggleField id="categoryHeadWhenBlank" icon={Crown} label="Team head gets the blank ones" description="When an imported row names nobody, the head of its team is put on it." checked={field.value} onChange={field.onChange} />
+              <ToggleField id="categoryHeadWhenBlank" label="Team head gets the blank ones" description="When an imported row names nobody, the head of its team is put on it." checked={field.value} onChange={field.onChange} />
             )}
           />
-        </ToggleList>
+        </FormGroup>
         <SettingsSave dirty={isDirty} saving={mutation.isPending} saved={mutation.isSuccess} onUndo={() => reset(fieldsOf(settings))} />
       </SettingsCard>
     </form>

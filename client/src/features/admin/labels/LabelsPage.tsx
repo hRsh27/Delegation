@@ -12,6 +12,9 @@ import { SelectBox } from './labelParts';
 import type { LabelItemProps } from './labelItem';
 import { LIST_COLS, USAGE_KINDS, isUnused, plural } from './labelUsage';
 import { useViewSwap } from '@/lib/useViewSwap';
+import { CARD_CLASS } from '@/components/card';
+import { STICKY_BAR } from '@/components/selectBar/stickyBar';
+import { cn } from '@/lib/utils';
 
 type LabelView = 'cards' | 'list';
 type Show = 'all' | 'used' | 'unused' | 'dupes';
@@ -40,7 +43,7 @@ const showMatches = (tag: TagUsage, show: Show, dupeIds: ReadonlySet<string>) =>
 };
 
 const CARD_GRID = 'grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6';
-const LIST_FRAME = 'flex flex-col divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface';
+const LIST_FRAME = `${CARD_CLASS} flex flex-col divide-y divide-border/60 overflow-hidden`;
 
 const LoadingState = ({ view }: { view: LabelView }) => (
   view === 'cards' ? (
@@ -243,7 +246,7 @@ export const LabelsPage = () => {
             <div
               role="region"
               aria-label="Selected labels"
-              className="sticky bottom-[calc(4.5rem+var(--nav-gap))] z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-primary-500/40 bg-surface px-3 py-2 animate-in fade-in slide-in-from-bottom-2 duration-200 motion-reduce:animate-none sm:px-4 md:bottom-3"
+              className={cn(STICKY_BAR, 'gap-x-3 gap-y-2 px-3 py-2 sm:px-4')}
             >
               <button
                 type="button"

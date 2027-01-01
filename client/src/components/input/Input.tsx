@@ -37,7 +37,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const errorId = error && id ? `${id}-error` : undefined;
 
     return (
-      <div className={cn("group/input flex flex-col gap-1.5 w-full", containerClassName)}>
+      <div className={cn("group/input flex flex-col gap-1.5 w-full", label && "form-row", containerClassName)}>
         {label && (
           <label
             htmlFor={id}

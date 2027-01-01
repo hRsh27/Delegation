@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Building2, ClipboardList, Download, FileDown, Layers, User } from 'lucide-react';
+import { Building2, ClipboardList, Download, Layers, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button, Combobox, DateRangePicker, EmptyState, InlineError, Modal, Skeleton, ToggleChip, type DateRangeValue } from '../../../components';
@@ -203,24 +203,23 @@ export const ChecklistReportDialog = ({ onClose }: ChecklistReportDialogProps) =
   const canDownload = rangeValid && !noData && !download.isPending;
 
   return (
-    <Modal hideDescriptionOnPhone
+    <Modal
       open
       onClose={onClose}
       draggable
       size="xl"
-      icon={<FileDown className="size-4" aria-hidden />}
       title="Download checklist report"
       description="How well each person and department filled their checklists."
       footer={
         <>
-          <Button variant="outline" className="h-11 sm:h-10" onClick={onClose} disabled={download.isPending}>
+<Button variant="outline" onClick={onClose} disabled={download.isPending}>
             Cancel
           </Button>
-          <Button className="h-11 sm:h-10" onClick={handleDownload} isLoading={download.isPending} disabled={!canDownload}>
+<Button onClick={handleDownload} isLoading={download.isPending} disabled={!canDownload}>
             {!download.isPending && <Download size={16} aria-hidden />}
             Download
           </Button>
-        </>
+</>
       }
     >
       <div className="flex flex-col gap-1.5">

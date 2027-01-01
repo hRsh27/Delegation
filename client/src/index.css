@@ -121,15 +121,18 @@
   --header-height: 4rem;
 
   
-  --radius-sm: 0.125rem;
-  --radius-md: 0.25rem;
-  --radius-lg: 0.375rem;
-  --radius-xl: 0.5rem;
-  --radius-2xl: 0.5rem;
-  --radius-3xl: 0.75rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.875rem;
 
   --shadow-sm: 0 1px 2px 0 rgb(23 42 94 / 0.06);
   --shadow-soft: 0 4px 6px -1px rgb(23 42 94 / 0.06), 0 2px 4px -2px rgb(23 42 94 / 0.03);
+  /* A card rests just above the page; a popup, menu or list floats well clear of it. */
+  --shadow-card: 0 6px 20px rgb(0 32 64 / 0.06);
+  --shadow-float: 0 20px 56px rgb(0 20 40 / 0.24);
 
   --transition-fast: 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
  
@@ -662,18 +665,66 @@ body {
   }
 }
 
+/* Rows of a form, one white block with hairlines (components/form). Outside the layers, so it wins over the utilities a field carries for when it stands alone. A name on the left, its borderless field on the right. */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: clip;
+  border-radius: var(--radius-2xl);
+  background-color: var(--color-surface);
+}
+.form-group > * + * {
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+}
+.form-group > .form-stack {
+  padding: 0.75rem 1rem;
+}
+.form-group > .form-row {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.75rem;
+  row-gap: 0;
+  min-height: 3.25rem;
+  padding: 0.25rem 1rem;
+  transition: background-color 150ms ease-out;
+}
+.form-group > .form-row > :not(:first-child) {
+  grid-column: 2;
+}
+.form-group > .form-row > p {
+  padding-bottom: 0.5rem;
+}
+.form-group > .form-row:has(.field-box:focus-visible) {
+  background-color: color-mix(in srgb, var(--color-primary-500) 6%, transparent);
+}
+.form-group > .form-row .t-label {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+.form-group > .form-row .field-box {
+  padding-inline: 0;
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+.form-group > .form-row .field-box[aria-invalid='true'] {
+  color: var(--color-danger);
+}
+
 /* Menus, lists and pickers unfold from the edge that touches their button, then fold back into it.
    One animation each way: Radix takes the popup off the page when the first one ends. */
 .float-motion {
   --float-x: 0;
   --float-y: 0;
-  --float-fold: inset(0 round 0.75rem);
+  --float-fold: inset(0 round var(--radius-2xl));
   will-change: transform, opacity, clip-path;
 }
-.float-motion[data-side='bottom'] { --float-y: -0.5rem; --float-fold: inset(0 0 60% 0 round 0.75rem); }
-.float-motion[data-side='top'] { --float-y: 0.5rem; --float-fold: inset(60% 0 0 0 round 0.75rem); }
-.float-motion[data-side='left'] { --float-x: 0.5rem; --float-fold: inset(0 0 0 60% round 0.75rem); }
-.float-motion[data-side='right'] { --float-x: -0.5rem; --float-fold: inset(0 60% 0 0 round 0.75rem); }
+.float-motion[data-side='bottom'] { --float-y: -0.5rem; --float-fold: inset(0 0 60% 0 round var(--radius-2xl)); }
+.float-motion[data-side='top'] { --float-y: 0.5rem; --float-fold: inset(60% 0 0 0 round var(--radius-2xl)); }
+.float-motion[data-side='left'] { --float-x: 0.5rem; --float-fold: inset(0 0 0 60% round var(--radius-2xl)); }
+.float-motion[data-side='right'] { --float-x: -0.5rem; --float-fold: inset(0 60% 0 0 round var(--radius-2xl)); }
 .float-motion[data-state='open'] { animation: float-open 300ms cubic-bezier(0.32, 0.72, 0, 1); }
 .float-motion[data-state='closed'] { animation: float-close 200ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 
@@ -686,11 +737,11 @@ body {
   40% { opacity: 1; }
   to {
     transform: none;
-    clip-path: inset(0 round 0.75rem);
+    clip-path: inset(0 round var(--radius-2xl));
   }
 }
 @keyframes float-close {
-  from { clip-path: inset(0 round 0.75rem); }
+  from { clip-path: inset(0 round var(--radius-2xl)); }
   40% { opacity: 0.9; }
   to {
     opacity: 0;
@@ -887,7 +938,7 @@ body { pointer-events: auto !important; }
   display: none;
 }
 
-/* A sheet rests on the keyboard and fits above it, so its fields and buttons stay in view. `lib/useKeyboardFlag.ts` measures it. */
+/* A sheet floats just over the keyboard and fits above it, so its fields and buttons stay in view. `lib/useKeyboardFlag.ts` measures it. */
 @media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
   [data-slot='dialog-content'] {
     transition: bottom 200ms ease-out;
@@ -900,7 +951,7 @@ body { pointer-events: auto !important; }
 }
 
 :root[data-keyboard='open'] :is([data-slot='dialog-content'], [data-slot='sheet-content']) {
-  bottom: var(--keyboard-inset, 0px);
+  bottom: calc(var(--keyboard-inset, 0px) + var(--sheet-gap, 0px));
   max-height: var(--sheet-room, 92dvh);
 }
 

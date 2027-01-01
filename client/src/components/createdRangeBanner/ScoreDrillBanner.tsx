@@ -1,5 +1,7 @@
 import { Filter, X } from 'lucide-react';
 import type { ScoreDrill } from '../../lib/scoreDrill';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface ScoreDrillBannerProps {
   drill: ScoreDrill;
@@ -10,7 +12,7 @@ interface ScoreDrillBannerProps {
 export const ScoreDrillBanner = ({ drill, noun, scopeLabel }: ScoreDrillBannerProps) => {
   if (!drill.active) return null;
   return (
-    <div role="status" className="flex items-center gap-3 rounded-xl border border-border bg-surface px-3.5 py-2.5">
+    <div role="status" className={cn(CARD_CLASS, 'flex items-center gap-3 px-3.5 py-2.5')}>
       <Filter size={16} aria-hidden className="shrink-0 text-text-muted" />
       <p className="flex-1 min-w-0 text-sm font-display font-medium text-text-secondary">
         Showing {noun}{scopeLabel ? ` for ${scopeLabel}` : ''}

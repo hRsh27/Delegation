@@ -3,11 +3,12 @@ import { BOARD_COLUMN_CLASS, BOARD_COLUMN_IDLE, boardRowClass } from '../../../c
 import { TICKET_GRID_CLASS } from './ticketGrid';
 import { cn } from '@/lib/utils';
 import { TableSkeleton } from '../../../components/dataTable';
+import { CARD_CLASS } from '@/components/card';
 
 type SkeletonView = 'list' | 'board' | 'table' | 'timeline';
 
 const CardSkeleton = ({ className }: { className?: string }) => (
-  <div className={cn('flex flex-col gap-2 rounded-2xl border border-border/60 bg-surface p-4', className)}>
+  <div className={cn(CARD_CLASS, 'flex flex-col gap-2 p-4', className)}>
     <div className="flex items-center justify-between gap-2">
       <Skeleton className="h-5 w-28 rounded-md" />
       <Skeleton className="h-7 w-20 shrink-0 rounded-full" />
@@ -54,7 +55,7 @@ const BoardSkeleton = () => (
 );
 
 const TimelineSkeleton = () => (
-  <div className="w-full overflow-hidden rounded-lg border border-border/60 bg-surface">
+  <div className={cn(CARD_CLASS, 'w-full overflow-hidden')}>
     <div className="h-10 bg-primary-800" />
     {Array.from({ length: 6 }).map((_, i) => (
       <div key={i} className="flex items-center border-t border-border/40">

@@ -3,7 +3,6 @@ import { useAuth } from '../../../context/AuthContext';
 import { useDashboardTasksQuery } from '../../../features/tasks/hook';
 import { handInStatus } from '../../../features/tasks/taskStatusModel';
 import { useTaskStatusMove } from '../../../features/tasks/useTaskStatusMove';
-import { isTaskOverdue } from '../../../features/dashboard/dashboardDisplay';
 import { DASHBOARD_QUERY_OPTIONS } from '../../../lib/dashboardQuery';
 import { haptic } from '../../../lib/haptics';
 import type { Task } from '../../../api/task';
@@ -53,7 +52,6 @@ export const QuickTasks = ({ now, onClose }: PanelProps) => {
               title={task.title}
               to={`/tasks?open=${task.id}`}
               onOpen={onClose}
-              hot={isTaskOverdue(task, now)}
               meta={due !== null ? <DueChip at={due} now={now} /> : <span className="t-meta text-text-muted">No due date</span>}
               action={next && <QuickAction label={next.label} onClick={() => { haptic('tap'); requestMove(task, task.status === 'in_progress' ? handInStatus(task) : next.to); }} />}
             />

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Button } from '../../../components';
 import { useConfirm } from '../../../components/confirmDialog';
-import { PhoneFormGroup } from '../../tasks/phone/form/PhoneFormRow';
 import type { TodoForm } from '../useTodoForm';
 import { PhoneTodoFields, PhoneTodoText } from './PhoneTodoFields';
 import { PhonePage } from '../../tasks/phone/PhonePage';
+import { RowGroup } from '../../../components/form';
 
 export const PhoneNewTodo = ({ form }: { form: TodoForm }) => {
   const [typing, setTyping] = useState(false);
@@ -19,7 +19,6 @@ export const PhoneNewTodo = ({ form }: { form: TodoForm }) => {
       confirmLabel: 'Discard',
       cancelLabel: 'Keep editing',
       variant: 'danger',
-      plain: true,
     });
     if (ok) finish();
   };
@@ -35,9 +34,9 @@ export const PhoneNewTodo = ({ form }: { form: TodoForm }) => {
       footer={<Button type="submit" form="todo-form" size="lg" className="w-full font-display" isLoading={isBusy}>Add to-do</Button>}
     >
       <form id="todo-form" noValidate aria-busy={isBusy} onSubmit={handleSubmit} className="flex flex-col gap-3">
-        <PhoneFormGroup>
+        <RowGroup>
           <PhoneTodoText value={text} onChange={changeText} error={error} disabled={isBusy} />
-        </PhoneFormGroup>
+        </RowGroup>
         <PhoneTodoFields
           due={form.dueDate}
           onDue={form.setDueDate}

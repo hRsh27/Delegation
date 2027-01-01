@@ -2,12 +2,14 @@ import { Link } from 'react-router';
 import { BrandLogo } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { GetAppOptions } from './GetAppOptions';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 export const GetAppPage = () => {
   const { token } = useAuth();
   return (
     <div className="flex min-h-svh w-full items-center justify-center bg-background p-4">
-      <div className="flex w-full max-w-md flex-col gap-5 rounded-2xl border border-border/60 bg-surface p-5 sm:p-6">
+      <div className={cn(CARD_CLASS, 'flex w-full max-w-md flex-col gap-5 p-5 sm:p-6')}>
         <div className="flex flex-col items-center gap-3 text-center">
           <BrandLogo className="size-10" textClassName="text-xl" />
           <div className="flex flex-col gap-1">

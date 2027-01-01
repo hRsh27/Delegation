@@ -1,16 +1,16 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { ArrowDownAZ, Plus, SearchX, ShieldCheck, Tag, Users, type LucideIcon } from 'lucide-react';
+import { Plus, SearchX, Tag } from 'lucide-react';
 import { useCustomRolesQuery, useUpdateCustomRoleMutation, useDeleteCustomRoleMutation } from '../hook';
 import { CustomRoleForm } from './CustomRoleForm';
 import { CustomRoleCard } from './CustomRoleCard';
 import {
-  COMPACT_GRID,
-  CompactCardSkeleton,
-  EmptyState,
-  InlineError,
-  LoadIn,
-  PageNav,
-  useConfirm,
+COMPACT_GRID,
+CompactCardSkeleton,
+EmptyState,
+InlineError,
+LoadIn,
+PageNav,
+useConfirm,
 } from '../../../components';
 import { OptionSection, OptionSelect } from '../../../components/optionsSheet';
 import type { CustomRole } from '../../../api/customRoles';
@@ -20,7 +20,6 @@ import { ROLE_META, ROLE_ORDER } from '../roleBadge';
 
 type SortKey = 'name' | 'people' | 'access';
 const SORT_LABEL: Record<SortKey, string> = { name: 'Name A-Z', people: 'People, most first', access: 'Behaves like' };
-const SORT_ICON: Record<SortKey, LucideIcon> = { name: ArrowDownAZ, people: Users, access: ShieldCheck };
 const SORTERS: Record<SortKey, ((a: CustomRole, b: CustomRole) => number) | null> = {
   name: null,
   people: (a, b) => b.peopleCount - a.peopleCount,
@@ -105,8 +104,8 @@ export const CustomRoleList = ({ tabs }: { tabs: ReactNode }) => {
     <div className="flex flex-col gap-3 max-md:pb-20">
       <OrgToolbar before={tabs} searchLabel="Search roles" searchPlaceholder="Search roles" {...list.toolbar} newLabel="New role" onNew={() => setShowForm(true)}>
         <OrgStatusSection value={list.status} onChange={list.changeStatus} counts={list.statusCounts} />
-        <OptionSection icon={ArrowDownAZ} label="Sort by">
-          <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={list.sort} onChange={list.changeSort} />
+        <OptionSection label="Sort by">
+          <OptionSelect labels={SORT_LABEL} value={list.sort} onChange={list.changeSort} />
         </OptionSection>
       </OrgToolbar>
 

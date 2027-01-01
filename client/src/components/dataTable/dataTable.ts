@@ -1,7 +1,8 @@
 import type { KeyboardEvent } from 'react';
+import { CARD_CLASS } from '@/components/card';
 
 export const TABLE_FRAME_CLASS =
-  'w-full overflow-auto overscroll-x-contain max-h-[min(72svh,56rem)] rounded-lg border border-border/60 bg-surface';
+  `${CARD_CLASS} w-full overflow-auto overscroll-x-contain max-h-[min(72svh,56rem)]`;
 
 export const TH_CLASS =
   'sticky top-0 z-20 bg-primary-800 px-3 py-3 text-left t-meta font-semibold text-white tracking-tight whitespace-nowrap';

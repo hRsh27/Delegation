@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { InlineError } from '../../../components';
 import { cn } from '@/lib/utils';
+import { CARD_CLASS } from '@/components/card';
 
 interface BiCardProps {
   icon: LucideIcon;
@@ -16,7 +17,7 @@ interface BiCardProps {
 
 export const BiCard = ({ icon: Icon, title, hint, action, updating, className, children }: BiCardProps) => (
   <section
-    className={cn('flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-surface p-4 transition-opacity duration-200 sm:p-5', updating && 'opacity-60', className)}
+    className={cn(CARD_CLASS, 'flex min-w-0 flex-col gap-4 p-4 transition-opacity duration-200 sm:p-5', updating && 'opacity-60', className)}
     aria-label={title}
     aria-busy={updating || undefined}
   >

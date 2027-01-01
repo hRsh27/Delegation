@@ -1,7 +1,9 @@
 import { Skeleton } from '../skeleton';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 export const TableSkeleton = ({ rows = 8, label = 'Loading' }: { rows?: number; label?: string }) => (
-  <div role="status" aria-label={label} className="w-full overflow-hidden rounded-lg border border-border/60 bg-surface">
+  <div role="status" aria-label={label} className={cn(CARD_CLASS, 'w-full overflow-hidden')}>
     <div className="h-10 bg-primary-800" aria-hidden="true" />
     {Array.from({ length: rows }).map((_, i) => (
       <div key={i} className="flex items-center gap-4 px-3 py-3 border-t border-border/40" aria-hidden="true">

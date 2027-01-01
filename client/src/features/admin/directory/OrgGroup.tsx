@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Building2, ChevronDown, Store } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Skeleton, badgeTone } from '../../../components';
+import { CARD_CLASS } from '@/components/card';
 
 interface OrgGroupProps {
   /** The store's id, or null for the whole company. */
@@ -19,7 +20,7 @@ interface OrgGroupProps {
 export const OrgGroup = ({ storeId, title, note, muted = false, action, fold, children }: OrgGroupProps) => {
   const Icon = storeId ? Store : Building2;
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/60 bg-surface">
+    <section aria-label={title} className={cn(CARD_CLASS, 'flex min-w-0 flex-col overflow-hidden')}>
       <header className={cn('relative flex min-w-0 items-center gap-3 border-b px-3 py-2.5 transition-colors duration-150 ease-out sm:px-4', fold ? 'hover:bg-surface-hover/60' : null, fold && !fold.open ? 'border-transparent' : 'border-border/60')}>
         <span
           aria-hidden="true"
@@ -52,7 +53,7 @@ export const OrgGroup = ({ storeId, title, note, muted = false, action, fold, ch
 };
 
 export const OrgGroupSkeleton = ({ rows = 3, columns = 3 }: { rows?: number; columns?: 1 | 3 }) => (
-  <div className="flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-surface" aria-hidden="true">
+  <div className={cn(CARD_CLASS, 'flex flex-col overflow-hidden')} aria-hidden="true">
     <div className="flex items-center gap-3 border-b border-border/60 px-3 py-2.5 sm:px-4">
       <Skeleton className="size-9 rounded-lg" />
       <div className="flex flex-col gap-1.5">

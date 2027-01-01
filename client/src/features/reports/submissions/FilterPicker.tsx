@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { ChevronDown, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from '../../../components';
 import { PickerShell } from '../../../components/dateTime/PickerShell';
 import { OptionList, type ListOption } from '../../../components/dropdown/OptionList';
-import { useMediaQuery } from '../../../lib/useMediaQuery';
 
 interface FilterPickerProps {
   icon: LucideIcon;
@@ -22,7 +20,6 @@ interface FilterPickerProps {
 /** A searchable list behind one trigger; nothing picked means every option. */
 export const FilterPicker = ({ icon: Icon, title, allLabel, noun, options, selected, onChange, multiple = false, isLoading = false, emptyText }: FilterPickerProps) => {
   const [open, setOpen] = useState(false);
-  const isPhone = useMediaQuery('(max-width: 639px)');
   const picked = options.filter((o) => selected.includes(o.value));
   const summary = picked.length === 0 ? allLabel : picked.length === 1 ? picked[0].label : `${picked.length} ${noun.many}`;
 
@@ -58,11 +55,8 @@ export const FilterPicker = ({ icon: Icon, title, allLabel, noun, options, selec
       trigger={trigger}
       title={title}
       popoverClassName="w-[min(26rem,calc(100vw-2rem))]"
-      sheetFooter={isPhone && multiple && (
-        <Button variant="primary" onClick={() => setOpen(false)} className="h-11 w-full font-display">
-          {selected.length ? `Done, ${selected.length} ${selected.length === 1 ? noun.one : noun.many}` : 'Done'}
-        </Button>
-      )}
+      subtitle={multiple && selected.length ? `${selected.length} ${selected.length === 1 ? noun.one : noun.many}` : undefined}
+      done={multiple}
     >
       <OptionList
         multiple={multiple}

@@ -33,18 +33,15 @@ export const PhoneChooseSheet = ({
       onClose={() => { if (!isPending) onCancel(); }}
       title={title}
       description={description}
-      closeButtonClassName="sr-only focus-visible:not-sr-only"
-      headerClassName="border-b-0 pb-2"
       contentClassName="max-h-[72dvh]"
-      bodyClassName="overflow-hidden pl-5 pr-4 py-0"
-      footerClassName="border-t-0"
+      bodyClassName="overflow-clip"
       footer={(
-        <Button size="lg" className="w-full min-w-0 font-display" disabled={!picked || (!allowInitial && value === initial)} isLoading={isPending} onClick={() => { if (value !== undefined) onConfirm(value); }}>
+        <Button disabled={!picked || (!allowInitial && value === initial)} isLoading={isPending} onClick={() => { if (value !== undefined) onConfirm(value); }}>
           <span className="truncate">{confirmLabel(picked)}</span>
         </Button>
       )}
     >
-      <OptionList lined label={title} options={options} selected={value === undefined ? [] : [value]} searchPlaceholder={searchPlaceholder} emptyText={emptyText} actions={actions} isLoading={isLoading} onToggle={setValue} />
+      <OptionList label={title} options={options} selected={value === undefined ? [] : [value]} searchPlaceholder={searchPlaceholder} emptyText={emptyText} actions={actions} isLoading={isLoading} onToggle={setValue} />
     </Modal>
   );
 };

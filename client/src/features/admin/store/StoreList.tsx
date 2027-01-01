@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useEffect, lazy, Suspense } from 'react';
 import { preloadWhenIdle } from '../../../lib/preloadWhenIdle';
 import { useAuth } from '../../../context/AuthContext';
-import { Plus, Store as StoreIcon, ArrowDownAZ, Users, Building2, type LucideIcon } from 'lucide-react';
+import { Plus, Store as StoreIcon } from 'lucide-react';
 import { OptionSection, OptionSelect } from '../../../components/optionsSheet';
 import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { OrgStatusSection, OrgTableSkeleton, OrgToolbar } from '../directory/OrgToolbar';
@@ -9,14 +9,14 @@ import { DIRECTORY_VIEW_TABS, useDirectoryView } from '../directory/useDirectory
 import { useOrgList } from '../directory/useOrgList';
 import { useMonthScores } from '../directory/orgScoreData';
 import {
-  COMPACT_GRID,
-  EmptyState,
-  FormChunkFallback,
-  FormLoadError,
-  InlineError,
-  LoadIn,
-  PageNav,
-  useConfirm,
+COMPACT_GRID,
+EmptyState,
+FormChunkFallback,
+FormLoadError,
+InlineError,
+LoadIn,
+PageNav,
+useConfirm,
 } from '../../../components';
 import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
 import { useUsersQuery, useUpdateStoreMutation, useDeleteStoreMutation } from '../hook';
@@ -30,8 +30,6 @@ import { useViewSwap } from '@/lib/useViewSwap';
 
 type SortKey = 'name' | 'staff' | 'departments';
 const SORT_LABEL: Record<SortKey, string> = { name: 'Name A-Z', staff: 'Staff, most first', departments: 'Departments, most first' };
-const SORT_ICON: Record<SortKey, LucideIcon> = { name: ArrowDownAZ, staff: Users, departments: Building2 };
-
 const SKELETON_COUNT = 6;
 const NOUN = ['store', 'stores'] as const;
 const matches = (st: Store, needle: string) => [st.name, st.code, st.address].some((v) => (v ?? '').toLowerCase().includes(needle));
@@ -229,8 +227,8 @@ export const StoreList = () => {
         onPreloadForm={loadStoreForm}
       >
         <OrgStatusSection value={list.status} onChange={list.changeStatus} counts={list.statusCounts} />
-        <OptionSection icon={ArrowDownAZ} label="Sort by">
-          <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={list.sort} onChange={list.changeSort} />
+        <OptionSection label="Sort by">
+          <OptionSelect labels={SORT_LABEL} value={list.sort} onChange={list.changeSort} />
         </OptionSection>
       </OrgToolbar>
 

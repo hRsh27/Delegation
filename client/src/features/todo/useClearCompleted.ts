@@ -15,7 +15,6 @@ export const useClearCompleted = () => {
       description: 'They leave your list. You can undo right after.',
       confirmLabel: 'Clear',
       variant: 'danger',
-      plain: true,
     });
     if (ok) clearMut.mutate(batch.map((t) => t.id));
   };

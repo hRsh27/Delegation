@@ -18,14 +18,12 @@ export const RunActivityDialog = ({ open, onClose, instanceId, items }: RunActiv
   const events = [...(history.data ?? [])].reverse();
 
   return (
-    <Modal hideDescriptionOnPhone
+    <Modal
       open={open}
       onClose={onClose}
       size="lg"
       title="Activity"
       description="Every answer, N/A and undo here, and who did it. Only admins and PCs see this."
-      icon={<History size={18} aria-hidden />}
-      bodyClassName="flex flex-col gap-3"
     >
       {history.isPending ? (
         <div className="flex flex-col gap-2" aria-busy="true">

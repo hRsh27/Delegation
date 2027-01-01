@@ -42,8 +42,6 @@ interface OptionListProps {
   label?: string;
   /** Rows above the options, scrolling with them. */
   topActions?: ListAction[];
-  /** Tall rows split by hairlines with a tick on the chosen ones. Left out, a phone sheet has them and a list beside its field does not. */
-  lined?: boolean;
   /** Rows under the options, always in view. */
   actions?: ListAction[];
 }
@@ -55,11 +53,10 @@ const SEARCH_THRESHOLD = 7;
 const TYPEAHEAD_MS = 600;
 
 const MARK_CLASS = 'rounded-[3px] bg-primary-500/20 px-0.5 font-bold text-primary-800 dark:bg-primary-400/25 dark:text-primary-100';
-const ROW_CLASS = 'flex w-full min-h-11 items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-sm font-display leading-snug cursor-pointer outline-none select-none [-webkit-tap-highlight-color:transparent] pointer-fine:min-h-10';
+const ROW_CLASS = 'flex w-full min-h-11 items-center gap-2.5 border-b border-border/50 px-3 py-1.5 text-left text-sm leading-snug cursor-pointer outline-none select-none [-webkit-tap-highlight-color:transparent] last:border-b-0 pointer-fine:min-h-10';
+const SHEET_ROW_CLASS = 'min-h-13 gap-3 px-4 text-base';
 
-const LINED_ROW_CLASS = 'min-h-14 gap-3 rounded-none border-b border-border/50 px-0 pr-4 text-base';
-
-const ActionRow = ({ action, query, lined }: { action: ListAction; query: string; lined: boolean }) => {
+const ActionRow = ({ action, query, asSheet }: { action: ListAction; query: string; asSheet: boolean }) => {
   const label = typeof action.label === 'function' ? action.label(query) : action.label;
   if (!label) return null;
   const Icon = action.icon;
@@ -73,7 +70,7 @@ const ActionRow = ({ action, query, lined }: { action: ListAction; query: string
         action.tone === 'primary'
           ? 'text-primary-700 dark:text-primary-300 hover:bg-primary-500/10 active:bg-primary-500/10'
           : 'text-text-muted hover:bg-surface-hover active:bg-surface-hover',
-        lined && 'min-h-12 rounded-none px-0 text-base font-medium',
+        asSheet && SHEET_ROW_CLASS,
       )}
     >
       {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
@@ -89,12 +86,11 @@ interface OptionRowProps {
   terms: readonly string[];
   active: boolean;
   selected: boolean;
-  multiple: boolean;
-  lined: boolean;
+  asSheet: boolean;
 }
 
 /** Holds no handlers of its own: the list answers for every row, so moving through it redraws two rows, not all of them. */
-const OptionRow = memo(({ id, index, option, terms, active, selected, multiple, lined }: OptionRowProps) => {
+const OptionRow = memo(({ id, index, option, terms, active, selected, asSheet }: OptionRowProps) => {
   const via = matchedKeyword(option, terms);
   const nested = terms.length === 0 && option.nestedLabel;
   return (
@@ -108,11 +104,10 @@ const OptionRow = memo(({ id, index, option, terms, active, selected, multiple, 
       className={cn(
         ROW_CLASS,
         'scroll-mt-9 font-medium active:bg-surface-hover',
-        selected ? 'bg-primary-500/10 font-semibold text-primary-800 dark:text-primary-200' : 'text-text pointer-fine:data-active:bg-surface-hover',
-        selected && 'pointer-fine:data-active:bg-primary-500/18',
+        'text-text pointer-fine:data-active:bg-surface-hover/70',
+        selected && 'font-semibold',
         !option.value && !selected && 'text-text-muted',
-        lined && LINED_ROW_CLASS,
-        lined && (selected ? 'bg-transparent text-text dark:text-text' : 'font-normal'),
+        asSheet && SHEET_ROW_CLASS,
       )}
     >
       {nested && <span aria-hidden className="ml-3 h-3 w-2.5 shrink-0 self-start mt-2 rounded-bl-md border-b border-l border-border-hover" />}
@@ -122,19 +117,7 @@ const OptionRow = memo(({ id, index, option, terms, active, selected, multiple, 
         {option.hint && <span className="line-clamp-1 break-words t-meta font-medium text-text-secondary">{option.hint}</span>}
         {via && <span className="line-clamp-1 break-words t-meta font-normal text-text-muted">has {highlightTerms(via, terms, MARK_CLASS)}</span>}
       </span>
-      {multiple && !lined ? (
-        <span
-          aria-hidden
-          className={cn(
-            'flex size-5 shrink-0 items-center justify-center rounded-[5px] border transition-colors duration-100',
-            selected ? 'border-primary-600 bg-primary-600 text-white' : 'border-border-hover text-transparent',
-          )}
-        >
-          <Check size={14} />
-        </span>
-      ) : (
-        selected && <Check className={cn('shrink-0 text-primary-600 dark:text-primary-300', lined ? 'size-5' : 'size-4')} aria-hidden />
-      )}
+      {selected && <Check className="size-5 shrink-0 text-primary-600 dark:text-primary-300" aria-hidden />}
     </li>
   );
 });
@@ -145,10 +128,9 @@ OptionRow.displayName = 'OptionRow';
  * that is a bounded flex column, which `PickerShell list` is.
  */
 export const OptionList = ({
-  options, selected, onToggle, multiple = false, searchable, searchPlaceholder = 'Search…', emptyText = 'No options', isLoading = false, label, actions, topActions, lined: linedProp,
+  options, selected, onToggle, multiple = false, searchable, searchPlaceholder = 'Search…', emptyText = 'No options', isLoading = false, label, actions, topActions,
 }: OptionListProps) => {
   const asSheet = useMediaQuery(PICKER_SHEET_QUERY);
-  const lined = linedProp ?? asSheet;
   const listId = useId();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(() => (multiple ? 0 : Math.max(0, options.findIndex((o) => selected.includes(o.value)))));
@@ -229,7 +211,7 @@ export const OptionList = ({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
       {showSearch && (
         <div className="relative shrink-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-light" aria-hidden />
@@ -249,7 +231,7 @@ export const OptionList = ({
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="search"
-            className={cn('field-box pl-9 pr-10 shadow-none!', lined ? 'border-transparent! bg-coral-50 dark:bg-background' : 'border-border!')}
+            className={cn('field-box rounded-full border-transparent! pl-9 pr-10 shadow-none!', asSheet ? 'bg-surface' : 'bg-background')}
           />
           {query && (
             <button
@@ -265,8 +247,8 @@ export const OptionList = ({
         </div>
       )}
 
-      <div ref={scrollerRef} className={cn('relative min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar', lined && '-mr-5')}>
-        {!needle && topActions?.map((a) => <ActionRow key={a.key} action={a} query={needle} lined={lined} />)}
+      <div ref={scrollerRef} className={cn('relative min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar', asSheet && 'rounded-2xl bg-surface')}>
+        {!needle && topActions?.map((a) => <ActionRow key={a.key} action={a} query={needle} asSheet={asSheet} />)}
         <ul
           ref={listRef}
           id={listId}
@@ -281,7 +263,7 @@ export const OptionList = ({
           onMouseDown={(e) => { if (showSearch) e.preventDefault(); }}
           onMouseMove={(e) => { const i = indexAt(e); if (i >= 0 && i !== current) setActive(i); }}
           onClick={(e) => { const option = shown[indexAt(e)]; if (option) onToggle(option.value); }}
-          className={cn('flex flex-col outline-none', !lined && 'gap-0.5')}
+          className="flex flex-col outline-none"
         >
           {isLoading ? (
             <li className="px-3 py-3 text-sm font-display text-text-muted">Loading…</li>
@@ -294,9 +276,9 @@ export const OptionList = ({
             shown.map((option, i) => (
               <Fragment key={option.value || '__empty__'}>
                 {option.group && option.group !== shown[i - 1]?.group && (
-                  <li role="presentation" className={cn('sticky top-0 z-10 bg-surface pb-1 pt-2 t-meta font-display font-bold text-text-muted', !lined && 'px-3')}>{option.group}</li>
+                  <li role="presentation" className={cn('sticky top-0 z-10 bg-surface pb-1 pt-2.5 text-sm font-medium text-text-muted', asSheet ? 'px-4' : 'px-3')}>{option.group}</li>
                 )}
-                <OptionRow id={rowId(i)} index={i} option={option} terms={terms} active={i === current} selected={chosen.has(option.value)} multiple={multiple} lined={lined} />
+                <OptionRow id={rowId(i)} index={i} option={option} terms={terms} active={i === current} selected={chosen.has(option.value)} asSheet={asSheet} />
               </Fragment>
             ))
           )}
@@ -305,8 +287,8 @@ export const OptionList = ({
       </div>
 
       {actions && actions.length > 0 && (
-        <div className={cn('shrink-0 empty:hidden', !lined && 'border-t border-border/60 pt-1.5')}>
-          {actions.map((a) => <ActionRow key={a.key} action={a} query={needle} lined={lined} />)}
+        <div className={cn('shrink-0 overflow-clip empty:hidden', asSheet ? 'rounded-2xl bg-surface' : 'border-t border-border/50')}>
+          {actions.map((a) => <ActionRow key={a.key} action={a} query={needle} asSheet={asSheet} />)}
         </div>
       )}
     </div>

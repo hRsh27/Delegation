@@ -7,6 +7,7 @@ import { PrioritySelect } from '../../../components/priorityChip';
 import { haptic } from '../../../lib/haptics';
 import { PRIORITY_MAP } from '../../tasks/taskDisplay';
 import { TODO_SORT_LABEL, type TodoPriorityFilter, type TodoSortKey } from '../todoSort';
+import { ROW_GROUP_CLASS } from '../../../components/form';
 
 const PRIORITY_OPTIONS = (['low', 'medium', 'high'] as const).map((value) => {
   const { label, solid, icon } = PRIORITY_MAP[value];
@@ -44,26 +45,22 @@ export const PhoneTodoFilter = ({ priority, onPriority, sort, onSort, onReset, c
         open={open}
         onClose={close}
         title="Filter and sort"
-        closeButtonClassName="sr-only focus-visible:not-sr-only"
-        headerClassName="border-b-0 pb-2"
-        bodyClassName="gap-4 px-0 py-0"
-        footerClassName="border-t-0"
         footer={(
-          <div className="flex w-full gap-2">
-            <Button size="lg" variant="outline" className="shrink-0 px-5 font-display" disabled={!canReset} onClick={onReset}>Reset</Button>
-            <Button size="lg" className="min-w-0 flex-1 font-display" onClick={close}>
+          <>
+<Button variant="outline" disabled={!canReset} onClick={onReset}>Reset</Button>
+<Button onClick={close}>
               Show {shownCount} {shownCount === 1 ? 'to-do' : 'to-dos'}
             </Button>
-          </div>
+</>
         )}
       >
-        <div className="flex flex-col gap-2 px-5">
+        <div className="flex flex-col gap-2">
           <span className="t-label">Priority</span>
           <PrioritySelect value={priority} options={PRIORITY_OPTIONS} onChange={(next) => { haptic('tap'); onPriority(next === priority ? 'all' : next); }} />
         </div>
-        <div className="flex flex-col pl-5">
+        <div className="flex flex-col gap-2">
           <span id="todo-sort" className="t-label">Sort by</span>
-          <div role="radiogroup" aria-labelledby="todo-sort" className="flex flex-col divide-y divide-border/50">
+          <div role="radiogroup" aria-labelledby="todo-sort" className={ROW_GROUP_CLASS}>
             {SORT_KEYS.map((key) => {
               const on = sort === key;
               return (

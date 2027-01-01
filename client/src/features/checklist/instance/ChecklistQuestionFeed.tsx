@@ -202,7 +202,6 @@ export const ChecklistQuestionFeed = ({ pending, done, updatedAt, doneOpen, onTo
         hint={done.some(isPointsScored) ? 'Finished audits and questions' : 'Questions from finished checklists'}
         open={doneOpen}
         onToggle={onToggleDone}
-        bodyClassName="flex flex-col gap-5"
       >
         <FeedRuns runs={done} updatedAt={updatedAt} hideTitles={hideTitles} />
       </CompletedGroup>

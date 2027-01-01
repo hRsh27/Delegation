@@ -9,6 +9,7 @@ import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
 import { hoursText, peopleText } from './categoryChoices';
 import { useDepartmentsQuery } from './hook';
 import { SLA_TEXT, departmentSummary, slaTone } from './tatFormat';
+import { CARD_INSET_CLASS } from '@/components/card';
 
 export interface CategorySelection {
   active: boolean;
@@ -41,11 +42,10 @@ export const CategoryActions = ({ category: c, onEdit, onCopy, onToggle, onRemov
   <EntityCardActions
     onEdit={() => onEdit(c)}
     onDuplicate={() => onCopy(c)}
-    duplicateLabel="Make a copy"
     onDelete={onRemove ? () => onRemove(c) : undefined}
     isDeleting={false}
-    editLabel={`Edit ${c.name}`}
-    deleteLabel={`Delete ${c.name}`}
+    name={c.name}
+        noun="category"
     extraItems={[{ label: c.isActive ? 'Turn off' : 'Turn on', icon: c.isActive ? CircleOff : CirclePower, onClick: () => onToggle(c) }]}
   />
 );
@@ -123,7 +123,7 @@ export const CategoryRows = memo(({ items, selection, usageById, busyId, onEdit,
     {items.map((c) => (
       <li
         key={c.id}
-        className={cn('flex items-center gap-3 rounded-xl border border-border bg-surface p-3', !c.isActive && 'bg-surface-hover/30', selection?.ids.has(c.id) && 'border-primary-500 bg-primary-500/5', busyId === c.id && 'pointer-events-none opacity-50')}
+        className={cn(CARD_INSET_CLASS, 'flex items-center gap-3 p-3', !c.isActive && 'bg-surface-hover/30', selection?.ids.has(c.id) && 'border-primary-500 bg-primary-500/5', busyId === c.id && 'pointer-events-none opacity-50')}
       >
         {selection?.active && <SelectMark selected={selection.ids.has(c.id)} />}
         <CategoryTile category={c} />

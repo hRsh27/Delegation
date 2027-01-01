@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { useNavigate } from 'react-router';
-import { ChevronRight, Inbox, ArrowUpRight, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Inbox, ArrowUpRight } from 'lucide-react';
 import { Modal } from '../../components/modal';
 import { StatusChip } from '../../components/statusChip';
 import { DueChip } from '../../components/dueChip';
@@ -9,6 +9,8 @@ import { Skeleton } from '../../components/skeleton';
 import { EmptyState } from '../../components/emptyState';
 import { Button } from '../../components/button';
 import { formatRelativeTime } from './dashboardDisplay';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 export interface DrilldownRow {
   id: string;
@@ -44,7 +46,7 @@ const DrilldownRowButton = memo(({ row, now, onSelect }: { row: DrilldownRow; no
     <button
       type="button"
       onClick={() => onSelect(row.link)}
-      className="group flex items-center gap-3 min-h-11 rounded-xl border border-border/60 bg-surface px-3 py-2.5 text-left transition-colors duration-200 hover:border-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer"
+      className={cn(CARD_CLASS, 'group flex items-center gap-3 min-h-11 border border-transparent px-3 py-2.5 text-left transition-colors duration-200 hover:border-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer')}
     >
       <div className="flex flex-1 min-w-0 flex-col gap-0.5">
         <p className="text-sm font-display font-semibold text-text line-clamp-2 leading-snug">{row.title}</p>
@@ -111,7 +113,6 @@ interface DrilldownModalProps {
   onClose: () => void;
   title: string;
   description?: string;
-  icon?: LucideIcon;
   rows: DrilldownRow[];
   total?: number;
   cappedNote?: string;
@@ -127,7 +128,6 @@ export const DrilldownModal = ({
   onClose,
   title,
   description,
-  icon: Icon,
   rows,
   total,
   cappedNote,
@@ -150,18 +150,7 @@ export const DrilldownModal = ({
       onClose={onClose}
       title={title}
       description={description}
-      icon={
-        Icon && (
-          <div className="flex items-center justify-center size-9 rounded-xl bg-primary-500/10 border border-primary-500/20 text-primary-600 dark:text-primary-400">
-            <Icon size={18} strokeWidth={2.5} />
-          </div>
-        )
-      }
       size="md"
-      contentClassName="gap-0"
-      headerClassName="px-4 py-3"
-      bodyClassName="gap-3 px-4 pt-3"
-      footerClassName="px-4 pt-3"
       footer={viewAllHref && <DrilldownViewAllButton href={viewAllHref} label={viewAllLabel} onSelect={go} />}
       draggable
     >

@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Shirt } from 'lucide-react';
-import { Input, Button, Modal, InlineError, Segmented } from '../../../components';
+import { Input, Modal, InlineError, Segmented } from '../../../components';
 import { useCreateDressTypeMutation, useDressTypesQuery, useUpdateDressTypeMutation } from './hook';
 import { isDuplicateName } from '../orgCounts';
 import { useDiscardGuard } from '../useDiscardGuard';
-import { FormField } from '../users/FormField';
+import { FormField } from '../../../components/form';
 import type { DressType, DressTypeGender } from '../../../api/dressTypes';
 
 const GENDER_OPTIONS: { value: DressTypeGender | ''; label: string }[] = [
@@ -79,26 +79,15 @@ export const DressTypeFormDialog = ({ onClose, dressType, onCreated, prefillName
   };
 
   const formId = 'dress-type-form';
-  const footer = (
-    <>
-      <Button type="button" variant="outline" size="sm" onClick={requestClose} disabled={isPending}>
-        Cancel
-      </Button>
-      <Button type="submit" form={formId} variant="primary" size="sm" isLoading={isPending}>
-        {isEditing ? 'Save changes' : 'Add type'}
-      </Button>
-    </>
-  );
 
   return (
-    <Modal hideDescriptionOnPhone
+    <Modal
       open
       onClose={requestClose}
-      icon={<Shirt className="w-5 h-5" />}
       title={isEditing ? 'Edit dress type' : 'New dress type'}
       description="A dress type has its own list of things to look at in a team check."
       size="sm"
-      footer={footer}
+      submit={{ label: isEditing ? 'Save' : 'Add', spokenLabel: isEditing ? 'Save changes' : 'Add type', form: formId, isLoading: isPending }}
     >
       <form id={formId} onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <fieldset disabled={isPending} className="flex flex-col gap-4 disabled:opacity-60">

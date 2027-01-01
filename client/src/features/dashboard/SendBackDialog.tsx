@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { CornerUpLeft } from 'lucide-react';
 import { Modal } from '../../components';
 import { SendBackForm } from '../checklist/instance/ReviewActions';
 import { SEND_BACK_NOTE_MAX } from '../checklist/instance/sendBackNote';
@@ -40,8 +39,6 @@ export const SendBackDialog = ({ title, onClose, onSubmit }: SendBackDialogProps
     open={title !== null}
     onClose={onClose}
     size="md"
-    icon={<CornerUpLeft size={20} strokeWidth={2.25} aria-hidden="true" />}
-    iconTone="danger"
     title="Send back for changes"
     description={title ?? undefined}
   >

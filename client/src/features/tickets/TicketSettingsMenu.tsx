@@ -1,14 +1,11 @@
+import { LayoutGrid, UserPen, UserCheck, Building2, User, Layers, Hand, type LucideIcon } from 'lucide-react';
 import {
-  Eye, LayoutGrid, UserPen, UserCheck, Rows3, ArrowUpDown, Building2, User,
-  CircleDot, Flag, Tag as TagIcon, Users, Layers, Hand, type LucideIcon,
-} from 'lucide-react';
-import {
-  OptionsSheet, OptionSection, OptionSegmented, OptionSelect,
-  ChoiceChip, ChoiceIcon, ChoiceWrap, ChoiceClear,
+OptionsSheet,OptionSection,OptionSegmented,OptionSelect,
+ChoiceChip,ChoiceIcon,ChoiceWrap,ChoiceClear,
 } from '../../components/optionsSheet';
 import { getStatusChipMeta, type StatusChipStatus } from '../../components/statusChip';
 import { STATUS_CONFIG, PRIORITY_CONFIG } from './ticketDisplay';
-import { SORT_LABEL, SORT_ICON } from './list/ticketSort';
+import { SORT_LABEL } from './list/ticketSort';
 import { SCOPE_FILTERS, type ScopeFilter } from './list/ticketFilters';
 import { toggleValue } from '../../lib/toggleValue';
 import { LabelDisc } from '../../components/tagChip';
@@ -95,7 +92,7 @@ export const TicketSettingsMenu = ({
       iconOnly
     >
       <div className="max-sm:hidden">
-      <OptionSection icon={Eye} label="Show">
+      <OptionSection label="Show">
         <OptionSegmented
           options={SCOPE_FILTERS.map((f) => ({ value: f.key, label: f.label, icon: SCOPE_ICON[f.key] }))}
           value={organizer.scopeFilter}
@@ -106,7 +103,7 @@ export const TicketSettingsMenu = ({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         {organizer.view === 'list' && (
-          <OptionSection icon={Rows3} label="Group by">
+          <OptionSection label="Group by">
             <OptionSegmented
               options={[
                 { value: 'department' as const, label: 'Department', icon: Building2 },
@@ -118,12 +115,12 @@ export const TicketSettingsMenu = ({
           </OptionSection>
         )}
 
-        <OptionSection icon={ArrowUpDown} label="Sort by">
-          <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={organizer.sort} onChange={organizer.setSort} />
+        <OptionSection label="Sort by">
+          <OptionSelect labels={SORT_LABEL} value={organizer.sort} onChange={organizer.setSort} />
         </OptionSection>
       </div>
 
-      <OptionSection icon={CircleDot} label="Status" aside={filters.status !== 'all' && <ChoiceClear onClick={() => patch({ status: 'all' })} />}>
+      <OptionSection label="Status" aside={filters.status !== 'all' && <ChoiceClear onClick={() => patch({ status: 'all' })} />}>
         <ChoiceWrap>
           {STATUS_ORDER.map((s) => {
             const meta = getStatusChipMeta(s.toLowerCase() as StatusChipStatus);
@@ -141,7 +138,7 @@ export const TicketSettingsMenu = ({
         </ChoiceWrap>
       </OptionSection>
 
-      <OptionSection icon={Flag} label="Priority" aside={filters.priority.length > 0 && <ChoiceClear onClick={() => patch({ priority: [] })} />}>
+      <OptionSection label="Priority" aside={filters.priority.length > 0 && <ChoiceClear onClick={() => patch({ priority: [] })} />}>
         <ChoiceWrap>
           {PRIORITY_ORDER.map((p) => (
             <ChoiceChip
@@ -157,7 +154,7 @@ export const TicketSettingsMenu = ({
       </OptionSection>
 
       {!!tags?.length && (
-        <OptionSection icon={TagIcon} label="Labels" aside={filters.labelIds.length > 0 && <ChoiceClear onClick={() => patch({ labelIds: [] })} />}>
+        <OptionSection label="Labels" aside={filters.labelIds.length > 0 && <ChoiceClear onClick={() => patch({ labelIds: [] })} />}>
           <ChoiceWrap>
             {tags.map((tag) => (
               <ChoiceChip
@@ -174,7 +171,7 @@ export const TicketSettingsMenu = ({
       )}
 
       {activeCategories.length > 0 && (
-        <OptionSection icon={Layers} label="Category" aside={!!filters.categoryId && <ChoiceClear onClick={() => patch({ categoryId: '', subcategoryId: '' })} />}>
+        <OptionSection label="Category" aside={!!filters.categoryId && <ChoiceClear onClick={() => patch({ categoryId: '', subcategoryId: '' })} />}>
           <ChoiceWrap>
             {activeCategories.map((c) => (
               <ChoiceChip
@@ -191,7 +188,7 @@ export const TicketSettingsMenu = ({
       )}
 
       {activeSubcategories.length > 0 && (
-        <OptionSection icon={Layers} label="Subcategory" aside={!!filters.subcategoryId && <ChoiceClear onClick={() => patch({ subcategoryId: '' })} />}>
+        <OptionSection label="Subcategory" aside={!!filters.subcategoryId && <ChoiceClear onClick={() => patch({ subcategoryId: '' })} />}>
           <ChoiceWrap>
             {activeSubcategories.map((s) => (
               <ChoiceChip
@@ -208,7 +205,7 @@ export const TicketSettingsMenu = ({
       )}
 
       {!!departments?.length && (
-        <OptionSection icon={Building2} label="Department" aside={!!filters.departmentId && <ChoiceClear onClick={() => patch({ departmentId: '' })} />}>
+        <OptionSection label="Department" aside={!!filters.departmentId && <ChoiceClear onClick={() => patch({ departmentId: '' })} />}>
           <ChoiceWrap>
             {departments.map((d) => (
               <ChoiceChip
@@ -225,13 +222,13 @@ export const TicketSettingsMenu = ({
       )}
 
       {!!people.length && (
-        <OptionSection icon={UserCheck} label="Assigned to" aside={filters.assigneeIds.length > 0 && <ChoiceClear onClick={() => patch({ assigneeIds: [] })} />}>
+        <OptionSection label="Assigned to" aside={filters.assigneeIds.length > 0 && <ChoiceClear onClick={() => patch({ assigneeIds: [] })} />}>
           {personChips(filters.assigneeIds, (assigneeIds) => patch({ assigneeIds }))}
         </OptionSection>
       )}
 
       {!!people.length && (
-        <OptionSection icon={Users} label="Sent by" aside={filters.raisedByIds.length > 0 && <ChoiceClear onClick={() => patch({ raisedByIds: [] })} />}>
+        <OptionSection label="Sent by" aside={filters.raisedByIds.length > 0 && <ChoiceClear onClick={() => patch({ raisedByIds: [] })} />}>
           {personChips(filters.raisedByIds, (raisedByIds) => patch({ raisedByIds }))}
         </OptionSection>
       )}

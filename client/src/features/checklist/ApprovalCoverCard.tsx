@@ -12,11 +12,12 @@ import { coverState } from './coverState';
 import { awayWarning, clashingAway } from './coverAway';
 import { useApprovalCoverQuery, useCoverPeopleQuery, useStartApprovalCoverMutation, useStopApprovalCoverMutation } from './useApprovalCover';
 import type { ApprovalCoverRow, CoverPerson } from '../../api/approvalCover';
+import { CARD_CLASS, CARD_INSET_CLASS } from '@/components/card';
 
 const COVER_ROLES = new Set(['ADMIN', 'PC', 'MANAGER', 'SENIOR']);
 
 const CoverLine = ({ row, mine, onStop, stopping }: { row: ApprovalCoverRow; mine: boolean; onStop: (id: string) => void; stopping: boolean }) => (
-  <li className="flex items-center gap-3 rounded-xl border border-border/60 bg-surface p-3">
+  <li className={cn(CARD_INSET_CLASS, 'flex items-center gap-3 p-3')}>
     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300" aria-hidden="true">
       <UserCheck size={18} strokeWidth={2.25} />
     </span>
@@ -96,7 +97,7 @@ export const ApprovalCoverCard = ({ bare = false }: { bare?: boolean }) => {
   const warning = picked ? awayWarning(picked.name, clashingAway(picked.away, range.from, range.to), !!range.to) : null;
 
   return (
-    <section aria-labelledby={titleId} className={cn('flex flex-col', !bare && 'rounded-2xl border border-border/60 bg-surface p-4 sm:p-5')}>
+    <section aria-labelledby={titleId} className={cn('flex flex-col', !bare && `${CARD_CLASS} p-4 sm:p-5`)}>
       <div className="flex flex-col gap-4">
         <header className="flex items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300" aria-hidden="true">

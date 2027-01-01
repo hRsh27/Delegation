@@ -3,7 +3,7 @@ import { Download, FileDown, FileSpreadsheet, FileText, LoaderCircle, Mail } fro
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Button } from '../button';
-import { Dropdown, type DropdownAction } from '../dropdown/Dropdown';
+import { Dropdown, type DropdownAction } from '../dropdown';
 import { csvBlob, downloadBlob, stackSheets, stampedFilename, workbookBlob, type ReportSheet, type TableRows } from '../../lib/exportTable';
 
 export type ExportFormat = 'xlsx' | 'csv';

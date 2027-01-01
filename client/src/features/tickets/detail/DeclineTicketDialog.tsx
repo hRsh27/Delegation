@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Ban, Building2, CheckCheck, Copy, FileQuestion } from 'lucide-react';
+import { Building2, CheckCheck, Copy, FileQuestion } from 'lucide-react';
 import { Button, Modal, ToggleChip } from '../../../components';
 import { ReasonSheet } from '../../../components/reasonSheet';
 import { useIsPhone } from '../../../lib/useMediaQuery';
@@ -57,17 +57,15 @@ export const DeclineTicketDialog = ({ noun = 'ticket', open, ticketTitle, isPend
       open={open}
       onClose={close}
       size="md"
-      closeButtonClassName="sm:hidden"
-      icon={<Ban className="size-5" />}
       title={`Decline this ${noun}`}
       description="It closes and goes back to the person who sent it with your reason. It does not count in anyone's score."
       footer={
-        <div className="flex w-full items-center justify-end gap-3">
-          <Button variant="outline" size="sm" onClick={close} disabled={isPending} className="hidden sm:inline-flex font-display">Cancel</Button>
-          <Button variant="danger" size="sm" onClick={() => { haptic('warning'); onConfirm(trimmed); }} isLoading={isPending} disabled={trimmed.length < MIN_REASON} className="max-sm:w-full font-display">
+        <>
+<Button variant="outline" onClick={close} disabled={isPending}>Cancel</Button>
+<Button variant="danger" onClick={() => { haptic('warning'); onConfirm(trimmed); }} isLoading={isPending} disabled={trimmed.length < MIN_REASON}>
             {`Decline ${noun}`}
           </Button>
-        </div>
+</>
       }
     >
       <div className="flex flex-col gap-3">

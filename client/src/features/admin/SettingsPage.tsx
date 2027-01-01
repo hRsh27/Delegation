@@ -9,6 +9,8 @@ import { useSettingsQuery, useUpdateSettingsMutation } from './hook';
 import { settingsSchema, FIELD_SECTION, type SettingsFields, type SectionKey } from './settings/schema';
 import { GeneralSection, TicketsSection, NotificationsSection, SecuritySection, SystemSection } from './settings/sections';
 import { statusTiles } from './settings/statusTiles';
+import { STICKY_BAR } from '@/components/selectBar/stickyBar';
+import { cn } from '@/lib/utils';
 
 interface SectionDef {
   label: string;
@@ -153,7 +155,7 @@ export const SettingsPage = () => {
             )}
 
             {(isDirty || mutation.isPending) && (
-              <div className="sticky bottom-[calc(4.5rem+var(--nav-gap))] z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary-500/40 bg-surface px-3 py-2 animate-in fade-in slide-in-from-bottom-2 duration-200 motion-reduce:animate-none sm:px-4 md:bottom-3">
+              <div className={cn(STICKY_BAR, 'justify-between gap-3 px-3 py-2 sm:px-4')}>
                 <IconChip icon={CircleDot} tone="bg-gold-deep" label="Unsaved changes" />
                 <div className="ml-auto flex items-center gap-2">
                   <Button type="button" variant="ghost" size="sm" disabled={mutation.isPending} onClick={() => reset(toFormValues(settings))} className="pointer-coarse:h-11">

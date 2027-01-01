@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ArrowDownAZ, ArrowUpDown, Layers, ListChecks, ListOrdered, Plus, SearchX, type LucideIcon } from 'lucide-react';
+import { Layers, ListChecks, Plus, SearchX } from 'lucide-react';
 import { COMPACT_GRID, CompactCardSkeleton, EmptyState, InlineError, LoadIn, PageHeader, PageNav, useConfirm } from '../../../components';
 import { OptionSection, OptionSegmented, OptionSelect } from '../../../components/optionsSheet';
 import type { ChecklistTemplate, ChecklistTemplateTarget } from '../../../api/checklistTemplates';
@@ -16,7 +16,6 @@ type SortKey = 'name' | 'steps';
 type TargetFilter = 'all' | ChecklistTemplateTarget;
 
 const SORT_LABEL: Record<SortKey, string> = { name: 'Name A-Z', steps: 'Steps, most first' };
-const SORT_ICON: Record<SortKey, LucideIcon> = { name: ArrowDownAZ, steps: ListOrdered };
 const SORTERS: Record<SortKey, ((a: TemplateRow, b: TemplateRow) => number) | null> = {
   name: null,
   steps: (a, b) => b.items.length - a.items.length,
@@ -102,7 +101,7 @@ export const ChecklistTemplateList = () => {
       <PageHeader icon={ListChecks} title="Task templates" />
 
       <OrgToolbar searchLabel="Search templates" searchPlaceholder="Search name or step" {...list.toolbar} newLabel="New template" onNew={openNew}>
-        <OptionSection icon={Layers} label="Used on">
+        <OptionSection label="Used on">
           <OptionSegmented
             options={[
               { value: 'all', label: `All ${counts.all}`, icon: Layers, tone: 'bg-primary-600' },
@@ -113,8 +112,8 @@ export const ChecklistTemplateList = () => {
             onChange={setTarget}
           />
         </OptionSection>
-        <OptionSection icon={ArrowUpDown} label="Sort by">
-          <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={list.sort} onChange={list.changeSort} />
+        <OptionSection label="Sort by">
+          <OptionSelect labels={SORT_LABEL} value={list.sort} onChange={list.changeSort} />
         </OptionSection>
       </OrgToolbar>
 
