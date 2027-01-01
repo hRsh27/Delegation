@@ -3,6 +3,10 @@ import { useSyncExternalStore } from 'react';
 export interface HeaderBack {
   label: string;
   onBack: () => void;
+  /** Takes the place of the page's name on a phone, such as the record being looked at. */
+  title?: string;
+  /** Puts a search button in the place of the bell on a phone. */
+  onSearch?: () => void;
 }
 
 let current: HeaderBack | null = null;

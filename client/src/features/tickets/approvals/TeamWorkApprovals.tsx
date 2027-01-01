@@ -1,13 +1,13 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { Check, CheckCircle2, CheckSquare, Clock, Hand, Inbox, type LucideIcon } from 'lucide-react';
-import { EmptyState, IconChip, InlineError, LoadIn, SearchField, Skeleton, SmoothCards } from '../../../components';
+import { EmptyState, IconChip, InlineError, LoadIn, Skeleton, SmoothCards } from '../../../components';
 import { WORK_GRID_CLASS } from '../../../components/workCard';
 import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
 import { canApproveTicket, isDepartmentHeadOf, stageOf, taskApprovalSubject } from '../../../lib/ticketApproval';
 import { useApprovers } from '../../checklist/useApprovalCover';
 import { approveTaskRun, rejectTaskRun, type ChecklistCorrection } from '../../verification/decisionRequests';
-import { TaskRow } from '../../verification/TicketTaskRows';
+import { FinishedTaskRow } from '../../verification/FinishedTaskRow';
 import { usePendingTasksQuery } from '../../verification/usePendingTasksQuery';
 import { useDeferredDecisions } from '../../verification/useDeferredDecisions';
 import { useNow } from '../../verification/useChecklistQueue';
@@ -149,7 +149,7 @@ export const TeamWorkApprovals = () => {
   const refetchAll = () => { void tasksQuery.refetch(); void boardQuery.refetch(); void allTasksQuery.refetch(); void claimQuery.refetch(); };
 
   const approveTask = useCallback((id: string, title: string) => {
-    schedule({ id, kind: 'task', verb: 'Approved, now with the final approver (PC)', label: title, run: approveTaskRun(id) });
+    schedule({ id, kind: 'task', verb: 'Approved', done: `Approved "${title}". The PC checks it next.`, label: title, run: approveTaskRun(id) });
   }, [schedule]);
   const sendBackTask = useCallback((id: string, title: string, note: string, correction?: ChecklistCorrection) => {
     schedule({ id, kind: 'task', verb: 'Sent back', label: title, run: rejectTaskRun(id, note, correction) });
@@ -166,14 +166,11 @@ export const TeamWorkApprovals = () => {
     />
   );
   const finishedRow = (task: Task) => (
-    <TaskRow
+    <FinishedTaskRow
       key={task.id}
       task={task}
-      asCard
-      showHeadStage={false}
       now={now}
       departmentName={departments?.find((d) => d.id === task.departmentId)?.name ?? null}
-      raisedByName={null}
       onApprove={approveTask}
       onSendBack={sendBackTask}
     />
@@ -229,15 +226,12 @@ export const TeamWorkApprovals = () => {
         onRetry={refetchAll}
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <SearchField value={q} onChange={(value) => setParam('q', value || null)} label="Search approvals by title" placeholder="Search by title" className="sm:max-w-sm" />
-        {!loading && !failed && (oldest !== null || withPc > 0) && (
-          <ul className="flex flex-wrap gap-2" aria-label="Summary">
-            {oldest !== null && <li><IconChip icon={Clock} tone="bg-solid-muted" label={`Oldest ${formatWaiting(oldest, now)}`} /></li>}
-            {withPc > 0 && <li><IconChip icon={CheckCircle2} tone="bg-success-strong" label={`${withPc} with the final approver (PC)`} /></li>}
-          </ul>
-        )}
-      </div>
+      {!loading && !failed && (oldest !== null || withPc > 0) && (
+        <ul className="flex flex-wrap gap-2" aria-label="Summary">
+          {oldest !== null && <li><IconChip icon={Clock} tone="bg-solid-muted" label={`Oldest ${formatWaiting(oldest, now)}`} /></li>}
+          {withPc > 0 && <li><IconChip icon={CheckCircle2} tone="bg-success-strong" label={`${withPc} with the final approver (PC)`} /></li>}
+        </ul>
+      )}
 
       {loading && (
         <div className={WORK_GRID_CLASS} aria-busy="true">

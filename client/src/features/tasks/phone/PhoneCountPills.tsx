@@ -13,13 +13,15 @@ interface PhoneCountPillsProps<K extends string> {
   onPick: (key: K) => void;
   /** Widths follow the words, for names of very different lengths. */
   fit?: boolean;
+  /** Three of them in a white group, sharing its whole line. */
+  inset?: boolean;
 }
 
 /** The counts over a list. A tap filters the list to that count. */
-export const PhoneCountPills = <K extends string>({ label, items, counts, countsReady, active, alertKey, onPick, fit = false }: PhoneCountPillsProps<K>) => {
+export const PhoneCountPills = <K extends string>({ label, items, counts, countsReady, active, alertKey, onPick, fit = false, inset = false }: PhoneCountPillsProps<K>) => {
   const formatCount = useStatCountFormat();
   return (
-    <div role="group" aria-label={label} className={cn('gap-1.5', fit ? 'flex' : 'grid grid-cols-4', 'sm:flex')}>
+    <div role="group" aria-label={label} className={cn('gap-1.5', fit ? 'flex' : inset ? 'grid grid-cols-3' : 'grid grid-cols-4', !inset && 'sm:flex')}>
       {items.map(({ key, label: name }) => {
         const on = active === key;
         return (
@@ -35,7 +37,7 @@ export const PhoneCountPills = <K extends string>({ label, items, counts, counts
                 'flex h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-full t-meta font-display font-medium transition-[background-color,color,scale] duration-150 ease-out group-active:scale-[0.985] group-focus-visible:ring-2 group-focus-visible:ring-primary-500/40',
                 fit && 'px-1.5',
                 'sm:px-4',
-                on ? 'bg-primary-600 text-white' : 'bg-surface text-text-secondary',
+                on ? 'bg-primary-600 text-white' : inset ? 'bg-coral-50 text-text-secondary dark:bg-background' : 'bg-surface text-text-secondary',
               )}
             >
               <span className="truncate">{name}</span>

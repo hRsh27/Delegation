@@ -48,6 +48,16 @@ const BOOLEAN_LABEL: Record<string, Record<string, string>> = {
   PASS_FAIL: { YES: 'Pass', NO: 'Fail' },
 };
 
+/** The answers that pass, in words: "Yes or N/A", "between 2 and 8", "5 or more". */
+export const acceptedText = (item: Scorable): string => {
+  if (modelOf(item.itemType).scoring === 'range') {
+    const { acceptableMin: min, acceptableMax: max } = item;
+    return min != null && max != null ? `between ${min} and ${max}` : min != null ? `${min} or more` : `${max} or less`;
+  }
+  const labels = BOOLEAN_LABEL[item.itemType];
+  return (item.acceptableAnswers ?? []).map((a) => labels?.[a] ?? a).join(' or ');
+};
+
 export const complianceReason = (item: Scorable): string | null => {
   if (item.isNotApplicable || item.waivedAt) return null;
   if (wasSentBack(item)) {
@@ -63,15 +73,7 @@ export const complianceReason = (item: Scorable): string | null => {
       ? `Counts against compliance. A critical item was missed, so the team check fails (score ${auditPct(score)}%).`
       : `Counts against compliance. The team check scored ${auditPct(score)}%, below the ${AUDIT_PASS_PCT}% pass line.`;
   }
-  const accepted = item.acceptableAnswers ?? [];
-  if (modelOf(item.itemType).scoring === 'range') {
-    const { acceptableMin: min, acceptableMax: max } = item;
-    const range = min != null && max != null ? `between ${min} and ${max}` : min != null ? `${min} or more` : `${max} or less`;
-    return `Counts against compliance. The accepted answer is ${range}.`;
-  }
-  const labels = BOOLEAN_LABEL[item.itemType];
-  const words = accepted.map((a) => labels?.[a] ?? a).join(' or ');
-  return `Counts against compliance. The accepted answer is ${words}.`;
+  return `Counts against compliance. The accepted answer is ${acceptedText(item)}.`;
 };
 
 export const waiveNotice = (item: Scorable): string | null =>

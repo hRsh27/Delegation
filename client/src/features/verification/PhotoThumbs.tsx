@@ -21,6 +21,8 @@ interface PhotoThumbsProps {
   label?: string;
   max?: number;
   className?: string;
+  /** Broader pictures, where there is a line to themselves. */
+  wide?: boolean;
 }
 
 const FileIcon = ({ mimeType }: { mimeType: string }) =>
@@ -29,7 +31,7 @@ const FileIcon = ({ mimeType }: { mimeType: string }) =>
 const isPhoto = (file: ThumbFile) => !file.mimeType || file.mimeType.startsWith('image/');
 const srcOf = (file: ThumbFile) => `${UPLOADS_BASE}${file.url}`;
 
-export const PhotoThumbs = memo(function PhotoThumbs({ files, label = 'Photo', max, className }: PhotoThumbsProps) {
+export const PhotoThumbs = memo(function PhotoThumbs({ files, label = 'Photo', max, className, wide = false }: PhotoThumbsProps) {
   const { user } = useAuth();
   const photoTools = answerRightsOf(user?.role).photoTools;
   const [open, setOpen] = useState(false);
@@ -88,7 +90,7 @@ export const PhotoThumbs = memo(function PhotoThumbs({ files, label = 'Photo', m
             type="button"
             aria-label={`View ${alt} larger`}
             onClick={(e) => { e.stopPropagation(); setCurrent(src); setOpen(true); }}
-            className="relative block size-16 shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-border/70 bg-surface-hover outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:size-20"
+            className={cn('relative block shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-border/70 bg-surface-hover outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40', wide ? 'h-16 w-22' : 'size-16 sm:size-20')}
           >
             <ThumbImage src={src} alt={alt} className="size-full object-cover" />
             {file.captureMethod && (

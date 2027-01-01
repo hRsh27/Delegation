@@ -32,7 +32,7 @@ interface PhoneListRowProps {
 
 /** One piece of work in a phone list: whose it is, what it is, and the next step. */
 export const PhoneListRow = ({ id, title, avatar, onOpen, action, buttons, extra, selected = false, note, when, end, children }: PhoneListRowProps) => (
-  <li className={cn(PHONE_ROW_CLASS, 'transition-colors duration-150 ease-out', selected && 'bg-primary-500/10 dark:bg-primary-500/20', buttons && 'max-sm:flex-col max-sm:items-stretch')}>
+  <li className={cn(PHONE_ROW_CLASS, 'transition-colors duration-150 ease-out', selected && 'bg-primary-100/70 dark:bg-primary-500/20', buttons && 'max-sm:flex-col max-sm:items-stretch')}>
     <button
       type="button"
       onClick={onOpen}
@@ -86,11 +86,12 @@ export const PhoneDecision = ({ title, backLabel, onBack, onApprove, approving =
 );
 
 /** A titled group of rows. The count is left out while more pages are still to load, when it would be too low. */
-export const PhoneListSection = ({ title, count, aside, children }: { title: string; count?: number; /** Sits at the end of the title line. */ aside?: ReactNode; children: ReactNode }) => (
+export const PhoneListSection = ({ title, count, line, aside, children }: { title: string; count?: number; /** Said after the title, in quiet words. */ line?: string; /** Sits at the end of the title line. */ aside?: ReactNode; children: ReactNode }) => (
   <section aria-label={title} className="flex flex-col gap-1.5">
     <h2 className="flex items-baseline gap-1.5 px-1 t-meta font-display font-semibold text-text-secondary">
       {title}
       {count !== undefined && <span className="font-medium tabular-nums text-text-light">{count}</span>}
+      {line && <span className="min-w-0 truncate font-medium">{line}</span>}
       {aside && <span className="ml-auto">{aside}</span>}
     </h2>
     <ul className={GROUP_CLASS}>{children}</ul>

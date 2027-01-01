@@ -33,7 +33,7 @@ export const boardGroups = (entries: readonly ApprovalBoardEntry[], search = '',
 };
 
 /** The counts after decisions made on this page that are still being saved. */
-export const countsAfter = (counts: ApprovalCounts, decided: readonly ResponseState[]): ApprovalCounts => {
+export const countsAfter = (counts: ApprovalCounts, decided: readonly (ResponseState | 'waiting')[]): ApprovalCounts => {
   const approved = decided.filter((status) => status === 'approved').length;
   const sentBack = decided.filter((status) => status === 'sent_back').length;
   return {

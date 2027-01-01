@@ -29,7 +29,9 @@ export interface CorrectionItem {
   people: CorrectionPerson[];
 }
 
-const PHOTO_PROBLEMS = new Set(['Photo not clear', 'Old photo']);
+const PHOTO_PROBLEMS: ReadonlySet<string> = new Set(['Photo not clear', 'Old photo', 'Missing photo', 'Not live']);
+const WRONG_ANSWER = 'Answer not matching';
+const NOT_DONE = 'Not done';
 
 export const itemProblems = (item: ChecklistInstanceItem): string[] => {
   const flags = itemFlags(item);
@@ -38,7 +40,7 @@ export const itemProblems = (item: ChecklistInstanceItem): string[] => {
     ...(flags.notLive ? ['Not live'] : []),
     ...(flags.reusedPhoto || flags.oldPhoto ? ['Old photo'] : []),
     ...(flags.missingPhotos && !flags.notLive ? ['Missing photo'] : []),
-    ...(flags.bad ? ['Answer not matching'] : []),
+    ...(flags.bad ? [WRONG_ANSWER] : []),
   ];
 };
 
@@ -51,11 +53,11 @@ export interface PickDefaults {
 }
 
 export const pickDefaults = (item: Pick<CorrectionItem, 'problems' | 'canPhotoOnly'>): PickDefaults => ({
-  photoOnly: item.canPhotoOnly && item.problems.some((p) => PHOTO_PROBLEMS.has(p)),
-  note: item.problems.filter((p) => p !== 'Not done').slice(0, 2).join('; '),
+  photoOnly: item.canPhotoOnly && item.problems.some((p) => PHOTO_PROBLEMS.has(p)) && !item.problems.includes(WRONG_ANSWER) && !item.problems.includes(NOT_DONE),
+  note: item.problems.filter((p) => p !== NOT_DONE).slice(0, 2).join('; '),
 });
 
-const correctionPeople = (item: ChecklistInstanceItem): CorrectionPerson[] =>
+export const correctionPeople = (item: ChecklistInstanceItem): CorrectionPerson[] =>
   item.itemType !== 'AUDIT' ? [] : item.submissions.map((s) => ({
     id: s.id,
     name: `${s.userId?.firstName ?? ''} ${s.userId?.lastName ?? ''}`.trim() || 'Unknown person',
@@ -116,7 +118,7 @@ export const previewCorrectionItems = (items: readonly PreviewItem[]): Correctio
         ...(weak ? ['Photo not clear'] : []),
         ...(notLive ? ['Not live'] : []),
         ...(item.requiredImageCount > 0 && qualifying < item.requiredImageCount && !notLive ? ['Missing photo'] : []),
-        ...(!item.isDone ? ['Not done'] : []),
+        ...(!item.isDone ? [NOT_DONE] : []),
       ],
     };
   });

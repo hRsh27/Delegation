@@ -1,36 +1,11 @@
 import { scoresOf } from '../checklist/pointsScore';
 import { personPhotos } from '../checklist/teamCheckPhotos';
 import { conditionalPhoto, itemFlags, photoBreakdown } from '../checklist/instance/reviewFlags';
-import { hodWaitOf, type HodWait } from '../../lib/hodLate';
 import type { ChecklistInstance } from '../../api/checklistInstances';
 
 export const UNASSIGNED = '__unassigned__';
-export const ALL = 'all';
-
-export type QueueView = 'waiting' | 'decided';
 export type QueueTab = 'all' | 'checklists' | 'tickets' | 'delegations';
-
-/** As they sit in the bar. */
-export const QUEUE_TAB_ORDER: readonly QueueTab[] = ['all', 'checklists', 'tickets', 'delegations'];
-export type SortKey = 'oldest' | 'overdue' | 'compliance' | 'newest';
-export type GroupBy = 'date' | 'department';
-/** One card per checklist, or every waiting run in sections. */
-export type ChecklistView = 'checklist' | GroupBy;
-export type AgeFilter = 'any' | '1' | '3' | '7';
-
-export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: 'oldest', label: 'Oldest first' },
-  { value: 'overdue', label: 'Most overdue' },
-  { value: 'compliance', label: 'Lowest compliance' },
-  { value: 'newest', label: 'Newest' },
-];
-
-export const AGE_OPTIONS: { value: AgeFilter; label: string }[] = [
-  { value: 'any', label: 'Any age' },
-  { value: '1', label: '1+ day old' },
-  { value: '3', label: '3+ days old' },
-  { value: '7', label: '7+ days old' },
-];
+export type SortKey = 'oldest' | 'newest' | 'score';
 
 export const DAY_MS = 86_400_000;
 
@@ -136,26 +111,20 @@ export interface ChecklistRow {
   dayKey: string;
   periodText: string;
   multiDay: boolean;
-  deadline: number;
   deptIds: string[];
   deptName: string;
   storeName: string | null;
   assigneeNames: string[];
+  /** The team head who approved it, when one did. */
+  headName: string | null;
   haystack: string;
 }
 
 /** Whether the viewer decides this run, not only watches a late department head. */
 export const isDecidable = (row: Pick<ChecklistRow, 'instance'>): boolean => row.instance.canDecide !== false;
 
-/** Who a run belongs to: the person who submitted it, else its first assignee. */
-export const personKeyOf = (row: ChecklistRow): string => row.instance.submittedBy ?? row.instance.assigneeIds[0] ?? '';
-
 export const waitingSinceOf = (instance: Pick<ChecklistInstance, 'submittedAt' | 'periodStart'>): number =>
   new Date(instance.submittedAt ?? instance.periodStart).getTime();
-
-/** How late the HOD is with this run, or null when it isn't waiting on the HOD or is still within the days allowed. */
-export const hodWaitOfRow = ({ instance, waitingSince }: Pick<ChecklistRow, 'instance' | 'waitingSince'>, now: number): HodWait | null =>
-  instance.verificationStatus === 'PENDING_APPROVAL' && instance.approvalStage === 'HOD' ? hodWaitOf(waitingSince, now) : null;
 
 export const formatWaiting = (since: number, now: number): string => {
   const diff = Math.max(0, now - since);
@@ -164,41 +133,4 @@ export const formatWaiting = (since: number, now: number): string => {
   if (hours < 24) return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
   const days = Math.floor(diff / DAY_MS);
   return `${days} ${days === 1 ? 'day' : 'days'}`;
-};
-
-const byCompliance = (a: ChecklistRow, b: ChecklistRow) => {
-  const ac = a.risk.compliance ?? 100;
-  const bc = b.risk.compliance ?? 100;
-  return ac - bc || a.waitingSince - b.waitingSince;
-};
-
-const COMPARATORS: Record<SortKey, (a: ChecklistRow, b: ChecklistRow) => number> = {
-  oldest: (a, b) => a.waitingSince - b.waitingSince,
-  newest: (a, b) => b.waitingSince - a.waitingSince,
-  overdue: (a, b) => a.deadline - b.deadline || a.waitingSince - b.waitingSince,
-  compliance: byCompliance,
-};
-
-export type QueueGroup = 'critical' | 'attention' | 'ready';
-
-const GROUP_RANK: Record<QueueGroup, number> = { critical: 0, attention: 1, ready: 2 };
-
-export const groupOf = (row: ChecklistRow): QueueGroup =>
-  row.risk.criticalFailed > 0 ? 'critical' : row.risk.needsAttention ? 'attention' : 'ready';
-
-const resubmitted = (row: ChecklistRow) => ((row.instance.rejectionCount ?? 0) > 0 ? 0 : 1);
-
-const oldestDay = (a: ChecklistRow, b: ChecklistRow) => a.dayKey.localeCompare(b.dayKey);
-
-const DAY_ORDER: Record<SortKey, typeof oldestDay> = {
-  oldest: oldestDay,
-  overdue: oldestDay,
-  compliance: oldestDay,
-  newest: (a, b) => oldestDay(b, a),
-};
-
-export const sortChecklistRows = (rows: ChecklistRow[], sort: SortKey, groupBy: GroupBy): ChecklistRow[] => {
-  const compare = COMPARATORS[sort];
-  const byDay = groupBy === 'date' ? DAY_ORDER[sort] : () => 0;
-  return [...rows].sort((a, b) => byDay(a, b) || GROUP_RANK[groupOf(a)] - GROUP_RANK[groupOf(b)] || resubmitted(a) - resubmitted(b) || compare(a, b));
 };

@@ -33,41 +33,54 @@ export interface FormChoice<T extends string> {
   tone?: string;
 }
 
-interface FormChoicesProps<T extends string> {
-  label: string;
-  optional?: boolean;
+interface ChoiceButtonsProps<T extends string> {
   options: readonly FormChoice<T>[];
   value: T | null;
   onPick: (value: T) => void;
+  disabled?: boolean;
+  className?: string;
 }
 
-/** A few choices side by side as buttons. */
-export const FormChoices = <T extends string>({ label, optional, options, value, onPick }: FormChoicesProps<T>) => (
+const CHOICE_COLUMNS: Record<number, string> = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-[repeat(4,auto)]' };
+
+/** A few choices side by side, the picked one solid. From five on they wrap two by two. */
+export const ChoiceButtons = <T extends string>({ options, value, onPick, disabled, className }: ChoiceButtonsProps<T>) => (
+  <div className={cn('grid gap-2', CHOICE_COLUMNS[options.length] ?? 'grid-cols-2', className)}>
+    {options.map(({ value: key, label: name, icon: Icon, tone }) => {
+      const on = key === value;
+      return (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={on}
+          disabled={disabled}
+          onClick={() => { haptic('tap'); onPick(key); }}
+          className={cn(
+            'flex h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-1.5 t-meta font-display font-semibold outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-50 sm:pointer-fine:h-10 sm:text-sm [-webkit-tap-highlight-color:transparent]',
+            on ? 'border-transparent bg-primary-600 text-white' : 'border-border bg-surface text-text hover:border-border-hover',
+          )}
+        >
+          {Icon && (
+            <span aria-hidden="true" className={cn('flex size-5 shrink-0 items-center justify-center rounded-full text-white', on ? 'bg-white/20' : tone)}>
+              <Icon className="size-3" />
+            </span>
+          )}
+          <span className="truncate">{name}</span>
+        </button>
+      );
+    })}
+  </div>
+);
+
+interface FormChoicesProps<T extends string> extends ChoiceButtonsProps<T> {
+  label: string;
+  optional?: boolean;
+}
+
+/** `ChoiceButtons` under a label, for a form or a filter. */
+export const FormChoices = <T extends string>({ label, optional, ...buttons }: FormChoicesProps<T>) => (
   <FormBlock label={label} optional={optional}>
-    <div className={cn('grid gap-2', options.length === 2 && 'grid-cols-2', options.length === 3 && 'grid-cols-3', options.length === 4 && 'grid-cols-[repeat(4,auto)]')}>
-      {options.map(({ value: key, label: name, icon: Icon, tone }) => {
-        const on = key === value;
-        return (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={on}
-            onClick={() => { haptic('tap'); onPick(key); }}
-            className={cn(
-              'flex h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-1.5 t-meta font-display font-semibold outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:pointer-fine:h-10 sm:text-sm [-webkit-tap-highlight-color:transparent]',
-              on ? 'border-transparent bg-primary-600 text-white' : 'border-border text-text hover:border-border-hover',
-            )}
-          >
-            {Icon && (
-              <span aria-hidden="true" className={cn('flex size-5 shrink-0 items-center justify-center rounded-full text-white', on ? 'bg-white/20' : tone)}>
-                <Icon className="size-3" />
-              </span>
-            )}
-            <span className="truncate">{name}</span>
-          </button>
-        );
-      })}
-    </div>
+    <ChoiceButtons {...buttons} />
   </FormBlock>
 );
 

@@ -22,6 +22,7 @@ const SIDE_WIDTH = {
 export const SplitView = ({ side, sideWidth = 'normal', children }: { side: ReactNode; sideWidth?: keyof typeof SIDE_WIDTH; children: ReactNode }) => (
   <div className={cn('flex flex-col gap-4 xl:grid xl:items-start xl:gap-6', SIDE_WIDTH[sideWidth])}>
     <div className="flex min-w-0 flex-col gap-4">{children}</div>
-    <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4">{side}</div>
+    {/* A tall open record gives way to what sits under it, so that is on screen too. */}
+    <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:[&>section:not(:last-child)]:max-h-[calc(100dvh-17rem)]">{side}</div>
   </div>
 );

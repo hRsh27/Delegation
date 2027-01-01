@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
-import { CalendarOff, CalendarPlus, Search } from 'lucide-react';
+import { CalendarOff, Plus, Search } from 'lucide-react';
 import { LEAVE_RECORDER_ROLES } from '../../api/auth';
 import type { LeaveEntry } from '../../api/leave';
 import { leaveApi } from '../../api/leave';
@@ -176,7 +176,7 @@ export const LeavePage = ({ scope }: { scope: PageTabsProps<'leave' | 'holidays'
         </TabSlide>
       </SplitView>
 
-      {!readOnly && <Fab actions={[{ key: 'leave', label: createLabel, icon: CalendarPlus, onClick: openForm }]} />}
+      {!readOnly && <Fab actions={[{ key: 'leave', label: createLabel, icon: Plus, onClick: openForm }]} />}
       {showForm && <LeaveForm today={today} onClose={() => setShowForm(false)} />}
       {declining && (
         <DeclineLeave

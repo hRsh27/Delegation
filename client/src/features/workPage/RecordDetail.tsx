@@ -65,10 +65,16 @@ export const RecordSection = ({ title, count, className, children }: { title: st
   </section>
 );
 
+const ROUND_SIZE = {
+  xs: 'size-6 [&>svg]:size-3.5',
+  sm: 'size-8 [&>svg]:size-4',
+  md: 'size-10 [&>svg]:size-5',
+};
+
 /** The round icon in front of a row that is about a thing, not a person. */
-export const RoundIcon = ({ icon: Icon, tone, size = 'md' }: { icon: PhoneStatus['icon']; tone: string; size?: 'sm' | 'md' }) => (
-  <span aria-hidden="true" className={cn('flex shrink-0 items-center justify-center rounded-full text-white', size === 'sm' ? 'size-8' : 'size-10', tone)}>
-    <Icon className={size === 'sm' ? 'size-4' : 'size-5'} />
+export const RoundIcon = ({ icon: Icon, tone, size = 'md' }: { icon: PhoneStatus['icon']; tone: string; size?: keyof typeof ROUND_SIZE }) => (
+  <span aria-hidden="true" className={cn('flex shrink-0 items-center justify-center rounded-full text-white', ROUND_SIZE[size], tone)}>
+    <Icon />
   </span>
 );
 

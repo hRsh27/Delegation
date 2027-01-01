@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { cn } from '@/lib/utils';
-import type { QueueGroup } from './verificationModel';
+
+type QueueGroup = 'critical' | 'attention' | 'ready';
 
 const RADIUS = 19;
 const LENGTH = 2 * Math.PI * RADIUS;

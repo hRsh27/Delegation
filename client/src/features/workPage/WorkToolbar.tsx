@@ -14,12 +14,14 @@ interface WorkToolbarProps<S extends string> {
   lead?: ReactNode;
   search?: { value: string; onChange: (value: string) => void; label: string; placeholder: string };
   actions?: ReactNode;
+  /** Sits before the search on a wide screen. */
+  before?: ReactNode;
   /** The page's one solid button. A phone has the round button instead. */
   primary?: { label: string; icon?: LucideIcon; onClick?: () => void; disabled?: boolean; menu?: DropdownAction[] };
 }
 
 /** The white line at the top of a `WorkPage`. */
-export const WorkToolbar = <S extends string>({ scope, lead, search, actions, primary }: WorkToolbarProps<S>) => {
+export const WorkToolbar = <S extends string>({ scope, lead, search, before, actions, primary }: WorkToolbarProps<S>) => {
   const isPhone = useIsPhone();
   if (isPhone && !lead) return <PhoneTabBar scope={scope} search={search} actions={actions} />;
   const PrimaryIcon = primary?.icon ?? Plus;
@@ -34,6 +36,7 @@ export const WorkToolbar = <S extends string>({ scope, lead, search, actions, pr
       {scope && <UnderlineTabs {...scope} />}
       {lead}
       <div className="ml-auto flex min-w-0 items-center gap-2 py-2">
+        {before}
         {search && <SearchField {...search} className="sm:w-56" />}
         {actions}
         {primaryButton && (primary?.menu ? <Dropdown align="end" title={primary.label} items={primary.menu} trigger={primaryButton} /> : primaryButton)}

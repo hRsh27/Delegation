@@ -1,38 +1,38 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import type { AgeFilter, ChecklistView, QueueTab, QueueView, SortKey } from './verificationModel';
+import type { QueueTab, SortKey } from './verificationModel';
 
 export interface QueueParams {
-  view: QueueView;
+  /** `decided` lists what was approved and sent back before. */
+  view: 'waiting' | 'decided';
   tab: QueueTab;
+  /** How the checklists of a team are listed. */
+  by: 'checklist' | 'day';
   sort: SortKey;
-  group: ChecklistView;
   q: string;
+  team: string | null;
   store: string | null;
-  dept: string | null;
   person: string | null;
-  age: AgeFilter;
-  attention: boolean;
-  hodLate: boolean;
+  problems: boolean;
+  /** Only what the team head has still to decide. */
+  withHead: boolean;
   open: string | null;
 }
 
 export type QueueParamsPatch = Partial<QueueParams>;
 
 const TABS: readonly QueueTab[] = ['all', 'checklists', 'tickets', 'delegations'];
-const SORTS: readonly SortKey[] = ['oldest', 'overdue', 'compliance', 'newest'];
-const GROUPS: readonly ChecklistView[] = ['checklist', 'date', 'department'];
-const AGES: readonly AgeFilter[] = ['any', '1', '3', '7'];
+const SORTS: readonly SortKey[] = ['oldest', 'newest', 'score'];
 
 const DEFAULTS: QueueParams = {
-  view: 'waiting', tab: 'all', sort: 'oldest', group: 'checklist', q: '', store: null, dept: null, person: null, age: 'any', attention: false, hodLate: false, open: null,
+  view: 'waiting', tab: 'all', by: 'checklist', sort: 'oldest', q: '', team: null, store: null, person: null, problems: false, withHead: false, open: null,
 };
 
 const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback;
 
 const KEYS: Record<keyof QueueParams, string> = {
-  view: 'view', tab: 'tab', sort: 'sort', group: 'group', q: 'q', store: 'store', dept: 'dept', person: 'person', age: 'age', attention: 'attn', hodLate: 'hod', open: 'open',
+  view: 'view', tab: 'tab', by: 'by', sort: 'sort', q: 'q', team: 'dept', store: 'store', person: 'person', problems: 'attn', withHead: 'hod', open: 'open',
 };
 
 export const useQueueParams = () => {
@@ -41,15 +41,14 @@ export const useQueueParams = () => {
   const params = useMemo<QueueParams>(() => ({
     view: searchParams.get('view') === 'decided' ? 'decided' : 'waiting',
     tab: pick(searchParams.get('tab'), TABS, 'all'),
+    by: searchParams.get('by') === 'day' ? 'day' : 'checklist',
     sort: pick(searchParams.get('sort'), SORTS, 'oldest'),
-    group: pick(searchParams.get('group'), GROUPS, 'checklist'),
     q: searchParams.get('q') ?? '',
+    team: searchParams.get('dept'),
     store: searchParams.get('store'),
-    dept: searchParams.get('dept'),
     person: searchParams.get('person'),
-    age: pick(searchParams.get('age'), AGES, 'any'),
-    attention: searchParams.get('attn') === '1',
-    hodLate: searchParams.get('hod') === '1',
+    problems: searchParams.get('attn') === '1',
+    withHead: searchParams.get('hod') === '1',
     open: searchParams.get('open'),
   }), [searchParams]);
 
@@ -66,5 +65,5 @@ export const useQueueParams = () => {
     }, { replace: options.replace ?? true });
   }, [setSearchParams]);
 
-  return { params, patch, searchParams };
+  return { params, patch };
 };
