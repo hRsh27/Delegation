@@ -26,12 +26,15 @@ const COLUMNS: readonly BoardColumn<Figures>[] = [
   { label: 'Total', value: (c) => c.total, tone: () => 'text-text' },
 ];
 
+/** Shown only when something does wait for someone else. */
+const COLUMNS_WITH_OTHERS: typeof COLUMNS = [COLUMNS[0], { label: 'With others', value: (c) => c.withOthers, tone: () => 'text-text' }, ...COLUMNS.slice(1)];
+
 const SENT_COLUMN = { label: 'Last sent', value: ({ lastSentAt }: Pick<Figures, 'lastSentAt'>) => (lastSentAt ? formatDateTime(lastSentAt) : null) };
 
 const sentText = ({ lastSentAt }: Pick<Figures, 'lastSentAt'>) => lastSentAt && `Sent ${formatDateTime(lastSentAt)}`;
 
-const progressLine = ({ approved, total, sentBack, lastSentAt }: Figures) =>
-  [`${approved} of ${total} approved`, sentBack > 0 && `${sentBack} sent back`, sentText({ lastSentAt })].filter(Boolean).join(' · ');
+const progressLine = ({ approved, total, pending, withOthers, sentBack, lastSentAt }: Figures) =>
+  [`${approved} of ${total} approved`, pending > 0 && withOthers > 0 && `${withOthers} with others`, sentBack > 0 && `${sentBack} sent back`, sentText({ lastSentAt })].filter(Boolean).join(' · ');
 
 interface ApprovalBoardProps {
   search: string;
@@ -45,6 +48,7 @@ export const ApprovalBoard = ({ search, storeId = null, layout }: ApprovalBoardP
   const { data, isPending, isError, isPlaceholderData, refetch } = useApprovalBoardQuery(days);
   const groups = useMemo(() => boardGroups(data ?? [], search, storeId), [data, search, storeId]);
   const nested = groups.some((group) => group.stores.length > 1);
+  const columns = groups.some((group) => group.withOthers > 0) ? COLUMNS_WITH_OTHERS : COLUMNS;
   const showStore = useMemo(() => new Set(data?.map((entry) => entry.storeId)).size > 1, [data]);
 
   const pathOf = (entry: ApprovalBoardEntry) => responsesPath(entry, days);
@@ -61,7 +65,7 @@ export const ApprovalBoard = ({ search, storeId = null, layout }: ApprovalBoardP
 
   return (
     <div className="flex min-w-0 flex-col gap-2" aria-busy={isPlaceholderData}>
-      {groups.length > 0 ? layout === 'table' ? <StoreBoardTable caption="Checklists sent in for approval" heading="Checklist" groups={groups} columns={COLUMNS} timeColumn={SENT_COLUMN} pathOf={pathOf} /> : (
+      {groups.length > 0 ? layout === 'table' ? <StoreBoardTable caption="Checklists sent in for approval" heading="Checklist" groups={groups} columns={columns} timeColumn={SENT_COLUMN} pathOf={pathOf} /> : (
         <ul className={cn(COMPACT_GRID, nested && 'items-start')}>
           {groups.map((group) => {
             const { key, name, stores, total, approved, sentBack } = group;
@@ -71,8 +75,8 @@ export const ApprovalBoard = ({ search, storeId = null, layout }: ApprovalBoardP
                   <StoreGroupCard
                     name={name}
                     line={progressLine(group)}
-                    chip={<PendingChip pending={group.pending} />}
-                    stores={stores.map((entry) => ({ key: entryKey(entry), storeName: entry.storeName, to: pathOf(entry), line: progressLine(entry), chip: <PendingChip pending={entry.pending} /> }))}
+                    chip={<PendingChip pending={group.pending} withOthers={group.withOthers} />}
+                    stores={stores.map((entry) => ({ key: entryKey(entry), storeName: entry.storeName, to: pathOf(entry), line: progressLine(entry), chip: <PendingChip pending={entry.pending} withOthers={entry.withOthers} /> }))}
                   />
                 ) : (
                   <StoreBoardCard
@@ -81,7 +85,7 @@ export const ApprovalBoard = ({ search, storeId = null, layout }: ApprovalBoardP
                     note={sentText(group)}
                     to={pathOf(stores[0])}
                     line={progressLine(group)}
-                    chip={<PendingChip pending={group.pending} />}
+                    chip={<PendingChip pending={group.pending} withOthers={group.withOthers} />}
                     figures={[{ label: 'Total', value: total }, { label: 'Approved', value: approved, tone: 'text-success' }, { label: 'Sent back', value: sentBack, tone: 'text-danger' }]}
                   />
                 )}

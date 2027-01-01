@@ -26,10 +26,11 @@ export const boardGroups = (entries: readonly ApprovalBoardEntry[], search = '',
       lastSentAt: group.stores.reduce<string | null>((last, { lastSentAt }) => (lastSentAt && (!last || lastSentAt > last) ? lastSentAt : last), null),
       total: sumOf(group.stores, 'total'),
       pending: sumOf(group.stores, 'pending'),
+      withOthers: sumOf(group.stores, 'withOthers'),
       approved: sumOf(group.stores, 'approved'),
       sentBack: sumOf(group.stores, 'sentBack'),
     }))
-    .sort((a, b) => b.pending - a.pending || a.name.localeCompare(b.name));
+    .sort((a, b) => b.pending - a.pending || b.withOthers - a.withOthers || a.name.localeCompare(b.name));
 };
 
 /** The counts after decisions made on this page that are still being saved. */
@@ -37,7 +38,7 @@ export const countsAfter = (counts: ApprovalCounts, decided: readonly ResponseSt
   const approved = decided.filter((status) => status === 'approved').length;
   const sentBack = decided.filter((status) => status === 'sent_back').length;
   return {
-    total: counts.total,
+    ...counts,
     pending: Math.max(0, counts.pending - decided.length),
     approved: counts.approved + approved,
     sentBack: counts.sentBack + sentBack,

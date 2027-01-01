@@ -372,7 +372,8 @@ export type AuditBoardEntry = AuditCounts & { definitionId: string; storeId: str
 
 export type ApprovalResponseStatus = 'pending' | 'approved' | 'sent_back' | 'missed';
 
-export type ApprovalCounts = { total: number; pending: number; approved: number; sentBack: number };
+/** `pending` waits for this viewer, `withOthers` for someone else, such as the department head. */
+export type ApprovalCounts = { total: number; pending: number; withOthers: number; approved: number; sentBack: number };
 
 /** `missed` is not in the total, since nothing came in. Only Admin and PC are told. */
 export type ResponseCounts = ApprovalCounts & { missed: number };
