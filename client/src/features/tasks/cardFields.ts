@@ -1,5 +1,5 @@
 import { getTaskChecklistProgress } from '../../lib/checklistProgress';
-import { formatDayMonth, formatDayTime } from '../../lib/dateFormat';
+import { formatDayMonth, formatDayTime, formatDayYearTime } from '../../lib/dateFormat';
 import { useEffect, useState } from 'react';
 import { Bug, UserCheck, type LucideIcon } from 'lucide-react';
 import type { Task } from '../../api/task';
@@ -13,7 +13,6 @@ export type CardFieldKey =
   | 'priority'
   | 'category'
   | 'department'
-  | 'created'
   | 'updated';
 
 export const CARD_FIELD_CONFIG: { key: CardFieldKey; label: string }[] = [
@@ -25,7 +24,6 @@ export const CARD_FIELD_CONFIG: { key: CardFieldKey; label: string }[] = [
   { key: 'priority', label: 'Priority' },
   { key: 'category', label: 'Kind' },
   { key: 'department', label: 'Department' },
-  { key: 'created', label: 'Created' },
   { key: 'updated', label: 'Updated' },
 ];
 
@@ -40,7 +38,6 @@ const DEFAULT_VISIBILITY: CardFieldVisibility = {
   priority: true,
   category: false,
   department: true,
-  created: false,
   updated: false,
 };
 
@@ -82,6 +79,9 @@ export const subtaskProgress = (task: { checklists?: { items: { isDone: boolean 
 
 export const formatShortDate = (iso: string) => formatDayMonth(new Date(iso));
 
+/** When it was created, with the year only when it is not this year. */
+export const createdOn = (task: Pick<Task, 'createdAt'>) => formatDayYearTime(new Date(task.createdAt));
+
 export const formatShortDateTime = (iso: string) => formatDayTime(new Date(iso));
 
 export const taskAssigneeIds = (task: Pick<Task, 'assigneeId' | 'additionalAssigneeIds'>): string[] =>
@@ -96,7 +96,6 @@ export const taskCardMeta = (task: Task, fields: CardFieldVisibility, names: { a
     fields.department && names.department,
     fields.subtasks && progress !== null && `${progress}% checked`,
     fields.raisedBy && names.raisedBy && `By ${names.raisedBy.split(' ')[0]}`,
-    fields.created && `Created ${formatShortDateTime(task.createdAt)}`,
     fields.updated && `Updated ${formatShortDateTime(task.updatedAt)}`,
   ].filter(Boolean).join(' • ');
 };

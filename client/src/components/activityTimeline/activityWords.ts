@@ -15,11 +15,14 @@ export const dayLabel = (date: Date) => {
   const today = new Date();
   const yesterday = new Date();
   yesterday.setDate(today.getDate() - 1);
+  const tomorrow = new Date();
+  tomorrow.setDate(today.getDate() + 1);
   const full = date
     .toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) })
     .replace(/,/g, '');
   if (date.toDateString() === today.toDateString()) return { lead: 'Today', full };
   if (date.toDateString() === yesterday.toDateString()) return { lead: 'Yesterday', full };
+  if (date.toDateString() === tomorrow.toDateString()) return { lead: 'Tomorrow', full };
   return { lead: null, full };
 };
 

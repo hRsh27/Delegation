@@ -18,7 +18,7 @@ import { PriorityChip } from "../../components/priorityChip";
 import { TagChips } from "../../components/tagChip";
 import { IconChip } from "../../components/iconChip";
 import { DeclinedNote, HoldReasonLine, TatText, WORK_BOARD_CARD_CLASS, WORK_META_CLASS, WORK_TITLE_CLASS } from "../../components/workCard";
-import { CATEGORY_CONFIG, taskCardMeta, type CardFieldVisibility } from "./cardFields";
+import { CATEGORY_CONFIG, formatShortDate, taskCardMeta, type CardFieldVisibility } from "./cardFields";
 import { cn } from "@/lib/utils";
 import { Dropdown } from "@/components/dropdown";
 import { useConfirm } from "../../components";
@@ -49,7 +49,10 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
   const showVerifyActions = task.status === 'pending_approval' && canApproveTicket(approvers, taskApprovalSubject(task));
   const finished = task.status === 'done' || task.status === 'pending_approval';
   const category = CATEGORY_CONFIG[task.category];
-  const meta = taskCardMeta(task, fields, { assignees: assigneeNames, department: departmentName, raisedBy: raisedByName });
+  const meta = [
+    taskCardMeta(task, fields, { assignees: assigneeNames, department: departmentName, raisedBy: raisedByName }),
+    `Created ${formatShortDate(task.createdAt)}`,
+  ].filter(Boolean).join(' • ');
   const tat = taskTat(task, useSharedNow()).state;
 
   const prefetchHandlers = usePrefetchTask(task.id);
@@ -112,7 +115,7 @@ export const TaskCard = ({ task, assigneeNames = [], raisedByName, departmentNam
         />
       </div>
 
-      {meta && <span className={cn(WORK_META_CLASS, 'line-clamp-3')}>{meta}</span>}
+      <span className={cn(WORK_META_CLASS, 'line-clamp-3')}>{meta}</span>
 
       {task.status === 'on_hold' && <HoldReasonLine reason={task.holdReason} />}
       {task.declinedAt && task.declineReason && <DeclinedNote reason={task.declineReason} by={task.decliner?.firstName} />}
