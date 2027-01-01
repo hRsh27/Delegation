@@ -212,7 +212,7 @@ export const BuilderReviewStep = ({
         {audit ? <p className="text-sm text-text-muted">Only when a team check finds something missing. Otherwise the marks are final once it is sent in.</p> : (
           <>
             {everyone.isError && <InlineError message="We couldn’t load the people." onRetry={() => everyone.refetch()} />}
-            {activeReviewers.length > 0 ? <SelectedPeopleChips ids={activeReviewers} label="People who can approve" /> : <p className="text-sm text-text-muted">No one extra. The department head approves it, or a PC if there is no head.</p>}
+            {activeReviewers.length > 0 ? <SelectedPeopleChips ids={activeReviewers} label="People who can approve" /> : <p className="text-sm text-text-muted">No one extra. It waits for the department head first, and an Admin or PC can approve it too.</p>}
             {droppedReviewers > 0 && <ScheduleNote tone="danger">{peopleCount(droppedReviewers)} no longer active will be left out.</ScheduleNote>}
           </>
         )}

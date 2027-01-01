@@ -4,7 +4,6 @@ import { cn } from '@/lib/utils';
 import { CompactCardSkeleton, COMPACT_GRID, EmptyState, InlineError } from '../../components';
 import { TableSkeleton } from '../../components/dataTable';
 import type { ApprovalBoardEntry, ApprovalCounts } from '../../api/checklistInstances';
-import { formatDateTime } from '../checklist/checklistDisplay';
 import { entryKey } from '../checklist/storeBoard/groupStores';
 import { StoreBoardCard } from '../checklist/storeBoard/StoreBoardCard';
 import { StoreBoardTable, type BoardColumn } from '../checklist/storeBoard/StoreBoardTable';
@@ -13,6 +12,7 @@ import { boardGroups, responsesPath } from './approvalBoard';
 import type { ApprovalLayout } from './approvalLayout';
 import { PendingChip } from './PendingChip';
 import { RangeFooter } from './RangeFooter';
+import { sentTime } from './sentTime';
 import { useApprovalBoardQuery, useApprovalRange } from './useApprovalBoard';
 
 const SKELETON_CARDS = 6;
@@ -29,9 +29,9 @@ const COLUMNS: readonly BoardColumn<Figures>[] = [
 /** Shown only when something does wait for someone else. */
 const COLUMNS_WITH_OTHERS: typeof COLUMNS = [COLUMNS[0], { label: 'With others', value: (c) => c.withOthers, tone: () => 'text-text' }, ...COLUMNS.slice(1)];
 
-const SENT_COLUMN = { label: 'Last sent', value: ({ lastSentAt }: Pick<Figures, 'lastSentAt'>) => (lastSentAt ? formatDateTime(lastSentAt) : null) };
+const SENT_COLUMN = { label: 'Last sent', value: ({ lastSentAt }: Pick<Figures, 'lastSentAt'>) => (lastSentAt ? sentTime(lastSentAt) : null) };
 
-const sentText = ({ lastSentAt }: Pick<Figures, 'lastSentAt'>) => lastSentAt && `Sent ${formatDateTime(lastSentAt)}`;
+const sentText = ({ lastSentAt }: Pick<Figures, 'lastSentAt'>) => lastSentAt && `Sent ${sentTime(lastSentAt)}`;
 
 const progressLine = ({ approved, total, pending, withOthers, sentBack, lastSentAt }: Figures) =>
   [`${approved} of ${total} approved`, pending > 0 && withOthers > 0 && `${withOthers} with others`, sentBack > 0 && `${sentBack} sent back`, sentText({ lastSentAt })].filter(Boolean).join(' · ');

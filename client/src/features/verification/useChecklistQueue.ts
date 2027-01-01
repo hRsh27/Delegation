@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { checklistInstanceApi, type ChecklistInstance } from '../../api/checklistInstances';
 import type { Department } from '../../api/departments';
@@ -10,7 +10,7 @@ import { formatPeriodSpan, instanceDeadline } from '../checklist/checklistDispla
 import { useDepartmentsQuery, useStoresQuery, useAssignableUsersQuery } from '../tickets/hook';
 import { isMultiDay, reviewDayOf } from './checklistSections';
 import {
-  ALL, DAY_MS, UNASSIGNED, computeRisk, hodWaitOfRow, isDecidable, sortChecklistRows, waitingSinceOf,
+  ALL, DAY_MS, UNASSIGNED, computeRisk, hodWaitOfRow, sortChecklistRows, waitingSinceOf,
   type AgeFilter, type ChecklistRow, type GroupBy, type SortKey,
 } from './verificationModel';
 
@@ -39,19 +39,6 @@ export const useChecklistQueueQuery = () => {
     staleTime: STALE_MS,
     refetchOnWindowFocus: false,
     placeholderData: keepPreviousData,
-  });
-};
-
-/** What department heads have left waiting too long. Only a PC, who can't decide these, asks for them. */
-export const useLateWithHeadQuery = () => {
-  const { token, user } = useAuth();
-  return useQuery({
-    queryKey: ['checklist-instances', 'late-with-head'],
-    queryFn: checklistInstanceApi.getLateWithHead,
-    enabled: !!token && user?.role === 'PC',
-    retry: handleQueryRetry,
-    staleTime: STALE_MS,
-    refetchOnWindowFocus: false,
   });
 };
 
@@ -160,15 +147,13 @@ export const useVisibleChecklistRows = (
       (!person || r.instance.assigneeIds.includes(person) || r.instance.submittedBy === person) &&
       (!needle || r.haystack.includes(needle)),
     );
-    // A run the viewer only watches shows with the late ones and is never counted as theirs.
-    const mine = found.filter(isDecidable);
-    const kept = (hodLate ? found : mine).filter((r) => (cutoff == null || r.waitingSince <= cutoff) && (!attention || r.risk.needsAttention) && (!hodLate || hodWaitOfRow(r, now) !== null));
+    const kept = found.filter((r) => (cutoff == null || r.waitingSince <= cutoff) && (!attention || r.risk.needsAttention) && (!hodLate || hodWaitOfRow(r, now) !== null));
     return {
       rows: sortChecklistRows(kept, sort, group),
       counts: {
-        waiting: mine.length,
-        attention: mine.reduce((n, r) => n + (r.risk.needsAttention ? 1 : 0), 0),
-        old: mine.reduce((n, r) => n + (now - r.waitingSince >= DAY_MS ? 1 : 0), 0),
+        waiting: found.length,
+        attention: found.reduce((n, r) => n + (r.risk.needsAttention ? 1 : 0), 0),
+        old: found.reduce((n, r) => n + (now - r.waitingSince >= DAY_MS ? 1 : 0), 0),
       },
       hodLate: countHodLate(found.map((r) => hodWaitOfRow(r, now))),
     };

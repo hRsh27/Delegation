@@ -144,9 +144,6 @@ export interface ChecklistRow {
   haystack: string;
 }
 
-/** Whether the viewer decides this run, not only watches a late department head. */
-export const isDecidable = (row: Pick<ChecklistRow, 'instance'>): boolean => row.instance.canDecide !== false;
-
 /** Who a run belongs to: the person who submitted it, else its first assignee. */
 export const personKeyOf = (row: ChecklistRow): string => row.instance.submittedBy ?? row.instance.assigneeIds[0] ?? '';
 

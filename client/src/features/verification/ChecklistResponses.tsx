@@ -66,8 +66,7 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
   const [layout, setLayout] = useApprovalLayout('responses');
   const { stageRef, swapView } = useViewSwap(layout, setLayout);
   const today = useOrgToday();
-  const role = useAuth().user?.role;
-  const seesMissed = seesMissedRuns(role);
+  const seesMissed = seesMissedRuns(useAuth().user?.role);
   const goBack = useGoBack('/checklists/approvals');
 
   const query = useApprovalResponsesQuery(definitionId, storeId, days, pill === 'all' ? undefined : pill);
@@ -89,10 +88,10 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
   const stateNow = useCallback((id: string): ResponseState => {
     const response = responseById.get(id);
     if (!response) return 'approved';
-    if (!heldIds.has(id) || !response.canDecide) return responseStateOf(response, role);
+    if (!heldIds.has(id) || !response.canDecide) return responseStateOf(response);
     if (sentBackIds.has(id)) return 'sent_back';
     return 'approved';
-  }, [responseById, heldIds, sentBackIds, role]);
+  }, [responseById, heldIds, sentBackIds]);
 
   const shown = useMemo(() => rows.filter(({ id }) => {
     if (pill === 'all' || pill === 'missed') return true;

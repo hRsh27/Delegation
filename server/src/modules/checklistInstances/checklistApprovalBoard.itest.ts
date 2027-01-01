@@ -82,8 +82,8 @@ describe("approval board", () => {
         expect(await mineOf(head)).toMatchObject([{ total: 5, pending: 2, withOthers: 1, approved: 1, sentBack: 1 }])
     })
 
-    it("tells a PC what still waits with a head, however old, apart from their own", async () => {
-        expect(await mineOf(pc)).toMatchObject([{ total: 6, pending: 1, withOthers: 2, approved: 2, sentBack: 1 }])
+    it("shows a PC exactly what it shows an admin", async () => {
+        expect(await mineOf(pc)).toEqual(await mineOf(admin))
     })
 
     it("shows nothing to someone who approves nothing", async () => {
@@ -95,9 +95,14 @@ describe("approval board", () => {
 })
 
 describe("approval responses", () => {
-    it("lists what waits with a head as pending for a PC, without letting them decide it", async () => {
+    it("lets a PC decide everything that waits, whoever it waits for", async () => {
         const { data } = await approvalResponses(pc, definitionId, { storeId, days: 30, status: "pending" })
-        expect(data.map((r) => [r.id, r.canDecide])).toEqual([[run.waiting, false], [run.withPc, true], [run.oldWaiting, false]])
+        expect(data.map((r) => [r.id, r.canDecide])).toEqual([[run.waiting, true], [run.withPc, true], [run.oldWaiting, true]])
+    })
+
+    it("lists what waits for the PC as pending for a head, without letting them decide it", async () => {
+        const { data } = await approvalResponses(head, definitionId, { storeId, days: 30, status: "pending" })
+        expect(data.map((r) => [r.id, r.canDecide])).toEqual([[run.waiting, true], [run.withPc, false], [run.oldWaiting, true]])
     })
 
     it("lists one checklist latest date first and says which ones this person can decide", async () => {

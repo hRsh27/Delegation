@@ -1,6 +1,6 @@
 import { db } from '../../config/db.js';
 import { users } from '../../db/schema/core.js';
-import { eq, and, inArray, ne, notInArray } from 'drizzle-orm';
+import { eq, and, inArray, notInArray } from 'drizzle-orm';
 import { coordinatorReviewerIds, isCoordinatorRun } from '../checklistInstances/checklistCoordinatorRun.js';
 import { headDepartmentIdsOf } from '../checklistInstances/checklistHeadDepartments.js';
 import { checklistInstances } from '../../db/schema/index.js';
@@ -58,13 +58,6 @@ const headIdsOf = async (instance: { isCritical: boolean; assigneeIds?: unknown[
   return heads.map((h) => h.id);
 };
 
-/** A PC can't decide a run that has a head, so they are not asked to. */
-const withoutPcs = async (ids: string[]): Promise<string[]> => {
-  if (!ids.length) return [];
-  const rows = await db.select({ id: users.id }).from(users).where(and(inArray(users.id, ids), ne(users.role, 'PC')));
-  return rows.map((r) => r.id);
-};
-
 export const notifyChecklistApprovalReminder = async (instance: VerifiableChecklistInstance & { reviewerIds?: string[]; hoursWaiting: number; isCritical: boolean; stage?: 'HOD' | 'PC' | null }) => {
   const coordinatorRun = await isCoordinatorRun(instance._id.toString());
   let recipientIds = (instance.reviewerIds ?? []).map((id) => id.toString());
@@ -72,7 +65,7 @@ export const notifyChecklistApprovalReminder = async (instance: VerifiableCheckl
   if (coordinatorRun) {
     recipientIds = await coordinatorReviewerIds((instance.assigneeIds ?? []).map((id) => id.toString()));
   } else if (instance.stage === 'HOD' && headIds.length) {
-    recipientIds = [...new Set([...headIds, ...(await withoutPcs(recipientIds))])];
+    recipientIds = [...new Set([...headIds, ...recipientIds])];
   } else if (!recipientIds.length) {
     recipientIds.push(...headIds);
     if (instance.storeId && (instance.stage !== 'HOD' || !recipientIds.length)) {
@@ -113,13 +106,11 @@ export const notifyChecklistApprovalReminder = async (instance: VerifiableCheckl
   return sent;
 }
 
-export const notifyChecklistApprovalEscalation = async (instance: VerifiableChecklistInstance & { hoursWaiting: number; isCritical: boolean; stage?: 'HOD' | 'PC' | null }) => {
-  const withHead = instance.stage === 'HOD' && (await headIdsOf(instance)).length > 0;
-  const roles = withHead || (await isCoordinatorRun(instance._id.toString())) ? ['ADMIN', 'OWNER'] as const : ['ADMIN', 'PC', 'OWNER'] as const;
+export const notifyChecklistApprovalEscalation = async (instance: VerifiableChecklistInstance & { hoursWaiting: number }) => {
   const people = await db
     .select({ id: users.id })
     .from(users)
-    .where(and(inArray(users.role, [...roles]), eq(users.isActive, true)));
+    .where(and(inArray(users.role, ['ADMIN', 'PC', 'OWNER']), eq(users.isActive, true)));
   const recipientIds = people.map((p) => p.id);
   if (!recipientIds.length) return [];
 

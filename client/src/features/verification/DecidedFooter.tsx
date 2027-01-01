@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { Button, useConfirm } from '../../components';
-import { useAuth } from '../../context/AuthContext';
 import type { ChecklistInstance } from '../../api/checklistInstances';
 import { formatDateTime } from '../checklist/checklistDisplay';
 import { useReopenApprovalMutation } from '../checklist/hook';
-import { useCanReopen } from '../checklist/instance/useCanReopen';
+import { useCanReopenApproval } from '../checklist/instance/useCanReopen';
 import { responseStateOf } from './responseState';
 import { StateTag } from './StateTag';
 
@@ -18,8 +17,8 @@ interface DecidedFooterProps {
 
 /** Stands where Approve and Send back would: what was decided, by whom and when. */
 export const DecidedFooter = ({ instance, onReopened, children }: DecidedFooterProps) => {
-  const state = responseStateOf(instance, useAuth().user?.role);
-  const canReopen = useCanReopen() && state === 'approved';
+  const state = responseStateOf(instance);
+  const canReopen = useCanReopenApproval() && state === 'approved';
   const confirm = useConfirm();
   const { mutate, isPending } = useReopenApprovalMutation();
   const decided = state === 'approved' || state === 'sent_back';

@@ -709,10 +709,6 @@ export const checklistInstanceApi = {
       `/checklist-instances/pending-verification${buildQuery(paging)}`,
     ).then(r => ({ ...r, data: normalizeInstances(r.data) })),
 
-  /** For a PC: the ones department heads have left waiting too long, to watch and not to decide. */
-  getLateWithHead: () =>
-    apiFetch<ApiResponse<ChecklistInstance[]>>('/checklist-instances/late-with-head').then((r) => normalizeInstances(r.data)),
-
   getApprovalBoard: (days: number) =>
     apiFetch<ApiResponse<ApprovalBoardEntry[]>>(`/checklist-instances/approvals/checklists${buildQuery({ days })}`).then((r) => r.data),
 
