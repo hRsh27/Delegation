@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Calendar as CalendarIcon, ChevronRight, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CalendarGrid, type DayState } from '../dateTime/CalendarGrid';
@@ -23,6 +23,9 @@ interface DateRangePickerProps {
   minDate?: Date;
   /** The longest range, in days counting both ends, that can be picked. */
   maxSpanDays?: number;
+  /** Opens the calendar instead of the field, such as a row of a phone form. */
+  trigger?: ReactElement;
+  title?: string;
 }
 
 interface Preset {
@@ -78,6 +81,8 @@ export function DateRangePicker({
   hidePresets = false,
   minDate,
   maxSpanDays,
+  trigger,
+  title = 'Pick dates',
 }: DateRangePickerProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DateRangeValue>(value);
@@ -157,8 +162,9 @@ export function DateRangePicker({
       open={open}
       onOpenChange={changeOpen}
       wrapperClassName={className}
-      title="Pick dates"
-      trigger={
+      title={title}
+      bare={!!trigger}
+      trigger={trigger ?? (
         <button
           type="button"
           disabled={disabled}
@@ -167,7 +173,7 @@ export function DateRangePicker({
           <CalendarIcon size={16} className="shrink-0 text-text-muted" aria-hidden />
           <span className={cn('min-w-0 line-clamp-2 leading-snug', label || placeholderIsValue ? 'text-text' : 'text-text-light font-normal')}>{label ?? placeholder}</span>
         </button>
-      }
+      )}
       triggerAside={label && !disabled && (
         <button
           type="button"

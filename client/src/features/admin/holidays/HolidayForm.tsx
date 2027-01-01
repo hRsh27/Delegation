@@ -1,19 +1,21 @@
-import { useState, type FormEvent } from 'react';
-import { CalendarOff, CalendarPlus, Store } from 'lucide-react';
+import { useState } from 'react';
+import { Info } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button, Collapse, DatePicker, Input, Modal, RadioCards, useConfirm, type RadioCardOption } from '../../../components';
+import { useConfirm, type DateRangeValue } from '../../../components';
 import type { Holiday } from '../../../api/holidays';
-import { DepartmentsPicker } from '../../departments/DepartmentsPicker';
-import { FormField } from '../users/FormField';
+import { dayFromKey, keyFromDay, longDayText } from '../../../lib/dayText';
+import { FormChoices, FormDate, FormInfo, FormRows, FormText } from '../../workPage/form/FormFields';
+import { FormWindow } from '../../workPage/form/FormWindow';
 import { previewHolidayClears, useCreateHolidayMutation, useCreateHolidaysMutation, useUpdateHolidayMutation } from './hook';
-import { asUtc, datesBetween, fromDateKey, FULL_DAY, holidayClearsText, toDateKey } from './holidayDates';
+import { datesBetween, holidayClearsText } from './holidayDates';
+import { TeamsField } from './TeamsField';
 
-type Who = 'nobody' | 'some';
+type Who = 'everyone' | 'some';
 
-const WHO: readonly RadioCardOption<Who>[] = [
-  { value: 'nobody', label: 'Everyone off', icon: CalendarOff, tone: 'bg-solid-muted' },
-  { value: 'some', label: 'Some work', icon: Store, tone: 'bg-success-strong' },
-];
+const WHO = [
+  { value: 'everyone', label: 'Everyone' },
+  { value: 'some', label: 'Some teams work' },
+] as const;
 
 const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
@@ -35,25 +37,21 @@ export const HolidayForm = ({ holiday, taken, today, usualDepartmentIds, onClose
   const update = useUpdateHolidayMutation();
   const savedIds = holiday?.openDepartmentIds ?? [];
 
-  const [date, setDate] = useState(holiday?.date ?? '');
-  const [endDate, setEndDate] = useState('');
+  const [days, setDays] = useState<DateRangeValue>({ from: null, to: null });
   const [name, setName] = useState(holiday?.name ?? '');
-  const [who, setWho] = useState<Who>(savedIds.length ? 'some' : 'nobody');
+  const [who, setWho] = useState<Who>(savedIds.length ? 'some' : 'everyone');
   const [departmentIds, setDepartmentIds] = useState<string[]>(savedIds);
   const [checking, setChecking] = useState(false);
 
-  const dates = !date ? [] : endDate > date ? datesBetween(date, endDate) : [date];
+  const first = days.from && keyFromDay(days.from);
+  const last = days.to && keyFromDay(days.to);
+  const dates = !first ? [] : last && last > first ? datesBetween(first, last) : [first];
   const openDepartmentIds = who === 'some' ? departmentIds : [];
   const title = name.trim();
   const saving = checking || createOne.isPending || createMany.isPending || update.isPending;
-  const dirty = holiday ? title !== holiday.name || !sameIds(openDepartmentIds, savedIds) : !!(date || title);
-  const ready = dates.length > 0 && !!title && (who === 'nobody' || departmentIds.length > 0) && dirty;
+  const dirty = holiday ? title !== holiday.name || !sameIds(openDepartmentIds, savedIds) : !!(first || title);
+  const ready = (!!holiday || dates.length > 0) && !!title && (who === 'everyone' || departmentIds.length > 0) && dirty;
 
-  const pickDate = (next: Date | null) => {
-    const key = next ? toDateKey(next) : '';
-    setDate(key);
-    if (!key || endDate < key) setEndDate('');
-  };
   const pickWho = (next: Who) => {
     setWho(next);
     if (next === 'some' && !departmentIds.length) setDepartmentIds([...usualDepartmentIds]);
@@ -68,7 +66,7 @@ export const HolidayForm = ({ holiday, taken, today, usualDepartmentIds, onClose
     setChecking(true);
     try {
       const description = holidayClearsText(await previewHolidayClears(started, openDepartmentIds));
-      return !description || await confirm({ title: `Save ${title}?`, description, confirmLabel: 'Save holiday', cancelLabel: 'Go back', variant: 'danger' });
+      return !description || await confirm({ title: `Save ${title}?`, description, confirmLabel: 'Save holiday', cancelLabel: 'Go back', variant: 'danger', plain: true });
     } catch {
       toast.error("Couldn't check that date. Try again.");
       return false;
@@ -77,59 +75,36 @@ export const HolidayForm = ({ holiday, taken, today, usualDepartmentIds, onClose
     }
   };
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!ready || saving || !(await confirmClears())) return;
+  const submit = async () => {
+    if (!(await confirmClears())) return;
     const done = { onSuccess: onClose };
     if (holiday) update.mutate({ id: holiday.id, name: title, openDepartmentIds }, done);
-    else if (dates.length === 1) createOne.mutate({ date, name: title, openDepartmentIds }, done);
-    else createMany.mutate(dates.map((d) => ({ date: d, name: title, openDepartmentIds })), done);
+    else if (dates.length === 1) createOne.mutate({ date: dates[0], name: title, openDepartmentIds }, done);
+    else createMany.mutate(dates.map((date) => ({ date, name: title, openDepartmentIds })), done);
   };
 
   return (
-    <Modal
-      open
+    <FormWindow
+      title={holiday ? 'Change holiday' : 'Add a holiday'}
+      description={holiday ? longDayText(dayFromKey(holiday.date)) : 'No checklists are made that day for people who are off.'}
+      showDescription={!!holiday}
+      submitLabel={dates.length > 1 ? `Save ${dates.length} days` : 'Save holiday'}
+      ready={ready}
+      saving={saving}
+      dirty={dirty}
       onClose={onClose}
-      size="md"
-      draggable
-      dirty={dirty && !saving}
-      icon={<CalendarPlus className="size-5" />}
-      title={holiday ? 'Edit holiday' : 'Add a holiday'}
-      description={holiday ? FULL_DAY.format(asUtc(holiday.date)) : 'Repeating checklists stop that day, so nobody misses one.'}
-      hideDescriptionOnPhone={!holiday}
-      footer={(
-        <>
-          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button type="submit" form="holiday-form" disabled={!ready} isLoading={saving}>
-            {holiday ? 'Save changes' : dates.length > 1 ? `Add ${dates.length} days` : 'Add holiday'}
-          </Button>
-        </>
-      )}
+      onSubmit={() => void submit()}
     >
-      <form id="holiday-form" onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <Input id="holiday-name" label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder="e.g. Diwali" autoComplete="off" />
-        {!holiday && (
-          <div className="grid grid-cols-1 gap-4 min-[22rem]:grid-cols-2 min-[22rem]:gap-3">
-            <div role="group" aria-labelledby="holiday-date-label" className="flex min-w-0 flex-col gap-1.5">
-              <span id="holiday-date-label" className="t-label">Date</span>
-              <DatePicker value={date ? fromDateKey(date) : null} onChange={pickDate} placeholder="Pick a date" />
-            </div>
-            <div role="group" aria-labelledby="holiday-end-label" className="flex min-w-0 flex-col gap-1.5">
-              <span id="holiday-end-label" className="t-label">Last day <span className="font-normal">(optional)</span></span>
-              <DatePicker value={endDate ? fromDateKey(endDate) : null} onChange={(d) => setEndDate(d ? toDateKey(d) : '')} placeholder="Same day" minDate={date ? fromDateKey(date) : undefined} disabled={!date} />
-            </div>
-          </div>
-        )}
-        <div className="flex flex-col gap-1.5">
-          <span className="t-label">Who works that day</span>
-          <RadioCards label="Who works that day" options={WHO} value={who} onChange={pickWho} />
-        </div>
-        <Collapse open={who === 'some'}>
-          <FormField label="Departments that work" htmlFor="holiday-departments" hint="Their checklists run as on a normal day. Everyone else is off.">
-            <DepartmentsPicker id="holiday-departments" title="Departments that work" selected={departmentIds} onChange={setDepartmentIds} />
-          </FormField>
-        </Collapse>
-      </form>
-    </Modal>
+      <FormText label="Name" value={name} onChange={setName} maxLength={100} placeholder="Such as Diwali" />
+      {!holiday && (
+        <FormRows>
+          <FormDate label="First day" value={days.from} onChange={(from) => setDays({ from, to: from && days.to && days.to > from ? days.to : null })} />
+          <FormDate label="Last day" optional placeholder="Same day" value={days.to} minDate={days.from ?? undefined} disabled={!days.from} onChange={(to) => setDays({ from: days.from, to })} />
+        </FormRows>
+      )}
+      <FormChoices label="Who is off?" options={WHO} value={who} onPick={pickWho} />
+      {who === 'some' && <TeamsField label="Teams that work" selected={departmentIds} onChange={setDepartmentIds} />}
+      <FormInfo icon={Info}>{who === 'some' ? 'These teams get their checklists as usual.' : 'No checklists are made on this day for people who are off.'}</FormInfo>
+    </FormWindow>
   );
 };

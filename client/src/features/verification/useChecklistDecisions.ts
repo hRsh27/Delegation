@@ -3,19 +3,25 @@ import { useAuth } from '../../context/AuthContext';
 import { checklistDecisionApi, type ChecklistDecisionResult } from '../../api/checklistDecisions';
 import { handleQueryRetry } from '../../lib/queryHelpers';
 import { monthRange } from './decisionMonths';
+import { DAY_MS } from './verificationModel';
 
 export type { ChecklistDecision, ChecklistDecisionDay, ChecklistDecisionResult } from '../../api/checklistDecisions';
 
 const DECISIONS_KEY = ['checklist-instances', 'decisions'] as const;
 const DAY_PAGE_SIZE = 30;
 const STALE_MS = 30_000;
+const LATELY_DAYS = 7;
+const LATELY_COUNT = 3;
 
-export const useDecidedTodayQuery = (allowed = true) => {
+const dayBefore = (day: string, days: number): string => new Date(Date.parse(day) - days * DAY_MS).toISOString().slice(0, 10);
+
+/** The newest few approvals and send-backs of the last week. */
+export const useLatelyDecidedQuery = (today: string) => {
   const { token } = useAuth();
   return useQuery({
-    queryKey: [...DECISIONS_KEY, 'today'],
-    queryFn: () => checklistDecisionApi.list({ limit: 200 }).then((r) => r.data),
-    enabled: !!token && allowed,
+    queryKey: [...DECISIONS_KEY, 'lately', today],
+    queryFn: () => checklistDecisionApi.list({ from: dayBefore(today, LATELY_DAYS), limit: LATELY_COUNT }).then((r) => r.data),
+    enabled: !!token,
     retry: handleQueryRetry,
     placeholderData: keepPreviousData,
     staleTime: STALE_MS,

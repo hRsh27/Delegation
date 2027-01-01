@@ -18,7 +18,7 @@ const PAGE_LABELS: { pattern: RegExp; label: string; phoneLabel?: string }[] = [
   { pattern: /^\/checklists\/weekly/, label: 'Checklist report' },
   { pattern: /^\/checklists/, label: 'Checklists' },
   { pattern: /^\/projects/, label: 'Projects' },
-  { pattern: /^\/leave/, label: 'Leave and holidays' },
+  { pattern: /^\/leave/, label: 'Leave and holidays', phoneLabel: 'Leave' },
   { pattern: /^\/notifications/, label: 'Notifications' },
   { pattern: /^\/calendar/, label: 'Calendar' },
   { pattern: /^\/settings/, label: 'Settings' },

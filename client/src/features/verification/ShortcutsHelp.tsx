@@ -2,12 +2,10 @@ import { Keyboard } from 'lucide-react';
 import { Modal } from '../../components';
 
 const SHORTCUTS: { keys: string; does: string }[] = [
-  { keys: 'J or Down', does: 'Next checklist' },
-  { keys: 'K or Up', does: 'Previous checklist' },
-  { keys: 'Enter', does: 'Open the selected checklist' },
+  { keys: 'J or Down', does: 'Next in the list' },
+  { keys: 'K or Up', does: 'The one before' },
   { keys: 'A', does: 'Approve it' },
   { keys: 'S', does: 'Start a send-back' },
-  { keys: 'Esc', does: 'Close the review' },
   { keys: '?', does: 'Show this list' },
 ];
 

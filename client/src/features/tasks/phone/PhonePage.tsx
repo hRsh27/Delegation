@@ -16,11 +16,13 @@ interface PhonePageProps {
   /** Sits at the end of the top bar. */
   action?: ReactNode;
   footer?: ReactNode;
+  /** The sections run to the edges, for reading instead of filling in. */
+  flush?: boolean;
   children: ReactNode;
 }
 
 /** A full page over the list: a top bar, white groups on the tinted page, and one line of buttons. */
-export const PhonePage = ({ title, description, leave, onLeave, typing, onTyping, action, footer, children }: PhonePageProps) => {
+export const PhonePage = ({ title, description, leave, onLeave, typing, onTyping, action, footer, flush = false, children }: PhonePageProps) => {
   const sheetRef = useRef<HTMLDivElement>(null);
   return (
     <Sheet open onOpenChange={(open) => { if (!open) onLeave(); }}>
@@ -35,7 +37,7 @@ export const PhonePage = ({ title, description, leave, onLeave, typing, onTyping
         <div
           onFocus={(e) => onTyping?.(e.target instanceof HTMLTextAreaElement)}
           onBlur={() => onTyping?.(false)}
-          className={cn('flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3 *:shrink-0', PHONE_PAGE_TINT)}
+          className={cn('flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain *:shrink-0', flush ? 'pb-3' : 'p-3', PHONE_PAGE_TINT)}
         >
           {children}
         </div>

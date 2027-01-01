@@ -1,173 +1,72 @@
-import { useForm, Controller } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { CalendarClock, AlertCircle, Tag, Clock3 } from 'lucide-react';
-import { Input, Textarea, Button, Modal, DatePicker } from '../../components';
+import { useState } from 'react';
+import { Users } from 'lucide-react';
+import type { Event, EventType } from '../../api/events';
+import { FormChoices, FormDate, FormInfo, FormRows, FormText, FormTime } from '../workPage/form/FormFields';
+import { FormWindow } from '../workPage/form/FormWindow';
+import { EVENT_KIND } from './eventDisplay';
 import { useCreateEventMutation, useUpdateEventMutation } from './hook';
-import { EVENT_TYPE_LABELS, EVENT_TYPE_ICONS, EVENT_TYPE_SOLID } from './eventDisplay';
-import type { Event, EventType } from '@/api/events';
 
-const EVENT_TYPES: EventType[] = ['DEADLINE', 'ANNOUNCEMENT', 'BROADCAST'];
+const TYPES = (Object.keys(EVENT_KIND) as EventType[]).map((value) => ({ value, ...EVENT_KIND[value] }));
 
-const FIELD_LABEL_CLASS = 'flex items-center gap-1.5 t-label';
+const timeOf = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
-const eventSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  description: z.string().optional(),
-  type: z.enum(['DEADLINE', 'ANNOUNCEMENT', 'BROADCAST']),
-  eventDate: z.string().min(1, 'Date & time is required'),
-});
-
-type EventFields = z.infer<typeof eventSchema>;
+const momentOf = (day: Date | null, time: string): Date | null => {
+  if (!day || !time) return null;
+  const [hour, minute] = time.split(':').map(Number);
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute);
+};
 
 interface EventFormProps {
-  onClose: () => void;
+  /** The event being changed. */
   event?: Event;
+  onClose: () => void;
 }
 
-export const EventForm = ({ onClose, event }: EventFormProps) => {
-  const isEditing = !!event;
-  const createMutation = useCreateEventMutation();
-  const updateMutation = useUpdateEventMutation();
-  const mutation = isEditing ? updateMutation : createMutation;
+export const EventForm = ({ event, onClose }: EventFormProps) => {
+  const create = useCreateEventMutation();
+  const update = useUpdateEventMutation();
+  const saved = event && new Date(event.eventDate);
 
-  const {
-    register,
-    handleSubmit,
-    control,
-    formState: { errors },
-  } = useForm<EventFields>({
-    resolver: zodResolver(eventSchema),
-    defaultValues: {
-      title: event?.title ?? '',
-      description: event?.description ?? '',
-      type: event?.type ?? 'ANNOUNCEMENT',
-      eventDate: event?.eventDate ?? '',
-    },
-  });
+  const [title, setTitle] = useState(event?.title ?? '');
+  const [type, setType] = useState<EventType>(event?.type ?? 'ANNOUNCEMENT');
+  const [day, setDay] = useState<Date | null>(saved ?? null);
+  const [time, setTime] = useState(saved ? timeOf(saved) : '');
+  const [details, setDetails] = useState(event?.description ?? '');
 
-  const onSubmit = (data: EventFields) => {
-    const payload = {
-      title: data.title,
-      description: data.description || undefined,
-      type: data.type,
-      eventDate: new Date(data.eventDate).toISOString(),
-    };
+  const at = momentOf(day, time);
+  const name = title.trim();
+  const dirty = event && saved
+    ? name !== event.title || type !== event.type || details.trim() !== (event.description ?? '') || day?.toDateString() !== saved.toDateString() || time !== timeOf(saved)
+    : !!(name || day || time || details.trim());
 
-    if (isEditing) {
-      updateMutation.mutate({ id: event.id, payload }, { onSuccess: () => onClose() });
-    } else {
-      createMutation.mutate(payload, { onSuccess: () => onClose() });
-    }
+  const submit = () => {
+    if (!at) return;
+    const payload = { title: name, type, eventDate: at.toISOString(), description: details.trim() || undefined };
+    const done = { onSuccess: onClose };
+    // An empty text clears the old details; left out, the server would keep them.
+    if (event) update.mutate({ id: event.id, payload: { ...payload, description: details.trim() } }, done);
+    else create.mutate(payload, done);
   };
 
-  const footer = (
-    <>
-      <Button type="button" variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-      <Button type="submit" form="event-form" variant="primary" size="sm" isLoading={mutation.isPending}>
-        {isEditing ? 'Save changes' : 'Create event'}
-      </Button>
-    </>
-  );
-
   return (
-    <Modal hideDescriptionOnPhone
-      open
+    <FormWindow
+      title={event ? 'Edit event' : 'New event'}
+      description="Everyone sees it in Events and in the calendar."
+      submitLabel={event ? 'Save event' : 'Add event'}
+      ready={!!name && !!at && dirty}
+      saving={create.isPending || update.isPending}
+      dirty={dirty}
       onClose={onClose}
-      showCloseButton={false}
-      draggable
-      headerClassName="border-b-0"
-      footerClassName="border-t-0"
-      icon={<CalendarClock className="w-5 h-5" />}
-      title={isEditing ? 'Edit event' : 'New event'}
-      description="Deadlines, announcements, and broadcasts show up on everyone's dashboard."
-      footer={footer}
+      onSubmit={submit}
     >
-      <form id="event-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-        <Input
-          id="title"
-          label="Title"
-          placeholder="e.g. Payroll cutoff"
-          error={errors.title?.message}
-          {...register('title')}
-        />
-
-        <div className="group/field flex flex-col gap-1.5">
-          <label htmlFor="type" className={FIELD_LABEL_CLASS}>
-            <Tag className="w-3.5 h-3.5 text-text-light group-focus-within/field:text-primary-500 transition-colors" strokeWidth={2.5} />
-            Type
-          </label>
-          <Controller
-            control={control}
-            name="type"
-            render={({ field }) => (
-              <div id="type" role="radiogroup" aria-label="Type" className="grid grid-cols-3 gap-1.5">
-                {EVENT_TYPES.map((t) => {
-                  const Icon = EVENT_TYPE_ICONS[t];
-                  const on = field.value === t;
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => field.onChange(t)}
-                      className={`flex min-w-0 items-center justify-center gap-1.5 h-10 px-1.5 rounded-lg border t-meta font-display font-semibold transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 ${
-                        on ? 'border-primary-500/50 bg-primary-500/10 text-primary-700 dark:text-primary-300' : 'border-border/60 bg-surface text-text-secondary hover:border-border-hover'
-                      }`}
-                    >
-                      <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-white ${EVENT_TYPE_SOLID[t]}`} aria-hidden="true">
-                        <Icon className="size-3" strokeWidth={2.5} />
-                      </span>
-                      <span className="truncate">{t === 'ANNOUNCEMENT' ? 'Notice' : EVENT_TYPE_LABELS[t]}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          />
-        </div>
-
-        <div className="group/field flex flex-col gap-1.5">
-          <label className={FIELD_LABEL_CLASS}>
-            <Clock3 className="w-3.5 h-3.5 text-text-light group-focus-within/field:text-primary-500 transition-colors" strokeWidth={2.5} />
-            Date &amp; time
-          </label>
-          <Controller
-            control={control}
-            name="eventDate"
-            render={({ field }) => (
-              <DatePicker
-                value={field.value ? new Date(field.value) : null}
-                onChange={(date) => field.onChange(date ? date.toISOString() : '')}
-                showTime
-                placeholder="Select a date & time"
-              />
-            )}
-          />
-          {errors.eventDate?.message && (
-            <p role="alert" className="flex items-center gap-1.5 t-meta font-semibold text-danger px-1">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
-              {errors.eventDate.message}
-            </p>
-          )}
-        </div>
-
-        <Textarea
-          id="description"
-          label="Description"
-          rows={3}
-          placeholder="Optional details"
-          {...register('description')}
-        />
-
-        {mutation.isError && (
-          <div className="p-3 rounded-md bg-danger/10 border border-danger/20 t-meta text-danger font-display flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            {mutation.error instanceof Error ? mutation.error.message : `Failed to ${isEditing ? 'update' : 'create'} event.`}
-          </div>
-        )}
-      </form>
-    </Modal>
+      <FormText label="Title" value={title} onChange={setTitle} placeholder="What is it?" />
+      <FormChoices label="Type" options={TYPES} value={type} onPick={setType} />
+      <FormRows>
+        <FormDate label="Date" value={day} onChange={setDay} />
+        <FormTime label="Time" value={time} onChange={setTime} />
+      </FormRows>
+      <FormText label="Details" optional multiline value={details} onChange={setDetails} placeholder="What should people know or do?" />
+      {name && at && <FormInfo icon={Users}>Everyone sees it here and in the calendar.</FormInfo>}
+    </FormWindow>
   );
 };

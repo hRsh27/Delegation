@@ -1,18 +1,19 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { Check, CheckCircle2, CheckSquare, Clock, Hand, Inbox, type LucideIcon } from 'lucide-react';
-import { EmptyState, IconChip, InlineError, LoadIn, SearchField, Skeleton, SmoothCards } from '../../../components';
+import { EmptyState, IconChip, InlineError, LoadIn, Skeleton, SmoothCards } from '../../../components';
 import { WORK_GRID_CLASS } from '../../../components/workCard';
 import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
 import { canApproveTicket, isDepartmentHeadOf, stageOf, taskApprovalSubject } from '../../../lib/ticketApproval';
 import { useApprovers } from '../../checklist/useApprovalCover';
 import { approveTaskRun, approveTicketRun, rejectTaskRun, rejectTicketRun, type ChecklistCorrection } from '../../verification/decisionRequests';
-import { TaskRow, TicketRow } from '../../verification/TicketTaskRows';
+import { FinishedWorkRow, type FinishedWork } from '../../verification/FinishedWorkRow';
 import { usePendingTasksQuery } from '../../verification/usePendingTasksQuery';
 import { useDeferredDecisions } from '../../verification/useDeferredDecisions';
 import { useNow } from '../../verification/useChecklistQueue';
 import { useRefreshAfterDecision } from '../../verification/useRefreshAfterDecision';
 import { formatWaiting } from '../../verification/verificationModel';
+import { taskWaitingSince, ticketWaitingSince } from '../../verification/waitingSince';
 import { useDepartmentsQuery, useTicketsAwaitingClaimQuery, useTicketsAwaitingHeadQuery, useTicketsByStatusQuery } from '../hook';
 import { UnclaimedTicketRow } from './UnclaimedTicketRow';
 import { HeadRequestRow } from './HeadRequestRow';
@@ -54,8 +55,6 @@ const SHOWN_IN: Record<WorkStatus, readonly WorkStatus[]> = {
   delegationRequests: ['delegationRequests'],
   finished: ['finished'],
 };
-
-type FinishedWork = { id: string; title: string; since: number } & ({ kind: 'ticket'; ticket: Ticket } | { kind: 'task'; task: Task });
 
 const idOf = (item: { id: string }) => item.id;
 
@@ -122,14 +121,13 @@ export const TeamWorkApprovals = () => {
   const finishedTasks = tasksQuery.data?.data ?? NO_TASKS;
   const finishedTickets = finishedTicketsQuery.data?.data ?? NO_TICKETS;
   const finished = useMemo<FinishedWork[]>(() => {
-    const sinceOf = (work: { submittedAt?: string | null; updatedAt: string }) => new Date(work.submittedAt ?? work.updatedAt).getTime();
     return [
       ...finishedTickets
         .filter((ticket) => stageOf(ticket) === 'HOD' && canApproveTicket(approvers, ticket))
-        .map((ticket) => ({ kind: 'ticket' as const, id: ticket.id, title: ticket.title, since: sinceOf(ticket), ticket })),
+        .map((ticket) => ({ kind: 'ticket' as const, id: ticket.id, title: ticket.title, since: ticketWaitingSince(ticket), ticket })),
       ...finishedTasks
         .filter((task) => stageOf(task) === 'HOD' && canApproveTicket(approvers, taskApprovalSubject(task)))
-        .map((task) => ({ kind: 'task' as const, id: task.id, title: task.title, since: sinceOf(task), task })),
+        .map((task) => ({ kind: 'task' as const, id: task.id, title: task.title, since: taskWaitingSince(task), task })),
     ].filter((work) => !heldIds.has(work.id)).sort((a, b) => a.since - b.since);
   }, [finishedTickets, finishedTasks, approvers, heldIds]);
   const waitingTotal = finished.length + requests.length + delegationRequests.length;
@@ -176,17 +174,16 @@ export const TeamWorkApprovals = () => {
       departmentName={departments?.find((d) => d.id === task.departmentId)?.name}
     />
   );
-  const finishedRow = (work: FinishedWork) => {
-    const shared = {
-      asCard: true,
-      showHeadStage: false,
-      now,
-      departmentName: departments?.find((d) => d.id === (work.kind === 'ticket' ? work.ticket : work.task).departmentId)?.name ?? null,
-    };
-    return work.kind === 'ticket'
-      ? <TicketRow key={work.id} ticket={work.ticket} {...shared} raisedByName={personName(work.ticket.raisedBy) ?? null} onApprove={approveTicket} onSendBack={sendBackTicket} />
-      : <TaskRow key={work.id} task={work.task} {...shared} raisedByName={null} onApprove={approveTask} onSendBack={sendBackTask} />;
-  };
+  const finishedRow = (work: FinishedWork) => (
+    <FinishedWorkRow
+      key={work.id}
+      work={work}
+      now={now}
+      departmentName={departments?.find((d) => d.id === (work.kind === 'ticket' ? work.ticket : work.task).departmentId)?.name ?? null}
+      onApprove={work.kind === 'ticket' ? approveTicket : approveTask}
+      onSendBack={work.kind === 'ticket' ? sendBackTicket : sendBackTask}
+    />
+  );
 
   if (isPhone) {
     const ticketRow = (ticket: Ticket) => ({ ticket, now, departmentName: departments?.find((d) => d.id === ticket.departmentId)?.name });
@@ -238,14 +235,11 @@ export const TeamWorkApprovals = () => {
         onRetry={refetchAll}
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <SearchField value={q} onChange={(value) => setParam('q', value || null)} label="Search approvals by title" placeholder="Search by title" className="sm:max-w-sm" />
-        {!loading && !failed && oldest !== null && (
-          <ul className="flex flex-wrap gap-2" aria-label="Summary">
-            <li><IconChip icon={Clock} tone="bg-solid-muted" label={`Oldest ${formatWaiting(oldest, now)}`} /></li>
-          </ul>
-        )}
-      </div>
+      {!loading && !failed && oldest !== null && (
+        <ul className="flex flex-wrap gap-2" aria-label="Summary">
+          <li><IconChip icon={Clock} tone="bg-solid-muted" label={`Oldest ${formatWaiting(oldest, now)}`} /></li>
+        </ul>
+      )}
 
       {loading && (
         <div className={WORK_GRID_CLASS} aria-busy="true">

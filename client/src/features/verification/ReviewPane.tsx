@@ -1,6 +1,6 @@
 import { memo, startTransition, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CornerUpLeft, MessageSquarePlus, Ticket } from 'lucide-react';
-import { Button, IconChip, Modal, PANEL_CLASS, SlidingTabs, VerificationNoteBanner, TabSlide } from '../../components';
+import { Button, IconChip, PANEL_CLASS, SlidingTabs, VerificationNoteBanner, TabSlide } from '../../components';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../../context/AuthContext';
 import { itemFlags } from '../checklist/instance/reviewFlags';
@@ -317,30 +317,3 @@ export const ReviewPane = ({ row, draft, onApprove, onSendBack, showKeys, readOn
     </div>
   </section>
 );
-
-interface SheetProps extends Omit<FooterProps, 'row'> {
-  row: ChecklistRow | null;
-  onClose: () => void;
-}
-
-/** The review over the queue. It keeps the last run on screen while it slides away. */
-export const ReviewSheet = memo(function ReviewSheet({ row, draft, onApprove, onSendBack, showKeys, onClose }: SheetProps) {
-  const [shown, setShown] = useState(row);
-  if (row && row !== shown) setShown(row);
-  const run = row ?? shown;
-  return (
-    <Modal
-      open={!!row}
-      onClose={onClose}
-      title={run?.instance.title ?? 'Review'}
-      description={run ? sentLine(run) : undefined}
-      size="2xl"
-      bodyClassName="pt-0"
-      contentClassName="max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none"
-      footer={run ? <ReviewPaneFooter row={run} draft={draft} showKeys={showKeys} onApprove={onApprove} onSendBack={onSendBack} /> : undefined}
-    >
-      {run && <StandInNote instance={run.instance} className="pb-3" />}
-      {run && <ReviewPaneBody key={run.id} {...bodyProps(run, draft)} />}
-    </Modal>
-  );
-});

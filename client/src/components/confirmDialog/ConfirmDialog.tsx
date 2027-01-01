@@ -15,7 +15,7 @@ interface ConfirmOptions {
   description?: string;
   confirmLabel?: string;
   cancelLabel?: string;
-  variant?: 'default' | 'danger';
+  variant?: 'default' | 'danger' | 'success';
   /** On a phone: the quiet sheet, with the words on the left and both buttons on one line. */
   plain?: boolean;
 }
@@ -57,7 +57,7 @@ export const ConfirmDialogProvider = ({ children }: { children: ReactNode }) => 
             </Button>
             <Button
               type="button"
-              variant={shown?.variant === 'danger' ? 'danger' : 'primary'}
+              variant={shown?.variant && shown.variant !== 'default' ? shown.variant : 'primary'}
               size="sm"
               onClick={() => handleClose(true)}
             >

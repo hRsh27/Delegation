@@ -1,18 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
+import type { Role } from '../../api/auth';
 import { checklistInstanceApi, type ChecklistInstance } from '../../api/checklistInstances';
 import type { Department } from '../../api/departments';
 import { departmentLabelBeside } from '../departments/departmentOptions';
-import { countHodLate, type HodLateCounts } from '../../lib/hodLate';
 import { handleQueryRetry } from '../../lib/queryHelpers';
-import { formatPeriodSpan, instanceDeadline } from '../checklist/checklistDisplay';
+import { formatPeriodSpan } from '../checklist/checklistDisplay';
 import { useDepartmentsQuery, useStoresQuery, useAssignableUsersQuery } from '../tickets/hook';
 import { isMultiDay, reviewDayOf } from './checklistSections';
-import {
-  ALL, DAY_MS, UNASSIGNED, computeRisk, hodWaitOfRow, sortChecklistRows, waitingSinceOf,
-  type AgeFilter, type ChecklistRow, type GroupBy, type SortKey,
-} from './verificationModel';
+import { UNASSIGNED, computeRisk, waitingSinceOf, type ChecklistRow } from './verificationModel';
 
 const CHECKLIST_PAGE_SIZE = 50;
 const STALE_MS = 30_000;
@@ -52,7 +49,7 @@ export const useAutoLoadPages = ({ data, hasNextPage, isFetchingNextPage, isFetc
 export interface QueueLookups {
   stores: { id: string; name: string }[];
   departments: Pick<Department, 'id' | 'name' | 'shortName' | 'storeId' | 'parentId'>[];
-  people: { id: string; name: string; departmentId: string | null; occupation?: string | null }[];
+  people: { id: string; name: string; departmentId: string | null; role: Role; occupation?: string | null }[];
 }
 
 export const useQueueLookups = (): QueueLookups => {
@@ -69,7 +66,7 @@ export const useQueueLookups = (): QueueLookups => {
   );
   const people = useMemo(
     () => (peopleData ?? [])
-      .map((p) => ({ id: p.id, name: `${p.firstName}${p.lastName ? ` ${p.lastName}` : ''}`, departmentId: p.departmentId, occupation: p.occupation }))
+      .map((p) => ({ id: p.id, name: `${p.firstName}${p.lastName ? ` ${p.lastName}` : ''}`, departmentId: p.departmentId, role: p.role, occupation: p.occupation }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     [peopleData],
   );
@@ -100,62 +97,12 @@ export const useChecklistRows = (instances: ChecklistInstance[], lookups: QueueL
         dayKey: reviewDayOf(instance),
         periodText: formatPeriodSpan(instance, true),
         multiDay: isMultiDay(instance),
-        deadline: instanceDeadline(instance),
         deptIds: deptIds.length ? deptIds : [UNASSIGNED],
         deptName,
         storeName,
         assigneeNames,
+        headName: (instance.hodApprovedBy && personById.get(instance.hodApprovedBy)?.name) || null,
         haystack: [instance.title, deptName, storeName, instance.submittedByName, ...assigneeNames].filter(Boolean).join(' ').toLowerCase(),
       };
     });
   }, [instances, lookups]);
-
-export interface ChecklistFilters {
-  q: string;
-  store: string | null;
-  dept: string | null;
-  person: string | null;
-  age: AgeFilter;
-  attention: boolean;
-  /** Only what the HOD has left waiting too long. */
-  hodLate: boolean;
-  sort: SortKey;
-  group: GroupBy;
-}
-
-export interface ApprovalCounts {
-  waiting: number;
-  attention: number;
-  old: number;
-}
-
-/** The rows to list, and what each count pill would show under the same store, person and search filters. */
-export const useVisibleChecklistRows = (
-  rows: ChecklistRow[],
-  filters: ChecklistFilters,
-  heldIds: ReadonlySet<string>,
-  now: number,
-): { rows: ChecklistRow[]; counts: ApprovalCounts; hodLate: HodLateCounts } => {
-  const { q, store, dept, person, age, attention, hodLate, sort, group } = filters;
-  return useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    const cutoff = age === 'any' ? null : now - Number(age) * DAY_MS;
-    const found = rows.filter((r) =>
-      !heldIds.has(r.id) &&
-      (!store || store === ALL || r.instance.storeId === store) &&
-      (!dept || r.deptIds.includes(dept)) &&
-      (!person || r.instance.assigneeIds.includes(person) || r.instance.submittedBy === person) &&
-      (!needle || r.haystack.includes(needle)),
-    );
-    const kept = found.filter((r) => (cutoff == null || r.waitingSince <= cutoff) && (!attention || r.risk.needsAttention) && (!hodLate || hodWaitOfRow(r, now) !== null));
-    return {
-      rows: sortChecklistRows(kept, sort, group),
-      counts: {
-        waiting: found.length,
-        attention: found.reduce((n, r) => n + (r.risk.needsAttention ? 1 : 0), 0),
-        old: found.reduce((n, r) => n + (now - r.waitingSince >= DAY_MS ? 1 : 0), 0),
-      },
-      hodLate: countHodLate(found.map((r) => hodWaitOfRow(r, now))),
-    };
-  }, [rows, heldIds, q, store, dept, person, age, attention, hodLate, sort, group, now]);
-};

@@ -249,7 +249,7 @@ export const TeamChecklists = () => {
         label="Team checklist numbers"
       />
 
-      <CriticalRunsPanel />
+      <div className="empty:hidden [&_ul]:border [&_ul]:border-border/60"><CriticalRunsPanel /></div>
 
       <div className="flex flex-wrap items-center gap-2">
         <SearchField

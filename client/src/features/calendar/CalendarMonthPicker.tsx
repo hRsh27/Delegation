@@ -1,91 +1,73 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Button } from '../../components';
 import { PickerShell } from '../../components/dateTime/PickerShell';
+import { monthText, monthYearText } from '../../lib/dayText';
+import { PHONE_ICON_BUTTON_CLASS } from '../tasks/phone/phoneClasses';
 
-const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(undefined, { month: 'short' }));
-
-const STEP_BUTTON =
-  'flex items-center justify-center size-11 sm:size-9 shrink-0 rounded-lg text-text-muted hover:text-text hover:bg-surface-hover transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40';
+const MONTHS = Array.from({ length: 12 }, (_, i) => monthText(new Date(2000, i, 1)));
 
 interface CalendarMonthPickerProps {
-  label: string;
-  shortLabel?: string;
   year: number;
   month: number;
   onPick: (year: number, month: number) => void;
+  onToday: () => void;
 }
 
-export const CalendarMonthPicker = ({ label, shortLabel, year, month, onPick }: CalendarMonthPickerProps) => {
+export const CalendarMonthPicker = ({ year, month, onPick, onToday }: CalendarMonthPickerProps) => {
   const [open, setOpen] = useState(false);
-  const [pickerYear, setPickerYear] = useState(year);
-  const todayYear = new Date().getFullYear();
-  const todayMonth = new Date().getMonth();
+  const [shownYear, setShownYear] = useState(year);
+  const label = monthYearText(new Date(year, month, 1));
 
   return (
     <PickerShell
       bare
-      align="center"
+      plain
       open={open}
       onOpenChange={(next) => {
-        if (next) setPickerYear(year);
+        if (next) setShownYear(year);
         setOpen(next);
       }}
-      title="Go to month"
-      popoverClassName="w-72"
+      title="Choose a month"
+      popoverClassName="flex w-80 flex-col gap-3"
       trigger={(
         <button
           type="button"
           aria-live="polite"
           aria-label={`${label}. Choose another month`}
-          className="flex min-h-11 sm:min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-base sm:text-xl font-display font-bold text-text tabular-nums tracking-tight sm:min-w-44 hover:bg-surface-hover transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+          className="flex min-h-11 min-w-0 cursor-pointer items-center gap-1.5 rounded-lg text-base font-display font-semibold whitespace-nowrap tabular-nums text-text outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:pr-3 sm:text-lg"
         >
-          <span className="truncate">
-            <span className="sm:hidden">{shortLabel ?? label}</span>
-            <span className="hidden sm:inline">{label}</span>
-          </span>
-          <ChevronDown size={16} strokeWidth={2.5} aria-hidden className={cn('shrink-0 text-text-light transition-transform duration-200', open && 'rotate-180')} />
+          {label}
+          <ChevronDown size={16} aria-hidden="true" className={cn('shrink-0 transition-transform duration-200', open && 'rotate-180')} />
         </button>
       )}
     >
-      <div>
-        <div className="flex items-center justify-between gap-2 pb-2">
-          <button type="button" onClick={() => setPickerYear((y) => y - 1)} aria-label="Previous year" className={STEP_BUTTON}>
-            <ChevronLeft size={16} strokeWidth={2.5} />
-          </button>
-          <span className="text-sm font-display font-bold text-text tabular-nums">{pickerYear}</span>
-          <button type="button" onClick={() => setPickerYear((y) => y + 1)} aria-label="Next year" className={STEP_BUTTON}>
-            <ChevronRight size={16} strokeWidth={2.5} />
-          </button>
-        </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          {MONTHS.map((name, i) => {
-            const selected = pickerYear === year && i === month;
-            const isNow = pickerYear === todayYear && i === todayMonth;
-            return (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => {
-                  onPick(pickerYear, i);
-                  setOpen(false);
-                }}
-                className={cn(
-                  'h-11 sm:h-9 rounded-lg border text-sm font-display font-semibold transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
-                  selected
-                    ? 'border-transparent bg-primary-700 text-white dark:bg-primary-400 dark:text-primary-950'
-                    : isNow
-                      ? 'border-primary-500/40 text-primary-700 dark:text-primary-300 hover:bg-primary-500/10'
-                      : 'border-border/60 text-text-secondary hover:bg-surface-hover',
-                )}
-              >
-                {name}
-              </button>
-            );
-          })}
-        </div>
+      <div className="flex items-center justify-between">
+        <button type="button" onClick={() => setShownYear((y) => y - 1)} aria-label="Previous year" className={PHONE_ICON_BUTTON_CLASS}><ChevronLeft size={18} aria-hidden="true" /></button>
+        <span aria-live="polite" className="t-section font-display font-semibold tabular-nums text-text">{shownYear}</span>
+        <button type="button" onClick={() => setShownYear((y) => y + 1)} aria-label="Next year" className={PHONE_ICON_BUTTON_CLASS}><ChevronRight size={18} aria-hidden="true" /></button>
       </div>
+      <div className="grid grid-cols-3 gap-2">
+        {MONTHS.map((name, i) => {
+          const on = shownYear === year && i === month;
+          return (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={on}
+              onClick={() => { onPick(shownYear, i); setOpen(false); }}
+              className={cn(
+                'h-11 cursor-pointer rounded-lg border text-sm font-display font-semibold outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:pointer-fine:h-10',
+                on ? 'border-transparent bg-primary-600 text-white' : 'border-border text-text hover:border-border-hover',
+              )}
+            >
+              {name}
+            </button>
+          );
+        })}
+      </div>
+      <Button variant="outline" onClick={() => { onToday(); setOpen(false); }} className="font-display max-sm:h-11 max-sm:w-full max-sm:text-base sm:self-end">Go to today</Button>
     </PickerShell>
   );
 };

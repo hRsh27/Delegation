@@ -10,6 +10,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Search,
   Settings,
   Sun,
   User,
@@ -88,7 +89,7 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
     >
       <div className="flex items-center gap-2 sm:gap-4 min-h-14 sm:min-h-16 px-3 sm:px-5">
         <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-          {showBack && (
+          {showBack && !pageBack && (
             <button
               type="button"
               onClick={() => { haptic('tap'); goBack(); }}
@@ -141,8 +142,8 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
 
           {phoneTitle && (
             <div className="sm:hidden flex flex-col min-w-0 leading-tight">
-              <span className="t-card font-display font-bold text-text tracking-tight truncate">{phoneTitle}</span>
-              <span className="t-meta font-medium text-text-muted truncate">{phoneDate}</span>
+              <span className="t-card font-display font-bold text-text tracking-tight truncate">{pageBack?.title ?? phoneTitle}</span>
+              {!pageBack?.title && <span className="t-meta font-medium text-text-muted truncate">{phoneDate}</span>}
             </div>
           )}
 
@@ -152,7 +153,12 @@ const HeaderImpl = ({ onToggleSidebar }: { onToggleSidebar?: () => void }) => {
         <div className="flex items-center gap-1 sm:gap-3 ml-auto shrink-0">
           <div className="flex items-center gap-1.5 sm:gap-2">
             <PreviewButton className={cn(ICON_BUTTON_CLASS, 'text-text-secondary')} />
-            {user && <NotificationBell badgeRing={false} />}
+            {pageBack?.onSearch && (
+              <button type="button" onClick={pageBack.onSearch} className={cn(ICON_BUTTON_CLASS, 'sm:hidden')} aria-label="Search">
+                <Search size={18} aria-hidden="true" />
+              </button>
+            )}
+            {user && <div className={cn('contents', pageBack?.onSearch && 'max-sm:hidden')}><NotificationBell badgeRing={false} /></div>}
             <button
               onClick={toggleTheme}
               className={cn(ICON_BUTTON_CLASS, 'hidden sm:inline-flex overflow-hidden', 'text-text-secondary')}
