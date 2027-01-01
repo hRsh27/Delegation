@@ -6,6 +6,8 @@ import { GOOD_FROM } from '../../../../lib/scoreBands';
 import { TONE_COLOR, toneOf } from './vivid';
 import { bucketShortLabel, bucketTitle, PERIOD_NOUN } from './biTimeUtils';
 import { cellDue, cellValue, measureLabel, moduleTitle, type BiMeasure, type BiModule } from './biMetrics';
+import { FLOATING_SURFACE } from '@/components/ui/floating';
+import { cn } from '@/lib/utils';
 
 const BAR_SLOT = 34;
 const CHART_HEIGHT = 260;
@@ -26,7 +28,7 @@ const Tip = ({ active, payload }: TipProps) => {
   const point = active ? payload?.[0]?.payload : undefined;
   if (!point) return null;
   return (
-    <div className="flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-3">
+    <div className={cn(FLOATING_SURFACE, 'flex min-w-40 flex-col gap-1 p-3')}>
       <p className="t-meta font-display font-bold text-text-secondary">{point.title}</p>
       <p className="t-card font-display font-bold text-text tabular-nums">{point.value === null ? 'Nothing due' : formatPct(point.value)}</p>
       <p className="t-meta text-text-muted">{point.due} due</p>

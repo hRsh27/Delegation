@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Check, Minus, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ADMIN_AREA_ROLES } from '../../../api/auth';
-import { Button, InlineError, Modal, Skeleton } from '../../../components';
+import { InlineError, Modal, Skeleton } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { dayFromKey, longDayText, weekdayText } from '../../../lib/dayText';
 import { useHolidaysQuery } from '../../admin/holidays/hook';
@@ -12,8 +12,8 @@ import { FormChoices } from '../../workPage/form/FormFields';
 import type { DayState } from '../streakDay';
 import { StreakDaySheet } from '../StreakDaySheet';
 import {
-  GOAL_MAX, GOAL_MIN, GOAL_STEP, STREAK_KINDS, STREAK_LABEL,
-  daysFor, summariseStreak, useStreakDays, useStreakGoal, useStreakKind, type StreakKind,
+GOAL_MAX,GOAL_MIN,GOAL_STEP,STREAK_KINDS,STREAK_LABEL,
+daysFor,summariseStreak,useStreakDays,useStreakGoal,useStreakKind,type StreakKind,
 } from '../useStreak';
 import { streakWeeks, type StreakCell } from './streakWeeks';
 
@@ -182,11 +182,6 @@ export const StreakSection = ({ full }: StreakSectionProps) => {
         onClose={() => setWeeksOpen(false)}
         title={`${dayCount(streak.current)} at ${streak.goal}% or more`}
         description={`Best so far: ${dayCount(streak.best)}.`}
-        closeButtonClassName="max-sm:sr-only max-sm:focus-visible:not-sr-only"
-        headerClassName="border-b-0 pb-2"
-        bodyClassName="pt-1"
-        footerClassName="border-t-0 max-sm:hidden"
-        footer={<Button onClick={() => setWeeksOpen(false)} className="font-display">Done</Button>}
       >
         <StreakWeeks streak={streak} onOpen={setDayIndex} />
       </Modal>

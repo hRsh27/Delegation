@@ -32,16 +32,15 @@ export const CompleteAllAction = ({ instanceId, noun, openCount, onDone }: { ins
         open={open}
         onClose={close}
         size="md"
-        icon={<ListChecks className="size-5" />}
         title={`Close ${openCount} open ${openCount === 1 ? 'question' : 'questions'}`}
         description={`They are waived, so nobody's compliance drops. The ${noun} is then submitted and shown in purple as done by you.`}
         footer={
-          <div className="flex w-full items-center justify-end gap-2">
-            <Button variant="ghost" onClick={close} disabled={completeAll.isPending}>Cancel</Button>
-            <Button onClick={submit} disabled={completeAll.isPending || trimmed.length < MIN_REASON}>
+          <>
+<Button variant="ghost" onClick={close} disabled={completeAll.isPending}>Cancel</Button>
+<Button onClick={submit} disabled={completeAll.isPending || trimmed.length < MIN_REASON}>
               {completeAll.isPending ? 'Completing' : `Complete ${openCount}`}
             </Button>
-          </div>
+</>
         }
       >
         <div className="flex flex-col gap-3">

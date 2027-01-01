@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CARD_CLASS, CARD_SELECTED_CLASS } from '../card';
 import { Skeleton } from '../skeleton';
 
 // Cards far down a long list are skipped until they come near the screen, so scrolling stays smooth with hundreds of them.
-const CARD = 'relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface [content-visibility:auto] [contain-intrinsic-size:auto_15rem] max-sm:[contain-intrinsic-size:auto_4.25rem]';
+const CARD = `${CARD_CLASS} relative flex min-w-0 flex-col overflow-hidden border border-transparent [content-visibility:auto] [contain-intrinsic-size:auto_15rem] max-sm:[contain-intrinsic-size:auto_4.25rem]`;
 
 interface CompactCardProps {
   lead?: ReactNode;
@@ -30,7 +31,7 @@ export const CompactCard = ({ lead, title, tags, phoneLine, phoneAside, menu, fo
     className={cn(
       CARD,
       'group transition-[border-color,background-color,opacity] duration-150 ease-out hover:border-border-hover',
-      selected && 'border-primary-500 bg-primary-500/5 hover:border-primary-500',
+      selected && CARD_SELECTED_CLASS,
       busy && 'pointer-events-none opacity-60',
     )}
   >
@@ -48,7 +49,7 @@ export const CompactCard = ({ lead, title, tags, phoneLine, phoneAside, menu, fo
       {children && <div className="flex flex-1 flex-col gap-3 max-sm:hidden">{children}</div>}
     </div>
     {nested}
-    {footer && <div className="border-t border-border max-sm:hidden">{footer}</div>}
+    {footer && <div className="border-t border-border/50 max-sm:hidden">{footer}</div>}
   </article>
 );
 
@@ -93,6 +94,6 @@ export const CompactCardSkeleton = ({ square = false, facts = 4, score = true, f
       </div>
       {score && <Skeleton className="h-11 max-sm:hidden" />}
     </div>
-    {footer && <div className="h-11 border-t border-border max-sm:hidden" />}
+    {footer && <div className="h-11 border-t border-border/50 max-sm:hidden" />}
   </div>
 );

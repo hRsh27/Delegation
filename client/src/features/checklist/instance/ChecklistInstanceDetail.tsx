@@ -63,6 +63,7 @@ import { CheckGroupContext } from './fill/checkGroups';
 import { useCheckGroup } from './fill/useCheckGroup';
 import { auditPeopleProgress, photosMissingOf, type FillProgress } from './fill/fillProgress';
 import { useViewSwap } from '@/lib/useViewSwap';
+import { CARD_CLASS } from '@/components/card';
 
 const NO_ITEMS: ChecklistInstanceItem[] = [];
 /** No list is open, so the choice between them shows. */
@@ -643,7 +644,7 @@ export const ChecklistInstanceDetail = () => {
           )}
 
           {canStartOver && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-surface px-3.5 py-2.5">
+            <div className={cn(CARD_CLASS, 'flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5')}>
               <p className="min-w-0 flex-1 t-meta font-display text-text-muted">Made a mistake? Change any answer, tap Undo, or start over.</p>
               <Button
                 variant="outline"

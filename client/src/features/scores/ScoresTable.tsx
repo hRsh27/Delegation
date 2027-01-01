@@ -8,6 +8,7 @@ import { TABLE_FRAME_CLASS } from './controlStyles';
 import { ScorePct } from './ScorePct';
 import { ScoreChip } from './ScoreChip';
 import { DepartmentLine, NumCell, NumHead, SortHead } from './scoreTableParts';
+import { CARD_INSET_CLASS } from '@/components/card';
 
 const MEASURES: readonly Measure[] = ['completion', 'compliance'];
 
@@ -57,7 +58,7 @@ interface ScoresTableProps {
 
 /** Phones: one ranked row per entry (rank, name, overall score, due count); a tap opens the full breakdown. */
 const PhoneList = ({ view, rows, ranks, onOpen, caption }: Pick<ScoresTableProps, 'view' | 'rows' | 'ranks' | 'onOpen' | 'caption'>) => (
-  <ol aria-label={caption} className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-surface sm:hidden">
+  <ol aria-label={caption} className={cn(CARD_INSET_CLASS, 'flex flex-col divide-y divide-border/60 overflow-hidden sm:hidden')}>
     {rows.map((r) => (
       <li key={`${r.kind}:${r.id}`}>
         <button

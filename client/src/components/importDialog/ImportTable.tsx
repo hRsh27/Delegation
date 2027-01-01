@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { ImportCards, type ImportRowsProps } from './ImportCards';
 import { ImportCheck } from './ImportCheck';
+import { CARD_CLASS } from '@/components/card';
 
 const HEAD_CELL = 'sticky top-0 z-20 bg-primary-800 px-2 py-2.5 text-left t-meta font-semibold whitespace-nowrap text-white first:pl-3 last:pr-3';
 const CELL = 'min-w-0 px-2 py-2 align-top t-meta text-text-secondary last:pr-3';
@@ -14,7 +15,7 @@ export const ImportTable = <T,>(props: ImportRowsProps<T>) => {
 
   const { label, columns, rows, rowKey, rowName, isPicked, canPick = () => true, onPick, details } = props;
   return (
-    <div className="max-h-[min(56svh,44rem)] overflow-auto overscroll-x-contain rounded-lg border border-border/60 bg-surface">
+    <div className={cn(CARD_CLASS, 'max-h-[min(56svh,44rem)] overflow-auto overscroll-x-contain')}>
       <table className="w-full border-separate border-spacing-0">
         <caption className="sr-only">{label}</caption>
         <thead>

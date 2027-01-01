@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Ban, RotateCcw, UserMinus } from 'lucide-react';
 import { Button } from '../../components';
-import { useConfirm } from '../../components/confirmDialog/ConfirmDialog';
+import { useConfirm } from '../../components/confirmDialog';
 import { useAuth } from '../../context/AuthContext';
 import { HeadApprovedBanner } from '../tickets/detail/HeadApprovedBanner';
 import { HeadDecisionPanel } from '../tickets/detail/HeadDecisionPanel';

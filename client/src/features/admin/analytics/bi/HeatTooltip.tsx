@@ -2,6 +2,7 @@ import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { heatExact, heatLook } from '../../../../lib/heatScale';
+import { FLOATING_SURFACE } from '@/components/ui/floating';
 
 export interface HeatTipLine {
   label: string;
@@ -63,7 +64,7 @@ export const HeatTooltip = ({ ref }: { ref: Ref<HeatTooltipHandle> }) => {
       ref={boxRef}
       role="tooltip"
       style={{ opacity: 0 }}
-      className="pointer-events-none fixed left-0 top-0 z-[60] flex w-max max-w-64 flex-col gap-1.5 rounded-xl border border-border bg-surface p-3 text-left shadow-lg shadow-black/15 dark:shadow-black/40"
+      className={cn(FLOATING_SURFACE, 'pointer-events-none fixed left-0 top-0 flex w-max max-w-64 flex-col gap-1.5 p-3 text-left')}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col">

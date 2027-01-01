@@ -10,6 +10,8 @@ import { lostMarks } from '../checklist/pointsScore';
 import { ItemMark } from '../checklist/instance/ItemMark';
 import { shortAnswer } from './shortAnswer';
 import type { ChecklistInstanceItem } from '../../api/checklistInstances';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface PlainAnswerRowProps {
   item: ChecklistInstanceItem;
@@ -29,7 +31,7 @@ export const PlainAnswerRow = memo(function PlainAnswerRow({ item, number, looks
       type="button"
       id={`item-${item.id}`}
       onClick={() => onOpen(item.id)}
-      className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-border/60 bg-surface px-3 py-2 text-left outline-none transition-colors duration-150 ease-out hover:bg-surface-hover/60 focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:gap-3 sm:px-4 [-webkit-tap-highlight-color:transparent]"
+      className={cn(CARD_CLASS, 'flex min-h-11 w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left outline-none transition-colors duration-150 ease-out hover:bg-surface-hover/60 focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:gap-3 sm:px-4 [-webkit-tap-highlight-color:transparent]')}
     >
       <ChecklistItemIconTile icon={ITEM_TYPE_ICON[item.itemType]} done={item.isDone || item.isNotApplicable} number={number} cut={audit && lostMarks(item)} />
       <span className="min-w-0 flex-1 t-card text-text">

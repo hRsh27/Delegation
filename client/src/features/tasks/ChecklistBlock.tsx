@@ -6,6 +6,8 @@ import type { TaskChecklist } from '../../api/taskChecklist';
 import { TaskChecklistItemRow } from './TaskChecklistItemRow';
 import { useConfirm, BarFill, RollingCount, Collapse } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { CARD_INSET_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 export const ChecklistBlock = ({
   checklist, taskId, isAdmin, currentUserId, workerIds = [],
@@ -94,7 +96,7 @@ export const ChecklistBlock = ({
       <Collapse open={open}>
         <div className="flex flex-col gap-3 sm:gap-4 p-3 sm:p-4 bg-surface-hover/30">
           {checklist.items.length === 0 && (
-            <div className="p-6 sm:p-8 t-meta text-center font-display font-medium text-text-muted bg-surface rounded-xl border border-border">
+            <div className={cn(CARD_INSET_CLASS, 'p-6 sm:p-8 t-meta text-center font-display font-medium text-text-muted')}>
               No items in this checklist yet.
             </div>
           )}

@@ -10,6 +10,8 @@ import { useAuditIdResolvers } from './useAuditIdResolvers';
 import { dayKey, dayHeading, countActiveFilters } from './auditLogDisplay';
 import type { AuditGroup, AuditLog, AuditLogFilter } from '../../../api/auditLogs';
 import { useViewSwap } from '@/lib/useViewSwap';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 const ALL = 'all';
 
@@ -31,7 +33,7 @@ const VIEW_TABS: ViewTab<AuditView>[] = [
   { key: 'cards', label: 'Cards' },
 ];
 
-const LIST_FRAME = 'flex flex-col divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-surface';
+const LIST_FRAME = `${CARD_CLASS} flex flex-col divide-y divide-border/50 overflow-hidden`;
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
 
@@ -66,7 +68,7 @@ const ListSkeleton = () => (
 const CARD_GRID = 'grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3';
 
 const CardSkeleton = () => (
-  <div className="flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-surface">
+  <div className={cn(CARD_CLASS, 'flex flex-col overflow-hidden')}>
     <div className="flex items-center gap-2 border-b border-border/50 px-3 py-2 sm:px-4">
       <Skeleton className="size-7 rounded-full" />
       <Skeleton className="h-4 w-24" />

@@ -95,7 +95,7 @@ StatTile.displayName = 'StatTile';
 /** The row of figures at the top of a page: one card split by hairlines, at every width. */
 export const StatTiles = ({ items, label, isLoading = false, className }: StatTilesProps) => (
   <div role="group" aria-label={label} className={cn('@container w-full', className)}>
-    <div className={cn('grid divide-x divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface', COLS[items.length])}>
+    <div className={cn('grid divide-x divide-border/60 overflow-hidden rounded-2xl bg-surface', COLS[items.length])}>
       {items.map((item) => <StatTile key={item.key} item={item} isLoading={isLoading} />)}
     </div>
   </div>

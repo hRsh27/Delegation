@@ -2,13 +2,13 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useDoneLast } from '../../../lib/useDoneLast';
 import { useRefreshOnNewDay } from '../useRefreshOnNewDay';
 import { useRefreshOnClosing } from '../useRefreshOnClosing';
-import { Undo2, ClipboardCheck, History, Store, ChevronRight, Clock, AlarmClock, ArrowDownAZ, Repeat, User, LayoutList, Table2, Kanban, Rows3, ArrowUpDown, Building2, ShieldCheck, Users, X } from 'lucide-react';
+import { Undo2, ClipboardCheck, History, Store, ChevronRight, AlarmClock, Repeat, User, LayoutList, Table2, Kanban, Building2, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { IconChip, Skeleton, SmoothShow, PageNav, ViewToggle, EmptyState, InlineError, PANEL_CLASS, type ViewTab, PageBackButton } from '../../../components';
 import { CreatedRangeBanner, CreatedRangePicker } from '../../../components/createdRangeBanner';
 import { useCreatedRange } from '../../../lib/createdRange';
 import {
-  OptionsSheet, OptionSection, OptionSegmented, OptionSelect, ChoiceChip, ChoiceIcon, ChoiceWrap, ChoiceClear,
+OptionsSheet,OptionSection,OptionSegmented,OptionSelect,ChoiceChip,ChoiceIcon,ChoiceWrap,ChoiceClear,
 } from '../../../components/optionsSheet';
 import { useIsMobile, useMediaQuery } from '../../../lib/useMediaQuery';
 import { cn } from '@/lib/utils';
@@ -43,6 +43,7 @@ import type { ChecklistInstance, ChecklistInstanceStatus, ChecklistVerificationS
 import type { ChecklistRecurrence } from '../../../api/checklistDefinitions';
 import { useViewSwap } from '@/lib/useViewSwap';
 import { useTabSlide } from '@/lib/useTabSlide';
+import { CARD_CLASS } from '@/components/card';
 
 type View = 'list' | 'board' | 'table';
 /** What the list area shows: a picked view, the questions-only links, or (phones, one cadence) every question to answer in place. */
@@ -55,7 +56,6 @@ const VIEW_TABS: ViewTab<View>[] = [
 
 type SortKey = 'recent' | 'dueSoonest' | 'titleAsc';
 const SORT_LABEL: Record<SortKey, string> = { recent: 'Today first', dueSoonest: 'Due soonest', titleAsc: 'Title A-Z' };
-const SORT_ICON: Record<SortKey, typeof Clock> = { recent: Clock, dueSoonest: AlarmClock, titleAsc: ArrowDownAZ };
 const SORT_COMPARATORS: Record<SortKey, (a: ChecklistInstance, b: ChecklistInstance) => number> = {
   recent: () => 0,
   dueSoonest: (a, b) => instanceDeadline(a) - instanceDeadline(b),
@@ -474,7 +474,7 @@ export const MyChecklists = () => {
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               {listMode === 'list' && (
-                <OptionSection icon={Rows3} label="Group by">
+                <OptionSection label="Group by">
                   <OptionSegmented
                     options={GROUP_KEYS.map((k) => ({ value: k, label: GROUP_BY_LABEL[k], icon: GROUP_BY_ICON[k] }))}
                     value={groupBy}
@@ -482,13 +482,13 @@ export const MyChecklists = () => {
                   />
                 </OptionSection>
               )}
-              <OptionSection icon={ArrowUpDown} label="Sort by">
-                <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={sort} onChange={setSort} />
+              <OptionSection label="Sort by">
+                <OptionSelect labels={SORT_LABEL} value={sort} onChange={setSort} />
               </OptionSection>
             </div>
 
             {storeOptions.length > 1 && (
-              <OptionSection icon={Store} label="Store" aside={!!storeId && <ChoiceClear onClick={() => changeStore('')} />}>
+              <OptionSection label="Store" aside={!!storeId && <ChoiceClear onClick={() => changeStore('')} />}>
                 <ChoiceWrap>
                   {storeOptions.map((o) => (
                     <ChoiceChip
@@ -504,7 +504,7 @@ export const MyChecklists = () => {
               </OptionSection>
             )}
 
-            <OptionSection icon={Repeat} label="How often" aside={!!recurrence && <ChoiceClear onClick={() => changeRecurrence('')} />}>
+            <OptionSection label="How often" aside={!!recurrence && <ChoiceClear onClick={() => changeRecurrence('')} />}>
               <ChoiceWrap>
                 {RECURRENCES.map((r) => (
                   <ChoiceChip
@@ -519,7 +519,7 @@ export const MyChecklists = () => {
               </ChoiceWrap>
             </OptionSection>
 
-            <OptionSection icon={ShieldCheck} label="Approval" aside={!!verificationStatus && <ChoiceClear onClick={() => changeVerification('')} />}>
+            <OptionSection label="Approval" aside={!!verificationStatus && <ChoiceClear onClick={() => changeVerification('')} />}>
               <ChoiceWrap>
                 {VERIFICATIONS.map((v) => (
                   <ChoiceChip
@@ -535,7 +535,7 @@ export const MyChecklists = () => {
             </OptionSection>
 
             {!ownScopeOnly && departmentOptions.length > 0 && (
-              <OptionSection icon={Building2} label="Department" aside={!!departmentId && <ChoiceClear onClick={() => changeDepartment('')} />}>
+              <OptionSection label="Department" aside={!!departmentId && <ChoiceClear onClick={() => changeDepartment('')} />}>
                 <ChoiceWrap>
                   {departmentOptions.map((d) => (
                     <ChoiceChip
@@ -552,7 +552,7 @@ export const MyChecklists = () => {
             )}
 
             {!!people.length && (
-              <OptionSection icon={Users} label="Shared with" aside={assigneeIds.length > 0 && <ChoiceClear onClick={() => changeAssignees([])} />}>
+              <OptionSection label="Shared with" aside={assigneeIds.length > 0 && <ChoiceClear onClick={() => changeAssignees([])} />}>
                 <PeoplePicker title="Shared with" placeholder="Anyone" departments={departmentOptions} selected={assigneeIds} onChange={changeAssignees} />
               </OptionSection>
             )}
@@ -610,7 +610,7 @@ export const MyChecklists = () => {
             // A head's history opens on their whole team, so theirs starts on their own name.
             to={`/checklists/audit-history${AUDIT_TEAM_ROLES.includes(user.role) ? `?person=${user.id}` : ''}`}
             viewTransition
-            className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 outline-none transition-all duration-150 ease-out hover:border-primary-500/40 focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] motion-reduce:transition-none"
+            className={cn(CARD_CLASS, 'flex min-h-11 items-center gap-3 border border-transparent px-4 py-2.5 outline-none transition-all duration-150 ease-out hover:border-primary-500/40 focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] motion-reduce:transition-none')}
           >
             <History size={16} className="shrink-0 text-text-muted" aria-hidden />
             <span className="min-w-0 flex-1 t-card font-display font-semibold text-text">See your earlier audits</span>

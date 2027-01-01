@@ -3,6 +3,8 @@ import { Button, SmoothRows } from '../../components';
 import type { Draft, DraftKind } from '../../api/drafts';
 import { formatRelativeTime } from '../dashboard/dashboardDisplay';
 import { useAskDeleteDraft } from './useAskDeleteDraft';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface DraftListProps {
   kind: DraftKind;
@@ -18,7 +20,7 @@ export const DraftList = ({ kind, drafts, onOpen }: DraftListProps) => {
     <SmoothRows label="Drafts" items={drafts} rowKey={(draft) => draft.id} className="-mb-2 flex flex-col">
       {(draft) => (
         <div className="pb-2">
-          <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-surface pl-3 pr-1.5 py-1.5 transition-colors duration-150 hover:border-primary-300">
+          <div className={cn(CARD_CLASS, 'flex items-center gap-2 border border-transparent pl-3 pr-1.5 py-1.5 transition-colors duration-150 hover:border-primary-300')}>
             <button
               type="button"
               onClick={() => onOpen(draft)}

@@ -4,9 +4,10 @@ import { Button } from '../../components';
 import { cn } from '@/lib/utils';
 import { usePublicSettingsQuery } from '../../lib/maintenance';
 import { shareAppLink, useInstallPrompt } from '../../lib/installPrompt';
+import { CARD_CLASS } from '@/components/card';
 
 const Row = ({ icon: Icon, tile, title, text, action }: { icon: LucideIcon; tile: string; title: string; text: string; action: ReactNode }) => (
-  <li className="flex flex-col gap-2.5 rounded-xl border border-border/60 bg-surface p-3 min-[26rem]:flex-row min-[26rem]:items-center">
+  <li className={cn(CARD_CLASS, 'flex flex-col gap-2.5 p-3 min-[26rem]:flex-row min-[26rem]:items-center')}>
     <div className="flex min-w-0 flex-1 items-center gap-3">
       <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg text-white', tile)} aria-hidden>
         <Icon className="size-4" strokeWidth={2.25} />

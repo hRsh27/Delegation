@@ -132,7 +132,7 @@ export const ChecklistNaPage = () => {
           </Button>
         }
       >
-        <OptionSection icon={ListFilter} label="Rule">
+        <OptionSection label="Rule">
           <OptionSegmented
             options={[
               { value: 'all', label: `All ${all.length}`, icon: ListFilter, tone: 'bg-primary-600' },

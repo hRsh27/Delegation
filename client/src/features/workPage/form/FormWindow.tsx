@@ -40,14 +40,7 @@ export const FormWindow = ({ title, description, showDescription = false, submit
         description={showDescription ? description : undefined}
         draggable
         dirty={dirty && !saving}
-        headerClassName="border-b-0"
-        footerClassName="border-t-0"
-        footer={(
-          <>
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
-            <Button type="submit" form={formId} disabled={!ready} isLoading={saving}>{submitLabel}</Button>
-          </>
-        )}
+        submit={{ label: submitLabel, form: formId, disabled: !ready, isLoading: saving }}
       >
         <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-4">{children}</form>
       </Modal>
@@ -56,7 +49,7 @@ export const FormWindow = ({ title, description, showDescription = false, submit
 
   const leave = async () => {
     if (saving) return;
-    const ok = !dirty || await confirm({ title: 'Discard changes?', description: 'What you entered here will be lost.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', variant: 'danger', plain: true });
+    const ok = !dirty || await confirm({ title: 'Discard changes?', description: 'What you entered here will be lost.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', variant: 'danger' });
     if (ok) onClose();
   };
 

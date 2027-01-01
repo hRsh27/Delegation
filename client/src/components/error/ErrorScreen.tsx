@@ -3,6 +3,8 @@ import { useAuth } from '../../context/AuthContext';
 import { Home, RefreshCcw, AlertTriangle, SearchX, WifiOff, type LucideIcon } from 'lucide-react';
 import { Button } from '../button';
 import { BrandLogo } from '../brandLogo';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface ErrorScreenProps {
   code?: string | number;
@@ -25,7 +27,7 @@ export const ErrorScreen = ({ code, title, message, details, onRetry }: ErrorScr
 
   return (
     <div className="flex min-h-svh items-center justify-center bg-background p-4">
-      <div className="flex w-full max-w-sm flex-col items-center gap-5 rounded-2xl border border-border/60 bg-surface px-5 py-7 text-center animate-in fade-in zoom-in-95 duration-200 sm:px-7">
+      <div className={cn(CARD_CLASS, 'flex w-full max-w-sm flex-col items-center gap-5 px-5 py-7 text-center animate-in fade-in zoom-in-95 duration-200 sm:px-7')}>
         <BrandLogo className="size-8" textClassName="text-base" />
 
         <div className="flex flex-col items-center gap-3">

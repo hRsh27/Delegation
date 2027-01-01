@@ -1,9 +1,10 @@
 import type { MouseEvent } from 'react';
+import { CARD_CLASS } from '@/components/card';
 
 export const CHECKLIST_CARD_GRID = 'grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3';
 
 /** A checklist in the card view: one short row on phones, so more fit; a taller card from `sm` up. */
-export const CHECKLIST_CARD_CLASS = 'relative flex h-full cursor-pointer items-center gap-2 rounded-2xl border border-border/70 bg-surface py-2.5 pl-3 pr-1.5 sm:flex-col sm:items-stretch sm:gap-3 sm:p-4 '
+export const CHECKLIST_CARD_CLASS = `${CARD_CLASS} relative flex h-full cursor-pointer items-center gap-2 border border-transparent py-2.5 pl-3 pr-1.5 sm:flex-col sm:items-stretch sm:gap-3 sm:p-4 `
   // Press feedback only when the card itself is pressed (its stretched title button), never when a control on it is.
   + 'transition-[border-color,background-color,transform] duration-200 ease-out hover:border-primary-500/40 has-[[data-card-open]:active]:scale-[0.985]';
 
@@ -18,7 +19,7 @@ export const CHECKLIST_DRAFT_CARD = {
 } as const;
 
 /** The one thing to do next on a card that is not running yet. */
-export const CHECKLIST_CARD_ACTION_CLASS = 'relative z-10 inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-primary-300 hover:text-primary-700 focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:h-11 dark:hover:text-primary-300';
+export const CHECKLIST_CARD_ACTION_CLASS = `relative z-10 inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-primary-500/10 px-3.5 t-meta font-display font-semibold text-primary-700 outline-none transition-colors duration-150 hover:bg-primary-500/20 focus-visible:ring-2 focus-visible:ring-primary-500/40 pointer-coarse:h-11 dark:text-primary-300`;
 
 /**
  * The title's stretched ::after is meant to cover the card, but phone browsers send a tap on the footer text to that

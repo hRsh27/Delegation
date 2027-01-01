@@ -1,8 +1,10 @@
-export const STAT_SURFACE = 'rounded-2xl bg-surface ring-1 ring-inset ring-border/60';
+import { CARD_CLASS } from '@/components/card';
+
+export const STAT_SURFACE = CARD_CLASS;
 
 export const STAT_SURFACE_ACTION = 'cursor-pointer transition-[color,background-color,border-color,scale] duration-200 ease-out hover:bg-surface-hover active:scale-[0.985]';
 
-export const STAT_SURFACE_SELECTED = 'bg-primary-500/[0.09] ring-primary-500/40 hover:bg-primary-500/[0.12]';
+export const STAT_SURFACE_SELECTED = 'bg-primary-500/[0.09] ring-1 ring-inset ring-primary-500/40 hover:bg-primary-500/[0.12]';
 
 export const STAT_SOLID = 'bg-primary-800 text-white hover:bg-primary-700 dark:bg-primary-600 dark:hover:bg-primary-500';
 
@@ -18,4 +20,4 @@ export const STAT_PHONE_CENTER = 'max-sm:items-center max-sm:text-center';
 
 export const STAT_ROW_PHONE_CENTER = 'max-sm:justify-center';
 
-export const STAT_BOX = 'flex min-w-0 flex-col gap-1.5 rounded-2xl bg-surface p-3 text-left ring-1 ring-inset ring-border/60 sm:gap-3 sm:p-5';
+export const STAT_BOX = `${CARD_CLASS} flex min-w-0 flex-col gap-1.5 p-3 text-left sm:gap-3 sm:p-5`;

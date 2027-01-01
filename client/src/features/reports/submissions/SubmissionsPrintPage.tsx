@@ -15,6 +15,7 @@ import { SubmissionStatusTag } from './SubmissionsTable';
 import { fetchAllSubmissions, personSearch, readSubmissionFilters } from './submissionFilters';
 import { STATUS_FILTER_OPTIONS, formatDateTime, formatPeriod, formatRunPeriod, shortSubmissionId, submissionResult } from './submissionFormat';
 import { usePrintInLightTheme } from './usePrintInLightTheme';
+import { CARD_CLASS, CARD_INSET_CLASS } from '@/components/card';
 
 /** A wide table reads better across the page; this only applies while this page is mounted. */
 const LANDSCAPE = '@media print { @page { size: A4 landscape; margin: 10mm; } }';
@@ -23,7 +24,7 @@ const TH = 'border-b border-border px-2 py-1.5 text-left t-meta font-semibold te
 const TD = 'border-b border-border/50 px-2 py-1.5 t-meta text-text-secondary align-top';
 
 const Figure = ({ label, value, dot }: { label: string; value: string; dot: string }) => (
-  <div className="flex flex-col gap-1 rounded-xl border border-border/60 bg-surface px-3 py-2">
+  <div className={cn(CARD_INSET_CLASS, 'flex flex-col gap-1 px-3 py-2')}>
     <span className="flex items-center gap-1.5 t-meta font-semibold text-text-muted">
       <span className={cn('size-2 shrink-0 rounded-full', dot)} aria-hidden="true" />
       {label}
@@ -116,7 +117,7 @@ export const SubmissionsPrintPage = () => {
       </nav>
 
       {query.isPending ? (
-        <div role="status" aria-label="Loading the report" className="flex w-full max-w-7xl flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-4 sm:p-6">
+        <div role="status" aria-label="Loading the report" className={cn(CARD_CLASS, 'flex w-full max-w-7xl flex-col gap-3 p-4 sm:p-6')}>
           <Skeleton className="h-7 w-2/3 rounded-md" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-14 rounded-xl" />)}
@@ -128,7 +129,7 @@ export const SubmissionsPrintPage = () => {
       ) : data.rows.length === 0 ? (
         <EmptyState icon={FileDown} title="Nothing to print" description="No submissions match these filters. Go back and widen the period." />
       ) : (
-        <article className="flex w-full max-w-7xl flex-col gap-4 overflow-hidden rounded-2xl border border-border/60 bg-surface print:max-w-none print:overflow-visible print:rounded-none print:border-0">
+        <article className={cn(CARD_CLASS, 'flex w-full max-w-7xl flex-col gap-4 overflow-hidden print:max-w-none print:overflow-visible print:rounded-none print:border-0')}>
           <header className="flex flex-col gap-3 border-b border-border/60 bg-primary-500/5 px-4 py-4 sm:px-6 dark:bg-primary-500/10 print:bg-transparent print:px-0 print:pt-0">
             <div className="flex items-center justify-between gap-3">
               <BrandLogo className="size-5" textClassName="t-meta" />

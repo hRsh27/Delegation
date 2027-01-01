@@ -31,7 +31,6 @@ export const DraftsDialog = ({ kind, open, onClose, onOpenDraft }: DraftsDialogP
       open={open}
       onClose={onClose}
       size="md"
-      icon={<FileClock className="size-5" />}
       title="Drafts"
       description={`Saved ${noun}s that are not sent yet. Only you can see them.`}
     >

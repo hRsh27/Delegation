@@ -7,6 +7,7 @@ import { useIsPhone } from '../../lib/useMediaQuery';
 import { useAuth } from '../../context/AuthContext';
 import { ReportExportPanel } from './ReportExportPanel';
 import type { ReportModule } from '../../api/reports';
+import { CARD_CLASS } from '@/components/card';
 
 const MODULES: readonly (PageTab<ReportModule> & { description: string })[] = [
   { value: 'tickets', label: 'Tickets', icon: Ticket, description: 'By department: a summary, a week or month breakdown, and every ticket in the period.' },
@@ -49,7 +50,7 @@ export const ReportsPage = () => {
             key={to}
             viewTransition
             to={to}
-            className="flex min-h-14 items-center gap-2 rounded-xl border border-border/60 bg-surface p-2 outline-none transition-[border-color,scale] duration-150 ease-out hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] sm:gap-3 sm:p-3 lg:rounded-2xl"
+            className={cn(CARD_CLASS, 'flex min-h-14 items-center gap-2 border border-transparent p-2 outline-none transition-[border-color,scale] duration-150 ease-out hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] sm:gap-3 sm:p-3 lg:rounded-2xl')}
           >
             <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg text-white lg:size-10 lg:rounded-xl', tile)} aria-hidden="true">
               <Icon className="size-4 lg:size-5" />

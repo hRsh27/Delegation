@@ -2,14 +2,14 @@ import { useState, useMemo, useCallback, useEffect, lazy, Suspense } from "react
 import { preloadWhenIdle } from "../../../lib/preloadWhenIdle";
 import { useSearchParams } from "react-router";
 import { cn } from "@/lib/utils";
-import { Plus, Inbox, ArrowDownAZ, Store, Users, type LucideIcon } from "lucide-react";
+import { Plus, Inbox } from "lucide-react";
 import type { Department } from "../../../api/departments";
 import { DepartmentCard } from "./DepartmentCard";
 import { DepartmentTable } from "./DepartmentTable";
 import {
-  useUsersQuery,
-  useUpdateDepartmentMutation,
-  useDeleteDepartmentMutation,
+useUsersQuery,
+useUpdateDepartmentMutation,
+useDeleteDepartmentMutation,
 } from "../hook";
 import { useDepartmentsQuery, useStoresQuery } from "../../tickets/hook";
 import { countPeopleBy, hasPeople, NOBODY, peopleText, withSubDepartments } from "../orgCounts";
@@ -25,22 +25,20 @@ import { facesBy, type Face } from "../orgFaces";
 import { useMonthScores } from "../directory/orgScoreData";
 import { useAuth } from "../../../context/AuthContext";
 import {
-  Button,
-  Combobox,
-  EmptyState,
-  FormChunkFallback,
-  FormLoadError,
-  InlineError,
-  LoadIn,
-  PageNav,
-  useConfirm,
+Button,
+Combobox,
+EmptyState,
+FormChunkFallback,
+FormLoadError,
+InlineError,
+LoadIn,
+PageNav,
+useConfirm,
 } from "../../../components";
 import { useViewSwap } from '@/lib/useViewSwap';
 
 type SortKey = "name" | "members";
 const SORT_LABEL: Record<SortKey, string> = { name: "Name A-Z", members: "Members, most first" };
-const SORT_ICON: Record<SortKey, LucideIcon> = { name: ArrowDownAZ, members: Users };
-
 const NOUN = ["department", "departments"] as const;
 const departmentsText = (list: readonly Department[]) => {
   const subs = list.filter((d) => d.parentId).length;
@@ -333,7 +331,7 @@ export const DepartmentList = () => {
         onNew={() => setForm({ storeId: storeId || undefined })}
         onPreloadForm={loadDepartmentForm}
       >
-        <OptionSection icon={Store} label="Store">
+        <OptionSection label="Store">
           <Combobox
             id="department-store-filter"
             label="Store"
@@ -345,8 +343,8 @@ export const DepartmentList = () => {
           />
         </OptionSection>
         <OrgStatusSection value={list.status} onChange={list.changeStatus} counts={list.statusCounts} />
-        <OptionSection icon={ArrowDownAZ} label="Sort by">
-          <OptionSelect labels={SORT_LABEL} icons={SORT_ICON} value={list.sort} onChange={list.changeSort} />
+        <OptionSection label="Sort by">
+          <OptionSelect labels={SORT_LABEL} value={list.sort} onChange={list.changeSort} />
         </OptionSection>
       </OrgToolbar>
 

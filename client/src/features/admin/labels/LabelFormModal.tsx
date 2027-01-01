@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Tag as TagIcon, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, Input, LabelDisc, Modal } from '../../../components';
 import { labelColorKey, suggestedLabelColor } from '../../../lib/labelColors';
@@ -7,7 +7,7 @@ import { suggestedLabelIcon } from '../../../lib/labelIcons';
 import { findLabelClash } from '../../../lib/labelKey';
 import { LabelStylePicker } from '../../tags/LabelStylePicker';
 import { useCreateTagMutation, useUpdateTagMutation } from '../../tags/hook';
-import { FormField } from '../users/FormField';
+import { FormField } from '../../../components/form';
 import type { TagUsage } from '../../../api/tags';
 import { usageText } from './labelUsage';
 
@@ -66,23 +66,15 @@ export const LabelFormModal = ({ tag, tags, onDelete, onClose }: LabelFormModalP
       open
       onClose={onClose}
       size="md"
-      icon={<TagIcon className="size-5" />}
       title={tag ? 'Edit label' : 'New label'}
       dirty={dirty && !busy}
-      footer={
-        <div className="flex w-full items-center justify-end gap-2">
-          {onDelete && (
+      submit={{ label: tag ? 'Save' : 'Add', spokenLabel: tag ? 'Save' : 'Add label', form: 'label-form', isLoading: busy }}
+      footer={<>{onDelete && (
             <Button type="button" variant="ghost" size="sm" onClick={onDelete} disabled={busy} className="mr-auto font-display text-danger hover:bg-danger/10 max-sm:h-11">
               <Trash2 aria-hidden />
               Delete
             </Button>
-          )}
-          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={busy} className="font-display max-sm:hidden">Cancel</Button>
-          <Button type="submit" form="label-form" variant="primary" size="sm" isLoading={busy} className="font-display max-sm:h-11 max-sm:flex-1">
-            {tag ? 'Save' : 'Add label'}
-          </Button>
-        </div>
-      }
+          )}</>}
     >
       <form id="label-form" onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <div aria-hidden className="flex items-center gap-3 rounded-2xl bg-surface-hover/60 p-3">

@@ -19,6 +19,7 @@ import { ComplianceBar, ReportBadge, type BadgeTone } from './ReportBadge';
 import { formatDateTime, formatRunPeriod, shortSubmissionId } from './submissionFormat';
 import { usePrintInLightTheme } from './usePrintInLightTheme';
 import { outcomeLabel, buildReport, itemOutcome, startedAtOf, type ItemOutcome, type ReportSection, type ReportTally } from './submissionReport';
+import { CARD_CLASS, CARD_INSET_CLASS } from '@/components/card';
 
 type RunLabels = { storeName?: string | null; assigneeNames?: string[] };
 
@@ -66,7 +67,7 @@ const Detail = ({ label, children, wide = false }: { label: string; children: Re
 );
 
 const Figure = ({ label, value, dot }: { label: string; value: string; dot: string }) => (
-  <div className="flex flex-col gap-1 rounded-xl border border-border/60 bg-surface px-3 py-2.5">
+  <div className={cn(CARD_INSET_CLASS, 'flex flex-col gap-1 px-3 py-2.5')}>
     <span className="flex items-center gap-1.5 t-meta font-semibold text-text-muted">
       <span className={cn('size-2 shrink-0 rounded-full', dot)} aria-hidden="true" />
       {label}
@@ -292,7 +293,7 @@ const Report = ({ run }: { run: ChecklistInstance & RunLabels }) => {
   const score = points ? report.total.points.pct : report.total.scores.compliance;
   const critical = scoresOf(run).criticalFailed;
   return (
-    <article className="flex w-full max-w-5xl flex-col gap-5 overflow-hidden rounded-2xl border border-border/60 bg-surface print:max-w-none print:overflow-visible print:rounded-none print:border-0">
+    <article className={cn(CARD_CLASS, 'flex w-full max-w-5xl flex-col gap-5 overflow-hidden print:max-w-none print:overflow-visible print:rounded-none print:border-0')}>
       <header className="flex flex-col gap-3 border-b border-border/60 bg-primary-500/5 px-4 py-4 sm:px-6 dark:bg-primary-500/10 print:bg-transparent print:px-0 print:pt-0">
         <div className="flex items-center justify-between gap-3">
           <BrandLogo className="size-5" textClassName="t-meta" />
@@ -345,7 +346,7 @@ const Report = ({ run }: { run: ChecklistInstance & RunLabels }) => {
 };
 
 const ReportSkeleton = () => (
-  <div role="status" aria-label="Loading the report" className="flex w-full max-w-5xl flex-col gap-4 rounded-2xl border border-border/60 bg-surface p-4 sm:p-6">
+  <div role="status" aria-label="Loading the report" className={cn(CARD_CLASS, 'flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6')}>
     <Skeleton className="h-4 w-40 rounded-md" />
     <Skeleton className="h-7 w-2/3 rounded-md" />
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { CircleCheck } from 'lucide-react';
 import { Button, Modal } from '../../../components';
 import { haptic } from '../../../lib/haptics';
 import { AssigneeField } from '../../assignees/AssigneeField';
@@ -45,24 +44,19 @@ export const ApproveTicketDialog = ({ open, ticket, departmentName, assignedToMe
       open={open}
       onClose={close}
       size="md"
-      closeButtonClassName="sm:hidden"
-      icon={<CircleCheck className="size-5" />}
       title="Approve this ticket"
       description="Set how long it may take. Their clock starts when they claim it."
       footer={
-        <div className="flex w-full items-center justify-end gap-3">
-          <Button variant="outline" size="sm" onClick={close} disabled={isPending} className="hidden font-display sm:inline-flex">Cancel</Button>
-          <Button
-            size="sm"
-            onClick={confirm}
+        <>
+<Button variant="outline" onClick={close} disabled={isPending}>Cancel</Button>
+<Button onClick={confirm}
             isLoading={isPending}
             disabled={!tatHours}
             variant="success"
-            className="font-display max-sm:h-11 max-sm:w-full"
           >
             {headApproveLabel(hasPerson)}
           </Button>
-        </div>
+</>
       }
     >
       <div className="flex flex-col gap-4">

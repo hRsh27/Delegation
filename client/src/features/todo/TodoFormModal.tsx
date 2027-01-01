@@ -1,7 +1,7 @@
-import { ListTodo, Check, CalendarDays, Flag, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { Button, Modal, DatePicker, Switch } from '../../components';
 import { useIsPhone } from '../../lib/useMediaQuery';
-import { FormField } from '../tickets/form/FormField';
+import { FormField } from '../../components/form';
 import { QuickDueOptions } from '../tickets/form/QuickDueOptions';
 import { TaskPriorityChipPicker } from '../tasks/TaskPriorityChipPicker';
 import { LabelsField } from '../tags/LabelsField';
@@ -30,35 +30,20 @@ export const TodoFormModal = (props: TodoFormModalProps) => {
       open
       onClose={finish}
       size="md"
-      icon={<ListTodo className="w-5 h-5" />}
       title={isEdit ? 'Edit to-do' : 'New to-do'}
       description="Only you see your to-dos."
-      hideDescriptionOnPhone={isEdit}
       bodyClassName="p-0 sm:p-0 overflow-y-auto"
-      headerClassName="border-b-0"
-      footerClassName="border-t-0"
-      closeButtonClassName="sm:hidden"
       dirty={isDirty && !isBusy}
-      footer={
-        <div className="flex items-center justify-end gap-2 sm:gap-3 w-full">
-          {isEdit && (
+      submit={{ label: isEdit ? 'Save' : 'Add', spokenLabel: isEdit ? 'Save' : 'Add to-do', form: 'todo-form', isLoading: isBusy }}
+      footer={<>{isEdit && (
             <Button type="button" variant="ghost" size="sm" onClick={handleDelete} disabled={isBusy} className="mr-auto font-display text-danger hover:bg-danger/10 max-sm:h-11">
               <Trash2 size={16} aria-hidden="true" />
               Delete
             </Button>
-          )}
-          <Button type="button" variant="outline" size="sm" onClick={finish} disabled={isBusy} className="hidden sm:inline-flex font-display">
-            Cancel
-          </Button>
-          <Button type="submit" form="todo-form" variant="primary" size="sm" isLoading={isBusy} className="max-sm:flex-1 max-sm:h-11 font-display">
-            {!isBusy && <Check size={16} strokeWidth={2.5} />}
-            {isEdit ? 'Save' : 'Add to-do'}
-          </Button>
-        </div>
-      }
+          )}</>}
     >
       <form id="todo-form" onSubmit={handleSubmit} className="flex flex-col gap-5 px-5 pb-4 pt-0" noValidate>
-        <FormField label="What needs doing" htmlFor="todo-text" icon={<ListTodo className="text-text-light" />} required error={error ?? undefined}>
+        <FormField label="What needs doing" htmlFor="todo-text" required error={error ?? undefined}>
           <textarea
             id="todo-text"
             autoFocus
@@ -83,7 +68,6 @@ export const TodoFormModal = (props: TodoFormModalProps) => {
 
         <FormField
           label="Due"
-          icon={<CalendarDays className="text-text-light" />}
           optional
           hint="Pick a quick day or choose a date, or leave it open."
           error={dueOverdue ? 'This time has already passed.' : undefined}
@@ -100,7 +84,7 @@ export const TodoFormModal = (props: TodoFormModalProps) => {
           />
         </FormField>
 
-        <FormField label="Priority" icon={<Flag className="text-text-light" />}>
+        <FormField label="Priority">
           <TaskPriorityChipPicker value={priority} onChange={setPriority} fullWidth />
         </FormField>
 

@@ -53,12 +53,12 @@ const SharePicker = ({ open, onClose, where, dates, targets, picked, onPick, onC
       title="Copy dates to other checklists"
       description={dates}
       footer={
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:justify-end">
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={onCopy} disabled={picked.size === 0} isLoading={isCopying} className="tabular-nums">
+        <>
+<Button variant="outline" onClick={onClose}>Cancel</Button>
+<Button onClick={onCopy} disabled={picked.size === 0} isLoading={isCopying}>
             {picked.size === 0 ? 'Copy dates' : `Copy to ${plural(picked.size, 'checklist')}`}
           </Button>
-        </div>
+</>
       }
     >
       <div className="flex flex-col gap-3">

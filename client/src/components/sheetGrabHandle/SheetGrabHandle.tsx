@@ -10,6 +10,7 @@ interface SheetGrabHandleProps {
   onClose: () => void;
 }
 
+/** A swipe down on the top of a phone sheet closes it. */
 export const SheetGrabHandle = ({ targetRef, onClose }: SheetGrabHandleProps) => {
   const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
 
@@ -45,16 +46,14 @@ export const SheetGrabHandle = ({ targetRef, onClose }: SheetGrabHandleProps) =>
   };
 
   return (
-    <div className="relative h-6 shrink-0 md:hidden" aria-hidden="true">
-      {/* Dark enough to read as a handle on a white or navy sheet, not a faint line. */}
-      <span className="mx-auto mt-2.5 block h-1.5 w-12 rounded-full bg-text-light/55" />
-      <div
-        onPointerDown={start}
-        onPointerMove={move}
-        onPointerUp={end}
-        onPointerCancel={end}
-        className="absolute inset-x-16 top-0 z-10 h-11 touch-none cursor-grab active:cursor-grabbing"
-      />
-    </div>
+    // Lies over the title, clear of the buttons on both sides of it.
+    <div
+      aria-hidden="true"
+      onPointerDown={start}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
+      className="absolute inset-x-24 top-0 z-10 h-14 touch-none sm:hidden"
+    />
   );
 };

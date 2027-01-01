@@ -10,6 +10,8 @@ import { RECURRENCE_LABEL, RECURRENCE_ORDER } from '../../checklist/recurrenceRe
 import { FrequencyBadge, ReportBadge } from './ReportBadge';
 import { groupByFrequency, matchChecklists, suggest, summarizePeople, type ChecklistMatch, type PersonRole, type PersonSummary, type Suggestion } from './checklistSearch';
 import { formatRunDay, shortSubmissionId } from './submissionFormat';
+import { CARD_CLASS } from '@/components/card';
+import { FLOATING_SURFACE } from '@/components/ui/floating';
 
 export type FinderState = 'all' | 'live' | 'paused';
 export type FinderRole = 'any' | 'fills' | 'reviews';
@@ -202,7 +204,7 @@ const SearchBar = ({ value, onSubmit, checklists, onOpen }: {
           role="listbox"
           aria-label="Suggestions"
           hidden={!items.length}
-          className="absolute top-[calc(100%+0.375rem)] right-0 left-0 z-30 flex max-h-[min(24rem,60vh)] flex-col gap-0.5 overflow-y-auto rounded-xl border border-border bg-surface p-1.5 sm:right-auto sm:w-[min(40rem,100%)]"
+          className={cn(FLOATING_SURFACE, 'absolute top-full right-0 left-0 z-30 mt-1.5 flex max-h-[min(24rem,60vh)] flex-col gap-0.5 overflow-y-auto p-1.5 sm:right-auto sm:w-[min(40rem,100%)]')}
         >
           {items.map((item, i) => (
             <Fragment key={`${item.kind}:${item.id}`}>
@@ -352,7 +354,7 @@ const PersonCard = ({ person, inRole, wide, role, onRole, frequency, onFrequency
   const byFrequency = inRole?.byFrequency ?? [];
   const roleTotal = inRole ? inRole.fills + inRole.reviews : 0;
   return (
-    <article aria-label={person.name} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3 sm:p-4">
+    <article aria-label={person.name} className={cn(CARD_CLASS, 'flex min-w-0 flex-col gap-3 p-3 sm:p-4')}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <header className="flex min-w-0 items-center gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-500/10 t-card font-display font-bold text-primary-700 dark:bg-primary-500/15 dark:text-primary-200" aria-hidden="true">
@@ -466,7 +468,7 @@ export const ChecklistFinder = ({
 
   return (
     <section aria-label="Find a checklist" className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3 sm:p-4">
+      <div className={cn(CARD_CLASS, 'flex flex-col gap-3 p-3 sm:p-4')}>
         {/* The suggestion list anchors to this row, so on a phone it spans the search and Filters. */}
         <div className="relative flex items-stretch gap-2">
           <SearchBar value={search} onSubmit={onSearch} checklists={checklists ?? []} onOpen={onOpen} />
@@ -547,7 +549,7 @@ export const ChecklistFinder = ({
                       <button
                         type="button"
                         onClick={() => onOpen(m.checklist.id)}
-                        className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border/60 bg-surface p-3 text-left outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-primary-400/60 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
+                        className={cn(CARD_CLASS, 'flex min-h-11 w-full cursor-pointer items-center gap-3 border border-transparent p-3 text-left outline-none transition-[color,background-color,border-color,scale] duration-150 hover:border-primary-400/60 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40')}
                       >
                         <span className="flex min-w-0 flex-1 flex-col gap-2">
                           <span className="line-clamp-2 t-card font-display font-semibold leading-snug text-text">{m.checklist.title}</span>

@@ -78,13 +78,13 @@ function SheetContent({
           "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:duration-300 data-[state=closed]:duration-220 data-[state=closed]:fill-mode-forwards",
 
           side === "right" &&
-            "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-full w-full sm:max-w-md border-l border-border",
+            "data-[state=closed]:slide-out-to-right-[calc(100%+1rem)] data-[state=open]:slide-in-from-right-[calc(100%+1rem)] top-[max(0.625rem,env(safe-area-inset-top))] right-2.5 bottom-[max(0.625rem,var(--safe-bottom))] w-[calc(100%-1.25rem)] rounded-3xl shadow-float sm:max-w-md",
           side === "left" &&
             "data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left inset-y-0 left-0 h-full w-full sm:max-w-md border-r border-border",
           side === "top" &&
             "data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top inset-x-0 top-0 h-auto border-b border-border",
           side === "bottom" &&
-            "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto border-t border-border rounded-t-[2rem] pb-[max(1.5rem,var(--safe-bottom))]",
+            "data-[state=closed]:slide-out-to-bottom-[calc(100%+2.5rem)] data-[state=open]:slide-in-from-bottom-[calc(100%+2.5rem)] [--sheet-gap:0.625rem] inset-x-(--sheet-gap) bottom-[max(var(--sheet-gap),var(--safe-bottom))] h-auto rounded-3xl pb-6 shadow-float",
 
           className,
         )}

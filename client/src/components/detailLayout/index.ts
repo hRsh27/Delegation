@@ -1,5 +1,5 @@
 export const DETAIL_SHEET_CLASS =
-  'w-full sm:max-w-[600px] md:max-w-[680px] lg:max-w-[880px] xl:max-w-[1040px] p-0 flex flex-col h-full overflow-hidden font-sans shadow-none';
+  'sm:max-w-[600px] md:max-w-[680px] lg:max-w-[880px] xl:max-w-[1040px] p-0 overflow-clip max-sm:inset-0 max-sm:w-full max-sm:rounded-none';
 
 export const DETAIL_HEADER_CLASS =
   'gap-1.5 border-b-0 pl-4 pr-2 pt-2.5 pb-1 sm:pl-6 sm:pr-4 sm:pt-3 sm:pb-1.5 lg:pl-8 lg:pr-6 text-left';
@@ -16,7 +16,7 @@ export const DETAIL_GRID_CLASS =
 export const DETAIL_MAIN_CLASS = 'flex flex-col gap-3 sm:gap-4 min-w-0 lg:col-start-1';
 
 export const DETAIL_ASIDE_CLASS =
-  'flex flex-col gap-3 min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-0 lg:rounded-xl lg:border lg:border-border lg:bg-surface lg:p-5';
+  'flex flex-col gap-3 min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-0 lg:rounded-2xl lg:bg-surface lg:p-5 lg:shadow-card';
 
 export const DETAIL_TITLE_CLASS = 't-title font-display font-bold text-text leading-snug break-words select-text';
 

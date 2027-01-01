@@ -1,7 +1,5 @@
 import { memo, useId, useMemo, useState } from 'react';
 import { ChevronDown, Hash, Layers, Store as StoreIcon, Users as UsersIcon } from 'lucide-react';
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 import { EntityIconTile, AvatarStack, StatePill, Collapse } from '../../../components';
 import { CardChip, ScorePill } from '../directory/orgScores';
 import { resolveAvatarUrl } from '../../../lib/uploadsBase';
@@ -10,10 +8,8 @@ import { fullName, isLeavingDropTarget, readDraggedUser, sameDeptsOpen, withSubs
 import { DepartmentSection } from './DepartmentSection';
 import { UserRow } from './UserRow';
 import { TreeItem, TreeList } from './TreeBranch';
-
-function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+import { CARD_INSET_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface StoreSectionProps {
   node: StoreNode;
@@ -144,7 +140,7 @@ const StoreSectionComponent = ({
               ))}
               {node.directUsers.length > 0 && (
                 <TreeItem tone="leaf">
-                  <div className="flex flex-col gap-0.5 rounded-xl border border-border bg-surface p-2">
+                  <div className={cn(CARD_INSET_CLASS, 'flex flex-col gap-0.5 p-2')}>
                     <p className="px-2.5 py-1.5 t-meta font-display font-bold text-text-secondary">
                       Store staff with no department
                     </p>

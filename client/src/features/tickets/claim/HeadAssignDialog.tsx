@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Hand } from 'lucide-react';
 import { Button, Modal } from '../../../components';
 import { AssigneeField } from '../../assignees/AssigneeField';
 import { useApproveAssignmentMutation, useAssignableUsersQuery } from '../hook';
@@ -32,17 +31,16 @@ export const HeadAssignDialog = ({ ticket, departmentName, onClose }: HeadAssign
     <Modal
       open
       onClose={onClose}
-      icon={<Hand className="size-5" />}
       title="Set the time and give it to someone"
       description={`"${ticket.title}". Leave the person empty and anyone in ${departmentName ?? 'the team'} can claim it.`}
       size="md"
       footer={
         <>
-          <Button type="button" variant="outline" size="sm" onClick={onClose} className="max-sm:h-11">Cancel</Button>
-          <Button type="button" variant="primary" size="sm" disabled={!tatHours} isLoading={approve.isPending} onClick={save} className="max-sm:h-11">
+<Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+<Button type="button" variant="primary" disabled={!tatHours} isLoading={approve.isPending} onClick={save}>
             {headApproveLabel(hasPerson)}
           </Button>
-        </>
+</>
       }
     >
       <div className="flex flex-col gap-4">

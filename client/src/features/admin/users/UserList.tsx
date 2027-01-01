@@ -52,6 +52,8 @@ import {
   useConfirm,
 } from '../../../components';
 import { useViewSwap } from '@/lib/useViewSwap';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 24;
 const BULK_LIMIT = 100;
@@ -414,7 +416,7 @@ export const UserList = () => {
       />
 
       {toSet > 0 && (
-        <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-surface py-2 pl-3 pr-2">
+        <div className={cn(CARD_CLASS, 'flex items-center gap-3 py-2 pl-3 pr-2')}>
           <BriefcaseBusiness className="size-4 shrink-0 text-text-muted" aria-hidden />
           <p className="min-w-0 flex-1 text-sm text-text-secondary">
             <span className="font-semibold tabular-nums text-text">{peopleCount(toSet)}</span> without an occupation

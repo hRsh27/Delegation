@@ -15,6 +15,8 @@ import {
 } from './hook';
 import { SettingsCard } from './SettingsCard';
 import { useAuth } from '../../context/AuthContext';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 const profileSchema = z.object({
   firstName: z.string().trim().min(1, 'First name is required'),
@@ -143,7 +145,7 @@ export const AccountSettings = () => {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start w-full">
-      <section aria-label="Your profile" className="flex flex-col gap-4 p-4 sm:p-5 rounded-2xl border border-border/60 bg-surface sm:flex-row sm:items-center sm:gap-6 lg:col-span-2">
+      <section aria-label="Your profile" className={cn(CARD_CLASS, 'flex flex-col gap-4 p-4 sm:p-5 sm:flex-row sm:items-center sm:gap-6 lg:col-span-2')}>
         <AvatarUpload
           name={`${profile.firstName} ${profile.lastName ?? ''}`}
           src={resolveAvatarUrl(profile.avatarUrl)}

@@ -30,17 +30,17 @@ export const SectionSettingsDialog = ({ open, section, value, storeIds, onClose,
   };
 
   return (
-    <Modal hideDescriptionOnPhone
+    <Modal
       open={open}
       onClose={onClose}
       size="md"
       title="Floor and owner"
       description={`For every question in ${section}`}
       footer={
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
-          <Button variant="outline" onClick={onClose} className="w-full sm:w-auto pointer-coarse:h-11">Cancel</Button>
-          <Button onClick={save} className="w-full sm:w-auto pointer-coarse:h-11">Save</Button>
-        </div>
+        <>
+<Button variant="outline" onClick={onClose}>Cancel</Button>
+<Button onClick={save}>Save</Button>
+</>
       }
     >
       <div className="flex flex-col gap-4">

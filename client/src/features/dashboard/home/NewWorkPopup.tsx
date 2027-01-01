@@ -7,6 +7,7 @@ import { useNotificationsQuery } from '../../notifications/hooks';
 import { useCanOpen } from '../../owner/useReadOnlyViewer';
 import { newWorkSince } from './newWork';
 import { WorkSheetRow } from './WorkSheetRow';
+import { ROW_GROUP_CLASS } from '../../../components/form';
 
 const SHOWN = 5;
 const DAY_MS = 86_400_000;
@@ -58,18 +59,14 @@ export const NewWorkPopup = ({ userId, hold }: NewWorkPopupProps) => {
       onClose={markSeen}
       title={`${items.length} new for you`}
       description={`Since ${momentText(new Date(since), now)}.`}
-      closeButtonClassName="max-sm:sr-only max-sm:focus-visible:not-sr-only"
-      headerClassName="border-b-0 pb-2"
-      bodyClassName="gap-0 py-0 pr-0"
-      footerClassName="border-t-0"
-      footer={<Button onClick={markSeen} className="font-display max-sm:h-11 max-sm:w-full max-sm:text-base">OK, seen</Button>}
+      footer={<Button onClick={markSeen}>OK, seen</Button>}
     >
-      <ul className="flex flex-col divide-y divide-border/50">
+      <ul className={ROW_GROUP_CLASS}>
         {items.slice(0, SHOWN).map(({ id, kind, title, detail, to }) => (
           <WorkSheetRow key={id} kind={kind} title={title} onOpen={canOpen(to) ? () => open(to) : undefined}>{detail}</WorkSheetRow>
         ))}
       </ul>
-      {items.length > SHOWN && <p className="py-2 t-meta text-text-muted">And {items.length - SHOWN} more in your notifications.</p>}
+      {items.length > SHOWN && <p className="px-1 t-meta text-text-muted">And {items.length - SHOWN} more in your notifications.</p>}
     </Modal>
   );
 };

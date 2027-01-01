@@ -188,21 +188,15 @@ export const CorrectionDialog = ({ items, assigneeNames, draft, onSend, busy = f
       onClose={close}
       title={`Send back to ${sendTo(assigneeNames)}`}
       description={items.length > 0 ? 'Tick what needs fixing.' : 'Say what needs fixing.'}
-      headerClassName="border-b-0 pb-2"
-      closeButtonClassName="max-sm:sr-only max-sm:focus-visible:not-sr-only"
-      bodyClassName="gap-4"
-      footerClassName="border-t-0"
       dirty={count > 0 || note.trim().length > 0}
+      footerNote={problem && <p role="alert" className="text-danger">{problem}</p>}
       footer={(
-        <div className="flex w-full flex-col gap-2">
-          {problem && <p role="alert" className="t-meta text-alert dark:text-danger">{problem}</p>}
-          <div className="flex gap-2 sm:justify-end">
-            <Button variant="outline" className="font-display max-sm:hidden" disabled={busy} onClick={close}>Cancel</Button>
-            <Button className="font-display max-sm:flex-1" disabled={composed.length === 0 || !!problem} isLoading={busy} onClick={send}>
-              {count > 0 ? `Send back ${questionsText(count)}` : items.length > 0 ? 'Send back everything' : 'Send back'}
-            </Button>
-          </div>
-        </div>
+        <>
+          <Button variant="outline" disabled={busy} onClick={close}>Cancel</Button>
+          <Button disabled={composed.length === 0 || !!problem} isLoading={busy} onClick={send}>
+            {count > 0 ? `Send back ${questionsText(count)}` : items.length > 0 ? 'Send back everything' : 'Send back'}
+          </Button>
+        </>
       )}
     >
       {items.length > 0 && (

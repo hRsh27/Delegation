@@ -2,7 +2,7 @@ import { memo, useContext, useId, useRef, useState } from 'react';
 import { Ban, Camera, Check, CheckCheck, ImageUp, MessageSquarePlus, RotateCcw, TriangleAlert, Users, X } from 'lucide-react';
 import { Button, ChecklistProgressBar, Textarea } from '../../../components';
 import { Badge } from '../../../components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '../../../components/ui/dialog';
+import { Modal } from '../../../components/modal';
 import { cn } from '@/lib/utils';
 import {
   useSetChecklistInstanceItemSubmissionDoneMutation,
@@ -631,37 +631,35 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
         </div>
       )}
 
-      <Dialog open={naOpen} onOpenChange={setNaOpen}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-base">Mark as not applicable</DialogTitle>
-            <DialogDescription className="t-meta">{name}</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-1.5">
-            <Textarea
-              id={`na-reason-${submission.id}`}
-              label={`${naReasonOptional ? 'Optional. ' : ''}Say why they can't be checked today. They count as done and the reviewer sees your reason.`}
-              labelClassName="font-medium"
-              autoFocus
-              value={naReason}
-              onChange={e => setNaReason(e.target.value)}
-              rows={3}
-              maxLength={1000}
-              placeholder="e.g. On leave today"
-              className="min-h-0 px-3 py-2 rounded-lg resize-none"
-            />
-            <ItemError error={errorText} fallback="Couldn't save that. Try again." />
-          </div>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline" size="sm">Cancel</Button>
-            </DialogClose>
-            <Button type="button" variant="primary" size="sm" onClick={markNotApplicable} disabled={!naReasonOptional && !naReason.trim()} isLoading={setDone.isPending}>
-              Mark not applicable
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <Modal
+        open={naOpen}
+        onClose={() => setNaOpen(false)}
+        size="sm"
+        title="Mark as not applicable"
+        description={name}
+        footer={(
+          <>
+            <Button variant="outline" onClick={() => setNaOpen(false)}>Cancel</Button>
+            <Button onClick={markNotApplicable} disabled={!naReasonOptional && !naReason.trim()} isLoading={setDone.isPending}>Mark not applicable</Button>
+          </>
+        )}
+      >
+        <div className="flex flex-col gap-1.5">
+          <Textarea
+            id={`na-reason-${submission.id}`}
+            label={`${naReasonOptional ? 'Optional. ' : ''}Say why they can't be checked today. They count as done and the reviewer sees your reason.`}
+            labelClassName="font-medium"
+            autoFocus
+            value={naReason}
+            onChange={e => setNaReason(e.target.value)}
+            rows={3}
+            maxLength={1000}
+            placeholder="e.g. On leave today"
+            className="min-h-0 resize-none"
+          />
+          <ItemError error={errorText} fallback="Couldn't save that. Try again." />
+        </div>
+      </Modal>
     </section>
   );
 };

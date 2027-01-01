@@ -11,6 +11,7 @@ import { deltaOf, rowDue, rowValue, type BiMeasure, type BiModule } from './biMe
 import { DeltaChip } from './DeltaChip';
 import { nextFocusIndex, type KeySteps } from './keyStep';
 import { BarFill } from '../../../../components/progress';
+import { CARD_INSET_CLASS } from '@/components/card';
 
 const rowKey = (row: ExplorerRow) => `${row.kind}:${row.id}`;
 
@@ -57,7 +58,7 @@ export const BarRows = ({ rows, module, measure, onOpen, onIntent, previous }: B
         const delta = deltaOf(value, prior);
         const isPerson = row.kind === 'person' || row.kind === 'unassigned';
         return (
-          <li key={rowKey(row)} className="overflow-hidden rounded-xl border border-border/60 bg-surface transition-colors duration-150 hover:border-border-hover">
+          <li key={rowKey(row)} className={cn(CARD_INSET_CLASS, 'overflow-hidden border border-transparent transition-colors duration-150 hover:border-border-hover')}>
             <button
               type="button"
               data-bar-row

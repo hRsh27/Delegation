@@ -9,6 +9,7 @@ import { ACTION_WORD, booleanLabelsOf, needsFollowUpPhoto, withoutReasons } from
 import { firstFilledList, listItems } from './auditLists';
 import type { ItemDraft } from '../itemDraft';
 import type { ChecklistConditionalAction } from '../../../../api/checklistDefinitions';
+import { CARD_CLASS } from '@/components/card';
 
 const FIELD = 'flex min-h-11 items-center rounded-xl border border-border bg-surface px-3 t-meta font-display text-text-muted';
 // Same look as the staff fill screen before anyone answers: outlined buttons, 14px semibold text.
@@ -227,10 +228,10 @@ const QuestionPreviewCardImpl = ({ draft, index, highlighted = false }: { draft:
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 rounded-2xl border bg-surface p-3 shadow-xs transition-all duration-200',
+        CARD_CLASS, 'flex flex-col gap-3 border p-3 transition-all duration-200',
         highlighted
           ? 'border-primary-500/70 shadow-[0_0_0_2px_rgba(var(--color-primary-500),0.15)]'
-          : 'border-border/60',
+          : 'border-transparent',
       )}
     >
       <div className="flex items-start gap-2.5">

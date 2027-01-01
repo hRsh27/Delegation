@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { AnswerTypeSelect, ProofSelect } from './AnswerTypeControls';
 import { describeGroup, groupChecks, groupProblems, type EditableGroup } from './createImportModel';
 import type { ReviewActions } from './reviewActions';
+import { CARD_CLASS } from '@/components/card';
 
 type Stores = readonly { id: string; name: string }[];
 
@@ -20,8 +21,8 @@ const GroupRow = memo(({ group, stores, active, actions, onOpen }: {
   return (
     <li
       className={cn(
-        'flex items-start rounded-lg border bg-surface transition-colors duration-150 ease-out [contain-intrinsic-size:auto_5rem] [content-visibility:auto]',
-        active ? 'border-primary-500 bg-primary-500/6 dark:bg-primary-500/12' : 'border-border hover:border-border-hover',
+        CARD_CLASS, 'flex items-start border transition-colors duration-150 ease-out [contain-intrinsic-size:auto_5rem] [content-visibility:auto]',
+        active ? 'border-primary-500 bg-primary-500/6 dark:bg-primary-500/12' : 'border-transparent hover:border-border-hover',
         !active && problems.length > 0 && 'border-danger/40',
       )}
     >

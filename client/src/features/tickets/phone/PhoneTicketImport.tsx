@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check, ChevronRight, Download, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Modal, PriorityChip } from '../../../components';
-import { useConfirm } from '../../../components/confirmDialog/ConfirmDialog';
+import { useConfirm } from '../../../components/confirmDialog';
 import { ImportCheck, ImportDropzone, ImportIssue, ImportPickBar, ImportSteps } from '../../../components/importDialog';
 import { NOTE_FIELD_CLASS } from '../../../components/textarea';
 import type { Priority } from '../../../api/ticket';
@@ -11,12 +11,13 @@ import { useSharedNow } from '../../../lib/useSharedNow';
 import { PhoneEmpty } from '../../tasks/phone/PhoneEmpty';
 import { PhonePage } from '../../tasks/phone/PhonePage';
 import { PhoneDueRow } from '../../tasks/phone/form/PhoneDueRow';
-import { PhoneFormGroup } from '../../tasks/phone/form/PhoneFormRow';
 import { PhonePickRow } from '../../tasks/phone/form/PhonePickRow';
 import { PhoneTextField } from '../../tasks/phone/form/PhoneTextField';
 import { guessedFields, isTatBad, rowProblem, type TicketReviewRow } from '../bulkImport/ticketImportRows';
 import type { TicketImport } from '../bulkImport/useTicketImport';
 import { PRIORITY_CONFIG } from '../ticketDisplay';
+import { RowGroup } from '../../../components/form';
+import { ROW_GROUP_CLASS } from '../../../components/form';
 
 const STEPS = ['Choose file', 'Check'];
 const HOUR_MS = 3_600_000;
@@ -96,14 +97,8 @@ const FixRowSheet = ({ row, work, now, onClose }: { row: TicketReviewRow; work: 
       onClose={onClose}
       title={row.raw.title.trim() || `Row ${row.rowIndex}`}
       description={`Row ${row.rowIndex}. ${problem ?? 'Ready to create'}.`}
-      closeButtonClassName="sr-only focus-visible:not-sr-only"
-      headerClassName="border-b-0 pb-1"
-      contentClassName="max-h-[88dvh]"
-      bodyClassName="gap-0 py-0 pr-0"
-      footerClassName="border-t-0"
-      footer={<Button size="lg" className="w-full font-display" onClick={onClose}>Done</Button>}
     >
-      <div className="flex flex-col divide-y divide-border/50 *:pr-5">
+      <div className={cn(ROW_GROUP_CLASS, '*:pr-4')}>
         {!row.raw.title.trim() && <PhoneTextField label="Title" isTitle value={row.title} maxLength={200} placeholder="What is wrong?" onChange={(e) => set({ title: e.target.value })} />}
         {!row.raw.description?.trim() && <PhoneTextField label="Description" value={row.description} placeholder="Say a little more" onChange={(e) => set({ description: e.target.value })} />}
         <PhonePickRow
@@ -188,7 +183,6 @@ export const PhoneTicketImport = ({ work, onClose }: { work: TicketImport; onClo
       confirmLabel: 'Discard',
       cancelLabel: 'Keep checking',
       variant: 'danger',
-      plain: true,
     });
     if (ok) onClose();
   };
@@ -208,14 +202,14 @@ export const PhoneTicketImport = ({ work, onClose }: { work: TicketImport; onClo
         {summary.failed.length > 0 && (
           <section role="alert" aria-label="Rows that were not created" className="flex flex-col gap-1.5">
             <h2 className="px-1 t-meta font-display font-semibold text-alert dark:text-danger">{summary.failed.length} not created</h2>
-            <PhoneFormGroup>
+            <RowGroup>
               {summary.failed.map((f) => (
                 <div key={f.rowIndex} className="flex flex-col gap-0.5 py-2.5 pr-4 text-sm">
                   <span className="font-semibold text-text">{rows.find((r) => r.rowIndex === f.rowIndex)?.title || `Row ${f.rowIndex}`}</span>
                   <span className="t-meta text-text-muted">{f.message}</span>
                 </div>
               ))}
-            </PhoneFormGroup>
+            </RowGroup>
           </section>
         )}
       </PhonePage>
@@ -289,14 +283,14 @@ export const PhoneTicketImport = ({ work, onClose }: { work: TicketImport; onClo
       )}
       <section aria-label="What goes in the sheet" className="flex flex-col gap-1.5">
         <h2 className="px-1 t-meta font-display font-semibold text-text-secondary">What goes in the sheet</h2>
-        <PhoneFormGroup>
+        <RowGroup>
           {COLUMNS.map(({ name, help }) => (
             <div key={name} className="flex min-h-13 items-center justify-between gap-4 py-2 pr-4">
               <span className="shrink-0 text-sm font-semibold text-text">{name}</span>
               <span className="text-right t-meta text-text-muted">{help}</span>
             </div>
           ))}
-        </PhoneFormGroup>
+        </RowGroup>
       </section>
     </PhonePage>
   );

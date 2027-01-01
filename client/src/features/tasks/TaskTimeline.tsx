@@ -6,6 +6,8 @@ import { isOverdueTask } from './taskFilters';
 import { taskAssigneeIds, type CardFieldVisibility } from './cardFields';
 import type { Task } from '../../api/task';
 import { RollingCount } from '../../components/rollingCount';
+import { CARD_INSET_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface TaskTimelineProps {
   tasks: Task[];
@@ -110,7 +112,7 @@ const TaskTimelineComponent = ({
         )}
 
         {days.length > 0 && (
-          <div className="rounded-lg border border-border/60 bg-surface overflow-hidden">
+          <div className={cn(CARD_INSET_CLASS, 'overflow-hidden')}>
             <div className="overflow-x-auto">
               <div className="w-full" style={{ minWidth: `calc(16rem + ${chartWidth})` }}>
                 <div className="flex sticky top-0 z-20 bg-primary-800">

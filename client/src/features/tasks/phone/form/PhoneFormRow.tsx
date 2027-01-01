@@ -2,11 +2,6 @@ import type { ComponentProps, ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-/** A white group on the tinted page, its rows split by hairlines. */
-export const PhoneFormGroup = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <div className={cn('flex flex-col divide-y divide-border/50 overflow-clip rounded-2xl bg-surface pl-4 empty:hidden', className)}>{children}</div>
-);
-
 interface PhoneFormRowProps extends Omit<ComponentProps<'button'>, 'value'> {
   label: string;
   /** What is chosen now. Left out, the row shows the placeholder. */

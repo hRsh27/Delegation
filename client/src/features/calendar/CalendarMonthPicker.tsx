@@ -23,7 +23,6 @@ export const CalendarMonthPicker = ({ year, month, onPick, onToday }: CalendarMo
   return (
     <PickerShell
       bare
-      plain
       open={open}
       onOpenChange={(next) => {
         if (next) setShownYear(year);

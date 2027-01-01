@@ -33,7 +33,7 @@ export const PhonePage = ({ title, description, leave, onLeave, typing, onTyping
         showCloseButton={false}
         data-full-page
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
-        className={cn(DETAIL_SHEET_CLASS, 'max-sm:border-l-0')}
+        className={DETAIL_SHEET_CLASS}
       >
         <PhoneFormHeader title={title} description={description} leave={leave} onLeave={onLeave} typing={typing}>{action}</PhoneFormHeader>
         {tabs && <div className="flex min-h-12 shrink-0 border-b border-border/60 bg-surface">{tabs}</div>}

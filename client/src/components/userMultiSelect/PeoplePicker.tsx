@@ -3,7 +3,6 @@ import { ChevronDown, Users } from 'lucide-react';
 import { useAssignableUsersQuery } from '../../features/tickets/hook';
 import type { AssignableUser } from '../../api/users';
 import { cn } from '@/lib/utils';
-import { Button } from '../button';
 import { PickerShell } from '../dateTime/PickerShell';
 import { PeopleChecklist, type PeopleGrouping } from './PeopleChecklist';
 import { userLabel } from './people';
@@ -51,7 +50,8 @@ export const PeoplePicker = ({ title, storeIds, people, departments, selected, o
       onOpenChange={setOpen}
       title={title}
       popoverClassName="min-w-72"
-      sheetFooter={<Button onClick={() => setOpen(false)} className="h-11 w-full">{picked.size ? `Done, ${pickedText(picked.size)}` : 'Done'}</Button>}
+      subtitle={picked.size ? pickedText(picked.size) : undefined}
+      done
       trigger={(
         <button type="button" className="field-box group flex cursor-pointer items-center gap-2 text-left">
           <Users size={16} className="shrink-0 text-text-muted" aria-hidden />

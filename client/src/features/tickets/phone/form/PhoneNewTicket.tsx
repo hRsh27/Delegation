@@ -11,7 +11,7 @@ import { AssigneeField } from '../../../assignees/AssigneeField';
 import { LabelsDropdown } from '../../../tags/LabelsDropdown';
 import { PhoneChooseSheet } from '../../../tasks/phone/form/PhoneChooseSheet';
 import { PhoneDueRow } from '../../../tasks/phone/form/PhoneDueRow';
-import { PhoneFormGroup, PhoneFormRow } from '../../../tasks/phone/form/PhoneFormRow';
+import { PhoneFormRow } from '../../../tasks/phone/form/PhoneFormRow';
 import { LabelsValue, PeopleValue } from '../../../tasks/phone/form/PhoneFormValues';
 import { PhonePickRow } from '../../../tasks/phone/form/PhonePickRow';
 import { PhoneTextField } from '../../../tasks/phone/form/PhoneTextField';
@@ -23,6 +23,7 @@ import { UnderlineTabs } from '../../../workPage/UnderlineTabs';
 import { ASSIGNMENT_OPTIONS } from '../../form/assignmentOptions';
 import { PRIORITY_CONFIG } from '../../ticketDisplay';
 import { personName, type TicketRoute } from '../phoneTicketDisplay';
+import { RowGroup } from '../../../../components/form';
 
 type ErrorField = 'title' | 'description' | 'categoryId' | 'subcategoryId' | 'departmentId' | 'dueDate';
 
@@ -106,7 +107,7 @@ export const PhoneNewTicket = ({
   const categoryOptions = auto ? category.options : [{ value: '', label: 'None' }, ...category.options];
 
   const categoryRows = (
-    <PhoneFormGroup>
+    <RowGroup>
       <div data-field="categoryId">
         <PhoneFormRow label="Category" disabled={isBusy} placeholder={auto ? 'Choose' : 'None'} value={labelOf(category.options, category.value)} onClick={() => setChoosing('category')} />
         <RowError text={errors.categoryId} />
@@ -119,7 +120,6 @@ export const PhoneNewTicket = ({
       )}
       {!auto && labels && (labels.canCreate || labels.tags.length > 0) && (
         <LabelsDropdown
-          plain
           tags={labels.tags}
           selectedIds={labels.ids}
           onChange={labels.onChange}
@@ -127,7 +127,7 @@ export const PhoneNewTicket = ({
           trigger={<PhoneFormRow label="Labels" placeholder="None" disabled={isBusy} value={labels.ids.length > 0 && <LabelsValue tags={labels.ids.flatMap((id) => labels.tags.find((t) => t.id === id) ?? [])} />} />}
         />
       )}
-    </PhoneFormGroup>
+    </RowGroup>
   );
   const dueRow = (
     <div data-field="dueDate">
@@ -146,7 +146,7 @@ export const PhoneNewTicket = ({
     <>
       {categoryRows}
       {suggestion && (
-        <PhoneFormGroup>
+        <RowGroup>
           <div role="status" className="flex items-center gap-3 py-3 pr-4">
             <Lightbulb className="size-5 shrink-0 text-text-secondary" aria-hidden="true" />
             <p className="flex min-w-0 flex-1 flex-col text-sm">
@@ -161,19 +161,19 @@ export const PhoneNewTicket = ({
               Use it
             </button>
           </div>
-        </PhoneFormGroup>
+        </RowGroup>
       )}
       {picked && (
         <section aria-label="Picked for you" className="view-enter flex flex-col gap-2">
           <h3 className="px-1 text-sm font-display font-semibold text-text-secondary">Picked for you</h3>
-          <PhoneFormGroup>
+          <RowGroup>
             <PickedRow label="Team">{picked.team}</PickedRow>
             {picked.person !== undefined && (
               <PickedRow label="Person">{picked.person ? <PeopleValue names={[picked.person]} /> : ANYONE}</PickedRow>
             )}
             {dueRow}
             <PickedRow label="Priority"><PriorityChip meta={PRIORITY_CONFIG[priority.value]} /></PickedRow>
-          </PhoneFormGroup>
+          </RowGroup>
         </section>
       )}
       {nextLine}
@@ -181,7 +181,7 @@ export const PhoneNewTicket = ({
   );
   const manualRoute = (
     <>
-      <PhoneFormGroup>
+      <RowGroup>
         <div data-field="departmentId">
           <PhonePickRow
             label="Team"
@@ -210,7 +210,7 @@ export const PhoneNewTicket = ({
           />
         )}
         {dueRow}
-      </PhoneFormGroup>
+      </RowGroup>
       {nextLine}
     </>
   );
@@ -238,7 +238,7 @@ export const PhoneNewTicket = ({
         {!route && <p className="px-1 text-sm text-text-muted">{help}</p>}
         {auto ? autoRoute : manualRoute}
 
-        <PhoneFormGroup>
+        <RowGroup>
           <div data-field="title">
             <Controller
               control={control}
@@ -258,16 +258,16 @@ export const PhoneNewTicket = ({
             />
           </div>
           <div className="py-1 pr-4 has-[img]:pb-3"><PhotoAttachments plain photos={photos.list} onAddPhotos={photos.onAdd} onRemovePhoto={photos.onRemove} /></div>
-        </PhoneFormGroup>
+        </RowGroup>
 
         {!auto && (
           <>
-            <PhoneFormGroup>
+            <RowGroup>
               <div className="flex flex-col gap-2 pt-3 pr-4 pb-4">
                 <span className="text-sm text-text-muted">Priority</span>
                 <TicketPriorityChipPicker oneLine value={priority.value} onChange={priority.onChange} />
               </div>
-            </PhoneFormGroup>
+            </RowGroup>
             {categoryRows}
           </>
         )}
@@ -307,19 +307,13 @@ export const PhoneNewTicket = ({
           onClose={() => setLeaving(false)}
           title="Keep this ticket?"
           description="Save it as a draft and send it later, or discard it."
-          closeButtonClassName="sr-only focus-visible:not-sr-only"
-          headerClassName="border-b-0 pb-2"
-          bodyClassName="p-0"
-          footerClassName="border-t-0"
           footer={(
-            <div className="flex w-full gap-2">
-              <Button size="lg" variant="outline" className="flex-1 font-display" onClick={() => { setLeaving(false); onDiscard(); }}>Discard</Button>
-              <Button size="lg" className="flex-1 font-display" onClick={() => { setLeaving(false); onSaveDraft(); }}>Save draft</Button>
-            </div>
+            <>
+<Button variant="outline" onClick={() => { setLeaving(false); onDiscard(); }}>Discard</Button>
+<Button onClick={() => { setLeaving(false); onSaveDraft(); }}>Save draft</Button>
+</>
           )}
-        >
-          {null}
-        </Modal>
+        />
       )}
       {children}
     </PhonePage>

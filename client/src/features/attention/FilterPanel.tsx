@@ -58,14 +58,10 @@ export const FilterPanel = ({ label, count, onReset, step, children }: FilterPan
           <CountBadge count={count} label={`${count} filters applied`} />
         </button>
       )}
-      sheetFooter={(
-        <div className="flex gap-2">
-          {resettable && <Button type="button" variant="outline" className="h-11 flex-1 font-display" onClick={onReset}>Reset</Button>}
-          <Button type="button" className="h-11 flex-1 font-display" onClick={close}>Done</Button>
-        </div>
-      )}
+      done
+      start={resettable && { label: 'Reset', onClick: onReset }}
     >
-      {asSheet ? <div className="flex flex-col gap-4 pt-1">{children}</div> : (
+      {asSheet ? <div className="flex flex-col gap-4">{children}</div> : (
         <>
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-2.5">
             <h2 className="t-card font-display font-bold text-text">Filters</h2>

@@ -73,15 +73,16 @@ function DialogContent({
         ref={contentRef}
         data-slot="dialog-content"
         className={cn(
-          "fixed z-[80] grid w-full gap-5 bg-surface text-text p-6 sm:p-7 border border-border outline-none max-h-[90dvh] overflow-y-auto no-scrollbar",
+          "fixed z-[80] grid gap-5 bg-background text-text p-6 sm:p-7 shadow-float outline-none max-h-[90dvh] overflow-y-auto no-scrollbar",
           "data-[state=open]:animate-in data-[state=closed]:animate-out ease-[cubic-bezier(0.32,0.72,0,1)] data-[state=closed]:ease-[cubic-bezier(0.4,0,0.2,1)] data-[state=closed]:fill-mode-forwards",
           // A sheet travels its whole height on a phone, so it stays solid and takes longer than the small zoom and fade on a wide screen.
           "data-[state=open]:duration-350 data-[state=closed]:duration-250 sm:data-[state=open]:duration-300 sm:data-[state=closed]:duration-200",
           
-          "bottom-0 left-0 right-0 top-auto max-w-full translate-x-0 translate-y-0 rounded-t-2xl rounded-b-none pb-[max(1.5rem,var(--safe-bottom))]",
-          "data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 data-[state=closed]:slide-out-to-bottom-full data-[state=open]:slide-in-from-bottom-full",
+          // On a phone it floats, with the same gap on three sides.
+          "[--sheet-gap:0.625rem] inset-x-(--sheet-gap) bottom-[max(var(--sheet-gap),var(--safe-bottom))] top-auto w-auto rounded-3xl",
+          "data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 data-[state=closed]:slide-out-to-bottom-[calc(100%+2.5rem)] data-[state=open]:slide-in-from-bottom-[calc(100%+2.5rem)]",
           
-          "sm:inset-0 sm:m-auto sm:h-fit sm:max-w-lg sm:rounded-2xl sm:pb-7",
+          "sm:inset-0 sm:m-auto sm:h-fit sm:w-full sm:max-w-lg",
           "sm:data-[state=closed]:fade-out-0 sm:data-[state=open]:fade-in-0 sm:data-[state=closed]:zoom-out-97 sm:data-[state=open]:zoom-in-97 sm:data-[state=closed]:slide-out-to-bottom-8 sm:data-[state=open]:slide-in-from-bottom-12",
           className,
         )}

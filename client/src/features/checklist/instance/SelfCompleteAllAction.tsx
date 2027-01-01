@@ -30,16 +30,15 @@ export const SelfCompleteAllAction = ({ instanceId, noun, openCount, onDone }: {
         open={open}
         onClose={close}
         size="md"
-        icon={<ListChecks className="size-5" />}
         title={`Close ${openCount} remaining ${openCount === 1 ? 'question' : 'questions'}?`}
         description={`Each one gets its good answer and counts in your compliance. A question that still needs a photo is left out of the score. The ${noun} is then submitted.`}
         footer={
-          <div className="flex w-full items-center justify-end gap-2">
-            <Button variant="ghost" onClick={close} disabled={completeAll.isPending}>Cancel</Button>
-            <Button onClick={submit} disabled={completeAll.isPending || trimmed.length < MIN_REASON}>
+          <>
+<Button variant="ghost" onClick={close} disabled={completeAll.isPending}>Cancel</Button>
+<Button onClick={submit} disabled={completeAll.isPending || trimmed.length < MIN_REASON}>
               {completeAll.isPending ? 'Closing' : `Close ${openCount} & submit`}
             </Button>
-          </div>
+</>
         }
       >
         <div className="flex flex-col gap-3">

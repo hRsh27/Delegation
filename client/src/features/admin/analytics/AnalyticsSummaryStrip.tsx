@@ -227,7 +227,6 @@ const AnalyticsSummaryStripBase = ({ groupBy, from, to, onViewSection, isOrgWide
           open
           onClose={() => setDrilldownKind(null)}
           title={drilldownMeta.title}
-          icon={drilldownMeta.icon}
           rows={drilldownRows}
           isLoading={drilldown.isPending}
           cappedNote={

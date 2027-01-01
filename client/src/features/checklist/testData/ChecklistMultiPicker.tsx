@@ -3,8 +3,6 @@ import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PickerShell } from '../../../components/dateTime/PickerShell';
 import { OptionList } from '../../../components/dropdown/OptionList';
-import { Button } from '../../../components';
-import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { plural } from '../checklistDisplay';
 import type { CleanupChecklist } from '../../../api/checklistInstances';
 
@@ -18,7 +16,6 @@ interface ChecklistMultiPickerProps {
 
 export const ChecklistMultiPicker = ({ checklists, selectedIds, onChange, isLoading = false, noun }: ChecklistMultiPickerProps) => {
   const [open, setOpen] = useState(false);
-  const isPhone = useMediaQuery('(max-width: 639px)');
   const picked = checklists.filter((c) => selectedIds.includes(c.id));
   const toggle = (id: string) => onChange(selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id]);
 
@@ -39,11 +36,8 @@ export const ChecklistMultiPicker = ({ checklists, selectedIds, onChange, isLoad
       onOpenChange={setOpen}
       trigger={trigger}
       title={`Pick ${noun}s`}
-      sheetFooter={isPhone && (
-        <Button variant="primary" onClick={() => setOpen(false)} className="w-full h-11 font-display">
-          {selectedIds.length ? `Done, ${selectedIds.length} picked` : 'Done'}
-        </Button>
-      )}
+      subtitle={selectedIds.length ? `${selectedIds.length} picked` : undefined}
+      done
     >
       <OptionList
         multiple

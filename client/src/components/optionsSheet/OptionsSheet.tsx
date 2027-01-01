@@ -1,41 +1,20 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { CountBadge } from '../countBadge';
 import { RollingCount } from '../rollingCount';
-import { ListFilter, SlidersHorizontal, X, RotateCcw, FileDown, type LucideIcon } from 'lucide-react';
-import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog';
+import { ListFilter, FileDown, type LucideIcon } from 'lucide-react';
 import { Button } from '../button';
-import { useDraggableDialog } from '../modal/useDraggableDialog';
+import { Modal } from '../modal';
 
-const HEADING_CLASS = 'flex items-center gap-1.5 sm:gap-2 t-meta sm:text-sm font-medium text-text-muted sm:text-text-secondary';
-
-/** `icon` is optional: text-only sections (no decorative glyph) read cleaner on dense phone sheets. */
-export const OptionSection = ({ icon: Icon, label, children, aside }: { icon?: LucideIcon; label: string; children: ReactNode; aside?: ReactNode }) => (
+/** One question of a filter popup, with its answers under it. */
+export const OptionSection = ({ label, children, aside }: { label: string; children: ReactNode; aside?: ReactNode }) => (
   <section className="flex flex-col gap-2 min-w-0">
     <div className="flex items-center justify-between gap-2">
-      <span className={HEADING_CLASS}>
-        {Icon && (
-          <span className="flex items-center justify-center size-6 rounded-md bg-primary-500/10 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300 shrink-0">
-            <Icon size={14} strokeWidth={2.4} />
-          </span>
-        )}
-        {label}
-      </span>
+      <h3 className="text-sm font-display font-semibold text-text">{label}</h3>
       {aside}
     </div>
     {children}
   </section>
 );
-
-const OPTION_TONES = [
-  'bg-solid-checklist',
-  'bg-coral-500',
-  'bg-success-strong',
-  'bg-alert',
-  'bg-status-approve',
-  'bg-info',
-] as const;
-
-const toneAt = (index: number) => OPTION_TONES[index % OPTION_TONES.length];
 
 const OptionGlyph = ({ icon: Icon, tone, className = 'size-8 rounded-lg' }: { icon: LucideIcon; tone: string; className?: string }) => (
   <span className={`flex items-center justify-center shrink-0 text-white ${tone} ${className}`}>
@@ -53,7 +32,7 @@ export const OptionSegmented = <T extends string>({ options, value, onChange }: 
     className={`grid gap-2 grid-cols-[repeat(var(--cols),minmax(0,1fr))] ${options.length > 3 ? 'max-sm:grid-cols-2' : ''}`}
     style={{ '--cols': options.length } as CSSProperties}
   >
-    {options.map(({ value: v, label, icon, tone }, index) => {
+    {options.map(({ value: v, label, icon, tone }) => {
       const active = v === value;
       return (
         <button
@@ -61,33 +40,31 @@ export const OptionSegmented = <T extends string>({ options, value, onChange }: 
           type="button"
           aria-pressed={active}
           onClick={() => onChange(v)}
-          className={`relative flex items-center gap-2 h-10 pointer-coarse:h-11 min-w-0 pl-1.5 pr-2 rounded-lg border text-left t-meta sm:text-xs font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent] ${
+          className={`relative flex items-center justify-center gap-2 h-10 pointer-coarse:h-11 min-w-0 px-2 rounded-full border t-meta sm:text-xs font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent] ${
             active
               ? 'border-transparent bg-primary-700 text-white dark:bg-primary-600'
               : 'border-border/60 bg-surface text-text hover:border-border-hover'
           }`}
         >
-          <OptionGlyph icon={icon} tone={tone ?? toneAt(index)} className="size-6 rounded-full" />
-          <span className="min-w-0 flex-1 truncate leading-tight">{label}</span>
+          {tone && <OptionGlyph icon={icon} tone={tone} className="size-6 rounded-full" />}
+          <span className="min-w-0 truncate leading-tight">{label}</span>
         </button>
       );
     })}
   </div>
 );
 
-export const OptionSelect = <K extends string>({ labels, icons, value, onChange }: {
+export const OptionSelect = <K extends string>({ labels, value, onChange }: {
   labels: Record<K, string>;
-  icons: Record<K, LucideIcon>;
   value: K;
   onChange: (key: K) => void;
 }) => (
   <div className="flex flex-wrap gap-2" role="group">
-    {(Object.keys(labels) as K[]).map((key, index) => (
+    {(Object.keys(labels) as K[]).map((key) => (
       <ChoiceChip
         key={key}
         active={value === key}
         onClick={() => onChange(key)}
-        lead={<OptionGlyph icon={icons[key]} tone={toneAt(index)} className="size-5 sm:size-6 rounded-full" />}
       >
         {labels[key]}
       </ChoiceChip>
@@ -100,7 +77,7 @@ export const ChoiceChip = ({ active, onClick, lead, children }: { active: boolea
     type="button"
     aria-pressed={active}
     onClick={onClick}
-    className={`inline-flex items-center gap-1.5 h-8 pointer-coarse:h-11 ${lead ? 'pl-1' : 'pl-3'} pr-3 rounded-lg border t-meta font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent] ${
+    className={`inline-flex items-center gap-1.5 h-8 pointer-coarse:h-11 ${lead ? 'pl-1' : 'pl-3'} pr-3 rounded-full border t-meta font-display font-semibold transition-[color,background-color,border-color,scale] duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 active:scale-[0.985] [-webkit-tap-highlight-color:transparent] ${
       active
         ? 'border-transparent bg-primary-700 text-white dark:bg-primary-600'
         : 'border-border/60 bg-surface text-text hover:border-border-hover'
@@ -152,26 +129,27 @@ export const OptionsSheet = ({
   isOpen, setIsOpen, activeCount, subtitle, onReset, canReset, onExport, showLabel, triggerLabel, iconOnly = false, plainOnPhone = false, title = 'Filter and sort', children,
 }: OptionsSheetProps) => {
   const shownLabel = iconOnly === true ? undefined : triggerLabel;
-  const { contentRef, isDragging, style: dragStyle, handleProps: dragHandleProps } = useDraggableDialog(isOpen, true);
+  const close = () => setIsOpen(false);
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <>
       <span className="relative inline-flex shrink-0 -m-1 p-1">
-        <DialogTrigger asChild>
-          <Button
-            variant="secondary"
-            size="sm"
-            title={triggerLabel ?? 'Options'}
-            aria-label={activeCount > 0 ? `${triggerLabel ?? 'Options'}, ${activeCount} active` : (triggerLabel ?? 'Options')}
-            className={`group shrink-0 rounded-xl border transition-colors duration-150 ${shownLabel ? `h-9 pointer-coarse:h-11 gap-1.5 px-3 font-display font-semibold ${iconOnly === 'phone' ? 'max-sm:h-11 max-sm:min-w-11' : ''}` : 'size-11 sm:size-9 pointer-coarse:size-11 p-0'} ${activeCount > 0 ? 'border-primary-500/40 bg-primary-500/10 text-primary-700 hover:bg-primary-500/15 dark:text-primary-300' : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:bg-surface hover:text-text'} ${plainOnPhone ? 'max-sm:border-transparent' : ''}`}
-          >
-            <ListFilter size={shownLabel ? 16 : 18} strokeWidth={2.25} aria-hidden="true" />
-            {shownLabel && <span className={iconOnly === 'phone' ? 'max-sm:hidden' : undefined}>{shownLabel}</span>}
-            {shownLabel && activeCount > 0 && (
-              <span className="flex min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 t-meta font-bold tabular-nums text-white dark:bg-primary-400 dark:text-primary-950"><RollingCount value={activeCount} /></span>
-            )}
-          </Button>
-        </DialogTrigger>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => setIsOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          title={triggerLabel ?? 'Options'}
+          aria-label={activeCount > 0 ? `${triggerLabel ?? 'Options'}, ${activeCount} active` : (triggerLabel ?? 'Options')}
+          className={`group shrink-0 border transition-colors duration-150 ${shownLabel ? `h-9 pointer-coarse:h-11 gap-1.5 px-3 font-display font-semibold ${iconOnly === 'phone' ? 'max-sm:h-11 max-sm:min-w-11' : ''}` : 'size-11 sm:size-9 pointer-coarse:size-11 p-0'} ${activeCount > 0 ? 'border-primary-500/40 bg-primary-500/10 text-primary-700 hover:bg-primary-500/15 dark:text-primary-300' : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:bg-surface hover:text-text'} ${plainOnPhone ? 'max-sm:border-transparent' : ''}`}
+        >
+          <ListFilter size={shownLabel ? 16 : 18} strokeWidth={2.25} aria-hidden="true" />
+          {shownLabel && <span className={iconOnly === 'phone' ? 'max-sm:hidden' : undefined}>{shownLabel}</span>}
+          {shownLabel && activeCount > 0 && (
+            <span className="flex min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 t-meta font-bold tabular-nums text-white dark:bg-primary-400 dark:text-primary-950"><RollingCount value={activeCount} /></span>
+          )}
+        </Button>
         {!shownLabel && (
           <CountBadge
             count={activeCount}
@@ -181,72 +159,23 @@ export const OptionsSheet = ({
         )}
       </span>
 
-      <DialogContent
-        ref={contentRef}
-        style={dragStyle}
-        showCloseButton={false}
-        overlayClassName="bg-black/30"
-        className={
-          'bg-surface sm:max-w-2xl flex flex-col gap-0 p-0 sm:p-0 overflow-clip max-h-[88dvh] sm:max-h-[85vh]' +
-          (isDragging ? ' select-none' : '')
-        }
+      <Modal
+        open={isOpen}
+        onClose={close}
+        title={title}
+        description={subtitle}
+        size="lg"
+        draggable
+        footer={(
+          <>
+<Button variant="outline" disabled={!canReset} onClick={onReset}>Clear</Button>
+{onExport && <Button variant="outline" onClick={() => { close(); onExport(); }}><FileDown aria-hidden="true" /> Export</Button>}
+<Button onClick={close}>{showLabel}</Button>
+</>
+        )}
       >
-        <div
-          {...dragHandleProps}
-          className={`shrink-0 flex items-center gap-3 px-5 py-3.5 border-b border-border/60 ${isDragging ? 'sm:cursor-grabbing sm:touch-none' : 'sm:cursor-grab sm:touch-none'}`}
-        >
-          <span className="flex items-center justify-center size-9 sm:size-10 rounded-xl bg-primary-500/10 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300 shrink-0">
-            <SlidersHorizontal className="size-[18px] sm:size-5" strokeWidth={2.25} />
-          </span>
-          <div className="flex-1 min-w-0">
-            <DialogTitle className="text-base sm:text-lg font-display font-semibold text-text tracking-tight">{title}</DialogTitle>
-            <DialogDescription className="t-meta font-medium text-text-muted tabular-nums">{subtitle}</DialogDescription>
-          </div>
-          <DialogClose asChild>
-            <button
-              type="button"
-              aria-label="Close"
-              className="flex items-center justify-center size-9 pointer-coarse:size-11 -mr-1.5 rounded-full text-text-muted hover:text-text hover:bg-surface-hover active:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
-            >
-              <X size={18} strokeWidth={2.5} />
-            </button>
-          </DialogClose>
-        </div>
-
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-5 flex flex-col gap-6">
-          {children}
-        </div>
-
-        <div className="shrink-0 flex items-center gap-2 px-5 pt-3 pb-[max(0.75rem,var(--safe-bottom))] sm:pb-4 border-t border-border/60">
-          <button
-            type="button"
-            onClick={onReset}
-            disabled={!canReset}
-            className="inline-flex items-center gap-1.5 h-11 sm:h-10 px-2.5 rounded-lg t-meta font-display font-semibold text-text-muted hover:text-danger disabled:opacity-40 disabled:hover:text-text-muted disabled:cursor-not-allowed cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 transition-colors"
-          >
-            <RotateCcw size={14} strokeWidth={2.5} />
-            Reset
-          </button>
-          <div className="flex-1" />
-          {onExport && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-11 sm:h-10"
-              aria-label="Export"
-              onClick={() => { setIsOpen(false); onExport(); }}
-            >
-              <FileDown size={16} />
-              <span className="hidden sm:inline">Export</span>
-            </Button>
-          )}
-          <DialogClose asChild>
-            <Button variant="primary" size="sm" className="h-11 sm:h-10 px-5 max-sm:bg-primary-700 dark:max-sm:bg-primary-500 max-sm:text-white font-display">
-              {showLabel}
-            </Button>
-          </DialogClose>
-        </div>
-      </DialogContent>
-    </Dialog>
+        {children}
+      </Modal>
+    </>
   );
 };

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ChevronDown, CirclePower, Clock, ListTree, Route, SlidersHorizontal, Tag, Users } from 'lucide-react';
-import { Button, ColorIconTile, Input, Modal, badgeTone } from '../../components';
+import { ChevronDown } from 'lucide-react';
+import { ColorIconTile, Input, Modal } from '../../components';
 import { Collapse } from '../../components/collapse';
 import { cn } from '@/lib/utils';
 import type { Category } from '@/api/categories';
@@ -12,8 +12,7 @@ import { AssigneeField } from '../assignees/AssigneeField';
 import { DepartmentField } from '../departments/DepartmentField';
 import { IconGrid } from '../tags/LabelStylePicker';
 import { useAssignableUsersQuery } from '../tickets/hook';
-import { PRIORITY_CONFIG } from '../tickets/ticketDisplay';
-import { FormField, FormPreview, FormSection, ToggleField, ToggleList } from '../admin/users/FormField';
+import { FormField, FormGroup, ToggleField } from '../../components/form';
 import { ChoicePills, DueWithin } from './ChoicePills';
 import { PRIORITIES, PRIORITY_CHOICES, hoursField, hoursText } from './categoryChoices';
 import { SubcategoriesEditor } from './SubcategoriesEditor';
@@ -93,10 +92,7 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
   const values = useWatch({ control }) as Fields;
   const name = values.name.trim();
   const { data: teamPeople, isLoading: peopleLoading } = useAssignableUsersQuery(values.departmentId || undefined, undefined, undefined, !!values.departmentId);
-  const teamName = departments?.find((d) => d.id === values.departmentId)?.name;
-  const people = values.assigneeIds.length;
   const standard = defaults.standardHours ? `Default, ${hoursText(defaults.standardHours)}` : 'Default';
-  const hours = Number(values.tatHours);
   const change = { shouldDirty: true, shouldValidate: true };
 
   const onSubmit = (data: Fields) => {
@@ -122,20 +118,11 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
     <Modal
       open
       onClose={onClose}
-      icon={<Tag className="size-5" />}
       title={isEditing ? 'Edit category' : copyOf ? 'Copy category' : 'New category'}
       description="Picking it on a ticket fills in the team, the people and the due time."
-      hideDescriptionOnPhone
       dirty={(isDirty || (!isEditing && subcategories.items.length > (copyOf?.subcategories.length ?? 0))) && !mutation.isPending}
       draggable
-      footer={
-        <>
-          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={mutation.isPending} className="max-sm:h-11">Cancel</Button>
-          <Button type="submit" form="category-form" variant="primary" size="sm" isLoading={mutation.isPending} className="max-sm:h-11">
-            {isEditing ? 'Save changes' : 'Create category'}
-          </Button>
-        </>
-      }
+      submit={{ label: isEditing ? 'Save' : 'Create', spokenLabel: isEditing ? 'Save changes' : 'Create category', form: 'category-form', isLoading: mutation.isPending }}
     >
       <form
         id="category-form"
@@ -143,22 +130,8 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
         className="load-in @container flex flex-col gap-5"
         noValidate
       >
-        <FormPreview
-          className="max-sm:hidden"
-          tone={badgeTone(values.departmentId || null)}
-          leadShape="square"
-          lead={<ColorIconTile icon={categoryIconOf({ name, icon: values.icon })} name={name} className="size-11" />}
-          title={name || 'New category'}
-          subtitle={teamName ?? 'No team yet'}
-          facts={[
-            { icon: Users, label: people ? `${people} ${people === 1 ? 'person' : 'people'}` : 'Team head picks' },
-            { icon: Clock, label: hours > 0 ? `Due in ${hoursText(hours)}` : standard },
-            !!values.priority && { icon: PRIORITY_CONFIG[values.priority].icon, label: `${PRIORITY_CONFIG[values.priority].label} priority` },
-            subcategories.items.length > 0 && { icon: ListTree, label: `${subcategories.items.length} ${subcategories.items.length === 1 ? 'subcategory' : 'subcategories'}` },
-          ]}
-        />
 
-        <FormSection title="Basics" icon={Tag} description="What people pick on a ticket.">
+        <FormGroup title="Basics">
           <div className="flex flex-col gap-2">
             <Input id="category-name" label="Name" placeholder="e.g. Fan not working" autoComplete="off" autoFocus={!isEditing} error={errors.name?.message} {...register('name')} />
             <button
@@ -182,14 +155,13 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
             <Controller
               control={control}
               name="isActive"
-              render={({ field }) => (
-                <ToggleList><ToggleField id="category-active" icon={CirclePower} label="On for new tickets" description="Turn off to hide it. Old tickets keep it." checked={field.value} onChange={field.onChange} /></ToggleList>
+              render={({ field }) => (<ToggleField id="category-active" label="On for new tickets" description="Turn off to hide it. Old tickets keep it." checked={field.value} onChange={field.onChange} />
               )}
             />
           )}
-        </FormSection>
+        </FormGroup>
 
-        <FormSection title="Goes to" icon={Route} tone="bg-status-approve" description="Which team and people handle it.">
+        <FormGroup title="Goes to">
           <FormField htmlFor="category-department" label="Team" error={errors.departmentId?.message}>
             <Controller
               control={control}
@@ -210,7 +182,7 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
               )}
             />
           </FormField>
-          <FormField label={optional('People')} hint="The first one gets the ticket. Leave empty and the team head picks.">
+          <FormField stack label={optional('People')} hint="The first one gets the ticket. Leave empty and the team head picks.">
             <Controller
               control={control}
               name="assigneeIds"
@@ -228,20 +200,20 @@ const CategoryFields = ({ onClose, category, copyOf, onCreated, subcategories }:
               )}
             />
           </FormField>
-        </FormSection>
+        </FormGroup>
 
-        <FormSection title="Priority and due time" icon={SlidersHorizontal} tone="bg-gold-deep" description="Filled in on new tickets. The person raising one can still change them.">
-          <FormField label={optional('Priority')}>
+        <FormGroup title="Priority and due time">
+          <FormField stack label={optional('Priority')}>
             <ChoicePills label="Priority" value={values.priority} options={PRIORITY_OPTIONS} onChange={(p) => setValue('priority', p, change)} />
           </FormField>
-          <FormField label="Due within">
+          <FormField stack label="Due within">
             <DueWithin id="category-hours" value={values.tatHours} onChange={(v) => setValue('tatHours', v, change)} emptyLabel={standard} error={errors.tatHours?.message} />
           </FormField>
-        </FormSection>
+        </FormGroup>
 
-        <FormSection title="Subcategories" icon={ListTree} tone="bg-coral-600" description="When there are some, people must pick one on the ticket.">
+        <FormGroup title="Subcategories">
           <SubcategoriesEditor store={subcategories} categoryDepartmentId={values.departmentId || undefined} />
-        </FormSection>
+        </FormGroup>
       </form>
     </Modal>
   );

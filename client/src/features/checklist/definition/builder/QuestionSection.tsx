@@ -10,6 +10,7 @@ import type { ItemDraft } from '../itemDraft';
 import type { SectionId } from '../itemSections';
 import { useEmbeddedBuilder } from './embeddedBuilder';
 import { SectionSettingsDialog, type SectionSettings } from './SectionSettingsDialog';
+import { CARD_CLASS } from '@/components/card';
 
 export interface SectionActions {
   rename: (next: string) => void;
@@ -111,7 +112,7 @@ export const QuestionSection = ({
     <section
       aria-label={title}
       data-section-name={title}
-      className={cn('flex flex-col overflow-clip rounded-2xl border bg-surface transition-colors duration-150', embedded ? 'scroll-mt-4' : 'scroll-mt-40', isActive && !bare ? 'border-primary-500/50' : 'border-border/60')}
+      className={cn(CARD_CLASS, 'flex flex-col overflow-clip border transition-colors duration-150', embedded ? 'scroll-mt-4' : 'scroll-mt-40', isActive && !bare ? 'border-primary-500/50' : 'border-transparent')}
     >
       {!bare && (
         <header className="flex min-h-12 items-center justify-between gap-2 border-b border-border/60 bg-surface-hover/40 py-1.5 pl-3 pr-1.5 sm:pl-4 sm:pr-3">

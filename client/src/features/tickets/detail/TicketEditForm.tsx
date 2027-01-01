@@ -6,7 +6,7 @@ import { AssigneeField } from '../../assignees/AssigneeField';
 import { LabelsField } from '../../tags/LabelsField';
 import { useTagsQuery } from '../../tags/hook';
 import { TaskDescriptionField } from '../../tasks/TaskDescriptionField';
-import { FormField } from '../form/FormField';
+import { FormField } from '../../../components/form';
 import { DueDateField } from '../form/DueDateField';
 import { TicketPriorityChipPicker } from '../form/TicketPriorityChipPicker';
 import { type TicketPriority } from '../form/formConstants';

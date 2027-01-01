@@ -4,7 +4,6 @@ import { cn } from '@/lib/utils';
 import { Button, IconChip } from '../../../components';
 import { DETAIL_ICON_BUTTON_CLASS } from '../../../components/detailLayout';
 import { useAuth } from '../../../context/AuthContext';
-import { PhoneFormGroup } from '../../tasks/phone/form/PhoneFormRow';
 import { useTagsQuery } from '../../tags/hook';
 import { useDeleteTodoMutation, useUpdateTodoMutation } from '../hook';
 import { addedLabel } from '../todoDate';
@@ -13,6 +12,7 @@ import { PhoneTodoFields, PhoneTodoText } from './PhoneTodoFields';
 import { PhonePage } from '../../tasks/phone/PhonePage';
 import { useCompleteTodo } from './useCompleteTodo';
 import type { Todo } from '../../../api/todos';
+import { RowGroup } from '../../../components/form';
 
 interface PhoneTodoDetailProps {
   todo: Todo;
@@ -78,12 +78,12 @@ export const PhoneTodoDetail = ({ todo, onClose }: PhoneTodoDetailProps) => {
         </Button>
       )}
     >
-      <PhoneFormGroup>
+      <RowGroup>
         <div className={cn(todo.completed && '[&_textarea]:text-text-muted')}>
           {todo.completed && <IconChip icon={Check} tone="bg-success-strong" label="Done" className="mt-2.5 -mb-2" />}
           <PhoneTodoText value={text} onChange={(next) => { setText(next); setError(null); }} onBlur={saveText} error={error} />
         </div>
-      </PhoneFormGroup>
+      </RowGroup>
       <PhoneTodoFields
         due={todo.dueDate ? new Date(todo.dueDate) : null}
         onDue={(due) => update({ id: todo.id, payload: { dueDate: due ? due.toISOString() : null } })}

@@ -1,4 +1,3 @@
-import { Keyboard } from 'lucide-react';
 import { Modal } from '../../components';
 
 const SHORTCUTS: { keys: string; does: string }[] = [
@@ -10,7 +9,7 @@ const SHORTCUTS: { keys: string; does: string }[] = [
 ];
 
 export const ShortcutsHelp = ({ open, onClose }: { open: boolean; onClose: () => void }) => (
-  <Modal open={open} onClose={onClose} size="sm" title="Keyboard shortcuts" icon={<Keyboard size={18} aria-hidden />}>
+  <Modal open={open} onClose={onClose} size="sm" title="Keyboard shortcuts">
     <dl className="flex flex-col divide-y divide-border/40">
       {SHORTCUTS.map(({ keys, does }) => (
         <div key={keys} className="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0">

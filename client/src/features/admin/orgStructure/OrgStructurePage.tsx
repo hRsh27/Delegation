@@ -30,6 +30,7 @@ import {
   type OrgMovePatch,
 } from './orgStructureDisplay';
 import { useViewSwap } from '@/lib/useViewSwap';
+import { CARD_CLASS } from '@/components/card';
 
 type OrgView = 'tree' | 'matrix';
 const VIEW_TABS: ViewTab<OrgView>[] = [
@@ -258,7 +259,7 @@ export const OrgStructurePage = ({ embedded = false }: OrgStructurePageProps) =>
         ))}
 
         {visibleTree.unassignedDepartments.length > 0 && (
-          <section aria-label={WHOLE_COMPANY} className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-surface p-4 sm:p-5">
+          <section aria-label={WHOLE_COMPANY} className={cn(CARD_CLASS, 'flex flex-col gap-4 p-4 sm:p-5')}>
             <BucketHeader
               title={WHOLE_COMPANY}
               hint="Departments that work for every store, not one."

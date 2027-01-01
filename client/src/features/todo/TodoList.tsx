@@ -12,6 +12,7 @@ import type { TodoActions } from './todoActions';
 import type { TodoQuickFilterKey } from './TodoQuickStats';
 import type { TodoSortKey } from './todoSort';
 import type { Todo } from '../../api/todos';
+import { CARD_CLASS } from '@/components/card';
 
 interface TodoListProps {
   todos: readonly Todo[];
@@ -236,7 +237,7 @@ const TodoSection = ({ label, dotClassName, count, open = true, onToggle, action
 };
 
 const TodoRowSkeleton = () => (
-  <div className="flex items-start gap-2 rounded-xl border border-border/60 bg-surface p-3">
+  <div className={cn(CARD_CLASS, 'flex items-start gap-2 p-3')}>
     <Skeleton className="size-6 rounded-full shrink-0" />
     <div className="flex-1 min-w-0 flex flex-col gap-2">
       <Skeleton className="h-4 w-2/3" />

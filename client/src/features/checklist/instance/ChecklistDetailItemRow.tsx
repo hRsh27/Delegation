@@ -33,6 +33,7 @@ import type { ChecklistInstanceItem } from '../../../api/checklistInstances';
 import { lostMarks } from '../pointsScore';
 import { AuditRunContext, ItemNumberContext } from './itemNumber';
 import { isPhotoRating } from '../photoRating';
+import { CARD_CLASS } from '@/components/card';
 
 const QUESTION_NOTE_MAX = 200;
 
@@ -207,7 +208,7 @@ export const DetailItemRow = memo(({
             </div>
           </div>
         )}
-        <div className={cn('overflow-clip rounded-2xl border bg-surface [&>*:first-child]:rounded-none [&>*:first-child]:border-0 max-sm:[&>*:first-child]:gap-2.5 max-sm:[&>*:first-child]:p-3', !fadeLocked && '[&>*:first-child]:opacity-100', sentBack ? 'border-danger/30' : 'border-border/60')}>
+        <div className={cn(CARD_CLASS, 'overflow-clip border [&>*:first-child]:rounded-none [&>*:first-child]:border-0 max-sm:[&>*:first-child]:gap-2.5 max-sm:[&>*:first-child]:p-3', !fadeLocked && '[&>*:first-child]:opacity-100', sentBack ? 'border-danger/30' : 'border-transparent')}>
           {item.isNotApplicable ? (
             <NotApplicableItemCard item={item} instanceId={instanceId} canEdit={canEdit} />
           ) : (

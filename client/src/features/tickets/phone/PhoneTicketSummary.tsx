@@ -49,7 +49,7 @@ export const PhoneTicketSummary = ({ ticket, userId, isVerifier, needsMyDecision
   return (
     <section aria-label="Summary" className="flex flex-col gap-3 bg-surface px-4 pt-1 pb-4">
       <div className="flex flex-col gap-1.5">
-        <PhoneStatusMenu plain status={claimable ? { ...status, label: 'Open to claim' } : status} items={onMove ? statusItems(ticket, isVerifier, onMove) : []} />
+        <PhoneStatusMenu status={claimable ? { ...status, label: 'Open to claim' } : status} items={onMove ? statusItems(ticket, isVerifier, onMove) : []} />
         <h2 className="t-title font-display font-bold break-words text-text select-text">{ticket.title}</h2>
         {ticket.description?.trim() && <TicketDescription description={ticket.description} />}
       </div>

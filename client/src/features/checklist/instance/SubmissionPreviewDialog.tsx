@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Ban, Eye, PencilLine, Timer, Undo2 } from 'lucide-react';
+import { Ban, PencilLine, Timer, Undo2 } from 'lucide-react';
 import { Button, Modal } from '../../../components';
 import { useConfirm } from '@/components/confirmDialog';
 import { cn } from '@/lib/utils';
@@ -10,6 +10,7 @@ import { revokeMsLeft } from './revokeWindow';
 import { RunVerificationChip } from './RunVerificationChip';
 import { EvidenceThumb } from './EvidenceThumb';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
+import { CARD_CLASS } from '@/components/card';
 
 interface SubmissionPreviewDialogProps {
   instance: ChecklistInstance;
@@ -60,25 +61,23 @@ export const SubmissionPreviewDialog = ({ instance, now, canRevoke, onClose }: S
       open
       onClose={() => { if (!busy) onClose(); }}
       title="What you submitted"
-      icon={<Eye size={18} aria-hidden="true" />}
       size="lg"
-      bodyClassName="flex flex-col gap-4"
       footer={(
-        <div className={cn('grid w-full gap-2 sm:flex sm:justify-end', open ? 'grid-cols-2' : 'grid-cols-1')}>
-          <Button type="button" variant="outline" disabled={busy} onClick={onClose} className="h-11 sm:h-9">Close</Button>
-          {open && (
-            <Button type="button" variant="danger" disabled={busy} isLoading={busy && pickedId === null} onClick={() => void revokeAll()} className="h-11 sm:h-9">
+        <>
+<Button type="button" variant="outline" disabled={busy} onClick={onClose}>Close</Button>
+{open && (
+            <Button type="button" variant="danger" disabled={busy} isLoading={busy && pickedId === null} onClick={() => void revokeAll()}>
               {!(busy && pickedId === null) && <Undo2 size={15} aria-hidden="true" />}
               Take all back
             </Button>
           )}
-          {open && (
-            <Button type="button" variant="primary" disabled={busy} isLoading={busy && pickedId === KEEP_ANSWERS} onClick={() => run(undefined, true)} className="col-span-2 h-11 max-sm:order-first sm:h-9">
+{open && (
+            <Button type="button" variant="primary" disabled={busy} isLoading={busy && pickedId === KEEP_ANSWERS} onClick={() => run(undefined, true)}>
               {!(busy && pickedId === KEEP_ANSWERS) && <PencilLine size={16} aria-hidden="true" />}
               Change answers
             </Button>
           )}
-        </div>
+</>
       )}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -104,7 +103,7 @@ export const SubmissionPreviewDialog = ({ instance, now, canRevoke, onClose }: S
           const correcting = busy && pickedId === item.id;
           const images = item.images.filter((img) => img.purpose === 'GENERAL');
           return (
-            <li key={item.id} className="flex flex-col gap-2 rounded-xl border border-border/60 bg-surface p-3 sm:flex-row sm:items-start sm:gap-3">
+            <li key={item.id} className={cn(CARD_CLASS, 'flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:gap-3')}>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="flex flex-col gap-1">
                   <p className="t-card font-display font-semibold leading-snug text-text break-words">{item.label}</p>

@@ -4,7 +4,6 @@ import { cn } from '@/lib/utils';
 import { Button } from '../button';
 import { CalendarGrid, type DayState } from '../dateTime/CalendarGrid';
 import { ClockPicker } from '../dateTime/ClockPicker';
-import { PanelTabs, type PickerPanel } from '../dateTime/PanelTabs';
 import { PickerShell } from '../dateTime/PickerShell';
 import {
   DEFAULT_DUE_HOUR, DEFAULT_START_HOUR, PICKER_SHEET_QUERY, SIDEWAYS_COLUMNS,
@@ -30,8 +29,6 @@ export interface DatePickerProps {
   align?: 'start' | 'end';
   /** Day and time are two taps. This hands both over once, when the popup closes, for pickers that save straight away. */
   commitOnClose?: boolean;
-  /** The phone sheet of the delegation forms: the calendar with the time on a row under it, in place of the Date and Time switch. */
-  plain?: boolean;
   title?: string;
 }
 
@@ -66,12 +63,12 @@ export function DatePicker({
   trigger,
   align,
   commitOnClose = false,
-  plain = false,
   title,
 }: DatePickerProps) {
   const sheet = useMediaQuery(PICKER_SHEET_QUERY);
   const withTime = showTime || due;
-  const timeRow = plain && sheet && withTime;
+  // A phone shows the days, with the time one tap away in the row under them.
+  const timeRow = sheet && withTime;
   const clockText = due ? dueClock : formatClock;
 
   const [open, setOpen] = useState(false);
@@ -80,7 +77,7 @@ export function DatePicker({
   const value = drafting ? draft : savedValue;
   const onChange = drafting ? setDraft : save;
   const [viewMonth, setViewMonth] = useState(() => startOfDay(value ?? new Date()));
-  const [panel, setPanel] = useState<PickerPanel>('date');
+  const [panel, setPanel] = useState<'date' | 'time'>('date');
   const [today, setToday] = useState(() => startOfDay(new Date()));
 
   const changeOpen = (next: boolean, picked = value) => {
@@ -123,19 +120,10 @@ export function DatePicker({
     solid: isSameDay(day, value),
   });
 
-  const dayText = value && (plain ? `${WEEKDAYS[value.getDay()]} ${formatDay(value)}` : formatDay(value));
+  const dayText = value && `${WEEKDAYS[value.getDay()]} ${formatDay(value)}`;
   const valueText = value ? `${dayText}${withTime ? `, ${clockText(value)}` : ''}` : null;
 
-  const doneButton = (
-    <Button variant="primary" size="sm" onClick={() => changeOpen(false)} disabled={!value} className={sheet ? 'h-11 w-full min-w-0 flex-1 font-display' : 'font-display'}>
-      {!sheet ? 'Done' : valueText ? `Set ${valueText}` : 'Pick a day'}
-    </Button>
-  );
-  const clearButton = trigger && value && (
-    <Button variant="outline" size="sm" onClick={() => { onChange(null); changeOpen(false, null); }} className={sheet ? 'h-11 font-display' : 'font-display'}>
-      Clear
-    </Button>
-  );
+  const clear = () => { onChange(null); changeOpen(false, null); };
 
   const quickPicks = !hideQuickPicks && (
     <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Quick choices">
@@ -150,8 +138,8 @@ export function DatePicker({
             aria-pressed={active}
             onClick={() => { selectDay(target); setViewMonth(target); }}
             className={cn(
-              'h-8 min-w-0 whitespace-nowrap rounded-lg border t-meta font-display font-semibold cursor-pointer outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-40 [-webkit-tap-highlight-color:transparent]',
-              active ? 'border-transparent bg-primary-800 text-white dark:bg-primary-600' : timeRow ? 'border-transparent bg-coral-50 text-text dark:bg-background' : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:text-text',
+              'h-8 min-w-0 whitespace-nowrap rounded-full border t-meta font-display font-semibold cursor-pointer outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-40 [-webkit-tap-highlight-color:transparent]',
+              active ? 'border-transparent bg-primary-800 text-white dark:bg-primary-600' : 'border-border bg-surface text-text-secondary hover:border-border-hover hover:text-text',
             )}
           >
             {pick.label}
@@ -167,7 +155,6 @@ export function DatePicker({
 
   const body = withTime ? (
     <>
-      {sheet && !timeRow && <PanelTabs panel={panel} onChange={setPanel} date={value && formatDay(value)} time={value && clockText(value)} />}
       <div className={cn('grid overflow-x-clip', sheet ? SIDEWAYS_COLUMNS : 'grid-cols-[17.5rem_8.5rem] gap-3')}>
         <div className={cn(PANEL, 'flex flex-col gap-3', panel === 'time' && 'max-sm:invisible max-sm:-translate-x-6 max-sm:opacity-0')}>
           {sheet && quickPicks}
@@ -181,7 +168,7 @@ export function DatePicker({
         <button
           type="button"
           onClick={() => setPanel(panel === 'date' ? 'time' : 'date')}
-          className="-mr-4 flex min-h-12 shrink-0 cursor-pointer items-center gap-3 border-t border-border/50 pr-4 text-left text-sm outline-none transition-colors duration-150 ease-out active:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
+          className="flex min-h-13 shrink-0 cursor-pointer items-center gap-3 rounded-2xl bg-surface px-4 text-left text-sm outline-none transition-colors duration-150 ease-out active:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]"
         >
           <span className="text-text-muted">{panel === 'date' ? 'Time' : 'Day'}</span>
           <span className="flex-1 text-right font-medium tabular-nums text-text">{(panel === 'date' ? value && clockText(value) : dayText) || 'Not set'}</span>
@@ -203,9 +190,10 @@ export function DatePicker({
       wrapperClassName={className}
       bare={!!trigger}
       align={align}
-      plain={timeRow}
       title={title ?? (due ? 'Due date and time' : withTime ? 'Date and time' : 'Pick a date')}
-      sheetFooter={withTime && <div className="flex gap-2">{clearButton}{doneButton}</div>}
+      subtitle={withTime ? valueText ?? 'Pick a day' : undefined}
+      done={withTime && { label: 'Done', spokenLabel: valueText ? `Done, ${valueText}` : 'Done', onClick: () => changeOpen(false), disabled: !value }}
+      start={!!trigger && !!value && { label: 'Clear', onClick: clear }}
       popoverClassName="flex flex-col overflow-hidden p-0"
       trigger={trigger ?? (
         <button
@@ -244,8 +232,8 @@ export function DatePicker({
               <p role="status" className="min-w-0 flex-1 truncate text-sm font-display text-text-muted">
                 {value ? <><span className="font-semibold text-text">{valueText}</span> {dayDistance(value, today)}</> : 'Pick a day'}
               </p>
-              {clearButton}
-              {doneButton}
+              {trigger && value && <Button variant="outline" size="sm" onClick={clear}>Clear</Button>}
+              <Button size="sm" onClick={() => changeOpen(false)} disabled={!value}>Done</Button>
             </div>
           )}
         </>

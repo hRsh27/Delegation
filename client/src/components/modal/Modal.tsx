@@ -1,24 +1,13 @@
 import { useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { X } from 'lucide-react';
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-  DialogClose,
-} from '../ui/dialog';
+import { cn } from '@/lib/utils';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { PopupFooter, PopupHeader, type PopupAction } from '../popup';
 import { useDraggableDialog } from './useDraggableDialog';
-import { useOptionalConfirm } from '../confirmDialog/ConfirmDialog';
+import { useOptionalConfirm } from '../confirmDialog/confirmContext';
 import { useCloseOnBack } from '../../lib/useCloseOnBack';
 
 const SWIPE_CLOSE_PX = 96;
 const SWIPE_FLICK_PX_PER_MS = 0.5;
-
-function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
 
 const SIZE_CLASS = {
   sm: 'sm:max-w-sm',
@@ -30,37 +19,32 @@ const SIZE_CLASS = {
   '4xl': 'sm:max-w-6xl',
 } as const;
 
-const ICON_TONE_CLASS = {
-  primary: 'bg-primary-500/10 dark:bg-primary-500/20 text-primary-600 dark:text-primary-400 ring-1 ring-primary-500/20',
-  danger: 'bg-alert text-white',
-} as const;
-
 interface ModalProps {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
   description?: ReactNode;
-  /** Form windows: the title and the fields say enough on a phone, so the description is kept for screen readers only. */
-  hideDescriptionOnPhone?: boolean;
-  /** Replaces the visible icon, title and description, e.g. with a mode switch. The title stays for screen readers. */
+  /** Takes the place of the visible title, such as a mode switch. The title stays for screen readers. */
   header?: ReactNode;
-  icon?: ReactNode;
-  iconTone?: keyof typeof ICON_TONE_CLASS;
+  /** A question: this sits large above a centred title and sentence, and there is no close button. */
+  lead?: ReactNode;
   size?: keyof typeof SIZE_CLASS;
+  /** What a form does, as one word at the top right, with Cancel across from it. */
+  submit?: PopupAction;
+  cancelLabel?: string;
+  /** Buttons under the body, for a choice between actions or a second action of a form. */
   footer?: ReactNode;
-  showCloseButton?: boolean;
-  closeButtonClassName?: string;
+  /** A line above those buttons: what is still missing, or what will happen. */
+  footerNote?: ReactNode;
   contentClassName?: string;
-  headerClassName?: string;
   bodyClassName?: string;
-  footerClassName?: string;
   modal?: boolean;
   draggable?: boolean;
   dirty?: boolean;
   confirmClose?: () => boolean | Promise<boolean>;
   dismissOnOutsideClick?: boolean;
   closeOnBack?: boolean;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export const Modal = ({
@@ -68,18 +52,15 @@ export const Modal = ({
   onClose,
   title,
   description,
-  hideDescriptionOnPhone = false,
   header,
-  icon,
-  iconTone = 'primary',
+  lead,
   size = 'md',
+  submit,
+  cancelLabel,
   footer,
-  showCloseButton = true,
-  closeButtonClassName = '',
-  contentClassName = '',
-  headerClassName = '',
-  bodyClassName = '',
-  footerClassName = '',
+  footerNote,
+  contentClassName,
+  bodyClassName,
   modal = true,
   draggable = false,
   dirty = false,
@@ -187,91 +168,34 @@ export const Modal = ({
           content?.focus({ preventScroll: true });
         }}
         // `overflow-clip`, not hidden: a hidden frame can still be scrolled by a field taking focus, which pushes everything out of it.
-        className={cn('w-full sm:w-[95vw]', SIZE_CLASS[size], 'p-0 sm:p-0 pb-0 sm:pb-0 gap-0 flex flex-col overflow-clip outline-none rounded-t-2xl rounded-b-none sm:rounded-2xl max-h-[90dvh]', isDragging && 'select-none', contentClassName)}
+        className={cn('sm:w-[95vw]', SIZE_CLASS[size], 'flex max-h-[90dvh] flex-col gap-0 overflow-clip p-0 outline-none sm:p-0', isDragging && 'select-none', contentClassName)}
       >
-        {draggable && (
-          <span aria-hidden="true" className="hidden sm:block absolute top-2 left-1/2 -translate-x-1/2 w-8 h-1 rounded-full bg-border-hover" />
-        )}
+        {/* A swipe down on the title closes the sheet on a phone. */}
         <div
           aria-hidden="true"
           onPointerDown={onSwipeDown}
           onPointerMove={onSwipeMove}
           onPointerUp={onSwipeEnd}
           onPointerCancel={onSwipeEnd}
-          className="sm:hidden absolute top-0 inset-x-16 z-10 h-6 flex justify-center pt-2 touch-none cursor-grab"
-        >
-          <span className="w-12 h-1.5 rounded-full bg-text-light/55" />
-        </div>
-        <div
-          {...dragHandleProps}
-          className={cn(
-            'flex items-start justify-between gap-3 shrink-0 px-5 py-3.5 max-sm:pt-6 border-b border-border/40',
-            // A lone title on a phone sits level with the close button.
-            (hideDescriptionOnPhone || !description) && 'max-sm:items-center',
-            header && 'items-center',
-            draggable && 'sm:pt-5',
-            draggable && (isDragging ? 'sm:cursor-grabbing sm:touch-none' : 'sm:cursor-grab sm:touch-none'),
-            headerClassName,
-          )}
-        >
-          {header ? (
-            <div className="min-w-0 flex-1">
-              <DialogTitle className="sr-only">{title}</DialogTitle>
-              <DialogDescription className="sr-only">{description}</DialogDescription>
-              {header}
+          className={cn('absolute inset-x-24 top-0 z-10 touch-none sm:hidden', header ? 'h-4' : 'h-14')}
+        />
+        <div {...dragHandleProps} className={cn('shrink-0', draggable && 'sm:touch-none', draggable && (isDragging ? 'sm:cursor-grabbing' : 'sm:cursor-grab'))}>
+          {lead ? (
+            <div className="flex flex-col items-center gap-1.5 px-6 pt-7 pb-3 text-center">
+              {lead}
+              <DialogTitle className="mt-2 break-words">{title}</DialogTitle>
+              <DialogDescription>{description}</DialogDescription>
             </div>
           ) : (
-            <div className="flex items-start gap-3 min-w-0">
-              {icon && (
-                // On a phone sheet the title says it all; the boxed icon only crowds the header. A danger icon stays: it warns.
-                <div className={cn('shrink-0 flex items-center justify-center size-9 sm:size-10 rounded-xl', ICON_TONE_CLASS[iconTone], iconTone === 'primary' && 'max-sm:hidden')}>
-                  {icon}
-                </div>
-              )}
-              <div className="min-w-0">
-                <DialogTitle className="line-clamp-2 break-words t-section font-display font-semibold">{title}</DialogTitle>
-                {description ? (
-                  <DialogDescription className={cn(hideDescriptionOnPhone && 'max-sm:sr-only')}>{description}</DialogDescription>
-                ) : (
-                  <DialogDescription className="sr-only" />
-                )}
-              </div>
-            </div>
-          )}
-
-          {showCloseButton && (
-            <DialogClose
-              className={cn(
-                'shrink-0 flex items-center justify-center size-9 pointer-coarse:size-11 -m-1 rounded-full text-text-muted hover:text-text hover:bg-surface-hover transition-[color,background-color,border-color,scale] outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer active:scale-[0.985]',
-                closeButtonClassName,
-              )}
-              aria-label="Close modal"
-            >
-              <X size={18} />
-            </DialogClose>
+            <PopupHeader title={title} description={description} quietDescription={!!submit} header={header} submit={submit} start={submit && 'cancel'} cancelLabel={cancelLabel} />
           )}
         </div>
 
-        <div
-          className={cn(
-            'relative flex flex-col gap-5 px-5 py-4 overflow-y-auto overflow-x-hidden flex-1 min-h-0 custom-scrollbar',
-            !footer && 'pb-[max(1rem,var(--safe-bottom))] sm:pb-4',
-            bodyClassName,
-          )}
-        >
+        <div className={cn('custom-scrollbar relative flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-4 pt-1 empty:hidden', footer || footerNote ? 'pb-2' : 'pb-4', bodyClassName)}>
           {children}
         </div>
 
-        {footer && (
-          <div
-            className={cn(
-              'shrink-0 flex flex-row flex-wrap items-center justify-end gap-2 max-sm:[&>button]:min-w-0 max-sm:[&>button]:flex-1 px-5 pt-3.5 pb-[max(0.875rem,var(--safe-bottom))] sm:pb-3.5 border-t border-border/40',
-              footerClassName,
-            )}
-          >
-            {footer}
-          </div>
-        )}
+        {(footer || footerNote) && <PopupFooter even={size === 'sm' || size === 'md'} note={footerNote}>{footer}</PopupFooter>}
       </DialogContent>
     </Dialog>
   );

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Ban, Camera, Check, ChevronLeft, ChevronRight, ChevronsUpDown, CornerUpLeft, ListChecks, Search, TriangleAlert, Users, type LucideIcon } from 'lucide-react';
+import { Ban, Camera, Check, ChevronLeft, ChevronRight, ChevronsUpDown, CornerUpLeft, ListChecks, Search, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { IconChip, Modal, PersonFacts } from '../../../components';
 import { RadialGauge } from '../../../components/radialGauge/RadialGauge';
 import { Badge } from '../../../components/ui/badge';
@@ -225,9 +225,7 @@ export const AuditPersonPicker = ({ people, selectedId, onSelect }: AuditPersonP
         onClose={() => setOpen(false)}
         title="Choose a person"
         description={peopleLeftText(people)}
-        icon={<Users size={18} aria-hidden />}
         size="md"
-        bodyClassName="gap-3 px-3 sm:px-5"
       >
         <AuditPeopleList
           people={people}

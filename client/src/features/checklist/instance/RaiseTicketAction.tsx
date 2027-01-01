@@ -87,11 +87,7 @@ export const RaiseTicketAction = ({ item, canRaise }: { item: Item; canRaise: bo
           dirty={!!trimmed}
           title="What needs fixing?"
           description={`${item.label.replace(/[.\s]+$/, '')}. It goes to ${person} and counts as a failed check.`}
-          closeButtonClassName="sr-only focus-visible:not-sr-only"
-          headerClassName="border-b-0 pb-2"
-          bodyClassName="gap-3 pt-1 pb-0"
-          footerClassName="border-t-0"
-          footer={<Button size="lg" className="w-full font-display" onClick={submit} isLoading={raise.isPending} disabled={trimmed.length < MIN_NOTE}>Raise ticket</Button>}
+          footer={<Button onClick={submit} isLoading={raise.isPending} disabled={trimmed.length < MIN_NOTE}>Raise ticket</Button>}
         >
           <div className="flex flex-col gap-1.5">
             <textarea
@@ -111,7 +107,7 @@ export const RaiseTicketAction = ({ item, canRaise }: { item: Item; canRaise: bo
             options={TAT_OPTIONS.map((o) => ({ value: String(o.hours), label: o.label }))}
             selected={[String(tatHours)]}
             onChange={([hours]) => { if (hours) setTatHours(Number(hours)); }}
-            rowClassName="-mr-5 w-auto border-b border-border/50 pr-5"
+            rowClassName="rounded-2xl bg-surface px-4"
           />
           <div className="flex flex-col gap-2">
             <span className="text-sm text-text-muted">Priority</span>
@@ -125,19 +121,13 @@ export const RaiseTicketAction = ({ item, canRaise }: { item: Item; canRaise: bo
           size="md"
           title="Raise a ticket"
           description="This question counts as a failed check."
-          footer={
-            <div className="flex w-full flex-col gap-2">
-              <p className="t-meta font-display text-text-secondary">
-                {`${PRIORITY_WORD[priority]} priority ticket for ${person}, to fix within ${TAT_OPTIONS.find((o) => o.hours === tatHours)?.label ?? `${tatHours} hours`}.`}
-              </p>
-              <div className="flex w-full items-center justify-end gap-2">
-                <Button variant="ghost" onClick={close} disabled={raise.isPending}>Cancel</Button>
-                <Button onClick={submit} isLoading={raise.isPending} disabled={trimmed.length < MIN_NOTE}>
-                  Raise ticket
-                </Button>
-              </div>
-            </div>
-          }
+          footerNote={`${PRIORITY_WORD[priority]} priority ticket for ${person}, to fix within ${TAT_OPTIONS.find((o) => o.hours === tatHours)?.label ?? `${tatHours} hours`}.`}
+          footer={(
+            <>
+              <Button variant="outline" onClick={close} disabled={raise.isPending}>Cancel</Button>
+              <Button onClick={submit} isLoading={raise.isPending} disabled={trimmed.length < MIN_NOTE}>Raise ticket</Button>
+            </>
+          )}
         >
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-0.5 rounded-lg border border-border/60 bg-surface-hover/50 px-3 py-2">

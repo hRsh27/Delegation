@@ -1,13 +1,13 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
-import { AlarmClock, AlertCircle, Bell, Building2, Camera, Clock, Construction, Database, KeyRound, ListChecks, ShieldCheck, Smartphone, Upload } from 'lucide-react';
+import { AlarmClock, AlertCircle, Bell, Building2, Clock, Construction, Database, KeyRound, ShieldCheck, Smartphone, Upload } from 'lucide-react';
 import { Input, Textarea, ToggleChip } from '../../../components';
 import { useSettingsQuery, useUploadLogoMutation, useRemoveLogoMutation } from '../hook';
 import { resolveLogoUrl } from '../../../lib/uploadsBase';
 import { SettingsCard } from '../../settings/SettingsCard';
 import { LogoUpload } from './LogoUpload';
 import { AdminCodeCheck } from './AdminCodeCheck';
-import { ToggleField, ToggleList } from '../users/FormField';
+import { FormGroup, ToggleField } from '../../../components/form';
 import { AlarmTimesField } from './AlarmTimesField';
 import { IMAGE_TYPE_OPTIONS, type SettingsFields } from './schema';
 
@@ -137,9 +137,9 @@ export const TicketsSection = ({ isAdmin }: SectionProps) => {
               </div>
             )}
           />
-          <ToggleList>
-            <SwitchFieldRow name="liveOnlyAttachments" icon={Camera} label="Camera only" description="Ticket and delegation photos must be taken live. The Gallery button is hidden." />
-          </ToggleList>
+          <FormGroup>
+            <SwitchFieldRow name="liveOnlyAttachments" label="Camera only" description="Ticket and delegation photos must be taken live. The Gallery button is hidden." />
+          </FormGroup>
         </SettingsCard>
       </AdminOnly>
     </>
@@ -149,10 +149,10 @@ export const TicketsSection = ({ isAdmin }: SectionProps) => {
 export const NotificationsSection = ({ isAdmin }: SectionProps) => (
   <>
     <SettingsCard icon={Bell} title="Reminders">
-      <ToggleList>
-        <SwitchFieldRow name="notifyTaskDeadlineReminders" icon={Clock} label="Delegation deadlines" description="Tells the assignee as the due date gets close." />
-        <SwitchFieldRow name="notifyChecklistOverdueReminders" icon={ListChecks} label="Late checklists" description="Tells the assignee and store PCs when a checklist runs past its deadline." />
-      </ToggleList>
+      <FormGroup>
+        <SwitchFieldRow name="notifyTaskDeadlineReminders" label="Delegation deadlines" description="Tells the assignee as the due date gets close." />
+        <SwitchFieldRow name="notifyChecklistOverdueReminders" label="Late checklists" description="Tells the assignee and store PCs when a checklist runs past its deadline." />
+      </FormGroup>
     </SettingsCard>
     <AdminOnly show={isAdmin}>
       <SettingsCard icon={AlarmClock} title="Checklist alarm times" hint="Phones ring at these times for every open checklist, in departments with Checklist alarms turned on.">
@@ -187,17 +187,17 @@ export const SecuritySection = () => {
         </TwoColumns>
       </SettingsCard>
       <SettingsCard icon={ShieldCheck} title="Admin sign-in">
-        <ToggleList>
+        <FormGroup>
           <ToggleField
             id="requireAdminLoginCode"
-            icon={KeyRound}
+           
             label="Email code"
             description={emailConfigured ? 'Admins also enter a 6-digit code from their email. A device can be trusted for 30 days.' : 'Email is not set up on the server, so codes cannot be sent. Add the mail settings first.'}
             checked={requireCode}
             onChange={changeRequireCode}
             disabled={!emailConfigured && !requireCode}
           />
-        </ToggleList>
+        </FormGroup>
       </SettingsCard>
       <AdminCodeCheck
         open={checking}
@@ -231,9 +231,9 @@ export const SystemSection = () => {
       </SettingsCard>
 
       <SettingsCard icon={Construction} title="Maintenance" tone="warning">
-        <ToggleList>
-          <SwitchFieldRow name="maintenanceMode" icon={Construction} label="Maintenance mode" description="Takes the app down for everyone except admins and PC." />
-        </ToggleList>
+        <FormGroup>
+          <SwitchFieldRow name="maintenanceMode" label="Maintenance mode" description="Takes the app down for everyone except admins and PC." />
+        </FormGroup>
         {maintenanceMode && (
           <Textarea
             id="maintenanceMessage"

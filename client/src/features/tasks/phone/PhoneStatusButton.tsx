@@ -16,13 +16,12 @@ const StatusLabel = ({ status }: { status: PhoneStatus }) => (
 );
 
 /** The status at the top of a page. A tap lists where the work can go from here; with nowhere to go it is only read. */
-export const PhoneStatusMenu = ({ status, items, plain }: { status: PhoneStatus; items: DropdownAction[]; plain?: boolean }) => {
+export const PhoneStatusMenu = ({ status, items }: { status: PhoneStatus; items: DropdownAction[] }) => {
   if (!items.some((item) => !item.disabled)) {
     return <p className="flex items-center gap-1.5"><StatusLabel status={status} /></p>;
   }
   return (
     <Dropdown
-      plain={plain}
       title="Change status"
       items={items}
       trigger={(

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlarmClock, BellRing, Volume2 } from 'lucide-react';
+import { AlarmClock, Volume2 } from 'lucide-react';
 import { Button, Modal } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { unlockAlarmTone } from '../checklist/instance/useAlarmTone';
@@ -49,13 +49,11 @@ export const AlertsPermissionPrompt = () => {
       size="sm"
       title="Allow alarms on this device?"
       description="Tap Allow here, then Allow again on the next pop-up."
-      icon={<BellRing size={18} aria-hidden />}
-      bodyClassName="flex flex-col gap-3"
       footer={(
-        <div className="flex w-full items-center gap-2 sm:justify-end">
-          <Button size="sm" variant="outline" className="flex-1 sm:flex-none" disabled={push.busy} onClick={notNow}>Not now</Button>
-          <Button size="sm" className="flex-1 sm:flex-none" isLoading={push.busy} onClick={() => void allow()}>Allow</Button>
-        </div>
+        <>
+<Button variant="outline" disabled={push.busy} onClick={notNow}>Not now</Button>
+<Button isLoading={push.busy} onClick={() => void allow()}>Allow</Button>
+</>
       )}
     >
       <ul className="flex flex-col gap-3">

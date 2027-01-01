@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { UploadCloud } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSlideFrom } from '../../lib/useSlideFrom';
 import { Modal } from '../modal';
@@ -32,21 +31,18 @@ export const ImportModal = ({ open = true, onClose, title, description, steps = 
   const slideFrom = useSlideFrom(step);
   return (
     <Modal
-      hideDescriptionOnPhone
       open={open}
       onClose={onClose}
       dirty={dirty}
       confirmClose={confirmClose}
       title={title}
       description={description}
-      icon={<UploadCloud size={18} aria-hidden="true" />}
       size={size}
       contentClassName="h-[90dvh] sm:h-[min(90dvh,48rem)]"
-      bodyClassName="gap-0 overflow-clip p-0 sm:pb-0"
-      footerClassName="px-4 sm:px-5"
+      bodyClassName="gap-0 overflow-clip p-0"
       footer={footer}
     >
-      <div className="shrink-0 px-4 py-3 sm:px-5"><ImportSteps steps={steps} current={step} /></div>
+      <div className="shrink-0 px-4 pt-1 pb-3"><ImportSteps steps={steps} current={step} /></div>
       <div key={step} style={slideFrom} className={cn('tab-slide', panelClassName)}>{children}</div>
     </Modal>
   );

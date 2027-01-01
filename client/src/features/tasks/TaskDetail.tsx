@@ -27,7 +27,6 @@ import { useQuickMove } from './useQuickMove';
 import { taskFlowState } from './taskFlow';
 import { PhoneTaskBody } from './phone/PhoneTaskBody';
 import { PhoneTaskFooter } from './phone/PhoneTaskFooter';
-import { PhoneFormGroup } from './phone/form/PhoneFormRow';
 import { PHONE_PAGE_TINT } from './phone/phoneTaskDisplay';
 import { useIsPhone } from '../../lib/useMediaQuery';
 import { OWN_SCOPE_ROLES } from '../../api/auth';
@@ -48,6 +47,7 @@ import { ReopenTaskDialog } from './ReopenTaskDialog';
 import { canAssignTask, canEditTaskContent, canMoveTask, canReopenAsRaiser, viewOnlyReason, runsDelegations } from './taskPermissions';
 import { DETAIL_SHEET_CLASS, DETAIL_BODY_CLASS, DETAIL_GRID_CLASS, DETAIL_MAIN_CLASS, DETAIL_FOOTER_CLASS } from '../../components/detailLayout';
 import { cn } from '@/lib/utils';
+import { RowGroup } from '../../components/form';
 
 const personName = (u: AssignableUser) => `${u.firstName}${u.lastName ? ` ${u.lastName}` : ''}`;
 
@@ -177,10 +177,10 @@ const TaskDetailBody = ({
     return (
       <div className="flex flex-col gap-3 p-3">
         {canEditText ? (
-          <PhoneFormGroup>
+          <RowGroup>
             <TitleEditor phone value={task.title} isViewMode={false} onSave={onSaveTitle} onDirtyChange={onTitleDirty} />
             <DescriptionEditor phone value={task.description ?? ''} onSave={onSaveDescription} onDirtyChange={onDescriptionDirty} />
-          </PhoneFormGroup>
+          </RowGroup>
         ) : (
           <div className="flex flex-col gap-1.5 px-1 pt-1">
             <h2 className="t-title font-display font-semibold break-words text-text">{task.title}</h2>
@@ -446,7 +446,7 @@ export const TaskDetail = ({ task: initialTask, onClose, initialMode = 'view' }:
         ref={sheetRef}
         onInteractOutside={(e) => { if (dirty || unsentRemark) e.preventDefault(); }}
         onOpenAutoFocus={(e) => { e.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}
-        className={cn(DETAIL_SHEET_CLASS, 'max-sm:border-l-0')}
+        className={DETAIL_SHEET_CLASS}
       >
         <TaskDetailHeader
           task={task}

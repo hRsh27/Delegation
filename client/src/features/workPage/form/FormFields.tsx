@@ -6,8 +6,9 @@ import { clockText, dayText } from '../../../lib/dayText';
 import { haptic } from '../../../lib/haptics';
 import { useIsPhone } from '../../../lib/useMediaQuery';
 import { PhonePickRow } from '../../tasks/phone/form/PhonePickRow';
-import { PhoneFormGroup, PhoneFormRow } from '../../tasks/phone/form/PhoneFormRow';
+import { PhoneFormRow } from '../../tasks/phone/form/PhoneFormRow';
 import { PhoneTextField } from '../../tasks/phone/form/PhoneTextField';
+import { RowGroup } from '../../../components/form';
 
 const Label = ({ id, label, optional }: { id?: string; label: string; optional?: boolean }) => (
   <span id={id} className="t-label max-sm:px-1 max-sm:t-meta max-sm:font-semibold max-sm:text-text-secondary">
@@ -87,7 +88,7 @@ export const FormChoices = <T extends string>({ label, optional, ...buttons }: F
 /** Rows in one white group on a phone; fields side by side on wider screens. */
 export const FormRows = ({ children }: { children: ReactNode }) => {
   const isPhone = useIsPhone();
-  if (isPhone) return <PhoneFormGroup>{children}</PhoneFormGroup>;
+  if (isPhone) return <RowGroup>{children}</RowGroup>;
   return <div className={cn('grid gap-3', Children.toArray(children).length > 1 && 'grid-cols-2')}>{children}</div>;
 };
 
@@ -107,7 +108,7 @@ export const FormText = ({ label, value, onChange, placeholder, optional, multil
   const isPhone = useIsPhone();
   if (isPhone) {
     return (
-      <PhoneFormGroup>
+      <RowGroup>
         <PhoneTextField
           label={optional ? `${label} (optional)` : label}
           value={value}
@@ -117,7 +118,7 @@ export const FormText = ({ label, value, onChange, placeholder, optional, multil
           enterKeyHint={multiline ? undefined : 'done'}
           onChange={(e) => onChange(multiline ? e.target.value : e.target.value.replace(/\n/g, ' '))}
         />
-      </PhoneFormGroup>
+      </RowGroup>
     );
   }
   const name = optional ? <>{label} <span className="font-normal">(optional)</span></> : label;
@@ -143,7 +144,6 @@ export const FormDate = ({ label, value, onChange, optional, placeholder, minDat
   if (isPhone) {
     return (
       <DatePicker
-        plain
         title={label}
         value={value}
         onChange={onChange}

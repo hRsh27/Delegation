@@ -14,6 +14,8 @@ import { Collapse } from '../collapse';
 import { TogglePill } from '../slidingTabs/toggleStyle';
 import { TabSlide } from '../tabSlide';
 import { RollingCount } from '../rollingCount';
+import { CARD_INSET_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface ActivityTimelineProps {
   entityType: AuditEntityType;
@@ -232,7 +234,7 @@ const dateLook = (key: string): { icon: LucideIcon; tone: ActivityTone } => {
 };
 
 const ChangeList = ({ log, rows }: { log: AuditLog; rows: DiffRow[] }) => (
-  <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-surface">
+  <ul className={cn(CARD_INSET_CLASS, 'flex flex-col divide-y divide-border/60 overflow-hidden')}>
     {rows.map((row) => {
       const beforeRaw = log.before?.[row.key];
       const afterRaw = log.after?.[row.key];

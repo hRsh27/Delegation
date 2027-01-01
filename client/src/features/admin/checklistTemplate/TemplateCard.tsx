@@ -40,9 +40,8 @@ export const TemplateCard = memo(({ template, departmentName, busy, onEdit, onCo
           onDuplicate={() => onCopy(template)}
           onDelete={onDelete && (() => onDelete(template))}
           isDeleting={busy}
-          editLabel="Edit"
-          duplicateLabel="Make a copy"
-          deleteLabel="Delete"
+          name={template.name}
+        noun="template"
         />
       }
     >

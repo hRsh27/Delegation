@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { ChevronRight } from 'lucide-react';
 import { Button } from '../../components';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/ui/dialog';
+import { Modal } from '../../components/modal';
 import type { ExplorerRow, ExplorerView } from '../../api/scores';
 import { MODULE_LABEL, SCORE_LABEL, type ScoreModule } from '../../lib/scoreLabels';
 import type { DrillSubject } from '../dashboard/scoreDrill';
@@ -38,24 +38,26 @@ export const ScoreRowDialog = ({ row, modules, windowLabel, window, orgWide, par
   // With one module scored, its score is the overall score, so the header figure is enough.
   const showModuleScore = scored.length > 1;
   return (
-  <Dialog open={!!row} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent className="gap-4 p-5 sm:max-w-lg sm:p-6">
+  <Modal
+    open={!!row}
+    onClose={onClose}
+    size="lg"
+    title={row?.name ?? ''}
+    description={row && [KIND_WORD[row.kind], row.left ? 'Has left' : row.inactive ? 'Switched off' : null, windowLabel].filter(Boolean).join(' · ')}
+    footer={row && drillTargets(row).length > 0 && drillTargets(row).map((t, i) => (
+      <Button key={t.view} variant={i === 0 ? 'primary' : 'outline'} onClick={() => onDrill(row, t.view)}>{t.label}</Button>
+    ))}
+  >
       {row && (
         <>
-          <div className="flex items-start justify-between gap-3 pr-10">
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <DialogTitle className="t-section font-display font-bold text-text">{row.name}</DialogTitle>
-              {row.kind === 'person' && <DepartmentLine name={row.departmentName} />}
-              <DialogDescription className="t-meta text-text-muted">
-                {[KIND_WORD[row.kind], row.left ? 'Has left' : row.inactive ? 'Switched off' : null, windowLabel].filter(Boolean).join(' · ')}
-              </DialogDescription>
-            </div>
+          <div className="flex flex-col items-center gap-0.5 empty:hidden">
             {row.totalDue > 0 && (
-              <div className="flex shrink-0 flex-col items-end">
-                <span className="t-stat font-display"><ScorePct value={row.overall} strong /></span>
+              <>
+                <span className="t-figure font-display"><ScorePct value={row.overall} strong /></span>
                 <span className="flex items-center gap-0.5 t-meta text-text-muted">{SCORE_LABEL.overall}<HowCalculated figure="overall" /></span>
-              </div>
+              </>
             )}
+            {row.kind === 'person' && <DepartmentLine name={row.departmentName} />}
           </div>
 
           <div className="flex flex-col gap-3">
@@ -82,7 +84,7 @@ export const ScoreRowDialog = ({ row, modules, windowLabel, window, orgWide, par
               );
             })}
             {idle.length > 0 && (
-              <p className="rounded-xl bg-surface-hover/60 px-3 py-2.5 t-meta text-text-muted">
+              <p className="rounded-2xl bg-surface px-4 py-3 t-meta text-text-muted">
                 Nothing due for {listWords(idle.map((m) => MODULE_LABEL[m]))} in this period.
               </p>
             )}
@@ -93,19 +95,8 @@ export const ScoreRowDialog = ({ row, modules, windowLabel, window, orgWide, par
               Open this checklist <ChevronRight className="size-4" aria-hidden="true" />
             </Link>
           )}
-
-          {drillTargets(row).length > 0 && (
-            <div className="flex flex-col gap-2 sm:flex-row">
-              {drillTargets(row).map((t, i) => (
-                <Button key={t.view} type="button" variant={i === 0 ? 'primary' : 'outline'} className="pointer-coarse:min-h-11 sm:flex-1" onClick={() => onDrill(row, t.view)}>
-                  {t.label}
-                </Button>
-              ))}
-            </div>
-          )}
         </>
       )}
-    </DialogContent>
-  </Dialog>
+  </Modal>
   );
 };

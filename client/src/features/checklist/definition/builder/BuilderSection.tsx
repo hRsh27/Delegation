@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SmoothShow } from '../../../../components';
 import { useEmbeddedBuilder } from './embeddedBuilder';
+import { CARD_CLASS } from '@/components/card';
 
 export const RoundIcon = ({ icon: Icon, tone, className }: { icon: LucideIcon; tone: string; className?: string }) => (
   <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full text-white', tone, className)} aria-hidden="true">
@@ -22,7 +23,7 @@ interface BuilderSectionProps {
 }
 
 export const BuilderSection = ({ title, hint, icon, tone = 'bg-primary-600', aside, className, children }: BuilderSectionProps) => (
-  <section aria-label={title} data-card="" className={cn('flex min-w-0 flex-col gap-4 rounded-2xl border border-border/60 bg-surface p-4', className)}>
+  <section aria-label={title} data-card="" className={cn(CARD_CLASS, 'flex min-w-0 flex-col gap-4 p-4', className)}>
     <header className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <span className="flex min-w-0 flex-1 items-center gap-2">
         {icon && <RoundIcon icon={icon} tone={tone} />}

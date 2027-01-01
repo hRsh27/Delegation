@@ -14,6 +14,7 @@ import { StoreChip } from '../../components/storeChip';
 import { FilterPills, type FilterPill } from '../../components/filterPills';
 import { WaitChip } from '../../components/dueChip';
 import { useNow } from '../../lib/useNow';
+import { CARD_CLASS } from '@/components/card';
 
 export type PcItemKind = 'ticket' | 'delegation' | 'checklist' | 'leave';
 
@@ -47,7 +48,7 @@ const KIND_LOOK: Record<PcItemKind, { label: string; icon: LucideIcon; tile: str
   leave: { label: 'Leave', icon: CalendarOff, tile: 'bg-vivid-green/10 text-vivid-green-text', tone: 'bg-coral-500' },
 };
 
-const ROW_CLASS = 'flex items-stretch gap-1 rounded-lg border bg-surface transition-colors duration-150 ease-out hover:border-border-hover';
+const ROW_CLASS = `${CARD_CLASS} flex items-stretch gap-1 border border-transparent transition-colors duration-150 ease-out hover:border-border-hover`;
 
 interface PcRowProps {
   item: PcListItem;
@@ -156,18 +157,9 @@ export const PcListModal = ({ open, onClose, title, description, icon: Icon, ite
       onClose={onClose}
       title={title}
       description={description}
-      icon={
-        <div className="flex size-9 items-center justify-center rounded-xl border border-primary-500/20 bg-primary-500/10 text-primary-600 dark:text-primary-400">
-          <Icon size={18} strokeWidth={2.5} />
-        </div>
-      }
       size="md"
-      contentClassName="gap-0"
-      headerClassName="px-4 py-3"
-      bodyClassName="gap-3 px-4 pt-3"
-      footerClassName="px-4 pt-3"
       footer={viewAllHref && (
-        <Button type="button" variant="outline" size="sm" className="w-full max-sm:h-11" onClick={() => open_(viewAllHref)}>
+        <Button type="button" variant="outline" onClick={() => open_(viewAllHref)}>
           {viewAllLabel}
           <ArrowUpRight size={16} strokeWidth={2.5} />
         </Button>

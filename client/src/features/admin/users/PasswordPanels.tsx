@@ -5,6 +5,7 @@ import { Button, Input, ResultHero } from '../../../components';
 import { MenuActionContent } from '../../../components/dropdown/MenuActionContent';
 import { useResetUserPasswordMutation } from '../hook';
 import { MIN_PASSWORD_LENGTH, copyText, generatePassword } from './passwordTools';
+import { CARD_INSET_CLASS } from '@/components/card';
 
 export const PasswordVisibilityToggle = ({ shown, onToggle }: { shown: boolean; onToggle: () => void }) => (
   <button
@@ -106,7 +107,7 @@ export const ResetPasswordSection = ({ userId, email, defaultExpanded = false, o
       <button
         type="button"
         onClick={() => setExpanded(true)}
-        className="flex min-h-14 w-full shrink-0 cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2 outline-none transition-[border-color,scale] duration-150 ease-out hover:border-border-hover active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40"
+        className={cn(CARD_INSET_CLASS, 'flex min-h-14 w-full shrink-0 cursor-pointer items-center gap-3 border border-transparent px-3 py-2 outline-none transition-[border-color,scale] duration-150 ease-out hover:border-border-hover active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40')}
       >
         <MenuActionContent size="sheet" icon={KeyRound} tone="bg-primary-600" label="Reset password" hint="Make a temporary one to share" />
         <ChevronRight className="size-4 shrink-0 text-text-muted" aria-hidden />

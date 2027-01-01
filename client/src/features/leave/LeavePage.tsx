@@ -86,7 +86,7 @@ export const LeavePage = ({ scope }: { scope: PageTabsProps<'leave' | 'holidays'
 
   const remove = async (entry: LeaveEntry) => {
     const { title, description, confirmLabel, cancelLabel, toast } = removeCopy(entry, today);
-    if (await confirm({ title, description, confirmLabel, cancelLabel, variant: 'danger', plain: true })) removeLeave({ id: entry.id, message: toast }, { onSuccess: close });
+    if (await confirm({ title, description, confirmLabel, cancelLabel, variant: 'danger' })) removeLeave({ id: entry.id, message: toast }, { onSuccess: close });
   };
 
   const mayDecide = (entry: LeaveEntry) => entry.canDecide && !readOnly && isAwaitingDecision(entry);

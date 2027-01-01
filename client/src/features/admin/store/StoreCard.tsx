@@ -59,8 +59,8 @@ export const StoreCard = memo(({
         onEdit={() => onEdit(store)}
         onDelete={onDelete ? () => onDelete(store) : undefined}
         isDeleting={isDeleting}
-        editLabel={`Edit ${store.name}`}
-        deleteLabel={`Delete ${store.name}`}
+        name={store.name}
+        noun="store"
         extraItems={[
           { label: 'See its people', icon: Users, to: tabHref('users', store.id) },
           { label: 'See its departments', icon: Building2, to: tabHref('departments', store.id) },
