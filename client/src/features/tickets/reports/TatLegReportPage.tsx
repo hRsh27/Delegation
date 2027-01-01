@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Hand, Timer, UserCheck } from 'lucide-react';
+import { Timer } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { EmptyState, InlineError, PageBackButton, PageHeader, SlidingTabs, Skeleton, TabSlide, type SlidingTabOption } from '../../../components';
 import { TABLE_FRAME_CLASS, TD_CLASS, TH_CLASS, TR_CLASS } from '../../../components/dataTable';
 import { PANEL_CLASS } from '../../../components/entityCard';
 import { handleQueryRetry } from '../../../lib/queryHelpers';
+import { useIsPhone } from '../../../lib/useMediaQuery';
+import { PhoneTatLegReport, type TatLegGroup as Group } from './PhoneTatLegReport';
 import { ticketApi, type TatLegNumbers, type TatLegRow } from '../../../api/ticket';
-
-type Group = 'people' | 'departments';
 
 const GROUP_OPTIONS: readonly SlidingTabOption<Group>[] = [
   { value: 'people', label: 'People' },
@@ -44,18 +44,6 @@ const LegCell = ({ leg }: { leg: TatLegNumbers }) => (
   </span>
 );
 
-const LegTile = ({ label, icon: Icon, tone, leg }: { label: string; icon: typeof Hand; tone: string; leg: TatLegNumbers }) => (
-  <span className="flex min-w-0 flex-1 flex-col gap-1 rounded-lg border border-border/60 bg-surface px-2.5 py-2">
-    <span className="flex items-center gap-1.5">
-      <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-md text-white', tone)} aria-hidden="true">
-        <Icon className="size-3" strokeWidth={2.5} />
-      </span>
-      <span className="truncate t-meta font-display font-semibold text-text-secondary">{label}</span>
-    </span>
-    <LegCell leg={leg} />
-  </span>
-);
-
 const totalsOf = (rows: readonly TatLegRow[]) => ({
   people: rows.length,
   hodBreaches: rows.reduce((total, r) => total + r.hod.breaches, 0),
@@ -63,6 +51,7 @@ const totalsOf = (rows: readonly TatLegRow[]) => ({
 });
 
 export const TatLegReportPage = () => {
+  const isPhone = useIsPhone();
   const [group, setGroup] = useState<Group>('people');
   const [days, setDays] = useState('30');
 
@@ -75,6 +64,22 @@ export const TatLegReportPage = () => {
 
   const rows = group === 'people' ? report.data?.people ?? [] : report.data?.departments ?? [];
   const totals = totalsOf(rows);
+
+  if (isPhone) {
+    return (
+      <PhoneTatLegReport
+        group={group}
+        onGroup={setGroup}
+        days={days}
+        onDays={setDays}
+        rows={rows}
+        targetHours={report.data?.hodTargetHours}
+        isLoading={report.isPending}
+        isError={report.isError}
+        onRetry={() => void report.refetch()}
+      />
+    );
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-(--container-width) flex-col gap-4 pt-2.5">
@@ -114,24 +119,7 @@ export const TatLegReportPage = () => {
             {' · '}{totals.userBreaches} person {totals.userBreaches === 1 ? 'breach' : 'breaches'}
           </p>
 
-          <ul className="flex flex-col gap-2 sm:hidden">
-            {rows.map((row) => (
-              <li key={row.id} className={cn(PANEL_CLASS, 'flex flex-col gap-2 p-3')}>
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate t-card font-display font-bold text-text">{row.name}</span>
-                  {row.departmentName && row.departmentName !== row.name && (
-                    <span className="truncate t-meta text-text-muted">{row.departmentName}</span>
-                  )}
-                </span>
-                <span className="flex gap-2">
-                  <LegTile label="Head" icon={Hand} tone="bg-vivid-blue" leg={row.hod} />
-                  <LegTile label="Person" icon={UserCheck} tone="bg-vivid-green" leg={row.user} />
-                </span>
-              </li>
-            ))}
-          </ul>
-
-          <div className={cn(TABLE_FRAME_CLASS, 'max-sm:hidden')}>
+          <div className={TABLE_FRAME_CLASS}>
             <table className="w-full">
               <thead>
                 <tr>

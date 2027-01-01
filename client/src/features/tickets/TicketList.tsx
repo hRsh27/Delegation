@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CreateButton } from '../../components/createButton';
 import { useSearchParams } from 'react-router';
-import { Plus, FileSpreadsheet, AlertCircle, Inbox, LayoutList, Kanban, Table2, GanttChartSquare, UserCheck, PenLine, FileClock, Hand, Layers } from 'lucide-react';
+import { Plus, FileSpreadsheet, AlertCircle, Inbox, LayoutList, Kanban, Table2, GanttChartSquare, UserCheck, PenLine, FileClock, Hand, Layers, TicketCheck, FilterX } from 'lucide-react';
 import { PageNav, Fab, ViewToggle, EmptyState, InlineError, Button, SearchField, type ViewTab, PageBackButton } from '../../components';
 import { CreatedRangeBanner, CreatedRangePicker, ScoreDrillBanner } from '../../components/createdRangeBanner';
 import { useCreatedRange } from '../../lib/createdRange';
@@ -35,10 +35,25 @@ import { useDraftsQuery } from '../drafts/hook';
 import { DraftsDialog } from '../drafts/DraftsDialog';
 import { useViewSwap } from '@/lib/useViewSwap';
 import type { ScopeFilter } from './list/ticketFilters';
+import { cn } from '@/lib/utils';
+import { useIsPhone } from '../../lib/useMediaQuery';
+import { PhoneEmpty } from '../tasks/phone/PhoneEmpty';
+import { PhoneListSkeleton } from '../tasks/phone/PhoneListRow';
+import { PhoneListToolbar } from '../tasks/phone/PhoneListToolbar';
+import { PHONE_PAGE_TINT } from '../tasks/phone/phoneTaskDisplay';
+import { PhoneTicketFilter } from './phone/PhoneTicketFilter';
+import { PhoneTicketList } from './phone/PhoneTicketList';
 import { useTabSlide } from '@/lib/useTabSlide';
 import { RollingCount } from '../../components/rollingCount';
 
 const TICKET_SCOPES: readonly ScopeFilter[] = ['ALL', 'ASSIGNED_TO_ME', 'CREATED_BY_ME', 'TO_CLAIM'];
+
+const PHONE_TABS: { value: ScopeFilter; label: string }[] = [
+  { value: 'ASSIGNED_TO_ME', label: 'My own' },
+  { value: 'CREATED_BY_ME', label: 'By me' },
+  { value: 'TO_CLAIM', label: 'To claim' },
+  { value: 'ALL', label: 'All' },
+];
 
 const VIEW_TABS: ViewTab<TicketView>[] = [
   { key: 'list', label: 'List', icon: LayoutList },
@@ -49,6 +64,7 @@ const VIEW_TABS: ViewTab<TicketView>[] = [
 
 export const TicketList = () => {
   const { user } = useAuth();
+  const isPhone = useIsPhone();
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [showBulkImport, setShowBulkImport] = useState(false);
@@ -196,8 +212,52 @@ export const TicketList = () => {
   const canExport = user?.role === 'ADMIN' || user?.role === 'PC';
   const ownScopeOnly = !!user && OWN_SCOPE_ROLES.includes(user.role);
 
+  const filterProps = {
+    isOpen: showOptions,
+    setIsOpen: setShowOptions,
+    organizer,
+    departments: ownScopeOnly ? undefined : departments,
+    assignableUsers: ownScopeOnly ? undefined : assignableUsers,
+    categories,
+    tags,
+    canExport,
+    onExport: () => setShowExport(true),
+  };
+  const setSearch = (value: string) => { organizer.setSearch(value); organizer.setPage(1); };
+  const setScope = (value: ScopeFilter) => { organizer.setScopeFilter(value); organizer.setPage(1); };
+  const openForm = () => setShowForm(true);
+  const emptyList = organizer.hasActiveFilters
+    ? {
+        title: 'No tickets match',
+        text: organizer.quickFilter
+          ? `No ${{ pending: 'pending', completed: 'completed', due: 'on time', delayed: 'delayed' }[organizer.quickFilter]} tickets right now. Clear the filter to see all of them.`
+          : 'Nothing fits these filters. Clear them to see more.',
+        action: { label: 'Clear all filters', onClick: organizer.handleResetFilters },
+      }
+    : { title: 'No tickets yet', text: 'Tickets you raise or are given show up here.', action: { label: 'New ticket', onClick: openForm } };
+  // On a phone the tabs are always in view, so only a filter or a search counts as one, and clearing keeps the tab.
+  const phoneFiltered = organizer.activeCount > 0 || !!organizer.quickFilter || !!organizer.search;
+  const clearOnPhone = () => { organizer.handleResetFilters(); organizer.setScopeFilter(organizer.scopeFilter); };
+  const phoneEmpty = phoneFiltered
+    ? { title: 'No tickets match', text: 'Nothing fits this search or filter.', action: { label: 'Clear filters', onClick: clearOnPhone } }
+    : organizer.scopeFilter === 'TO_CLAIM'
+      ? { title: 'Nothing to claim', text: 'New tickets for your team show up here.', action: undefined }
+      : { title: 'No tickets yet', text: 'Tickets you raise or are given show up here.', action: { label: 'New ticket', onClick: openForm } };
+
+  const fab = (
+    <Fab
+      sheetTitle={isPhone ? 'Add a ticket' : 'Create'}
+      actions={[
+        { key: 'create', label: 'New ticket', description: 'Report an issue or ask for help', icon: Plus, onClick: openForm },
+        ...(isPhone && draftCount > 0 ? [{ key: 'drafts', label: 'Drafts', description: `${draftCount} saved, not sent yet`, icon: FileClock, tone: 'bg-status-verify', onClick: () => setShowDrafts(true) }] : []),
+        ...(isVerifier ? [{ key: 'bulk-import', label: isPhone ? 'Add from a file' : 'Bulk import', description: 'Add many from an Excel or CSV file', icon: FileSpreadsheet, tone: 'bg-success-strong', onClick: () => setShowBulkImport(true) }] : []),
+      ]}
+    />
+  );
+
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-(--container-width) flex-col gap-3 pt-2.5">
+    <div className="mx-auto flex w-full min-w-0 max-w-(--container-width) flex-col gap-3 pt-2.5 max-sm:isolate max-sm:-mt-3.5 max-sm:pt-0">
+      {isPhone && <div aria-hidden="true" className={cn('fixed inset-0 -z-10', PHONE_PAGE_TINT)} />}
       <PageBackButton />
       <CreatedRangeBanner range={createdRange.range} onClear={createdRange.clear} noun="tickets" />
       <ScoreDrillBanner
@@ -209,6 +269,19 @@ export const TicketList = () => {
       <div className="flex flex-col gap-3">
         <h1 className="sr-only">Tickets</h1>
 
+        {isPhone ? (
+          <PhoneListToolbar
+            noun="tickets"
+            scope={{ value: organizer.scopeFilter, onChange: setScope, tabs: PHONE_TABS }}
+            search={organizer.search}
+            onSearch={setSearch}
+            actions={<><PhoneTicketFilter {...filterProps} />{fab}</>}
+            counts={organizer.quickCounts}
+            countsReady={!!loadedTickets}
+            quickFilter={organizer.quickFilter}
+            onQuickFilter={organizer.toggleQuickFilter}
+          />
+        ) : <>
         <TicketQuickStats
           counts={organizer.quickCounts}
           active={organizer.quickFilter}
@@ -224,7 +297,7 @@ export const TicketList = () => {
           </div>
           <SearchField
             value={organizer.search}
-            onChange={(v) => { organizer.setSearch(v); organizer.setPage(1); }}
+            onChange={setSearch}
             label="Search tickets by title or description"
             placeholder="Search tickets"
             className="order-1 sm:order-none sm:basis-48 lg:max-w-xs"
@@ -238,7 +311,7 @@ export const TicketList = () => {
             ]}
             value={organizer.scopeFilter}
             allValue="ALL"
-            onChange={(v) => { organizer.setScopeFilter(v); organizer.setPage(1); }}
+            onChange={setScope}
           />
 
           <div className="order-2 sm:order-none flex items-center gap-x-2 gap-y-2 shrink-0 ml-auto">
@@ -251,35 +324,21 @@ export const TicketList = () => {
               </Button>
             )}
             <div className={ownScopeOnly ? 'hidden sm:contents' : 'contents'}>
-              <TicketSettingsMenu
-                isOpen={showOptions}
-                setIsOpen={setShowOptions}
-                organizer={organizer}
-                departments={ownScopeOnly ? undefined : departments}
-                assignableUsers={ownScopeOnly ? undefined : assignableUsers}
-                categories={categories}
-                tags={tags}
-                canExport={canExport}
-                onExport={() => setShowExport(true)}
-              />
+              <TicketSettingsMenu {...filterProps} />
             </div>
             <CreateButton
               label="New ticket"
-              onClick={() => setShowForm(true)}
+              onClick={openForm}
               className="hidden md:inline-flex"
               menu={isVerifier ? [{ key: 'bulk', label: 'Bulk import', hint: 'Add many from an Excel or CSV file', icon: FileSpreadsheet, tone: 'bg-success-strong', onSelect: () => setShowBulkImport(true) }] : undefined}
               menuLabel="More ways to add tickets"
             />
-            <Fab
-              sheetTitle="Create"
-              actions={[
-                { key: 'create', label: 'New ticket', description: 'Report an issue or ask for help', icon: Plus, onClick: () => setShowForm(true) },
-                ...(isVerifier ? [{ key: 'bulk-import', label: 'Bulk import', description: 'Add many from an Excel or CSV file', icon: FileSpreadsheet, tone: 'bg-success-strong', onClick: () => setShowBulkImport(true) }] : []),
-              ]}
-            />
+            {fab}
           </div>
         </div>
+        </>}
         <TicketActiveTags
+          phone={isPhone}
           organizer={organizer}
           allTickets={loadedTickets ?? []}
           departmentNames={departmentNames}
@@ -305,23 +364,28 @@ export const TicketList = () => {
         )}
 
         {!isPending && !isError && organizer.resultTotal === 0 && (
-          <EmptyState
-            icon={Inbox}
-            size="compact"
-            title={organizer.hasActiveFilters ? 'No tickets match' : 'No tickets yet'}
-            description={organizer.hasActiveFilters
-              ? organizer.quickFilter
-                ? `No ${{ pending: 'pending', completed: 'completed', due: 'on time', delayed: 'delayed' }[organizer.quickFilter]} tickets right now. Clear the filter to see all of them.`
-                : 'Nothing fits these filters. Clear them to see more.'
-              : 'Tickets you raise or are given show up here.'}
-            action={organizer.hasActiveFilters ? { label: 'Clear all filters', onClick: organizer.handleResetFilters } : { label: 'New ticket', onClick: () => setShowForm(true) }}
-          />
+          isPhone
+            ? <PhoneEmpty icon={phoneFiltered ? FilterX : TicketCheck} title={phoneEmpty.title} text={phoneEmpty.text}>
+                {phoneEmpty.action && <Button variant={phoneFiltered ? 'outline' : 'primary'} className="mt-2 h-11 font-display" onClick={phoneEmpty.action.onClick}>{phoneEmpty.action.label}</Button>}
+              </PhoneEmpty>
+            : <EmptyState icon={Inbox} size="compact" title={emptyList.title} description={emptyList.text} action={emptyList.action} />
         )}
 
         <div ref={stageRef} className="relative empty:hidden">
-          {isPending && <TicketListSkeleton view={organizer.view} />}
+          {isPending && (isPhone ? <PhoneListSkeleton label="Loading tickets" rows={8} /> : <TicketListSkeleton view={organizer.view} />)}
 
-          {organizer.view === 'list' && !isPending && organizer.resultTotal > 0 && (
+          {organizer.view === 'list' && isPhone && !isPending && organizer.resultTotal > 0 && (
+            <PhoneTicketList
+              tickets={organizer.pagedSorted}
+              assigneeNames={assigneeNames}
+              departmentNames={departmentNames}
+              toClaim={organizer.scopeFilter === 'TO_CLAIM'}
+              complete={organizer.totalPages === 1}
+              onOpen={setSelectedTicket}
+            />
+          )}
+
+          {organizer.view === 'list' && !isPhone && !isPending && organizer.resultTotal > 0 && (
             <TicketGroupedList
               groups={organizer.groups}
               groupBy={organizer.groupBy}

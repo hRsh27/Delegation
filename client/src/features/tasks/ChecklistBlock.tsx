@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Trash2, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
 import { useDeleteTaskChecklistMutation } from './hook';
 import type { TaskChecklist } from '../../api/taskChecklist';
-import { ChecklistItemRow } from './ChecklistItemRow';
+import { TaskChecklistItemRow } from './TaskChecklistItemRow';
 import { useConfirm, BarFill, RollingCount, Collapse } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 
@@ -98,7 +98,7 @@ export const ChecklistBlock = ({
             </div>
           )}
           {checklist.items.map(item => (
-            <ChecklistItemRow
+            <TaskChecklistItemRow
               key={item.id}
               item={item}
               taskId={taskId}

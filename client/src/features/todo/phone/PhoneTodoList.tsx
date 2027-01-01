@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, FilterX, ListTodo, Trash2, type LucideIcon } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ChevronDown, FilterX, ListTodo, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Collapse, InlineError, RollingCount, Skeleton, SmoothRows } from '../../../components';
 import { useSharedNow } from '../../../lib/useSharedNow';
@@ -7,6 +7,7 @@ import { useDeleteTodoMutation } from '../hook';
 import { groupTodosByDue } from '../todoGroups';
 import { useClearCompleted } from '../useClearCompleted';
 import { PhoneTodoDetail } from './PhoneTodoDetail';
+import { PhoneEmpty } from '../../tasks/phone/PhoneEmpty';
 import { PhoneTodoRow } from './PhoneTodoRow';
 import { useCompleteTodo } from './useCompleteTodo';
 import type { TodoQuickFilterKey } from '../TodoQuickStats';
@@ -20,17 +21,6 @@ const TEXT_BUTTON_CLASS = 'flex min-h-11 cursor-pointer items-center gap-1.5 rou
 
 const Count = ({ value, tally }: { value: number; tally?: boolean }) => (
   <span className="font-medium tabular-nums text-text-light" data-tally={tally ? '' : undefined}><RollingCount value={value} /></span>
-);
-
-const Blank = ({ icon: Icon, title, text, children }: { icon: LucideIcon; title: string; text: string; children?: ReactNode }) => (
-  <div className="flex min-h-[50dvh] flex-col items-center justify-center gap-1.5 px-8 text-center">
-    <span className="mb-1.5 flex size-14 items-center justify-center rounded-full bg-primary-500/15 text-primary-700 dark:bg-primary-500/25 dark:text-primary-200" aria-hidden="true">
-      <Icon className="size-6" />
-    </span>
-    <h2 className="t-section font-display font-semibold text-text">{title}</h2>
-    <p className="text-sm text-balance text-text-muted">{text}</p>
-    {children}
-  </div>
 );
 
 interface PhoneTodoListProps {
@@ -69,11 +59,11 @@ export const PhoneTodoList = ({ allTodos, todos, sort, quickFilter, filtered, is
     return (
       <>
         {filtered ? (
-          <Blank icon={FilterX} title="Nothing matches" text="No to-dos fit these filters.">
+          <PhoneEmpty icon={FilterX} title="Nothing matches" text="No to-dos fit these filters.">
             <Button variant="outline" className="mt-2 h-11 font-display" onClick={onClearFilters}>Clear filters</Button>
-          </Blank>
+          </PhoneEmpty>
         ) : (
-          <Blank icon={ListTodo} title="Your list is empty" text="Tap + to add a to-do. Tick it off here when it is done." />
+          <PhoneEmpty icon={ListTodo} title="Your list is empty" text="Tap + to add a to-do. Tick it off here when it is done." />
         )}
         {detail}
       </>

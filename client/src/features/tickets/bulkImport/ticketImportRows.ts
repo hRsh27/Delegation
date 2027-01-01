@@ -61,16 +61,26 @@ const MAX_TAT_HOURS = 24 * 90;
 export const isTatBad = (r: Pick<TicketReviewRow, 'tatHours' | 'tatHoursInvalid'>) =>
   r.tatHoursInvalid || (!!r.tatHours.trim() && !(Number(r.tatHours) > 0 && Number(r.tatHours) <= MAX_TAT_HOURS));
 
-export const isRowResolved = (r: TicketReviewRow, needsSubcategory: (categoryId: string) => boolean) =>
-  !!r.title.trim()
-  && !!r.description.trim()
-  && (!r.raw.assigneeName || !!r.assigneeId)
-  && (!r.raw.departmentName || !!r.departmentId)
-  && (!r.raw.storeName || !!r.storeId)
-  && (!r.raw.categoryName || !!r.categoryId)
-  && (!r.categoryId || !needsSubcategory(r.categoryId) || !!r.subcategoryId)
-  && routeOf(r) !== 'none'
-  && !isTatBad(r);
+/** What stops a row from becoming a ticket, said as the next thing to do. Null when nothing does. */
+export const rowProblem = (r: TicketReviewRow, needsSubcategory: (categoryId: string) => boolean): string | null => {
+  if (!r.title.trim()) return 'Add a title';
+  if (!r.description.trim()) return 'Say what is wrong';
+  if (r.raw.categoryName && !r.categoryId) return `No category called ${r.raw.categoryName}`;
+  if (r.raw.departmentName && !r.departmentId) return `No team called ${r.raw.departmentName}`;
+  if (routeOf(r) === 'none' && !r.raw.assigneeName) return 'Pick a category or a team';
+  if (r.categoryId && needsSubcategory(r.categoryId) && !r.subcategoryId) return 'Pick the problem';
+  if (r.raw.assigneeName && !r.assigneeId) return `Nobody called ${r.raw.assigneeName}`;
+  if (r.raw.storeName && !r.storeId) return `No store called ${r.raw.storeName}`;
+  return isTatBad(r) ? 'Check the due time' : null;
+};
+
+export const isRowResolved = (r: TicketReviewRow, needsSubcategory: (categoryId: string) => boolean) => rowProblem(r, needsSubcategory) === null;
+
+/** Names in the sheet that were close to one here, but not the same. */
+export const guessedFields = (r: TicketReviewRow): string[] =>
+  ([['category', r.categoryConfidence], ['problem', r.subcategoryConfidence], ['team', r.departmentConfidence], ['person', r.assigneeConfidence], ['store', r.storeConfidence]] as const)
+    .filter(([, confidence]) => confidence === 'fuzzy')
+    .map(([name]) => name);
 
 export const toApplyRow = (r: TicketReviewRow): TicketBulkImportApplyRow => ({
   rowIndex: r.rowIndex,

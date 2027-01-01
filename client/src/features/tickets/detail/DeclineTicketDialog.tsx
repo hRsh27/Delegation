@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { Ban, Building2, CheckCheck, Copy, FileQuestion } from 'lucide-react';
 import { Button, Modal, ToggleChip } from '../../../components';
+import { ReasonSheet } from '../../../components/reasonSheet';
+import { useIsPhone } from '../../../lib/useMediaQuery';
 import { NOTE_FIELD_CLASS } from '../../../components/textarea';
 import { haptic } from '../../../lib/haptics';
 
+/** The server refuses a shorter reason. */
 const MIN_REASON = 5;
 const QUICK_REASONS = [
   { label: 'Not our department', icon: Building2 },
@@ -22,6 +25,7 @@ interface DeclineTicketDialogProps {
 }
 
 export const DeclineTicketDialog = ({ noun = 'ticket', open, ticketTitle, isPending, onCancel, onConfirm }: DeclineTicketDialogProps) => {
+  const isPhone = useIsPhone();
   const [reason, setReason] = useState('');
   const quickReasons = QUICK_REASONS.map((r) => (r.label === 'Duplicate ticket' ? { ...r, label: `Duplicate ${noun}` } : r));
   const trimmed = reason.trim();
@@ -30,6 +34,23 @@ export const DeclineTicketDialog = ({ noun = 'ticket', open, ticketTitle, isPend
     setReason('');
     onCancel();
   };
+
+  if (isPhone) {
+    return open && (
+      <ReasonSheet
+        title="Why decline it?"
+        description="It goes back to the person who sent it. No score is affected."
+        reasons={quickReasons.map((r) => r.label)}
+        placeholder="For example: this is for the IT team, please raise it with them."
+        confirmLabel={`Decline ${noun}`}
+        tone="danger"
+        minLength={MIN_REASON}
+        isSubmitting={isPending}
+        onCancel={onCancel}
+        onConfirm={onConfirm}
+      />
+    );
+  }
 
   return (
     <Modal

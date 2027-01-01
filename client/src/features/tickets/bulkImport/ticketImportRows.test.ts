@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRowResolved, isTatBad, routeOf, toApplyRow, type TicketReviewRow } from './ticketImportRows';
+import { guessedFields, isRowResolved, isTatBad, routeOf, rowProblem, toApplyRow, type TicketReviewRow } from './ticketImportRows';
 
 const row = (over: Partial<TicketReviewRow> = {}): TicketReviewRow => ({
   rowIndex: 2,
@@ -66,5 +66,13 @@ describe('ticket import rows', () => {
       rowIndex: 2, title: 'Printer', description: 'Not printing', priority: 'MEDIUM', departmentId: 'd1',
       assigneeId: undefined, storeId: undefined, categoryId: undefined, subcategoryId: undefined, tatHours: undefined, tagIds: undefined,
     });
+  });
+
+  it('says the one thing to fix next', () => {
+    expect(rowProblem(row(), noSubs)).toBeNull();
+    expect(rowProblem(row({ departmentId: '' }), noSubs)).toBe('Pick a category or a team');
+    expect(rowProblem(row({ categoryId: 'c1' }), () => true)).toBe('Pick the problem');
+    expect(rowProblem(row({ raw: { title: 'Printer', labelNames: [], assigneeName: 'Zed' }, departmentId: '' }), noSubs)).toBe('Nobody called Zed');
+    expect(guessedFields(row({ departmentConfidence: 'fuzzy' }))).toEqual(['team']);
   });
 });

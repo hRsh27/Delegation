@@ -1,7 +1,13 @@
 import { useState } from 'react';
-import { UserPlus } from 'lucide-react';
+import { Hand, UserPlus } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Button } from '../../../components';
 import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WorkPill } from '../../../components/workCard';
+import { roughSpan } from '../../../lib/duration';
+import { useIsPhone } from '../../../lib/useMediaQuery';
+import { PhoneAvatar } from '../../tasks/phone/PhoneAvatar';
+import { PhoneListRow } from '../../tasks/phone/PhoneListRow';
+import { personName, phoneTicketStatus } from '../phone/phoneTicketDisplay';
 import { formatWaiting } from '../../verification/verificationModel';
 import { TicketDetail } from '../TicketDetail';
 import { ticketCode } from '../ticketDisplay';
@@ -21,6 +27,7 @@ interface UnclaimedTicketRowProps {
 
 /** An approved ticket that nobody has claimed yet, so the head can see it and hand it to a person. */
 export const UnclaimedTicketRow = ({ ticket, now, departmentName }: UnclaimedTicketRowProps) => {
+  const isPhone = useIsPhone();
   const [giving, setGiving] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const update = useUpdateTicketMutation();
@@ -32,6 +39,32 @@ export const UnclaimedTicketRow = ({ ticket, now, departmentName }: UnclaimedTic
   const give = (assigneeId: string) => {
     update.mutate({ id: ticket.id, payload: { assigneeId } }, { onSuccess: () => setGiving(false) });
   };
+
+  const dialogs = (
+    <>
+      {giving && <GiveTicketDialog open ticket={ticket} isPending={update.isPending} onCancel={() => setGiving(false)} onConfirm={give} />}
+      {detailOpen && <TicketDetail ticket={ticket} onClose={() => setDetailOpen(false)} />}
+    </>
+  );
+
+  if (isPhone) {
+    return (
+      <>
+        <PhoneListRow
+          id={ticket.id}
+          title={ticket.title}
+          avatar={<PhoneAvatar name={personName(ticket.assignee)} icon={Hand} status={phoneTicketStatus(ticket)} />}
+          onOpen={() => setDetailOpen(true)}
+          action={{ label: 'Give', onClick: () => setGiving(true) }}
+        >
+          <span className="break-words">
+            {holder ? `Given to ${holder}, not claimed` : 'Open to the team'} · <span className={cn('tabular-nums', late && 'font-semibold text-alert dark:text-danger')}>{roughSpan(now - since)}</span>
+          </span>
+        </PhoneListRow>
+        {dialogs}
+      </>
+    );
+  }
 
   return (
     <article className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-4 transition-colors duration-200 ease-out pointer-fine:hover:border-primary-500/40">
@@ -62,8 +95,7 @@ export const UnclaimedTicketRow = ({ ticket, now, departmentName }: UnclaimedTic
         </Button>
       </div>
 
-      {giving && <GiveTicketDialog open ticket={ticket} isPending={update.isPending} onCancel={() => setGiving(false)} onConfirm={give} />}
-      {detailOpen && <TicketDetail ticket={ticket} onClose={() => setDetailOpen(false)} />}
+      {dialogs}
     </article>
   );
 };

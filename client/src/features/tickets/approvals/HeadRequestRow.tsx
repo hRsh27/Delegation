@@ -10,6 +10,7 @@ import { useApproveAssignmentMutation, useDeclineTicketMutation, useDepartmentsQ
 import { RedirectTicketDialog } from '../detail/RedirectTicketDialog';
 import { DeclineTicketDialog } from '../detail/DeclineTicketDialog';
 import { TicketDetail } from '../TicketDetail';
+import { personName } from '../phone/phoneTicketDisplay';
 import { wholeHours } from '../claim/ticketClaim';
 import { ApproveTicketDialog } from './ApproveTicketDialog';
 import { RequestCard } from './RequestCard';
@@ -47,6 +48,7 @@ export const HeadRequestRow = ({ ticket, now, departmentName }: HeadRequestRowPr
         code={ticketCode(ticket.id)}
         title={ticket.title}
         meta={meta}
+        from={{ name: personName(ticket.raisedBy), team: ticket.raisedByDepartment }}
         waitingSince={ticket.createdAt}
         now={now}
         pills={
@@ -61,6 +63,7 @@ export const HeadRequestRow = ({ ticket, now, departmentName }: HeadRequestRowPr
         onApprove={() => setApproving(true)}
         approveLabel="Approve"
         onWrongTeam={() => setRedirecting(true)}
+        phoneNote={claimedByOther ? `${ticket.headClaimer?.firstName ?? 'Another head'} is deciding this one` : undefined}
         busy={busy}
       />
 

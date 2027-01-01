@@ -20,6 +20,10 @@ export const badgeSummary = ({ due, overdue }: NavBadge) => {
   return parts.join(', ');
 };
 
+/** "6 pending, 1 late", the words the phone lists use. */
+export const pendingSummary = ({ due, overdue }: NavBadge) =>
+  [due + overdue > 0 && `${due + overdue} pending`, overdue > 0 && `${overdue} late`].filter(Boolean).join(', ');
+
 const OPEN_LOOKBACK_DAYS = 45;
 
 const shiftDay = (day: string, days: number) => {

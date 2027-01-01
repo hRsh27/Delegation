@@ -28,8 +28,9 @@ import { TaskTable } from "./TaskTable";
 import { TaskTimeline } from "./TaskTimeline";
 import { TASK_VIEWS, TASK_VIEW_LABEL, TASK_VIEW_ICON, defaultTaskView, isTaskViewKey, type TaskViewKey } from "./taskViews";
 import { useIsMobile, useIsPhone } from "../../lib/useMediaQuery";
-import { PhoneTaskList, PhoneTaskListSkeleton } from "./phone/PhoneTaskList";
-import { PhoneTaskToolbar } from "./phone/PhoneTaskToolbar";
+import { PhoneTaskList } from "./phone/PhoneTaskList";
+import { PhoneListSkeleton } from "./phone/PhoneListRow";
+import { PhoneListToolbar } from "./phone/PhoneListToolbar";
 import { PHONE_PAGE_TINT } from "./phone/phoneTaskDisplay";
 import { SmartTaskModal } from "./SmartTaskModal";
 import { TaskBulkImportModal } from "./bulkImport/TaskBulkImportModal";
@@ -52,6 +53,12 @@ import { cn } from '@/lib/utils';
 const TASK_SCOPES: readonly TaskScopeKey[] = ['all', 'mine', 'byMe'];
 
 const QUICK_FILTER_VALUES = ["pending", "completed", "due", "delayed"] as const;
+
+const PHONE_TABS: { value: TaskScopeKey; label: string }[] = [
+  { value: 'mine', label: 'My own' },
+  { value: 'byMe', label: 'By me' },
+  { value: 'all', label: 'All' },
+];
 
 const VIEW_TABS: ViewTab<TaskViewKey>[] = TASK_VIEWS.map((key) => ({
   key,
@@ -615,8 +622,9 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
         <h1 className="sr-only">{title ?? 'Delegations'}</h1>
 
         {isPhone && (
-          <PhoneTaskToolbar
-            scope={scope}
+          <PhoneListToolbar
+            noun="delegations"
+            scope={scope && { ...scope, tabs: PHONE_TABS }}
             search={search}
             onSearch={setSearch}
             actions={headerActions}
@@ -695,7 +703,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
         </div>}
       </div>
 
-      {isPending && isPhone && <PhoneTaskListSkeleton />}
+      {isPending && isPhone && <PhoneListSkeleton label="Loading delegations" />}
 
       {isError && (
         <InlineError message="We couldn't load your delegations. Check your connection and try again." onRetry={() => void refetchTasks()} />

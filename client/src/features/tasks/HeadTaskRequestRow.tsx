@@ -45,6 +45,8 @@ export const HeadTaskRequestRow = ({ task, now, raiserName, assigneeName, depart
         code={taskCode(task.id)}
         title={task.title}
         meta={meta}
+        from={{ name: raiserName }}
+        phoneMenu
         waitingSince={task.createdAt}
         now={now}
         pills={<><TaskNewsChip task={task} /><PriorityChip meta={PRIORITY_MAP[task.priority]} /></>}
