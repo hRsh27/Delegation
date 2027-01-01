@@ -40,6 +40,9 @@ const HANDED_IN = ["done", "pending_approval"] as const
 
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => "\\" + c)
 
+/** People see a delegation as "DEL-AB12CD", the start of its id. Typing that, or only "ab12cd", finds it. */
+const taskIdStart = (term: string) => /^(?:del-?)?([a-z0-9]{6})$/i.exec(term)?.[1]?.toLowerCase()
+
 const involvesPerson = (ids: string[]): SQL =>
     or(
         inArray(tasks.assigneeId, ids),
@@ -105,7 +108,8 @@ export const optionConditions = (options: TaskListOptions): (SQL | undefined)[] 
     const term = options.search?.trim()
     if (term) {
         const pattern = `%${escapeLike(term)}%`
-        conditions.push(or(like(tasks.title, pattern), like(tasks.description, pattern)))
+        const idStart = taskIdStart(term)
+        conditions.push(or(like(tasks.title, pattern), like(tasks.description, pattern), idStart ? like(tasks.id, `${idStart}%`) : undefined))
     }
     return conditions
 }

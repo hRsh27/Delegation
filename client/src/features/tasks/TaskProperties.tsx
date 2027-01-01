@@ -1,4 +1,4 @@
-import { Building2, CalendarDays, Flag, ShieldCheck, Tag as TagIcon, UserRound, UserRoundPen } from 'lucide-react';
+import { Building2, CalendarDays, CalendarPlus, Flag, ShieldCheck, Tag as TagIcon, UserRound, UserRoundPen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DatePicker } from '../../components';
 import { PriorityChip } from '../../components/priorityChip';
@@ -14,7 +14,7 @@ import { AssigneeField } from '../assignees/AssigneeField';
 import { LabelsField } from '../tags/LabelsField';
 import type { useDepartmentsQuery } from '../tickets/hook';
 import { PROPERTY_TRIGGER_CLASS } from '../tickets/detail/propertyStyles';
-import { taskAssigneeIds } from './cardFields';
+import { createdOn, taskAssigneeIds } from './cardFields';
 import { PRIORITY_MAP } from './taskDisplay';
 import { TaskFormDepartmentField } from './TaskFormDepartmentField';
 import { TaskPriorityChipPicker } from './TaskPriorityChipPicker';
@@ -68,6 +68,7 @@ const PropertyLines = ({ task, departmentName, currentUserId, nameOf }: { depart
       <DetailLine label="Priority" icon={Flag}><PriorityChip meta={PRIORITY_MAP[task.priority]} /></DetailLine>
       {departmentName && <DetailLine label="Team" icon={Building2}><span className={DETAIL_LINE_VALUE}>{departmentName}</span></DetailLine>}
       <DetailLine label="Given by" icon={UserRoundPen}><span className={DETAIL_LINE_VALUE}>{task.userId === currentUserId ? 'You' : nameOf(task.userId) ?? 'Someone'}</span></DetailLine>
+      <DetailLine label="Created on" icon={CalendarPlus}><span className={cn(DETAIL_LINE_VALUE, 'tabular-nums')}>{createdOn(task)}</span></DetailLine>
       {!!task.reviewers?.length && (
         <DetailLine label="Reviewers" icon={ShieldCheck}>
           <span className={DETAIL_LINE_VALUE}>{task.reviewers.map((r) => `${r.firstName}${r.lastName ? ` ${r.lastName}` : ''}`).join(', ')}</span>

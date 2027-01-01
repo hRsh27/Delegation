@@ -26,6 +26,7 @@ import { TaskBoard } from "./TaskBoard";
 import { TaskListView } from "./TaskListView";
 import { TaskTable } from "./TaskTable";
 import { TaskTimeline } from "./TaskTimeline";
+import { groupTasksByDay } from "./taskDayGroups";
 import { TASK_VIEWS, TASK_VIEW_LABEL, TASK_VIEW_ICON, defaultTaskView, isTaskViewKey, type TaskViewKey } from "./taskViews";
 import { useIsMobile, useIsPhone } from "../../lib/useMediaQuery";
 import { PhoneTaskList } from "./phone/PhoneTaskList";
@@ -39,7 +40,7 @@ import { PhoneScopeSwitch } from "../../components/phoneScopeSwitch/PhoneScopeSw
 import { TaskQuickStats, type QuickFilterKey } from "./TaskQuickStats";
 import { type BoardGroupBy } from "./taskBoardGroups";
 import { CATEGORY_PREDICATES, SORT_COMPARATORS, TASK_STATUS_FILTER_KEYS, isOverdueTask, type CategoryFilterKey, type TaskScopeKey, type TaskSortKey, type TaskFilters } from "./taskFilters";
-import { STATUS_LABEL, PRIORITY_MAP } from "./taskDisplay";
+import { STATUS_LABEL, PRIORITY_MAP, idStartOf } from "./taskDisplay";
 import { useCardFieldVisibility, taskAssigneeIds } from "./cardFields";
 import { useAuth } from "../../context/AuthContext";
 import { OWN_SCOPE_ROLES } from "../../api/auth";
@@ -217,7 +218,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
 
   const keptViewKey = `tasks-view:${user?.id ?? 'anon'}:${lockCategory ?? 'all'}`;
   const [restored] = useState(() => readKept<{ view?: string; sort?: TaskSortKey; boardGroupBy?: BoardGroupBy }>(keptViewKey));
-  const [sort, setSort] = useState<TaskSortKey>(restored?.sort ?? 'dueDate');
+  const [sort, setSort] = useState<TaskSortKey>(restored?.sort ?? (isPhone ? 'dueDate' : 'createdAt'));
   const [boardGroupBy, setBoardGroupBy] = useState<BoardGroupBy>(restored?.boardGroupBy ?? 'status');
 
   const [view, setView] = useState<TaskViewKey>(() => {
@@ -464,8 +465,9 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
       : assigneeFiltered.filter(t => filters.raisedByIds.includes(t.userId));
     const statusFiltered = filters.status === 'all' ? raisedByFiltered : raisedByFiltered.filter(t => t.status === filters.status);
     const query = searchTerm.toLowerCase();
+    const idStart = idStartOf(query);
     return query
-      ? statusFiltered.filter(t => t.title.toLowerCase().includes(query) || (t.description ?? '').toLowerCase().includes(query))
+      ? statusFiltered.filter(t => (!!idStart && t.id.startsWith(idStart)) || t.title.toLowerCase().includes(query) || (t.description ?? '').toLowerCase().includes(query))
       : statusFiltered;
   }, [scopeFiltered, filters, searchTerm]);
 
@@ -483,6 +485,7 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
 
   const localSorted = useMemo(() => [...filtered].sort(SORT_COMPARATORS[sort]), [filtered, sort]);
   const sorted = paged ? (pagedTasks ?? []) : localSorted;
+  const dayGroups = useMemo(() => (paged && pagedTasks ? groupTasksByDay(pagedTasks, sort) : null), [paged, pagedTasks, sort]);
   const shownQuickCounts = paged && pagedMeta?.counts
     ? { pending: pagedMeta.counts.pending, completed: pagedMeta.counts.completed, due: pagedMeta.counts.due, delayed: pagedMeta.counts.delayed }
     : quickCounts;
@@ -663,8 +666,8 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
           <SearchField
             value={search}
             onChange={setSearch}
-            label="Search delegations by title or description"
-            placeholder="Search delegations"
+            label="Search delegations by title, description or ID"
+            placeholder="Search by title or ID"
             className="order-1 sm:order-none sm:basis-48 lg:max-w-xs"
           />
 
@@ -780,6 +783,8 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
 
             {view === 'list' && !isPhone && (
               <TaskListView
+                groups={dayGroups}
+                moreToLoad={!!pagedQuery.hasNextPage}
                 tasks={sorted}
                 departmentNames={departmentNames}
                 assigneeNames={assigneeNames}
@@ -791,6 +796,8 @@ export const TaskList = ({ userId, toolbarExtra, lockCategory, title, emptyTitle
 
             {view === 'table' && (
               <TaskTable
+                groups={dayGroups}
+                moreToLoad={!!pagedQuery.hasNextPage}
                 tasks={sorted}
                 assigneeNames={assigneeNames}
                 departmentNames={departmentNames}
