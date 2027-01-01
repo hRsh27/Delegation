@@ -15,7 +15,9 @@ import { useDetailBeside } from '../workPage/RecordDetail';
 import { SplitView, WorkPage } from '../workPage/WorkPage';
 import { ToolbarButton, WorkToolbar } from '../workPage/WorkToolbar';
 import { dashboardViewFor } from './dashboardView';
+import { ComingUp } from './home/ComingUp';
 import { CustomizeHome } from './home/CustomizeHome';
+import { DoFirst } from './home/DoFirst';
 import { ApprovalsHero, MyChecklistsHero } from './home/HomeHero';
 import { CoverNotice, WorkingDayNotice } from './home/HomeNotices';
 import { NewWorkPopup } from './home/NewWorkPopup';
@@ -39,7 +41,7 @@ const SCOPE_TABS: readonly { value: HomeScope; label: string }[] = [
 const ORG_SCOPE_TABS: typeof SCOPE_TABS = [{ value: 'overall', label: 'Everyone' }, SCOPE_TABS[1]];
 
 /** Sits beside the main column where there is room. */
-const SIDE_SECTIONS: ReadonlySet<HomeSectionId> = new Set(['critical', 'streak']);
+const SIDE_SECTIONS: ReadonlySet<HomeSectionId> = new Set(['critical', 'soon', 'streak']);
 
 const readScope = (): HomeScope => {
   try {
@@ -103,9 +105,11 @@ export const HomePage = () => {
   const available: HomeSectionId[] = [
     ...(isTeam && view.isHod ? (['critical'] as const) : []),
     'stats',
+    'first',
     ...(isTeam && canSeeScores ? (['myTeam'] as const) : []),
     // Wider screens show these days beside each name instead.
     ...(isTeam && canSeeScores && isPhone ? (['teamWeek'] as const) : []),
+    'soon',
     'streak',
   ];
   const [order, move] = useSavedOrder(`tm-home-order:${user?.id ?? 'anon'}`, available);
@@ -114,44 +118,53 @@ export const HomePage = () => {
   const section: Record<HomeSectionId, () => ReactNode> = {
     critical: () => <CriticalRunsPanel key="critical" />,
     stats: () => <NumbersToday key="stats" kpi={kpi} scope={scope} />,
+    first: () => <DoFirst key="first" scope={scope} />,
     myTeam: () => <TeamToday key="myTeam" view={teamView} />,
     teamWeek: () => <TeamWeek key="teamWeek" view={teamView} />,
+    soon: () => <ComingUp key="soon" today={today} />,
     streak: () => <StreakSection key="streak" full={beside && !isTeam} />,
   };
   const shown = order.filter((id) => !layout.isHidden(id));
   const render = (ids: readonly HomeSectionId[]) => ids.map((id) => section[id]());
   const notice = <WorkingDayNotice key="notice" today={today} />;
-  const hero = (
+  const banners = (
     <>
       <CoverNotice />
       <EnableAlertsBanner />
-      {isTeam ? <ApprovalsHero /> : <MyChecklistsHero />}
     </>
   );
+  const hasToolbar = view.hasTeamTabs || !isPhone;
+  const hasNumbers = shown.includes('stats');
+  const Hero = isTeam ? ApprovalsHero : MyChecklistsHero;
+  const hero = <Hero tall={beside && hasNumbers} />;
 
   if (view.hasTeamTabs && params.get('tab') === 'approvals') return <Navigate to={queueHref ?? '/verify'} replace />;
 
   const sideIds = shown.filter((id) => SIDE_SECTIONS.has(id));
-  const mainIds = shown.filter((id) => !SIDE_SECTIONS.has(id));
+  const mainIds = shown.filter((id) => id !== 'stats' && !SIDE_SECTIONS.has(id));
   /** The notice comes after the numbers, or first when they are hidden. */
   const afterNumbers = shown.indexOf('stats') + 1;
 
   return (
-    <WorkPage title="Home">
-      {(view.hasTeamTabs || !isPhone) && (
+    <WorkPage title="Home" bare={!hasToolbar}>
+      {hasToolbar && (
         <WorkToolbar
           scope={view.hasTeamTabs ? { value: scope, onChange: changeScope, tabs: view.orgWide ? ORG_SCOPE_TABS : SCOPE_TABS } : undefined}
           actions={!isPhone && <ToolbarButton label={CHANGE_LABEL} text={CHANGE_LABEL} icon={SlidersHorizontal} onClick={() => setCustomizing(true)} />}
         />
       )}
       {beside ? (
-        <SplitView side={<>{isTeam ? [...render(sideIds.filter((id) => id === 'critical')), notice, ...render(sideIds.filter((id) => id !== 'critical'))] : render(sideIds)}</>}>
-          {hero}
-          {render(mainIds)}
-          {!isTeam && notice}
-        </SplitView>
+        <>
+          {banners}
+          {hasNumbers ? <div className="grid grid-cols-[18rem_minmax(0,1fr)] gap-6">{hero}{section.stats()}</div> : hero}
+          <SplitView side={<>{isTeam ? [...render(sideIds.filter((id) => id === 'critical')), notice, ...render(sideIds.filter((id) => id !== 'critical'))] : render(sideIds)}</>}>
+            {render(mainIds)}
+            {!isTeam && notice}
+          </SplitView>
+        </>
       ) : (
         <>
+          {banners}
           {hero}
           {render(shown.slice(0, afterNumbers))}
           {notice}
