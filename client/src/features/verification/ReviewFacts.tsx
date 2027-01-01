@@ -37,13 +37,15 @@ interface ReviewFactsProps {
   items: ChecklistInstanceItem[];
   /** An audit shows the marks it scored before the percentage. */
   audit: boolean;
+  /** Fills the panel it is in, without a box of its own. */
+  flat?: boolean;
   onUnanswered?: () => void;
   onWrong?: () => void;
   onNoPhoto?: () => void;
 }
 
 /** The run in three numbers. The answer breakdown and the person's last 30 days load only when opened. */
-export const ReviewFacts = ({ id, risk, items, audit, onUnanswered, onWrong, onNoPhoto }: ReviewFactsProps) => {
+export const ReviewFacts = ({ id, risk, items, audit, flat = false, onUnanswered, onWrong, onNoPhoto }: ReviewFactsProps) => {
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
   const marks = useMemo(() => (audit ? totalPoints(items) : null), [audit, items]);
@@ -51,8 +53,8 @@ export const ReviewFacts = ({ id, risk, items, audit, onUnanswered, onWrong, onN
   const toggle = () => { setOpened(true); setOpen((v) => !v); };
   return (
     // Stays in view while the questions scroll. Opened up it is too tall for a phone, so then it scrolls away.
-    <div className={cn('-mb-2 bg-surface pt-4 pb-2', !open && 'sticky top-0 z-10')}>
-    <section aria-label="Run summary" className="rounded-xl border border-border/60">
+    <div className={cn('bg-surface', flat ? 'py-2' : '-mb-2 pt-4 pb-2', !open && 'sticky top-0 z-10')}>
+    <section aria-label="Run summary" className={cn(!flat && 'rounded-xl border border-border/60')}>
       <div className="flex items-stretch divide-x divide-border/50">
         <Fact label={audit ? 'Completion' : 'Filled'} value={`${Math.round(completion)}%`} tone={completion < 100 ? 'text-danger' : 'text-text'} onClick={onUnanswered} />
         {marks && marks.max > 0 && <Fact label="Marks" value={`${marksText(marks.earned)}/${marksText(marks.max)}`} tone="text-text" onClick={onWrong} />}

@@ -7,7 +7,7 @@ export interface QueueParams {
   view: 'waiting' | 'decided';
   tab: QueueTab;
   /** How the checklists of a team are listed. */
-  by: 'checklist' | 'day';
+  by: 'checklist' | 'day' | 'team';
   sort: SortKey;
   q: string;
   team: string | null;
@@ -16,6 +16,10 @@ export interface QueueParams {
   problems: boolean;
   /** Only what the team head has still to decide. */
   withHead: boolean;
+  /** Only what has waited more than a day. */
+  overDay: boolean;
+  /** The team whose tickets and delegations are open as a page. */
+  teamPage: string | null;
   open: string | null;
 }
 
@@ -24,15 +28,17 @@ export type QueueParamsPatch = Partial<QueueParams>;
 const TABS: readonly QueueTab[] = ['all', 'checklists', 'tickets', 'delegations'];
 const SORTS: readonly SortKey[] = ['oldest', 'newest', 'score'];
 
+const VIEWS: readonly QueueParams['by'][] = ['checklist', 'day', 'team'];
+
 const DEFAULTS: QueueParams = {
-  view: 'waiting', tab: 'all', by: 'checklist', sort: 'oldest', q: '', team: null, store: null, person: null, problems: false, withHead: false, open: null,
+  view: 'waiting', tab: 'all', by: 'checklist', sort: 'oldest', q: '', team: null, store: null, person: null, problems: false, withHead: false, overDay: false, teamPage: null, open: null,
 };
 
 const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback;
 
 const KEYS: Record<keyof QueueParams, string> = {
-  view: 'view', tab: 'tab', by: 'by', sort: 'sort', q: 'q', team: 'dept', store: 'store', person: 'person', problems: 'attn', withHead: 'hod', open: 'open',
+  view: 'view', tab: 'tab', by: 'by', sort: 'sort', q: 'q', team: 'dept', store: 'store', person: 'person', problems: 'attn', withHead: 'hod', overDay: 'old', teamPage: 'team', open: 'open',
 };
 
 export const useQueueParams = () => {
@@ -41,7 +47,7 @@ export const useQueueParams = () => {
   const params = useMemo<QueueParams>(() => ({
     view: searchParams.get('view') === 'decided' ? 'decided' : 'waiting',
     tab: pick(searchParams.get('tab'), TABS, 'all'),
-    by: searchParams.get('by') === 'day' ? 'day' : 'checklist',
+    by: pick(searchParams.get('by'), VIEWS, 'checklist'),
     sort: pick(searchParams.get('sort'), SORTS, 'oldest'),
     q: searchParams.get('q') ?? '',
     team: searchParams.get('dept'),
@@ -49,6 +55,8 @@ export const useQueueParams = () => {
     person: searchParams.get('person'),
     problems: searchParams.get('attn') === '1',
     withHead: searchParams.get('hod') === '1',
+    overDay: searchParams.get('old') === '1',
+    teamPage: searchParams.get('team'),
     open: searchParams.get('open'),
   }), [searchParams]);
 

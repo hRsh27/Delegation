@@ -90,6 +90,17 @@ export const phoneTicketLine = (ticket: Ticket, { now, userId, nameOf, teamName,
   return { who, when: due.text, late: due.late, face: assignee };
 };
 
+export interface TicketRoute {
+  first: string;
+  then?: string;
+}
+
+/** Who acts on a new ticket, in order. `taker` is a first name, or null when the team claims it. */
+export const ticketRoute = ({ team, headFirst, taker }: { team: string; headFirst: boolean; taker: string | null }): TicketRoute => {
+  if (headFirst) return { first: `The ${team} head checks it first.`, then: taker ? `Then ${taker} gets it.` : 'Then anyone in the team can claim it.' };
+  return { first: taker ? `${taker} gets it.` : `Anyone in ${team} can claim it.` };
+};
+
 export const TICKET_STEPS = ['Open', 'In progress', 'Approval', 'Closed'] as const;
 const STEP_AT: Record<Ticket['status'], number> = { OPEN: 0, IN_PROGRESS: 1, ON_HOLD: 1, PENDING_APPROVAL: 2, CLOSED: 3 };
 

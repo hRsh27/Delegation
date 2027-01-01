@@ -1,6 +1,6 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { Check, SearchX } from 'lucide-react';
+import { Check, Rows3, SearchX, Table2 } from 'lucide-react';
 import { Button, HodLateBanner, InlineError } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { isHeadRole } from '../../../lib/departmentHead';
@@ -15,9 +15,11 @@ import { responsesPath } from '../../verification/approvalBoard';
 import { approveAllAsk, filterWork } from '../../verification/queue/queueWork';
 import { useRunsToApprove } from '../../verification/queue/useQueueWork';
 import { NO_FILTERS, WorkFilter, filterCount } from '../../verification/queue/WorkFilter';
-import { checklistGroups, groupLine, type ChecklistGroup, type RunWork } from '../../verification/review/checklistGroups';
+import { boardFor, checklistGroups, groupLine, type ChecklistGroup, type RunWork } from '../../verification/review/checklistGroups';
+import { ChecklistTable } from '../../verification/review/ChecklistTable';
 import { RunDetail } from '../../verification/review/RunDetail';
 import { RunRow, sentText } from '../../verification/review/RunRow';
+import { useChecklistLayout, type ChecklistLayout } from '../../verification/review/useChecklistLayout';
 import { useApprovalBoardQuery, useApprovalRange } from '../../verification/useApprovalBoard';
 import { useNow, useQueueLookups } from '../../verification/useChecklistQueue';
 import { useQueueParams } from '../../verification/useQueueParams';
@@ -28,6 +30,7 @@ import { RoundIcon } from '../../workPage/RecordDetail';
 import type { PageTabsProps } from '../../workPage/UnderlineTabs';
 import { useOpenRecord } from '../../workPage/useOpenRecord';
 import { WORK_KIND } from '../../workPage/workKinds';
+import { ViewSwitch, type ViewOption } from '../../workPage/ViewSwitch';
 import { SplitView, WorkPage } from '../../workPage/WorkPage';
 import { WorkToolbar } from '../../workPage/WorkToolbar';
 import { useOrgToday } from '../useOrgToday';
@@ -36,6 +39,11 @@ const VIEWS = [
   { value: 'checklist', label: 'By checklist' },
   { value: 'day', label: 'By day' },
 ] as const;
+
+const LAYOUTS: readonly ViewOption<ChecklistLayout>[] = [
+  { value: 'list', label: 'List', icon: Rows3 },
+  { value: 'table', label: 'Table', icon: Table2 },
+];
 
 const byNewestDay = (runs: readonly RunWork[]) => {
   const days = new Map<string, RunWork[]>();
@@ -63,6 +71,7 @@ export const ChecklistApprovals = ({ title = 'Checklist approvals', scope, lead 
   const today = useOrgToday();
   const { params, patch } = useQueueParams();
   const [search, setSearch] = useUrlText(params.q, useCallback((q: string) => patch({ q }), [patch]));
+  const [layout, setLayout] = useChecklistLayout();
   const [days, setDays] = useApprovalRange();
   const board = useApprovalBoardQuery(days);
   const lookups = useQueueLookups();
@@ -70,19 +79,12 @@ export const ChecklistApprovals = ({ title = 'Checklist approvals', scope, lead 
   const { heldIds, approve, sendBack, approveAll, progressText } = useWorkDecisions();
 
   const byDay = params.by === 'day';
+  const asTable = layout === 'table' && !isPhone && !byDay;
   const waiting = useMemo(() => queue.work.filter((w) => !heldIds.has(w.id)), [queue.work, heldIds]);
   const shown = useMemo(() => filterWork(waiting, params), [waiting, params]);
   const filters = filterCount(params);
-  const needle = params.q.trim().toLowerCase();
-
-  // A filter is about the waiting ones, so the checklists with nothing waiting step aside.
-  const entries = useMemo(() => {
-    const all = board.data ?? [];
-    return needle || filters > 0
-      ? all.filter((e) => shown.some((w) => w.row.instance.definitionId === e.definitionId && w.storeId === e.storeId) || (filters === 0 && e.name.toLowerCase().includes(needle)))
-      : all;
-  }, [board.data, needle, filters, shown]);
-  const groups = useMemo(() => checklistGroups(shown, entries), [shown, entries]);
+  const needle = params.q.trim();
+  const groups = useMemo(() => checklistGroups(shown, boardFor(board.data ?? [], shown, params.q, filters > 0)), [shown, board.data, params.q, filters]);
   const dayGroups = useMemo(() => byNewestDay(shown), [shown]);
   const ordered = useMemo(() => (byDay ? dayGroups.flatMap(([, runs]) => runs) : groups.waiting.flatMap((g) => g.runs)), [byDay, dayGroups, groups]);
   const { record, selectedId, open, close, leave } = useOpenRecord(ordered, params.open);
@@ -135,6 +137,56 @@ export const ChecklistApprovals = ({ title = 'Checklist approvals', scope, lead 
     />
   );
 
+  const list = (
+    <>
+      {!(nothing && waiting.length === 0) && (
+        <div className="flex items-center gap-3">
+          <ChoiceButtons options={VIEWS} value={params.by} onPick={(by) => patch({ by })} className="max-sm:flex-1 sm:w-72" />
+          {!isPhone && !byDay && quiet + groups.waiting.length > 0 && <ViewSwitch iconOnly label="Lay out the checklists" options={LAYOUTS} value={layout} onPick={setLayout} className="ml-auto" />}
+          {!isPhone && approveButton && (
+            <div className="ml-auto flex items-center gap-3">
+              {restText && <p className="text-sm text-text-muted">{restText}</p>}
+              {approveButton}
+            </div>
+          )}
+        </div>
+      )}
+      <HodLateBanner counts={hodLate} one="checklist" many="checklists" ask="please approve or send back" />
+      {failed && <InlineError message="We couldn't load the checklists. Check your connection and try again." onRetry={() => { queue.refetch(); void board.refetch(); }} />}
+      {isPending && <PhoneListSkeleton label="Loading checklists" />}
+
+      {nothing && (filters > 0 || needle ? (
+        <PhoneEmpty icon={SearchX} title="Nothing matches" text="Try another name, or clear the filter.">
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => patch({ ...NO_FILTERS, q: '' })}>Clear</Button>
+        </PhoneEmpty>
+      ) : (
+        <PhoneEmpty icon={Check} tone="done" title="All checked" text="New checklists from your team will show here for you to approve." />
+      ))}
+
+      {!isPending && (byDay ? dayGroups.map(([day, runs]) => (
+        <PhoneListSection key={day} title={dayTitle(day, today)} count={runs.length}>{runs.map(runRow)}</PhoneListSection>
+      )) : asTable ? (ordered.length + quiet > 0 && (
+        <>
+          <ChecklistTable groups={[...groups.waiting, ...groups.others, ...groups.allApproved]} now={now} onOpen={openResponses} />
+          <RangeFooter days={days} loading={board.isPlaceholderData} onChange={setDays} />
+        </>
+      )) : (
+        <>
+          {isPhone && groups.waiting.length > 0 && (
+            <PhoneListSection title="Waiting for you" count={ordered.length}>{groups.waiting.map(waitingRow)}</PhoneListSection>
+          )}
+          {!isPhone && groups.waiting.map((group) => (
+            <PhoneListSection key={group.key} title={group.name} line={groupLine(group)}>{group.runs.map(runRow)}</PhoneListSection>
+          ))}
+          {groups.others.length > 0 && <PhoneListSection title="Nothing for you now" count={groups.others.length}>{groups.others.map(quietRow)}</PhoneListSection>}
+          {groups.allApproved.length > 0 && <PhoneListSection title="All approved" count={groups.allApproved.length}>{groups.allApproved.map(quietRow)}</PhoneListSection>}
+          {quiet > 0 && <RangeFooter days={days} loading={board.isPlaceholderData} onChange={setDays} />}
+        </>
+      ))}
+      {queue.hasMore && <Button variant="outline" size="sm" className="self-center" isLoading={queue.isLoadingMore} onClick={queue.loadMore}>Load more</Button>}
+    </>
+  );
+
   return (
     <WorkPage title={title}>
       <WorkToolbar
@@ -144,61 +196,26 @@ export const ChecklistApprovals = ({ title = 'Checklist approvals', scope, lead 
         before={lead}
       />
 
-      <SplitView
-        sideWidth="wide"
-        side={record && (
-          <RunDetail
-            key={record.id}
-            row={record.row}
-            now={now}
-            decision={{
-              onApprove: (_, remarks) => { leave(); approve(record, remarks); },
-              onSendBack: (_, payload) => { leave(); sendBack(record, payload); },
-            }}
-            onLeave={close}
-          />
-        )}
-      >
-        {!(nothing && waiting.length === 0) && (
-          <div className="flex items-center gap-3">
-            <ChoiceButtons options={VIEWS} value={params.by} onPick={(by) => patch({ by })} className="max-sm:flex-1 sm:w-72" />
-            {!isPhone && approveButton && (
-              <div className="ml-auto flex items-center gap-3">
-                {restText && <p className="text-sm text-text-muted">{restText}</p>}
-                {approveButton}
-              </div>
-            )}
-          </div>
-        )}
-        <HodLateBanner counts={hodLate} one="checklist" many="checklists" ask="please approve or send back" />
-        {failed && <InlineError message="We couldn't load the checklists. Check your connection and try again." onRetry={() => { queue.refetch(); void board.refetch(); }} />}
-        {isPending && <PhoneListSkeleton label="Loading checklists" />}
-
-        {nothing && (filters > 0 || needle ? (
-          <PhoneEmpty icon={SearchX} title="Nothing matches" text="Try another name, or clear the filter.">
-            <Button variant="outline" size="sm" className="mt-3" onClick={() => patch({ ...NO_FILTERS, q: '' })}>Clear</Button>
-          </PhoneEmpty>
-        ) : (
-          <PhoneEmpty icon={Check} tone="done" title="All checked" text="New checklists from your team will show here for you to approve." />
-        ))}
-
-        {!isPending && (byDay ? dayGroups.map(([day, runs]) => (
-          <PhoneListSection key={day} title={dayTitle(day, today)} count={runs.length}>{runs.map(runRow)}</PhoneListSection>
-        )) : (
-          <>
-            {isPhone && groups.waiting.length > 0 && (
-              <PhoneListSection title="Waiting for you" count={ordered.length}>{groups.waiting.map(waitingRow)}</PhoneListSection>
-            )}
-            {!isPhone && groups.waiting.map((group) => (
-              <PhoneListSection key={group.key} title={group.name} line={groupLine(group)}>{group.runs.map(runRow)}</PhoneListSection>
-            ))}
-            {groups.others.length > 0 && <PhoneListSection title="Nothing for you now" count={groups.others.length}>{groups.others.map(quietRow)}</PhoneListSection>}
-            {groups.allApproved.length > 0 && <PhoneListSection title="All approved" count={groups.allApproved.length}>{groups.allApproved.map(quietRow)}</PhoneListSection>}
-            {quiet > 0 && <RangeFooter days={days} loading={board.isPlaceholderData} onChange={setDays} />}
-          </>
-        ))}
-        {queue.hasMore && <Button variant="outline" size="sm" className="self-center" isLoading={queue.isLoadingMore} onClick={queue.loadMore}>Load more</Button>}
-      </SplitView>
+      {/* A table row is a whole checklist, so there is no one response to open beside it. */}
+      {asTable ? <div className="flex flex-col gap-4">{list}</div> : (
+        <SplitView
+          sideWidth="wide"
+          side={record && (
+            <RunDetail
+              key={record.id}
+              row={record.row}
+              now={now}
+              decision={{
+                onApprove: (_, remarks) => { leave(); approve(record, remarks); },
+                onSendBack: (_, payload) => { leave(); sendBack(record, payload); },
+              }}
+              onLeave={close}
+            />
+          )}
+        >
+          {list}
+        </SplitView>
+      )}
 
       {isPhone && approveButton && <BottomAction note={restText}>{approveButton}</BottomAction>}
     </WorkPage>

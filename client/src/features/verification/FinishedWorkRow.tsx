@@ -9,6 +9,9 @@ import { WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS, WorkPill, type
 import { useAuth } from '../../context/AuthContext';
 import { roughSpan } from '../../lib/duration';
 import { useIsPhone } from '../../lib/useMediaQuery';
+import { SelectBox } from '../admin/labels/labelParts';
+import { RoundIcon } from '../workPage/RecordDetail';
+import { WORK_KIND } from '../workPage/workKinds';
 import { PhotoReviewContext } from '../checklist/instance/photoReviewContext';
 import { useTaskQuery } from '../tasks/hook';
 import { PhoneAvatar } from '../tasks/phone/PhoneAvatar';
@@ -99,12 +102,14 @@ interface FinishedWorkRowProps {
   work: FinishedWork;
   now: number;
   departmentName: string | null;
+  /** Lets a wide card be ticked, to approve several at once. */
+  select?: { on: boolean; onToggle: (id: string) => void };
   onApprove: (id: string, title: string) => void;
   onSendBack: (id: string, title: string, note: string, correction?: ChecklistCorrection) => void;
 }
 
 /** A ticket or delegation the team finished, for its head to approve: a row on a phone, a card on wider screens. */
-export const FinishedWorkRow = memo(function FinishedWorkRow({ work, now, departmentName, onApprove, onSendBack }: FinishedWorkRowProps) {
+export const FinishedWorkRow = memo(function FinishedWorkRow({ work, now, departmentName, select, onApprove, onSendBack }: FinishedWorkRowProps) {
   const isPhone = useIsPhone();
   const decidesAll = runsDelegations(useAuth().user);
   const [expanded, setExpanded] = useState(false);
@@ -114,6 +119,7 @@ export const FinishedWorkRow = memo(function FinishedWorkRow({ work, now, depart
   const draft = useReviewDraft(work.id);
 
   const { id, title, since } = work;
+  const kind = work.kind === 'task' ? 'delegation' : 'ticket';
   const person = personName(worker);
   const hours = (now - since) / HOUR_MS;
   /** Known only from the summary: without one the button stays, since there may be a checklist. */
@@ -165,19 +171,29 @@ export const FinishedWorkRow = memo(function FinishedWorkRow({ work, now, depart
     <article
       onPointerEnter={warm}
       onFocus={warm}
-      className="relative flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-4 transition-colors duration-200 ease-out pointer-fine:hover:border-primary-500/40"
+      className={cn('relative flex flex-col gap-3 rounded-2xl border bg-surface p-4 transition-colors duration-200 ease-out', select ? 'border-transparent' : 'border-border/60 pointer-fine:hover:border-primary-500/40', select?.on && 'border-primary-600 dark:border-primary-300')}
     >
+      {select && (
+        <button type="button" role="checkbox" aria-checked={select.on} aria-label={`Pick ${title}`} onClick={() => select.onToggle(id)} className="absolute top-1 left-1 z-10 flex size-11 cursor-pointer items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40">
+          <SelectBox selected={select.on} />
+        </button>
+      )}
       <button
         type="button"
         onClick={() => setShowing('details')}
         className="flex min-w-0 cursor-pointer flex-col gap-2 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
       >
-        <span className="flex min-w-0 items-center justify-between gap-2">
+        <span className={cn('flex min-w-0 items-center justify-between gap-2', select && 'pl-7')}>
           <span className={WORK_CODE_CLASS}>{code}</span>
           <WorkPill label={`Done ${formatWaiting(since, now)} ago`} tone={waitTone(hours)} />
         </span>
-        <span className={WORK_CARD_TITLE_CLASS}>{title}</span>
-        {meta && <span className={WORK_META_CLASS} title={meta}>{meta}</span>}
+        <span className="flex min-w-0 items-center gap-3">
+          {select && <RoundIcon icon={WORK_KIND[kind].icon} tone={WORK_KIND[kind].tone} />}
+          <span className="flex min-w-0 flex-col gap-2">
+            <span className={WORK_CARD_TITLE_CLASS}>{title}</span>
+            {meta && <span className={WORK_META_CLASS} title={meta}>{meta}</span>}
+          </span>
+        </span>
       </button>
 
       <div className="flex min-w-0 flex-wrap items-center gap-2">

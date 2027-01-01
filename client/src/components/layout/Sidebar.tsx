@@ -307,7 +307,7 @@ const SidebarImpl = ({ isOpen, user, onNavigate, onToggleCollapse }: SidebarProp
     ...(isManager || isSenior ? [{ to: '/admin/scores', icon: ListOrdered, label: 'Scores' }] : []),
     ...(isManager || isSenior ? [{ to: '/team/fill', icon: Grid3x3, label: 'Checklist fill', children: fillExportChildren }] : []),
     ...(isManager || isSenior ? [{ to: '/tickets/approvals', icon: ShieldQuestion, label: 'Team approvals' }] : []),
-    ...(user?.role === 'APPROVAL_MANAGER'
+    ...(user?.role === 'APPROVAL_MANAGER' || isPC
       ? [{ to: '/verify', icon: ShieldQuestion, label: 'Verification queue' }]
       : []),
     { to: '/leave', icon: CalendarOff, label: 'Leave & holidays' },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ticket } from '../../../api/ticket';
-import { openChecklistItems, phoneTicketLine, ticketDueText } from './phoneTicketDisplay';
+import { openChecklistItems, phoneTicketLine, ticketDueText, ticketRoute } from './phoneTicketDisplay';
 
 const now = new Date(2026, 11, 31, 10).getTime();
 const hoursFromNow = (hours: number) => new Date(now + hours * 3_600_000).toISOString();
@@ -21,6 +21,13 @@ describe('a ticket on a phone', () => {
     expect(line({ tatDueAt: hoursFromNow(-2) })).toMatchObject({ who: 'You', when: '2 hours late', late: true });
     expect(line({ awaitingHeadApproval: true }, true)).toMatchObject({ who: 'From Sunita Kaur', when: 'Waiting 1 day' });
     expect(line({ status: 'OPEN', assigneeId: null, claimOpenedAt: hoursFromNow(-1), claimedAt: null })).toMatchObject({ who: 'Open to claim', when: '8 hours to finish' });
+  });
+
+  it('says who acts on a new ticket first', () => {
+    expect(ticketRoute({ team: 'Housekeeping', headFirst: true, taker: 'Karan' })).toEqual({ first: 'The Housekeeping head checks it first.', then: 'Then Karan gets it.' });
+    expect(ticketRoute({ team: 'Housekeeping', headFirst: true, taker: null }).then).toBe('Then anyone in the team can claim it.');
+    expect(ticketRoute({ team: 'Housekeeping', headFirst: false, taker: 'Karan' })).toEqual({ first: 'Karan gets it.' });
+    expect(ticketRoute({ team: 'Housekeeping', headFirst: false, taker: null })).toEqual({ first: 'Anyone in Housekeeping can claim it.' });
   });
 
   it('counts a checklist item as open until it is ticked or has a remark', () => {
