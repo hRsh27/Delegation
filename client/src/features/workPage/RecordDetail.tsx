@@ -5,6 +5,7 @@ import { dayFromKey, monthText } from '../../lib/dayText';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { PhonePage } from '../tasks/phone/PhonePage';
 import type { PhoneStatus } from '../tasks/phone/phoneTaskDisplay';
+import { CARD_CLASS } from '@/components/card';
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const useDetailBeside = () => useMediaQuery('(min-width: 1280px)');
@@ -28,7 +29,7 @@ export const RecordDetail = ({ title, description, onLeave, action, footer, chil
     return <PhonePage flush title={title} description={description} leave="back" onLeave={onLeave} action={action} footer={footer}>{children}</PhonePage>;
   }
   return (
-    <section aria-label={`${title}: ${description}`} className="relative flex max-h-[calc(100dvh-10rem)] flex-col overflow-clip rounded-2xl bg-surface">
+    <section aria-label={`${title}: ${description}`} className={cn(CARD_CLASS, 'relative flex max-h-[calc(100dvh-10rem)] flex-col overflow-clip')}>
       <div className="flex min-h-0 flex-1 flex-col divide-y divide-border/50 overflow-y-auto overscroll-contain py-2 custom-scrollbar *:shrink-0">{children}</div>
       {action && <div className="absolute top-2 right-2">{action}</div>}
       {footer && <div className="flex shrink-0 gap-2 border-t border-border/60 p-4 [&>button]:h-10 [&>button]:text-sm">{footer}</div>}

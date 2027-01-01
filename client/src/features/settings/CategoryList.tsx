@@ -234,7 +234,7 @@ const Categories = ({ tabs, canSeeReport, isAdmin, setParam }: CategoriesProps) 
                 type="button"
                 aria-label="More category actions"
                 disabled={isClearing || exportFile.isPending}
-                className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:opacity-50 sm:size-9 pointer-coarse:size-11"
+                className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:opacity-50 sm:size-9 pointer-coarse:size-11"
               >
                 <MoreHorizontal className="size-4" aria-hidden />
               </button>

@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { CARD_ACTION_CLASS, CARD_CLASS, CARD_SELECTED_CLASS } from '@/components/card';
 import { cn } from '@/lib/utils';
 import { LabelCounts, LabelMark, TwoSpellings } from './labelParts';
 import { itemButtonProps, type LabelItemProps } from './labelItem';
@@ -10,8 +11,9 @@ export const LabelCard = memo((props: LabelItemProps) => {
       <button
         {...itemButtonProps(props)}
         className={cn(
-          'flex h-full min-h-13 w-full cursor-pointer items-center gap-2 rounded-xl border p-2 text-left outline-none transition-[background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40',
-          selected ? 'border-primary-500 bg-primary-500/5 dark:bg-primary-500/10' : 'border-border/60 bg-surface hover:border-border-hover',
+          CARD_CLASS, CARD_ACTION_CLASS,
+          'flex h-full min-h-13 w-full cursor-pointer items-center gap-2 p-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
+          selected && CARD_SELECTED_CLASS,
         )}
       >
         <LabelMark tag={tag} selected={selected} className="size-8" />

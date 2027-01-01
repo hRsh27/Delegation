@@ -189,7 +189,7 @@ export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetPr
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`WhatsApp ${firstName}`}
-                className="inline-flex h-11 min-w-11 pointer-fine:h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface sm:px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-success/50 hover:text-success focus-visible:ring-2 focus-visible:ring-primary-500/40"
+                className="inline-flex h-11 min-w-11 pointer-fine:h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border bg-surface sm:px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-success/50 hover:text-success focus-visible:ring-2 focus-visible:ring-primary-500/40"
               >
                 <MessageCircle className="size-4" aria-hidden />
                 <span className="max-sm:sr-only">WhatsApp</span>
@@ -199,7 +199,7 @@ export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetPr
               to={scoresHref('person', d.userId, d.name, monthFrom, today)}
               viewTransition
               aria-label="Full score"
-              className="inline-flex h-11 min-w-11 pointer-fine:h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface sm:px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-primary-300 hover:text-primary-700 dark:hover:text-primary-300 focus-visible:ring-2 focus-visible:ring-primary-500/40"
+              className="inline-flex h-11 min-w-11 pointer-fine:h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border bg-surface sm:px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-primary-300 hover:text-primary-700 dark:hover:text-primary-300 focus-visible:ring-2 focus-visible:ring-primary-500/40"
             >
               <BarChart3 className="size-4" aria-hidden />
               <span className="max-sm:sr-only">Full score</span>

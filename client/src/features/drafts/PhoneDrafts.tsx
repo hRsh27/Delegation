@@ -5,6 +5,8 @@ import { formatClock12, formatDayTime } from '../../lib/dateFormat';
 import { PhoneEmpty } from '../tasks/phone/PhoneEmpty';
 import { PhoneListSkeleton } from '../tasks/phone/PhoneListRow';
 import { PhonePage } from '../tasks/phone/PhonePage';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 interface PhoneDraftsProps {
   noun: string;
@@ -28,7 +30,7 @@ export const PhoneDrafts = ({ noun, drafts, isError, onRetry, onOpen, onDelete, 
         : drafts.length === 0 ? <PhoneEmpty icon={FileClock} title="No drafts" text={`Tap Save draft on a new ${noun} to finish it later.`} />
           : (
             <>
-              <ul className="flex flex-col divide-y divide-border/50 overflow-clip rounded-2xl bg-surface pl-4">
+              <ul className={cn(CARD_CLASS, 'flex flex-col divide-y divide-border/50 overflow-clip pl-4')}>
                 {drafts.map((draft) => (
                   <li key={draft.id} className="flex items-center gap-1 pr-1.5">
                     <button

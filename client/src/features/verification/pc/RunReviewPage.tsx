@@ -18,6 +18,7 @@ import { ScoreText } from '../review/ScoreText';
 import { useQueueShortcuts } from '../useQueueShortcuts';
 import { useReviewDraft } from '../useReviewDraft';
 import { WaitedText } from './WaitedText';
+import { CARD_CLASS } from '@/components/card';
 
 interface RunReviewPageProps {
   work: RunWork;
@@ -36,7 +37,7 @@ const SamePerson = ({ work, fromPerson, onOpen }: Pick<RunReviewPageProps, 'work
       From {work.person}
       <span className="font-medium tabular-nums text-text-light">{fromPerson.length}</span>
     </h2>
-    <ul className="divide-y divide-border/50 overflow-clip rounded-2xl bg-surface">
+    <ul className={cn(CARD_CLASS, 'divide-y divide-border/50 overflow-clip')}>
       {fromPerson.map((other) => {
         const on = other.id === work.id;
         return (
@@ -133,7 +134,7 @@ export const RunReviewPage = ({ work, fromPerson, now, onOpen, onApprove, onSend
       </div>
       <div className={cn('flex flex-col gap-4', several && 'lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-5')}>
         {several && <SamePerson work={work} fromPerson={fromPerson} onOpen={onOpen} />}
-        <section aria-label={`Review ${instance.title}`} className="min-w-0 divide-y divide-border/50 rounded-2xl bg-surface *:first:rounded-t-2xl">
+        <section aria-label={`Review ${instance.title}`} className={cn(CARD_CLASS, 'min-w-0 divide-y divide-border/50 *:first:rounded-t-2xl')}>
           {head}
           <ReviewRows row={row} draft={draft} />
           <div className="app-bottom-chrome sticky bottom-0 z-10 rounded-b-2xl bg-surface p-4">{footer}</div>

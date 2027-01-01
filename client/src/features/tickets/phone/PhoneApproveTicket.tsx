@@ -72,7 +72,7 @@ export const PhoneApproveTicket = ({ ticket, assignedToMe, isPending, onCancel, 
                 disabled={isPending}
                 onClick={() => { haptic('tap'); setOther(hours === null); if (hours !== null) setPreset(hours); }}
                 className={cn(
-                  'flex h-11 cursor-pointer items-center justify-center rounded-lg border text-sm font-display font-semibold outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-60 [-webkit-tap-highlight-color:transparent]',
+                  'flex h-11 cursor-pointer items-center justify-center rounded-full border text-sm font-display font-semibold outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-60 [-webkit-tap-highlight-color:transparent]',
                   on ? 'border-transparent bg-primary-600 text-white' : 'border-border bg-surface text-text-secondary',
                 )}
               >

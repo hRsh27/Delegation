@@ -13,7 +13,7 @@ import type { TodoPriority } from '../../api/todos';
 
 const MAX_LENGTH = 200;
 
-const CHIP_CLASS = 'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border/60 bg-surface px-2.5 t-meta font-display font-semibold text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out cursor-pointer active:scale-[0.985] hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 [&_svg]:shrink-0';
+const CHIP_CLASS = 'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-surface px-2.5 t-meta font-display font-semibold text-text-secondary outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out cursor-pointer active:scale-[0.985] hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40 [&_svg]:shrink-0';
 
 const CHIP_ON_CLASS = 'border-primary-500/40 bg-primary-500/10 text-primary-700 dark:text-primary-300';
 

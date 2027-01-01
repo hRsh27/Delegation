@@ -1,5 +1,7 @@
 import { ScoreCell } from './ScoreCell';
 import { useTeamWeek, type TeamView } from './teamScores';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 const MAX_ROWS = 10;
 
@@ -11,7 +13,7 @@ export const TeamWeek = ({ view }: { view: TeamView }) => {
   return (
     <section aria-labelledby="team-week-heading" className="flex flex-col gap-1.5">
       <h2 id="team-week-heading" className="px-1 t-meta font-display font-semibold text-text-secondary">Last 7 days</h2>
-      <div className="rounded-2xl bg-surface p-2">
+      <div className={cn(CARD_CLASS, 'p-2')}>
         <table className="w-full table-fixed border-separate border-spacing-0.5 text-center t-meta">
           <thead>
             <tr className="h-7 font-display text-text-muted">

@@ -75,7 +75,7 @@ export const PhoneTicketFilter = ({ isOpen, setIsOpen, organizer, departments, a
                   aria-pressed={on}
                   onClick={() => { haptic('tap'); patch({ priority: toggleValue(filters.priority, value) }); }}
                   className={cn(
-                    'flex h-11 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-lg border px-0.5 t-meta font-medium outline-none transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]',
+                    'flex h-11 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-full border px-0.5 t-meta font-medium outline-none transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-500/40 [-webkit-tap-highlight-color:transparent]',
                     on ? PRIORITY_SELECTED_CLASS[level] : 'border-border/60 bg-surface text-text-secondary',
                   )}
                 >

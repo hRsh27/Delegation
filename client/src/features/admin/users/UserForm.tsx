@@ -85,7 +85,7 @@ const EditPickedButton = ({ label, onClick }: { label: string; onClick: () => vo
     onClick={onClick}
     title={label}
     aria-label={label}
-    className="flex items-center justify-center size-11 sm:size-10 shrink-0 rounded-lg border border-border bg-surface text-text-muted hover:text-text hover:border-border-hover transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+    className="flex items-center justify-center size-11 sm:size-10 shrink-0 rounded-full border border-border bg-surface text-text-muted hover:text-text hover:border-border-hover transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
   >
     <Pencil size={16} aria-hidden />
   </button>

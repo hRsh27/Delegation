@@ -280,7 +280,7 @@ export const ChecklistPeriodReport = ({ storeId, departmentId, storeName, depart
             <button
               type="button"
               aria-label={`Breakdown and filters${rangeIsCustom ? ', 1 applied' : ''}`}
-              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-border/60 bg-surface px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40"
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border/60 bg-surface px-3 t-meta font-display font-semibold text-text-secondary outline-none transition-colors duration-150 hover:border-border-hover hover:text-text focus-visible:ring-2 focus-visible:ring-primary-500/40"
             >
               <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
               <span className="whitespace-nowrap">{ROW_LABELS[by]} · {BUCKET_LABELS[bucket]}</span>

@@ -168,10 +168,10 @@ export const OptionsSheet = ({
         draggable
         footer={(
           <>
-<Button variant="outline" disabled={!canReset} onClick={onReset}>Clear</Button>
-{onExport && <Button variant="outline" onClick={() => { close(); onExport(); }}><FileDown aria-hidden="true" /> Export</Button>}
-<Button onClick={close}>{showLabel}</Button>
-</>
+            <Button variant="outline" disabled={!canReset} onClick={onReset}>Clear</Button>
+            {onExport && <Button variant="outline" onClick={() => { close(); onExport(); }}><FileDown aria-hidden="true" /> Export</Button>}
+            <Button onClick={close}>{showLabel}</Button>
+          </>
         )}
       >
         {children}

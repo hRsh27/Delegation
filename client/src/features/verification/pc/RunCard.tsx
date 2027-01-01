@@ -16,6 +16,7 @@ import { ScoreText } from '../review/ScoreText';
 import { issueLabel } from '../runFacts';
 import { useReviewDraft } from '../useReviewDraft';
 import { WaitedText } from './WaitedText';
+import { CARD_CLASS } from '@/components/card';
 
 interface RunCardProps {
   work: RunWork;
@@ -67,7 +68,7 @@ export const RunCard = memo(function RunCard({ work, now, onOpen, onApprove, onS
   }
 
   return (
-    <li className="flex min-w-0 flex-col gap-3 rounded-2xl bg-surface p-4">
+    <li className={cn(CARD_CLASS, 'flex min-w-0 flex-col gap-3 p-4')}>
       <button
         type="button"
         onClick={() => onOpen(work)}

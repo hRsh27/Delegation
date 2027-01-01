@@ -44,7 +44,7 @@ export const TaskDescriptionField = ({
       </label>
     )}
 
-    <div className={cn('flex flex-col rounded-lg border border-border bg-surface transition-colors focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500/20 overflow-hidden', containerClassName)}>
+    <div className={cn('field-frame flex flex-col rounded-lg border border-border bg-surface transition-colors focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500/20 overflow-hidden', containerClassName)}>
       <textarea
         id={id}
         value={value}

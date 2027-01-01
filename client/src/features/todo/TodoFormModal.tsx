@@ -1,7 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { Button, Modal, DatePicker, Switch } from '../../components';
 import { useIsPhone } from '../../lib/useMediaQuery';
-import { FormField } from '../../components/form';
+import { FORM_CARD_CLASS, FormField } from '../../components/form';
 import { QuickDueOptions } from '../tickets/form/QuickDueOptions';
 import { TaskPriorityChipPicker } from '../tasks/TaskPriorityChipPicker';
 import { LabelsField } from '../tags/LabelsField';
@@ -32,7 +32,6 @@ export const TodoFormModal = (props: TodoFormModalProps) => {
       size="md"
       title={isEdit ? 'Edit to-do' : 'New to-do'}
       description="Only you see your to-dos."
-      bodyClassName="p-0 sm:p-0 overflow-y-auto"
       dirty={isDirty && !isBusy}
       submit={{ label: isEdit ? 'Save' : 'Add', spokenLabel: isEdit ? 'Save' : 'Add to-do', form: 'todo-form', isLoading: isBusy }}
       footer={<>{isEdit && (
@@ -42,7 +41,7 @@ export const TodoFormModal = (props: TodoFormModalProps) => {
             </Button>
           )}</>}
     >
-      <form id="todo-form" onSubmit={handleSubmit} className="flex flex-col gap-5 px-5 pb-4 pt-0" noValidate>
+      <form id="todo-form" onSubmit={handleSubmit} className={FORM_CARD_CLASS} noValidate>
         <FormField label="What needs doing" htmlFor="todo-text" required error={error ?? undefined}>
           <textarea
             id="todo-text"

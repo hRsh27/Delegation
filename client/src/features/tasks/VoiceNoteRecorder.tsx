@@ -176,7 +176,7 @@ export const VoiceNoteRecorder = ({ disabled, onTranscribed, onBusyChange }: Voi
       onClick={startRecording}
       disabled={disabled}
       aria-label="Record a voice note"
-      className="flex items-center justify-center size-10 rounded-lg text-text-secondary border border-border bg-surface hover:bg-surface-hover hover:text-primary-700 transition-colors duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+      className="flex items-center justify-center size-10 rounded-full text-text-secondary border border-border bg-surface hover:bg-surface-hover hover:text-primary-700 transition-colors duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
     >
       <Mic size={16} />
     </button>

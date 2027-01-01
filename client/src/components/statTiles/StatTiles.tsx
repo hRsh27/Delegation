@@ -6,6 +6,7 @@ import { CountUp } from '../countUp';
 import { Skeleton } from '../skeleton';
 import { STAT_FIGURE } from '../statSurface';
 import { useStatCountFormat } from '../../lib/statCount';
+import { CARD_CLASS } from '@/components/card';
 
 export type StatTileTone = 'primary' | 'success' | 'sky' | 'gold' | 'verify' | 'danger' | 'quiet';
 
@@ -95,7 +96,7 @@ StatTile.displayName = 'StatTile';
 /** The row of figures at the top of a page: one card split by hairlines, at every width. */
 export const StatTiles = ({ items, label, isLoading = false, className }: StatTilesProps) => (
   <div role="group" aria-label={label} className={cn('@container w-full', className)}>
-    <div className={cn('grid divide-x divide-border/60 overflow-hidden rounded-2xl bg-surface', COLS[items.length])}>
+    <div className={cn(CARD_CLASS, 'grid divide-x divide-border/60 overflow-hidden', COLS[items.length])}>
       {items.map((item) => <StatTile key={item.key} item={item} isLoading={isLoading} />)}
     </div>
   </div>

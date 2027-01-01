@@ -11,6 +11,8 @@ import { DRILL_LINK_CLASS } from './controlStyles';
 import { CountsLine, ScorePct } from './ScorePct';
 import { DepartmentLine } from './scoreTableParts';
 import { drillTargets, itemLinksFor, type DrillLink, type ItemLinkWindow } from './scoresDisplay';
+import { CARD_CLASS } from '@/components/card';
+import { cn } from '@/lib/utils';
 
 const KIND_WORD: Record<ExplorerRow['kind'], string> = {
   department: 'Department', store: 'Store', person: 'Person', checklist: 'Checklist', module: 'Module', total: 'Total', unassigned: 'Unassigned work',
@@ -84,7 +86,7 @@ export const ScoreRowDialog = ({ row, modules, windowLabel, window, orgWide, par
               );
             })}
             {idle.length > 0 && (
-              <p className="rounded-2xl bg-surface px-4 py-3 t-meta text-text-muted">
+              <p className={cn(CARD_CLASS, 'px-4 py-3 t-meta text-text-muted')}>
                 Nothing due for {listWords(idle.map((m) => MODULE_LABEL[m]))} in this period.
               </p>
             )}

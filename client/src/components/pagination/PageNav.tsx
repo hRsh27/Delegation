@@ -30,7 +30,7 @@ interface PageNavProps {
 }
 
 const PHONE_ARROW_CLASS = cn(
-  "flex items-center justify-center size-11 rounded-xl border border-border/60 bg-surface text-text-secondary cursor-pointer transition-colors duration-150 ease-out",
+  "flex items-center justify-center size-11 rounded-full border border-border/60 bg-surface text-text-secondary cursor-pointer transition-colors duration-150 ease-out",
   "hover:border-border-hover hover:text-text active:bg-surface-hover",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40",
   "disabled:opacity-50 disabled:pointer-events-none disabled:cursor-not-allowed",
@@ -105,7 +105,7 @@ export const PageNav = ({ page, totalPages, onPageChange, className }: PageNavPr
                 aria-current={p === page ? 'page' : undefined}
                 aria-label={`Page ${p}`}
                 className={cn(
-                  "flex items-center justify-center h-11 min-w-11 px-2 text-sm sm:text-sm font-bold rounded-xl border transition-all duration-200 cursor-pointer active:scale-[0.985]",
+                  "flex items-center justify-center h-11 min-w-11 px-2 text-sm sm:text-sm font-bold rounded-full border transition-all duration-200 cursor-pointer active:scale-[0.985]",
                   "focus-visible:outline-none focus-visible:ring-4",
                   p === page
                     ? "bg-primary-600 border-primary-600 text-white hover:bg-primary-700 focus-visible:ring-primary-500/20"
