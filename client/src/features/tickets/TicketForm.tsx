@@ -34,6 +34,7 @@ import { DueDateField } from './form/DueDateField';
 import { FormField, StepHeading } from './form/FormField';
 import { missingTicketFields } from './form/missingTicketFields';
 import { PhoneNewTicket } from './phone/form/PhoneNewTicket';
+import { ticketRoute } from './phone/phoneTicketDisplay';
 import { FormProgress } from './form/FormProgress';
 import { TicketPriorityChipPicker } from './form/TicketPriorityChipPicker';
 import { autoTitleFor } from './form/autoTitle';
@@ -205,6 +206,7 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
   const autoTitle = useRef('');
   const autoDescription = useRef('');
   const autoDueDate = useRef('');
+  const autoTeam = useRef('');
 
   const clearAutoFill = () => {
     if (autoTitle.current && getValues('title') === autoTitle.current) setValue('title', '', { shouldDirty: true });
@@ -216,10 +218,16 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
   const applyOverrides = useCallback((category: Category, subcategory: Subcategory | null) => {
     const opts = { shouldValidate: true, shouldDirty: true };
     const { departmentId, assigneeId, tatHours, priority } = ticketDefaultsFor(category, subcategory);
-    if (getValues('departmentId') !== departmentId) keepAssignee.current = true;
-    setValue('departmentId', departmentId, opts);
-    setValue('priority', priority ?? basePriority, opts);
-    setValue('assigneeId', assigneeId ?? '', opts);
+    // On a phone Manual asks for the team first, so a category added after it must not replace what was picked.
+    const teamNow = getValues('departmentId');
+    const keepPicked = isPhone && getValues('assignmentMode') === 'MANUAL' && !!teamNow && teamNow !== autoTeam.current;
+    if (!keepPicked) {
+      autoTeam.current = departmentId;
+      if (teamNow !== departmentId) keepAssignee.current = true;
+      setValue('departmentId', departmentId, opts);
+      setValue('priority', priority ?? basePriority, opts);
+      setValue('assigneeId', assigneeId ?? '', opts);
+    }
     // Auto keeps the due time empty and says what the category allows. Manual needs one, so it starts there unless one was picked.
     if (tatHours && getValues('assignmentMode') === 'MANUAL' && (!getValues('dueDate') || getValues('dueDate') === autoDueDate.current)) {
       const due = new Date(Date.now() + tatHours * 60 * 60 * 1000);
@@ -228,7 +236,7 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
       setValue('dueTime', toTimeInput(due), { shouldDirty: true });
       setValue('dueDate', autoDueDate.current, opts);
     }
-  }, [getValues, setValue, basePriority]);
+  }, [getValues, setValue, basePriority, isPhone]);
 
   const applyCategory = useCallback((category: Category) => {
     const opts = { shouldValidate: true, shouldDirty: true };
@@ -251,7 +259,7 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
   }, [getValues, setValue, applyOverrides, isPhone]);
 
   useEffect(() => {
-    if (getValues('assignmentMode') !== 'AUTO' || getValues('categoryId')) return;
+    if (isPhone || getValues('assignmentMode') !== 'AUTO' || getValues('categoryId')) return;
     const timer = window.setTimeout(() => {
       formRef.current?.querySelector<HTMLElement>('[data-field="categoryId"] button')?.focus();
     }, 300);
@@ -312,6 +320,7 @@ Who is affected: `;
     if (mode === assignmentMode) return;
     const opts = { shouldDirty: true };
     clearAutoFill();
+    autoTeam.current = '';
     setValue('assignmentMode', mode, opts);
     setValue('categoryId', '', opts);
     setValue('subcategoryId', '', opts);
@@ -321,7 +330,7 @@ Who is affected: `;
     setValue('dueDate', initialDue.dueDate ?? '', opts);
     setValue('dueTime', initialDue.dueTime ?? '', opts);
     clearErrors();
-    focusField(mode === 'AUTO' ? 'categoryId' : 'departmentId');
+    if (!isPhone) focusField(mode === 'AUTO' ? 'categoryId' : 'departmentId');
   };
 
   const pickPerson = (ids: string[]) => {
@@ -765,21 +774,22 @@ Who is affected: `;
 
   if (isPhone) {
     const auto = assignmentMode !== 'MANUAL';
-    const phoneWords = (text: string) => text.replace('subcategory', 'problem').replace('department', 'team');
+    const phoneWords = (text: string) => text.replace('subcategory', 'problem').replace('department', 'team').replace('title', 'what is wrong').replace('description', 'details');
     const errorOf = (message: string | undefined) => message && phoneWords(message);
     const personId = auto ? summaryPersonId : assigneeId;
     const taker = ownScopeOnly || !personId ? null
       : auto ? summaryPersonName.split(' ')[0] : assignableUsers?.find((u) => u.id === personId)?.firstName ?? null;
-    const next = taker ? `${taker} gets it` : 'anyone in the team can claim it';
     const goesTo = targetDepartmentName ?? (auto ? summaryDepartmentName : undefined);
+    // A problem can change the team, so nothing is shown as picked until it is chosen too.
+    const decided = auto ? !!categoryId && !(subcategoryRequired(categoryId) && !subcategoryId) : !!departmentId;
     return (
       <PhoneNewTicket
         formRef={formRef}
         control={control}
         onSubmit={(e) => void handleSubmit(onSubmit, onInvalid)(e)}
         isDraft={!!draft}
-        auto={auto}
-        onSwitch={() => switchMode(auto ? 'MANUAL' : 'AUTO')}
+        mode={auto ? 'AUTO' : 'MANUAL'}
+        onMode={switchMode}
         errors={{
           title: errors.title?.message,
           description: errors.description?.message,
@@ -807,10 +817,11 @@ Who is affected: `;
           onCreateNew: isVerifier ? () => setCreating('department') : undefined,
         }}
         person={ownScopeOnly ? null : { value: assigneeId ?? '', users: assignableUsers, isLoading: isLoadingAssignableUsers, onChange: pickPerson }}
-        due={{ value: due, onChange: setDue, placeholder: auto ? (summaryTatHours ? `Usual time, ${hoursText(summaryTatHours)}` : 'Usual time') : undefined }}
+        due={{ value: due, onChange: setDue, usual: auto ? (summaryTatHours ? hoursText(summaryTatHours) : 'Usual time') : undefined }}
         priority={{ value: priority, onChange: (v) => setValue('priority', v, { shouldDirty: true }) }}
         labels={ownScopeOnly ? null : { tags: tags ?? [], ids: tagIds ?? [], onChange: (v) => setValue('tagIds', v, { shouldDirty: true }), canCreate: isVerifier }}
-        route={goesTo ? { to: goesTo, then: needsHeadOk ? `The head checks it first, then ${next}.` : `${next.charAt(0).toUpperCase()}${next.slice(1)}.` } : null}
+        picked={auto && decided ? { team: goesTo, person: ownScopeOnly ? undefined : summaryPersonId ? summaryPersonName : null } : null}
+        route={decided && goesTo ? ticketRoute({ team: goesTo, headFirst: needsHeadOk, taker }) : null}
         missing={missingTicketFields({ title: titleText, description: descriptionText, assignmentMode, categoryId, subcategoryId, departmentId, dueDate, dueTime }, subcategoryRequired).map(phoneWords)}
         tried={submitCount > 0}
         failure={mutation.isError ? errorMessage(mutation.error, "Couldn't create the ticket. Try again.") : undefined}
