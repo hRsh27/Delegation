@@ -28,7 +28,8 @@ export const RecordDetail = ({ title, description, onLeave, action, footer, chil
     return <PhonePage flush title={title} description={description} leave="back" onLeave={onLeave} action={action} footer={footer}>{children}</PhonePage>;
   }
   return (
-    <section aria-label={`${title}: ${description}`} className="relative flex max-h-[calc(100dvh-10rem)] flex-col overflow-clip rounded-2xl bg-surface">
+    // A tall record scrolls inside itself, and gives way to what sits under it so that is on screen too.
+    <section aria-label={`${title}: ${description}`} className="relative flex max-h-[calc(100dvh-10rem)] not-last:max-h-[calc(100dvh-17rem)] flex-col overflow-clip rounded-2xl bg-surface">
       <div className="flex min-h-0 flex-1 flex-col divide-y divide-border/50 overflow-y-auto overscroll-contain py-2 custom-scrollbar *:shrink-0">{children}</div>
       {action && <div className="absolute top-2 right-2">{action}</div>}
       {footer && <div className="flex shrink-0 gap-2 border-t border-border/60 p-4 [&>button]:h-10 [&>button]:text-sm">{footer}</div>}
