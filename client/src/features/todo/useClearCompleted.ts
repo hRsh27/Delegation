@@ -1,4 +1,4 @@
-import { useConfirm } from '../../components/confirmDialog/ConfirmDialog';
+import { useConfirm } from '../../components/confirmDialog';
 import { useClearCompletedMutation } from './hook';
 import type { Todo } from '../../api/todos';
 

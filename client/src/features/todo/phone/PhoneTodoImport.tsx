@@ -1,7 +1,7 @@
 import { Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, PriorityChip, StatusChip } from '../../../components';
-import { useConfirm } from '../../../components/confirmDialog/ConfirmDialog';
+import { useConfirm } from '../../../components/confirmDialog';
 import { ImportCheck, ImportDropzone, ImportIssue, ImportNote, ImportPickBar, ImportSteps } from '../../../components/importDialog';
 import { PhoneFormGroup } from '../../tasks/phone/form/PhoneFormRow';
 import { PRIORITY_MAP } from '../../tasks/taskDisplay';

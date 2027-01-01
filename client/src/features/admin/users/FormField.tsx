@@ -42,15 +42,10 @@ interface FormSectionProps {
   children: ReactNode;
 }
 
-export const FormSection = ({ title, icon: Icon, description, tone = 'bg-primary-600', children }: FormSectionProps) => (
+export const FormSection = ({ title, description, children }: FormSectionProps) => (
   // Plain sections split by a line: the sheet is already the card, so a box inside it would nest a card in a card.
   <section className="flex flex-col gap-4 border-t border-border/60 pt-5 first:border-t-0 first:pt-0 [[data-preview]+&]:border-t-0 [[data-preview]+&]:pt-0">
     <div className="flex items-center gap-3">
-      {Icon && (
-        <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full text-white max-sm:hidden', tone)} aria-hidden>
-          <Icon className="size-4" />
-        </span>
-      )}
       <div className="flex min-w-0 flex-col">
         <h3 className="t-section font-display font-bold leading-tight text-text">{title}</h3>
         {description && <p className="t-meta font-display leading-snug text-text-muted max-sm:hidden">{description}</p>}
@@ -79,6 +74,7 @@ interface FormPreviewProps {
 
 /** The card as it will look, updated while the form is filled in. */
 export const FormPreview = ({ tone, lead, leadShape = 'round', title, subtitle, facts = [], className }: FormPreviewProps) => {
+  return null;
   const shown = facts.filter((f): f is PreviewFact => !!f);
   return (
     <div data-preview aria-label="Card preview" className={cn('badge-band flex flex-col gap-3 rounded-2xl p-4', tone.band, className)}>

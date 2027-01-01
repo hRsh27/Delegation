@@ -185,7 +185,6 @@ export const UserToolbar = ({
                   key={r}
                   active={filters.role === r}
                   onClick={() => onFilters({ role: filters.role === r ? '' : r })}
-                  lead={<ChoiceIcon icon={ShieldCheck} tone="bg-primary-700" />}
                 >
                   {ROLE_META[r].label}
                 </ChoiceChip>
@@ -214,7 +213,6 @@ export const UserToolbar = ({
                   key={key}
                   active={filters[key]}
                   onClick={() => onFilters({ [key]: !filters[key], ...(clears && { [clears]: '' }) })}
-                  lead={<ChoiceIcon icon={icon} tone={tone} />}
                 >
                   {label}
                 </ChoiceChip>

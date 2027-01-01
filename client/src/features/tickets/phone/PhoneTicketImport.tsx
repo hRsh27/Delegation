@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check, ChevronRight, Download, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Modal, PriorityChip } from '../../../components';
-import { useConfirm } from '../../../components/confirmDialog/ConfirmDialog';
+import { useConfirm } from '../../../components/confirmDialog';
 import { ImportCheck, ImportDropzone, ImportIssue, ImportPickBar, ImportSteps } from '../../../components/importDialog';
 import { NOTE_FIELD_CLASS } from '../../../components/textarea';
 import type { Priority } from '../../../api/ticket';

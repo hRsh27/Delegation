@@ -36,9 +36,7 @@ interface PickerShellProps {
   wrapperClassName?: string;
   bare?: boolean;
   title: string;
-  /** The quiet phone sheet of the delegation forms: a line under the title and no close button in sight. */
-  plain?: boolean;
-  /** Shown under the title of a plain sheet. */
+  /** Shown under the title of the phone sheet. */
   subtitle?: string;
   sheetFooter?: ReactNode;
   popoverClassName?: string;
@@ -51,7 +49,7 @@ interface PickerShellProps {
 }
 
 export const PickerShell = ({
-  open, onOpenChange, trigger, triggerAside, wrapperClassName, bare = false, title, plain = false, subtitle, sheetFooter, popoverClassName, align = 'start', list = false, listHeight, children,
+  open, onOpenChange, trigger, triggerAside, wrapperClassName, bare = false, title, subtitle, sheetFooter, popoverClassName, align = 'start', list = false, listHeight, children,
 }: PickerShellProps) => {
   const sheet = useMediaQuery(PICKER_SHEET_QUERY);
   useCloseOnBack(open && sheet, () => onOpenChange(false));
@@ -100,27 +98,24 @@ export const PickerShell = ({
           <div className="contents sm:hidden">
             <SheetGrabHandle targetRef={sheetRef} onClose={() => onOpenChange(false)} />
           </div>
-          <div className={cn('shrink-0 flex items-center justify-between gap-3 pl-5 pr-2 pb-1 sm:pt-3', plain && 'pl-4 pt-1 pb-3')}>
+          <div className="flex shrink-0 items-center justify-between gap-3 pt-1 pr-2 pb-2 pl-5 sm:pt-3">
             <div className="min-w-0">
               <DialogTitle className="t-section font-display font-semibold text-text">{title}</DialogTitle>
-              {plain && subtitle && <p className="text-sm text-text-muted" aria-hidden="true">{subtitle}</p>}
+              {subtitle && <p className="text-sm text-text-muted" aria-hidden="true">{subtitle}</p>}
             </div>
             {/* Sideways there is no room for a footer, so the confirm button sits here, in view without scrolling. */}
             {sheetFooter && <div className="ml-auto hidden w-56 sm:block">{sheetFooter}</div>}
             <DialogClose
               aria-label="Close"
-              className={cn(
-                'flex items-center justify-center size-11 rounded-full text-text-muted transition-colors duration-150 ease-out pointer-fine:hover:text-text pointer-fine:hover:bg-surface-hover active:bg-surface-hover cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
-                plain && 'sr-only focus-visible:not-sr-only',
-              )}
+              className="sr-only flex size-11 cursor-pointer items-center justify-center rounded-full text-text-muted outline-none transition-colors duration-150 ease-out active:bg-surface-hover focus-visible:not-sr-only focus-visible:ring-2 focus-visible:ring-primary-500/40"
             >
               <X size={18} />
             </DialogClose>
           </div>
           <DialogDescription className="sr-only">{subtitle ?? 'Make your choice below.'}</DialogDescription>
-          <div ref={bodyRef} className={cn('flex-1 min-h-0 px-4 flex flex-col gap-3', !list && 'overflow-y-auto overscroll-contain', sheetFooter ? 'pb-4' : 'pb-[max(1rem,var(--safe-bottom))]')}>{children}</div>
+          <div ref={bodyRef} className={cn('flex-1 min-h-0 px-5 flex flex-col gap-3', !list && 'overflow-y-auto overscroll-contain', sheetFooter ? 'pb-4' : 'pb-[max(1rem,var(--safe-bottom))]')}>{children}</div>
           {sheetFooter && (
-            <div className={cn('shrink-0 border-t border-border/60 px-4 sm:hidden pt-3 pb-[max(0.75rem,var(--safe-bottom))]', plain && 'border-t-0')}>{sheetFooter}</div>
+            <div className="shrink-0 px-5 pt-2 pb-[max(1rem,var(--safe-bottom))] sm:hidden">{sheetFooter}</div>
           )}
         </DialogContent>
       </Dialog>

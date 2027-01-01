@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button } from '../../../components';
-import { useConfirm } from '../../../components/confirmDialog/ConfirmDialog';
+import { useConfirm } from '../../../components/confirmDialog';
 import { PhoneFormGroup } from '../../tasks/phone/form/PhoneFormRow';
 import type { TodoForm } from '../useTodoForm';
 import { PhoneTodoFields, PhoneTodoText } from './PhoneTodoFields';

@@ -5,6 +5,7 @@ import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { Loader } from '../loaders/Loader';
 import { Switch } from '../switch';
+import { CARD_ACTION_CLASS, CARD_CLASS, CARD_PAD_CLASS } from '../card';
 import { Dropdown, type DropdownAction } from '../dropdown';
 
 function cn(...inputs: ClassValue[]) {
@@ -12,9 +13,9 @@ function cn(...inputs: ClassValue[]) {
 }
 
 export const ENTITY_CARD_CLASS =
-  'group relative flex flex-col justify-between p-4 sm:p-5 bg-surface rounded-2xl border border-border/40 dark:border-t-white/10 transition-colors duration-150 hover:border-border-hover';
+  cn('group relative flex flex-col justify-between', CARD_CLASS, CARD_ACTION_CLASS, CARD_PAD_CLASS);
 
-export const PANEL_CLASS = 'bg-surface rounded-2xl border border-border/40 dark:border-t-white/10';
+export const PANEL_CLASS = CARD_CLASS;
 
 interface EntityIconTileProps {
   icon: LucideIcon;

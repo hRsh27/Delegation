@@ -1,1 +1,2 @@
-export { ConfirmDialogProvider, useConfirm, useOptionalConfirm } from "./ConfirmDialog"
+export { ConfirmDialogProvider } from './ConfirmDialog';
+export { useConfirm, useOptionalConfirm } from './confirmContext';

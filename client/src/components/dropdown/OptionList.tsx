@@ -4,6 +4,8 @@ import { Check, Search, SearchX, X } from 'lucide-react';
 import { buildSearchIndex, filterOptions, matchedKeyword, searchTerms } from './optionFilter';
 import { highlightTerms } from './highlightTerms';
 import { cn } from '@/lib/utils';
+import { useMediaQuery } from '../../lib/useMediaQuery';
+import { PICKER_SHEET_QUERY } from '../dateTime/calendarCore';
 
 export interface ListOption {
   value: string;
@@ -40,7 +42,7 @@ interface OptionListProps {
   label?: string;
   /** Rows above the options, scrolling with them. */
   topActions?: ListAction[];
-  /** Tall rows split by hairlines with a tick on the chosen ones, as on the phone's reason sheets. */
+  /** Tall rows split by hairlines with a tick on the chosen ones. Left out, a phone sheet has them and a list beside its field does not. */
   lined?: boolean;
   /** Rows under the options, always in view. */
   actions?: ListAction[];
@@ -143,8 +145,10 @@ OptionRow.displayName = 'OptionRow';
  * that is a bounded flex column, which `PickerShell list` is.
  */
 export const OptionList = ({
-  options, selected, onToggle, multiple = false, searchable, searchPlaceholder = 'Search…', emptyText = 'No options', isLoading = false, label, actions, topActions, lined = false,
+  options, selected, onToggle, multiple = false, searchable, searchPlaceholder = 'Search…', emptyText = 'No options', isLoading = false, label, actions, topActions, lined: linedProp,
 }: OptionListProps) => {
+  const asSheet = useMediaQuery(PICKER_SHEET_QUERY);
+  const lined = linedProp ?? asSheet;
   const listId = useId();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(() => (multiple ? 0 : Math.max(0, options.findIndex((o) => selected.includes(o.value)))));
@@ -261,7 +265,7 @@ export const OptionList = ({
         </div>
       )}
 
-      <div ref={scrollerRef} className={cn('relative min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar', lined && '-mr-4')}>
+      <div ref={scrollerRef} className={cn('relative min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar', lined && '-mr-5')}>
         {!needle && topActions?.map((a) => <ActionRow key={a.key} action={a} query={needle} lined={lined} />)}
         <ul
           ref={listRef}

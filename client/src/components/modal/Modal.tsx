@@ -10,7 +10,7 @@ import {
   DialogClose,
 } from '../ui/dialog';
 import { useDraggableDialog } from './useDraggableDialog';
-import { useOptionalConfirm } from '../confirmDialog/ConfirmDialog';
+import { useOptionalConfirm } from '../confirmDialog/confirmContext';
 import { useCloseOnBack } from '../../lib/useCloseOnBack';
 
 const SWIPE_CLOSE_PX = 96;
@@ -30,11 +30,6 @@ const SIZE_CLASS = {
   '4xl': 'sm:max-w-6xl',
 } as const;
 
-const ICON_TONE_CLASS = {
-  primary: 'bg-primary-500/10 dark:bg-primary-500/20 text-primary-600 dark:text-primary-400 ring-1 ring-primary-500/20',
-  danger: 'bg-alert text-white',
-} as const;
-
 interface ModalProps {
   open: boolean;
   onClose: () => void;
@@ -42,10 +37,8 @@ interface ModalProps {
   description?: ReactNode;
   /** Form windows: the title and the fields say enough on a phone, so the description is kept for screen readers only. */
   hideDescriptionOnPhone?: boolean;
-  /** Replaces the visible icon, title and description, e.g. with a mode switch. The title stays for screen readers. */
+  /** Replaces the visible title and description, e.g. with a mode switch. The title stays for screen readers. */
   header?: ReactNode;
-  icon?: ReactNode;
-  iconTone?: keyof typeof ICON_TONE_CLASS;
   size?: keyof typeof SIZE_CLASS;
   footer?: ReactNode;
   showCloseButton?: boolean;
@@ -70,8 +63,6 @@ export const Modal = ({
   description,
   hideDescriptionOnPhone = false,
   header,
-  icon,
-  iconTone = 'primary',
   size = 'md',
   footer,
   showCloseButton = true,
@@ -205,7 +196,7 @@ export const Modal = ({
         <div
           {...dragHandleProps}
           className={cn(
-            'flex items-start justify-between gap-3 shrink-0 px-5 py-3.5 max-sm:pt-6 border-b border-border/40',
+            'flex items-start justify-between gap-3 shrink-0 px-5 pt-4 pb-2 max-sm:pt-6',
             // A lone title on a phone sits level with the close button.
             (hideDescriptionOnPhone || !description) && 'max-sm:items-center',
             header && 'items-center',
@@ -221,31 +212,24 @@ export const Modal = ({
               {header}
             </div>
           ) : (
-            <div className="flex items-start gap-3 min-w-0">
-              {icon && (
-                // On a phone sheet the title says it all; the boxed icon only crowds the header. A danger icon stays: it warns.
-                <div className={cn('shrink-0 flex items-center justify-center size-9 sm:size-10 rounded-xl', ICON_TONE_CLASS[iconTone], iconTone === 'primary' && 'max-sm:hidden')}>
-                  {icon}
-                </div>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <DialogTitle className="line-clamp-2 break-words">{title}</DialogTitle>
+              {description ? (
+                <DialogDescription className={cn(hideDescriptionOnPhone && 'max-sm:sr-only')}>{description}</DialogDescription>
+              ) : (
+                <DialogDescription className="sr-only" />
               )}
-              <div className="min-w-0">
-                <DialogTitle className="line-clamp-2 break-words t-section font-display font-semibold">{title}</DialogTitle>
-                {description ? (
-                  <DialogDescription className={cn(hideDescriptionOnPhone && 'max-sm:sr-only')}>{description}</DialogDescription>
-                ) : (
-                  <DialogDescription className="sr-only" />
-                )}
-              </div>
             </div>
           )}
 
           {showCloseButton && (
             <DialogClose
+              // A phone sheet closes by its handle, a tap outside or Back, so the button shows only to a keyboard or a screen reader.
               className={cn(
-                'shrink-0 flex items-center justify-center size-9 pointer-coarse:size-11 -m-1 rounded-full text-text-muted hover:text-text hover:bg-surface-hover transition-[color,background-color,border-color,scale] outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer active:scale-[0.985]',
+                'max-sm:sr-only max-sm:focus-visible:not-sr-only shrink-0 flex items-center justify-center size-9 pointer-coarse:size-11 -m-1 rounded-full text-text-muted hover:text-text hover:bg-surface-hover transition-[color,background-color,border-color,scale] outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 cursor-pointer active:scale-[0.985]',
                 closeButtonClassName,
               )}
-              aria-label="Close modal"
+              aria-label="Close"
             >
               <X size={18} />
             </DialogClose>
@@ -254,7 +238,7 @@ export const Modal = ({
 
         <div
           className={cn(
-            'relative flex flex-col gap-5 px-5 py-4 overflow-y-auto overflow-x-hidden flex-1 min-h-0 custom-scrollbar',
+            'relative flex flex-col gap-4 px-5 pt-2 pb-4 overflow-y-auto overflow-x-hidden flex-1 min-h-0 custom-scrollbar',
             !footer && 'pb-[max(1rem,var(--safe-bottom))] sm:pb-4',
             bodyClassName,
           )}
@@ -265,7 +249,7 @@ export const Modal = ({
         {footer && (
           <div
             className={cn(
-              'shrink-0 flex flex-row flex-wrap items-center justify-end gap-2 max-sm:[&>button]:min-w-0 max-sm:[&>button]:flex-1 px-5 pt-3.5 pb-[max(0.875rem,var(--safe-bottom))] sm:pb-3.5 border-t border-border/40',
+              'shrink-0 flex flex-row flex-wrap items-center justify-end gap-2 max-sm:[&>button]:h-11 max-sm:[&>button]:min-w-0 max-sm:[&>button]:flex-1 max-sm:[&>button]:text-base px-5 pt-2 pb-[max(1rem,var(--safe-bottom))] sm:pb-5',
               footerClassName,
             )}
           >
