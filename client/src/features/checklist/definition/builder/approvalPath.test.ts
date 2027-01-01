@@ -41,7 +41,7 @@ describe('approvalPathOf', () => {
   });
 
   it('points out approvers who fill it in themselves, except an Admin', () => {
-    expect(pathOf(['sales1', 'admin'], { reviewerIds: ['sales1', 'admin', 'pc'] }).ownReviewerIds).toEqual(['sales1']);
+    expect(pathOf(['sales1', 'admin', 'pc'], { reviewerIds: ['sales1', 'admin', 'pc'] }).ownReviewerIds).toEqual(['sales1']);
   });
 
   it('sends a critical checklist of a sub-department to the head of its main department too', () => {

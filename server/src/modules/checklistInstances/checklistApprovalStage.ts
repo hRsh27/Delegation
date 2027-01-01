@@ -2,18 +2,18 @@ import { and, eq, inArray, notInArray } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { users } from "../../db/schema/index.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
-import { isDepartmentHeadRole } from "../../utils/roles.js"
+import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { approvalCoverService } from "../approvalCover/approvalCover.service.js"
 import { isCoordinatorRun } from "./checklistCoordinatorRun.js"
 
 export type ChecklistApprovalStage = "HOD" | "PC"
 
-/** asFinal decides at any stage: an admin, or someone picked to approve this run. */
-export type StageAuthority = { asHead: boolean; asPc: boolean; asFinal: boolean }
+/** asFinal decides at any stage: an admin, a PC, or someone picked to approve this run. */
+export type StageAuthority = { asHead: boolean; asFinal: boolean }
 
-/** Approving and sending back follow one rule, and either one ends the wait. A run is the head's or the PC's, never both. */
+/** Approving and sending back follow one rule, and either one ends the wait. A run waits for its head first; an admin or a PC may step in at any time. */
 export const canDecideAt = (stage: ChecklistApprovalStage, authority: StageAuthority): boolean =>
-    authority.asFinal || (stage === "HOD" ? authority.asHead : authority.asPc)
+    authority.asFinal || (stage === "HOD" && authority.asHead)
 
 export const stageOf = (instance: { approvalStage: ChecklistApprovalStage | null }): ChecklistApprovalStage =>
     instance.approvalStage ?? "PC"
@@ -21,9 +21,7 @@ export const stageOf = (instance: { approvalStage: ChecklistApprovalStage | null
 type Approver = { id: string; role: string; departmentId?: string | null }
 
 const authorityOf = (person: Approver, assigneeDepartmentIds: Set<string>, reviewerIds: string[]): StageAuthority => ({
-    // The builder picks every PC as a reviewer by default, so being picked gives a PC nothing extra.
-    asFinal: person.role === "ADMIN" || (person.role !== "PC" && reviewerIds.includes(person.id)),
-    asPc: person.role === "PC",
+    asFinal: isAdminOrPc(person.role) || reviewerIds.includes(person.id),
     // A department head acts on any run in their own department, picked as a reviewer or not.
     asHead: isDepartmentHeadRole(person.role) && !!person.departmentId && assigneeDepartmentIds.has(person.departmentId),
 })
@@ -34,7 +32,7 @@ export const stageAuthority = async (user: AccessTokenPayload, assigneeDepartmen
     const covers = await approvalCoverService.activeCoversFor(user.sub)
     return covers.reduce<StageAuthority>((acc, cover) => {
         const borrowed = authorityOf(cover, assigneeDepartmentIds, reviewerIds)
-        return { asFinal: acc.asFinal || borrowed.asFinal, asHead: acc.asHead || borrowed.asHead, asPc: acc.asPc || borrowed.asPc }
+        return { asFinal: acc.asFinal || borrowed.asFinal, asHead: acc.asHead || borrowed.asHead }
     }, own)
 }
 
@@ -63,7 +61,7 @@ export const stageHeadIds = async (assigneeIds: string[], assigneeDepartmentIds:
     return heads.map((h) => h.id)
 }
 
-/** Who a waiting run is with now. When every head it waited for has left, it is the PC's, so it is never stuck. waitsForHeadSql is the same rule for a query. */
+/** Who a waiting run is with now. When every head it waited for has left, it is the PC's, so it is never stuck. */
 export const currentStage = async (instance: { approvalStage: ChecklistApprovalStage | null }, fillerIds: string[], assigneeDepartmentIds: Set<string>): Promise<ChecklistApprovalStage> => {
     if (stageOf(instance) === "PC") return "PC"
     return (await stageHeadIds(fillerIds, assigneeDepartmentIds)).length ? "HOD" : "PC"

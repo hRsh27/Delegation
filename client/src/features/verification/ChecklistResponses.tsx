@@ -23,7 +23,7 @@ import { ResponseCard } from './ResponseCard';
 import { ResponseSheet } from './ResponseSheet';
 import { ResponsesTable } from './ResponsesTable';
 import { seesMissedRuns } from './missedRuns';
-import { responseStateOf, type ResponseState } from './responseState';
+import { isUndecided, responseStateOf, type ResponseState } from './responseState';
 import { ReviewSheet, type SendBackPayload } from './ReviewPane';
 import { BACK_BUTTON } from './rowParts';
 import { ALL_LOOK, APPROVED_LOOK, MISSED_LOOK, PENDING_LOOK, SENT_BACK_LOOK } from './statusPills';
@@ -44,7 +44,7 @@ const NO_RESPONSES: ApprovalResponse[] = [];
 
 const NOTHING: Record<StatusPill, string> = {
   all: 'No responses came in for this checklist.',
-  pending: 'Nothing here is waiting for you.',
+  pending: 'Nothing here is waiting for approval.',
   approved: 'Nothing has been approved here.',
   sent_back: 'Nothing has been sent back here.',
   missed: 'Nothing was missed here.',
@@ -95,7 +95,7 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
 
   const shown = useMemo(() => rows.filter(({ id }) => {
     if (pill === 'all' || pill === 'missed') return true;
-    if (pill === 'pending') return waitsForMe(id) && !heldIds.has(id);
+    if (pill === 'pending') return waitsForMe(id) ? !heldIds.has(id) : isUndecided(stateNow(id));
     return (!waitsForMe(id) || heldIds.has(id)) && stateNow(id) === pill;
   }), [rows, pill, waitsForMe, heldIds, stateNow]);
   const cleanIds = useMemo(() => shown.filter((row) => row.risk.clean && waitsForMe(row.id) && !heldIds.has(row.id)).map((row) => row.id), [shown, waitsForMe, heldIds]);
@@ -163,7 +163,7 @@ const StoreResponses = ({ definitionId, storeId }: StoreResponsesProps) => {
 
   const pills = [
     { ...ALL_LOOK, key: 'all' as const, label: 'All', count: counts?.total ?? null },
-    { ...PENDING_LOOK, key: 'pending' as const, label: 'Pending', count: counts?.pending ?? null },
+    { ...PENDING_LOOK, key: 'pending' as const, label: 'Pending', count: counts && counts.pending + counts.withOthers },
     { ...APPROVED_LOOK, key: 'approved' as const, label: 'Approved', count: counts?.approved ?? null },
     { ...SENT_BACK_LOOK, key: 'sent_back' as const, label: 'Sent back', count: counts?.sentBack ?? null },
     ...(seesMissed ? [{ ...MISSED_LOOK, key: 'missed' as const, label: 'Missed', help: 'Never sent in, and too late now', count: meta?.counts.missed ?? null }] : []),

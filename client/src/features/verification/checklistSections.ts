@@ -1,5 +1,6 @@
 import { orgDayKey } from '../checklist/orgTime';
-import { DAY_MS, groupOf, isDecidable, type ChecklistRow, type QueueGroup } from './verificationModel';
+import { yearIsClear } from './sentTime';
+import { DAY_MS, groupOf, type ChecklistRow, type QueueGroup } from './verificationModel';
 
 export interface ChecklistSection {
   key: string;
@@ -18,11 +19,11 @@ const NEAR_DAYS: Record<number, string> = { 0: 'Today', 1: 'Yesterday' };
 
 export const dayHeading = (dayKey: string, today: string): Pick<ChecklistSection, 'label' | 'detail'> => {
   const day = new Date(`${dayKey}T00:00:00.000Z`);
-  const daysAgo = Math.round((Date.parse(`${today}T00:00:00.000Z`) - day.getTime()) / DAY_MS);
-  const sameYear = dayKey.slice(0, 4) === today.slice(0, 4);
+  const now = Date.parse(`${today}T00:00:00.000Z`);
+  const daysAgo = Math.round((now - day.getTime()) / DAY_MS);
   return {
     label: NEAR_DAYS[daysAgo] ?? WEEKDAY_FMT.format(day),
-    detail: (sameYear ? DAY_FMT : DAY_YEAR_FMT).format(day),
+    detail: (yearIsClear(day.getTime(), now) ? DAY_FMT : DAY_YEAR_FMT).format(day),
   };
 };
 
@@ -41,7 +42,7 @@ const sectionsBy = (rows: readonly ChecklistRow[], headOf: (row: ChecklistRow) =
     const section = sections.get(head.key) ?? { ...head, rows: [], cleanIds: [], issues: { critical: 0, attention: 0 } };
     sections.set(head.key, section);
     section.rows.push(row);
-    if (row.risk.clean && isDecidable(row)) section.cleanIds.push(row.id);
+    if (row.risk.clean) section.cleanIds.push(row.id);
     const group = groupOf(row);
     if (group !== 'ready') section.issues[group] += 1;
   }

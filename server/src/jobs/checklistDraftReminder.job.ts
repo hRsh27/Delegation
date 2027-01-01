@@ -193,7 +193,7 @@ export const notifyStaleApprovals = async (now: Date = new Date()) => {
         const notifiedIds: string[] = []
         for (const row of escalations) {
             try {
-                await notificationService.notifyChecklistApprovalEscalation({ _id: row.id, title: row.title, storeId: row.storeId, assigneeIds: assigneesBy.get(row.id) ?? [], stage: row.stage, isCritical: row.isCritical, hoursWaiting: hoursWaiting(row) })
+                await notificationService.notifyChecklistApprovalEscalation({ _id: row.id, title: row.title, storeId: row.storeId, assigneeIds: assigneesBy.get(row.id) ?? [], hoursWaiting: hoursWaiting(row) })
                 notifiedIds.push(row.id)
             } catch (err) {
                 console.error(`Checklist approval escalation failed for instance ${row.id}:`, err)

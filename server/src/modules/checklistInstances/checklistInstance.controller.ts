@@ -2,7 +2,6 @@ import type { Request, Response } from "express"
 import { checklistInstanceService, type InstanceRecurrence, type InstanceVerificationStatus } from "./checklistInstance.service.js"
 import { setChecklistInstanceItemDoneSchema, verifyChecklistInstanceSchema, sendBackChecklistInstanceSchema, revokeChecklistInstanceSchema, waiveChecklistItemSchema, completeAllChecklistSchema, snoozeAlarmSchema, raiseChecklistTicketSchema, checklistInstanceComplianceReportQuerySchema, checklistInstanceByStoreReportQuerySchema, checklistInstanceScoreRunsQuerySchema, listChecklistInstancesQuerySchema, listPendingVerificationQuerySchema, approvalBoardQuerySchema, approvalResponsesQuerySchema, periodReportQuerySchema, decisionsQuerySchema, summaryQuerySchema, testRunPreviewSchema, testRunDeleteSchema, testRunPeopleSchema, testRunChecklistsSchema, missedRunsQuerySchema, deleteRunSchema, recycledRunsQuerySchema } from "./checklistInstance.validation.js"
 import { dayRange, deleteRun, deleteTestRuns, peopleForCleanup, previewTestRuns, runChecklistsForCleanup, restoreRun, listRecycledRuns, purgeRun } from "./checklistRunDeletion.js"
-import { lateWithHead } from "./checklistInstanceQueries.js"
 import { approvalBoard, approvalResponses } from "./checklistApprovalBoard.js"
 import { missedRuns } from "./checklistMissedList.js"
 import { myRingingAlarms, snoozeAlarm } from "./checklistAlarm.js"
@@ -90,10 +89,6 @@ export const checklistInstanceController = {
         const { page, limit } = listPendingVerificationQuerySchema.parse(req.query)
         const result = await checklistInstanceService.listPendingVerification(req.user!, page, limit)
         res.json({ success: true, ...result })
-    }),
-
-    lateWithHead: asyncHandler(async (req: Request, res: Response) => {
-        res.json({ success: true, data: await lateWithHead(req.user!) })
     }),
 
     approvalBoard: asyncHandler(async (req: Request, res: Response) => {

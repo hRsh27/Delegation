@@ -20,7 +20,7 @@ import { groupBy } from "../../utils/groupBy.js"
 import { accessoriesForPerson, inListOrder, loadAuditLists } from "./auditLists.js"
 import { approvalCoverService } from "../approvalCover/approvalCover.service.js"
 import { CAN_VERIFY_BY_ROLE, coverCanVerify } from "./checklistVerifyRules.js"
-import { assertCoordinatorRunReviewer, coordinatorAssigneeIds, coordinatorRunSql, isCoordinatorRun } from "./checklistCoordinatorRun.js"
+import { coordinatorAssigneeIds, isCoordinatorRun } from "./checklistCoordinatorRun.js"
 import { type ChecklistItem, type ItemValueInput } from "./checklistItemValidators.js"
 import { dropScoreCache } from "../scores/scoreCache.js"
 import { eq, and, or, inArray, isNull, asc, sql, gt, lt, type SQL } from "drizzle-orm"
@@ -31,7 +31,7 @@ import { ticketService } from "../tickets/ticket.service.js"
 import { notIdleHolidayRunSql } from "../scores/offDayRules.js"
 import { closedBeforeTodayExpr, closedFromPastDayExpr, closedWithinADaySql, currentRunSql, missedInstanceIds, localNowSql, neverClosesSql, runDeadlineSql } from "./checklistMissedRun.js"
 import { headClosingMs, hasRunDeadlinePassed, isRunEnded, runClosingMs, runPhase } from "./checklistRunEnd.js"
-import { completedAsHeadSql, waitsForHeadSql, runFillerIds } from "./checklistHeadAccess.js"
+import { completedAsHeadSql, runFillerIds } from "./checklistHeadAccess.js"
 import { headDepartmentIdsOf, headLooksAfterRunSql } from "./checklistHeadDepartments.js"
 import { inTeamOf } from "../departments/departmentTeams.js"
 import { bumpVersions } from "../../config/queryCache.js"
@@ -493,7 +493,7 @@ export const syncVerificationStatus = async (instanceId: string) => {
 }
 
 export const assertNotOwnRun = (fillerIds: readonly string[], user: AccessTokenPayload) => {
-    if (user.role !== "ADMIN" && fillerIds.includes(user.sub)) {
+    if (!isAdminOrPc(user.role) && fillerIds.includes(user.sub)) {
         throw AppError.forbidden("You filled this in yourself, so you can't review it. Ask another reviewer.")
     }
 }
@@ -538,7 +538,6 @@ export const loadWaivable = async (id: string, itemId: string, user: AccessToken
     const assigneeIds = assigneeLinks.map((l) => l.userId)
     const reviewerLinks = await db.select({ userId: checklistInstanceReviewers.userId }).from(checklistInstanceReviewers).where(eq(checklistInstanceReviewers.instanceId, id))
     await assertCanVerify(await headDepartmentIdsOf(instance, assigneeIds), reviewerLinks.map((l) => l.userId), user)
-    await assertCoordinatorRunReviewer(id, user)
     if (!["ADMIN", "PC", "MANAGER", "SENIOR"].includes(user.role)) throw AppError.forbidden("Only a department head, PC or Admin can waive a question.")
     if ((await runFillerIds(instance, assigneeIds)).includes(user.sub)) throw AppError.forbidden(`You cannot waive a question on your own ${runNoun(instance)}.`)
     const orgWide = isAdminOrPc(user.role)
@@ -563,7 +562,7 @@ export type ChecklistDecision = {
     itemCount: number | null
     /** False when a newer decision on the same checklist replaced this one, even one outside the dates asked for. */
     isLatest: boolean
-    /** True while the checklist is still approved, so an admin can reopen it. */
+    /** True while the checklist is still approved, so an admin or a PC can reopen it. */
     isApprovedNow: boolean
 }
 
@@ -695,24 +694,17 @@ const notOwnRunSql = (userId: string) => sql`NOT EXISTS (
     WHERE oa.instanceId = ${checklistInstances.id} AND oa.userId = ${userId}
 )`
 
-/** The waiting runs this person decides, the same rule as canDecideAt. Undefined for an admin, who decides any. */
+/** The waiting runs this person decides, the same rule as canDecideAt. Undefined for an admin or a PC, who decides any. */
 export const pendingApprovalScope = async (user: AccessTokenPayload): Promise<SQL | undefined> => {
-    if (user.role === "ADMIN") return undefined
+    if (isAdminOrPc(user.role)) return undefined
     const covers = await approvalCoverService.activeCoversFor(user.sub)
     const people = [{ id: user.sub, role: user.role, departmentId: user.departmentId }, ...covers]
     const notOwnRun = notOwnRunSql(user.sub)
-    const notCoordinatorRun = sql`NOT ${coordinatorRunSql}`
-    const pcLimit = user.role === "PC" ? notCoordinatorRun : undefined
-    if (covers.some((cover) => cover.role === "ADMIN")) return and(notOwnRun, pcLimit)
-    const parts: SQL[] = []
-    if (people.some((person) => person.role === "PC")) parts.push(and(notCoordinatorRun, sql`NOT ${waitsForHeadSql}`)!)
-    const reviewerIds = people.filter((person) => person.role !== "PC").map((person) => person.id)
-    if (reviewerIds.length) {
-        parts.push(sql`EXISTS (
-            SELECT 1 FROM ${checklistInstanceReviewers} r
-            WHERE r.instanceId = ${checklistInstances.id} AND r.userId IN (${sql.join(reviewerIds.map((id) => sql`${id}`), sql`, `)})
-        )`)
-    }
+    if (covers.some((cover) => isAdminOrPc(cover.role))) return notOwnRun
+    const parts: SQL[] = [sql`EXISTS (
+        SELECT 1 FROM ${checklistInstanceReviewers} r
+        WHERE r.instanceId = ${checklistInstances.id} AND r.userId IN (${sql.join(people.map(({ id }) => sql`${id}`), sql`, `)})
+    )`]
     // A department head also sees every run they look after that is still waiting on the HOD stage,
     // not only runs they were explicitly picked to review on.
     const headDepartmentIds = [...new Set(people.filter(isHod).map((p) => p.departmentId).filter((id): id is string => !!id))]
@@ -723,7 +715,7 @@ export const pendingApprovalScope = async (user: AccessTokenPayload): Promise<SQ
         )!)
     }
     const notCompletedAsHead = isHod(user) ? sql`NOT ${completedAsHeadSql(user.sub)}` : undefined
-    return and(notOwnRun, pcLimit, notCompletedAsHead, sql`(${sql.join(parts, sql` OR `)})`)
+    return and(notOwnRun, notCompletedAsHead, sql`(${sql.join(parts, sql` OR `)})`)
 }
 
 export const SUMMARY_TTL_SECONDS = 10

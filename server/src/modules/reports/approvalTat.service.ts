@@ -6,8 +6,6 @@ import { checklistInstanceAssignees } from "../../db/schema/checklistInstance.js
 import { users } from "../../db/schema/core.js"
 import { env } from "../../config/env.js"
 import { and, eq, gte, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm"
-import { waitsForHeadSql } from "../checklistInstances/checklistHeadAccess.js"
-import { coordinatorRunSql } from "../checklistInstances/checklistCoordinatorRun.js"
 import { parentNotDeletedExpr } from "../checklistInstances/checklistInstanceShared.js"
 import { inTeamOf } from "../departments/departmentTeams.js"
 
@@ -142,7 +140,6 @@ export const approvalTatService = {
     async summary(from: Date, to: Date, now = Date.now(), departmentId?: string, viewerPcId?: string, storeId?: string): Promise<ApprovalTatResult> {
         const notMyTask: SQL | undefined = viewerPcId ? or(isNull(tasks.assigneeId), ne(tasks.assigneeId, viewerPcId)) : undefined
         const notMyTicket: SQL | undefined = viewerPcId ? or(isNull(tickets.assigneeId), ne(tickets.assigneeId, viewerPcId)) : undefined
-        const pcDecidesRun: SQL | undefined = viewerPcId ? sql`NOT ${coordinatorRunSql} AND NOT ${waitsForHeadSql}` : undefined
         const taskDept: SQL | undefined = and(
             departmentId ? inTeamOf(tasks.departmentId, departmentId) : undefined,
             storeId ? sql`EXISTS (SELECT 1 FROM ${users} u WHERE u.id = ${tasks.assigneeId} AND u.storeId = ${storeId})` : undefined,
@@ -192,7 +189,6 @@ export const approvalTatService = {
                     eq(checklistInstances.verificationStatus, "PENDING_APPROVAL"),
                     parentNotDeletedExpr,
                     runDept,
-                    pcDecidesRun,
                 )),
         ])
 

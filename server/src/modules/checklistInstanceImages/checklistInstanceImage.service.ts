@@ -9,7 +9,6 @@ import { AppError } from "../../utils/AppError.js";
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js";
 import { assertInstanceEditable } from "../checklistInstances/checklistInstance.service.js";
 import { assertCanVerify, assertNotOwnRun, dropChecklistSummaries } from "../checklistInstances/checklistInstanceShared.js";
-import { assertCoordinatorRunReviewer } from "../checklistInstances/checklistCoordinatorRun.js";
 import { checklistInstanceReviewers } from "../../db/schema/index.js";
 import {
     EARLIER_PHOTO_DELETE_MESSAGE, FAILED_PHOTO_DELETE_MESSAGE, MAX_FAILED_PHOTOS, MAX_PASSING_PHOTOS,
@@ -218,7 +217,6 @@ export const checklistInstanceImageService = {
         const reviewerLinks = await db.select({ userId: checklistInstanceReviewers.userId }).from(checklistInstanceReviewers).where(eq(checklistInstanceReviewers.instanceId, instance.id));
         await assertCanVerify(await headDepartmentIdsOf(instance, assigneeLinks.map((l) => l.userId)), reviewerLinks.map((l) => l.userId), user);
         assertNotOwnRun(await runFillerIds(instance, assigneeLinks.map((l) => l.userId)), user);
-        await assertCoordinatorRunReviewer(instance.id, user);
 
         if (input.action === "REJECT" && !input.reason) throw AppError.badRequest("Say why the photo is rejected.");
 

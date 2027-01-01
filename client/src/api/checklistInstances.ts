@@ -372,7 +372,8 @@ export type AuditBoardEntry = AuditCounts & { definitionId: string; storeId: str
 
 export type ApprovalResponseStatus = 'pending' | 'approved' | 'sent_back' | 'missed';
 
-export type ApprovalCounts = { total: number; pending: number; approved: number; sentBack: number };
+/** `pending` waits for this viewer, `withOthers` for someone else, such as the department head. */
+export type ApprovalCounts = { total: number; pending: number; withOthers: number; approved: number; sentBack: number };
 
 /** `missed` is not in the total, since nothing came in. Only Admin and PC are told. */
 export type ResponseCounts = ApprovalCounts & { missed: number };
@@ -707,10 +708,6 @@ export const checklistInstanceApi = {
     apiFetch<ApiResponse<ChecklistInstance[]> & { meta: ChecklistInstancePage }>(
       `/checklist-instances/pending-verification${buildQuery(paging)}`,
     ).then(r => ({ ...r, data: normalizeInstances(r.data) })),
-
-  /** For a PC: the ones department heads have left waiting too long, to watch and not to decide. */
-  getLateWithHead: () =>
-    apiFetch<ApiResponse<ChecklistInstance[]>>('/checklist-instances/late-with-head').then((r) => normalizeInstances(r.data)),
 
   getApprovalBoard: (days: number) =>
     apiFetch<ApiResponse<ApprovalBoardEntry[]>>(`/checklist-instances/approvals/checklists${buildQuery({ days })}`).then((r) => r.data),

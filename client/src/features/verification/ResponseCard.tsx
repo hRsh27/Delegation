@@ -1,11 +1,11 @@
 import { memo } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { formatDateTime } from '../checklist/checklistDisplay';
 import { filledByText, standInOf } from '../checklist/standIn';
 import type { ResponseState } from './responseState';
 import { scoreOf } from './runFacts';
 import { ScoreRing } from './ScoreRing';
+import { sentTime } from './sentTime';
 import { StateTag } from './StateTag';
 import { groupOf, type ChecklistRow } from './verificationModel';
 
@@ -33,7 +33,7 @@ export const ResponseCard = memo(function ResponseCard({ row, heading, state, on
           {heading}
         </button>
         <span className={cn('truncate t-meta', standInOf(instance) ? 'font-semibold text-vivid-purple-text' : 'text-text-muted')}>{filledByText(instance, assigneeNames)}</span>
-        {instance.submittedAt && <span className="truncate t-meta tabular-nums text-text-muted">Sent {formatDateTime(instance.submittedAt)}</span>}
+        {instance.submittedAt && <span className="truncate t-meta tabular-nums text-text-muted">Sent {sentTime(instance.submittedAt)}</span>}
         <span className="flex min-w-0 items-center gap-2 pt-1">
           <StateTag state={state} />
           {decidedBy && <span className="truncate t-meta font-display text-text-muted">by {decidedBy}</span>}

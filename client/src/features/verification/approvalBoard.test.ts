@@ -3,7 +3,7 @@ import type { ApprovalBoardEntry } from '../../api/checklistInstances';
 import { boardGroups, countsAfter, nextRange, rangeFrom, responsesPath } from './approvalBoard';
 
 const entry = (name: string, pending: number, storeName = 'Rohru'): ApprovalBoardEntry => ({
-  definitionId: name, storeId: storeName, name, storeName, latestDay: '2026-12-26T00:00:00.000Z', lastSentAt: '2026-12-26T09:00:00.000Z', total: 30, pending, approved: 30 - pending, sentBack: 0,
+  definitionId: name, storeId: storeName, name, storeName, latestDay: '2026-12-26T00:00:00.000Z', lastSentAt: '2026-12-26T09:00:00.000Z', total: 30, pending, withOthers: 0, approved: 30 - pending, sentBack: 0,
 });
 
 const ENTRIES = [entry('Shutter closing', 0), entry('Cash tally', 1), entry('Shutter opening', 4), entry('Audit', 0, 'Shimla')];
@@ -13,6 +13,10 @@ const names = (...args: Parameters<typeof boardGroups>) => boardGroups(...args).
 describe('boardGroups', () => {
   it('puts what still waits first and the rest by name', () => {
     expect(names(ENTRIES)).toEqual(['Shutter opening', 'Cash tally', 'Audit', 'Shutter closing']);
+  });
+
+  it('puts what waits for someone else before what is all done', () => {
+    expect(names([...ENTRIES, { ...entry('Vault', 0), withOthers: 1 }])).toEqual(['Shutter opening', 'Cash tally', 'Vault', 'Audit', 'Shutter closing']);
   });
 
   it('finds a checklist by its name or its store', () => {
@@ -37,7 +41,7 @@ describe('boardGroups', () => {
 
 describe('countsAfter', () => {
   it('moves each decision out of pending into its new status', () => {
-    expect(countsAfter({ total: 6, pending: 3, approved: 2, sentBack: 1 }, ['approved', 'sent_back'])).toEqual({ total: 6, pending: 1, approved: 3, sentBack: 2 });
+    expect(countsAfter({ total: 7, pending: 3, withOthers: 1, approved: 2, sentBack: 1 }, ['approved', 'sent_back'])).toEqual({ total: 7, pending: 1, withOthers: 1, approved: 3, sentBack: 2 });
   });
 });
 

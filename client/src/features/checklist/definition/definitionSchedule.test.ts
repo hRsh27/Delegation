@@ -37,7 +37,7 @@ describe('noRunReason', () => {
 
   it('says one with no fixed day runs this week or month', () => {
     expect(reason({ recurrence: 'WEEKLY', staysOpen: true })).toBe("This week's run shows within the hour.");
-    expect(reason({ recurrence: 'MONTHLY', staysOpen: true, startDate: '2027-01-05T00:00:00.000Z' })).toMatch(/^It starts on 5 Jan \d+\.$/);
+    expect(reason({ recurrence: 'MONTHLY', staysOpen: true, startDate: '2027-01-05T00:00:00.000Z' })).toMatch(/^It starts on 5 Jan( \d+)?\.$/);
   });
 
   it('says why a daily checklist is quiet', () => {

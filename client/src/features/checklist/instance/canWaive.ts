@@ -8,7 +8,6 @@ const isHead = (user: NonNullable<Viewer>) => user.role === 'MANAGER' || user.ro
 export const canWaiveRun = (user: Viewer, instance: WaivableRun): boolean => {
   if (!user) return false;
   if (instance.assigneeIds.includes(user.id)) return false;
-  if (user.role === 'PC' && instance.coordinatorRun) return false;
   if (user.role === 'ADMIN' || user.role === 'PC') return true;
   return isHead(user) && instance.reviewerIds.includes(user.id)
     && (instance.verificationStatus === 'PENDING_APPROVAL' || instance.verificationStatus === 'REJECTED');

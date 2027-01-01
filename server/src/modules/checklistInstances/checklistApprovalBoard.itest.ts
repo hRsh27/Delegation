@@ -19,6 +19,7 @@ const run = { waiting: createId(), oldWaiting: createId(), approved: createId(),
 let admin: AccessTokenPayload
 let head: AccessTokenPayload
 let person: AccessTokenPayload
+let pc: AccessTokenPayload
 let userIds: string[] = []
 
 type Status = "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "NOT_SUBMITTED"
@@ -36,14 +37,15 @@ const mineOf = async (user: AccessTokenPayload, days = 30) => (await approvalBoa
 beforeAll(async () => {
     assertThrowawayDatabase()
     await settingsService.init()
-    const created = await createTestUsers(["ADMIN", "MANAGER", "USER", "SENIOR"])
-    const [adminRow, headRow, seller, accountant] = created
+    const created = await createTestUsers(["ADMIN", "MANAGER", "USER", "SENIOR", "PC"])
+    const [adminRow, headRow, seller, accountant, pcRow] = created
     userIds = created.map((u) => u.id)
     await db.insert(stores).values({ id: storeId, name: `Board ${storeId}` })
     await db.insert(departments).values([sales, accounts].map((id) => ({ id, name: `Board ${id}`, shortName: id, storeId })))
     for (const [id, departmentId] of [[headRow!.id, sales], [seller!.id, sales], [accountant!.id, accounts]] as const) await db.update(users).set({ departmentId }).where(eq(users.id, id))
     admin = { sub: adminRow!.id, role: "ADMIN" }
     head = { sub: headRow!.id, role: "MANAGER", departmentId: sales }
+    pc = { sub: pcRow!.id, role: "PC" }
     person = { sub: seller!.id, role: "USER", departmentId: sales }
 
     await db.insert(checklistDefinitions).values({ id: definitionId, name: "Shutter opening", recurrence: "DAILY", startDate: new Date(), createdBy: admin.sub })
@@ -77,7 +79,11 @@ describe("approval board", () => {
     })
 
     it("shows a department head only their own people's runs, and calls only their own turn pending", async () => {
-        expect(await mineOf(head)).toMatchObject([{ total: 5, pending: 2, approved: 1, sentBack: 1 }])
+        expect(await mineOf(head)).toMatchObject([{ total: 5, pending: 2, withOthers: 1, approved: 1, sentBack: 1 }])
+    })
+
+    it("shows a PC exactly what it shows an admin", async () => {
+        expect(await mineOf(pc)).toEqual(await mineOf(admin))
     })
 
     it("shows nothing to someone who approves nothing", async () => {
@@ -89,6 +95,16 @@ describe("approval board", () => {
 })
 
 describe("approval responses", () => {
+    it("lets a PC decide everything that waits, whoever it waits for", async () => {
+        const { data } = await approvalResponses(pc, definitionId, { storeId, days: 30, status: "pending" })
+        expect(data.map((r) => [r.id, r.canDecide])).toEqual([[run.waiting, true], [run.withPc, true], [run.oldWaiting, true]])
+    })
+
+    it("lists what waits for the PC as pending for a head, without letting them decide it", async () => {
+        const { data } = await approvalResponses(head, definitionId, { storeId, days: 30, status: "pending" })
+        expect(data.map((r) => [r.id, r.canDecide])).toEqual([[run.waiting, true], [run.withPc, false], [run.oldWaiting, true]])
+    })
+
     it("lists one checklist latest date first and says which ones this person can decide", async () => {
         const { data, meta } = await approvalResponses(head, definitionId, { storeId, days: 30 })
         expect(data.map((r) => [r.id, r.canDecide])).toEqual([[run.waiting, true], [run.withPc, false], [run.approved, false], [run.sentBack, false], [run.oldWaiting, true]])

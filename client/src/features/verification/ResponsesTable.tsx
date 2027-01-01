@@ -5,12 +5,13 @@ import { NUM_CLASS, TABLE_FRAME_CLASS, TD_CLASS, TD_STICKY_CLASS, TH_CLASS, TH_C
 import { HodLateLine } from '../../components';
 import { haptic } from '../../lib/haptics';
 import { useSharedNow } from '../../lib/useSharedNow';
-import { complianceToneClass, formatDateTime } from '../checklist/checklistDisplay';
+import { complianceToneClass } from '../checklist/checklistDisplay';
 import { filledByText, standInOf } from '../checklist/standIn';
 import { FULL_DATE, parseAt } from './decisionDisplay';
 import type { ResponseState } from './responseState';
 import { issueLabel, scoreOf } from './runFacts';
 import { StateTag } from './StateTag';
+import { sentTime } from './sentTime';
 import { hodWaitOfRow, type ChecklistRow } from './verificationModel';
 
 const ICON_BUTTON = 'flex size-9 pointer-coarse:size-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary-500/40';
@@ -69,7 +70,7 @@ export const ResponsesTable = memo(function ResponsesTable({ name, storeName, li
                 <td className={cn(TD_CLASS, 'whitespace-nowrap')}>{storeName}</td>
                 <td className={cn(TD_CLASS, 'whitespace-nowrap font-display font-semibold text-text')}>{heading}</td>
                 <td className={cn(TD_CLASS, 'whitespace-nowrap', standInOf(instance) && 'font-semibold text-vivid-purple-text')}>{filledByText(instance, assigneeNames)}</td>
-                <td className={cn(TD_CLASS, 'whitespace-nowrap tabular-nums')}>{instance.submittedAt ? formatDateTime(instance.submittedAt) : '–'}</td>
+                <td className={cn(TD_CLASS, 'whitespace-nowrap tabular-nums')}>{instance.submittedAt ? sentTime(instance.submittedAt) : '–'}</td>
                 <td className={cn(TD_CLASS, NUM_CLASS, 'font-display font-bold', complianceToneClass(score))}>{score}%</td>
                 <td className={cn(TD_CLASS, 'whitespace-nowrap', issue ? 'text-text' : 'text-text-muted')}>{issue ?? 'None'}</td>
                 <td className={TD_CLASS}>
