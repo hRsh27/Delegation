@@ -1,13 +1,14 @@
 import { memo } from 'react';
 import { activateOnKey } from '../../../components/dataTable';
 import {
-  DeclinedNote, TatText, WORK_CARD_CLASS, WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS,
+  DeclinedNote, HoldReasonLine, TatText, WORK_CARD_CLASS, WORK_CARD_TITLE_CLASS, WORK_CODE_CLASS, WORK_META_CLASS,
 } from '../../../components/workCard';
 import { getChecklistProgress } from '../../../lib/checklistProgress';
 import { formatDayMonth } from '../../../lib/dateFormat';
 import { useSharedNow } from '../../../lib/useSharedNow';
 import { isClaimable } from '../claim/ticketClaim';
 import { usePrefetchTicket } from '../hook';
+import { ticketHoldOf } from '../detail/ticketStatusModel';
 import { ticketCategoryText, ticketCode, ticketTat } from '../ticketDisplay';
 import { TicketFlowChips } from '../TicketFlowChips';
 import { TicketCardClaim, TicketCardClaimChips, TicketCardPriority, TicketCardStatus, TicketCardTags } from './TicketCardParts';
@@ -50,6 +51,7 @@ const TicketListCardComponent = ({ ticket, onOpen, departmentName, hideAssignee 
 
       <span data-view-key={ticket.id} className={WORK_CARD_TITLE_CLASS}>{ticket.title}</span>
       {meta && <span className={WORK_META_CLASS} title={meta}>{meta}</span>}
+      <HoldReasonLine reason={ticketHoldOf(ticket)?.remark} />
       {ticket.declinedAt && ticket.declineReason && <DeclinedNote reason={ticket.declineReason} by={ticket.decliner?.firstName} oneLine />}
 
       <div className="flex min-w-0 flex-wrap items-center gap-2 pt-1">

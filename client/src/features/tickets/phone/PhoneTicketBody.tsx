@@ -3,7 +3,7 @@ import type { Ticket, TicketStatus } from '../../../api/ticket';
 import { CodeChip } from '../../../components/codeChip';
 import { ItemScoreCard } from '../../../components/itemScoreCard/ItemScoreCard';
 import { ticketScore } from '../../../lib/itemScore';
-import { ProgressUpdatesPanel } from '../detail/ProgressUpdatesPanel';
+import { TicketRemarks } from '../detail/TicketRemarks';
 import { ticketHandInOf } from '../detail/ticketStatusModel';
 import { TicketStatusHistory } from '../detail/TicketStatusHistory';
 import { ticketCode } from '../ticketDisplay';
@@ -20,7 +20,8 @@ interface PhoneTicketBodyProps {
   userId?: string;
   isVerifier: boolean;
   needsMyDecision: boolean;
-  canPostUpdates: boolean;
+  /** This person is doing the work right now. */
+  isWorking: boolean;
   teamName?: string;
   storeName?: string;
   categoryLine: string;
@@ -33,7 +34,7 @@ interface PhoneTicketBodyProps {
 
 /** A ticket read on a phone: full-width white sections on the page, one under the other. */
 export const PhoneTicketBody = ({
-  ticket, userId, isVerifier, needsMyDecision, canPostUpdates, teamName, storeName, categoryLine, nameOf, onMove, onPreview, photos,
+  ticket, userId, isVerifier, needsMyDecision, isWorking, teamName, storeName, categoryLine, nameOf, onMove, onPreview, photos,
 }: PhoneTicketBodyProps) => {
   const running = !ticket.declinedAt && !ticket.awaitingHeadApproval;
   const working = running && ticket.status === 'IN_PROGRESS';
@@ -45,12 +46,12 @@ export const PhoneTicketBody = ({
 
       {ticket.checklists?.map((checklist) => <PhoneTicketChecklist key={checklist.id} checklist={checklist} ticketId={ticket.id} assigneeId={ticket.assigneeId} />)}
 
-      {working && <div className={SECTION_CLASS}><ProgressUpdatesPanel ticket={ticket} canPost={canPostUpdates} onPreview={onPreview} viewerId={userId} /></div>}
+      <div className={SECTION_CLASS}><TicketRemarks ticket={ticket} isWorking={isWorking} inProgress={working} onPreview={onPreview} /></div>
 
       {photos && <div className={SECTION_CLASS}>{photos}</div>}
 
       <div className={SECTION_CLASS}>
-        <TicketStatusHistory phone viewerId={userId} ticket={ticket} departmentName={teamName} hideWorkUpdates={working} handInId={ticketHandInOf(ticket)?.id} onPreview={onPreview} />
+        <TicketStatusHistory phone viewerId={userId} ticket={ticket} departmentName={teamName} handInId={ticketHandInOf(ticket)?.id} onPreview={onPreview} />
       </div>
 
       <section aria-label="Ticket details" className="bg-surface pl-4">

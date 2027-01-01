@@ -42,7 +42,7 @@ import { formatClock12, formatDayMonthYear } from '../../lib/dateFormat';
 import { categoryIconOf } from '../../lib/labelIcons';
 import { hoursUntil, PRIORITY_CONFIG } from './ticketDisplay';
 import { TaskDescriptionField } from '../tasks/TaskDescriptionField';
-import { StagedFileChips } from '../tasks/StagedFileChips';
+import { StagedFileChips } from '../../components/attachmentGrid';
 import { useAuth } from '../../context/AuthContext';
 import { clearKept, readKept, writeKept } from '../../lib/keptForm';
 import { OWN_SCOPE_ROLES } from '../../api/auth';

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
+import { HoldReasonLine } from '../../../components/workCard';
 import { useAuth } from '../../../context/AuthContext';
 import { getTaskChecklistProgress } from '../../../lib/checklistProgress';
 import { useSharedNow } from '../../../lib/useSharedNow';
@@ -37,7 +38,12 @@ const Row = ({ task, now, userId, nameOf, isNew, action, onOpen, onAct }: RowPro
       avatar={<PhoneAvatar name={people.names[0]} status={status} />}
       onOpen={() => onOpen(task)}
       action={action && { label: TURN_LABEL[action], onClick: () => onAct(task, action) }}
-      extra={<TaskNewsChip task={task} className="self-start" />}
+      extra={(
+        <>
+          {task.status === 'on_hold' && <HoldReasonLine reason={task.holdReason} />}
+          <TaskNewsChip task={task} className="self-start" />
+        </>
+      )}
     >
       <span className="flex min-w-0 gap-1">
         <span className="sr-only">{status.label}.</span>

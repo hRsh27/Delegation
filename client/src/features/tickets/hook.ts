@@ -151,9 +151,17 @@ export const useTicketProgressMutation = (ticketId: string) =>
       ticketApi.addStatusUpdate(ticketId, { status: 'IN_PROGRESS', ...payload }).then(r => r.data),
     setDetailData: (updated) => ({ key: KEYS.detail(updated.id), data: updated }),
     invalidateKeys: [['tickets']],
-    successMessage: 'Update posted. The person who raised it can see it.',
+    successMessage: null,
     retryable: true,
-    errorFallback: "Couldn't post the update. Try again.",
+    errorFallback: "Couldn't send the remark. Try again.",
+  });
+
+export const useAddTicketRemarkMutation = (ticketId: string) =>
+  useEntityMutation({
+    mutationFn: (body: string) => ticketApi.addComment(ticketId, body).then(r => r.data),
+    invalidateKeys: [KEYS.detail(ticketId)],
+    successMessage: null,
+    errorFallback: "Couldn't send the remark. Try again.",
   });
 
 export const useTicketStatusMoveMutation = (options?: { silent?: boolean }) =>

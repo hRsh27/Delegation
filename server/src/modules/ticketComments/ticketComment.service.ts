@@ -39,7 +39,11 @@ export const ticketCommentService = {
             storeId: ticket.storeId ?? null,
         }, ticket)
 
-        await notifySafely(() => notificationService.notifyCommentAdded({ _id: ticketId, title: ticket.title, participantIds: [ticket.assigneeId, ticket.userId] }, "TICKET", user.sub))
+        await notifySafely(() => notificationService.notifyCommentAdded({
+            _id: ticketId,
+            title: ticket.title,
+            participantIds: [ticket.assigneeId, ticket.userId, ...ticket.comments.map((c) => c.authorId)],
+        }, "TICKET", user.sub, input.body))
 
         return populated
     },

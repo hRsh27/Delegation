@@ -1,4 +1,6 @@
 import { FileText, FileSpreadsheet, FileVideo, File as FileIcon, type LucideIcon } from 'lucide-react';
+import { UPLOADS_BASE } from '../../lib/uploadsBase';
+import type { TaskAttachment } from '../../api/task';
 
 export const ACCEPTED_ATTACHMENT_TYPES = '.pdf,.csv,image/*,video/*';
 
@@ -24,3 +26,8 @@ export const formatFileSize = (bytes: number): string => {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
+
+/** A saved file, as the shared grid of photos and files shows it. */
+export const taskFileItem = ({ id, url, mimeType, originalFilename, sizeBytes }: TaskAttachment) => ({
+  id, mimeType, sizeBytes, name: originalFilename, url: `${UPLOADS_BASE}${url}`,
+});

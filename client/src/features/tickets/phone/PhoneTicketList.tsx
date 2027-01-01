@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Hand } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PriorityChip } from '../../../components/priorityChip';
+import { HoldReasonLine } from '../../../components/workCard';
 import { useAuth } from '../../../context/AuthContext';
 import { haptic } from '../../../lib/haptics';
 import { useSharedNow } from '../../../lib/useSharedNow';
@@ -10,6 +11,7 @@ import { useApprovers } from '../../checklist/useApprovalCover';
 import { flushMove, useHeldStatuses, withHeldStatus } from '../../tasks/heldMoves';
 import { PhoneAvatar } from '../../tasks/phone/PhoneAvatar';
 import { PhoneListRow, PhoneListSection } from '../../tasks/phone/PhoneListRow';
+import { ticketHoldOf } from '../detail/ticketStatusModel';
 import { useClaimTicketMutation } from '../hook';
 import { PRIORITY_CONFIG } from '../ticketDisplay';
 import { TICKET_TURN_LABEL, groupTicketsByTurn, groupTicketsToClaim, type TicketRow, type TicketTurn } from '../ticketTurn';
@@ -38,6 +40,7 @@ const Row = ({ ticket, action, now, userId, nameOf, teamName, onOpen, onAct }: R
       title={ticket.title}
       avatar={<PhoneAvatar name={line.face} icon={Hand} status={status} />}
       onOpen={() => onOpen(ticket)}
+      extra={<HoldReasonLine reason={ticketHoldOf(ticket)?.remark} />}
       action={action ? { label: TICKET_TURN_LABEL[action], onClick: () => onAct(ticket, action) } : undefined}
     >
       <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">

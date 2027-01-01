@@ -1,9 +1,9 @@
 import type { Ticket } from '../../../api/ticket';
-import { roughSpan } from '../../../lib/duration';
-import { useSharedNow } from '../../../lib/useSharedNow';
+import { HoldNote } from '../../../components/remarks';
 import { PhoneNote } from '../../tasks/phone/PhoneNote';
 import { tatText, wholeHours } from '../claim/ticketClaim';
 import { TicketApprovalTrail } from '../detail/TicketApprovalTrail';
+import { ticketHoldOf } from '../detail/ticketStatusModel';
 import { TicketHandIn } from '../detail/TicketHandIn';
 
 interface PhoneTicketNotesProps {
@@ -29,25 +29,15 @@ const HeadNote = ({ ticket, teamName, needsMyDecision }: Omit<PhoneTicketNotesPr
   );
 };
 
-const HoldNote = ({ ticket }: { ticket: Ticket }) => {
-  const now = useSharedNow();
-  const since = ticket.statusUpdates?.find((u) => u.toStatus === 'ON_HOLD');
-  const reason = since?.remark.trim().replace(/[.\s]+$/, '');
-  return (
-    <PhoneNote title={since ? `On hold for ${roughSpan(now - new Date(since.createdAt).getTime())}` : 'On hold'}>
-      {reason && `${reason}. `}{ticket.tatDueAt && 'The due time keeps running.'}
-    </PhoneNote>
-  );
-};
-
 /** Decisions and notes on it, the newest matter first. */
 export const PhoneTicketNotes = ({ ticket, onPreview, ...head }: PhoneTicketNotesProps) => {
   if (ticket.declinedAt) return <PhoneNote danger title={`${ticket.decliner?.firstName ?? 'The head'} declined this`}>{ticket.declineReason}</PhoneNote>;
   if (ticket.awaitingHeadApproval) return <HeadNote ticket={ticket} {...head} />;
+  const hold = ticketHoldOf(ticket);
   const finished = ticket.status === 'PENDING_APPROVAL' || ticket.status === 'CLOSED';
   return (
     <>
-      {ticket.status === 'ON_HOLD' && <HoldNote ticket={ticket} />}
+      {ticket.status === 'ON_HOLD' && <HoldNote since={hold?.createdAt} by={hold?.changedByUser?.firstName} reason={hold?.remark} />}
       {!finished && ticket.verificationNote && <PhoneNote danger title="Sent back for changes">{ticket.verificationNote}</PhoneNote>}
       <TicketHandIn ticket={ticket} onPreview={onPreview} />
       <TicketApprovalTrail ticket={ticket} />

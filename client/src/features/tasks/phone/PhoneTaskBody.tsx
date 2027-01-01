@@ -22,8 +22,9 @@ interface PhoneTaskBodyProps {
   isVerifier: boolean;
   nameOf: (id: string | null | undefined) => string | undefined;
   onMove?: (status: Task['status']) => void;
-  /** Decisions and notes on it: the head's answer, sent back, handed in, approved. */
+  /** Decisions and notes on it: the head's answer, why it is on hold, sent back, handed in, approved. */
   notes: ReactNode;
+  remarks: ReactNode;
   files: ReactNode;
   hasFiles: boolean;
   /** The files are already among the notes. */
@@ -32,7 +33,7 @@ interface PhoneTaskBodyProps {
 
 /** A delegation read on a phone: full-width white sections on the page, one under the other. */
 export const PhoneTaskBody = ({
-  task, departmentName, currentUserId, needsMyDecision, frontLine, isVerifier, nameOf, onMove, notes, files, hasFiles, filesFirst,
+  task, departmentName, currentUserId, needsMyDecision, frontLine, isVerifier, nameOf, onMove, notes, remarks, files, hasFiles, filesFirst,
 }: PhoneTaskBodyProps) => {
   const canDelete = useAuth().user?.role === 'ADMIN';
   const scored = !task.declinedAt && !task.awaitingHeadApproval && task.status !== 'draft';
@@ -41,6 +42,10 @@ export const PhoneTaskBody = ({
       <PhoneTaskSummary task={task} currentUserId={currentUserId} needsMyDecision={needsMyDecision} frontLine={frontLine} nameOf={nameOf} onMove={onMove} />
 
       <div className={SECTION_CLASS}>{notes}</div>
+
+      {hasFiles && !filesFirst && <div className={SECTION_CLASS}>{files}</div>}
+
+      <div className={SECTION_CLASS}>{remarks}</div>
 
       {task.checklists?.map((checklist) => (
         <PhoneTaskChecklist
@@ -53,8 +58,6 @@ export const PhoneTaskBody = ({
           workerIds={taskAssigneeIds(task)}
         />
       ))}
-
-      {hasFiles && !filesFirst && <div className={SECTION_CLASS}>{files}</div>}
 
       <section aria-label="Delegation details" className="bg-surface pl-4">
         <PhoneTaskFacts task={task} departmentName={departmentName} currentUserId={currentUserId} nameOf={nameOf} />

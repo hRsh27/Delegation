@@ -316,11 +316,8 @@ export const notifyTicketClaimReminder = async (ticket: { _id: string; title: st
 }
 
 export const notifyTicketOnHold = async (entity: VerifiableEntity, remark: string, actorId: string, kind: 'TICKET' | 'TASK' = 'TICKET') => {
-  const recipientIds: string[] = [];
-  if (entity.assigneeId && entity.assigneeId.toString() !== actorId) recipientIds.push(entity.assigneeId.toString());
-  if (entity.userId && entity.userId.toString() !== actorId && entity.userId.toString() !== entity.assigneeId?.toString()) {
-    recipientIds.push(entity.userId.toString());
-  }
+  const recipientIds = [...new Set([entity.assigneeId, entity.userId, ...(entity.additionalAssigneeIds ?? [])])]
+    .filter((id): id is string => !!id && id !== actorId);
   if (!recipientIds.length) return [];
 
   const idField = kind === 'TICKET' ? { ticketId: entity._id.toString() } : { taskId: entity._id.toString() };
