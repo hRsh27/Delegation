@@ -7,7 +7,7 @@ import { db } from "../config/db.js"
 import { env } from "../config/env.js"
 import { auditLogs, departments, notifications, refreshTokens, stores, users, type Role } from "../db/schema/core.js"
 import { checklistDefinitions } from "../db/schema/checklistDefinition.js"
-import { checklistInstanceItems, checklistInstances } from "../db/schema/checklistInstance.js"
+import { checklistInstanceHeadAlarms, checklistInstanceItems, checklistInstances } from "../db/schema/checklistInstance.js"
 import { hashPassword } from "../utils/password.js"
 import { orgLocalDate } from "../modules/checklistInstances/checklistReportRange.js"
 import { alarmClock, ringDueAlarms } from "../modules/checklistInstances/checklistAlarm.js"
@@ -43,8 +43,8 @@ const tokens = {} as Record<Who, string>
 const definitionIds: string[] = []
 
 const as = (who: Who) => {
-    const call = (method: "get" | "post" | "patch" | "put", path: string) => request(app)[method](path).set("Authorization", `Bearer ${tokens[who]}`)
-    return { get: (path: string) => call("get", path), post: (path: string) => call("post", path), patch: (path: string) => call("patch", path), put: (path: string) => call("put", path) }
+    const call = (method: "get" | "post" | "patch" | "put" | "delete", path: string) => request(app)[method](path).set("Authorization", `Bearer ${tokens[who]}`)
+    return { get: (path: string) => call("get", path), post: (path: string) => call("post", path), patch: (path: string) => call("patch", path), put: (path: string) => call("put", path), delete: (path: string) => call("delete", path) }
 }
 
 const body = (dueKey: string, extra: Record<string, unknown> = {}) => ({
@@ -207,6 +207,14 @@ describe("critical checklists: a department head completes what their team misse
         expect((await alarmsFor("head")).find((a) => a.instanceId === run.id)?.snoozedUntil).toBeTruthy()
         expect((await alarmsFor("senior")).find((a) => a.instanceId === run.id)?.snoozedUntil).toBeNull()
         expect((await as("otherHead").post(`/checklist-instances/${run.id}/alarm/snooze`).send({ choice: "2h" })).status).toBe(403)
+
+        // Snoozed past a set time, it still shows as snoozed, and taking the snooze back rings it without a new notice.
+        await db.update(checklistInstanceHeadAlarms).set({ rungAt: new Date(latestAlarmSlot(Date.now(), alarmClock()) - DAY_MS) })
+            .where(and(eq(checklistInstanceHeadAlarms.instanceId, run.id), eq(checklistInstanceHeadAlarms.userId, people.head.id)))
+        expect((await alarmsFor("head")).find((a) => a.instanceId === run.id)?.snoozedUntil).toBeTruthy()
+        expect((await as("otherHead").delete(`/checklist-instances/${run.id}/alarm/snooze`)).status).toBe(403)
+        expect((await as("head").delete(`/checklist-instances/${run.id}/alarm/snooze`)).status).toBe(200)
+        expect((await alarmsFor("head")).find((a) => a.instanceId === run.id)).toMatchObject({ snoozedUntil: null })
 
         await ringDueAlarms(new Date(ringAt.getTime() + 60_000))
         expect(await noticesTo("head")).toHaveLength(1)

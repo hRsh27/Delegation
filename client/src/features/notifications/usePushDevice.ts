@@ -77,6 +77,8 @@ export const usePushDevice = () => {
     busy,
     supported,
     configured,
+    /** The switch can be turned: this device can show alerts and the server can send them. */
+    canChange: supported && configured && !busy,
     canOffer: onDevice === false && supported && !device?.blocked && configured,
     toggle,
   };

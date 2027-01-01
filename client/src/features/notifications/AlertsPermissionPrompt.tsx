@@ -1,20 +1,16 @@
 import { useEffect, useState } from 'react';
-import { AlarmClock, Volume2 } from 'lucide-react';
+import { AlarmClock } from 'lucide-react';
 import { Button, Modal } from '../../components';
 import { useAuth } from '../../context/AuthContext';
-import { unlockAlarmTone } from '../checklist/instance/useAlarmTone';
+import { deviceWord } from '../../lib/deviceWord';
 import { unlockNotificationChime } from '../../lib/notificationChime';
-import { usePushDevice } from './usePushDevice';
+import { unlockAlarmTone } from '../checklist/instance/useAlarmTone';
 import { alertsPromptDismissed, dismissAlertsPrompt } from './alertsPromptDismiss';
+import { usePushDevice } from './usePushDevice';
 
 // Like a store app's first-run question: explain why first, and only then let the browser show its own Allow pop-up.
 // A browser shows that pop-up only once, so asking cold would waste it on a "Block".
 const SHOW_AFTER_MS = 1200;
-
-const POINTS = [
-  { icon: AlarmClock, text: 'Alarms when a checklist is due or about to close, even with the app closed.' },
-  { icon: Volume2, text: 'The KaryaOS tone rings while the app is open.' },
-];
 
 export const AlertsPermissionPrompt = () => {
   const { isPreviewing } = useAuth();
@@ -28,6 +24,7 @@ export const AlertsPermissionPrompt = () => {
   }, []);
 
   const open = ready && !skipped && !isPreviewing && push.canOffer;
+  const device = deviceWord();
 
   const notNow = () => {
     if (push.busy) return;
@@ -47,25 +44,19 @@ export const AlertsPermissionPrompt = () => {
       open={open}
       onClose={notNow}
       size="sm"
-      title="Allow alarms on this device?"
-      description="Tap Allow here, then Allow again on the next pop-up."
+      lead={(
+        <span className="flex size-16 items-center justify-center rounded-full bg-alarm-soon text-white" aria-hidden="true">
+          <AlarmClock className="size-8" />
+        </span>
+      )}
+      title={`Allow alarms on this ${device}?`}
+      description={`It rings when a checklist is due or about to close. Your ${device === 'computer' ? 'browser' : device} asks once more. ${device === 'computer' ? 'Click' : 'Tap'} Allow there too.`}
       footer={(
         <>
-<Button variant="outline" disabled={push.busy} onClick={notNow}>Not now</Button>
-<Button isLoading={push.busy} onClick={() => void allow()}>Allow</Button>
-</>
+          <Button variant="outline" disabled={push.busy} onClick={notNow}>Not now</Button>
+          <Button isLoading={push.busy} onClick={() => void allow()}>Allow</Button>
+        </>
       )}
-    >
-      <ul className="flex flex-col gap-3">
-        {POINTS.map(({ icon: Icon, text }) => (
-          <li key={text} className="flex items-start gap-3">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-500/10 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300" aria-hidden="true">
-              <Icon size={16} strokeWidth={2.25} />
-            </span>
-            <p className="min-w-0 pt-1 text-sm text-text-secondary">{text}</p>
-          </li>
-        ))}
-      </ul>
-    </Modal>
+    />
   );
 };

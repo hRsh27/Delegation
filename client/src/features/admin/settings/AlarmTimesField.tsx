@@ -1,6 +1,6 @@
 import { useController, useFormContext } from 'react-hook-form';
 import { AlertCircle, Plus } from 'lucide-react';
-import { Button } from '../../../components';
+import { FormActions, FormField, FormGroup } from '../../../components/form';
 import { TimePicker } from '../../../components/timePicker';
 import { MAX_ALARM_TIMES, type SettingsFields } from './schema';
 
@@ -21,22 +21,15 @@ export const AlarmTimesField = () => {
   const add = () => field.onChange([...times, SUGGESTED_TIMES.find((t) => !times.includes(t))!]);
 
   return (
-    <div role="group" aria-label="Checklist alarm times" className="flex flex-col gap-3">
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+    <div className="flex flex-col gap-2">
+      <FormGroup note={`Up to ${MAX_ALARM_TIMES} a day. Clear a time to remove it.`}>
         {times.map((time, index) => (
-          <li key={index}>
-            <TimePicker prefix={`Alarm ${index + 1}`} value={time} onChange={(next) => change(index, next)} />
-          </li>
+          <FormField key={index} label={`Alarm ${index + 1}`}>
+            <TimePicker label={`Alarm ${index + 1}`} value={time} onChange={(next) => change(index, next)} />
+          </FormField>
         ))}
-      </ul>
-
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Button type="button" variant="outline" size="sm" className="pointer-coarse:h-11" onClick={add} disabled={times.length >= MAX_ALARM_TIMES}>
-          <Plus aria-hidden />
-          Add a time
-        </Button>
-        <span className="t-meta text-text-muted">Up to {MAX_ALARM_TIMES} a day. Clear a time to remove it.</span>
-      </div>
+        <FormActions actions={[{ label: 'Add a time', icon: Plus, onClick: add, disabled: times.length >= MAX_ALARM_TIMES }]} />
+      </FormGroup>
       {message && <p role="alert" className="flex items-center gap-1.5 text-sm font-medium text-danger"><AlertCircle className="size-4 shrink-0" aria-hidden />{message}</p>}
     </div>
   );

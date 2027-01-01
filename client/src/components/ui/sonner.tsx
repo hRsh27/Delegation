@@ -7,6 +7,7 @@ import { useTheme } from "@/context/ThemeContext"
 import { useIsMobile } from "@/lib/useMediaQuery"
 
 const PHONE_OFFSET = {
+  top: "calc(0.5rem + env(safe-area-inset-top, 0px))",
   bottom: "calc(9.75rem + var(--nav-gap))",
   left: "0.75rem",
   right: "0.75rem",
@@ -37,7 +38,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       const target = e.target as HTMLElement
       if (!target.closest("[data-sonner-toast]")) {
         for (const t of toast.getToasts()) {
-          if (!("action" in t) || !t.action) toast.dismiss(t.id)
+          // One that waits for an answer stays: it has a button, or it is a card of its own.
+          if (!("action" in t) || (!t.action && !t.jsx)) toast.dismiss(t.id)
         }
       }
     }
@@ -50,6 +52,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme={theme}
       className="toaster group"
       closeButton={!isMobile}
+      expand={!isMobile}
       visibleToasts={isMobile ? 1 : 3}
       duration={2800}
       icons={ICONS}

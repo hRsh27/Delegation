@@ -58,6 +58,7 @@ checklistInstanceRouter.post("/:id/items/:itemId/raise-ticket", checklistInstanc
 checklistInstanceRouter.delete("/:id/items/:itemId/waive", checklistInstanceController.unwaiveItem)
 checklistInstanceRouter.post("/:id/complete-all", checklistInstanceController.completeAll)
 checklistInstanceRouter.post("/:id/alarm/snooze", checklistInstanceController.snoozeAlarm)
+checklistInstanceRouter.delete("/:id/alarm/snooze", checklistInstanceController.cancelSnooze)
 checklistInstanceRouter.patch("/:id/reopen-approval", requireRole("ADMIN", "PC"), checklistInstanceController.reopenApproval)
 
 export const checklistInstanceItemRouter = Router()

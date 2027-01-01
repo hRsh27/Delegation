@@ -14,6 +14,13 @@ const patchPages = (queryClient : QueryClient, patch : (n : Notification) => Not
     queryClient.setQueriesData<InfiniteData<Notification[], string | undefined>>({ queryKey : PAGE_KEY }, (old) =>
         old && { ...old, pages : old.pages.map((page) => page.map(patch)) });
 
+/** Every notification this device has loaded, once each: the newest list and the pages of the full one. */
+const loadedNotifications = (queryClient : QueryClient) => {
+    const pages = queryClient.getQueriesData<InfiniteData<Notification[], string | undefined>>({ queryKey : PAGE_KEY });
+    const all = [...(queryClient.getQueryData<Notification[]>(KEY) ?? []), ...pages.flatMap(([, data]) => data?.pages.flat() ?? [])];
+    return [...new Map(all.map((n) => [n.id, n])).values()];
+};
+
 export const useNotificationPages = (unreadOnly : boolean) => {
     const { token } = useAuth()
     return useInfiniteQuery({
@@ -51,7 +58,7 @@ export const useMarkNotificationReadMutation = () => {
             await queryClient.cancelQueries({ queryKey : KEY });
             const previous = queryClient.getQueryData<Notification[]>(KEY);
             const previousCount = queryClient.getQueryData<number>(COUNT_KEY);
-            const wasUnread = previous?.some((n) => n.id === id && !n.isRead) ?? false;
+            const wasUnread = loadedNotifications(queryClient).some((n) => n.id === id && !n.isRead);
             queryClient.setQueryData<Notification[]>(KEY, (old) => old?.map((n) => (n.id === id ? { ...n, isRead : true } : n)));
             patchPages(queryClient, (n) => (n.id === id ? { ...n, isRead : true } : n));
             if (wasUnread) queryClient.setQueryData<number>(COUNT_KEY, (c) => c === undefined ? c : Math.max(0, c - 1));
@@ -74,19 +81,21 @@ export const useMarkAllNotificationsReadMutation = () => {
             await queryClient.cancelQueries({ queryKey : KEY });
             const previous = queryClient.getQueryData<Notification[]>(KEY);
             const previousCount = queryClient.getQueryData<number>(COUNT_KEY);
+            const unreadIds = loadedNotifications(queryClient).filter((n) => !n.isRead).map((n) => n.id);
             queryClient.setQueryData<Notification[]>(KEY, (old) => old?.map((n) => ({ ...n, isRead : true })));
             patchPages(queryClient, (n) => ({ ...n, isRead : true }));
             queryClient.setQueryData<number>(COUNT_KEY, 0);
-            return { previous, previousCount };
+            return { previous, previousCount, unreadIds };
         },
         onSuccess : (_data, _vars, context) => {
-            const ids = (context?.previous ?? []).filter((n) => !n.isRead).map((n) => n.id);
+            const ids = context?.unreadIds ?? [];
             toast.success("Marked all as read", ids.length === 0 ? undefined : {
                 duration : 8000,
                 action : {
                     label : "Undo",
                     onClick : () => {
                         queryClient.setQueryData<Notification[]>(KEY, (old) => old?.map((n) => (ids.includes(n.id) ? { ...n, isRead : false } : n)));
+                        patchPages(queryClient, (n) => (ids.includes(n.id) ? { ...n, isRead : false } : n));
                         notificationApi.markUnread(ids)
                             .catch(() => toast.error("Couldn't undo that. Try again."))
                             .finally(() => queryClient.invalidateQueries({ queryKey : KEY }));

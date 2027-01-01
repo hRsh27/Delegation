@@ -166,6 +166,15 @@ const subscribeUnanswered = (cb: () => void) => {
   return () => unansweredListeners.delete(cb);
 };
 
+let alarmScreens = 0;
+/** Says that this page shows alarms on a screen of their own, for as long as it is up. */
+export const announceAlarmScreen = () => {
+  alarmScreens += 1;
+  return () => { alarmScreens -= 1; };
+};
+/** Whether an alarm that arrives now gets its own screen, so it needs no small popup as well. */
+export const hasAlarmScreen = () => alarmScreens > 0;
+
 /** Answers rings (Open, Snooze, Later): the alarm screen closes and the tone stops until the next ring. */
 export const answerAlarms = (ids: readonly string[]) => {
   const next = new Set(unanswered);

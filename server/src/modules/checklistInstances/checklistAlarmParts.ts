@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lt, lte, or, sql, type AnyColumn } from "drizzle-orm"
+import { and, eq, gt, gte, inArray, isNull, lt, lte, or, sql, type AnyColumn } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
 import { checklistInstanceItems, checklistInstances } from "../../db/schema/index.js"
@@ -43,6 +43,16 @@ export const ringIsDue = ({ rungAt, snoozedUntil }: RingColumns, now: Date) => {
     const inSlot = now.getTime() - slot.getTime() <= ALARM_SLOT_GRACE_MINUTES * MINUTE_MS
     const snoozeOver = and(lte(snoozedUntil, now), or(isNull(rungAt), sql`${rungAt} < ${snoozedUntil}`))
     return inSlot ? or(isNull(rungAt), lt(rungAt, slot), snoozeOver) : snoozeOver
+}
+
+/** Rung at the latest set time, or snoozed: a snooze may run past the next set time, and the person can still take it back. */
+export const onMyList = ({ rungAt, snoozedUntil }: RingColumns, now: Date) =>
+    or(gte(rungAt, new Date(latestAlarmSlot(now.getTime(), alarmClock()))), gt(snoozedUntil, now))
+
+/** The ring time of an alarm taken out of its snooze. It moves up to the latest set time only when it is older, or the alarm would drop off the list. */
+export const wakeNow = (rungAt: AnyColumn, now: Date) => {
+    const slot = new Date(latestAlarmSlot(now.getTime(), alarmClock()))
+    return sql`GREATEST(COALESCE(${rungAt}, ${sql.param(slot, rungAt)}), ${sql.param(slot, rungAt)})`
 }
 
 const DUE_DAY_FMT = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })

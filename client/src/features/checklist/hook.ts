@@ -1186,8 +1186,15 @@ export const useSnoozeAlarmMutation = () =>
   useEntityMutation({
     mutationFn: ({ id, choice }: { id: string; choice: AlarmSnoozeChoice }) => checklistInstanceApi.snoozeAlarm(id, choice),
     invalidateKeys: [CHECKLIST_ALARMS_KEY],
-    successMessage: 'Alarm snoozed',
     errorFallback: "Couldn't snooze the alarm. Try again.",
+    retryable: true,
+  });
+
+export const useCancelSnoozeMutation = () =>
+  useEntityMutation({
+    mutationFn: (id: string) => checklistInstanceApi.cancelSnooze(id),
+    invalidateKeys: [CHECKLIST_ALARMS_KEY],
+    errorFallback: "Couldn't undo the snooze. Try again.",
     retryable: true,
   });
 
