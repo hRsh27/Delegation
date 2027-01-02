@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { UserImportRow } from '../../../api/admin';
 import {
-  accessExceptions, alreadyInApp, byStore, designationGroups, guessDepartment, guessStore, guessStoreNamed, importSummary, nextAfter, pickedByAll, placeStatus, planRow, sectionOf,
+  accessExceptions, alreadyInApp, byStore, designationGroups, guessDepartment, guessStore, guessStoreNamed, importSummary, matchedGroups, nextAfter, pickedByAll, placeStatus, planRow, sectionOf,
   sharedDepartments, type NewPerson, type PlannedRow,
 } from './userImportPlan';
 
@@ -70,6 +70,24 @@ describe('guessDepartment, by who looks after the work', () => {
   });
 });
 
+describe('guessDepartment, for two names of one job', () => {
+  const both = (...departments: ReturnType<typeof dept>[]) => ['Security', 'Security Guard'].map((name) => guessDepartment(name, 'rohru', departments));
+  const sales = (...names: string[]) => dept('sales', 'Sales', 'rohru', ...names);
+  const admin = (...names: string[]) => dept('admin', 'Admin', 'rohru', ...names);
+
+  it('goes where the other name is listed already, in this store or another', () => {
+    expect(both(sales('Security'), admin())).toEqual(['sales', 'sales']);
+    expect(both(sales(), admin(), dept('sales-s', 'Sales', 'solan', 'Security'))).toEqual(['sales', 'sales']);
+  });
+  it('goes to the one that looks after the work when two departments list it', () => {
+    expect(both(sales('Security'), admin('Security Guard'))).toEqual(['admin', 'admin']);
+  });
+  it('does not take other work for the same job', () => {
+    expect(guessDepartment('Sales Manager', 'rohru', [sales(), admin('Manager')])).toBe('sales');
+    expect(guessDepartment('Security Guard', 'rohru', [sales('Housekeeping'), admin()])).toBe('admin');
+  });
+});
+
 describe('planRow', () => {
   const inApp = { ...person('a', 'Asha', 'Verma'), isActive: true, role: 'USER' as const, employeeId: 'EMP-0001' };
   const facts = (current: string | null = null) => ({ occupationOf: () => current, employeeIds: new Map([['EMP-0001', inApp]]) });
@@ -130,6 +148,15 @@ describe('designationGroups', () => {
 
   it('leaves out people who have a department already', () => {
     expect(designationGroups([place('GRE', 'x'), place('GRE')])).toMatchObject([{ occupation: 'GRE', count: 1 }]);
+  });
+});
+
+describe('matchedGroups', () => {
+  const place = (occupation: string, departmentId: string | null) => ({ occupation, storeId: 'rohru', departmentId });
+
+  it('shows each designation with the department it has, apart when they differ', () => {
+    expect(matchedGroups([place('GRE', 'desk'), place('Sales Executive', 'sales'), place('gre', 'desk'), place('GRE', 'sales'), place('Worker', null)]).map((g) => [g.occupation, g.count, g.departmentId]))
+      .toEqual([['GRE', 2, 'desk'], ['GRE', 1, 'sales'], ['Sales Executive', 1, 'sales']]);
   });
 });
 

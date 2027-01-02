@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Building2, CheckCircle2 } from 'lucide-react';
 import { Button, Combobox, SmoothRows, SmoothShow } from '../../../components';
+import { RowGroup } from '../../../components/form';
 import { ROW_GROUP_CLASS } from '../../../components/form/rowGroupClass';
 import { FIELD_RING, ImportCheck } from '../../../components/importDialog';
 import type { Department } from '../../../api/departments';
-import { DepartmentField } from '../../departments/DepartmentField';
+import { DepartmentField, DepartmentTile } from '../../departments/DepartmentField';
+import { departmentLabelBeside, departmentPath } from '../../departments/departmentOptions';
 import { AskRow, ImportFold, StepHead } from './UserImportParts';
 import { peopleCount } from './userDisplay';
-import { byStore, placeStatus, sharedDepartments, type DesignationGroup, type PlaceStatus } from './userImportPlan';
+import { byStore, placeStatus, sharedDepartments, type DesignationGroup, type MatchedGroup, type PlaceStatus } from './userImportPlan';
 
 export interface PlacedGroup extends DesignationGroup {
   department: string;
@@ -18,17 +20,19 @@ export interface PlacedGroup extends DesignationGroup {
 
 interface UserImportDepartmentsProps {
   groups: readonly PlacedGroup[];
+  /** Those with a department already, shown so it can be checked. */
+  matched: readonly MatchedGroup[];
   departments: readonly Department[];
   stores: readonly { id: string; name: string }[];
   onDepartment: (choices: readonly { key: string; departmentId: string }[]) => void;
-  /** Opens the new department form, for these designations. */
-  onCreate: (groups: readonly PlacedGroup[], onCreated: () => void) => void;
+  /** Opens the new department form with this name in it, for these designations. */
+  onCreate: (groups: readonly PlacedGroup[], name: string, onCreated: () => void) => void;
   /** The one the button at the bottom has just gone to. */
   asked: string | null;
 }
 
 /** A department for each designation: those without one first, the rest folded away. Several can be ticked and set together. */
-export const UserImportDepartments = ({ groups, departments, stores, onDepartment, onCreate, asked }: UserImportDepartmentsProps) => {
+export const UserImportDepartments = ({ groups, matched, departments, stores, onDepartment, onCreate, asked }: UserImportDepartmentsProps) => {
   const [tickedKeys, setTickedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const inStatus = (status: PlaceStatus) => groups.filter((g) => placeStatus(g) === status);
   const pending = inStatus('pending');
@@ -63,12 +67,24 @@ export const UserImportDepartments = ({ groups, departments, stores, onDepartmen
         }}
         departments={g.departments}
         noneLabel={g.occupation ? undefined : 'No department'}
-        onCreateNew={() => onCreate([g], () => tick([g.key], false))}
+        onCreateNew={(name) => onCreate([g], name, () => tick([g.key], false))}
         hideStore
         className={asked === g.key && !g.department ? FIELD_RING.fix : undefined}
       />
     </AskRow>
   );
+
+  const matchedRow = (g: MatchedGroup) => {
+    const department = departments.find((d) => d.id === g.departmentId);
+    return (
+      <AskRow title={g.occupation || 'No designation'} detail={peopleCount(g.count)}>
+        <span className="flex min-h-10 min-w-0 items-center gap-2">
+          <DepartmentTile name={department ? departmentPath(department) : null} size="sm" />
+          <span className="min-w-0 break-words t-card font-medium text-text">{department ? departmentLabelBeside(department, g.storeId) : 'No longer in the app'}</span>
+        </span>
+      </AskRow>
+    );
+  };
 
   const stored = (shown: readonly PlacedGroup[], toDo = false) => (
     <SmoothRows items={byStore(shown, stores)} rowKey={(s) => s.storeId} className="flex flex-col">
@@ -97,7 +113,7 @@ export const UserImportDepartments = ({ groups, departments, stores, onDepartmen
 
   return (
     <div className="flex flex-col gap-4">
-      <StepHead title="Choose departments" hint="One for each designation. Tick several to set them together." />
+      <StepHead title="Choose departments" hint={groups.length > 0 && 'One for each designation. Tick several to set them together.'} />
 
       <div className="sticky top-0 z-10 -mx-1 -my-2 bg-background px-1 empty:hidden">
         <SmoothShow show={ticked.length > 0}>
@@ -112,8 +128,10 @@ export const UserImportDepartments = ({ groups, departments, stores, onDepartmen
                 onChange={setForAll}
                 placeholder="Set their department"
                 options={shared.map(({ value, label }) => ({ value, label }))}
-                onCreateNew={() => onCreate(ticked, () => setTickedKeys(new Set()))}
-                createNewLabel="New department"
+                onCreateNew={(name) => onCreate(ticked, name, () => setTickedKeys(new Set()))}
+                createNewLabel="Create department"
+                searchable
+                searchPlaceholder="Search departments…"
               />
             </div>
           </div>
@@ -132,6 +150,16 @@ export const UserImportDepartments = ({ groups, departments, stores, onDepartmen
           <ImportFold title="Guessed by us" count={guessed.length} hint="Chosen from the name. Please check them." startOpen={startedDone}>{stored(guessed)}</ImportFold>
         )}
         {ready.length > 0 && <ImportFold title="Ready" count={ready.length}>{stored(ready)}</ImportFold>}
+        {matched.length > 0 && (
+          <ImportFold title="Already matched" count={matched.length} hint="Their department is in your file or in the app." startOpen={groups.length === 0}>
+            {byStore(matched, stores).map(({ storeId, name, groups: inStore }) => (
+              <section key={storeId} aria-label={name} className="flex flex-col gap-1.5 pb-4">
+                <h4 className="flex min-h-9 items-center t-card font-display font-bold text-text">{name}</h4>
+                <RowGroup className="pr-4">{inStore.map((g) => <Fragment key={g.key}>{matchedRow(g)}</Fragment>)}</RowGroup>
+              </section>
+            ))}
+          </ImportFold>
+        )}
       </div>
     </div>
   );

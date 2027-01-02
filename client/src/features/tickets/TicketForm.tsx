@@ -82,6 +82,11 @@ export const TicketForm = ({ onClose, defaultDueDate, draft, prefill }: TicketFo
   const deleteDraft = useDeleteDraftMutation('TICKET');
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState<'category' | 'department' | null>(null);
+  const [newDepartmentName, setNewDepartmentName] = useState('');
+  const createDepartment = (name: string) => {
+    setNewDepartmentName(name);
+    setCreating('department');
+  };
   const subcategoryRequired = useCallback(
     (id: string | undefined) => !!id && hasActiveSubcategory(categoryIndex.byId.get(id)),
     [categoryIndex],
@@ -564,7 +569,7 @@ Who is affected: `;
           value={departmentId ?? ''}
           onChange={v => setValue('departmentId', v, { shouldValidate: validateOnChange, shouldDirty: true })}
           departments={departments}
-          onCreateNew={isVerifier ? () => setCreating('department') : undefined}
+          onCreateNew={isVerifier ? createDepartment : undefined}
         />
       </FormField>
       {!ownScopeOnly && !!departmentId && (
@@ -603,6 +608,7 @@ Who is affected: `;
       {creating === 'department' && (
         <DepartmentForm
           nested
+          prefillName={newDepartmentName}
           onClose={() => setCreating(null)}
           onCreated={(created) => setValue('departmentId', created.id, { shouldValidate: true, shouldDirty: true })}
         />
@@ -652,7 +658,7 @@ Who is affected: `;
           value: departmentId ?? '',
           departments,
           onChange: (id) => setValue('departmentId', id, { shouldValidate: validateOnChange, shouldDirty: true }),
-          onCreateNew: isVerifier ? () => setCreating('department') : undefined,
+          onCreateNew: isVerifier ? () => createDepartment('') : undefined,
         }}
         person={ownScopeOnly ? null : { value: assigneeId ?? '', users: assignableUsers, isLoading: isLoadingAssignableUsers, onChange: pickPerson }}
         due={{ value: due, onChange: setDue, usual: auto ? (summaryTatHours ? hoursText(summaryTatHours) : 'Usual time') : undefined }}

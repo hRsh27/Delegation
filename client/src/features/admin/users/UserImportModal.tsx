@@ -21,7 +21,7 @@ import { fullName, peopleCount } from './userDisplay';
 import { ROLE_LABEL } from './userImportDisplay';
 import { IMPORT_COLUMNS, downloadPeopleSheet, downloadTemplate } from './userImportSheet';
 import {
-  NO_STORE, alreadyInApp, byStore, designationGroups, groupKeyOf, guessDepartment, guessStore, guessStoreNamed, importSummary, nextAfter, pickedByAll, placeStatus,
+  NO_STORE, alreadyInApp, byStore, designationGroups, groupKeyOf, guessDepartment, guessStore, guessStoreNamed, importSummary, matchedGroups, nextAfter, pickedByAll, placeStatus,
   planRow, storeNameOf, type LikelySame, type PlannedRow, type RowAction, type SignIn,
 } from './userImportPlan';
 
@@ -74,7 +74,7 @@ export const UserImportModal = ({ people, departments: savedDepartments, stores:
   const [newStores, setNewStores] = useState<readonly Store[]>([]);
   const [newDepartments, setNewDepartments] = useState<readonly Department[]>([]);
   const [creatingStore, setCreatingStore] = useState<{ text: string; name: string } | null>(null);
-  const [creatingDepartment, setCreatingDepartment] = useState<{ groups: readonly PlacedGroup[]; onCreated: () => void } | null>(null);
+  const [creatingDepartment, setCreatingDepartment] = useState<{ groups: readonly PlacedGroup[]; name: string; onCreated: () => void } | null>(null);
   const [signIn, setSignIn] = useState<SignIn>('password');
   const [password, setPassword] = useState(generatePassword);
   const occupationNames = useOccupationNames();
@@ -149,7 +149,9 @@ export const UserImportModal = ({ people, departments: savedDepartments, stores:
     storeId: (action === 'update' && person?.storeId) || storeIdOf(row),
     departmentId: action === 'update' ? person?.departmentId ?? null : row.departmentId,
   });
-  const groups: PlacedGroup[] = designationGroups([...adding, ...updating.filter((r) => r.occupation)].map(placeOf)).map((group) => {
+  const toPlace = [...adding, ...updating.filter((r) => r.occupation)].map(placeOf);
+  const matched = matchedGroups(toPlace);
+  const groups: PlacedGroup[] = designationGroups(toPlace).map((group) => {
     const inStore = departments.filter((d) => !group.storeId || !d.storeId || d.storeId === group.storeId);
     const picked = departmentOf.get(group.key);
     const kept = picked !== undefined && (!picked || inStore.some((d) => d.id === picked));
@@ -175,7 +177,7 @@ export const UserImportModal = ({ people, departments: savedDepartments, stores:
   const applies: Record<Step, boolean> = {
     People: true,
     Stores: storeTexts.length > 0 || withoutStore.length > 0,
-    Departments: groups.length > 0,
+    Departments: groups.length > 0 || adding.length > 0,
     Access: adding.length > 0,
     Review: true,
   };
@@ -280,7 +282,7 @@ export const UserImportModal = ({ people, departments: savedDepartments, stores:
         detail: newStores.length > 0 && `${newStores.map((s) => s.name).join(', ')} ${newStores.length === 1 ? 'is' : 'are'} new and already created.`,
         onChange: change('Stores'),
       }] : []),
-      ...(groups.length ? [{
+      ...(applies.Departments ? [{
         label: 'Departments',
         value: unplaced ? `${peopleCount(unplaced)} without a department` : 'Everyone has one',
         warning: guessedCount > 0 && `${guessedCount} ${guessedCount === 1 ? 'was' : 'were'} guessed by us.`,
@@ -365,10 +367,11 @@ export const UserImportModal = ({ people, departments: savedDepartments, stores:
       {loaded && !result && step === 'Departments' && (
         <UserImportDepartments
           groups={groups}
+          matched={matched}
           departments={departments}
           stores={stores}
           onDepartment={(choices) => setDepartmentOf((prev) => withEntries(prev, choices.map(({ key, departmentId }) => [key, departmentId])))}
-          onCreate={(forGroups, onCreated) => setCreatingDepartment({ groups: forGroups, onCreated })}
+          onCreate={(forGroups, name, onCreated) => setCreatingDepartment({ groups: forGroups, name, onCreated })}
           asked={asked}
         />
       )}
@@ -408,6 +411,7 @@ export const UserImportModal = ({ people, departments: savedDepartments, stores:
       {creatingDepartment && (
         <DepartmentForm
           nested
+          prefillName={creatingDepartment.name}
           prefillStoreId={new Set(creatingDepartment.groups.map((g) => g.storeId)).size === 1 ? creatingDepartment.groups[0]!.storeId : undefined}
           onClose={() => setCreatingDepartment(null)}
           onCreated={(department) => {

@@ -14,7 +14,7 @@ interface TaskFormDepartmentFieldProps {
   disabled?: boolean;
   hideLabel?: boolean;
   triggerClassName?: string;
-  onCreateNew?: () => void;
+  onCreateNew?: (name: string) => void;
   peopleCount?: (departmentId: string) => number;
   trigger?: ReactElement;
 }

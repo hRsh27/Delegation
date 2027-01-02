@@ -154,21 +154,31 @@ export const guessStoreNamed = (text: string, stores: readonly Place[]): string 
 
 /** The main department that looks after a kind of work when none is named after it. */
 const LOOKED_AFTER_BY: readonly { work: RegExp; department: RegExp }[] = [
-  { work: /\b(house[\s-]?keep\w*|security|guard)\b/i, department: /^admin(istration)?$/i },
+  { work: /\bhouse[\s-]?keep\w*\b/i, department: /^admin(istration)?$/i },
+  { work: /\b(security|guard)\b/i, department: /^admin(istration)?$/i },
   { work: /\b(cashier|billing|account\w*)\b/i, department: /^accounts?$/i },
   { work: /\bsales?\b/i, department: /^sales?$/i },
 ];
+const workOf = (occupation: string) => LOOKED_AFTER_BY.find((l) => l.work.test(occupation));
+
+/** Two names for one job, such as "Security" and "Security Guard": the same kind of work, and one name holds all of the other. */
+const sameJob = (a: string, b: string): boolean => {
+  const [short, long] = [wordsOf(a), wordsOf(b)].sort((x, y) => x.length - y.length) as [string[], string[]];
+  const work = workOf(a);
+  return a.toLowerCase() === b.toLowerCase() || (!!work && work === workOf(b) && short.every((word) => long.includes(word)));
+};
 
 /**
- * The department this designation belongs to: one that already lists it, here or in another store, else one named in it
- * ("Security Guard" is Security), else the one that looks after that work (Admin).
+ * The department this designation belongs to: one that already lists it or another name for the same job, here or in
+ * another store, else one named in it ("Security Guard" is Security), else the one that looks after that work (Admin).
  */
 export const guessDepartment = (occupation: string, storeId: string, departments: readonly Dept[], stores: readonly Place[] = []): string => {
   if (!occupation) return '';
   const here = departments.filter((d) => !storeId || !d.storeId || d.storeId === storeId);
   const lists = (d: Dept) => (d.occupations ?? []).some((o) => o.name.toLowerCase() === occupation.toLowerCase());
+  const listsJob = (d: Dept) => (d.occupations ?? []).some((o) => sameJob(o.name, occupation));
   const only = (found: readonly Dept[]) => (found.length === 1 ? found[0]!.id : '');
-  const namedElsewhere = new Set(departments.filter(lists).map((d) => d.shortName.toLowerCase()));
+  const namesWhere = (test: (d: Dept) => boolean) => new Set(departments.filter(test).map((d) => d.shortName.toLowerCase()));
   const said = wordsOf(occupation);
   // Some are named with their store in them, such as "Rohru Housekeeping".
   const storeWords = new Map(stores.map((s) => [s.id, new Set(wordsOf(s.name))]));
@@ -178,11 +188,19 @@ export const guessDepartment = (occupation: string, storeId: string, departments
     return name.length > 0 && name.every((word) => said.includes(word));
   });
   const longest = Math.max(0, ...named.map((d) => nameWords(d).length));
-  const work = LOOKED_AFTER_BY.find((l) => l.work.test(occupation));
-  return only(here.filter(lists))
-    || only(here.filter((d) => namedElsewhere.has(d.shortName.toLowerCase())))
+  const work = workOf(occupation);
+  const looksAfter = (d: Dept) => !!work && !d.parentId && work.department.test(nameWords(d).join(' '));
+  /** When two departments list the job under different names, the one that looks after it is right for every name. */
+  const listing = (test: (d: Dept) => boolean, testJob: (d: Dept) => boolean) => {
+    const found = here.filter(testJob);
+    return only(found) || only(found.filter(looksAfter)) || only(here.filter(test));
+  };
+  const elsewhere = namesWhere(lists);
+  const jobElsewhere = namesWhere(listsJob);
+  return listing(lists, listsJob)
+    || listing((d) => elsewhere.has(d.shortName.toLowerCase()), (d) => jobElsewhere.has(d.shortName.toLowerCase()))
     || only(named.filter((d) => nameWords(d).length === longest))
-    || (work ? only(here.filter((d) => !d.parentId && work.department.test(nameWords(d).join(' ')))) : '');
+    || only(here.filter(looksAfter));
 };
 
 export interface PersonToPlace {
@@ -201,18 +219,29 @@ export interface DesignationGroup {
 
 export const groupKeyOf = ({ occupation, storeId }: Pick<PersonToPlace, 'occupation' | 'storeId'>) => `${storeId}:${occupation.toLowerCase()}`;
 
-/** People without a department by what they do and where, so one is chosen once for all of them. */
-export const designationGroups = (people: readonly PersonToPlace[]): DesignationGroup[] => {
-  const groups = new Map<string, DesignationGroup>();
-  for (const { occupation, storeId, departmentId } of people) {
-    if (departmentId) continue;
-    const key = groupKeyOf({ occupation, storeId });
-    const group = groups.get(key) ?? { key, occupation, storeId, count: 0 };
-    group.count++;
-    groups.set(key, group);
+/** The same people together, the biggest group first and those without a designation last. */
+const countTogether = <P extends Pick<PersonToPlace, 'occupation' | 'storeId'>>(people: readonly P[], keyOf: (person: P) => string): (P & DesignationGroup)[] => {
+  const groups = new Map<string, P & DesignationGroup>();
+  for (const person of people) {
+    const key = keyOf(person);
+    const group = groups.get(key);
+    if (group) group.count++;
+    else groups.set(key, { ...person, key, count: 1 });
   }
   return [...groups.values()].sort((a, b) => Number(!a.occupation) - Number(!b.occupation) || b.count - a.count || a.occupation.localeCompare(b.occupation));
 };
+
+/** People without a department by what they do and where, so one is chosen once for all of them. */
+export const designationGroups = (people: readonly PersonToPlace[]): DesignationGroup[] =>
+  countTogether(people.filter((p) => !p.departmentId), groupKeyOf);
+
+/** People whose department is known already, from the file or the app. */
+export interface MatchedGroup extends DesignationGroup {
+  departmentId: string;
+}
+
+export const matchedGroups = (people: readonly PersonToPlace[]): MatchedGroup[] =>
+  countTogether(people.flatMap((p) => (p.departmentId ? [{ ...p, departmentId: p.departmentId }] : [])), (p) => `${groupKeyOf(p)}:${p.departmentId}`);
 
 /** `pending` still needs a department. `guessed` has one we chose. Someone without a designation may go without. */
 export type PlaceStatus = 'pending' | 'guessed' | 'ready';

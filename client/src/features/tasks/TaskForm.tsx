@@ -78,7 +78,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
   const startsOnOwnDepartment = ownScopeOnly || (user?.role === 'MANAGER' || user?.role === 'SENIOR');
   const mutation = useCreateTaskWithAttachmentsMutation();
   const isPhone = useIsPhone();
-  const [creatingDepartment, setCreatingDepartment] = useState(false);
+  const [creatingDepartment, setCreatingDepartment] = useState<string | null>(null);
   const { data: allAssignable, isLoading: isLoadingAllUsers } = useAssignableUsersQuery();
   const { data: departments, isLoading: isLoadingDepts } = useDepartmentsQuery();
   const { data: headDepartmentIds } = useDepartmentsWithHeadQuery();
@@ -312,9 +312,10 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
     />
   );
 
-  const departmentForm = creatingDepartment && (
+  const departmentForm = creatingDepartment !== null && (
     <DepartmentForm
-      onClose={() => setCreatingDepartment(false)}
+      prefillName={creatingDepartment}
+      onClose={() => setCreatingDepartment(null)}
       onCreated={(created) => changePrimaryDepartment(created.id, (value) => setValue('departmentId', value, { shouldValidate: true, shouldDirty: true }))}
     />
   );
@@ -341,7 +342,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
           departments,
           isLoading: isLoadingDepts,
           peopleCount,
-          onCreateNew: isVerifier ? () => setCreatingDepartment(true) : undefined,
+          onCreateNew: isVerifier ? setCreatingDepartment : undefined,
           fieldId: DEPARTMENT_FIELD_ID,
         }}
         approvalNote={needsHeadOk ? approvalNote : null}
@@ -420,7 +421,7 @@ export const TaskForm = ({ onClose, onCreated, defaultDueDate, prefill }: TaskFo
                   departments={departments}
                   isLoading={isLoadingDepts}
                   noneLabel={ownScopeOnly ? undefined : 'No department'}
-                  onCreateNew={isVerifier ? () => setCreatingDepartment(true) : undefined}
+                  onCreateNew={isVerifier ? setCreatingDepartment : undefined}
                 />
               )}
             />
