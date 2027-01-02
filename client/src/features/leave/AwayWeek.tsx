@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
 import type { LeaveEntry } from '../../api/leave';
+import { halfText, isHalfDay } from '../../lib/dayPart';
 import { dayFromKey, weekdayText } from '../../lib/dayText';
 import { addDays } from './leaveDisplay';
 import { CARD_CLASS } from '@/components/card';
@@ -11,7 +12,7 @@ export const AwayWeek = ({ entries, today }: { entries: readonly LeaveEntry[]; t
   const approved = entries.filter((e) => e.status === 'APPROVED');
   const days = Array.from({ length: DAYS }, (_, i) => {
     const date = addDays(today, i);
-    return { date, names: approved.filter((e) => e.startDate <= date && e.endDate >= date).map((e) => e.userName) };
+    return { date, names: approved.filter((e) => e.startDate <= date && e.endDate >= date).map((e) => [e.userName, isHalfDay(e.dayPart) && `(${halfText(e.dayPart)})`].filter(Boolean).join(' ')) };
   });
   return (
     <section aria-label="Away in the next 7 days" className="flex flex-col gap-1.5">

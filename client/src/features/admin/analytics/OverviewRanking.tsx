@@ -13,7 +13,7 @@ import { asTrailItem, modulesForFilter, serializeTrail } from '../../scores/scor
 import { useScoreExplorer } from '../../scores/useScoreExplorer';
 import { SectionExport } from './ExportRegistry';
 import type { OverviewScoreWindow } from './useOverviewScores';
-import { useKeptState } from '../../../lib/placeMemory';
+import { useKeptOnBack } from '../../../lib/useKeptOnBack';
 
 type Group = 'department' | 'store';
 type SortKey = 'overall' | 'checklist' | 'ticket' | 'delegation' | 'due' | 'name';
@@ -59,8 +59,8 @@ const SortHead = ({ label, dir, onSort, className }: SortHeadProps) => (
 export const OverviewRanking = memo(({ scoreWindow }: { scoreWindow: OverviewScoreWindow }) => {
   const { from, to } = scoreWindow;
   const navigate = useNavigate();
-  const [group, setGroup] = useKeptState<Group>('ranking:group', 'department');
-  const [sort, setSort] = useKeptState<{ key: SortKey; dir: 'asc' | 'desc' }>('ranking:sort', { key: 'overall', dir: 'asc' });
+  const [group, setGroup] = useKeptOnBack<Group>('ranking:group', 'department');
+  const [sort, setSort] = useKeptOnBack<{ key: SortKey; dir: 'asc' | 'desc' }>('ranking:sort', { key: 'overall', dir: 'asc' });
   const query = useScoreExplorer({ from, to, view: group });
   const data = query.data?.view === group ? query.data : undefined;
 

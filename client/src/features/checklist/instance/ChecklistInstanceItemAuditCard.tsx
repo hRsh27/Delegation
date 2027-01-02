@@ -17,6 +17,8 @@ import { ChecklistItemCardHeader } from './ChecklistItemCardHeader';
 import { ItemCardShell } from './ItemCardShell';
 import { ItemError } from './ItemError';
 import { EvidenceThumb } from './EvidenceThumb';
+import { PersonProof, ProofAttached } from './PersonProof';
+import { PhotoThumbs } from '../../verification/PhotoThumbs';
 import { UploadingHint } from './CaptureButton';
 import { usePhotosRemovable } from './PhotoRemovalContext';
 import { MAX_LIVE_PHOTOS } from './cameraSupport';
@@ -153,7 +155,7 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
             {flagged.map(({ s, score, critical }) => {
               const missing = s.accessories.filter((a) => !a.checked && !a.isCritical).map((a) => (showPoints ? `${a.name} (${accessoryPoints(a)} ${accessoryPoints(a) === 1 ? 'pt' : 'pts'})` : a.name));
               return (
-                <li key={s.id}>
+                <li key={s.id} className="flex flex-col items-start gap-1.5">
                   <button
                     type="button"
                     onClick={() => showPerson(s.id)}
@@ -163,11 +165,18 @@ export const ChecklistInstanceItemAuditCard = memo(function ChecklistInstanceIte
                     {critical.length > 0 && <span>. Critical missed: {critical.join(', ')}</span>}
                     {missing.length > 0 && <span>. {critical.length > 0 ? 'Also missing' : 'Missing'}: {missing.join(', ')}</span>}
                     {handedIn && <span className="block text-text-secondary">{s.remarks?.trim() ? `Exception or remark: ${s.remarks.trim()}` : 'No exception or remark given'}</span>}
+                    {handedIn && <ProofAttached submission={s} />}
                   </button>
+                  {handedIn && !!s.proofs?.length && (
+                    <PhotoThumbs files={s.proofs.map(({ id, url, mimeType, originalFilename }) => ({ id, url, mimeType, name: originalFilename }))} label={`Proof for ${personName(s)}`} />
+                  )}
                 </li>
               );
             })}
           </ul>
+          {handedIn && flagged.some(({ s }) => !!s.proofs?.length && !s.excused) && (
+            <p className="pt-1 font-semibold">Approving this accepts the proof, and those people lose no marks. If a proof is not good enough, send it back.</p>
+          )}
         </NoticeBanner>
       )}
 
@@ -317,6 +326,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
   const updateRemarks = useUpdateChecklistInstanceItemSubmissionRemarksMutation(instanceId);
   const setDressType = useSetChecklistInstanceItemSubmissionDressTypeMutation(instanceId);
   const uploadImages = useUploadChecklistInstanceItemSubmissionImagesMutation(instanceId);
+  const uploadProof = useUploadChecklistInstanceItemSubmissionImagesMutation(instanceId);
   const deleteImage = useDeleteChecklistInstanceItemSubmissionImageMutation(instanceId);
   const canReopen = useCanReopen();
 
@@ -380,6 +390,11 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
     uploadImages.mutate({ submissionId: submission.id, files: Array.from(files), captureMethod });
   };
 
+  const handleProof = (files: FileList | null, captureMethod: CaptureMethod) => {
+    if (!files || !files.length) return;
+    uploadProof.mutate({ submissionId: submission.id, files: Array.from(files), captureMethod, purpose: 'PROOF' });
+  };
+
   const saveRemarks = () => updateRemarks.mutate({ id: submission.id, remarks: remarksDraft.trim() || null });
 
   const submitting = setDone.isPending || updateRemarks.isPending;
@@ -407,11 +422,23 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
     );
   };
 
-  const error = uploadImages.error ?? setDone.error ?? updateRemarks.error;
+  const error = uploadImages.error ?? uploadProof.error ?? setDone.error ?? updateRemarks.error;
   const errorText = error ? (error instanceof Error ? error.message : "Couldn't save that. Try again.") : null;
 
   const goesForApproval = useContext(AuditRunContext);
   const missingNames = checkedCount > 0 && !isNa ? accessories.filter(a => !a.checked).map(a => a.name) : [];
+  const proof = !isNa && !allChecked && (
+    <PersonProof
+      submission={submission}
+      name={firstName(submission)}
+      editable={canAddPhotos}
+      uploading={uploadProof.isPending}
+      progress={uploadProof.progress}
+      deleting={deleteImage.isPending}
+      onFiles={handleProof}
+      onDelete={deleteImage.mutate}
+    />
+  );
   const showPhotos = canAddPhotos || images.length > 0 || photoWaived;
   const helper = accessories.length > 0 && checkedCount === 0 ? 'Nothing ticked yet.' : null;
 
@@ -504,7 +531,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
       )}
 
       {editable && (
-        <SmoothShow show={missingNames.length > 0 || remarksOpen}>
+        <SmoothShow show={missingNames.length > 0 || remarksOpen || (submission.proofs?.length ?? 0) > 0}>
           <div className="flex max-w-2xl flex-col gap-2">
             {missingNames.length > 0 && (
               <div className="flex flex-col gap-0.5">
@@ -527,6 +554,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
               rows={2}
               className="min-h-0 px-3 py-2.5 rounded-lg text-base resize-none"
             />
+            {proof}
           </div>
         </SmoothShow>
       )}
@@ -588,6 +616,7 @@ const SubmissionPanel = ({ item, submission, instanceId, storeName, isMe, intera
           <p className="t-card text-text-secondary whitespace-pre-wrap break-words">{submission.remarks}</p>
         </div>
       ) : null}
+      {!editable && proof && <div className="max-w-2xl empty:hidden">{proof}</div>}
 
       {editable && (
         // Before the first tick there is nothing to submit, so the list gets the whole screen.

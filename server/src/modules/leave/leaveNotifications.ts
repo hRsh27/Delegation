@@ -1,13 +1,21 @@
 import { departmentHeadIds } from "../departments/departmentTeams.js"
+import { settingsService } from "../settings/settings.service.js"
+import { dayPartText, isHalfDay, type DayPart } from "./dayPart.js"
 import { leaveUserIdsOn } from "./leaveLookup.js"
 import { activeVerifierIds, formatWaiting, notifyMany } from "../notifications/notificationCore.js"
 
 const DAY = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })
 
-export const leaveRangeText = (startDate: string, endDate: string) => {
+export type LeaveDays = { startDate: string; endDate: string; dayPart: DayPart }
+
+/** "5 Jan", "5 Jan to 8 Jan" or "5 Jan (first half, until 2:00 pm)". */
+export const leaveRangeText = ({ startDate, endDate, dayPart }: LeaveDays) => {
     const from = DAY.format(new Date(`${startDate}T00:00:00Z`))
+    if (isHalfDay(dayPart)) return `${from} (${dayPartText(dayPart, settingsService.getCached().halfDayTime)})`
     return startDate === endDate ? from : `${from} to ${DAY.format(new Date(`${endDate}T00:00:00Z`))}`
 }
+
+const leaveNoun = ({ dayPart }: LeaveDays) => (isHalfDay(dayPart) ? "half-day leave" : "leave")
 
 type Person = { id: string; name: string; departmentId: string | null }
 
@@ -20,32 +28,34 @@ const approversFor = async (person: Pick<Person, "id" | "departmentId">) => {
     return [...new Set([...heads, ...desk])].filter((id) => id !== person.id)
 }
 
-export const notifyLeaveRequested = async (person: Person, startDate: string, endDate: string) => {
+export const notifyLeaveRequested = async (person: Person, days: LeaveDays) => {
     await notifyMany(await approversFor(person), {
         type: "LEAVE_REQUESTED",
-        title: "Leave request",
-        message: `${person.name} asked for leave on ${leaveRangeText(startDate, endDate)}. Please approve or decline it within a day on the Leave page.`,
+        title: isHalfDay(days.dayPart) ? "Half-day request" : "Leave request",
+        message: `${person.name} asked for ${leaveNoun(days)} on ${leaveRangeText(days)}. Please approve or decline it within a day on the Leave page.`,
     })
 }
 
 /** Tells the person, and the other approvers so that nobody opens a request that is already settled. */
-export const notifyLeaveDecided = async (person: Person, approved: boolean, by: { id: string; name: string }, startDate: string, endDate: string, note: string | null) => {
-    const range = leaveRangeText(startDate, endDate)
+export const notifyLeaveDecided = async (person: Person, approved: boolean, by: { id: string; name: string }, days: LeaveDays, note: string | null) => {
+    const range = leaveRangeText(days)
+    const noun = leaveNoun(days)
+    const skipped = isHalfDay(days.dayPart) ? "Checklists that fall in that half are skipped. The rest stay with you." : "Your checklists are skipped on those days."
     await notifyMany([person.id], {
         type: approved ? "LEAVE_APPROVED" : "LEAVE_DECLINED",
         title: approved ? "Leave approved" : "Leave declined",
         message: approved
-            ? `${by.name} approved your leave on ${range}. Your checklists are skipped on those days.`
-            : `${by.name} declined your leave on ${range}.${note ? ` Note: ${note}` : ""}`,
+            ? `${by.name} approved your ${noun} on ${range}. ${skipped}`
+            : `${by.name} declined your ${noun} on ${range}.${note ? ` Note: ${note}` : ""}`,
     })
     await notifyMany((await approversFor(person)).filter((id) => id !== by.id), {
         type: "LEAVE_DECIDED",
         title: approved ? "Leave approved" : "Leave declined",
-        message: `${by.name} ${approved ? "approved" : "declined"} ${person.name}'s leave on ${range}.`,
+        message: `${by.name} ${approved ? "approved" : "declined"} ${person.name}'s ${noun} on ${range}.`,
     })
 }
 
-type WaitingLeave = { person: Person; startDate: string; endDate: string; hours: number }
+type WaitingLeave = LeaveDays & { person: Person; hours: number }
 
 /** Reminds everyone who can decide, apart from those who are on leave themselves today. */
 export const notifyLeaveReminder = async (leave: WaitingLeave, today: string) => {
@@ -54,6 +64,6 @@ export const notifyLeaveReminder = async (leave: WaitingLeave, today: string) =>
     await notifyMany(approvers.filter((id) => !away.has(id)), {
         type: "LEAVE_REMINDER",
         title: "Leave request still waiting",
-        message: `${leave.person.name} asked for leave on ${leaveRangeText(leave.startDate, leave.endDate)} and has waited ${formatWaiting(leave.hours)}. Please approve or decline it on the Leave page.`,
+        message: `${leave.person.name} asked for ${leaveNoun(leave)} on ${leaveRangeText(leave)} and has waited ${formatWaiting(leave.hours)}. Please approve or decline it on the Leave page.`,
     })
 }

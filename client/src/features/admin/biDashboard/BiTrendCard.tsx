@@ -47,10 +47,10 @@ export const BiTrendCard = ({ trend, module, loading, updating, error, onRetry }
   const data = useMemo(
     () => (trend?.total.cells ?? []).map((cell, i) => ({
       bucket: bucketText(trend!.period, trend!.buckets[i]),
-      overall: cell.totalDue > 0 ? cell.overall : null,
-      checklist: cell.checklist.due > 0 ? cell.checklist.score : null,
-      ticket: cell.ticket.due > 0 ? cell.ticket.score : null,
-      delegation: cell.delegation.due > 0 ? cell.delegation.score : null,
+      overall: cell.overall,
+      checklist: cell.checklist.score,
+      ticket: cell.ticket.score,
+      delegation: cell.delegation.score,
     })),
     [trend],
   );

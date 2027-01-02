@@ -7,6 +7,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { exportTitle, type TableRows } from '../../../lib/exportTable';
 import { useSlideFrom } from '../../../lib/useSlideFrom';
 import { useUrlFilters } from '../../../lib/useUrlFilters';
+import { useKeptOnBack } from '../../../lib/useKeptOnBack';
 import { FillFigures, type FillFigure } from '../../checklist/instance/FillFigures';
 import { useOrgToday } from '../../checklist/useOrgToday';
 import { useDepartmentsQuery, useStoresQuery } from '../../tickets/hook';
@@ -34,7 +35,7 @@ export const FillRingsPage = () => {
   const on = picked || today;
   const period = ringPeriod(tab, on, today);
   const slideFrom = useSlideFrom(RING_TABS.indexOf(tab));
-  const [openPerson, setOpenPerson] = useState<string | null>(null);
+  const [openPerson, setOpenPerson] = useKeptOnBack<string | null>('open-person', null);
 
   const [query, setQuery] = useState(f.q);
   useEffect(() => {

@@ -7,9 +7,9 @@ import { routeParam } from "../../utils/routeParam.js"
 
 export const checklistInstanceItemSubmissionImageController = {
     upload: asyncHandler(async (req: Request, res: Response) => {
-        const { captureMethod } = uploadChecklistInstanceItemSubmissionImageSchema.parse(req.body)
+        const { captureMethod, purpose } = uploadChecklistInstanceItemSubmissionImageSchema.parse(req.body)
         const files = (req.files as Express.Multer.File[]) ?? []
-        const images = await checklistInstanceItemSubmissionImageService.upload(routeParam(req, "id"), files, captureMethod, req.user!)
+        const images = await checklistInstanceItemSubmissionImageService.upload(routeParam(req, "id"), files, captureMethod, purpose, req.user!)
         res.status(201).json({ success: true, data: images })
     }),
 

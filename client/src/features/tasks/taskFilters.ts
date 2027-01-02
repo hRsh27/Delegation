@@ -35,7 +35,7 @@ export type TaskSortKey = 'dueDate' | 'priority' | 'createdAt' | 'title';
 export const SORT_OPTIONS: { value: TaskSortKey; label: string }[] = [
   { value: 'dueDate', label: 'Due date, soonest first' },
   { value: 'priority', label: 'Priority, highest first' },
-  { value: 'createdAt', label: 'Newest first' },
+  { value: 'createdAt', label: 'Created on, newest first' },
   { value: 'title', label: 'Title, A to Z' },
 ];
 

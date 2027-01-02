@@ -104,6 +104,7 @@ const SETUP_FIELDS: Field[] = [
     { key: "lateDays", label: "Can finish late", format: days },
     { key: "staysOpen", label: "Stays open until done", format: onOff },
     { key: "isCritical", label: "Critical checklist", format: onOff },
+    { key: "isVeryCritical", label: "Very critical", format: onOff },
     { key: "headGraceDays", label: "Extra days for the head", format: days },
     { key: "includeOnLeave", label: "Include people on leave", format: onOff },
     { key: "scoringMode", label: "Scoring", format: labelled(SCORING) },

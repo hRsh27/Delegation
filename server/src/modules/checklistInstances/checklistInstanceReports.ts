@@ -99,19 +99,18 @@ export const auditHistory = async (user: AccessTokenPayload, filter: { from?: st
         .where(inArray(checklistInstanceItemSubmissionImages.submissionId, submissionIds))
         .orderBy(asc(checklistInstanceItemSubmissionImages.createdAt), asc(checklistInstanceItemSubmissionImages.id))
 
+    const filesOf = (submissionId: string, purpose: (typeof images)[number]["purpose"]) => images
+        .filter((img) => img.submissionId === submissionId && img.purpose === purpose)
+        .map(({ id, url, originalFilename, mimeType, captureMethod, createdAt }) => ({ id, url, originalFilename, mimeType, captureMethod, createdAt }))
+
     const data = rows.map(({ personGender, dressTypeId, definitionItemId, ...r }) => ({
         ...r,
         accessories: inListOrder(
             accessoriesOf.get(r.id) ?? [],
             accessoriesForPerson(auditLists.get(definitionItemId ?? "") ?? NO_LISTS, { gender: personGender, dressTypeId }),
         ).map((a) => ({ name: a.name, checked: a.checked })),
-        images: images.filter((img) => img.submissionId === r.id).map((img) => ({
-            id: img.id,
-            url: img.url,
-            originalFilename: img.originalFilename,
-            captureMethod: img.captureMethod,
-            createdAt: img.createdAt,
-        })),
+        images: filesOf(r.id, "UNIFORM"),
+        proofs: filesOf(r.id, "PROOF"),
     }))
     return { data, meta: buildMeta(p, total) }
 }
@@ -364,7 +363,7 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         )
     if (!runs.length) return empty
 
-    const holidayRows = await db.select({ date: holidays.date, name: holidays.name }).from(holidays).where(inArray(holidays.date, dayKeys))
+    const holidayRows = await db.select({ date: holidays.date, name: holidays.name }).from(holidays).where(and(inArray(holidays.date, dayKeys), eq(holidays.dayPart, "FULL")))
     const holidayByDate = Object.fromEntries(holidayRows.map((h) => [h.date, h.name]))
     const offDayRules = await loadOffDayRules(from, to)
     const extraDayRunIds = runs.filter((r) => hasExtraDay(offDayRules, r.periodStart.toISOString().slice(0, 10))).map((r) => r.id)

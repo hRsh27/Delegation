@@ -72,8 +72,8 @@ const answerOneAs = async (userId: string, runId: string) => {
     const [item] = await db.select({ id: checklistInstanceItems.id }).from(checklistInstanceItems).where(eq(checklistInstanceItems.instanceId, runId)).limit(1)
     await db.update(checklistInstanceItems).set({ isDone: true, booleanAnswer: "YES", completedBy: userId, completedAt: new Date() }).where(eq(checklistInstanceItems.id, item!.id))
 }
-const addHoliday = async (date: string, openDepartmentIds?: string[]) => {
-    const res = await as("admin").post("/holidays").send({ date, name: "Test holiday", openDepartmentIds })
+const addHoliday = async (date: string, openDepartmentIds?: string[], dayPart?: string) => {
+    const res = await as("admin").post("/holidays").send({ date, name: "Test holiday", openDepartmentIds, dayPart })
     expect(res.status).toBe(201)
     return res.body as { data: { id: string; openDepartmentIds: string[] }; removedRuns: number }
 }
@@ -227,5 +227,34 @@ describe("holidays where some departments still work", () => {
         await generate(each, day)
         expect(await peopleOn(each, day)).toEqual([people.seller.id, people.goldSeller.id].sort())
         expect(await countsInScores(each, day)).toBe(true)
+    })
+})
+
+describe("half-day holidays", () => {
+    const MORNING = { opensTime: "09:30", cutoffTime: "11:00" }
+    const EVENING = { opensTime: "19:00", cutoffTime: "21:30" }
+
+    it("skips only the checklists whose hours lie in the half that is off", async () => {
+        const day = freshDay(shift(today, -30), 1)
+        const [morning, evening, allDay] = [await checklist(MORNING), await checklist(EVENING), await checklist({ opensTime: "09:30", cutoffTime: "18:30" })]
+        await addHoliday(day, undefined, "SECOND_HALF")
+        for (const id of [morning, evening, allDay]) await generate(id, day)
+        expect(await peopleOn(evening, day)).toEqual([])
+        expect(await peopleOn(morning, day)).toEqual([...workers].sort())
+        expect(await peopleOn(allDay, day)).toEqual([...workers].sort())
+        expect(await countsInScores(morning, day)).toBe(true)
+    })
+
+    it("keeps the other half for an open department, and turns into a whole day later", async () => {
+        const day = freshDay(shift(today, -30), 1)
+        const [morning, evening] = [await checklist(MORNING), await checklist(EVENING)]
+        for (const id of [morning, evening]) await generate(id, day)
+        expect((await as("admin").get(`/holidays/preview?date=${day}&dayPart=FIRST_HALF`)).body.data.untouchedRuns).toBe(1)
+        const { data, removedRuns } = await addHoliday(day, [sales], "FIRST_HALF")
+        expect(removedRuns).toBe(0)
+        expect(await peopleOn(morning, day)).toEqual([people.seller.id, people.goldSeller.id].sort())
+        expect(await peopleOn(evening, day)).toEqual([...workers].sort())
+        const whole = await as("admin").patch(`/holidays/${data.id}`).send({ name: "Diwali", dayPart: "FULL", openDepartmentIds: [] })
+        expect(whole.body).toMatchObject({ data: { dayPart: "FULL" }, removedRuns: 2 })
     })
 })

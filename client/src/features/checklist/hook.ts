@@ -13,7 +13,7 @@ import {
   type ChecklistDefinition, type SharedSetting,
 } from '../../api/checklistDefinitions';
 import { checklistInstanceApi, checklistItemHistoryApi, type AlarmSnoozeChoice, type AuditRunsFilter, type ChecklistInstanceImage, type PhotoReviewReason, type ChecklistInstance, type ChecklistInstanceStatus, type ChecklistCadence, type ChecklistVerificationStatus, type VerifyChecklistInstancePayload, type SendBackChecklistInstancePayload } from '../../api/checklistInstances';
-import { checklistInstanceItemSubmissionApi } from '../../api/checklistInstanceItemSubmissions';
+import { checklistInstanceItemSubmissionApi, type TeamCheckFilePurpose } from '../../api/checklistInstanceItemSubmissions';
 import type { ChecklistImagePurpose, ChecklistInstanceItemSubmission, ChecklistInstanceItemSubmissionAccessory, PeriodReportGrouping, TestRunFilter } from '../../api/checklistInstances';
 import type { CaptureMethod } from '../../api/ticket';
 import { checklistBulkImportApi, type BulkImportPublishPayload } from '../../api/checklistBulkImport';
@@ -21,6 +21,7 @@ import { checklistCreateImportApi, type CreateImportPublishPayload } from '../..
 import { useEntityMutation, notifyError, handleQueryRetry, invalidateScoreCaches } from '../../lib/queryHelpers';
 import { clearUndo, holdUndoFor, pushUndo, savesSettled } from '../../lib/undoRedo';
 import { hasNewerSave, saveInOrder, undoAnswer } from './answerSaves';
+import { todayPeriodBoundIso } from './checklistDisplay';
 import { isPointsScored, runNoun } from './pointsScore';
 import { submitRun } from './submitRun';
 import { answerBefore, answerChangeLabel, personChangeLabel, personFieldLabel, ticksChangeLabel, type AnswerChange } from './answerHistory';
@@ -959,17 +960,17 @@ export const useUpdateChecklistInstanceItemSubmissionRemarksMutation = (instance
 export const useUploadChecklistInstanceItemSubmissionImagesMutation = (instanceId: string) => {
   const [progress, setProgress] = useState<number | null>(null);
   const mutation = useEntityMutation({
-    mutationFn: async ({ submissionId, files, captureMethod }: { submissionId: string; files: File[]; captureMethod: CaptureMethod }) => {
+    mutationFn: async ({ submissionId, files, captureMethod, purpose = 'UNIFORM' }: { submissionId: string; files: File[]; captureMethod: CaptureMethod; purpose?: TeamCheckFilePurpose }) => {
       setProgress(0);
       try {
-        return (await checklistInstanceItemSubmissionApi.uploadImages(submissionId, files, captureMethod, setProgress)).data;
+        return (await checklistInstanceItemSubmissionApi.uploadImages(submissionId, files, captureMethod, purpose, setProgress)).data;
       } finally {
         setProgress(null);
       }
     },
     invalidateKeys: [KEYS.instanceDetail(instanceId)],
-    successMessage: 'Photos uploaded',
-    errorFallback: "Couldn't upload the photos. Try again.",
+    successMessage: 'Uploaded',
+    errorFallback: "Couldn't upload that. Try again.",
     retryable: true,
   });
   return { ...mutation, progress };
@@ -979,8 +980,8 @@ export const useDeleteChecklistInstanceItemSubmissionImageMutation = (instanceId
   useEntityMutation({
     mutationFn: (id: string) => checklistInstanceItemSubmissionApi.deleteImage(id),
     invalidateKeys: [KEYS.instanceDetail(instanceId)],
-    successMessage: 'Photo deleted',
-    errorFallback: "Couldn't delete the photo. Try again.",
+    successMessage: 'Deleted',
+    errorFallback: "Couldn't delete that. Try again.",
     retryable: true,
   });
 
@@ -1158,6 +1159,22 @@ export const useUpcomingChecklistsQuery = (scope: 'mine' | 'team', cadence: Chec
 };
 
 /** Critical checklists a head's department still has to hand in. Asked only for heads. */
+const VERY_CRITICAL_LIMIT = 100;
+
+/** Today's store and shutter checklists, in every store this person looks after. */
+export const useVeryCriticalRunsQuery = (enabled = true) => {
+  const { token } = useAuth();
+  const today = todayPeriodBoundIso().slice(0, 10);
+  return useQuery({
+    queryKey: ['checklist-instances', 'team', 'very-critical', today] as const,
+    queryFn: () => checklistInstanceApi.list({ veryCritical: true, from: today, to: today, limit: VERY_CRITICAL_LIMIT }).then((r) => r.data),
+    enabled: !!token && enabled,
+    retry: handleQueryRetry,
+    staleTime: 60_000,
+    refetchInterval: 2 * 60_000,
+  });
+};
+
 export const useHeadCriticalRunsQuery = (enabled = true) => {
   const { token } = useAuth();
   return useQuery({

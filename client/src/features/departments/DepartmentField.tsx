@@ -19,7 +19,8 @@ interface DepartmentFieldProps {
   isLoading?: boolean;
   disabled?: boolean;
   noneLabel?: string;
-  onCreateNew?: () => void;
+  /** Offers a new department, by the name typed in the search or an empty one. */
+  onCreateNew?: (name: string) => void;
   /** Offers to open the picked one from its own list. */
   onEditPicked?: () => void;
   /** The form already names the store, so the field does not repeat it. */
@@ -217,8 +218,15 @@ export const DepartmentField = ({
       searchable
       searchPlaceholder={fromRow ? 'Search teams…' : 'Search departments…'}
       onToggle={toggle}
+      actions={onCreateNew ? [{
+        key: 'create-typed',
+        icon: Plus,
+        tone: 'primary',
+        label: (query) => (!query || options.some((o) => o.label.toLowerCase() === query.toLowerCase()) ? null : `Create department "${query}"`),
+        onSelect: (query) => { changeOpen(false); onCreateNew(query); },
+      }] : undefined}
       topActions={[
-        ...(onCreateNew ? [{ key: 'create', label: 'New department', icon: Plus, tone: 'primary' as const, onSelect: () => { changeOpen(false); onCreateNew(); } }] : []),
+        ...(onCreateNew ? [{ key: 'create', label: 'New department', icon: Plus, tone: 'primary' as const, onSelect: () => { changeOpen(false); onCreateNew(''); } }] : []),
         ...(onEditPicked && picked ? [{ key: 'edit', label: `Edit ${picked.shortName}`, icon: Pencil, onSelect: () => { changeOpen(false); onEditPicked(); } }] : []),
       ]}
     />

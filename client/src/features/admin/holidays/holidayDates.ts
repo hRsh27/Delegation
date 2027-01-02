@@ -37,3 +37,16 @@ export const sundaysFrom = (today: string, untilMonthEnd: boolean): string[] => 
   for (const d = new Date(first); d.getUTCMonth() === start.getUTCMonth(); d.setUTCDate(d.getUTCDate() + 7)) out.push(utcKey(d));
   return out;
 };
+
+/** Ready picks for a new holiday. A week runs from Monday to Saturday. */
+export const quickHolidays = (today: string): { value: string; label: string; from: string; to: string }[] => {
+  const after = (days: number) => utcKey(new Date((dayNumber(today) + days) * DAY_MS));
+  const toMonday = ((8 - asUtc(today).getUTCDay()) % 7) || 7;
+  const [sunday] = sundaysFrom(after(1), false);
+  return [
+    { value: 'today', label: 'Today', from: today, to: today },
+    { value: 'tomorrow', label: 'Tomorrow', from: after(1), to: after(1) },
+    { value: 'sunday', label: 'Sunday', from: sunday, to: sunday },
+    { value: 'week', label: 'Next week', from: after(toMonday), to: after(toMonday + 5) },
+  ];
+};

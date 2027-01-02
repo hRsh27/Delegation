@@ -8,7 +8,7 @@ const { missedRunPenalty } = await import("./checklistReport.service.js")
 describe("missedRunPenalty", () => {
     it("charges every unanswered checkable question on a missed run, with critical ones counted twice", () => {
         expect(missedRunPenalty({ missed: true, complete: false, unansweredCount: 10, unansweredWeight: 12 }))
-            .toEqual({ done: 0, na: 0, scored: 10, good: 0, wScored: 12, wGood: 0 })
+            .toEqual({ checks: 0, done: 0, na: 0, scored: 10, good: 0, wScored: 12, wGood: 0 })
     })
 
     it("charges nothing on a run that is still open or was filled", () => {

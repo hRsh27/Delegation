@@ -13,6 +13,7 @@ import { OpenHoursCard } from './OpenHoursCard';
 import { RepeatsCard } from './RepeatsCard';
 import { ScheduleSummary } from './ScheduleSummary';
 import { StoresCard } from './StoresCard';
+import { VeryCriticalCard } from './VeryCriticalCard';
 
 const TONE = STEPS[1].tone;
 
@@ -47,6 +48,9 @@ interface BuilderSchedulePanelProps {
   onStaysOpenChange: (value: boolean) => void;
   isCritical: boolean;
   onCriticalChange: (value: boolean) => void;
+  isVeryCritical: boolean;
+  /** Left out for an audit, which cannot be one. */
+  onVeryCriticalChange?: (value: boolean) => void;
   headGraceDays: number;
   onHeadGraceDaysChange: (value: number) => void;
   definitionId?: string;
@@ -114,6 +118,7 @@ export const BuilderSchedulePanel = (props: BuilderSchedulePanelProps) => {
           tone={TONE}
         />
       </BuilderReveal>
+      {props.onVeryCriticalChange && <VeryCriticalCard checked={props.isVeryCritical} onChange={props.onVeryCriticalChange} tone={TONE} />}
       <BuilderReveal show={isDaily}>
         <HowLongCard
           startDate={startDate}

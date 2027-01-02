@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or
 import { alias } from "drizzle-orm/mysql-core"
 import { createId } from "@paralleldrive/cuid2"
 import { db } from "../../config/db.js"
+import type { DayPart } from "../leave/dayPart.js"
 import { auditLogs, departments, occupations, personLeaves, users, type Role } from "../../db/schema/core.js"
 import { approvalCovers } from "../../db/schema/approvalCover.js"
 import { AppError } from "../../utils/AppError.js"
@@ -22,7 +23,7 @@ const toUsers = alias(users, "coverToUsers")
 
 const fullName = (u: { firstName: string; lastName: string | null }) => `${u.firstName} ${u.lastName ?? ""}`.trim()
 
-export type CoverAway = { from: string; to: string; kind: "LEAVE" | "LEAVE_PENDING" | "COVERED" }
+export type CoverAway = { from: string; to: string; dayPart?: DayPart; kind: "LEAVE" | "LEAVE_PENDING" | "COVERED" }
 
 const namesOf = async (ids: string[]) => {
     const rows = await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName }).from(users).where(inArray(users.id, ids))
@@ -38,7 +39,7 @@ const awayFor = async (userIds: string[], now: Date): Promise<Map<string, CoverA
     if (userIds.length === 0) return away
     const today = orgLocalDate(now)
     const [leaves, covers] = await Promise.all([
-        db.select({ userId: personLeaves.userId, from: personLeaves.startDate, to: personLeaves.endDate, status: personLeaves.status })
+        db.select({ userId: personLeaves.userId, from: personLeaves.startDate, to: personLeaves.endDate, dayPart: personLeaves.dayPart, status: personLeaves.status })
             .from(personLeaves)
             .where(and(inArray(personLeaves.userId, userIds), ne(personLeaves.status, "DECLINED"), gte(personLeaves.endDate, today))),
         db.select({ userId: approvalCovers.fromUserId, startsAt: approvalCovers.startsAt, endsAt: approvalCovers.endsAt })
@@ -46,7 +47,7 @@ const awayFor = async (userIds: string[], now: Date): Promise<Map<string, CoverA
             .where(and(inArray(approvalCovers.fromUserId, userIds), isNull(approvalCovers.revokedAt), gte(approvalCovers.endsAt, now))),
     ])
     const add = (userId: string, entry: CoverAway) => away.set(userId, [...(away.get(userId) ?? []), entry])
-    for (const l of leaves) add(l.userId, { from: l.from, to: l.to, kind: l.status === "APPROVED" ? "LEAVE" : "LEAVE_PENDING" })
+    for (const l of leaves) add(l.userId, { from: l.from, to: l.to, dayPart: l.dayPart, kind: l.status === "APPROVED" ? "LEAVE" : "LEAVE_PENDING" })
     for (const c of covers) add(c.userId, { from: orgLocalDate(c.startsAt), to: orgLocalDate(c.endsAt), kind: "COVERED" })
     return away
 }

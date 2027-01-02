@@ -37,7 +37,7 @@ const NameBlock = ({ row, view }: { row: ExplorerRow; view: ExplorerView }) => (
       <span className="flex flex-wrap items-center gap-1.5">
         {row.recurrence && view === 'checklist' && <span className="t-meta text-text-muted">{row.recurrence.charAt(0) + row.recurrence.slice(1).toLowerCase().replace('_', '-')}</span>}
         <SharedMarker row={row} />
-        {row.totalDue === 0 && <span className="t-meta text-text-muted">Nothing due</span>}
+        {row.totalDue === 0 && <span className="t-meta text-text-muted">{row.overall === null ? 'Nothing due' : 'Uniform or team check only'}</span>}
       </span>
     )}
   </span>
@@ -71,7 +71,7 @@ const PhoneList = ({ view, rows, ranks, onOpen, caption }: Pick<ScoresTableProps
           </span>
           <span className="min-w-0 flex-1"><NameBlock row={r} view={view} /></span>
           <span className="flex shrink-0 flex-col items-end gap-0.5">
-            {r.totalDue === 0 ? <span className="t-card text-text-light">-</span> : <ScorePct value={r.overall} strong />}
+            {r.overall === null ? <span className="t-card text-text-light">-</span> : <ScorePct value={r.overall} strong />}
             <span className="t-meta text-text-muted tabular-nums">{r.totalDue.toLocaleString()} {SCORE_LABEL.due.toLowerCase()}</span>
           </span>
           <ChevronRight className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
@@ -133,11 +133,11 @@ const FullTable = ({ view, rows, ranks, modules, sortKey, ascending, onSort, onO
                   <NameBlock row={r} view={view} />
                 </button>
               </th>
-              <NumCell className="border-l border-border/60 font-display transition-colors group-hover:bg-surface-hover">{r.totalDue === 0 ? <span className="text-text-light">-</span> : <ScorePct value={r.overall} strong />}</NumCell>
+              <NumCell className="border-l border-border/60 font-display transition-colors group-hover:bg-surface-hover">{r.overall === null ? <span className="text-text-light">-</span> : <ScorePct value={r.overall} strong />}</NumCell>
               <NumCell className="text-text-secondary transition-colors group-hover:bg-surface-hover">{r.totalDue.toLocaleString()}</NumCell>
               {modules.flatMap((m) => MEASURES.map((ms, i) => (
                 <NumCell key={`${m}.${ms}`} className={cn('transition-colors group-hover:bg-surface-hover', i === 0 && 'border-l border-border/60')}>
-                  {r[m].due === 0 ? <span className="text-text-light">-</span> : <ScorePct value={measureOf(r[m], ms)} quiet />}
+                  {r[m].score === null ? <span className="text-text-light">-</span> : <ScorePct value={measureOf(r[m], ms)} quiet />}
                 </NumCell>
               )))}
               <td className="border-l border-border/60 px-1 py-1 text-center transition-colors group-hover:bg-surface-hover">

@@ -1,11 +1,12 @@
 import type { CoverAway } from '../../api/approvalCover';
+import { halfText, isHalfDay } from '../../lib/dayPart';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 const DAY = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const dayText = (key: string) => DAY.format(new Date(`${key}T00:00:00Z`));
-const spanText = (away: CoverAway) => (away.from === away.to ? dayText(away.from) : `${dayText(away.from)} to ${dayText(away.to)}`);
+const spanText = (away: CoverAway) => (away.from === away.to ? [dayText(away.from), isHalfDay(away.dayPart) && `(${halfText(away.dayPart)})`].filter(Boolean).join(' ') : `${dayText(away.from)} to ${dayText(away.to)}`);
 
 const PHRASE: Record<CoverAway['kind'], string> = {
   LEAVE: 'is on leave',

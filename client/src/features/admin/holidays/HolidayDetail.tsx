@@ -2,6 +2,7 @@ import { CalendarOff, CalendarPlus, Pencil } from 'lucide-react';
 import type { ExtraWorkingDay } from '../../../api/extraWorkingDays';
 import type { Holiday } from '../../../api/holidays';
 import { Button } from '../../../components';
+import { halfHours, halfText, isHalfDay } from '../../../lib/dayPart';
 import { dayFromKey, longDayText } from '../../../lib/dayText';
 import { PHONE_ICON_BUTTON_CLASS } from '../../tasks/phone/phoneClasses';
 import { PhoneFact } from '../../tasks/phone/PhoneFact';
@@ -19,13 +20,17 @@ interface HolidayDetailProps {
   today: string;
   /** The teams that work that day. */
   teams: string;
+  /** Where a half day splits. */
+  halfDayTime: string;
   /** Left out for people who only read the list. */
   onEdit?: () => void;
   onRemove?: () => void;
   onLeave: () => void;
 }
 
-export const HolidayDetail = ({ holiday, today, teams, onEdit, onRemove, onLeave }: HolidayDetailProps) => {
+export const HolidayDetail = ({ holiday, today, teams, halfDayTime, onEdit, onRemove, onLeave }: HolidayDetailProps) => {
+  const { dayPart } = holiday;
+  const half = isHalfDay(dayPart) ? `${halfText(dayPart)}, ${halfHours(dayPart, halfDayTime)}` : null;
   const beside = useDetailBeside();
   return (
     <RecordDetail
@@ -40,11 +45,12 @@ export const HolidayDetail = ({ holiday, today, teams, onEdit, onRemove, onLeave
         </>
       )}
     >
-      <RecordHead status={{ label: 'Holiday', icon: CalendarOff, tone: 'bg-primary-600' }} title={holiday.name} line={dayLine(holiday.date, today)} />
+      <RecordHead status={{ label: half ? 'Half-day holiday' : 'Holiday', icon: CalendarOff, tone: 'bg-primary-600' }} title={holiday.name} line={dayLine(holiday.date, today)} />
       <RecordFacts>
+        {half && <PhoneFact label="Off">{half.replace(/^./, (c) => c.toUpperCase())}</PhoneFact>}
         <PhoneFact label="Who is off">{teams ? 'Everyone else' : 'Everyone'}</PhoneFact>
         {teams && <PhoneFact label="Teams that work">{teams}</PhoneFact>}
-        <PhoneFact label="Checklists">{teams ? 'Only for the teams that work' : 'None are made'}</PhoneFact>
+        <PhoneFact label="Checklists">{half ? 'Skipped only when they fall fully in that half' : teams ? 'Only for the teams that work' : 'None are made'}</PhoneFact>
       </RecordFacts>
     </RecordDetail>
   );

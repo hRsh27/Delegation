@@ -91,7 +91,7 @@ export const MyChecklistsHero = ({ tall }: HeroLayout) => {
     .filter(({ run, view }) => !view.closed && !isNotOpenYet(view) && TO_DO.has(run.verificationStatus))
     .sort((a, b) => a.due - b.due);
   const first = open.at(0);
-  if (!first) return <Hero tall={tall} title="Nothing waiting for you" line="You have no checklists to do right now." />;
+  if (!first) return <Hero tall={tall} title="No checklists to do" line="Nothing is due from you right now." />;
 
   const at = new Date(first.due);
   const when = at.toDateString() === new Date(now).toDateString() ? clockText(at) : `${dayText(at)}, ${clockText(at)}`;

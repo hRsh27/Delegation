@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ExplorerBlock } from '../../api/scores';
-import { MODULE_LABEL, type ScoreModule } from '../../lib/scoreLabels';
+import { MODULE_LABEL, teamChecksText, type ScoreModule } from '../../lib/scoreLabels';
 import { MODULE_COLOR } from '../admin/biDashboard/biDashboardData';
 import { ModuleHowCalculated } from './HowCalculated';
 import { ModuleFigures } from './ModuleFigures';
@@ -26,16 +26,17 @@ export const ModuleBlock = ({ module, block, headerRight, counts, footer, bare =
       <h3 className="flex items-center gap-1.5 t-card font-display font-bold text-text">
         <span className="size-2 shrink-0 rounded-full" style={{ background: MODULE_COLOR[module] }} aria-hidden="true" />
         {MODULE_LABEL[module]}
-        {block.due > 0 && <ModuleHowCalculated module={module} />}
+        {block.score !== null && <ModuleHowCalculated module={module} />}
       </h3>
       {headerRight}
     </div>
-    {block.due === 0 ? (
+    {block.score === null ? (
       <p className="t-meta text-text-muted">Nothing due in this period</p>
     ) : (
       <>
         <ModuleFigures completion={block.completion} compliance={block.compliance} onTime={block.onTimeOfFinishedPct} />
-        {counts}
+        {block.due > 0 && counts}
+        {!!block.timesChecked && <p className="t-meta text-text-muted">{teamChecksText(block.timesChecked)}</p>}
         {footer}
       </>
     )}

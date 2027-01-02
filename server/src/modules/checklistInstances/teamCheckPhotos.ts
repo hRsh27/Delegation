@@ -56,7 +56,7 @@ export const teamChecksOwingPhotos = async (instanceId: string): Promise<TeamChe
         db.select({ submissionId: checklistInstanceItemSubmissionAccessories.submissionId, checked: checklistInstanceItemSubmissionAccessories.checked })
             .from(checklistInstanceItemSubmissionAccessories).where(inArray(checklistInstanceItemSubmissionAccessories.submissionId, personIds)),
         db.select({ submissionId: checklistInstanceItemSubmissionImages.submissionId, captureMethod: checklistInstanceItemSubmissionImages.captureMethod })
-            .from(checklistInstanceItemSubmissionImages).where(inArray(checklistInstanceItemSubmissionImages.submissionId, personIds)),
+            .from(checklistInstanceItemSubmissionImages).where(and(inArray(checklistInstanceItemSubmissionImages.submissionId, personIds), eq(checklistInstanceItemSubmissionImages.purpose, "UNIFORM"))),
     ])
     const accessoriesOf = groupBy(accessories, (a) => a.submissionId)
     const imagesOf = groupBy(images, (img) => img.submissionId)

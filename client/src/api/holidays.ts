@@ -1,9 +1,12 @@
+import type { DayPart } from '../lib/dayPart';
 import { apiFetch } from './http';
 
 export type Holiday = {
   id: string;
   date: string;
   name: string;
+  /** The part of the day that is off. */
+  dayPart: DayPart;
   /** Departments that still work that day, their sub-departments included. Empty means everyone is off. */
   openDepartmentIds: string[];
 };
@@ -29,8 +32,8 @@ export const holidayApi = {
   update: ({ id, ...payload }: HolidayChange) =>
     apiFetch<{ success: boolean; data: Holiday; removedRuns: number }>(`/holidays/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
-  preview: (date: string, openDepartmentIds: readonly string[]) =>
-    apiFetch<{ success: boolean; data: HolidayPreview }>(`/holidays/preview?${new URLSearchParams({ date, open: openDepartmentIds.join(',') })}`).then(r => r.data),
+  preview: (date: string, dayPart: DayPart, openDepartmentIds: readonly string[]) =>
+    apiFetch<{ success: boolean; data: HolidayPreview }>(`/holidays/preview?${new URLSearchParams({ date, dayPart, open: openDepartmentIds.join(',') })}`).then(r => r.data),
 
   remove: (id: string) =>
     apiFetch<{ success: boolean; backfilled: boolean }>(`/holidays/${id}`, { method: 'DELETE' }),

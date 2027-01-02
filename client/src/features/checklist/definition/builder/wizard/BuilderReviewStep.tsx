@@ -146,6 +146,8 @@ export const BuilderReviewStep = ({
 
   const outcome = outcomeOf(sectionValidity.filter((valid) => !valid).length, hasPeople, isEditing);
   const audit = useAuditBuilder();
+  // Only a team check can find something missing, so an audit without one is never approved by anyone.
+  const picksApprovers = !audit || named.some((d) => d.itemType === 'AUDIT');
   const questionHint = [plural(named.length, 'question'), photos > 0 && `${photos} with a photo`, critical > 0 && `${critical} critical`].filter(Boolean).join(' · ');
 
   return (
@@ -161,7 +163,7 @@ export const BuilderReviewStep = ({
               { label: storeIds.length === 1 ? 'Store' : 'Stores', value: storeIds.length },
               { label: named.length === 1 ? 'Question' : 'Questions', value: named.length },
               { label: keptAssignees.length === 1 ? 'Person' : 'People', value: keptAssignees.length },
-              ...(audit ? [] : [{ label: activeReviewers.length === 1 ? 'Approver' : 'Approvers', value: activeReviewers.length }]),
+              ...(!picksApprovers ? [] : [{ label: activeReviewers.length === 1 ? 'Approver' : 'Approvers', value: activeReviewers.length }]),
             ]}
           />
           {isActive !== undefined && (
@@ -208,11 +210,12 @@ export const BuilderReviewStep = ({
         {named.length === 0 ? <p className="text-sm text-text-muted">No questions yet.</p> : <QuestionList items={named} />}
       </ReviewCard>
 
-      <ReviewCard step={3} valid={sectionValidity[3]} onEdit={onEditSection} hint={!audit && activeReviewers.length > 0 ? plural(activeReviewers.length, 'approver') : undefined}>
-        {audit ? <p className="text-sm text-text-muted">Only when a team check finds something missing. Otherwise the marks are final once it is sent in.</p> : (
+      <ReviewCard step={3} valid={sectionValidity[3]} onEdit={onEditSection} hint={picksApprovers && activeReviewers.length > 0 ? plural(activeReviewers.length, 'approver') : undefined}>
+        {audit && <p className="text-sm text-text-muted">{picksApprovers ? 'Only when something is missing on someone. Otherwise the marks are final once it is sent in.' : 'Not needed. The marks are final once it is sent in.'}</p>}
+        {picksApprovers && (
           <>
             {everyone.isError && <InlineError message="We couldn’t load the people." onRetry={() => everyone.refetch()} />}
-            {activeReviewers.length > 0 ? <SelectedPeopleChips ids={activeReviewers} label="People who can approve" /> : <p className="text-sm text-text-muted">No one extra. It waits for the department head first, and an Admin or PC can approve it too.</p>}
+            {activeReviewers.length > 0 ? <SelectedPeopleChips ids={activeReviewers} label="People who can approve" /> : <p className="text-sm text-text-muted">{audit ? 'Nobody picked. It goes to the department head, or to PC if there is no head.' : 'No one extra. It waits for the department head first, and an Admin or PC can approve it too.'}</p>}
             {droppedReviewers > 0 && <ScheduleNote tone="danger">{peopleCount(droppedReviewers)} no longer active will be left out.</ScheduleNote>}
           </>
         )}

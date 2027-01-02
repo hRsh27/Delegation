@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { CAPTURE_METHODS } from "../../db/schema/task.js"
+import { TEAM_CHECK_IMAGE_PURPOSES } from "../../db/schema/checklistInstance.js"
 
 export const setChecklistInstanceItemSubmissionDoneSchema = z.object({
     isDone: z.boolean(),
@@ -21,6 +22,7 @@ export const updateChecklistInstanceItemSubmissionRemarksSchema = z.object({
 
 export const uploadChecklistInstanceItemSubmissionImageSchema = z.object({
     captureMethod: z.enum(CAPTURE_METHODS),
+    purpose: z.enum(TEAM_CHECK_IMAGE_PURPOSES).default("UNIFORM"),
 })
 
 export type SetChecklistInstanceItemSubmissionDoneInput = z.infer<typeof setChecklistInstanceItemSubmissionDoneSchema>

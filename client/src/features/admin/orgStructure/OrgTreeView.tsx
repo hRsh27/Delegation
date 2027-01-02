@@ -11,7 +11,7 @@ import { OrgChart, type ChartContext, type ChartEntry } from './OrgChart';
 import { PersonDrawer } from './PersonDrawer';
 import { isDepartmentHead } from './orgStructureDisplay';
 import { buildPeopleTree, deptKey, searchPeople, storeKey, userKey, type DepartmentBranch, type PeopleTree, type PersonNode } from './peopleTree';
-import { useKeptState } from '../../../lib/placeMemory';
+import { useKeptOnBack } from '../../../lib/useKeptOnBack';
 
 const ZOOM_STEPS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25] as const;
 const DEFAULT_ZOOM_INDEX = 7;
@@ -89,7 +89,7 @@ export const OrgTreeView = ({ stores, departments, users, presence, query, showD
   const search = useMemo(() => searchPeople(tree, query), [tree, query]);
   const online = useMemo(() => new Set((presence ?? []).filter((p) => p.online).map((p) => p.id)), [presence]);
 
-  const [expanded, setExpanded] = useKeptState<Set<string> | null>('chart:open', null);
+  const [expanded, setExpanded] = useKeptOnBack<Set<string> | null>('chart:open', null);
   const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
   const [openUserId, setOpenUserId] = useState<string | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);

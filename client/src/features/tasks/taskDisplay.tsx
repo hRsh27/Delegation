@@ -7,6 +7,9 @@ import { PRIORITY_CHIP_META } from '../../components/priorityChip';
 
 export const taskCode = (id: string) => `DEL-${id ? id.slice(0, 6).toUpperCase() : '------'}`;
 
+/** The start of an id from a typed code, "DEL-AB12CD" or only "ab12cd", so a search can find it. */
+export const idStartOf = (typed: string): string | null => /^(?:del-?)?([a-z0-9]{6})$/i.exec(typed.trim())?.[1]?.toLowerCase() ?? null;
+
 export const PRIORITY_MAP = {
   low: {
     ...PRIORITY_CHIP_META.low,

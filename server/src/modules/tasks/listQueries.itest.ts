@@ -71,6 +71,15 @@ afterAll(async () => {
 const titles = (res: request.Response) => (res.body.data as { title: string }[]).map((t) => t.title)
 
 describe("delegation list", () => {
+    it("finds a delegation by the code shown on it, with or without DEL-", async () => {
+        const [id] = taskIds
+        const code = id!.slice(0, 6)
+        for (const typed of [`DEL-${code.toUpperCase()}`, code]) {
+            const res = await get(`/tasks?q=${typed}`)
+            expect((res.body.data as { id: string }[]).map((t) => t.id)).toEqual([id])
+        }
+    })
+
     it("pages with the same totals a full load would give", async () => {
         const first = await get("/tasks?page=1&limit=3&sort=createdAt")
         const second = await get("/tasks?page=2&limit=3&sort=createdAt")

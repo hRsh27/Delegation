@@ -16,8 +16,9 @@ export const measureLabel = (measure: BiMeasure, module: BiModule): string => {
   return SCORE_LABEL[measure];
 };
 
+// A block with nothing due has no score, unless a person was checked, such as for their uniform: that gives compliance alone.
 export const blockValue = (b: ExplorerBlock, measure: BiMeasure): number | null => {
-  if (b.due === 0) return null;
+  if (b.score === null) return null;
   if (measure === 'score') return b.score;
   if (measure === 'completion') return b.completion;
   if (measure === 'onTime') return b.onTimeOfFinishedPct;
@@ -25,15 +26,15 @@ export const blockValue = (b: ExplorerBlock, measure: BiMeasure): number | null 
 };
 
 export const rowValue = (row: ExplorerRow, module: BiModule, measure: BiMeasure): number | null => {
-  if (module === 'all') return row.totalDue === 0 ? null : row.overall;
+  if (module === 'all') return row.overall;
   return blockValue(row[module], measure);
 };
 
 export const cellValue = (cell: MatrixCell | null, module: BiModule, measure: BiMeasure): number | null => {
   if (!cell) return null;
-  if (module === 'all') return cell.totalDue === 0 ? null : cell.overall;
+  if (module === 'all') return cell.overall;
   const b = cell[module];
-  if (b.due === 0) return null;
+  if (b.score === null) return null;
   if (measure === 'score') return b.score;
   if (measure === 'completion') return b.completion;
   if (measure === 'onTime') return b.onTime;

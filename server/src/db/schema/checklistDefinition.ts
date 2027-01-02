@@ -124,6 +124,8 @@ export const checklistDefinitions = mysqlTable(
     staysOpen: boolean('staysOpen').notNull().default(false),
     /** Missed by its people, a critical checklist (weekly or longer) can still be completed by their department head. */
     isCritical: boolean('isCritical').notNull().default(false),
+    /** Store and shutter work: listed first and marked for Admin and PC, whatever it repeats. Changes no score and no rights. */
+    isVeryCritical: boolean('isVeryCritical').notNull().default(false),
     /** How many days the head has after it closes for its people. */
     headGraceDays: int('headGraceDays').notNull().default(DEFAULT_HEAD_GRACE_DAYS),
     version: int('version').notNull().default(1),

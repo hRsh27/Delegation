@@ -74,12 +74,12 @@ const Body = ({ detail, matrixParams, onClose, onZoom, allowZoom = true }: BodyP
 
   const pickedBucket = bucketIndex !== null ? matrix?.buckets[bucketIndex] : undefined;
   // Modules with nothing due get one shared line instead of a card of dashes, and no table columns.
-  const scored = BI_MODULES.filter((m) => row.whole[m].due > 0);
-  const idle = BI_MODULES.filter((m) => row.whole[m].due === 0);
+  const scored = BI_MODULES.filter((m) => row.whole[m].score !== null);
+  const idle = BI_MODULES.filter((m) => row.whole[m].score === null);
   // Periods where nothing at all was due are left out of the table (the one you picked always stays).
   const shownRows = cells
     .map((cell, i) => ({ cell, i, bucket: matrix?.buckets[i] }))
-    .filter(({ cell, i, bucket }) => !!bucket && (i === bucketIndex || scored.some((m) => (cell?.[m].due ?? 0) > 0)));
+    .filter(({ cell, i, bucket }) => !!bucket && (i === bucketIndex || scored.some((m) => cell?.[m].score != null)));
   const hiddenRows = cells.length - shownRows.length;
   const canZoom = allowZoom && (matrix?.buckets.length ?? 0) > 1;
 
@@ -168,8 +168,8 @@ const Body = ({ detail, matrixParams, onClose, onZoom, allowZoom = true }: BodyP
                         <span className={cn('block', picked && 'text-primary-700 dark:text-primary-300')}>{bucketTitle(period, bucket)}</span>
                       </th>
                       {scored.flatMap((m) => {
-                        const completion = cell && cell[m].due > 0 ? cell[m].completion : null;
-                        const compliance = cell && cell[m].due > 0 ? cell[m].compliance : null;
+                        const completion = cell && cell[m].score !== null ? cell[m].completion : null;
+                        const compliance = cell && cell[m].score !== null ? cell[m].compliance : null;
                         return [
                           <td key={`${m}-c`} className={cn('border-b border-l border-border/40 px-2 py-1.5 text-right tabular-nums', TONE_TEXT[toneOf(completion)])}>{cellPct(completion)}</td>,
                           <td key={`${m}-q`} className={cn('border-b border-border/40 px-2 py-1.5 text-right tabular-nums', TONE_TEXT[toneOf(compliance)])}>{cellPct(compliance)}</td>,
@@ -235,7 +235,7 @@ export const BiDetailDialog = ({ detail, win, matrixParams, onClose, onDrill, on
         if (!bucket) return;
         breakdown.push([
           bucketTitle(matrix.period, bucket),
-          ...BI_MODULES.flatMap((m) => (cell && cell[m].due > 0 ? [exportPct(cell[m].completion), exportPct(cell[m].compliance)] : [null, null])),
+          ...BI_MODULES.flatMap((m) => (cell && cell[m].score !== null ? [exportPct(cell[m].completion), exportPct(cell[m].compliance)] : [null, null])),
         ]);
       });
     }

@@ -115,10 +115,13 @@ export const STEP_BLOCK_REASON: Record<number, string> = {
   0: 'Give the checklist a name to continue.',
 };
 
+/** Store and shutter checklists start out very critical. The server's veryCritical.ts says the same. */
+export const startsVeryCritical = (name: string): boolean => /shutter|\bstore/i.test(name);
+
 export type BuilderSnapshot = {
   name: string; description: string; icon: ChecklistIcon; storeIds: string[]; recurrence: ChecklistRecurrence;
   scoringMode: ChecklistScoringMode;
-  startDate: string; opensTime: string; cutoffTime: string; lateUntilTime: string; activeWeekdays: number[]; occurrenceDays: number[]; endDate: string; exhibitions: ExhibitionDraft[]; exhibitionReset: ChecklistExhibitionReset; earlyDays: number; lateDays: number; staysOpen: boolean; isCritical: boolean; headGraceDays: number; includeOnLeave: boolean; responseMode: ChecklistResponseMode;
+  startDate: string; opensTime: string; cutoffTime: string; lateUntilTime: string; activeWeekdays: number[]; occurrenceDays: number[]; endDate: string; exhibitions: ExhibitionDraft[]; exhibitionReset: ChecklistExhibitionReset; earlyDays: number; lateDays: number; staysOpen: boolean; isCritical: boolean; isVeryCritical: boolean; headGraceDays: number; includeOnLeave: boolean; responseMode: ChecklistResponseMode;
   assigneeIds: string[]; reviewerIds: string[]; itemDrafts: ItemDraft[]; sections: string[];
 };
 export const snapshotKey = (f: BuilderSnapshot) => JSON.stringify(f);
@@ -129,6 +132,6 @@ export const DEFAULT_LATE_UNTIL_TIME = '21:00';
 
 export const BLANK_SNAPSHOT: BuilderSnapshot = {
   name: '', description: '', icon: 'store', storeIds: [], recurrence: 'DAILY', scoringMode: 'RULE', startDate: '',
-  opensTime: DEFAULT_OPENS_TIME, cutoffTime: DEFAULT_CUTOFF_TIME, lateUntilTime: DEFAULT_LATE_UNTIL_TIME, activeWeekdays: DEFAULT_WORKING_WEEKDAYS, occurrenceDays: [], endDate: '', exhibitions: [], exhibitionReset: 'EXHIBITION', ...defaultDayWindow('DAILY'), staysOpen: false, isCritical: false, headGraceDays: DEFAULT_HEAD_GRACE_DAYS, includeOnLeave: false, responseMode: 'SHARED',
+  opensTime: DEFAULT_OPENS_TIME, cutoffTime: DEFAULT_CUTOFF_TIME, lateUntilTime: DEFAULT_LATE_UNTIL_TIME, activeWeekdays: DEFAULT_WORKING_WEEKDAYS, occurrenceDays: [], endDate: '', exhibitions: [], exhibitionReset: 'EXHIBITION', ...defaultDayWindow('DAILY'), staysOpen: false, isCritical: false, isVeryCritical: false, headGraceDays: DEFAULT_HEAD_GRACE_DAYS, includeOnLeave: false, responseMode: 'SHARED',
   assigneeIds: [], reviewerIds: [], itemDrafts: [], sections: [],
 };

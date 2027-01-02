@@ -275,6 +275,8 @@ export const checklistInstanceItemSubmissionAccessories = mysqlTable(
 );
 
 export const INSTANCE_IMAGE_PURPOSES = ['GENERAL', 'CONDITIONAL_YES', 'CONDITIONAL_NO'] as const;
+/** UNIFORM is the photo of the person. PROOF explains a missing item, such as a doctor's prescription, and never counts as their photo. */
+export const TEAM_CHECK_IMAGE_PURPOSES = ['UNIFORM', 'PROOF'] as const;
 export const PHOTO_REVIEW_STATUSES = ['NONE', 'REJECTED', 'ACCEPTED'] as const;
 
 export const checklistInstanceImages = mysqlTable(
@@ -320,6 +322,7 @@ export const checklistInstanceItemSubmissionImages = mysqlTable(
     sizeBytes: int('sizeBytes').notNull(),
     mimeType: varchar('mimeType', { length: 191 }).notNull(),
     captureMethod: mysqlEnum('captureMethod', CAPTURE_METHODS).notNull(),
+    purpose: mysqlEnum('purpose', TEAM_CHECK_IMAGE_PURPOSES).notNull().default('UNIFORM'),
     submissionId: varchar('submissionId', { length: 191 }).notNull(),
     uploadedBy: varchar('uploadedBy', { length: 191 }).notNull().references(() => users.id),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull().$defaultFn(() => new Date()),

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { daysInside, summariseLeave, type LeaveStatRow } from "./leaveStats.js"
 
 const row = (over: Partial<LeaveStatRow>): LeaveStatRow => ({
-    userId: "u1", startDate: "2026-12-01", endDate: "2026-12-01", status: "APPROVED", departmentId: "d1", departmentName: "Sales", ...over,
+    userId: "u1", startDate: "2026-12-01", endDate: "2026-12-01", dayPart: "FULL", status: "APPROVED", departmentId: "d1", departmentName: "Sales", ...over,
 })
 
 describe("daysInside", () => {
@@ -29,6 +29,11 @@ describe("summariseLeave", () => {
             { id: "d1", name: "Sales", people: 1, personDays: 5 },
             { id: "d2", name: "Accounts", people: 1, personDays: 1 },
         ])
+    })
+
+    it("counts half a day as 0.5", () => {
+        const stats = summariseLeave([row({ dayPart: "FIRST_HALF" }), row({ userId: "u2", endDate: "2026-12-02" })], "2026-12-01", "2026-12-31")
+        expect(stats).toMatchObject({ people: 2, personDays: 2.5 })
     })
 
     it("groups people without a department together", () => {

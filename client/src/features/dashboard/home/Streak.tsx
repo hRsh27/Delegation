@@ -5,6 +5,7 @@ import { ADMIN_AREA_ROLES } from '../../../api/auth';
 import { InlineError, Modal, Skeleton } from '../../../components';
 import { useAuth } from '../../../context/AuthContext';
 import { dayFromKey, longDayText, weekdayText } from '../../../lib/dayText';
+import { isHalfDay } from '../../../lib/dayPart';
 import { useHolidaysQuery } from '../../admin/holidays/hook';
 import { shiftDay } from '../../admin/analytics/analyticsDisplay';
 import { useOrgToday } from '../../checklist/useOrgToday';
@@ -46,7 +47,7 @@ const useStreak = () => {
   const kind = kinds.includes(savedKind) ? savedKind : 'all';
   const days = useMemo(() => daysFor(all, kind), [all, kind]);
   const holidays = useMemo(
-    () => new Set([...(lastYear.data ?? []), ...(thisYear.data ?? [])].filter((h) => !h.openDepartmentIds.length).map((h) => h.date)),
+    () => new Set([...(lastYear.data ?? []), ...(thisYear.data ?? [])].filter((h) => !isHalfDay(h.dayPart) && !h.openDepartmentIds.length).map((h) => h.date)),
     [lastYear.data, thisYear.data],
   );
   const cells = useMemo(() => streakWeeks({ days, goal, today, holidays }), [days, goal, today, holidays]);

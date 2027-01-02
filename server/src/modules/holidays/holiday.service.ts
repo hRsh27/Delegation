@@ -6,6 +6,7 @@ import { AppError } from "../../utils/AppError.js"
 import { auditService } from "../audit/audit.service.js"
 import { dropRunsNoLongerWorkingOn, generateDueInstances, previewHoliday } from "../../jobs/checklistInstanceGenerator.job.js"
 import { orgLocalDate } from "../checklistInstances/checklistReportRange.js"
+import type { HolidayRule } from "../scores/offDayRules.js"
 import type { CreateHolidayInput, UpdateHolidayInput } from "./holiday.validation.js"
 
 const assertDepartmentsExist = async (ids: readonly string[]) => {
@@ -74,8 +75,8 @@ export const holidayService = {
         return { holiday, removedRuns: await applyToRuns([holiday.date]) }
     },
 
-    async preview(date: string, openDepartmentIds: string[]) {
-        return previewHoliday({ date, openDepartmentIds })
+    async preview(planned: HolidayRule) {
+        return previewHoliday(planned)
     },
 
     async remove(id: string, actorId: string) {

@@ -15,6 +15,7 @@ import { FilterPanel, FilterSection } from '../../attention/FilterPanel';
 import { FILL_SORTS, FILL_SORT_OPTIONS, sortByScore } from './fillView';
 import { FILL_SHOWS, matchesShow, summarizeRows, type FillShow, type FillSummary } from './fillSummary';
 import { useUrlFilters } from '../../../lib/useUrlFilters';
+import { useKeptOnBack } from '../../../lib/useKeptOnBack';
 import { ChecklistPeriodReport } from './ChecklistPeriodReport';
 import { ReportScoreboard, type ScoreboardItem } from './ReportScoreboard';
 import { rankScoreboard } from './reportScoreboardRank';
@@ -173,7 +174,7 @@ export const ChecklistWeeklyReport = () => {
   if (repeat && view === 'checklists') applied.push({ key: 'repeat', label: `${RECURRENCE_LABEL[repeat]} only`, onRemove: () => patch({ repeat: 'all' }) });
 
   const clearNarrowing = () => { setQuery(''); patch({ rshow: 'all', repeat: 'all', q: '' }); };
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useKeptOnBack('report-full', false);
   useCloseOnBack(full, () => setFull(false), { enabled: true, staysOpen: true });
   const fullButtonId = useId();
 
@@ -191,7 +192,7 @@ export const ChecklistWeeklyReport = () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previousOverflow;
     };
-  }, [full, fullButtonId]);
+  }, [full, setFull, fullButtonId]);
 
   const node = (
     <div

@@ -11,7 +11,12 @@ import { notifySafely } from "../notifications/notificationCore.js"
 import { orgLocalDate } from "../checklistInstances/checklistReportRange.js"
 import { dropRunsOfPeopleOnLeaveOn, generateDueInstances } from "../../jobs/checklistInstanceGenerator.job.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
-import type { CreateLeaveInput } from "./leave.validation.js"
+import { settingsService } from "../settings/settings.service.js"
+import { loadHolidays } from "../scores/offDayRules.js"
+import { joinDayParts, type DayPart } from "./dayPart.js"
+import { leavePartsOn } from "./leaveLookup.js"
+import { uncoveredVeryCritical } from "./leaveCoverage.js"
+import type { CreateLeaveInput, PreviewLeaveInput } from "./leave.validation.js"
 import {
     awaitsHodDecision, canAskForOwnLeave, canDecideLeave, isAwaitingDecision, canManageLeave, canRemoveLeave, decideByOf, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave,
     type LeaveActor, type LeaveTarget,
@@ -53,9 +58,24 @@ const loadLeave = async (id: string) => {
     return { leave, target }
 }
 
-const dropRunsFor = async (userId: string, startDate: string, endDate: string) => {
+type LeaveDays = { userId: string; startDate: string; endDate: string; dayPart: DayPart }
+
+/** The part of the day the person is away once this leave counts. The other half may be off already, by leave or a half-day holiday. */
+const awayPart = async ({ userId, startDate, dayPart }: LeaveDays): Promise<DayPart> => {
+    if (dayPart === "FULL") return dayPart
+    const [parts, [holiday], [person]] = await Promise.all([
+        leavePartsOn(startDate, [userId]),
+        loadHolidays(startDate, startDate),
+        db.select({ departmentId: users.departmentId }).from(users).where(eq(users.id, userId)).limit(1),
+    ])
+    const worksHoliday = !!person?.departmentId && !!holiday?.openDepartmentIds.includes(person.departmentId)
+    return joinDayParts(joinDayParts(parts.get(userId), dayPart), worksHoliday ? null : holiday?.dayPart)!
+}
+
+const dropRunsFor = async (leave: LeaveDays, apply = true) => {
+    const off = { part: await awayPart(leave), halfDayTime: settingsService.getCached().halfDayTime }
     let removed = 0
-    for (const day of eachDay(startDate, endDate)) removed += await dropRunsOfPeopleOnLeaveOn(day, [userId])
+    for (const day of eachDay(leave.startDate, leave.endDate)) removed += await dropRunsOfPeopleOnLeaveOn(day, [leave.userId], apply, off)
     return removed
 }
 
@@ -90,6 +110,7 @@ export const leaveService = {
             userId: personLeaves.userId,
             startDate: personLeaves.startDate,
             endDate: personLeaves.endDate,
+            dayPart: personLeaves.dayPart,
             reason: personLeaves.reason,
             status: personLeaves.status,
             hodApprovedBy: personLeaves.hodApprovedBy,
@@ -140,6 +161,7 @@ export const leaveService = {
                 departmentName: r.departmentName ?? null,
                 startDate: r.startDate,
                 endDate: r.endDate,
+                dayPart: r.dayPart,
                 status: r.status,
                 reason: limited ? null : r.reason ?? null,
                 declineNote: limited ? null : r.declineNote ?? null,
@@ -160,19 +182,19 @@ export const leaveService = {
         })
     },
 
-    async preview(actor: AccessTokenPayload, userId: string, startDate: string, endDate: string) {
+    async preview(actor: AccessTokenPayload, leave: PreviewLeaveInput) {
+        const { userId, startDate, endDate, dayPart } = leave
         await assertCanCreate(actor, userId)
-        const problem = rangeProblem(startDate, endDate, orgLocalDate(Date.now()), actor.role)
+        const problem = rangeProblem(startDate, endDate, orgLocalDate(Date.now()), actor.role, dayPart)
         if (problem) throw AppError.badRequest(problem)
-        let runs = 0
-        for (const day of eachDay(startDate, endDate)) runs += await dropRunsOfPeopleOnLeaveOn(day, [userId], false)
-        const open = (await openItemCounts([userId])).get(userId)!
-        return { runs, openTickets: open.tickets, openDelegations: open.delegations }
+        const [runs, uncovered, counts] = await Promise.all([dropRunsFor(leave, false), uncoveredVeryCritical({ ...leave, dayPart: await awayPart(leave) }), openItemCounts([userId])])
+        const open = counts.get(userId)!
+        return { runs, uncovered, openTickets: open.tickets, openDelegations: open.delegations }
     },
 
     async create(input: CreateLeaveInput, actor: AccessTokenPayload) {
         const target = await assertCanCreate(actor, input.userId)
-        const problem = rangeProblem(input.startDate, input.endDate, orgLocalDate(Date.now()), actor.role)
+        const problem = rangeProblem(input.startDate, input.endDate, orgLocalDate(Date.now()), actor.role, input.dayPart)
         if (problem) throw AppError.badRequest(problem)
 
         const existing = await db.select().from(personLeaves).where(and(eq(personLeaves.userId, input.userId), ne(personLeaves.status, "DECLINED")))
@@ -184,17 +206,17 @@ export const leaveService = {
         const id = createId()
         const now = new Date()
         await db.insert(personLeaves).values({
-            id, userId: input.userId, startDate: input.startDate, endDate: input.endDate, reason: input.reason || null, status, createdBy: actor.sub, createdAt: now,
+            id, userId: input.userId, startDate: input.startDate, endDate: input.endDate, dayPart: input.dayPart, reason: input.reason || null, status, createdBy: actor.sub, createdAt: now,
             ...(status === "APPROVED" ? { decidedBy: actor.sub, decidedAt: now } : {}),
         })
         const [leave] = await db.select().from(personLeaves).where(eq(personLeaves.id, id)).limit(1)
         await auditService.record({ entityType: "PersonLeave", entityId: id, action: "CREATE", actorId: actor.sub, after: leave })
 
         if (status === "PENDING") {
-            void notifySafely(() => notifyLeaveRequested(personOf(target), input.startDate, input.endDate))
+            void notifySafely(() => notifyLeaveRequested(personOf(target), input))
             return { leave, status, removedRuns: 0, openTickets: 0, openDelegations: 0 }
         }
-        const removedRuns = await dropRunsFor(input.userId, input.startDate, input.endDate)
+        const removedRuns = await dropRunsFor(input)
         const open = (await openItemCounts([input.userId])).get(input.userId)!
         return { leave, status, removedRuns, openTickets: open.tickets, openDelegations: open.delegations }
     },
@@ -216,8 +238,8 @@ export const leaveService = {
 
         const decider = await loadTarget(actor.sub)
         const by = { id: actor.sub, name: decider ? nameOf(decider) : "Your manager" }
-        void notifySafely(() => notifyLeaveDecided(personOf(target), approve, by, leave.startDate, leave.endDate, declineNote))
-        const removedRuns = approve ? await dropRunsFor(leave.userId, leave.startDate, leave.endDate) : 0
+        void notifySafely(() => notifyLeaveDecided(personOf(target), approve, by, leave, declineNote))
+        const removedRuns = approve ? await dropRunsFor(leave) : 0
         return { status, removedRuns }
     },
 

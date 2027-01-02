@@ -29,7 +29,7 @@ import {
 } from './scoresDisplay';
 import { useScoreExplorer } from './useScoreExplorer';
 import { useScoreWindow } from './useScoreWindow';
-import { useKeptState } from '../../lib/placeMemory';
+import { useKeptOnBack } from '../../lib/useKeptOnBack';
 
 const VIEW_SHORT: Partial<Record<ExplorerView, string>> = { department: 'Depts', checklist: 'Lists' };
 type ShowAs = 'list' | 'matrix';
@@ -107,8 +107,8 @@ export const ScoresPage = () => {
   const storeOptions = useMemo(() => (stores ?? []).map((s) => ({ value: s.id, label: s.name })), [stores]);
   const departmentOptions = useMemo(() => (departments ?? []).map((d) => ({ value: d.id, label: d.name })), [departments]);
 
-  const [sortKey, setSortKey] = useKeptState<SortKey>('sort', 'overall');
-  const [ascending, setAscending] = useKeptState('ascending', false);
+  const [sortKey, setSortKey] = useKeptOnBack<SortKey>('sort', 'overall');
+  const [ascending, setAscending] = useKeptOnBack('ascending', false);
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const shownView = data?.view ?? view;
@@ -116,13 +116,13 @@ export const ScoresPage = () => {
   const ranks = useMemo(() => rankById(data?.rows ?? []), [data]);
   const sorted = useMemo(() => sortRows(data?.rows ?? [], sortKey, ascending), [data, sortKey, ascending]);
   const visibleRows = useMemo(() => {
-    if (shownView === 'module') return sorted.filter((r) => r.totalDue > 0);
+    if (shownView === 'module') return sorted.filter((r) => r.overall !== null);
     return data?.unassigned && shownView === 'person' ? [...sorted, data.unassigned] : sorted;
   }, [sorted, data, shownView]);
   // By module, a module with nothing due is one line under the table, and its empty columns go too.
-  const idleModuleNames = shownView === 'module' ? sorted.filter((r) => r.totalDue === 0).map((r) => r.name.toLowerCase()) : [];
+  const idleModuleNames = shownView === 'module' ? sorted.filter((r) => r.overall === null).map((r) => r.name.toLowerCase()) : [];
   const tableModules = useMemo(
-    () => (shownView === 'module' ? modules.filter((m) => visibleRows.some((r) => r[m].due > 0)) : modules),
+    () => (shownView === 'module' ? modules.filter((m) => visibleRows.some((r) => r[m].score !== null)) : modules),
     [shownView, modules, visibleRows],
   );
   const report = useMemo(

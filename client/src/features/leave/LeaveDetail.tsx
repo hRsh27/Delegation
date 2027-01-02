@@ -3,10 +3,12 @@ import { cn } from '@/lib/utils';
 import type { LeaveEntry } from '../../api/leave';
 import { Button } from '../../components';
 import { MoreButton } from '../../components/detailActions';
+import { isHalfDay } from '../../lib/dayPart';
 import { dayText, momentText } from '../../lib/dayText';
 import { PhoneFact } from '../tasks/phone/PhoneFact';
 import { RecordDetail, RecordFacts, RecordHead, RecordSection, RoundIcon } from '../workPage/RecordDetail';
 import { useLeavePreviewQuery } from './hook';
+import { UncoveredNotice } from './UncoveredNotice';
 import { decisionTime, isAwaitingDecision, leaveDays, leaveRange, leaveStatusOf, leaveTitle, overlaps, plural, removeCopy, splitReason } from './leaveDisplay';
 
 export interface LeaveActions {
@@ -33,12 +35,14 @@ const decidedText = (entry: LeaveEntry) => {
 
 /** What approving does to the checklists of those days. */
 const ChecklistsThen = ({ entry }: { entry: LeaveEntry }) => {
-  const { data } = useLeavePreviewQuery({ userId: entry.userId, startDate: entry.startDate, endDate: entry.endDate });
+  const { data } = useLeavePreviewQuery({ userId: entry.userId, startDate: entry.startDate, endDate: entry.endDate, dayPart: entry.dayPart });
   if (!data) return null;
-  const runs = data.runs > 0 ? `${plural(data.runs, 'checklist')} on these days will be removed when it is approved.` : 'New checklists are skipped on these days when it is approved.';
+  const when = isHalfDay(entry.dayPart) ? 'in this half of the day' : 'on these days';
+  const runs = data.runs > 0 ? `${plural(data.runs, 'checklist')} ${when} will be removed when it is approved.` : `New checklists ${when} are skipped when it is approved.`;
   return (
     <RecordSection title={entry.mine ? 'What happens to your work' : 'Checklists'}>
       <p className="text-sm text-text-muted">{runs}{entry.mine && ' Tickets and delegations stay with you, so hand them over first.'}</p>
+      <UncoveredNotice names={data.uncovered} mine={entry.mine} />
     </RecordSection>
   );
 };

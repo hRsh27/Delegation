@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ReportExportPanel } from './ReportExportPanel';
 import type { ReportModule } from '../../api/reports';
 import { CARD_CLASS } from '@/components/card';
-import { useKeptState } from '../../lib/placeMemory';
+import { useKeptOnBack } from '../../lib/useKeptOnBack';
 
 const MODULES: readonly (PageTab<ReportModule> & { description: string })[] = [
   { value: 'tickets', label: 'Tickets', icon: Ticket, description: 'By department: a summary, a week or month breakdown, and every ticket in the period.' },
@@ -35,7 +35,7 @@ const VIEWS: readonly ViewDef[] = [
 
 export const ReportsPage = () => {
   const isPhone = useIsPhone();
-  const [reportModule, setReportModule] = useKeptState<ReportModule>('module', 'tickets');
+  const [reportModule, setReportModule] = useKeptOnBack<ReportModule>('module', 'tickets');
   const { user } = useAuth();
   const isCoordinator = user?.role === 'ADMIN' || user?.role === 'PC';
   const views = VIEWS.filter((v) => !v.coordinatorsOnly || isCoordinator);

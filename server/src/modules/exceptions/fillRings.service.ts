@@ -18,7 +18,7 @@ import { staysOpenFor } from "../checklistDefinitions/lateWindow.js"
 import { CADENCE_RECURRENCES } from "../checklistInstances/checklistCadence.js"
 import { parentNotDeletedExpr } from "../checklistInstances/checklistInstance.service.js"
 import { missedFromPastDayExpr, runDeadlineSql } from "../checklistInstances/checklistMissedRun.js"
-import { loadHolidays } from "../scores/offDayRules.js"
+import { loadFullHolidays } from "../scores/offDayRules.js"
 import { isPastEndDate } from "../scores/workingDayRules.js"
 import { countsInScoresSql, filledSql, fullName, orgDay, scopeOf, userScope } from "./attention.service.js"
 import { RING_CADENCES, ringStateOf, ringWindows, tallyRings, type RingCadence, type RingFact, type RingWindow } from "./fillRings.js"
@@ -104,7 +104,7 @@ const loadUnopened = async (where: SQL | undefined, windows: Windows, today: str
                 inArray(checklistDefinitions.recurrence, DATED_RECURRENCES),
                 where,
             )),
-        loadHolidays(today, lastDay),
+        loadFullHolidays(today, lastDay),
     ])
     const holidayDates = new Set(holidays.map((h) => h.date))
     const made = new Set(runs.map((r) => `${r.definitionId}|${r.dueOn}`))

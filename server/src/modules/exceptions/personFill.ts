@@ -41,7 +41,7 @@ export const dayIsOpen = (runs: readonly PersonRunFact[], day: string, today: st
     return missed === 0 && day >= today && filled < runs.length
 }
 
-export const personFillFigures = (runs: readonly PersonRunFact[], answers: readonly PersonAnswerFact[], today: string): PersonFillFigures => {
+export const personFillFigures = (runs: readonly PersonRunFact[], answers: readonly PersonAnswerFact[], today: string, teamChecks: readonly Omit<PersonAnswerFact, "instanceId">[] = []): PersonFillFigures => {
     const byDay = new Map<string, PersonRunFact[]>()
     for (const r of runs) {
         const list = byDay.get(r.day)
@@ -72,6 +72,11 @@ export const personFillFigures = (runs: readonly PersonRunFact[], answers: reado
         if (!counted.has(a.instanceId)) continue
         good += a.good
         scored += a.scored
+    }
+    // Checks on the person, such as their uniform, count whatever checklists they had themselves.
+    for (const c of teamChecks) {
+        good += c.good
+        scored += c.scored
     }
     return {
         questionsDue,

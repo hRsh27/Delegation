@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { useLocation, useNavigationType, type createBrowserRouter } from 'react-router';
 
 type Router = ReturnType<typeof createBrowserRouter>;
@@ -19,7 +19,8 @@ let scroller: HTMLElement | null = null;
 /** Where a page that is still filling in is being brought back to. */
 let heldTop: number | null = null;
 
-const placeAt = (key: string): Place => {
+/** What was kept for one step in history. */
+export const placeAt = (key: string): Place => {
   const known = places.get(key);
   if (known) return known;
   const place: Place = { kept: new Map() };
@@ -90,23 +91,4 @@ export const usePlaceScroll = (ref: RefObject<HTMLElement | null>) => {
     // A hash names the row to open at, and the page scrolls to it itself.
     else if (top === 0 || (!samePage && !hash)) el.scrollTop = 0;
   }, [ref, key, pathname, hash, action]);
-};
-
-/** `useState` that going back finds as it was left. `name` is unique on the page. */
-export const useKeptState = <T,>(name: string, initial: T | (() => T)): [T, Dispatch<SetStateAction<T>>] => {
-  const { key } = useLocation();
-  const steppedBack = useNavigationType() === 'POP';
-  const [value, setValue] = useState<T>(() => {
-    const kept = places.get(key)?.kept;
-    if (kept?.has(name)) return kept.get(name) as T;
-    return initial instanceof Function ? initial() : initial;
-  });
-  const [seenKey, setSeenKey] = useState(key);
-  if (key !== seenKey) {
-    setSeenKey(key);
-    const kept = steppedBack ? places.get(key)?.kept : undefined;
-    if (kept?.has(name)) setValue(() => kept.get(name) as T);
-  }
-  useEffect(() => { placeAt(key).kept.set(name, value); }, [key, name, value]);
-  return [value, setValue];
 };

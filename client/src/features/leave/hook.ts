@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
-import { leaveApi, type NewLeave } from '../../api/leave';
+import { leaveApi, type LeaveDaysAsked, type NewLeave } from '../../api/leave';
 import { handleQueryRetry, invalidateScoreCaches } from '../../lib/queryHelpers';
 
 const KEY = ['leave'] as const;
@@ -30,9 +30,9 @@ export const useLeaveRulesQuery = () => {
   });
 };
 
-export const useLeavePreviewQuery = (params: { userId: string; startDate: string; endDate: string } | null) =>
+export const useLeavePreviewQuery = (params: LeaveDaysAsked | null) =>
   useQuery({
-    queryKey: [...KEY, 'preview', params?.userId, params?.startDate, params?.endDate],
+    queryKey: [...KEY, 'preview', params?.userId, params?.startDate, params?.endDate, params?.dayPart],
     queryFn: () => leaveApi.preview(params!),
     enabled: !!params,
     retry: false,

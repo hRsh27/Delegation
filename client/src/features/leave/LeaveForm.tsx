@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Check, ClipboardCheck, Info, TriangleAlert } from 'lucide-react';
+import { Check, ClipboardCheck, Clock, Info, TriangleAlert } from 'lucide-react';
 import { LEAVE_RECORDER_ROLES } from '../../api/auth';
 import type { AssignableUser } from '../../api/users';
 import { Skeleton, type DateRangeValue } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { DAY_PARTS, DEFAULT_HALF_DAY_TIME, halfHours, halfText, isHalfDay, type DayPart } from '../../lib/dayPart';
 import { dayFromKey, keyFromDay } from '../../lib/dayText';
 import { leadsDepartment } from '../../lib/departmentHead';
 import { useIsPhone } from '../../lib/useMediaQuery';
@@ -14,25 +15,14 @@ import { useAssignableUsersQuery } from '../tickets/hook';
 import { FormBlock, FormChoices, FormDays, FormInfo, FormRows, FormText } from '../workPage/form/FormFields';
 import { FormWindow } from '../workPage/form/FormWindow';
 import { useCreateLeaveMutation, useLeavePreviewQuery, useLeaveRulesQuery } from './hook';
-import { LEAVE_REASONS, REASON_MAX, addDays, joinReason, leaveDays, openWorkText, plural, type LeaveReason } from './leaveDisplay';
+import { LEAVE_REASONS, REASON_MAX, addDays, joinReason, leaveDays, openWorkText, plural, quickLeaves, type LeaveReason } from './leaveDisplay';
+import { UncoveredNotice } from './UncoveredNotice';
 
 // Everyone can go back 7 days; the server's /leave/rules is the source of truth.
 const SAFE_BACKDATE_DAYS = 7;
 
-const QUICK = [
-  { value: 'today', label: 'Today', start: 0, length: 1 },
-  { value: 'tomorrow', label: 'Tomorrow', start: 1, length: 1 },
-  { value: 'three', label: 'Next 3 days', start: 0, length: 3 },
-] as const;
-type QuickKey = (typeof QUICK)[number]['value'];
-
 const REASON_CHOICES = LEAVE_REASONS.map((value) => ({ value, label: value }));
 const NO_DAYS: DateRangeValue = { from: null, to: null };
-
-const quickDays = (key: QuickKey, today: string): DateRangeValue => {
-  const { start, length } = QUICK.find((q) => q.value === key)!;
-  return { from: dayFromKey(addDays(today, start)), to: dayFromKey(addDays(today, start + length - 1)) };
-};
 
 const nameOf = (u: AssignableUser) => `${u.firstName} ${u.lastName ?? ''}`.trim();
 
@@ -46,6 +36,7 @@ export const LeaveForm = ({ today, onClose }: { today: string; onClose: () => vo
 
   const [userId, setUserId] = useState(canRecordOthers ? '' : myId);
   const [days, setDays] = useState<DateRangeValue>(NO_DAYS);
+  const [part, setPart] = useState<DayPart>('FULL');
   const [kind, setKind] = useState<LeaveReason | null>(null);
   const [remark, setRemark] = useState('');
 
@@ -69,12 +60,30 @@ export const LeaveForm = ({ today, onClose }: { today: string; onClose: () => vo
   const startDate = days.from ? keyFromDay(days.from) : '';
   const endDate = days.to ? keyFromDay(days.to) : startDate;
   const ready = !!userId && !!startDate;
-  const preview = useLeavePreviewQuery(ready ? { userId, startDate, endDate } : null);
-  const quick = QUICK.find(({ start, length }) => startDate === addDays(today, start) && endDate === addDays(today, start + length - 1))?.value ?? null;
+  // Half a day is always one day, so a longer pick is for whole days.
+  const dayPart: DayPart = startDate === endDate ? part : 'FULL';
+  const asked = { userId, startDate, endDate, dayPart };
+  const preview = useLeavePreviewQuery(ready ? asked : null);
+  const quickPicks = useMemo(() => quickLeaves(today), [today]);
+  const quick = quickPicks.find(({ from, to }) => startDate === from && endDate === to)?.value ?? null;
+  const halfDayTime = rules?.halfDayTime ?? DEFAULT_HALF_DAY_TIME;
+  const splitsShift = isHalfDay(dayPart);
   const approver = isHead ? 'Admin or PC' : 'your team head, Admin or PC';
   const openWork = preview.data && openWorkText(preview.data);
 
-  const submit = () => create.mutate({ userId, startDate, endDate, reason: joinReason(kind, remark) || undefined }, { onSuccess: onClose });
+  const pickQuick = (key: string) => {
+    const pick = quickPicks.find(({ value }) => value === key)!;
+    setDays({ from: dayFromKey(pick.from), to: dayFromKey(pick.to) });
+  };
+  /** Half a day without a date yet, or after picking several, is taken on the first day. */
+  const pickPart = (next: DayPart) => {
+    setPart(next);
+    if (!isHalfDay(next) || (startDate && startDate === endDate)) return;
+    const day = days.from ?? dayFromKey(today);
+    setDays({ from: day, to: day });
+  };
+
+  const submit = () => create.mutate({ ...asked, reason: joinReason(kind, remark) || undefined }, { onSuccess: onClose });
 
   const personField = (
     <AssigneeField
@@ -99,22 +108,25 @@ export const LeaveForm = ({ today, onClose }: { today: string; onClose: () => vo
       ready={ready && !preview.isError}
       saving={create.isPending}
       dirty={!!startDate || !!kind || !!remark.trim()}
-      summary={ready && `${leaveDays({ startDate, endDate })} off. ${isRequest ? `Goes to ${approver}.` : 'Approved straight away.'}`}
+      summary={ready && `${leaveDays(asked)} off. ${isRequest ? `Goes to ${approver}.` : 'Approved straight away.'}`}
       onClose={onClose}
       onSubmit={submit}
     >
       {canRecordOthers && (isPhone ? <FormRows>{personField}</FormRows> : <FormBlock label="Person">{personField}</FormBlock>)}
-      <FormChoices label="Quick choice" options={QUICK} value={quick} onPick={(key) => setDays(quickDays(key, today))} />
+      <FormChoices label="Quick choice" options={quickPicks} value={quick} onPick={pickQuick} className="grid-cols-3" />
       <FormRows>
         <FormDays value={days} onChange={setDays} minDate={dayFromKey(addDays(today, -(rules?.backdateDays ?? SAFE_BACKDATE_DAYS)))} />
         {isPhone && <PhonePickRow label="Reason" title="Reason" subtitle="You can leave this out." placeholder="Optional" noneLabel="No reason" options={REASON_CHOICES} selected={kind ? [kind] : []} onChange={([next]) => setKind((next as LeaveReason | undefined) ?? null)} />}
       </FormRows>
+      <FormChoices label="How much of the day?" options={DAY_PARTS} value={dayPart} onPick={pickPart} />
+      {splitsShift && <FormInfo icon={Clock}>Off in the {halfText(dayPart)}, {halfHours(dayPart, halfDayTime)}. Only checklists that fall fully in that half are skipped. The rest {forSelf ? 'stay with you' : 'stay with them'}.</FormInfo>}
       {!isPhone && <FormChoices label="Reason" optional options={REASON_CHOICES} value={kind} onPick={(next) => setKind(kind === next ? null : next)} />}
       <FormText label="Remark" optional multiline value={remark} onChange={setRemark} maxLength={REASON_MAX - (kind ? kind.length + 3 : 0)} placeholder={isRequest ? 'Anything your team head should know' : 'Anything to note'} />
 
       {ready && preview.isPending && <Skeleton className="h-5 w-3/4" />}
       {preview.isError && <p role="alert" className="text-sm font-medium text-danger max-sm:px-1">{preview.error instanceof Error ? preview.error.message : "Couldn't check these days."}</p>}
-      {!!preview.data?.runs && <FormInfo icon={ClipboardCheck}><b>{plural(preview.data.runs, 'checklist')}</b> on these days will be removed{isRequest && ' when it is approved'}.</FormInfo>}
+      {!!preview.data?.runs && <FormInfo icon={ClipboardCheck}><b>{plural(preview.data.runs, 'checklist')}</b> {splitsShift ? 'in that half' : 'on these days'} will be removed{isRequest && ' when it is approved'}.</FormInfo>}
+      {preview.data && <UncoveredNotice names={preview.data.uncovered} mine={forSelf} />}
       {openWork && <FormInfo icon={TriangleAlert}><b>Still open for {forSelf ? 'you' : 'them'}:</b> {openWork}. Hand them over first.</FormInfo>}
       {userId && (isRequest
         ? !ready && <FormInfo icon={Info}>{approver.replace(/^./, (c) => c.toUpperCase())} will approve or decline it within a day.</FormInfo>

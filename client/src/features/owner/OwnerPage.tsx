@@ -17,7 +17,7 @@ import { OwnerDayByDay } from './OwnerDayByDay';
 import { OwnerScoreStrip } from './OwnerScoreStrip';
 import { OwnerStoresCard } from './OwnerStoresCard';
 import { likeForLikeBefore } from './ownerWindow';
-import { useKeptState } from '../../lib/placeMemory';
+import { useKeptOnBack } from '../../lib/useKeptOnBack';
 
 type OwnerPeriod = 'day' | 'week' | 'month';
 
@@ -33,7 +33,7 @@ type OwnerCard = (typeof OWNER_CARDS)[number];
 export const OwnerPage = () => {
   const { user } = useAuth();
   const today = useOrgToday();
-  const [period, setPeriod] = useKeptState<OwnerPeriod>('period', 'month');
+  const [period, setPeriod] = useKeptOnBack<OwnerPeriod>('period', 'month');
 
   const current = useMemo(() => {
     const raw = windowFor(period, 0, today);

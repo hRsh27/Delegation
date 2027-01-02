@@ -3,7 +3,7 @@ import type { ApprovalBoardEntry } from '../../../api/checklistInstances';
 import { boardFor, checklistGroups, groupLine, groupStatus, type RunWork } from './checklistGroups';
 
 const entry = (definitionId: string, approved: number, total: number, storeId = 's1') =>
-  ({ definitionId, storeId, name: `Check ${definitionId}`, storeName: storeId === 's1' ? 'Solan' : 'Karol Bagh', approved, total }) as ApprovalBoardEntry;
+  ({ definitionId, storeId, name: `Check ${definitionId}`, storeName: storeId === 's1' ? 'Solan' : 'Karol Bagh', isVeryCritical: false, approved, total }) as ApprovalBoardEntry;
 const run = (id: string, definitionId: string) =>
   ({ id, title: `Check ${definitionId}`, storeId: 's1', row: { storeName: 'Solan', instance: { definitionId, storeId: 's1' } } }) as unknown as RunWork;
 
@@ -13,6 +13,11 @@ describe('checklistGroups', () => {
     expect(waiting.map((g) => [g.name, g.runs.length, groupLine(g)])).toEqual([['Check a', 2, '2 waiting · 26 of 29 approved']]);
     expect(allApproved.map((g) => g.name)).toEqual(['Check b']);
     expect(others.map((g) => g.name)).toEqual(['Check c']);
+  });
+
+  it('puts very critical work first, even with less waiting', () => {
+    const { waiting } = checklistGroups([run('1', 'a'), run('2', 'a'), run('3', 'z')], [entry('a', 1, 3), { ...entry('z', 1, 2), isVeryCritical: true }]);
+    expect(waiting.map((g) => g.name)).toEqual(['Check z', 'Check a']);
   });
 
   it('says how many wait for someone else', () => {

@@ -23,8 +23,8 @@ export type OwnerFigure = ExplorerModule | 'all';
 
 export const figureOf = (row: ExplorerRow | undefined, key: OwnerFigure): number | null => {
   if (!row) return null;
-  if (key === 'all') return row.totalDue === 0 ? null : row.overall;
-  return row[key].due === 0 ? null : row[key].score;
+  if (key === 'all') return row.overall;
+  return row[key].score;
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

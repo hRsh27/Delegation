@@ -7,6 +7,7 @@ import { clearDashboardOrigin } from '../../lib/dashboardOrigin';
 import { useSavedOrder } from '../../lib/savedOrder';
 import { useIsPhone } from '../../lib/useMediaQuery';
 import { CriticalRunsPanel } from '../checklist/instance/CriticalRunsPanel';
+import { VeryCriticalPanel } from '../checklist/instance/VeryCriticalPanel';
 import { useOrgToday } from '../checklist/useOrgToday';
 import { AlertsOffCard } from '../notifications/AlertsOffCard';
 import { canUseScoreExplorer } from '../scores/teamScoreView';
@@ -19,7 +20,7 @@ import { ComingUp } from './home/ComingUp';
 import { CustomizeHome } from './home/CustomizeHome';
 import { DoFirst } from './home/DoFirst';
 import { ApprovalsHero, MyChecklistsHero } from './home/HomeHero';
-import { CoverNotice, WorkingDayNotice } from './home/HomeNotices';
+import { CoverNotice, PickedApprovalsNotice, WorkingDayNotice } from './home/HomeNotices';
 import { NewWorkPopup } from './home/NewWorkPopup';
 import { NumbersToday, type HomeScope } from './home/NumbersToday';
 import { StreakSection } from './home/Streak';
@@ -129,6 +130,8 @@ export const HomePage = () => {
   const notice = <WorkingDayNotice key="notice" today={today} />;
   const banners = (
     <>
+      {isTeam && <VeryCriticalPanel />}
+      {!view.hasTeamTabs && <PickedApprovalsNotice />}
       <CoverNotice />
       <AlertsOffCard canDismiss />
     </>

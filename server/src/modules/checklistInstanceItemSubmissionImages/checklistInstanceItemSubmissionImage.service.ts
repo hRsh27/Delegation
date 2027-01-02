@@ -3,6 +3,7 @@ import fs from "node:fs"
 import { removeUploadedFile } from "../../utils/uploadFiles.js"
 import { db } from "../../config/db.js"
 import { checklistInstanceItemSubmissions, checklistInstanceItemSubmissionImages, checklistInstanceItems } from "../../db/schema/index.js"
+import type { TEAM_CHECK_IMAGE_PURPOSES } from "../../db/schema/checklistInstance.js"
 import { and, eq, gt, inArray } from "drizzle-orm"
 import { repeatWindowStart, splitRepeatedUploads } from "../../utils/repeatedUploads.js"
 import { uprightAll } from "../../utils/imageOrientation.js"
@@ -15,10 +16,15 @@ import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 
 const UPLOAD_DIR = "checklist-instance-submissions"
 
+type TeamCheckImagePurpose = (typeof TEAM_CHECK_IMAGE_PURPOSES)[number]
+
+const MAX_PROOF_FILES = 5
+const isPdf = (file: Express.Multer.File) => file.mimetype === "application/pdf"
+
 const discardFiles = (files: Express.Multer.File[]) => files.forEach((f) => fs.unlink(f.path, () => {}))
 
 export const checklistInstanceItemSubmissionImageService = {
-    async upload(submissionId: string, files: Express.Multer.File[], captureMethod: "LIVE" | "GALLERY", user: AccessTokenPayload) {
+    async upload(submissionId: string, files: Express.Multer.File[], captureMethod: "LIVE" | "GALLERY", purpose: TeamCheckImagePurpose, user: AccessTokenPayload) {
         const [submission] = await db.select().from(checklistInstanceItemSubmissions).where(eq(checklistInstanceItemSubmissions.id, submissionId)).limit(1)
         if (!submission) throw AppError.notFound("Submission not found")
 
@@ -34,20 +40,34 @@ export const checklistInstanceItemSubmissionImageService = {
             throw err
         }
 
-        if (!files.length) {
-            throw AppError.badRequest("No valid image files were received (check file type and size)")
+        const refused = purpose === "PROOF"
+            ? files.some((file) => file.mimetype.startsWith("video/")) && "Add a photo or a PDF of the proof."
+            : files.some(isPdf) && "A photo is needed here, not a PDF."
+        if (refused) {
+            discardFiles(files)
+            throw AppError.badRequest(refused)
         }
 
-        if (item.requiresLivePhoto && captureMethod !== "LIVE") {
+        if (!files.length) {
+            throw AppError.badRequest(purpose === "PROOF" ? "Add a photo or a PDF. Check that the file is not too large." : "No valid image files were received (check file type and size)")
+        }
+
+        const saved = await db.select({ id: checklistInstanceItemSubmissionImages.id })
+            .from(checklistInstanceItemSubmissionImages)
+            .where(and(eq(checklistInstanceItemSubmissionImages.submissionId, submission.id), eq(checklistInstanceItemSubmissionImages.purpose, purpose)))
+
+        if (purpose === "PROOF" && saved.length + files.length > MAX_PROOF_FILES) {
+            discardFiles(files)
+            throw AppError.badRequest(`A person can have at most ${MAX_PROOF_FILES} proof files. Delete one first.`)
+        }
+
+        if (purpose === "UNIFORM" && item.requiresLivePhoto && captureMethod !== "LIVE") {
             discardFiles(files)
             throw AppError.badRequest("This item requires a live camera photo, not a gallery upload")
         }
 
-        if (item.maxImageCount != null) {
-            const existing = await db.select({ id: checklistInstanceItemSubmissionImages.id })
-                .from(checklistInstanceItemSubmissionImages)
-                .where(eq(checklistInstanceItemSubmissionImages.submissionId, submission.id))
-            const existingCount = existing.length
+        if (purpose === "UNIFORM" && item.maxImageCount != null) {
+            const existingCount = saved.length
             if (existingCount + files.length > item.maxImageCount) {
                 discardFiles(files)
                 const remaining = Math.max(item.maxImageCount - existingCount, 0)
@@ -61,6 +81,7 @@ export const checklistInstanceItemSubmissionImageService = {
 
         const { fresh, already } = splitRepeatedUploads(files, await db.select().from(checklistInstanceItemSubmissionImages).where(and(
             eq(checklistInstanceItemSubmissionImages.submissionId, submission.id),
+            eq(checklistInstanceItemSubmissionImages.purpose, purpose),
             eq(checklistInstanceItemSubmissionImages.uploadedBy, user.sub),
             gt(checklistInstanceItemSubmissionImages.createdAt, repeatWindowStart()),
         )))
@@ -74,6 +95,7 @@ export const checklistInstanceItemSubmissionImageService = {
             mimeType: file.mimetype,
             sizeBytes: file.size,
             captureMethod,
+            purpose,
             submissionId: submission.id,
             uploadedBy: user.sub,
         }))

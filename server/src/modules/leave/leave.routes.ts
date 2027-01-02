@@ -3,6 +3,7 @@ import { authenticate, requireRole } from "../../middleware/auth/auth.js"
 import { BI_ROLES, biScopeFor } from "../../utils/biScope.js"
 import { asyncHandler } from "../../utils/asyncHandler.js"
 import { routeParam } from "../../utils/routeParam.js"
+import { settingsService } from "../settings/settings.service.js"
 import { leaveService } from "./leave.service.js"
 import { backdateLimitFor } from "./leaveRules.js"
 import { createLeaveSchema, decideLeaveSchema, leaveStatsQuerySchema, previewLeaveQuerySchema } from "./leave.validation.js"
@@ -22,12 +23,11 @@ leaveRouter.get("/stats", requireRole(...BI_ROLES), asyncHandler(async (req, res
 }))
 
 leaveRouter.get("/rules", (req, res) => {
-    res.json({ success: true, data: { backdateDays: backdateLimitFor(req.user!.role) } })
+    res.json({ success: true, data: { backdateDays: backdateLimitFor(req.user!.role), halfDayTime: settingsService.getCached().halfDayTime } })
 })
 
 leaveRouter.get("/preview", asyncHandler(async (req, res) => {
-    const { userId, startDate, endDate } = previewLeaveQuerySchema.parse(req.query)
-    res.json({ success: true, data: await leaveService.preview(req.user!, userId, startDate, endDate) })
+    res.json({ success: true, data: await leaveService.preview(req.user!, previewLeaveQuerySchema.parse(req.query)) })
 }))
 
 leaveRouter.post("/", asyncHandler(async (req, res) => {

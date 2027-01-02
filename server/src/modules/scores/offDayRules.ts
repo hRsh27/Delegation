@@ -2,11 +2,12 @@ import { and, gte, inArray, lte, sql, type SQL } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { departments, extraWorkingDays, holidays, users } from "../../db/schema/core.js"
 import { checklistInstanceAssignees, checklistInstanceItems } from "../../db/schema/checklistInstance.js"
+import type { DayPart } from "../leave/dayPart.js"
 import { isIdleHolidayRunFor, type ExtraDayRule, type WorkingPerson } from "./workingDayRules.js"
 
 type ExtraDay = ExtraDayRule & { date: string }
-/** A holiday, and the departments that still work that day. */
-export type HolidayRule = { date: string; openDepartmentIds: string[] }
+/** A holiday, the part of the day it takes, and the departments that still work that day. */
+export type HolidayRule = { date: string; dayPart: DayPart; openDepartmentIds: string[] }
 export type OffDayRules = { holidayDates: Set<string>; extras: ExtraDay[] }
 export type RunAssignee = WorkingPerson
 
@@ -25,7 +26,7 @@ export const withSubDepartments = async (rules: readonly HolidayRule[]): Promise
 }
 
 export const loadHolidays = async (from: string, to: string): Promise<HolidayRule[]> =>
-    withSubDepartments(await db.select({ date: holidays.date, openDepartmentIds: holidays.openDepartmentIds })
+    withSubDepartments(await db.select({ date: holidays.date, dayPart: holidays.dayPart, openDepartmentIds: holidays.openDepartmentIds })
         .from(holidays).where(and(gte(holidays.date, from), lte(holidays.date, to))))
 
 export const loadExtraDays = async (from: string, to: string): Promise<ExtraDay[]> => {
@@ -35,9 +36,16 @@ export const loadExtraDays = async (from: string, to: string): Promise<ExtraDay[
     return rows.map((r) => (r.scope === "DEPARTMENT" ? { ...r, targetIds: add(r.targetIds) } : r))
 }
 
-/** A department that works on a holiday counts in scores the way an extra working day does. */
+/** The days nobody is expected at work. Half a day off still leaves half a day of work. */
+export const loadFullHolidays = async (from: string, to: string): Promise<HolidayRule[]> =>
+    (await loadHolidays(from, to)).filter((h) => h.dayPart === "FULL")
+
+/**
+ * A department that works on a holiday counts in scores the way an extra working day does. A half-day holiday is a
+ * working day here: the checklists it takes away are never made, and one that somebody started counts as usual.
+ */
 export const loadOffDayRules = async (from: string, to: string): Promise<OffDayRules> => {
-    const [holidayRules, extras] = await Promise.all([loadHolidays(from, to), loadExtraDays(from, to)])
+    const [holidayRules, extras] = await Promise.all([loadFullHolidays(from, to), loadExtraDays(from, to)])
     const open = holidayRules.filter((h) => h.openDepartmentIds.length > 0)
     return {
         holidayDates: new Set(holidayRules.map((h) => h.date)),
@@ -64,7 +72,7 @@ export const notIdleHolidayRunSql = (run: string): SQL => {
     return sql`NOT (
         ${ci}.recurrence <> 'ONE_TIME'
         AND ${ci}.staysOpen = 0
-        AND (EXISTS (SELECT 1 FROM ${holidays} h WHERE h.date = ${day}) OR DAYOFWEEK(${ci}.periodStart) = 1)
+        AND (EXISTS (SELECT 1 FROM ${holidays} h WHERE h.date = ${day} AND h.dayPart = 'FULL') OR DAYOFWEEK(${ci}.periodStart) = 1)
         AND (${ci}.verificationStatus IN ('NOT_SUBMITTED', 'REJECTED')
              OR NOT EXISTS (SELECT 1 FROM ${checklistInstanceItems} hi WHERE hi.instanceId = ${ci}.id)
              OR EXISTS (SELECT 1 FROM ${checklistInstanceItems} hi WHERE hi.instanceId = ${ci}.id AND hi.isDone = 0))
@@ -88,7 +96,7 @@ export const notIdleHolidayRunSql = (run: string): SQL => {
             SELECT 1 FROM ${holidays} oh
             JOIN ${checklistInstanceAssignees} oa ON oa.instanceId = ${ci}.id
             JOIN ${users} ou ON ou.id = oa.userId
-            WHERE oh.date = ${day} AND JSON_LENGTH(oh.openDepartmentIds) > 0 AND ${departmentPickedSql(sql`oh.openDepartmentIds`, sql`ou`)}
+            WHERE oh.date = ${day} AND oh.dayPart = 'FULL' AND JSON_LENGTH(oh.openDepartmentIds) > 0 AND ${departmentPickedSql(sql`oh.openDepartmentIds`, sql`ou`)}
         )
     )`
 }

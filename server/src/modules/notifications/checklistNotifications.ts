@@ -2,6 +2,7 @@ import { db } from '../../config/db.js';
 import { users } from '../../db/schema/core.js';
 import { eq, and, inArray, notInArray } from 'drizzle-orm';
 import { coordinatorReviewerIds, isCoordinatorRun } from '../checklistInstances/checklistCoordinatorRun.js';
+import { auditApproverIds } from '../checklistInstances/checklistApprovalStage.js';
 import { headDepartmentIdsOf } from '../checklistInstances/checklistHeadDepartments.js';
 import { checklistInstances } from '../../db/schema/index.js';
 import { runNoun } from '../checklistInstances/runNoun.js';
@@ -15,20 +16,20 @@ const runTitleOf = async (instance: { _id: string }): Promise<'Checklist' | 'Aud
 };
 
 export const notifyChecklistPendingVerification = async (instance: VerifiableChecklistInstance) => {
-  let recipientIds: string[];
+  const fillerIds = (instance.assigneeIds ?? []).map((id) => id.toString());
+  const recipientIds = new Set(await auditApproverIds(instance._id.toString(), fillerIds));
   if (await isCoordinatorRun(instance._id.toString())) {
-    recipientIds = await coordinatorReviewerIds((instance.assigneeIds ?? []).map((id) => id.toString()));
-  } else {
-    if (!instance.storeId) return [];
+    for (const id of await coordinatorReviewerIds(fillerIds)) recipientIds.add(id);
+  } else if (instance.storeId) {
     const pcs = await db
       .select({ id: users.id })
       .from(users)
       .where(and(eq(users.role, 'PC'), eq(users.storeId, instance.storeId.toString()), eq(users.isActive, true)));
-    recipientIds = pcs.map((p) => p.id);
+    for (const pc of pcs) recipientIds.add(pc.id);
   }
-  if (!recipientIds.length) return [];
+  if (!recipientIds.size) return [];
 
-  return notifyMany(recipientIds, {
+  return notifyMany([...recipientIds], {
     type: 'CHECKLIST_PENDING_VERIFICATION',
     title: `${await runTitleOf(instance)} awaiting verification`,
     message: `"${instance.title}" is ready for your review.`,
@@ -155,13 +156,14 @@ const draftTask = (photosMissing: number) =>
     : 'You forgot to submit it. Open it and press Submit.';
 
 /** `draft` is set when every question was answered but the checklist was never submitted: its answers are kept and it can still be sent. */
-export const notifyChecklistOverdue = async (instance: VerifiableChecklistInstance & { closed?: boolean; fillUntil?: string; draft?: { photosMissing: number } }) => {
+export const notifyChecklistOverdue = async (instance: VerifiableChecklistInstance & { closed?: boolean; veryCritical?: boolean; fillUntil?: string; draft?: { photosMissing: number } }) => {
   const assigneeIds = instance.closed ? [] : (instance.assigneeIds ?? []).map((id) => id.toString());
-  const pcs = instance.storeId
+  // Every PC hears of very critical work, such as a shutter nobody opened. Otherwise only the PCs of that store do.
+  const pcs = instance.storeId || instance.veryCritical
     ? await db
         .select({ id: users.id })
         .from(users)
-        .where(and(eq(users.role, 'PC'), eq(users.storeId, instance.storeId.toString()), eq(users.isActive, true)))
+        .where(and(eq(users.role, 'PC'), instance.veryCritical || !instance.storeId ? undefined : eq(users.storeId, instance.storeId.toString()), eq(users.isActive, true)))
     : [];
   const pcIds = pcs.map((p) => p.id);
 
@@ -185,7 +187,7 @@ export const notifyChecklistOverdue = async (instance: VerifiableChecklistInstan
     results.push(
       ...(await notifyMany(pcIds, {
         type: 'CHECKLIST_OVERDUE_ESCALATION',
-        title: instance.draft ? `${noun} not submitted` : `${noun} overdue`,
+        title: instance.veryCritical ? `Very critical: ${instance.title}` : instance.draft ? `${noun} not submitted` : `${noun} overdue`,
         message: instance.draft
           ? `"${instance.title}" was filled in but never submitted${instance.draft.photosMissing > 0 ? ', and photos are missing' : ''}.`
           : instance.closed

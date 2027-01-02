@@ -32,7 +32,7 @@ import type { RunSort } from "./checklistInstance.validation.js"
 import { missedTooLongAgo } from "./checklistMissedRun.js"
 import { runNoun } from "./runNoun.js"
 import { isAdminOrPc, isOwnScopeRole } from "../../utils/roles.js"
-import { type InstanceStatusFilter, type ChecklistPendingApprovalRow, completionCondition, hydrateInstances, getPopulatedInstanceById, describeItemChange, RUN_ACTION_LABEL, parentNotDeletedExpr, paginate, buildMeta, countInstances, isHod, assertCanView, DECISION_ACTIONS, type ChecklistDecision, type InstanceRecurrence, type InstanceVerificationStatus, type InstanceListFilter, instanceConditions, pendingApprovalScope, SUMMARY_TTL_SECONDS, CHECKLIST_SUMMARY_PREFIX, summaryOwnerKey, SUMMARY_VERSION_ALL, summaryVersionOf } from "./checklistInstanceShared.js"
+import { type InstanceStatusFilter, type ChecklistPendingApprovalRow, completionCondition, hydrateInstances, getPopulatedInstanceById, describeItemChange, RUN_ACTION_LABEL, parentNotDeletedExpr, paginate, buildMeta, countInstances, isHod, assertCanView, DECISION_ACTIONS, type ChecklistDecision, type InstanceRecurrence, type InstanceVerificationStatus, type InstanceListFilter, instanceConditions, pendingApprovalScope, SUMMARY_TTL_SECONDS, CHECKLIST_SUMMARY_PREFIX, summaryOwnerKey, SUMMARY_VERSION_ALL, summaryVersionOf, veryCriticalRunSql } from "./checklistInstanceShared.js"
 
 /** Today's runs, then the days nearest to it, so one due in days never sits above one due today. */
 const todayFirst = (): SQL[] => [
@@ -104,7 +104,7 @@ export const listAll = async (filter: InstanceListFilter & { page?: number; limi
     const total = await countInstances(where)
     const instanceRows = await db.select().from(checklistInstances)
         .where(where)
-        .orderBy(...(filter.sort && filter.sort !== "recent" ? RUN_ORDER[filter.sort] : todayFirst()))
+        .orderBy(...(filter.sort && filter.sort !== "recent" ? RUN_ORDER[filter.sort] : [desc(veryCriticalRunSql), ...todayFirst()]))
         .limit(p.limit).offset(p.offset)
 
     return { data: await hydrateInstances(instanceRows), meta: buildMeta(p, total) }

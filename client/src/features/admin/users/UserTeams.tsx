@@ -9,7 +9,7 @@ import { needsOwnHead } from '../../departments/departmentOptions';
 import { ReportsTo } from '../../departments/ReportsTo';
 import { buildTeams, type StoreTeams, type Team } from './teams';
 import { fullName, peopleCount } from './userDisplay';
-import { useKeptState } from '../../../lib/placeMemory';
+import { useKeptOnBack } from '../../../lib/useKeptOnBack';
 
 const PREVIEW = 6;
 /** Small companies open every department at once; bigger ones start at the list of departments. */
@@ -36,7 +36,7 @@ interface UserTeamsProps extends PeopleRenderers {
 
 /** Follows the page until the person opens or closes it themselves. What is inside is only drawn once it has been open. */
 const useFold = (id: string, startOpen: boolean) => {
-  const [choice, setChoice] = useKeptState<boolean | null>(`fold:${id}`, null);
+  const [choice, setChoice] = useKeptOnBack<boolean | null>(`fold:${id}`, null);
   const open = choice ?? startOpen;
   const [drawn, setDrawn] = useState(open);
   if (open && !drawn) setDrawn(true);

@@ -44,7 +44,7 @@ export const FillDayCell = memo(({ userId, personName, cell, future = false, sel
       aria-label={`${personName}, ${label}. Show the answers`}
       title={label}
       onClick={(e) => onOpen(userId, cell.date, e.currentTarget)}
-      className={cn(BOX, 'cursor-pointer rounded-lg outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40', selected && 'bg-primary-500/15 ring-2 ring-inset ring-primary-500/50')}
+      className={cn(BOX, 'scroll-mt-16 scroll-mb-24 cursor-pointer rounded-lg outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40', selected && 'bg-primary-500/15 ring-2 ring-inset ring-primary-500/50')}
     >
       <DayRing ring={dayRingOf(cell)} icon={Glyph} iconClassName={look.tone} started={started} />
     </button>

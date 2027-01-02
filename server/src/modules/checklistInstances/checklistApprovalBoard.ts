@@ -73,6 +73,7 @@ export const approvalBoard = async (user: AccessTokenPayload, { days }: { days: 
         definitionId: checklistInstances.definitionId,
         storeId: checklistInstances.storeId,
         name: checklistDefinitions.name,
+        isVeryCritical: checklistDefinitions.isVeryCritical,
         storeName: stores.name,
         latestDay: sql`MAX(${checklistInstances.periodStart})`.mapWith(checklistInstances.periodStart),
         lastSentAt: sql`MAX(${checklistInstances.submittedAt})`.mapWith(checklistInstances.submittedAt),
@@ -82,7 +83,7 @@ export const approvalBoard = async (user: AccessTokenPayload, { days }: { days: 
         .innerJoin(checklistDefinitions, eq(checklistDefinitions.id, checklistInstances.definitionId))
         .innerJoin(stores, eq(stores.id, checklistInstances.storeId))
         .where(responded)
-        .groupBy(checklistInstances.definitionId, checklistInstances.storeId, checklistDefinitions.name, stores.name)
+        .groupBy(checklistInstances.definitionId, checklistInstances.storeId, checklistDefinitions.name, checklistDefinitions.isVeryCritical, stores.name)
 }
 
 interface ResponsesQuery {

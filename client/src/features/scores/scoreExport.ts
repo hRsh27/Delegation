@@ -71,7 +71,7 @@ export const exportRowsFor = (view: ExplorerView, rows: readonly ExplorerRow[], 
 
 /** The headline: every kind of work on one line each, then the figures that belong to one kind only. */
 export const summaryRows = (total: ExplorerRow, modules: readonly ScoreModule[]): TableRows => {
-  const active = modules.map((m) => total[m]).filter((b) => b.due > 0);
+  const active = modules.map((m) => total[m]).filter((b) => b.score !== null);
   const overall: Cell[] = [
     'Overall',
     exportPct(total.overall),
@@ -122,7 +122,7 @@ export interface ScoreReportSection { view: ExplorerView; rows: readonly Explore
 export const sectionOf = (data: ExplorerResponse, module?: ScoreModule): ScoreReportSection => {
   const narrow = (row: ExplorerRow) => (module ? onlyModule(row, module) : row);
   const everyone = data.view === 'person' && data.unassigned ? [...data.rows, data.unassigned] : data.rows;
-  return { view: data.view, rows: sortRows(everyone.map(narrow).filter((r) => r.totalDue > 0), 'overall', false), total: narrow(data.total) };
+  return { view: data.view, rows: sortRows(everyone.map(narrow).filter((r) => r.overall !== null), 'overall', false), total: narrow(data.total) };
 };
 
 export interface ScoreReport {

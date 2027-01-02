@@ -2,6 +2,7 @@ import { AlarmClockOff, CalendarClock, Clock, ShieldAlert, UserCheck } from 'luc
 import { IconChip, StatusChip } from '../../../components';
 import { dueTooltip, getInstanceView, isNotOpenYet, isUnderReview } from '../checklistDisplay';
 import { standInLabel, standInOf } from '../standIn';
+import { VeryCriticalChip } from './VeryCriticalChip';
 import { RunVerificationChip } from './RunVerificationChip';
 import type { ChecklistInstance } from '../../../api/checklistInstances';
 
@@ -27,6 +28,7 @@ export const RunStatusChips = ({ instance, now, withVerification = true, lateSho
   const showStatus = !closed && !opensLabel && (reviewed ? overdue && !draft && !(inLateWindow && lateShown) : !inLateWindow || !lateShown);
   return (
     <>
+      {instance.isVeryCritical && !isComplete && <VeryCriticalChip />}
       {instance.isCritical && !isComplete && <IconChip icon={ShieldAlert} tone="bg-priority-critical" label="Critical" title="The department head can complete it if it is missed" />}
       {doneLate && <IconChip icon={Clock} tone="bg-status-progress" label="Done late" />}
       {closed && <IconChip icon={AlarmClockOff} tone="bg-alert" label="Missed" title={closedAt ? `Missed, closed at ${closedAt}` : undefined} />}

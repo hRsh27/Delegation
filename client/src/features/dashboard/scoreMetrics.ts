@@ -50,9 +50,12 @@ export const moduleCounts = (s: ModuleScores, key: ModuleKey): { due: number; do
   return { due: d.due, done: d.done, onTime: d.onTime, late: Math.max(0, d.done - d.onTime), notDone: d.overdue };
 };
 
+/** What a module counts for. A person who was only checked, such as for their uniform, has compliance with no checklist due. */
+const weightOf = (s: ModuleScores, key: ModuleKey): number => s[key].due || (key === 'checklist' ? s.checklist.timesChecked ?? 0 : 0);
+
 export const moduleOverall = (s: ModuleScores, key: ModuleKey): number | null => {
   const m = s[key];
-  if (m.due === 0) return null;
+  if (weightOf(s, key) === 0) return null;
   const parts = [m.completionPct, m.compliancePct].filter((v): v is number => v !== null);
   return parts.length ? roundPct(parts.reduce((x, y) => x + y, 0) / parts.length) : null;
 };
@@ -62,7 +65,7 @@ export const overallOf = (s: ModuleScores & { overall?: number | null }): number
   const values: number[] = [];
   for (const { key } of MODULE_ROWS) {
     const m = s[key];
-    if (m.due <= 0) continue;
+    if (weightOf(s, key) <= 0) continue;
     if (m.completionPct !== null) values.push(m.completionPct);
     if (m.compliancePct !== null) values.push(m.compliancePct);
   }
@@ -71,15 +74,15 @@ export const overallOf = (s: ModuleScores & { overall?: number | null }): number
 
 export const acrossModules = (s: ModuleScores): { due: number; done: number; onTime: number; late: number; notDone: number; completion: number | null; compliance: number | null; ontime: number | null } => {
   const parts = [
-    { due: s.checklist.due, done: s.checklist.completed, onTime: s.checklist.onTime, compliance: s.checklist.compliancePct },
-    { due: s.ticket.due, done: s.ticket.closed, onTime: s.ticket.onTime, compliance: s.ticket.compliancePct },
-    { due: s.delegation.due, done: s.delegation.done, onTime: s.delegation.onTime, compliance: s.delegation.compliancePct },
+    { due: s.checklist.due, weight: weightOf(s, 'checklist'), done: s.checklist.completed, onTime: s.checklist.onTime, compliance: s.checklist.compliancePct },
+    { due: s.ticket.due, weight: s.ticket.due, done: s.ticket.closed, onTime: s.ticket.onTime, compliance: s.ticket.compliancePct },
+    { due: s.delegation.due, weight: s.delegation.due, done: s.delegation.done, onTime: s.delegation.onTime, compliance: s.delegation.compliancePct },
   ];
   const due = parts.reduce((t, p) => t + p.due, 0);
   const done = parts.reduce((t, p) => t + p.done, 0);
   const onTime = parts.reduce((t, p) => t + p.onTime, 0);
-  const withCompliance = parts.filter((p) => p.compliance !== null && p.due > 0);
-  const complianceDue = withCompliance.reduce((t, p) => t + p.due, 0);
+  const withCompliance = parts.filter((p) => p.compliance !== null && p.weight > 0);
+  const complianceDue = withCompliance.reduce((t, p) => t + p.weight, 0);
   return {
     due,
     done,
@@ -87,7 +90,7 @@ export const acrossModules = (s: ModuleScores): { due: number; done: number; onT
     late: Math.max(0, done - onTime),
     notDone: Math.max(0, due - done),
     completion: due ? roundPct((done / due) * 100) : null,
-    compliance: complianceDue ? roundPct(withCompliance.reduce((t, p) => t + (p.compliance as number) * p.due, 0) / complianceDue) : null,
+    compliance: complianceDue ? roundPct(withCompliance.reduce((t, p) => t + (p.compliance as number) * p.weight, 0) / complianceDue) : null,
     ontime: done ? roundPct((onTime / done) * 100) : null,
   };
 };
@@ -107,10 +110,10 @@ export const numbersFor = (s: Scores, key: ModuleKey): ModuleNumbers => {
     const c = s.checklist;
     return {
       completion: c.completionPct, compliance: c.compliancePct, ontime: c.onTimePct,
-      completionNote: `${c.completed} of ${c.due} runs finished`,
+      completionNote: c.due > 0 ? `${c.completed} of ${c.due} runs finished` : 'No checklists due',
       complianceNote: c.compliancePct === null ? 'No answers checked yet' : 'Checked answers that passed',
       ontimeNote: `${c.onTime} of ${c.completed} finished runs were on time`,
-      hasData: c.due > 0,
+      hasData: weightOf(s, 'checklist') > 0,
     };
   }
   if (key === 'ticket') {

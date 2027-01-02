@@ -527,7 +527,7 @@ export const UserForm = ({ onClose, user, onCreated, prefill }: UserFormProps) =
                         isLoading={isDepartmentsLoading}
                         noneLabel="No department"
                         hideStore={!!storeId && !storeWarning}
-                        onCreateNew={() => setCreatingDepartment({ name: '' })}
+                        onCreateNew={(name) => setCreatingDepartment({ name })}
                         onEditPicked={() => setEditingDepartmentId(mainId)}
                       />
                     )}

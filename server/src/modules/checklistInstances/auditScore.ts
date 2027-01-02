@@ -43,12 +43,17 @@ const criticalMissedSql = (submissionId: SQL): SQL => sql`EXISTS (
     WHERE cac.submissionId = ${submissionId} AND cac.isCritical = 1 AND cac.checked = 0
 )`
 
+/** One person's share of their list, off their check's id. Null when they have no list. */
+export const personFractionSql = (submissionId: SQL): SQL => sql`(CASE WHEN ${criticalMissedSql(submissionId)} THEN 0 ELSE (
+    SELECT SUM(CASE WHEN aac.checked = 1 THEN GREATEST(aac.points, 1) ELSE 0 END) * 1e0 / SUM(GREATEST(aac.points, 1))
+    FROM ${checklistInstanceItemSubmissionAccessories} aac
+    WHERE aac.submissionId = ${submissionId}
+) END)`
+
+export const personPassSql = (submissionId: SQL): SQL => sql`(${personFractionSql(submissionId)} >= ${PASS_FRACTION})`
+
 export const auditFractionSql = (itemId: SQL): SQL => sql`(
-    SELECT AVG(CASE WHEN ${criticalMissedSql(sql`asu.id`)} THEN 0 ELSE (
-        SELECT SUM(CASE WHEN aac.checked = 1 THEN GREATEST(aac.points, 1) ELSE 0 END) * 1e0 / SUM(GREATEST(aac.points, 1))
-        FROM ${checklistInstanceItemSubmissionAccessories} aac
-        WHERE aac.submissionId = asu.id
-    ) END)
+    SELECT AVG(${personFractionSql(sql`asu.id`)})
     FROM ${checklistInstanceItemSubmissions} asu
     WHERE asu.itemId = ${itemId} AND asu.isDone = 1 AND asu.isNotApplicable = 0
 )`

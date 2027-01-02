@@ -13,7 +13,7 @@ import type { AuditGroup, AuditLog, AuditLogFilter } from '../../../api/auditLog
 import { useViewSwap } from '@/lib/useViewSwap';
 import { CARD_CLASS } from '@/components/card';
 import { cn } from '@/lib/utils';
-import { useKeptState } from '../../../lib/placeMemory';
+import { useKeptOnBack } from '../../../lib/useKeptOnBack';
 
 const ALL = 'all';
 
@@ -95,7 +95,7 @@ export const AuditLogPage = () => {
   const sectionParam = params.get('section');
   const section: GroupTab = TABS.find((t) => t.value === sectionParam)?.value ?? ALL;
   const group = section === ALL ? undefined : section;
-  const [saved, setFilter] = useKeptState<AuditLogFilter>('filter', { page: 1, limit: 30 });
+  const [saved, setFilter] = useKeptOnBack<AuditLogFilter>('filter', { page: 1, limit: 30 });
   // The section is in the address, so Back returns to the one before. A filter made in another section starts over.
   const filter = useMemo<AuditLogFilter>(() => (saved.group === group ? saved : { ...saved, group, entityType: undefined, page: 1 }), [saved, group]);
   const setSection = (next: GroupTab) => setParams(next === ALL ? {} : { section: next });

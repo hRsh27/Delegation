@@ -7,7 +7,7 @@ import { boxText, headNotice, isOverDay, runSections, teamBoxes, type HandIn } f
 const NOW = 20 * DAY_MS;
 const work = (id: string, over: Record<string, unknown> = {}) =>
   ({ id, kind: 'checklist', teamIds: ['t1'], team: 'Repairs', since: NOW, withHead: false, ...over }) as unknown as QueueWork;
-const run = (id: string, dayKey: string, team = 'Repairs') => work(id, { team, row: { dayKey } }) as RunWork;
+const run = (id: string, dayKey: string, team = 'Repairs', isVeryCritical = false) => work(id, { team, row: { dayKey, instance: { isVeryCritical } } }) as RunWork;
 
 describe('runSections', () => {
   const runs = [run('a', '2026-12-30'), run('b', '2026-12-31', 'Billing'), run('c', '2026-12-31')];
@@ -17,6 +17,11 @@ describe('runSections', () => {
     expect(sections.map((s) => [s.key, s.runs.map((r) => r.id)])).toEqual([['2026-12-30', ['a']], ['2026-12-31', ['b', 'c']]]);
     expect(sections[1].title).toMatch(/^Yesterday, /);
     expect(runSections(runs, 'day', 'newest', '2027-01-01').map((s) => s.key)).toEqual(['2026-12-31', '2026-12-30']);
+  });
+
+  it('puts very critical work on top of its day', () => {
+    const [, day] = runSections([...runs, run('shutter', '2026-12-31', 'Security', true)], 'day', 'oldest', '2027-01-01');
+    expect(day.runs.map((r) => r.id)).toEqual(['shutter', 'b', 'c']);
   });
 
   it('lists teams by name', () => {

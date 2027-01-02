@@ -9,7 +9,7 @@ import { useOrgList } from '../directory/useOrgList';
 import { usePendingNaChanges, useUpdateNaPolicyMutation } from './hook';
 import { NaPlaceCard } from './NaPlaceCard';
 import { withPending, type NaChange, type NaPlace, type PlaceKind } from './naPlace';
-import { useKeptState } from '../../../lib/placeMemory';
+import { useKeptOnBack } from '../../../lib/useKeptOnBack';
 
 const KINDS = ['department', 'store'] as const;
 const LOOK: Record<PlaceKind, { one: string; plural: string; noun: readonly [string, string]; icon: LucideIcon }> = {
@@ -31,8 +31,8 @@ const toPlaces = (rows: readonly Row[] | undefined): NaPlace[] => (rows ?? []).f
 }));
 
 export const ChecklistNaPage = () => {
-  const [kind, setKind] = useKeptState<PlaceKind>('kind', 'department');
-  const [rule, setRule] = useKeptState<RuleFilter>('rule', 'all');
+  const [kind, setKind] = useKeptOnBack<PlaceKind>('kind', 'department');
+  const [rule, setRule] = useKeptOnBack<RuleFilter>('rule', 'all');
   const departments = useDepartmentsQuery();
   const stores = useStoresQuery();
   const { mutate, isPending: saving } = useUpdateNaPolicyMutation();

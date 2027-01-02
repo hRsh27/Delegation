@@ -29,7 +29,7 @@ interface DayPopupShellProps {
 export const DayPopupShell = ({ place, title, subtitle, lead, footer, onPrev, onNext, onClose, children }: DayPopupShellProps) => {
   const phone = useMediaQuery('(max-width: 639px)');
   const { open, anchor, cell } = place;
-  // On a phone the sheet below does this itself.
+  // The phone's sheet does this itself.
   useCloseOnBack(open && !phone, onClose, { enabled: true });
   const sheetRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);

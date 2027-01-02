@@ -7,6 +7,7 @@ import { haptic } from '../../../lib/haptics';
 import { clockText } from '../../../lib/dayText';
 import { PhoneAvatar } from '../../tasks/phone/PhoneAvatar';
 import { PhoneListRow } from '../../tasks/phone/PhoneListRow';
+import { VeryCriticalChip } from '../../checklist/instance/VeryCriticalChip';
 import { CorrectionDialog } from '../CorrectionDialog';
 import { pickDefaults, runCorrectionItems, type SendBackPayload } from '../correctionItems';
 import { problemsText } from '../queue/queueWork';
@@ -59,6 +60,7 @@ export const RunCard = memo(function RunCard({ work, now, onOpen, onApprove, onS
     return (
       <>
         <PhoneListRow id={row.id} title={title} avatar={avatar} onOpen={() => onOpen(work)} end={<ScoreText score={risk.compliance} />} buttons={buttons}>
+          {instance.isVeryCritical && <VeryCriticalChip className="w-fit" />}
           <span>{[person, time].filter(Boolean).join(' · ')}{issue && <> · <b className="font-semibold whitespace-nowrap text-alert dark:text-danger">{issue}</b></>}</span>
           <WaitedText since={work.since} now={now} />
         </PhoneListRow>
@@ -77,6 +79,7 @@ export const RunCard = memo(function RunCard({ work, now, onOpen, onApprove, onS
         {avatar}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="line-clamp-2 t-card font-display font-semibold break-words text-text">{title}</span>
+          {instance.isVeryCritical && <VeryCriticalChip className="w-fit" />}
           <span className="t-meta break-words text-text-muted">{[person, storeName, time].filter(Boolean).join(' · ')}</span>
           <span className="pt-1 t-meta break-words text-text-muted">
             <b className={cn('font-semibold', issue ? 'text-alert dark:text-danger' : 'text-success')}>{issue ?? 'No problems'}</b> · {row.deptName}

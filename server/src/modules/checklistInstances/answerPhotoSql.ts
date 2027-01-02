@@ -46,7 +46,7 @@ const teamCheckOwesPhotoOn = (alias: string): SQL => {
               SELECT 1 FROM ${checklistInstanceItemSubmissionAccessories} pac WHERE pac.submissionId = psu.id AND pac.checked = 0
           ))
           AND (SELECT COUNT(*) FROM ${checklistInstanceItemSubmissionImages} pim
-               WHERE pim.submissionId = psu.id AND (${c("requiresLivePhoto")} = 0 OR pim.captureMethod = 'LIVE'))
+               WHERE pim.submissionId = psu.id AND pim.purpose = 'UNIFORM' AND (${c("requiresLivePhoto")} = 0 OR pim.captureMethod = 'LIVE'))
               < GREATEST(1, ${c("requiredImageCount")})
     )`
 }

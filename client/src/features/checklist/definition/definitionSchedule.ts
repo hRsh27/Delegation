@@ -45,6 +45,7 @@ export const scheduleFacts = (d: ChecklistDefinition): Fact[] =>
     { label: d.recurrence === 'ONE_TIME' ? 'Due' : 'Starts', value: formatDate(d.startDate) },
     ...timeFacts(d),
     ...dayFacts(d),
+    { label: 'Importance', value: d.isVeryCritical ? 'Very critical, on top for Admin and PC' : '' },
   ].filter((fact) => fact.value);
 
 type Today = { key: string; weekday: number };

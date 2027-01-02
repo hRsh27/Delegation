@@ -84,18 +84,18 @@ export const rankById = (rows: readonly ExplorerRow[]): Map<string, number> => {
 };
 
 const sortValue = (r: ExplorerRow, key: SortKey): number | string | null => {
-  if (r.totalDue === 0 && key !== 'name') return null;
+  if (r.overall === null && key !== 'name') return null;
   if (key === 'name') return r.name.toLowerCase();
   if (key === 'overall') return r.overall;
   if (key === 'due') return r.totalDue;
   const [mod, measure] = key.split('.') as [ScoreModule, Measure];
-  return r[mod].due > 0 ? measureOf(r[mod], measure) : null;
+  return r[mod].score !== null ? measureOf(r[mod], measure) : null;
 };
 
 export const sortRows = (rows: readonly ExplorerRow[], key: SortKey, ascending: boolean): ExplorerRow[] =>
   [...rows].sort((a, b) => {
-    const nothingA = a.totalDue === 0;
-    const nothingB = b.totalDue === 0;
+    const nothingA = a.overall === null;
+    const nothingB = b.overall === null;
     if (nothingA !== nothingB) return nothingA ? 1 : -1;
     const x = sortValue(a, key);
     const y = sortValue(b, key);

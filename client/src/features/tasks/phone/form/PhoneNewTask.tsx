@@ -39,7 +39,7 @@ interface PhoneNewTaskProps {
     departments?: Department[];
     isLoading: boolean;
     peopleCount: (departmentId: string) => number;
-    onCreateNew?: () => void;
+    onCreateNew?: (name: string) => void;
     fieldId: string;
   };
   /** Who has to say yes before work starts, when somebody does. */

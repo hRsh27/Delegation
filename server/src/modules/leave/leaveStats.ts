@@ -1,6 +1,7 @@
 import { and, count, eq, gte, lte } from "drizzle-orm"
 import { db } from "../../config/db.js"
 import { departments, personLeaves, users } from "../../db/schema/core.js"
+import { isHalfDay, type DayPart } from "./dayPart.js"
 import { inTeamOf } from "../departments/departmentTeams.js"
 import type { LEAVE_STATUSES } from "../../db/schema/core.js"
 
@@ -10,6 +11,7 @@ export interface LeaveStatRow {
     userId: string
     startDate: string
     endDate: string
+    dayPart: DayPart
     status: LeaveStatus
     departmentId: string | null
     departmentName: string | null
@@ -27,7 +29,7 @@ export interface LeaveStats {
     declined: number
     /** People with approved leave inside the window. */
     people: number
-    /** Approved leave days that fall inside the window, summed over people. */
+    /** Approved leave days that fall inside the window, summed over people. Half a day counts 0.5. */
     personDays: number
     byDepartment: LeaveDepartmentStat[]
 }
@@ -56,7 +58,7 @@ export const summariseLeave = (rows: readonly LeaveStatRow[], from: string, to: 
         else if (row.status === "DECLINED") counts.declined += 1
         else counts.pending += 1
         if (row.status !== "APPROVED") continue
-        const days = daysInside(row.startDate, row.endDate, from, to)
+        const days = daysInside(row.startDate, row.endDate, from, to) * (isHalfDay(row.dayPart) ? 0.5 : 1)
         if (days === 0) continue
         people.add(row.userId)
         personDays += days
@@ -94,6 +96,7 @@ export const leaveStats = async (from: string, to: string, filter: LeaveFilter =
                 userId: personLeaves.userId,
                 startDate: personLeaves.startDate,
                 endDate: personLeaves.endDate,
+                dayPart: personLeaves.dayPart,
                 status: personLeaves.status,
                 departmentId: users.departmentId,
                 departmentName: departments.name,

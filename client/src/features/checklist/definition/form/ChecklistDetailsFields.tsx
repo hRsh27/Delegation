@@ -15,7 +15,7 @@ const KIND_OPTIONS: readonly ChoiceOption<ChecklistScoringMode>[] = [
 ];
 const KIND_NOTE: Record<ChecklistScoringMode, string> = {
   RULE: 'Regular work. It counts in everyone’s scores.',
-  POINTS: 'Marks only: Yes earns 1, No earns 0. It needs approval only when a team check finds something missing.',
+  POINTS: 'Marks only: Yes earns 1, No earns 0. What a uniform or other team check finds missing counts in that person’s score, and needs approval.',
 };
 
 interface ChecklistDetailsFieldsProps {

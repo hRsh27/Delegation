@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '../../components';
 import type { ExplorerRow } from '../../api/scores';
@@ -5,6 +6,7 @@ import { FillCountCell } from '../checklist/instance/FillCountCell';
 import { formatWholePct } from '../../lib/percent';
 import { COMPLIANCE_HELP, COUNT_CELL_CLASS, COUNT_HEAD_CLASS, fillTone } from '../checklist/instance/fillCount';
 import { LevelAvatar } from './AttentionParts';
+import { WideTable } from '@/components/wideTable';
 import { CARD_CLASS } from '@/components/card';
 
 interface FillPeriodTableProps {
@@ -13,20 +15,21 @@ interface FillPeriodTableProps {
   onOpen: (userId: string) => void;
 }
 
+const HEAD_ROW = (
+  <tr>
+    <th scope="col" className="sticky left-0 z-30 border-b border-border/60 bg-surface px-3 py-2 text-left t-meta font-display font-semibold text-text-secondary">Person</th>
+    <th scope="col" className={cn(COUNT_HEAD_CLASS, 'border-b border-border/60 bg-surface')}>Completion</th>
+    <th scope="col" className={cn(COUNT_HEAD_CLASS, 'border-b border-border/60 bg-surface')}>Missed</th>
+    <th scope="col" className={cn(COUNT_HEAD_CLASS, 'border-l border-b border-border/60 bg-surface')} title={COMPLIANCE_HELP}>Compliance</th>
+  </tr>
+);
+
 // Year and All views: one line per person with their totals for the whole range. There are no day
 // columns, because a range that long has too many days to show side by side.
-export const FillPeriodTable = ({ rows, loading, onOpen }: FillPeriodTableProps) => (
-  <div className={cn(CARD_CLASS, 'max-h-[min(72svh,56rem)] overflow-auto overscroll-x-contain custom-scrollbar')}>
-    <table className="w-full min-w-[30rem] border-collapse">
-      <caption className="sr-only">Checklist fill by person for this period</caption>
-      <thead>
-        <tr>
-          <th scope="col" className="sticky left-0 top-0 z-30 border-b border-border/60 bg-surface px-3 py-2 text-left t-meta font-display font-semibold text-text-secondary">Person</th>
-          <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-b border-border/60 bg-surface')}>Completion</th>
-          <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-b border-border/60 bg-surface')}>Missed</th>
-          <th scope="col" className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-l border-b border-border/60 bg-surface')} title={COMPLIANCE_HELP}>Compliance</th>
-        </tr>
-      </thead>
+export const FillPeriodTable = ({ rows, loading, onOpen }: FillPeriodTableProps) => {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  return (
+    <WideTable scrollerRef={scrollerRef} caption="Checklist fill by person for this period" head={HEAD_ROW} columnsKey="totals" className={CARD_CLASS} tableClassName="w-full min-w-[30rem]" busy={loading}>
       <tbody className="divide-y divide-border/60">
         {loading && rows.length === 0
           ? [0, 1, 2, 3, 4].map((i) => (
@@ -69,6 +72,6 @@ export const FillPeriodTable = ({ rows, loading, onOpen }: FillPeriodTableProps)
             );
           })}
       </tbody>
-    </table>
-  </div>
-);
+    </WideTable>
+  );
+};

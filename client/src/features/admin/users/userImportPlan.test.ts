@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { UserImportRow } from '../../../api/admin';
-import { alreadyInApp, designationGroups, guessDepartment, guessStore, guessStoreNamed, pickedByAll, planRow } from './userImportPlan';
+import {
+  accessExceptions, alreadyInApp, byStore, designationGroups, guessDepartment, guessStore, guessStoreNamed, importSummary, matchedGroups, nextAfter, pickedByAll, placeStatus, planRow, sectionOf,
+  sharedDepartments, type NewPerson, type PlannedRow,
+} from './userImportPlan';
 
 const row = (firstName: string, email: string, occupation: string | null = null, more: Partial<UserImportRow> = {}): UserImportRow => ({
   rowIndex: 2, email, firstName, lastName: null, role: 'USER', roleText: null, roleMatched: true, occupation, employeeId: null, employeeIdProblem: null, left: false,
@@ -67,6 +70,24 @@ describe('guessDepartment, by who looks after the work', () => {
   });
 });
 
+describe('guessDepartment, for two names of one job', () => {
+  const both = (...departments: ReturnType<typeof dept>[]) => ['Security', 'Security Guard'].map((name) => guessDepartment(name, 'rohru', departments));
+  const sales = (...names: string[]) => dept('sales', 'Sales', 'rohru', ...names);
+  const admin = (...names: string[]) => dept('admin', 'Admin', 'rohru', ...names);
+
+  it('goes where the other name is listed already, in this store or another', () => {
+    expect(both(sales('Security'), admin())).toEqual(['sales', 'sales']);
+    expect(both(sales(), admin(), dept('sales-s', 'Sales', 'solan', 'Security'))).toEqual(['sales', 'sales']);
+  });
+  it('goes to the one that looks after the work when two departments list it', () => {
+    expect(both(sales('Security'), admin('Security Guard'))).toEqual(['admin', 'admin']);
+  });
+  it('does not take other work for the same job', () => {
+    expect(guessDepartment('Sales Manager', 'rohru', [sales(), admin('Manager')])).toBe('sales');
+    expect(guessDepartment('Security Guard', 'rohru', [sales('Housekeeping'), admin()])).toBe('admin');
+  });
+});
+
 describe('planRow', () => {
   const inApp = { ...person('a', 'Asha', 'Verma'), isActive: true, role: 'USER' as const, employeeId: 'EMP-0001' };
   const facts = (current: string | null = null) => ({ occupationOf: () => current, employeeIds: new Map([['EMP-0001', inApp]]) });
@@ -119,15 +140,96 @@ describe('guessStoreNamed', () => {
 });
 
 describe('designationGroups', () => {
-  const place = (occupation: string, departmentId: string | null = null, role: 'USER' | 'MANAGER' | null = 'USER') => ({ occupation, storeId: 'rohru', departmentId, role });
+  const place = (occupation: string, departmentId: string | null = null) => ({ occupation, storeId: 'rohru', departmentId });
 
-  it('groups people by designation, the biggest first and those without one last', () => {
+  it('puts people with the same designation and store together, the biggest group first', () => {
     expect(designationGroups([place(''), place('Cashier'), place('GRE'), place('gre')]).map((g) => [g.occupation, g.count, g.storeId])).toEqual([['GRE', 2, 'rohru'], ['Cashier', 1, 'rohru'], ['', 1, 'rohru']]);
   });
 
-  it('asks for a department only where one is missing, and for access only for new people', () => {
-    expect(designationGroups([place('GRE', 'x'), place('GRE', 'x', 'MANAGER')])).toMatchObject([{ needsDepartment: false, role: '' }]);
-    expect(designationGroups([place('GRE', null, null)])).toMatchObject([{ needsDepartment: true, role: null }]);
-    expect(designationGroups([place('GRE', 'x', null)])).toEqual([]);
+  it('leaves out people who have a department already', () => {
+    expect(designationGroups([place('GRE', 'x'), place('GRE')])).toMatchObject([{ occupation: 'GRE', count: 1 }]);
+  });
+});
+
+describe('matchedGroups', () => {
+  const place = (occupation: string, departmentId: string | null) => ({ occupation, storeId: 'rohru', departmentId });
+
+  it('shows each designation with the department it has, apart when they differ', () => {
+    expect(matchedGroups([place('GRE', 'desk'), place('Sales Executive', 'sales'), place('gre', 'desk'), place('GRE', 'sales'), place('Worker', null)]).map((g) => [g.occupation, g.count, g.departmentId]))
+      .toEqual([['GRE', 2, 'desk'], ['GRE', 1, 'sales'], ['Sales Executive', 1, 'sales']]);
+  });
+});
+
+describe('sectionOf', () => {
+  const plain = { kind: 'add', otherName: false, current: null, occupation: 'GRE', idProblem: null } as PlannedRow<unknown>;
+
+  it('shows in full only people with something to look at', () => {
+    expect(sectionOf(plain)).toBe('add');
+    expect(sectionOf({ ...plain, idProblem: 'Employee ID x is not valid' })).toBe('employeeId');
+    expect(sectionOf({ ...plain, kind: 'update' })).toBe('update');
+    expect(sectionOf({ ...plain, kind: 'update', current: 'Cashier' })).toBe('confirm');
+    expect(sectionOf({ ...plain, kind: 'update', otherName: true })).toBe('confirm');
+    expect(sectionOf({ ...plain, kind: 'blocked', idProblem: 'x' })).toBe('blocked');
+  });
+});
+
+describe('placeStatus', () => {
+  it('waits only for designations without a department', () => {
+    expect(placeStatus({ occupation: 'GRE', department: '', guessed: false })).toBe('pending');
+    expect(placeStatus({ occupation: 'GRE', department: 'a', guessed: true })).toBe('guessed');
+    expect(placeStatus({ occupation: 'GRE', department: 'a', guessed: false })).toBe('ready');
+    expect(placeStatus({ occupation: '', department: '', guessed: false })).toBe('ready');
+  });
+});
+
+describe('byStore', () => {
+  it('sorts stores A-Z with no store last', () => {
+    const groups = [{ storeId: '' }, { storeId: 's' }, { storeId: 'b' }, { storeId: 's' }];
+    expect(byStore(groups, [{ id: 's', name: 'Solan' }, { id: 'b', name: 'Basal' }]).map((s) => [s.name, s.groups.length])).toEqual([['Basal', 1], ['Solan', 2], ['No store', 1]]);
+  });
+});
+
+describe('sharedDepartments', () => {
+  const dept = (id: string, shortName: string, storeId: string | null) => ({ id, name: storeId ? `${shortName} · ${storeId}` : shortName, shortName, storeId, parentId: null });
+  const all = [dept('1', 'Sales', 'rohru'), dept('2', 'Sales', 'solan'), dept('3', 'Cash', 'solan'), dept('4', 'Admin', null)];
+
+  it('offers one store everything it can use', () => {
+    expect(sharedDepartments(all, ['solan']).map((d) => [d.label, d.idOf.get('solan')])).toEqual([['Admin', '4'], ['Cash', '3'], ['Sales', '2']]);
+  });
+
+  it('offers several stores only what all of them have, each its own', () => {
+    const shared = sharedDepartments(all, ['solan', 'rohru']);
+    expect(shared.map((d) => d.label)).toEqual(['Admin', 'Sales']);
+    expect([...shared[1]!.idOf]).toEqual([['solan', '2'], ['rohru', '1']]);
+  });
+
+  it('has nothing to offer when nobody is ticked', () => {
+    expect(sharedDepartments(all, [])).toEqual([]);
+  });
+});
+
+describe('nextAfter', () => {
+  it('goes one further each time and starts over at the end', () => {
+    expect(nextAfter(['a', 'b'], null)).toBe('a');
+    expect(nextAfter(['a', 'b'], 'a')).toBe('b');
+    expect(nextAfter(['a', 'b'], 'b')).toBe('a');
+    expect(nextAfter(['a', 'b'], 'gone')).toBe('a');
+    expect(nextAfter([], null)).toBeUndefined();
+  });
+});
+
+describe('accessExceptions', () => {
+  const who = (rowIndex: number, role: NewPerson['role'], occupation = 'GRE') => ({ rowIndex, name: `P${rowIndex}`, occupation, storeId: 's', role });
+
+  it('lists only those who are not a plain User, the same ones together', () => {
+    const found = accessExceptions([who(2, 'USER'), who(3, 'MANAGER'), who(4, 'MANAGER'), who(5, 'SENIOR'), who(6, 'MANAGER', 'Cashier')]);
+    expect(found.map((e) => [e.key, e.role, e.people.length])).toEqual([[3, 'MANAGER', 2], [5, 'SENIOR', 1], [6, 'MANAGER', 1]]);
+  });
+});
+
+describe('importSummary', () => {
+  it('says only what happens', () => {
+    expect(importSummary({ added: 120, updated: 2, stores: 1, departments: 0 })).toBe('120 new, 2 updated, 1 new store');
+    expect(importSummary({ added: 0, updated: 2, stores: 0, departments: 3 })).toBe('2 updated, 3 new departments');
   });
 });

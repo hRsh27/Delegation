@@ -1,13 +1,14 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
-import { AlarmClock, AlertCircle, Bell, Building2, Clock, Construction, Database, KeyRound, ShieldCheck, Smartphone, Upload } from 'lucide-react';
+import { AlarmClock, AlertCircle, Bell, Building2, CalendarClock, Clock, Construction, Database, KeyRound, ShieldCheck, Smartphone, Upload } from 'lucide-react';
 import { Input, Textarea, ToggleChip } from '../../../components';
 import { useSettingsQuery, useUploadLogoMutation, useRemoveLogoMutation } from '../hook';
 import { resolveLogoUrl } from '../../../lib/uploadsBase';
 import { SettingsCard } from '../../settings/SettingsCard';
 import { LogoUpload } from './LogoUpload';
 import { AdminCodeCheck } from './AdminCodeCheck';
-import { FormGroup, ToggleField } from '../../../components/form';
+import { FormField, FormGroup, ToggleField } from '../../../components/form';
+import { TimePicker } from '../../../components/timePicker';
 import { AlarmTimesField } from './AlarmTimesField';
 import { IMAGE_TYPE_OPTIONS, type SettingsFields } from './schema';
 
@@ -61,9 +62,26 @@ const SwitchFieldRow = ({ name, ...rest }: SwitchFieldProps) => {
   return <Controller control={control} name={name} render={({ field }) => <ToggleField {...rest} id={name} checked={field.value} onChange={field.onChange} />} />;
 };
 
+const HalfDayTimeField = () => {
+  const { control } = useFormContext<SettingsFields>();
+  return (
+    <Controller
+      control={control}
+      name="halfDayTime"
+      render={({ field, fieldState }) => (
+        <FormGroup>
+          <FormField label="The day splits at" error={fieldState.error?.message}>
+            <TimePicker label="The day splits at" value={field.value ?? ''} onChange={field.onChange} />
+          </FormField>
+        </FormGroup>
+      )}
+    />
+  );
+};
+
 const TwoColumns = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{children}</div>;
 
-export const GeneralSection = () => {
+export const GeneralSection = ({ isAdmin }: SectionProps) => {
   const { register, formState: { errors } } = useFormContext<SettingsFields>();
   const { data: settings } = useSettingsQuery();
   const uploadLogoMutation = useUploadLogoMutation();
@@ -88,6 +106,12 @@ export const GeneralSection = () => {
         <Input id="androidAppUrl" label="Android app download link" placeholder="https://..." inputMode="url" error={errors.androidAppUrl?.message} {...register('androidAppUrl')} />
         <Input id="iosAppUrl" label="iPhone App Store link" placeholder="https://apps.apple.com/..." inputMode="url" error={errors.iosAppUrl?.message} {...register('iosAppUrl')} />
       </SettingsCard>
+
+      <AdminOnly show={isAdmin}>
+        <SettingsCard icon={CalendarClock} title="Half days" hint="For half a day of leave and half-day holidays. The first half ends and the second half starts at this time.">
+          <HalfDayTimeField />
+        </SettingsCard>
+      </AdminOnly>
     </>
   );
 };

@@ -1,4 +1,4 @@
-import { CalendarRange, Clock, Hourglass, Plane, Repeat, ShieldAlert, Store } from 'lucide-react';
+import { CalendarRange, Clock, Hourglass, Plane, Repeat, ShieldAlert, Siren, Store } from 'lucide-react';
 import { formatWeekdays } from '../../../../components';
 import type { ChecklistExhibitionReset, ChecklistRecurrence } from '../../../../api/checklistDefinitions';
 import { formatDate, plural } from '../../checklistDisplay';
@@ -29,6 +29,7 @@ export interface ScheduleSummaryProps {
   lateDays: number;
   staysOpen: boolean;
   isCritical: boolean;
+  isVeryCritical: boolean;
   headGraceDays: number;
   includeOnLeave: boolean;
 }
@@ -38,7 +39,7 @@ const dateLabel = (value: string) => formatDate(`${value}T00:00:00Z`);
 /** The schedule in plain words. The Schedule and Review steps share it, so they always agree. */
 export const ScheduleSummary = ({
   storeIds, storeNames, recurrence, startDate, endDate, activeWeekdays, occurrenceDays, exhibitions, exhibitionReset,
-  opensTime, cutoffTime, lateUntilTime, earlyDays, lateDays, staysOpen, isCritical, headGraceDays, includeOnLeave,
+  opensTime, cutoffTime, lateUntilTime, earlyDays, lateDays, staysOpen, isCritical, isVeryCritical, headGraceDays, includeOnLeave,
 }: ScheduleSummaryProps) => {
   const isAudit = useAuditBuilder();
   const isDaily = recurrence === 'DAILY';
@@ -57,6 +58,7 @@ export const ScheduleSummary = ({
 
   return (
     <ul className="flex flex-col gap-2">
+      {isVeryCritical && <SummaryLine icon={Siren}><span className="font-semibold text-text">Very critical, on top for Admin and PC</span></SummaryLine>}
       <SummaryLine icon={Repeat}>
         <span className="font-semibold text-text">
           {hasRoster ? EXHIBITION_RESET_COPY[exhibitionReset].repeats : repeatSentence(recurrence, startDate, formatWeekdays(activeWeekdays), occurrenceDays, staysOpen)}

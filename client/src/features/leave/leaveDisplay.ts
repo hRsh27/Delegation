@@ -1,5 +1,6 @@
 import { CalendarOff, Check, Hourglass, X } from 'lucide-react';
 import type { LeaveEntry, LeaveStatus } from '../../api/leave';
+import { halfText, isHalfDay } from '../../lib/dayPart';
 import { dayRangeText } from '../../lib/dayText';
 import { hodWaitOf, type HodWait } from '../../lib/hodLate';
 import type { PhoneStatus } from '../tasks/phone/phoneTaskDisplay';
@@ -11,11 +12,33 @@ export const addDays = (date: string, n: number) => new Date(asUtc(date).getTime
 export const daysBetween = (from: string, to: string) => Math.round((asUtc(to).getTime() - asUtc(from).getTime()) / DAY_MS);
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export type LeaveSpan = Pick<LeaveEntry, 'startDate' | 'endDate'>;
+export type LeaveSpan = Pick<LeaveEntry, 'startDate' | 'endDate' | 'dayPart'>;
 
-export const leaveRange = (entry: LeaveSpan) => dayRangeText(entry.startDate, entry.endDate);
-export const leaveDays = (entry: LeaveSpan) => plural(daysBetween(entry.startDate, entry.endDate) + 1, 'day');
-export const overlaps = (a: LeaveSpan, b: LeaveSpan) => a.startDate <= b.endDate && b.startDate <= a.endDate;
+/** "Tue 5 Jan to Fri 8 Jan", or "Tue 5 Jan, first half". */
+export const leaveRange = (entry: LeaveSpan) => [dayRangeText(entry.startDate, entry.endDate), halfText(entry.dayPart)].filter(Boolean).join(', ');
+export const leaveDays = (entry: LeaveSpan) => (isHalfDay(entry.dayPart) ? 'Half day' : plural(daysBetween(entry.startDate, entry.endDate) + 1, 'day'));
+/** The two halves of one day are apart. */
+export const overlaps = (a: LeaveSpan, b: LeaveSpan) =>
+  a.startDate <= b.endDate && b.startDate <= a.endDate && (a.dayPart === b.dayPart || !isHalfDay(a.dayPart) || !isHalfDay(b.dayPart));
+
+const SATURDAY = 6;
+
+/** Ready picks for the usual leave. A week runs from Monday to Saturday, and this week starts today. */
+export const quickLeaves = (today: string): { value: string; label: string; from: string; to: string }[] => {
+  const weekday = asUtc(today).getUTCDay();
+  const saturday = addDays(today, SATURDAY - weekday);
+  const monday = addDays(today, weekday === 0 ? 1 : 8 - weekday);
+  const picks = [
+    { value: 'today', label: 'Today', from: today, to: today },
+    { value: 'tomorrow', label: 'Tomorrow', from: addDays(today, 1), to: addDays(today, 1) },
+    { value: 'three', label: 'Next 3 days', from: today, to: addDays(today, 2) },
+    // On a Saturday or Sunday the working week is over.
+    { value: 'week', label: 'This week', from: today, to: weekday === 0 ? today : saturday },
+    { value: 'nextWeek', label: 'Next week', from: monday, to: addDays(monday, 5) },
+    { value: 'seven', label: 'Next 7 days', from: today, to: addDays(today, 6) },
+  ];
+  return picks.filter((pick, i) => picks.findIndex((p) => p.from === pick.from && p.to === pick.to) === i);
+};
 
 /** "1 ticket and 2 delegations", or nothing when all is handed over. */
 export const openWorkText = (work: Pick<LeaveEntry, 'openTickets' | 'openDelegations'>) =>
@@ -51,7 +74,7 @@ export const STATUS_FILTER_OF: Record<LeaveStatus, Exclude<StatusFilter, 'all'>>
 export type LeavePhase = 'now' | 'coming' | 'recent';
 export const PHASE_LABEL: Record<LeavePhase, string> = { now: 'Away now', coming: 'Coming up', recent: 'Last 30 days' };
 
-export const phaseOf = (entry: LeaveSpan, today: string): LeavePhase => {
+export const phaseOf = (entry: Pick<LeaveSpan, 'startDate' | 'endDate'>, today: string): LeavePhase => {
   if (entry.startDate > today) return 'coming';
   return entry.endDate < today ? 'recent' : 'now';
 };
@@ -74,7 +97,7 @@ const waitingFor = (entry: LeaveEntry) => {
 export const leaveStatusOf = (entry: LeaveEntry, today: string): PhoneStatus => {
   if (isAwaitingDecision(entry)) return { label: `Waiting for ${waitingFor(entry)}`, icon: Hourglass, tone: 'bg-status-verify' };
   if (entry.status === 'DECLINED') return { label: 'Declined', icon: X, tone: 'bg-alert' };
-  if (phaseOf(entry, today) === 'now') return { label: 'Away now', icon: CalendarOff, tone: 'bg-solid-muted' };
+  if (phaseOf(entry, today) === 'now') return { label: isHalfDay(entry.dayPart) ? `Off today, ${halfText(entry.dayPart)}` : 'Away now', icon: CalendarOff, tone: 'bg-solid-muted' };
   return { label: 'Approved', icon: Check, tone: 'bg-success-strong' };
 };
 

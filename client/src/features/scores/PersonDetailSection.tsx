@@ -56,7 +56,7 @@ export const PersonDetailSection = ({ personId, personName, departmentFromTrail,
       periodLabel={windowLabel}
       periodPhrase={`from ${windowLabel}`}
       range={range}
-      scores={total.totalDue > 0 ? scores : undefined}
+      scores={total.overall !== null ? scores : undefined}
       checklist={checklist}
       reportState={reportState}
       isRefreshing={!!report.data && report.isPlaceholderData}
