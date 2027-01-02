@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { DAY_PARTS } from "../../db/schema/core.js"
 
 const calendarDay = z.string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-10-02")
@@ -11,6 +12,7 @@ export const createLeaveSchema = z.object({
     userId: z.string().min(1).max(191),
     startDate: calendarDay,
     endDate: calendarDay,
+    dayPart: z.enum(DAY_PARTS).default("FULL"),
     reason: z.string().trim().max(191).optional(),
 })
 
@@ -18,6 +20,7 @@ export const previewLeaveQuerySchema = z.object({
     userId: z.string().min(1).max(191),
     startDate: calendarDay,
     endDate: calendarDay,
+    dayPart: z.enum(DAY_PARTS).default("FULL"),
 })
 
 const optionalFilterId = z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).max(191).optional())
@@ -31,3 +34,4 @@ export const decideLeaveSchema = z.object({
 })
 
 export type CreateLeaveInput = z.infer<typeof createLeaveSchema>
+export type PreviewLeaveInput = z.infer<typeof previewLeaveQuerySchema>

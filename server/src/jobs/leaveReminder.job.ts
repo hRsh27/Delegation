@@ -26,6 +26,7 @@ export const remindPendingLeave = async (now: Date = new Date()) => {
         userId: personLeaves.userId,
         startDate: personLeaves.startDate,
         endDate: personLeaves.endDate,
+        dayPart: personLeaves.dayPart,
         status: personLeaves.status,
         createdAt: personLeaves.createdAt,
         reminderSentAt: personLeaves.reminderSentAt,
@@ -47,6 +48,7 @@ export const remindPendingLeave = async (now: Date = new Date()) => {
                 person: { id: row.userId, name: `${row.firstName}${row.lastName ? ` ${row.lastName}` : ""}`, departmentId: row.departmentId },
                 startDate: row.startDate,
                 endDate: row.endDate,
+                dayPart: row.dayPart,
                 hours: (now.getTime() - row.createdAt.getTime()) / HOUR_MS,
             }
             await notifyLeaveReminder(leave, today)

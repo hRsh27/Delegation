@@ -9,6 +9,7 @@ export const ADMIN_ONLY_SETTINGS = [
     "allowedImageTypes",
     "liveOnlyAttachments",
     "checklistAlarmTimes",
+    "halfDayTime",
     "requireAdminLoginCode",
     "accessTokenExpiresMinutes",
     "refreshTokenExpiresDays",

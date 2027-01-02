@@ -74,10 +74,11 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
     const coordinatorIds = await coordinatorAssigneeIds([...new Set(assigneeLinks.map((l) => l.userId))])
 
     // A run on an exhibition day reads as "Exhibition", whether it covers the whole exhibition or starts fresh each day.
-    const rosterRows = await db.select({ id: checklistDefinitions.id, exhibitionRanges: checklistDefinitions.exhibitionRanges })
+    const rosterRows = await db.select({ id: checklistDefinitions.id, exhibitionRanges: checklistDefinitions.exhibitionRanges, isVeryCritical: checklistDefinitions.isVeryCritical })
         .from(checklistDefinitions)
         .where(inArray(checklistDefinitions.id, [...new Set(instanceRows.map((i) => i.definitionId))]))
     const rangesByDefinition = new Map(rosterRows.map((r) => [r.id, r.exhibitionRanges ?? []]))
+    const veryCriticalIds = new Set(rosterRows.filter((r) => r.isVeryCritical).map((r) => r.id))
     const onExhibitionDay = (instance: { definitionId: string; periodStart: Date }) => {
         const day = instance.periodStart.toISOString().slice(0, 10)
         return (rangesByDefinition.get(instance.definitionId) ?? []).some((r) => day >= r.start && day <= r.end)
@@ -225,6 +226,7 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
             assigneeIds: assigneeIdsByInstance.get(instance.id) ?? [],
             coordinatorRun: (assigneeIdsByInstance.get(instance.id) ?? []).some((id) => coordinatorIds.has(id)),
             exhibition: onExhibitionDay(instance),
+            isVeryCritical: veryCriticalIds.has(instance.definitionId),
             reviewerIds: reviewerIdsByInstance.get(instance.id) ?? [],
             submittedByName: instance.submittedBy ? (nameById.get(instance.submittedBy) ?? null) : null,
             verifiedByName: instance.verifiedBy ? (nameById.get(instance.verifiedBy) ?? null) : null,
@@ -578,6 +580,8 @@ export type InstanceListFilter = {
     cadence?: ChecklistCadence
     /** Checklists only: audits have a history of their own. */
     withoutAudits?: boolean
+    /** Only the store and shutter work marked very critical. */
+    veryCritical?: boolean
     /** Leaves out runs that closed or finished on an earlier day. */
     currentOnly?: boolean
     verificationStatus?: InstanceVerificationStatus
@@ -636,6 +640,9 @@ export const inWindowExpr = (now: Date = new Date()): SQL => {
 
 export const dayStartUtc = (day: string) => new Date(`${day}T00:00:00.000Z`)
 
+/** 1 for a run of a very critical checklist. Read from the checklist itself, so marking one counts at once. */
+export const veryCriticalRunSql = sql<number>`(SELECT vd.isVeryCritical FROM ${checklistDefinitions} vd WHERE vd.id = ${checklistInstances.definitionId})`
+
 export const instanceConditions = (filter: InstanceListFilter): SQL | undefined => {
     const conditions: SQL[] = [isNull(checklistInstances.deletedAt), ...(filter.includeDeleted ? [] : [parentNotDeletedExpr])]
     if (filter.definitionId) conditions.push(eq(checklistInstances.definitionId, filter.definitionId))
@@ -646,6 +653,7 @@ export const instanceConditions = (filter: InstanceListFilter): SQL | undefined 
     if (filter.cadence) conditions.push(inCadence(checklistInstances, filter.cadence))
     if (filter.currentOnly) conditions.push(currentRunSql)
     if (filter.withoutAudits) conditions.push(eq(checklistInstances.scoringMode, "RULE"))
+    if (filter.veryCritical) conditions.push(eq(veryCriticalRunSql, 1))
     if (filter.verificationStatus) conditions.push(eq(checklistInstances.verificationStatus, filter.verificationStatus))
     if (filter.from) conditions.push(gt(checklistInstances.periodEnd, dayStartUtc(asOrgDay(filter.from))))
     if (filter.to) conditions.push(lt(checklistInstances.periodStart, dayStartUtc(addDays(asOrgDay(filter.to), 1))))

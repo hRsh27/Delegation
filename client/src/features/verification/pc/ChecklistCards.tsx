@@ -3,6 +3,7 @@ import { IconChip } from '../../../components';
 import { PhoneListRow } from '../../tasks/phone/PhoneListRow';
 import { RoundIcon } from '../../workPage/RecordDetail';
 import { WORK_KIND } from '../../workPage/workKinds';
+import { VeryCriticalChip } from '../../checklist/instance/VeryCriticalChip';
 import { groupStatus, type ChecklistGroup } from '../review/checklistGroups';
 import { groupSentText } from '../review/groupSentText';
 import { CARD_CLASS } from '@/components/card';
@@ -32,6 +33,7 @@ export const ChecklistCard = ({ group, now, onOpen }: ChecklistProps & { now: nu
         <span className="flex w-full min-w-0 items-center justify-between gap-3">
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="line-clamp-2 t-card font-display font-semibold break-words text-text">{name}</span>
+            {group.isVeryCritical && <VeryCriticalChip className="w-fit" />}
             <span className="t-meta text-text-muted">{[storeName, groupSentText(group, now)].filter(Boolean).join(' · ')}</span>
           </span>
           <IconChip {...groupStatus(group)} className="shrink-0" />
@@ -65,6 +67,7 @@ export const ChecklistLine = ({ group, onOpen }: ChecklistProps) => {
       )}
     >
       <span>
+        {group.isVeryCritical && <b className="font-semibold whitespace-nowrap text-alert dark:text-danger">Very critical · </b>}
         {[storeName, total > 0 && `${approved} of ${total} approved`].filter(Boolean).join(' · ')}
         {sentBack > 0 && <> · <b className="font-semibold whitespace-nowrap text-alert dark:text-danger">{sentBack} sent back</b></>}
       </span>

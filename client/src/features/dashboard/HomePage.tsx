@@ -7,6 +7,7 @@ import { clearDashboardOrigin } from '../../lib/dashboardOrigin';
 import { useSavedOrder } from '../../lib/savedOrder';
 import { useIsPhone } from '../../lib/useMediaQuery';
 import { CriticalRunsPanel } from '../checklist/instance/CriticalRunsPanel';
+import { VeryCriticalPanel } from '../checklist/instance/VeryCriticalPanel';
 import { useOrgToday } from '../checklist/useOrgToday';
 import { AlertsOffCard } from '../notifications/AlertsOffCard';
 import { canUseScoreExplorer } from '../scores/teamScoreView';
@@ -129,6 +130,7 @@ export const HomePage = () => {
   const notice = <WorkingDayNotice key="notice" today={today} />;
   const banners = (
     <>
+      {isTeam && <VeryCriticalPanel />}
       <CoverNotice />
       <AlertsOffCard canDismiss />
     </>

@@ -19,7 +19,7 @@ export interface RunSection {
   runs: RunWork[];
 }
 
-/** The waiting checklists under their day, or under their team by name. Inside a section the order stays as given. */
+/** The waiting checklists under their day, or under their team by name. Inside a section very critical work comes first, and the rest stays as given. */
 export const runSections = (runs: readonly RunWork[], by: 'day' | 'team', sort: SortKey, today: string): RunSection[] => {
   const sections = new Map<string, RunSection>();
   for (const run of runs) {
@@ -28,6 +28,7 @@ export const runSections = (runs: readonly RunWork[], by: 'day' | 'team', sort: 
     sections.set(key, section);
     section.runs.push(run);
   }
+  for (const section of sections.values()) section.runs.sort((a, b) => Number(!!b.row.instance.isVeryCritical) - Number(!!a.row.instance.isVeryCritical));
   const newestFirst = by === 'day' && sort === 'newest';
   return [...sections.values()].sort((a, b) => (newestFirst ? b.key.localeCompare(a.key) : a.key.localeCompare(b.key)));
 };

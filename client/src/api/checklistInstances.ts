@@ -165,6 +165,8 @@ export type ChecklistInstance = {
   staysOpen?:       boolean;
   /** Its department head may complete it once their team misses it. */
   isCritical?:      boolean;
+  /** Store and shutter work that Admin and PC see first. */
+  isVeryCritical?:  boolean;
   headClosesAt?:    string | null;
   /** The viewer is that head and may complete it now. Only the run's own page sends it. */
   canCompleteAsHead?: boolean;
@@ -379,7 +381,7 @@ export type ApprovalCounts = { total: number; pending: number; withOthers: numbe
 export type ResponseCounts = ApprovalCounts & { missed: number };
 
 /** One checklist at one store, with how many responses came in and how many still wait for the viewer. */
-export type ApprovalBoardEntry = ApprovalCounts & { definitionId: string; storeId: string; name: string; storeName: string; latestDay: string; lastSentAt: string | null };
+export type ApprovalBoardEntry = ApprovalCounts & { definitionId: string; storeId: string; name: string; isVeryCritical: boolean; storeName: string; latestDay: string; lastSentAt: string | null };
 
 /** canDecide: it is this viewer's turn to approve it or send it back. */
 export type ApprovalResponse = ChecklistInstance & { canDecide: boolean };
@@ -688,11 +690,12 @@ export const checklistInstanceApi = {
       `/checklist-instances${buildQuery({ definitionId, ...paging })}`,
     ).then(r => ({ ...r, data: normalizeInstances(r.data) })),
 
-  list: (filter: { storeId?: string; assigneeId?: string; definitionId?: string; status?: ChecklistInstanceStatus; cadence?: ChecklistCadence; withoutAudits?: boolean; from?: string; to?: string; includeDeleted?: boolean; excludeOwn?: boolean; sort?: ChecklistRunSort; q?: string } & PageParams = {}) =>
+  list: (filter: { storeId?: string; assigneeId?: string; definitionId?: string; status?: ChecklistInstanceStatus; cadence?: ChecklistCadence; withoutAudits?: boolean; veryCritical?: boolean; from?: string; to?: string; includeDeleted?: boolean; excludeOwn?: boolean; sort?: ChecklistRunSort; q?: string } & PageParams = {}) =>
     apiFetch<ApiResponse<ChecklistInstance[]> & { meta: ChecklistInstancePage }>(
       `/checklist-instances${buildQuery({
         ...filter,
         withoutAudits: filter.withoutAudits ? '1' : undefined,
+        veryCritical: filter.veryCritical ? '1' : undefined,
         excludeOwn: filter.excludeOwn ? '1' : undefined,
         from: filter.from ? toDayParam(filter.from) : undefined,
         to: filter.to ? toDayParam(filter.to) : undefined,

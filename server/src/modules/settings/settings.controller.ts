@@ -22,6 +22,7 @@ const ADMIN_ONLY_SETTINGS = [
     "autoCloseDays",
     "taskAutoApproveHours",
     "checklistAlarmTimes",
+    "halfDayTime",
     "employeeIdPrefix",
 ] as const
 

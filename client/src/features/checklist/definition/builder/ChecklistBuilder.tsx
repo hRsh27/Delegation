@@ -47,7 +47,7 @@ import { readyAuditSnapshot } from './readyAudits';
 import { useSettingSpread } from './useSettingSpread';
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard';
 import {
-  ALL_WEEKDAYS, DEFAULT_WORKING_WEEKDAYS, STEPS, STEP_BLOCK_REASON, type StepKey, BLANK_SNAPSHOT, snapshotKey, DEFAULT_OPENS_TIME, DEFAULT_CUTOFF_TIME, DEFAULT_LATE_UNTIL_TIME,
+  ALL_WEEKDAYS, DEFAULT_WORKING_WEEKDAYS, STEPS, STEP_BLOCK_REASON, type StepKey, BLANK_SNAPSHOT, snapshotKey, startsVeryCritical, DEFAULT_OPENS_TIME, DEFAULT_CUTOFF_TIME, DEFAULT_LATE_UNTIL_TIME,
   toItemDraft, copiedChecklistName, buildItemPayloads, firstItemProblem, type BuilderSnapshot,
 } from './builderModel';
 import { todayPeriodBoundIso, RECURRENCE_LABEL } from '../../checklistDisplay';
@@ -113,6 +113,9 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const [lateDays, setLateDays] = useState(BLANK_SNAPSHOT.lateDays);
   const [staysOpen, setStaysOpen] = useState(BLANK_SNAPSHOT.staysOpen);
   const [isCritical, setIsCritical] = useState(BLANK_SNAPSHOT.isCritical);
+  /** Follows the name until somebody switches it. */
+  const [veryCriticalPick, setVeryCriticalPick] = useState<boolean | null>(null);
+  const isVeryCritical = !isAudit && (veryCriticalPick ?? startsVeryCritical(name));
   const [headGraceDays, setHeadGraceDays] = useState(BLANK_SNAPSHOT.headGraceDays);
   const [includeOnLeave, setIncludeOnLeave] = useState(false);
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
@@ -194,6 +197,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     setLateDays(def.lateDays ?? defaultDayWindow(def.recurrence).lateDays);
     setStaysOpen(def.staysOpen ?? BLANK_SNAPSHOT.staysOpen);
     setIsCritical(def.isCritical ?? BLANK_SNAPSHOT.isCritical);
+    setVeryCriticalPick(def.isVeryCritical ?? BLANK_SNAPSHOT.isVeryCritical);
     setHeadGraceDays(def.headGraceDays ?? BLANK_SNAPSHOT.headGraceDays);
     setIncludeOnLeave(def.includeOnLeave ?? false);
     setAssigneeIds(def.assigneeIds);
@@ -224,6 +228,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
       lateDays: def.lateDays ?? defaultDayWindow(def.recurrence).lateDays,
       staysOpen: def.staysOpen ?? BLANK_SNAPSHOT.staysOpen,
       isCritical: def.isCritical ?? BLANK_SNAPSHOT.isCritical,
+      isVeryCritical: def.isVeryCritical ?? BLANK_SNAPSHOT.isVeryCritical,
       headGraceDays: def.headGraceDays ?? BLANK_SNAPSHOT.headGraceDays,
       includeOnLeave: def.includeOnLeave ?? false,
       responseMode: def.responseMode ?? 'SHARED',
@@ -254,6 +259,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
     setLateDays(restored.lateDays);
     setStaysOpen(restored.staysOpen);
     setIsCritical(restored.isCritical);
+    setVeryCriticalPick(restored.isVeryCritical);
     setHeadGraceDays(restored.headGraceDays);
     setIncludeOnLeave(restored.includeOnLeave);
     setAssigneeIds(restored.assigneeIds);
@@ -307,7 +313,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   useEffect(() => {
     liveRef.current = {
       snapshot: {
-        name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, earlyDays, lateDays, staysOpen, isCritical, headGraceDays, includeOnLeave,
+        name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, earlyDays, lateDays, staysOpen, isCritical, isVeryCritical, headGraceDays, includeOnLeave,
         responseMode, assigneeIds, reviewerIds, itemDrafts, sections,
       },
       baseline,
@@ -322,20 +328,20 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const markClean = () => {
     justSavedRef.current = true;
     setBaseline(snapshotKey({
-      name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, earlyDays, lateDays, staysOpen, isCritical, headGraceDays, includeOnLeave,
+      name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, earlyDays, lateDays, staysOpen, isCritical, isVeryCritical, headGraceDays, includeOnLeave,
       responseMode, assigneeIds, reviewerIds, itemDrafts, sections,
     }));
   };
 
   const isDirty = snapshotKey({
-    name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, earlyDays, lateDays, staysOpen, isCritical, headGraceDays, includeOnLeave,
+    name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, earlyDays, lateDays, staysOpen, isCritical, isVeryCritical, headGraceDays, includeOnLeave,
     responseMode, assigneeIds, reviewerIds, itemDrafts, sections,
   }) !== baseline;
 
   const savedSettings = useMemo(() => JSON.parse(baseline) as BuilderSnapshot, [baseline]);
   const sharedChanges = isEditing && isDirty
     ? settingChanges(savedSettings, {
-      name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, earlyDays, lateDays, staysOpen, isCritical, headGraceDays, includeOnLeave,
+      name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, earlyDays, lateDays, staysOpen, isCritical, isVeryCritical, headGraceDays, includeOnLeave,
       responseMode, assigneeIds, reviewerIds, sections,
     })
     : [];
@@ -567,7 +573,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
 
   const saveAsDraft = () => {
     const payload: Record<string, unknown> = {
-      name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, earlyDays, lateDays, staysOpen, isCritical, headGraceDays, includeOnLeave,
+      name, description, icon, storeIds, recurrence, scoringMode, startDate, opensTime, cutoffTime, lateUntilTime, activeWeekdays, occurrenceDays, endDate, exhibitions, exhibitionReset, earlyDays, lateDays, staysOpen, isCritical, isVeryCritical, headGraceDays, includeOnLeave,
       responseMode, assigneeIds, reviewerIds, itemDrafts, sections, step,
     };
     saveDraftMutation.mutate({ id: savedDraftId, title: name.trim() || 'Untitled checklist', payload }, {
@@ -615,6 +621,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
       lateDays,
       staysOpen: staysOpenFor(recurrence, staysOpen),
       isCritical,
+      isVeryCritical,
       headGraceDays,
       endDate: recurrence === 'DAILY' && endDate ? new Date(endDate).toISOString() : null,
       exhibitionRanges: hasRoster ? rosterToPayload(exhibitions) : null,
@@ -734,6 +741,8 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
         onStaysOpenChange={setStaysOpen}
         isCritical={isCritical}
         onCriticalChange={setIsCritical}
+        isVeryCritical={isVeryCritical}
+        onVeryCriticalChange={isAudit ? undefined : setVeryCriticalPick}
         headGraceDays={headGraceDays}
         onHeadGraceDaysChange={setHeadGraceDays}
         includeOnLeave={includeOnLeave}
@@ -800,6 +809,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
         lateDays={lateDays}
         staysOpen={staysOpen}
         isCritical={isCritical}
+        isVeryCritical={isVeryCritical}
         headGraceDays={headGraceDays}
         includeOnLeave={includeOnLeave}
         responseMode={responseMode}

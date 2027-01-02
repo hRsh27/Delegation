@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { IconChip } from '../../../components';
+import { VeryCriticalChip } from '../../checklist/instance/VeryCriticalChip';
 import { groupStatus, type ChecklistGroup } from './checklistGroups';
 import { groupSentText } from './groupSentText';
 import { CARD_CLASS } from '@/components/card';
@@ -43,6 +44,7 @@ export const ChecklistTable = ({ groups, now, onOpen }: ChecklistTableProps) => 
                 >
                   {name}
                 </button>
+                {group.isVeryCritical && <p><VeryCriticalChip /></p>}
                 {line && <p className="t-meta text-text-muted">{line}</p>}
               </th>
               <td className="px-4 py-2.5 text-right"><IconChip {...groupStatus(group)} /></td>

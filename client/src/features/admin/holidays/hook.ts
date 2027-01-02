@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { useAuth } from '../../../context/AuthContext';
 import { holidayApi, type HolidayChange, type NewHoliday } from '../../../api/holidays';
 import { extraWorkingDayApi, type NewExtraWorkingDays } from '../../../api/extraWorkingDays';
+import type { DayPart } from '../../../lib/dayPart';
 import { handleQueryRetry, invalidateScoreCaches } from '../../../lib/queryHelpers';
 
 const errorMessage = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
@@ -72,8 +73,8 @@ export const useUpdateHolidayMutation = () => {
   });
 };
 
-export const previewHolidayClears = async (dates: string[], openDepartmentIds: readonly string[]) => {
-  const results = await Promise.all(dates.map(d => holidayApi.preview(d, openDepartmentIds)));
+export const previewHolidayClears = async (dates: string[], dayPart: DayPart, openDepartmentIds: readonly string[]) => {
+  const results = await Promise.all(dates.map(d => holidayApi.preview(d, dayPart, openDepartmentIds)));
   return results.reduce(
     (sum, r) => ({ untouchedRuns: sum.untouchedRuns + r.untouchedRuns, startedRuns: sum.startedRuns + r.startedRuns }),
     { untouchedRuns: 0, startedRuns: 0 },

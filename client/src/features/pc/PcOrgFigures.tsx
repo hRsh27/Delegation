@@ -10,6 +10,7 @@ import { AttentionAllSheet } from '../attention/AttentionAllSheet';
 import { PersonAttentionSheet } from '../attention/PersonAttentionSheet';
 import { useAttentionPeople } from '../attention/useAttention';
 import { useOrgToday } from '../checklist/useOrgToday';
+import { halfText, isHalfDay } from '../../lib/dayPart';
 import { useLeaveQuery } from '../leave/hook';
 import { StatusBadge } from '../../components/statusBadge';
 import { GOOD_FROM, FAIR_FROM } from '../../lib/scoreBands';
@@ -99,7 +100,7 @@ export const PcOrgFigures = () => {
         title: l.userName,
         link: '/leave',
         late: false,
-        detail: [l.reason, l.startDate === l.endDate ? shortDay(l.startDate) : `${shortDay(l.startDate)} to ${shortDay(l.endDate)}`].filter(Boolean).join(', '),
+        detail: [l.reason, isHalfDay(l.dayPart) && `Half day, ${halfText(l.dayPart)}`, l.startDate === l.endDate ? shortDay(l.startDate) : `${shortDay(l.startDate)} to ${shortDay(l.endDate)}`].filter(Boolean).join(', '),
         person: l.userName,
         personId: l.userId,
         tags: [

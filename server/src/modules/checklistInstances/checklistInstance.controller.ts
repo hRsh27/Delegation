@@ -71,6 +71,7 @@ export const checklistInstanceController = {
             status,
             cadence: parseCadence(req.query.cadence),
             withoutAudits: req.query.withoutAudits === "1",
+            veryCritical: req.query.veryCritical === "1",
             assigneeId,
             ...teamScopeOf(req.user!),
             excludeUserId: wantsOthersOnly(req) ? req.user!.sub : undefined,

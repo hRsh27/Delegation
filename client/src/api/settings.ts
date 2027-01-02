@@ -11,6 +11,8 @@ export type Settings = {
     notifyTaskDeadlineReminders : boolean;
     notifyChecklistOverdueReminders : boolean;
     checklistAlarmTimes : string[];
+    /** Where a half day of leave or a half-day holiday splits. */
+    halfDayTime : string;
     liveOnlyAttachments : boolean;
     requireAdminLoginCode : boolean;
     emailConfigured? : boolean;

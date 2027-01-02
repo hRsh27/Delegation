@@ -364,7 +364,7 @@ export const periodReport = async (user: AccessTokenPayload, from: string, to: s
         )
     if (!runs.length) return empty
 
-    const holidayRows = await db.select({ date: holidays.date, name: holidays.name }).from(holidays).where(inArray(holidays.date, dayKeys))
+    const holidayRows = await db.select({ date: holidays.date, name: holidays.name }).from(holidays).where(and(inArray(holidays.date, dayKeys), eq(holidays.dayPart, "FULL")))
     const holidayByDate = Object.fromEntries(holidayRows.map((h) => [h.date, h.name]))
     const offDayRules = await loadOffDayRules(from, to)
     const extraDayRunIds = runs.filter((r) => hasExtraDay(offDayRules, r.periodStart.toISOString().slice(0, 10))).map((r) => r.id)

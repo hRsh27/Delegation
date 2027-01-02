@@ -12,6 +12,8 @@ export interface ChecklistGroup {
   key: string;
   name: string;
   definitionId: string;
+  /** Store and shutter work, listed first. */
+  isVeryCritical: boolean;
   storeId: string;
   /** Said only when the list covers several stores. */
   storeName: string | null;
@@ -37,19 +39,19 @@ export const checklistGroups = (runs: readonly RunWork[], board: readonly Approv
   const severalStores = new Set([...board.map((e) => e.storeId), ...runs.map((r) => r.storeId)]).size > 1;
   const groups = new Map<string, ChecklistGroup>();
   for (const entry of board) {
-    const { definitionId, storeId, name, storeName, approved, withOthers, sentBack, total, lastSentAt } = entry;
-    groups.set(entryKey(entry), { key: entryKey(entry), name, definitionId, storeId, storeName: severalStores ? storeName : null, runs: [], approved, withOthers, sentBack, total, lastSentAt });
+    const { definitionId, storeId, name, isVeryCritical, storeName, approved, withOthers, sentBack, total, lastSentAt } = entry;
+    groups.set(entryKey(entry), { key: entryKey(entry), name, definitionId, isVeryCritical, storeId, storeName: severalStores ? storeName : null, runs: [], approved, withOthers, sentBack, total, lastSentAt });
   }
   for (const run of runs) {
     const { definitionId, storeId } = run.row.instance;
     const key = entryKey({ definitionId, storeId });
     const group = groups.get(key) ?? {
-      key, name: run.title, definitionId, storeId, storeName: severalStores ? run.row.storeName : null, runs: [], approved: 0, withOthers: 0, sentBack: 0, total: 0,
+      key, name: run.title, definitionId, isVeryCritical: !!run.row.instance.isVeryCritical, storeId, storeName: severalStores ? run.row.storeName : null, runs: [], approved: 0, withOthers: 0, sentBack: 0, total: 0,
       lastSentAt: run.row.instance.submittedAt ?? null,
     };
     groups.set(key, { ...group, runs: [...group.runs, run] });
   }
-  const all = [...groups.values()].sort((a, b) => b.runs.length - a.runs.length || a.name.localeCompare(b.name));
+  const all = [...groups.values()].sort((a, b) => Number(b.isVeryCritical) - Number(a.isVeryCritical) || b.runs.length - a.runs.length || a.name.localeCompare(b.name));
   const quiet = all.filter((g) => g.runs.length === 0);
   return {
     waiting: all.filter((g) => g.runs.length > 0),

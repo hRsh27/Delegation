@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { Button, Fab, InlineError, useConfirm } from '../../../components';
 import type { ExtraWorkingDay } from '../../../api/extraWorkingDays';
 import type { Holiday } from '../../../api/holidays';
+import { DEFAULT_HALF_DAY_TIME, halfText, isHalfDay } from '../../../lib/dayPart';
 import { dayFromKey, dayText } from '../../../lib/dayText';
 import { useIsPhone } from '../../../lib/useMediaQuery';
 import { useOrgToday } from '../../checklist/useOrgToday';
@@ -12,6 +13,7 @@ import { departmentPickNames } from '../../departments/departmentPicks';
 import { PHONE_ICON_BUTTON_CLASS } from '../../tasks/phone/phoneClasses';
 import { PhoneEmpty } from '../../tasks/phone/PhoneEmpty';
 import { PhoneListRow, PhoneListSection, PhoneListSkeleton } from '../../tasks/phone/PhoneListRow';
+import { useLeaveRulesQuery } from '../../leave/hook';
 import { useDepartmentsQuery } from '../../tickets/hook';
 import { DateTile, useDetailBeside } from '../../workPage/RecordDetail';
 import type { PageTabsProps } from '../../workPage/UnderlineTabs';
@@ -72,6 +74,7 @@ export const HolidaysPage = ({ scope, canManage }: HolidaysPageProps) => {
 
   const { data: holidays = NO_HOLIDAYS, isPending, isError, isFetching, refetch } = useHolidaysQuery(year);
   const { data: extraDays = NO_EXTRA } = useExtraWorkingDaysQuery(year, canManage);
+  const { data: rules } = useLeaveRulesQuery();
   const { data: departments = [] } = useDepartmentsQuery();
   const { mutate: createMany } = useCreateHolidaysMutation();
   const { mutate: removeHoliday } = useDeleteHolidayMutation();
@@ -108,6 +111,7 @@ export const HolidaysPage = ({ scope, canManage }: HolidaysPageProps) => {
     const teams = teamsOf(h);
     return [
       WEEKDAY.format(dayFromKey(h.date)),
+      isHalfDay(h.dayPart) && `Half day, ${halfText(h.dayPart)} off`,
       teams ? `${teams} ${isPast ? 'worked' : h.openDepartmentIds.length === 1 ? 'works' : 'work'}` : `Everyone ${isPast ? 'was' : 'is'} off`,
       h.id === nextId && countdownText(daysUntil(h.date, today)),
     ].filter(Boolean).join(' · ');
@@ -115,10 +119,10 @@ export const HolidaysPage = ({ scope, canManage }: HolidaysPageProps) => {
   const summary = [`${holidays.length} ${holidays.length === 1 ? 'holiday' : 'holidays'}`, coming.length > 0 && `${coming.length} left`].filter(Boolean).join(', ');
 
   const addNational = async () => {
-    const batch = FIXED_NATIONAL.map((h) => ({ date: `${year}-${h.month}-${h.day}`, name: h.name, openDepartmentIds: [] }));
+    const batch = FIXED_NATIONAL.map((h) => ({ date: `${year}-${h.month}-${h.day}`, name: h.name, dayPart: 'FULL' as const, openDepartmentIds: [] }));
     const started = batch.map((h) => h.date).filter((d) => d <= today && !taken.has(d));
     try {
-      const clears = holidayClearsText(await previewHolidayClears(started, []));
+      const clears = holidayClearsText(await previewHolidayClears(started, 'FULL', []));
       const ok = await confirm({
         title: `Add the national holidays for ${year}?`,
         description: ['26 January, 15 August and 2 October.', clears].filter(Boolean).join(' '),
@@ -178,6 +182,7 @@ export const HolidaysPage = ({ scope, canManage }: HolidaysPageProps) => {
           <>
             {openHoliday && (
               <HolidayDetail
+                halfDayTime={rules?.halfDayTime ?? DEFAULT_HALF_DAY_TIME}
                 key={openHoliday.id}
                 holiday={openHoliday}
                 today={today}

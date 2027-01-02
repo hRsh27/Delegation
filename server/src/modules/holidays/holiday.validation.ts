@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { DAY_PARTS } from "../../db/schema/core.js"
 
 const calendarDay = z.string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-10-02")
@@ -13,10 +14,11 @@ const openDepartmentIds = z.array(z.string().min(1).max(191)).max(500).transform
 export const createHolidaySchema = z.object({
     date: calendarDay,
     name: holidayName,
+    dayPart: z.enum(DAY_PARTS).default("FULL"),
     openDepartmentIds: openDepartmentIds.default([]),
 })
 
-export const updateHolidaySchema = z.object({ name: holidayName, openDepartmentIds })
+export const updateHolidaySchema = z.object({ name: holidayName, dayPart: z.enum(DAY_PARTS).optional(), openDepartmentIds })
 
 export const createHolidaysSchema = z.object({
     holidays: z.array(createHolidaySchema).min(1).max(60),
@@ -24,6 +26,7 @@ export const createHolidaysSchema = z.object({
 
 export const previewHolidayQuerySchema = z.object({
     date: calendarDay,
+    dayPart: z.enum(DAY_PARTS).default("FULL"),
     /** Comma-separated ids of the departments that would still work. */
     open: z.string().max(20_000).default("").transform((v) => v.split(",").filter(Boolean)),
 })

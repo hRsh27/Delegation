@@ -1,3 +1,4 @@
+import type { DayPart } from "./dayPart.js"
 import { isAdminOrPc, isDepartmentHeadRole, leadsDepartment } from "../../utils/roles.js"
 
 export type LeaveActor = { sub: string; role: string; departmentId: string | null; reportingDepartmentIds?: string[] }
@@ -20,12 +21,16 @@ export const eachDay = (from: string, to: string): string[] => {
     return days
 }
 
-export const rangesOverlap = (a: { startDate: string; endDate: string }, b: { startDate: string; endDate: string }): boolean =>
-    a.startDate <= b.endDate && b.startDate <= a.endDate
+type LeaveSpan = { startDate: string; endDate: string; dayPart: DayPart }
 
-export const rangeProblem = (from: string, to: string, today: string, actorRole: string): string | null => {
+/** The two halves of one day are apart. Anything else that shares a day overlaps. */
+export const rangesOverlap = (a: LeaveSpan, b: LeaveSpan): boolean =>
+    a.startDate <= b.endDate && b.startDate <= a.endDate && (a.dayPart === b.dayPart || a.dayPart === "FULL" || b.dayPart === "FULL")
+
+export const rangeProblem = (from: string, to: string, today: string, actorRole: string, dayPart: DayPart = "FULL"): string | null => {
     if (from > to) return "The last day can't be before the first day."
     if (eachDay(from, to).length > MAX_LEAVE_DAYS) return `Leave can be at most ${MAX_LEAVE_DAYS} days at a time. Check the year.`
+    if (dayPart !== "FULL" && from !== to) return "A half day is for one day. Pick a single date, or take whole days."
     const backdate = backdateLimitFor(actorRole)
     if (dayNumber(today) - dayNumber(from) > backdate) return `Leave can only be added for the last ${backdate} days or later.`
     return null

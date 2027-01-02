@@ -3,7 +3,7 @@ import { comingUp } from './comingItems';
 
 const today = '2027-01-10';
 const now = new Date(2027, 0, 10, 12).getTime();
-const leave = { mine: false, userName: 'Asha Sharma', status: 'APPROVED' as const };
+const leave = { mine: false, userName: 'Asha Sharma', status: 'APPROVED' as const, dayPart: 'FULL' as const };
 
 describe('comingUp', () => {
   it('puts everything of the next two weeks in order of day', () => {

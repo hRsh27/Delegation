@@ -22,8 +22,8 @@ export const holidayController = {
     }),
 
     preview: asyncHandler(async (req: Request, res: Response) => {
-        const { date, open } = previewHolidayQuerySchema.parse(req.query)
-        res.json({ success: true, data: await holidayService.preview(date, open) })
+        const { date, dayPart, open } = previewHolidayQuerySchema.parse(req.query)
+        res.json({ success: true, data: await holidayService.preview({ date, dayPart, openDepartmentIds: open }) })
     }),
 
     update: asyncHandler(async (req: Request, res: Response) => {

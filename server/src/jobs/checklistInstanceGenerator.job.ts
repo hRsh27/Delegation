@@ -29,7 +29,9 @@ import { getCurrentPeriod, getOpenCycle, getUpcomingPeriod, type Period } from "
 import { env } from "../config/env.js"
 import { emitChecklistEvent } from "../sockets/checklistEvent.js"
 import { syncVerificationStatus, dropChecklistSummaries, deadlineExpr, localNowExpr } from "../modules/checklistInstances/checklistInstance.service.js"
-import { leaveUserIdsOn } from "../modules/leave/leaveLookup.js"
+import { isInsideDayPart, joinDayParts, type DayPart } from "../modules/leave/dayPart.js"
+import { leavePartsOn } from "../modules/leave/leaveLookup.js"
+import { settingsService } from "../modules/settings/settings.service.js"
 import { exhibitionTitle, firstWorkingDate, holidayApplies, isInExhibitions, isPastEndDate, isScheduledDay, missingIds, storesWithoutAssigneesOn, workingPeople, type ExhibitionRange } from "../modules/scores/workingDayRules.js"
 import { isOvernightWindow, openLateDays, runDayWindowFor, runHeadWindowFor, staysOpenFor, windowTimesFor } from "../modules/checklistDefinitions/lateWindow.js"
 import { orgLocalDate } from "../modules/checklistInstances/checklistReportRange.js"
@@ -527,7 +529,8 @@ export const createWorkCalendar = (planned?: HolidayRule): WorkCalendar => ({
 // A daily checklist that falls on a holiday is simply skipped that day. A weekly, monthly or other
 // multi-day checklist instead moves to the first working day inside its own period (its periodStart/
 // periodEnd stay the same, so scores and reports still treat it as that week's/month's run); if every
-// day of the period is a holiday it falls back to the old fully-blocked behaviour below.
+// day of the period is a holiday it falls back to the old fully-blocked behaviour below. Half a day off
+// only skips the daily checklists whose own hours lie inside that half, and never moves a longer one.
 const applyWorkingDayRules = async (definition: GenerationDefinition, period: Period, calendar: WorkCalendar = createWorkCalendar()): Promise<GenerationDefinition | null> => {
     if (isPastEndDate(period.periodStart, definition.endDate)) return null
     if (!isInExhibitions(period.periodStart, definition.exhibitionRanges)) return null
@@ -542,9 +545,12 @@ const applyWorkingDayRules = async (definition: GenerationDefinition, period: Pe
     const periodStartStr = period.periodStart.toISOString().slice(0, 10)
     const lookaheadEnd = new Date(Math.min(period.periodEnd.getTime(), period.periodStart.getTime() + MAX_HOLIDAY_LOOKAHEAD_DAYS * 86_400_000)).toISOString().slice(0, 10)
     const holidayRules = await calendar.holidaysBetween(periodStartStr, daily ? periodStartStr : lookaheadEnd)
-    const firstWorking = daily ? null : firstWorkingDate(period.periodStart, period.periodEnd, new Set(holidayRules.map((h) => h.date)))
+    const fullHolidays = holidayRules.filter((h) => h.dayPart === "FULL")
+    const firstWorking = daily ? null : firstWorkingDate(period.periodStart, period.periodEnd, new Set(fullHolidays.map((h) => h.date)))
     const dateStr = daily ? periodStartStr : (firstWorking ?? periodStartStr)
-    const holiday = daily ? holidayRules.length > 0 : firstWorking === null
+    const halfDayTime = settingsService.getCached().halfDayTime
+    const holidayPart = daily ? holidayRules[0]?.dayPart ?? null : null
+    const holiday = daily ? !!holidayPart && isInsideDayPart(definition, holidayPart, halfDayTime) : firstWorking === null
     if (!daily && !holiday) return definition
     const weekday = period.periodStart.getUTCDay()
     const extras = await calendar.extrasOn(dateStr)
@@ -566,10 +572,17 @@ const applyWorkingDayRules = async (definition: GenerationDefinition, period: Pe
     ])
     const departmentDays = new Map(departmentOff.map((d) => [d.id, d.days]))
     const storeDays = new Map(storeOff.map((s) => [s.id, s.days]))
-    const onLeave = definition.includeOnLeave ? new Set<string>() : await leaveUserIdsOn(dateStr, people.map((p) => p.id))
+    const openDepartmentIds = new Set(holidayRules.flatMap((h) => h.openDepartmentIds))
+    const leaveParts = definition.includeOnLeave ? new Map<string, DayPart>() : await leavePartsOn(dateStr, people.map((p) => p.id))
+    // Half a day of leave on a half-day holiday can be the whole day off, unless the person's department works that day.
+    const onLeave = new Set(people.filter((p) => {
+        const part = leaveParts.get(p.id)
+        const off = part && joinDayParts(part, p.departmentId && openDepartmentIds.has(p.departmentId) ? null : holidayPart)
+        return !!off && isInsideDayPart(definition, off, halfDayTime)
+    }).map((p) => p.id))
     const working = workingPeople(people, {
         ...day,
-        openDepartmentIds: new Set(holidayRules.flatMap((h) => h.openDepartmentIds)),
+        openDepartmentIds,
         extras,
         onLeave,
         offDaysOf: (p) => effectiveWeekOff(p.weekOffDays, p.storeId ? storeDays.get(p.storeId) : null, p.departmentId ? departmentDays.get(p.departmentId) : null),
@@ -1342,10 +1355,13 @@ export const syncLiveInstances = async (definition: GenerationDefinition, now: D
     return summary
 }
 
-export const dropRunsOfPeopleOnLeaveOn = async (dateStr: string, userIds: string[], apply = true): Promise<number> => {
+const WHOLE_DAY: { part: DayPart; halfDayTime: string } = { part: "FULL", halfDayTime: "" }
+
+/** `off` is the part of the day these people are away: half a day takes only the checklists whose hours lie inside it. */
+export const dropRunsOfPeopleOnLeaveOn = async (dateStr: string, userIds: string[], apply = true, off = WHOLE_DAY): Promise<number> => {
     if (!userIds.length) return 0
     const dayStart = new Date(`${dateStr}T00:00:00.000Z`)
-    const candidates = await db.selectDistinct({ id: checklistInstances.id, storeId: checklistInstances.storeId }).from(checklistInstances)
+    const runs = await db.selectDistinct({ id: checklistInstances.id, storeId: checklistInstances.storeId, opensTime: checklistInstances.opensTime, cutoffTime: checklistInstances.cutoffTime }).from(checklistInstances)
         .innerJoin(checklistInstanceAssignees, eq(checklistInstanceAssignees.instanceId, checklistInstances.id))
         .innerJoin(checklistDefinitions, eq(checklistDefinitions.id, checklistInstances.definitionId))
         .where(and(
@@ -1354,6 +1370,7 @@ export const dropRunsOfPeopleOnLeaveOn = async (dateStr: string, userIds: string
             eq(checklistDefinitions.includeOnLeave, false),
             inArray(checklistInstanceAssignees.userId, userIds),
         ))
+    const candidates = runs.filter((run) => isInsideDayPart(run, off.part, off.halfDayTime))
 
     const leaving = new Set(userIds)
     let removed = 0

@@ -1,6 +1,7 @@
 import type { LeaveEntry } from '../../api/leave';
 import { IconChip } from '../../components';
 import { cn } from '@/lib/utils';
+import { isHalfDay } from '../../lib/dayPart';
 import { dayFromKey, dayText } from '../../lib/dayText';
 import { PhoneAvatar } from '../tasks/phone/PhoneAvatar';
 import { PhoneDecision, PhoneListRow } from '../tasks/phone/PhoneListRow';
@@ -39,7 +40,7 @@ export const LeaveRow = ({ entry, today, now, own, selected, onOpen, onApprove, 
 
   const time = isAwaitingDecision(entry) ? decisionTime(entry, now) : null;
   const isAway = entry.status === 'APPROVED' && phaseOf(entry, today) === 'now';
-  const facts = isAway ? [`Until ${dayText(dayFromKey(entry.endDate))}`] : [leaveRange(entry), leaveDays(entry)];
+  const facts = isAway && !isHalfDay(entry.dayPart) ? [`Until ${dayText(dayFromKey(entry.endDate))}`] : [leaveRange(entry), leaveDays(entry)];
   if (isAwaitingDecision(entry) && !entry.canDecide) facts.push(status.label.toLowerCase().replace('admin or pc', 'Admin or PC'));
   if (entry.status === 'DECLINED') facts.push('declined');
 

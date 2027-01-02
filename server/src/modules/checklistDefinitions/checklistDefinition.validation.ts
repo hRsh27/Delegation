@@ -109,7 +109,7 @@ export const applyExhibitionRosterSchema = z.object({
 })
 
 /** What one checklist can hand to others. Questions, people and stores always stay each checklist's own. */
-export const SHARED_SETTINGS = ["times", "activeWeekdays", "dayWindow", "critical", "includeOnLeave", "responseMode", "scoringMode", "reviewers"] as const
+export const SHARED_SETTINGS = ["times", "activeWeekdays", "dayWindow", "critical", "veryCritical", "includeOnLeave", "responseMode", "scoringMode", "reviewers"] as const
 export type SharedSetting = (typeof SHARED_SETTINGS)[number]
 
 export const shareSettingsSchema = z.object({
@@ -276,6 +276,7 @@ const checklistDefinitionFields = {
     lateDays: dayCount("Can finish late").optional(),
     staysOpen: z.boolean().optional(),
     isCritical: z.boolean().optional(),
+    isVeryCritical: z.boolean().optional(),
     headGraceDays: dayCount("Head's extra days").optional(),
     exhibitionRanges: z.array(exhibitionRangeShape).min(1, "Add at least one exhibition or clear the roster").max(MAX_EXHIBITIONS, `A roster can hold at most ${MAX_EXHIBITIONS} exhibitions`).nullable().optional(),
     items: z.array(definitionItemShape).min(1, "At least one checklist item is required").max(200, "A checklist can have at most 200 items"),

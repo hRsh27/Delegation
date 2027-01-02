@@ -51,12 +51,17 @@ export const stores = mysqlTable(
   (table) => [uniqueIndex('Store_name_key').on(table.name)],
 );
 
+/** All day, or only the half before or after the split time in Settings. */
+export const DAY_PARTS = ['FULL', 'FIRST_HALF', 'SECOND_HALF'] as const;
+
 export const holidays = mysqlTable(
   'Holiday',
   {
     id: varchar('id', { length: 191 }).primaryKey().$defaultFn(() => createId()),
     date: varchar('date', { length: 10 }).notNull(),
     name: varchar('name', { length: 191 }).notNull(),
+    /** The part of the day that is off. */
+    dayPart: mysqlEnum('dayPart', DAY_PARTS).notNull().default('FULL'),
     /** Departments that still work that day, their sub-departments included. Empty means everyone is off. */
     openDepartmentIds: json('openDepartmentIds').$type<string[]>().notNull().default([]),
     createdBy: varchar('createdBy', { length: 191 }).notNull(),
@@ -298,6 +303,8 @@ export const settings = mysqlTable('Settings', {
   maintenanceMessage: varchar('maintenanceMessage', { length: 500 }),
   notifyTaskDeadlineReminders: boolean('notifyTaskDeadlineReminders').notNull().default(true),
   notifyChecklistOverdueReminders: boolean('notifyChecklistOverdueReminders').notNull().default(true),
+  /** Where a half day splits: the first half ends and the second starts at this time. */
+  halfDayTime: varchar('halfDayTime', { length: 5 }).notNull().default('14:00'),
   checklistAlarmTimes: json('checklistAlarmTimes').$type<string[]>().notNull().default(['11:00', '16:00']),
   liveOnlyAttachments: boolean('liveOnlyAttachments').notNull().default(false),
   requireAdminLoginCode: boolean('requireAdminLoginCode').notNull().default(false),
@@ -558,6 +565,8 @@ export const personLeaves = mysqlTable(
     userId: varchar('userId', { length: 191 }).notNull().references(() => users.id),
     startDate: varchar('startDate', { length: 10 }).notNull(),
     endDate: varchar('endDate', { length: 10 }).notNull(),
+    /** Half a day only when it starts and ends on the same day. */
+    dayPart: mysqlEnum('dayPart', DAY_PARTS).notNull().default('FULL'),
     reason: varchar('reason', { length: 191 }),
     status: mysqlEnum('status', LEAVE_STATUSES).notNull().default('APPROVED'),
     hodApprovedBy: varchar('hodApprovedBy', { length: 191 }),

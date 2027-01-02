@@ -13,6 +13,7 @@ import { cadenceRange, isDatedCadence, TEAM_WINDOWS, WINDOW_LABEL } from './cade
 import { UpcomingChecklists } from './UpcomingChecklists';
 import { ChecklistInstanceBoard } from './ChecklistInstanceBoard';
 import { StatusFigureStats, type StatusFigureItem } from '../../dashboard/StatusFigureStats';
+import { VeryCriticalPanel } from './VeryCriticalPanel';
 import { CriticalRunsPanel } from './CriticalRunsPanel';
 import { standInOf } from '../standIn';
 import { PhoneRunLine } from './PhoneRunLine';
@@ -238,6 +239,8 @@ export const TeamChecklists = () => {
         <ChecklistScopeTabs current="team" />
         <ChecklistCadenceTabs value={cadenceTab} onChange={setCadenceTab} />
       </div>
+
+      <div className="empty:hidden [&_ul]:border [&_ul]:border-border/60"><VeryCriticalPanel /></div>
 
       <StatusFigureStats
         items={TAB_ITEMS}

@@ -1,3 +1,4 @@
+import type { DayPart } from '../lib/dayPart';
 import { apiFetch } from './http';
 import type { Role } from './auth';
 
@@ -17,7 +18,7 @@ export type ApprovalCoverRow = {
 
 export type ApprovalCoverList = { given: ApprovalCoverRow[]; received: ApprovalCoverRow[] };
 
-export type CoverAway = { from: string; to: string; kind: 'LEAVE' | 'LEAVE_PENDING' | 'COVERED' };
+export type CoverAway = { from: string; to: string; dayPart?: DayPart; kind: 'LEAVE' | 'LEAVE_PENDING' | 'COVERED' };
 
 export type CoverPerson = { id: string; name: string; role: Role; departmentId: string | null; departmentName: string | null; occupation?: string | null; away: CoverAway[] };
 

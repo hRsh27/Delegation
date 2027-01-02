@@ -1,3 +1,4 @@
+import type { DayPart } from '../lib/dayPart';
 import { apiFetch } from './http';
 
 /** PENDING waits for the HOD, Admin or PC, whoever decides first. PENDING_FINAL is left from the old two-step flow and waits the same way. */
@@ -11,6 +12,7 @@ export interface LeaveEntry {
   departmentName: string | null;
   startDate: string;
   endDate: string;
+  dayPart: DayPart;
   status: LeaveStatus;
   reason: string | null;
   declineNote: string | null;
@@ -36,28 +38,32 @@ export interface NewLeave {
   userId: string;
   startDate: string;
   endDate: string;
+  dayPart: DayPart;
   reason?: string;
 }
 
+/** One person, the days, and which part of them. */
+export type LeaveDaysAsked = Pick<NewLeave, 'userId' | 'startDate' | 'endDate' | 'dayPart'>;
+
 export interface LeavePreview {
   runs: number;
+  /** Very critical checklists nobody else would do on those days. */
+  uncovered: string[];
   openTickets: number;
   openDelegations: number;
 }
 
-export interface LeaveCreated extends LeavePreview {
-  removedRuns: number;
-}
-
 export interface LeaveRules {
   backdateDays: number;
+  /** Where a half day splits, such as 14:00. */
+  halfDayTime: string;
 }
 
 export const leaveApi = {
   rules: () => apiFetch<{ success: boolean; data: LeaveRules }>('/leave/rules').then((r) => r.data),
   list: () => apiFetch<{ success: boolean; data: LeaveEntry[] }>('/leave').then((r) => r.data),
-  preview: (params: { userId: string; startDate: string; endDate: string }) =>
-    apiFetch<{ success: boolean; data: LeavePreview }>(`/leave/preview?${new URLSearchParams(params).toString()}`).then((r) => r.data),
+  preview: (params: LeaveDaysAsked) =>
+    apiFetch<{ success: boolean; data: LeavePreview }>(`/leave/preview?${new URLSearchParams({ ...params }).toString()}`).then((r) => r.data),
   create: (payload: NewLeave) =>
     apiFetch<{ success: boolean; status: LeaveStatus; removedRuns: number; openTickets: number; openDelegations: number }>('/leave', { method: 'POST', body: JSON.stringify(payload) }),
   approve: (id: string, options: { keepalive?: boolean } = {}) =>

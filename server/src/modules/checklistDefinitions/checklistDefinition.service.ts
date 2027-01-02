@@ -1,3 +1,4 @@
+import { startsVeryCritical } from "./veryCritical.js"
 import { db } from "../../config/db.js"
 import {
     checklistDefinitions,
@@ -47,6 +48,7 @@ const SHARED_COLUMNS: Record<Exclude<SharedSetting, "reviewers">, (source: Defin
     activeWeekdays: ({ activeWeekdays }) => ({ activeWeekdays }),
     dayWindow: ({ earlyDays, lateDays, staysOpen }) => ({ earlyDays, lateDays, staysOpen }),
     critical: ({ isCritical, headGraceDays }) => ({ isCritical, headGraceDays }),
+    veryCritical: ({ isVeryCritical }) => ({ isVeryCritical }),
     includeOnLeave: ({ includeOnLeave }) => ({ includeOnLeave }),
     responseMode: ({ responseMode }) => ({ responseMode }),
     scoringMode: ({ scoringMode }) => ({ scoringMode }),
@@ -207,6 +209,7 @@ export const checklistDefinitionService = {
                 ...definitionDayWindow(input.recurrence, input),
                 staysOpen: staysOpenFor(input.recurrence, input),
                 isCritical: input.isCritical,
+                isVeryCritical: input.isVeryCritical ?? startsVeryCritical(input.name, input.scoringMode),
                 headGraceDays: input.headGraceDays,
                 assigneeRoles: input.assigneeRoles ?? [],
                 icon: input.icon,
@@ -362,6 +365,7 @@ export const checklistDefinitionService = {
                 ...(input.lateDays !== undefined ? { lateDays: input.lateDays } : {}),
                 ...(input.staysOpen !== undefined ? { staysOpen: staysOpenFor(input.recurrence, input) } : {}),
                 isCritical: input.isCritical,
+                ...(input.isVeryCritical !== undefined ? { isVeryCritical: input.isVeryCritical } : {}),
                 headGraceDays: input.headGraceDays,
                 assigneeRoles: input.assigneeRoles ?? [],
                 icon: input.icon,

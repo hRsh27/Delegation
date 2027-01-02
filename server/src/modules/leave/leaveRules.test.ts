@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { awaitsHodDecision, decideByOf, leaveReminderDue, canAskForOwnLeave, canDecideLeave, canManageLeave, canRemoveLeave, eachDay, leaveScopeFor, rangeProblem, rangesOverlap, statusForNewLeave } from "./leaveRules.js"
+import type { DayPart } from "./dayPart.js"
 
 describe("eachDay", () => {
     it("lists every day, ends included", () => {
@@ -24,14 +25,25 @@ describe("awaitsHodDecision", () => {
 })
 
 describe("rangesOverlap", () => {
+    const span = (startDate: string, endDate: string, dayPart: DayPart = "FULL") => ({ startDate, endDate, dayPart })
     it("is true when the days touch and false otherwise", () => {
-        expect(rangesOverlap({ startDate: "2026-10-01", endDate: "2026-10-05" }, { startDate: "2026-10-05", endDate: "2026-10-08" })).toBe(true)
-        expect(rangesOverlap({ startDate: "2026-10-01", endDate: "2026-10-05" }, { startDate: "2026-10-06", endDate: "2026-10-08" })).toBe(false)
+        expect(rangesOverlap(span("2026-10-01", "2026-10-05"), span("2026-10-05", "2026-10-08"))).toBe(true)
+        expect(rangesOverlap(span("2026-10-01", "2026-10-05"), span("2026-10-06", "2026-10-08"))).toBe(false)
+    })
+    it("lets the two halves of a day sit side by side, and nothing else", () => {
+        const first = span("2026-10-05", "2026-10-05", "FIRST_HALF")
+        expect(rangesOverlap(first, span("2026-10-05", "2026-10-05", "SECOND_HALF"))).toBe(false)
+        expect(rangesOverlap(first, first)).toBe(true)
+        expect(rangesOverlap(first, span("2026-10-01", "2026-10-08"))).toBe(true)
     })
 })
 
 describe("rangeProblem", () => {
     const today = "2026-10-29"
+    it("takes half a day on a single date only", () => {
+        expect(rangeProblem("2026-10-30", "2026-10-30", today, "USER", "FIRST_HALF")).toBeNull()
+        expect(rangeProblem("2026-10-30", "2026-10-31", today, "USER", "FIRST_HALF")).toContain("half day")
+    })
     it("accepts today and the future", () => {
         expect(rangeProblem("2026-10-29", "2026-10-31", today, "ADMIN")).toBeNull()
     })

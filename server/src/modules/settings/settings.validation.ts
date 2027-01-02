@@ -2,7 +2,8 @@ import { z } from "zod"
 import { tatHoursSchema } from "../../utils/tatLimits.js"
 import { MAX_ALARM_TIMES } from "../checklistInstances/alarmSnooze.js"
 
-const alarmTimesSchema = z.array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 11:00."))
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 11:00.")
+const alarmTimesSchema = z.array(clockTime)
     .min(1, "Keep at least one alarm time.")
     .max(MAX_ALARM_TIMES, `Use at most ${MAX_ALARM_TIMES} alarm times.`)
     .refine((times) => new Set(times).size === times.length, "Two alarm times are the same.")
@@ -18,6 +19,7 @@ export const updateSettingsSchema = z.object({
     notifyTaskDeadlineReminders : z.boolean().optional(),
     notifyChecklistOverdueReminders : z.boolean().optional(),
     checklistAlarmTimes : alarmTimesSchema.optional(),
+    halfDayTime : clockTime.refine((time) => time >= "10:00" && time <= "18:00", "Pick a time between 10 am and 6 pm.").optional(),
     liveOnlyAttachments : z.boolean().optional(),
     requireAdminLoginCode : z.boolean().optional(),
     accessTokenExpiresMinutes : z.number().int().min(1).max(1440).optional(),

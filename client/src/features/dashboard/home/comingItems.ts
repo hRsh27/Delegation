@@ -1,6 +1,7 @@
 import type { Event } from '../../../api/events';
 import type { LeaveEntry } from '../../../api/leave';
 import { clockText, dayText, keyFromDay, dayFromKey } from '../../../lib/dayText';
+import { halfText, isHalfDay, type DayPart } from '../../../lib/dayPart';
 import { addDays, leaveRange } from '../../leave/leaveDisplay';
 import { EVENT_KIND } from '../../events/eventDisplay';
 
@@ -18,8 +19,8 @@ export interface ComingItem {
 interface ComingSources {
   today: string;
   now: number;
-  leave?: readonly Pick<LeaveEntry, 'id' | 'mine' | 'userName' | 'status' | 'startDate' | 'endDate'>[];
-  holidays?: readonly { id: string; name: string; date: string }[];
+  leave?: readonly Pick<LeaveEntry, 'id' | 'mine' | 'userName' | 'status' | 'startDate' | 'endDate' | 'dayPart'>[];
+  holidays?: readonly { id: string; name: string; date: string; dayPart?: DayPart }[];
   events?: readonly Pick<Event, 'id' | 'title' | 'type' | 'eventDate'>[];
 }
 
@@ -31,10 +32,10 @@ export const comingUp = ({ today, now, leave = [], holidays = [], events = [] }:
       id: `leave-${l.id}`,
       date: l.startDate < today ? today : l.startDate,
       title: l.mine ? 'Your leave' : l.userName,
-      line: l.startDate > today ? `Away ${leaveRange(l)}` : l.endDate === today ? 'Away today' : `Away until ${dayText(dayFromKey(l.endDate))}`,
+      line: l.startDate > today || isHalfDay(l.dayPart) ? `Away ${leaveRange(l)}` : l.endDate === today ? 'Away today' : `Away until ${dayText(dayFromKey(l.endDate))}`,
       to: `/leave?open=${l.id}`,
     })),
-    ...holidays.filter((h) => h.date >= today && h.date <= last).map((h) => ({ id: `holiday-${h.id}`, date: h.date, title: h.name, line: 'Holiday', to: `/calendar?day=${h.date}` })),
+    ...holidays.filter((h) => h.date >= today && h.date <= last).map((h) => ({ id: `holiday-${h.id}`, date: h.date, title: h.name, line: isHalfDay(h.dayPart) ? `Half-day holiday, ${halfText(h.dayPart)}` : 'Holiday', to: `/calendar?day=${h.date}` })),
     ...events.flatMap((e) => {
       const at = new Date(e.eventDate);
       const date = keyFromDay(at);

@@ -21,6 +21,7 @@ import { checklistCreateImportApi, type CreateImportPublishPayload } from '../..
 import { useEntityMutation, notifyError, handleQueryRetry, invalidateScoreCaches } from '../../lib/queryHelpers';
 import { clearUndo, holdUndoFor, pushUndo, savesSettled } from '../../lib/undoRedo';
 import { hasNewerSave, saveInOrder, undoAnswer } from './answerSaves';
+import { todayPeriodBoundIso } from './checklistDisplay';
 import { isPointsScored, runNoun } from './pointsScore';
 import { submitRun } from './submitRun';
 import { answerBefore, answerChangeLabel, personChangeLabel, personFieldLabel, ticksChangeLabel, type AnswerChange } from './answerHistory';
@@ -1158,6 +1159,22 @@ export const useUpcomingChecklistsQuery = (scope: 'mine' | 'team', cadence: Chec
 };
 
 /** Critical checklists a head's department still has to hand in. Asked only for heads. */
+const VERY_CRITICAL_LIMIT = 100;
+
+/** Today's store and shutter checklists, in every store this person looks after. */
+export const useVeryCriticalRunsQuery = (enabled = true) => {
+  const { token } = useAuth();
+  const today = todayPeriodBoundIso().slice(0, 10);
+  return useQuery({
+    queryKey: ['checklist-instances', 'team', 'very-critical', today] as const,
+    queryFn: () => checklistInstanceApi.list({ veryCritical: true, from: today, to: today, limit: VERY_CRITICAL_LIMIT }).then((r) => r.data),
+    enabled: !!token && enabled,
+    retry: handleQueryRetry,
+    staleTime: 60_000,
+    refetchInterval: 2 * 60_000,
+  });
+};
+
 export const useHeadCriticalRunsQuery = (enabled = true) => {
   const { token } = useAuth();
   return useQuery({

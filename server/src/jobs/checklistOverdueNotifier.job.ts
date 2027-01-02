@@ -5,6 +5,7 @@ import { checklistInstances, checklistInstanceAssignees, checklistInstanceItems 
 import { notificationService } from "../modules/notifications/notification.service.js"
 import { settingsService } from "../modules/settings/settings.service.js"
 import { deadlineExpr, localNowExpr, parentNotDeletedExpr } from "../modules/checklistInstances/checklistInstance.service.js"
+import { veryCriticalRunSql } from "../modules/checklistInstances/checklistInstanceShared.js"
 import { asleepRunSql, missedInstanceIds, notSubmittedRunSql, unfinishedRunSql } from "../modules/checklistInstances/checklistMissedRun.js"
 import { photoOwedOn } from "../modules/checklistInstances/answerPhotoSql.js"
 import { hasRunClosingPassed, runClosingMs } from "../modules/checklistInstances/checklistRunEnd.js"
@@ -37,6 +38,7 @@ export const notifyOverdueInstances = async () => {
         lateUntilTime: checklistInstances.lateUntilTime,
         lateDays: checklistInstances.lateDays,
         staysOpen: checklistInstances.staysOpen,
+        veryCritical: veryCriticalRunSql,
         unfinished: sql<number>`CASE WHEN ${unfinishedRunSql} THEN 1 ELSE 0 END`,
         photosMissing: sql<number>`${photosMissingSql}`,
     })
@@ -73,6 +75,7 @@ export const notifyOverdueInstances = async () => {
                 // A run with late days, or one that stays open, reminds its people through sendPendingNotices; here only the store's PC hears of it.
                 assigneeIds: row.lateDays > 0 || row.staysOpen ? [] : assigneeIdsByInstance.get(row.id) ?? [],
                 closed: closedIds.has(row.id),
+                veryCritical: !!row.veryCritical,
                 draft: Number(row.unfinished) ? undefined : { photosMissing: Number(row.photosMissing) },
                 fillUntil: !closedIds.has(row.id) && row.lateUntilTime ? formatClock(row.lateUntilTime) : undefined,
             })
@@ -102,6 +105,7 @@ const notifyLateWindowEnded = async () => {
         opensTime: checklistInstances.opensTime,
         lateUntilTime: checklistInstances.lateUntilTime,
         lateDays: checklistInstances.lateDays,
+        veryCritical: veryCriticalRunSql,
     })
         .from(checklistInstances)
         .where(and(isOverdueAndIncomplete, or(isNotNull(checklistInstances.lateUntilTime), gt(checklistInstances.lateDays, 0)), isNull(checklistInstances.lateEndNotifiedAt)))
@@ -111,7 +115,7 @@ const notifyLateWindowEnded = async () => {
     const notifiedIds: string[] = []
     for (const row of ended) {
         try {
-            await notificationService.notifyChecklistOverdue({ _id: row.id, title: row.title, storeId: row.storeId, assigneeIds: [], closed: true })
+            await notificationService.notifyChecklistOverdue({ _id: row.id, title: row.title, storeId: row.storeId, assigneeIds: [], closed: true, veryCritical: !!row.veryCritical })
             notifiedIds.push(row.id)
         } catch (err) {
             console.error(`Checklist late-window notification failed for instance ${row.id}:`, err)
