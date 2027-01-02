@@ -11,13 +11,13 @@ interface ImportStepsProps {
 
 /** Where someone is in an import, in one line. A phone names only the open step. */
 export const ImportSteps = ({ steps, current, allNames = false }: ImportStepsProps) => (
-  <ol aria-label="Steps" className="flex items-center gap-2">
+  <ol aria-label="Steps" className="flex items-center gap-1.5 sm:gap-2">
     {steps.map((step, i) => {
       const reached = i <= current;
       return (
-        <li key={step} aria-current={i === current ? 'step' : undefined} className={cn('flex min-w-0 items-center gap-2', i > 0 && 'flex-1')}>
+        <li key={step} aria-current={i === current ? 'step' : undefined} className={cn('flex items-center gap-1.5 sm:gap-2', i > 0 && cn('sm:min-w-0 sm:flex-1', i === current ? 'grow shrink-0' : 'min-w-0 flex-1'))}>
           {i > 0 && (
-            <span className="h-0.5 min-w-3 flex-1 overflow-hidden rounded-full bg-border" aria-hidden="true">
+            <span className="h-0.5 min-w-1.5 flex-1 sm:min-w-3 overflow-hidden rounded-full bg-border" aria-hidden="true">
               <span className={cn('block h-full origin-left bg-primary-600 transition-transform duration-300 ease-out motion-reduce:transition-none dark:bg-primary-400', !reached && 'scale-x-0')} />
             </span>
           )}

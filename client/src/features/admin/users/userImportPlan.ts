@@ -1,5 +1,6 @@
 import type { AdminUser, ImportRole, UserImportRow } from '../../../api/admin';
 import type { Department } from '../../../api/departments';
+import { departmentPath } from '../../departments/departmentOptions';
 import { closeNames, matchDesignations } from './designationMatch';
 import { fullName } from './userDisplay';
 
@@ -113,6 +114,19 @@ export const canBeSame = ({ person, occupation, employeeId }: PlannedRow<AppPers
 export const pickedByAll = ({ kind, otherName, action }: PlannedRow<unknown>): RowAction =>
   kind === 'add' ? 'add' : kind === 'update' && !otherName ? 'update' : action;
 
+/** Where a row shows on the first screen. `confirm` and `employeeId` are people who go in, but with something to look at first. */
+export type RowSection = RowKind | 'confirm' | 'employeeId';
+
+export const sectionOf = ({ kind, otherName, current, occupation, idProblem }: PlannedRow<unknown>): RowSection => {
+  if (kind === 'update' && (otherName || (current && occupation))) return 'confirm';
+  return (kind === 'update' || kind === 'add') && idProblem ? 'employeeId' : kind;
+};
+
+export type SignIn = 'password' | 'code';
+
+/** The choice for a store in the file that is no store at all, such as "Head office". */
+export const NO_STORE = 'none';
+
 /** The store most of the people already in the app work in, when the file itself names none. */
 export const guessStore = (same: Iterable<LikelySame<Person>>): string => {
   const counts = new Map<string, number>();
@@ -176,8 +190,6 @@ export interface PersonToPlace {
   storeId: string;
   /** Null when neither the file nor the app says where they work. */
   departmentId: string | null;
-  /** What they can see. Null for someone in the app, whose access stays as it is. */
-  role: ImportRole | null;
 }
 
 export interface DesignationGroup {
@@ -185,26 +197,112 @@ export interface DesignationGroup {
   occupation: string;
   storeId: string;
   count: number;
-  needsDepartment: boolean;
-  /** The access of the new people in it. Empty when they differ, null when nobody is new. */
-  role: ImportRole | '' | null;
 }
 
 export const groupKeyOf = ({ occupation, storeId }: Pick<PersonToPlace, 'occupation' | 'storeId'>) => `${storeId}:${occupation.toLowerCase()}`;
 
-/** People by what they do and where, so a department and an access level are chosen once for all of them. */
+/** People without a department by what they do and where, so one is chosen once for all of them. */
 export const designationGroups = (people: readonly PersonToPlace[]): DesignationGroup[] => {
   const groups = new Map<string, DesignationGroup>();
-  for (const { occupation, storeId, departmentId, role } of people) {
-    if (departmentId && !role) continue;
+  for (const { occupation, storeId, departmentId } of people) {
+    if (departmentId) continue;
     const key = groupKeyOf({ occupation, storeId });
-    const group = groups.get(key) ?? { key, occupation, storeId, count: 0, needsDepartment: false, role };
+    const group = groups.get(key) ?? { key, occupation, storeId, count: 0 };
     group.count++;
-    group.needsDepartment ||= !departmentId;
-    if (role && group.role !== role) group.role = group.role === null ? role : '';
     groups.set(key, group);
   }
   return [...groups.values()].sort((a, b) => Number(!a.occupation) - Number(!b.occupation) || b.count - a.count || a.occupation.localeCompare(b.occupation));
 };
+
+/** `pending` still needs a department. `guessed` has one we chose. Someone without a designation may go without. */
+export type PlaceStatus = 'pending' | 'guessed' | 'ready';
+
+export const placeStatus = ({ occupation, department, guessed }: { occupation: string; department: string; guessed: boolean }): PlaceStatus =>
+  department ? (guessed ? 'guessed' : 'ready') : occupation ? 'pending' : 'ready';
+
+/** Designations under their store, stores A-Z and those without one last. */
+export const byStore = <G extends { storeId: string }>(groups: readonly G[], stores: readonly Place[]): { storeId: string; name: string; groups: G[] }[] =>
+  [...new Set(groups.map((g) => g.storeId))]
+    .map((storeId) => ({ storeId, name: storeNameOf(stores, storeId) ?? '', groups: groups.filter((g) => g.storeId === storeId) }))
+    .sort((a, b) => Number(!a.storeId) - Number(!b.storeId) || a.name.localeCompare(b.name))
+    .map((g) => ({ ...g, name: g.name || 'No store' }));
+
+type NamedDept = Pick<Department, 'id' | 'name' | 'shortName' | 'storeId' | 'parentId'>;
+
+/** One choice for designations of several stores: each store's own department of that name. */
+export interface SharedDepartment {
+  value: string;
+  label: string;
+  idOf: ReadonlyMap<string, string>;
+}
+
+/** The departments that all of these stores have, so one choice can place people of every one of them. */
+export const sharedDepartments = (departments: readonly NamedDept[], storeIds: readonly string[]): SharedDepartment[] => {
+  const [only] = storeIds;
+  if (only !== undefined && storeIds.length === 1) {
+    return departments
+      .filter((d) => !only || !d.storeId || d.storeId === only)
+      .map((d) => ({ value: d.id, label: only ? departmentPath(d) : d.name, idOf: new Map([[only, d.id]]) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }
+  const choices = new Map<string, { value: string; label: string; idOf: Map<string, string> }>();
+  for (const storeId of storeIds) {
+    for (const d of departments) {
+      if (d.storeId && d.storeId !== storeId) continue;
+      const label = departmentPath(d);
+      const value = label.toLowerCase();
+      const choice = choices.get(value) ?? { value, label, idOf: new Map<string, string>() };
+      // The store's own department goes before one of the whole company.
+      if (d.storeId || !choice.idOf.has(storeId)) choice.idOf.set(storeId, d.id);
+      choices.set(value, choice);
+    }
+  }
+  return [...choices.values()].filter((c) => c.idOf.size === storeIds.length).sort((a, b) => a.label.localeCompare(b.label));
+};
+
+/** The next one still to fill in after `last`, starting over at the end. */
+export const nextAfter = (ids: readonly string[], last: string | null): string | undefined => ids[(last === null ? 0 : ids.indexOf(last) + 1) % ids.length];
+
+export interface NewPerson {
+  rowIndex: number;
+  name: string;
+  occupation: string;
+  storeId: string;
+  role: ImportRole;
+}
+
+/** New people of one designation and store who see more than their own work. */
+export interface AccessException {
+  key: number;
+  people: readonly NewPerson[];
+  role: ImportRole;
+}
+
+/** Everyone starts as User, so only the others are listed, in the order of the file. */
+export const accessExceptions = (people: readonly NewPerson[]): AccessException[] => {
+  const found = new Map<string, NewPerson[]>();
+  for (const person of people) {
+    if (person.role === 'USER') continue;
+    const key = `${groupKeyOf(person)}:${person.role}`;
+    found.set(key, [...(found.get(key) ?? []), person]);
+  }
+  return [...found.values()].map((same) => ({ key: same[0]!.rowIndex, people: same, role: same[0]!.role }));
+};
+
+interface ImportCounts {
+  added: number;
+  updated: number;
+  stores: number;
+  departments: number;
+}
+
+/** "120 new, 2 updated, 1 new store". */
+export const importSummary = ({ added, updated, stores, departments }: ImportCounts): string =>
+  [
+    added > 0 && `${added} new`,
+    updated > 0 && `${updated} updated`,
+    stores > 0 && `${stores} new ${stores === 1 ? 'store' : 'stores'}`,
+    departments > 0 && `${departments} new ${departments === 1 ? 'department' : 'departments'}`,
+  ].filter(Boolean).join(', ');
 
 export const storeNameOf = (stores: readonly Place[], id: string | null) => stores.find((s) => s.id === id)?.name ?? null;
