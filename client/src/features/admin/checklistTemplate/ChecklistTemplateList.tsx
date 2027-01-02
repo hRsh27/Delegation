@@ -10,6 +10,7 @@ import { useChecklistTemplatesQuery, useDeleteChecklistTemplateMutation, useDepa
 import { ChecklistTemplateForm } from './ChecklistTemplateForm';
 import { TemplateCard } from './TemplateCard';
 import { TARGET_ICON, TARGET_LABEL } from './templateTarget';
+import { useKeptState } from '../../../lib/placeMemory';
 
 type TemplateRow = ChecklistTemplate & { departmentName: string; isActive: true };
 type SortKey = 'name' | 'steps';
@@ -28,7 +29,7 @@ type Editing = { template?: ChecklistTemplate; copy?: boolean };
 export const ChecklistTemplateList = () => {
   const confirm = useConfirm();
   const { user } = useAuth();
-  const [target, setTarget] = useState<TargetFilter>('all');
+  const [target, setTarget] = useKeptState<TargetFilter>('target', 'all');
   const [editing, setEditing] = useState<Editing | null>(null);
   const { data, isPending, isError, refetch } = useChecklistTemplatesQuery();
   const { data: departments } = useDepartmentsQuery();

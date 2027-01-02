@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { EntityStatusFilterValue } from '../../../components';
 import { useUrlStatus } from '../useUrlStatus';
+import { useKeptState } from '../../../lib/placeMemory';
 
 const PAGE_SIZE = 24;
 
@@ -23,10 +24,10 @@ interface Options<T, K extends string> {
 
 export const useOrgList = <T extends OrgItem, K extends string>({ items, matches, sorters, noun, scope }: Options<T, K>) => {
   const defaultSort = Object.keys(sorters)[0] as K;
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useKeptState(`${noun[1]}:page`, 1);
   const [status, setStatus] = useUrlStatus();
-  const [searchText, setSearchText] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '');
-  const [sort, setSort] = useState<K>(defaultSort);
+  const [searchText, setSearchText] = useKeptState(`${noun[1]}:search`, () => new URLSearchParams(window.location.search).get('q') ?? '');
+  const [sort, setSort] = useKeptState<K>(`${noun[1]}:sort`, defaultSort);
 
   const statusCounts = useMemo(() => {
     const active = items.filter((i) => i.isActive).length;
