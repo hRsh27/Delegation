@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils';
 import { SidePanel } from '../../components/sidePanel';
 import { Button, DepartmentChip, IconChip, InlineError, NoticeBanner, RoleChip, Skeleton, StoreChip, BarFill } from '../../components';
 import { RadialGauge } from '../../components/radialGauge/RadialGauge';
+import { useCloseOnBack } from '../../lib/useCloseOnBack';
+import { useIsMobile } from '../../lib/useMediaQuery';
 import { handleQueryRetry } from '../../lib/queryHelpers';
 import { ApiError } from '../../api/http';
 import { scoreApi } from '../../api/scores';
@@ -99,6 +101,9 @@ interface PersonAttentionSheetProps {
 }
 
 export const PersonAttentionSheet = ({ userId, onClose }: PersonAttentionSheetProps) => {
+  const isMobile = useIsMobile();
+  // A narrow screen's sheet closes on Back by itself.
+  useCloseOnBack(!!userId && !isMobile, onClose, { enabled: true });
   const now = useNow();
   const today = useOrgToday();
   const monthFrom = `${today.slice(0, 8)}01`;

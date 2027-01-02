@@ -15,6 +15,7 @@ import { fillByDay } from './fillToday';
 import { useWholeDays } from './useWholeDays';
 import { DayRing } from './rings/DayRing';
 import type { RingCounts } from './rings/ringView';
+import { WideTable } from '@/components/wideTable';
 import { CARD_CLASS } from '@/components/card';
 
 const LEGEND: readonly { look: ReturnType<typeof dayLookOf>; ring: RingCounts }[] = [
@@ -34,7 +35,7 @@ const PIN_EDGE = 'shadow-[inset_1px_0_0_var(--color-border)]';
 const PIN_FILLED = cn('w-28 min-w-28 bg-surface sm:sticky sm:right-28 sm:z-10', PIN_EDGE);
 const PIN_COMPLIANCE = cn('w-28 min-w-28 bg-surface sm:sticky sm:right-0 sm:z-10', PIN_EDGE);
 const ROW_HOVER = 'transition-colors duration-150 group-hover:bg-surface-hover';
-const HEAD = 'sticky top-0 border-b border-border/60 bg-surface';
+const HEAD = 'border-b border-border/60 bg-surface';
 
 const sumOf = (people: readonly HeatmapRow[], pick: (p: HeatmapRow) => number | undefined) => people.reduce((n, p) => n + (pick(p) ?? 0), 0);
 
@@ -144,7 +145,7 @@ export const FillDayGrid = ({ data, people, totals, days, label, updating, onOpe
   const scrollerRef = useRef<HTMLDivElement>(null);
   useWholeDays(scrollerRef, days.length);
   useScrollToToday(scrollerRef, `${data.from}|${today}`);
-  const { selection, open, close, moveTo, openDateIn } = useDayPopup(scrollerRef);
+  const { selection, open, close, moveTo, openDateIn } = useDayPopup(scrollerRef, people);
   const shownDays = useMemo(() => new Set(days), [days]);
   const hasNoExhibition = people.some((p) => p.cells.some((c) => c.state === 'noExhibition'));
 
@@ -156,37 +157,44 @@ export const FillDayGrid = ({ data, people, totals, days, label, updating, onOpe
   const prevDay = dayBeside(-1);
   const nextDay = dayBeside(1);
 
+  const head = (
+    <tr>
+      <th scope="col" className={cn(HEAD, 'sticky left-0 z-30 px-3 py-2 text-left t-meta font-display font-semibold text-text-secondary')}>Person</th>
+      {days.map((d) => {
+        const isToday = d === today;
+        return (
+          <th key={d} scope="col" data-today={isToday} className={cn(HEAD, 'w-(--day,1.5rem) min-w-(--day,1.5rem) px-0 py-2 text-center', isToday && 'bg-[color-mix(in_oklab,var(--color-primary-500)_10%,var(--color-surface))]')}>
+            <span className={cn('flex flex-col items-center leading-tight', d > today && 'opacity-50')}>
+              <span className={cn('t-meta font-semibold tabular-nums', isToday ? 'text-primary-700 dark:text-primary-300' : 'text-text-secondary')}>{Number(d.slice(8))}</span>
+              <span className="t-meta text-text-muted">{weekdayOf(d).slice(0, 1)}</span>
+            </span>
+          </th>
+        );
+      })}
+      <th scope="col" data-pinned className={cn(COUNT_HEAD_CLASS, HEAD, 'sm:sticky sm:right-28 sm:z-30', PIN_EDGE)} title="Checklists filled, on time or late, out of checklists due">Completion</th>
+      <th scope="col" data-pinned className={cn(COUNT_HEAD_CLASS, HEAD, 'sm:sticky sm:right-0 sm:z-30', PIN_EDGE)} title={COMPLIANCE_HELP}>Compliance</th>
+    </tr>
+  );
+
   return (
     <>
-      <div ref={scrollerRef} className={cn(CARD_CLASS, 'relative scroll-pl-36 scroll-pr-4 scroll-pt-14 overflow-auto sm:scroll-pl-64 sm:scroll-pr-56 overscroll-x-contain custom-scrollbar sm:max-h-[min(72svh,56rem)]')} aria-busy={updating}>
-        <table className="w-max min-w-full border-collapse">
-          <caption className="sr-only">Checklist fill by person, {label}</caption>
-          <thead>
-            <tr>
-              <th scope="col" className={cn(HEAD, 'left-0 z-30 px-3 py-2 text-left t-meta font-display font-semibold text-text-secondary')}>Person</th>
-              {days.map((d) => {
-                const isToday = d === today;
-                return (
-                  <th key={d} scope="col" data-today={isToday} className={cn(HEAD, 'z-20 w-(--day,1.5rem) min-w-(--day,1.5rem) px-0 py-2 text-center', isToday && 'bg-[color-mix(in_oklab,var(--color-primary-500)_10%,var(--color-surface))]')}>
-                    <span className={cn('flex flex-col items-center leading-tight', d > today && 'opacity-50')}>
-                      <span className={cn('t-meta font-semibold tabular-nums', isToday ? 'text-primary-700 dark:text-primary-300' : 'text-text-secondary')}>{Number(d.slice(8))}</span>
-                      <span className="t-meta text-text-muted">{weekdayOf(d).slice(0, 1)}</span>
-                    </span>
-                  </th>
-                );
-              })}
-              <th scope="col" data-pinned className={cn(COUNT_HEAD_CLASS, HEAD, 'z-20 sm:right-28 sm:z-30', PIN_EDGE)} title="Checklists filled, on time or late, out of checklists due">Completion</th>
-              <th scope="col" data-pinned className={cn(COUNT_HEAD_CLASS, HEAD, 'z-20 sm:right-0 sm:z-30', PIN_EDGE)} title={COMPLIANCE_HELP}>Compliance</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border/60">
-            {people.length > 1 && <EveryoneRow people={people} totals={totals} days={days} today={today} />}
-            {people.map((p, i) => (
-              <PersonRow key={p.userId} person={p} index={i} shownDays={shownDays} today={today} openDate={openDateIn(p.userId)} onOpenDay={open} onOpenPerson={onOpenPerson} />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <WideTable
+        scrollerRef={scrollerRef}
+        caption={`Checklist fill by person, ${label}`}
+        head={head}
+        columnsKey={days.join()}
+        className={CARD_CLASS}
+        scrollerClassName="scroll-pl-36 scroll-pr-4 sm:scroll-pl-64 sm:scroll-pr-56"
+        tableClassName="w-max min-w-full"
+        busy={updating}
+      >
+        <tbody className="divide-y divide-border/60">
+          {people.length > 1 && <EveryoneRow people={people} totals={totals} days={days} today={today} />}
+          {people.map((p, i) => (
+            <PersonRow key={p.userId} person={p} index={i} shownDays={shownDays} today={today} openDate={openDateIn(p.userId)} onOpenDay={open} onOpenPerson={onOpenPerson} />
+          ))}
+        </tbody>
+      </WideTable>
 
       <ul className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5" aria-label="Legend">
         {LEGEND.map(({ look, ring }) => (

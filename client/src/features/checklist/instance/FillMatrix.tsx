@@ -1,11 +1,13 @@
-import { Fragment, memo, useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, memo, useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import { Check, ChevronRight, Minus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PANEL_CLASS } from '../../../components';
+import { WideTable } from '../../../components/wideTable';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { formatWholePct } from '../../../lib/percent';
 import type { WeeklyCell, WeeklyCellState, WeeklyReport } from '../../../api/checklistInstances';
 import { STATE, cellLabel, cellRingOf, checklistKeyOf, dayRunsOf, groupByChecklist, monthPctOf, stillOpen, type DepartmentGroup } from './fillMatrixState';
+import { useKeptOnBack } from '../../../lib/useKeptOnBack';
 import { useScrollToToday } from '../../../lib/useScrollToToday';
 import { RECURRENCE_LABEL, splitRunTitle } from '../checklistDisplay';
 import { DRAFT_LOOK } from '../../attention/attentionDisplay';
@@ -43,8 +45,10 @@ const LEGEND_CELL = { done: 0, total: 1 };
 const CELL_BOX = 'inline-flex items-center justify-center size-11 sm:size-10';
 
 // The two totals stay in sight at the right edge while a long month scrolls under them.
-const PIN_COMPLETION = 'sm:sticky sm:right-28 sm:border-l sm:border-border/60';
-const PIN_COMPLIANCE = 'sticky right-0';
+// An inset line, not a border: collapsed table borders don't travel with a sticky cell.
+const PIN_EDGE = 'sm:shadow-[inset_1px_0_0_var(--color-border)]';
+const PIN_COMPLETION = `sm:sticky sm:right-28 ${PIN_EDGE}`;
+const PIN_COMPLIANCE = `hidden sm:sticky sm:right-0 sm:table-cell ${PIN_EDGE}`;
 const PINNED_CELL = 'bg-surface transition-colors duration-150 group-hover:bg-surface-hover';
 
 const DUE_STATES: ReadonlySet<WeeklyCellState> = new Set<WeeklyCellState>(['done', 'late', 'missed', 'open', 'partial']);
@@ -106,7 +110,7 @@ const FillCell = memo(({ cell, name, rowKey, selected, onOpen }: { cell: WeeklyC
       title={label}
       aria-label={`${label}. Show the answers`}
       onClick={(e) => onOpen(rowKey, cell.date, e.currentTarget)}
-      className={cn(CELL_BOX, 'cursor-pointer rounded-lg outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40', selected && 'bg-primary-500/15 ring-2 ring-inset ring-primary-500/50')}
+      className={cn(CELL_BOX, 'scroll-mt-16 scroll-mb-24 cursor-pointer rounded-lg outline-none transition-colors duration-150 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary-500/40', selected && 'bg-primary-500/15 ring-2 ring-inset ring-primary-500/50')}
     >
       <StateMark cell={cell} />
     </button>
@@ -171,7 +175,7 @@ const MatrixRow = memo(({ index = 0, row, isShown, today, expandable = false, ex
     <td className={cn(COUNT_CELL_CLASS, PINNED_CELL, PIN_COMPLETION)}>
       <FillCountCell done={row.completed} due={row.due} pct={row.completion} note={openNote(row.open)} />
     </td>
-    <td className={cn(COUNT_CELL_CLASS, PINNED_CELL, PIN_COMPLIANCE, 'hidden border-l border-border/60 sm:table-cell')}>
+    <td className={cn(COUNT_CELL_CLASS, PINNED_CELL, PIN_COMPLIANCE)}>
       <FillCountCell done={row.answersGood} due={row.answersChecked} pct={row.compliance} emptyTitle="No answers were checked in this period" />
     </td>
   </tr>
@@ -241,7 +245,7 @@ const DepartmentRow = memo(({ group, columns, isMonthView, today, open, onToggle
       <td className={cn(COUNT_CELL_CLASS, PINNED_CELL, PIN_COMPLETION)}>
         <FillCountCell done={total.completed} due={total.due} pct={total.completion} note={openNote(total.open)} />
       </td>
-      <td className={cn(COUNT_CELL_CLASS, PINNED_CELL, PIN_COMPLIANCE, 'hidden border-l border-border/60 sm:table-cell')}>
+      <td className={cn(COUNT_CELL_CLASS, PINNED_CELL, PIN_COMPLIANCE)}>
         <FillCountCell done={rows.reduce((n, r) => n + (r.answersGood ?? 0), 0)} due={rows.reduce((n, r) => n + (r.answersChecked ?? 0), 0)} pct={total.compliance} emptyTitle="No answers were checked in this period" />
       </td>
     </tr>
@@ -259,7 +263,7 @@ export const FillMatrix = ({ data, today, label, framed = true, people, groups, 
   const scrollerRef = useRef<HTMLDivElement>(null);
   // The first column widens once the people behind the rows arrive, which moves today along with it.
   useScrollToToday(scrollerRef, `${data.from}|${data.to}|${today}|${anyExpandable}`);
-  const { selection, open, close, moveTo, openDateIn } = useDayPopup(scrollerRef);
+  const { selection, open, close, moveTo, openDateIn } = useDayPopup(scrollerRef, people);
   const openDateOf = (row: WeeklyReportRow) => openDateIn(rowKeyOf(row));
   const picked = selection && [...data.rows, ...(people ?? [])].find((row) => rowKeyOf(row) === selection.row);
   const pickedCell = picked?.cells.find((c) => c.date === selection?.date);
@@ -270,21 +274,21 @@ export const FillMatrix = ({ data, today, label, framed = true, people, groups, 
   const dayBeside = (dir: -1 | 1) => (picked && selection ? stepDay(picked.cells, selection.date, dir, (c) => hasRuns(c) && isShown(c.date)) : undefined);
   const prevDay = dayBeside(-1);
   const nextDay = dayBeside(1);
-  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [expandedIds, setExpandedIds] = useKeptOnBack<ReadonlySet<string>>('fill-people', () => new Set());
   const toggle = useCallback((id: string) => setExpandedIds((prev) => {
     const next = new Set(prev);
     if (!next.delete(id)) next.add(id);
     return next;
-  }), []);
+  }), [setExpandedIds]);
   // One department needs no opening. More start folded, and a search or filter opens them all; a press turns one over.
   const startOpen = unfold || (groups?.length ?? 0) <= 1;
-  const [turned, setTurned] = useState<{ startOpen: boolean; ids: ReadonlySet<string> }>({ startOpen, ids: new Set() });
+  const [turned, setTurned] = useKeptOnBack<{ startOpen: boolean; ids: ReadonlySet<string> }>('fill-departments', { startOpen, ids: new Set() });
   if (turned.startOpen !== startOpen) setTurned({ startOpen, ids: new Set() });
   const toggleDepartment = useCallback((id: string) => setTurned((was) => {
     const ids = new Set(was.ids);
     if (!ids.delete(id)) ids.add(id);
     return { ...was, ids };
-  }), []);
+  }), [setTurned]);
   const shownColumns = useMemo(() => data.columns.filter((c) => isShown(c.key)).map((c) => c.key), [data.columns, isShown]);
   const checklistRows = (rows: readonly WeeklyReportRow[]) => rows.flatMap((row, index) => {
     const kids = peopleByChecklist.get(checklistKeyOf(row));
@@ -295,46 +299,51 @@ export const FillMatrix = ({ data, today, label, framed = true, people, groups, 
       ...(kids && expanded ? kids.map((kid) => <MatrixRow key={rowKeyOf(kid)} row={kid} isShown={isShown} today={today} nested openDate={openDateOf(kid)} onOpen={open} />) : []),
     ];
   });
+  const head = (
+    <tr>
+      <th scope="col" className="sticky left-0 z-30 border-b border-border bg-surface px-3 sm:px-4 py-2.5 t-meta font-display font-semibold text-text-secondary">Checklist</th>
+      {data.columns.filter((col) => isShown(col.key)).map((col) => (
+        <th key={col.key} scope="col" data-today={col.key === today} className={cn('border-b border-border bg-surface px-1 py-2 text-center', isMonthView ? 'w-16 min-w-16' : 'w-12 min-w-12', col.key === today && 'bg-[color-mix(in_oklab,var(--color-primary-500)_10%,var(--color-surface))]')} title={data.holidays[col.key]}>
+          {isMonthView ? (
+            <span className="t-meta font-display font-medium text-text-muted">{col.label}</span>
+          ) : (
+            <span className={cn('flex flex-col items-center t-meta font-display leading-tight', col.key === today ? 'font-bold text-primary-700 dark:text-primary-300' : 'text-text-muted font-medium')}>
+              {WEEKDAYS[new Date(`${col.key}T00:00:00Z`).getUTCDay()]}
+              <span className="tabular-nums t-card">{col.key.slice(8)}</span>
+              {data.holidays[col.key] && data.columns.length <= 7 && <span className="t-meta text-text-light">Holiday</span>}
+            </span>
+          )}
+        </th>
+      ))}
+      <th scope="col" data-pinned className={cn(COUNT_HEAD_CLASS, 'border-b border-border bg-surface sm:z-30', PIN_COMPLETION)} title="Checklists filled out of checklists due">Completion</th>
+      <th scope="col" data-pinned className={cn(COUNT_HEAD_CLASS, 'z-30 border-b border-border bg-surface', PIN_COMPLIANCE)} title={COMPLIANCE_HELP}>Compliance</th>
+    </tr>
+  );
   return (
     <>
-      <div ref={scrollerRef} role="region" aria-label="Fill matrix, scrolls sideways" tabIndex={0} className={cn(framed ? PANEL_CLASS : 'rounded-lg border border-border/40', 'relative max-h-[min(72svh,56rem)] scroll-pl-40 scroll-pr-4 scroll-pt-16 overflow-auto sm:scroll-pl-80 sm:scroll-pr-56 overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40')}>
-        <table className="w-full border-collapse text-left">
-          <caption className="sr-only">Checklist fill status, {label}</caption>
-          <thead>
-            <tr>
-              <th scope="col" className="sticky left-0 top-0 z-30 border-b border-border bg-surface px-3 sm:px-4 py-2.5 t-meta font-display font-semibold text-text-secondary">Checklist</th>
-              {data.columns.filter((col) => isShown(col.key)).map((col) => (
-                <th key={col.key} scope="col" data-today={col.key === today} className={cn('sticky top-0 z-20 border-b border-border bg-surface px-1 py-2 text-center', isMonthView ? 'w-16 min-w-16' : 'w-12 min-w-12', col.key === today && 'bg-[color-mix(in_oklab,var(--color-primary-500)_10%,var(--color-surface))]')} title={data.holidays[col.key]}>
-                  {isMonthView ? (
-                    <span className="t-meta font-display font-medium text-text-muted">{col.label}</span>
-                  ) : (
-                    <span className={cn('flex flex-col items-center t-meta font-display leading-tight', col.key === today ? 'font-bold text-primary-700 dark:text-primary-300' : 'text-text-muted font-medium')}>
-                      {WEEKDAYS[new Date(`${col.key}T00:00:00Z`).getUTCDay()]}
-                      <span className="tabular-nums t-card">{col.key.slice(8)}</span>
-                      {data.holidays[col.key] && data.columns.length <= 7 && <span className="t-meta text-text-light">Holiday</span>}
-                    </span>
-                  )}
-                </th>
-              ))}
-              <th scope="col" data-pinned className={cn(COUNT_HEAD_CLASS, 'sticky top-0 z-20 border-b border-border bg-surface sm:right-28 sm:z-30 sm:border-l')} title="Checklists filled out of checklists due">Completion</th>
-              <th scope="col" data-pinned className={cn(COUNT_HEAD_CLASS, 'sticky right-0 top-0 z-30 hidden border-l border-b border-border bg-surface sm:table-cell')} title={COMPLIANCE_HELP}>Compliance</th>
-            </tr>
-          </thead>
-          <tbody>
-            {groups
-              ? groups.map((group) => {
-                const isOpen = startOpen !== turned.ids.has(group.id);
-                return (
-                  <Fragment key={group.id}>
-                    <DepartmentRow group={group} columns={shownColumns} isMonthView={isMonthView} today={today} open={isOpen} onToggle={toggleDepartment} />
-                    {isOpen && checklistRows(group.rows)}
-                  </Fragment>
-                );
-              })
-              : checklistRows(data.rows)}
-          </tbody>
-        </table>
-      </div>
+      <WideTable
+        scrollerRef={scrollerRef}
+        caption={`Checklist fill status, ${label}`}
+        head={head}
+        columnsKey={shownColumns.join()}
+        className={framed ? PANEL_CLASS : 'rounded-lg border border-border/40'}
+        scrollerClassName="scroll-pl-40 scroll-pr-4 sm:scroll-pl-80 sm:scroll-pr-56"
+        tableClassName="w-full"
+      >
+        <tbody>
+          {groups
+            ? groups.map((group) => {
+              const isOpen = startOpen !== turned.ids.has(group.id);
+              return (
+                <Fragment key={group.id}>
+                  <DepartmentRow group={group} columns={shownColumns} isMonthView={isMonthView} today={today} open={isOpen} onToggle={toggleDepartment} />
+                  {isOpen && checklistRows(group.rows)}
+                </Fragment>
+              );
+            })
+            : checklistRows(data.rows)}
+        </tbody>
+      </WideTable>
 
       <FillLegend data={data} />
 

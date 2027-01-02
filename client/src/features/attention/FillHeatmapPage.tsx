@@ -15,6 +15,7 @@ import { useOrgToday } from '../checklist/useOrgToday';
 import { windowFor } from '../dashboard/scorePeriods';
 import { PeriodTabControl } from '../dashboard/PeriodTabControl';
 import { useUrlFilters } from '../../lib/useUrlFilters';
+import { useKeptOnBack } from '../../lib/useKeptOnBack';
 import { useScoreExplorer } from '../scores/useScoreExplorer';
 import { sortRows } from '../scores/scoresDisplay';
 import { dayLookOf } from './attentionDisplay';
@@ -69,7 +70,7 @@ export const FillHeatmapPage = () => {
     const timer = setTimeout(() => patch({ q: next }), 250);
     return () => clearTimeout(timer);
   }, [query, f.q, patch]);
-  const [openPerson, setOpenPerson] = useState<string | null>(null);
+  const [openPerson, setOpenPerson] = useKeptOnBack<string | null>('open-person', null);
   const isDayScope = scope === 'week' || scope === 'month';
   const win = scope === 'all' ? { from: ALL_DATA_FROM, to: today, label: 'All data' } : windowFor(scope, offset, today);
   const heatmap = useFillHeatmap(win.from, win.to, departmentId, storeId, isDayScope);

@@ -1,18 +1,18 @@
-import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Collapse } from '../../../components';
 import { PANEL_CLASS } from '../../../components/entityCard';
 import type { TeamPeriod } from '../../../api/exceptions';
+import { useKeptOnBack } from '../../../lib/useKeptOnBack';
 import { PersonAttentionSheet } from '../PersonAttentionSheet';
 import { usePrefetchTeamPerformance } from '../useAttention';
 import { TeamPerformanceList } from './TeamPerformanceList';
 
 /** Opens to each department's week and month, so its head and team can be told how they did. */
 export const TeamPerformancePanel = () => {
-  const [open, setOpen] = useState(false);
-  const [period, setPeriod] = useState<TeamPeriod>('current');
-  const [openPerson, setOpenPerson] = useState<string | null>(null);
+  const [open, setOpen] = useKeptOnBack('teams-open', false);
+  const [period, setPeriod] = useKeptOnBack<TeamPeriod>('teams-period', 'current');
+  const [openPerson, setOpenPerson] = useKeptOnBack<string | null>('teams-person', null);
   const prefetch = usePrefetchTeamPerformance(period);
 
   return (

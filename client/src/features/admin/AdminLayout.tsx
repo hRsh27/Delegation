@@ -1,6 +1,7 @@
 import { Fragment, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { glideRail } from '../../lib/railGlide';
 import { usePreloadMenu, useWarmLink } from '../../lib/routePrefetch';
+import { useScrollOnBack } from '../../lib/useScrollOnBack';
 import { useSwipeToClose } from '../../lib/useSwipeToClose';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { Collapse } from '../../components/collapse';
@@ -253,6 +254,9 @@ export const AdminLayout = () => {
     }
   };
 
+  const mainRef = useRef<HTMLElement>(null);
+  useScrollOnBack(mainRef);
+
   const navRef = useRef<HTMLElement>(null);
   const drawerNavRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -456,7 +460,7 @@ export const AdminLayout = () => {
               <Breadcrumbs items={breadcrumbs} />
             </div>
           )}
-          <main id="main-content" tabIndex={-1} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto outline-none">
+          <main ref={mainRef} id="main-content" tabIndex={-1} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto outline-none">
             <div className={cn(PAGE_GUTTER, 'pb-44 md:pb-6', breadcrumbs ? 'pt-3.5 sm:pt-2' : 'pt-3.5')}>
               <PageFrame key={location.pathname} className="w-full">
                 <MaintenanceNotice settingsPath="/admin/settings" />
