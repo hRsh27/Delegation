@@ -22,6 +22,7 @@ import { useOrgToday } from '../useOrgToday';
 import { ReportSummary } from './ReportSummary';
 import { PERIOD_LABEL, PERIODS, windowFor, type ScorePeriod } from '../../dashboard/scorePeriods';
 import { RECURRENCE_LABEL, RECURRENCE_ORDER } from '../recurrenceRegistry';
+import { useCloseOnBack } from '../../../lib/useCloseOnBack';
 
 type ReportView = 'checklists' | 'departments' | 'stores' | 'periods';
 const VIEW_OPTIONS: SelectDropdownOption<ReportView>[] = [
@@ -173,6 +174,7 @@ export const ChecklistWeeklyReport = () => {
 
   const clearNarrowing = () => { setQuery(''); patch({ rshow: 'all', repeat: 'all', q: '' }); };
   const [full, setFull] = useState(false);
+  useCloseOnBack(full, () => setFull(false), { enabled: true, staysOpen: true });
   const fullButtonId = useId();
 
   useEffect(() => {

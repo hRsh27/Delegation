@@ -1,4 +1,4 @@
-import { memo, useState, type CSSProperties } from 'react';
+import { memo, type CSSProperties } from 'react';
 import { ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Collapse } from '../../../components';
@@ -9,6 +9,7 @@ import { LevelAvatar } from '../AttentionParts';
 import { StatusRing } from '../rings/StatusRing';
 import { SCORES_CLASS, SCORE_CLASS, TEAM_ROW_CLASS } from './teamLayout';
 import { TEAM_SPANS, countText, headNames, ringOf, scoreText, spanLabel, teamMessage, type TeamSpan } from './teamView';
+import { useKeptState } from '../../../lib/placeMemory';
 
 /** Rows past these are out of sight as the panel opens, so they come in at once. */
 const ROWS_IN = 10;
@@ -66,7 +67,7 @@ interface TeamRowProps {
  * stay open to compare, and none closes above the one being opened, which would pull it away from under the pointer.
  */
 export const TeamRow = memo(function TeamRow({ team, index, info, onOpenPerson }: TeamRowProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useKeptState(`team:${team.id}`, false);
   const [head] = team.heads;
   const panelId = `team-${team.id}`;
   const comesIn = index < ROWS_IN;
