@@ -21,6 +21,7 @@ const checklistFromRow = (row: ExplorerRow): ChecklistScore => {
     approved: c.approved,
     weightedGood: c.wGood,
     weightedScored: c.wScored,
+    timesChecked: c.timesChecked,
   };
 };
 

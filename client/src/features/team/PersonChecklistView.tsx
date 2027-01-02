@@ -7,6 +7,7 @@ import { rateToneClass } from '../checklist/checklistDisplay';
 import { CategoryBarChart, type CategoryBar } from './CategoryBarChart';
 import { exportWholePct, exportTitle, type TableRows } from '../../lib/exportTable';
 import { formatWholePct, roundPct } from '../../lib/percent';
+import { teamChecksText } from '../../lib/scoreLabels';
 import type { ScoreReportRow } from '../../api/scores';
 import { cn } from '../../lib/utils';
 import type { ChecklistReportMetrics } from '../../api/checklistReports';
@@ -173,7 +174,7 @@ export const PersonChecklistView = ({
           </div>
         ) : reportState === 'error' ? (
           <InlineError message="Could not load this person's store checklist numbers." onRetry={onRetryReport} />
-        ) : !m || m.assigned === 0 ? (
+        ) : !m || (m.assigned === 0 && !m.timesChecked) ? (
           <EmptyState icon={ClipboardCheck} size="compact" title="No store checklists were assigned in this period" />
         ) : (
           <>
@@ -204,6 +205,7 @@ export const PersonChecklistView = ({
                 detail={`of ${m.assigned} ${m.assigned === 1 ? 'checklist' : 'checklists'}`}
               />
             </div>
+            {!!m.timesChecked && <p className="t-meta font-display font-medium text-text-secondary">{teamChecksText(m.timesChecked)}</p>}
             {!!m.open && (
               <p className="t-meta font-display font-medium text-text-secondary">
                 {m.open} {m.open === 1 ? 'checklist is' : 'checklists are'} still open and not in these percentages yet.

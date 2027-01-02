@@ -486,11 +486,12 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
   const hasPeople = visibleAssigneeCount > 0;
   const countOf = (n: number, one: string, many: string) => (n === 0 ? '' : `${n} ${n === 1 ? one : many}`);
   const namedItemCount = itemDrafts.reduce((n, d) => (d.label.trim() ? n + 1 : n), 0);
+  const hasTeamCheck = itemDrafts.some((d) => d.itemType === 'AUDIT');
   const stepSummary: Record<StepKey, string> = {
     basics: name.trim(),
     schedule: [countOf(storeIds.length, 'store', 'stores'), exhibitions.length > 0 ? countOf(exhibitions.length, 'exhibition', 'exhibitions') : RECURRENCE_LABEL[recurrence] ?? recurrence].filter(Boolean).join(' · '),
     items: countOf(namedItemCount, 'question', 'questions'),
-    reviewers: isAudit ? (itemDrafts.some((d) => d.itemType === 'AUDIT') ? 'If missing' : 'Not needed') : countOf(reviewerIds.length, 'approver', 'approvers'),
+    reviewers: isAudit && !hasTeamCheck ? 'Not needed' : isAudit && reviewerIds.length === 0 ? 'If missing' : countOf(reviewerIds.length, 'approver', 'approvers'),
     assign: countOf(visibleAssigneeCount, 'person', 'people'),
     review: '',
   };
@@ -769,7 +770,7 @@ export const ChecklistBuilder = ({ definitionId: embeddedId, onDone, embedded = 
         validPersonIds={storePersonIds}
       />
     ),
-    reviewers: () => (isAudit ? <AuditApproval /> : (
+    reviewers: () => (isAudit ? <AuditApproval storeIds={storeIds} hasTeamCheck={hasTeamCheck} reviewerIds={reviewerIds} onReviewerIdsChange={setReviewerIds} activePersonIds={activePersonIds} /> : (
       <BuilderReviewersPanel
         storeIds={storeIds}
         assigneeIds={assigneeIds}

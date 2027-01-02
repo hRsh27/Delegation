@@ -37,6 +37,8 @@ export interface ChecklistReportMetrics {
   compliancePct: number | null;
   weightedGood?: number;
   weightedScored?: number;
+  /** Checks made on people themselves, such as their uniform. */
+  timesChecked?: number;
 }
 
 export interface ChecklistReportPerson extends ChecklistReportMetrics {

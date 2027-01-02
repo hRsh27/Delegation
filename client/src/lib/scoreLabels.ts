@@ -71,7 +71,7 @@ export const howCalculated = (figure: ScoreFigure, module?: ScoreModule): HowLin
     case 'compliance':
       return m === 'checklist'
         ? {
-            counted: 'Checked answers that were right. Critical questions count double.',
+            counted: 'Checked answers that were right. Critical questions count double. A uniform or other team check counts for the person checked, not for whoever filled it in.',
             dividedBy: 'All checked answers (critical double), plus every checkable question in a missed checklist, which counts as wrong. A sent-back question counts as wrong.',
             dates: DATES.checklist,
             leftOut: 'Not applicable answers. It is never an average of people’s percentages: the answers are pooled.',
@@ -113,3 +113,7 @@ export const howCalculated = (figure: ScoreFigure, module?: ScoreModule): HowLin
       };
   }
 };
+
+/** Why a person's compliance can move with no checklist of their own. */
+export const teamChecksText = (count: number): string =>
+  `Compliance includes ${count} ${count === 1 ? 'check' : 'checks'} on people themselves, such as their uniform.`;

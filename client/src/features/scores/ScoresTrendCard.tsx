@@ -34,10 +34,10 @@ export const ScoresTrendCard = ({ from, to, view, storeId, departmentId, parentI
   const data = useMemo(
     () => (trend.data?.total.cells ?? []).map((cell, i) => ({
       bucket: bucketText(trend.data!.period, trend.data!.buckets[i]),
-      overall: cell.totalDue > 0 ? cell.overall : null,
-      checklist: cell.checklist.due > 0 ? cell.checklist.score : null,
-      ticket: cell.ticket.due > 0 ? cell.ticket.score : null,
-      delegation: cell.delegation.due > 0 ? cell.delegation.score : null,
+      overall: cell.overall,
+      checklist: cell.checklist.score,
+      ticket: cell.ticket.score,
+      delegation: cell.delegation.score,
     })),
     [trend.data],
   );

@@ -1,3 +1,4 @@
+import { isExcused } from "./teamCheckCredits.js"
 import { db } from "../../config/db.js"
 import {
     checklistInstances,
@@ -178,6 +179,19 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
         return lists ? accessoriesForPerson(lists, { gender: submissionUserById.get(submission.userId)?.gender ?? null, dressTypeId: submission.dressTypeId }) : []
     }
 
+    const runById = new Map(instanceRows.map((run) => [run.id, run]))
+    /** Proof is kept apart from the photo of the person, and `excused` says whether whoever approved the run accepted it. */
+    const filesOf = (submission: (typeof submissions)[number]) => {
+        const files = submissionImagesBySubmission.get(submission.id) ?? []
+        const proofs = files.filter((file) => file.purpose === "PROOF")
+        const run = runById.get(runOfItem.get(submission.itemId) ?? "")
+        return {
+            images: files.filter((file) => file.purpose === "UNIFORM"),
+            proofs,
+            excused: !!run && isExcused(run, { userId: submission.userId, hasProof: proofs.length > 0 }),
+        }
+    }
+
     const submissionViews = submissions.map((submission) => ({
             ...submission,
             userId: submissionUserById.get(submission.userId) ?? null,
@@ -186,7 +200,7 @@ export const hydrateInstances = async (instanceRows: (typeof checklistInstances.
                 : null,
             accessories: inListOrder(accessoriesBySubmission.get(submission.id) ?? [], listFor(submission))
                 .map((a) => ({ id: a.id, name: a.name, checked: a.checked, isCritical: a.isCritical, points: a.points })),
-            images: submissionImagesBySubmission.get(submission.id) ?? [],
+            ...filesOf(submission),
         }))
     submissionViews.sort((a, b) => personName(a.userId).localeCompare(personName(b.userId)) || a.id.localeCompare(b.id))
     const submissionsByItem = groupBy(submissionViews, (view) => view.itemId)

@@ -8,7 +8,7 @@ import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { AppError } from "../../utils/AppError.js"
 import { SCORE_REPORT_NOTES } from "./scoreNotes.js"
 import { checklistReportService, type DefinitionRow, type ReportMetrics } from "../checklistReports/checklistReport.service.js"
-import {
+import { checklistCounts,
     foldChecklist,
     foldTasks,
     foldTickets,
@@ -107,7 +107,7 @@ const rowFor = (ctx: FoldContext, id: string, name: string, department: string, 
     const blocks = blocksFor(ctx, c, tk, ts)
     return { id, name, department, role, ...blocks, ...rankFields(blocks) }
 }
-const hasData = (r: ScoreReportRow) => r.checklist.due > 0 || r.ticket.due > 0 || r.delegation.due > 0
+const hasData = (r: ScoreReportRow) => checklistCounts(r.checklist) > 0 || r.ticket.due > 0 || r.delegation.due > 0
 
 export const windowOf = (from: string, to: string): ScoreWindow => {
     const offsetMs = env.CHECKLIST_TIMEZONE_OFFSET_MINUTES * 60_000

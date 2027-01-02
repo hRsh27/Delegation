@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs"
 import type { Response } from "express"
-import { and, eq, gte, inArray, lte, sql } from "drizzle-orm"
+import { and, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm"
 import { alias } from "drizzle-orm/mysql-core"
 import { db } from "../../config/db.js"
 import { env } from "../../config/env.js"
@@ -18,6 +18,8 @@ import { buildBuckets, percentOf, type PeriodBucket, type PeriodBucketKind } fro
 import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { clockParts } from "../../utils/clock.js"
 import { auditFractionSql, auditPassSql } from "../checklistInstances/auditScore.js"
+import { runKeepsTeamChecksOn, loadTeamCheckCredits, type TeamCheckCredit } from "../checklistInstances/teamCheckCredits.js"
+import { TEAM_CHECK_NOTE } from "./teamCheckNote.js"
 import { personItemShare } from "./personItemShare.js"
 import { doneWithPhotoOn } from "../checklistInstances/answerPhotoSql.js"
 import { countsIn, inTeamOf } from "../departments/departmentTeams.js"
@@ -45,6 +47,8 @@ export type ReportMetrics = {
     weightedScored: number
     itemsDue: number
     itemsDone: number
+    /** Checks made on people themselves, such as their uniform. They count in compliance with no checklist due. */
+    timesChecked: number
 }
 
 export type PersonRow = ReportMetrics & {
@@ -89,14 +93,14 @@ export type ChecklistReport = {
 
 export const REPORT_NOTES = [
     "A person is counted on every checklist assigned to them. A department, a store and the overall total count each checklist once, even when several people share it, so a department can differ from the sum of its people.",
-    "Audits are not counted here. An audit has its own score, shown on the audit and in the submissions report.",
+    "An audit keeps its own score, shown on the audit and in the submissions report, and is not one of the checklists due here. What a uniform or other team check finds on a person does count, in that person's Compliance %.",
     "Checklists due = completed + missed. A checklist is due once its cutoff has passed or it is completed. One still open before its cutoff is shown as Open and is in no percentage.",
     "Completion % = completed / due. There is no partial credit for a checklist that is only partly filled. A checklist is completed when every question is answered, every photo it asks for is added, and it has been submitted. One filled but never submitted counts as missed until it is sent.",
     "On time % = submitted before the cutoff / completed. Met deadline % = completed before the cutoff / due, so a missed checklist counts against it. A checklist with no cutoff is due at the end of its day.",
     "Compliance % is pooled: the weighted good answers divided by the weighted checked answers (Answers checked counts each question once). A critical question counts double, for or against. It is never an average of people's percentages.",
     "Only completed questions with an accepted-answer rule are checked. An answer still missing its photo earns nothing. A question a reviewer sent back counts as a failed check for the person who had done it, even if it was redone well, and even if it has no accepted-answer rule. Not applicable and waived questions are left out.",
-    "A team check counts as one checked answer worth its score: each person's ticked items divided by the items on their list, averaged across the people checked (people marked not applicable are left out). 80% or more is a pass and counts as an answer right; in Compliance % a 64% team check adds 0.64 of a good answer.",
-    "A person's Compliance % covers the answers credited to them on the checklists assigned to them (the same on their own card and in every list), a department's the answers credited to its people, and a store's and the overall total every checked answer on those checklists, whoever gave it.",
+    TEAM_CHECK_NOTE,
+    "A person's Compliance % covers the answers credited to them on the checklists assigned to them (the same on their own card and in every list), a department's the answers credited to its people, and a store's and the overall total every checked answer on those checklists, whoever gave it. Team checks are added for the people checked.",
     "This report covers every kind of checklist (daily, weekly, monthly and one-time), so its totals can be higher than the daily-only Fill report. A checklist that has not opened yet, has no questions, or is a daily one left unfinished on a holiday (with no extra working day covering it) is not counted.",
 ]
 
@@ -139,11 +143,11 @@ export type ChecklistPeriodReport = {
 }
 
 export const PERIOD_NOTES = [
-    "Audits are not counted here. An audit has its own score, shown on the audit and in the submissions report.",
+    "An audit keeps its own score, shown on the audit and in the submissions report, and is not one of the checklists due here. What a uniform or other team check finds on a person does count, in that person's Compliance %.",
     "Questions due counts every question in the checklists that ran in the period, so a daily checklist with 8 questions over 7 days is 56. A checklist that has not opened yet, has no questions, or is a daily one left on a holiday is not counted.",
     "Questions done counts answered questions that have their photo, and questions marked not applicable. Questions % = questions done / questions due.",
     "Completion % = checklists completed / checklists due, the same figure the score uses.",
-    "By person: a checklist only one person fills counts in full for them. A shared checklist's questions are split: each person gets the questions they answered, plus an equal share of the ones still open or answered by someone not on the checklist, so the people's questions add up to the checklist total (shown to one decimal). Checklist counts are not split: a shared checklist counts once for each person on it, so Checklists due, Checklists done and Completion % do not add up across people. Compliance % uses the same rule as the Scores page and the other reports: pooled weighted good answers over checked answers, critical questions count double, sent-back questions count as failed, waived and not applicable ones are left out, and an audit adds its audit score.",
+    "By person: a checklist only one person fills counts in full for them. A shared checklist's questions are split: each person gets the questions they answered, plus an equal share of the ones still open or answered by someone not on the checklist, so the people's questions add up to the checklist total (shown to one decimal). Checklist counts are not split: a shared checklist counts once for each person on it, so Checklists due, Checklists done and Completion % do not add up across people. Compliance % uses the same rule as the Scores page and the other reports: pooled weighted good answers over checked answers, critical questions count double, sent-back questions count as failed, waived and not applicable ones are left out, and a team check counts for each person checked.",
     "Weeks run Monday to Sunday, quarters are calendar quarters (Q1 is January to March) and years are calendar years, all in the organisation's time zone. A checklist is placed in the week, month, quarter or year its period starts in.",
 ]
 
@@ -216,18 +220,6 @@ const ruleScored = sql`(${answered} AND ${item.isNotApplicable} = 0 AND ${item.w
 const auditFraction = auditFractionSql(sql`${item.id}`)
 const auditScored = sql`(CASE WHEN ${item.itemType} = 'AUDIT' AND ${answered} AND ${item.isNotApplicable} = 0 AND ${item.waivedAt} IS NULL THEN ${auditFraction} IS NOT NULL ELSE 0 END)`
 
-export const scoredExpr = sql<number>`SUM(CASE WHEN ${sentBack} THEN 1 WHEN ${ruleScored} THEN 1 WHEN ${auditScored} THEN 1 ELSE 0 END)`
-export const goodExpr = sql<number>`SUM(CASE
-    WHEN ${item.waivedAt} IS NOT NULL THEN 0
-    WHEN ${sentBack} THEN 0
-    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${boolScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.booleanAnswer})) THEN 1
-    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${textScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.textValue})) THEN 1
-    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${numScored}
-        AND (${item.acceptableMin} IS NULL OR ${item.numericValue} >= ${item.acceptableMin})
-        AND (${item.acceptableMax} IS NULL OR ${item.numericValue} <= ${item.acceptableMax}) THEN 1
-    WHEN ${auditScored} AND ${auditPassSql(sql`${item.id}`, auditFraction)} THEN 1
-    ELSE 0 END)`
-
 const weightExpr = sql`(CASE WHEN ${item.isCritical} = 1 THEN 2 ELSE 1 END)`
 
 /** A question that would be checked if it were answered: it has an acceptable answer, range or audit list. */
@@ -251,19 +243,39 @@ export const criticalWeightOn = (alias: string) => sql`(CASE WHEN ${sql.raw(`${a
 
 export const unansweredCountExpr = sql<number>`COALESCE(SUM(CASE WHEN ${unansweredCheckable} THEN 1 ELSE 0 END), 0)`
 export const unansweredWeightExpr = sql<number>`COALESCE(SUM(CASE WHEN ${unansweredCheckable} THEN ${weightExpr} ELSE 0 END), 0)`
-const weightedScoredBody = sql`(CASE WHEN ${sentBack} THEN ${weightExpr} WHEN ${ruleScored} THEN ${weightExpr} WHEN ${auditScored} THEN ${weightExpr} ELSE 0 END)`
-const weightedGoodBody = sql`(CASE
-    WHEN ${item.waivedAt} IS NOT NULL THEN 0
-    WHEN ${sentBack} THEN 0
-    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${boolScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.booleanAnswer})) THEN ${weightExpr}
-    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${textScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.textValue})) THEN ${weightExpr}
-    WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${numScored}
-        AND (${item.acceptableMin} IS NULL OR ${item.numericValue} >= ${item.acceptableMin})
-        AND (${item.acceptableMax} IS NULL OR ${item.numericValue} <= ${item.acceptableMax}) THEN ${weightExpr}
-    WHEN ${auditScored} THEN ${weightExpr} * ${auditFraction}
-    ELSE 0 END)`
-export const weightedScoredExpr = sql<number>`SUM(${weightedScoredBody})`
-export const weightedGoodExpr = sql<number>`SUM(${weightedGoodBody})`
+
+/** What an answer adds to compliance. `teamChecks` says which team checks count as an answer of whoever filled them in. */
+const answerScores = (teamChecks: SQL) => {
+    const teamCheck = sql`(${teamChecks} AND ${auditScored})`
+    const worth = (one: SQL, whenTeamCheck: SQL) => sql`(CASE
+        WHEN ${item.waivedAt} IS NOT NULL THEN 0
+        WHEN ${sentBack} THEN 0
+        WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${boolScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.booleanAnswer})) THEN ${one}
+        WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${textScored} AND JSON_CONTAINS(${item.acceptableAnswers}, JSON_QUOTE(${item.textValue})) THEN ${one}
+        WHEN ${answered} AND ${item.isNotApplicable} = 0 AND ${numScored}
+            AND (${item.acceptableMin} IS NULL OR ${item.numericValue} >= ${item.acceptableMin})
+            AND (${item.acceptableMax} IS NULL OR ${item.numericValue} <= ${item.acceptableMax}) THEN ${one}
+        WHEN ${teamCheck} THEN ${whenTeamCheck}
+        ELSE 0 END)`
+    const checked = sql`(${sentBack} OR ${ruleScored} OR ${teamCheck})`
+    const weightedScoredBody = sql`(CASE WHEN ${checked} THEN ${weightExpr} ELSE 0 END)`
+    const weightedGoodBody = worth(weightExpr, sql`${weightExpr} * ${auditFraction}`)
+    return {
+        scored: sql<number>`SUM(CASE WHEN ${checked} THEN 1 ELSE 0 END)`,
+        good: sql<number>`SUM(${worth(sql`1`, auditPassSql(sql`${item.id}`, auditFraction))})`,
+        weightedScored: sql<number>`SUM(${weightedScoredBody})`,
+        weightedGood: sql<number>`SUM(${weightedGoodBody})`,
+        weightedScoredBody,
+        weightedGoodBody,
+    }
+}
+
+/** A run's own result: every team check on it is one of its answers. */
+const runScores = answerScores(sql`TRUE`)
+export const { scored: scoredExpr, good: goodExpr, weightedScored: weightedScoredExpr, weightedGood: weightedGoodExpr } = runScores
+
+/** What the people who answered are credited with. A team check counts for the people checked instead, see teamCheckCredits. */
+export const answererScores = answerScores(runKeepsTeamChecksOn(RUN_ALIAS))
 
 /**
  * An audit's marks, the same way the app shows them (the client's pointsScore.ts): a rating is worth its scale and
@@ -296,8 +308,8 @@ const creditedToDepartment = (departmentId: string) => sql`EXISTS (
     WHERE cu.id = (CASE WHEN ${item.sendBackCount} > 0 AND ${item.sentBackFrom} IS NOT NULL THEN ${item.sentBackFrom} ELSE ${item.completedBy} END)
       AND ${inTeamOf(sql`cu.departmentId`, departmentId)}
 )`
-export const weightedScoredForDepartment = (departmentId: string) => sql<number>`SUM(CASE WHEN ${creditedToDepartment(departmentId)} THEN ${weightedScoredBody} ELSE 0 END)`
-export const weightedGoodForDepartment = (departmentId: string) => sql<number>`SUM(CASE WHEN ${creditedToDepartment(departmentId)} THEN ${weightedGoodBody} ELSE 0 END)`
+export const weightedScoredForDepartment = (departmentId: string) => sql<number>`SUM(CASE WHEN ${creditedToDepartment(departmentId)} THEN ${runScores.weightedScoredBody} ELSE 0 END)`
+export const weightedGoodForDepartment = (departmentId: string) => sql<number>`SUM(CASE WHEN ${creditedToDepartment(departmentId)} THEN ${runScores.weightedGoodBody} ELSE 0 END)`
 
 const creditedUser = sql<string | null>`(CASE WHEN ${item.sendBackCount} > 0 AND ${item.sentBackFrom} IS NOT NULL THEN ${item.sentBackFrom} ELSE ${item.completedBy} END)`
 
@@ -424,7 +436,7 @@ export const loadExtraDayAssignees = async (runs: readonly Pick<RunRow, "id" | "
     return map
 }
 
-const emptyItemAcc = () => ({ done: 0, na: 0, scored: 0, good: 0, wScored: 0, wGood: 0 })
+const emptyItemAcc = () => ({ done: 0, na: 0, scored: 0, good: 0, wScored: 0, wGood: 0, checks: 0 })
 type ItemAcc = ReturnType<typeof emptyItemAcc>
 
 /**
@@ -433,7 +445,7 @@ type ItemAcc = ReturnType<typeof emptyItemAcc>
  */
 export const missedRunPenalty = (f: Pick<RunFlags, "missed" | "complete" | "unansweredCount" | "unansweredWeight">): ItemAcc | null =>
     f.missed && !f.complete && f.unansweredCount > 0
-        ? { done: 0, na: 0, scored: f.unansweredCount, good: 0, wScored: f.unansweredWeight, wGood: 0 }
+        ? { ...emptyItemAcc(), scored: f.unansweredCount, wScored: f.unansweredWeight }
         : null
 
 const addItems = (into: ItemAcc, from: ItemAcc) => {
@@ -443,7 +455,12 @@ const addItems = (into: ItemAcc, from: ItemAcc) => {
     into.good += from.good
     into.wScored += from.wScored
     into.wGood += from.wGood
+    into.checks += from.checks
 }
+
+const teamCheckAcc = (c: TeamCheckCredit): ItemAcc => ({
+    ...emptyItemAcc(), scored: c.checks, good: c.passed, wScored: c.weightedScored, wGood: c.weightedGood, checks: c.checks,
+})
 
 export const runItemCounts = (runs: Iterable<Pick<RunFlags, "id" | "itemsTotal" | "itemsDone">>): { itemsDue: number; itemsDone: number } => {
     const seen = new Set<string>()
@@ -481,6 +498,7 @@ const tallyMetrics = (r: RunTally, i: ItemAcc): Omit<ReportMetrics, "itemsDue" |
     compliancePct: pooledCompliancePct([{ weightedGood: i.wGood, weightedScored: i.wScored }]),
     weightedGood: i.wGood,
     weightedScored: i.wScored,
+    timesChecked: i.checks,
 })
 
 const byCompletionThenName = (a: { completionPct: number | null }, b: { completionPct: number | null }, an: string, bn: string) =>
@@ -594,7 +612,7 @@ export const checklistReportService = {
         }
         const runWhere = and(...runConditions)
 
-        const [allRuns, allAssignees, departmentRows, storeRows, offDayRules] = await Promise.all([
+        const [allRuns, allAssignees, departmentRows, storeRows, offDayRules, allTeamChecks] = await Promise.all([
             db.select(runSelect)
                 .from(checklistInstances)
                 .leftJoin(item, eq(item.instanceId, checklistInstances.id))
@@ -618,6 +636,7 @@ export const checklistReportService = {
             db.select({ id: departments.id, name: departments.name, reportsToId: departments.reportsToId }).from(departments),
             db.select({ id: stores.id, name: stores.name }).from(stores),
             loadOffDayRules(from, to),
+            loadTeamCheckCredits({ from, to, storeId, recurrence: query.recurrence, userId: onlyUserId, departmentId }),
         ])
 
         const departmentNames = new Map(departmentRows.map((d) => [d.id, d.name]))
@@ -633,10 +652,10 @@ export const checklistReportService = {
         const itemMetrics = {
             done: sql<number>`SUM(CASE WHEN ${answered} AND ${item.isNotApplicable} = 0 THEN 1 ELSE 0 END)`,
             na: sql<number>`SUM(CASE WHEN ${item.isDone} = 1 AND ${item.isNotApplicable} = 1 THEN 1 ELSE 0 END)`,
-            scored: scoredExpr,
-            good: goodExpr,
-            wScored: weightedScoredExpr,
-            wGood: weightedGoodExpr,
+            scored: answererScores.scored,
+            good: answererScores.good,
+            wScored: answererScores.weightedScored,
+            wGood: answererScores.weightedGood,
         }
         const allItems = await db.select({ instanceId: item.instanceId, userId: creditedUser, deptId: cu.departmentId, ...itemMetrics })
             .from(item)
@@ -645,7 +664,7 @@ export const checklistReportService = {
             .where(itemWhere)
             .groupBy(item.instanceId, creditedUser, cu.departmentId)
         const itemAcc = (r: { done: unknown; na: unknown; scored: unknown; good: unknown; wScored: unknown; wGood: unknown }): ItemAcc => ({
-            done: Number(r.done), na: Number(r.na), scored: Number(r.scored), good: Number(r.good), wScored: Number(r.wScored), wGood: Number(r.wGood),
+            ...emptyItemAcc(), done: Number(r.done), na: Number(r.na), scored: Number(r.scored), good: Number(r.good), wScored: Number(r.wScored), wGood: Number(r.wGood),
         })
         const addTo = (map: Map<string, ItemAcc>, key: string, acc: ItemAcc) => {
             const into = map.get(key) ?? emptyItemAcc()
@@ -661,31 +680,34 @@ export const checklistReportService = {
             const countedRuns = [...flagsByRun.values()].filter((f) => !f.skip)
             const assigneeRows = allAssignees.filter((a) => flagsByRun.has(a.instanceId))
             const itemRows = allItems.filter((r) => flagsByRun.has(r.instanceId))
+            const teamChecks = allTeamChecks.filter((c) => c.day >= from && c.day <= to)
 
             const assignedKeys = new Set(assigneeRows.map((a) => `${a.instanceId}|${a.userId}`))
 
-            type Person = { row: (typeof assigneeRows)[number]; runs: RunFlags[]; items: ItemAcc; shared: Set<string> }
+            type PersonInfo = Pick<(typeof assigneeRows)[number], "userId" | "firstName" | "lastName" | "departmentId" | "storeId" | "isActive"> & { role: string }
+            type Person = { row: PersonInfo; runs: RunFlags[]; items: ItemAcc; shared: Set<string> }
             const peopleById = new Map<string, Person>()
             type Dept = { runs: RunFlags[]; items: ItemAcc; people: Set<string>; shared: Set<string> }
             const deptByKey = new Map<string, Dept>()
+            const personOf = (row: PersonInfo): Person => {
+                const person = peopleById.get(row.userId) ?? { row, runs: [], items: emptyItemAcc(), shared: new Set() }
+                peopleById.set(row.userId, person)
+                return person
+            }
+            const deptOf = (key: string): Dept => {
+                const dept = deptByKey.get(key) ?? { runs: [], items: emptyItemAcc(), people: new Set(), shared: new Set() }
+                deptByKey.set(key, dept)
+                return dept
+            }
 
             for (const a of assigneeRows) {
                 const flags = flagsByRun.get(a.instanceId)
                 if (!flags || flags.skip) continue
-                let person = peopleById.get(a.userId)
-                if (!person) {
-                    person = { row: a, runs: [], items: emptyItemAcc(), shared: new Set() }
-                    peopleById.set(a.userId, person)
-                }
+                const person = personOf(a)
                 person.runs.push(flags)
                 if (flags.assigneeCount > 1) person.shared.add(flags.id)
 
-                const key = deptKeyOf(a.departmentId)
-                let dept = deptByKey.get(key)
-                if (!dept) {
-                    dept = { runs: [], items: emptyItemAcc(), people: new Set(), shared: new Set() }
-                    deptByKey.set(key, dept)
-                }
+                const dept = deptOf(deptKeyOf(a.departmentId))
                 dept.people.add(a.userId)
                 dept.runs.push(flags)
                 if (flags.departmentSpan > 1) dept.shared.add(flags.id)
@@ -693,6 +715,12 @@ export const checklistReportService = {
 
             type StorePerson = { userId: string; storeId: string; runs: RunFlags[]; items: ItemAcc }
             const storePeople = new Map<string, StorePerson>()
+            const storePersonOf = (userId: string, storeId: string): StorePerson => {
+                const key = `${storeId}|${userId}`
+                const entry = storePeople.get(key) ?? { userId, storeId, runs: [], items: emptyItemAcc() }
+                storePeople.set(key, entry)
+                return entry
+            }
             const storeRuns = new Map<string, RunFlags[]>()
             const storeTotalItems = new Map<string, ItemAcc>()
             if (wantStores) {
@@ -704,13 +732,7 @@ export const checklistReportService = {
                 for (const a of assigneeRows) {
                     const flags = flagsByRun.get(a.instanceId)
                     if (!flags || flags.skip || !a.instanceStoreId) continue
-                    const key = `${a.instanceStoreId}|${a.userId}`
-                    let entry = storePeople.get(key)
-                    if (!entry) {
-                        entry = { userId: a.userId, storeId: a.instanceStoreId, runs: [], items: emptyItemAcc() }
-                        storePeople.set(key, entry)
-                    }
-                    entry.runs.push(flags)
+                    storePersonOf(a.userId, a.instanceStoreId).runs.push(flags)
                 }
             }
 
@@ -789,6 +811,24 @@ export const checklistReportService = {
                     chargedDepartments.add(key)
                     const dept = deptByKey.get(key)
                     if (dept) addItems(dept.items, penalty)
+                }
+            }
+
+            for (const c of teamChecks) {
+                const acc = teamCheckAcc(c)
+                addItems(totalItems, acc)
+                addItems(personOf({ ...c, storeId: c.homeStoreId }).items, acc)
+                const dept = deptOf(deptKeyOf(c.departmentId))
+                dept.people.add(c.userId)
+                addItems(dept.items, acc)
+                if (wantStores) {
+                    addTo(storeTotalItems, c.storeId, acc)
+                    addItems(storePersonOf(c.userId, c.storeId).items, acc)
+                    if (!storeRuns.has(c.storeId)) storeRuns.set(c.storeId, [])
+                }
+                if (wantDefinitions) {
+                    addTo(definitionItems, c.definitionId, acc)
+                    if (!definitionRuns.has(c.definitionId)) definitionRuns.set(c.definitionId, { title: c.title, recurrence: c.recurrence, runs: [] })
                 }
             }
 

@@ -2,6 +2,7 @@ import { db } from '../../config/db.js';
 import { users } from '../../db/schema/core.js';
 import { eq, and, inArray, notInArray } from 'drizzle-orm';
 import { coordinatorReviewerIds, isCoordinatorRun } from '../checklistInstances/checklistCoordinatorRun.js';
+import { auditApproverIds } from '../checklistInstances/checklistApprovalStage.js';
 import { headDepartmentIdsOf } from '../checklistInstances/checklistHeadDepartments.js';
 import { checklistInstances } from '../../db/schema/index.js';
 import { runNoun } from '../checklistInstances/runNoun.js';
@@ -15,20 +16,20 @@ const runTitleOf = async (instance: { _id: string }): Promise<'Checklist' | 'Aud
 };
 
 export const notifyChecklistPendingVerification = async (instance: VerifiableChecklistInstance) => {
-  let recipientIds: string[];
+  const fillerIds = (instance.assigneeIds ?? []).map((id) => id.toString());
+  const recipientIds = new Set(await auditApproverIds(instance._id.toString(), fillerIds));
   if (await isCoordinatorRun(instance._id.toString())) {
-    recipientIds = await coordinatorReviewerIds((instance.assigneeIds ?? []).map((id) => id.toString()));
-  } else {
-    if (!instance.storeId) return [];
+    for (const id of await coordinatorReviewerIds(fillerIds)) recipientIds.add(id);
+  } else if (instance.storeId) {
     const pcs = await db
       .select({ id: users.id })
       .from(users)
       .where(and(eq(users.role, 'PC'), eq(users.storeId, instance.storeId.toString()), eq(users.isActive, true)));
-    recipientIds = pcs.map((p) => p.id);
+    for (const pc of pcs) recipientIds.add(pc.id);
   }
-  if (!recipientIds.length) return [];
+  if (!recipientIds.size) return [];
 
-  return notifyMany(recipientIds, {
+  return notifyMany([...recipientIds], {
     type: 'CHECKLIST_PENDING_VERIFICATION',
     title: `${await runTitleOf(instance)} awaiting verification`,
     message: `"${instance.title}" is ready for your review.`,

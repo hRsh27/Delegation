@@ -24,6 +24,8 @@ export interface ChecklistScore {
   answersChecked?: number;
   weightedGood?: number;
   weightedScored?: number;
+  /** Checks made on the person, such as their uniform. They give compliance with no checklist due. */
+  timesChecked?: number;
 }
 export interface TicketScore { score: number | null; completionPct: number | null; compliancePct: number | null; onTimePct: number | null; onTimeOfFinishedPct?: number | null; metDeadlinePct?: number | null; due: number; closed: number; done?: number; notDone?: number; onTime: number; late: number; waitingOnTime: number; reopened?: number }
 export interface DelegationScore { score: number | null; completionPct: number | null; compliancePct: number | null; onTimePct: number | null; onTimeOfFinishedPct?: number | null; metDeadlinePct?: number | null; due: number; done: number; notDone?: number; onTime: number; late?: number; overdue: number; waitingOnTime: number }
@@ -114,6 +116,8 @@ export interface ExplorerBlock {
   onTimeOfFinishedPct: number | null;
   metDeadlinePct: number | null;
   score: number | null;
+  /** Checks made on people themselves, such as their uniform. Checklists only. */
+  timesChecked?: number;
 }
 export interface ExplorerChecklistBlock extends ExplorerBlock {
   wGood: number;

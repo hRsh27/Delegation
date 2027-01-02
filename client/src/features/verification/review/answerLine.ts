@@ -47,17 +47,29 @@ const problemText = (item: ChecklistInstanceItem, flags: ItemFlags): string => {
   ].filter(Boolean).join(' ');
 };
 
-const photosOf = (item: ChecklistInstanceItem): ThumbFile[] =>
-  [...(item.images ?? []), ...(item.submissions ?? []).flatMap((person) => person.images ?? [])]
-    .map(({ id, url, mimeType, originalFilename, captureMethod }) => ({ id, url, mimeType, name: originalFilename, captureMethod }));
+/** People with something missing and a prescription or other proof of why. Approving accepts it. */
+const peopleWithProof = (item: ChecklistInstanceItem) =>
+  (item.submissions ?? []).filter((person) => !person.isNotApplicable && (person.proofs?.length ?? 0) > 0 && person.accessories.some((a) => !a.checked));
+
+const proofText = (item: ChecklistInstanceItem): string => {
+  const names = peopleWithProof(item).map((person) => person.userId?.firstName ?? 'someone');
+  return names.length ? `Proof attached for ${names.join(', ')}. Approving accepts it.` : '';
+};
+
+const photosOf = (item: ChecklistInstanceItem): ThumbFile[] => [
+  ...peopleWithProof(item).flatMap((person) => (person.proofs ?? []).map(({ id, url, mimeType }) => ({ id, url, mimeType, name: `Proof for ${person.userId?.firstName ?? 'someone'}` }))),
+  ...[...(item.images ?? []), ...(item.submissions ?? []).flatMap((person) => person.images ?? [])]
+    .map(({ id, url, mimeType, originalFilename, captureMethod }) => ({ id, url, mimeType, name: originalFilename, captureMethod })),
+];
 
 export const answerLine = (item: ChecklistInstanceItem): AnswerLine => {
   const flags = itemFlags(item);
+  const answer = flags.needsLook ? problemText(item, flags) : flags.waived ? `${shortAnswer(item)}, and it does not count` : shortAnswer(item);
   return {
     id: item.id,
     question: item.label,
     problem: flags.needsLook,
-    text: flags.needsLook ? problemText(item, flags) : flags.waived ? `${shortAnswer(item)}, and it does not count` : shortAnswer(item),
+    text: [answer, proofText(item)].filter(Boolean).join(' '),
     photos: photosOf(item),
     note: [item.conditionalReasonValue, item.remarks].filter(Boolean).join('\n') || null,
     noteFrom: item.completedByName?.split(' ')[0] ?? 'the team',

@@ -1,6 +1,6 @@
 import { and, eq, inArray, notInArray } from "drizzle-orm"
 import { db } from "../../config/db.js"
-import { users } from "../../db/schema/index.js"
+import { checklistInstanceReviewers, checklistInstances, users } from "../../db/schema/index.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { isAdminOrPc, isDepartmentHeadRole } from "../../utils/roles.js"
 import { approvalCoverService } from "../approvalCover/approvalCover.service.js"
@@ -38,8 +38,10 @@ export const stageAuthority = async (user: AccessTokenPayload, assigneeDepartmen
 
 // The head stage applies whenever an active head of the people's department exists, whether or not they were
 // also picked as a reviewer on the run: a department head approves their team's work by department, not by pick.
+// The exception is an audit with approvers of its own, such as HR: it goes straight to them, and to a PC or an admin.
 export const firstApprovalStage = async (instanceId: string, assigneeIds: string[], assigneeDepartmentIds: Set<string>): Promise<ChecklistApprovalStage> => {
     if (await isCoordinatorRun(instanceId)) return "PC"
+    if ((await auditApproverIds(instanceId, assigneeIds)).length) return "PC"
     if (!assigneeDepartmentIds.size) return "PC"
     const heads = await db.select({ id: users.id }).from(users).where(and(
         inArray(users.role, ["MANAGER", "SENIOR"]),
@@ -48,6 +50,16 @@ export const firstApprovalStage = async (instanceId: string, assigneeIds: string
         assigneeIds.length ? notInArray(users.id, assigneeIds) : undefined,
     )).limit(1)
     return heads.length ? "HOD" : "PC"
+}
+
+/** The people picked to approve an audit, except one who fills it. Empty for an ordinary checklist, whose department head always comes first. */
+export const auditApproverIds = async (instanceId: string, fillerIds: string[]): Promise<string[]> => {
+    const rows = await db.select({ userId: checklistInstanceReviewers.userId })
+        .from(checklistInstanceReviewers)
+        .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceReviewers.instanceId))
+        .innerJoin(users, eq(users.id, checklistInstanceReviewers.userId))
+        .where(and(eq(checklistInstanceReviewers.instanceId, instanceId), eq(checklistInstances.scoringMode, "POINTS"), eq(users.isActive, true)))
+    return rows.map((r) => r.userId).filter((id) => !fillerIds.includes(id))
 }
 
 export const stageHeadIds = async (assigneeIds: string[], assigneeDepartmentIds: Set<string>): Promise<string[]> => {

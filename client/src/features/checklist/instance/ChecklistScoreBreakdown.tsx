@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Modal } from '../../../components/modal';
 import { useAuth } from '../../../context/AuthContext';
-import { SCORE_LABEL } from '../../../lib/scoreLabels';
+import { SCORE_LABEL, teamChecksText } from '../../../lib/scoreLabels';
 import { windowFor, type ScorePeriod } from '../../dashboard/scorePeriods';
 import { HowCalculated } from '../../scores/HowCalculated';
 import { ModuleFigures } from '../../scores/ModuleFigures';
@@ -91,12 +91,13 @@ export const ChecklistScoreBreakdown = ({ definitionId, title }: ChecklistScoreB
           <p className="t-meta text-text-muted">Loading this period…</p>
         ) : detail.error ? (
           <p className="t-meta text-danger">Could not load this score. Close and try again.</p>
-        ) : !figures || figures.due === 0 ? (
+        ) : !figures || figures.score === null ? (
           <p className="t-meta text-text-muted">Nothing due in this period</p>
         ) : (
           <div className={cn(CARD_CLASS, 'flex flex-col gap-3 p-4')}>
             <ModuleFigures completion={figures.completion} compliance={figures.compliance} onTime={figures.onTimeOfFinishedPct} />
             <CountsLine due={figures.due} done={figures.done} late={figures.late} notDone={figures.notDone} open={figures.open} />
+            {!!figures.timesChecked && <p className="t-meta text-text-muted">{teamChecksText(figures.timesChecked)}</p>}
           </div>
         )}
       </Modal>

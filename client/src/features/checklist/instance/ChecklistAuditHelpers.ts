@@ -27,7 +27,7 @@ export const auditStatus = (item: ChecklistInstanceItem, s: ChecklistInstanceIte
   if (s.isDone) return s.accessories.some(a => !a.checked) ? 'flagged' : 'done';
   // Sent back by the reviewer. Everyone the reviewer left out is still done.
   if (item.sendBackNote) return 'fix';
-  const started = s.accessories.some(a => a.checked) || (s.images?.length ?? 0) > 0 || !!s.remarks?.trim();
+  const started = s.accessories.some(a => a.checked) || (s.images?.length ?? 0) > 0 || (s.proofs?.length ?? 0) > 0 || !!s.remarks?.trim();
   return started ? 'progress' : 'new';
 };
 

@@ -76,6 +76,10 @@ export type ChecklistInstanceItemSubmission = {
   isNotApplicable: boolean;
   completedAt: string | null;
   images:      ChecklistInstanceItemSubmissionImage[];
+  /** A prescription or other proof of why something is missing, kept apart from the photo of the person. */
+  proofs?:     ChecklistInstanceItemSubmissionImage[];
+  /** Someone else approved it with proof attached, so the person loses no marks. */
+  excused?:    boolean;
   dressType?:  { id: string; name: string } | null;
 };
 
@@ -463,6 +467,7 @@ export type AuditHistoryRow = {
   personIsActive:  boolean;
   accessories:    ChecklistInstanceItemSubmissionAccessory[];
   images:         Pick<ChecklistInstanceItemSubmissionImage, 'id' | 'url' | 'originalFilename' | 'captureMethod' | 'createdAt'>[];
+  proofs?:        Pick<ChecklistInstanceItemSubmissionImage, 'id' | 'url' | 'originalFilename' | 'mimeType'>[];
 };
 
 export type ChecklistPendingApproval = {

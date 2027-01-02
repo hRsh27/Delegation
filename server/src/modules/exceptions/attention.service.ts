@@ -16,6 +16,8 @@ import {
     users,
 } from "../../db/schema/index.js"
 import { closedFromPastDayExpr, localNowSql, missedFromPastDayExpr, runClosingSql, runDeadlineSql, unfinishedRunSql } from "../checklistInstances/checklistMissedRun.js"
+import { loadTeamCheckCredits } from "../checklistInstances/teamCheckCredits.js"
+import { groupBy } from "../../utils/groupBy.js"
 import { doneWithPhotoOn } from "../checklistInstances/answerPhotoSql.js"
 import { isHod, parentNotDeletedExpr } from "../checklistInstances/checklistInstance.service.js"
 import { notAuditExpr } from "../checklistInstances/checklistInstanceShared.js"
@@ -26,7 +28,7 @@ import { inTeamOf } from "../departments/departmentTeams.js"
 import type { AccessTokenPayload } from "../../middleware/auth/auth.js"
 import { AppError } from "../../utils/AppError.js"
 import { isAdminOrPc } from "../../utils/roles.js"
-import { criticalWeightOn, unansweredCheckableOn, weightedGoodExpr, weightedScoredExpr } from "../checklistReports/checklistReport.service.js"
+import { answererScores, criticalWeightOn, unansweredCheckableOn } from "../checklistReports/checklistReport.service.js"
 import { personFillFigures, type PersonAnswerFact, type PersonRunFact } from "./personFill.js"
 import { countedRuns, fillTotals, mostMissed, tallyByDay, worstWeekday } from "./fillInsights.js"
 import { groupPersonExhibitions, withExhibitionDay, type PersonExhibitions } from "./exhibitionDays.js"
@@ -341,8 +343,8 @@ const loadAnswerFacts = async (where: SQL | undefined, from: string, to: string)
         .select({
             userId: creditedUserSql,
             instanceId: checklistInstanceItems.instanceId,
-            good: weightedGoodExpr,
-            scored: weightedScoredExpr,
+            good: answererScores.weightedGood,
+            scored: answererScores.weightedScored,
         })
         .from(checklistInstanceItems)
         .innerJoin(checklistInstances, eq(checklistInstances.id, checklistInstanceItems.instanceId))
@@ -636,7 +638,7 @@ export const attentionService = {
         // A streak runs back past the first day on screen, so a view that ends today reads far enough to count it.
         const streakFrom = addDays(today, -STREAK_LOOKBACK_DAYS)
         const factsFrom = end === today && streakFrom < from ? streakFrom : from
-        const [people, factsByUser, answersByUser, exhibitions] = await Promise.all([
+        const [people, factsByUser, answersByUser, exhibitions, teamChecks] = await Promise.all([
             db
                 .select({ id: users.id, firstName: users.firstName, lastName: users.lastName, avatarUrl: users.avatarUrl, departmentName: departments.name, storeName: stores.name })
                 .from(users)
@@ -646,7 +648,9 @@ export const attentionService = {
             loadRunFacts(where, factsFrom, end, today),
             loadAnswerFacts(where, from, end),
             loadExhibitionDays(where, from, to),
+            loadTeamCheckCredits({ from, to: end, people: where }),
         ])
+        const teamChecksByUser = groupBy(teamChecks.map((c) => ({ userId: c.userId, good: c.weightedGood, scored: c.weightedScored })), (c) => c.userId)
         const runsInView = new Map([...factsByUser].flatMap(([id, runs]) => {
             const shown = factsFrom === from ? runs : runs.filter((r) => r.day >= from)
             return shown.length ? [[id, shown] as const] : []
@@ -654,7 +658,7 @@ export const attentionService = {
         const days: string[] = []
         for (let d = from; d <= to; d = addDays(d, 1)) days.push(d)
         const rows = people
-            .filter((p) => runsInView.has(p.id))
+            .filter((p) => runsInView.has(p.id) || teamChecksByUser.has(p.id))
             .map((p) => {
                 const byDay = tallyByDay(factsByUser.get(p.id) ?? [])
                 const counted = days.map((d) => (d > today ? { date: d, state: "none" as DayState, total: 0, missed: 0, done: 0 } : cellOf(d, today, byDay.get(d))))
@@ -673,7 +677,7 @@ export const attentionService = {
                     missed,
                     fillRate: due > 0 ? Math.round(((due - missed) / due) * 100) : null,
                     missedStreak: streakOf(byDay, today),
-                    ...personFillFigures(runsInView.get(p.id) ?? [], answersByUser.get(p.id) ?? [], today),
+                    ...personFillFigures(runsInView.get(p.id) ?? [], answersByUser.get(p.id) ?? [], today, teamChecksByUser.get(p.id)),
                 }
             })
             .sort((a, b) => (a.fillRate ?? 101) - (b.fillRate ?? 101) || a.name.localeCompare(b.name))

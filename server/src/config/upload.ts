@@ -227,7 +227,7 @@ export const checklistInstanceImageUpload = (req : Request , res : Response , ne
 export const checklistInstanceItemSubmissionImageUpload = (req : Request , res : Response , next : NextFunction) => {
     res.locals.uploadLimitMb = Math.max(settingsService.getCached().maxUploadSizeMb, CHECKLIST_VIDEO_MIN_SIZE_MB)
     const cap = Math.max(settingsService.getCached().maxUploadFiles, MAX_LIVE_PHOTO_FILES)
-    return buildImageUpload(checklistInstanceSubmissionStorage, CHECKLIST_VIDEO_MIME_TYPES, cap).array("images", cap)(req, res, dropOversizedImages(req, res, next))
+    return buildImageUpload(checklistInstanceSubmissionStorage, [...CHECKLIST_VIDEO_MIME_TYPES, "application/pdf"], cap).array("images", cap)(req, res, dropOversizedImages(req, res, next))
 }
 
 export const checklistReferenceUpload = (req : Request , res : Response , next : NextFunction) => {

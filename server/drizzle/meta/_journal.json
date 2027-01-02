@@ -1051,6 +1051,13 @@
       "when": 1798900000000,
       "tag": "0149_half_day_and_very_critical",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "5",
+      "when": 1798990000000,
+      "tag": "0150_team_check_proof",
+      "breakpoints": true
     }
   ]
 }

@@ -73,9 +73,9 @@ interface ScoresTotalCardProps {
 
 /** The score, then one box per module. Phones and desktops read the same card; the boxes only stack. */
 export const ScoresTotalCard = ({ total, modules, title, capped, notes, who, whoOptions, onWho, overallDelta }: ScoresTotalCardProps) => {
-  const active = total ? modules.filter((m) => total[m].due > 0) : [];
+  const active = total ? modules.filter((m) => total[m].score !== null) : [];
   // Modules with nothing due fold into one line instead of each taking a box to say so.
-  const idle = total ? modules.filter((m) => total[m].due === 0) : [];
+  const idle = total ? modules.filter((m) => total[m].score === null) : [];
   const nothing = active.length === 0;
   return (
     <section aria-label={`${title}, totals`} className={cn(PANEL_CLASS, 'flex flex-col gap-3', CARD_PAD)}>

@@ -24,6 +24,7 @@ import { MAX_RANGE_DAYS } from "../checklistReports/checklistReport.validation.j
 import { isRankable, pooledCompliancePct, round1 } from "../scores/scoreFormulas.js"
 import { FAILED_PHOTO_SQL } from "../checklistInstanceImages/photoFailure.js"
 import { auditFractionSql, auditPassSql } from "./auditScore.js"
+import { runKeepsTeamChecksOn, TEAM_CHECK_COUNTS, TEAM_CHECK_SOURCE, TEAM_CHECK_SUMS } from "./teamCheckCredits.js"
 import { notIdleHolidayRunSql } from "../scores/offDayRules.js"
 import { criticalWeightOn, unansweredCheckableOn } from "../checklistReports/checklistReport.service.js"
 
@@ -55,13 +56,24 @@ END)`
 
 const AUDIT_FRACTION = auditFractionSql(sql`cii.id`)
 const AUDIT_SCORED = sql`(CASE WHEN cii.itemType = 'AUDIT' AND ${COUNTED} AND cii.waivedAt IS NULL THEN ${AUDIT_FRACTION} IS NOT NULL ELSE 0 END)`
-const AUDIT_UNSENT = sql`(${AUDIT_SCORED} AND cii.sendBackCount = 0)`
-
 const SENT_BACK = sql`(cii.isNotApplicable = 0 AND cii.sendBackCount > 0 AND cii.waivedAt IS NULL)`
-const SCORED = sql`(${RULE_SCORED} OR ${AUDIT_SCORED} OR ${SENT_BACK})`
 const RULE_GOOD = sql`(${RULE_SCORED} AND cii.sendBackCount = 0 AND ${RULE_OK})`
-const GOOD = sql`(${RULE_GOOD} OR (${AUDIT_UNSENT} AND ${auditPassSql(sql`cii.id`, AUDIT_FRACTION)}))`
-const GOOD_VALUE = sql`(CASE WHEN ${RULE_GOOD} THEN 1 WHEN ${AUDIT_UNSENT} THEN ${AUDIT_FRACTION} ELSE 0 END)`
+
+/** `teamChecks` says which team checks count as an answer on the run itself. */
+const answerRules = (teamChecks: SQL) => {
+    const auditScored = sql`(${teamChecks} AND ${AUDIT_SCORED})`
+    const auditUnsent = sql`(${auditScored} AND cii.sendBackCount = 0)`
+    return {
+        scored: sql`(${RULE_SCORED} OR ${auditScored} OR ${SENT_BACK})`,
+        good: sql`(${RULE_GOOD} OR (${auditUnsent} AND ${auditPassSql(sql`cii.id`, AUDIT_FRACTION)}))`,
+        goodValue: sql`(CASE WHEN ${RULE_GOOD} THEN 1 WHEN ${auditUnsent} THEN ${AUDIT_FRACTION} ELSE 0 END)`,
+    }
+}
+/** A run's own result. */
+const RUN_RULES = answerRules(sql`TRUE`)
+/** People's results: a team check counts for the people checked instead, added by withTeamChecks. */
+const PEOPLE_RULES = answerRules(runKeepsTeamChecksOn("ci"))
+
 const WEIGHT = sql`(CASE WHEN cii.isCritical = 1 THEN 2 ELSE 1 END)`
 
 const ITEM_PHOTO_COUNT = sql`(
@@ -70,7 +82,7 @@ const ITEM_PHOTO_COUNT = sql`(
     + (CASE WHEN cii.itemType = 'AUDIT' THEN
         (SELECT COUNT(*) FROM ${checklistInstanceItemSubmissionImages} si
             JOIN ${checklistInstanceItemSubmissions} su ON su.id = si.submissionId
-            WHERE su.itemId = cii.id AND (cii.requiresLivePhoto = 0 OR si.captureMethod = 'LIVE'))
+            WHERE su.itemId = cii.id AND si.purpose = 'UNIFORM' AND (cii.requiresLivePhoto = 0 OR si.captureMethod = 'LIVE'))
        ELSE 0 END)
 )`
 const AUDIT_PHOTO_WAIVED = sql`(cii.itemType = 'AUDIT' AND cii.auditPhotoOnlyOnMiss = 1 AND NOT EXISTS (
@@ -137,7 +149,7 @@ const FINISHED = sql`(MIN(cii.isDone) = 1 AND ci.verificationStatus IN ('PENDING
 /** 1 for a run whose deadline passed before it was submitted: its unanswered checkable questions then count as checked and not OK. */
 const MISSED_RUN = sql`(CASE WHEN ${RUN_DEADLINE} <= ${LOCAL_NOW} AND NOT ${FINISHED} THEN 1 ELSE 0 END)`
 
-const runAggregateSql = (conditions: SQL[], scope: ChecklistReportScope = {}, perDepartment = false) => sql`
+const runAggregateSql = (conditions: SQL[], scope: ChecklistReportScope = {}, perDepartment = false, rules = PEOPLE_RULES) => sql`
     SELECT
         ${perDepartment ? sql`ra.departmentId AS departmentId,` : sql``}
         ci.id AS id,
@@ -152,11 +164,11 @@ const runAggregateSql = (conditions: SQL[], scope: ChecklistReportScope = {}, pe
         SUM(${PHOTO_OK}) AS photoOkItems,
         SUM(CASE WHEN ${ANSWERED} AND ${GATED_BOOLEAN_ITEM_EXPR} THEN 1 ELSE 0 END) AS gatedItems,
         SUM(CASE WHEN ${ANSWERED} AND ${FLAGGED_BOOLEAN_ANSWER_EXPR} THEN 1 ELSE 0 END) AS flaggedItems,
-        SUM(CASE WHEN ${SCORED} THEN 1 ELSE 0 END) + ${MISSED_RUN} * SUM(CASE WHEN ${unansweredCheckableOn("cii", "ci")} THEN 1 ELSE 0 END) AS scoredItems,
-        SUM(CASE WHEN ${GOOD} THEN 1 ELSE 0 END) AS goodItems,
-        SUM(CASE WHEN ${SCORED}${creditFilter(scope, perDepartment)} THEN ${WEIGHT} ELSE 0 END)
+        SUM(CASE WHEN ${rules.scored} THEN 1 ELSE 0 END) + ${MISSED_RUN} * SUM(CASE WHEN ${unansweredCheckableOn("cii", "ci")} THEN 1 ELSE 0 END) AS scoredItems,
+        SUM(CASE WHEN ${rules.good} THEN 1 ELSE 0 END) AS goodItems,
+        SUM(CASE WHEN ${rules.scored}${creditFilter(scope, perDepartment)} THEN ${WEIGHT} ELSE 0 END)
             + ${MISSED_RUN} * SUM(CASE WHEN ${unansweredCheckableOn("cii", "ci")} THEN ${criticalWeightOn("cii")} ELSE 0 END) AS weightedScoredItems,
-        SUM(CASE WHEN ${SCORED}${creditFilter(scope, perDepartment)} THEN ${WEIGHT} * ${GOOD_VALUE} ELSE 0 END) AS weightedGoodItems
+        SUM(CASE WHEN ${rules.scored}${creditFilter(scope, perDepartment)} THEN ${WEIGHT} * ${rules.goodValue} ELSE 0 END) AS weightedGoodItems
     FROM ${checklistInstances} ci
     JOIN ${checklistInstanceItems} cii ON cii.instanceId = ci.id
     ${perDepartment ? sql`JOIN (
@@ -171,6 +183,32 @@ const runAggregateSql = (conditions: SQL[], scope: ChecklistReportScope = {}, pe
     WHERE ${sql.join(conditions, sql` AND `)}
     GROUP BY ${perDepartment ? sql`ra.departmentId, ` : sql``}ci.id, ci.storeId, ci.periodStart, ci.verificationStatus, ci.rejectionCount, ci.periodEnd, ci.cutoffTime, ci.opensTime
 `
+
+type RowFilter = { window: { fromDate: string; toExclusive: string }; includeDeleted?: boolean; activeStoresOnly?: boolean; assigneeId?: string }
+
+/** Each run's figures, plus one row per run for the people its team checks looked at. Those rows add to compliance only. */
+const withTeamChecks = (runs: SQL, scope: ChecklistReportScope, { window, includeDeleted, activeStoresOnly, assigneeId }: RowFilter, perDepartment = false) => {
+    const conditions = [
+        TEAM_CHECK_COUNTS,
+        sql`ci.periodStart >= ${window.fromDate} AND ci.periodStart < ${window.toExclusive}`,
+        ...(includeDeleted ? [] : [sql`d.deletedAt IS NULL`]),
+        ...(activeStoresOnly ? [sql`st.isActive = 1`] : []),
+        ...(scope.storeId ? [sql`ci.storeId = ${scope.storeId}`] : []),
+        ...(assigneeId ? [sql`su.userId = ${assigneeId}`] : []),
+        ...(scope.departmentId ? [inTeamOf(users.departmentId, scope.departmentId)] : []),
+    ]
+    const departmentId = countsInSql(sql`ud`, scope)
+    return sql`(${runs}) UNION ALL (
+        SELECT ${perDepartment ? sql`${departmentId} AS departmentId,` : sql``}
+            ci.id, ci.storeId, ci.periodStart, 'TEAM_CHECK', 0, 0, 0, 0, 0, 0, 0, 0,
+            ${TEAM_CHECK_SUMS.checks}, ${TEAM_CHECK_SUMS.passed}, ${TEAM_CHECK_SUMS.weightedScored}, ${TEAM_CHECK_SUMS.weightedGood}
+        FROM ${TEAM_CHECK_SOURCE}
+        JOIN ${stores} st ON st.id = ci.storeId
+        ${perDepartment ? sql`JOIN ${departments} ud ON ud.id = ${users.departmentId}` : sql``}
+        WHERE ${sql.join(conditions, sql` AND `)}
+        GROUP BY ${perDepartment ? sql`${departmentId}, ` : sql``}ci.id, ci.storeId, ci.periodStart
+    )`
+}
 
 const GROUP_METRICS = sql`
     COALESCE(SUM(CASE WHEN r.isDue = 1 THEN r.applicableItems END), 0) AS totalItems,
@@ -251,7 +289,7 @@ export const checklistReportService = {
 
         const [rows] = await db.execute(sql`
             SELECT ${bucketExpr} AS bucket, ${GROUP_METRICS}
-            FROM (${runAggregateSql(conditions, scope)}) r
+            FROM (${withTeamChecks(runAggregateSql(conditions, scope), scope, { window, includeDeleted: query.includeDeleted === true, assigneeId: query.assigneeId })}) r
             GROUP BY bucket
             ORDER BY bucket ASC
         `)
@@ -268,7 +306,7 @@ export const checklistReportService = {
 
         const [rows] = await db.execute(sql`
             SELECT r.storeId AS storeId, st.name AS storeName, ${GROUP_METRICS}
-            FROM (${runAggregateSql(conditions, scope)}) r
+            FROM (${withTeamChecks(runAggregateSql(conditions, scope), scope, { window, activeStoresOnly: true })}) r
             JOIN ${stores} st ON st.id = r.storeId
             GROUP BY r.storeId, st.name
             ORDER BY st.name ASC
@@ -303,7 +341,7 @@ export const checklistReportService = {
 
         const [rows] = await db.execute(sql`
             SELECT r.storeId AS storeId, st.name AS storeName, DATE_FORMAT(r.periodStart, '%Y-%m-%d') AS day, ${GROUP_METRICS}
-            FROM (${runAggregateSql(conditions, scope)}) r
+            FROM (${withTeamChecks(runAggregateSql(conditions, scope), scope, { window, activeStoresOnly: true })}) r
             JOIN ${stores} st ON st.id = r.storeId
             GROUP BY r.storeId, st.name, day
             ORDER BY st.name ASC, day ASC
@@ -339,7 +377,7 @@ export const checklistReportService = {
         const [rows] = await db.execute(sql`
             SELECT r.departmentId AS departmentId, dep.name AS departmentName,
                 DATE_FORMAT(r.periodStart, '%Y-%m') AS month, ${GROUP_METRICS}
-            FROM (${runAggregateSql(conditions, scope, true)}) r
+            FROM (${withTeamChecks(runAggregateSql(conditions, scope, true), scope, { window, activeStoresOnly: true }, true)}) r
             JOIN ${departments} dep ON dep.id = r.departmentId
             GROUP BY r.departmentId, dep.name, month
             ORDER BY dep.name ASC, month ASC
@@ -378,7 +416,7 @@ export const checklistReportService = {
                 r.applicableItems AS applicableItems, r.doneItems AS doneItems,
                 r.weightedScoredItems AS weightedScored, r.weightedGoodItems AS weightedGood,
                 r.verificationStatus AS verificationStatus
-            FROM (${runAggregateSql(conditions, scope)}) r
+            FROM (${runAggregateSql(conditions, scope, false, RUN_RULES)}) r
             JOIN ${checklistInstances} ci2 ON ci2.id = r.id
             JOIN ${stores} st ON st.id = r.storeId
             WHERE r.isDue = 1

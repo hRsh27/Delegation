@@ -23,4 +23,15 @@ describe('answerLine', () => {
   it('keeps the note with the name of who wrote it', () => {
     expect(answerLine(item({ remarks: 'Two boxes moved.' }))).toMatchObject({ note: 'Two boxes moved.', noteFrom: 'Arjun' });
   });
+
+  it('shows a prescription before the photos, and says that approving accepts it', () => {
+    const file = (id: string, mimeType: string) => ({ id, url: `/${id}`, mimeType, originalFilename: id, captureMethod: 'GALLERY' });
+    const person = (firstName: string, checked: boolean, proofs: unknown[]) => ({
+      id: firstName, userId: { id: firstName, firstName, lastName: null }, accessories: [{ name: 'Shoes', checked }], isDone: true, isNotApplicable: false, images: [file(`${firstName}.jpg`, 'image/jpeg')], proofs,
+    });
+    const submissions = [person('Sita', false, [file('slip.pdf', 'application/pdf')]), person('Ravi', true, [])];
+    const line = answerLine(item({ itemType: 'AUDIT', booleanAnswer: null, acceptableAnswers: null, submissions } as unknown as Partial<ChecklistInstanceItem>));
+    expect(line.text).toContain('Proof attached for Sita. Approving accepts it.');
+    expect(line.photos.map((photo) => photo.name)).toEqual(['Proof for Sita', 'Sita.jpg', 'Ravi.jpg']);
+  });
 });

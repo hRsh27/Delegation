@@ -39,6 +39,7 @@ export type ExplorerChecklistBlock = CommonBlock & {
     questionsDone: number
     answersChecked: number
     answersRight: number
+    timesChecked: number
 }
 export type ExplorerTicketBlock = CommonBlock & { waitingOnTime: number; reopened: number }
 export type ExplorerDelegationBlock = CommonBlock & { waitingOnTime: number; overdue: number }
@@ -66,7 +67,7 @@ const checklistBlock = (c: ChecklistScore): ExplorerChecklistBlock => ({
     due: c.due, done: c.done, onTime: c.onTime, late: c.late, notDone: c.notDone, open: c.open,
     completion: c.completionPct, compliance: c.compliancePct, onTimeOfFinishedPct: c.onTimeOfFinishedPct, metDeadlinePct: c.metDeadlinePct, score: c.score,
     wGood: c.weightedGood, wScored: c.weightedScored, submitted: c.submitted, approved: c.approved,
-    questionsDue: c.itemsDue, questionsDone: c.itemsDone, answersChecked: c.answersChecked, answersRight: c.answersRight,
+    questionsDue: c.itemsDue, questionsDone: c.itemsDone, answersChecked: c.answersChecked, answersRight: c.answersRight, timesChecked: c.timesChecked,
 })
 const ticketBlock = (t: TicketScore): ExplorerTicketBlock => ({
     due: t.due, done: t.done, onTime: t.onTime, late: t.late, notDone: t.notDone, open: t.open,
@@ -147,7 +148,7 @@ export const shapeExplorer = (input: ExplorerShapeInput): ExplorerShape => {
         const mods: ExplorerModule[] = module ? [module] : [...EXPLORER_MODULES]
         rows = mods.map((m) => toExplorerRow({ id: m, name: MODULE_LABEL[m], kind: "module", parentId }, onlyModule(input.total, m), 0))
     }
-    if (module && view !== "module") rows = rows.filter((r) => r.totalDue > 0)
+    if (module && view !== "module") rows = rows.filter((r) => r.totalDue > 0 || r.checklist.timesChecked > 0)
 
     const unassigned = input.unassigned ? make(input.unassigned, "unassigned") : null
     return { total, rows, unassigned: unassigned && unassigned.totalDue > 0 ? unassigned : null }

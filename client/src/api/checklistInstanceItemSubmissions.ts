@@ -13,6 +13,9 @@ export type ChecklistInstanceItemSubmissionDressTypeResult = ChecklistInstanceIt
   dressTypeId: string | null;
 };
 
+/** UNIFORM is the photo of the person. PROOF is a prescription or the like, for something missing. */
+export type TeamCheckFilePurpose = 'UNIFORM' | 'PROOF';
+
 export const checklistInstanceItemSubmissionApi = {
   setDone: (id: string, isDone: boolean, options: { notApplicable?: boolean; remarks?: string } = {}) =>
     apiFetch<ApiResponse<ChecklistInstanceItemSubmission>>(`/checklist-instance-item-submissions/${id}`, {
@@ -38,12 +41,12 @@ export const checklistInstanceItemSubmissionApi = {
       body: JSON.stringify({ remarks }),
     }),
 
-  uploadImages: async (submissionId: string, files: File[], captureMethod: CaptureMethod, onProgress?: UploadProgress) => {
+  uploadImages: async (submissionId: string, files: File[], captureMethod: CaptureMethod, purpose: TeamCheckFilePurpose, onProgress?: UploadProgress) => {
     const shrunk = await shrinkImages(files);
     return uploadKeepingCopy<ApiResponse<ChecklistInstanceItemSubmissionImage[]>>(files, {
       path: `/checklist-instance-item-submissions/${submissionId}/images`,
       files: fileParts(shrunk, 'images'),
-      fields: [['captureMethod', captureMethod]],
+      fields: [['captureMethod', captureMethod], ['purpose', purpose]],
     }, onProgress);
   },
 

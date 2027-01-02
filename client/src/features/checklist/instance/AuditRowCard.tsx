@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { IconChip, ImageLightbox, PANEL_CLASS } from '../../../components';
 import { UPLOADS_BASE } from '../../../lib/uploadsBase';
 import { PhotoTile } from '../../../components/thumbImage';
+import { PhotoThumbs } from '../../verification/PhotoThumbs';
 import { AccessoryTile } from './ChecklistInstanceItemAuditCard';
 import { formatDate, formatTimeOnly } from '../checklistDisplay';
 import type { AuditHistoryRow } from '../../../api/checklistInstances';
@@ -80,6 +81,12 @@ export const AuditRowCard = memo(({ row }: { row: AuditHistoryRow }) => {
         <div className="flex flex-col gap-1">
           <p className="t-meta font-semibold text-text-secondary">{row.isNotApplicable ? 'Reason' : 'Remarks'}</p>
           <p className="text-sm text-text-secondary whitespace-pre-wrap break-words">{row.remarks}</p>
+        </div>
+      )}
+      {!!row.proofs?.length && (
+        <div className="flex flex-col gap-1">
+          <p className="t-meta font-semibold text-text-secondary">Prescription or other proof</p>
+          <PhotoThumbs files={row.proofs.map(({ id, url, mimeType, originalFilename }) => ({ id, url, mimeType, name: originalFilename }))} label={`Proof for ${personName(row)}`} />
         </div>
       )}
       {previewSrc && createPortal(<ImageLightbox src={previewSrc} onClose={closePreview} images={rowGallery} onChange={setPreviewSrc} />, document.body)}

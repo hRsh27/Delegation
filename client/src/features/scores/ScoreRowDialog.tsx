@@ -35,8 +35,8 @@ const subjectOf = (row: ExplorerRow, parentSubject: DrillSubject): DrillSubject 
   row.kind === 'department' || row.kind === 'store' || row.kind === 'person' ? { kind: row.kind, id: row.id } : parentSubject;
 
 export const ScoreRowDialog = ({ row, modules, windowLabel, window, orgWide, parentSubject, onClose, onDrill }: ScoreRowDialogProps) => {
-  const scored = row ? modules.filter((m) => row[m].due > 0) : [];
-  const idle = row ? modules.filter((m) => row[m].due === 0) : [];
+  const scored = row ? modules.filter((m) => row[m].score !== null) : [];
+  const idle = row ? modules.filter((m) => row[m].score === null) : [];
   // With one module scored, its score is the overall score, so the header figure is enough.
   const showModuleScore = scored.length > 1;
   return (
@@ -53,7 +53,7 @@ export const ScoreRowDialog = ({ row, modules, windowLabel, window, orgWide, par
       {row && (
         <>
           <div className="flex flex-col items-center gap-0.5 empty:hidden">
-            {row.totalDue > 0 && (
+            {row.overall !== null && (
               <>
                 <span className="t-figure font-display"><ScorePct value={row.overall} strong /></span>
                 <span className="flex items-center gap-0.5 t-meta text-text-muted">{SCORE_LABEL.overall}<HowCalculated figure="overall" /></span>

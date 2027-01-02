@@ -27,6 +27,7 @@ export type ChecklistScore = {
     answersRight: number
     weightedGood: number
     weightedScored: number
+    timesChecked: number
 }
 
 export type TicketScore = {
@@ -71,13 +72,16 @@ export const sum = <T,>(rows: readonly T[], pick: (r: T) => number) => rows.redu
 export const EMPTY_METRICS: ReportMetrics = {
     assigned: 0, completed: 0, completionPct: null, onTime: 0, onTimePct: null, onTimeOfFinishedPct: null, metDeadlinePct: null, due: 0, open: 0, missed: 0,
     submitted: 0, approved: 0, sentBack: 0, questionsDone: 0, notApplicable: 0, answersChecked: 0, answersRight: 0, compliancePct: null, weightedGood: 0, weightedScored: 0,
-    itemsDue: 0, itemsDone: 0,
+    itemsDue: 0, itemsDone: 0, timesChecked: 0,
 }
+
+/** A person checked by a team check has compliance to show even with no checklist of their own due. */
+export const checklistCounts = (c: { due: number; timesChecked: number }): number => c.due || c.timesChecked
 
 export const foldChecklist = (m: ReportMetrics | null | undefined): ChecklistScore => {
     const r = m ?? EMPTY_METRICS
     return {
-        score: moduleScoreOf(r.due, rawPct(r.completed, r.due), rawPct(r.weightedGood, r.weightedScored)),
+        score: moduleScoreOf(checklistCounts(r), rawPct(r.completed, r.due), rawPct(r.weightedGood, r.weightedScored)),
         completionPct: r.completionPct,
         compliancePct: r.compliancePct,
         onTimePct: r.onTimeOfFinishedPct,
@@ -99,6 +103,7 @@ export const foldChecklist = (m: ReportMetrics | null | undefined): ChecklistSco
         answersRight: r.answersRight,
         weightedGood: r.weightedGood,
         weightedScored: r.weightedScored,
+        timesChecked: r.timesChecked,
     }
 }
 
@@ -170,7 +175,7 @@ export const foldTickets = (rows: readonly TicketLike[], now: Date, win: ScoreWi
 
 export const overallOfBlocks = (b: ModuleBlocks): number | null =>
     overallOf([
-        { due: b.checklist.due, completion: rawPct(b.checklist.completed, b.checklist.due), compliance: rawPct(b.checklist.weightedGood, b.checklist.weightedScored) },
+        { due: checklistCounts(b.checklist), completion: rawPct(b.checklist.completed, b.checklist.due), compliance: rawPct(b.checklist.weightedGood, b.checklist.weightedScored) },
         { due: b.ticket.due, completion: rawPct(b.ticket.done, b.ticket.due), compliance: rawPct(b.ticket.onTime + b.ticket.waitingOnTime, b.ticket.due) },
         { due: b.delegation.due, completion: rawPct(b.delegation.done, b.delegation.due), compliance: rawPct(b.delegation.onTime + b.delegation.waitingOnTime, b.delegation.due) },
     ])

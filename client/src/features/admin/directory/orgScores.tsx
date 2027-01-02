@@ -116,7 +116,7 @@ const ModuleMeters = ({ row }: { row: ExplorerRow }) => (
   <span className="grid grid-cols-3 gap-2">
     {MODULES.map((m, i) => {
       const block: ExplorerBlock = row[m.key];
-      if (block.due === 0 || block.score === null) return null;
+      if (block.score === null) return null;
       const tone = rateTone(block.score, Number.MAX_SAFE_INTEGER);
       const percent = Math.round(block.score);
       return (
